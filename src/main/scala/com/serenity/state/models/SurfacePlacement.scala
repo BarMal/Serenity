@@ -14,3 +14,8 @@ enum SurfacePlacement:
 
   /** The whole top row of the screen, over whatever is there: the fallback header. */
   case TopEdge
+
+  /** Kept where the user put it, over the text, instead of following the cursor: `column` and `row` are cells from the
+    * text area's origin, so it stays put as the cursor moves and keeps its place when the window resizes.
+    */
+  case Pinned(column: Int, row: Int)
