@@ -35,9 +35,6 @@ final class CaretRecordingSurface private (inner: RenderSurface) extends RenderS
         )
       )
 
-    def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit =
-      inner.pixels.drawImage(image, x, y, width, height)
-
     def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit =
       inner.pixels.withPixelTranslation(xPx, yPx)(render)
 

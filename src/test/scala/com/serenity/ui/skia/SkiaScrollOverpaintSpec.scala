@@ -9,7 +9,7 @@ import com.serenity.SkiaPixels
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FrameSurfaceRequest, RenderImage, RenderSurface}
+import com.serenity.ui.renderer.{FrameSurfaceRequest, RenderSurface}
 import com.serenity.ui.terminal.SwingWindow.ReusableImagePool
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -94,23 +94,19 @@ class SkiaScrollOverpaintSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "show the surface after text, a stroke and an image over them" in {
+  it should "show the surface after text and a stroke over them" in {
     val window = new Window
     stripes(window)
-    val image = new BufferedImage(3, 3, BufferedImage.TYPE_INT_ARGB)
-    (0 until 3).foreach(i => image.setRGB(i, i, 0xff00ff00))
     (1 to 6).foreach { step =>
       val text   = PixelRect(10, 40, 60, 13)
       val stroke = PixelRect(84, 20, 42, 26)
-      val icon   = PixelRect(14, 80, 14, 13)
-      frame(window, List(wholeWindow -> (if step % 2 == 0 then 10 else -10)), List(text, stroke, icon)) { surface =>
+      frame(window, List(wholeWindow -> (if step % 2 == 0 then 10 else -10)), List(text, stroke)) { surface =>
         surface.setBackgroundColor(colour(step))
         surface.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
         surface.text.drawRunPx(10f, 40, 60f, metrics.lineHeight, metrics.ascent, "scroll")
         surface.panelOutlines
           .getOrElse(fail("expected outlines"))
           .strokeRect(12, 2, 6, 2, RenderColor.fromAwt(Color.ORANGE), 2f)
-        surface.pixels.drawImage(RenderImage.fromAwt(image), 2, 6, 2, 1)
       }
     }
   }

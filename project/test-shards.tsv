@@ -628,7 +628,6 @@ com.serenity.ui.renderer.MeasuredTextAdvancesSpec	1	0.006
 com.serenity.ui.renderer.ShapePromotionsCounterSpec	1	0.006
 com.serenity.ui.skia.SkiaInkCacheSpec	1	0.006
 com.serenity.ui.terminal.MenuKeyStrokesSpec	1	0.006
-com.serenity.ui.tui.HalfBlockImageRendererSpec	1	0.006
 com.serenity.ui.tui.TerminalScreenBufferSpec	1	0.006
 com.serenity.ConfigKeySchemaSpec	1	0.005
 com.serenity.FontLoadingSpec	1	0.005
