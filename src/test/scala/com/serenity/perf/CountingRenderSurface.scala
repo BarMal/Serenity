@@ -14,7 +14,6 @@ import com.serenity.ui.renderer.{
   PixelCopying,
   PixelDrawing,
   PixelLifting,
-  RenderImage,
   RenderSurface,
   ScreenIdentity,
   SurfaceActivity,
@@ -25,7 +24,7 @@ import com.serenity.ui.theme.TextStyle
 
 enum DrawKind:
 
-  case PutString, FillRect, DrawRunPx, DrawShapedRunPx, DrawLabelPx, FillPixelRect, FillPixelRects, DrawImage,
+  case PutString, FillRect, DrawRunPx, DrawShapedRunPx, DrawLabelPx, FillPixelRect, FillPixelRects,
     ClipPush, ClipPop, StrokeRect, SetAlpha, CopyPixels, Lift, PutBack, SetFont,
     PixelTranslation, FallbackFamily, LogicalPixelRow, ClearViewport, ClearViewportExcept, Flush
 
@@ -148,10 +147,6 @@ final class CountingRenderSurface(inner: RenderSurface, counts: DrawCounts)
   override def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
     counts.increment(DrawKind.FillPixelRects)
     inner.pixels.fillPixelRects(rects, color)
-
-  def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit =
-    counts.increment(DrawKind.DrawImage)
-    inner.pixels.drawImage(image, x, y, width, height)
 
   def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit =
     counts.increment(DrawKind.PixelTranslation)

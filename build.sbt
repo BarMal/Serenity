@@ -14,6 +14,25 @@ Global / excludeLintKeys ++= Set(bomFileName, projectType)
 ThisBuild / semanticdbEnabled := true
 ThisBuild / semanticdbVersion := scalafixSemanticdb.revision
 
+// com.serenity.ui.sdl.Sdl and SkiaGlProcs use java.lang.foreign.Arena.allocateFrom and MemorySegment.getString,
+// finalized (out of preview) in JDK 22; on an older JDK the compiler fails with ten unrelated-looking
+// "value X is not a member of ..." errors instead of a version mismatch (hit for real on JDK 21, 2026-11-29). CI
+// pins Temurin 25 via actions/setup-java; sbt otherwise just runs on whatever JDK started it, silently, so a shell
+// whose default `java` is older breaks the build with no clue why. One check at load time turns that into one
+// message instead of ten.
+Global / onLoad := (Global / onLoad).value.andThen { state =>
+  val minJdk = 25
+  val actual = sys.props.get("java.specification.version").flatMap(v => scala.util.Try(v.toInt).toOption)
+  if (!actual.exists(_ >= minJdk)) {
+    val found = sys.props.getOrElse("java.version", "unknown")
+    sys.error(
+      s"Serenity needs JDK $minJdk or later to build; sbt is running on Java $found. Point sbt at a JDK $minJdk+ " +
+        s"home, for example `sbt --java-home /path/to/jdk-$minJdk ...`, or put it first on PATH before launching sbt."
+    )
+  }
+  state
+}
+
 // Settings every project shares: compiler flags, the manifest and assembly rules, and the SBOM identity.
 lazy val commonSettings: Seq[Setting[?]] = Seq(
   // The rules live at the repository root; the project's base directory is not.
