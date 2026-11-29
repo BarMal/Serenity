@@ -216,6 +216,7 @@ object LayoutEngine:
       aboveCursorOverlayStack = aboveCursorOverlayStack,
       belowCursorOverlayStack = belowLayout.stack,
       cornerOverlayStack = OverlayStackLayout.calculateCornerOverlays(state, textRect) ++
+        PinnedSurfaceLayout.calculate(state, textRect) ++
         OverlayStackLayout.calculateTopEdgeOverlays(state, viewportSize),
       collapsedFloatingSurfaceIds = aboveLayout.collapsedSurfaceIds ++ belowLayout.collapsedSurfaceIds,
       floatingOverlayOffsetRows = floatingOffsets
