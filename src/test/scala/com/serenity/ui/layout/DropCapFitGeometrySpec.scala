@@ -8,7 +8,7 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.DropCapRenderer
+import com.serenity.ui.renderer.{DropCapRenderer, FontSpec}
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -46,7 +46,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = (sizePx * 40).toInt,
-      font,
+      FontSpec.fromAwt(font),
       proseScale = sizePx / 14.0f,
       dropCapGapEm = gapEm,
       wrapCache = TestMeasure.wrapCache()
@@ -72,7 +72,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = sample.font,
+      baseFont = FontSpec.fromAwt(sample.font),
       theme = theme,
       glyphColour = theme.highlighted.foreground,
       xOriginPx = 0.0f,

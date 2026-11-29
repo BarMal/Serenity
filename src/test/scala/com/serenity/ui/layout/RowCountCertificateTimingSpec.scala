@@ -65,7 +65,7 @@ class RowCountCertificateTimingSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       Buffer.fromString(bufferId, lines.mkString("\n")),
       widthPx,
-      font,
+      FontSpec.fromAwt(font),
       Some(TestMeasure.cellMetrics(font)),
       false,
       cache

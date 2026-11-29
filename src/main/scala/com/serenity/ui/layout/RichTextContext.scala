@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.config.MarkdownViewMode
 import com.serenity.markdown.{MarkdownBlockSpans, MarkdownInlineView, MarkerMode, TableColumns}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument}
@@ -15,6 +13,7 @@ import com.serenity.ui.openings.{
   ParagraphRoles,
   VirtualDropCaps
 }
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.{HeadingSettings, RichTextStyling}
 
 /** The inputs a logical line's wrap depends on besides its text: the rich-text paragraph styles that choose each run's
@@ -59,7 +58,7 @@ object RichTextContext:
     */
   def forBuffer(
     buffer: Buffer,
-    font: Font,
+    font: FontSpec,
     dropCapsEnabled: Boolean,
     markdownViewMode: MarkdownViewMode = MarkdownViewMode.Source,
     cellGrid: Boolean = false,
@@ -74,7 +73,7 @@ object RichTextContext:
     val document = buffer.richText.richTextDocument.filter(_.matchesPlainTextShape(content.lineCount, content.weight))
     RichTextContext(
       document,
-      RichTextStyling.proseZoom(font.getSize2D),
+      RichTextStyling.proseZoom(font.sizePt),
       dropCapsEnabled,
       markdownViewFor(buffer, markdownViewMode, cellGrid, wrapCache, font),
       tabSize,
@@ -92,7 +91,7 @@ object RichTextContext:
     viewMode: MarkdownViewMode,
     cellGrid: Boolean,
     wrapCache: WrappedLineCache,
-    font: Font
+    font: FontSpec
   ): MarkdownInlineView =
     val mode = MarkerMode.of(viewMode, buffer.document.language, cellGrid || wrapCache.layoutMemos.measurer.isEmpty)
     if mode == MarkerMode.Off || buffer.richText.richTextDocument.isDefined then MarkdownInlineView.Off

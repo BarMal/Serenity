@@ -74,7 +74,7 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
 
   private def rowsAt(widthPx: Int, owner: RenderCaches): (Int, Vector[Row]) =
     val snapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, widthPx, inter, wrapCache = owner.wrappedLines)
+      TextLayoutSnapshot.fromBuffer(buffer, widthPx, FontSpec.fromAwt(inter), wrapCache = owner.wrappedLines)
     val rows = snapshot.visualLines.map(line =>
       Row(line.bufferLine, line.startColumn, line.endColumn, if line.heightPx > 0 then line.heightPx else -1)
     )

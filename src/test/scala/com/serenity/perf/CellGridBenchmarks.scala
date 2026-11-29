@@ -86,7 +86,7 @@ private[perf] object CellGridBenchmarks:
               content,
               0,
               width,
-              codeFont,
+              FontSpec.fromAwt(codeFont),
               forceCellLayout = true,
               richText = RichTextContext.plain,
               wrapCache = TestMeasure.wrapCache()

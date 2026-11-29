@@ -40,7 +40,10 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
     manager.getCurrentState.unsafeRunSync()
 
   private def hasBar(caches: RenderCaches, state: AppState): Boolean =
-    caches.authoritativeScene.forState(state, viewport, codeFont, textFont).paneScrolls.nonEmpty
+    caches.authoritativeScene
+      .forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
+      .paneScrolls
+      .nonEmpty
 
   "The benchmark's caches" should "measure with the measurer they are given, as the app's do, not lay text on the cell grid" in {
     val bench = new BenchmarkCaches(TestMeasure.layoutMeasurerFor, new ByHand)

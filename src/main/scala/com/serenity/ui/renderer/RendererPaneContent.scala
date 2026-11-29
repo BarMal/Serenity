@@ -150,7 +150,7 @@ object RendererPaneContent:
   ): Unit =
     val buffer = pane.bufferId.flatMap(state.persisted.buffers.get)
 
-    context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+    context.surface.text.setFont(context.uiFont)
     if chrome.headers.includes(pane.id) then
       RendererPaneChrome.renderHeader(pane, buffer, paneLayout, state, context, contract)
     if chrome.spacers then RendererPaneChrome.renderVerticalSpacers(paneLayout, state, context)
@@ -252,7 +252,7 @@ object RendererPaneContent:
     annotations: BufferRenderAnnotations,
     dirtyRows: Option[Set[Int]]
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.fontForBuffer(buffer)))
+    context.surface.text.setFont(context.fontForBuffer(buffer))
     renderPlainBufferContent(buffer, rect, state, context, snapshot, annotations, dirtyRows)
 
   /** Paints `buffer` into `rect` as plain, annotation-free text: what a docked preview shows of the document. */
@@ -263,7 +263,7 @@ object RendererPaneContent:
     context: RenderContext,
     snapshot: TextLayoutSnapshot
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.fontForBuffer(buffer)))
+    context.surface.text.setFont(context.fontForBuffer(buffer))
     val noAnnotations = BufferRenderAnnotations(Map.empty, Map.empty, SemanticTokensAvailability.Pending)
     renderPlainBufferContent(buffer, rect, state, context, snapshot, noAnnotations, dirtyRows = None)
 

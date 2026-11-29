@@ -39,7 +39,16 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
     cursorVisible: Boolean,
     font: Font,
     metrics: CellMetrics
-  ): Unit = TextOverlayRenderer.render(surface, overlay, theme, config, cursorVisible, font, metrics, advances)
+  ): Unit = TextOverlayRenderer.render(
+    surface,
+    overlay,
+    theme,
+    config,
+    cursorVisible,
+    FontSpec.fromAwt(font),
+    metrics,
+    advances
+  )
 
   given Balance = Balance.default
 
@@ -265,7 +274,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
     val valueX = 1 + "Find ".length
     val caretXs =
-      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(query, font, TestMeasure.layoutMemos())
+      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(query, FontSpec.fromAwt(font), TestMeasure.layoutMemos())
     val expectedCursorX = metrics.toPixelX(valueX) + math.round(caretXs.last)
 
     surface.fillPixelRectCalls.last.xPx shouldBe expectedCursorX
@@ -310,7 +319,8 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
     renderOverlay(surface, overlay, Theme.light, AppConfig.default, cursorVisible = true, font, metrics)
 
     val caretXs =
-      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(rowText, font, TestMeasure.layoutMemos())
+      com.serenity.ui.layout.TextLayoutSnapshot
+        .caretXsForText(rowText, FontSpec.fromAwt(font), TestMeasure.layoutMemos())
     val expectedCursorX = metrics.toPixelX(1) + math.round(caretXs.last)
 
     surface.fillPixelRectCalls.last.xPx shouldBe expectedCursorX
@@ -437,7 +447,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
     surface.getRow(1).slice(valueX, valueX + value.length) shouldBe value
     val caretXs =
-      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(value, font, TestMeasure.layoutMemos())
+      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(value, FontSpec.fromAwt(font), TestMeasure.layoutMemos())
     val rawCaretXPx     = metrics.toPixelX(valueX) + math.round(caretXs.last)
     val contentRightXPx = metrics.toPixelX(com.serenity.ui.layout.SurfaceFrameLayout(overlay.rect).contentRect.right)
     val caret           = surface.fillPixelRectCalls.last

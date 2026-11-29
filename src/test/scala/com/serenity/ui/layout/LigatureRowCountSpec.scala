@@ -46,7 +46,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         widthPx,
-        font,
+        FontSpec.fromAwt(font),
         cellMetricsOverride = Some(TestMeasure.cellMetrics(font)),
         wrapCache = TestMeasure.wrapCache()
       )
@@ -63,7 +63,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       buffer,
       widthPx,
-      font,
+      FontSpec.fromAwt(font),
       Some(TestMeasure.cellMetrics(font)),
       false,
       cache,

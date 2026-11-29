@@ -13,7 +13,7 @@ import com.serenity.state.models.*
 import com.serenity.testkit.{FrameDiff, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -68,10 +68,10 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
-        codeFont,
-        textFont,
-        uiFont,
+        caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
+        FontSpec.fromAwt(codeFont),
+        FontSpec.fromAwt(textFont),
+        FontSpec.fromAwt(uiFont),
         cellMetrics,
         uiMetrics,
         None,
@@ -101,8 +101,11 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
 
   "The fixture" should "lay the pane out in more than one column" in {
     val (before, _) = typingTransition()
-    val scene       = TestMeasure.renderCaches().authoritativeScene.forState(before, viewport, codeFont, textFont)
-    val paneId      = before.persisted.layout.editorPanes.keys.head
+    val scene = TestMeasure
+      .renderCaches()
+      .authoritativeScene
+      .forState(before, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
+    val paneId = before.persisted.layout.editorPanes.keys.head
 
     scene.columnSnapshotsFor(paneId).size should be > 1
   }

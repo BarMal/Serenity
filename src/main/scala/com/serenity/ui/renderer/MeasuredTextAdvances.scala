@@ -1,6 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 
 import com.serenity.ui.layout.{BoundedRefCache, LayoutMemos, TextLayoutSnapshot}
@@ -21,7 +20,7 @@ final class MeasuredTextAdvances private[serenity] (capacity: Int, memos: Layout
   /** How many advances were measured, as opposed to served from the cache. */
   def measurements: Long = measuredN.get()
 
-  def advanceOf(text: String, font: Font): Float =
+  def advanceOf(text: String, font: FontSpec): Float =
     val key = Key(text, font)
     cache.get(key).getOrElse {
       val _       = measuredN.incrementAndGet()
@@ -32,6 +31,6 @@ final class MeasuredTextAdvances private[serenity] (capacity: Int, memos: Layout
 
 object MeasuredTextAdvances:
 
-  final private case class Key(text: String, font: Font)
+  final private case class Key(text: String, font: FontSpec)
 
   val DefaultCapacity: Int = 512

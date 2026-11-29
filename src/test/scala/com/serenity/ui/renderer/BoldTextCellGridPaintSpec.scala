@@ -28,7 +28,11 @@ class BoldTextCellGridPaintSpec extends AnyFlatSpec with Matchers:
   private val heart   = String(Array(0x2764, 0xfe0f), 0, 2)
 
   private val fallback = Some(
-    CellFallback(primary, FontFallback(Vector.empty, FontLoader.emojiFontFamily), TestMeasure.wrapCache())
+    CellFallback(
+      FontSpec.fromAwt(primary),
+      FontFallback(Vector.empty, FontLoader.emojiFontFamily),
+      TestMeasure.wrapCache()
+    )
   )
 
   private def painted(text: String, style: TextStyle): BufferedImage =

@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import scala.util.chaining.*
 
 import com.serenity.config.AppConfig
@@ -18,7 +16,7 @@ object TextOverlayRenderer:
     theme: Theme,
     config: AppConfig,
     cursorVisible: Boolean,
-    font: java.awt.Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     window: ViewportSize = CornerRounding.UnboundedWindow
@@ -34,7 +32,7 @@ object TextOverlayRenderer:
     theme: Theme,
     config: AppConfig,
     cursorVisible: Boolean,
-    font: java.awt.Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     window: ViewportSize
@@ -159,7 +157,7 @@ object TextOverlayRenderer:
     cursorVisible: Boolean,
     fg: RenderColor,
     bg: RenderColor,
-    font: Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     textInsetPx: Double,

@@ -57,3 +57,8 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
   it should "ask AWT whether a font has a glyph nowhere: coverage is read from Skia typefaces, so layout and paint agree" in {
     filesMentioning("""\bAwtGlyphCoverage\b|\.canDisplay\(""") shouldBe Nil
   }
+
+  it should "keep java.awt.Font out of layout: layout is handed a FontSpec, never an AWT font" in {
+    filesMentioning("""import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b""")
+      .filter(_.startsWith("com/serenity/ui/layout/")) shouldBe Nil
+  }

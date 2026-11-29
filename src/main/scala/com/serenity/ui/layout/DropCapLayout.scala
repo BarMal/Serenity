@@ -1,12 +1,11 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import scala.annotation.tailrec
 
 import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.state.models.{MeasuredRow, TextVisualLine}
 import com.serenity.ui.openings.LetterShape
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.DropCapGap
 
 /** Pure geometry for a multi-line drop cap paragraph: which of a paragraph's visual lines the glyph spans, and the left
@@ -108,7 +107,7 @@ object DropCapLayout:
     * text. The glyph is fitted by [[DropCapGlyph.forParagraph]], so what this reserves is what the renderer draws.
     */
   def reserve(
-    baseFont: Font,
+    baseFont: FontSpec,
     richDocument: Option[RichTextDocument],
     lineIndex: Int,
     effectiveRole: ParagraphRole,

@@ -26,7 +26,17 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s   = surface()
     val row = OverlayRow(plainText = "no segments here")
 
-    OverlaySegmentRowRenderer.renderDistributedRow(s, x = 0, y = 0, width = 40, row, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderDistributedRow(
+      s,
+      x = 0,
+      y = 0,
+      width = 40,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     s.getRow(0).trim shouldBe "no segments here"
   }
@@ -37,7 +47,17 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       OverlayRow(plainText = "unused", segments = List(OverlaySegment("a"), OverlaySegment("b"), OverlaySegment("c")))
 
     // width=10 over 3 segments: base=3, remainder=1 -> cell widths [4, 3, 3].
-    OverlaySegmentRowRenderer.renderDistributedRow(s, x = 0, y = 0, width = 10, row, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderDistributedRow(
+      s,
+      x = 0,
+      y = 0,
+      width = 10,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     // 'a' is centered in a 4-wide cell [0,4): leftPad = (4-1)/2 = 1.
     s.getChar(1, 0) shouldBe 'a'
@@ -54,7 +74,17 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       segments = List(OverlaySegment("x", allocatedWidth = Some(2)), OverlaySegment("y"))
     )
 
-    OverlaySegmentRowRenderer.renderDistributedRow(s, x = 0, y = 0, width = 10, row, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderDistributedRow(
+      s,
+      x = 0,
+      y = 0,
+      width = 10,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     // Compact layout starts at x + leadingPadding (0 here), not the equal-cell layout's centering.
     s.getChar(0, 0) shouldBe 'x'
@@ -73,7 +103,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      font
+      FontSpec.fromAwt(font)
     )
 
     s.setFontCalls.map(_.isItalic) shouldBe List(true, false)
@@ -92,7 +122,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      font
+      FontSpec.fromAwt(font)
     )
 
     s.setFontCalls shouldBe Nil
@@ -106,7 +136,17 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       segments = List(OverlaySegment("ab", allocatedWidth = Some(2)), OverlaySegment("c", allocatedWidth = Some(1)))
     )
 
-    OverlaySegmentRowRenderer.renderCompactDistributedRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderCompactDistributedRow(
+      s,
+      x = 0,
+      y = 0,
+      width = 20,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     s.getRow(0).take(6) shouldBe "  ab c"
   }
@@ -121,7 +161,17 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    OverlaySegmentRowRenderer.renderCompactDistributedRow(s, x = 0, y = 0, width = 10, row, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderCompactDistributedRow(
+      s,
+      x = 0,
+      y = 0,
+      width = 10,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     s.getChar(0, 0) shouldBe 'a'
     s.getChar(1, 0) shouldBe '│' // '│'
@@ -131,7 +181,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s   = surface()
     val row = OverlayRow(plainText = "unused", segments = List(OverlaySegment("Find"), OverlaySegment("3/12")))
 
-    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, FontSpec.fromAwt(font))
 
     s.getRow(0).take(4) shouldBe "Find"
     s.getRow(0).substring(16, 20) shouldBe "3/12"
@@ -145,7 +195,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       segments = List(OverlaySegment("Replace:"), OverlaySegment("term"))
     )
 
-    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, FontSpec.fromAwt(font))
 
     // The editable layout places the right segment immediately after the left one (+1 gap), not right-anchored.
     s.getRow(0).take(8) shouldBe "Replace:"
@@ -156,7 +206,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s   = surface()
     val row = OverlayRow(plainText = "single column", segments = List(OverlaySegment("single column")))
 
-    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, FontSpec.fromAwt(font))
 
     s.getRow(0).trim shouldBe "single column"
   }
@@ -165,7 +215,17 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s   = surface()
     val row = OverlayRow(plainText = "unused", segments = List(OverlaySegment("one"), OverlaySegment("two")))
 
-    OverlaySegmentRowRenderer.renderInlineSegments(s, x = 0, y = 0, width = 20, row, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderInlineSegments(
+      s,
+      x = 0,
+      y = 0,
+      width = 20,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     s.getRow(0).take(8) shouldBe "one two "
   }
@@ -174,7 +234,18 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s       = surface()
     val segment = OverlaySegment("sel", selected = true, tone = OverlayTone.Error)
 
-    OverlaySegmentRowRenderer.renderSegmentText(s, x = 0, y = 0, width = 3, "sel", segment, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderSegmentText(
+      s,
+      x = 0,
+      y = 0,
+      width = 3,
+      "sel",
+      segment,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     s.getFg(0, 0) shouldBe withAlphaOf(theme.highlighted.foreground, fg)
     s.getBg(0, 0) shouldBe withAlphaOf(theme.highlighted.background, bg)
@@ -184,7 +255,18 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s       = surface()
     val segment = OverlaySegment("err", tone = OverlayTone.Error)
 
-    OverlaySegmentRowRenderer.renderSegmentText(s, x = 0, y = 0, width = 3, "err", segment, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderSegmentText(
+      s,
+      x = 0,
+      y = 0,
+      width = 3,
+      "err",
+      segment,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     s.getFg(0, 0) shouldBe withAlphaOf(theme.error.foreground, fg)
     s.getBg(0, 0) shouldBe withAlphaOf(theme.error.background, bg)
@@ -194,7 +276,18 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s       = surface()
     val segment = OverlaySegment("mut", tone = OverlayTone.Muted)
 
-    OverlaySegmentRowRenderer.renderSegmentText(s, x = 0, y = 0, width = 3, "mut", segment, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderSegmentText(
+      s,
+      x = 0,
+      y = 0,
+      width = 3,
+      "mut",
+      segment,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     s.getFg(0, 0) shouldBe withAlphaOf(theme.muted, fg)
     s.getBg(0, 0) shouldBe bg
@@ -204,7 +297,18 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s       = surface()
     val segment = OverlaySegment("acc", tone = OverlayTone.Accent)
 
-    OverlaySegmentRowRenderer.renderSegmentText(s, x = 0, y = 0, width = 3, "acc", segment, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderSegmentText(
+      s,
+      x = 0,
+      y = 0,
+      width = 3,
+      "acc",
+      segment,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     s.getFg(0, 0) shouldBe withAlphaOf(theme.accent, fg)
     s.getBg(0, 0) shouldBe bg
@@ -222,7 +326,18 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       backgroundColor = Some(customBg)
     )
 
-    OverlaySegmentRowRenderer.renderSegmentText(s, x = 0, y = 0, width = 6, "custom", segment, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderSegmentText(
+      s,
+      x = 0,
+      y = 0,
+      width = 6,
+      "custom",
+      segment,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     s.getFg(0, 0) shouldBe withAlphaOf(customFg, fg)
     s.getBg(0, 0) shouldBe withAlphaOf(customBg, bg)
@@ -232,7 +347,18 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s       = surface()
     val segment = OverlaySegment("hidden")
 
-    OverlaySegmentRowRenderer.renderSegmentText(s, x = 0, y = 0, width = 0, "hidden", segment, theme, fg, bg, font)
+    OverlaySegmentRowRenderer.renderSegmentText(
+      s,
+      x = 0,
+      y = 0,
+      width = 0,
+      "hidden",
+      segment,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     s.getRow(0).trim shouldBe ""
   }

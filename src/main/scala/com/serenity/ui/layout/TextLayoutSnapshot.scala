@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
 import java.text.StringCharacterIterator
 
 import com.serenity.config.MarkdownViewMode
@@ -69,7 +68,7 @@ object TextLayoutSnapshot:
     * `M`-width, which over-estimates the width for a proportional prose font and pushes wrapped rows off screen.
     */
   def gridWrapWidthPx(gridColumns: Int, fontConfig: FontLoader.FontConfig, memos: LayoutMemos): Int =
-    gridColumns * cellMetricsOf(FontLoader.previewFontForRole(fontConfig, TypographyRole.Code), memos).charWidth
+    gridColumns * cellMetricsOf(FontLoader.previewSpecForRole(fontConfig, TypographyRole.Code), memos).charWidth
 
   /** `cellMetrics` is the unit every non-measured (cell-based) layout call below expresses its "pixel" positions in --
     * defaulting to the font's own cell as the owner's measurer gives it ([[cellMetricsOf]]) so every caller that does
@@ -83,12 +82,12 @@ object TextLayoutSnapshot:
     */
   def caretXsForText(
     text: String,
-    font: Font,
+    font: FontSpec,
     memos: LayoutMemos,
     cellMetricsOverride: Option[CellMetrics] = None,
     forceCellLayout: Boolean = false
   ): Vector[Float] =
-    val spec        = FontSpec.fromAwt(font)
+    val spec        = font
     val cellMetrics = cellMetricsOverride.getOrElse(cellMetricsOf(font, memos))
     val measuring   = memos.measuring(!forceCellLayout && shouldUseMeasuredLayout(spec, memos))
     val xs          = caretXs(text, 0, singleFontResolver(spec), measuring, cellMetrics)
@@ -97,14 +96,14 @@ object TextLayoutSnapshot:
   def visualLineForText(
     text: String,
     bufferLine: Int,
-    font: Font,
+    font: FontSpec,
     memos: LayoutMemos,
     startColumn: Int = 0,
     cellMetricsOverride: Option[CellMetrics] = None,
     wrapCache: WrappedLineCache = WrappedLineCache.Uncached
   ): TextVisualLine =
     val cellMetrics    = cellMetricsOverride.getOrElse(cellMetricsOf(font, memos))
-    val measuredLayout = shouldUseMeasuredLayout(FontSpec.fromAwt(font), memos)
+    val measuredLayout = shouldUseMeasuredLayout(font, memos)
     TextVisualLine(
       bufferLine,
       measureSegment(
@@ -125,7 +124,7 @@ object TextLayoutSnapshot:
     lineText: String,
     cursorColumn: Int,
     visibleWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     cellMetricsOverride: Option[CellMetrics] = None,
     forceCellLayout: Boolean = false,
     tabSize: Int = IndentationSettings.DefaultTabSize,
@@ -136,7 +135,7 @@ object TextLayoutSnapshot:
     else
       val memos          = wrapCache.layoutMemos
       val cellMetrics    = cellMetricsOverride.getOrElse(cellMetricsOf(font, memos))
-      val measuredLayout = !forceCellLayout && shouldUseMeasuredLayout(FontSpec.fromAwt(font), memos)
+      val measuredLayout = !forceCellLayout && shouldUseMeasuredLayout(font, memos)
       val safeColumn     = cursorColumn.max(0).min(lineText.length)
       // A display-width-aware grid, or a line with a tab, takes the caret-stop path too: there a column is not a cell
       // count, so the uniform `column - visibleColumns + 1` arithmetic below would scroll wrong through a wide glyph.
@@ -155,7 +154,7 @@ object TextLayoutSnapshot:
     lineText: String,
     cursorColumn: Int,
     panelWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     wordWrapEnabled: Boolean = true,
     cellMetricsOverride: Option[CellMetrics] = None,
     forceCellLayout: Boolean = false,
@@ -194,7 +193,7 @@ object TextLayoutSnapshot:
     text: String,
     bufferLine: Int,
     panelWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     baseColumn: Int = 0,
     maxVisualLines: Int = Int.MaxValue,
     cellMetricsOverride: Option[CellMetrics] = None,
@@ -227,7 +226,7 @@ object TextLayoutSnapshot:
   def fromBuffer(
     buffer: Buffer,
     panelWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     wordWrapEnabled: Boolean = true,
     cellMetricsOverride: Option[CellMetrics] = None,
     forceCellLayout: Boolean = false,
@@ -313,7 +312,7 @@ object TextLayoutSnapshot:
     buffer: Buffer,
     totalLines: Int,
     panelWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     visualLineLimit: Int,
@@ -494,17 +493,17 @@ object TextLayoutSnapshot:
   /** The cell grid `font` is laid out on when no caller says otherwise: the measurer's cell for it, or, for an owner
     * with no measurer, the terminal's own cell.
     */
-  private[serenity] def cellMetricsOf(font: Font, memos: LayoutMemos): CellMetrics =
-    memos.measurer.fold(CellMetrics.cellUnit)(_.cellMetrics(FontSpec.fromAwt(font)))
+  private[serenity] def cellMetricsOf(font: FontSpec, memos: LayoutMemos): CellMetrics =
+    memos.measurer.fold(CellMetrics.cellUnit)(_.cellMetrics(font))
 
   /** The line height and ascent of a snapshot of rows in `font`: the measured line box of the font, or the cell's. */
   private[layout] def snapshotLineMetrics(
-    font: Font,
+    font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     memos: LayoutMemos
   ): (Int, Int) =
     if measuredLayout then
-      val extent = memos.lineExtents.of(FontSpec.fromAwt(font))
+      val extent = memos.lineExtents.of(font)
       (math.max(1, extent.heightPx), math.max(1, extent.ascentPx))
     else (math.max(1, cellMetrics.lineHeight), math.max(0, cellMetrics.ascent))

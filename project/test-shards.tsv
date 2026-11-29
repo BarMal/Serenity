@@ -290,6 +290,7 @@ com.serenity.ui.layout.VirtualDropCapLayoutSpec	1	0.078
 com.serenity.SessionStateRestorationSpec	1	0.077
 com.serenity.ConfigManagerDocumentSpellCheckSpec	1	0.075
 com.serenity.TextLayoutSnapshotSpec	1	0.075
+com.serenity.TextLayoutSnapshotCellUnitSpec	1	0.02
 com.serenity.ui.layout.CommandRunnerViewportNavigationSpec	1	0.075
 com.serenity.state.manager.BufferContentReplacementRichTextSpec	1	0.074
 com.serenity.GracefulWindowCloseSpec	1	0.073

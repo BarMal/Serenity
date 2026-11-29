@@ -24,9 +24,9 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
   "RuntimeDisplayState" should "derive cell metrics from the current runtime font" in {
     val runtime = RuntimeDisplayState.create(FontConfig(fontSize = 12.0f, uiFontSize = 14.0f)).unsafeRunSync()
 
-    runtime.codeMetrics shouldBe TestMeasure.cellMetrics(runtime.codeFont)
-    runtime.textMetrics shouldBe TestMeasure.cellMetrics(runtime.textFont)
-    runtime.uiMetrics shouldBe TestMeasure.cellMetrics(runtime.uiFont)
+    runtime.codeMetrics shouldBe TestMeasure.cellMetrics(runtime.codeFont.toAwt)
+    runtime.textMetrics shouldBe TestMeasure.cellMetrics(runtime.textFont.toAwt)
+    runtime.uiMetrics shouldBe TestMeasure.cellMetrics(runtime.uiFont.toAwt)
   }
 
   it should "refresh both runtime fonts and metrics when the font config changes" in {
@@ -46,13 +46,13 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
       )
       .unsafeRunSync()
 
-    runtime.codeFont.getSize2D shouldBe 18.0f
-    runtime.textFont.getSize2D shouldBe 18.0f
-    runtime.uiFont.getSize2D shouldBe 16.0f
-    runtime.codeMetrics shouldBe TestMeasure.cellMetrics(runtime.codeFont)
-    runtime.textMetrics shouldBe TestMeasure.cellMetrics(runtime.textFont)
-    runtime.uiMetrics shouldBe TestMeasure.cellMetrics(runtime.uiFont)
-    runtime.codeFont.getSize2D should not be originalCodeFont.getSize2D
+    runtime.codeFont.sizePt shouldBe 18.0f
+    runtime.textFont.sizePt shouldBe 18.0f
+    runtime.uiFont.sizePt shouldBe 16.0f
+    runtime.codeMetrics shouldBe TestMeasure.cellMetrics(runtime.codeFont.toAwt)
+    runtime.textMetrics shouldBe TestMeasure.cellMetrics(runtime.textFont.toAwt)
+    runtime.uiMetrics shouldBe TestMeasure.cellMetrics(runtime.uiFont.toAwt)
+    runtime.codeFont.sizePt should not be originalCodeFont.sizePt
     runtime.codeMetrics should not be originalCodeMetric
   }
 
@@ -71,12 +71,12 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
       )
       .unsafeRunSync()
 
-    runtime.codeFont.getSize2D shouldBe 18.0f
-    runtime.textFont.getSize2D shouldBe 21.0f
-    runtime.uiFont.getSize2D shouldBe 24.0f
-    runtime.codeMetrics shouldBe TestMeasure.cellMetrics(runtime.codeFont)
-    runtime.textMetrics shouldBe TestMeasure.cellMetrics(runtime.textFont)
-    runtime.uiMetrics shouldBe TestMeasure.cellMetrics(runtime.uiFont)
+    runtime.codeFont.sizePt shouldBe 18.0f
+    runtime.textFont.sizePt shouldBe 21.0f
+    runtime.uiFont.sizePt shouldBe 24.0f
+    runtime.codeMetrics shouldBe TestMeasure.cellMetrics(runtime.codeFont.toAwt)
+    runtime.textMetrics shouldBe TestMeasure.cellMetrics(runtime.textFont.toAwt)
+    runtime.uiMetrics shouldBe TestMeasure.cellMetrics(runtime.uiFont.toAwt)
   }
 
   it should "use code metrics for the primary editor grid" in {
@@ -164,9 +164,9 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
       )
       .unsafeRunSync()
 
-    runtime.codeFont.getFamily should not be originalUiFont.getFamily
-    runtime.textFont.getFamily should not be originalUiFont.getFamily
-    runtime.uiFont.getFamily shouldBe originalUiFont.getFamily
+    runtime.codeFont.family should not be originalUiFont.family
+    runtime.textFont.family should not be originalUiFont.family
+    runtime.uiFont.family shouldBe originalUiFont.family
     runtime.uiMetrics shouldBe originalUiMetrics
   }
 
@@ -183,14 +183,14 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
 
     // A reader holding one snapshot cannot observe a font from one generation beside a metric from
     // another, which is exactly what six independently-set references allowed.
-    before.codeFont.getSize2D shouldBe 12.0f
-    before.codeMetrics shouldBe TestMeasure.cellMetrics(before.codeFont)
-    before.uiMetrics shouldBe TestMeasure.cellMetrics(before.uiFont)
+    before.codeFont.sizePt shouldBe 12.0f
+    before.codeMetrics shouldBe TestMeasure.cellMetrics(before.codeFont.toAwt)
+    before.uiMetrics shouldBe TestMeasure.cellMetrics(before.uiFont.toAwt)
 
     val after = runtime.snapshot
-    after.codeFont.getSize2D shouldBe 24.0f
-    after.codeMetrics shouldBe TestMeasure.cellMetrics(after.codeFont)
-    after.uiMetrics shouldBe TestMeasure.cellMetrics(after.uiFont)
+    after.codeFont.sizePt shouldBe 24.0f
+    after.codeMetrics shouldBe TestMeasure.cellMetrics(after.codeFont.toAwt)
+    after.uiMetrics shouldBe TestMeasure.cellMetrics(after.uiFont.toAwt)
   }
 
   it should "keep every accessor agreeing with the current snapshot" in {

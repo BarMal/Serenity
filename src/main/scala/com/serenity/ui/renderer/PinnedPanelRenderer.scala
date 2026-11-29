@@ -17,7 +17,7 @@ object PinnedPanelRenderer:
   /** What a surface that draws proportional text needs to set a panel's rows as runs of letters rather than one letter
     * to a cell: the font they are drawn in and the cache of its measured advances.
     */
-  final case class PanelTextMeasure(font: java.awt.Font, advances: MeasuredTextAdvances)
+  final case class PanelTextMeasure(font: FontSpec, advances: MeasuredTextAdvances)
 
   def render(
     surface: RenderSurface,

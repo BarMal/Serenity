@@ -8,6 +8,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.PaneRowBands.Row
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -25,7 +26,7 @@ class PaneRowBandsSpec extends AnyFlatSpec with Matchers:
     PaneRowBands.forBuffer(
       Buffer.fromString(BufferId(1), text),
       wrapWidthPx = 200,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = None,
       forceCellLayout = false,
       wordWrapEnabled = true,
@@ -96,7 +97,7 @@ class PaneRowBandsSpec extends AnyFlatSpec with Matchers:
     PaneRowBands.forBuffer(
       buffer,
       wrapWidthPx = 200,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = None,
       forceCellLayout = false,
       wordWrapEnabled = true,

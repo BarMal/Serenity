@@ -111,7 +111,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       text,
       3,
       widthPx,
-      LineLayout.plainResolver(text, 0, font, measured),
+      LineLayout.plainResolver(text, 0, FontSpec.fromAwt(font), measured),
       frc,
       measured,
       cellMetrics,
@@ -125,7 +125,13 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
         widths.foreach { widthPx =>
           withClue(s"$font at $widthPx px: ") {
             val rows =
-              TextLayoutSnapshot.boundedVisualLinesForText(line, 3, widthPx, font, wrapCache = TestMeasure.wrapCache())
+              TextLayoutSnapshot.boundedVisualLinesForText(
+                line,
+                3,
+                widthPx,
+                FontSpec.fromAwt(font),
+                wrapCache = TestMeasure.wrapCache()
+              )
             if fallsBackInSkia(line) then assertSkiaRows(rows, line, widthPx, font)
             else assertSameRows(rows, legacyLine(line, widthPx, font, TestMeasure.cellMetrics(font), measured = true))
           }
@@ -136,7 +142,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
   it should "measure single segments as per-row measurement did" in
     forAll(measuredFonts) { font =>
       forAll(corpus) { line =>
-        val xs = TextLayoutSnapshot.caretXsForText(line, font, TestMeasure.layoutMemos())
+        val xs = TextLayoutSnapshot.caretXsForText(line, FontSpec.fromAwt(font), TestMeasure.layoutMemos())
         if fallsBackInSkia(line) then assertSkiaCarets(xs, line, font)
         else
           val legacy =
@@ -155,7 +161,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
               TextLayoutSnapshot.visualLineForText(
                 line,
                 2,
-                font,
+                FontSpec.fromAwt(font),
                 TestMeasure.layoutMemos(),
                 startColumn = 5,
                 wrapCache = TestMeasure.wrapCache()
@@ -167,7 +173,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
                 2,
                 5,
                 5 + line.length,
-                LineLayout.plainResolver(line, 5, font, measuredLayout = true),
+                LineLayout.plainResolver(line, 5, FontSpec.fromAwt(font), measuredLayout = true),
                 frc,
                 true,
                 TestMeasure.cellMetrics(font)
@@ -191,12 +197,13 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       widths.foreach { widthPx =>
         withClue(s"$font at $widthPx px: ") {
           assertSameRows(
-            TextLayoutSnapshot.boundedVisualLinesForText(line, 3, widthPx, font, wrapCache = TestMeasure.wrapCache()),
+            TextLayoutSnapshot
+              .boundedVisualLinesForText(line, 3, widthPx, FontSpec.fromAwt(font), wrapCache = TestMeasure.wrapCache()),
             legacyLine(line, widthPx, font, TestMeasure.cellMetrics(font), measured = true)
           )
         }
       }
-      val xs = TextLayoutSnapshot.caretXsForText(line, font, TestMeasure.layoutMemos())
+      val xs = TextLayoutSnapshot.caretXsForText(line, FontSpec.fromAwt(font), TestMeasure.layoutMemos())
       val legacy =
         LegacyLineMeasurement.caretXs(
           line,
@@ -228,7 +235,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
               line,
               3,
               widthPx,
-              mono,
+              FontSpec.fromAwt(mono),
               cellMetricsOverride = Some(cellMetrics),
               forceCellLayout = true,
               wrapCache = TestMeasure.wrapCache()
@@ -251,7 +258,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
               long,
               3,
               widthPx,
-              font,
+              FontSpec.fromAwt(font),
               maxVisualLines = limit,
               wrapCache = TestMeasure.wrapCache()
             ),
@@ -260,7 +267,8 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
         }
       }
       assertSameRows(
-        TextLayoutSnapshot.boundedVisualLinesForText(long, 3, 1200, font, wrapCache = TestMeasure.wrapCache()),
+        TextLayoutSnapshot
+          .boundedVisualLinesForText(long, 3, 1200, FontSpec.fromAwt(font), wrapCache = TestMeasure.wrapCache()),
         legacyLine(long, 1200, font, TestMeasure.cellMetrics(font), measured = true)
       )
     }
@@ -314,13 +322,21 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       val role = RichTextStyling.effectiveRole(paragraph.map(_.role).getOrElse(ParagraphRole.Body), dropCapsEnabled)
       val glyphPx =
         DropCapLayout
-          .reserve(font, document, lineIndex, role, proseScale, DropCapLayout.DefaultGapEm, TestMeasure.layoutMemos())
+          .reserve(
+            FontSpec.fromAwt(font),
+            document,
+            lineIndex,
+            role,
+            proseScale,
+            DropCapLayout.DefaultGapEm,
+            TestMeasure.layoutMemos()
+          )
           .indentPx
       val rows = LegacyLineMeasurement.wrap(
         line,
         lineIndex,
         widthPx,
-        resolverForLine(font, document, lineIndex, line.length, proseScale),
+        resolverForLine(FontSpec.fromAwt(font), document, lineIndex, line.length, proseScale),
         frc,
         measuredLayout = true,
         TestMeasure.cellMetrics(font),
@@ -349,7 +365,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
                 TextLayoutSnapshot.fromBuffer(
                   richBuffer(),
                   widthPx,
-                  font,
+                  FontSpec.fromAwt(font),
                   proseScale = proseScale,
                   dropCapsEnabled = dropCaps,
                   wrapCache = TestMeasure.wrapCache()
@@ -367,7 +383,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       val chunks = TextLayoutSnapshot.columnChunksForBuffer(
         buffer,
         160,
-        font,
+        FontSpec.fromAwt(font),
         columnCount = 3,
         wrapCache = TestMeasure.wrapCache()
       )

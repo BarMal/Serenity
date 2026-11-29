@@ -20,7 +20,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val placement = TextAlignment.placeLine(
       text = "Aligned",
       area = area,
-      font = font,
+      font = FontSpec.fromAwt(font),
       lineHeightPx = lineHeight,
       ascentPx = ascent,
       horizontal = TextHorizontalAlignment.Left,
@@ -41,7 +41,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val placement = TextAlignment.placeLine(
       text = text,
       area = area,
-      font = font,
+      font = FontSpec.fromAwt(font),
       lineHeightPx = lineHeight,
       ascentPx = ascent,
       horizontal = TextHorizontalAlignment.Center,
@@ -49,7 +49,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
       measurer = TestMeasure.measurer
     )
 
-    val textWidth = TextAlignment.measureTextWidth(text, font, TestMeasure.measurer)
+    val textWidth = TextAlignment.measureTextWidth(text, FontSpec.fromAwt(font), TestMeasure.measurer)
     placement.xPx shouldBe (area.xPx + (area.widthPx - textWidth) / 2.0f) +- 0.001f
   }
 
@@ -60,7 +60,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val placement = TextAlignment.placeLine(
       text = text,
       area = area,
-      font = font,
+      font = FontSpec.fromAwt(font),
       lineHeightPx = lineHeight,
       ascentPx = ascent,
       horizontal = TextHorizontalAlignment.Center,
@@ -80,7 +80,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val placement = TextAlignment.placeLine(
       text = text,
       area = area,
-      font = font,
+      font = FontSpec.fromAwt(font),
       lineHeightPx = lineHeight,
       ascentPx = ascent,
       horizontal = TextHorizontalAlignment.Right,
@@ -88,7 +88,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
       measurer = TestMeasure.measurer
     )
 
-    val textWidth = TextAlignment.measureTextWidth(text, font, TestMeasure.measurer)
+    val textWidth = TextAlignment.measureTextWidth(text, FontSpec.fromAwt(font), TestMeasure.measurer)
     placement.xPx shouldBe (area.xPx + area.widthPx - textWidth) +- 0.001f
   }
 
@@ -98,7 +98,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val top = TextAlignment.placeLine(
       "Text",
       area,
-      font,
+      FontSpec.fromAwt(font),
       lineHeight,
       ascent,
       TextHorizontalAlignment.Left,
@@ -108,7 +108,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val middle = TextAlignment.placeLine(
       "Text",
       area,
-      font,
+      FontSpec.fromAwt(font),
       lineHeight,
       ascent,
       TextHorizontalAlignment.Left,
@@ -118,7 +118,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val bottom = TextAlignment.placeLine(
       "Text",
       area,
-      font,
+      FontSpec.fromAwt(font),
       lineHeight,
       ascent,
       TextHorizontalAlignment.Left,
@@ -137,7 +137,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val placement = TextAlignment.placeLine(
       text = "A very long line",
       area = area,
-      font = font,
+      font = FontSpec.fromAwt(font),
       lineHeightPx = lineHeight,
       ascentPx = ascent,
       horizontal = TextHorizontalAlignment.Right,

@@ -73,7 +73,7 @@ class WordWrapRenderingSpec extends AnyFlatSpec with Matchers:
     contentRows.length should be >= 2
     contentRows.foreach { (_, runs) =>
       val rowWidthPx = TextLayoutSnapshot
-        .caretXsForText(runs.map(_.s).mkString, textFont, TestMeasure.layoutMemos())
+        .caretXsForText(runs.map(_.s).mkString, FontSpec.fromAwt(textFont), TestMeasure.layoutMemos())
         .lastOption
         .getOrElse(0.0f)
       rowWidthPx should be <= panelWidthPx

@@ -127,7 +127,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
 
     val searchCursorXPx = cellMetrics.toPixelX(commandContentRect.x) +
       math.round(
-        TextLayoutSnapshot.caretXsForText(searchText, uiFont, TestMeasure.layoutMemos()).last
+        TextLayoutSnapshot.caretXsForText(searchText, FontSpec.fromAwt(uiFont), TestMeasure.layoutMemos()).last
       )
     val searchCursorYPx = cellMetrics.toPixelY(commandContentRect.y)
     surface.fillPixelRectCalls.exists(call =>

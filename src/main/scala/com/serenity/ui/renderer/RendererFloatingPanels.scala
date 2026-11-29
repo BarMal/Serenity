@@ -30,7 +30,7 @@ object RendererFloatingPanels:
     context: RenderContext,
     panels: FramePanels
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+    context.surface.text.setFont(context.uiFont)
     val overlays = panels.overlays
 
     def paintOverlay(overlay: TextOverlayView): Unit =
@@ -121,7 +121,7 @@ object RendererFloatingPanels:
     scene: UiSceneSnapshot,
     panels: FramePanels
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+    context.surface.text.setFont(context.uiFont)
     val surfaceNodes = scene.workspace.collect {
       case node @ SceneNode(SceneNodeId.Surface(surfaceId), _, _, _, _, _) => surfaceId -> node
     }.toMap

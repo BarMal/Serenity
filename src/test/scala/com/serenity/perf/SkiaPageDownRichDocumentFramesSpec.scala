@@ -22,7 +22,7 @@ import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.*
 import com.serenity.testkit.{FrameDiff, FrameMismatchDump, PresentAreas, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -122,10 +122,11 @@ abstract class SkiaPageDownRichDocumentFramesSplit(part: Int, parts: Int) extend
           cursorVisible = false,
           surface,
           window.viewport,
-          caches.authoritativeScene.forState(state, window.viewport, codeFont, textFont),
-          codeFont,
-          textFont,
-          uiFont,
+          caches.authoritativeScene
+            .forState(state, window.viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
+          FontSpec.fromAwt(codeFont),
+          FontSpec.fromAwt(textFont),
+          FontSpec.fromAwt(uiFont),
           cellMetrics,
           uiMetrics,
           None,

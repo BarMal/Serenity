@@ -12,7 +12,7 @@ import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -76,10 +76,10 @@ class SkiaGuiCellGridSelectionSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      caches.authoritativeScene.forState(state, viewport, codeFont, codeFont),
-      codeFont,
-      codeFont,
-      uiFont,
+      caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(codeFont)),
+      FontSpec.fromAwt(codeFont),
+      FontSpec.fromAwt(codeFont),
+      FontSpec.fromAwt(uiFont),
       cellMetrics,
       uiMetrics,
       None,
@@ -103,7 +103,7 @@ class SkiaGuiCellGridSelectionSpec extends AnyFlatSpec with Matchers:
       "ab中cd",
       0,
       10_000,
-      codeFont,
+      FontSpec.fromAwt(codeFont),
       richText = com.serenity.ui.layout.RichTextContext.plain,
       wrapCache = TestMeasure.wrapCache()
     )

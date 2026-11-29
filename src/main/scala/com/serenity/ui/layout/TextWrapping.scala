@@ -1,10 +1,8 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.state.models.{AppState, TypographyRole}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.renderer.{MeasuredTextAdvances, SurfaceTextInset}
+import com.serenity.ui.renderer.{FontSpec, MeasuredTextAdvances, SurfaceTextInset}
 
 /** What a line of dialog text is measured against: terminal cells, or the pixels of the GUI font it is drawn in.
   * `cellPx` is the grid cell a frame's width is counted in, and `insetPx` the room a GUI frame's text inset takes from
@@ -14,7 +12,7 @@ enum TextMeasure:
   case Cells
 
   case Pixels(
-      font: Font,
+      font: FontSpec,
       cellPx: Int,
       insetPx: Double,
       advances: MeasuredTextAdvances
@@ -25,10 +23,10 @@ object TextMeasure:
   def pixelsFor(state: AppState, advances: MeasuredTextAdvances): Pixels =
     val fontConfig = state.persisted.config.editorConfig.fontConfig
     Pixels(
-      FontLoader.previewUiFont(fontConfig),
+      FontSpec.fromAwt(FontLoader.previewUiFont(fontConfig)),
       TextLayoutSnapshot
         .cellMetricsOf(
-          FontLoader.previewFontForRole(fontConfig, TypographyRole.Code),
+          FontLoader.previewSpecForRole(fontConfig, TypographyRole.Code),
           state.runtime.anchorWraps.lines.layoutMemos
         )
         .charWidth,

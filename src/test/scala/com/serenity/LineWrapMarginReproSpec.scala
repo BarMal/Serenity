@@ -91,7 +91,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
   private def rowWidthPx(runs: List[MockRenderSurface#DrawRunPxCall], usesTextFont: Boolean): Float =
     val measureFont = if usesTextFont then textFont else codeFont
     TextLayoutSnapshot
-      .caretXsForText(runs.map(_.s).mkString, measureFont, TestMeasure.layoutMemos())
+      .caretXsForText(runs.map(_.s).mkString, FontSpec.fromAwt(measureFont), TestMeasure.layoutMemos())
       .lastOption
       .getOrElse(0.0f)
 
@@ -203,7 +203,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
           content,
           cursor.column,
           gridWrapWidthPx,
-          proseFont,
+          FontSpec.fromAwt(proseFont),
           wrapCache = TestMeasure.wrapCache()
         )
 
@@ -217,7 +217,13 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
       // Measuring the caret's row at the buffer font's wider width (the bug this spec is named for) would instead
       // yield a different, too-small row.
       val totalVisualRows = TextLayoutSnapshot
-        .boundedVisualLinesForText(content, 0, gridWrapWidthPx, proseFont, wrapCache = TestMeasure.wrapCache())
+        .boundedVisualLinesForText(
+          content,
+          0,
+          gridWrapWidthPx,
+          FontSpec.fromAwt(proseFont),
+          wrapCache = TestMeasure.wrapCache()
+        )
         .length
       val maxTopVisualLine = math.max(0, totalVisualRows - syncedBuffer.viewport.visibleLines)
       val expectedTopVisualLine =

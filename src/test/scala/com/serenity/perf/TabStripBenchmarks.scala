@@ -7,7 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, TabListEntry, UiSurface}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.{LayoutRect, TabBarLayoutSettings, TabBarSurfaceComposition}
-import com.serenity.ui.renderer.{MeasuredTextAdvances, TextOverlayRenderer, TextOverlayView}
+import com.serenity.ui.renderer.{FontSpec, MeasuredTextAdvances, TextOverlayRenderer, TextOverlayView}
 import com.serenity.ui.theme.Theme
 import com.serenity.{FramePixels, ReferenceFrames}
 
@@ -48,7 +48,7 @@ private[perf] object TabStripBenchmarks:
       surfaceId = Some(UiSurface.TabBarSurfaceId)
     )
     () =>
-      TextOverlayRenderer.render(surface, overlay, Theme.light, config, false, font, cells, advances)
+      TextOverlayRenderer.render(surface, overlay, Theme.light, config, false, FontSpec.fromAwt(font), cells, advances)
       painted.frame
 
   private def layout(count: Int): () => Int =

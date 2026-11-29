@@ -32,16 +32,16 @@ import org.typelevel.log4cats.Logger
   */
 final class RuntimeDisplayState private (
     current: AtomicReference[RuntimeDisplayState.Snapshot],
-    metricsOf: Font => CellMetrics
+    metricsOf: FontSpec => CellMetrics
 ):
 
   /** The current fonts and metrics as one coherent value. Prefer this wherever more than one is needed. */
   def snapshot: RuntimeDisplayState.Snapshot =
     current.get()
 
-  def codeFont: Font = snapshot.codeFont
-  def textFont: Font = snapshot.textFont
-  def uiFont: Font   = snapshot.uiFont
+  def codeFont: FontSpec = snapshot.codeFont
+  def textFont: FontSpec = snapshot.textFont
+  def uiFont: FontSpec   = snapshot.uiFont
 
   def codeMetrics: CellMetrics = snapshot.codeMetrics
   def textMetrics: CellMetrics = snapshot.textMetrics
@@ -68,9 +68,9 @@ object RuntimeDisplayState:
 
   /** One generation of runtime typography: three fonts and the cell metrics derived from them. */
   final case class Snapshot(
-      codeFont: Font,
-      textFont: Font,
-      uiFont: Font,
+      codeFont: FontSpec,
+      textFont: FontSpec,
+      uiFont: FontSpec,
       codeMetrics: CellMetrics,
       textMetrics: CellMetrics,
       uiMetrics: CellMetrics
@@ -80,7 +80,7 @@ object RuntimeDisplayState:
   /** `metricsOf` sizes the grid of each font; by default the Skia measurer's, which is what layout measures with. The
     * GUI uses [[createSharing]], so that the grid and the layout resolve a logical family to the same face.
     */
-  def create(config: FontConfig, metricsOf: Font => CellMetrics = skiaMetrics(new SharedTypefaces()))(using
+  def create(config: FontConfig, metricsOf: FontSpec => CellMetrics = skiaMetrics(new SharedTypefaces()))(using
     logger: Logger[IO]
   ): IO[RuntimeDisplayState] =
     load(config, metricsOf).map(snapshot => new RuntimeDisplayState(new AtomicReference(snapshot), metricsOf))
@@ -89,15 +89,15 @@ object RuntimeDisplayState:
   def createSharing(config: FontConfig, slots: CacheSlots)(using logger: Logger[IO]): IO[RuntimeDisplayState] =
     create(config, skiaMetrics(SkiaTextCaches.typefacesOf(BackendCaches(slots))))
 
-  private def skiaMetrics(typefaces: SharedTypefaces): Font => CellMetrics =
+  private def skiaMetrics(typefaces: SharedTypefaces): FontSpec => CellMetrics =
     val fonts = new SkiaFontCache(resolveTypeface = typefaces.typefaceFor)
-    font => fonts.cellMetrics(FontSpec.fromAwt(font))
+    font => fonts.cellMetrics(font)
 
-  private def load(config: FontConfig, metricsOf: Font => CellMetrics)(using logger: Logger[IO]): IO[Snapshot] =
+  private def load(config: FontConfig, metricsOf: FontSpec => CellMetrics)(using logger: Logger[IO]): IO[Snapshot] =
     for
-      codeFont <- FontLoader.loadCodeFont(config)
-      textFont <- FontLoader.loadTextFont(config)
-      uiFont   <- FontLoader.loadUiFont(config)
+      codeFont <- FontLoader.loadCodeFont(config).map(FontSpec.fromAwt)
+      textFont <- FontLoader.loadTextFont(config).map(FontSpec.fromAwt)
+      uiFont   <- FontLoader.loadUiFont(config).map(FontSpec.fromAwt)
     yield Snapshot(
       codeFont = codeFont,
       textFont = textFont,
