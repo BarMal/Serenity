@@ -1,7 +1,6 @@
 package com.serenity
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.testkit.TestMeasure
@@ -13,7 +12,6 @@ import com.serenity.ui.renderer.{
   HardwareCursor,
   PanelOutlineDrawing,
   PixelDrawing,
-  RenderImage,
   RenderSurface,
   SurfaceContentIdentity,
   TextDrawing
@@ -225,9 +223,7 @@ class MockRenderSurface(
   final case class StrokeRectCall(x: Int, y: Int, w: Int, h: Int, color: RenderColor, strokeWidth: Float)
   private val strokeRectCallsBuffer = scala.collection.mutable.ListBuffer.empty[StrokeRectCall]
   final case class FillPixelRectCall(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)
-  final case class DrawImageCall(image: BufferedImage, x: Int, y: Int, width: Int, height: Int)
   private val fillPixelRectCallsBuffer = scala.collection.mutable.ListBuffer.empty[FillPixelRectCall]
-  private val drawImageCallsBuffer     = scala.collection.mutable.ListBuffer.empty[DrawImageCall]
   private val alphaCallsBuffer         = scala.collection.mutable.ListBuffer.empty[Float]
 
   override def strokeRect(x: Int, y: Int, width: Int, height: Int, color: RenderColor, strokeWidth: Float): Unit =
@@ -251,12 +247,8 @@ class MockRenderSurface(
   override def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit =
     fillPixelRectCallsBuffer += FillPixelRectCall(xPx, yPx, widthPx, heightPx, color)
 
-  override def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit =
-    drawImageCallsBuffer += DrawImageCall(image.toAwt, x, y, width, height)
-
   def currentAlphaValue: Float                          = currentAlpha.get()
   def fillPixelRectCalls: List[FillPixelRectCall]       = fillPixelRectCallsBuffer.toList
-  def drawImageCalls: List[DrawImageCall]               = drawImageCallsBuffer.toList
   def alphaCalls: List[Float]                           = alphaCallsBuffer.toList
   def putStringCalls: List[PutStringCall]               = putStringCallsBuffer.toList
   def putStringPixelYCalls: List[PutStringPixelYCall]   = putStringPixelYCallsBuffer.toList
@@ -304,7 +296,6 @@ class MockRenderSurface(
     strokeRectCallsBuffer.clear()
     rectClipCallsBuffer.clear()
     fillPixelRectCallsBuffer.clear()
-    drawImageCallsBuffer.clear()
     alphaCallsBuffer.clear()
     drawRunPxCallsBuffer.clear()
     styleCallsBuffer.clear()

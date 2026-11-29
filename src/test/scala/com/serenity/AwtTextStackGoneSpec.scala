@@ -57,3 +57,9 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
   it should "ask AWT whether a font has a glyph nowhere: coverage is read from Skia typefaces, so layout and paint agree" in {
     filesMentioning("""\bAwtGlyphCoverage\b|\.canDisplay\(""") shouldBe Nil
   }
+
+  it should "hold no image seam nothing draws through: no BufferedImage-backed RenderImage, drawImage, Skia image cache or half-block renderer" in {
+    filesMentioning(
+      """\bRenderImage\b|\bSkiaImageCache\b|\bHalfBlockImageRenderer\b|def drawImage\(image"""
+    ) shouldBe Nil
+  }

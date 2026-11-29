@@ -62,8 +62,7 @@ class SkiaShapedTextPromotionsSpec extends AnyFlatSpec with Matchers:
     val metrics = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
     val caches = SkiaTextCaches(
       new SkiaFontCache(),
-      new SkiaShapedTextCache(capacityPerGeneration = 1),
-      new SkiaImageCache()
+      new SkiaShapedTextCache(capacityPerGeneration = 1)
     )
     val activity = SurfaceActivity()
     val target   = Surface.Companion.makeRasterN32Premul(210, 130)

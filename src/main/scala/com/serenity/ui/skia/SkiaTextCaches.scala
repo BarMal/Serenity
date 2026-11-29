@@ -3,13 +3,12 @@ package com.serenity.ui.skia
 import com.serenity.ui.renderer.{BackendCacheKey, BackendCaches}
 import org.jetbrains.skia.Typeface
 
-/** What a Skia surface paints text and images through. Their owner shares one set across every frame and layer it
-  * draws. [[com.serenity.ui.renderer.SurfaceTextCaches]] is the seam type that carries the same owner's caches in.
+/** What a Skia surface paints text through. Their owner shares one set across every frame and layer it draws.
+  * [[com.serenity.ui.renderer.SurfaceTextCaches]] is the seam type that carries the same owner's caches in.
   */
 final case class SkiaTextCaches(
     fonts: SkiaFontCache,
     shapedText: SkiaShapedTextCache,
-    images: SkiaImageCache,
     inks: SkiaInkCache = new SkiaInkCache(),
     warmup: WarmupStats = new WarmupStats()
 )
@@ -24,7 +23,6 @@ object SkiaTextCaches:
     SkiaTextCaches(
       fonts,
       new SkiaShapedTextCache(warmup = warmup, ligaturesOf = fonts.ligaturesOf),
-      new SkiaImageCache(),
       warmup = warmup
     )
 
@@ -38,7 +36,6 @@ object SkiaTextCaches:
       SkiaTextCaches(
         fonts,
         new SkiaShapedTextCache(warmup = warmup, ligaturesOf = fonts.ligaturesOf),
-        new SkiaImageCache(),
         warmup = warmup
       )
     )
@@ -57,7 +54,7 @@ object SkiaTextCaches:
   def heldBy(owner: BackendCaches): Boolean = owner.holds(Key)
 
   /** Gives `into` what a new document leaves of `from`'s caches: the faces stay, since they depend on the fonts and not
-    * on the text, and the shaped text, images and inks start empty. Nothing happens if `from` never drew with Skia.
+    * on the text, and the shaped text and inks start empty. Nothing happens if `from` never drew with Skia.
     */
   def keepingFonts(from: BackendCaches, into: BackendCaches): Unit =
     if heldBy(from) then
@@ -67,7 +64,6 @@ object SkiaTextCaches:
         SkiaTextCaches(
           fonts,
           new SkiaShapedTextCache(warmup = warmup, ligaturesOf = fonts.ligaturesOf),
-          new SkiaImageCache(),
           warmup = warmup
         )
       )

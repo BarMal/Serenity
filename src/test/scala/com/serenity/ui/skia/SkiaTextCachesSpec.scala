@@ -31,7 +31,6 @@ class SkiaTextCachesSpec extends AnyFlatSpec with Matchers:
     second should be theSameInstanceAs first
     second.fonts should be theSameInstanceAs first.fonts
     second.shapedText should be theSameInstanceAs first.shapedText
-    second.images should be theSameInstanceAs first.images
   }
 
   it should "not be shared with another owner" in {
@@ -41,7 +40,6 @@ class SkiaTextCachesSpec extends AnyFlatSpec with Matchers:
     one should not be theSameInstanceAs(two)
     one.fonts should not be theSameInstanceAs(two.fonts)
     one.shapedText should not be theSameInstanceAs(two.shapedText)
-    one.images should not be theSameInstanceAs(two.images)
   }
 
   "The warm-up stats of an owner" should "be absent until its Skia text caches exist" in {

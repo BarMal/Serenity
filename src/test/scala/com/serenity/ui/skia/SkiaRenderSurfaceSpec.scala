@@ -1,13 +1,12 @@
 package com.serenity.ui.skia
 
-import java.awt.image.BufferedImage
 import java.awt.{Color, Font}
 
 import com.serenity.SkiaPixels
 import com.serenity.diagnostics.{FrameCounter, FrameCounters}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FontSpec, RenderImage, StyledFontCache, SurfaceActivity}
+import com.serenity.ui.renderer.{FontSpec, StyledFontCache, SurfaceActivity}
 import com.serenity.ui.theme.TextStyle
 import org.jetbrains.skia.Surface
 import org.scalatest.flatspec.AnyFlatSpec
@@ -264,43 +263,6 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     canvas.at(20, 51) shouldBe Color.RED.getRGB
     canvas.at(20, 30) shouldBe Color.BLACK.getRGB
     canvas.at(3, 30) shouldBe Color.BLACK.getRGB
-  }
-
-  "drawImage" should "stretch the image over its cell rectangle and clip to it" in {
-    val source = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB)
-    List((0, 0), (1, 0), (0, 1), (1, 1)).foreach((x, y) => source.setRGB(x, y, Color.RED.getRGB))
-    val canvas = painted(canvasAt()) { surface =>
-      blackWhite(surface)
-      surface.pixels.drawImage(RenderImage.fromAwt(source), 2, 1, 3, 2)
-    }
-
-    canvas.at(14, 13) shouldBe Color.RED.getRGB
-    canvas.at(34, 38) shouldBe Color.RED.getRGB
-    canvas.at(13, 20) shouldBe Color.BLACK.getRGB
-    canvas.at(35, 20) shouldBe Color.BLACK.getRGB
-    canvas.at(20, 12) shouldBe Color.BLACK.getRGB
-    canvas.at(20, 39) shouldBe Color.BLACK.getRGB
-  }
-
-  it should "convert a source image once, however often it is drawn" in {
-    val cache  = new SkiaImageCache()
-    val source = new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB)
-
-    val first = cache.imageOf(source)
-
-    cache.imageOf(source) should be theSameInstanceAs first
-    cache.size shouldBe 1
-  }
-
-  it should "keep the transparency of the source" in {
-    val source = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
-    source.setRGB(0, 0, 0x00ff0000)
-    val canvas = painted(canvasAt()) { surface =>
-      surface.clearViewport(colour(navy))
-      surface.pixels.drawImage(RenderImage.fromAwt(source), 0, 0, 2, 2)
-    }
-
-    canvas.at(3, 3) shouldBe navy.getRGB
   }
 
   "copyPixels" should "move a band of pixels down, reading every source pixel as it was before the copy" in {
