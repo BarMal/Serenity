@@ -39,11 +39,14 @@ class SdlInputTranslationSpec extends AnyFlatSpec with Matchers:
 
   private def ready(events: PendingInput*): List[PendingInput] = events.toList
 
-  private def move(x: Float, y: Float)                    = SdlEvent.MouseMotion(x, y, 0f, 0f)
+  private def move(x: Float, y: Float) = SdlEvent.MouseMotion(x, y, 0f, 0f)
+
   private def button(down: Boolean, which: Int, clicks: Int = 1, x: Float = 83.9f, y: Float = 35f) =
     SdlEvent.MouseButton(down, which, clicks, x, y)
+
   private def wheel(x: Float, y: Float, mouseX: Float = 16f, mouseY: Float = 32f) =
     SdlEvent.MouseWheel(x, y, x.toInt, y.toInt, mouseX, mouseY, flipped = false)
+
   private def shiftDown = SdlEvent.Key(down = true, repeat = false, scancode = 0, key = code("SDLK_LSHIFT"), leftShift)
   private def shiftUp   = SdlEvent.Key(down = false, repeat = false, scancode = 0, key = code("SDLK_LSHIFT"), 0)
 
@@ -72,7 +75,7 @@ class SdlInputTranslationSpec extends AnyFlatSpec with Matchers:
       PendingInput.Ready(MouseDrag(11, 2, Some(90), Some(40), button = MouseButton.Secondary))
   }
 
-  it should "report a release with no motion since the press as a click, counting the clicks and carrying the metrics" in {
+  it should "report a release with no motion since the press as a click, with its count and the metrics" in {
     run(button(down = true, which = 1, clicks = 2), button(down = false, which = 1, clicks = 2)).last shouldBe
       PendingInput.Ready(
         MouseClick(

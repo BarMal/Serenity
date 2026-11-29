@@ -4,6 +4,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import cats.syntax.all.*
 import com.serenity.input.{InputRouter, PendingInput}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.keystroke.translators.TextEntryTranslator
