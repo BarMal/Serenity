@@ -31,9 +31,10 @@ class SdlInputTranslationSpec extends AnyFlatSpec with Matchers:
 
   private def run(events: SdlEvent*): List[PendingInput] =
     events
-      .foldLeft((SdlInputTranslation.State.initial, List.empty[PendingInput])) { case ((state, out), event) =>
-        val (next, produced) = SdlInputTranslation.step(state, event, settings)
-        (next, out ++ produced)
+      .foldLeft((SdlInputTranslation.State.initial, List.empty[PendingInput])) {
+        case ((state, out), event) =>
+          val (next, produced) = SdlInputTranslation.step(state, event, settings)
+          (next, out ++ produced)
       }
       ._2
 

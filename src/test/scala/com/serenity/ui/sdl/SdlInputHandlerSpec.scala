@@ -14,9 +14,9 @@ import fs2.{Chunk, Stream}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The handler turns the SDL event stream into what the input loop reads, in the batches the events arrived in; a
-  * batch of keys is the shape `SdlKeyToSwapBenchmark.keystrokeBatches` feeds the loop, so replaying one is the same
-  * test as the benchmark's input.
+/** The handler turns the SDL event stream into what the input loop reads, in the batches the events arrived in; a batch
+  * of keys is the shape `SdlKeyToSwapBenchmark.keystrokeBatches` feeds the loop, so replaying one is the same test as
+  * the benchmark's input.
   */
 class SdlInputHandlerSpec extends AnyFlatSpec with Matchers:
 

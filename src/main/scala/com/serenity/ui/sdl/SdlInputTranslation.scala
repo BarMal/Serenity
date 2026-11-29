@@ -26,8 +26,8 @@ object SdlInputTranslation:
   /** What the translation reads of the window as it goes: the current metrics, not those of when it was built. */
   final case class Settings(metrics: () => CellMetrics, uiMetrics: () => CellMetrics, wheelScrollLines: Int)
 
-  /** What has to carry from one event to the next: the held button, whether it has dragged, whether Shift is held (SDL's
-    * pointer events do not say), and the wheel rotation not yet worth a notch.
+  /** What has to carry from one event to the next: the held button, whether it has dragged, whether Shift is held
+    * (SDL's pointer events do not say), and the wheel rotation not yet worth a notch.
     */
   final case class State(heldButton: Option[MouseButton], dragged: Boolean, shiftDown: Boolean, wheel: WheelScrollState)
 

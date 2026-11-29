@@ -40,9 +40,10 @@ final class SdlInputHandler private (
     start: SdlInputTranslation.State,
     batch: Chunk[SdlEvent.Stamped]
   ): (SdlInputTranslation.State, Chunk[PendingInput]) =
-    val (end, inputs) = batch.foldLeft((start, Vector.empty[PendingInput])) { case ((current, taken), stamped) =>
-      val (next, produced) = SdlInputTranslation.step(current, stamped.event, settings)
-      (next, taken ++ produced)
+    val (end, inputs) = batch.foldLeft((start, Vector.empty[PendingInput])) {
+      case ((current, taken), stamped) =>
+        val (next, produced) = SdlInputTranslation.step(current, stamped.event, settings)
+        (next, taken ++ produced)
     }
     (end, Chunk.from(inputs))
 
