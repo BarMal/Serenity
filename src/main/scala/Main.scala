@@ -422,6 +422,7 @@ object Main extends IOApp:
             resolveAutoTextScale(appConfig, host.control.detectedDeviceTextScale)
           val fileDialogSelection = FileDialogSelection.forThisProcess(actualAppConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
+          val painter             = TargetFramePainter(host.target)
           val initialScaleSync =
             if actualAppConfig.editorConfig.fontConfig != appConfig.editorConfig.fontConfig then
               displayState.update(actualAppConfig.editorConfig.fontConfig) >>
@@ -437,7 +438,7 @@ object Main extends IOApp:
             Trace.timed("render.syncDisplayMetrics") {
               IO {
                 val display = displayState.snapshot
-                if host.target.metrics != display.codeMetrics then
+                if host.view.metrics != display.codeMetrics then
                   host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
               }
             }
@@ -452,7 +453,7 @@ object Main extends IOApp:
             def syncAccessibility(state: com.serenity.state.models.AppState): IO[Unit] =
               Trace.timed("render.syncAccessibility") {
                 accessibilitySync
-                  .sync(state)(previous => IO(AccessibilitySnapshot.from(state, host.target.viewportSize, previous)))
+                  .sync(state)(previous => IO(AccessibilitySnapshot.from(state, host.view.viewportSize, previous)))
                   .flatMap(snapshot => IO(host.control.updateAccessibility(snapshot)))
               }
 
@@ -479,7 +480,7 @@ object Main extends IOApp:
                 host.inputHandler(
                   router,
                   InputSettings(
-                    () => host.target.metrics,
+                    () => host.view.metrics,
                     () => displayState.uiMetrics,
                     actualAppConfig.inputConfig.wheelScrollLines,
                     frameTimings,
@@ -490,11 +491,10 @@ object Main extends IOApp:
                 frameTimings.timedFrame(FrameKind.Full, paintEc)(
                   syncDisplayMetrics() >> syncChromeTheme(state) >> syncAccessibility(state),
                   IO(
-                    GuiFramePainting.paintFullFrame(
+                    painter.paintFull(
                       CompositionPreview.displayed(state, caches.compositionRevisions),
                       vis,
                       cc,
-                      host.target,
                       displayState.snapshot,
                       damage,
                       caches,
@@ -506,11 +506,10 @@ object Main extends IOApp:
                 frameTimings.timedFrame(FrameKind.CursorOnly, paintEc)(
                   syncDisplayMetrics() >> syncChromeTheme(state) >> syncAccessibility(state),
                   IO(
-                    GuiFramePainting.paintCursorFrame(
+                    painter.paintCursor(
                       CompositionPreview.displayed(state, caches.compositionRevisions),
                       vis,
                       cc,
-                      host.target,
                       displayState.snapshot,
                       damage,
                       caches,
@@ -524,8 +523,8 @@ object Main extends IOApp:
                 .map(open => menuHost => ShutdownTrace.traced("menu bar")(open(menuHost))),
               offscreenFrames = Some(
                 OffscreenWarmUpFrames.forTarget(
-                  host.target,
-                  () => host.target.viewportSize,
+                  host.view,
+                  () => host.view.viewportSize,
                   () => displayState.snapshot
                 )
               ),
@@ -533,7 +532,7 @@ object Main extends IOApp:
             )
 
             initialWindowSetup >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> AppRuntime.run(
-              initialViewportSize = host.target.viewportSize,
+              initialViewportSize = host.view.viewportSize,
               checkResize = IO(host.control.doResizeIfNecessary()),
               runtime = frontendRuntime,
               appConfig = actualAppConfig,

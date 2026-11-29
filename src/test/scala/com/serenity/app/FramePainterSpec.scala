@@ -17,7 +17,9 @@ import org.scalatest.matchers.should.Matchers
 class FramePainterSpec extends AnyFlatSpec with Matchers with PersistedFrameFixture:
 
   private val state: AppState = stateOf("hello\nworld", CursorPosition(0, 2), dirty = false)
-  private val display         = RuntimeDisplayState.Snapshot(codeFont, textFont, uiFont, cellMetrics, cellMetrics, cellMetrics)
+
+  private val display =
+    RuntimeDisplayState.Snapshot(codeFont, textFont, uiFont, cellMetrics, cellMetrics, cellMetrics)
 
   private def target = new FakeRenderTarget(cellMetrics, viewport, logicalW, logicalH, DeviceScale(1.0, 1.0))
 
@@ -91,8 +93,7 @@ class FramePainterSpec extends AnyFlatSpec with Matchers with PersistedFrameFixt
   }
 
   "A FakeRenderTarget" should "be usable as a SurfaceView" in {
-    val fake      = target
-    val view: SurfaceView = fake
+    val view: SurfaceView = target
     view.geometry.logicalWidthPx shouldBe logicalW
   }
 
