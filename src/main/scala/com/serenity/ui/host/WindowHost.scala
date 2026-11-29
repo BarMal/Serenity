@@ -10,7 +10,7 @@ import com.serenity.input.{ImeDiagnostics, InputHandler, InputRouter}
 import com.serenity.io.{FileDialog, FileDialogSelection}
 import com.serenity.keystroke.events.Event
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.RenderTarget
+import com.serenity.ui.renderer.{RenderTarget, SurfaceView}
 
 /** What an input handler is built over, apart from the router it feeds. */
 final case class InputSettings(
@@ -28,6 +28,9 @@ final case class InputSettings(
 trait WindowHost:
   def target: RenderTarget
   def control: WindowControl
+
+  /** What the application reads of the window's surface. A window with no [[RenderTarget]] overrides this. */
+  def view: SurfaceView = target
 
   /** The handler for the window's keyboard, mouse and input-method events, feeding `router`. */
   def inputHandler(router: InputRouter[IO, Event], settings: InputSettings): IO[InputHandler[IO]]
