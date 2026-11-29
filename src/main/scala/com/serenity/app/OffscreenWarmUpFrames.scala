@@ -4,7 +4,7 @@ import cats.effect.{IO, Resource}
 import com.serenity.frontend.FrontendRuntime
 import com.serenity.state.manager.RenderCaches
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FontSpec, RendererCursorOverlay, RendererEntryPoints, ScreenIdentity, SurfaceView}
+import com.serenity.ui.renderer.{RendererCursorOverlay, RendererEntryPoints, ScreenIdentity, SurfaceView}
 import com.serenity.ui.skia.{OffscreenRaster, SkiaRenderSurface, SkiaTextCaches}
 
 /** Window-sized frames for the startup warm-up, painted on a Skia raster of their own that is never presented. */

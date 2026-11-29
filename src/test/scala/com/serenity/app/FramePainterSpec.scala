@@ -6,7 +6,7 @@ import com.serenity.state.models.{AppState, CursorPosition, Damage}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FakeRenderTarget, ScreenIdentity, SurfaceGeometry, SurfaceView}
+import com.serenity.ui.renderer.{FakeRenderTarget, FontSpec, ScreenIdentity, SurfaceGeometry, SurfaceView}
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,7 +19,14 @@ class FramePainterSpec extends AnyFlatSpec with Matchers with PersistedFrameFixt
   private val state: AppState = stateOf("hello\nworld", CursorPosition(0, 2), dirty = false)
 
   private val display =
-    RuntimeDisplayState.Snapshot(codeFont, textFont, uiFont, cellMetrics, cellMetrics, cellMetrics)
+    RuntimeDisplayState.Snapshot(
+      FontSpec.fromAwt(codeFont),
+      FontSpec.fromAwt(textFont),
+      FontSpec.fromAwt(uiFont),
+      cellMetrics,
+      cellMetrics,
+      cellMetrics
+    )
 
   private def target = new FakeRenderTarget(cellMetrics, viewport, logicalW, logicalH, DeviceScale(1.0, 1.0))
 
