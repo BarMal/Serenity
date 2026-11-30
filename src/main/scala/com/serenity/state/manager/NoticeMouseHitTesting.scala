@@ -16,12 +16,16 @@ private[manager] object NoticeMouseHitTesting:
   def click(click: MouseClick, state: AppState, authoritativeScene: AuthoritativeUiScene): Transition[Boolean] =
     hit(click, state, authoritativeScene) match
       case Some((surface, notice, rowInContent, frameWidth)) =>
-        NoticeContent.actionAtRow(notice, frameWidth, rowInContent).flatMap(index => notice.prompt.map(_.id -> index)) match
+        NoticeContent
+          .actionAtRow(notice, frameWidth, rowInContent)
+          .flatMap(index => notice.prompt.map(_.id -> index)) match
           case Some((promptId, index)) =>
-            Transition.get.flatMap { current =>
-              val answered = NoticeReducer.answered(current, promptId, Some(index))
-              Transition.set(answered.state) >> Transition.emitAll(answered.effects)
-            }.as(true)
+            Transition.get
+              .flatMap { current =>
+                val answered = NoticeReducer.answered(current, promptId, Some(index))
+                Transition.set(answered.state) >> Transition.emitAll(answered.effects)
+              }
+              .as(true)
           case None =>
             Transition.modify(NoticeReducer.focusedOnSurface(_, surface.id)).as(true)
       case None =>

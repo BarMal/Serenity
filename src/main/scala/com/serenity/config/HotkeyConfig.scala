@@ -468,7 +468,9 @@ object HotkeyConfig:
       // (issue #1213) and no per-OS branching here.
       HotkeyAction.ToggleShortcutsHelp -> List(HotkeyTrigger(InputKey.F1, None, Set.empty))
     ) ++ GlobalDefaultBindings.directionalFocus ++ GlobalDefaultBindings.goToFile(primaryModifier) ++
-      GlobalDefaultBindings.chapterNotes(primaryModifier) ++ GlobalDefaultBindings.openLogsFolder ++ GlobalDefaultBindings.focusNotice
+      GlobalDefaultBindings.chapterNotes(
+        primaryModifier
+      ) ++ GlobalDefaultBindings.openLogsFolder ++ GlobalDefaultBindings.focusNotice
 
   def validate(bindings: Map[HotkeyAction, List[HotkeyTrigger]]): Either[String, Unit] =
     conflictIn(actionTargets(bindings))

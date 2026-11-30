@@ -12,10 +12,10 @@ import com.serenity.ui.renderer.OverlayViewModel
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** A click on a question notice's action answers it, a click elsewhere on the notice focuses it, and a click outside
-  * a focused notice leaves it. The rows are read back from the overlay the renderer paints from, so the hit-test and
-  * the picture cannot drift apart; the GUI sends a pixel position as well as a cell and the TUI sends the cell alone,
-  * and both are exercised.
+/** A click on a question notice's action answers it, a click elsewhere on the notice focuses it, and a click outside a
+  * focused notice leaves it. The rows are read back from the overlay the renderer paints from, so the hit-test and the
+  * picture cannot drift apart; the GUI sends a pixel position as well as a cell and the TUI sends the cell alone, and
+  * both are exercised.
   */
 class NoticeMouseHitTestingSpec extends AnyFlatSpec with Matchers:
 

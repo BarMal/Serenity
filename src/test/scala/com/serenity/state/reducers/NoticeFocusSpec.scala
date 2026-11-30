@@ -26,8 +26,7 @@ class NoticeFocusSpec extends AnyFlatSpec with Matchers:
     state.runtime.uiSurfaces
       .find(_.content match
         case SurfaceContent.Notice(notice, _) => notice.prompt.exists(_.id == id)
-        case _                                => false
-      )
+        case _                                => false)
       .map(_.id)
       .getOrElse(fail(s"no surface for question ${id.value}"))
 

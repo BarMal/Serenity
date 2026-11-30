@@ -83,13 +83,12 @@ class NoticePromptKeyRoutingSpec extends AnyFlatSpec with Matchers:
     withClue(s"$stroke: ")(result.bubbles shouldBe false)
     result shouldBe ComponentResult.NoChange
 
-  it should "swallow printable keys, so nothing typed reaches the editor" in {
+  it should "swallow printable keys, so nothing typed reaches the editor" in
     List('a', 'x', ' ', '1').foreach(char =>
       swallowed(focusedByCommand, KeyStrokeInfo(InputKey.Character, Some(char), Set.empty))
     )
-  }
 
-  it should "swallow the editing and navigation keys the editor would act on" in {
+  it should "swallow the editing and navigation keys the editor would act on" in
     List(
       InputKey.Backspace,
       InputKey.Delete,
@@ -98,7 +97,6 @@ class NoticePromptKeyRoutingSpec extends AnyFlatSpec with Matchers:
       InputKey.Home,
       InputKey.End
     ).foreach(inputKey => swallowed(focusedByCommand, key(inputKey)))
-  }
 
   it should "answer with the first action on Enter straight after being focused" in {
     deliveredTo(focusedByCommand, key(InputKey.Enter)) match

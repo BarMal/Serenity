@@ -15,9 +15,9 @@ import com.serenity.keystroke.events.{
 import com.serenity.state.models.{AppState, NoticePrompt, SurfaceContent}
 import com.serenity.state.reducers.NoticeReducer
 
-/** Keyboard handling for a question notice that has focus: Left/Right or Tab/Shift+Tab move the highlight, Up/Down
-  * step between questions, Enter chooses the highlighted action and Escape dismisses the question. While it has focus
-  * it is the only thing that receives keys: every other key is swallowed, never passed on to the editor.
+/** Keyboard handling for a question notice that has focus: Left/Right or Tab/Shift+Tab move the highlight, Up/Down step
+  * between questions, Enter chooses the highlighted action and Escape dismisses the question. While it has focus it is
+  * the only thing that receives keys: every other key is swallowed, never passed on to the editor.
   */
 class NoticePromptComponent extends TypedFocusedComponent[Event]:
 
@@ -34,8 +34,8 @@ class NoticePromptComponent extends TypedFocusedComponent[Event]:
           }
         case MoveDown => ComponentResult.updateState(NoticeReducer.focusStepped(_, 1))
         case MoveUp   => ComponentResult.updateState(NoticeReducer.focusStepped(_, -1))
-        case Escape => ComponentResult.reducerResult(NoticeReducer.answered(currentState, prompt.id, None))
-        case _      => ComponentResult.noChange
+        case Escape   => ComponentResult.reducerResult(NoticeReducer.answered(currentState, prompt.id, None))
+        case _        => ComponentResult.noChange
     }
 
   private def focusedPrompt(state: AppState): Option[NoticePrompt] =

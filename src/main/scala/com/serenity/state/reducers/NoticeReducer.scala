@@ -69,13 +69,15 @@ object NoticeReducer:
   def focusToggled(state: AppState): AppState =
     if focusedQuestion(state).isDefined then unfocused(state)
     else
-      questions(state).lastOption.fold(state)(question => focusedOn(state, question._1, question._3, _.pushFocus(Focus.Surface(question._1.id))))
+      questions(state).lastOption.fold(state)(question =>
+        focusedOn(state, question._3, _.pushFocus(Focus.Surface(question._1.id)))
+      )
 
   /** Focuses the question on surface `id`, as a click on it does; the same instance if it is not one or already is. */
   def focusedOnSurface(state: AppState, id: SurfaceId): AppState =
     questions(state).find(_._1.id == id) match
       case Some((surface, _, prompt)) if state.persisted.focus != Focus.Surface(surface.id) =>
-        focusedOn(state, surface, prompt, _.pushFocus(Focus.Surface(surface.id)))
+        focusedOn(state, prompt, _.pushFocus(Focus.Surface(surface.id)))
       case _ => state
 
   /** Leaves a focused question without answering it; the same instance when none has focus. */
@@ -90,7 +92,12 @@ object NoticeReducer:
     focusedQuestion(state).map(focused => all.indexWhere(_._1.id == focused._1.id)).filter(_ >= 0) match
       case Some(index) if all.size > 1 =>
         val target = all(Math.floorMod(index + step, all.size))
-        focusedOn(state, target._1, target._3, moved => moved.copy(persisted = moved.persisted.copy(focus = Focus.Surface(target._1.id))))
+        focusedOn(
+          state,
+          target._1,
+          target._3,
+          moved => moved.copy(persisted = moved.persisted.copy(focus = Focus.Surface(target._1.id)))
+        )
       case _ => state
 
   /** Whether any question is on screen, for the command's availability. */
@@ -108,7 +115,6 @@ object NoticeReducer:
 
   private def focusedOn(
     state: AppState,
-    surface: UiSurface,
     prompt: NoticePrompt,
     moveFocus: AppState => AppState
   ): AppState =
