@@ -116,3 +116,12 @@ final class FontSpecSpec extends AnyFlatSpec with Matchers:
     read shouldBe first
     read.awtOrigin.exists(_ eq other) shouldBe true
   }
+
+  it should "give back the spec a font was built from, for a family AWT does not list as well as for one it does" in
+    List("NotInstalledAnywhere", Font.SERIF).foreach { family =>
+      val built =
+        FontSpec(family, family, 17.5f, bold = true, italic = false, ligatures = false, strikethrough = true)()
+
+      FontSpec.fromAwt(built.toAwt) shouldBe built
+      FontSpec.fromAwt(built.toAwt).family shouldBe family
+    }
