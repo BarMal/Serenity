@@ -1,6 +1,5 @@
 package com.serenity.app
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
