@@ -4,7 +4,7 @@ import cats.syntax.all.*
 import com.serenity.keystroke.events.MouseClick
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{NoticeReducer, Transition}
-import com.serenity.ui.layout.NoticeContent
+import com.serenity.ui.layout.{NoticeContent, SurfaceFrameLayout}
 
 /** Clicks on a question notice: an action answers it at once, any other part of it focuses it, and a click outside a
   * focused question leaves focus, then carries on to whatever is under the pointer. It reads the cell the pointer is
@@ -44,9 +44,8 @@ private[manager] object NoticeMouseHitTesting:
           case SurfaceContent.Notice(notice, _) if notice.prompt.isDefined =>
             for
               frame   <- contract.overlayRect(surface.id)
-              content <- contract.overlayContentRect(surface.id)
               if frame.contains(click.col, click.row)
-            yield (surface, notice, click.row - content.y, frame.width)
+            yield (surface, notice, click.row - SurfaceFrameLayout.forContent(frame, surface.content).contentRect.y, frame.width)
           case _ => None
       }.lastOption
     yield found

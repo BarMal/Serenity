@@ -79,7 +79,6 @@ class LspNoticeRoutingSpec extends AnyFlatSpec with Matchers:
     val manager = focused
 
     manager.applyEvent(MoveRight).unsafeRunSync()
-    manager.applyEvent(MoveRight).unsafeRunSync()
     manager.applyEvent(Enter).unsafeRunSync()
 
     answered(manager) shouldBe List(LspEffect.MessageRequestAnswered(promptId, Some(1)))

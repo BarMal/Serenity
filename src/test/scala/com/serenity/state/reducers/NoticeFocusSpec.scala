@@ -43,7 +43,8 @@ class NoticeFocusSpec extends AnyFlatSpec with Matchers:
     val bare = NoticeReducer.shown(AppState.initial, Notice(NoticeLevel.Error, "Couldn't save."), 0L)
 
     NoticeReducer.focusToggled(bare) should be theSameInstanceAs bare
-    NoticeReducer.focusToggled(AppState.initial) should be theSameInstanceAs AppState.initial
+    val initial = AppState.initial
+    NoticeReducer.focusToggled(initial) should be theSameInstanceAs initial
   }
 
   it should "focus the newest question, with its first action highlighted so Enter answers at once" in {

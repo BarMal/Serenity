@@ -54,7 +54,7 @@ class NoticeMouseHitTestingSpec extends AnyFlatSpec with Matchers:
       .getOrElse(fail(s"no painted row for item $item"))
 
   // Rows are the wrapped message lines and then one per action; the header is painted above them.
-  private val messageRows = slots.size - 3
+  private val messageRows = slots.count(_.kind.isInstanceOf[SurfaceContentRowKind.Item]) - 3
   private val inside      = view.rect.x + view.rect.width / 2
 
   private def cellClick(row: Int, col: Int = inside): MouseClick = MouseClick(col, row)
