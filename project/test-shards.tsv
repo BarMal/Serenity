@@ -1483,3 +1483,4 @@ com.serenity.ui.benchmark.RefreshRateSpec	2	0.001
 com.serenity.ui.layout.ScrollLimitsSpec	2	0.001
 com.serenity.ui.skia.SkiaPhysicalFamilySpec	2	0.001
 com.serenity.ui.widget.ListScrollSpec	2	0.001
+com.serenity.ui.skia.FontDerivationParitySpec	1	0.5

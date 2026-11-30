@@ -1,0 +1,75 @@
+package com.serenity.ui.fonts
+
+import java.awt.GraphicsEnvironment
+
+import com.serenity.ui.renderer.FontSpec
+import com.serenity.ui.theme.TextStyle
+
+/** The font a style or a fallback family asks for, worked out from a [[FontSpec]]'s own data. It reproduces what AWT
+  * derived (the reference the parity spec holds it to): a family AWT does not list, which includes the bundled and the
+  * colour-emoji families, is the logical `Dialog` family, and a bundled variable font set bold is its static Bold.
+  */
+object FontDerivation:
+
+  /** `base` as `style` paints it: the style's size, weight and slant, its family when it names one, and strikethrough
+    * as a text attribute (an underline is a rule drawn under the run, not part of the font).
+    */
+  def styled(
+    base: FontSpec,
+    style: TextStyle,
+    resolve: String => String = LogicalFontFamilies.system.resolve
+  ): FontSpec =
+    val size = style.fontSize.getOrElse(base.sizePt).max(1.0f)
+    style.fontFamily match
+      case Some(family) =>
+        val named = listedFamily(resolve(family))
+        base.copy(
+          family = named,
+          faceName = named,
+          sizePt = size,
+          bold = style.isBold,
+          italic = style.isItalic,
+          ligatures = false,
+          strikethrough = style.isStrikethrough
+        )(None)
+      case None =>
+        base.copy(
+          family = if style.isBold then staticBoldFamily(base.family) else base.family,
+          sizePt = size,
+          bold = style.isBold,
+          italic = style.isItalic,
+          strikethrough = base.strikethrough || style.isStrikethrough
+        )(None)
+
+  /** `family` at `primary`'s weight, slant and size, with `primary`'s ligature setting unless `ligaturesOn` forces them
+    * on.
+    */
+  def fallback(primary: FontSpec, family: String, ligaturesOn: Boolean = false): FontSpec =
+    val named = listedFamily(family)
+    primary.copy(
+      family = named,
+      faceName = named,
+      ligatures = ligaturesOn || primary.ligatures,
+      strikethrough = false
+    )(None)
+
+  /** The static file whose Bold a bundled variable font draws bold with; its advances are the regular's exactly. */
+  private val StaticBoldFamilies = Map("Monaspace Neon Var" -> "Monaspace Neon")
+
+  private def staticBoldFamily(family: String): String = StaticBoldFamilies.getOrElse(family, family)
+
+  private val Logical = List(
+    LogicalFontFamilies.Serif,
+    LogicalFontFamilies.SansSerif,
+    LogicalFontFamilies.Monospaced,
+    LogicalFontFamilies.Dialog,
+    LogicalFontFamilies.DialogInput
+  )
+
+  /** `family` as AWT spells it when it lists it, else `Dialog`. The list is read each time: the loader registers its
+    * bundled faces with AWT when they are first asked for, which adds families to it.
+    */
+  private def listedFamily(family: String): String =
+    val listed =
+      GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames.iterator ++ Logical.iterator
+    listed.find(_.equalsIgnoreCase(family)).getOrElse(LogicalFontFamilies.Dialog)
