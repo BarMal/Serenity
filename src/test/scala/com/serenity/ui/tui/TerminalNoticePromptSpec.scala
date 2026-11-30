@@ -3,8 +3,8 @@ package com.serenity.ui.tui
 import java.awt.Font
 import java.io.StringWriter
 
-import com.serenity.rope.Balance
 import com.serenity.config.HotkeyAction
+import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Focus, Notice, NoticeLevel, NoticePrompt, NoticePromptId}
 import com.serenity.state.reducers.NoticeReducer
 import com.serenity.testkit.TestMeasure
@@ -98,11 +98,10 @@ class TerminalNoticePromptSpec extends AnyFlatSpec with Matchers:
     before.find("Info").map(_._2) shouldBe after.find("Info").map(_._2)
   }
 
-  it should "write its unfocused and focused screens as text when NOTICE_SCREENSHOTS_DIR is set" in {
+  it should "write its unfocused and focused screens as text when NOTICE_SCREENSHOTS_DIR is set" in
     sys.env.get("NOTICE_SCREENSHOTS_DIR").foreach { directory =>
       val target = java.nio.file.Path.of(directory)
       java.nio.file.Files.createDirectories(target)
       java.nio.file.Files.writeString(target.resolve("tui-unfocused.txt"), render(unfocused(None)).render)
       java.nio.file.Files.writeString(target.resolve("tui-focused.txt"), render(asked(Some(0))).render)
     }
-  }

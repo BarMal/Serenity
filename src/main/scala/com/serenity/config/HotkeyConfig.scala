@@ -470,7 +470,7 @@ object HotkeyConfig:
     ) ++ GlobalDefaultBindings.directionalFocus ++ GlobalDefaultBindings.goToFile(primaryModifier) ++
       GlobalDefaultBindings.chapterNotes(
         primaryModifier
-      ) ++ GlobalDefaultBindings.openLogsFolder ++ GlobalDefaultBindings.focusNotice
+      ) ++ GlobalDefaultBindings.helpAndNoticeKeys
 
   def validate(bindings: Map[HotkeyAction, List[HotkeyTrigger]]): Either[String, Unit] =
     conflictIn(actionTargets(bindings))

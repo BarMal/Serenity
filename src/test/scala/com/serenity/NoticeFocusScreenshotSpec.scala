@@ -11,9 +11,8 @@ import com.serenity.ui.layout.ViewportSize
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** A question notice through the real GUI renderer, before and after it is focused. With
-  * `NOTICE_SCREENSHOTS_DIR=<dir>` set, each frame is also written there as a PNG so the change can be compared; the
-  * assertions hold either way.
+/** A question notice through the real GUI renderer, before and after it is focused. With `NOTICE_SCREENSHOTS_DIR=<dir>`
+  * set, each frame is also written there as a PNG so the change can be compared; the assertions hold either way.
   */
 class NoticeFocusScreenshotSpec extends AnyFlatSpec with Matchers:
 

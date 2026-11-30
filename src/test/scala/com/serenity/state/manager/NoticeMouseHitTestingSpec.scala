@@ -1,7 +1,6 @@
 package com.serenity.state.manager
 
 import com.serenity.keystroke.events.MouseClick
-import com.serenity.ui.tui.TerminalInputDecoder
 import com.serenity.lsp.LspEffect
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
@@ -9,6 +8,7 @@ import com.serenity.state.reducers.{AppEffect, LspQueueEffect, NoticeReducer}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.{SurfaceContentRowKind, SurfaceContentRowSlot, ViewportSize}
 import com.serenity.ui.renderer.OverlayViewModel
+import com.serenity.ui.tui.TerminalInputDecoder
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
