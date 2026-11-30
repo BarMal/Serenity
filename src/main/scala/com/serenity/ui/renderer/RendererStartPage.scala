@@ -14,7 +14,7 @@ object RendererStartPage:
     val textMetrics  = context.caches.cellMetricsOf(context.textFont)
     val lineHeightPx = math.max(context.cellMetrics.lineHeight, textMetrics.lineHeight)
     val yPx          = centeredBlockTopPx(rect, context.cellMetrics, 1, lineHeightPx)
-    context.surface.text.setFont(FontSpec.fromAwt(context.textFont))
+    context.surface.text.setFont(context.textFont)
     context.surface.setForegroundColor(theme.foreground)
     context.surface.setBackgroundColor(theme.background)
     renderAlignedTextLine(
@@ -48,7 +48,7 @@ object RendererStartPage:
     val lineHeightPx = math.max(context.cellMetrics.lineHeight, textMetrics.lineHeight)
     val startYPx     = centeredBlockTopPx(rect, context.cellMetrics, lines.length, lineHeightPx)
 
-    context.surface.text.setFont(FontSpec.fromAwt(context.textFont))
+    context.surface.text.setFont(context.textFont)
     context.surface.setForegroundColor(theme.muted)
     context.surface.setBackgroundColor(theme.background)
 
@@ -71,7 +71,7 @@ object RendererStartPage:
     line: String,
     rect: LayoutRect,
     yPx: Int,
-    font: java.awt.Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
     textMetrics: CellMetrics,
     measurer: Option[TextMeasurer]
@@ -114,12 +114,12 @@ object RendererStartPage:
     surface: RenderSurface,
     viewportSize: ViewportSize,
     theme: Theme,
-    uiFont: java.awt.Font,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     measurer: Option[TextMeasurer]
   ): Unit =
-    surface.text.setFont(FontSpec.fromAwt(uiFont))
+    surface.text.setFont(uiFont)
     val lines         = page.renderLinesWithin(viewportSize.width)
     val lineHeightPx  = math.max(cellMetrics.lineHeight, uiMetrics.lineHeight)
     val totalHeightPx = lines.size * lineHeightPx
@@ -172,7 +172,7 @@ object RendererStartPage:
     surface: RenderSurface,
     viewportSize: ViewportSize,
     theme: Theme,
-    uiFont: java.awt.Font,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     measurer: Option[TextMeasurer]
@@ -203,7 +203,7 @@ object RendererStartPage:
     line: String,
     yPx: Int,
     viewportSize: ViewportSize,
-    uiFont: java.awt.Font,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     measurer: Option[TextMeasurer]

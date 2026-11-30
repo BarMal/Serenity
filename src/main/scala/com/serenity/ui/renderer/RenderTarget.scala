@@ -5,7 +5,6 @@ import java.awt.{Color, Rectangle}
 
 import com.serenity.state.models.CaretStyle
 import com.serenity.ui.display.DisplayScale.DeviceScale
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.terminal.LayerPresenter
 
 /** A caret to fill over a presented frame. `rect` is what a repaint of the caret has to cover; for a styled caret that
@@ -39,10 +38,7 @@ final case class SurfaceGeometry(
 /** Where the renderer paints a window's frames. A window system implements it; the renderer asks it for the surface to
   * draw into and hands the finished frame back, with no window-system type crossing the boundary.
   */
-trait RenderTarget:
-  def metrics: CellMetrics
-  def viewportSize: ViewportSize
-  def geometry: SurfaceGeometry
+trait RenderTarget extends SurfaceView:
 
   /** What a backend that hosts a layer needs to find on the target; a target that hosts nothing has none. */
   def presentationSite: PresentationSite = PresentationSite.None

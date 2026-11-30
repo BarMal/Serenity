@@ -1,14 +1,12 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.markdown.MarkdownInlineSpans
 import com.serenity.richtext.RichTextDocument
 import com.serenity.state.models.{IndentationSettings, MeasuredRow}
 import com.serenity.text.fallback.FontSlot
 import com.serenity.ui.openings.ParagraphRoles
 import com.serenity.ui.renderer.FontSpec
-import com.serenity.ui.theme.{HeadingSettings, MarkdownInlineStyling, RichTextStyling, TextStyle}
+import com.serenity.ui.theme.{HeadingSettings, MarkdownInlineStyling, RichTextStyling}
 
 /** Caret-stop measurement for one logical line: which font each column measures with, and the x position of every caret
   * boundary under either the fixed cell grid or the measured (proportional/ligature/rich) path. Pure geometry over a
@@ -153,7 +151,7 @@ private[layout] object TextCaretMeasurement:
     LineFontResolver(font, Vector.empty, tabSize = tabSize)
 
   private[layout] def resolverForLine(
-    baseFont: Font,
+    baseFont: FontSpec,
     richDocument: Option[RichTextDocument],
     bufferLine: Int,
     lineLength: Int,
@@ -168,12 +166,12 @@ private[layout] object TextCaretMeasurement:
           .foldLeft((0, Vector.empty[ColumnFontRun])) {
             case ((offset, acc), span) =>
               val end = offset + span.text.length
-              (end, acc :+ ColumnFontRun(offset, end, FontSpec.fromAwt(TextStyle.styledFont(baseFont, span.style))))
+              (end, acc :+ ColumnFontRun(offset, end, StyledSpecs.of(baseFont, span.style)))
           }
           ._2
           .toVector
       case None => Vector.empty
-    LineFontResolver(FontSpec.fromAwt(baseFont), runs)
+    LineFontResolver(baseFont, runs)
 
   /** The stops a click or a vertical move can land on, by x: a stop before a hidden column shares its x with the stop
     * after it, so it would only ever compete with a column the writer can see. A row's last stop stays, so a row of
@@ -197,25 +195,23 @@ private[layout] object TextCaretMeasurement:
     * `hideMarkers`.
     */
   private[layout] def markdownResolver(
-    baseFont: Font,
+    baseFont: FontSpec,
     lineLength: Int,
     runs: Vector[MarkdownInlineSpans.Run],
     hideMarkers: Boolean,
     baseIsMonospaced: Boolean,
     headings: HeadingSettings
   ): LineFontResolver =
-    val base = FontSpec.fromAwt(baseFont)
+    val base = baseFont
     def runFor(run: MarkdownInlineSpans.Run): ColumnFontRun =
       if run.isMarker then ColumnFontRun(run.startColumn, run.endColumn, base, hidden = hideMarkers)
       else
         ColumnFontRun(
           run.startColumn,
           run.endColumn,
-          FontSpec.fromAwt(
-            TextStyle.styledFont(
-              baseFont,
-              MarkdownInlineStyling.textStyle(run.style, baseIsMonospaced, baseFont.getSize2D, headings)
-            )
+          StyledSpecs.of(
+            baseFont,
+            MarkdownInlineStyling.textStyle(run.style, baseIsMonospaced, baseFont.sizePt, headings)
           )
         )
     val (covered, columnRuns) = runs.foldLeft((0, Vector.empty[ColumnFontRun])) {

@@ -4,6 +4,7 @@ import java.awt.Font
 import java.awt.font.TextAttribute
 
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.TableDrivenPropertyChecks
@@ -44,13 +45,19 @@ class WrappedRowMeasurementSpec extends AnyFlatSpec with Matchers with TableDriv
       forAll(lines) { line =>
         Seq(97, 160, 233).foreach { widthPx =>
           val rows =
-            TextLayoutSnapshot.boundedVisualLinesForText(line, 4, widthPx, font, wrapCache = TestMeasure.wrapCache())
+            TextLayoutSnapshot.boundedVisualLinesForText(
+              line,
+              4,
+              widthPx,
+              FontSpec.fromAwt(font),
+              wrapCache = TestMeasure.wrapCache()
+            )
           rows.map(_.text).mkString shouldBe line
           rows.foreach { row =>
             row shouldBe TextLayoutSnapshot.visualLineForText(
               row.text,
               4,
-              font,
+              FontSpec.fromAwt(font),
               TestMeasure.layoutMemos(),
               startColumn = row.startColumn,
               wrapCache = TestMeasure.wrapCache()

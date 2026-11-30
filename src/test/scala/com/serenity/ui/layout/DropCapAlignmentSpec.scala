@@ -8,6 +8,7 @@ import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextDocumen
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -46,7 +47,9 @@ class DropCapAlignmentSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = 40)
       )
-    TextLayoutSnapshot.fromBuffer(buffer, widthPx, serif, wrapCache = TestMeasure.wrapCache()).visualLines
+    TextLayoutSnapshot
+      .fromBuffer(buffer, widthPx, FontSpec.fromAwt(serif), wrapCache = TestMeasure.wrapCache())
+      .visualLines
 
   for
     (scale, frc) <- frcs

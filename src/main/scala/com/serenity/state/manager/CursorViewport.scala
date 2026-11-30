@@ -17,6 +17,7 @@ import com.serenity.ui.layout.{
   VisualRowCounts,
   WrappedLineCache
 }
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.RichTextStyling
 
 /** AWT font measurement for cursor-visibility scrolling belongs at the effect boundary, not in a reducer -- a reducer
@@ -252,7 +253,7 @@ object CursorViewport:
     else
       viewport.visibleLines *
         TextLayoutSnapshot
-          .cellMetricsOf(FontLoader.previewFontForRole(fontConfig, TypographyRole.Code), memos)
+          .cellMetricsOf(FontLoader.previewSpecForRole(fontConfig, TypographyRole.Code), memos)
           .lineHeight
 
   /** The visual rows of `buffer`'s lines as the pane wraps them, for the limits the wheel and the cursor both keep to.
@@ -308,7 +309,7 @@ object CursorViewport:
   private[manager] def rowsDrawnPerScreen(
     viewport: Viewport,
     fontConfig: FontLoader.FontConfig,
-    font: java.awt.Font,
+    font: FontSpec,
     isTui: Boolean,
     memos: LayoutMemos
   ): Int =
@@ -360,7 +361,7 @@ object CursorViewport:
       pager: ColumnPager,
       columnCount: Int,
       lineCount: Int,
-      font: java.awt.Font,
+      font: FontSpec,
       wrapWidthPx: Int,
       cellMetricsOverride: Option[CellMetrics],
       forceCellLayout: Boolean
@@ -418,7 +419,7 @@ object CursorViewport:
     buffer: Buffer,
     state: AppState,
     wrapWidthPx: Int,
-    font: java.awt.Font,
+    font: FontSpec,
     visibleLines: Int,
     cellMetricsOverride: Option[CellMetrics],
     forceCellLayout: Boolean,
@@ -431,7 +432,7 @@ object CursorViewport:
       visibleLines,
       cellMetricsOverride = cellMetricsOverride,
       forceCellLayout = forceCellLayout,
-      proseScale = RichTextStyling.proseZoom(font.getSize2D),
+      proseScale = RichTextStyling.proseZoom(font.sizePt),
       dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
       wrapCache = wrapCache,
       tabSize = buffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
@@ -468,5 +469,5 @@ object CursorViewport:
   private def previewFontForBuffer(
     buffer: Buffer,
     config: FontLoader.FontConfig
-  ): java.awt.Font =
-    FontLoader.previewFontForRole(config, buffer.typographyRole)
+  ): FontSpec =
+    FontLoader.previewSpecForRole(config, buffer.typographyRole)

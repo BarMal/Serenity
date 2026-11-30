@@ -26,7 +26,16 @@ class TextOverlayRendererTextInsetSpec extends AnyFlatSpec with Matchers:
     cursorVisible: Boolean,
     font: Font,
     metrics: CellMetrics
-  ): Unit = TextOverlayRenderer.render(surface, overlay, theme, config, cursorVisible, font, metrics, advances)
+  ): Unit = TextOverlayRenderer.render(
+    surface,
+    overlay,
+    theme,
+    config,
+    cursorVisible,
+    FontSpec.fromAwt(font),
+    metrics,
+    advances
+  )
 
   private val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val metrics = CellMetrics(charWidth = 8, lineHeight = 20, ascent = 15)

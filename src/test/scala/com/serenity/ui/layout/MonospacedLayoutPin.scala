@@ -7,6 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, Viewport}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.TextMeasureCorpus.PinnedFont
+import com.serenity.ui.renderer.FontSpec
 
 /** The layout of a fixed multi-line fixture in the bundled monospaced fonts, as the AWT measurement laid it out before
   * layout moved to the Skia measurer (#2660 item 2, step D2): every row's columns, height, ascent and caret xs, and
@@ -43,7 +44,7 @@ private[layout] object MonospacedLayoutPin:
     TextLayoutSnapshot.fromBuffer(
       buffer.copy(viewport = Viewport(visibleLines = 1000, visibleColumns = 1000)),
       panelWidthPx = widthPx,
-      pinned.font,
+      FontSpec.fromAwt(pinned.font),
       wordWrapEnabled = widthPx != WidthsPx.last,
       wrapCache = TestMeasure.wrapCache(),
       fallback = pinned.fallback

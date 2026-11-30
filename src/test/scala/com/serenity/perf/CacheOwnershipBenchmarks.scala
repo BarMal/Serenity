@@ -21,6 +21,7 @@ import com.serenity.ui.layout.{
   TextLayoutSnapshot,
   WrappedLineCache
 }
+import com.serenity.ui.renderer.FontSpec
 
 /** Scenarios that make a move of a process-wide cache into state a runtime owns measurable: what such a move costs when
   * the cache is cold, and what two runtimes in one process stop sharing.
@@ -187,7 +188,7 @@ private[perf] object CacheOwnershipBenchmarks:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 900,
-      font = font,
+      font = FontSpec.fromAwt(font),
       wrapCache = WrappedLineCache.measuring(TestMeasure.layoutMemos())
     )
 

@@ -5,6 +5,7 @@ import java.awt.Font
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
 import com.serenity.ui.layout.{VisualRowCounts, WrappedLineCache}
+import com.serenity.ui.renderer.FontSpec
 
 /** Counting the visual rows of every line of a 1200-line document of prose and code, the document the render benchmark
   * uses (#2447 B4):
@@ -36,7 +37,7 @@ private[perf] object RowCountBenchmarks:
   )
 
   private def totalRows(cache: WrappedLineCache, widthPx: Int): Int =
-    val rows = VisualRowCounts.forBuffer(buffer, widthPx, font, None, false, cache)
+    val rows = VisualRowCounts.forBuffer(buffer, widthPx, FontSpec.fromAwt(font), None, false, cache)
     Vector.tabulate(lineCount)(rows.rowsIn).sum
 
   private def cold(): Int = totalRows(WrappedLineCache.bounded(), narrowPx)

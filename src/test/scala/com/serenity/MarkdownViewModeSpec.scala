@@ -209,7 +209,6 @@ class MarkdownViewModeSpec extends AnyFlatSpec with Matchers with StateManagerTe
 
     renderPanel(state, surface)
 
-    surface.drawImageCalls shouldBe empty
     val panelRuns = panelRunsOf(state, surface)
     panelRuns.exists(call => call.s == "bold" && call.activeStyle.isBold) shouldBe true
     panelRuns.exists(_.s.contains("*")) shouldBe false
@@ -234,7 +233,6 @@ class MarkdownViewModeSpec extends AnyFlatSpec with Matchers with StateManagerTe
 
     renderPanel(state, surface)
 
-    surface.drawImageCalls shouldBe empty
     panelRunsOf(state, surface).exists(call => call.s == "bold" && call.activeStyle.isBold) shouldBe true
   }
 

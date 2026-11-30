@@ -4,6 +4,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, Viewport}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.{CellMetrics, TextLayoutSnapshot}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -43,7 +44,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val chunks = TextLayoutSnapshot.columnChunksForBuffer(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       columnCount = 3,
@@ -63,7 +64,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val chunks = TextLayoutSnapshot.columnChunksForBuffer(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       columnCount = 2,
@@ -80,7 +81,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val chunks = TextLayoutSnapshot.columnChunksForBuffer(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       columnCount = 3,
@@ -96,7 +97,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val chunks = TextLayoutSnapshot.columnChunksForBuffer(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -114,7 +115,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBufferColumn(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -130,7 +131,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBufferColumn(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -145,7 +146,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBufferColumn(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -162,7 +163,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val snapshots = TextLayoutSnapshot.fromBufferColumns(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       columnCount = 3,
@@ -183,7 +184,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val snapshots = TextLayoutSnapshot.fromBufferColumns(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       columnCount = 3,
@@ -200,7 +201,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val snapshots = TextLayoutSnapshot.fromBufferColumns(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       columnCount = 3,
@@ -217,7 +218,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val single = TextLayoutSnapshot.fromBufferColumn(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -225,7 +226,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
     val plural = TextLayoutSnapshot.fromBufferColumns(
       buffer,
       columnWidthPx = 2000,
-      font = font,
+      font = FontSpec.fromAwt(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       columnCount = 2,

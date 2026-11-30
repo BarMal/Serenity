@@ -27,7 +27,16 @@ class TextOverlayRendererCellFallbackSpec extends AnyFlatSpec with Matchers:
     cursorVisible: Boolean,
     font: Font,
     metrics: CellMetrics
-  ): Unit = TextOverlayRenderer.render(surface, overlay, theme, config, cursorVisible, font, metrics, advances)
+  ): Unit = TextOverlayRenderer.render(
+    surface,
+    overlay,
+    theme,
+    config,
+    cursorVisible,
+    FontSpec.fromAwt(font),
+    metrics,
+    advances
+  )
 
   given Balance = Balance.default
 

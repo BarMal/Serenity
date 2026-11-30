@@ -39,7 +39,7 @@ class LigatureCorpusOracleSpec extends AnyFlatSpec with Matchers with OptionValu
         text,
         0,
         widthPx,
-        font,
+        FontSpec.fromAwt(font),
         cellMetricsOverride = Some(TestMeasure.cellMetrics(font)),
         wrapCache = cache
       )

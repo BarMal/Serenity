@@ -14,6 +14,7 @@ import com.serenity.richtext.{
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.TableDrivenPropertyChecks
@@ -42,7 +43,7 @@ class WrappedLineCacheSpec extends AnyFlatSpec with Matchers with TableDrivenPro
       text,
       bufferLine,
       widthPx,
-      font,
+      FontSpec.fromAwt(font),
       maxVisualLines = maxVisualLines,
       cellMetricsOverride = cellMetrics,
       forceCellLayout = forceCellLayout,
@@ -68,7 +69,7 @@ class WrappedLineCacheSpec extends AnyFlatSpec with Matchers with TableDrivenPro
     )
 
   private def snapshot(buffer: Buffer, cache: WrappedLineCache, widthPx: Int = 200): TextLayoutSnapshot =
-    TextLayoutSnapshot.fromBuffer(buffer, widthPx, serif, wrapCache = cache)
+    TextLayoutSnapshot.fromBuffer(buffer, widthPx, FontSpec.fromAwt(serif), wrapCache = cache)
 
   "WrappedLineCache" should "serve a plain line identical to an uncached wrap" in {
     val cache    = TestMeasure.wrapCache()

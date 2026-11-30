@@ -418,7 +418,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       ActivePane.textRect(state, layout).width * TestMeasure.cellMetrics(font).charWidth,
-      font,
+      FontSpec.fromAwt(font),
       wrapCache = TestMeasure.wrapCache()
     )
     val secondLineVisualRow =
@@ -651,7 +651,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
         widthPx = gutter.width * cellMetrics.charWidth.toFloat,
         heightPx = gutterHeightPx
       ),
-      font = uiFont,
+      font = FontSpec.fromAwt(uiFont),
       lineHeightPx = math.max(1, math.min(uiMetrics.lineHeight, gutterHeightPx - 2)),
       ascentPx = math.max(1, math.min(uiMetrics.ascent, math.min(uiMetrics.lineHeight, gutterHeightPx - 2))),
       horizontal = TextHorizontalAlignment.Left,

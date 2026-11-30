@@ -30,9 +30,9 @@ class RendererFrameStateSpec extends AnyFlatSpec with Matchers:
 
   private val someInputs = RenderInputs(
     ViewportSize(80, 24),
-    new Font(Font.MONOSPACED, Font.PLAIN, 12),
-    new Font(Font.MONOSPACED, Font.PLAIN, 12),
-    new Font(Font.MONOSPACED, Font.PLAIN, 12),
+    FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+    FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+    FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
     TestMeasure.cellMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
     TestMeasure.cellMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
     cursorVisible = true,

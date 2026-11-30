@@ -22,8 +22,8 @@ final class LaidOutPanes(
     val fontConfig = state.persisted.config.editorConfig.fontConfig
     for
       buffer <- bufferOf(paneId)
-      codeFont = FontLoader.previewFontForRole(fontConfig, TypographyRole.Code)
-      textFont = FontLoader.previewFontForRole(fontConfig, TypographyRole.Prose)
+      codeFont = FontLoader.previewSpecForRole(fontConfig, TypographyRole.Code)
+      textFont = FontLoader.previewSpecForRole(fontConfig, TypographyRole.Prose)
     yield PaneTextLayout.build(
       state,
       buffer,

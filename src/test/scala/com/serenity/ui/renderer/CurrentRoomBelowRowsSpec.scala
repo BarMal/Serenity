@@ -53,14 +53,15 @@ class CurrentRoomBelowRowsSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, surface.width, surface.height)
       ),
-      codeFont = monoFont,
-      textFont = monoFont,
-      uiFont = monoFont,
+      codeFont = FontSpec.fromAwt(monoFont),
+      textFont = FontSpec.fromAwt(monoFont),
+      uiFont = FontSpec.fromAwt(monoFont),
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics,
       caches = caches
     )
-    val scene = caches.authoritativeScene.forState(state, viewportSize, monoFont, monoFont)
+    val scene =
+      caches.authoritativeScene.forState(state, viewportSize, FontSpec.fromAwt(monoFont), FontSpec.fromAwt(monoFont))
     (context, RendererPaneSetup.prepareEditorPaneRenderPlan(state, context, scene))
 
   /** The room the pane's snapshot gives, and the room read off the frame's records, for `snapshot` in place of the

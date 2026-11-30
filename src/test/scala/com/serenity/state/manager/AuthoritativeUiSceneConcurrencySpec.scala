@@ -13,6 +13,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{Layout, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -76,9 +77,9 @@ class AuthoritativeUiSceneConcurrencySpec extends AnyFlatSpec with Matchers with
     val gate  = GatedBuilds(state)
     val scene = gate.scene
 
-    val render = Future(scene.forState(state, viewport, code, prose))
+    val render = Future(scene.forState(state, viewport, FontSpec.fromAwt(code), FontSpec.fromAwt(prose)))
     gate.entered.await(10, TimeUnit.SECONDS) shouldBe true
-    val hitTest = Future(scene.forState(state, viewport, code, prose))
+    val hitTest = Future(scene.forState(state, viewport, FontSpec.fromAwt(code), FontSpec.fromAwt(prose)))
     gate.release.countDown()
 
     val rendered = Await.result(render, 10.seconds)
@@ -93,14 +94,14 @@ class AuthoritativeUiSceneConcurrencySpec extends AnyFlatSpec with Matchers with
       wrappedLines = com.serenity.testkit.TestMeasure.wrapCache(),
       decorateBuild = real =>
         (st, size, codeFont, textFont, metrics) =>
-          codeFonts.add(codeFont)
+          codeFonts.add(codeFont.toAwt)
           real(st, size, codeFont, textFont, metrics)
     )
     val displayFont = Font(Font.MONOSPACED, Font.PLAIN, 23)
     val previewCode = FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     assume(previewCode.getSize2D != displayFont.getSize2D)
 
-    val painted = scene.forState(state, viewport, displayFont, displayFont)
+    val painted = scene.forState(state, viewport, FontSpec.fromAwt(displayFont), FontSpec.fromAwt(displayFont))
     val hitTest = scene.forState(state, viewport)
 
     hitTest should not be theSameInstanceAs(painted)
@@ -114,7 +115,7 @@ class AuthoritativeUiSceneConcurrencySpec extends AnyFlatSpec with Matchers with
     val gate     = GatedBuilds(painting)
     val scene    = gate.scene
 
-    val render = Future(scene.forState(painting, viewport, code, prose))
+    val render = Future(scene.forState(painting, viewport, FontSpec.fromAwt(code), FontSpec.fromAwt(prose)))
     gate.entered.await(10, TimeUnit.SECONDS) shouldBe true
     val hitTest = Future(scene.forState(clicked, viewport))
     val result  = scala.util.Try(Await.result(hitTest, 10.seconds))
@@ -135,6 +136,10 @@ class AuthoritativeUiSceneConcurrencySpec extends AnyFlatSpec with Matchers with
           else real(st, size, codeFont, textFont, metrics)
     )
 
-    scala.util.Try(scene.forState(state, viewport, code, prose)).isFailure shouldBe true
-    scala.util.Try(scene.forState(state, viewport, code, prose)).isSuccess shouldBe true
+    scala.util
+      .Try(scene.forState(state, viewport, FontSpec.fromAwt(code), FontSpec.fromAwt(prose)))
+      .isFailure shouldBe true
+    scala.util
+      .Try(scene.forState(state, viewport, FontSpec.fromAwt(code), FontSpec.fromAwt(prose)))
+      .isSuccess shouldBe true
   }

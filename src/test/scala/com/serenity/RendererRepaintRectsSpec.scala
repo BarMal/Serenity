@@ -8,7 +8,7 @@ import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.{LayoutRect, PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{EditorPaneRenderPlan, FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{EditorPaneRenderPlan, FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -129,10 +129,10 @@ class RendererRepaintRectsSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, font, font),
-        font,
-        font,
-        font,
+        caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(font), FontSpec.fromAwt(font)),
+        FontSpec.fromAwt(font),
+        FontSpec.fromAwt(font),
+        FontSpec.fromAwt(font),
         metrics,
         metrics,
         None,

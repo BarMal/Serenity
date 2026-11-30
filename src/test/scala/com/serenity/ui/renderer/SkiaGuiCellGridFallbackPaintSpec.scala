@@ -51,7 +51,7 @@ class SkiaGuiCellGridFallbackPaintSpec extends AnyFlatSpec with Matchers:
       Theme.light,
       syntaxHighlightingEnabled = false,
       styledSegments = Some(List(StyledText(text, TextStyle.normal, black, white))),
-      fallback = chain.map(CellFallback(primary, _, TestMeasure.wrapCache()))
+      fallback = chain.map(CellFallback(FontSpec.fromAwt(primary), _, TestMeasure.wrapCache()))
     )
     frame.toImage
 

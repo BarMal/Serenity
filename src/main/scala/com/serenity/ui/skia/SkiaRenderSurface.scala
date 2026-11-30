@@ -15,7 +15,6 @@ import com.serenity.ui.renderer.{
   PixelCopying,
   PixelDrawing,
   PixelLifting,
-  RenderImage,
   RenderSurface,
   ScreenIdentity,
   StyledFontCache,
@@ -64,7 +63,7 @@ final class SkiaRenderSurface(
     with SkiaExcludedPixels
     with PixelCopying:
   import SkiaRenderSurface.*
-  import caches.{fonts, images, inks, shapedText}
+  import caches.{fonts, inks, shapedText}
 
   def text: TextDrawing                                   = this
   def pixels: PixelDrawing                                = this
@@ -476,25 +475,6 @@ final class SkiaRenderSurface(
       awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
         RectPath.fill(canvas, rects, filled(paintColor(color)))
       )
-
-  override def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit =
-    val px     = metrics.toPixelX(x)
-    val py     = metrics.toPixelY(y)
-    val pw     = width * metrics.charWidth
-    val ph     = height * metrics.lineHeight
-    val skia   = images.imageOf(image.toAwt)
-    val saved  = canvas.save()
-    val source = rect(0f, 0f, skia.getWidth.toFloat, skia.getHeight.toFloat)
-    val target = rect(px.toFloat, py.toFloat, pw.toFloat, ph.toFloat)
-    val ink    = filled(Color.WHITE)
-    painted.touched(px, py, pw, ph)
-    recordPaint(px, py, pw, ph, 1.0)
-    try
-      clipTo(px, py, pw, ph)
-      awayFromKept(px.toFloat, py.toFloat, (px + pw).toFloat, (py + ph).toFloat)(
-        canvas.drawImageRect(skia, source, target, ink): Unit
-      )
-    finally restoreTo(saved)
 
   override def copyPixels(from: PixelRect, dyPx: Int): Unit =
     painted.forgetClear()

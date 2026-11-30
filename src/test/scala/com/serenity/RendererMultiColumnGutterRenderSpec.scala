@@ -56,7 +56,7 @@ class RendererMultiColumnGutterRenderSpec extends AnyFlatSpec with Matchers:
       .withColumnGap(2)
 
   private def scene(state: AppState): UiSceneSnapshot =
-    caches.authoritativeScene.forState(state, viewportSize, monoFont, monoFont)
+    caches.authoritativeScene.forState(state, viewportSize, FontSpec.fromAwt(monoFont), FontSpec.fromAwt(monoFont))
 
   private def render(state: AppState): MockRenderSurface =
     val surface = new MockRenderSurface(viewportSize.width, viewportSize.height)

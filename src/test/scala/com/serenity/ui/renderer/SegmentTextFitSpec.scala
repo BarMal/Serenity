@@ -20,7 +20,7 @@ class SegmentTextFitSpec extends AnyFlatSpec with Matchers:
     List("README.md", "Makefile", "MMMMMMMM", "wwwwww", "Buffer 1", "a title that cannot possibly fit")
 
   private def cut(title: String, advances: Option[MeasuredTextAdvances]): String =
-    SegmentTextFit.fit(title, fit, font, advances, cellWidthPx, insetPx)
+    SegmentTextFit.fit(title, fit, FontSpec.fromAwt(font), advances, cellWidthPx, insetPx)
 
   private def newAdvances() = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, TestMeasure.layoutMemos())
 
