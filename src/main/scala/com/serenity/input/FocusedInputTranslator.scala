@@ -72,6 +72,7 @@ object FocusedInputTranslator:
                   case SurfaceContent.ContextualToolbar(_) => translators.form
                   case SurfaceContent.CommentLens(_)       => translators.form
                   case SurfaceContent.StartPage(_)         => translators.editor
+                  case SurfaceContent.Notice(notice, _) if notice.prompt.isDefined => translators.editor
                   case _                                   => translators.peekOverlay
           case None =>
             translators.editor
