@@ -22,6 +22,10 @@ private[config] object GlobalDefaultBindings:
   def openLogsFolder: Map[HotkeyAction, List[HotkeyTrigger]] =
     Map(HotkeyAction.OpenLogsFolder -> List(HotkeyTrigger(InputKey.F2, None, Set.empty)))
 
+  // Plain F6, the "next region" key: delivered identically by every terminal and by AWT, and bound to nothing else.
+  def focusNotice: Map[HotkeyAction, List[HotkeyTrigger]] =
+    Map(HotkeyAction.FocusNotice -> List(HotkeyTrigger(InputKey.F6, None, Set.empty)))
+
   // Ctrl+G is Go to Line, so the chapter-note keys live on the shifted letters. None of them is Ctrl+Shift+H/I/J/M,
   // which collapse into Backspace/Tab/Enter on terminals that cannot tell Ctrl+Shift+letter from Ctrl+letter.
   // Ctrl+Shift+L is left to Select All Occurrences, as in VS Code and Sublime Text, so the notes pin sits on Alt.

@@ -11,7 +11,13 @@ import com.serenity.io.FileUtils
 import com.serenity.keystroke.events.Event
 import com.serenity.state.core.ChapterNoteTransitions
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{DirectionalFocus, ModalStateReducer, PanelStateReducer, PinnedPanelContentReducer}
+import com.serenity.state.reducers.{
+  DirectionalFocus,
+  ModalStateReducer,
+  NoticeReducer,
+  PanelStateReducer,
+  PinnedPanelContentReducer
+}
 import com.serenity.ui.layout.{PanelPosition, PanelTarget, SplitAxis}
 
 /** Pinned-panel management: pinning/unpinning/moving/resizing the explorer, outline, comments, diagnostics, and
@@ -103,6 +109,8 @@ final private[manager] class StateManagerPanelEffects(
         switchAppMode(mode)
       case ViewIntent.SetShowAllSettingsRegardlessOfMode(value) =>
         updateConfig(_.withShowAllSettingsRegardlessOfMode(value)).void
+      case ViewIntent.FocusNotice =>
+        commitApp(NoticeReducer.focusToggled)
       case ViewIntent.ToggleShortcutsHelp =>
         enqueueEvent(com.serenity.keystroke.events.ToggleShortcutsHelp)
       case ViewIntent.ToggleTabList =>

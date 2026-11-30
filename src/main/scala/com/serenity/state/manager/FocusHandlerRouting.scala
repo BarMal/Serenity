@@ -112,5 +112,5 @@ final private[manager] class FocusHandlerRouting(wrapCache: WrappedLineCache):
       // dispatch. Close/reorder (#1078/#1079/#1081) remain out of scope. Routed here only so this table stays
       // exhaustive, same "look but don't touch" pattern as TabList.
       case SurfaceContent.TabBar(_, _) => peekOverlay
-      // A notice (#1717) never takes focus, unless it asks a question: then its actions answer to the keyboard.
+      // A notice (#1717) is only ever focused when it asks a question and the user has asked to answer it.
       case SurfaceContent.Notice(notice, _) => if notice.prompt.isDefined then noticePrompt else peekOverlay

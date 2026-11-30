@@ -117,7 +117,7 @@ object CommandScope:
           ViewIntent.OpenMarkdownPreview | ViewIntent.SetMarkdownViewMode(_) | ViewIntent.ToggleMarkdownReadMode |
           ViewIntent.SetDefaultDocumentMode(_) | ViewIntent.SetAppMode(_) | ViewIntent.ToggleAppMode |
           ViewIntent.SetAppModeStoppingProjectTask(_) | ViewIntent.SetShowAllSettingsRegardlessOfMode(_) |
-          ViewIntent.ToggleShortcutsHelp | ViewIntent.ToggleTabList | ViewIntent.ToggleRecentFilesInMode |
+          ViewIntent.ToggleShortcutsHelp | ViewIntent.FocusNotice | ViewIntent.ToggleTabList | ViewIntent.ToggleRecentFilesInMode |
           ViewIntent.TogglePanel(_) | ViewIntent.SetPanelSize(_, _) =>
         core
 

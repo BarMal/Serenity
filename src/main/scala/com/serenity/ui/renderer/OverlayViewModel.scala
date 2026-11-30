@@ -1,6 +1,7 @@
 package com.serenity.ui.renderer
 
 import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{HotkeyAction, HotkeyOverrides, label}
 import com.serenity.document.DocumentNavigation
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
@@ -158,7 +159,7 @@ object OverlayViewModel:
     surface.content match
       case content =>
         layoutRect.flatMap { rect =>
-          contentView(content, state, rect, collapsed).map { resolved =>
+          contentView(content, state, rect, collapsed, state.persisted.focus == Focus.Surface(surface.id)).map { resolved =>
             TextOverlayView(
               rect = rect,
               contentRect = Some(com.serenity.ui.layout.SurfaceFrameLayout.forContent(rect, content).contentRect),
@@ -240,7 +241,8 @@ object OverlayViewModel:
     content: com.serenity.state.models.SurfaceContent,
     state: AppState,
     rect: LayoutRect,
-    collapsed: Boolean = false
+    collapsed: Boolean = false,
+    focused: Boolean = false
   ): Option[ResolvedSurfaceContent] =
     val resolved =
       if collapsed then collapsedContentView(content)
@@ -266,12 +268,22 @@ object OverlayViewModel:
               SurfaceRenderMode.Floating,
               itemGapRowsFor(content, state),
               SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
-              showKeyHintsFor(content, state)
+              showKeyHintsFor(content, state),
+              noticeDisplayFor(state, focused)
             )
     Option.when(
       resolved.header.nonEmpty || resolved.rows.nonEmpty || resolved.footer.nonEmpty ||
         resolved.keyHintRow.nonEmpty || isComposedContent(content)
     )(resolved)
+
+  private def noticeDisplayFor(state: AppState, focused: Boolean): NoticeContent.FocusDisplay =
+    NoticeContent.FocusDisplay(
+      focused,
+      state.persisted.config.inputConfig.hotkeyConfig
+        .bindingsFor(HotkeyAction.FocusNotice)
+        .headOption
+        .map(_.label(HotkeyOverrides.runningOs))
+    )
 
   private def showKeyHintsFor(content: com.serenity.state.models.SurfaceContent, state: AppState): Boolean =
     content match

@@ -8,13 +8,15 @@ import com.serenity.project.ProjectPresence
 object CommandPrerequisites:
 
   val NoProjectDetected: String = "No project detected."
+  val NoQuestion: String        = "No notice is asking a question."
 
   def unmetReason(command: Command, context: CommandRunnerContext): Option[String] =
     command.intent match
       case CommandIntent.Project(intent) => projectReason(intent, context.projectPresence)
       case CommandIntent.View(ViewIntent.SetAppMode(mode)) if context.editingContext.exists(_.mode == mode) =>
         Some(s"Already in ${mode.configKey} mode.")
-      case _ => None
+      case CommandIntent.View(ViewIntent.FocusNotice) if !context.noticeQuestionOpen => Some(NoQuestion)
+      case _                                                                         => None
 
   private def projectReason(intent: ProjectIntent, presence: ProjectPresence): Option[String] =
     intent match

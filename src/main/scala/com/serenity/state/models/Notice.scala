@@ -44,8 +44,9 @@ object NoticePrompt:
 /** A message shown in a screen corner that never takes focus: keys go on to whatever has it, and Escape dismisses it.
   * `hint` names the keys for what the user can do next, as text: the notice itself has no controls to focus.
   *
-  * A notice with a `prompt` is a question and does take focus, so its actions can be chosen from the keyboard; it stays
-  * until answered whatever its level, since its asker is waiting on the reply.
+  * A notice with a `prompt` is a question. It does not take focus on appearing either; the focus-notice command (F6)
+  * gives it focus so its actions can be chosen from the keyboard, and a click on an action answers it. It stays until
+  * answered whatever its level, since its asker is waiting on the reply.
   */
 final case class Notice(
     level: NoticeLevel,

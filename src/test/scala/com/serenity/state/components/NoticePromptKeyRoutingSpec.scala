@@ -95,8 +95,6 @@ class NoticePromptKeyRoutingSpec extends AnyFlatSpec with Matchers:
       InputKey.Delete,
       InputKey.PageUp,
       InputKey.PageDown,
-      InputKey.ArrowUp,
-      InputKey.ArrowDown,
       InputKey.Home,
       InputKey.End
     ).foreach(inputKey => swallowed(focusedByCommand, key(inputKey)))

@@ -76,8 +76,8 @@ class NoticePromptComponentSpec extends AnyFlatSpec with Matchers:
     answer(component.processEvent(NewLine, onSecond))._2 shouldBe List(chosen(1))
   }
 
-  it should "leave Enter to the editor while nothing is highlighted" in {
-    component.processEvent(Enter, asked) shouldBe ComponentResult.Unhandled
+  it should "answer nothing, and keep Enter from the editor, while nothing is highlighted" in {
+    component.processEvent(Enter, asked) shouldBe ComponentResult.NoChange
   }
 
   it should "answer with no choice on Escape" in {
@@ -89,9 +89,9 @@ class NoticePromptComponentSpec extends AnyFlatSpec with Matchers:
     NoticeReducer.visible(closed) shouldBe empty
   }
 
-  it should "pass typing and cursor movement on to the editor" in {
-    component.processEvent(InsertChar('x'), asked) shouldBe ComponentResult.Unhandled
-    component.processEvent(MoveUp, asked) shouldBe ComponentResult.Unhandled
+  it should "swallow typing and cursor movement, so none of it reaches the editor" in {
+    component.processEvent(InsertChar('x'), asked) shouldBe ComponentResult.NoChange
+    component.processEvent(MoveUp, asked).bubbles shouldBe false
   }
 
   it should "ignore every key when no question holds focus" in {
