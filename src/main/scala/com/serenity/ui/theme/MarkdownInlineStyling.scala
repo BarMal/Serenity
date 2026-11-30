@@ -1,7 +1,5 @@
 package com.serenity.ui.theme
 
-import java.awt.Font
-
 import scala.annotation.tailrec
 
 import com.serenity.markdown.MarkdownInlineSpans.{Run, Style}
@@ -11,6 +9,9 @@ import com.serenity.ui.color.RenderColor
   * path both go through [[textStyle]], so the glyphs painted are the ones whose advances were measured.
   */
 object MarkdownInlineStyling:
+
+  /** The JDK's generic monospaced family, which a code span is set in over proportional text. */
+  private val MonospacedFamily = "Monospaced"
 
   /** Code is set in a monospaced face unless the buffer's font already is one. A heading's text takes its weight,
     * slant, family and size from `headings`, the size being its multiple of the buffer's font, `baseFontSize` points.
@@ -22,7 +23,9 @@ object MarkdownInlineStyling:
       isItalic = style.italic || heading.exists(_.isItalic),
       isUnderlined = heading.exists(_.isUnderlined),
       isStrikethrough = style.strike,
-      fontFamily = Option.when(style.code && !baseIsMonospaced)(Font.MONOSPACED).orElse(heading.flatMap(_.fontFamily)),
+      fontFamily = Option
+        .when(style.code && !baseIsMonospaced)(MonospacedFamily)
+        .orElse(heading.flatMap(_.fontFamily)),
       fontSize = Option.when(style.headingLevel > 0)(baseFontSize * headings.sizeMultiple(style.headingLevel))
     )
 

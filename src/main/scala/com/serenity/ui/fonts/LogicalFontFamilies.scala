@@ -1,6 +1,6 @@
 package com.serenity.ui.fonts
 
-import java.awt.{Font, GraphicsEnvironment}
+import java.awt.GraphicsEnvironment
 import java.util.concurrent.TimeUnit
 
 import scala.util.Try
@@ -87,7 +87,13 @@ object LogicalFontFamilies:
       Fontconfig.bestFamily
     )
 
-  val Logical: Set[String] = Set(Font.SERIF, Font.SANS_SERIF, Font.MONOSPACED, Font.DIALOG, Font.DIALOG_INPUT)
+  val Serif: String       = "Serif"
+  val SansSerif: String   = "SansSerif"
+  val Monospaced: String  = "Monospaced"
+  val Dialog: String      = "Dialog"
+  val DialogInput: String = "DialogInput"
+
+  val Logical: Set[String] = Set(Serif, SansSerif, Monospaced, Dialog, DialogInput)
 
 /** What `fc-match` ranks first for a generic family. A missing tool, a failure or a slow answer is no answer. */
 object Fontconfig:

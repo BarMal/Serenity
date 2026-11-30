@@ -1,9 +1,8 @@
 package com.serenity.ui.presets
 
-import java.awt.Font
-
 import com.serenity.config.*
 import com.serenity.ui.fonts.FontLoader.FontConfig
+import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.layout.*
 
 /** The five concrete built-in `UiPreset` definitions and their name-based lookup. */
@@ -48,7 +47,7 @@ private[presets] object BuiltInUiPresets:
         )
         .withFontConfig(
           AppConfig.conventional.editorConfig.fontConfig.copy(
-            textFontFamily = Font.SERIF,
+            textFontFamily = LogicalFontFamilies.Serif,
             textFontSize = 18.0f,
             uiFontSize = 13.0f
           )
@@ -68,7 +67,7 @@ private[presets] object BuiltInUiPresets:
         .withDefaultDocumentMode(DefaultDocumentMode.Markdown)
         .withFontConfig(
           AppConfig.conventional.editorConfig.fontConfig.copy(
-            textFontFamily = Font.SANS_SERIF,
+            textFontFamily = LogicalFontFamilies.SansSerif,
             textFontSize = 14.0f,
             fontSize = 13.0f
           )

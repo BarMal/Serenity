@@ -68,3 +68,20 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
       """\bRenderImage\b|\bSkiaImageCache\b|\bHalfBlockImageRenderer\b|def drawImage\(image"""
     ) shouldBe Nil
   }
+
+  it should "keep java.awt.Font out of the files that only held or defaulted a font: they name families and specs" in {
+    val files = Set(
+      "app/RuntimeDisplayState.scala",
+      "session/SessionCodecs.scala",
+      "ui/benchmark/RenderBenchmarkRunner.scala",
+      "ui/fonts/LogicalFontFamilies.scala",
+      "ui/presets/BuiltInUiPresets.scala",
+      "ui/renderer/RendererEntryPoints.scala",
+      "ui/skia/FallbackAgreement.scala",
+      "ui/skia/SkiaShapedText.scala",
+      "ui/theme/MarkdownInlineStyling.scala",
+      "ui/tui/TuiRuntime.scala"
+    ).map(file => s"com/serenity/$file")
+    filesMentioning("""import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b""")
+      .filter(files.contains) shouldBe Nil
+  }
