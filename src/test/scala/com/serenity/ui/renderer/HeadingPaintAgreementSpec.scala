@@ -39,7 +39,13 @@ class HeadingPaintAgreementSpec extends AnyFlatSpec with Matchers:
     HeadingSettings(styles = HeadingStyle.defaults.updated(0, HeadingStyle.default(1).copy(sizeScale = scale)))
 
   private def snapshotWith(headings: HeadingSettings): TextLayoutSnapshot =
-    TextLayoutSnapshot.fromBuffer(buffer, 600, font, headings = headings, wrapCache = TestMeasure.wrapCache())
+    TextLayoutSnapshot.fromBuffer(
+      buffer,
+      600,
+      FontSpec.fromAwt(font),
+      headings = headings,
+      wrapCache = TestMeasure.wrapCache()
+    )
 
   private def paintedTitle(snapshot: TextLayoutSnapshot): TextStyle =
     val row = snapshot.visualLines.headOption.getOrElse(fail("expected a title row"))

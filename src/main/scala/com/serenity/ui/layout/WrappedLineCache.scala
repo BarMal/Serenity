@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicLong
 import java.util.{ArrayDeque, HashMap, LinkedHashMap}
 
@@ -70,7 +69,7 @@ sealed abstract class WrappedLineCache:
   /** The column geometry of `content`'s pipe tables at `font`, which `compute` measures; a cache keeps it for as long
     * as the content is the same rope and the font the same.
     */
-  def tableColumns(bufferId: BufferId, content: Rope, font: Font)(compute: => TableColumns): TableColumns
+  def tableColumns(bufferId: BufferId, content: Rope, font: FontSpec)(compute: => TableColumns): TableColumns
 
   /** The openings of `document` that `settings` set as drop caps. Finding them reads the whole document, so a cache
     * keeps the openings of the documents it was last asked about: a layout asks about one document many times over
@@ -87,7 +86,12 @@ sealed abstract class WrappedLineCache:
     * letting spaces and punctuation follow the cluster before them. A cache keeps the answer, and the coverage memo
     * behind it, for the next layout of the same line; without one every call itemises afresh.
     */
-  def fallbackRuns(primary: Font, fallback: FontFallback, text: String, stickyNeutrals: Boolean): Vector[FallbackRun] =
+  def fallbackRuns(
+    primary: FontSpec,
+    fallback: FontFallback,
+    text: String,
+    stickyNeutrals: Boolean
+  ): Vector[FallbackRun] =
     FallbackItemiser.itemise(
       text,
       0,
@@ -157,8 +161,8 @@ object WrappedLineCache:
   /** The coverage of a chain as the owner of `memos` shapes it: an owner with no measurer is on the cell grid, where
     * every codepoint is in the primary.
     */
-  private[layout] def coverageOf(memos: LayoutMemos)(primary: Font, fallback: FontFallback): GlyphCoverage =
-    memos.measurer.fold(GlyphCoverage.PrimaryOnly)(_.glyphCoverage(FontSpec.fromAwt(primary), fallback))
+  private[layout] def coverageOf(memos: LayoutMemos)(primary: FontSpec, fallback: FontFallback): GlyphCoverage =
+    memos.measurer.fold(GlyphCoverage.PrimaryOnly)(_.glyphCoverage(primary, fallback))
 
   val DefaultMaxLines = 4096
 
@@ -209,7 +213,7 @@ object WrappedLineCache:
     def fenceIndex(bufferId: BufferId, content: Rope, revision: Option[ContentRevision]): BlockIndex =
       LazyBlockIndex.of(content)
 
-    def tableColumns(bufferId: BufferId, content: Rope, font: Font)(compute: => TableColumns): TableColumns =
+    def tableColumns(bufferId: BufferId, content: Rope, font: FontSpec)(compute: => TableColumns): TableColumns =
       compute
 
     def virtualDropCaps(document: RichTextDocument, settings: OpeningSettings): Option[VirtualDropCaps] =
@@ -240,7 +244,7 @@ object WrappedLineCache:
   def sharing(layoutMemos: LayoutMemos = LayoutMemos()): Bounded =
     new Bounded(DefaultMaxLines, DefaultMaxChars, layoutMemos)
 
-  final private case class TableColumnsEntry(content: Rope, font: Font, columns: TableColumns)
+  final private case class TableColumnsEntry(content: Rope, font: FontSpec, columns: TableColumns)
 
   final private case class FenceEntry(content: Rope, version: Option[Long], index: LazyBlockIndex)
 
@@ -301,7 +305,7 @@ object WrappedLineCache:
     def plainAsciiScans: Long = itemisations.plainAsciiScans
 
     override def fallbackRuns(
-      primary: Font,
+      primary: FontSpec,
       fallback: FontFallback,
       text: String,
       stickyNeutrals: Boolean
@@ -311,7 +315,7 @@ object WrappedLineCache:
     /** How many times a layout has asked this cache for a fallback coverage. */
     def fallbackCoverageLookups: Long = coverages.lookups
 
-    def tableColumns(bufferId: BufferId, content: Rope, font: Font)(compute: => TableColumns): TableColumns =
+    def tableColumns(bufferId: BufferId, content: Rope, font: FontSpec)(compute: => TableColumns): TableColumns =
       cachedColumns(bufferId, content, font).getOrElse {
         val found = compute
         synchronized {
@@ -324,7 +328,7 @@ object WrappedLineCache:
         found
       }
 
-    private def cachedColumns(bufferId: BufferId, content: Rope, font: Font) = synchronized {
+    private def cachedColumns(bufferId: BufferId, content: Rope, font: FontSpec) = synchronized {
       Option(columns.get(bufferId)).collect {
         case entry if sameRope(entry.content, content) && entry.font == font => entry.columns
       }

@@ -92,7 +92,7 @@ object EditorGeometryProducer:
     */
   private def columnGeometry(state: AppState, buffer: Buffer, wrapCache: WrappedLineCache): EditorGeometry =
     val fontConfig = state.persisted.config.editorConfig.fontConfig
-    val font       = FontLoader.previewFontForRole(fontConfig, buffer.typographyRole)
+    val font       = FontLoader.previewSpecForRole(fontConfig, buffer.typographyRole)
     val isTui      = state.runtime.capabilities.isCellGrid
     val metrics = if isTui then CellMetrics.cellUnit else TextLayoutSnapshot.cellMetricsOf(font, wrapCache.layoutMemos)
     val panelWidthColumns = effectivePanelWidth(state, buffer)
@@ -129,7 +129,7 @@ object EditorGeometryProducer:
     rowsAbove: Int,
     wrapCache: WrappedLineCache
   ): EditorGeometry =
-    val font    = FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, buffer.typographyRole)
+    val font    = FontLoader.previewSpecForRole(state.persisted.config.editorConfig.fontConfig, buffer.typographyRole)
     val isTui   = state.runtime.capabilities.isCellGrid
     val metrics = if isTui then CellMetrics.cellUnit else TextLayoutSnapshot.cellMetricsOf(font, wrapCache.layoutMemos)
     val panelWidthColumns = effectivePanelWidth(state, buffer)
@@ -239,7 +239,7 @@ object EditorGeometryProducer:
         cellMetricsOverride = cellMetricsOverride,
         forceCellLayout = isTui,
         // Same prose zoom as the render path so navigation caret advances match the drawn glyphs.
-        proseScale = com.serenity.ui.theme.RichTextStyling.proseZoom(font.getSize2D),
+        proseScale = com.serenity.ui.theme.RichTextStyling.proseZoom(font.sizePt),
         dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
         wrapCache = wrapCache,
         markdownViewMode = markdownViewMode,

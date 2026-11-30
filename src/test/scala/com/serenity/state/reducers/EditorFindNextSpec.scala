@@ -6,6 +6,7 @@ import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.TextLayoutSnapshot
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -262,7 +263,8 @@ class EditorFindNextSpec extends AnyFlatSpec with Matchers:
         updatedState.persisted.config.editorConfig.fontConfig,
         TestMeasure.layoutMemos()
       )
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, wrapPx, font, wrapCache = TestMeasure.wrapCache())
+    val snapshot =
+      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, FontSpec.fromAwt(font), wrapCache = TestMeasure.wrapCache())
 
     cursor shouldBe CursorPosition(0, needleColumn)
     buffer.viewport.topLine shouldBe 0

@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
+import com.serenity.ui.renderer.FontSpec
 
 /** Stable keyboard-focus identity for an interactive surface primitive. */
 final case class SurfaceFocusId(value: String)
@@ -20,7 +20,7 @@ final case class SurfaceIntrinsicSize(width: Double, height: Double)
 /** Immutable text metrics used to resolve proportional surface content in logical pixels, measured by the owner of
   * `memos`.
   */
-final private[serenity] case class SurfaceCompositionMetrics(font: Font, lineHeightPx: Double, memos: LayoutMemos):
+final private[serenity] case class SurfaceCompositionMetrics(font: FontSpec, lineHeightPx: Double, memos: LayoutMemos):
 
   /** Measure text with the same proportional shaping helper used by editor and overlay rendering. */
   def textWidth(text: String): Double =
@@ -29,7 +29,7 @@ final private[serenity] case class SurfaceCompositionMetrics(font: Font, lineHei
 private[serenity] object SurfaceCompositionMetrics:
 
   /** Build immutable composition metrics from a UI font, its line box as the owner of `memos` measures it. */
-  def fromFont(font: Font, memos: LayoutMemos): SurfaceCompositionMetrics =
+  def fromFont(font: FontSpec, memos: LayoutMemos): SurfaceCompositionMetrics =
     SurfaceCompositionMetrics(font, TextLayoutSnapshot.cellMetricsOf(font, memos).lineHeight.max(1).toDouble, memos)
 
 /** Paint operation emitted by the declarative surface layout. */

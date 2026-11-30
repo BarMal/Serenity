@@ -92,13 +92,23 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
     val panelWidthPx = contentRect.width * cellMetrics.charWidth
 
     val textSnapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx, textFont, wrapCache = TestMeasure.wrapCache())
+      TextLayoutSnapshot.fromBuffer(
+        buffer,
+        panelWidthPx,
+        FontSpec.fromAwt(textFont),
+        wrapCache = TestMeasure.wrapCache()
+      )
     val textWidthPx = textSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no text visual line"))
     val textXPx     = textSnapshot.xPxForCursor(CursorPosition(0, cursorCol)).getOrElse(fail("no text caret stop"))
     val expectedXPx = cellMetrics.toPixelX(contentRect.x) + math.round(textXPx)
 
     val codeSnapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx, codeFont, wrapCache = TestMeasure.wrapCache())
+      TextLayoutSnapshot.fromBuffer(
+        buffer,
+        panelWidthPx,
+        FontSpec.fromAwt(codeFont),
+        wrapCache = TestMeasure.wrapCache()
+      )
     val codeWidthPx  = codeSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no code visual line"))
     val codeXPx      = codeSnapshot.xPxForCursor(CursorPosition(0, cursorCol)).getOrElse(fail("no code caret stop"))
     val codeExpected = cellMetrics.toPixelX(contentRect.x) + math.round(codeXPx)
@@ -202,13 +212,23 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
     val panelWidthPx = contentRect.width * cellMetrics.charWidth
 
     val textSnapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx, textFont, wrapCache = TestMeasure.wrapCache())
+      TextLayoutSnapshot.fromBuffer(
+        buffer,
+        panelWidthPx,
+        FontSpec.fromAwt(textFont),
+        wrapCache = TestMeasure.wrapCache()
+      )
     val textWidthPx = textSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no text visual line"))
     val textXPx     = textSnapshot.xPxForCursor(CursorPosition(0, cursorCol)).getOrElse(fail("no text caret stop"))
     val expectedXPx = cellMetrics.toPixelX(contentRect.x) + math.round(textXPx)
 
     val codeSnapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx, codeFont, wrapCache = TestMeasure.wrapCache())
+      TextLayoutSnapshot.fromBuffer(
+        buffer,
+        panelWidthPx,
+        FontSpec.fromAwt(codeFont),
+        wrapCache = TestMeasure.wrapCache()
+      )
     val codeWidthPx  = codeSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no code visual line"))
     val codeXPx      = codeSnapshot.xPxForCursor(CursorPosition(0, cursorCol)).getOrElse(fail("no code caret stop"))
     val codeExpected = cellMetrics.toPixelX(contentRect.x) + math.round(codeXPx)

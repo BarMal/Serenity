@@ -15,7 +15,7 @@ import com.serenity.state.models.*
 import com.serenity.state.reducers.EditorEventReducer
 import com.serenity.testkit.{FrameDiff, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -94,10 +94,10 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
-        codeFont,
-        textFont,
-        uiFont,
+        caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
+        FontSpec.fromAwt(codeFont),
+        FontSpec.fromAwt(textFont),
+        FontSpec.fromAwt(uiFont),
         cellMetrics,
         uiMetrics,
         None,
@@ -135,7 +135,10 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
 
   "The fixture" should "show the ghost on the blank lines under the empty chapter" in {
     val (before, _) = typing
-    val scene       = TestMeasure.renderCaches().authoritativeScene.forState(before, viewport, codeFont, textFont)
+    val scene = TestMeasure
+      .renderCaches()
+      .authoritativeScene
+      .forState(before, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
 
     scene.textSnapshot(paneId).map(_.visualLines.map(_.bufferLine).take(4)) shouldBe Some(Vector(0, 1, 2, 3))
     before.persisted.buffers(manuscriptId).annotations.notes.keySet shouldBe Set(storm)
@@ -193,8 +196,11 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
 
   "The fixture with spaced headings" should "keep the ghost on the blank lines under the heading, below its space" in {
     val (before, _) = spaced(typing)
-    val scene       = TestMeasure.renderCaches().authoritativeScene.forState(before, viewport, codeFont, textFont)
-    val rows        = scene.textSnapshot(paneId).map(_.visualLines).getOrElse(fail("expected a snapshot"))
+    val scene = TestMeasure
+      .renderCaches()
+      .authoritativeScene
+      .forState(before, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
+    val rows = scene.textSnapshot(paneId).map(_.visualLines).getOrElse(fail("expected a snapshot"))
 
     rows.map(_.bufferLine).take(4) shouldBe Vector(0, 1, 2, 3)
     rows.find(_.bufferLine == 4).map(_.spaceBeforePx).getOrElse(0) should be > 0

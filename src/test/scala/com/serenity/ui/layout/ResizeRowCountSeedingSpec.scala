@@ -6,6 +6,7 @@ import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextDocumen
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState}
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -65,7 +66,7 @@ class ResizeRowCountSeedingSpec extends AnyFlatSpec with Matchers:
     yield narrow -> wide
 
   private def counts(buffer: Buffer, widthPx: Int, font: Font, cache: WrappedLineCache): Vector[Int] =
-    val rows = VisualRowCounts.forBuffer(buffer, widthPx, font, None, false, cache)
+    val rows = VisualRowCounts.forBuffer(buffer, widthPx, FontSpec.fromAwt(font), None, false, cache)
     Vector.tabulate(buffer.document.content.lineCount)(rows.rowsIn)
 
   private def cold(buffer: Buffer, widthPx: Int, font: Font): Vector[Int] =

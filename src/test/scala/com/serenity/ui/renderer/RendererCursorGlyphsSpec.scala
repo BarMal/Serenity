@@ -161,9 +161,9 @@ class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
         editorPanelRect = LayoutRect(0, 0, 80, 24)
       ),
       cursorColorOverride = cursorColorOverride,
-      codeFont = font,
-      textFont = font,
-      uiFont = font,
+      codeFont = FontSpec.fromAwt(font),
+      textFont = FontSpec.fromAwt(font),
+      uiFont = FontSpec.fromAwt(font),
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics
     )

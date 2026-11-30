@@ -4,6 +4,7 @@ import java.awt.Font
 
 import com.serenity.state.models.{MeasuredRow, TextCaretStop}
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -18,7 +19,14 @@ class MeasuredRowCaretArraysSpec extends AnyFlatSpec with Matchers:
 
   private def wrapped(text: String, baseColumn: Int): Vector[MeasuredRow] =
     TextLayoutSnapshot
-      .boundedVisualLinesForText(text, 0, 120, font, baseColumn = baseColumn, wrapCache = TestMeasure.wrapCache())
+      .boundedVisualLinesForText(
+        text,
+        0,
+        120,
+        FontSpec.fromAwt(font),
+        baseColumn = baseColumn,
+        wrapCache = TestMeasure.wrapCache()
+      )
       .map(_.row)
 
   "A measured row" should "hold one x and one start-relative offset per grapheme boundary" in {

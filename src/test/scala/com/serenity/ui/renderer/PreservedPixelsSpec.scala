@@ -26,9 +26,9 @@ class PreservedPixelsSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, surface.width, surface.height)
       ),
-      codeFont = font,
-      textFont = font,
-      uiFont = font,
+      codeFont = FontSpec.fromAwt(font),
+      textFont = FontSpec.fromAwt(font),
+      uiFont = FontSpec.fromAwt(font),
       cellMetrics = metrics,
       uiMetrics = metrics
     )

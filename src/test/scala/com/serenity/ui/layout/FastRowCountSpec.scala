@@ -56,7 +56,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         widthPx,
-        font,
+        FontSpec.fromAwt(font),
         cellMetricsOverride = Some(metricsOf(font)),
         wrapCache = TestMeasure.wrapCache()
       )
@@ -64,7 +64,8 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
       .max(1)
 
   private def counted(buffer: Buffer, widthPx: Int, font: Font, cache: WrappedLineCache, forceCells: Boolean = false) =
-    val rows = VisualRowCounts.forBuffer(buffer, widthPx, font, Some(metricsOf(font)), forceCells, cache)
+    val rows =
+      VisualRowCounts.forBuffer(buffer, widthPx, FontSpec.fromAwt(font), Some(metricsOf(font)), forceCells, cache)
     Vector.tabulate(buffer.document.content.lineCount)(rows.rowsIn)
 
   /** Widths either side of a line's own width, so the margin the wrap keeps from the edge is crossed both ways. */
@@ -152,7 +153,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       buffer,
       1472,
-      font,
+      FontSpec.fromAwt(font),
       Some(metricsOf(font)),
       false,
       TestMeasure.wrapCache(),

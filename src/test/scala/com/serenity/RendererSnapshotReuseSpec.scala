@@ -174,7 +174,7 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       state.persisted.buffers(BufferId(1)),
       panelWidthPx,
-      monoFont,
+      FontSpec.fromAwt(monoFont),
       wrapCache = TestMeasure.wrapCache()
     )
     val expectedXPx = cellMetrics.toPixelX(paneRect.x) + math.round(

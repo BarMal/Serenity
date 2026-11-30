@@ -20,7 +20,7 @@ private[renderer] object RendererPaneChrome:
     val surface    = context.surface
     val headerRect = contract.paneHeaderRect(pane.id).getOrElse(paneLayout.headerRect)
     if headerRect.height > 0 then
-      context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+      context.surface.text.setFont(context.uiFont)
       val isActive  = state.persisted.layout.activeEditorPaneId.contains(pane.id)
       val titleRect = contract.paneTitleRect(pane.id).getOrElse(paneLayout.titleRect)
 

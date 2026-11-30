@@ -47,7 +47,7 @@ class SkiaFontFallbackPaintSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         10_000,
-        font,
+        FontSpec.fromAwt(font),
         richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, fallback = fallback),
         wrapCache = TestMeasure.wrapCache()
       )

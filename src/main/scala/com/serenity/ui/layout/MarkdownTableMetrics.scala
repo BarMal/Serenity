@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
 import java.util.concurrent.ConcurrentHashMap
 
 import com.serenity.markdown.MarkdownBlockLens.TableRow
@@ -13,6 +12,7 @@ import com.serenity.ui.layout.TextCaretMeasurement.{
   normalizeCollapsedCarets,
   rawMeasuredCaretXs
 }
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.HeadingSettings
 
 /** Measures the cells of Markdown pipe tables so their pipes can be lined up: the width of each column is the widest of
@@ -23,7 +23,7 @@ private[layout] object MarkdownTableMetrics:
   /** The columns of the tables of `content`, each measured when first asked for and then kept. */
   def columnsFor(
     content: Rope,
-    font: Font,
+    font: FontSpec,
     baseIsMonospaced: Boolean,
     measuring: MeasuredBy
   ): TableColumns =
@@ -39,7 +39,7 @@ private[layout] object MarkdownTableMetrics:
   private def columnsOfTable(
     content: Rope,
     table: Range.Inclusive,
-    font: Font,
+    font: FontSpec,
     baseIsMonospaced: Boolean,
     measuring: MeasuredBy
   ): Columns =
@@ -47,7 +47,7 @@ private[layout] object MarkdownTableMetrics:
 
   private def columnsOf(
     rows: Vector[String],
-    font: Font,
+    font: FontSpec,
     mono: Boolean,
     measuring: MeasuredBy
   ): Columns =
@@ -62,7 +62,7 @@ private[layout] object MarkdownTableMetrics:
       MarkdownTableColumns.alignments(rows.lift(1).getOrElse(""))
     )
 
-  private def hiddenMarkerResolver(row: String, role: TableRow, font: Font, mono: Boolean): LineFontResolver =
+  private def hiddenMarkerResolver(row: String, role: TableRow, font: FontSpec, mono: Boolean): LineFontResolver =
     markdownResolver(
       font,
       row.length,

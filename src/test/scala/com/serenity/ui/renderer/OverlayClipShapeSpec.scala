@@ -54,7 +54,7 @@ class OverlayClipShapeSpec extends AnyFlatSpec with Matchers:
       rows = List(OverlayRow(plainText = "ready")),
       surfaceId = surfaceId
     )
-    TextOverlayRenderer.render(surface, overlay, Theme.light, config, false, font, metrics, shaped)
+    TextOverlayRenderer.render(surface, overlay, Theme.light, config, false, FontSpec.fromAwt(font), metrics, shaped)
     surface
 
   "A status line with rounded corners" should "be filled with its corners and clipped to no shape" in {

@@ -16,16 +16,19 @@ class MeasuredTextAdvancesSpec extends AnyFlatSpec with Matchers:
     val advances = MeasuredTextAdvances(16, TestMeasure.layoutMemos())
 
     List("", "a", "Open file...", "wide  gaps\tand tabs").foreach { text =>
-      advances.advanceOf(text, font) shouldBe
-        TextLayoutSnapshot.caretXsForText(text, font, TestMeasure.layoutMemos()).lastOption.getOrElse(0.0f)
+      advances.advanceOf(text, FontSpec.fromAwt(font)) shouldBe
+        TextLayoutSnapshot
+          .caretXsForText(text, FontSpec.fromAwt(font), TestMeasure.layoutMemos())
+          .lastOption
+          .getOrElse(0.0f)
     }
   }
 
   it should "measure a repeated text only once" in {
     val advances = MeasuredTextAdvances(16, TestMeasure.layoutMemos())
 
-    val first = advances.advanceOf("Open file...", font)
-    val again = advances.advanceOf("Open file...", font)
+    val first = advances.advanceOf("Open file...", FontSpec.fromAwt(font))
+    val again = advances.advanceOf("Open file...", FontSpec.fromAwt(font))
 
     again shouldBe first
     advances.measurements shouldBe 1L
@@ -33,10 +36,10 @@ class MeasuredTextAdvancesSpec extends AnyFlatSpec with Matchers:
 
   it should "measure again for a different text or font" in {
     val advances = MeasuredTextAdvances(16, TestMeasure.layoutMemos())
-    val _        = advances.advanceOf("Open file...", font)
+    val _        = advances.advanceOf("Open file...", FontSpec.fromAwt(font))
 
-    advances.advanceOf("Open files...", font)
-    advances.advanceOf("Open file...", font.deriveFont(20.0f))
+    advances.advanceOf("Open files...", FontSpec.fromAwt(font))
+    advances.advanceOf("Open file...", FontSpec.fromAwt(font.deriveFont(20.0f)))
 
     advances.measurements shouldBe 3L
   }
@@ -44,9 +47,9 @@ class MeasuredTextAdvancesSpec extends AnyFlatSpec with Matchers:
   it should "forget the oldest advances beyond its capacity" in {
     val advances = MeasuredTextAdvances(2, TestMeasure.layoutMemos())
 
-    List("one", "two", "three").foreach(advances.advanceOf(_, font))
-    advances.advanceOf("three", font)
-    advances.advanceOf("one", font)
+    List("one", "two", "three").foreach(advances.advanceOf(_, FontSpec.fromAwt(font)))
+    advances.advanceOf("three", FontSpec.fromAwt(font))
+    advances.advanceOf("one", FontSpec.fromAwt(font))
 
     advances.measurements shouldBe 4L
   }

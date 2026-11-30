@@ -15,6 +15,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.WrapFixtures.*
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -307,7 +308,12 @@ class IncrementalWrapSpec extends AnyFlatSpec with Matchers:
     Vector(ParagraphRole.Body, ParagraphRole.dropCap(lines = 3)).foreach { role =>
       val cache = TestMeasure.wrapCache()
       def snapshot(body: String, wrapCache: WrappedLineCache) =
-        TextLayoutSnapshot.fromBuffer(buffer(bold(body, role)), 200, serif.font, wrapCache = wrapCache)
+        TextLayoutSnapshot.fromBuffer(
+          buffer(bold(body, role)),
+          200,
+          FontSpec.fromAwt(serif.font),
+          wrapCache = wrapCache
+        )
       val before = text
       snapshot(before, cache)
       val after = before.patch(40, "ab", 0)
@@ -333,7 +339,7 @@ class IncrementalWrapSpec extends AnyFlatSpec with Matchers:
           after,
           0,
           160,
-          sans.font,
+          FontSpec.fromAwt(sans.font),
           cellMetricsOverride = Some(wideCell),
           wrapCache = cache
         ),

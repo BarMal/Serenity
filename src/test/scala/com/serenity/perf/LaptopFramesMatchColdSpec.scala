@@ -11,7 +11,7 @@ import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.testkit.{FrameDiff, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{EditorPaneRenderPlan, FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{EditorPaneRenderPlan, FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -57,10 +57,10 @@ class LaptopFramesMatchColdSpec extends AnyFlatSpec with Matchers:
           cursorVisible = false,
           surface,
           viewport,
-          caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
-          codeFont,
-          textFont,
-          uiFont,
+          caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
+          FontSpec.fromAwt(codeFont),
+          FontSpec.fromAwt(textFont),
+          FontSpec.fromAwt(uiFont),
           cellMetrics,
           uiMetrics,
           None,

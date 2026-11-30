@@ -17,6 +17,7 @@ import com.serenity.ui.layout.{
   WorkspaceTree,
   WrappedLineCache
 }
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.matchers.{MatchResult, Matcher}
@@ -98,12 +99,12 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     val font   = com.serenity.ui.fonts.FontLoader.previewFontForRole(config, b.typographyRole)
     val width = com.serenity.ui.layout.TextLayoutSnapshot
       .gridWrapWidthPx(viewport.visibleColumns, config, TestMeasure.layoutMemos())
-    val rows = VisualRowCounts.forBuffer(b, width, font, None, false, TestMeasure.wrapCache())
+    val rows = VisualRowCounts.forBuffer(b, width, FontSpec.fromAwt(font), None, false, TestMeasure.wrapCache())
     val cursorRow = com.serenity.ui.layout.TextLayoutSnapshot.visualLineIndexForCursor(
       b.document.content.getLine(cursor.line).getOrElse(""),
       cursor.column,
       width,
-      font,
+      FontSpec.fromAwt(font),
       rowAffinity = cursor.rowAffinity,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -148,8 +149,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     val scene = caches.authoritativeScene.forState(
       state,
       size,
-      FontLoader.previewCodeFont(config),
-      FontLoader.previewTextFont(config)
+      FontSpec.fromAwt(FontLoader.previewCodeFont(config)),
+      FontSpec.fromAwt(FontLoader.previewTextFont(config))
     )
     val b        = buffer(state)
     val snapshot = scene.textSnapshot(paneId).getOrElse(fail("no text snapshot"))
@@ -220,8 +221,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
       .forState(
         state,
         state.runtime.viewportSize.getOrElse(fail("no viewport size")),
-        FontLoader.previewCodeFont(config),
-        FontLoader.previewTextFont(config)
+        FontSpec.fromAwt(FontLoader.previewCodeFont(config)),
+        FontSpec.fromAwt(FontLoader.previewTextFont(config))
       )
       .textSnapshot(paneId)
       .getOrElse(fail("no text snapshot"))
