@@ -186,6 +186,13 @@ final case class AppState(
       )
     }
 
+  /** Whether a notice on screen is asking a question, which the focus-notice command needs to have something to focus.
+    */
+  def hasNoticeQuestion: Boolean =
+    runtime.uiSurfaces.exists(_.content match
+      case SurfaceContent.Notice(notice, _) => notice.prompt.isDefined
+      case _                                => false)
+
   def commandRunnerContext: com.serenity.command.CommandRunnerContext =
     com.serenity.command.CommandRunnerContext(
       bufferLanguage = activeBuffer.flatMap(_.document.language),
@@ -194,7 +201,7 @@ final case class AppState(
       editingContext = Some(editingContext),
       projectPresence = runtime.projectPresence,
       opensFileOrFolder = runtime.capabilities.opensFileOrFolder,
-      noticeQuestionOpen = com.serenity.state.reducers.NoticeReducer.hasQuestion(this)
+      noticeQuestionOpen = hasNoticeQuestion
     )
 
   /** The active editor pane's buffer, if any. */

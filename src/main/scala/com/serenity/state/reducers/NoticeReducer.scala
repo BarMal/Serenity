@@ -99,9 +99,6 @@ object NoticeReducer:
         )
       case _ => state
 
-  /** Whether any question is on screen, for the command's availability. */
-  def hasQuestion(state: AppState): Boolean = questions(state).nonEmpty
-
   private def questions(state: AppState): List[(UiSurface, Notice, NoticePrompt)] =
     state.runtime.uiSurfaces.flatMap { surface =>
       surface.content match
