@@ -33,7 +33,6 @@ model	src/main/scala/com/serenity/state/models/Runtime.scala	layout	src/main/sca
 model	src/main/scala/com/serenity/state/models/Runtime.scala	layout	src/main/scala/com/serenity/ui/layout/ChromeLayoutMemo.scala
 model	src/main/scala/com/serenity/state/models/Runtime.scala	layout	src/main/scala/com/serenity/ui/layout/ProseGlyphWidths.scala
 theme	src/main/scala/com/serenity/ui/theme/RichTextStyling.scala	uibase	src/main/scala/com/serenity/ui/openings/ChapterOpenings.scala
-theme	src/main/scala/com/serenity/ui/theme/TextStyle.scala	base	src/main/scala/com/serenity/ui/fonts/LogicalFontFamilies.scala
 uibase	src/main/scala/com/serenity/document/MarkdownHeadingIndex.scala	command	src/main/scala/com/serenity/ui/layout/PinnedPanel.scala
 uibase	src/main/scala/com/serenity/document/MarkdownHeadingIndex.scala	model	src/main/scala/com/serenity/state/models/NoteKey.scala
 uibase	src/main/scala/com/serenity/state/models/Buffer.scala	model	src/main/scala/com/serenity/state/models/NoteKey.scala

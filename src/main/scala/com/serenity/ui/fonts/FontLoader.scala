@@ -207,9 +207,13 @@ object FontLoader:
   def isMonospacedFont(font: Font): Boolean =
     isMonospaced(font)
 
-  /** A plain font of one of the JDK's generic families at `size`, read as a spec. */
+  /** A plain font of one of the JDK's generic families at `size`. */
+  def logicalFont(family: String, size: Float): Font =
+    new Font(family, Font.PLAIN, size.toInt).deriveFont(size)
+
+  /** [[logicalFont]] read as a spec. */
   def logicalSpec(family: String, size: Float): FontSpec =
-    FontSpec.fromAwt(new Font(family, Font.PLAIN, size.toInt).deriveFont(size))
+    FontSpec.fromAwt(logicalFont(family, size))
 
   def previewSpecForRole(config: FontConfig, role: TypographyRole): FontSpec =
     FontSpec.fromAwt(previewFontForRole(config, role))
