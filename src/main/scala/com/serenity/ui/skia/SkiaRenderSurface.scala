@@ -252,13 +252,13 @@ final class SkiaRenderSurface(
     finally currentFontRef.set(surfaceFont)
 
   override def shapesStretchesOf(text: String): Boolean =
-    SkiaShapedTextCache.worthShaping(baseFontRef.get().toAwt, text)
+    SkiaShapedTextCache.worthShaping(baseFontRef.get(), text)
 
   /** Draws `s[from, until)` with its first glyph at `x`, shaped when the font or the text asks for it. */
   private def drawText(s: String, from: Int, until: Int, x: Float, baseline: Float): Unit =
     val face = fonts.faceFor(currentFontRef.get())
     val ink  = glyphPaint()
-    if SkiaShapedTextCache.worthShaping(currentFontRef.get().toAwt, s) then
+    if SkiaShapedTextCache.worthShaping(currentFontRef.get(), s) then
       activity.counting(shapedText)(shapedText.stretchOf(s, face.font)).draw(canvas, from, until, x, baseline, ink)
     else
       val _ = canvas.drawString(s.substring(from, until), x, baseline, face.font, ink)

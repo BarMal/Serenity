@@ -126,7 +126,7 @@ object RenderBenchmarkRunner:
       machine = MachineState.current,
       coldPhases = measuredSkia.flatMap(_.coldPhases),
       skiaColdSplit = measuredSkia.flatMap(_.coldSplit),
-      fallbackAgreement = measuredSkia.map(_ => FallbackAgreement.checkAwt(drawnFonts(fonts))),
+      fallbackAgreement = measuredSkia.map(_ => FallbackAgreement.checkSpecs(drawnFonts(fonts))),
       drawnWindows = arms.map(arm => arm.name -> arm.drawn),
       drawnCanvases = arms.map(arm => arm.name -> arm.drawnCanvas),
       notTimed = notTimed,
@@ -136,8 +136,8 @@ object RenderBenchmarkRunner:
     BenchmarkReport(environment, results, BenchmarkVerdict.of(results, environment))
 
   /** The fonts the window draws its text with, under the names the report gives them. */
-  private def drawnFonts(fonts: Fonts): Vector[(String, java.awt.Font)] =
-    Vector("code" -> fonts.code, "text" -> fonts.text, "ui" -> fonts.ui).map((name, spec) => name -> spec.toAwt)
+  private def drawnFonts(fonts: Fonts): Vector[(String, FontSpec)] =
+    Vector("code" -> fonts.code, "text" -> fonts.text, "ui" -> fonts.ui)
 
   private def loadFonts(): Fonts =
     val config = FontLoader.FontConfig()

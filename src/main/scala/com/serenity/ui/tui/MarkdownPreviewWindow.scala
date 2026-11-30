@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.swing.{JFrame, JPanel, SwingUtilities, WindowConstants}
 
 import cats.effect.{IO, Resource}
+import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
 
 /** A minimal, display-only preview window for the active Markdown buffer, spawned side-by-side from TUI mode (issue
   * #1113). Deliberately a plain `JFrame` + image panel rather than [[com.serenity.ui.terminal.SwingWindow]] -- there is
@@ -35,7 +36,7 @@ object MarkdownPreviewWindow:
 
   private val WindowTitle: String = "Serenity -- Markdown Preview"
   private val DefaultSize         = new Dimension(640, 800)
-  val PreviewFont: java.awt.Font  = new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 14)
+  val PreviewFont                 = FontLoader.logicalFont(LogicalFontFamilies.SansSerif, 14f)
 
   private class ImagePanel extends JPanel:
     private val imageRef = new AtomicReference[Option[BufferedImage]](None)

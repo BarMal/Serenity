@@ -48,6 +48,10 @@ final case class FontSpec(
   /** This font at `size`, keeping its style. */
   def atSize(size: Float): FontSpec = copy(sizePt = size)(None)
 
+  /** Whether the font asks for kerning, ligatures or other layout of its own, beyond what its family and size choose.
+    */
+  def hasLayoutAttributes: Boolean = toAwt.hasLayoutAttributes
+
   /** This font set italic. */
   def italicised: FontSpec = if italic then this else copy(italic = true)(None)
 

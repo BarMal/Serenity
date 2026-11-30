@@ -41,12 +41,12 @@ class RoleFontResolutionSpec extends AnyFlatSpec with Matchers:
   "TextStyle.styledFont" should "resolve the family a style overrides the base font with" in {
     val base  = new Font("Dialog", Font.PLAIN, 12)
     val style = TextStyle.normal.copy(fontFamily = Some(Font.MONOSPACED))
-    TextStyle.styledFont(base, style, toPhysical).getName shouldBe "Physical Mono"
+    AwtFontStyling.styledFont(base, style, toPhysical).getName shouldBe "Physical Mono"
   }
 
   it should "keep the base font when a style names no family" in {
     val base = new Font("Dialog", Font.PLAIN, 12)
-    TextStyle.styledFont(base, TextStyle.normal, _ => "never asked").getFamily shouldBe base.getFamily
+    AwtFontStyling.styledFont(base, TextStyle.normal, _ => "never asked").getFamily shouldBe base.getFamily
   }
 
   "FontFallback" should "keep the composite Dialog font as its last resort, unresolved" in {

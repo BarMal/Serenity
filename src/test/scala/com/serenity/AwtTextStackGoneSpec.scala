@@ -68,3 +68,33 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
       """\bRenderImage\b|\bSkiaImageCache\b|\bHalfBlockImageRenderer\b|def drawImage\(image"""
     ) shouldBe Nil
   }
+
+  it should "keep java.awt.Font out of the files that only held or defaulted a font: they name families and specs" in {
+    val files = Set(
+      "app/RuntimeDisplayState.scala",
+      "session/SessionCodecs.scala",
+      "ui/benchmark/RenderBenchmarkRunner.scala",
+      "ui/fonts/LogicalFontFamilies.scala",
+      "ui/presets/BuiltInUiPresets.scala",
+      "ui/renderer/RendererEntryPoints.scala",
+      "ui/skia/FallbackAgreement.scala",
+      "ui/skia/SkiaShapedText.scala",
+      "ui/theme/MarkdownInlineStyling.scala",
+      "ui/tui/TuiRuntime.scala"
+    ).map(file => s"com/serenity/$file")
+    filesMentioning("""import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b""")
+      .filter(files.contains) shouldBe Nil
+  }
+
+  it should "confine java.awt.Font to the font loader, its derivation helpers, the export, the Markdown preview and the Swing chrome" in {
+    val allowed = Set(
+      "ui/fonts/FontLoader.scala",
+      "ui/fonts/AwtFontStyling.scala",
+      "ui/fonts/BundledBoldFaces.scala",
+      "ui/fonts/FontFallback.scala",
+      "ui/renderer/FontSpec.scala"
+    ).map(file => s"com/serenity/$file")
+    val allowedPrefixes = List("com/serenity/exporting/", "com/serenity/markdown/", "com/serenity/ui/terminal/")
+    filesMentioning("""import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b""")
+      .filterNot(file => allowed.contains(file) || allowedPrefixes.exists(file.startsWith)) shouldBe Nil
+  }

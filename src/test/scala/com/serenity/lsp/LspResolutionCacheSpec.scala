@@ -31,6 +31,19 @@ class LspResolutionCacheSpec extends AnyFlatSpec with Matchers:
     calls shouldBe 1
   }
 
+  it should "treat two spellings of one document, with and without a '.' segment, as the same key" in {
+    val program = for
+      cache     <- LspResolutionCache.empty
+      callCount <- IO.ref(0)
+      compute = callCount.update(_ + 1).as(Some(config -> rootUri))
+      _     <- cache.resolve(LanguageId.Scala, DocumentUri("file:///workspace/./Foo.scala"))(compute)
+      _     <- cache.resolve(LanguageId.Scala, DocumentUri("file:///workspace/Foo.scala"))(compute)
+      calls <- callCount.get
+    yield calls
+
+    program.unsafeRunSync() shouldBe 1
+  }
+
   it should "compute independently for different documents" in {
     val program = for
       cache     <- LspResolutionCache.empty

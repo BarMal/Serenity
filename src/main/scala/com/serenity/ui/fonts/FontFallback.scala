@@ -4,6 +4,7 @@ import java.awt.Font
 import java.awt.font.TextAttribute
 
 import com.serenity.text.fallback.FontSlot
+import com.serenity.ui.renderer.FontSpec
 
 /** Which fonts draw a codepoint the primary font has no glyph for: the configured `families` in order, the bundled
   * `emojiFamily` if there is one, then the logical `Dialog` font, whose fontconfig-driven component fonts reach
@@ -33,6 +34,10 @@ final case class FontFallback(families: Vector[String] = Vector.empty, emojiFami
     if slot == FontSlot.Primary then primary
     else FontFallback.matching(primary, Font(familyAt(slot), primary.getStyle, 1))
 
+  /** [[fontFor]] read as specs. */
+  def specFor(slot: FontSlot, primary: FontSpec): FontSpec =
+    if slot == FontSlot.Primary then primary else FontSpec.fromAwt(fontFor(slot, primary.toAwt))
+
 object FontFallback:
 
   /** No configured families: only the system's own resolver stands behind the primary. */
@@ -41,6 +46,10 @@ object FontFallback:
   /** `fallback` at `primary`'s style and size, with `primary`'s ligature setting unless `ligaturesOn` forces them on:
     * the JDK joins an emoji sequence into one glyph only in a font with ligatures on.
     */
+  def matchingSpec(primary: FontSpec, family: String, ligaturesOn: Boolean = false): FontSpec =
+    val awt = primary.toAwt
+    FontSpec.fromAwt(matching(awt, Font(family, awt.getStyle, 1), ligaturesOn))
+
   def matching(primary: Font, fallback: Font, ligaturesOn: Boolean = false): Font =
     val sized = fallback.deriveFont(primary.getStyle, primary.getSize2D)
     val setting =

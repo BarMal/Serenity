@@ -26,9 +26,9 @@ object FallbackAgreement:
     }
     FallbackAgreement(results.size, results.count(_._2), results.filterNot(_._2).map(_._1))
 
-  /** The same check for AWT fonts, which is what the benchmark has. */
-  def checkAwt(fonts: Vector[(String, java.awt.Font)]): FallbackAgreement =
-    check(fonts.map((name, font) => name -> SkiaTypefaces.fontFor(FontSpec.fromAwt(font))))
+  /** The same check for font specs, which is what the benchmark has. */
+  def checkSpecs(fonts: Vector[(String, FontSpec)]): FallbackAgreement =
+    check(fonts.map((name, spec) => name -> SkiaTypefaces.fontFor(spec)))
 
   private def agree(routed: SkiaShapedStretch, reference: SkiaShapedStretch, length: Int): Boolean =
     (-1 to length + 1).forall(i => routed.leftEdgeOf(i) == reference.leftEdgeOf(i)) &&

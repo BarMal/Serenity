@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 import cats.syntax.all.*
-import com.serenity.ui.renderer.ShapeTraffic
+import com.serenity.ui.renderer.{FontSpec, ShapeTraffic}
 import org.jetbrains.skia.shaper.{BidiRun, FontRun, LanguageRun, RunHandler, RunInfo, ScriptRun, Shaper}
 import org.jetbrains.skia.{Canvas, Font, Paint, Point, TextBlob, TextBlobBuilder, TextLine}
 
@@ -357,8 +357,8 @@ object SkiaShapedTextCache:
     * Ligatures and kerning are asked of the font by the layout attributes on the AWT font; combining marks and scripts
     * that join or reorder need the shaper whatever the attributes say.
     */
-  def worthShaping(awt: java.awt.Font, text: String): Boolean =
-    awt.hasLayoutAttributes || text.exists(_ >= FirstCharNeedingScriptRuns)
+  def worthShaping(font: FontSpec, text: String): Boolean =
+    font.hasLayoutAttributes || text.exists(_ >= FirstCharNeedingScriptRuns)
 
   /** Below the combining marks, left-to-right Latin runs are all the explicit-run shaper is asked for. */
   private val FirstCharNeedingScriptRuns = '̀'

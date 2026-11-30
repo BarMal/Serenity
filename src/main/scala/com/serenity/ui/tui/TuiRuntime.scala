@@ -1,6 +1,5 @@
 package com.serenity.ui.tui
 
-import java.awt.Font
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 
@@ -26,6 +25,7 @@ import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Buffer, BufferId, Damage, RestartMode}
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync, TuiAccessibilityBridge}
 import com.serenity.ui.color.RenderColor
+import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
 import com.serenity.ui.host.WindowTitle
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{FontSpec, RendererCursorOverlay, RendererEntryPoints}
@@ -48,7 +48,7 @@ object TuiRuntime:
     * points' signatures, which is also why code/text/UI all share the one instance rather than resolving the user's
     * configured (and, in TUI mode, inert) font family/size.
     */
-  private val CellFont: FontSpec = FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12))
+  private val CellFont: FontSpec = FontLoader.logicalSpec(LogicalFontFamilies.Monospaced, 12f)
 
   private val CellMetricsOne: CellMetrics = CellMetrics.cellUnit
 

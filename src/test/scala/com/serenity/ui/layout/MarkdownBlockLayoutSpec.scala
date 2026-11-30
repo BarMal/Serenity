@@ -9,6 +9,7 @@ import com.serenity.markdown.{MarkdownInlineView, MarkerMode}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.fonts.AwtFontStyling
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.{HeadingScale, HeadingSettings, HeadingStyle, TextStyle}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -27,7 +28,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
   private val tolerance = 0.05f
 
   private def headingFont(level: Int): Font =
-    TextStyle.styledFont(
+    AwtFontStyling.styledFont(
       serif,
       TextStyle(isBold = true, fontSize = Some(serif.getSize2D * HeadingStyle.default(level).sizeScale))
     )
@@ -62,7 +63,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
   private def widthAt(multiple: Float, text: String, bold: Boolean = true, italic: Boolean = false): Float =
     advance(
       text,
-      TextStyle.styledFont(
+      AwtFontStyling.styledFont(
         serif,
         TextStyle(isBold = bold, isItalic = italic, fontSize = Some(serif.getSize2D * multiple))
       )

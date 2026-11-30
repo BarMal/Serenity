@@ -3,6 +3,7 @@ package com.serenity.perf
 import com.serenity.state.core.EditorState
 import com.serenity.state.models.{AppStateValidation, BufferId}
 import com.serenity.ui.layout.{LayoutEngine, PaneScroll}
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.SkiaShapedTextCache
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -47,8 +48,8 @@ class MultiBufferFixtureSpec extends AnyFlatSpec with Matchers:
         .filter(_.nonEmpty)
         .toList
 
-    lines(shaped = true).foreach(line => SkiaShapedTextCache.worthShaping(font, line) shouldBe true)
-    lines(shaped = false).foreach(line => SkiaShapedTextCache.worthShaping(font, line) shouldBe false)
+    lines(shaped = true).foreach(line => SkiaShapedTextCache.worthShaping(FontSpec.fromAwt(font), line) shouldBe true)
+    lines(shaped = false).foreach(line => SkiaShapedTextCache.worthShaping(FontSpec.fromAwt(font), line) shouldBe false)
   }
 
   it should "keep the shaped document as distinct from the others as the plain one" in {

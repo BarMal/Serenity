@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
 import com.serenity.ui.color.RenderColor
+import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
 import com.serenity.ui.layout.*
 
 /** The package's entry point for painting a whole frame: a full frame either on a [[RenderTarget]] or a surface-generic
@@ -159,7 +160,7 @@ object RendererEntryPoints:
     damage: Damage,
     caches: RenderCaches
   ): Unit =
-    val defaultUiFont = codeFont.plainIn(java.awt.Font.SANS_SERIF)
+    val defaultUiFont = codeFont.plainIn(LogicalFontFamilies.SansSerif)
     render(
       state,
       cursorVisible,
@@ -392,7 +393,7 @@ object RendererEntryPoints:
     damage: Damage,
     caches: RenderCaches
   ): Unit =
-    val defaultFont = FontSpec.fromAwt(java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12))
+    val defaultFont = FontLoader.logicalSpec(LogicalFontFamilies.Monospaced, 12f)
     render(
       state,
       cursorVisible,
