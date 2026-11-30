@@ -323,7 +323,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         contentRect.width.toFloat * codeMetrics.charWidth,
         codeMetrics.lineHeight
       ),
-      textFont,
+      FontSpec.fromAwt(textFont),
       codeMetrics.lineHeight,
       textMetrics.ascent,
       com.serenity.ui.layout.TextHorizontalAlignment.Center,

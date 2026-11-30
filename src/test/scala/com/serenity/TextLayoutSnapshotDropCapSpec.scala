@@ -15,6 +15,7 @@ import com.serenity.ui.layout.{
   TextLayoutSnapshot,
   TextRowMetrics
 }
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -42,13 +43,13 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
       val snapshot = TextLayoutSnapshot.fromBuffer(
         buffer,
         panelWidthPx = metrics.charWidth * 14,
-        font,
+        FontSpec.fromAwt(font),
         wrapCache = TestMeasure.wrapCache()
       )
 
       val glyph = DropCapGlyph
         .forParagraph(
-          font,
+          FontSpec.fromAwt(font),
           Some(document),
           0,
           ParagraphRole.DropCap(2),
@@ -56,7 +57,7 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
           memos = TestMeasure.layoutMemos()
         )
         .getOrElse(fail("expected a drop cap glyph"))
-      val inkRightPx       = math.ceil(glyph.font.createGlyphVector(frc, glyph.text).getVisualBounds.getMaxX).toFloat
+      val inkRightPx = math.ceil(glyph.font.toAwt.createGlyphVector(frc, glyph.text).getVisualBounds.getMaxX).toFloat
       val expectedIndentPx = inkRightPx + DropCapLayout.DefaultGapEm * font.getSize2D
 
       snapshot.visualLines.length should be >= 3
@@ -97,7 +98,7 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = metrics.charWidth * 14,
-      font,
+      FontSpec.fromAwt(font),
       wrapCache = TestMeasure.wrapCache()
     )
 
@@ -125,14 +126,14 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         dropCapBuffer,
         panelWidthPx,
-        font,
+        FontSpec.fromAwt(font),
         dropCapsEnabled = false,
         wrapCache = TestMeasure.wrapCache()
       )
     val plainBodySnapshot = TextLayoutSnapshot.fromBuffer(
       bodyBuffer,
       panelWidthPx,
-      font,
+      FontSpec.fromAwt(font),
       dropCapsEnabled = true,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -157,7 +158,7 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 600,
-      font,
+      FontSpec.fromAwt(font),
       forceCellLayout = forceCellLayout,
       wrapCache = TestMeasure.wrapCache()
     )

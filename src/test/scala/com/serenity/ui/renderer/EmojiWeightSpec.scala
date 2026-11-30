@@ -45,7 +45,7 @@ class EmojiWeightSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         10_000,
-        fontOf(style),
+        FontSpec.fromAwt(fontOf(style)),
         richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, fallback = fallback),
         wrapCache = TestMeasure.wrapCache()
       )

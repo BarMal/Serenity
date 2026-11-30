@@ -22,7 +22,6 @@ import com.serenity.ui.renderer.{
   FontSpec,
   PanelOutlineDrawing,
   PixelDrawing,
-  RenderImage,
   RenderSurface,
   RendererEntryPoints,
   SurfaceContentIdentity,
@@ -51,7 +50,6 @@ final case class ScenarioFrameEvidence(
     borders: List[ScenarioBorder],
     styleCalls: List[ScenarioStyleCall],
     drawnItems: Map[SurfaceId, List[ScenarioDrawnItem]],
-    drawnImageRects: List[LayoutRect],
     renderedContentRows: Set[Int],
     layoutViolations: List[LayoutContractViolation]
 )
@@ -209,14 +207,12 @@ final class UiScenarioDriver private (
       recordingSurface.borders,
       recordingSurface.styleCalls,
       drawnItems,
-      recordingSurface.drawnImages.map(_.bounds),
       renderedContentRows,
       contract.violations
     )
 
 final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: CellMetrics) extends RenderSurface:
   private val drawnTextBuffer      = scala.collection.mutable.ListBuffer.empty[ScenarioDrawnText]
-  private val drawnImageBuffer     = scala.collection.mutable.ListBuffer.empty[ScenarioDrawnImage]
   private val paintedRegionsBuffer = scala.collection.mutable.ListBuffer.empty[ScenarioPaintedRegion]
   private val bordersBuffer        = scala.collection.mutable.ListBuffer.empty[ScenarioBorder]
   private val styleCallsBuffer     = scala.collection.mutable.ListBuffer.empty[ScenarioStyleCall]
@@ -224,8 +220,6 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
   private val backgroundColor      = AtomicReference(RenderColor.Black)
 
   def drawnText: List[ScenarioDrawnText] = drawnTextBuffer.toList
-
-  def drawnImages: List[ScenarioDrawnImage] = drawnImageBuffer.toList
 
   def paintedRegions: List[ScenarioPaintedRegion] = paintedRegionsBuffer.toList
 
@@ -306,10 +300,6 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
     def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit =
       delegate.pixels.fillPixelRect(xPx, yPx, widthPx, heightPx, color)
 
-    def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit =
-      drawnImageBuffer += ScenarioDrawnImage(image.toAwt, LayoutRect(x, y, width, height))
-      delegate.pixels.drawImage(image, x, y, width, height)
-
     def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit =
       delegate.pixels.withPixelTranslation(xPx, yPx)(render)
 
@@ -343,8 +333,6 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
 
   private def recordPaint(bounds: LayoutRect): Unit =
     paintedRegionsBuffer += ScenarioPaintedRegion(bounds, foregroundColor.get, backgroundColor.get)
-
-final private case class ScenarioDrawnImage(image: BufferedImage, bounds: LayoutRect)
 
 object UiScenarioDriver:
 

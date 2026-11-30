@@ -9,6 +9,7 @@ import scala.jdk.CollectionConverters.*
 
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.TextLayoutSnapshot
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -35,7 +36,7 @@ class LayoutContentionSpec extends AnyFlatSpec with Matchers:
 
   private def rowsOf(text: String, cache: com.serenity.ui.layout.WrappedLineCache): Vector[(Int, Int)] =
     TextLayoutSnapshot
-      .boundedVisualLinesForText(text, 0, PanelWidthPx, inter, wrapCache = cache)
+      .boundedVisualLinesForText(text, 0, PanelWidthPx, FontSpec.fromAwt(inter), wrapCache = cache)
       .map(line => (line.startColumn, line.endColumn))
 
   final private case class Timed(threads: Int, paragraphs: Int, seconds: Double):

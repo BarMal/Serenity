@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.lsp.model.SemanticToken
 import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.state.models.{AppState, Buffer, TextVisualLine}
@@ -102,7 +100,7 @@ object DropCapRenderer:
     dropCap: ParagraphRole.DropCap,
     visualLine: TextVisualLine,
     styledSegments: Option[List[StyledText]],
-    baseFont: Font,
+    baseFont: FontSpec,
     proseScale: Float,
     theme: Theme,
     glyphColour: RenderColor,
@@ -219,7 +217,7 @@ object DropCapRenderer:
     styledSegments: Option[List[StyledText]],
     measured: Boolean,
     surface: RenderSurface,
-    baseFont: Font,
+    baseFont: FontSpec,
     theme: Theme,
     glyphColour: RenderColor,
     xOriginPx: Float,

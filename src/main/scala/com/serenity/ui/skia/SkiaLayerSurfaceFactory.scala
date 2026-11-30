@@ -5,7 +5,7 @@ import javax.swing.JPanel
 
 import scala.util.{Failure, Success, Try}
 
-import com.serenity.ui.renderer.{BackendCacheKey, FontSpec, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
+import com.serenity.ui.renderer.{BackendCacheKey, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
 import com.serenity.ui.terminal.SwingPresentationSite
 import org.jetbrains.skia.{PictureRecorder, Surface}
 import org.slf4j.LoggerFactory
@@ -55,7 +55,7 @@ class LayerSurfaceFactory private[ui] (
     SkiaRenderSurface.retaining(
       surface,
       request.metrics,
-      FontSpec.fromAwt(request.font),
+      request.font,
       geometry.logicalWidthPx,
       geometry.logicalHeightPx,
       scale.x,
@@ -79,7 +79,7 @@ class LayerSurfaceFactory private[ui] (
     SkiaRenderSurface.onCanvas(
       recording,
       request.metrics,
-      FontSpec.fromAwt(request.font),
+      request.font,
       logicalWidth,
       logicalHeight,
       scale.x,

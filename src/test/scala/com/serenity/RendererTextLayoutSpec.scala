@@ -176,7 +176,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
             widthPx = (headerRight - headerLeft) * cellMetrics.charWidth.toFloat,
             heightPx = cellMetrics.lineHeight
           ),
-          uiFont,
+          FontSpec.fromAwt(uiFont),
           cellMetrics.lineHeight,
           cellMetrics.ascent,
           TextHorizontalAlignment.Center,

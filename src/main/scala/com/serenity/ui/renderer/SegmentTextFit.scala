@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.ui.layout.SegmentTitleFit
 
 /** Cuts a segment's text by pixels to the room its cells have, so a title the layout counted in cells can never run
@@ -14,7 +12,7 @@ private[renderer] object SegmentTextFit:
   def fit(
     text: String,
     fit: SegmentTitleFit,
-    font: Font,
+    font: FontSpec,
     advances: Option[MeasuredTextAdvances],
     cellWidthPx: Int,
     insetPx: Double

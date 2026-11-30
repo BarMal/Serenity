@@ -84,11 +84,10 @@ private[layout] object LigatureCertificate:
 
   private def wrapRows(font: FontSpec, measurer: TextMeasurer): RowsOf =
     val cache   = WrappedLineCache.bounded(layoutMemos = LayoutMemos(measurerSource = () => Some(measurer)))
-    val awt     = font.toAwt
     val metrics = measurer.cellMetrics(font)
     (text, widthPx) =>
       TextLayoutSnapshot
-        .boundedVisualLinesForText(text, 0, widthPx, awt, cellMetricsOverride = Some(metrics), wrapCache = cache)
+        .boundedVisualLinesForText(text, 0, widthPx, font, cellMetricsOverride = Some(metrics), wrapCache = cache)
         .length
         .max(1)
 

@@ -182,13 +182,7 @@ final class TerminalRenderSurface(
   // "pixel" coordinate `RenderSurface` callers pass is already a cell coordinate -- no metrics conversion needed, in
   // contrast to a pixel surface's real pixel scaling.
   //
-  // `drawImage` renders through `HalfBlockImageRenderer` (notcurses/ratatui-image/Jexer's technique): the source image
-  // is downsampled to twice the target cell grid's vertical resolution, and each cell becomes an upper-half-block
-  // glyph (`▀`) whose foreground paints its top sub-pixel and whose background paints its bottom one, doubling the
-  // effective vertical resolution a plain ANSI-color terminal can show. Sixel/Kitty/iTerm2 true-pixel protocols are a
-  // distinct capability this does not attempt to negotiate.
-
-  // fillPixelRect stays a no-op deliberately, unlike drawImage: Renderer's full-frame caret paint
+  // fillPixelRect stays a no-op deliberately: Renderer's full-frame caret paint
   // (paintCursorOverlay/similar call sites) calls `pixels.fillPixelRect` with coordinates computed from real font
   // pixel geometry regardless of surface -- correct on a pixel surface, but on this cell surface (`cellMetrics`
   // is always `CellMetrics.cellUnit`) that same call lands on real character cells and, if it painted for real, would
@@ -197,23 +191,6 @@ final class TerminalRenderSurface(
   // `HardwareCursor` (`present`/`hide`, DECSCUSR/CUP) -- this call is simply never meant to paint cell content here,
   // so it must stay inert the way #1012 originally left it.
   override def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit = ()
-
-  override def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit =
-    val previousForeground = screenBuffer.getForegroundColor
-    val previousBackground = screenBuffer.getBackgroundColor
-    val grid               = HalfBlockImageRenderer.render(image.toAwt, width, height, fallback = previousBackground)
-    grid.zipWithIndex.foreach {
-      case (row, rowOffset) =>
-        row.zipWithIndex.foreach {
-          case (Some(cell), colOffset) =>
-            screenBuffer.setForegroundColor(cell.foreground)
-            screenBuffer.setBackgroundColor(cell.background)
-            screenBuffer.putString(x + colOffset, y + rowOffset, HalfBlockImageRenderer.UpperHalfBlock.toString)
-          case (None, _) => ()
-        }
-    }
-    screenBuffer.setForegroundColor(previousForeground)
-    screenBuffer.setBackgroundColor(previousBackground)
 
   override def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit = render
 

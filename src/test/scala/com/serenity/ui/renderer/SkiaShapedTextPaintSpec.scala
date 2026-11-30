@@ -59,7 +59,7 @@ class SkiaShapedTextPaintSpec extends AnyFlatSpec with Matchers:
     CharacterRenderer.computeGraphemeSpans(text).map(_.startLocalIndex)
 
   private def lineOf(text: String): TextVisualLine =
-    val carets = TextLayoutSnapshot.caretXsForText(text, font, TestMeasure.layoutMemos())
+    val carets = TextLayoutSnapshot.caretXsForText(text, FontSpec.fromAwt(font), TestMeasure.layoutMemos())
     val stops =
       (graphemeStarts(text) :+ text.length).map(column => TextCaretStop(column, carets.lift(column).getOrElse(0.0f)))
     TextVisualLine(0, 0, text.length, text, carets.lastOption.getOrElse(0.0f), stops)

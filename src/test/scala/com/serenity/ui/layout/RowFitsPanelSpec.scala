@@ -48,7 +48,7 @@ class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
       case (name, face) =>
         (60 to 330).foreach { widthPx =>
           TextLayoutSnapshot
-            .boundedVisualLinesForText(prose, 3, widthPx, face, wrapCache = TestMeasure.wrapCache())
+            .boundedVisualLinesForText(prose, 3, widthPx, FontSpec.fromAwt(face), wrapCache = TestMeasure.wrapCache())
             .foreach { row =>
               withClue(s"$name at $widthPx px, '${row.text}': ") {
                 if row.caretStops.length > 2 then row.widthPx should be <= widthPx.toFloat + 0.01f

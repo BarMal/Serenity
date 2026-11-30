@@ -7,7 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{RenderContext, RendererPaneSetup}
+import com.serenity.ui.renderer.{FontSpec, RenderContext, RendererPaneSetup}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -30,9 +30,9 @@ class RendererPaneSetupColumnModeSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, 100, 10)
       ),
-      codeFont = monoFont,
-      textFont = monoFont,
-      uiFont = monoFont,
+      codeFont = FontSpec.fromAwt(monoFont),
+      textFont = FontSpec.fromAwt(monoFont),
+      uiFont = FontSpec.fromAwt(monoFont),
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics,
       caches = TestMeasure.renderCaches()
@@ -103,7 +103,7 @@ class RendererPaneSetupColumnModeSpec extends AnyFlatSpec with Matchers:
     val expected = TextLayoutSnapshot.fromBuffer(
       buffer.copy(viewport = LayoutEngine.updateBufferViewportDimensions(buffer, contentRect, wordWrapEnabled = true)),
       contentRect.width * cellMetrics.charWidth,
-      monoFont,
+      FontSpec.fromAwt(monoFont),
       wordWrapEnabled = true,
       cellMetricsOverride = Some(cellMetrics),
       wrapCache = TestMeasure.wrapCache()

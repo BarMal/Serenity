@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.state.models.*
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
@@ -30,7 +28,7 @@ object RendererGutter:
       // painted inline against that column's own chunk of rows.
       if paintsColumnRails(state) then renderPerColumnRails(state, context, renderPlan, railRows)
       else
-        context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+        context.surface.text.setFont(context.uiFont)
         renderPlan.layoutContract.panesInOrder.foreach { (paneId, pane) =>
           pane.lineNumberRect.foreach(rect =>
             renderCounterColumn(state, context, renderPlan, paneId, rect, dividerOnLeft = false, rows(paneId))
@@ -56,7 +54,7 @@ object RendererGutter:
     renderPlan: EditorPaneRenderPlan,
     railRows: PaneId => Repaint[Int]
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+    context.surface.text.setFont(context.uiFont)
     state.persisted.layout.editorPanes.foreach {
       case (paneId, _) =>
         renderPlan.paneLayouts.get(paneId).foreach { paneLayout =>
@@ -365,7 +363,7 @@ object RendererGutter:
     if paintsNumber then
       measuredFont match
         case Some(measured) =>
-          surface.text.setFont(FontSpec.fromAwt(measured.font))
+          surface.text.setFont(measured.font)
           // Issue #1542 (pixel-precision follow-up): nudge the digits a sub-cell amount away from the pane's outer edge
           // -- right for a left counter, left for a right one -- the same `SurfaceTextInset` value every other piece of
           // framed chrome already insets by. Purely a paint-time refinement: `LayoutEngine`'s cell grid (hit-testing,
@@ -398,7 +396,7 @@ object RendererGutter:
               run.text
             )
           }
-          surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+          surface.text.setFont(context.uiFont)
         case None => surface.putString(lineRect.x, rowY, lineNumberText)
     if paintsNumber && !rendersLineNumber then
       val measured = measuredFont.isDefined
@@ -428,7 +426,7 @@ object RendererGutter:
   private def useMeasuredLineNumberFont(buffer: Buffer, context: RenderContext): Boolean =
     buffer.typographyRole != TypographyRole.Code && context.fontForBuffer(buffer) != context.codeFont
 
-  final private case class MeasuredLineNumberFont(font: Font, measurer: TextMeasurer):
+  final private case class MeasuredLineNumberFont(font: FontSpec, measurer: TextMeasurer):
     def widthPx(text: String): Float = TextAlignment.measureTextWidth(text, font, measurer)
 
   final private case class MeasuredLineNumberRun(xPx: Float, widthPx: Float, text: String)
@@ -453,7 +451,7 @@ object RendererGutter:
       val digitAreaPx = math.max(1, lineRect.width - 1) * context.cellMetrics.charWidth.toFloat
       widestPx.filter(_ > digitAreaPx) match
         case Some(overflowingPx) =>
-          bufferFont.copy(font = bufferFont.font.deriveFont(bufferFont.font.getSize2D * digitAreaPx / overflowingPx))
+          bufferFont.copy(font = bufferFont.font.atSize(bufferFont.font.sizePt * digitAreaPx / overflowingPx))
         case None => bufferFont
 
   /** Where a measured number's digits start on screen: flush against the divider for a left counter, and against the
@@ -510,7 +508,7 @@ object RendererGutter:
 
   def renderGutter(state: AppState, context: RenderContext, contract: EditorLayoutContract): Unit =
     contract.gutterRect.foreach { gutterRect =>
-      context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+      context.surface.text.setFont(context.uiFont)
       val surface = context.surface
       val colors  = state.persisted.config.statusLine.colors
 

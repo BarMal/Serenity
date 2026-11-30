@@ -19,6 +19,7 @@ import com.serenity.state.models.{AppState, Damage}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{
+  FontSpec,
   FrameOutput,
   FrameSurfaceFactory,
   FrameSurfaceRequest,
@@ -110,7 +111,7 @@ private[perf] object PresentBenchmarks:
       val surface = factory.create(
         FrameSurfaceRequest(
           fonts.metrics,
-          fonts.code,
+          FontSpec.fromAwt(fonts.code),
           SwingCanvasGeometry.of(canvas),
           SwingPresentationSite(canvas),
           image =>
@@ -128,10 +129,10 @@ private[perf] object PresentBenchmarks:
         cursorVisible = false,
         surface,
         grid,
-        caches.authoritativeScene.forState(state, grid, fonts.code, fonts.text),
-        fonts.code,
-        fonts.text,
-        uiFont,
+        caches.authoritativeScene.forState(state, grid, FontSpec.fromAwt(fonts.code), FontSpec.fromAwt(fonts.text)),
+        FontSpec.fromAwt(fonts.code),
+        FontSpec.fromAwt(fonts.text),
+        FontSpec.fromAwt(uiFont),
         fonts.metrics,
         uiMetrics,
         None,

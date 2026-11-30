@@ -14,7 +14,7 @@ import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.typelevel.log4cats.noop.NoOpLogger
 
@@ -71,10 +71,10 @@ private[perf] object SkiaFrameBenchmarks:
         cursorVisible = false,
         surface,
         grid,
-        caches.authoritativeScene.forState(state, grid, codeFont, textFont),
-        codeFont,
-        textFont,
-        uiFont,
+        caches.authoritativeScene.forState(state, grid, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
+        FontSpec.fromAwt(codeFont),
+        FontSpec.fromAwt(textFont),
+        FontSpec.fromAwt(uiFont),
         metrics,
         uiMetrics,
         None,

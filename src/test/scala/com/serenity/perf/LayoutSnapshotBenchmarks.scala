@@ -7,6 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, Viewport}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.{TextLayoutSnapshot, WrappedLineCache}
+import com.serenity.ui.renderer.FontSpec
 
 /** Snapshot builds over a warm wrap cache: the per-frame and per-navigation cost of laying out prose whose wraps are
   * already cached (#1908). Aligned paragraphs pay for placing caret stops, and a line inserted above moves every
@@ -67,7 +68,7 @@ private[perf] object LayoutSnapshotBenchmarks:
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleLines = visibleLines, visibleColumns = 100))
     lazy val cache = TestMeasure.wrapCache()
     def build(): TextLayoutSnapshot =
-      TextLayoutSnapshot.fromBuffer(source, panelWidth, plainFont, wrapCache = cache)
+      TextLayoutSnapshot.fromBuffer(source, panelWidth, FontSpec.fromAwt(plainFont), wrapCache = cache)
     BenchmarkRunner.Benchmark.building((source, cache))(
       BenchmarkRunner.Benchmark(
         name,
@@ -93,13 +94,13 @@ private[perf] object LayoutSnapshotBenchmarks:
     lazy val plain = buffer(document(paragraphs = 40, leadingBlankLines = 0))
     lazy val moved = buffer(document(paragraphs = 40, leadingBlankLines = 1))
     def build(source: Buffer): TextLayoutSnapshot =
-      TextLayoutSnapshot.fromBuffer(source, panelWidth, proseFont, wrapCache = cache)
+      TextLayoutSnapshot.fromBuffer(source, panelWidth, FontSpec.fromAwt(proseFont), wrapCache = cache)
     lazy val expectedRows = build(plain).visualLines.size
     lazy val headings     = buffer(headingDocument(paragraphs = 60))
     // Every wrap is measured afresh; what the owner has read off the font stays, as a process-wide cache once kept it.
     lazy val measuring = WrappedLineCache.measuring(TestMeasure.layoutMemos())
     def buildUncached(source: Buffer): TextLayoutSnapshot =
-      TextLayoutSnapshot.fromBuffer(source, panelWidth, proseFont, wrapCache = measuring)
+      TextLayoutSnapshot.fromBuffer(source, panelWidth, FontSpec.fromAwt(proseFont), wrapCache = measuring)
 
     BenchmarkRunner.Benchmark.sharing((cache, plain, moved, expectedRows, headings, measuring))(
       List(

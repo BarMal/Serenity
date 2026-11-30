@@ -47,7 +47,7 @@ class GuiCellGridEmojiSpec extends AnyFlatSpec with Matchers:
       Theme.light,
       syntaxHighlightingEnabled = false,
       styledSegments = Some(List(StyledText(text, style, black, white))),
-      fallback = Some(CellFallback(primary, fallback, TestMeasure.wrapCache()))
+      fallback = Some(CellFallback(FontSpec.fromAwt(primary), fallback, TestMeasure.wrapCache()))
     )
     reference.image
 

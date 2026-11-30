@@ -40,7 +40,10 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
     manager.getCurrentState.unsafeRunSync()
 
   private def hasBar(caches: RenderCaches, state: AppState): Boolean =
-    caches.authoritativeScene.forState(state, viewport, codeFont, textFont).paneScrolls.nonEmpty
+    caches.authoritativeScene
+      .forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
+      .paneScrolls
+      .nonEmpty
 
   "The benchmark's caches" should "measure with the measurer they are given, as the app's do, not lay text on the cell grid" in {
     val bench = new BenchmarkCaches(TestMeasure.layoutMeasurerFor, new ByHand)
@@ -100,7 +103,7 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
     cold.authoritativeScene should not be theSameInstanceAs(shared.authoritativeScene)
   }
 
-  it should "keep Skia's fonts and start its shaped text and images empty" in {
+  it should "keep Skia's fonts and start its shaped text empty" in {
     val bench      = new BenchmarkCaches(TestMeasure.layoutMeasurerFor, new ByHand)
     val shared     = bench.shared()
     val sharedSkia = SkiaTextCaches.of(shared.backendCaches)
@@ -108,7 +111,6 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
 
     coldSkia.fonts should be theSameInstanceAs sharedSkia.fonts
     coldSkia.shapedText should not be theSameInstanceAs(sharedSkia.shapedText)
-    coldSkia.images should not be theSameInstanceAs(sharedSkia.images)
   }
 
   it should "shape text again, with the faces it already has" in {

@@ -35,6 +35,22 @@ final case class FontSpec(
 
   def toAwt: Font = origin.getOrElse(FontSpec.awtFontFor(this))
 
+  /** The same size and style in `family`, with none of the text attributes: what a named family is asked for. */
+  def inFamily(family: String): FontSpec =
+    copy(family = family, faceName = family, ligatures = false, strikethrough = false)(None)
+
+  /** A plain font of this size in `family`: what a generic family is asked for at a size. */
+  def plainIn(family: String): FontSpec =
+    copy(family = family, faceName = family, bold = false, italic = false, ligatures = false, strikethrough = false)(
+      None
+    )
+
+  /** This font at `size`, keeping its style. */
+  def atSize(size: Float): FontSpec = copy(sizePt = size)(None)
+
+  /** This font set italic. */
+  def italicised: FontSpec = if italic then this else copy(italic = true)(None)
+
 object FontSpec:
 
   /** The spec of `font`. A font does not change, and layout asks about the same few font instances over and over, so

@@ -58,7 +58,7 @@ class CertificateRevocationSceneSpec extends AnyFlatSpec with Matchers with Opti
 
   private def totalRows(cache: WrappedLineCache): Int =
     AuthoritativeUiScene(cache)
-      .forState(state, viewportSize, codeFont, textFont)
+      .forState(state, viewportSize, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
       .paneScrolls
       .getOrElse(paneId, fail("expected a scroll"))
       .extent

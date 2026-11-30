@@ -44,7 +44,7 @@ object RendererEntryPoints:
       surface,
       viewportSize,
       state.persisted.theme,
-      uiFont.toAwt,
+      uiFont,
       cellMetrics,
       uiMetrics,
       Option.when(surface.text.measuresText)(caches.measurer).flatten
@@ -82,7 +82,7 @@ object RendererEntryPoints:
     val surface = surfaces.create(
       FrameSurfaceRequest(
         target.metrics,
-        codeFont.toAwt,
+        codeFont,
         target.geometry,
         target.presentationSite,
         publishFrame,
@@ -101,7 +101,7 @@ object RendererEntryPoints:
     // surface-generic entry points below).
     val _ = withSceneIfNeeded(
       state,
-      caches.authoritativeScene.forState(state, viewportSize, codeFont.toAwt, textFont.toAwt)
+      caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont)
     )(page =>
       renderStartPageFrame(state, page, surface, viewportSize, uiFont, target.metrics, uiMetrics, output, caches)
     ) { scene =>
@@ -111,9 +111,9 @@ object RendererEntryPoints:
         surface,
         viewportSize,
         scene,
-        codeFont.toAwt,
-        textFont.toAwt,
-        uiFont.toAwt,
+        codeFont,
+        textFont,
+        uiFont,
         target.metrics,
         uiMetrics,
         cursorColor,
@@ -159,9 +159,7 @@ object RendererEntryPoints:
     damage: Damage,
     caches: RenderCaches
   ): Unit =
-    val defaultUiFont = java.awt
-      .Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, codeFont.toAwt.getSize)
-      .deriveFont(codeFont.sizePt)
+    val defaultUiFont = codeFont.plainIn(java.awt.Font.SANS_SERIF)
     render(
       state,
       cursorVisible,
@@ -169,7 +167,7 @@ object RendererEntryPoints:
       viewportSize,
       codeFont,
       textFont,
-      FontSpec.fromAwt(defaultUiFont),
+      defaultUiFont,
       cellMetrics,
       caches.cellMetricsOf(defaultUiFont),
       cursorColor,
@@ -261,7 +259,7 @@ object RendererEntryPoints:
     val _ = withSceneIfNeeded(
       state,
       caches.authoritativeScene
-        .forState(state, viewportSize, codeFont.toAwt, textFont.toAwt, cellMetrics = cellMetricsOverride)
+        .forState(state, viewportSize, codeFont, textFont, cellMetrics = cellMetricsOverride)
     )(page => renderStartPageFrame(state, page, surface, viewportSize, uiFont, cellMetrics, uiMetrics, output, caches)) {
       scene =>
         RendererFramePlanner.renderFrame(
@@ -270,9 +268,9 @@ object RendererEntryPoints:
           surface,
           viewportSize,
           scene,
-          codeFont.toAwt,
-          textFont.toAwt,
-          uiFont.toAwt,
+          codeFont,
+          textFont,
+          uiFont,
           cellMetrics,
           uiMetrics,
           cursorColor,
@@ -335,7 +333,7 @@ object RendererEntryPoints:
     withSceneIfNeeded(
       state,
       caches.authoritativeScene
-        .forState(state, viewportSize, codeFont.toAwt, textFont.toAwt, cellMetrics = cellMetricsOverride)
+        .forState(state, viewportSize, codeFont, textFont, cellMetrics = cellMetricsOverride)
     )(_ => Nil) { scene =>
       val prepared = RendererFramePlanner.prepareScene(
         state,
@@ -344,9 +342,9 @@ object RendererEntryPoints:
         scene,
         cursorVisible = true,
         cursorColor,
-        codeFont.toAwt,
-        textFont.toAwt,
-        uiFont.toAwt,
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         caches
@@ -356,9 +354,9 @@ object RendererEntryPoints:
         prepared.scene.calculatedLayout,
         true,
         cursorColor,
-        codeFont.toAwt,
-        textFont.toAwt,
-        uiFont.toAwt,
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         caches = caches
@@ -394,14 +392,14 @@ object RendererEntryPoints:
     damage: Damage,
     caches: RenderCaches
   ): Unit =
-    val defaultFont = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val defaultFont = FontSpec.fromAwt(java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12))
     render(
       state,
       cursorVisible,
       surface,
       viewportSize,
-      FontSpec.fromAwt(defaultFont),
-      FontSpec.fromAwt(defaultFont),
+      defaultFont,
+      defaultFont,
       caches.cellMetricsOf(defaultFont),
       cursorColor,
       damage,

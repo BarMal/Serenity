@@ -96,7 +96,7 @@ private[manager] object LspDocumentSync:
   private def lineHeightOf(state: AppState): TypographyRole => Int =
     val fontConfig = state.persisted.config.editorConfig.fontConfig
     val memos      = state.runtime.anchorWraps.lines.layoutMemos
-    role => TextLayoutSnapshot.cellMetricsOf(FontLoader.previewFontForRole(fontConfig, role), memos).lineHeight
+    role => TextLayoutSnapshot.cellMetricsOf(FontLoader.previewSpecForRole(fontConfig, role), memos).lineHeight
 
   def announceClosed(lspQueue: LspEffectQueue)(before: AppState, after: AppState): IO[Unit] =
     closedDocuments(before, after).traverse_(lspQueue.enqueue)

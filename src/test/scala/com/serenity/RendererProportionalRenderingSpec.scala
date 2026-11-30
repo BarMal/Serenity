@@ -126,7 +126,7 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       .fromBuffer(
         state.persisted.buffers(BufferId(1)),
         panelWidthPx = 400,
-        propFont,
+        FontSpec.fromAwt(propFont),
         wrapCache = TestMeasure.wrapCache()
       )
       .ascentPx

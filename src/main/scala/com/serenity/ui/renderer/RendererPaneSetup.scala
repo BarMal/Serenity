@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.document.{KeywordHighlight, KeywordHighlights}
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
@@ -290,9 +288,9 @@ object RendererPaneSetup:
     val renderBuffer = buffer.copy(
       viewport = renderedViewport
     )
-    context.surface.text.setFont(FontSpec.fromAwt(bufferFont))
+    context.surface.text.setFont(bufferFont)
     val cellMetricsForSnapshot = if measuresText then Some(bufferMetrics) else Some(context.cellMetrics)
-    val proseScale             = com.serenity.ui.theme.RichTextStyling.proseZoom(bufferFont.getSize2D)
+    val proseScale             = com.serenity.ui.theme.RichTextStyling.proseZoom(bufferFont.sizePt)
     // A surface that measures text keeps deriving cell-based advances from the buffer's own font, same as
     // always. A surface with none (a terminal, #1105) has no real font metrics to derive from at all -- its own
     // declared `context.cellMetrics` (TUI's CellMetricsOne, 1 pixel == 1 terminal cell) is the only legitimate scale,
@@ -347,7 +345,7 @@ object RendererPaneSetup:
         )
     if measuresText then snapshot else snapshot.copy(usesMeasuredLayout = false)
 
-  private def visibleColumnsFor(font: Font, memos: LayoutMemos, panelWidthPx: Int, gridVisibleColumns: Int): Int =
+  private def visibleColumnsFor(font: FontSpec, memos: LayoutMemos, panelWidthPx: Int, gridVisibleColumns: Int): Int =
     val sample          = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
     val measuredAdvance = TextLayoutSnapshot.caretXsForText(sample, font, memos).lastOption.getOrElse(0.0f)
     val averageAdvance  = math.max(1.0f, measuredAdvance / sample.length.toFloat)

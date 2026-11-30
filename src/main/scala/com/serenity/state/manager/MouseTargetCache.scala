@@ -1,6 +1,5 @@
 package com.serenity.state.manager
 
-import java.awt.Font
 import java.util.LinkedHashMap
 import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
 
@@ -15,6 +14,7 @@ import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
 import com.serenity.ui.openings.OpeningSettings
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.HeadingSettings
 
 final private[manager] case class RopeIdentity private (value: Rope):
@@ -344,8 +344,8 @@ final private[serenity] class AuthoritativeUiScene(
   def forState(
     state: AppState,
     viewportSize: ViewportSize,
-    codeFont: Font,
-    textFont: Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
     cellMetrics: Option[CellMetrics] = None
   ): UiSceneSnapshot =
     val paneFonts = state.persisted.layout.orderedPaneIds.flatMap { paneId =>
@@ -355,7 +355,7 @@ final private[serenity] class AuthoritativeUiScene(
         .flatMap(state.persisted.buffers.get)
         .map { buffer =>
           val font = if buffer.usesTextFont then textFont else codeFont
-          paneId -> SceneFontKey(font.getFamily, font.getStyle, font.getSize2D)
+          paneId -> SceneFontKey(font.family, font.bold, font.italic, font.sizePt)
         }
     }
     val key = SceneKey(layoutKeyFor(state, viewportSize), paneFonts, cellMetrics)
@@ -428,14 +428,14 @@ final private[serenity] class AuthoritativeUiScene(
     forState(
       state,
       viewportSize,
-      FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code),
-      FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose),
+      FontLoader.previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code),
+      FontLoader.previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose),
       cellMetrics = Option.when(state.runtime.capabilities.isCellGrid)(CellMetrics.cellUnit)
     )
 
 private[serenity] object AuthoritativeUiScene:
 
-  final private case class SceneFontKey(family: String, style: Int, size: Float)
+  final private case class SceneFontKey(family: String, bold: Boolean, italic: Boolean, size: Float)
 
   final private case class SceneKey(
       layout: MouseTargetLayoutKey,

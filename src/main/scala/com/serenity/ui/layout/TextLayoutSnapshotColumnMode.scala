@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.richtext.RichTextDocument
 import com.serenity.state.models.{Buffer, IndentationSettings, TextVisualLine}
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
@@ -21,8 +19,8 @@ object TextLayoutSnapshotColumnMode:
   import TextLayoutSnapshot.{cellMetricsOf, shouldUseMeasuredLayout, snapshotLineMetrics}
 
   /** Whether the columns of `font` are measured: as the whole buffer is, never without the owner's measurer. */
-  private def measuredColumns(font: Font, forceCellLayout: Boolean, wrapCache: WrappedLineCache): Boolean =
-    !forceCellLayout && shouldUseMeasuredLayout(FontSpec.fromAwt(font), wrapCache.layoutMemos)
+  private def measuredColumns(font: FontSpec, forceCellLayout: Boolean, wrapCache: WrappedLineCache): Boolean =
+    !forceCellLayout && shouldUseMeasuredLayout(font, wrapCache.layoutMemos)
 
   private def columnContext(
     document: Option[RichTextDocument],
@@ -53,7 +51,7 @@ object TextLayoutSnapshotColumnMode:
   def pagerFor(
     buffer: Buffer,
     columnWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     visibleLines: Int,
     cellMetricsOverride: Option[CellMetrics] = None,
     forceCellLayout: Boolean = false,
@@ -125,7 +123,7 @@ object TextLayoutSnapshotColumnMode:
   def columnChunksForBuffer(
     buffer: Buffer,
     columnWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     cellMetricsOverride: Option[CellMetrics] = None,
     forceCellLayout: Boolean = false,
     proseScale: Float = 1.0f,
@@ -167,7 +165,7 @@ object TextLayoutSnapshotColumnMode:
   def fromBufferColumn(
     buffer: Buffer,
     columnWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     cellMetricsOverride: Option[CellMetrics] = None,
     forceCellLayout: Boolean = false,
     proseScale: Float = 1.0f,
@@ -217,7 +215,7 @@ object TextLayoutSnapshotColumnMode:
   def fromBufferColumns(
     buffer: Buffer,
     columnWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     cellMetricsOverride: Option[CellMetrics] = None,
     forceCellLayout: Boolean = false,
     proseScale: Float = 1.0f,
@@ -285,7 +283,7 @@ object TextLayoutSnapshotColumnMode:
     */
   private def emptyColumnSnapshot(
     columnWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     cellMetricsOverride: Option[CellMetrics],
     forceCellLayout: Boolean,
     proseScale: Float,

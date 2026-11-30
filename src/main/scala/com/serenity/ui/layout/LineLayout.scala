@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.markdown.MarkdownInlineSpans
 import com.serenity.richtext.ParagraphRole
 import com.serenity.state.models.{IndentationSettings, TextVisualLine, Viewport}
@@ -27,7 +25,7 @@ private[layout] object LineLayout:
     text: String,
     bufferLine: Int,
     panelWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     richText: RichTextContext,
@@ -70,7 +68,7 @@ private[layout] object LineLayout:
   def plainResolver(
     text: String,
     startColumn: Int,
-    font: Font,
+    font: FontSpec,
     measuredLayout: Boolean,
     tabSize: Int = IndentationSettings.DefaultTabSize,
     wrapCache: WrappedLineCache = WrappedLineCache.Uncached,
@@ -96,7 +94,7 @@ private[layout] object LineLayout:
     rawLine: String,
     viewport: Viewport,
     panelWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     richText: RichTextContext,
@@ -134,7 +132,7 @@ private[layout] object LineLayout:
     lineIndex: Int,
     rawLine: String,
     panelWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     maxVisualLines: Int,
@@ -173,9 +171,14 @@ private[layout] object LineLayout:
   /** A cell grid is forced when the caller has no glyph metrics at all, or the owner of `memos` no measurer; otherwise
     * a font is measured glyph by glyph when it needs to be, or when hiding Markdown markers needs it to be.
     */
-  def measuredLayoutFor(font: Font, forceCellLayout: Boolean, richText: RichTextContext, memos: LayoutMemos): Boolean =
+  def measuredLayoutFor(
+    font: FontSpec,
+    forceCellLayout: Boolean,
+    richText: RichTextContext,
+    memos: LayoutMemos
+  ): Boolean =
     !forceCellLayout && memos.measurer.isDefined &&
-      (richText.requiresMeasuredLayout || TextLayoutSnapshot.shouldUseMeasuredLayout(FontSpec.fromAwt(font), memos))
+      (richText.requiresMeasuredLayout || TextLayoutSnapshot.shouldUseMeasuredLayout(font, memos))
 
   /** `headingLevel` is the level of the heading the line is, whether its paragraph says so or its Markdown does. */
   final case class LineLayoutInputs(
@@ -190,7 +193,7 @@ private[layout] object LineLayout:
     * whole logical line, which the inline Markdown view scans for the stretches it restyles.
     */
   def lineLayoutInputs(
-    font: Font,
+    font: FontSpec,
     measuredLayout: Boolean,
     richText: RichTextContext,
     lineIndex: Int,
@@ -236,7 +239,7 @@ private[layout] object LineLayout:
     inputs.getOrElse {
       val paragraphRole = richText.layoutRole(lineIndex)
       LineLayoutInputs(
-        singleFontResolver(FontSpec.fromAwt(font), richText.tabSize),
+        singleFontResolver(font, richText.tabSize),
         paragraphRole,
         DropCapLayout.Reserve.none,
         headingLevelOf(paragraphRole, None)
@@ -255,7 +258,7 @@ private[layout] object LineLayout:
     */
   private def withFallback(
     styled: LineFontResolver,
-    font: Font,
+    font: FontSpec,
     richText: RichTextContext,
     lineText: String,
     sliceText: String,
@@ -273,11 +276,11 @@ private[layout] object LineLayout:
       else
         val coded = if itemised eq styled then styled else itemised.copy(fixedLinePitch = true)
         if WideCells.hasWide(text) || (itemised ne styled) then
-          coded.copy(wideCellPx = measuring.measurer.glyphWidthPx(FontSpec.fromAwt(font), "0"))
+          coded.copy(wideCellPx = measuring.measurer.glyphWidthPx(font, "0"))
         else coded
 
   private def markdownAwareResolver(
-    font: Font,
+    font: FontSpec,
     richText: RichTextContext,
     lineIndex: Int,
     lineLength: Int,

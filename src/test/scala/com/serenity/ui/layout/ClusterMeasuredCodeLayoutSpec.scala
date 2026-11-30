@@ -38,7 +38,7 @@ class ClusterMeasuredCodeLayoutSpec extends AnyFlatSpec with Matchers:
       text,
       0,
       10_000,
-      codeFont,
+      FontSpec.fromAwt(codeFont),
       forceCellLayout = false,
       richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, fallback = FontConfig().fallback),
       wrapCache = TestMeasure.wrapCache()

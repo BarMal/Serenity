@@ -89,7 +89,7 @@ object WrapFixtures extends Assertions:
       text,
       bufferLine,
       widthPx,
-      layout.font,
+      FontSpec.fromAwt(layout.font),
       baseColumn = baseColumn,
       maxVisualLines = maxVisualLines,
       cellMetricsOverride = layout.cellMetrics,

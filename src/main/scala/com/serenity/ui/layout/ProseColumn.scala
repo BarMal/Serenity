@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.config.WrapColumn
 import com.serenity.state.models.{AppState, EditingContext, PaneId, TypographyRole}
 import com.serenity.ui.fonts.FontLoader
@@ -73,13 +71,13 @@ object ProseColumn:
     val memos  = state.runtime.anchorWraps.lines.layoutMemos
     state.runtime.proseGlyphWidths.of(config)(
       GlyphWidths(
-        chPx = chAdvancePx(FontLoader.previewTextFont(config), memos),
+        chPx = chAdvancePx(FontSpec.fromAwt(FontLoader.previewTextFont(config)), memos),
         gridCellPx =
-          TextLayoutSnapshot.cellMetricsOf(FontLoader.previewFontForRole(config, TypographyRole.Code), memos).charWidth
+          TextLayoutSnapshot.cellMetricsOf(FontLoader.previewSpecForRole(config, TypographyRole.Code), memos).charWidth
       )
     )
 
-  private def chAdvancePx(font: Font, memos: LayoutMemos): Double =
+  private def chAdvancePx(font: FontSpec, memos: LayoutMemos): Double =
     memos.measurer.fold(CellMetrics.cellUnit.charWidth.toDouble)(
-      _.glyphWidthPx(FontSpec.fromAwt(font), "0").toDouble.max(1.0)
+      _.glyphWidthPx(font, "0").toDouble.max(1.0)
     )

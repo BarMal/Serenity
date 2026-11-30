@@ -5,10 +5,17 @@ import java.awt.{Font, GraphicsEnvironment}
 
 import cats.effect.IO
 import com.serenity.state.models.TypographyRole
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.HeadingScale
 import org.typelevel.log4cats.Logger
 
 object FontLoader:
+
+  /** Whether `chars[from, until)` needs more than one glyph per character to be laid out: the JDK's own answer, kept
+    * here so layout names no AWT font until a Skia-side rule replaces it.
+    */
+  def textRequiresLayout(chars: Array[Char], from: Int, until: Int): Boolean =
+    Font.textRequiresLayout(chars, from, until)
 
   val BundledCodeFontFamily = "Monaspace Neon (Bundled)"
   val ToolbarIconFontFamily = "Material Icons Round"
@@ -199,6 +206,12 @@ object FontLoader:
 
   def isMonospacedFont(font: Font): Boolean =
     isMonospaced(font)
+
+  def previewSpecForRole(config: FontConfig, role: TypographyRole): FontSpec =
+    FontSpec.fromAwt(previewFontForRole(config, role))
+
+  def isMonospacedFont(font: FontSpec): Boolean =
+    isMonospaced(font.toAwt)
 
   def ligaturesEnabled(font: Font): Boolean =
     Option(font.getAttributes.get(java.awt.font.TextAttribute.LIGATURES))

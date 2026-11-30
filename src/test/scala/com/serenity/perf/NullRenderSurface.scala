@@ -12,7 +12,6 @@ import com.serenity.ui.renderer.{
   FrameSurfaceRequest,
   PanelOutlineDrawing,
   PixelDrawing,
-  RenderImage,
   RenderSurface,
   ScreenIdentity,
   SurfaceContentIdentity,
@@ -97,7 +96,6 @@ final class NullRenderSurface(
   def withLogicalPixelRow(cellRow: Int, pixelY: Int)(render: => Unit): Unit                          = render
 
   def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit = ()
-  def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit             = ()
   def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit                    = render
 
   def setAlpha(alpha: Float): Unit = ()

@@ -7,6 +7,7 @@ import com.serenity.state.models.{Buffer, BufferId}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{LayoutMemos, TextLayoutSnapshot, VisualRowCounts, WrappedLineCache}
+import com.serenity.ui.renderer.FontSpec
 
 /** Counting the visual rows of every line of a 1,200-line source file in the bundled code font, from a fresh cache and
   * at a 1472 px panel (#2447 B2):
@@ -51,7 +52,7 @@ private[perf] object SourceRowCountBenchmarks:
     val rows = VisualRowCounts.forBuffer(
       buffer,
       widthPx,
-      font,
+      FontSpec.fromAwt(font),
       Some(TestMeasure.cellMetrics(font)),
       false,
       WrappedLineCache.bounded(layoutMemos = memos)
@@ -67,7 +68,7 @@ private[perf] object SourceRowCountBenchmarks:
           text,
           line,
           widthPx,
-          font,
+          FontSpec.fromAwt(font),
           cellMetricsOverride = Some(TestMeasure.cellMetrics(font)),
           wrapCache = cache
         )

@@ -290,6 +290,7 @@ com.serenity.ui.layout.VirtualDropCapLayoutSpec	1	0.078
 com.serenity.SessionStateRestorationSpec	1	0.077
 com.serenity.ConfigManagerDocumentSpellCheckSpec	1	0.075
 com.serenity.TextLayoutSnapshotSpec	1	0.075
+com.serenity.TextLayoutSnapshotCellUnitSpec	1	0.02
 com.serenity.ui.layout.CommandRunnerViewportNavigationSpec	1	0.075
 com.serenity.state.manager.BufferContentReplacementRichTextSpec	1	0.074
 com.serenity.GracefulWindowCloseSpec	1	0.073
@@ -628,7 +629,6 @@ com.serenity.ui.renderer.MeasuredTextAdvancesSpec	1	0.006
 com.serenity.ui.renderer.ShapePromotionsCounterSpec	1	0.006
 com.serenity.ui.skia.SkiaInkCacheSpec	1	0.006
 com.serenity.ui.terminal.MenuKeyStrokesSpec	1	0.006
-com.serenity.ui.tui.HalfBlockImageRendererSpec	1	0.006
 com.serenity.ui.tui.TerminalScreenBufferSpec	1	0.006
 com.serenity.ConfigKeySchemaSpec	1	0.005
 com.serenity.FontLoadingSpec	1	0.005

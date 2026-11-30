@@ -7,6 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontFallback
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -36,7 +37,7 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       buffer,
       panelPx,
-      font,
+      FontSpec.fromAwt(font),
       None,
       false,
       TestMeasure.wrapCache(),
@@ -49,7 +50,7 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelPx,
-      font,
+      FontSpec.fromAwt(font),
       wordWrapEnabled = true,
       wrapCache = TestMeasure.wrapCache(),
       fallback = fallback
@@ -60,7 +61,15 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
 
   "The row-count key" should "differ when the fallback chain does" in {
     def key(chain: FontFallback) =
-      VisualRowKey(BufferId(1), panelPx, font, None, forceCellLayout = false, dropCapsEnabled = true, chain)
+      VisualRowKey(
+        BufferId(1),
+        panelPx,
+        FontSpec.fromAwt(font),
+        None,
+        forceCellLayout = false,
+        dropCapsEnabled = true,
+        chain
+      )
     key(fallback) should not be key(FontFallback.Default)
     key(fallback) shouldBe key(FontFallback(fallback.families))
   }

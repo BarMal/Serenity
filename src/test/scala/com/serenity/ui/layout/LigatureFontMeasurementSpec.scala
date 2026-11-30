@@ -83,7 +83,13 @@ class LigatureFontMeasurementSpec extends AnyFlatSpec with Matchers:
         withClue(s"'$line' at $widthPx px: ") {
           assertSameRows(
             TextLayoutSnapshot
-              .boundedVisualLinesForText(line, 3, widthPx, codeFont, wrapCache = TestMeasure.wrapCache()),
+              .boundedVisualLinesForText(
+                line,
+                3,
+                widthPx,
+                FontSpec.fromAwt(codeFont),
+                wrapCache = TestMeasure.wrapCache()
+              ),
             LegacyLineMeasurement.wrap(
               line,
               3,
@@ -100,7 +106,7 @@ class LigatureFontMeasurementSpec extends AnyFlatSpec with Matchers:
 
   it should "give a single segment the carets TextLayout reports at every character" in
     codeLines.foreach { line =>
-      val xs = TextLayoutSnapshot.caretXsForText(line, codeFont, TestMeasure.layoutMemos())
+      val xs = TextLayoutSnapshot.caretXsForText(line, FontSpec.fromAwt(codeFont), TestMeasure.layoutMemos())
       val reference =
         LegacyLineMeasurement.caretXs(line, 0, resolver, frc, true, TestMeasure.cellMetrics(codeFont))
       xs.length shouldBe reference.length

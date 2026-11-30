@@ -80,14 +80,15 @@ class RendererColumnAnnotationsSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, surface.width, surface.height)
       ),
-      codeFont = monoFont,
-      textFont = monoFont,
-      uiFont = monoFont,
+      codeFont = FontSpec.fromAwt(monoFont),
+      textFont = FontSpec.fromAwt(monoFont),
+      uiFont = FontSpec.fromAwt(monoFont),
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics,
       caches = caches
     )
-    val scene = caches.authoritativeScene.forState(state, viewportSize, monoFont, monoFont)
+    val scene =
+      caches.authoritativeScene.forState(state, viewportSize, FontSpec.fromAwt(monoFont), FontSpec.fromAwt(monoFont))
     (RendererPaneSetup.prepareEditorPaneRenderPlan(state, context, scene), scene)
 
   private def firstLineOfColumn(scene: UiSceneSnapshot, columnIndex: Int): Int =

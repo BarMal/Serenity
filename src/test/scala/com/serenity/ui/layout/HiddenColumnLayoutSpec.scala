@@ -6,6 +6,7 @@ import com.serenity.markdown.MarkdownBlockLens.FenceRangeIndex
 import com.serenity.markdown.{MarkdownInlineView, MarkerMode}
 import com.serenity.state.models.TextVisualLine
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -42,13 +43,13 @@ class HiddenColumnLayoutSpec extends AnyFlatSpec with Matchers:
       text,
       bufferLine,
       widthPx,
-      font,
+      FontSpec.fromAwt(font),
       richText = context(inline),
       wrapCache = TestMeasure.wrapCache()
     )
 
   private def advance(text: String, font: Font): Float =
-    TextLayoutSnapshot.caretXsForText(text, font, TestMeasure.layoutMemos()).last
+    TextLayoutSnapshot.caretXsForText(text, FontSpec.fromAwt(font), TestMeasure.layoutMemos()).last
 
   private def read(text: String, font: Font = serif, widthPx: Int = 4000): TextVisualLine =
     rows(text, view(MarkerMode.Read), font, widthPx).head

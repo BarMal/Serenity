@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.ui.renderer.FontSpec
 
 enum TextHorizontalAlignment:
@@ -27,13 +25,13 @@ final case class AlignedTextPlacement(
 object TextAlignment:
 
   /** How far `text` advances in `font`, as the owner's measurer measures what the surface draws. */
-  def measureTextWidth(text: String, font: Font, measurer: TextMeasurer): Float =
-    measurer.glyphWidthPx(FontSpec.fromAwt(font), text)
+  def measureTextWidth(text: String, font: FontSpec, measurer: TextMeasurer): Float =
+    measurer.glyphWidthPx(font, text)
 
   def placeLine(
     text: String,
     area: TextAreaPx,
-    font: Font,
+    font: FontSpec,
     lineHeightPx: Int,
     ascentPx: Int,
     horizontal: TextHorizontalAlignment,
