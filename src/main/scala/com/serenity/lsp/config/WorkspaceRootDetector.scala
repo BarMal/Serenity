@@ -8,7 +8,7 @@ object WorkspaceRootDetector:
 
   def detect(filePath: String, languageId: LanguageId): IO[Option[Path]] =
     IO.blocking {
-      val start = Paths.get(filePath).getParent
+      val start = Paths.get(filePath).toAbsolutePath.normalize.getParent
       if start == null then None
       else walkUp(start, languageId)
     }
