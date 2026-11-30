@@ -11,6 +11,7 @@ import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextLayoutSnapshot
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.Logger
@@ -44,7 +45,7 @@ class VisibleBufferLinesSpec extends AnyFlatSpec with Matchers:
       .fromBuffer(
         buffer,
         panelWidthPx = charWidthPx * 10,
-        font,
+        FontSpec.fromAwt(font),
         wordWrapEnabled = wordWrapEnabled,
         wrapCache = TestMeasure.wrapCache()
       )

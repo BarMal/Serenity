@@ -1,18 +1,17 @@
 package com.serenity.state.manager
 
-import java.awt.Font
-
 import scala.annotation.tailrec
 
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
+import com.serenity.ui.renderer.FontSpec
 
 /** Lays out a whole [[AppState]] into the [[UiSceneSnapshot]] that rendering and mouse targeting share. Pure apart from
   * the shared [[WrappedLineCache]], so [[AuthoritativeUiScene]] can run it without holding any lock.
   */
 private[serenity] object UiSceneBuilder:
 
-  type Build = (AppState, ViewportSize, Font, Font, Option[CellMetrics]) => UiSceneSnapshot
+  type Build = (AppState, ViewportSize, FontSpec, FontSpec, Option[CellMetrics]) => UiSceneSnapshot
 
   def apply(wrappedLines: WrappedLineCache, counting: ScrollCounting = ScrollCounting.Inline): Build =
     (state, viewportSize, codeFont, textFont, cellMetrics) =>
@@ -23,8 +22,8 @@ private[serenity] object UiSceneBuilder:
     counting: ScrollCounting,
     state: AppState,
     viewportSize: ViewportSize,
-    codeFont: Font,
-    textFont: Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
     cellMetrics: Option[CellMetrics]
   ): UiSceneSnapshot =
     val layout           = LayoutEngine.calculateLayoutWithUI(state, viewportSize)
@@ -89,7 +88,7 @@ private[serenity] object UiSceneBuilder:
     viewport: Viewport,
     drawn: TextLayoutSnapshot,
     widthPx: Int,
-    font: Font,
+    font: FontSpec,
     fontMetrics: CellMetrics,
     forceCellLayout: Boolean,
     wrappedLines: WrappedLineCache,

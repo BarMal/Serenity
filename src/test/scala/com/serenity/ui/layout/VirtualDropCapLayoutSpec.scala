@@ -7,6 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, Viewport}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.openings.{HandDropCapRule, LetterMode, OpeningRules, OpeningSettings, VirtualDropCaps}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -49,7 +50,7 @@ class VirtualDropCapLayoutSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer(document),
       240,
-      font,
+      FontSpec.fromAwt(font),
       dropCapsEnabled = dropCapsEnabled,
       openings = settings,
       wrapCache = TestMeasure.wrapCache()
@@ -147,7 +148,7 @@ class VirtualDropCapLayoutSpec extends AnyFlatSpec with Matchers:
     val doc = document()
     def counted(settings: OpeningSettings, cache: WrappedLineCache): Int =
       VisualRowCounts
-        .forBuffer(buffer(doc), 240, font, None, forceCellLayout = false, cache, openings = settings)
+        .forBuffer(buffer(doc), 240, FontSpec.fromAwt(font), None, forceCellLayout = false, cache, openings = settings)
         .rowsBetween(0, 3)
 
     val cache = TestMeasure.wrapCache()
@@ -175,11 +176,11 @@ class VirtualDropCapLayoutSpec extends AnyFlatSpec with Matchers:
     val cache = TestMeasure.wrapCache()
     def counted(gapEm: Float): Int =
       VisualRowCounts
-        .forBuffer(buffer(doc), 240, font, None, forceCellLayout = false, cache, dropCapGapEm = gapEm)
+        .forBuffer(buffer(doc), 240, FontSpec.fromAwt(font), None, forceCellLayout = false, cache, dropCapGapEm = gapEm)
         .rowsBetween(0, 3)
     def laidOut(gapEm: Float): Int =
       TextLayoutSnapshot
-        .fromBuffer(buffer(doc), 240, font, dropCapGapEm = gapEm, wrapCache = TestMeasure.wrapCache())
+        .fromBuffer(buffer(doc), 240, FontSpec.fromAwt(font), dropCapGapEm = gapEm, wrapCache = TestMeasure.wrapCache())
         .visualLines
         .size
 

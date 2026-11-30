@@ -16,6 +16,7 @@ import com.serenity.ui.layout.{
   WorkspaceTree,
   WrappedLineCache
 }
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.RichTextStyling
 
 /** A multi-column pane over a rich document whose rows are not all one line tall: headings at three sizes with space
@@ -97,7 +98,7 @@ final class ColumnPagingFixture(
     TextLayoutSnapshot.fromBufferColumns(
       buffer.copy(viewport = viewport.copy(visibleLines = rows)),
       widthPx,
-      font,
+      FontSpec.fromAwt(font),
       proseScale = RichTextStyling.proseZoom(font.getSize2D),
       columnCount = count,
       wrapCache = wrapCache,

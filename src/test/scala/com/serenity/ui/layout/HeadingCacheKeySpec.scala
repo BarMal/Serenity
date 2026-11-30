@@ -6,6 +6,7 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState}
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.{HeadingSettings, HeadingStyle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -39,7 +40,7 @@ class HeadingCacheKeySpec extends AnyFlatSpec with Matchers:
       title,
       bufferLine = 0,
       panelWidthPx = panelWidth,
-      font = font,
+      font = FontSpec.fromAwt(font),
       wrapCache = cache,
       richText = contextWith(headings)
     )
@@ -86,7 +87,9 @@ class HeadingCacheKeySpec extends AnyFlatSpec with Matchers:
     val cache = TestMeasure.wrapCache()
 
     def rows(headings: HeadingSettings): Int =
-      VisualRowCounts.forBuffer(buffer, panelWidth, font, None, false, cache, headings = headings).rowsIn(0)
+      VisualRowCounts
+        .forBuffer(buffer, panelWidth, FontSpec.fromAwt(font), None, false, cache, headings = headings)
+        .rowsIn(0)
 
     val defaults = rows(HeadingSettings.default)
     val big      = rows(settingsWithH1(4.0f))

@@ -18,9 +18,9 @@ final case class RenderContext(
     layout: CalculatedLayout,
     cursorVisible: Boolean = true,
     cursorColorOverride: Option[RenderColor] = None,
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     caches: com.serenity.state.manager.RenderCaches = com.serenity.state.manager.RenderCaches.create(),
@@ -41,7 +41,7 @@ final case class RenderContext(
   def textMeasurer: Option[com.serenity.ui.layout.TextMeasurer] =
     if surface.text.measuresText then caches.measurer else None
 
-  def fontForRole(role: TypographyRole): java.awt.Font =
+  def fontForRole(role: TypographyRole): FontSpec =
     role match
       case TypographyRole.Code            => codeFont
       case TypographyRole.Prose           => textFont
@@ -50,5 +50,5 @@ final case class RenderContext(
       case TypographyRole.Ui              => uiFont
       case TypographyRole.Mixed           => textFont
 
-  def fontForBuffer(buffer: Buffer): java.awt.Font =
+  def fontForBuffer(buffer: Buffer): FontSpec =
     fontForRole(buffer.typographyRole)

@@ -58,6 +58,11 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
     filesMentioning("""\bAwtGlyphCoverage\b|\.canDisplay\(""") shouldBe Nil
   }
 
+  it should "keep java.awt.Font out of layout: layout is handed a FontSpec, never an AWT font" in {
+    filesMentioning("""import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b""")
+      .filter(_.startsWith("com/serenity/ui/layout/")) shouldBe Nil
+  }
+
   it should "hold no image seam nothing draws through: no BufferedImage-backed RenderImage, drawImage, Skia image cache or half-block renderer" in {
     filesMentioning(
       """\bRenderImage\b|\bSkiaImageCache\b|\bHalfBlockImageRenderer\b|def drawImage\(image"""

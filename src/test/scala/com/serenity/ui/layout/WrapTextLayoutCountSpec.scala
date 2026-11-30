@@ -53,7 +53,7 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
       text,
       3,
       widthPx,
-      font,
+      FontSpec.fromAwt(font),
       wrapCache = WrappedLineCache.measuring(memos)
     )
 

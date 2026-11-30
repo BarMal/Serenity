@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
@@ -35,7 +33,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font,
+    font: FontSpec,
     cellWidthPx: Int = 0,
     advances: Option[MeasuredTextAdvances] = None,
     cellMetrics: Option[CellMetrics] = None
@@ -88,7 +86,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font,
+    font: FontSpec,
     cellWidthPx: Int = 0,
     advances: Option[MeasuredTextAdvances] = None,
     cellMetrics: Option[CellMetrics] = None
@@ -164,7 +162,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec
   ): Unit =
     row.segments match
       case left :: rightSegments if rightSegments.nonEmpty =>
@@ -231,7 +229,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec
   ): Unit =
     val leftText = left.text.take(width)
     renderSegmentText(
@@ -275,7 +273,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec
   ): Unit =
     val rightEdge = x + width
     val _ = row.segments.foldLeft(x) { (cursorX, segment) =>
@@ -306,7 +304,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font,
+    font: FontSpec,
     highlightRadiusPx: Int = 0,
     glyphInsetPx: Double = 0.0,
     cellWidthPx: Int = 0,
@@ -370,7 +368,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec
   ): Unit =
     if width > 0 then
       val segmentBackground =
@@ -391,22 +389,20 @@ object OverlaySegmentRowRenderer:
       surface.setBackgroundColor(segmentBackground)
       val inlineIcon = segment.inlineIcon.filter(_ => width > 0)
       inlineIcon.foreach { icon =>
-        segment.inlineIconFontFamily.foreach(family =>
-          surface.text.setFont(FontSpec.fromAwt(Font(family, font.getStyle, font.getSize).deriveFont(font.getSize2D)))
-        )
+        segment.inlineIconFontFamily.foreach(family => surface.text.setFont(font.inFamily(family)))
         CharacterRenderer.renderStringPlain(surface, x, y, icon.take(width))
-        if segment.inlineIconFontFamily.nonEmpty then surface.text.setFont(FontSpec.fromAwt(font))
+        if segment.inlineIconFontFamily.nonEmpty then surface.text.setFont(font)
       }
       val iconWidth = inlineIcon.map(_.length.min(width)).getOrElse(0)
       val iconGap   = if iconWidth > 0 && width > iconWidth && segmentText.nonEmpty then 1 else 0
       val familyFont =
-        segment.fontFamily.fold(font)(family => Font(family, font.getStyle, font.getSize).deriveFont(font.getSize2D))
-      val textFont = if segment.italic then familyFont.deriveFont(familyFont.getStyle | Font.ITALIC) else familyFont
-      if textFont ne font then surface.text.setFont(FontSpec.fromAwt(textFont))
+        segment.fontFamily.fold(font)(font.inFamily(_))
+      val textFont = if segment.italic then familyFont.italicised else familyFont
+      if textFont ne font then surface.text.setFont(textFont)
       CharacterRenderer.renderStringPlain(
         surface,
         x + iconWidth + iconGap,
         y,
         segmentText.take(math.max(0, width - iconWidth - iconGap))
       )
-      if textFont ne font then surface.text.setFont(FontSpec.fromAwt(font))
+      if textFont ne font then surface.text.setFont(font)

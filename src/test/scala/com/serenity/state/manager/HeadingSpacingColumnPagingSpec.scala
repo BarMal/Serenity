@@ -8,6 +8,7 @@ import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{TextLayoutSnapshot, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -129,7 +130,7 @@ class HeadingSpacingColumnPagingSpec extends AnyFlatSpec with Matchers:
     val columns = TextLayoutSnapshot.fromBufferColumns(
       headingBelowColumnTop,
       columnWidthPx = 260,
-      font = font,
+      font = FontSpec.fromAwt(font),
       columnCount = 3,
       headings = state.persisted.config.headingSettings,
       wrapCache = TestMeasure.wrapCache()

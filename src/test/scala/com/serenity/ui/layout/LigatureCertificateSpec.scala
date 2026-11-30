@@ -28,7 +28,7 @@ class LigatureCertificateSpec extends AnyFlatSpec with Matchers with OptionValue
   private def rows(font: FontSpec): LigatureCertificate.RowsOf =
     val cache = TestMeasure.wrapCache()
     (text, widthPx) =>
-      TextLayoutSnapshot.boundedVisualLinesForText(text, 0, widthPx, font.toAwt, wrapCache = cache).length.max(1)
+      TextLayoutSnapshot.boundedVisualLinesForText(text, 0, widthPx, font, wrapCache = cache).length.max(1)
 
   "A code font set with ligatures" should "be granted a certificate at every size, including those the cell grid drifts from" in
     sizes.foreach(size =>

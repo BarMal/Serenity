@@ -4,7 +4,7 @@ import cats.effect.{IO, Resource}
 import com.serenity.frontend.FrontendRuntime
 import com.serenity.state.manager.RenderCaches
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FontSpec, RendererCursorOverlay, RendererEntryPoints, ScreenIdentity, SurfaceView}
+import com.serenity.ui.renderer.{RendererCursorOverlay, RendererEntryPoints, ScreenIdentity, SurfaceView}
 import com.serenity.ui.skia.{OffscreenRaster, SkiaRenderSurface, SkiaTextCaches}
 
 /** Window-sized frames for the startup warm-up, painted on a Skia raster of their own that is never presented. */
@@ -29,7 +29,7 @@ object OffscreenWarmUpFrames:
         def surface(snapshot: RuntimeDisplayState.Snapshot, caches: RenderCaches): SkiaRenderSurface =
           raster.surface(
             snapshot.codeMetrics,
-            FontSpec.fromAwt(snapshot.codeFont),
+            snapshot.codeFont,
             geometry.logicalWidthPx,
             geometry.logicalHeightPx,
             scale.x,
@@ -47,9 +47,9 @@ object OffscreenWarmUpFrames:
                 cursorVisible = false,
                 surface(snapshot, caches),
                 viewportSize(),
-                FontSpec.fromAwt(snapshot.codeFont),
-                FontSpec.fromAwt(snapshot.textFont),
-                FontSpec.fromAwt(snapshot.uiFont),
+                snapshot.codeFont,
+                snapshot.textFont,
+                snapshot.uiFont,
                 snapshot.codeMetrics,
                 snapshot.uiMetrics,
                 None,
@@ -65,9 +65,9 @@ object OffscreenWarmUpFrames:
                 cursorVisible = true,
                 surface(snapshot, caches),
                 viewportSize(),
-                FontSpec.fromAwt(snapshot.codeFont),
-                FontSpec.fromAwt(snapshot.textFont),
-                FontSpec.fromAwt(snapshot.uiFont),
+                snapshot.codeFont,
+                snapshot.textFont,
+                snapshot.uiFont,
                 snapshot.codeMetrics,
                 snapshot.uiMetrics,
                 None,

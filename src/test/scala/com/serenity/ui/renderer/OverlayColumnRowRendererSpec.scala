@@ -86,7 +86,17 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    OverlayColumnRowRenderer.renderColumnRow(surface, x = 0, y = 0, width = 60, row, theme, fg, bg, font)
+    OverlayColumnRowRenderer.renderColumnRow(
+      surface,
+      x = 0,
+      y = 0,
+      width = 60,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     val (labelWidth, _, valueWidth) = OverlayColumnRowRenderer.threeColumnWidths(60)
     surface.getRow(0).take(labelWidth).trim shouldBe "Open File"
@@ -106,7 +116,17 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    OverlayColumnRowRenderer.renderColumnRow(surface, x = 0, y = 0, width = 70, row, theme, fg, bg, font)
+    OverlayColumnRowRenderer.renderColumnRow(
+      surface,
+      x = 0,
+      y = 0,
+      width = 70,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     surface.getRow(0).trim should (include("fontSize") and include("14") and include("editor"))
   }
@@ -115,7 +135,17 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
     val surface = new MockRenderSurface(80, 3)
     val row     = OverlayRow(plainText = "unused", segments = List(OverlaySegment("Theme"), OverlaySegment("dark")))
 
-    OverlayColumnRowRenderer.renderColumnRow(surface, x = 0, y = 0, width = 40, row, theme, fg, bg, font)
+    OverlayColumnRowRenderer.renderColumnRow(
+      surface,
+      x = 0,
+      y = 0,
+      width = 40,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     val (labelWidth, _) = twoColumnWidthsFor(40)
     surface.getRow(0).take(labelWidth).trim shouldBe "Theme"
@@ -126,7 +156,17 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
     val surface = new MockRenderSurface(80, 3)
     val row     = OverlayRow(plainText = "just one column", segments = List(OverlaySegment("solo")))
 
-    OverlayColumnRowRenderer.renderColumnRow(surface, x = 0, y = 0, width = 40, row, theme, fg, bg, font)
+    OverlayColumnRowRenderer.renderColumnRow(
+      surface,
+      x = 0,
+      y = 0,
+      width = 40,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     surface.getRow(0).trim shouldBe "just one column"
   }
@@ -138,7 +178,17 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       segments = List(OverlaySegment("Save File"), OverlaySegment("Write buffer to disk"), OverlaySegment("ctrl+s"))
     )
 
-    OverlayColumnRowRenderer.renderPriorityColumnRow(surface, x = 0, y = 0, width = 60, row, theme, fg, bg, font)
+    OverlayColumnRowRenderer.renderPriorityColumnRow(
+      surface,
+      x = 0,
+      y = 0,
+      width = 60,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     surface.getRow(0).trim should (include("Save File") and endWith("ctrl+s"))
   }
@@ -147,7 +197,17 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
     val surface = new MockRenderSurface(80, 3)
     val row     = OverlayRow(plainText = "unused", segments = List(OverlaySegment("Theme"), OverlaySegment("dark")))
 
-    OverlayColumnRowRenderer.renderPriorityColumnRow(surface, x = 0, y = 0, width = 40, row, theme, fg, bg, font)
+    OverlayColumnRowRenderer.renderPriorityColumnRow(
+      surface,
+      x = 0,
+      y = 0,
+      width = 40,
+      row,
+      theme,
+      fg,
+      bg,
+      FontSpec.fromAwt(font)
+    )
 
     val (labelWidth, _) = twoColumnWidthsFor(40)
     surface.getRow(0).take(labelWidth).trim shouldBe "Theme"

@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import scala.annotation.tailrec
 
 import com.serenity.config.MarkdownViewMode
@@ -66,7 +64,7 @@ sealed abstract class VisualRowCounts:
 final private[layout] case class VisualRowKey(
     bufferId: BufferId,
     panelWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     cellMetricsOverride: Option[CellMetrics],
     forceCellLayout: Boolean,
     dropCapsEnabled: Boolean,
@@ -93,7 +91,7 @@ object VisualRowCounts:
   def forBuffer(
     buffer: Buffer,
     panelWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     cellMetricsOverride: Option[CellMetrics],
     forceCellLayout: Boolean,
     wrapCache: WrappedLineCache,
@@ -122,7 +120,7 @@ object VisualRowCounts:
         dropCapGapEm,
         fallback
       )
-    val certificateKey = NominalAdvances.Key(FontSpec.fromAwt(font))
+    val certificateKey = NominalAdvances.Key(font)
     val certificates   = wrapCache.layoutMemos.rowCertificates
     // A plain line set on its own fractional advances is one row when those advances say so; the wrap decides the rest.
     lazy val certified: Option[NominalAdvances] =

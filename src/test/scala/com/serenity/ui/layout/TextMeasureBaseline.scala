@@ -71,7 +71,7 @@ object TextMeasureBaseline:
     TextLayoutSnapshot.fromBuffer(
       Buffer.fromString(BufferId(1), line.text),
       panelWidthPx = widthPx,
-      pinned.font,
+      FontSpec.fromAwt(pinned.font),
       wordWrapEnabled = widthPx != Unwrapped,
       fallback = pinned.fallback,
       wrapCache = TestMeasure.wrapCache()

@@ -9,6 +9,7 @@ import com.serenity.testkit.TestMeasure
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, LayoutRect, OverlayRow}
 import com.serenity.ui.renderer.{
+  FontSpec,
   MeasuredTextAdvances,
   PinnedPanelRenderer,
   TextOverlayRenderer,
@@ -116,7 +117,7 @@ class TerminalRenderSurfaceFrameSpec extends AnyFlatSpec with Matchers:
       theme,
       AppConfig.default,
       cursorVisible = false,
-      font,
+      FontSpec.fromAwt(font),
       cellMetrics,
       advances
     )
@@ -152,7 +153,7 @@ class TerminalRenderSurfaceFrameSpec extends AnyFlatSpec with Matchers:
       theme,
       AppConfig.default,
       cursorVisible = false,
-      font,
+      FontSpec.fromAwt(font),
       cellMetrics,
       advances
     )
@@ -179,7 +180,7 @@ class TerminalRenderSurfaceFrameSpec extends AnyFlatSpec with Matchers:
       theme,
       AppConfig.default,
       cursorVisible = false,
-      font,
+      FontSpec.fromAwt(font),
       cellMetrics,
       advances
     )

@@ -10,7 +10,7 @@ import scala.annotation.tailrec
 import com.serenity.testkit.{DisplayExclusive, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.FrameSurfaceRequest
+import com.serenity.ui.renderer.{FontSpec, FrameSurfaceRequest}
 import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skiko.SkiaLayer
 import org.scalatest.flatspec.AnyFlatSpec
@@ -69,7 +69,7 @@ class SkiaLayerRedrawSpec extends AnyFlatSpec with Matchers:
       val caches = TestMeasure.renderCaches()
       val request = FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        new Font(Font.MONOSPACED, Font.PLAIN, 12),
+        FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
         SwingCanvasGeometry.of(canvas),
         SwingPresentationSite(canvas),
         _ => (),

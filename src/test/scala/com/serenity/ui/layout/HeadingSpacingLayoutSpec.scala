@@ -8,6 +8,7 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.{HeadingSettings, HeadingStyle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -69,7 +70,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
     cache: WrappedLineCache = TestMeasure.wrapCache(),
     width: Int = panelWidth
   ): TextLayoutSnapshot =
-    TextLayoutSnapshot.fromBuffer(buffer, width, font, headings = headings, wrapCache = cache)
+    TextLayoutSnapshot.fromBuffer(buffer, width, FontSpec.fromAwt(font), headings = headings, wrapCache = cache)
 
   private def rowsOfLine(snapshot: TextLayoutSnapshot, line: Int): Vector[TextVisualLine] =
     snapshot.visualLines.filter(_.bufferLine == line)
@@ -193,7 +194,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBufferColumns(
         buffer,
         panelWidth,
-        font,
+        FontSpec.fromAwt(font),
         columnCount = 3,
         headings = settings,
         wrapCache = TestMeasure.wrapCache()
@@ -238,7 +239,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
       val snapshot = TextLayoutSnapshot.fromBuffer(
         richBuffer(),
         80,
-        font,
+        FontSpec.fromAwt(font),
         headings = spaced(2, em, em),
         cellMetricsOverride = Some(CellMetrics.cellUnit),
         forceCellLayout = true,
@@ -261,7 +262,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       richBuffer(),
       80 * metrics.charWidth,
-      Font(Font.MONOSPACED, Font.PLAIN, 12),
+      FontSpec.fromAwt(Font(Font.MONOSPACED, Font.PLAIN, 12)),
       headings = spaced(2, 1.0f, 0.0f),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -284,7 +285,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
         .fromBuffer(
           buffer,
           panelWidth,
-          font,
+          FontSpec.fromAwt(font),
           headings = settings,
           markdownViewMode = mode,
           wrapCache = TestMeasure.wrapCache()

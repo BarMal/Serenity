@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
@@ -25,7 +23,7 @@ object OverlayColumnRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec
   ): Unit =
     row.segments match
       case label :: hint :: value :: Nil =>
@@ -147,7 +145,7 @@ object OverlayColumnRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec
   ): Unit =
     row.segments match
       case label :: description :: shortcut :: Nil =>
@@ -220,7 +218,7 @@ object OverlayColumnRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font,
+    font: FontSpec,
     alignRight: Boolean = false
   ): Unit =
     val text    = fitCellText(segment.text, width)

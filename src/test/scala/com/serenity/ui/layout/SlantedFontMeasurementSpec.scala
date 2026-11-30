@@ -50,11 +50,17 @@ class SlantedFontMeasurementSpec extends AnyFlatSpec with Matchers with SkiaRowO
   it should "wrap into rows as wide as they are drawn" in
     Seq(40, 97, 160, 233, 480).foreach { widthPx =>
       val rows =
-        TextLayoutSnapshot.boundedVisualLinesForText(prose, 3, widthPx, slanted, wrapCache = TestMeasure.wrapCache())
+        TextLayoutSnapshot.boundedVisualLinesForText(
+          prose,
+          3,
+          widthPx,
+          FontSpec.fromAwt(slanted),
+          wrapCache = TestMeasure.wrapCache()
+        )
       assertSkiaRows(rows, prose, widthPx, slanted)
     }
 
   it should "measure caret positions where the glyphs are drawn" in {
-    val carets = TextLayoutSnapshot.caretXsForText(prose, slanted, TestMeasure.layoutMemos())
+    val carets = TextLayoutSnapshot.caretXsForText(prose, FontSpec.fromAwt(slanted), TestMeasure.layoutMemos())
     assertSkiaCarets(carets, prose, slanted)
   }

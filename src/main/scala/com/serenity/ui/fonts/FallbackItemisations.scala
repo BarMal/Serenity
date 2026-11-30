@@ -1,10 +1,10 @@
 package com.serenity.ui.fonts
 
-import java.awt.Font
 import java.util.LinkedHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 import com.serenity.text.fallback.{FallbackItemiser, FallbackRun}
+import com.serenity.ui.renderer.FontSpec
 
 /** The fallback runs of each line of text recently laid out, so a line is itemised once however often a layout asks.
   * Layout derives a line's fonts before it looks the line up in the wrap cache, so without this every frame would
@@ -12,7 +12,7 @@ import com.serenity.text.fallback.{FallbackItemiser, FallbackRun}
   */
 final class FallbackItemisations(coverages: FallbackCoverages, maxEntries: Int):
 
-  final private case class Key(primary: Font, fallback: FontFallback, stickyNeutrals: Boolean, text: String)
+  final private case class Key(primary: FontSpec, fallback: FontFallback, stickyNeutrals: Boolean, text: String)
 
   private val entries = new LinkedHashMap[Key, Vector[FallbackRun]](64, 0.75f, true):
     override def removeEldestEntry(eldest: java.util.Map.Entry[Key, Vector[FallbackRun]]): Boolean =
@@ -42,7 +42,7 @@ final class FallbackItemisations(coverages: FallbackCoverages, maxEntries: Int):
         val _     = synchronized(plainVerdicts.put(text, plain))
         plain
 
-  def runs(primary: Font, fallback: FontFallback, text: String, stickyNeutrals: Boolean): Vector[FallbackRun] =
+  def runs(primary: FontSpec, fallback: FontFallback, text: String, stickyNeutrals: Boolean): Vector[FallbackRun] =
     if text.length > FallbackItemisations.MaxMemoisedChars then itemised(primary, fallback, text, stickyNeutrals)
     else
       val key = Key(primary, fallback, stickyNeutrals, text)
@@ -53,7 +53,7 @@ final class FallbackItemisations(coverages: FallbackCoverages, maxEntries: Int):
         val _     = synchronized(entries.put(key, found))
         found
 
-  private def itemised(primary: Font, fallback: FontFallback, text: String, stickyNeutrals: Boolean) =
+  private def itemised(primary: FontSpec, fallback: FontFallback, text: String, stickyNeutrals: Boolean) =
     FallbackItemiser.itemise(text, 0, text.length, coverages.coverage(primary, fallback), stickyNeutrals)
 
 object FallbackItemisations:

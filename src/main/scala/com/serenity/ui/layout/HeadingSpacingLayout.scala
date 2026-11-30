@@ -1,8 +1,7 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.state.models.TextVisualLine
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.RichTextStyling
 
 /** Reads a heading's space onto its rows: the room above the paragraph's first row and below its last. Like alignment,
@@ -18,7 +17,7 @@ private[layout] object HeadingSpacingLayout:
     rows: Vector[TextVisualLine],
     level: Option[Int],
     complete: Boolean,
-    font: Font,
+    font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     richText: RichTextContext
@@ -45,7 +44,7 @@ private[layout] object HeadingSpacingLayout:
   private def spacePx(
     em: Float,
     level: Int,
-    font: Font,
+    font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     richText: RichTextContext
@@ -54,6 +53,6 @@ private[layout] object HeadingSpacingLayout:
     else if measuredLayout then
       val bodyPx =
         if richText.document.isDefined then RichTextStyling.ProseZoomBaselinePx * richText.proseScale
-        else font.getSize2D
+        else font.sizePt
       math.round(em * richText.headings.sizeMultiple(level) * bodyPx)
     else math.floor(em + 0.5f).toInt * cellMetrics.lineHeight

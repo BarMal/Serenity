@@ -15,6 +15,7 @@ import com.serenity.ui.layout.{
 import com.serenity.ui.renderer.{
   BackendCaches,
   CacheSlots,
+  FontSpec,
   GraphemeSegmentationCache,
   MeasuredTextAdvances,
   RendererFrameState,
@@ -70,8 +71,8 @@ final class RenderCaches private (
   /** The grid of `font` that layout measures on: the owner's measurer's, and the terminal's cell where the owner has
     * none.
     */
-  def cellMetricsOf(font: java.awt.Font): CellMetrics =
-    measurer.fold(CellMetrics.cellUnit)(_.cellMetrics(com.serenity.ui.renderer.FontSpec.fromAwt(font)))
+  def cellMetricsOf(font: FontSpec): CellMetrics =
+    measurer.fold(CellMetrics.cellUnit)(_.cellMetrics(font))
 
   /** What a surface drawing for this owner paints text through. */
   def surfaceText: SurfaceTextCaches = SurfaceTextCaches(styledFonts)

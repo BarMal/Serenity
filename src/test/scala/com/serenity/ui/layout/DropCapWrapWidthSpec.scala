@@ -15,6 +15,7 @@ import com.serenity.richtext.{
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -47,7 +48,7 @@ class DropCapWrapWidthSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = 40)
       )
-    TextLayoutSnapshot.fromBuffer(buffer, widthPx, serif, wrapCache = TestMeasure.wrapCache())
+    TextLayoutSnapshot.fromBuffer(buffer, widthPx, FontSpec.fromAwt(serif), wrapCache = TestMeasure.wrapCache())
 
   for
     (scale, frc) <- frcs
@@ -74,7 +75,7 @@ class DropCapWrapWidthSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = 40)
       )
-    TextLayoutSnapshot.fromBuffer(buffer, widthPx, serif, wrapCache = TestMeasure.wrapCache())
+    TextLayoutSnapshot.fromBuffer(buffer, widthPx, FontSpec.fromAwt(serif), wrapCache = TestMeasure.wrapCache())
 
   private val fixedWidths = List(230, 262, 300, 333, 377, 411, 480)
 
@@ -120,7 +121,7 @@ class DropCapWrapWidthSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = visibleLines)
       )
-    TextLayoutSnapshot.fromBuffer(buffer, widthPx, serif, wrapCache = cache)
+    TextLayoutSnapshot.fromBuffer(buffer, widthPx, FontSpec.fromAwt(serif), wrapCache = cache)
 
   private def capped(text: String, lines: Int, firstRunLength: Int): RichTextParagraph =
     RichTextParagraph(

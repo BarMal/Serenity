@@ -6,6 +6,7 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.InsertChar
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.{ViewportSize, WrappedLineCache}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -29,7 +30,8 @@ class ScrollbarTypingSceneSpec extends AnyFlatSpec with Matchers:
       case other                             => fail(s"expected a bounded cache, got $other")
 
     val first = stateManager.getCurrentState.unsafeRunSync()
-    val scene = caches.authoritativeScene.forState(first, viewport, codeFont, textFont)
+    val scene =
+      caches.authoritativeScene.forState(first, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
     scene.paneScrolls should not be empty
     val coldWraps = wraps.wrapStats.coldWraps + wraps.wrapStats.incrementalWraps
 
@@ -37,8 +39,8 @@ class ScrollbarTypingSceneSpec extends AnyFlatSpec with Matchers:
     val typed = caches.authoritativeScene.forState(
       stateManager.getCurrentState.unsafeRunSync(),
       viewport,
-      codeFont,
-      textFont
+      FontSpec.fromAwt(codeFont),
+      FontSpec.fromAwt(textFont)
     )
     val wrappedByKeystroke = wraps.wrapStats.coldWraps + wraps.wrapStats.incrementalWraps - coldWraps
 

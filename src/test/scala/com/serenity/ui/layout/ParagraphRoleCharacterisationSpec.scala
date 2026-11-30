@@ -8,7 +8,7 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, Viewport}
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.DropCapRenderer
+import com.serenity.ui.renderer.{DropCapRenderer, FontSpec}
 import com.serenity.ui.theme.RichTextStyling
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -37,7 +37,7 @@ class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer(role),
       240,
-      font,
+      FontSpec.fromAwt(font),
       dropCapsEnabled = dropCapsEnabled,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -84,7 +84,7 @@ class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
 
   private def inputsFor(dropCapsEnabled: Boolean): LineLayout.LineLayoutInputs =
     LineLayout.lineLayoutInputs(
-      font,
+      FontSpec.fromAwt(font),
       measuredLayout = true,
       RichTextContext(Some(document(dropCap)), 1.0f, dropCapsEnabled),
       lineIndex = 0,
@@ -128,7 +128,7 @@ class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = font,
+      baseFont = FontSpec.fromAwt(font),
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,

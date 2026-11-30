@@ -25,9 +25,9 @@ object RendererCursorOverlay:
     viewportSize: ViewportSize,
     cursorVisible: Boolean,
     cursorColor: Option[RenderColor],
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     caches: RenderCaches
@@ -66,9 +66,9 @@ object RendererCursorOverlay:
     renderPlan: EditorPaneRenderPlan,
     cursorVisible: Boolean,
     cursorColor: Option[RenderColor],
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     caches: RenderCaches
@@ -139,7 +139,7 @@ object RendererCursorOverlay:
     RendererEntryPoints.withSceneIfNeeded(
       state,
       caches.authoritativeScene
-        .forState(state, viewportSize, codeFont.toAwt, textFont.toAwt, cellMetrics = cellMetricsOverride)
+        .forState(state, viewportSize, codeFont, textFont, cellMetrics = cellMetricsOverride)
     )(_ => false) { authoritativeScene =>
       val (layout, renderPlan) = resolveCursorRenderPlan(
         state,
@@ -148,9 +148,9 @@ object RendererCursorOverlay:
         viewportSize,
         cursorVisible,
         cursorColor,
-        codeFont.toAwt,
-        textFont.toAwt,
-        uiFont.toAwt,
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         caches
@@ -162,9 +162,9 @@ object RendererCursorOverlay:
         renderPlan,
         cursorVisible,
         cursorColor,
-        codeFont.toAwt,
-        textFont.toAwt,
-        uiFont.toAwt,
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         caches
@@ -188,7 +188,7 @@ object RendererCursorOverlay:
     // point in RendererEntryPoints.
     RendererEntryPoints.withSceneIfNeeded(
       state,
-      caches.authoritativeScene.forState(state, viewportSize, codeFont.toAwt, textFont.toAwt)
+      caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont)
     )(_ => false) { authoritativeScene =>
       // No base content is redrawn by this call, so the base frame contributes nothing to the repaint bound --
       // only the cursor's own old and new pixel rects can have changed on screen.
@@ -201,9 +201,9 @@ object RendererCursorOverlay:
           viewportSize,
           cursorVisible,
           cursorColor,
-          codeFont.toAwt,
-          textFont.toAwt,
-          uiFont.toAwt,
+          codeFont,
+          textFont,
+          uiFont,
           target.metrics,
           uiMetrics,
           caches
@@ -215,9 +215,9 @@ object RendererCursorOverlay:
           renderPlan,
           cursorVisible,
           cursorColor,
-          codeFont.toAwt,
-          textFont.toAwt,
-          uiFont.toAwt,
+          codeFont,
+          textFont,
+          uiFont,
           target.metrics,
           uiMetrics,
           caches
@@ -279,7 +279,7 @@ object RendererCursorOverlay:
     RendererEntryPoints.withSceneIfNeeded(
       state,
       caches.authoritativeScene
-        .forState(state, viewportSize, codeFont.toAwt, textFont.toAwt, cellMetrics = cellMetricsOverride)
+        .forState(state, viewportSize, codeFont, textFont, cellMetrics = cellMetricsOverride)
     ) { page =>
       RendererEntryPoints.renderStartPageFrame(
         state,
@@ -301,9 +301,9 @@ object RendererCursorOverlay:
           surface,
           viewportSize,
           scene,
-          codeFont.toAwt,
-          textFont.toAwt,
-          uiFont.toAwt,
+          codeFont,
+          textFont,
+          uiFont,
           cellMetrics,
           uiMetrics,
           cursorColor = None,
@@ -319,9 +319,9 @@ object RendererCursorOverlay:
             renderPlan,
             true,
             cursorColor,
-            codeFont.toAwt,
-            textFont.toAwt,
-            uiFont.toAwt,
+            codeFont,
+            textFont,
+            uiFont,
             cellMetrics,
             uiMetrics,
             caches = caches
@@ -353,7 +353,7 @@ object RendererCursorOverlay:
     val surface = surfaces.create(
       FrameSurfaceRequest(
         target.metrics,
-        codeFont.toAwt,
+        codeFont,
         target.geometry,
         target.presentationSite,
         target.onBaseImageReady,
@@ -368,7 +368,7 @@ object RendererCursorOverlay:
     // point in RendererEntryPoints.
     RendererEntryPoints.withSceneIfNeeded(
       state,
-      caches.framePhases.layout(caches.authoritativeScene.forState(state, viewportSize, codeFont.toAwt, textFont.toAwt))
+      caches.framePhases.layout(caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont))
     ) { page =>
       RendererEntryPoints.renderStartPageFrame(
         state,
@@ -396,9 +396,9 @@ object RendererCursorOverlay:
               surface,
               viewportSize,
               scene,
-              codeFont.toAwt,
-              textFont.toAwt,
-              uiFont.toAwt,
+              codeFont,
+              textFont,
+              uiFont,
               target.metrics,
               uiMetrics,
               cursorColor = None,
@@ -421,9 +421,9 @@ object RendererCursorOverlay:
               renderPlan,
               true,
               cursorColor,
-              codeFont.toAwt,
-              textFont.toAwt,
-              uiFont.toAwt,
+              codeFont,
+              textFont,
+              uiFont,
               target.metrics,
               uiMetrics,
               caches

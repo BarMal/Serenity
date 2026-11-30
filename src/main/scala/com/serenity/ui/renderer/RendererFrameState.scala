@@ -23,9 +23,9 @@ object ScreenIdentity:
   */
 final case class RenderInputs(
     viewportSize: ViewportSize,
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     cursorVisible: Boolean,
@@ -59,9 +59,9 @@ object AnnotationInputs:
 final case class PreparedScene(
     scene: UiSceneSnapshot,
     renderPlan: EditorPaneRenderPlan,
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     viewportSize: ViewportSize
@@ -69,9 +69,9 @@ final case class PreparedScene(
 
   def matches(
     candidateScene: UiSceneSnapshot,
-    candidateCodeFont: java.awt.Font,
-    candidateTextFont: java.awt.Font,
-    candidateUiFont: java.awt.Font,
+    candidateCodeFont: FontSpec,
+    candidateTextFont: FontSpec,
+    candidateUiFont: FontSpec,
     candidateCellMetrics: CellMetrics,
     candidateUiMetrics: CellMetrics,
     candidateViewportSize: ViewportSize

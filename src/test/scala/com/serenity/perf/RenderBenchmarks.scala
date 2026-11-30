@@ -48,7 +48,7 @@ private[perf] object RenderBenchmarks:
     TextLayoutSnapshot.visualLineForText(
       "Wi" * 8_000,
       bufferLine = 0,
-      textFont,
+      FontSpec.fromAwt(textFont),
       renderCaches.wrappedLines.layoutMemos,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -136,7 +136,7 @@ private[perf] object RenderBenchmarks:
           val _ = com.serenity.ui.layout.TextLayoutSnapshot.fromBuffer(
             buffer,
             panelWidthPx = frameWidthPx,
-            monoFont,
+            FontSpec.fromAwt(monoFont),
             wordWrapEnabled = false,
             wrapCache = unremembered
           )
@@ -180,7 +180,7 @@ private[perf] object RenderBenchmarks:
         TextLayoutSnapshot.fromBuffer(
           buffer,
           panelWidthPx = frameWidthPx,
-          monoFont,
+          FontSpec.fromAwt(monoFont),
           wordWrapEnabled = false,
           wrapCache = TestMeasure.wrapCache()
         )

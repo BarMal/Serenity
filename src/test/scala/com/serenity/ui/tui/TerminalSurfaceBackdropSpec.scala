@@ -70,7 +70,16 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
     config: AppConfig = AppConfig.default
   ): TerminalEmulator =
     val (rs, writer) = surface(20, 9)
-    TextOverlayRenderer.render(rs, overlay, theme, config, cursorVisible = false, font, cellMetrics, advances)
+    TextOverlayRenderer.render(
+      rs,
+      overlay,
+      theme,
+      config,
+      cursorVisible = false,
+      FontSpec.fromAwt(font),
+      cellMetrics,
+      advances
+    )
     screenOf(rs, writer, 20, 9)
 
   private def rowCells(rect: LayoutRect, y: Int): List[(Int, Int)] = (rect.x until rect.right).toList.map(x => (x, y))

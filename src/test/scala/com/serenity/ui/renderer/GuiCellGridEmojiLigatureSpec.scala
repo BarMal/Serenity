@@ -56,7 +56,7 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
       Theme.light,
       syntaxHighlightingEnabled = false,
       styledSegments = Some(List(StyledText(text, style, black, white))),
-      fallback = Some(CellFallback(primary, fallback, TestMeasure.wrapCache()))
+      fallback = Some(CellFallback(FontSpec.fromAwt(primary), fallback, TestMeasure.wrapCache()))
     )
     reference.image
 
@@ -72,7 +72,7 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         10_000,
-        primary,
+        FontSpec.fromAwt(primary),
         forceCellLayout = true,
         wrapCache = TestMeasure.wrapCache()
       )
@@ -87,7 +87,7 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
       leftCell = 0,
       rightCell = 40,
       cellPx = cell,
-      fallback = Some(CellFallback(primary, fallback, TestMeasure.wrapCache()))
+      fallback = Some(CellFallback(FontSpec.fromAwt(primary), fallback, TestMeasure.wrapCache()))
     )
     reference.image
 

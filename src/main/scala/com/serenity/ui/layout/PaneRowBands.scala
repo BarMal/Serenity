@@ -1,10 +1,9 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import scala.annotation.tailrec
 
 import com.serenity.state.models.{Buffer, TextVisualLine}
+import com.serenity.ui.renderer.FontSpec
 
 /** The room each visual row of a row-mode pane takes as the painter stacks it (`TextRowMetrics`): the space a heading
   * gives it above and below, plus its text box -- the row's measured height and what its paragraph reserves below it,
@@ -125,7 +124,7 @@ object PaneRowBands:
   def forBuffer(
     buffer: Buffer,
     wrapWidthPx: Int,
-    font: Font,
+    font: FontSpec,
     cellMetricsOverride: Option[CellMetrics],
     forceCellLayout: Boolean,
     wordWrapEnabled: Boolean,

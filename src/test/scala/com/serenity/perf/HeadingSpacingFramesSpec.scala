@@ -13,7 +13,7 @@ import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.*
 import com.serenity.testkit.{FrameDiff, FrameMismatchDump, FramePlanReport, PresentAreas, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, FrameBackend, FramePixels, SkiaFrames, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -118,10 +118,11 @@ class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         window.viewport,
-        caches.authoritativeScene.forState(state, window.viewport, codeFont, textFont),
-        codeFont,
-        textFont,
-        uiFont,
+        caches.authoritativeScene
+          .forState(state, window.viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
+        FontSpec.fromAwt(codeFont),
+        FontSpec.fromAwt(textFont),
+        FontSpec.fromAwt(uiFont),
         cellMetrics,
         uiMetrics,
         None,

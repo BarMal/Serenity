@@ -8,7 +8,6 @@ import com.serenity.ui.renderer.{
   BackendCacheKey,
   BackendCaches,
   DeviceArea,
-  FontSpec,
   FrameSurfaceFactory,
   FrameSurfaceRequest,
   RenderSurface
@@ -56,7 +55,7 @@ object SkiaRasterSurfaceFactory extends FrameSurfaceFactory:
     SkiaRenderSurface.retaining(
       surface,
       request.metrics,
-      FontSpec.fromAwt(request.font),
+      request.font,
       logicalWidth,
       logicalHeight,
       scale.x,

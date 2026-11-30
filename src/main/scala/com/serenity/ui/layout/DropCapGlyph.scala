@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.ui.openings.LetterShape
 import com.serenity.ui.renderer.FontSpec
@@ -21,7 +19,7 @@ final case class DropCapGlyph(
     text: String,
     charCount: Int,
     style: TextStyle,
-    font: Font,
+    font: FontSpec,
     widthPx: Float,
     inkRightPx: Int,
     baselinePx: Int,
@@ -30,7 +28,7 @@ final case class DropCapGlyph(
     growthPx: Int = 0
 ):
 
-  def fontSizePx: Float = font.getSize2D
+  def fontSizePx: Float = font.sizePt
 
   /** The x, from the paragraph's origin, every line beside the glyph starts at: the right edge of the glyph's ink plus
     * `gapEm` body fonts. The ink is measured from the draw origin, so a letter reaching left of it is still cleared.
@@ -44,7 +42,7 @@ object DropCapGlyph:
     * own run sizes are drawn at.
     */
   def forParagraph(
-    baseFont: Font,
+    baseFont: FontSpec,
     document: Option[RichTextDocument],
     lineIndex: Int,
     role: ParagraphRole,
@@ -74,7 +72,7 @@ object DropCapGlyph:
   private val ReferenceSizePx = 100.0f
 
   final private[layout] case class FitKey(
-      baseFont: Font,
+      baseFont: FontSpec,
       bodyStyle: TextStyle,
       glyphTemplate: TextStyle,
       lines: Int,
@@ -88,24 +86,24 @@ object DropCapGlyph:
     extents: FontLineExtents,
     widths: DropCapWidths
   ): DropCapGlyph =
-    val bodyFont   = TextStyle.styledFont(key.baseFont, key.bodyStyle)
-    val template   = FontSpec.fromAwt(TextStyle.styledFont(key.baseFont, key.glyphTemplate))
-    val extent     = extents.of(FontSpec.fromAwt(bodyFont))
+    val bodyFont   = StyledSpecs.of(key.baseFont, key.bodyStyle)
+    val template   = StyledSpecs.of(key.baseFont, key.glyphTemplate)
+    val extent     = extents.of(bodyFont)
     val baselinePx = extent.ascentPx + (key.lines - 1) * extent.heightPx
     def sizeFor(lines: Int): Float =
       RichTextStyling.dropCapGlyphFontSize(
-        bodyCapHeightPx = capHeightPx(FontSpec.fromAwt(bodyFont), measurer),
+        bodyCapHeightPx = capHeightPx(bodyFont, measurer),
         lineHeightPx = extent.heightPx.toFloat,
         glyphCapHeightEm = capHeightPx(template, measurer) / ReferenceSizePx,
         lines = lines
       )
     def styleAt(sizePx: Float): TextStyle = key.glyphTemplate.copy(fontSize = Some(sizePx))
-    def fontAt(sizePx: Float): Font       = TextStyle.styledFont(key.baseFont, styleAt(sizePx))
+    def fontAt(sizePx: Float): FontSpec   = StyledSpecs.of(key.baseFont, styleAt(sizePx))
     val sizePx = key.shape match
       case LetterShape.Drop   => sizeFor(key.lines)
       case LetterShape.Rising => sizeFor(key.lines + 1)
     val font       = fontAt(sizePx)
-    val spec       = FontSpec.fromAwt(font)
+    val spec       = font
     val ink        = measurer.inkBounds(spec, key.text)
     val hangPx     = math.ceil(ink.bottom.toDouble).toInt.max(0)
     val inkRightPx = math.ceil(ink.right.toDouble).toInt.max(0)
@@ -120,7 +118,7 @@ object DropCapGlyph:
       inkRightPx,
       baselinePx,
       DropCapLayout.glyphHeightPx(ParagraphRole.dropCap(key.lines), extent.heightPx).max(baselinePx + hangPx),
-      bodyFont.getSize2D,
+      bodyFont.sizePt,
       growthPx
     )
 
