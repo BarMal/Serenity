@@ -14,7 +14,7 @@ This document describes what Serenity's renderer can do today, where the sharp e
 ## Text Geometry
 
 - `TextLayoutSnapshot` owns visual-line wrapping, caret stops, measured widths, line height, and ascent for a visible buffer slice.
-- A snapshot has one line height and one ascent. Mixed per-line metrics are not supported today.
+- A snapshot carries a uniform `lineHeightPx` and `ascentPx`, and under measured layout each visual line can carry its own `heightPx`, `ascentPx` and `reservedBelowPx`, and `rowHeightsPx` stacks rows by the per-line height where there is one and falls back to the snapshot's. A cell-grid layout uses the uniform values.
 - Proportional and ligature-aware text can use measured caret stops, so cursor placement and selection painting can follow the same geometry as the drawn glyphs.
 - Horizontal viewport calculations for measured text are based on caret positions rather than simple character cells.
 
@@ -58,7 +58,6 @@ This document describes what Serenity's renderer can do today, where the sharp e
 ## Unsupported Today
 
 - Per-heading font sizes inside the editor pane.
-- Mixed line heights or block spacing inside one buffer snapshot.
 - Inline rendered tables, images, or rich document objects.
 - A full Markdown preview surface.
 - Hidden-source marker rendering that preserves selection and cursor semantics.
@@ -70,4 +69,3 @@ This document describes what Serenity's renderer can do today, where the sharp e
 - Use block-aware Markdown parsing to improve the current lens while keeping raw-source editing predictable.
 - Add a separate preview surface if Serenity needs true rendered Markdown documents.
 - Consider a browser-backed renderer, pure-Java HTML renderer, or source-aware Markdown parser only after the desired preview model is clear.
-- Introduce per-block or mixed-metric layout only after the snapshot and selection models can represent it directly.
