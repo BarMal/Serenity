@@ -2,7 +2,7 @@ package com.serenity.state.components
 
 import com.serenity.config.{AppConfig, HotkeyAction, HotkeyConfig, HotkeyTrigger}
 import com.serenity.input.FocusedInputTranslator
-import com.serenity.keystroke.events.{Event, GlobalAppEvent, RunCommand, Undo, Redo}
+import com.serenity.keystroke.events.{Event, GlobalAppEvent, Redo, RunCommand, Undo}
 import com.serenity.keystroke.translators.TextHotkeyConverters
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.rope.Balance
@@ -70,7 +70,7 @@ class NoticeFocusEditingChordsSpec extends AnyFlatSpec with Matchers:
     }
 
   it should "turn every editing or moving chord into nothing the editor would act on" in
-    (HotkeyAction.values.toList.filterNot(kept)).foreach { action =>
+    HotkeyAction.values.toList.filterNot(kept).foreach { action =>
       hotkeys.bindingsFor(action).foreach { trigger =>
         val event = translated(focused, trigger)
         withClue(s"$action (${trigger.render}) became $event: ") {

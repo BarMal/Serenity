@@ -86,7 +86,14 @@ object FocusedInputTranslator:
     if state.hasBlockingModal then translators.form
     else if recordingBinding then new HotkeyRecordingTranslator(now)
     else if arranging then CompositeTranslator(translators.itemMoves, translators.globalHotkey, localTranslator)
+    else if questionFocused(state) then
+      CompositeTranslator(new QuestionFocusedHotkeyTranslator(translators.globalHotkey), localTranslator)
     else CompositeTranslator(translators.globalHotkey, localTranslator)
+
+  private def questionFocused(state: AppState): Boolean =
+    state.activeSurface.exists(_.content match
+      case SurfaceContent.Notice(notice, _) => notice.prompt.isDefined
+      case _                                => false)
 
   // A question notice is answered through the component's own (editor) key vocabulary; the peek translator would turn
   // its keys into events the component does not match, and they would bubble to the editor.
