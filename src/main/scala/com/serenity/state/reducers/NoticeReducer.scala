@@ -94,7 +94,6 @@ object NoticeReducer:
         val target = all(Math.floorMod(index + step, all.size))
         focusedOn(
           state,
-          target._1,
           target._3,
           moved => moved.copy(persisted = moved.persisted.copy(focus = Focus.Surface(target._1.id)))
         )
