@@ -24,7 +24,7 @@ class WorkspaceRootDetectorSpec extends AnyFlatSpec with Matchers:
       try walk.sorted(java.util.Comparator.reverseOrder[Path]()).forEach(path => Files.delete(path))
       finally walk.close()
 
-  "WorkspaceRootDetector" should "find the same root for a file path with a '.' segment as for the clean one" in {
+  "WorkspaceRootDetector" should "find the same root for a file path with a '.' segment as for the clean one" in
     inProject { (base, project) =>
       val clean      = project.resolve("src").resolve("Main.scala").toString
       val withDotDir = s"${base.toString}/./bench/Serenity/src/Main.scala"
@@ -35,4 +35,3 @@ class WorkspaceRootDetectorSpec extends AnyFlatSpec with Matchers:
       fromClean shouldBe Some(project)
       fromDot shouldBe Some(project)
     }
-  }

@@ -41,6 +41,7 @@ private[lsp] object LspResolutionCache:
   final private case class Key(languageId: LanguageId, fileUri: DocumentUri)
 
   private object Key:
+
     /** Two spellings of one file (`/a/./b` and `/a/b`) must share an entry. */
     def of(languageId: LanguageId, fileUri: DocumentUri): Key =
       val spelled = Try(java.net.URI.create(fileUri.value).normalize.toString).getOrElse(fileUri.value)
