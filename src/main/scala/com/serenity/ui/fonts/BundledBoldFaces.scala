@@ -1,4 +1,4 @@
-package com.serenity.ui.theme
+package com.serenity.ui.fonts
 
 import java.awt.Font
 
@@ -6,9 +6,6 @@ import java.awt.Font
   * keeps the one file it was made from, so asking it for bold gets the JDK's synthetic bold, whose advances are about
   * 5% wider than the regular's and so carry text off a cell grid. The bundled Bold files have the regular's advances
   * exactly (checked in `TextStyleBoldFaceSpec`), so bold drawn with them stays on the grid.
-  *
-  * Lives in the theme package, beside [[TextStyle.styledFont]] which asks it, because the fonts package already depends
-  * on this one.
   */
 object BundledBoldFaces:
 

@@ -58,9 +58,8 @@ object SkiaGlyphCoverage:
     typefaceOf: FontSpec => Typeface,
     system: FallbackFonts
   ): SkiaGlyphCoverage =
-    val primaryFont = primary.toAwt
     val slots = Vector.tabulate(fallback.slotCount) { index =>
-      val spec = FontSpec.fromAwt(fallback.fontFor(FontSlot(index), primaryFont))
+      val spec = fallback.specFor(FontSlot(index), primary)
       Slot(typefaceOf(spec), SkiaTypefaces.isLogical(spec.family))
     }
     of(slots, fallback.emojiSlot, system)

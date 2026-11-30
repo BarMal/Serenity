@@ -85,3 +85,16 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
     filesMentioning("""import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b""")
       .filter(files.contains) shouldBe Nil
   }
+
+  it should "confine java.awt.Font to the font loader, its derivation helpers, the export, the Markdown preview and the Swing chrome" in {
+    val allowed = Set(
+      "ui/fonts/FontLoader.scala",
+      "ui/fonts/AwtFontStyling.scala",
+      "ui/fonts/BundledBoldFaces.scala",
+      "ui/fonts/FontFallback.scala",
+      "ui/renderer/FontSpec.scala"
+    ).map(file => s"com/serenity/$file")
+    val allowedPrefixes = List("com/serenity/exporting/", "com/serenity/markdown/", "com/serenity/ui/terminal/")
+    filesMentioning("""import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b""")
+      .filterNot(file => allowed.contains(file) || allowedPrefixes.exists(file.startsWith)) shouldBe Nil
+  }
