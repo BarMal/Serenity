@@ -4,7 +4,7 @@ import cats.syntax.all.*
 import com.serenity.keystroke.events.MouseClick
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{NoticeReducer, Transition}
-import com.serenity.ui.layout.{NoticeContent, SurfaceFrameLayout}
+import com.serenity.ui.layout.{EditorLayoutContract, NoticeContent, SurfaceFrameLayout}
 
 /** Clicks on a question notice: an action answers it at once, any other part of it focuses it, and a click outside a
   * focused question leaves focus, then carries on to whatever is under the pointer. It reads the cell the pointer is
@@ -38,14 +38,19 @@ private[manager] object NoticeMouseHitTesting:
   ): Option[(UiSurface, Notice, Int, Int)] =
     for
       viewportSize <- state.runtime.viewportSize
-      contract = authoritativeScene.forState(state, viewportSize).editorContract
+      scene = authoritativeScene.forState(state, viewportSize)
       found <- state.runtime.uiSurfaces.flatMap { surface =>
         surface.content match
           case SurfaceContent.Notice(notice, _) if notice.prompt.isDefined =>
             for
-              frame   <- contract.overlayRect(surface.id)
+              frame <- scene.floatingRect(surface.id).orElse(EditorLayoutContract.overlayRectFor(surface.id, scene.calculatedLayout))
               if frame.contains(click.col, click.row)
-            yield (surface, notice, click.row - SurfaceFrameLayout.forContent(frame, surface.content).contentRect.y, frame.width)
+            yield (
+              surface,
+              notice,
+              click.row - SurfaceFrameLayout.forContent(frame, surface.content).contentRect.y,
+              frame.width
+            )
           case _ => None
       }.lastOption
     yield found
