@@ -1,7 +1,8 @@
 package com.serenity.state.components
 
 import com.serenity.input.FocusedInputTranslator
-import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
+import com.serenity.keystroke.events.{Event, RunCommand, ToggleCommandRunner}
+import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.lsp.LspEffect
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
@@ -19,7 +20,7 @@ class NoticePromptKeyRoutingSpec extends AnyFlatSpec with Matchers:
 
   private val promptId = NoticePromptId(3)
 
-  private val asked: AppState =
+  private val unfocused: AppState =
     NoticeReducer.shown(
       AppState.initial,
       Notice(
@@ -29,6 +30,10 @@ class NoticePromptKeyRoutingSpec extends AnyFlatSpec with Matchers:
       ),
       0L
     )
+
+  // Focused without the highlight the focus command adds, so the assertions below keep starting from "nothing
+  // highlighted" as they did when a question took focus on appearing.
+  private val asked: AppState = unfocused.pushFocus(Focus.Surface(unfocused.runtime.uiSurfaces.last.id))
 
   private def key(inputKey: InputKey): KeyStrokeInfo = KeyStrokeInfo(inputKey, None, Set.empty)
 
@@ -69,4 +74,51 @@ class NoticePromptKeyRoutingSpec extends AnyFlatSpec with Matchers:
           AppEffect.LspQueue(LspQueueEffect.Enqueue(LspEffect.MessageRequestAnswered(promptId, None)))
         )
       case other => fail(s"expected a dismissal, got $other")
+  }
+
+  private val focusedByCommand: AppState = NoticeReducer.focusToggled(unfocused)
+
+  private def swallowed(state: AppState, stroke: KeyStrokeInfo): Unit =
+    val result = deliveredTo(state, stroke)
+    withClue(s"$stroke: ")(result.bubbles shouldBe false)
+    result shouldBe ComponentResult.NoChange
+
+  it should "swallow printable keys, so nothing typed reaches the editor" in {
+    List('a', 'x', ' ', '1').foreach(char =>
+      swallowed(focusedByCommand, KeyStrokeInfo(InputKey.Character, Some(char), Set.empty))
+    )
+  }
+
+  it should "swallow the editing and navigation keys the editor would act on" in {
+    List(
+      InputKey.Backspace,
+      InputKey.Delete,
+      InputKey.PageUp,
+      InputKey.PageDown,
+      InputKey.ArrowUp,
+      InputKey.ArrowDown,
+      InputKey.Home,
+      InputKey.End
+    ).foreach(inputKey => swallowed(focusedByCommand, key(inputKey)))
+  }
+
+  it should "answer with the first action on Enter straight after being focused" in {
+    deliveredTo(focusedByCommand, key(InputKey.Enter)) match
+      case ComponentResult.ReducerUpdate(reduced) =>
+        reduced.effects shouldBe List(
+          AppEffect.LspQueue(LspQueueEffect.Enqueue(LspEffect.MessageRequestAnswered(promptId, Some(0))))
+        )
+      case other => fail(s"expected an answer, got $other")
+  }
+
+  it should "still turn F6 into the command that leaves focus" in {
+    val translated: Event = FocusedInputTranslator.forState(focusedByCommand).translate(key(InputKey.F6))
+
+    translated shouldBe RunCommand("focus-notice")
+  }
+
+  it should "still turn Ctrl+P into the command palette, a global chord" in {
+    val chord = KeyStrokeInfo(InputKey.Character, Some('p'), Set(Modifier.Ctrl))
+
+    FocusedInputTranslator.forState(focusedByCommand).translate(chord) shouldBe ToggleCommandRunner
   }
