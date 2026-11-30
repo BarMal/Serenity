@@ -36,16 +36,15 @@ Serenity runs as either a Swing GUI application or a real terminal application, 
 
 ## Cursor rendering
 
-The hardware terminal cursor is hidden once, for the whole TUI session, by `TerminalShell`'s raw-mode setup (#1107). What the renderer calls "the cursor" is drawn as an ordinary cell glyph through the same `renderCursorOnly`/`renderWithCursorOverlay` entry points the GUI path uses, so blink/breathe timing is identical across both shells -- verified by exercising a real edit/save/quit session against a JLine `DumbTerminal` in `TuiRuntimeSpec` rather than re-implemented.
+`TerminalShell`'s raw-mode setup hides the hardware terminal cursor (#1107), and from then on the caret is the terminal's own cursor (#1170): `TerminalRenderSurface` is the surface's `HardwareCursor`, `RendererCursorOverlay.presentHardwareCursor` hands it the primary caret's cell and style, and a flush emits a cursor-position escape, a DECSCUSR shape/blink escape and `?25h` (show), or `?25l` (hide) when no caret is visible. Because the terminal draws and blinks the caret itself, `Frontend.cursorIdleInterval` is `None` in TUI mode and no idle timer repaints it. A real edit/save/quit session is exercised against a JLine `DumbTerminal` in `TuiRuntimeSpec`.
 
 ## Inert config surfaces in TUI mode
 
-Post-processing effects and typography (font family/size, ligatures, the proportional prose path) have no visible effect on a fixed-cell terminal surface (epic #1103's accepted degradations). Rather than hiding these controls -- which would make it impossible to prepare a config file while running headless -- the command runner's settings surface prefixes their hint text with "Inert in TUI mode -- " when it is running in TUI mode (leading, not trailing: the hint column is a fixed share of the panel width and elides from the right, so an appended annotation was never legible on the longer hints):
+Typography (font family/size, ligatures, the proportional prose path) has no visible effect on a fixed-cell terminal surface (epic #1103's accepted degradations). Rather than dropping these controls for good -- which would make it impossible to prepare a config file while running headless -- the command runner's settings surface hides them in TUI mode and brings them back under **Show All Settings**, with their hint text prefixed "Inert in TUI mode -- " (leading, not trailing: the hint column is a fixed share of the panel width and elides from the right, so an appended annotation was never legible on the longer hints):
 
-- The **Post-processing** option (`settings-surface-appearance`).
-- The **Typography** group and its three children, **Code Font**, **Prose Font**, **UI Font**.
+- The **Typography** group (`settings-typography`) and its font children.
 
-The flag reaches the command runner as `AppState.Runtime.isTuiMode`, a never-persisted field set once at startup from the launch mode (`AppStartup.initializeState`/`startPageState`, threaded from `AppRuntime.run`'s new `isTuiMode` parameter). `AppEventReducer.toggleCommandRunner` and `StateManagerComposition.ensureCommandRunnerSurface` pass `state.runtime.isTuiMode` into `CommandRunner.activate`, which carries it into `settingsGroups` and so into `CommandRunnerSettingsGroups.build`. See `CommandRunnerActivationSpec` and `CommandRunnerSettingsGroupsSpec` for coverage.
+There is no TUI flag in `AppState`. The frontend is chosen once in `Main` and its `FrontendCapabilities` are published into `AppState.Runtime.capabilities` at startup (`AppStartup`, from the `Frontend` that `AppRuntime.run` takes); the settings surface reads `Shell.of(capabilities)` into a `SettingsFrontendFilter`, which decides which rows are shown and which are led by the inert note. `CommandRunner.activate` receives `state.runtime.capabilities` and carries it into `CommandRunnerSettingsGroups.build`. See `CommandRunnerActivationSpec` and `CommandRunnerSettingsGroupsSpec` for coverage.
 
 ## Heading levels in cells
 
@@ -63,11 +62,10 @@ Wiring `TerminalShell.awaitExternalQuit` into `AppRuntime.run`'s `coordinateExte
 
 ## Known degradations (epic #1103, accepted 2026-08-24)
 
-- Typography controls (font family/size, ligatures, the proportional prose path) are inert in cells -- annotated above, not hidden.
+- Typography controls (font family/size, ligatures, the proportional prose path) are inert in cells -- hidden by default and annotated when Show All Settings brings them back.
 - The Swing accessibility bridge does not carry over; terminal screen-reader support is out of scope.
 - On terminals without the kitty keyboard protocol, bare-modifier and Ctrl+Shift-style bindings degrade silently (legacy pty encoding destroys the information before it reaches the process) -- see #1109.
 - Blur/glow/shadows/rounded corners/inline preview imagery are visual-only losses; the terminal theme supplies ambience instead.
-- Character-reveal animation state (`bufferAnimations`) does not yet reach the surface-generic `renderWithCursorOverlay`/`render` entry points #1104 built -- only the surface-generic `renderCursorOnly` accepts it. TUI buffers therefore render without the typing/reveal animation applied to full-frame repaints; the Swing-specific overloads are unaffected. This is a gap in #1104's surface-generic API, not something #1112 changed or is positioned to fix without touching `Renderer`'s established signatures.
 
 ## Manual verification
 
