@@ -43,7 +43,9 @@ private[manager] object NoticeMouseHitTesting:
         surface.content match
           case SurfaceContent.Notice(notice, _) if notice.prompt.isDefined =>
             for
-              frame <- scene.floatingRect(surface.id).orElse(EditorLayoutContract.overlayRectFor(surface.id, scene.calculatedLayout))
+              frame <- scene
+                .floatingRect(surface.id)
+                .orElse(EditorLayoutContract.overlayRectFor(surface.id, scene.calculatedLayout))
               if frame.contains(click.col, click.row)
             yield (
               surface,
