@@ -87,7 +87,8 @@ object SurfaceContentResolver:
     // `CommandPalette` content. Defaults to off so every caller that does not pass it explicitly -- including every
     // pre-existing test -- keeps the pre-Stage-3 single dynamic-footer behaviour unchanged; production call sites
     // pass `AppConfig.surfaceConfig.commandRunnerShowKeyHints` explicitly.
-    showKeyHints: Boolean = false
+    showKeyHints: Boolean = false,
+    noticeFocused: Boolean = false
   ): ResolvedSurfaceContent =
     content match
       case SurfaceContent.StartPage(_) =>
@@ -193,7 +194,7 @@ object SurfaceContentResolver:
       case SurfaceContent.MarkdownPreview(_, title) =>
         ResolvedSurfaceContent(title = titleFor(mode, s"Preview: $title"))
       case SurfaceContent.Notice(notice, _) =>
-        NoticeContent.resolve(notice, rect)
+        NoticeContent.resolve(notice, rect, noticeFocused)
 
   private[layout] def titleFor(mode: SurfaceRenderMode, title: String): Option[String] =
     mode match

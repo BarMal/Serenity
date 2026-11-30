@@ -12,6 +12,9 @@ enum SurfacePlacement:
     */
   case Corner(position: CornerPosition)
 
+  /** A full-width strip along the top or bottom edge of the window (notice-strip prototype, #2570). */
+  case Strip(edge: StripEdge)
+
   /** The whole top row of the screen, over whatever is there: the fallback header. */
   case TopEdge
 
@@ -19,3 +22,7 @@ enum SurfacePlacement:
     * text area's origin, so it stays put as the cursor moves and keeps its place when the window resizes.
     */
   case Pinned(column: Int, row: Int)
+
+enum StripEdge:
+  case Top
+  case Bottom

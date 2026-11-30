@@ -27,7 +27,45 @@ private[layout] object NoticeContent:
   def frameHeight(notice: Notice, frameWidth: Int): Int =
     1 + messageLines(notice, frameWidth).size + actionTexts(notice).size + footerText(notice).size + 2 * BorderCells
 
-  def resolve(notice: Notice, frame: LayoutRect): ResolvedSurfaceContent =
+  /** A frame wider than a corner notice ever is can only be a strip (prototype): rows of text, then one of choices. */
+  private def isStrip(frameWidth: Int): Boolean = frameWidth > MaxFrameWidth
+
+  def stripHeight(notice: Notice, width: Int): Int =
+    stripRows(notice, width, focused = false).size + 2 * BorderCells
+
+  private def stripRows(notice: Notice, frameWidth: Int, focused: Boolean): List[OverlayRow] =
+    val inner = math.max(1, frameWidth - ChromeCells)
+    val label = notice.level.label
+    val tone  = if focused && notice.prompt.isDefined then OverlayTone.Accent else toneFor(notice.level)
+    val messageRows = TextWrapping.wrap(s"$label  ${notice.message}", inner).zipWithIndex.map { (line, index) =>
+      if index == 0 && line.startsWith(label) then
+        OverlayRow(line, segments = List(OverlaySegment(label, tone = tone), OverlaySegment(line.drop(label.length))))
+      else OverlayRow(line)
+    }
+    val choiceRows = notice.prompt.toList.flatMap { prompt =>
+      val actions = prompt.actions.zipWithIndex.map { (action, index) =>
+        val chosen = prompt.highlighted.contains(index)
+        OverlaySegment(
+          if chosen then s"[ $action ]" else s"  $action  ",
+          tone = if chosen then OverlayTone.Accent else OverlayTone.Normal
+        )
+      }
+      val hint    = if focused then PromptHint else "F6 to answer"
+      val hintSeg = OverlaySegment(hint, tone = OverlayTone.Muted)
+      val gap     = OverlaySegment("    ")
+      if actions.map(_.text.length).sum + gap.text.length + hint.length <= inner then
+        val segments = actions ::: List(gap, hintSeg)
+        List(OverlayRow(segments.map(_.text).mkString, segments = segments))
+      else List(OverlayRow(actions.map(_.text).mkString, segments = actions), toned(hint, OverlayTone.Muted))
+    }
+    val hintRows = notice.hint.filter(_ => notice.prompt.isEmpty).toList.map(toned(_, OverlayTone.Muted))
+    messageRows ::: choiceRows ::: hintRows
+
+  def resolve(notice: Notice, frame: LayoutRect, focused: Boolean = false): ResolvedSurfaceContent =
+    if isStrip(frame.width) then ResolvedSurfaceContent(rows = stripRows(notice, frame.width, focused))
+    else resolveCorner(notice, frame)
+
+  private def resolveCorner(notice: Notice, frame: LayoutRect): ResolvedSurfaceContent =
     ResolvedSurfaceContent(
       header = Some(toned(notice.level.label, toneFor(notice.level))),
       rows = messageLines(notice, frame.width).map(OverlayRow(_)) ::: actionRows(notice),

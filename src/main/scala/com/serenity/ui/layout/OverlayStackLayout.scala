@@ -326,6 +326,31 @@ object OverlayStackLayout:
       calculateCornerOverlayStack(position, slots, inset, gapRows).stack
     }
 
+  /** Notice strips: each as wide as the window, stacked inward from its edge, newest nearest the edge. Overlays what is
+    * under it, the tab bar at the top or the status line at the bottom. A strip that would take more than half the
+    * window is not placed.
+    */
+  private[layout] def calculateStripOverlays(state: AppState, viewport: ViewportSize): List[(SurfaceId, LayoutRect)] =
+    val strips = state.floatingSurfaces.reverse.collect {
+      case surface @ UiSurface(
+            _,
+            SurfaceContent.Notice(notice, _),
+            SurfacePresentation.Floating(_, SurfacePlacement.Strip(edge)),
+            _
+          ) =>
+        (edge, surface.id, NoticeContent.stripHeight(notice, viewport.width))
+    }
+    StripEdge.values.toList.flatMap { edge =>
+      val (_, placed) = strips.filter(_._1 == edge).foldLeft((0, List.empty[(SurfaceId, LayoutRect)])) {
+        case ((used, acc), (_, id, height)) =>
+          if used + height > viewport.height / 2 then (used, acc)
+          else
+            val y = if edge == StripEdge.Top then used else viewport.height - used - height
+            (used + height, acc :+ (id -> LayoutRect(0, y, viewport.width, height)))
+      }
+      placed
+    }
+
   /** The whole top row, for each surface that takes it: not inset like a corner, since it covers the row. */
   private[layout] def calculateTopEdgeOverlays(state: AppState, viewport: ViewportSize): List[(SurfaceId, LayoutRect)] =
     state.floatingSurfaces.collect {

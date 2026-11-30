@@ -12,6 +12,13 @@ object NoticeReducer:
 
   val Corner: CornerPosition = CornerPosition.BottomRight
 
+  /** Prototype hook: `-Dserenity.notice.strip=top|bottom` lays every notice out as a full-width strip on that edge. */
+  def placement: SurfacePlacement =
+    sys.props.get("serenity.notice.strip").map(_.trim.toLowerCase) match
+      case Some("top")    => SurfacePlacement.Strip(StripEdge.Top)
+      case Some("bottom") => SurfacePlacement.Strip(StripEdge.Bottom)
+      case _              => SurfacePlacement.Corner(Corner)
+
   /** More than this and the oldest goes: a corner stacked to the top of the window hides the text being worked on. */
   val MaxShown: Int = 3
 
@@ -25,7 +32,7 @@ object NoticeReducer:
     val surface = UiSurface(
       id = surfaceId,
       content = SurfaceContent.Notice(notice, expiresAt),
-      presentation = SurfacePresentation.Floating(None, SurfacePlacement.Corner(Corner))
+      presentation = SurfacePresentation.Floating(None, placement)
     )
     val kept =
       withId.runtime.uiSurfaces.filterNot(existing => notice.topic.exists(topic => topicOf(existing).contains(topic)))
