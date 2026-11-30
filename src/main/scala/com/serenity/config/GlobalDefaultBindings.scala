@@ -22,7 +22,8 @@ private[config] object GlobalDefaultBindings:
   def openLogsFolder: Map[HotkeyAction, List[HotkeyTrigger]] =
     Map(HotkeyAction.OpenLogsFolder -> List(HotkeyTrigger(InputKey.F2, None, Set.empty)))
 
-  def helpAndNoticeKeys: Map[HotkeyAction, List[HotkeyTrigger]] = openLogsFolder ++ focusNotice
+  def chapterNotesAndHelpKeys(primaryModifier: Modifier): Map[HotkeyAction, List[HotkeyTrigger]] =
+    chapterNotes(primaryModifier) ++ openLogsFolder ++ focusNotice
 
   // Plain F6, the "next region" key: delivered identically by every terminal and by AWT, and bound to nothing else.
   def focusNotice: Map[HotkeyAction, List[HotkeyTrigger]] =
