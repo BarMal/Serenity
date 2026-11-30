@@ -256,6 +256,21 @@ object ArchitectureChecks {
       }
     }
 
+  /** #1690: a raw C0 control byte (NUL, ESC, ...) in a source file is invisible in review and breaks diffs, greps and
+    * some editors. Tab is the one allowed; line breaks never reach a line. Write the byte as an escape instead.
+    */
+  private def controlByteViolations(path: String, lines: Vector[String]): Seq[Violation] =
+    lines.zipWithIndex.flatMap { case (line, index) =>
+      val bytes = line.filter(c => c < ' ' && c != '\t')
+      bytes.headOption.map { first =>
+        Violation(
+          path,
+          f"raw control byte 0x${first.toInt}%02X at line ${index + 1}: write it as a unicode escape (#1690)",
+          bytes.length
+        )
+      }
+    }
+
   final case class Violation(path: String, detail: String, measured: Int) {
     def key: String = s"$path\t$detail"
     def render: String = s"$key\t$measured"
@@ -428,7 +443,8 @@ object ArchitectureChecks {
         if (lines.length > MaxFileLines) Seq(Violation(path, "file length", lines.length)) else Nil
       fileViolation ++ methodViolations(path, lines) ++ importViolations(path, lines) ++ callViolations(path, lines) ++
         stateOwnershipViolations(path, lines) ++ documentContentViolations(path, lines) ++
-        processOwnershipViolations(path, lines) ++ processLeafViolations(path, lines)
+        processOwnershipViolations(path, lines) ++ processLeafViolations(path, lines) ++
+        controlByteViolations(path, lines)
     }
     structural ++ purityViolations(files.map { case (path, lines) => PurityChecks.parse(path, lines) })
   }
@@ -919,5 +935,19 @@ object ArchitectureChecks {
       "import com.serenity.process.ProcessService",
       false
     )
+
+    def checkControlBytes(description: String, line: String, expectCaught: Boolean): Unit = {
+      val violations = controlByteViolations("main/scala/com/serenity/Sample.scala", Vector(line))
+      require(
+        violations.nonEmpty == expectCaught,
+        s"ArchitectureChecks self-test failed ($description): expected a raw control byte to be " +
+          s"${if (expectCaught) "caught" else "ignored"}, got ${violations.size} violation(s)"
+      )
+    }
+
+    checkControlBytes("a raw NUL in a string literal", "  private val Separator = \"\u0000\"", expectCaught = true)
+    checkControlBytes("a raw ESC in a string literal", "  private val Reset = \"\u001b[0m\"", expectCaught = true)
+    checkControlBytes("a tab in indentation", "\tprivate val Separator = \"x\"", expectCaught = false)
+    checkControlBytes("the NUL written as an escape", "  private val Separator = \"\\u0000\"", expectCaught = false)
   }
 }
