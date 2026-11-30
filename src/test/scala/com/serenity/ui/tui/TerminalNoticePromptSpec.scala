@@ -97,3 +97,12 @@ class TerminalNoticePromptSpec extends AnyFlatSpec with Matchers:
     before.find("Import build").map(_._2) shouldBe after.find("Import build").map(_._2)
     before.find("Info").map(_._2) shouldBe after.find("Info").map(_._2)
   }
+
+  it should "write its unfocused and focused screens as text when NOTICE_SCREENSHOTS_DIR is set" in {
+    sys.env.get("NOTICE_SCREENSHOTS_DIR").foreach { directory =>
+      val target = java.nio.file.Path.of(directory)
+      java.nio.file.Files.createDirectories(target)
+      java.nio.file.Files.writeString(target.resolve("tui-unfocused.txt"), render(unfocused(None)).render)
+      java.nio.file.Files.writeString(target.resolve("tui-focused.txt"), render(asked(Some(0))).render)
+    }
+  }
