@@ -410,10 +410,16 @@ final case class AppState(
 
   def pushFocus(newFocus: Focus): AppState =
     val deduplicated = runtime.focusHistory.filterNot(_ == persisted.focus)
+    val live         = (persisted.focus :: deduplicated).filterNot(isRemovedSurface).take(AppState.MaxFocusHistory)
     copy(
       persisted = persisted.copy(focus = newFocus),
-      runtime = runtime.copy(focusHistory = persisted.focus :: deduplicated)
+      runtime = runtime.copy(focusHistory = live)
     )
+
+  private def isRemovedSurface(focus: Focus): Boolean =
+    focus match
+      case Focus.Surface(id) => surfaceById(id).isEmpty
+      case _                 => false
 
   /** A peek is shown without ever taking focus (#1940), so only other surfaces are focused here. */
   def pushFocusUnlessPeek(surface: UiSurface): AppState =
@@ -469,6 +475,9 @@ final case class AppState(
         Some(persisted.bufferOrder(prevIndex))
 
 object AppState:
+
+  /** The depth Vim's jumplist keeps; older focus entries are dropped when a new one is pushed. */
+  val MaxFocusHistory = 100
 
   def initial(using com.serenity.rope.Balance): AppState = initial(AppConfig.default)
 

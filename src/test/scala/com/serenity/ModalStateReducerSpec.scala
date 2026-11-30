@@ -67,9 +67,9 @@ class ModalStateReducerSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not grow the focus history, or keep a removed surface's id in it, when a modeless workflow replaces another (#1905)" in {
-    val find   = Modal.Find(TextField.of(""), Vector.empty, 0)
-    val shown  = ModalStateReducer.show(find, AppState.initial).state
-    val firstId = shown.modalSurface.map(_.id)
+    val find     = Modal.Find(TextField.of(""), Vector.empty, 0)
+    val shown    = ModalStateReducer.show(find, AppState.initial).state
+    val firstId  = shown.modalSurface.map(_.id)
     val replaced = (1 to 250).foldLeft(shown)((state, _) => ModalStateReducer.show(find, state).state)
 
     replaced.runtime.focusHistory.size should be <= shown.runtime.focusHistory.size
@@ -82,7 +82,8 @@ class ModalStateReducerSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "cap the focus history at 100 entries (#1905)" in {
-    val pushed = (0 until 300).foldLeft(AppState.initial)((state, index) => state.pushFocus(Focus.EditorPane(PaneId(index))))
+    val pushed =
+      (0 until 300).foldLeft(AppState.initial)((state, index) => state.pushFocus(Focus.EditorPane(PaneId(index))))
 
     pushed.runtime.focusHistory should have size 100
     pushed.runtime.focusHistory.head shouldBe Focus.EditorPane(PaneId(298))
