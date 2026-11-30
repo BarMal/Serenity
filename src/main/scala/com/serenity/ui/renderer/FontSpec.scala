@@ -33,7 +33,7 @@ final case class FontSpec(
   /** The AWT font this spec was read from, when it was read from one. */
   def awtOrigin: Option[Font] = origin
 
-  def toAwt: Font = origin.getOrElse(FontSpec.awtFontFor(this))
+  lazy val toAwt: Font = origin.getOrElse(FontSpec.awtFontFor(this))
 
   /** The same size and style in `family`, with none of the text attributes: what a named family is asked for. */
   def inFamily(family: String): FontSpec =

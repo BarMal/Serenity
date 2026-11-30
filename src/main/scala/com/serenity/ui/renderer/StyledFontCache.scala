@@ -3,7 +3,7 @@ package com.serenity.ui.renderer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
-import com.serenity.ui.fonts.{AwtFontStyling, FontFallback}
+import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.theme.TextStyle
 
 /** The font each `(base font, style)` pair paints with, derived once and handed back by identity afterwards.
@@ -31,7 +31,7 @@ final class StyledFontCache(maxBaseFonts: Int = 16, maxStylesPerBaseFont: Int = 
         style,
         _ =>
           val _ = derived.incrementAndGet()
-          FontSpec.fromAwt(AwtFontStyling.styledFont(base.toAwt, style))
+          FontDerivation.styled(base, style)
       )
 
   private val fallbacks = new ConcurrentHashMap[(FontSpec, String, Boolean), FontSpec]()
@@ -43,7 +43,7 @@ final class StyledFontCache(maxBaseFonts: Int = 16, maxStylesPerBaseFont: Int = 
     if fallbacks.size >= maxBaseFonts * maxStylesPerBaseFont then fallbacks.clear()
     fallbacks.computeIfAbsent(
       (styled, family, ligaturesOn),
-      _ => FontFallback.matchingSpec(styled, family, ligaturesOn)
+      _ => FontDerivation.fallback(styled, family, ligaturesOn)
     )
 
 object StyledFontCache:

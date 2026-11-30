@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.ui.fonts.AwtFontStyling
+import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.TextStyle
 
@@ -8,4 +8,4 @@ import com.serenity.ui.theme.TextStyle
 private[serenity] object StyledSpecs:
 
   def of(base: FontSpec, style: TextStyle): FontSpec =
-    FontSpec.fromAwt(AwtFontStyling.styledFont(base.toAwt, style))
+    FontDerivation.styled(base, style)

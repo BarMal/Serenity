@@ -178,6 +178,7 @@ ui/fonts/AwtFontStyling.scala	base
 ui/fonts/BundledBoldFaces.scala	base
 ui/fonts/FallbackCoverages.scala	base
 ui/fonts/FallbackItemisations.scala	base
+ui/fonts/FontDerivation.scala	base
 ui/fonts/FontFallback.scala	base
 ui/fonts/FontSizes.scala	base
 ui/fonts/GlyphCoveragePages.scala	base
