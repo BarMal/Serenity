@@ -1,7 +1,5 @@
 package com.serenity.lsp
 
-import scala.util.Try
-
 import cats.effect.{IO, Ref}
 import com.serenity.lsp.client.{DocumentUri, WorkspaceRootUri}
 import com.serenity.lsp.config.{LanguageId, LspServerConfig}
@@ -44,8 +42,7 @@ private[lsp] object LspResolutionCache:
 
     /** Two spellings of one file (`/a/./b` and `/a/b`) must share an entry. */
     def of(languageId: LanguageId, fileUri: DocumentUri): Key =
-      val spelled = Try(java.net.URI.create(fileUri.value).normalize.toString).getOrElse(fileUri.value)
-      Key(languageId, DocumentUri(spelled))
+      Key(languageId, DocumentUri(fileUri.value.split("/", -1).filterNot(_ == ".").mkString("/")))
 
   def empty: IO[LspResolutionCache] =
     Ref.of[IO, Map[Key, IO[Option[(LspServerConfig, WorkspaceRootUri)]]]](Map.empty).map(new LspResolutionCache(_))

@@ -3,6 +3,7 @@ package com.serenity.lsp.config
 import java.nio.file.{Files, Path}
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.TestTemp
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -12,17 +13,14 @@ import org.scalatest.matchers.should.Matchers
 class WorkspaceRootDetectorSpec extends AnyFlatSpec with Matchers:
 
   private def inProject[A](body: (Path, Path) => A): A =
-    val base = Files.createTempDirectory("workspace-root-detector").toRealPath()
-    try
+    TestTemp.within("workspace-root-detector") { created =>
+      val base    = created.toRealPath()
       val project = Files.createDirectories(base.resolve("bench").resolve("Serenity"))
       Files.createFile(project.resolve("build.sbt"))
       val sourceDirectory = Files.createDirectories(project.resolve("src"))
       Files.createFile(sourceDirectory.resolve("Main.scala"))
       body(base, project)
-    finally
-      val walk = Files.walk(base)
-      try walk.sorted(java.util.Comparator.reverseOrder[Path]()).forEach(path => Files.delete(path))
-      finally walk.close()
+    }
 
   "WorkspaceRootDetector" should "find the same root for a file path with a '.' segment as for the clean one" in
     inProject { (base, project) =>
