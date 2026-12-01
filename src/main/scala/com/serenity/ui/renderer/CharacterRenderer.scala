@@ -2,6 +2,8 @@ package com.serenity.ui.renderer
 
 import java.util.LinkedHashMap
 
+import scala.jdk.CollectionConverters.*
+
 import com.serenity.lsp.config.LanguageId
 import com.serenity.lsp.model.SemanticToken
 import com.serenity.state.models.{IndentationSettings, TextVisualLine}
@@ -412,6 +414,11 @@ final class GraphemeSegmentationCache:
           val _ = cache.put(text, computed)
         }
         computed
+
+  private[renderer] def size: Int = cache.synchronized(cache.size)
+
+  private[renderer] def retainedChars: Long =
+    cache.synchronized(cache.keySet.asScala.foldLeft(0L)((total, text) => total + text.length))
 
 object GraphemeSegmentationCache:
   def apply(): GraphemeSegmentationCache = new GraphemeSegmentationCache
