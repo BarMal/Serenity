@@ -4,15 +4,17 @@ import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.fonts.{AwtFontStyling, FontDerivation, FontFallback, FontLoader}
+import com.serenity.ui.fonts.{FontDerivation, FontLoader}
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The font a style or a fallback family derives is the same whether AWT derives it or the spec's own data does: the
-  * fields a spec carries and the Skia font each draws are equal over every base font and style below. AWT is the
-  * reference; this is what lets the derivation stop asking it.
+/** The font a style or a fallback family derives is the one AWT derived when the derivation replaced it: the fields a
+  * spec carries and the Skia font each draws are equal to the rows frozen in `derivation/expected-fonts.tsv` over every
+  * base font and style below. The rows were generated from AWT's own derivation on master before it was removed (#2660
+  * step 3). A base or family named after an installed system font cannot be frozen, so those are held to the rules the
+  * rows show instead.
   */
 class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
 
@@ -65,36 +67,60 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
 
   private val fallbackFamilies = List("Noto Color Emoji", "Noto Emoji", "Dialog", "NoSuchFont", "Material Icons Round")
 
-  /** What a spec carries that a surface reads, and what Skia then draws it as. */
+  private val frozenBases = bases.filterNot(_._1.startsWith("system")).map(_._1).toSet
+
+  private val frozen: Map[String, String] =
+    scala.io.Source
+      .fromResource("derivation/expected-fonts.tsv")
+      .getLines()
+      .map(_.split("\t", 4))
+      .map(cells => s"${cells(0)}\t${cells(1)}\t${cells(2)}" -> cells(3))
+      .toMap
+
+  /** What a spec carries that a surface reads, and what Skia then draws it as, apart from which typeface it picked. */
   private def seen(spec: FontSpec): String =
     val font = SkiaTypefaces.fontFor(spec)
-    s"${spec.family} ${spec.sizePt} bold=${spec.bold} italic=${spec.italic} ligatures=${spec.ligatures} " +
-      s"strike=${spec.strikethrough} -> typeface ${font.getTypeface.getUniqueId} ${font.getTypeface.getFamilyName} " +
-      s"emboldened=${font.isEmboldened} skew=${font.getSkewX} size=${font.getSize}"
+    List(
+      spec.family,
+      spec.sizePt,
+      spec.bold,
+      spec.italic,
+      spec.ligatures,
+      spec.strikethrough,
+      font.isEmboldened,
+      font.getSkewX,
+      font.getSize
+    ).mkString("\t")
 
-  "A styled font derived from data" should "be the one AWT derives, for every base font and style" in {
+  "A styled font derived from data" should "be the one frozen from AWT, for every base font and style" in {
     val mismatches = for
-      (baseName, awt)    <- bases
-      (styleName, style) <- styles
-      base     = FontSpec.fromAwt(awt)
-      expected = seen(FontSpec.fromAwt(AwtFontStyling.styledFont(awt, style)))
-      actual   = seen(FontDerivation.styled(base, style))
+      (baseName, awt)    <- bases if frozenBases(baseName)
+      (styleName, style) <- styles if !style.fontFamily.contains(system)
+      expected = frozen(s"styled\t$baseName\t$styleName")
+      actual   = seen(FontDerivation.styled(FontSpec.fromAwt(awt), style))
       if expected != actual
-    yield s"$baseName / $styleName\n    AWT:  $expected\n    data: $actual"
-    withClue(s"${mismatches.size} of ${bases.size * styles.size} differ:\n${mismatches.mkString("\n")}\n")(
-      mismatches shouldBe Nil
-    )
+    yield s"$baseName / $styleName\n    frozen: $expected\n    data:   $actual"
+    withClue(s"${mismatches.size} differ:\n${mismatches.mkString("\n")}\n")(mismatches shouldBe Nil)
   }
 
-  "A fallback font derived from data" should "be the one AWT derives, for every base font, family and ligature setting" in {
+  it should "keep an installed family and take the style's weight and slant, and a style with no weight is plain, whatever the base was" in {
+    val base      = FontSpec.fromAwt(Font(system, Font.PLAIN, 14))
+    val named     = FontDerivation.styled(base, TextStyle(fontFamily = Some(system), isBold = true, isItalic = true))
+    val unstyled  = FontDerivation.styled(FontSpec.fromAwt(Font(system, Font.BOLD, 14)), TextStyle.normal)
+    val withStyle = FontDerivation.styled(base, TextStyle.boldItalic)
+    List(named, unstyled, withStyle).foreach(_.family shouldBe system)
+    List(named, withStyle).foreach(spec => (spec.bold, spec.italic) shouldBe (true, true))
+    unstyled.bold shouldBe false
+  }
+
+  "A fallback font derived from data" should "be the one frozen from AWT, for every base font, family and ligature setting" in {
     val mismatches = for
-      (baseName, awt) <- bases
+      (baseName, awt) <- bases if frozenBases(baseName)
       family          <- fallbackFamilies
       ligaturesOn     <- List(false, true)
-      base     = FontSpec.fromAwt(awt)
-      expected = seen(FontSpec.fromAwt(FontFallback.matching(awt, Font(family, awt.getStyle, 1), ligaturesOn)))
-      actual   = seen(FontDerivation.fallback(base, family, ligaturesOn))
+      expected = frozen(s"fallback\t$baseName\t$family / ligatures $ligaturesOn")
+      actual   = seen(FontDerivation.fallback(FontSpec.fromAwt(awt), family, ligaturesOn))
       if expected != actual
-    yield s"$baseName / $family / ligatures $ligaturesOn\n    AWT:  $expected\n    data: $actual"
+    yield s"$baseName / $family / ligatures $ligaturesOn\n    frozen: $expected\n    data:   $actual"
     withClue(s"${mismatches.size} differ:\n${mismatches.mkString("\n")}\n")(mismatches shouldBe Nil)
   }

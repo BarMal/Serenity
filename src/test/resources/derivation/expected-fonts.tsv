@@ -1,0 +1,224 @@
+styled	bundled-code, ligatures	normal	Monaspace Neon Var	14.0	false	false	true	false	false	0.0	14.0
+styled	bundled-code, ligatures	bold	Monaspace Neon	14.0	true	false	true	false	false	0.0	14.0
+styled	bundled-code, ligatures	italic	Monaspace Neon Var	14.0	false	true	true	false	false	-0.25	14.0
+styled	bundled-code, ligatures	bold italic	Monaspace Neon	14.0	true	true	true	false	true	-0.25	14.0
+styled	bundled-code, ligatures	underlined	Monaspace Neon Var	14.0	false	false	true	false	false	0.0	14.0
+styled	bundled-code, ligatures	strikethrough	Monaspace Neon Var	14.0	false	false	true	true	false	0.0	14.0
+styled	bundled-code, ligatures	shadowed	Monaspace Neon Var	14.0	false	false	true	false	false	0.0	14.0
+styled	bundled-code, ligatures	size 22	Monaspace Neon Var	22.0	false	false	true	false	false	0.0	22.0
+styled	bundled-code, ligatures	size 0.2	Monaspace Neon Var	1.0	false	false	true	false	false	0.0	1.0
+styled	bundled-code, ligatures	bold, size 18	Monaspace Neon	18.0	true	false	true	false	false	0.0	18.0
+styled	bundled-code, ligatures	family Monospaced	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code, ligatures	family monospaced (case)	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code, ligatures	family SansSerif, bold	Inter	14.0	true	false	false	false	false	0.0	14.0
+styled	bundled-code, ligatures	family Serif, italic	DejaVu Serif	14.0	false	true	false	false	false	-0.25	14.0
+styled	bundled-code, ligatures	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code, ligatures	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	bundled-code, ligatures	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code, ligatures	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	bundled-code	normal	Monaspace Neon Var	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code	bold	Monaspace Neon	14.0	true	false	false	false	false	0.0	14.0
+styled	bundled-code	italic	Monaspace Neon Var	14.0	false	true	false	false	false	-0.25	14.0
+styled	bundled-code	bold italic	Monaspace Neon	14.0	true	true	false	false	true	-0.25	14.0
+styled	bundled-code	underlined	Monaspace Neon Var	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code	strikethrough	Monaspace Neon Var	14.0	false	false	false	true	false	0.0	14.0
+styled	bundled-code	shadowed	Monaspace Neon Var	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code	size 22	Monaspace Neon Var	22.0	false	false	false	false	false	0.0	22.0
+styled	bundled-code	size 0.2	Monaspace Neon Var	1.0	false	false	false	false	false	0.0	1.0
+styled	bundled-code	bold, size 18	Monaspace Neon	18.0	true	false	false	false	false	0.0	18.0
+styled	bundled-code	family Monospaced	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code	family monospaced (case)	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code	family SansSerif, bold	Inter	14.0	true	false	false	false	false	0.0	14.0
+styled	bundled-code	family Serif, italic	DejaVu Serif	14.0	false	true	false	false	false	-0.25	14.0
+styled	bundled-code	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	bundled-code	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	bundled-code	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	courier-prime	normal	Courier Prime	14.0	false	false	false	false	false	0.0	14.0
+styled	courier-prime	bold	Courier Prime	14.0	true	false	false	false	false	0.0	14.0
+styled	courier-prime	italic	Courier Prime	14.0	false	true	false	false	false	0.0	14.0
+styled	courier-prime	bold italic	Courier Prime	14.0	true	true	false	false	false	0.0	14.0
+styled	courier-prime	underlined	Courier Prime	14.0	false	false	false	false	false	0.0	14.0
+styled	courier-prime	strikethrough	Courier Prime	14.0	false	false	false	true	false	0.0	14.0
+styled	courier-prime	shadowed	Courier Prime	14.0	false	false	false	false	false	0.0	14.0
+styled	courier-prime	size 22	Courier Prime	22.0	false	false	false	false	false	0.0	22.0
+styled	courier-prime	size 0.2	Courier Prime	1.0	false	false	false	false	false	0.0	1.0
+styled	courier-prime	bold, size 18	Courier Prime	18.0	true	false	false	false	false	0.0	18.0
+styled	courier-prime	family Monospaced	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	courier-prime	family monospaced (case)	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	courier-prime	family SansSerif, bold	Inter	14.0	true	false	false	false	false	0.0	14.0
+styled	courier-prime	family Serif, italic	DejaVu Serif	14.0	false	true	false	false	false	-0.25	14.0
+styled	courier-prime	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	courier-prime	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	courier-prime	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	courier-prime	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	Monospaced	normal	Monospaced	14.0	false	false	false	false	false	0.0	14.0
+styled	Monospaced	bold	Monospaced	14.0	true	false	false	false	false	0.0	14.0
+styled	Monospaced	italic	Monospaced	14.0	false	true	false	false	false	0.0	14.0
+styled	Monospaced	bold italic	Monospaced	14.0	true	true	false	false	false	0.0	14.0
+styled	Monospaced	underlined	Monospaced	14.0	false	false	false	false	false	0.0	14.0
+styled	Monospaced	strikethrough	Monospaced	14.0	false	false	false	true	false	0.0	14.0
+styled	Monospaced	shadowed	Monospaced	14.0	false	false	false	false	false	0.0	14.0
+styled	Monospaced	size 22	Monospaced	22.0	false	false	false	false	false	0.0	22.0
+styled	Monospaced	size 0.2	Monospaced	1.0	false	false	false	false	false	0.0	1.0
+styled	Monospaced	bold, size 18	Monospaced	18.0	true	false	false	false	false	0.0	18.0
+styled	Monospaced	family Monospaced	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	Monospaced	family monospaced (case)	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	Monospaced	family SansSerif, bold	Inter	14.0	true	false	false	false	false	0.0	14.0
+styled	Monospaced	family Serif, italic	DejaVu Serif	14.0	false	true	false	false	false	-0.25	14.0
+styled	Monospaced	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	Monospaced	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	Monospaced	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	Monospaced	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	SansSerif	normal	SansSerif	14.0	false	false	false	false	false	0.0	14.0
+styled	SansSerif	bold	SansSerif	14.0	true	false	false	false	false	0.0	14.0
+styled	SansSerif	italic	SansSerif	14.0	false	true	false	false	false	0.0	14.0
+styled	SansSerif	bold italic	SansSerif	14.0	true	true	false	false	false	0.0	14.0
+styled	SansSerif	underlined	SansSerif	14.0	false	false	false	false	false	0.0	14.0
+styled	SansSerif	strikethrough	SansSerif	14.0	false	false	false	true	false	0.0	14.0
+styled	SansSerif	shadowed	SansSerif	14.0	false	false	false	false	false	0.0	14.0
+styled	SansSerif	size 22	SansSerif	22.0	false	false	false	false	false	0.0	22.0
+styled	SansSerif	size 0.2	SansSerif	1.0	false	false	false	false	false	0.0	1.0
+styled	SansSerif	bold, size 18	SansSerif	18.0	true	false	false	false	false	0.0	18.0
+styled	SansSerif	family Monospaced	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	SansSerif	family monospaced (case)	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	SansSerif	family SansSerif, bold	Inter	14.0	true	false	false	false	false	0.0	14.0
+styled	SansSerif	family Serif, italic	DejaVu Serif	14.0	false	true	false	false	false	-0.25	14.0
+styled	SansSerif	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	SansSerif	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	SansSerif	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	SansSerif	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	Serif	normal	Serif	14.0	false	false	false	false	false	0.0	14.0
+styled	Serif	bold	Serif	14.0	true	false	false	false	false	0.0	14.0
+styled	Serif	italic	Serif	14.0	false	true	false	false	false	-0.25	14.0
+styled	Serif	bold italic	Serif	14.0	true	true	false	false	false	-0.25	14.0
+styled	Serif	underlined	Serif	14.0	false	false	false	false	false	0.0	14.0
+styled	Serif	strikethrough	Serif	14.0	false	false	false	true	false	0.0	14.0
+styled	Serif	shadowed	Serif	14.0	false	false	false	false	false	0.0	14.0
+styled	Serif	size 22	Serif	22.0	false	false	false	false	false	0.0	22.0
+styled	Serif	size 0.2	Serif	1.0	false	false	false	false	false	0.0	1.0
+styled	Serif	bold, size 18	Serif	18.0	true	false	false	false	false	0.0	18.0
+styled	Serif	family Monospaced	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	Serif	family monospaced (case)	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	Serif	family SansSerif, bold	Inter	14.0	true	false	false	false	false	0.0	14.0
+styled	Serif	family Serif, italic	DejaVu Serif	14.0	false	true	false	false	false	-0.25	14.0
+styled	Serif	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	Serif	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	Serif	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	Serif	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	Dialog	normal	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	Dialog	bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	Dialog	italic	Dialog	14.0	false	true	false	false	false	0.0	14.0
+styled	Dialog	bold italic	Dialog	14.0	true	true	false	false	false	0.0	14.0
+styled	Dialog	underlined	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	Dialog	strikethrough	Dialog	14.0	false	false	false	true	false	0.0	14.0
+styled	Dialog	shadowed	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	Dialog	size 22	Dialog	22.0	false	false	false	false	false	0.0	22.0
+styled	Dialog	size 0.2	Dialog	1.0	false	false	false	false	false	0.0	1.0
+styled	Dialog	bold, size 18	Dialog	18.0	true	false	false	false	false	0.0	18.0
+styled	Dialog	family Monospaced	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	Dialog	family monospaced (case)	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	Dialog	family SansSerif, bold	Inter	14.0	true	false	false	false	false	0.0	14.0
+styled	Dialog	family Serif, italic	DejaVu Serif	14.0	false	true	false	false	false	-0.25	14.0
+styled	Dialog	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	Dialog	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	Dialog	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	Dialog	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	missing family	normal	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	missing family	bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	missing family	italic	Dialog	14.0	false	true	false	false	false	0.0	14.0
+styled	missing family	bold italic	Dialog	14.0	true	true	false	false	false	0.0	14.0
+styled	missing family	underlined	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	missing family	strikethrough	Dialog	14.0	false	false	false	true	false	0.0	14.0
+styled	missing family	shadowed	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	missing family	size 22	Dialog	22.0	false	false	false	false	false	0.0	22.0
+styled	missing family	size 0.2	Dialog	1.0	false	false	false	false	false	0.0	1.0
+styled	missing family	bold, size 18	Dialog	18.0	true	false	false	false	false	0.0	18.0
+styled	missing family	family Monospaced	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	missing family	family monospaced (case)	DejaVu Sans Mono	14.0	false	false	false	false	false	0.0	14.0
+styled	missing family	family SansSerif, bold	Inter	14.0	true	false	false	false	false	0.0	14.0
+styled	missing family	family Serif, italic	DejaVu Serif	14.0	false	true	false	false	false	-0.25	14.0
+styled	missing family	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	missing family	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+styled	missing family	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
+styled	missing family	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
+fallback	bundled-code, ligatures	Noto Color Emoji / ligatures false	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code, ligatures	Noto Color Emoji / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code, ligatures	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code, ligatures	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code, ligatures	Dialog / ligatures false	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code, ligatures	Dialog / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code, ligatures	NoSuchFont / ligatures false	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code, ligatures	NoSuchFont / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code, ligatures	Material Icons Round / ligatures false	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code, ligatures	Material Icons Round / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code	Noto Color Emoji / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	bundled-code	Noto Color Emoji / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	false	false	false	0.0	14.0
+fallback	bundled-code	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code	Dialog / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	bundled-code	Dialog / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code	NoSuchFont / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	bundled-code	NoSuchFont / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	bundled-code	Material Icons Round / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	bundled-code	Material Icons Round / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	courier-prime	Noto Color Emoji / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	courier-prime	Noto Color Emoji / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	courier-prime	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	false	false	false	0.0	14.0
+fallback	courier-prime	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
+fallback	courier-prime	Dialog / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	courier-prime	Dialog / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	courier-prime	NoSuchFont / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	courier-prime	NoSuchFont / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	courier-prime	Material Icons Round / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	courier-prime	Material Icons Round / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Monospaced	Noto Color Emoji / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Monospaced	Noto Color Emoji / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Monospaced	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	false	false	false	0.0	14.0
+fallback	Monospaced	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
+fallback	Monospaced	Dialog / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Monospaced	Dialog / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Monospaced	NoSuchFont / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Monospaced	NoSuchFont / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Monospaced	Material Icons Round / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Monospaced	Material Icons Round / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	SansSerif	Noto Color Emoji / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	SansSerif	Noto Color Emoji / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	SansSerif	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	false	false	false	0.0	14.0
+fallback	SansSerif	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
+fallback	SansSerif	Dialog / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	SansSerif	Dialog / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	SansSerif	NoSuchFont / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	SansSerif	NoSuchFont / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	SansSerif	Material Icons Round / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	SansSerif	Material Icons Round / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Serif	Noto Color Emoji / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Serif	Noto Color Emoji / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Serif	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	false	false	false	0.0	14.0
+fallback	Serif	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
+fallback	Serif	Dialog / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Serif	Dialog / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Serif	NoSuchFont / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Serif	NoSuchFont / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Serif	Material Icons Round / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Serif	Material Icons Round / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Dialog	Noto Color Emoji / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Dialog	Noto Color Emoji / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Dialog	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	false	false	false	0.0	14.0
+fallback	Dialog	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
+fallback	Dialog	Dialog / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Dialog	Dialog / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Dialog	NoSuchFont / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Dialog	NoSuchFont / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	Dialog	Material Icons Round / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	Dialog	Material Icons Round / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	missing family	Noto Color Emoji / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	missing family	Noto Color Emoji / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	missing family	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	false	false	false	0.0	14.0
+fallback	missing family	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
+fallback	missing family	Dialog / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	missing family	Dialog / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	missing family	NoSuchFont / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	missing family	NoSuchFont / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
+fallback	missing family	Material Icons Round / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
+fallback	missing family	Material Icons Round / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
