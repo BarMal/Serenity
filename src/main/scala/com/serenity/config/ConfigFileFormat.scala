@@ -137,6 +137,12 @@ object ConfigFileFormat:
     ),
     field("notices.placement"),
     comment(
+      "How strongly the notice strip is tinted by its level, from the theme's own colours: off, subtle or strong. " +
+        "accent_bar adds a bar in the level's colour down its left edge"
+    ),
+    field("notices.tint"),
+    field("notices.accent_bar"),
+    comment(
       "Where a line wraps inside the text area, in every mode: edge, a count of cells (80) or of the prose font's " +
         "ch (66ch). With auto gutters a set column is centred. In column mode it is one column's width"
     ),

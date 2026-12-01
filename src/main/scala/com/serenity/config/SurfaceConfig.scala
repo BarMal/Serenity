@@ -27,6 +27,8 @@ final case class SurfaceConfig(
     typewriterScrollingEnabled: Boolean = false,
     offscreenCursorSurfaces: OffscreenCursorSurfaces = OffscreenCursorSurfaces.RevealCursor,
     noticePlacement: NoticePlacement = NoticePlacement.Bottom,
+    noticeTint: NoticeTint = NoticeTint.Subtle,
+    noticeAccentBar: Boolean = false,
     // E-reader-style column layout (issue #1338, Phase 1): global toggle, no per-document/per-pane settings
     // infrastructure exists today. Only takes effect while `wordWrapEnabled` is also on -- otherwise a no-op, falling
     // back to ordinary vertical scrolling.

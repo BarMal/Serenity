@@ -57,7 +57,7 @@ class TerminalNoticePromptSpec extends AnyFlatSpec with Matchers:
     val (_, messageRow) = screen.find("New build detected.").getOrElse(fail(screen.render))
     screen.find("Import build").map(_._2) shouldBe Some(messageRow + 1)
     screen.find("Not now").map(_._2) shouldBe Some(messageRow + 1)
-    screen.find("left/right choose, enter confirm, esc dismiss").map(_._2) shouldBe Some(messageRow + 1)
+    screen.find("left/right choose, enter confirm, esc dismiss").map(_._2) shouldBe Some(messageRow + 2)
     screen.find("Info").map(_._2) shouldBe Some(messageRow)
   }
 

@@ -2,11 +2,12 @@ package com.serenity.ui.layout
 
 import com.serenity.state.models.{Notice, NoticeLevel, NoticePrompt}
 
-/** How the notice strip (#2570 item 9) is laid out, in cells: the level and the message wrapped to the strip's width,
-  * then, for a question, its choices side by side with the keys for what to do next on the same row when everything
-  * fits and on a row of their own when it does not, and the count of notices queued behind it. Sizing, painting and the
-  * hit-test of a click all read the rows from here, so the frame always fits what is painted and a click lands on the
-  * choice drawn under it.
+/** How the notice strip (#2570 item 9) is laid out, in cells, on one grid for every kind of notice: a level column on
+  * the left, the message beside it (a wrapped line continues in the same column), a question's choices under the
+  * message, and the keys for what to do next and the count of notices queued behind it at the right edge. The choices
+  * share a row with the keys when everything fits and take a row of their own when it does not. Sizing, painting and
+  * the hit-test of a click all read the rows from here, so the frame always fits what is painted and a click lands on
+  * the choice drawn under it.
   */
 private[serenity] object NoticeContent:
 
@@ -32,6 +33,10 @@ private[serenity] object NoticeContent:
   private val PromptHint  = "left/right choose, enter confirm, esc dismiss"
   private val UnboundHint = "command palette: Focus Notice"
 
+  // Wide enough for the longest level's label and two cells before the message, so every notice's message starts at
+  // the same column.
+  private val LevelColumn = NoticeLevel.values.foldLeft(0)((widest, level) => math.max(widest, level.label.length)) + 2
+
   // `[ ` and ` ]` round a choice's text, or two spaces each side when it is not the highlighted one: the same width.
   private val ChoicePadding = 4
 
@@ -39,6 +44,13 @@ private[serenity] object NoticeContent:
   private val ItemGap = 4
 
   final private case class Strip(rows: List[OverlayRow], choices: List[ChoiceSpan])
+
+  final private case class Choice(index: Int, width: Int)
+
+  /** `reserved` is the width the item may take, which is more than it takes when the keys are not yet focused: it is
+    * what decides whether the item fits beside the choices, so focusing never changes how many rows the strip needs.
+    */
+  final private case class Trailing(segment: OverlaySegment, reserved: Int)
 
   def frameWidth(available: Int): Int =
     math.max(0, math.min(available, MaxFrameWidth))
@@ -60,62 +72,76 @@ private[serenity] object NoticeContent:
       .map(_.index)
 
   private def strip(notice: Notice, display: NoticeDisplay, frameWidth: Int): Strip =
-    val inner   = math.max(1, frameWidth - ChromeCells)
-    val message = messageRows(notice, display, inner)
-    notice.prompt.fold(Strip(message ::: trailingRow(notice, display).toList, Nil)) { prompt =>
-      val choiceRows = packed(prompt, inner)
-      val trailing   = trailingItems(notice, display)
+    val inner     = math.max(1, frameWidth - ChromeCells)
+    val textWidth = math.max(1, inner - LevelColumn)
+    val message   = messageRows(notice, display, textWidth)
+    val trailing  = trailingItems(notice, display)
+    notice.prompt.fold(Strip(message ::: trailingRow(trailing, inner).toList, Nil)) { prompt =>
+      val choiceRows = packed(prompt, textWidth)
       val sideBySide = choiceRows match
-        case single :: Nil => rowWidth(single) + trailing.map(ItemGap + _.reserved).sum <= inner
+        case single :: Nil => fitsBeside(rowWidth(single), trailing, textWidth)
         case _             => false
       val choiceViews = choiceRows.zipWithIndex.map { (row, offset) =>
-        val tail     = if sideBySide && offset == 0 then trailing.flatMap(item => List(spacer, item.segment)) else Nil
-        val segments = row.map(choiceSegment(prompt, _)) ::: tail
-        OverlayRow(segments.map(_.text).mkString, segments = segments, layout = OverlayRowLayout.Distributed)
+        val segments = row.map(choiceSegment(prompt, _))
+        val tail     = if sideBySide && offset == 0 then rightAligned(trailing, textWidth - rowWidth(row) - 2) else Nil
+        indentedRow(segments ::: tail)
       }
       val spans = choiceRows.zipWithIndex.flatMap { (row, offset) =>
         row.scanLeft(0)((start, choice) => start + choice.width + 1).zip(row).map { (from, choice) =>
-          ChoiceSpan(choice.index, message.size + offset, from, choice.width)
+          ChoiceSpan(choice.index, message.size + offset, LevelColumn + from, choice.width)
         }
       }
-      val own = if sideBySide || trailing.isEmpty then Nil else List(inlineRow(trailing.map(_.segment)))
+      val own = if sideBySide then Nil else trailingRow(trailing, inner).toList
       Strip(message ::: choiceViews ::: own, spans)
     }
 
-  final private case class Choice(index: Int, width: Int)
-
   private def rowWidth(row: List[Choice]): Int = row.map(_.width).sum + row.size - 1
 
-  /** The choices in rows no wider than `inner`, as many to a row as fit, in order. */
-  private def packed(prompt: NoticePrompt, inner: Int): List[List[Choice]] =
+  /** Whether the items fit on the row of choices of width `choices`, a cell clear of them either side of the gap. */
+  private def fitsBeside(choices: Int, trailing: List[Trailing], room: Int): Boolean =
+    choices + 2 + itemsWidth(trailing.map(_.reserved)) <= room
+
+  private def itemsWidth(widths: List[Int]): Int =
+    widths.sum + math.max(0, widths.size - 1) * ItemGap
+
+  /** The items at the right end of a row with `room` cells after what is already on it: a blank segment takes up
+    * whatever the items leave, so the last of them ends at the row's edge.
+    */
+  private def rightAligned(trailing: List[Trailing], room: Int): List[OverlaySegment] =
+    val items  = trailing.map(_.segment)
+    val widths = items.flatMap(_.allocatedWidth)
+    val fill   = math.max(0, room - itemsWidth(widths))
+    val spaced = items.flatMap(item => List(blank(ItemGap - 2), item)).drop(1)
+    blank(fill) :: spaced
+
+  private def blank(cells: Int): OverlaySegment = OverlaySegment("", allocatedWidth = Some(cells))
+
+  /** The choices in rows no wider than `room`, as many to a row as fit, in order. */
+  private def packed(prompt: NoticePrompt, room: Int): List[List[Choice]] =
     prompt.actions.zipWithIndex
       .map((action, index) => Choice(index, action.length + ChoicePadding))
       .foldLeft(List.empty[List[Choice]]) { (rows, choice) =>
         rows match
-          case last :: earlier if rowWidth(last) + 1 + choice.width <= inner => (last :+ choice) :: earlier
-          case _                                                             => List(choice) :: rows
+          case last :: earlier if rowWidth(last) + 1 + choice.width <= room => (last :+ choice) :: earlier
+          case _                                                            => List(choice) :: rows
       }
       .reverse
 
-  /** `reserved` is the width the item may take, which is more than it takes when the keys are not yet focused: it is
-    * what decides whether the item fits beside the choices, so focusing never changes how many rows the strip needs.
-    */
-  final private case class Trailing(segment: OverlaySegment, reserved: Int)
-
   /** What follows the choices: the keys for what to do next, then the queue count. */
   private def trailingItems(notice: Notice, display: NoticeDisplay): List[Trailing] =
-    val hint = shownHint(notice, display).map { text =>
-      Trailing(
-        OverlaySegment(text, tone = OverlayTone.Muted, allocatedWidth = Some(text.length)),
-        roomForHint(notice).getOrElse(text.length)
-      )
-    }
-    val more = moreText(display.queued).map { text =>
-      Trailing(OverlaySegment(text, tone = OverlayTone.Muted, allocatedWidth = Some(text.length)), text.length)
-    }
+    val hint = shownHint(notice, display).map(text => Trailing(muted(text), roomForHint(notice).getOrElse(text.length)))
+    val more = moreText(display.queued).map(text => Trailing(muted(text), text.length))
     hint.toList ::: more.toList
 
-  private def spacer: OverlaySegment = OverlaySegment("", allocatedWidth = Some(ItemGap - 2))
+  private def muted(text: String): OverlaySegment =
+    OverlaySegment(text, tone = OverlayTone.Muted, allocatedWidth = Some(text.length))
+
+  /** The items on a row of their own, at its right edge. */
+  private def trailingRow(trailing: List[Trailing], inner: Int): Option[OverlayRow] =
+    Option.when(trailing.nonEmpty) {
+      val segments = rightAligned(trailing, inner - 1)
+      OverlayRow(segments.map(_.text).mkString, segments = segments, layout = OverlayRowLayout.Distributed)
+    }
 
   private def choiceSegment(prompt: NoticePrompt, choice: Choice): OverlaySegment =
     val text   = prompt.actions(choice.index)
@@ -125,17 +151,6 @@ private[serenity] object NoticeContent:
       tone = if chosen then OverlayTone.Accent else OverlayTone.Normal,
       allocatedWidth = Some(choice.width)
     )
-
-  private def inlineRow(segments: List[OverlaySegment]): OverlayRow =
-    val separated = segments.flatMap(segment => List(OverlaySegment("  "), segment)).drop(1)
-    OverlayRow(separated.map(_.text).mkString, segments = separated)
-
-  private def trailingRow(notice: Notice, display: NoticeDisplay): Option[OverlayRow] =
-    val items =
-      shownHint(notice, display).map(text => toned(text)).toList ::: moreText(display.queued).map(toned).toList
-    Option.when(items.nonEmpty)(inlineRow(items))
-
-  private def toned(text: String): OverlaySegment = OverlaySegment(text, tone = OverlayTone.Muted)
 
   private def moreText(queued: Int): Option[String] =
     Option.when(queued > 0)(s"+$queued more")
@@ -149,14 +164,34 @@ private[serenity] object NoticeContent:
   private def roomForHint(notice: Notice): Option[Int] =
     notice.hint.map(_.length).orElse(notice.prompt.map(_ => PromptHint.length))
 
-  private def messageRows(notice: Notice, display: NoticeDisplay, inner: Int): List[OverlayRow] =
-    val label = notice.level.label
+  /** The level in its column and the first line of the message beside it, then each further line in the message's own
+    * column.
+    */
+  private def messageRows(notice: Notice, display: NoticeDisplay, textWidth: Int): List[OverlayRow] =
     val tone  = if display.focused && notice.prompt.isDefined then OverlayTone.Accent else toneFor(notice.level)
-    TextWrapping.wrap(s"$label  ${notice.message}", inner).zipWithIndex.map { (line, index) =>
-      if index == 0 && line.startsWith(label) then
-        OverlayRow(line, segments = List(OverlaySegment(label, tone = tone), OverlaySegment(line.drop(label.length))))
-      else OverlayRow(line)
-    }
+    val lines = TextWrapping.wrap(notice.message, textWidth)
+    val first = lines.headOption.getOrElse("")
+    val label = OverlaySegment(
+      notice.level.label,
+      tone = tone,
+      allocatedWidth = Some(LevelColumn - 1),
+      titleFit = Some(SegmentTitleFit(0, LevelColumn - 1, ""))
+    )
+    val text = textSegment(first, textWidth)
+    val firstRow = OverlayRow(
+      s"${notice.level.label} $first",
+      segments = List(label, text),
+      layout = OverlayRowLayout.Distributed
+    )
+    firstRow :: lines.drop(1).map(line => indentedRow(List(textSegment(line, textWidth))))
+
+  private def textSegment(text: String, textWidth: Int): OverlaySegment =
+    OverlaySegment(text, allocatedWidth = Some(textWidth), titleFit = Some(SegmentTitleFit(0, textWidth, "")))
+
+  /** A row whose segments start in the message's column, under the level's. */
+  private def indentedRow(segments: List[OverlaySegment]): OverlayRow =
+    val all = blank(LevelColumn - 1) :: segments
+    OverlayRow(all.map(_.text).mkString, segments = all, layout = OverlayRowLayout.Distributed)
 
   private def toneFor(level: NoticeLevel): OverlayTone =
     level match

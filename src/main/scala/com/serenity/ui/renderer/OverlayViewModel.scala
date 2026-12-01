@@ -25,7 +25,8 @@ final case class TextOverlayView private (
     itemTargetRows: Int,
     verticalOffsetRows: Double,
     surfaceId: Option[SurfaceId],
-    composition: Option[ResolvedSurfaceComposition]
+    composition: Option[ResolvedSurfaceComposition],
+    noticeLevel: Option[NoticeLevel]
 ):
 
   def resolvedContentRect: LayoutRect =
@@ -54,7 +55,8 @@ object TextOverlayView:
     itemTargetRows: Int = 1,
     verticalOffsetRows: Double = 0.0,
     surfaceId: Option[SurfaceId] = None,
-    composition: Option[ResolvedSurfaceComposition] = None
+    composition: Option[ResolvedSurfaceComposition] = None,
+    noticeLevel: Option[NoticeLevel] = None
   ): TextOverlayView =
     val resolvedComposition = composition.orElse(
       Option.when(header.nonEmpty || rows.nonEmpty || footer.nonEmpty || keyHintRow.nonEmpty)(
@@ -78,7 +80,8 @@ object TextOverlayView:
       itemTargetRows,
       verticalOffsetRows,
       surfaceId,
-      resolvedComposition
+      resolvedComposition,
+      noticeLevel
     )
 
 final case class OverlayViews(
@@ -175,6 +178,7 @@ object OverlayViewModel:
                 itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
                 verticalOffsetRows = verticalOffsetRows,
                 surfaceId = Some(surface.id),
+                noticeLevel = noticeLevelOf(content),
                 // A collapsed (stacked-behind) surface renders `resolved`'s one-line summary (`collapsedContentView`),
                 // never the full composition -- composition painting always wins over `rows` when present, so it must
                 // not be set here while collapsed.
@@ -276,6 +280,11 @@ object OverlayViewModel:
       resolved.header.nonEmpty || resolved.rows.nonEmpty || resolved.footer.nonEmpty ||
         resolved.keyHintRow.nonEmpty || isComposedContent(content)
     )(resolved)
+
+  private def noticeLevelOf(content: SurfaceContent): Option[NoticeLevel] =
+    content match
+      case SurfaceContent.Notice(notice, _) => Some(notice.level)
+      case _                                => None
 
   private def noticeDisplayFor(state: AppState, focused: Boolean): NoticeContent.NoticeDisplay =
     NoticeContent.NoticeDisplay(

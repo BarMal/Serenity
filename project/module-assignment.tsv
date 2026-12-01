@@ -30,6 +30,7 @@ config/ExportTypographyConfig.scala	base
 config/Gutter.scala	base
 config/LineNumberLayout.scala	base
 config/NoticePlacement.scala	base
+config/NoticeTint.scala	base
 config/OffscreenCursorSurfaces.scala	base
 config/PanelEscapeTarget.scala	base
 config/PerMode.scala	base

@@ -15,6 +15,20 @@ notices.placement = bottom
 On a window wider than about 120 columns the strip stays 120 columns wide and is centred, because a line of text across
 the whole of a very wide window is hard to read.
 
+## Level colours
+
+The strip's background is tinted by its level, using the theme's own colours (its error and warning colours, and the
+accent for info), and never so far that the text stops being readable. `notices.tint` is `off`, `subtle` (the default)
+or `strong`; `notices.accent_bar = true` adds a bar in the level's colour down the strip's left edge.
+
+```
+notices.tint = subtle
+notices.accent_bar = false
+```
+
+Every notice uses one grid: the level in a column at the left, the message beside it (a wrapped line continues in the
+same column), a question's choices under the message, and the key hint and the `+N more` count at the right edge.
+
 ## One strip, a queue behind it
 
 The strip shows one notice, the newest, and a count of the others: `+2 more`. When one goes, the next comes up. A

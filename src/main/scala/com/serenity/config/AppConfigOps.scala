@@ -71,6 +71,12 @@ object AppConfigOps:
     def withNoticePlacement(placement: NoticePlacement): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(noticePlacement = placement))
 
+    def withNoticeTint(tint: NoticeTint): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(noticeTint = tint))
+
+    def withNoticeAccentBar(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(noticeAccentBar = enabled))
+
     def withExplorerOpenMode(mode: ExplorerOpenMode): AppConfig =
       appConfig.withInputConfig(appConfig.inputConfig.copy(explorerOpenMode = mode))
 

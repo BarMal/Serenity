@@ -8,6 +8,7 @@ object SettingChoices:
   val ExplorerOpenModeKeys: List[String]        = ExplorerOpenMode.values.toList.map(_.configKey)
   val OffscreenCursorSurfacesKeys: List[String] = OffscreenCursorSurfaces.values.toList.map(_.configKey)
   val NoticePlacementKeys: List[String]         = NoticePlacement.values.toList.map(_.configKey)
+  val NoticeTintKeys: List[String]              = NoticeTint.values.toList.map(_.configKey)
 
   /** "a, b or c". */
   def phrase(choices: List[String]): String =
@@ -24,6 +25,7 @@ object SettingChoices:
       case "explorer.open_mode"                               => s"expected ${phrase(ExplorerOpenModeKeys)}"
       case "editor.cursor.offscreen_surfaces"                 => s"expected ${phrase(OffscreenCursorSurfacesKeys)}"
       case "notices.placement"                                => s"expected ${phrase(NoticePlacementKeys)}"
+      case "notices.tint"                                     => s"expected ${phrase(NoticeTintKeys)}"
       case "editor.text_area.left" | "editor.text_area.right" => s"expected ${Gutter.Accepted}"
       case "editor.text_area.top" | "editor.text_area.bottom" =>
         "expected a percentage (12.5 or 12.5%) or a count of cells (12cells)"
