@@ -44,10 +44,10 @@ of the `TuiRuntimeSpec` Ctrl+Q wedge (#1564/#1666).
 `Model` is what the dispatcher owns and the renderer reads:
 
 ```scala
-final case class Model(app: AppState, undo: UndoState, bufferAnimations: Map[BufferId, AnimationState])
+final case class Model(app: AppState, undo: UndoState)
 ```
 
-The separate `undoRef` and `bufferAnimationsRef` fold into it so a message updates all three atomically. Render-side
+The separate `undoRef` folds into it so a message updates both atomically. Render-side
 caches (`mouseTargetCacheRef`, #1677) are *not* model: they belong to the renderer.
 
 ### Messages
@@ -120,3 +120,15 @@ reported back as a `…Failed` result message, never swallowed.
 * No behaviour change beyond the ordering rules above; anything else is called out in the PR description.
 * `ArchitectureChecks` gains, at the end of the migration: no `Ref[IO, AppState]` outside the dispatcher, and no
   `IO` in `state/reducers`.
+
+## Status against these rules
+
+Re-checked against the code on master (#1941); #1911, which tracked rule 4, is closed.
+
+| Rule | State | Where |
+|---|---|---|
+| 1. One writer | Partly met. `ModelCommit` is the only holder of the model `Ref` (`ArchitectureChecks.StateOwnership`), and lane results reach the dispatcher through `dispatchEffectResult`. Capability writes such as `StateManagerSurfaceCapability.commit` call `ModelCommit.updateValidated` directly, an atomic `Ref.modify` rather than a message to the single consumer. | `ModelCommit`, `StateManagerDispatcher`, `StateManagerSurfaceCapability` |
+| 2. Pure update | Met for effects: reducers may not import `cats.effect` (`ForbiddenImports`), and none reads a clock or a random source. Only the import rule is machine-checked. | `state/reducers`, `ArchitectureChecks.ForbiddenImports` |
+| 3. Validate every message | Met. Every app-state commit goes through `StateManagerOperationBoundary.prepareCommit`, which validates over the previous state and keeps it on rejection. | `ModelCommit`, `AppStateValidation` |
+| 4. Effects outside the dispatcher | Met for the event path: `StateManagerEventPipeline` and `EventPipelineTransitions` may not call `IO.blocking`, `IO.interruptible`, `Files.` or `FileUtils.` (`DispatcherPathFiles`). Opening the command palette and the start-page session save now run on lanes (#1911). The check names those two files only, so it does not cover every path a dispatched request can reach. | `ArchitectureChecks.DispatcherPathFiles`, `EffectLanes` |
+| 5. Versioned results | Met for `EffectResult`: each case carries the version it was computed against and `EffectResult.applyIfCurrent` drops a stale one. | `EffectResult` |
