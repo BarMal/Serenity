@@ -415,7 +415,7 @@ final class GraphemeSegmentationCache:
         }
         computed
 
-  private[renderer] def size: Int = cache.synchronized(cache.size)
+  private[renderer] def entryCount: Int = cache.synchronized(cache.size)
 
   private[renderer] def retainedChars: Long =
     cache.synchronized(cache.keySet.asScala.foldLeft(0L)((total, text) => total + text.length))

@@ -16,14 +16,14 @@ class GraphemeSegmentationCacheSpec extends AnyFlatSpec with Matchers:
       val _ = cache.spansFor(textOf(index, 100_000))
       cache.retainedChars should be <= WrappedLineCache.DefaultMaxChars
     }
-    cache.size should be < 10
+    cache.entryCount should be < 10
   }
 
   it should "compute but not retain a text longer than the cap" in {
     val cache = GraphemeSegmentationCache()
     val huge  = textOf(0, (WrappedLineCache.DefaultMaxChars + 1).toInt)
     cache.spansFor(huge).length shouldBe huge.length
-    cache.size shouldBe 0
+    cache.entryCount shouldBe 0
     cache.retainedChars shouldBe 0L
   }
 
@@ -45,14 +45,14 @@ class GraphemeSegmentationCacheSpec extends AnyFlatSpec with Matchers:
     val _     = cache.spansFor(a)
     val _     = cache.spansFor(c)
     cache.spansFor(a) should be theSameInstanceAs first
-    cache.size shouldBe 2
+    cache.entryCount shouldBe 2
   }
 
   it should "still hold at most 4096 entries, evicting the oldest first" in {
     val cache = GraphemeSegmentationCache()
     val first = cache.spansFor("line 0")
     (1 to 4100).foreach(index => cache.spansFor(s"line $index"))
-    cache.size shouldBe 4096
+    cache.entryCount shouldBe 4096
     cache.spansFor("line 0") should not be theSameInstanceAs(first)
     val recent = cache.spansFor("line 4100")
     cache.spansFor("line 4100") should be theSameInstanceAs recent
