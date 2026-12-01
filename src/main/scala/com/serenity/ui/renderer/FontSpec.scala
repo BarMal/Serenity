@@ -33,7 +33,7 @@ final case class FontSpec(
   /** The AWT font this spec was read from, when it was read from one. */
   def awtOrigin: Option[Font] = origin
 
-  def toAwt: Font = origin.getOrElse(FontSpec.awtFontFor(this))
+  lazy val toAwt: Font = origin.getOrElse(FontSpec.awtFontFor(this))
 
   /** The same size and style in `family`, with none of the text attributes: what a named family is asked for. */
   def inFamily(family: String): FontSpec =
@@ -60,7 +60,11 @@ object FontSpec:
   /** The spec of `font`. A font does not change, and layout asks about the same few font instances over and over, so
     * the last few read are kept by identity: reading a font's attributes builds a map each time.
     */
-  def fromAwt(font: Font): FontSpec =
+  def fromAwt(font: Font): FontSpec = font match
+    case built: BuiltFromSpec => built.spec
+    case _                    => readAwt(font)
+
+  private def readAwt(font: Font): FontSpec =
     val slot = System.identityHashCode(font) & (RecentlyRead.length() - 1)
     Option(RecentlyRead.get(slot)).filter(_._1 eq font).map(_._2).getOrElse {
       val spec = readFrom(font)
@@ -90,4 +94,9 @@ object FontSpec:
         Option.when(spec.ligatures)(TextAttribute.LIGATURES -> TextAttribute.LIGATURES_ON) ++
           Option.when(spec.strikethrough)(TextAttribute.STRIKETHROUGH -> TextAttribute.STRIKETHROUGH_ON)
       )
-    if attributes.isEmpty then base else base.deriveFont(attributes.asJava)
+    new BuiltFromSpec(if attributes.isEmpty then base else base.deriveFont(attributes.asJava), spec)
+
+  /** AWT cannot hold a family it does not list, so a font built from a spec keeps the spec for [[fromAwt]] to give
+    * back.
+    */
+  final private class BuiltFromSpec(font: Font, val spec: FontSpec) extends Font(font)

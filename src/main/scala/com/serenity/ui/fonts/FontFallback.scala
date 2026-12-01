@@ -36,7 +36,7 @@ final case class FontFallback(families: Vector[String] = Vector.empty, emojiFami
 
   /** [[fontFor]] read as specs. */
   def specFor(slot: FontSlot, primary: FontSpec): FontSpec =
-    if slot == FontSlot.Primary then primary else FontSpec.fromAwt(fontFor(slot, primary.toAwt))
+    if slot == FontSlot.Primary then primary else FontDerivation.fallback(primary, familyAt(slot))
 
 object FontFallback:
 
@@ -46,10 +46,6 @@ object FontFallback:
   /** `fallback` at `primary`'s style and size, with `primary`'s ligature setting unless `ligaturesOn` forces them on:
     * the JDK joins an emoji sequence into one glyph only in a font with ligatures on.
     */
-  def matchingSpec(primary: FontSpec, family: String, ligaturesOn: Boolean = false): FontSpec =
-    val awt = primary.toAwt
-    FontSpec.fromAwt(matching(awt, Font(family, awt.getStyle, 1), ligaturesOn))
-
   def matching(primary: Font, fallback: Font, ligaturesOn: Boolean = false): Font =
     val sized = fallback.deriveFont(primary.getStyle, primary.getSize2D)
     val setting =
