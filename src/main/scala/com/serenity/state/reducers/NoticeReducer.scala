@@ -1,21 +1,18 @@
 package com.serenity.state.reducers
 
-import com.serenity.config.CornerPosition
 import com.serenity.lsp.LspEffect
 import com.serenity.state.models.*
 
-/** Corner notices (#1717): floating surfaces that never take focus. `FocusScopes` already closes an unfocused peek on
-  * Escape and lets every other key through, so a notice only needs the peek focus policy -- and, unlike a peek, it
-  * outlives the next key press.
+/** Notices (#1717): floating surfaces shown on the notice strip along the top or the bottom of the window, that never
+  * take focus on their own. `FocusScopes` already closes an unfocused peek on Escape and lets every other key through,
+  * so a notice only needs the peek focus policy -- and, unlike a peek, it outlives the next key press.
   */
 object NoticeReducer:
 
-  val Corner: CornerPosition = CornerPosition.BottomRight
-
-  /** More than this and the oldest goes: a corner stacked to the top of the window hides the text being worked on. */
+  /** More than this and the oldest goes: the strip shows one and counts the rest, so a long queue is noise. */
   val MaxShown: Int = 3
 
-  /** `notice` in the corner, replacing an older notice on its topic; one that dismisses itself leaves once [[expired]]
+  /** `notice` on the strip, replacing an older notice on its topic; one that dismisses itself leaves once [[expired]]
     * is given a time `autoDismissAfter` past `nowNanos`. A question does not take focus on appearing, so typing goes on
     * to the editor until [[focusToggled]]; it is never pushed out by the notices that follow it: its asker waits for an
     * answer.
@@ -26,7 +23,7 @@ object NoticeReducer:
     val surface = UiSurface(
       id = surfaceId,
       content = SurfaceContent.Notice(notice, expiresAt),
-      presentation = SurfacePresentation.Floating(None, SurfacePlacement.Corner(Corner))
+      presentation = SurfacePresentation.Floating(None, SurfacePlacement.Strip)
     )
     val kept =
       withId.runtime.uiSurfaces.filterNot(existing => notice.topic.exists(topic => topicOf(existing).contains(topic)))

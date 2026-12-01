@@ -133,6 +133,10 @@ object ConfigFileFormat:
     ),
     field("editor.cursor.offscreen_surfaces"),
     comment(
+      "Where notices appear: a strip across the top or the bottom of the window. A question pushes the text aside and waits for an answer; an info or warning overlays the text and leaves by itself"
+    ),
+    field("notices.placement"),
+    comment(
       "Where a line wraps inside the text area, in every mode: edge, a count of cells (80) or of the prose font's " +
         "ch (66ch). With auto gutters a set column is centred. In column mode it is one column's width"
     ),

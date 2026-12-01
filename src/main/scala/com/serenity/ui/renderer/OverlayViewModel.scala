@@ -277,13 +277,14 @@ object OverlayViewModel:
         resolved.keyHintRow.nonEmpty || isComposedContent(content)
     )(resolved)
 
-  private def noticeDisplayFor(state: AppState, focused: Boolean): NoticeContent.FocusDisplay =
-    NoticeContent.FocusDisplay(
+  private def noticeDisplayFor(state: AppState, focused: Boolean): NoticeContent.NoticeDisplay =
+    NoticeContent.NoticeDisplay(
       focused,
       state.persisted.config.inputConfig.hotkeyConfig
         .bindingsFor(HotkeyAction.FocusNotice)
         .headOption
-        .map(_.label(HotkeyOverrides.runningOs))
+        .map(_.label(HotkeyOverrides.runningOs)),
+      state.noticeStrip.fold(0)(_.queued)
     )
 
   private def showKeyHintsFor(content: com.serenity.state.models.SurfaceContent, state: AppState): Boolean =

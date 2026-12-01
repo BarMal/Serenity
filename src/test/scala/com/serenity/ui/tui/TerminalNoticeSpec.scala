@@ -12,7 +12,7 @@ import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The notice surface (#1717) paints in the terminal too, in the editor's bottom-right corner. */
+/** The notice surface (#1717) paints in the terminal too, as a strip across the bottom of the window. */
 class TerminalNoticeSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
@@ -37,7 +37,7 @@ class TerminalNoticeSpec extends AnyFlatSpec with Matchers:
     surface.flush()
     TerminalEmulator.blank(viewport.width, viewport.height).consume(writer.toString)
 
-  "An error notice in the TUI" should "paint its level, message and keys in the bottom-right corner" in {
+  "An error notice in the TUI" should "paint its level, message and keys along the bottom edge" in {
     val notice = Notice(
       NoticeLevel.Error,
       "Couldn't save notes.md: permission denied.",
@@ -49,9 +49,8 @@ class TerminalNoticeSpec extends AnyFlatSpec with Matchers:
 
     val screen = render(state)
 
-    val (column, row) = screen.find("Couldn't save notes.md: permission denied.").getOrElse(fail(screen.render))
+    val (_, row) = screen.find("Couldn't save notes.md: permission denied.").getOrElse(fail(screen.render))
     row should be > viewport.height / 2
-    column should be > viewport.width / 4
-    screen.find("Error").map(_._2) shouldBe Some(row - 1)
+    screen.find("Error").map(_._2) shouldBe Some(row)
     screen.find("esc dismiss").map(_._2) shouldBe Some(row + 1)
   }

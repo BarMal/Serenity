@@ -88,7 +88,7 @@ object SurfaceContentResolver:
     // pre-existing test -- keeps the pre-Stage-3 single dynamic-footer behaviour unchanged; production call sites
     // pass `AppConfig.surfaceConfig.commandRunnerShowKeyHints` explicitly.
     showKeyHints: Boolean = false,
-    noticeDisplay: NoticeContent.FocusDisplay = NoticeContent.FocusDisplay.Unfocused
+    noticeDisplay: NoticeContent.NoticeDisplay = NoticeContent.NoticeDisplay.Unfocused
   ): ResolvedSurfaceContent =
     content match
       case SurfaceContent.StartPage(_) =>

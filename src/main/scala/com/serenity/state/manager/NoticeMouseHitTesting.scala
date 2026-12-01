@@ -6,18 +6,19 @@ import com.serenity.state.models.*
 import com.serenity.state.reducers.{NoticeReducer, Transition}
 import com.serenity.ui.layout.{EditorLayoutContract, NoticeContent, SurfaceFrameLayout}
 
-/** Clicks on a question notice: an action answers it at once, any other part of it focuses it, and a click outside a
-  * focused question leaves focus, then carries on to whatever is under the pointer. It reads the cell the pointer is
-  * over, which the window and the terminal both report, against the same frame and rows the notice is painted from.
+/** Clicks on a question notice: a choice answers it at once, any other part of the strip focuses it, and a click
+  * outside a focused question leaves focus, then carries on to whatever is under the pointer. It reads the cell the
+  * pointer is over, which the window and the terminal both report, against the same frame and rows the notice is
+  * painted from.
   */
 private[manager] object NoticeMouseHitTesting:
 
   /** `true` when the click was for a question notice and goes no further. */
   def click(click: MouseClick, state: AppState, authoritativeScene: AuthoritativeUiScene): Transition[Boolean] =
     hit(click, state, authoritativeScene) match
-      case Some((surface, notice, rowInContent, frameWidth)) =>
+      case Some((surface, notice, rowInContent, cellInContent, frameWidth)) =>
         NoticeContent
-          .actionAtRow(notice, frameWidth, rowInContent)
+          .choiceAt(notice, state.noticeStrip.fold(0)(_.queued), frameWidth, rowInContent, cellInContent)
           .flatMap(index => notice.prompt.map(_.id -> index)) match
           case Some((promptId, index)) =>
             Transition.get
@@ -35,7 +36,7 @@ private[manager] object NoticeMouseHitTesting:
     click: MouseClick,
     state: AppState,
     authoritativeScene: AuthoritativeUiScene
-  ): Option[(UiSurface, Notice, Int, Int)] =
+  ): Option[(UiSurface, Notice, Int, Int, Int)] =
     for
       viewportSize <- state.runtime.viewportSize
       scene = authoritativeScene.forState(state, viewportSize)
@@ -47,12 +48,9 @@ private[manager] object NoticeMouseHitTesting:
                 .floatingRect(surface.id)
                 .orElse(EditorLayoutContract.overlayRectFor(surface.id, scene.calculatedLayout))
               if frame.contains(click.col, click.row)
-            yield (
-              surface,
-              notice,
-              click.row - SurfaceFrameLayout.forContent(frame, surface.content).contentRect.y,
-              frame.width
-            )
+            yield
+              val content = SurfaceFrameLayout.forContent(frame, surface.content).contentRect
+              (surface, notice, click.row - content.y, click.col - content.x, frame.width)
           case _ => None
       }.lastOption
     yield found

@@ -123,6 +123,9 @@ private[config] object ConfigFieldsDisplay:
         text => OffscreenCursorSurfaces.values.find(_.toString == text)
       )
     )(_.surfaceConfig.offscreenCursorSurfaces, (config, value) => config.withOffscreenCursorSurfaces(value)),
+    field("notices.placement")(
+      enumerated(NoticePlacement.fromConfigKey, _.configKey, text => NoticePlacement.values.find(_.toString == text))
+    )(_.surfaceConfig.noticePlacement, (config, value) => config.withNoticePlacement(value)),
     // Column-based document layout (issue #1338, Phase 1): global toggle, only takes effect while word wrap is also
     // on. `columnGap` is clamped by `SurfaceConfig.normalized`, not filtered here.
     named(

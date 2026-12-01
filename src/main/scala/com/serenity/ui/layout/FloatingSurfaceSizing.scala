@@ -37,7 +37,7 @@ private[layout] object FloatingSurfaceSizing:
       case SurfaceContent.StatusLine(text) =>
         math.min(contentRect.width, text.length + 2)
       case SurfaceContent.Notice(notice, _) =>
-        NoticeContent.frameWidth(notice, contentRect.width)
+        NoticeContent.frameWidth(contentRect.width)
       case SurfaceContent.ContextMenu(menu) =>
         math.min(contentRect.width, ContextMenuSurfaceComposition.preferredWidth(menu) + (borderCells * 2))
       case _ =>
@@ -118,7 +118,7 @@ private[layout] object FloatingSurfaceSizing:
       case SurfaceContent.RecentFilesInMode(_, paths) =>
         math.min(maxHeight - 1, math.max(4, paths.size + 2))
       case SurfaceContent.Notice(notice, _) =>
-        NoticeContent.frameHeight(notice, maxWidth)
+        NoticeContent.frameHeight(notice, state.noticeStrip.fold(0)(_.queued), maxWidth)
       case SurfaceContent.TabBar(_, _) =>
         // A single always-visible strip row, the same "quiet single line" sizing as StatusLine below -- see also
         // the matching `floor` case for it just below.

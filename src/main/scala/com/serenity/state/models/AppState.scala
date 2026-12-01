@@ -193,6 +193,10 @@ final case class AppState(
       case SurfaceContent.Notice(notice, _) => notice.prompt.isDefined
       case _                                => false)
 
+  /** The notice the strip shows, if any notice is on screen. */
+  def noticeStrip: Option[NoticeStrip.Shown] =
+    NoticeStrip.shown(runtime.uiSurfaces, persisted.focus)
+
   def commandRunnerContext: com.serenity.command.CommandRunnerContext =
     com.serenity.command.CommandRunnerContext(
       bufferLanguage = activeBuffer.flatMap(_.document.language),

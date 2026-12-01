@@ -12,6 +12,11 @@ enum SurfacePlacement:
     */
   case Corner(position: CornerPosition)
 
+  /** The notice strip (#2570 item 9): one full-width band along the top or the bottom edge of the window, which edge
+    * being the `notices.placement` setting, so a notice never carries it.
+    */
+  case Strip
+
   /** The whole top row of the screen, over whatever is there: the fallback header. */
   case TopEdge
 
