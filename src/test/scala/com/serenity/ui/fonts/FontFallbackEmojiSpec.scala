@@ -52,7 +52,9 @@ class FontFallbackEmojiSpec extends AnyFlatSpec with Matchers:
     val slot  = coverage(chain).emojiSlot.getOrElse(fail("no emoji slot"))
     slot shouldBe FontSlot(1)
     coverage(chain).covers(slot, 0x1f600) shouldBe true
-    chain.specFor(slot, FontSpec.fromAwt(codeFont)).family shouldBe FontLoader.emojiFontFamily.getOrElse(fail("no emoji family"))
+    chain.specFor(slot, FontSpec.fromAwt(codeFont)).family shouldBe FontLoader.emojiFontFamily.getOrElse(
+      fail("no emoji family")
+    )
   }
 
   it should "send an emoji cluster the primary lacks to the emoji slot" in {

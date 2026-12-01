@@ -53,7 +53,8 @@ class MarkdownBlockIndexMemoSpec extends AnyFlatSpec with Matchers:
   }
 
   "TextStyle.styledFont" should "strike through the font of struck text" in {
-    val font = FontDerivation.styled(FontSpec.fromAwt(Font(Font.SERIF, Font.PLAIN, 16)), TextStyle(isStrikethrough = true))
+    val font =
+      FontDerivation.styled(FontSpec.fromAwt(Font(Font.SERIF, Font.PLAIN, 16)), TextStyle(isStrikethrough = true))
 
     font.strikethrough shouldBe true
     TextStyle.normal.combine(TextStyle(isStrikethrough = true)).isStrikethrough shouldBe true
