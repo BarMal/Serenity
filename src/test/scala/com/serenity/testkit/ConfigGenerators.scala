@@ -350,6 +350,7 @@ object ConfigGenerators:
       visualLineNav       <- Gen.oneOf(true, false)
       typewriterScrolling <- Gen.oneOf(true, false)
       offscreenSurfaces   <- oneOfEnum(OffscreenCursorSurfaces.values)
+      noticePlacement     <- oneOfEnum(NoticePlacement.values)
       focusedTextBody     <- Gen.oneOf(true, false)
       toolbar             <- Gen.oneOf(true, false)
       toolbarMode         <- oneOfEnum(ToolbarDisplayMode.values)
@@ -411,6 +412,7 @@ object ConfigGenerators:
       visualLineCursorNavigation = visualLineNav,
       typewriterScrollingEnabled = typewriterScrolling,
       offscreenCursorSurfaces = offscreenSurfaces,
+      noticePlacement = noticePlacement,
       focusedTextBodyEnabled = focusedTextBody,
       contextualToolbarEnabled = toolbar,
       contextualToolbarDisplayMode = toolbarMode,
