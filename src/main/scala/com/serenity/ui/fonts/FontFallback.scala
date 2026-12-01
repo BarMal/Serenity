@@ -1,8 +1,5 @@
 package com.serenity.ui.fonts
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
 import com.serenity.text.fallback.FontSlot
 import com.serenity.ui.renderer.FontSpec
 
@@ -19,41 +16,24 @@ final case class FontFallback(families: Vector[String] = Vector.empty, emojiFami
   def slotCount: Int = slotFamilies.length + 1
 
   /** The family of slots 1 and up, in order. */
-  def slotFamilies: Vector[String] = (families ++ emojiFamily) :+ Font.DIALOG
+  def slotFamilies: Vector[String] = (families ++ emojiFamily) :+ FontFallback.LastResort
 
   /** The slot of the emoji face, preferred for clusters that ask for emoji presentation. */
   def emojiSlot: Option[FontSlot] = emojiFamily.map(_ => FontSlot(families.length + 1))
 
   private def familyAt(slot: FontSlot): String =
-    slotFamilies.lift(slot.index - 1).getOrElse(Font.DIALOG)
+    slotFamilies.lift(slot.index - 1).getOrElse(FontFallback.LastResort)
 
   /** The font that draws `slot` next to `primary`, at its style, size and ligature setting so a fallback glyph does not
     * change size or weight mid-line.
     */
-  def fontFor(slot: FontSlot, primary: Font): Font =
-    if slot == FontSlot.Primary then primary
-    else FontFallback.matching(primary, Font(familyAt(slot), primary.getStyle, 1))
-
-  /** [[fontFor]] read as specs. */
   def specFor(slot: FontSlot, primary: FontSpec): FontSpec =
     if slot == FontSlot.Primary then primary else FontDerivation.fallback(primary, familyAt(slot))
 
 object FontFallback:
 
+  /** The logical `Dialog` family, which the system resolves to whatever it has installed. */
+  val LastResort: String = "Dialog"
+
   /** No configured families: only the system's own resolver stands behind the primary. */
   val Default: FontFallback = FontFallback()
-
-  /** `fallback` at `primary`'s style and size, with `primary`'s ligature setting unless `ligaturesOn` forces them on:
-    * the JDK joins an emoji sequence into one glyph only in a font with ligatures on.
-    */
-  def matching(primary: Font, fallback: Font, ligaturesOn: Boolean = false): Font =
-    val sized = fallback.deriveFont(primary.getStyle, primary.getSize2D)
-    val setting =
-      if ligaturesOn then Some(TextAttribute.LIGATURES_ON)
-      else
-        primary.getAttributes.get(TextAttribute.LIGATURES) match
-          case ligatures: Integer => Some(ligatures)
-          case _                  => None
-    setting.fold(sized)(ligatures =>
-      sized.deriveFont(java.util.Map.of[TextAttribute, Integer](TextAttribute.LIGATURES, ligatures))
-    )

@@ -6,7 +6,7 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, Viewport}
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.fonts.AwtFontStyling
+import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.layout.{FontLineExtents, TextLayoutSnapshot}
 import com.serenity.ui.theme.{HeadingSettings, HeadingStyle, TextStyle, Theme}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -69,8 +69,8 @@ class HeadingPaintAgreementSpec extends AnyFlatSpec with Matchers:
     val row      = snapshot.visualLines.head
 
     painted.fontSize shouldBe Some(3.0f * 12.0f * snapshot.proseScale)
-    val paintedFont = AwtFontStyling.styledFont(font, painted)
-    row.heightPx shouldBe FontLineExtents(TestMeasure.measurer.cellMetrics).of(FontSpec.fromAwt(paintedFont)).heightPx
+    val paintedFont = FontDerivation.styled(FontSpec.fromAwt(font), painted)
+    row.heightPx shouldBe FontLineExtents(TestMeasure.measurer.cellMetrics).of(paintedFont).heightPx
   }
 
   it should "still use today's 22pt at the default settings" in {
