@@ -6,7 +6,7 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.fonts.AwtFontStyling
+import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.openings.{HandDropCapRule, LetterMode, OpeningRules, OpeningSettings}
 import com.serenity.ui.renderer.{DropCapRenderer, FontSpec}
 import com.serenity.ui.skia.TestBundledTypefaces
@@ -128,7 +128,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
     )
     val call       = surface.drawRunPxCalls.head
     val glyphStyle = surface.styleCalls.collectFirst { case surface.StyleCall("enable", style) => style }.get
-    val glyphFont  = AwtFontStyling.styledFont(laid.font, glyphStyle)
+    val glyphFont  = FontDerivation.styled(FontSpec.fromAwt(laid.font), glyphStyle).toAwt
     val ink        = skiaInkOf(glyphFont, letter)
     val baseline   = (call.yPx + call.ascentPx).toFloat - originPx
     Drawn(

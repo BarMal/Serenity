@@ -9,7 +9,7 @@ import com.serenity.markdown.{MarkdownInlineView, MarkerMode}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.fonts.AwtFontStyling
+import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.{HeadingScale, HeadingSettings, HeadingStyle, TextStyle}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -28,10 +28,10 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
   private val tolerance = 0.05f
 
   private def headingFont(level: Int): Font =
-    AwtFontStyling.styledFont(
-      serif,
-      TextStyle(isBold = true, fontSize = Some(serif.getSize2D * HeadingStyle.default(level).sizeScale))
-    )
+    styled(serif, TextStyle(isBold = true, fontSize = Some(serif.getSize2D * HeadingStyle.default(level).sizeScale)))
+
+  private def styled(base: Font, style: TextStyle): Font =
+    FontDerivation.styled(FontSpec.fromAwt(base), style).toAwt
 
   private def advance(text: String, font: Font): Float =
     TextLayoutSnapshot.caretXsForText(text, FontSpec.fromAwt(font), TestMeasure.layoutMemos()).last
@@ -63,10 +63,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
   private def widthAt(multiple: Float, text: String, bold: Boolean = true, italic: Boolean = false): Float =
     advance(
       text,
-      AwtFontStyling.styledFont(
-        serif,
-        TextStyle(isBold = bold, isItalic = italic, fontSize = Some(serif.getSize2D * multiple))
-      )
+      styled(serif, TextStyle(isBold = bold, isItalic = italic, fontSize = Some(serif.getSize2D * multiple)))
     )
 
   "A heading" should "lay out in its larger face without its hashes" in {
