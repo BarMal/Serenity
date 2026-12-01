@@ -1,0 +1,14 @@
+# Notice strip build, screenshots (#2570 item 9, draft PR #2828)
+
+Images only. Rendered through the real Skia renderer (120x34 cells, device scale 2).
+
+- `img/corner-{dark,light}-*.png`: BEFORE, the corner rectangle as on the head of #2828 before the strip.
+- `img/strip-{bottom,top}-{dark,light}-*.png`: AFTER, the notice strip.
+
+Scenes: `a-info`, `b-warning`, `b-error`, `c-question` (unfocused), `d-question-focused`, `e-two-notices` (shows `+1 more`),
+`f-long-message`, `g-status-line-info` and `g-status-line-question` (status line on: the info overlays above it, the
+question pushes it up). The corner scenes have no top or bottom variant.
+
+Regenerate: `NOTICE_SCREENSHOTS_DIR=<dir> sbt "app/testOnly com.serenity.NoticeStripScreenshotSpec"`.
+Not shown: the TUI (covered by `TerminalNoticeStripSpec`, which asserts the text layout), the owner's grid and tint
+additions (items 7 and 8, not built yet).
