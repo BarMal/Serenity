@@ -4,7 +4,7 @@ import java.nio.file.Path
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.AppConfigOps.*
-import com.serenity.config.{NoticePlacement, StatusLinePlacement}
+import com.serenity.config.{NoticePlacement, NoticeTint, StatusLinePlacement}
 import com.serenity.keystroke.events.RunCommand
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Notice, NoticeLevel, NoticePrompt, NoticePromptId}
@@ -42,8 +42,10 @@ class NoticeStripScreenshotSpec extends AnyFlatSpec with Matchers:
 
   private def drawn(frame: ScenarioFrame): String = frame.evidence.drawnText.map(_.text).mkString(" ")
 
-  private def configured(placement: NoticePlacement, statusLine: Boolean)(state: AppState): AppState =
-    val placed = state.persisted.config.withNoticePlacement(placement)
+  private def configured(placement: NoticePlacement, statusLine: Boolean, tint: NoticeTint, bar: Boolean)(
+    state: AppState
+  ): AppState =
+    val placed = state.persisted.config.withNoticePlacement(placement).withNoticeTint(tint).withNoticeAccentBar(bar)
     val config =
       if statusLine then placed.withStatusLinePlacement(StatusLinePlacement.Pinned) else placed.withoutStatusLine
     state.copy(persisted = state.persisted.copy(config = config))
@@ -56,7 +58,10 @@ class NoticeStripScreenshotSpec extends AnyFlatSpec with Matchers:
       notices: List[Notice],
       statusLine: Boolean,
       focus: Boolean,
-      expect: String
+      expect: String,
+      tint: NoticeTint = NoticeTint.Subtle,
+      bar: Boolean = false,
+      bottomOnly: Boolean = false
   )
 
   private val scenes = List(
@@ -66,22 +71,41 @@ class NoticeStripScreenshotSpec extends AnyFlatSpec with Matchers:
     Scene("c-question", List(question), statusLine = false, focus = false, expect = "F6 to answer"),
     Scene("d-question-focused", List(question), statusLine = false, focus = true, expect = "esc dismiss"),
     Scene("e-two-notices", List(restored, warning), statusLine = false, focus = false, expect = "+1 more"),
-    Scene("f-long-message", List(long), statusLine = false, focus = false, expect = "try once more."),
+    Scene("f-long-message", List(long), statusLine = false, focus = false, expect = "The language server for Scala"),
     Scene("g-status-line-info", List(restored), statusLine = true, focus = false, expect = "Session restored."),
     Scene("g-status-line-question", List(question), statusLine = true, focus = false, expect = "F6 to answer")
-  )
+  ) ++ (for
+    (level, notice) <- List("info" -> restored, "warning" -> warning, "error" -> error)
+    (variant, tint, bar) <- List(
+      ("off", NoticeTint.Off, false),
+      ("subtle", NoticeTint.Subtle, false),
+      ("strong", NoticeTint.Strong, false),
+      ("bar", NoticeTint.Off, true),
+      ("subtle-bar", NoticeTint.Subtle, true)
+    )
+  yield Scene(
+    s"h-tint-$level-$variant",
+    List(notice),
+    statusLine = false,
+    focus = false,
+    expect = notice.message,
+    tint = tint,
+    bar = bar,
+    bottomOnly = true
+  ))
 
   for
     theme     <- List("dark", "light")
     placement <- NoticePlacement.values.toList
     scene     <- scenes
+    if !scene.bottomOnly || placement == NoticePlacement.Bottom
   do
     s"The ${placement.configKey} notice strip, $theme, ${scene.name}" should "paint without a layout violation" in {
       val environment = UiScenarioEnvironment(viewport = ViewportSize(120, 34), deviceScale = 2.0, themeName = theme)
       val driver = UiScenarioDriver
         .create(s"notice-strip-${placement.configKey}-$theme-${scene.name}", environment, artifactDirectory = directory)
         .unsafeRunSync()
-      driver.updateState(configured(placement, scene.statusLine)).unsafeRunSync()
+      driver.updateState(configured(placement, scene.statusLine, scene.tint, scene.bar)).unsafeRunSync()
       driver.updateState(show(scene.notices*)).unsafeRunSync()
       if scene.focus then driver.dispatch(RunCommand("focus-notice")).unsafeRunSync()
 

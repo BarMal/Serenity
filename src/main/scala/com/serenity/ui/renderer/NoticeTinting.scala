@@ -5,9 +5,10 @@ import com.serenity.state.models.NoticeLevel
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.Theme
 
-/** The colours of the notice strip's level (#2570 item 9). The hues are the theme's own: its error and warning colours,
-  * and its accent for info. A tint mixes a hue into the panel's background; it is never allowed to take the panel's own
-  * text below a readable contrast, so a strong tint on a theme with a pale hue is held back rather than hard to read.
+/** The colours of the notice strip's level (#2570 item 9). The hues are the theme's own: the colours its error and
+  * warning text is drawn in (its backgrounds for them are pale chips, too faint to tint with), and its accent for info.
+  * A tint mixes a hue into the panel's background; it is never allowed to take the panel's own text below a readable
+  * contrast, so a strong tint on a theme with a pale hue is held back rather than hard to read.
   */
 object NoticeTinting:
 
@@ -18,8 +19,8 @@ object NoticeTinting:
 
   def hue(theme: Theme, level: NoticeLevel): RenderColor =
     level match
-      case NoticeLevel.Error   => theme.error.background
-      case NoticeLevel.Warning => theme.warning.background
+      case NoticeLevel.Error   => theme.error.foreground
+      case NoticeLevel.Warning => theme.warning.foreground
       case NoticeLevel.Info    => theme.accent
 
   def background(theme: Theme, level: NoticeLevel, tint: NoticeTint): RenderColor =

@@ -56,7 +56,7 @@ class NoticeTintingSpec extends AnyFlatSpec with Matchers:
 
   "A level's hue" should "be the theme's own colour for it, the accent for info" in {
     for (_, theme) <- themes do
-      NoticeTinting.hue(theme, NoticeLevel.Error) shouldBe theme.error.background
-      NoticeTinting.hue(theme, NoticeLevel.Warning) shouldBe theme.warning.background
+      NoticeTinting.hue(theme, NoticeLevel.Error) shouldBe theme.error.foreground
+      NoticeTinting.hue(theme, NoticeLevel.Warning) shouldBe theme.warning.foreground
       NoticeTinting.hue(theme, NoticeLevel.Info) shouldBe theme.accent
   }
