@@ -1,14 +1,13 @@
 package com.serenity.ui.renderer
 
 import java.util.LinkedHashMap
-
-import scala.jdk.CollectionConverters.*
+import java.util.concurrent.atomic.AtomicLong
 
 import com.serenity.lsp.config.LanguageId
 import com.serenity.lsp.model.SemanticToken
 import com.serenity.state.models.{IndentationSettings, TextVisualLine}
 import com.serenity.text.TextEditing
-import com.serenity.ui.layout.{CharWidth, TabStops}
+import com.serenity.ui.layout.{CharWidth, TabStops, WrappedLineCache}
 import com.serenity.ui.theme.{StyledText, TextStyle, Theme}
 
 /** Paints text onto a [[RenderSurface]] in the two ways a surface can accept it: the cell-grid path (`putString`,
@@ -400,25 +399,34 @@ final class GraphemeSegmentationCache:
 
   private val MaxGraphemeSegmentationCacheEntries = 4096
 
-  private val cache =
-    new LinkedHashMap[String, Vector[GraphemeSpan]](16, 0.75f, true):
-      override def removeEldestEntry(eldest: java.util.Map.Entry[String, Vector[GraphemeSpan]]): Boolean =
-        size() > MaxGraphemeSegmentationCacheEntries
+  // Entries are keyed by text, so the entry cap alone lets very long rows pin memory (#1798).
+  private val MaxRetainedChars = WrappedLineCache.DefaultMaxChars
+
+  private val retained = new AtomicLong(0L)
+
+  private val cache = new LinkedHashMap[String, Vector[GraphemeSpan]](16, 0.75f, true)
 
   private[renderer] def spansFor(text: String): Vector[GraphemeSpan] =
     cache.synchronized(Option(cache.get(text))) match
       case Some(cached) => cached
       case None =>
         val computed = CharacterRenderer.computeGraphemeSpans(text)
-        cache.synchronized {
-          val _ = cache.put(text, computed)
-        }
+        if text.length <= MaxRetainedChars then
+          cache.synchronized {
+            if Option(cache.put(text, computed)).isEmpty then retained.addAndGet(text.length.toLong): Unit
+            evictOverCaps()
+          }
         computed
+
+  private def evictOverCaps(): Unit =
+    val eldest = cache.entrySet.iterator
+    while (cache.size > MaxGraphemeSegmentationCacheEntries || retained.get > MaxRetainedChars) && eldest.hasNext do
+      retained.addAndGet(-eldest.next().getKey.length.toLong): Unit
+      eldest.remove()
 
   private[renderer] def entryCount: Int = cache.synchronized(cache.size)
 
-  private[renderer] def retainedChars: Long =
-    cache.synchronized(cache.keySet.asScala.foldLeft(0L)((total, text) => total + text.length))
+  private[renderer] def retainedChars: Long = retained.get
 
 object GraphemeSegmentationCache:
   def apply(): GraphemeSegmentationCache = new GraphemeSegmentationCache

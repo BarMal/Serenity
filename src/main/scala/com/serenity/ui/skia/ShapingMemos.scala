@@ -17,6 +17,7 @@ final private[skia] class ShapingMemos:
   val shapings    = new ConcurrentHashMap[ShapingMemos.ShapedKey, ShapedGlyphs]()
   val shapedChars = new AtomicLong(0L)
   val drawn       = new ConcurrentHashMap[ShapingMemos.ShapedKey, (Array[Float], Float)]()
+  val drawnChars  = new AtomicLong(0L)
   val pairs       = new ConcurrentHashMap[ShapingMemos.PairKey, java.lang.Float]()
   val cuts        = new ConcurrentHashMap[ShapingMemos.CutKey, java.lang.Boolean]()
   val spaceCuts   = new ConcurrentHashMap[ShapingMemos.SpaceCutKey, java.lang.Boolean]()

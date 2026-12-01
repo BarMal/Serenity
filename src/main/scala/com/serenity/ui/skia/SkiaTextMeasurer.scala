@@ -450,8 +450,11 @@ final class SkiaTextMeasurer(
       val key = ShapedKey(text, faces.shapingKeyOf(font), 0.toByte)
       Option(memos.drawn.get(key)).getOrElse {
         val origins = shapedByDrawing(text, font)
-        if memos.drawn.size >= MaxCachedDrawn then memos.drawn.clear()
-        val _ = memos.drawn.put(key, origins)
+        if memos.drawn.size >= MaxCachedDrawn || memos.drawnChars.get + text.length > MaxCachedDrawnChars then
+          memos.drawn.clear()
+          memos.drawnChars.set(0L)
+        if Option(memos.drawn.put(key, origins)).isEmpty then
+          val _ = memos.drawnChars.addAndGet(text.length.toLong)
         origins
       }
 
@@ -523,6 +526,9 @@ object SkiaTextMeasurer:
   private[skia] val MaxCachedShapingChars = 49152
 
   private val MaxCachedDrawn = 32768
+
+  /** Characters of text whose drawn origins are kept before the memo starts again (about 6 MiB, #1798). */
+  private[skia] val MaxCachedDrawnChars = 1_048_576L
 
   final private case class ShapedOrigins(starts: Array[Float], end: Float, pulls: Array[Float])
 
