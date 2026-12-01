@@ -3,6 +3,8 @@ package com.serenity.ui.renderer
 import java.util.LinkedHashMap
 import java.util.concurrent.atomic.AtomicLong
 
+import scala.annotation.tailrec
+
 import com.serenity.lsp.config.LanguageId
 import com.serenity.lsp.model.SemanticToken
 import com.serenity.state.models.{IndentationSettings, TextVisualLine}
@@ -414,15 +416,16 @@ final class GraphemeSegmentationCache:
         if text.length <= MaxRetainedChars then
           cache.synchronized {
             if Option(cache.put(text, computed)).isEmpty then retained.addAndGet(text.length.toLong): Unit
-            evictOverCaps()
+            evictOverCaps(cache.entrySet.iterator)
           }
         computed
 
-  private def evictOverCaps(): Unit =
-    val eldest = cache.entrySet.iterator
-    while (cache.size > MaxGraphemeSegmentationCacheEntries || retained.get > MaxRetainedChars) && eldest.hasNext do
+  @tailrec
+  private def evictOverCaps(eldest: java.util.Iterator[java.util.Map.Entry[String, Vector[GraphemeSpan]]]): Unit =
+    if (cache.size > MaxGraphemeSegmentationCacheEntries || retained.get > MaxRetainedChars) && eldest.hasNext then
       retained.addAndGet(-eldest.next().getKey.length.toLong): Unit
       eldest.remove()
+      evictOverCaps(eldest)
 
   private[renderer] def entryCount: Int = cache.synchronized(cache.size)
 
