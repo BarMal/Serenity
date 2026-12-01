@@ -52,5 +52,5 @@ class TerminalNoticeSpec extends AnyFlatSpec with Matchers:
     val (_, row) = screen.find("Couldn't save notes.md: permission denied.").getOrElse(fail(screen.render))
     row should be > viewport.height / 2
     screen.find("Error").map(_._2) shouldBe Some(row)
-    screen.find("esc dismiss").map(_._2) shouldBe Some(row + 1)
+    screen.find("esc dismiss").map(_._2) shouldBe Some(row)
   }

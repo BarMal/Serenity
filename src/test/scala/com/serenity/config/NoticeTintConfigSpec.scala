@@ -14,11 +14,11 @@ class NoticeTintConfigSpec extends AnyFlatSpec with Matchers:
     Files.writeString(file, content)
     ConfigManagerTestSupport.loadConfigResult(Some(file.toString))
 
-  "The notice tint setting" should "default to subtle, with no accent bar" in {
+  "The notice tint setting" should "default to subtle, with the accent bar on" in {
     AppConfig.default.surfaceConfig.noticeTint shouldBe NoticeTint.Subtle
-    AppConfig.default.surfaceConfig.noticeAccentBar shouldBe false
+    AppConfig.default.surfaceConfig.noticeAccentBar shouldBe true
     ConfigRegistry.defaultFor("notices.tint").map(_.rendered) shouldBe Some("subtle")
-    ConfigRegistry.defaultFor("notices.accent_bar").map(_.rendered) shouldBe Some("false")
+    ConfigRegistry.defaultFor("notices.accent_bar").map(_.rendered) shouldBe Some("true")
   }
 
   it should "be written to the reference config" in {

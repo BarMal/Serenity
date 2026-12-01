@@ -115,3 +115,38 @@ class NoticeStripGridSpec extends AnyFlatSpec with Matchers:
     val messageRow = screen.find("Scala language server").map(_._2).getOrElse(fail(screen.render))
     screen.find("Import build").map(_._2) shouldBe Some(messageRow + 1)
   }
+
+  private val dismissable = Notice(NoticeLevel.Error, "Disk is full.", hint = Some("esc dismiss"))
+
+  "The hint and the count of a one-line notice" should "sit on its message row at the right edge" in {
+    val screen = render(stateWith(wide, Notice(NoticeLevel.Info, "Saved."), dismissable), wide)
+
+    val row = screen.find("Disk is full.").map(_._2).getOrElse(fail(screen.render))
+    screen.find("esc dismiss").map(_._2) shouldBe Some(row)
+    screen.find("+1 more").map(_._2) shouldBe Some(row)
+    rightEdge(screen, "+1 more") should be >= wide.width - 6
+  }
+
+  they should "drop to a row of their own, still at the right edge, when the message leaves no room" in {
+    val long   = Notice(NoticeLevel.Error, "word " * 21 + "end", hint = Some("esc dismiss"))
+    val screen = render(stateWith(wide, long), wide)
+
+    val messageRow = screen.find("Error").map(_._2).getOrElse(fail(screen.render))
+    screen.find("esc dismiss").map(_._2) shouldBe Some(messageRow + 1)
+    rightEdge(screen, "esc dismiss") should be >= wide.width - 6
+  }
+
+  "The key hint of a question" should "sit on the message row when there is room beside it" in {
+    val screen = render(stateWith(wide, question), wide)
+
+    val row = screen.find("Scala language server").map(_._2).getOrElse(fail(screen.render))
+    screen.find("F6 to answer").map(_._2) shouldBe Some(row)
+    screen.find("Import build").map(_._2) shouldBe Some(row + 1)
+  }
+
+  "The focused hint of a question" should "end at the right edge, as the other hints do" in {
+    val reference = render(stateWith(wide, Notice(NoticeLevel.Info, "Saved."), dismissable), wide)
+    val focused   = render(NoticeReducer.focusToggled(stateWith(wide, question)), wide)
+
+    rightEdge(focused, "left/right choose, enter confirm, esc dismiss") shouldBe rightEdge(reference, "+1 more")
+  }

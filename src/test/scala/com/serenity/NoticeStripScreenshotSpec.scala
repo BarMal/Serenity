@@ -60,7 +60,7 @@ class NoticeStripScreenshotSpec extends AnyFlatSpec with Matchers:
       focus: Boolean,
       expect: String,
       tint: NoticeTint = NoticeTint.Subtle,
-      bar: Boolean = false,
+      bar: Boolean = true,
       bottomOnly: Boolean = false
   )
 

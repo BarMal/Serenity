@@ -54,9 +54,22 @@ class NoticeTintingSpec extends AnyFlatSpec with Matchers:
       )
   }
 
-  "A level's hue" should "be the theme's own colour for it, the accent for info" in {
+  "A level's hue" should "be the theme's own colour for it, with a blue of its own for info" in {
     for (_, theme) <- themes do
       NoticeTinting.hue(theme, NoticeLevel.Error) shouldBe theme.error.foreground
       NoticeTinting.hue(theme, NoticeLevel.Warning) shouldBe theme.warning.foreground
-      NoticeTinting.hue(theme, NoticeLevel.Info) shouldBe theme.accent
+      NoticeTinting.hue(theme, NoticeLevel.Info) shouldBe theme.info.foreground
+      NoticeTinting.hue(theme, NoticeLevel.Info) should not be theme.accent
+  }
+
+  it should "differ in hue between the three levels, in dark and light" in {
+    def hueOf(color: RenderColor): Float =
+      java.awt.Color.RGBtoHSB(color.red, color.green, color.blue, null).head
+    def apart(a: RenderColor, b: RenderColor): Float =
+      val difference = math.abs(hueOf(a) - hueOf(b))
+      math.min(difference, 1.0f - difference)
+    for (name, theme) <- themes do
+      val hues = NoticeLevel.values.toList.map(NoticeTinting.hue(theme, _))
+      for (first, index) <- hues.zipWithIndex; second <- hues.drop(index + 1) do
+        withClue(s"$name: ")(apart(first, second) should be > 0.08f)
   }

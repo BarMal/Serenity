@@ -232,6 +232,20 @@ class NoticeStripLayoutSpec extends AnyFlatSpec with Matchers:
     narrowHeight should be > wideHeight
   }
 
+  "A one-line notice with a hint and a queue behind it" should "be one line tall" in {
+    val hinted = Notice(NoticeLevel.Error, "Disk is full.", hint = Some("esc dismiss"))
+    val state  = shown(base(NoticePlacement.Bottom, statusLine = false), saved, hinted)
+
+    rectOf(state, hinted).map(_.height) shouldBe Some(3)
+  }
+
+  "A question that fits on one line with its keys" should "take a row for its message and one for its choices" in {
+    val wide  = ViewportSize(120, 30)
+    val state = shown(base(NoticePlacement.Bottom, statusLine = false, wide), question)
+
+    rectOf(state, question, wide).map(_.height) shouldBe Some(4)
+  }
+
   "A strip that would take more than half the window" should "still leave the text its rows" in {
     val tiny  = ViewportSize(40, 8)
     val state = shown(base(NoticePlacement.Bottom, statusLine = false, tiny), question)

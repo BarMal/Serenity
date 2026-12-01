@@ -23,7 +23,10 @@ final case class Theme(
     // derived from colors the theme already has (`InteractionStates.derive`, applied by
     // `ConfigurableThemeManager.configToTheme`); the optionality lives only in `ThemeConfig`, the same split
     // `warning` already uses.
-    interactionStates: InteractionStates
+    interactionStates: InteractionStates,
+    // The info level's colours (the notice strip, #2570): a theme that does not name them gets a blue of its own
+    // rather than borrowing the accent, which reads as the warning's amber.
+    info: ThemeColor = Theme.DefaultInfo
 ):
   /** Accent used for interactive affordances such as the caret and primary controls. */
   def accent: RenderColor = cursor
@@ -84,6 +87,8 @@ final case class ThemeColor(
 final case class ThemeStatus(error: ThemeColor, warning: ThemeColor)
 
 object Theme:
+
+  val DefaultInfo: ThemeColor = ThemeColor(RenderColor.fromArgb(0xff5dade2), RenderColor.fromArgb(0xff10253a))
 
   /** Relative luminance contrast ratio defined by WCAG 2.x.
     *

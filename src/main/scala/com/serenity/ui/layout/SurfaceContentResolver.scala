@@ -18,6 +18,9 @@ enum OverlayTone:
   case Error
   case Accent
 
+  /** A notice level's own colour as text, with no box behind it (the notice strip's label, #2570). */
+  case Level(level: NoticeLevel)
+
 enum OverlayRowLayout:
   case Plain
   case Distributed
@@ -43,7 +46,10 @@ final case class OverlaySegment(
     trailingSeparator: Boolean = false,
     allocatedWidth: Option[Int] = None,
     titleFit: Option[SegmentTitleFit] = None,
-    italic: Boolean = false
+    italic: Boolean = false,
+    // Painted against the right edge of its cell rather than centred in it: text that is not on a cell grid still ends
+    // where the cells do.
+    rightAligned: Boolean = false
 )
 
 final case class OverlayRow(

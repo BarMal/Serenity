@@ -17,17 +17,21 @@ the whole of a very wide window is hard to read.
 
 ## Level colours
 
-The strip's background is tinted by its level, using the theme's own colours (its error and warning colours, and the
-accent for info), and never so far that the text stops being readable. `notices.tint` is `off`, `subtle` (the default)
-or `strong`; `notices.accent_bar = true` adds a bar in the level's colour down the strip's left edge.
+The strip's background is tinted by its level and a bar in the level's colour runs down its left edge. The colours are
+the theme's own: the colours its error and warning text is drawn in, and a blue of its own for info (`ui.info` in a
+theme file; a theme that does not name it gets a default blue). A tint is never taken so far that the text stops being
+readable. `notices.tint` is `off`, `subtle` (the default) or `strong`; `notices.accent_bar` is `true` (the default) or
+`false`.
 
 ```
 notices.tint = subtle
-notices.accent_bar = false
+notices.accent_bar = true
 ```
 
-Every notice uses one grid: the level in a column at the left, the message beside it (a wrapped line continues in the
-same column), a question's choices under the message, and the key hint and the `+N more` count at the right edge.
+Every notice uses one grid: the level in a column at the left (the same style for every level), the message beside it (a
+wrapped line continues in the same column), and a question's choices under the message. The key hint and the `+N more`
+count sit on the message's own row at the right edge, so a one-line notice is one line tall; they take a row of their
+own only when the message leaves no room.
 
 ## One strip, a queue behind it
 

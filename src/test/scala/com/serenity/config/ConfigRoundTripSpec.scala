@@ -88,7 +88,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withOffscreenCursorSurfaces(OffscreenCursorSurfaces.SummonCursor)
     .withNoticePlacement(NoticePlacement.Top)
     .withNoticeTint(NoticeTint.Strong)
-    .withNoticeAccentBar(true)
+    .withNoticeAccentBar(false)
     .withColumnMode(true)
     .withWrapColumn(WrapColumn.Cells(60))
     .withColumnGap(4)

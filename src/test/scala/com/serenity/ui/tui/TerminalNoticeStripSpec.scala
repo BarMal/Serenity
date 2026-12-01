@@ -115,14 +115,14 @@ class TerminalNoticeStripSpec extends AnyFlatSpec with Matchers:
     screen.find("more") shouldBe empty
   }
 
-  "A question in the TUI" should "put its choices and the key that answers it on one row when they fit" in {
+  "A question in the TUI" should "put the key that answers it on the message row and its choices under it" in {
     val screen = render(stateWith(wide, NoticePlacement.Bottom, question), wide)
 
-    val (_, row) = screen.find("Import build").getOrElse(fail(screen.render))
-    screen.find("Not now").map(_._2) shouldBe Some(row)
-    screen.find("Never").map(_._2) shouldBe Some(row)
+    val (_, row) = screen.find("New build detected.").getOrElse(fail(screen.render))
     screen.find("F6 to answer").map(_._2) shouldBe Some(row)
-    screen.find("New build detected.").map(_._2).exists(_ < row) shouldBe true
+    screen.find("Import build").map(_._2) shouldBe Some(row + 1)
+    screen.find("Not now").map(_._2) shouldBe Some(row + 1)
+    screen.find("Never").map(_._2) shouldBe Some(row + 1)
   }
 
   it should "put its choices on a second row when they do not fit" in {
