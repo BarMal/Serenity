@@ -10,5 +10,9 @@ Scenes: `a-info`, `b-warning`, `b-error`, `c-question` (unfocused), `d-question-
 question pushes it up). The corner scenes have no top or bottom variant.
 
 Regenerate: `NOTICE_SCREENSHOTS_DIR=<dir> sbt "app/testOnly com.serenity.NoticeStripScreenshotSpec"`.
-Not shown: the TUI (covered by `TerminalNoticeStripSpec`, which asserts the text layout), the owner's grid and tint
-additions (items 7 and 8, not built yet).
+`h-tint-{info,warning,error}-{off,subtle,strong,bar,subtle-bar}` (bottom only): the owner's tint addition. `subtle` and
+`strong` are `notices.tint`; `bar` is `notices.accent_bar = true` with no tint; `subtle-bar` is both. All the `strip-*`
+frames use the defaults (`subtle`, no bar) and the one layout grid (level column, message, choices under the message,
+hint and `+N more` at the right edge).
+
+Not shown: the TUI (covered by `TerminalNoticeStripSpec` and `NoticeStripGridSpec`, which assert the text layout).
