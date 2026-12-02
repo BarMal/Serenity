@@ -186,6 +186,17 @@ final case class AppState(
       )
     }
 
+  /** Whether a notice on screen is asking a question, which the focus-notice command needs to have something to focus.
+    */
+  def hasNoticeQuestion: Boolean =
+    runtime.uiSurfaces.exists(_.content match
+      case SurfaceContent.Notice(notice, _) => notice.prompt.isDefined
+      case _                                => false)
+
+  /** The notice the strip shows, if any notice is on screen. */
+  def noticeStrip: Option[NoticeStrip.Shown] =
+    NoticeStrip.shown(runtime.uiSurfaces, persisted.focus)
+
   def commandRunnerContext: com.serenity.command.CommandRunnerContext =
     com.serenity.command.CommandRunnerContext(
       bufferLanguage = activeBuffer.flatMap(_.document.language),
@@ -193,7 +204,8 @@ final case class AppState(
       currentThemeName = Some(persisted.theme.name),
       editingContext = Some(editingContext),
       projectPresence = runtime.projectPresence,
-      opensFileOrFolder = runtime.capabilities.opensFileOrFolder
+      opensFileOrFolder = runtime.capabilities.opensFileOrFolder,
+      noticeQuestionOpen = hasNoticeQuestion
     )
 
   /** The active editor pane's buffer, if any. */

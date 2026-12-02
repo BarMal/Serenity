@@ -36,7 +36,9 @@ final case class EditorLayoutContract(
     floatingOverlayRects: List[(SurfaceId, LayoutRect)],
     floatingOverlayContentRects: List[(SurfaceId, LayoutRect)],
     floatingOverlayHeaderRects: Map[SurfaceId, LayoutRect],
-    floatingOverlayRowSlots: Map[SurfaceId, List[SurfaceContentRowSlot]]
+    floatingOverlayRowSlots: Map[SurfaceId, List[SurfaceContentRowSlot]],
+    // Rows a question on the notice strip takes at the bottom edge; the status line sits above them, not on the edge.
+    noticeBottomRows: Int = 0
 ):
 
   def paneLayout(paneId: PaneId): Option[EditorPaneLayout] =
@@ -284,7 +286,7 @@ final case class EditorLayoutContract(
       .filterNot { gutter =>
         gutter.x == viewportRect.x &&
         gutter.width == viewportRect.width &&
-        gutter.bottom == viewportRect.bottom &&
+        gutter.bottom == viewportRect.bottom - noticeBottomRows &&
         viewportRect.containsRect(gutter)
       }
       .map(gutter => LayoutContractViolation("viewport", "gutter", viewportRect, gutter))
@@ -420,7 +422,8 @@ object EditorLayoutContract:
       floatingOverlayRects = floatingOverlayRects,
       floatingOverlayContentRects = floatingOverlayContentRects,
       floatingOverlayHeaderRects = floatingOverlayHeaderRects,
-      floatingOverlayRowSlots = floatingOverlayRowSlots
+      floatingOverlayRowSlots = floatingOverlayRowSlots,
+      noticeBottomRows = NoticeStripLayout.pushedRows(state, viewportSize, ChromeFrame.inset(state)).bottom
     )
 
   private def pinnedGeometry(

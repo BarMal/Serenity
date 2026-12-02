@@ -21,6 +21,7 @@ object ThemeConfigWriter:
         panel = tokenConfig(ThemeFieldSchema.uiPanelField.themeValue(theme)),
         error = tokenConfig(ThemeFieldSchema.uiErrorField.themeValue(theme)),
         warning = Some(tokenConfig(theme.warning)),
+        info = Some(tokenConfig(theme.info)),
         border = hex(ThemeFieldSchema.uiBorderField.themeValue(theme)),
         panelBorder = Some(hex(theme.panelBorder)),
         margin = Some(hex(theme.margin)),
@@ -89,6 +90,7 @@ $uiScalarLines
        |    margin = "${config.ui.margin.getOrElse(config.ui.background)}"
 $uiTokenLines
        |    warning ${renderToken(config.ui.warning.getOrElse(ThemeFieldSchema.warningDefault), 4)}
+       |    info ${renderToken(config.ui.info.getOrElse(ThemeFieldSchema.infoDefault), 4)}
        |  }
        |  syntax {
 $mandatorySyntaxLines

@@ -65,22 +65,10 @@ final private[manager] class MouseHitTesting(
                             commit(TabBarMouseHitTesting.click(click, state)).flatMap {
                               case true => IO.unit
                               case false =>
-                                if MouseHitTestGeometry.isInsideFloatingSurface(click, state, port.authoritativeScene)
-                                then IO.unit
-                                else
-                                  pinnedPanel.handlePinnedPanelMouseClick(click, state).flatMap {
-                                    case true => IO.unit
-                                    case false =>
-                                      pinnedPanel.handlePinnedPanelLocationClick(click, state).flatMap {
-                                        case true => IO.unit
-                                        case false =>
-                                          editorTargeting
-                                            .resolveMouseTarget(click, state)
-                                            .flatMap(target =>
-                                              commit(MouseHitTesting.editorClick(click, target, port.wrapCache))
-                                            )
-                                      }
-                                  }
+                                commit(NoticeMouseHitTesting.click(click, state, port.authoritativeScene)).flatMap {
+                                  case true  => IO.unit
+                                  case false => clickBelowOverlays(click, state)
+                                }
                             }
                         }
                     }
@@ -89,6 +77,21 @@ final private[manager] class MouseHitTesting(
         }
       case _ =>
         IO.unit
+
+  private def clickBelowOverlays(click: MouseClick, state: AppState): IO[Unit] =
+    if MouseHitTestGeometry.isInsideFloatingSurface(click, state, port.authoritativeScene) then IO.unit
+    else
+      pinnedPanel.handlePinnedPanelMouseClick(click, state).flatMap {
+        case true => IO.unit
+        case false =>
+          pinnedPanel.handlePinnedPanelLocationClick(click, state).flatMap {
+            case true => IO.unit
+            case false =>
+              editorTargeting
+                .resolveMouseTarget(click, state)
+                .flatMap(target => commit(MouseHitTesting.editorClick(click, target, port.wrapCache)))
+          }
+      }
 
   private def scrollbarClaims(click: MouseClick, state: AppState): Boolean =
     scrollbar.claimsClick(click, state) &&
