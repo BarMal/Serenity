@@ -8,10 +8,6 @@ styled	bundled-code, ligatures	shadowed	Monaspace Neon Var	14.0	false	false	true
 styled	bundled-code, ligatures	size 22	Monaspace Neon Var	22.0	false	false	true	false	false	0.0	22.0
 styled	bundled-code, ligatures	size 0.2	Monaspace Neon Var	1.0	false	false	true	false	false	0.0	1.0
 styled	bundled-code, ligatures	bold, size 18	Monaspace Neon	18.0	true	false	true	false	false	0.0	18.0
-styled	bundled-code, ligatures	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	bundled-code, ligatures	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
-styled	bundled-code, ligatures	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	bundled-code, ligatures	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
 styled	bundled-code	normal	Monaspace Neon Var	14.0	false	false	false	false	false	0.0	14.0
 styled	bundled-code	bold	Monaspace Neon	14.0	true	false	false	false	false	0.0	14.0
 styled	bundled-code	italic	Monaspace Neon Var	14.0	false	true	false	false	false	-0.25	14.0
@@ -22,10 +18,6 @@ styled	bundled-code	shadowed	Monaspace Neon Var	14.0	false	false	false	false	fal
 styled	bundled-code	size 22	Monaspace Neon Var	22.0	false	false	false	false	false	0.0	22.0
 styled	bundled-code	size 0.2	Monaspace Neon Var	1.0	false	false	false	false	false	0.0	1.0
 styled	bundled-code	bold, size 18	Monaspace Neon	18.0	true	false	false	false	false	0.0	18.0
-styled	bundled-code	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	bundled-code	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
-styled	bundled-code	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	bundled-code	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
 styled	courier-prime	normal	Courier Prime	14.0	false	false	false	false	false	0.0	14.0
 styled	courier-prime	bold	Courier Prime	14.0	true	false	false	false	false	0.0	14.0
 styled	courier-prime	italic	Courier Prime	14.0	false	true	false	false	false	0.0	14.0
@@ -36,10 +28,6 @@ styled	courier-prime	shadowed	Courier Prime	14.0	false	false	false	false	false	0
 styled	courier-prime	size 22	Courier Prime	22.0	false	false	false	false	false	0.0	22.0
 styled	courier-prime	size 0.2	Courier Prime	1.0	false	false	false	false	false	0.0	1.0
 styled	courier-prime	bold, size 18	Courier Prime	18.0	true	false	false	false	false	0.0	18.0
-styled	courier-prime	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	courier-prime	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
-styled	courier-prime	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	courier-prime	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
 styled	Monospaced	normal	Monospaced	14.0	false	false	false	false	false	0.0	14.0
 styled	Monospaced	bold	Monospaced	14.0	true	false	false	false	false	0.0	14.0
 styled	Monospaced	italic	Monospaced	14.0	false	true	false	false	false	0.0	14.0
@@ -50,10 +38,6 @@ styled	Monospaced	shadowed	Monospaced	14.0	false	false	false	false	false	0.0	14.
 styled	Monospaced	size 22	Monospaced	22.0	false	false	false	false	false	0.0	22.0
 styled	Monospaced	size 0.2	Monospaced	1.0	false	false	false	false	false	0.0	1.0
 styled	Monospaced	bold, size 18	Monospaced	18.0	true	false	false	false	false	0.0	18.0
-styled	Monospaced	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	Monospaced	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
-styled	Monospaced	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	Monospaced	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
 styled	SansSerif	normal	SansSerif	14.0	false	false	false	false	false	0.0	14.0
 styled	SansSerif	bold	SansSerif	14.0	true	false	false	false	false	0.0	14.0
 styled	SansSerif	italic	SansSerif	14.0	false	true	false	false	false	0.0	14.0
@@ -64,10 +48,6 @@ styled	SansSerif	shadowed	SansSerif	14.0	false	false	false	false	false	0.0	14.0
 styled	SansSerif	size 22	SansSerif	22.0	false	false	false	false	false	0.0	22.0
 styled	SansSerif	size 0.2	SansSerif	1.0	false	false	false	false	false	0.0	1.0
 styled	SansSerif	bold, size 18	SansSerif	18.0	true	false	false	false	false	0.0	18.0
-styled	SansSerif	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	SansSerif	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
-styled	SansSerif	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	SansSerif	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
 styled	Serif	normal	Serif	14.0	false	false	false	false	false	0.0	14.0
 styled	Serif	bold	Serif	14.0	true	false	false	false	false	0.0	14.0
 styled	Serif	italic	Serif	14.0	false	true	false	false	false	-0.25	14.0
@@ -78,10 +58,6 @@ styled	Serif	shadowed	Serif	14.0	false	false	false	false	false	0.0	14.0
 styled	Serif	size 22	Serif	22.0	false	false	false	false	false	0.0	22.0
 styled	Serif	size 0.2	Serif	1.0	false	false	false	false	false	0.0	1.0
 styled	Serif	bold, size 18	Serif	18.0	true	false	false	false	false	0.0	18.0
-styled	Serif	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	Serif	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
-styled	Serif	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	Serif	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
 styled	Dialog	normal	Dialog	14.0	false	false	false	false	false	0.0	14.0
 styled	Dialog	bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
 styled	Dialog	italic	Dialog	14.0	false	true	false	false	false	0.0	14.0
@@ -92,10 +68,6 @@ styled	Dialog	shadowed	Dialog	14.0	false	false	false	false	false	0.0	14.0
 styled	Dialog	size 22	Dialog	22.0	false	false	false	false	false	0.0	22.0
 styled	Dialog	size 0.2	Dialog	1.0	false	false	false	false	false	0.0	1.0
 styled	Dialog	bold, size 18	Dialog	18.0	true	false	false	false	false	0.0	18.0
-styled	Dialog	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	Dialog	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
-styled	Dialog	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	Dialog	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
 styled	missing family	normal	Dialog	14.0	false	false	false	false	false	0.0	14.0
 styled	missing family	bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
 styled	missing family	italic	Dialog	14.0	false	true	false	false	false	0.0	14.0
@@ -106,10 +78,6 @@ styled	missing family	shadowed	Dialog	14.0	false	false	false	false	false	0.0	14.
 styled	missing family	size 22	Dialog	22.0	false	false	false	false	false	0.0	22.0
 styled	missing family	size 0.2	Dialog	1.0	false	false	false	false	false	0.0	1.0
 styled	missing family	bold, size 18	Dialog	18.0	true	false	false	false	false	0.0	18.0
-styled	missing family	family Courier Prime	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	missing family	family Courier Prime, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
-styled	missing family	family missing	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	missing family	family Monaspace Neon, bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
 fallback	bundled-code, ligatures	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
 fallback	bundled-code, ligatures	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
 fallback	bundled-code, ligatures	Dialog / ligatures false	Dialog	14.0	false	false	true	false	false	0.0	14.0
