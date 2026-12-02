@@ -17,6 +17,7 @@ final private[skia] class ShapingMemos:
   val shapings    = new ConcurrentHashMap[ShapingMemos.ShapedKey, ShapedGlyphs]()
   val shapedChars = new AtomicLong(0L)
   val drawn       = new ConcurrentHashMap[ShapingMemos.ShapedKey, (Array[Float], Float)]()
+  val drawnChars  = new AtomicLong(0L)
   val pairs       = new ConcurrentHashMap[ShapingMemos.PairKey, java.lang.Float]()
   val cuts        = new ConcurrentHashMap[ShapingMemos.CutKey, java.lang.Boolean]()
   val spaceCuts   = new ConcurrentHashMap[ShapingMemos.SpaceCutKey, java.lang.Boolean]()
@@ -25,9 +26,18 @@ final private[skia] class ShapingMemos:
   val asciiChars  = new ConcurrentHashMap[ShapingMemos.FontKey, AtomicLong]()
   val advances    = new WeakMemo[ShapingMemos.AdvancesKey, GlyphAdvances]()
 
+  def rememberDrawn(key: ShapingMemos.ShapedKey, origins: (Array[Float], Float), maxEntries: Int): Unit =
+    if drawn.size >= maxEntries || drawnChars.get + key.text.length > ShapingMemos.MaxDrawnChars then
+      drawn.clear()
+      drawnChars.set(0L)
+    if Option(drawn.put(key, origins)).isEmpty then drawnChars.addAndGet(key.text.length.toLong): Unit
+
 private[skia] object ShapingMemos:
 
   val Key = BackendCacheKey(classOf[ShapingMemos])
+
+  /** Characters of text whose drawn origins are kept before the memo starts again (about 6 MiB, #1798). */
+  val MaxDrawnChars = 1_048_576L
 
   /** What a shaping reads of a font, by value: Skiko compares two fonts by value but hashes them by address, so a font
     * made by another owner for the same face would never be found. Ligatures are the font's spec, which the font does
