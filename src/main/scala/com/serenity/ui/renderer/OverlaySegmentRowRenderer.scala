@@ -13,16 +13,17 @@ object OverlaySegmentRowRenderer:
   /** The foreground a tone paints in, or `None` for the surface's own default. */
   def toneForeground(tone: OverlayTone, theme: Theme): Option[RenderColor] =
     tone match
-      case OverlayTone.Normal => None
-      case OverlayTone.Muted  => Some(theme.muted)
-      case OverlayTone.Error  => Some(theme.error.foreground)
-      case OverlayTone.Accent => Some(theme.accent)
+      case OverlayTone.Normal       => None
+      case OverlayTone.Muted        => Some(theme.muted)
+      case OverlayTone.Error        => Some(theme.error.foreground)
+      case OverlayTone.Accent       => Some(theme.accent)
+      case OverlayTone.Level(level) => Some(NoticeTinting.hue(theme, level))
 
   /** The background a tone paints in, or `None` for the surface's own default. */
   def toneBackground(tone: OverlayTone, theme: Theme): Option[RenderColor] =
     tone match
-      case OverlayTone.Error                                           => Some(theme.error.background)
-      case OverlayTone.Normal | OverlayTone.Muted | OverlayTone.Accent => None
+      case OverlayTone.Error => Some(theme.error.background)
+      case OverlayTone.Normal | OverlayTone.Muted | OverlayTone.Accent | OverlayTone.Level(_) => None
 
   def renderDistributedRow(
     surface: RenderSurface,
@@ -329,19 +330,29 @@ object OverlaySegmentRowRenderer:
     val renderX = segment.titleFit match
       case Some(fit) => x + fit.insetCells
       case None      => x + math.max(0, (width - renderWidth) / 2)
+    // Cells count characters and a proportional font does not, so the text is moved right by what the cell has left
+    // over once it is measured. On a cell grid the text fills its cells and there is nothing to move.
+    val rightShiftPx: Double =
+      if !segment.rightAligned || cellWidthPx <= 0 then 0.0
+      else
+        advances
+          .filter(_ => surface.text.measuresText)
+          .fold(0.0)(measured => math.max(0.0, width * cellWidthPx - measured.advanceOf(text, font).toDouble))
     def paintText(): Unit =
-      renderSegmentText(
-        surface,
-        renderX,
-        y,
-        renderWidth,
-        text,
-        segment,
-        theme,
-        defaultForeground,
-        defaultBackground,
-        font
-      )
+      def paint(): Unit =
+        renderSegmentText(
+          surface,
+          renderX,
+          y,
+          renderWidth,
+          text,
+          segment,
+          theme,
+          defaultForeground,
+          defaultBackground,
+          font
+        )
+      if rightShiftPx > 0.0 then surface.pixels.withPixelTranslation(rightShiftPx, 0.0)(paint()) else paint()
     // A selected tab in a rounded strip is a pill over its whole cell, so its fill and its title's own square fill
     // are cut to the same arcs. The glyph pass is shifted right by the text inset, and the cell is not: the pill is
     // drawn back at the cell's true edges and only the text is moved in.

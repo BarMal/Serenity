@@ -4,7 +4,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.keystroke.events.{Enter, Escape, InsertChar, MoveRight}
+import com.serenity.keystroke.events.{Enter, Escape, InsertChar, MoveRight, RunCommand}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.*
@@ -16,7 +16,8 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
 /** What a language server's question does on its way through a composed `StateManager` (#1847): the notice it is shown
-  * as takes the keyboard, and the key that answers it comes back out of the LSP effect stream.
+  * as takes the keyboard once the focus-notice command is run, and the key that answers it comes back out of the LSP
+  * effect stream.
   */
 class LspNoticeRoutingSpec extends AnyFlatSpec with Matchers:
 
@@ -43,6 +44,14 @@ class LspNoticeRoutingSpec extends AnyFlatSpec with Matchers:
     awaitQuestion(manager)(_.nonEmpty)
     manager
 
+  private def focused: StateManager =
+    val manager = asked
+    manager.applyEvent(RunCommand("focus-notice")).unsafeRunSync()
+    manager
+
+  private def typedText(manager: StateManager): Option[String] =
+    manager.getCurrentState.unsafeRunSync().activeBuffer.map(_.document.content.collect())
+
   private def awaitQuestion(manager: StateManager)(ready: List[Notice] => Boolean): List[Notice] =
     AwaitCondition
       .awaitValue(manager.getCurrentState.map(NoticeReducer.visible))(ready)
@@ -52,18 +61,23 @@ class LspNoticeRoutingSpec extends AnyFlatSpec with Matchers:
   private def answered(manager: StateManager): List[LspEffect] =
     manager.lspEffectSource.lspEffectStream.take(1).timeout(5.seconds).compile.toList.unsafeRunSync()
 
-  "A language server's question" should "take the keyboard as soon as it is shown" in {
+  "A language server's question" should "leave the keyboard with the editor when it is shown" in {
     val manager = asked
 
+    manager.getCurrentState.unsafeRunSync().activeSurface shouldBe None
+  }
+
+  it should "take the keyboard when the focus-notice command is run" in {
+    val manager = focused
+
     manager.getCurrentState.unsafeRunSync().activeSurface.map(_.content) match
-      case Some(SurfaceContent.Notice(shown, _)) => shown shouldBe question
+      case Some(SurfaceContent.Notice(shown, _)) => shown.message shouldBe question.message
       case other                                 => fail(s"the question does not hold focus: $other")
   }
 
   it should "send the highlighted action back to the language server on Enter" in {
-    val manager = asked
+    val manager = focused
 
-    manager.applyEvent(MoveRight).unsafeRunSync()
     manager.applyEvent(MoveRight).unsafeRunSync()
     manager.applyEvent(Enter).unsafeRunSync()
 
@@ -73,7 +87,7 @@ class LspNoticeRoutingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send a dismissal back on Escape" in {
-    val manager = asked
+    val manager = focused
 
     manager.applyEvent(Escape).unsafeRunSync()
 
@@ -98,4 +112,48 @@ class LspNoticeRoutingSpec extends AnyFlatSpec with Matchers:
 
     awaitQuestion(manager)(_.isEmpty) shouldBe empty
     manager.lspEffectSource.lspEffectStream.interruptAfter(300.millis).compile.toList.unsafeRunSync() shouldBe empty
+  }
+
+  it should "let typing reach the editor while it is not focused" in {
+    val manager = asked
+    val before  = typedText(manager)
+
+    manager.applyEvent(InsertChar('x')).unsafeRunSync()
+
+    typedText(manager) should not be before
+  }
+
+  it should "keep typing out of the editor while it is focused" in {
+    val manager = focused
+    val before  = typedText(manager)
+
+    manager.applyEvent(InsertChar('x')).unsafeRunSync()
+
+    typedText(manager) shouldBe before
+    NoticeReducer.visible(manager.getCurrentState.unsafeRunSync()) shouldBe List(
+      question.copy(prompt = question.prompt.map(_.copy(highlighted = Some(0))))
+    )
+  }
+
+  it should "leave focus without answering when the focus-notice command is run again" in {
+    val manager = focused
+
+    manager.applyEvent(RunCommand("focus-notice")).unsafeRunSync()
+
+    manager.getCurrentState.unsafeRunSync().persisted.focus shouldBe a[Focus.EditorPane]
+    NoticeReducer.visible(manager.getCurrentState.unsafeRunSync()).map(_.message) shouldBe List(question.message)
+    manager.lspEffectSource.lspEffectStream.interruptAfter(300.millis).compile.toList.unsafeRunSync() shouldBe empty
+  }
+
+  it should "ignore the focus-notice command when there is no question" in {
+    val manager = StateManager
+      .apply(
+        LoggerFactory[IO].getLogger(using LoggerName("LspNoticeRoutingSpec")),
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
+      .unsafeRunSync()
+
+    manager.applyEvent(RunCommand("focus-notice")).unsafeRunSync()
+
+    manager.getCurrentState.unsafeRunSync().persisted.focus shouldBe a[Focus.EditorPane]
   }

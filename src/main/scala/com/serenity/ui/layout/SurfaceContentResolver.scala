@@ -18,6 +18,9 @@ enum OverlayTone:
   case Error
   case Accent
 
+  /** A notice level's own colour as text, with no box behind it (the notice strip's label, #2570). */
+  case Level(level: NoticeLevel)
+
 enum OverlayRowLayout:
   case Plain
   case Distributed
@@ -43,7 +46,10 @@ final case class OverlaySegment(
     trailingSeparator: Boolean = false,
     allocatedWidth: Option[Int] = None,
     titleFit: Option[SegmentTitleFit] = None,
-    italic: Boolean = false
+    italic: Boolean = false,
+    // Painted against the right edge of its cell rather than centred in it: text that is not on a cell grid still ends
+    // where the cells do.
+    rightAligned: Boolean = false
 )
 
 final case class OverlayRow(
@@ -87,7 +93,8 @@ object SurfaceContentResolver:
     // `CommandPalette` content. Defaults to off so every caller that does not pass it explicitly -- including every
     // pre-existing test -- keeps the pre-Stage-3 single dynamic-footer behaviour unchanged; production call sites
     // pass `AppConfig.surfaceConfig.commandRunnerShowKeyHints` explicitly.
-    showKeyHints: Boolean = false
+    showKeyHints: Boolean = false,
+    noticeDisplay: NoticeContent.NoticeDisplay = NoticeContent.NoticeDisplay.Unfocused
   ): ResolvedSurfaceContent =
     content match
       case SurfaceContent.StartPage(_) =>
@@ -193,7 +200,7 @@ object SurfaceContentResolver:
       case SurfaceContent.MarkdownPreview(_, title) =>
         ResolvedSurfaceContent(title = titleFor(mode, s"Preview: $title"))
       case SurfaceContent.Notice(notice, _) =>
-        NoticeContent.resolve(notice, rect)
+        NoticeContent.resolve(notice, rect, noticeDisplay)
 
   private[layout] def titleFor(mode: SurfaceRenderMode, title: String): Option[String] =
     mode match

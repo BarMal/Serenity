@@ -5,9 +5,10 @@ import java.awt.GraphicsEnvironment
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.TextStyle
 
-/** The font a style or a fallback family asks for, worked out from a [[FontSpec]]'s own data. It reproduces what AWT
-  * derived (the reference the parity spec holds it to): a family AWT does not list, which includes the bundled and the
-  * colour-emoji families, is the logical `Dialog` family, and a bundled variable font set bold is its static Bold.
+/** The font a style or a fallback family asks for, worked out from a [[FontSpec]]'s own data. A style that names a
+  * family keeps the name, and whatever draws it finds the face (a family nothing supplies is drawn in `Dialog`'s). A
+  * fallback family AWT does not list, which includes the colour-emoji family, is still the logical `Dialog` family, and
+  * a bundled variable font set bold is its static Bold.
   */
 object FontDerivation:
 
@@ -22,7 +23,7 @@ object FontDerivation:
     val size = style.fontSize.getOrElse(base.sizePt).max(1.0f)
     style.fontFamily match
       case Some(family) =>
-        val named = listedFamily(resolve(family))
+        val named = resolve(family)
         base.copy(
           family = named,
           faceName = named,

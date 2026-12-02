@@ -66,6 +66,13 @@ private[command] object CommandRegistryViewSettingsCommands:
       label = "Toggle Shortcuts Help"
     ),
     Command.typed(
+      "focus-notice",
+      "Focus the question a notice is asking, so its actions can be chosen from the keyboard; run again to leave it.",
+      CommandIntent.View(ViewIntent.FocusNotice),
+      CommandCategory.View,
+      label = "Focus Notice Question"
+    ),
+    Command.typed(
       "toggle-tab-list",
       "Show or hide the list of open tabs.",
       CommandIntent.View(ViewIntent.ToggleTabList),

@@ -169,6 +169,9 @@ enum ViewIntent:
   case SetAppModeStoppingProjectTask(mode: AppMode)
   case SetShowAllSettingsRegardlessOfMode(value: Boolean)
   case ToggleShortcutsHelp
+
+  /** Focuses the newest question notice, or leaves it when it already has focus. */
+  case FocusNotice
   case ToggleTabList
   case ToggleRecentFilesInMode
   // issue #1310: the panel/placement framework's mode-1 (command palette) and mode-4 (docked, resizable) entry

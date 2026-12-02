@@ -181,6 +181,16 @@ private[skia] object SkiaTypefaces:
     * before Inter for `sans-serif`), and one asked for a name it does not know answers with its default list.
     */
   private def typefaceFor(family: String, bold: Boolean, italic: Boolean): Typeface =
+    logicalTypeface(family, bold, italic)
+      .orElse(systemTypeface(family, bold, italic))
+      .orElse(bundledTypeface(family, bold, italic))
+      .orElse(logicalTypeface(LogicalFontFamilies.Dialog, bold, italic))
+      .orElse(systemTypeface("sans-serif", bold, italic))
+      .orElse(anySystemTypeface(bold, italic))
+      .getOrElse(Typeface.Companion.makeEmpty())
+
+  /** The face a logical family stands for. A family nothing supplies is drawn in `Dialog`'s, the project's default. */
+  private def logicalTypeface(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
     physicalFamilyFor(family, System.getProperty("os.name", ""))
       .flatMap(systemTypeface(_, bold, italic))
       .orElse(
@@ -189,11 +199,6 @@ private[skia] object SkiaTypefaces:
           .flatMap(systemTypeface(_, bold, italic))
       )
       .orElse(LogicalFamilies.get(family.toLowerCase).flatMap(systemTypeface(_, bold, italic)))
-      .orElse(systemTypeface(family, bold, italic))
-      .orElse(bundledTypeface(family, bold, italic))
-      .orElse(systemTypeface("sans-serif", bold, italic))
-      .orElse(anySystemTypeface(bold, italic))
-      .getOrElse(Typeface.Companion.makeEmpty())
 
   /** The installed face of `family` closest to the requested style. `FontStyle` is a Kotlin value class as of Skiko
     * 0.153, so its factory methods carry compiler-mangled names that Scala cannot call stably; the style set's faces

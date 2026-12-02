@@ -36,6 +36,7 @@ object TextHotkeyConverters:
     HotkeyAction.SaveAs                   -> SaveAsFile,
     HotkeyAction.ToggleShortcutsHelp      -> ToggleShortcutsHelp,
     HotkeyAction.OpenLogsFolder           -> RunCommand("open-logs-folder"),
+    HotkeyAction.FocusNotice              -> RunCommand("focus-notice"),
     HotkeyAction.FocusLeft                -> FocusInDirection(Direction.Left),
     HotkeyAction.FocusRight               -> FocusInDirection(Direction.Right),
     HotkeyAction.FocusUp                  -> FocusInDirection(Direction.Up),

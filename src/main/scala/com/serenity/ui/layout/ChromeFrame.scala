@@ -10,12 +10,19 @@ import com.serenity.state.models.AppState
   * element's corners can round. `flush`, a zero gap or a cell grid leave `inset` at 0, and every rectangle is then
   * today's (#2389).
   */
-final case class ChromeFrame(inset: Int, tabBarHeight: Int, gutterHeight: Int, viewport: ViewportSize):
+final case class ChromeFrame(
+    inset: Int,
+    tabBarHeight: Int,
+    gutterHeight: Int,
+    viewport: ViewportSize,
+    noticeTopRows: Int = 0,
+    noticeBottomRows: Int = 0
+):
 
   private val tabGap    = if tabBarHeight > 0 then inset else 0
   private val gutterGap = if gutterHeight > 0 then inset else 0
-  private val top       = inset + tabBarHeight + tabGap
-  private val bottom    = gutterHeight + gutterGap + inset
+  private val top       = noticeTopRows + inset + tabBarHeight + tabGap
+  private val bottom    = noticeBottomRows + gutterHeight + gutterGap + inset
 
   val panelBounds: LayoutRect =
     LayoutRect(
@@ -26,20 +33,23 @@ final case class ChromeFrame(inset: Int, tabBarHeight: Int, gutterHeight: Int, v
     )
 
   val tabBarRect: Option[LayoutRect] =
-    Option.when(tabBarHeight > 0)(LayoutRect(inset, inset, panelBounds.width, tabBarHeight))
+    Option.when(tabBarHeight > 0)(LayoutRect(inset, noticeTopRows + inset, panelBounds.width, tabBarHeight))
 
   val gutterRect: Option[LayoutRect] =
     Option.when(gutterHeight > 0)(
-      LayoutRect(inset, viewport.height - inset - gutterHeight, panelBounds.width, gutterHeight)
+      LayoutRect(inset, viewport.height - noticeBottomRows - inset - gutterHeight, panelBounds.width, gutterHeight)
     )
 
   /** The extent a docked panel's share of the window is divided from: the viewport less what `inset` takes. */
   val panelViewport: ViewportSize =
-    ViewportSize(panelBounds.width, viewport.height - (2 * inset + tabGap + gutterGap))
+    ViewportSize(
+      panelBounds.width,
+      viewport.height - (2 * inset + tabGap + gutterGap + noticeTopRows + noticeBottomRows)
+    )
 
   /** The rows above `panelBounds` that a panel's top edge has no part in: the margin and the gap below the tab strip.
     */
-  val topMargin: Int = inset + tabGap
+  val topMargin: Int = noticeTopRows + inset + tabGap
 
 object ChromeFrame:
 
@@ -49,7 +59,9 @@ object ChromeFrame:
         InterfaceDensityMetrics.forDensity(state.persisted.config.interfaceDensity).gutterHeight
       else 0
     val tabBarHeight = if LayoutEngine.showsTabBar(state) then LayoutEngine.TabBarHeight else 0
-    ChromeFrame(inset(state), tabBarHeight, gutterHeight, viewport)
+    val margin       = inset(state)
+    val pushed       = NoticeStripLayout.pushedRows(state, viewport, margin)
+    ChromeFrame(margin, tabBarHeight, gutterHeight, viewport, pushed.top, pushed.bottom)
 
   /** The window extent a docked panel's size is converted to and from a split ratio against, so a size asked for lands
     * as that many cells: the viewport less what the floating chrome's inset takes, or the viewport itself when the

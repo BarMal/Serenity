@@ -75,6 +75,15 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
 
   private val machineResolved =
     Set("family Monospaced", "family monospaced (case)", "family SansSerif, bold", "family Serif, italic")
+
+  // Step 4 (#2660): a style naming a family keeps the name, where AWT made an unlisted family Dialog.
+  private val namedFamily = Map(
+    "family Courier Prime"        -> ("Courier Prime", false),
+    "family Courier Prime, bold"  -> ("Courier Prime", true),
+    "family missing"              -> ("NoSuchFont", false),
+    "family Monaspace Neon, bold" -> ("Monaspace Neon", true)
+  )
+
   private val bundledFamilies = Set("Monaspace Neon", "Monaspace Neon Var", "Courier Prime")
 
   private val frozen: Map[String, String] =
@@ -109,7 +118,8 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
   "A styled font derived from data" should "be the one frozen from AWT, for every base font and style" in {
     val mismatches = for
       (baseName, awt)    <- bases if frozenBases(baseName)
-      (styleName, style) <- styles if !style.fontFamily.contains(system) && !machineResolved(styleName)
+      (styleName, style) <- styles if !style.fontFamily.contains(system) && !machineResolved(styleName) &&
+        !namedFamily.contains(styleName)
       expected = frozenView(frozen(s"styled\t$baseName\t$styleName"))
       actual   = seen(FontDerivation.styled(FontSpec.fromAwt(awt), style))
       if expected != actual
@@ -138,6 +148,17 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
       )
       if (result.family, result.sizePt, result.bold, result.italic, result.ligatures, result.strikethrough) != expected
     yield s"$style over ${awt.getFamily}: $result"
+    wrong shouldBe Nil
+  }
+
+  it should "keep the family a style names, whichever base it is over, which AWT did only for a family it lists" in {
+    val wrong = for
+      (baseName, awt)           <- bases if frozenBases(baseName)
+      (styleName, (name, bold)) <- namedFamily
+      result = FontDerivation.styled(FontSpec.fromAwt(awt), styles.toMap.apply(styleName))
+      if (result.family, result.sizePt, result.bold, result.italic, result.ligatures, result.strikethrough) !=
+        (name, 14.0f, bold, false, false, false)
+    yield s"$baseName / $styleName: $result"
     wrong shouldBe Nil
   }
 

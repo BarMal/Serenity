@@ -24,7 +24,8 @@ final case class UiColors(
     panelBorder: Option[String] = None,
     margin: Option[String] = None,
     muted: String,
-    placeholder: String
+    placeholder: String,
+    info: Option[UiTokenConfig] = None
 ) derives ConfigReader
 
 final case class UiTokenConfig(
@@ -87,6 +88,7 @@ object ThemeConfig:
         panel = UiTokenConfig(foreground = "#F5F7FA", background = "#111821"),
         error = UiTokenConfig(foreground = "#FF6B6B", background = "#2B1215"),
         warning = Some(UiTokenConfig(foreground = "#F0B429", background = "#2B2000")),
+        info = Some(UiTokenConfig(foreground = "#5DADE2", background = "#10253A")),
         border = "#37566A",
         panelBorder = Some("#5C8498"),
         margin = Some("#0B0F14"),
@@ -120,6 +122,7 @@ object ThemeConfig:
         panel = UiTokenConfig(foreground = "#102A43", background = "#EFF3F8"),
         error = UiTokenConfig(foreground = "#B00020", background = "#FDECEC"),
         warning = Some(UiTokenConfig(foreground = "#945802", background = "#FFFAEC")),
+        info = Some(UiTokenConfig(foreground = "#0B5FA5", background = "#EAF4FF")),
         border = "#B0C4D0",
         panelBorder = Some("#7995A8"),
         margin = Some("#FDFDFD"),

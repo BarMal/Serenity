@@ -1,23 +1,21 @@
 package com.serenity.state.reducers
 
-import com.serenity.config.CornerPosition
 import com.serenity.lsp.LspEffect
 import com.serenity.state.models.*
 
-/** Corner notices (#1717): floating surfaces that never take focus. `FocusScopes` already closes an unfocused peek on
-  * Escape and lets every other key through, so a notice only needs the peek focus policy -- and, unlike a peek, it
-  * outlives the next key press.
+/** Notices (#1717): floating surfaces shown on the notice strip along the top or the bottom of the window, that never
+  * take focus on their own. `FocusScopes` already closes an unfocused peek on Escape and lets every other key through,
+  * so a notice only needs the peek focus policy -- and, unlike a peek, it outlives the next key press.
   */
 object NoticeReducer:
 
-  val Corner: CornerPosition = CornerPosition.BottomRight
-
-  /** More than this and the oldest goes: a corner stacked to the top of the window hides the text being worked on. */
+  /** More than this and the oldest goes: the strip shows one and counts the rest, so a long queue is noise. */
   val MaxShown: Int = 3
 
-  /** `notice` in the corner, replacing an older notice on its topic; one that dismisses itself leaves once [[expired]]
-    * is given a time `autoDismissAfter` past `nowNanos`. A question takes focus, over any earlier one still waiting,
-    * and is never pushed out by the notices that follow it: its asker waits for an answer.
+  /** `notice` on the strip, replacing an older notice on its topic; one that dismisses itself leaves once [[expired]]
+    * is given a time `autoDismissAfter` past `nowNanos`. A question does not take focus on appearing, so typing goes on
+    * to the editor until [[focusToggled]]; it is never pushed out by the notices that follow it: its asker waits for an
+    * answer.
     */
   def shown(state: AppState, notice: Notice, nowNanos: Long): AppState =
     val (withId, surfaceId) = state.allocateSurfaceId
@@ -25,14 +23,13 @@ object NoticeReducer:
     val surface = UiSurface(
       id = surfaceId,
       content = SurfaceContent.Notice(notice, expiresAt),
-      presentation = SurfacePresentation.Floating(None, SurfacePlacement.Corner(Corner))
+      presentation = SurfacePresentation.Floating(None, SurfacePlacement.Strip)
     )
     val kept =
       withId.runtime.uiSurfaces.filterNot(existing => notice.topic.exists(topic => topicOf(existing).contains(topic)))
     val excess   = (kept.count(isNotice) - (MaxShown - 1)).max(0)
     val overflow = kept.filter(isNotice).filterNot(isPrompt).take(excess).map(_.id).toSet
     withSurfaces(withId, kept.filterNot(existing => overflow.contains(existing.id)) :+ surface)
-      .pushFocusUnlessPeek(surface)
 
   /** Removes the notices whose time is up by `nowNanos`; the same instance when there are none. */
   def expired(state: AppState, nowNanos: Long): AppState =
@@ -62,6 +59,60 @@ object NoticeReducer:
             .map(existing => if existing.id == surface.id then existing.copy(content = content) else existing)
         )
     }
+
+  /** The focus-notice command: focuses the newest question with its first action highlighted, so Enter answers at once;
+    * from a focused question it leaves focus without answering. The same instance when no question is shown.
+    */
+  def focusToggled(state: AppState): AppState =
+    if focusedQuestion(state).isDefined then unfocused(state)
+    else
+      questions(state).lastOption.fold(state)(question =>
+        focusedOn(state, question._3, _.pushFocus(Focus.Surface(question._1.id)))
+      )
+
+  /** Focuses the question on surface `id`, as a click on it does; the same instance if it is not one or already is. */
+  def focusedOnSurface(state: AppState, id: SurfaceId): AppState =
+    questions(state).find(_._1.id == id) match
+      case Some((surface, _, prompt)) if state.persisted.focus != Focus.Surface(surface.id) =>
+        focusedOn(state, prompt, _.pushFocus(Focus.Surface(surface.id)))
+      case _ => state
+
+  /** Leaves a focused question without answering it; the same instance when none has focus. */
+  def unfocused(state: AppState): AppState =
+    if focusedQuestion(state).isDefined then state.popFocus else state
+
+  /** Moves focus to the question `step` places on from the focused one, wrapping; the focus history is kept, so
+    * answering still returns to where focus was before the first question. The same instance with fewer than two.
+    */
+  def focusStepped(state: AppState, step: Int): AppState =
+    val all = questions(state)
+    focusedQuestion(state).map(focused => all.indexWhere(_._1.id == focused._1.id)).filter(_ >= 0) match
+      case Some(index) if all.size > 1 =>
+        val target = all(Math.floorMod(index + step, all.size))
+        focusedOn(
+          state,
+          target._3,
+          moved => moved.copy(persisted = moved.persisted.copy(focus = Focus.Surface(target._1.id)))
+        )
+      case _ => state
+
+  private def questions(state: AppState): List[(UiSurface, Notice, NoticePrompt)] =
+    state.runtime.uiSurfaces.flatMap { surface =>
+      surface.content match
+        case SurfaceContent.Notice(notice, _) => notice.prompt.map(prompt => (surface, notice, prompt))
+        case _                                => None
+    }
+
+  private def focusedQuestion(state: AppState): Option[(UiSurface, Notice, NoticePrompt)] =
+    questions(state).find((surface, _, _) => state.persisted.focus == Focus.Surface(surface.id))
+
+  private def focusedOn(
+    state: AppState,
+    prompt: NoticePrompt,
+    moveFocus: AppState => AppState
+  ): AppState =
+    val withHighlight = if prompt.highlighted.isDefined then state else highlighted(state, prompt.id, 1)
+    moveFocus(withHighlight)
 
   /** Closes question `id` with the user's `choice` -- an action's index, or `None` for a dismissal -- and tells the
     * language server side, which holds the request waiting. A question already withdrawn changes nothing.

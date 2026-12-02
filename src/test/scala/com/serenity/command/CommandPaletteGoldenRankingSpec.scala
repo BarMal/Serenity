@@ -99,7 +99,7 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
       "command:show-build-details",
       "command:lsp-trust-folder",
       "command:toggle-project-output-panel",
-      "command:lsp-completion"
+      "command:focus-notice"
     ),
     "build" -> List(
       "command:project-build",
@@ -196,8 +196,8 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
       "command:format",
       "command:save-config",
       "command:lsp-hover",
-      "command:navigate-forward",
-      "command:open-chapter-note"
+      "command:focus-notice",
+      "command:navigate-forward"
     ),
     "rename" -> List(
       "command:rename-session",
@@ -215,10 +215,10 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
     ),
     "key" -> List(
       "command:toggle-shortcuts-help",
+      "command:focus-notice",
       "group:settings-interface-layout",
       "group:settings-keymap-editor",
-      "group:settings-keymap-command-runner",
-      "group:settings-keymap-dialogs"
+      "group:settings-keymap-command-runner"
     ),
     "preset" -> List(
       "command:apply-code-preset",
@@ -236,7 +236,8 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
     ),
     "tgogle theme" -> List(
       "command:toggle-diagnostics-panel",
-      "command:open-logs-folder"
+      "command:open-logs-folder",
+      "command:focus-notice"
     ),
     "markdown" -> List(
       "setting:buffer-language/lang-markdown",

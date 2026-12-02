@@ -123,6 +123,16 @@ private[config] object ConfigFieldsDisplay:
         text => OffscreenCursorSurfaces.values.find(_.toString == text)
       )
     )(_.surfaceConfig.offscreenCursorSurfaces, (config, value) => config.withOffscreenCursorSurfaces(value)),
+    field("notices.placement")(
+      enumerated(NoticePlacement.fromConfigKey, _.configKey, text => NoticePlacement.values.find(_.toString == text))
+    )(_.surfaceConfig.noticePlacement, (config, value) => config.withNoticePlacement(value)),
+    field("notices.tint")(
+      enumerated(NoticeTint.fromConfigKey, _.configKey, text => NoticeTint.values.find(_.toString == text))
+    )(_.surfaceConfig.noticeTint, (config, value) => config.withNoticeTint(value)),
+    field("notices.accent_bar")(boolean)(
+      _.surfaceConfig.noticeAccentBar,
+      (config, value) => config.withNoticeAccentBar(value)
+    ),
     // Column-based document layout (issue #1338, Phase 1): global toggle, only takes effect while word wrap is also
     // on. `columnGap` is clamped by `SurfaceConfig.normalized`, not filtered here.
     named(

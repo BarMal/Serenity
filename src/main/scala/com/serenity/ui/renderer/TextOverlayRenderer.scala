@@ -62,7 +62,9 @@ object TextOverlayRenderer:
       Option.when(isStatusLine)(statusColors.background).flatten.map(RenderColor.fromAwt)
 
     val fg = statusForegroundOverride.getOrElse(theme.panel.foreground)
-    val bg = statusBackgroundOverride
+    val bg = overlay.noticeLevel
+      .map(NoticeTinting.background(theme, _, config.surfaceConfig.noticeTint))
+      .orElse(statusBackgroundOverride)
       .getOrElse(theme.panel.background)
       .pipe(color => statusBackgroundAlphaOverride.fold(color)(color.withAlpha))
 
@@ -81,6 +83,9 @@ object TextOverlayRenderer:
         _.fillRoundRect(rect.x, rect.y, rect.width, rect.height, corners, radiusPx, bg)
       )
       if !filled then for y <- rect.y until rect.bottom do surface.putString(rect.x, y, " " * rect.width)
+      overlay.noticeLevel
+        .filter(_ => config.surfaceConfig.noticeAccentBar)
+        .foreach(level => drawAccentBar(surface, rect, NoticeTinting.hue(theme, level), cellMetrics))
 
       val textInsetPx = SurfaceTextInset.px(config)
       // `composition` is `overlay`'s only content representation (issue #1683) -- a surface with genuinely nothing to
@@ -108,6 +113,27 @@ object TextOverlayRenderer:
     surface.effects.foreach(_.setAlpha(1.0f))
     surface.setForegroundColor(theme.foreground)
     surface.setBackgroundColor(theme.background)
+
+  /** A bar in the level's colour down the strip's left edge: pixels on a pixel surface, a cell of that colour on a
+    * grid.
+    */
+  private def drawAccentBar(
+    surface: RenderSurface,
+    rect: LayoutRect,
+    hue: RenderColor,
+    cellMetrics: CellMetrics
+  ): Unit =
+    if surface.addressesPixels then
+      surface.pixels.fillPixelRect(
+        cellMetrics.toPixelX(rect.x),
+        cellMetrics.toPixelY(rect.y),
+        math.max(4, cellMetrics.charWidth / 2),
+        rect.height * cellMetrics.lineHeight,
+        hue
+      )
+    else
+      surface.setBackgroundColor(hue)
+      for y <- rect.y until rect.bottom do surface.putString(rect.x, y, " ")
 
   private def drawBorder(
     surface: RenderSurface,

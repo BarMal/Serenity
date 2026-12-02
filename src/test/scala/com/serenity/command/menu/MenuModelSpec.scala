@@ -146,6 +146,7 @@ class MenuModelSpec extends AnyFlatSpec with Matchers:
       "open-chapter-note",
       "open-term-note",
       "toggle-notes-pin",
-      "open-logs-folder"
+      "open-logs-folder",
+      "focus-notice"
     )
   }

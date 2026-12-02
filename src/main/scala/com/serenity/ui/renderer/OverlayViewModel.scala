@@ -1,6 +1,7 @@
 package com.serenity.ui.renderer
 
 import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{HotkeyAction, HotkeyOverrides, label}
 import com.serenity.document.DocumentNavigation
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
@@ -24,7 +25,8 @@ final case class TextOverlayView private (
     itemTargetRows: Int,
     verticalOffsetRows: Double,
     surfaceId: Option[SurfaceId],
-    composition: Option[ResolvedSurfaceComposition]
+    composition: Option[ResolvedSurfaceComposition],
+    noticeLevel: Option[NoticeLevel]
 ):
 
   def resolvedContentRect: LayoutRect =
@@ -53,7 +55,8 @@ object TextOverlayView:
     itemTargetRows: Int = 1,
     verticalOffsetRows: Double = 0.0,
     surfaceId: Option[SurfaceId] = None,
-    composition: Option[ResolvedSurfaceComposition] = None
+    composition: Option[ResolvedSurfaceComposition] = None,
+    noticeLevel: Option[NoticeLevel] = None
   ): TextOverlayView =
     val resolvedComposition = composition.orElse(
       Option.when(header.nonEmpty || rows.nonEmpty || footer.nonEmpty || keyHintRow.nonEmpty)(
@@ -77,7 +80,8 @@ object TextOverlayView:
       itemTargetRows,
       verticalOffsetRows,
       surfaceId,
-      resolvedComposition
+      resolvedComposition,
+      noticeLevel
     )
 
 final case class OverlayViews(
@@ -158,26 +162,28 @@ object OverlayViewModel:
     surface.content match
       case content =>
         layoutRect.flatMap { rect =>
-          contentView(content, state, rect, collapsed).map { resolved =>
-            TextOverlayView(
-              rect = rect,
-              contentRect = Some(com.serenity.ui.layout.SurfaceFrameLayout.forContent(rect, content).contentRect),
-              borderCells = com.serenity.ui.layout.SurfaceFrameLayout.borderCellsFor(content),
-              alphaMultiplier = alphaMultiplierFor(surface, state),
-              title = resolved.title,
-              header = resolved.header,
-              rows = resolved.rows,
-              footer = resolved.footer,
-              keyHintRow = resolved.keyHintRow,
-              itemGapRows = itemGapRowsFor(content, state),
-              itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
-              verticalOffsetRows = verticalOffsetRows,
-              surfaceId = Some(surface.id),
-              // A collapsed (stacked-behind) surface renders `resolved`'s one-line summary (`collapsedContentView`),
-              // never the full composition -- composition painting always wins over `rows` when present, so it must
-              // not be set here while collapsed.
-              composition = if collapsed then None else compositionFor(content, rect, state, tabBarMeasures)
-            )
+          contentView(content, state, rect, collapsed, state.persisted.focus == Focus.Surface(surface.id)).map {
+            resolved =>
+              TextOverlayView(
+                rect = rect,
+                contentRect = Some(com.serenity.ui.layout.SurfaceFrameLayout.forContent(rect, content).contentRect),
+                borderCells = com.serenity.ui.layout.SurfaceFrameLayout.borderCellsFor(content),
+                alphaMultiplier = alphaMultiplierFor(surface, state),
+                title = resolved.title,
+                header = resolved.header,
+                rows = resolved.rows,
+                footer = resolved.footer,
+                keyHintRow = resolved.keyHintRow,
+                itemGapRows = itemGapRowsFor(content, state),
+                itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+                verticalOffsetRows = verticalOffsetRows,
+                surfaceId = Some(surface.id),
+                noticeLevel = noticeLevelOf(content),
+                // A collapsed (stacked-behind) surface renders `resolved`'s one-line summary (`collapsedContentView`),
+                // never the full composition -- composition painting always wins over `rows` when present, so it must
+                // not be set here while collapsed.
+                composition = if collapsed then None else compositionFor(content, rect, state, tabBarMeasures)
+              )
           }
         }
 
@@ -240,7 +246,8 @@ object OverlayViewModel:
     content: com.serenity.state.models.SurfaceContent,
     state: AppState,
     rect: LayoutRect,
-    collapsed: Boolean = false
+    collapsed: Boolean = false,
+    focused: Boolean = false
   ): Option[ResolvedSurfaceContent] =
     val resolved =
       if collapsed then collapsedContentView(content)
@@ -266,12 +273,28 @@ object OverlayViewModel:
               SurfaceRenderMode.Floating,
               itemGapRowsFor(content, state),
               SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
-              showKeyHintsFor(content, state)
+              showKeyHintsFor(content, state),
+              noticeDisplayFor(state, focused)
             )
     Option.when(
       resolved.header.nonEmpty || resolved.rows.nonEmpty || resolved.footer.nonEmpty ||
         resolved.keyHintRow.nonEmpty || isComposedContent(content)
     )(resolved)
+
+  private def noticeLevelOf(content: SurfaceContent): Option[NoticeLevel] =
+    content match
+      case SurfaceContent.Notice(notice, _) => Some(notice.level)
+      case _                                => None
+
+  private def noticeDisplayFor(state: AppState, focused: Boolean): NoticeContent.NoticeDisplay =
+    NoticeContent.NoticeDisplay(
+      focused,
+      state.persisted.config.inputConfig.hotkeyConfig
+        .bindingsFor(HotkeyAction.FocusNotice)
+        .headOption
+        .map(_.label(HotkeyOverrides.runningOs)),
+      state.noticeStrip.fold(0)(_.queued)
+    )
 
   private def showKeyHintsFor(content: com.serenity.state.models.SurfaceContent, state: AppState): Boolean =
     content match
