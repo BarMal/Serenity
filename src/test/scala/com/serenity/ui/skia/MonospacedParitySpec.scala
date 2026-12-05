@@ -4,6 +4,8 @@ import java.awt.font.TextAttribute
 import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 
+import scala.jdk.CollectionConverters.*
+
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
@@ -29,10 +31,10 @@ class MonospacedParitySpec extends AnyFlatSpec with Matchers:
 
   private val fonts: List[(String, Font)] =
     List(
-      "bundled code"             -> FontLoader.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = false)),
-      "bundled code, ligatures"  -> FontLoader.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = true)),
-      "Courier Prime"            -> resource("CourierPrime-Regular.ttf").deriveFont(14f),
-      "Courier Prime bold"       -> resource("CourierPrime-Bold.ttf").deriveFont(14f)
+      "bundled code"            -> FontLoader.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = false)),
+      "bundled code, ligatures" -> FontLoader.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = true)),
+      "Courier Prime"           -> resource("CourierPrime-Regular.ttf").deriveFont(14f),
+      "Courier Prime bold"      -> resource("CourierPrime-Bold.ttf").deriveFont(14f)
     ) ++ (List("Monospaced", "SansSerif", "Serif", "Dialog", "DialogInput", "NoSuchFont") ++ installed).distinct
       .map(family => family -> Font(family, Font.PLAIN, 14))
 
@@ -46,7 +48,8 @@ class MonospacedParitySpec extends AnyFlatSpec with Matchers:
       actual   = TestMeasure.measurer.isMonospaced(FontSpec.fromAwt(awt))
       if expected != actual
     yield (name, expected, actual)
-    val unexpected = differing.filterNot((name, expected, actual) => acceptedSkiaMonospaced(name) && !expected && actual)
+    val unexpected =
+      differing.filterNot((name, expected, actual) => acceptedSkiaMonospaced(name) && !expected && actual)
     withClue(s"of ${fonts.size} fonts, ${unexpected.size} differ: $unexpected\n")(unexpected shouldBe Nil)
   }
 
@@ -61,17 +64,15 @@ class MonospacedParitySpec extends AnyFlatSpec with Matchers:
   }
 
   private def withAttributes(font: Font, attributes: (TextAttribute, AnyRef)*): Font =
-    font.deriveFont(java.util.Map.of[TextAttribute, AnyRef]().pipe(_ => attributes.toMap.asJava))
-
-  import scala.jdk.CollectionConverters.*
-  import scala.util.chaining.*
+    font.deriveFont(attributes.toMap.asJava)
 
   "A font spec's layout attributes read from its data" should "be what AWT reports, for the fonts and attributes the app sets" in {
-    val bases = List(Font("Serif", Font.PLAIN, 14), Font("Monospaced", Font.BOLD, 14), resource("CourierPrime-Regular.ttf"))
+    val bases =
+      List(Font("Serif", Font.PLAIN, 14), Font("Monospaced", Font.BOLD, 14), resource("CourierPrime-Regular.ttf"))
     val variants = List(
-      "plain"                  -> Nil,
-      "ligatures"              -> List(TextAttribute.LIGATURES -> TextAttribute.LIGATURES_ON),
-      "strikethrough"          -> List(TextAttribute.STRIKETHROUGH -> TextAttribute.STRIKETHROUGH_ON),
+      "plain"         -> Nil,
+      "ligatures"     -> List(TextAttribute.LIGATURES -> TextAttribute.LIGATURES_ON),
+      "strikethrough" -> List(TextAttribute.STRIKETHROUGH -> TextAttribute.STRIKETHROUGH_ON),
       "ligatures, strikethrough" -> List(
         TextAttribute.LIGATURES     -> TextAttribute.LIGATURES_ON,
         TextAttribute.STRIKETHROUGH -> TextAttribute.STRIKETHROUGH_ON
