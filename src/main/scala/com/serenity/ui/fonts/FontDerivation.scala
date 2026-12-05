@@ -70,7 +70,7 @@ object FontDerivation:
   /** `family` as AWT spells it when it lists it, else `Dialog`. The list is read each time: the loader registers its
     * bundled faces with AWT when they are first asked for, which adds families to it.
     */
-  private def listedFamily(family: String): String =
+  private[fonts] def listedFamily(family: String): String =
     val listed =
       GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames.iterator ++ Logical.iterator
     listed.find(_.equalsIgnoreCase(family)).getOrElse(LogicalFontFamilies.Dialog)

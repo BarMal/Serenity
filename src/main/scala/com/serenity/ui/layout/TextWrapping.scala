@@ -23,7 +23,7 @@ object TextMeasure:
   def pixelsFor(state: AppState, advances: MeasuredTextAdvances): Pixels =
     val fontConfig = state.persisted.config.editorConfig.fontConfig
     Pixels(
-      FontSpec.fromAwt(FontLoader.previewUiFont(fontConfig)),
+      FontLoader.previewUiSpec(fontConfig),
       TextLayoutSnapshot
         .cellMetricsOf(
           FontLoader.previewSpecForRole(fontConfig, TypographyRole.Code),

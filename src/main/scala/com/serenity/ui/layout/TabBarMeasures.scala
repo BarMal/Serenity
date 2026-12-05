@@ -5,7 +5,6 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicLong, AtomicReference}
 import com.serenity.config.AppConfig
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.renderer.FontSpec
 
 /** What the tab strip's layout measures, remembered across frames: the code font's cell width, once per font settings,
   * and each title's advance in the UI font, for as many distinct titles as [[TabBarMeasures.TitleCapacity]].
@@ -31,9 +30,9 @@ final class TabBarMeasures(measurer: () => Option[TextMeasurer] = () => None):
     val key = (label, fontConfig)
     titles.get(key).getOrElse {
       val _    = titlesMeasured.incrementAndGet()
-      val font = FontLoader.previewUiFont(fontConfig)
+      val font = FontLoader.previewUiSpec(fontConfig)
       val advance =
-        measurer().fold(CharWidth.ofText(label).toDouble)(_.glyphWidthPx(FontSpec.fromAwt(font), label).toDouble)
+        measurer().fold(CharWidth.ofText(label).toDouble)(_.glyphWidthPx(font, label).toDouble)
       titles.put(key, advance)
       advance
     }
@@ -47,9 +46,9 @@ final class TabBarMeasures(measurer: () => Option[TextMeasurer] = () => None):
       case Some((rememberedConfig, width)) if rememberedConfig == fontConfig => width
       case _ =>
         val _    = measured.incrementAndGet()
-        val font = FontLoader.previewCodeFont(fontConfig)
+        val font = FontLoader.previewCodeSpec(fontConfig)
         val width =
-          measurer().fold(CellMetrics.cellUnit)(_.cellMetrics(FontSpec.fromAwt(font))).charWidth.toDouble
+          measurer().fold(CellMetrics.cellUnit)(_.cellMetrics(font)).charWidth.toDouble
         remembered.set(Some(fontConfig -> width))
         width
 
