@@ -213,10 +213,54 @@ object FontLoader:
 
   /** [[logicalFont]] read as a spec. */
   def logicalSpec(family: String, size: Float): FontSpec =
-    FontSpec.fromAwt(logicalFont(family, size))
+    listedRoleSpec(family, size, ligatures = false)
 
   def previewSpecForRole(config: FontConfig, role: TypographyRole): FontSpec =
-    FontSpec.fromAwt(previewFontForRole(config, role))
+    role match
+      case TypographyRole.Code            => previewCodeSpec(config)
+      case TypographyRole.Prose           => previewTextSpec(config)
+      case TypographyRole.MarkdownSource  => previewTextSpec(config)
+      case TypographyRole.MarkdownPreview => previewTextSpec(config)
+      case TypographyRole.Ui              => previewUiSpec(config)
+      case TypographyRole.Mixed           => previewTextSpec(config)
+
+  /** [[previewCodeFont]] as a spec, built from the configuration's data. A family AWT does not list is `Dialog`, as the
+    * AWT font it stood for was; the bundled code font keeps the family of the file it ships in.
+    */
+  def previewCodeSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): FontSpec =
+    val size = config.scaledCodeFontSize
+    if config.codeFontFamily == BundledCodeFontFamily then
+      bundledCodeFamily.fold(listedRoleSpec(defaultSystemMonospaceFamily(resolve), size, config.enableLigatures))(
+        family => roleSpec(family, size, config.enableLigatures)
+      )
+    else listedRoleSpec(resolve(config.codeFontFamily), size, config.enableLigatures)
+
+  /** [[previewTextFont]] as a spec. */
+  def previewTextSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): FontSpec =
+    listedRoleSpec(resolve(config.textFontFamily), config.scaledTextFontSize, config.textLigatures)
+
+  /** [[previewUiFont]] as a spec. */
+  def previewUiSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): FontSpec =
+    listedRoleSpec(resolve(config.uiFontFamily), config.scaledUiFontSize, config.uiLigatures)
+
+  def loadCodeSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): IO[FontSpec] =
+    IO.pure(previewCodeSpec(config, resolve))
+
+  def loadTextSpec(config: FontConfig): IO[FontSpec] = IO.pure(previewTextSpec(config))
+
+  def loadUiSpec(config: FontConfig): IO[FontSpec] = IO.pure(previewUiSpec(config))
+
+  /** A plain spec in `family` as given: `faceName` is the family, as for every spec made from data. */
+  private def roleSpec(family: String, size: Float, ligatures: Boolean): FontSpec =
+    FontSpec(family, family, size, bold = false, italic = false, ligatures, strikethrough = false)()
+
+  private def listedRoleSpec(family: String, size: Float, ligatures: Boolean): FontSpec =
+    roleSpec(FontDerivation.listedFamily(family), size, ligatures)
+
+  private lazy val bundledCodeFamily: Option[String] = bundledFontBase.map(_.getFamily)
+
+  private def defaultSystemMonospaceFamily(resolve: String => String): String =
+    availableMonospaceFamilies.find(_ != BundledCodeFontFamily).getOrElse(resolve(Font.MONOSPACED))
 
   def ligaturesEnabled(font: Font): Boolean =
     Option(font.getAttributes.get(java.awt.font.TextAttribute.LIGATURES))

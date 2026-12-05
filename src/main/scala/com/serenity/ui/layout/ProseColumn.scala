@@ -71,7 +71,7 @@ object ProseColumn:
     val memos  = state.runtime.anchorWraps.lines.layoutMemos
     state.runtime.proseGlyphWidths.of(config)(
       GlyphWidths(
-        chPx = chAdvancePx(FontSpec.fromAwt(FontLoader.previewTextFont(config)), memos),
+        chPx = chAdvancePx(FontLoader.previewTextSpec(config), memos),
         gridCellPx =
           TextLayoutSnapshot.cellMetricsOf(FontLoader.previewSpecForRole(config, TypographyRole.Code), memos).charWidth
       )

@@ -2,8 +2,8 @@ package com.serenity.ui.fonts
 
 import java.awt.{Font, GraphicsEnvironment}
 
-import cats.effect.unsafe.implicits.global
 import cats.effect.IO
+import cats.effect.unsafe.implicits.global
 import com.serenity.state.models.TypographyRole
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.renderer.FontSpec
@@ -33,16 +33,24 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
       s"strike=${spec.strikethrough}"
 
   private val configs: List[(String, FontConfig)] = List(
-    "default"                       -> FontConfig(),
-    "bundled code, no ligatures"    -> FontConfig(enableLigatures = false),
-    "sizes 18.5 / 15 / 9"           -> FontConfig(fontSize = 18.5f, textFontSize = 15f, uiFontSize = 9f),
-    "scaled 2x"                     -> FontConfig(textScaleMultiplier = 2.0),
-    "logical code family"           -> FontConfig(codeFontFamily = Font.MONOSPACED),
-    "bundled family named as text"  -> FontConfig(textFontFamily = "Courier Prime", uiFontFamily = "Monaspace Neon"),
-    "missing families"              -> FontConfig(codeFontFamily = "NoSuchFont", textFontFamily = "NoSuchFont", uiFontFamily = "NoSuchFont"),
-    "installed families"            -> FontConfig(codeFontFamily = installed.head, textFontFamily = installed.last, uiFontFamily = installed.head),
-    "ligatures on every role"       -> FontConfig(enableLigatures = true, textLigatures = true, uiLigatures = true),
-    "ligatures off every role"      -> FontConfig(enableLigatures = false, textLigatures = false, uiLigatures = false)
+    "default"                      -> FontConfig(),
+    "bundled code, no ligatures"   -> FontConfig(enableLigatures = false),
+    "sizes 18.5 / 15 / 9"          -> FontConfig(fontSize = 18.5f, textFontSize = 15f, uiFontSize = 9f),
+    "scaled 2x"                    -> FontConfig(textScaleMultiplier = 2.0),
+    "logical code family"          -> FontConfig(codeFontFamily = Font.MONOSPACED),
+    "bundled family named as text" -> FontConfig(textFontFamily = "Courier Prime", uiFontFamily = "Monaspace Neon"),
+    "missing families" -> FontConfig(
+      codeFontFamily = "NoSuchFont",
+      textFontFamily = "NoSuchFont",
+      uiFontFamily = "NoSuchFont"
+    ),
+    "installed families" -> FontConfig(
+      codeFontFamily = installed.head,
+      textFontFamily = installed.last,
+      uiFontFamily = installed.head
+    ),
+    "ligatures on every role"  -> FontConfig(enableLigatures = true, textLigatures = true, uiLigatures = true),
+    "ligatures off every role" -> FontConfig(enableLigatures = false, textLigatures = false, uiLigatures = false)
   )
 
   "The role fonts built from a configuration's data" should "be the ones read from the AWT fonts, for every configuration" in {
@@ -69,15 +77,20 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
     wrong shouldBe Nil
   }
 
-  it should "be what the loader's effects hand the runtime" in {
+  it should "be what the loader's effects hand the runtime" in
     configs.foreach { (name, config) =>
       withClue(s"$name: ") {
-        view(FontLoader.loadCodeSpec(config).unsafeRunSync()) shouldBe view(FontSpec.fromAwt(FontLoader.loadCodeFont(config).unsafeRunSync()))
-        view(FontLoader.loadTextSpec(config).unsafeRunSync()) shouldBe view(FontSpec.fromAwt(FontLoader.loadTextFont(config).unsafeRunSync()))
-        view(FontLoader.loadUiSpec(config).unsafeRunSync()) shouldBe view(FontSpec.fromAwt(FontLoader.loadUiFont(config).unsafeRunSync()))
+        view(FontLoader.loadCodeSpec(config).unsafeRunSync()) shouldBe view(
+          FontSpec.fromAwt(FontLoader.loadCodeFont(config).unsafeRunSync())
+        )
+        view(FontLoader.loadTextSpec(config).unsafeRunSync()) shouldBe view(
+          FontSpec.fromAwt(FontLoader.loadTextFont(config).unsafeRunSync())
+        )
+        view(FontLoader.loadUiSpec(config).unsafeRunSync()) shouldBe view(
+          FontSpec.fromAwt(FontLoader.loadUiFont(config).unsafeRunSync())
+        )
       }
     }
-  }
 
   "A logical font spec" should "be the one read from the logical AWT font, at every size" in {
     val wrong = for

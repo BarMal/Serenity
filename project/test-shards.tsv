@@ -666,6 +666,7 @@ com.serenity.state.manager.ViewportPlacementSpec	1	0.004
 com.serenity.state.models.ChromeSummonsSpec	1	0.004
 com.serenity.state.models.DocumentIndentationSpec	1	0.004
 com.serenity.ui.fonts.RoleFontResolutionSpec	1	0.004
+com.serenity.ui.fonts.RoleFontSpecParitySpec	1	0.5
 com.serenity.ui.renderer.RendererSquiggleSpec	1	0.004
 com.serenity.CommentLensSurfaceCompositionSpec	1	0.003
 com.serenity.ModalEventReducerFileOpenSpec	1	0.003
