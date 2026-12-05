@@ -273,6 +273,12 @@ is capped at a quarter of physical memory, and G1 (named explicitly, since the J
 a collection after 60 s idle so freed heap goes back to the OS. They are set beside the AppCDS flags in
 `.github/workflows/desktop-publish.yml` and `desktop-release.yml`; `sbt app/run` is unaffected.
 
+The same launcher passes `-XX:+ExplicitGCInvokesConcurrent`. Skiko's `FrameWatcher` calls `System.gc()` while frames are
+drawn, which G1 otherwise serves with a full stop-the-world collection: 90-152 ms each on the reference laptop, against
+6-8 ms pauses as a concurrent cycle (#2845, measured on JDK 21). `scripts/test_launcher_java_options.py` pins the option.
+A manifest cannot carry it, so `java -jar Serenity.jar` and `sbt app/run` keep the full collections unless the option is
+given on the command line.
+
 What the app actually holds, and what each flag does to it, is measured in [docs/memory-footprint.md](docs/memory-footprint.md);
 `scripts/measure-footprint.sh` reproduces it against an assembled jar.
 
@@ -495,7 +501,7 @@ libs=$(nix-build --no-out-link -E '
     paths = [ libx11 libxext libxrender libxtst libxi libglvnd fontconfig.lib stdenv.cc.cc.lib ];
   }')
 export LD_LIBRARY_PATH="/run/opengl-driver/lib:$libs/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec java --enable-native-access=ALL-UNNAMED -jar "${SERENITY_JAR:-target/scala-3.9.0/Serenity.jar}" "$@"
+exec java --enable-native-access=ALL-UNNAMED -XX:+ExplicitGCInvokesConcurrent -jar "${SERENITY_JAR:-target/scala-3.9.0/Serenity.jar}" "$@"
 ```
 
 Build the directory at launch rather than writing store paths into the script. A store path is not a garbage-collection
