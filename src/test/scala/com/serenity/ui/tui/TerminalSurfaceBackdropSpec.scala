@@ -20,19 +20,10 @@ import com.serenity.state.models.{
   SurfacePresentation,
   UiSurface
 }
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, Layout, LayoutRect, OverlayRow, OverlaySegment, OverlayTone, ViewportSize}
-import com.serenity.ui.renderer.{
-  FontSpec,
-  MeasuredTextAdvances,
-  PinnedPanelRenderer,
-  RendererEntryPoints,
-  TextOverlayRenderer,
-  TextOverlayView,
-  TextPanelRow,
-  TextPanelView
-}
+import com.serenity.ui.renderer.{MeasuredTextAdvances, PinnedPanelRenderer, RendererEntryPoints, TextOverlayRenderer, TextOverlayView, TextPanelRow, TextPanelView}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -76,7 +67,7 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
       theme,
       config,
       cursorVisible = false,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetrics,
       advances
     )
@@ -190,8 +181,8 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         rs,
         viewport,
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
         cellMetrics,
         None,
         TestMeasure.renderCaches()

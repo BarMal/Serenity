@@ -3,6 +3,7 @@ package com.serenity.ui.layout
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.TextMeasureBaseline.Entry
 import com.serenity.ui.layout.TextMeasureCorpus.{Line, PinnedFont}
 import com.serenity.ui.layout.TextMeasurer.{FontRun, LineFonts}
@@ -36,7 +37,7 @@ object TextMeasureParity:
 
   /** The numbers this measurer gives for `pinned`, under the baseline's keys, for what both sides can compare. */
   def skiaEntries(pinned: PinnedFont, measurer: SkiaTextMeasurer): Vector[Entry] =
-    val spec = FontSpec.fromAwt(pinned.font)
+    val spec = AwtFonts.spec(pinned.font)
     val cell = measurer.cellMetrics(spec)
     val perFont = Vector(
       Entry(s"${pinned.label}.cell", Vector(cell.charWidth, cell.lineHeight, cell.ascent).map(_.toString)),

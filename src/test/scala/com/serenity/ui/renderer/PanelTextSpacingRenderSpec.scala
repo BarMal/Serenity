@@ -9,7 +9,7 @@ import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.presets.UiPreset
 import com.serenity.ui.theme.Theme
@@ -89,8 +89,8 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(columns, rowCount),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
       metrics,
       None,
       caches

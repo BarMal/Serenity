@@ -10,11 +10,11 @@ import com.serenity.keystroke.events.{InsertChar, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.typelevel.log4cats.noop.NoOpLogger
 
@@ -71,10 +71,10 @@ private[perf] object SkiaFrameBenchmarks:
         cursorVisible = false,
         surface,
         grid,
-        caches.authoritativeScene.forState(state, grid, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(textFont),
-        FontSpec.fromAwt(uiFont),
+        caches.authoritativeScene.forState(state, grid, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         metrics,
         uiMetrics,
         None,

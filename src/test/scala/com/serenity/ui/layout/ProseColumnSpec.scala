@@ -5,9 +5,8 @@ import com.serenity.config.{AppConfig, AppMode, Gutter, TextAreaInsets, WrapColu
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, EditorPane, Focus, PaneId, TypographyRole}
-import com.serenity.testkit.{ActivePane, TestMeasure}
+import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -53,7 +52,7 @@ class ProseColumnSpec extends AnyFlatSpec with Matchers:
     val initial = AppState.initial(config)
     val state   = initial.copy(runtime = initial.runtime.copy(anchorWraps = TestMeasure.anchorWraps()))
     val fonts   = config.editorConfig.fontConfig
-    val chPx    = TestMeasure.measurer.glyphWidthPx(FontSpec.fromAwt(FontLoader.previewTextFont(fonts)), "0").toDouble
+    val chPx    = TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(FontLoader.previewTextFont(fonts)), "0").toDouble
     val gridPx  = TestMeasure.cellMetrics(FontLoader.previewFontForRole(fonts, TypographyRole.Code)).charWidth
 
     ProseColumn.wrapCells(state) shouldBe Some(ProseColumn.cells(60, chPx, gridPx))

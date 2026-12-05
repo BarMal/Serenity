@@ -11,10 +11,10 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererCursorOverlay, RendererEntryPoints}
+import com.serenity.ui.renderer.{RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.theme.{HeadingColour, SyntaxElement, Theme}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -48,7 +48,7 @@ class HeadingStyleTuiSpec extends AnyFlatSpec with Matchers:
   private def render(state: AppState, caches: RenderCaches = TestMeasure.renderCaches(), cursor: Boolean = false) =
     val writer  = new StringWriter()
     val surface = new TerminalRenderSurface(viewport.width, viewport.height, writer, CellMetrics.cellUnit)
-    val spec    = FontSpec.fromAwt(font)
+    val spec    = AwtFonts.spec(font)
     RendererEntryPoints.render(
       state,
       cursor,

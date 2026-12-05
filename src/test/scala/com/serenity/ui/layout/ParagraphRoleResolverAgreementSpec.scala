@@ -6,9 +6,9 @@ import com.serenity.MockRenderSurface
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, Viewport}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.openings.{ChapterOpenings, EffectiveRole, OpeningContext, ParagraphRoles}
-import com.serenity.ui.renderer.{DropCapRenderer, FontSpec}
+import com.serenity.ui.renderer.DropCapRenderer
 import com.serenity.ui.theme.RichTextStyling
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -47,7 +47,7 @@ class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
       buffer,
       buffer.document.content.lineCount,
       240,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       measuredLayout = true,
       TestMeasure.cellMetrics(font),
       Int.MaxValue,
@@ -67,7 +67,7 @@ class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
 
   "the line layout" should "reserve the glyph's width for a paragraph the resolver declares a drop cap" in {
     val inputs = LineLayout.lineLayoutInputs(
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       measuredLayout = true,
       context(bodyAsCap),
       lineIndex = 0,
@@ -117,7 +117,7 @@ class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = FontSpec.fromAwt(font),
+      baseFont = AwtFonts.spec(font),
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,

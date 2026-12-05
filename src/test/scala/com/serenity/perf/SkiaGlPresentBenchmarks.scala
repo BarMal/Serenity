@@ -10,9 +10,9 @@ import cats.syntax.all.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, ScreenIdentity}
+import com.serenity.ui.renderer.ScreenIdentity
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
 import com.serenity.ui.skia.GlFrameSettings
 
@@ -205,7 +205,7 @@ private[perf] object SkiaGlPresentBenchmarks:
       settings = (caches: RenderCaches) =>
         GlFrameSettings(
           metrics,
-          FontSpec.fromAwt(codeFont),
+          AwtFonts.spec(codeFont),
           logicalW,
           logicalH,
           scale,

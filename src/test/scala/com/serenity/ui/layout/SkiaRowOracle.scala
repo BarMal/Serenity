@@ -3,7 +3,7 @@ package com.serenity.ui.layout
 import java.awt.Font
 
 import com.serenity.state.models.TextVisualLine
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.testkit.AwtFonts
 import org.jetbrains.skia.shaper.ShapingOptions
 import org.jetbrains.skia.{FontFeature, TextLine}
 import org.scalatest.Assertion
@@ -23,7 +23,7 @@ trait SkiaRowOracle:
     */
   protected def skiaWidthOf(text: String, font: Font): Option[Float] =
     Some {
-      val face = skiaFaces.faceFor(FontSpec.fromAwt(font)).font
+      val face = skiaFaces.faceFor(AwtFonts.spec(font)).font
       val options =
         if skiaFaces.ligaturesOf(face) then ShapingOptions.Companion.getDEFAULT()
         else

@@ -5,10 +5,10 @@ import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JPanel
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FontSpec, FrameSurfaceRequest, RenderSurface}
+import com.serenity.ui.renderer.{FrameSurfaceRequest, RenderSurface}
 import com.serenity.ui.terminal.SwingWindow.ReusableImagePool
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -39,7 +39,7 @@ class SkiaRasterSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     private def request: FrameSurfaceRequest =
       FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
         SwingCanvasGeometry.of(canvas),
         SwingPresentationSite(canvas),
         image =>

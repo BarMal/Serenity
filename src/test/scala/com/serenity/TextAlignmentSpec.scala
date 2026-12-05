@@ -2,9 +2,8 @@ package com.serenity
 
 import java.awt.Font
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -20,7 +19,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val placement = TextAlignment.placeLine(
       text = "Aligned",
       area = area,
-      font = FontSpec.fromAwt(font),
+      font = AwtFonts.spec(font),
       lineHeightPx = lineHeight,
       ascentPx = ascent,
       horizontal = TextHorizontalAlignment.Left,
@@ -41,7 +40,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val placement = TextAlignment.placeLine(
       text = text,
       area = area,
-      font = FontSpec.fromAwt(font),
+      font = AwtFonts.spec(font),
       lineHeightPx = lineHeight,
       ascentPx = ascent,
       horizontal = TextHorizontalAlignment.Center,
@@ -49,7 +48,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
       measurer = TestMeasure.measurer
     )
 
-    val textWidth = TextAlignment.measureTextWidth(text, FontSpec.fromAwt(font), TestMeasure.measurer)
+    val textWidth = TextAlignment.measureTextWidth(text, AwtFonts.spec(font), TestMeasure.measurer)
     placement.xPx shouldBe (area.xPx + (area.widthPx - textWidth) / 2.0f) +- 0.001f
   }
 
@@ -60,7 +59,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val placement = TextAlignment.placeLine(
       text = text,
       area = area,
-      font = FontSpec.fromAwt(font),
+      font = AwtFonts.spec(font),
       lineHeightPx = lineHeight,
       ascentPx = ascent,
       horizontal = TextHorizontalAlignment.Center,
@@ -68,7 +67,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
       measurer = TestMeasure.measurer
     )
 
-    val measured = TestMeasure.measurer.glyphWidthPx(FontSpec.fromAwt(font), text)
+    val measured = TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(font), text)
     placement.widthPx shouldBe measured +- 0.001f
     placement.xPx shouldBe (area.xPx + (area.widthPx - measured) / 2.0f) +- 0.001f
   }
@@ -80,7 +79,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val placement = TextAlignment.placeLine(
       text = text,
       area = area,
-      font = FontSpec.fromAwt(font),
+      font = AwtFonts.spec(font),
       lineHeightPx = lineHeight,
       ascentPx = ascent,
       horizontal = TextHorizontalAlignment.Right,
@@ -88,7 +87,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
       measurer = TestMeasure.measurer
     )
 
-    val textWidth = TextAlignment.measureTextWidth(text, FontSpec.fromAwt(font), TestMeasure.measurer)
+    val textWidth = TextAlignment.measureTextWidth(text, AwtFonts.spec(font), TestMeasure.measurer)
     placement.xPx shouldBe (area.xPx + area.widthPx - textWidth) +- 0.001f
   }
 
@@ -98,7 +97,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val top = TextAlignment.placeLine(
       "Text",
       area,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       lineHeight,
       ascent,
       TextHorizontalAlignment.Left,
@@ -108,7 +107,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val middle = TextAlignment.placeLine(
       "Text",
       area,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       lineHeight,
       ascent,
       TextHorizontalAlignment.Left,
@@ -118,7 +117,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val bottom = TextAlignment.placeLine(
       "Text",
       area,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       lineHeight,
       ascent,
       TextHorizontalAlignment.Left,
@@ -137,7 +136,7 @@ class TextAlignmentSpec extends AnyFlatSpec with Matchers:
     val placement = TextAlignment.placeLine(
       text = "A very long line",
       area = area,
-      font = FontSpec.fromAwt(font),
+      font = AwtFonts.spec(font),
       lineHeightPx = lineHeight,
       ascentPx = ascent,
       horizontal = TextHorizontalAlignment.Right,

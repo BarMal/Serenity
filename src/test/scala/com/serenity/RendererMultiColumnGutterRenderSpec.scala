@@ -5,9 +5,9 @@ import java.awt.Font
 import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -56,7 +56,7 @@ class RendererMultiColumnGutterRenderSpec extends AnyFlatSpec with Matchers:
       .withColumnGap(2)
 
   private def scene(state: AppState): UiSceneSnapshot =
-    caches.authoritativeScene.forState(state, viewportSize, FontSpec.fromAwt(monoFont), FontSpec.fromAwt(monoFont))
+    caches.authoritativeScene.forState(state, viewportSize, AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
 
   private def render(state: AppState): MockRenderSurface =
     val surface = new MockRenderSurface(viewportSize.width, viewportSize.height)
@@ -65,8 +65,8 @@ class RendererMultiColumnGutterRenderSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       caches

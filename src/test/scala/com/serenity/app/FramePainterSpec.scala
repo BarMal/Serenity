@@ -3,10 +3,10 @@ package com.serenity.app
 import cats.effect.unsafe.implicits.global
 import com.serenity.PersistedFrameFixture
 import com.serenity.state.models.{AppState, CursorPosition, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FakeRenderTarget, FontSpec, ScreenIdentity, SurfaceGeometry, SurfaceView}
+import com.serenity.ui.renderer.{FakeRenderTarget, ScreenIdentity, SurfaceGeometry, SurfaceView}
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -20,9 +20,9 @@ class FramePainterSpec extends AnyFlatSpec with Matchers with PersistedFrameFixt
 
   private val display =
     RuntimeDisplayState.Snapshot(
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       cellMetrics,
       cellMetrics,
       cellMetrics

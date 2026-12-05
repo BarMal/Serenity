@@ -5,11 +5,11 @@ import java.awt.Font
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{LayoutEngine, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RenderContext}
+import com.serenity.ui.renderer.RenderContext
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -39,17 +39,17 @@ class TypographyRoleSpec extends AnyFlatSpec with Matchers:
     val context = RenderContext(
       surface = new MockRenderSurface(20, 10),
       layout = LayoutEngine.calculateLayout(AppState.initial, ViewportSize(20, 10)),
-      codeFont = FontSpec.fromAwt(codeFont),
-      textFont = FontSpec.fromAwt(textFont),
-      uiFont = FontSpec.fromAwt(uiFont),
+      codeFont = AwtFonts.spec(codeFont),
+      textFont = AwtFonts.spec(textFont),
+      uiFont = AwtFonts.spec(uiFont),
       cellMetrics = TestMeasure.cellMetrics(codeFont),
       uiMetrics = TestMeasure.cellMetrics(uiFont)
     )
 
-    context.fontForRole(TypographyRole.Code).toAwt shouldBe codeFont
-    context.fontForRole(TypographyRole.Prose).toAwt shouldBe textFont
-    context.fontForRole(TypographyRole.MarkdownSource).toAwt shouldBe textFont
-    context.fontForRole(TypographyRole.Ui).toAwt shouldBe uiFont
+    AwtFonts.font(context.fontForRole(TypographyRole.Code)) shouldBe codeFont
+    AwtFonts.font(context.fontForRole(TypographyRole.Prose)) shouldBe textFont
+    AwtFonts.font(context.fontForRole(TypographyRole.MarkdownSource)) shouldBe textFont
+    AwtFonts.font(context.fontForRole(TypographyRole.Ui)) shouldBe uiFont
   }
 
   it should "choose preview fonts by semantic role" in {

@@ -2,14 +2,15 @@ package com.serenity.ui.skia
 
 import java.awt.Font
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.TextMeasurer.LineFonts
-import com.serenity.ui.renderer.{BackendCaches, FontSpec}
+import com.serenity.ui.renderer.BackendCaches
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 final class SkiaTextMeasurerOwnerSpec extends AnyFlatSpec with Matchers:
 
-  private val font = FontSpec.fromAwt(new Font(Font.SERIF, Font.PLAIN, 14))
+  private val font = AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14))
 
   "SkiaTextMeasurer.of" should "give an owner one measurer however often it is asked" in {
     val owner = new BackendCaches

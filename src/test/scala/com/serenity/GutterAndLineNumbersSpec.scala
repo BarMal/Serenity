@@ -9,11 +9,11 @@ import com.serenity.config.{InterfaceDensity, StatusLineColors, StatusLinePlacem
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, TestMeasure}
+import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -418,7 +418,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       ActivePane.textRect(state, layout).width * TestMeasure.cellMetrics(font).charWidth,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       wrapCache = TestMeasure.wrapCache()
     )
     val secondLineVisualRow =
@@ -629,9 +629,9 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       cellMetrics,
       uiMetrics,
       None,
@@ -651,7 +651,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
         widthPx = gutter.width * cellMetrics.charWidth.toFloat,
         heightPx = gutterHeightPx
       ),
-      font = FontSpec.fromAwt(uiFont),
+      font = AwtFonts.spec(uiFont),
       lineHeightPx = math.max(1, math.min(uiMetrics.lineHeight, gutterHeightPx - 2)),
       ascentPx = math.max(1, math.min(uiMetrics.ascent, math.min(uiMetrics.lineHeight, gutterHeightPx - 2))),
       horizontal = TextHorizontalAlignment.Left,

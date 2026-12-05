@@ -2,9 +2,8 @@ package com.serenity.ui.layout
 
 import java.awt.Font
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -24,7 +23,7 @@ class GuiCellGridDisplayWidthSpec extends AnyFlatSpec with Matchers:
       text,
       0,
       widthPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       forceCellLayout = cellGrid,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -57,7 +56,7 @@ class GuiCellGridDisplayWidthSpec extends AnyFlatSpec with Matchers:
       "中中中中中中中中中中",
       9,
       6 * cellPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       forceCellLayout = cellGrid,
       wrapCache = TestMeasure.wrapCache()
     )

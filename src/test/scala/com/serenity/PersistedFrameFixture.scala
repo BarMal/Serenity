@@ -8,16 +8,9 @@ import com.serenity.diagnostics.FrameCounts
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.{FrameMismatchDump, TestMeasure}
+import com.serenity.testkit.{AwtFonts, FrameMismatchDump, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{
-  EditorPaneRenderPlan,
-  FontSpec,
-  FrameOutput,
-  RenderSurface,
-  RendererFramePlanner,
-  ScreenIdentity
-}
+import com.serenity.ui.renderer.{EditorPaneRenderPlan, FrameOutput, RenderSurface, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.theme.Theme
 import org.scalatest.matchers.should.Matchers
 
@@ -140,10 +133,10 @@ trait PersistedFrameFixture:
           cursorVisible = false,
           surfaceOver(image, scale, persists = true, caches),
           viewport,
-          caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
-          FontSpec.fromAwt(codeFont),
-          FontSpec.fromAwt(textFont),
-          FontSpec.fromAwt(uiFont),
+          caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+          AwtFonts.spec(codeFont),
+          AwtFonts.spec(textFont),
+          AwtFonts.spec(uiFont),
           cellMetrics,
           uiMetrics,
           None,
@@ -168,10 +161,10 @@ trait PersistedFrameFixture:
       cursorVisible = false,
       surfaceOver(image, scale, persists = false, caches),
       viewport,
-      caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       cellMetrics,
       uiMetrics,
       None,

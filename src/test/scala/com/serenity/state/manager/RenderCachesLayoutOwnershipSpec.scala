@@ -2,11 +2,10 @@ package com.serenity.state.manager
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextLayoutSnapshot
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.SkiaTextCaches
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -40,7 +39,7 @@ class RenderCachesLayoutOwnershipSpec extends AnyFlatSpec with Matchers:
       line,
       0,
       widthPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       wrapCache = owner.wrappedLines
     )
 
@@ -52,7 +51,7 @@ class RenderCachesLayoutOwnershipSpec extends AnyFlatSpec with Matchers:
   "A RenderCaches' measured advances" should "measure through the owner's text caches, not a shared one" in {
     val (owner, other) = (TestMeasure.renderCaches(), TestMeasure.renderCaches())
 
-    val advance = owner.measuredAdvances.advanceOf(line, FontSpec.fromAwt(font))
+    val advance = owner.measuredAdvances.advanceOf(line, AwtFonts.spec(font))
 
     advance should be > 0.0f
     owner.measuredAdvances.measurements shouldBe 1L

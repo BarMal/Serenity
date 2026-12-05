@@ -8,9 +8,8 @@ import scala.util.Random
 import com.serenity.richtext.{RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -56,7 +55,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         widthPx,
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
         cellMetricsOverride = Some(metricsOf(font)),
         wrapCache = TestMeasure.wrapCache()
       )
@@ -65,7 +64,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
 
   private def counted(buffer: Buffer, widthPx: Int, font: Font, cache: WrappedLineCache, forceCells: Boolean = false) =
     val rows =
-      VisualRowCounts.forBuffer(buffer, widthPx, FontSpec.fromAwt(font), Some(metricsOf(font)), forceCells, cache)
+      VisualRowCounts.forBuffer(buffer, widthPx, AwtFonts.spec(font), Some(metricsOf(font)), forceCells, cache)
     Vector.tabulate(buffer.document.content.lineCount)(rows.rowsIn)
 
   /** Widths either side of a line's own width, so the margin the wrap keeps from the edge is crossed both ways. */
@@ -153,7 +152,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       buffer,
       1472,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       Some(metricsOf(font)),
       false,
       TestMeasure.wrapCache(),
@@ -238,7 +237,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
 
   "A proportional font" should "count every line as the wrap does, with a table or without, at widths either side of the line's own" in {
     val tabled = proportionalFonts.collect {
-      case (label, font) if NominalAdvances.of(FontSpec.fromAwt(font), TestMeasure.measurer).isDefined => label
+      case (label, font) if NominalAdvances.of(AwtFonts.spec(font), TestMeasure.measurer).isDefined => label
     }
     // Which fonts the guard reaches depends on the platform's font stack. The CI console does not show `info`, so the
     // list also goes beside the test reports, which each operating system uploads.
@@ -259,5 +258,5 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
 
   it should "have no table when kerning is asked for" in
     proportionalFonts.filter(_._1.endsWith("kerning on")).foreach { (label, font) =>
-      withClue(s"$label: ")(NominalAdvances.of(FontSpec.fromAwt(font), TestMeasure.measurer) shouldBe None)
+      withClue(s"$label: ")(NominalAdvances.of(AwtFonts.spec(font), TestMeasure.measurer) shouldBe None)
     }

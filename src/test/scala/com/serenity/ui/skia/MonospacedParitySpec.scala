@@ -6,10 +6,9 @@ import java.nio.file.Paths
 
 import scala.jdk.CollectionConverters.*
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -45,7 +44,7 @@ class MonospacedParitySpec extends AnyFlatSpec with Matchers:
     val differing = for
       (name, awt) <- fonts
       expected = FontLoader.isMonospacedFont(awt)
-      actual   = TestMeasure.measurer.isMonospaced(FontSpec.fromAwt(awt))
+      actual   = TestMeasure.measurer.isMonospaced(AwtFonts.spec(awt))
       if expected != actual
     yield (name, expected, actual)
     val unexpected =
@@ -56,10 +55,10 @@ class MonospacedParitySpec extends AnyFlatSpec with Matchers:
   it should "call the bundled code font and the logical monospaced families monospaced, and a sans-serif one not" in {
     val byName = fonts.toMap
     List("bundled code", "bundled code, ligatures", "Courier Prime", "Monospaced", "DialogInput").foreach { name =>
-      withClue(s"$name: ")(TestMeasure.measurer.isMonospaced(FontSpec.fromAwt(byName(name))) shouldBe true)
+      withClue(s"$name: ")(TestMeasure.measurer.isMonospaced(AwtFonts.spec(byName(name))) shouldBe true)
     }
     List("SansSerif", "Serif", "Dialog", "NoSuchFont").foreach { name =>
-      withClue(s"$name: ")(TestMeasure.measurer.isMonospaced(FontSpec.fromAwt(byName(name))) shouldBe false)
+      withClue(s"$name: ")(TestMeasure.measurer.isMonospaced(AwtFonts.spec(byName(name))) shouldBe false)
     }
   }
 
@@ -83,7 +82,7 @@ class MonospacedParitySpec extends AnyFlatSpec with Matchers:
       (name, attributes) <- variants
       font     = withAttributes(base, attributes*)
       expected = font.hasLayoutAttributes
-      actual   = FontSpec.fromAwt(font).carriesLayoutAttributes
+      actual   = AwtFonts.spec(font).carriesLayoutAttributes
       if expected != actual
     yield s"${base.getFamily} / $name: AWT $expected, data $actual"
     wrong shouldBe Nil

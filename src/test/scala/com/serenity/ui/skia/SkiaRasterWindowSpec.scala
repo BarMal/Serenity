@@ -9,8 +9,8 @@ import javax.swing.SwingUtilities
 import com.serenity.config.WindowChromeMode
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{DisplayExclusive, TestMeasure}
-import com.serenity.ui.renderer.{FontSpec, FrameSurfaceFactory, RendererEntryPoints}
+import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
+import com.serenity.ui.renderer.{FrameSurfaceFactory, RendererEntryPoints}
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.{FrameBackend, PersistedFrameFixture, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -59,9 +59,9 @@ class SkiaRasterWindowSpec extends AnyFlatSpec with Matchers with PersistedFrame
       state,
       cursorVisible = false,
       window,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       uiMetrics,
       None,
       repaintOnFlush = true,

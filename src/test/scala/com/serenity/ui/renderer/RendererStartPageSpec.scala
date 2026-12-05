@@ -4,7 +4,7 @@ import com.serenity.MockRenderSurface
 import com.serenity.command.{Command, CommandIntent, SessionIntent}
 import com.serenity.config.{AppConfig, HotkeyAction, HotkeyConfig}
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CalculatedLayout, LayoutRect, ViewportSize}
 import com.serenity.ui.theme.Theme
@@ -30,9 +30,9 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, surface.width, surface.height)
       ),
-      codeFont = FontSpec.fromAwt(font),
-      textFont = FontSpec.fromAwt(font),
-      uiFont = FontSpec.fromAwt(font),
+      codeFont = AwtFonts.spec(font),
+      textFont = AwtFonts.spec(font),
+      uiFont = AwtFonts.spec(font),
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics
     )
@@ -136,7 +136,7 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       surface,
       viewportSize,
       theme,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetrics,
       cellMetrics,
       None
@@ -173,7 +173,7 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       surface,
       viewportSize,
       theme,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetrics,
       cellMetrics,
       None
@@ -194,7 +194,7 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       surface,
       viewportSize,
       theme,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetrics,
       cellMetrics,
       None
@@ -217,7 +217,7 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       surface,
       viewportSize,
       theme,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetrics,
       cellMetrics,
       None
@@ -252,7 +252,7 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       surface,
       viewportSize,
       theme,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetrics,
       cellMetrics,
       None

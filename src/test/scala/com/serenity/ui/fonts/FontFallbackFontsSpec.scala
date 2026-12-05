@@ -3,8 +3,8 @@ package com.serenity.ui.fonts
 import java.awt.Font
 import java.nio.file.Paths
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.text.fallback.FontSlot
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -18,7 +18,7 @@ class FontFallbackFontsSpec extends AnyFlatSpec with Matchers:
       .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
       .deriveFont(Font.BOLD, 14.0f)
 
-  private val primary = FontSpec.fromAwt(codeFont)
+  private val primary = AwtFonts.spec(codeFont)
 
   private val chain = FontFallback(Vector("Material Icons Round"))
 

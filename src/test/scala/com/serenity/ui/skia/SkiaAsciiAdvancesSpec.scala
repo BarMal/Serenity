@@ -2,8 +2,8 @@ package com.serenity.ui.skia
 
 import java.awt.Font
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.TextMeasurer.LineFonts
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -29,8 +29,7 @@ class SkiaAsciiAdvancesSpec extends AnyFlatSpec with Matchers:
     val measurer  = new SkiaTextMeasurer(faces, stretches, memos = new ShapingMemos())
     (
       measurer,
-      family =>
-        LineFonts(FontSpec.fromAwt(Font(family, Font.PLAIN, 14)).copy(ligatures = ligatures)(None), Vector.empty)
+      family => LineFonts(AwtFonts.spec(Font(family, Font.PLAIN, 14)).copy(ligatures = ligatures)(None), Vector.empty)
     )
 
   Families.foreach { family =>

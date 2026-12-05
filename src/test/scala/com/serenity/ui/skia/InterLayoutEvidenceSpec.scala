@@ -10,10 +10,10 @@ import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Buffer, BufferId, EditorPane, Focus, PaneId, Viewport}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{TextLayoutSnapshot, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{FakeRenderTarget, FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.{FakeRenderTarget, RendererEntryPoints}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -74,7 +74,7 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
 
   private def rowsAt(widthPx: Int, owner: RenderCaches): (Int, Vector[Row]) =
     val snapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, widthPx, FontSpec.fromAwt(inter), wrapCache = owner.wrappedLines)
+      TextLayoutSnapshot.fromBuffer(buffer, widthPx, AwtFonts.spec(inter), wrapCache = owner.wrappedLines)
     val rows = snapshot.visualLines.map(line =>
       Row(line.bufferLine, line.startColumn, line.endColumn, if line.heightPx > 0 then line.heightPx else -1)
     )
@@ -88,9 +88,9 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
       stateOf(viewport),
       cursorVisible = false,
       target,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(inter),
-      FontSpec.fromAwt(inter),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(inter),
+      AwtFonts.spec(inter),
       TestMeasure.cellMetrics(inter),
       None,
       repaintOnFlush = true,

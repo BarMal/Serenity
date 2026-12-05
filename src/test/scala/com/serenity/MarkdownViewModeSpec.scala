@@ -9,9 +9,9 @@ import com.serenity.rope.Rope
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, PinnedPanelViewModel, RendererEntryPoints}
+import com.serenity.ui.renderer.{PinnedPanelViewModel, RendererEntryPoints}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -275,8 +275,8 @@ class MarkdownViewModeSpec extends AnyFlatSpec with Matchers with StateManagerTe
       cursorVisible = true,
       surface,
       ViewportSize(100, 20),
-      codeFont = FontSpec.fromAwt(font),
-      textFont = FontSpec.fromAwt(font),
+      codeFont = AwtFonts.spec(font),
+      textFont = AwtFonts.spec(font),
       cellMetrics = TestMeasure.cellMetrics(font),
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -341,8 +341,8 @@ class MarkdownViewModeSpec extends AnyFlatSpec with Matchers with StateManagerTe
       cursorVisible = true,
       surface,
       previewViewport,
-      codeFont = FontSpec.fromAwt(previewFont),
-      textFont = FontSpec.fromAwt(previewFont),
+      codeFont = AwtFonts.spec(previewFont),
+      textFont = AwtFonts.spec(previewFont),
       cellMetrics = TestMeasure.cellMetrics(previewFont),
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()

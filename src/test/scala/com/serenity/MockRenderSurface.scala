@@ -3,7 +3,7 @@ package com.serenity
 import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{
@@ -71,8 +71,8 @@ class MockRenderSurface(
   private val styleCallsBuffer = scala.collection.mutable.ListBuffer.empty[StyleCall]
 
   override def setFont(font: FontSpec): Unit =
-    currentFont.set(Some(font.toAwt))
-    setFontCallsBuffer += font.toAwt
+    currentFont.set(Some(AwtFonts.font(font)))
+    setFontCallsBuffer += AwtFonts.font(font)
 
   def setFontCalls: List[Font] = setFontCallsBuffer.toList
 

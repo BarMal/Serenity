@@ -4,9 +4,8 @@ import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 
 import com.serenity.state.models.{MeasuredRow, TextVisualLine}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -46,7 +45,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
       text,
       0,
       10_000,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       forceCellLayout = false,
       richText = context(chain),
       wrapCache = TestMeasure.wrapCache()
@@ -91,7 +90,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   "A line the primary font covers" should "keep a resolver with no fallback runs" in {
     val inputs =
       LineLayout.lineLayoutInputs(
-        FontSpec.fromAwt(codeFont),
+        AwtFonts.spec(codeFont),
         measuredLayout = true,
         context(),
         0,
@@ -115,7 +114,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
         "hello world",
         0,
         10_000,
-        FontSpec.fromAwt(proseFont),
+        AwtFonts.spec(proseFont),
         richText = RichTextContext.plain,
         wrapCache = TestMeasure.wrapCache()
       )
@@ -158,7 +157,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   it should "lay out a line of fallback symbols on the cell grid when it holds no wide character" in {
     val inputs =
       LineLayout.lineLayoutInputs(
-        FontSpec.fromAwt(codeFont),
+        AwtFonts.spec(codeFont),
         true,
         context(),
         0,
@@ -196,7 +195,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
       "中文中文",
       0,
       math.round(5 * cell),
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
       richText = context(),
       wrapCache = TestMeasure.wrapCache()
     )
@@ -206,7 +205,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   "The fallback itemisation on the hot path" should "not be consulted for a line of plain ASCII" in {
     val cache = TestMeasure.wrapCache()
     val _ = LineLayout.lineLayoutInputs(
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
       true,
       context(),
       0,
@@ -222,7 +221,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
     (1 to 5).foreach { _ =>
       val _ =
         LineLayout.lineLayoutInputs(
-          FontSpec.fromAwt(codeFont),
+          AwtFonts.spec(codeFont),
           true,
           context(),
           0,
@@ -239,7 +238,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
     val text  = "hello, world " * 20
     (1 to 5).foreach { _ =>
       val _ = LineLayout.lineLayoutInputs(
-        FontSpec.fromAwt(codeFont),
+        AwtFonts.spec(codeFont),
         true,
         context(),
         0,

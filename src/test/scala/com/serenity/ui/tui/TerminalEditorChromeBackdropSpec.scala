@@ -6,7 +6,7 @@ import java.io.StringWriter
 import com.serenity.config.{AppConfig, StatusLineColors, StatusLinePlacement}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, EditorPane, Focus, PaneId}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{
   CellMetrics,
@@ -17,7 +17,7 @@ import com.serenity.ui.layout.{
   WorkspaceNodeId,
   WorkspaceTree
 }
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import com.serenity.{ChromeOn, TestWorkspaceTrees}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -52,8 +52,8 @@ class TerminalEditorChromeBackdropSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       CellMetrics.cellUnit,
       None,
       TestMeasure.renderCaches()

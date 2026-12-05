@@ -2,8 +2,7 @@ package com.serenity.ui.layout
 
 import java.awt.font.TextAttribute
 
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -21,7 +20,7 @@ class CaretStopsTuiSpec extends AnyFlatSpec with Matchers:
     val stops =
       TextLayoutSnapshot.caretXsForText(
         text,
-        FontSpec.fromAwt(kernedInter),
+        AwtFonts.spec(kernedInter),
         TestMeasure.layoutMemos(),
         Some(CellMetrics.cellUnit),
         forceCellLayout = true

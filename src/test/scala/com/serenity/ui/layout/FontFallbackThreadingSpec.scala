@@ -5,9 +5,8 @@ import java.nio.file.Paths
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontFallback
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -37,7 +36,7 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       buffer,
       panelPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       None,
       false,
       TestMeasure.wrapCache(),
@@ -50,7 +49,7 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       wordWrapEnabled = true,
       wrapCache = TestMeasure.wrapCache(),
       fallback = fallback
@@ -64,7 +63,7 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
       VisualRowKey(
         BufferId(1),
         panelPx,
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
         None,
         forceCellLayout = false,
         dropCapsEnabled = true,

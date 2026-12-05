@@ -4,7 +4,7 @@ import java.awt.{Color, Font}
 
 import com.serenity.config.{AppConfig, StatusLineColors}
 import com.serenity.rope.Balance
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
@@ -43,7 +43,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
     theme,
     config,
     cursorVisible,
-    FontSpec.fromAwt(font),
+    AwtFonts.spec(font),
     metrics,
     advances
   )

@@ -3,9 +3,8 @@ package com.serenity.ui.layout
 import java.awt.Font
 import java.awt.font.TextAttribute
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.TextMeasurer.LineFonts
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.TestBundledTypefaces
 import org.jetbrains.skia.shaper.ShapingOptions
 import org.jetbrains.skia.{FontFeature, TextLine}
@@ -26,7 +25,7 @@ class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
 
   /** The width Skia itself shapes `text` to: the oracle is Skia's shaper, not the measurer under test. */
   private def shapedAdvance(text: String, face: Font): Float =
-    val line = TextLine.Companion.make(text, skiaFaces.faceFor(FontSpec.fromAwt(face)).font, withoutLigatures)
+    val line = TextLine.Companion.make(text, skiaFaces.faceFor(AwtFonts.spec(face)).font, withoutLigatures)
     try line.getWidth
     finally line.close()
 
@@ -48,7 +47,7 @@ class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
       case (name, face) =>
         (60 to 330).foreach { widthPx =>
           TextLayoutSnapshot
-            .boundedVisualLinesForText(prose, 3, widthPx, FontSpec.fromAwt(face), wrapCache = TestMeasure.wrapCache())
+            .boundedVisualLinesForText(prose, 3, widthPx, AwtFonts.spec(face), wrapCache = TestMeasure.wrapCache())
             .foreach { row =>
               withClue(s"$name at $widthPx px, '${row.text}': ") {
                 if row.caretStops.length > 2 then row.widthPx should be <= widthPx.toFloat + 0.01f
@@ -62,7 +61,7 @@ class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
     faces.foreach {
       case (name, face) =>
         val text  = "Hello, wide world: AVAWAY To WWWW Ty Yo iiii"
-        val fonts = LineFonts(FontSpec.fromAwt(face), Vector.empty)
+        val fonts = LineFonts(AwtFonts.spec(face), Vector.empty)
         val edges = TestMeasure.measurer.exactCaretsAndEdges(text, 0, fonts)._2
 
         (1 to text.length).foreach { count =>

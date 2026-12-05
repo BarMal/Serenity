@@ -3,7 +3,7 @@ package com.serenity.ui.theme
 import java.awt.Font
 import java.nio.file.Paths
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.{FontDerivation, FontLoader}
 import com.serenity.ui.renderer.FontSpec
@@ -26,7 +26,7 @@ class TextStyleBoldFaceSpec extends AnyFlatSpec with Matchers:
     Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(s"/fonts/$name").toURI).toFile)
 
   private def bundledCode(size: Float, ligatures: Boolean = false): FontSpec =
-    FontSpec.fromAwt(FontLoader.previewCodeFont(FontConfig(fontSize = size, enableLigatures = ligatures)))
+    AwtFonts.spec(FontLoader.previewCodeFont(FontConfig(fontSize = size, enableLigatures = ligatures)))
 
   private def drawnSynthetically(spec: FontSpec): Boolean = TestMeasure.faces.faceFor(spec).font.isEmboldened
 
@@ -80,7 +80,7 @@ class TextStyleBoldFaceSpec extends AnyFlatSpec with Matchers:
   }
 
   "A bold style on Courier Prime, bundled for manuscripts and used as a test font" should "draw bold with its Bold face" in {
-    val base = FontSpec.fromAwt(resource("CourierPrime-Regular.ttf").deriveFont(Font.PLAIN, 22.0f))
+    val base = AwtFonts.spec(resource("CourierPrime-Regular.ttf").deriveFont(Font.PLAIN, 22.0f))
     val bold = FontDerivation.styled(base, TextStyle.bold)
     bold.family shouldBe "Courier Prime"
     drawnSynthetically(bold) shouldBe false
@@ -88,9 +88,9 @@ class TextStyleBoldFaceSpec extends AnyFlatSpec with Matchers:
   }
 
   "A bold style on a font that is not bundled" should "set that family bold" in {
-    val base = FontSpec.fromAwt(resource("SerenityProseTest.ttf").deriveFont(Font.PLAIN, 14.0f))
+    val base = AwtFonts.spec(resource("SerenityProseTest.ttf").deriveFont(Font.PLAIN, 14.0f))
     val bold = FontDerivation.styled(base, TextStyle.bold)
     (bold.sizePt, bold.isBold) shouldBe (14.0f, true)
-    val named = FontSpec.fromAwt(Font(Font.SERIF, Font.PLAIN, 14))
+    val named = AwtFonts.spec(Font(Font.SERIF, Font.PLAIN, 14))
     FontDerivation.styled(named, TextStyle.bold).family shouldBe named.family
   }

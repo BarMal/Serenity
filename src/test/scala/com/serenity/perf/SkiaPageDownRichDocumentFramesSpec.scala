@@ -20,9 +20,9 @@ import com.serenity.richtext.{
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.*
-import com.serenity.testkit.{FrameDiff, FrameMismatchDump, PresentAreas, TestMeasure}
+import com.serenity.testkit.{AwtFonts, FrameDiff, FrameMismatchDump, PresentAreas, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -123,10 +123,10 @@ abstract class SkiaPageDownRichDocumentFramesSplit(part: Int, parts: Int) extend
           surface,
           window.viewport,
           caches.authoritativeScene
-            .forState(state, window.viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
-          FontSpec.fromAwt(codeFont),
-          FontSpec.fromAwt(textFont),
-          FontSpec.fromAwt(uiFont),
+            .forState(state, window.viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+          AwtFonts.spec(codeFont),
+          AwtFonts.spec(textFont),
+          AwtFonts.spec(uiFont),
           cellMetrics,
           uiMetrics,
           None,

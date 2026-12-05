@@ -5,18 +5,10 @@ import java.io.StringWriter
 
 import com.serenity.config.AppConfig
 import com.serenity.state.models.UiSurface
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, LayoutRect, OverlayRow}
-import com.serenity.ui.renderer.{
-  FontSpec,
-  MeasuredTextAdvances,
-  PinnedPanelRenderer,
-  TextOverlayRenderer,
-  TextOverlayView,
-  TextPanelRow,
-  TextPanelView
-}
+import com.serenity.ui.renderer.{MeasuredTextAdvances, PinnedPanelRenderer, TextOverlayRenderer, TextOverlayView, TextPanelRow, TextPanelView}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -117,7 +109,7 @@ class TerminalRenderSurfaceFrameSpec extends AnyFlatSpec with Matchers:
       theme,
       AppConfig.default,
       cursorVisible = false,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetrics,
       advances
     )
@@ -153,7 +145,7 @@ class TerminalRenderSurfaceFrameSpec extends AnyFlatSpec with Matchers:
       theme,
       AppConfig.default,
       cursorVisible = false,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetrics,
       advances
     )
@@ -180,7 +172,7 @@ class TerminalRenderSurfaceFrameSpec extends AnyFlatSpec with Matchers:
       theme,
       AppConfig.default,
       cursorVisible = false,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetrics,
       advances
     )

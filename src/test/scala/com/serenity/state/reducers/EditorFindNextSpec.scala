@@ -4,9 +4,8 @@ import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.TextLayoutSnapshot
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -264,7 +263,7 @@ class EditorFindNextSpec extends AnyFlatSpec with Matchers:
         TestMeasure.layoutMemos()
       )
     val snapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, FontSpec.fromAwt(font), wrapCache = TestMeasure.wrapCache())
+      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache())
 
     cursor shouldBe CursorPosition(0, needleColumn)
     buffer.viewport.topLine shouldBe 0

@@ -5,9 +5,9 @@ import java.nio.file.Path
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{ActivePane, AwtFonts, EditingStateFixtures, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints, RendererHighlights}
+import com.serenity.ui.renderer.{RendererEntryPoints, RendererHighlights}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -111,7 +111,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
         widthPx = viewport.width * cellMetrics.charWidth.toFloat,
         heightPx = cellMetrics.lineHeight
       ),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(uiFont),
       cellMetrics.lineHeight,
       cellMetrics.ascent,
       TextHorizontalAlignment.Center,
@@ -180,7 +180,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
         widthPx = (headerRight - headerLeft) * cellMetrics.charWidth.toFloat,
         heightPx = cellMetrics.lineHeight
       ),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(uiFont),
       cellMetrics.lineHeight,
       cellMetrics.ascent,
       TextHorizontalAlignment.Center,

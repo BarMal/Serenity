@@ -9,9 +9,9 @@ import com.serenity.frontend.FrontendCapabilities
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererCursorOverlay, RendererEntryPoints}
+import com.serenity.ui.renderer.{RendererCursorOverlay, RendererEntryPoints}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -86,8 +86,8 @@ class HeadingSpacingTuiSpec extends AnyFlatSpec with Matchers:
       cursorVisible,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       CellMetrics.cellUnit,
       None,
       caches
@@ -99,9 +99,9 @@ class HeadingSpacingTuiSpec extends AnyFlatSpec with Matchers:
         cursorVisible,
         surface,
         viewport,
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
         CellMetrics.cellUnit,
         CellMetrics.cellUnit,
         None,

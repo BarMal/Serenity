@@ -4,7 +4,7 @@ import com.serenity.config.AppConfig
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun, RichTextStyle}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
   LayoutEngine,
@@ -14,7 +14,6 @@ import com.serenity.ui.layout.{
   WorkspaceNodeId,
   WorkspaceTree
 }
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -149,7 +148,7 @@ class RichTextCentringSpec extends AnyFlatSpec with Matchers:
     val font   = FontLoader.previewCodeFont(AppState.initial.persisted.config.editorConfig.fontConfig)
     def rows(document: RichTextDocument): Int =
       val b = base.copy(richText = base.richText.withSyncedDocument(Some(document), 0L))
-      VisualRowCounts.forBuffer(b, 400, FontSpec.fromAwt(font), None, false, cache).rowsBetween(0, 8)
+      VisualRowCounts.forBuffer(b, 400, AwtFonts.spec(font), None, false, cache).rowsBetween(0, 8)
     val plainRows  = rows(plain)
     val styledRows = rows(styled)
     withClue(s"plain=$plainRows styled=$styledRows: ")(styledRows should be > plainRows)

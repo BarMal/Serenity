@@ -2,10 +2,9 @@ package com.serenity.ui.skia
 
 import java.awt.Font
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.text.fallback.{FallbackItemiser, FallbackRun, FontSlot}
 import com.serenity.ui.fonts.FontFallback
-import com.serenity.ui.renderer.FontSpec
 import org.jetbrains.skia.Typeface
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -83,7 +82,7 @@ class SkiaGlyphCoverageSpec extends AnyFlatSpec with Matchers:
   }
 
   "The measurer's glyph coverage" should "chain the primary, the configured families, the emoji face and Dialog" in {
-    val primary  = FontSpec.fromAwt(Font(Font.MONOSPACED, Font.PLAIN, 14))
+    val primary  = AwtFonts.spec(Font(Font.MONOSPACED, Font.PLAIN, 14))
     val coverage = TestMeasure.measurer.glyphCoverage(primary, FontFallback(Vector.empty, Some("Noto Emoji")))
     coverage.slotCount shouldBe 3
     coverage.emojiSlot shouldBe Some(FontSlot(1))
@@ -92,13 +91,13 @@ class SkiaGlyphCoverageSpec extends AnyFlatSpec with Matchers:
 
   it should "let a logical-family primary reach the system's fonts, as its AWT composite did" in {
     val logical =
-      TestMeasure.measurer.glyphCoverage(FontSpec.fromAwt(Font(Font.SANS_SERIF, Font.PLAIN, 14)), FontFallback.Default)
+      TestMeasure.measurer.glyphCoverage(AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 14)), FontFallback.Default)
     val bundledCode = Font.createFont(
       Font.TRUETYPE_FONT,
       java.nio.file.Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile
     )
     val physical =
-      TestMeasure.measurer.glyphCoverage(FontSpec.fromAwt(bundledCode.deriveFont(14.0f)), FontFallback.Default)
+      TestMeasure.measurer.glyphCoverage(AwtFonts.spec(bundledCode.deriveFont(14.0f)), FontFallback.Default)
     List(0x41, 0xe9).foreach(codePoint => logical.covers(FontSlot.Primary, codePoint) shouldBe true)
     logical.covers(FontSlot.Primary, 0x1f600) shouldBe logical.covers(FontSlot(1), 0x1f600)
     physical.covers(FontSlot.Primary, 0x4e2d) shouldBe false

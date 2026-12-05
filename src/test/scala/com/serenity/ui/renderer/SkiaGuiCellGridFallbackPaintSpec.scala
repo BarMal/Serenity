@@ -5,7 +5,7 @@ import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 
 import com.serenity.SkiaFrames
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.skia.SkiaTestFonts
@@ -51,7 +51,7 @@ class SkiaGuiCellGridFallbackPaintSpec extends AnyFlatSpec with Matchers:
       Theme.light,
       syntaxHighlightingEnabled = false,
       styledSegments = Some(List(StyledText(text, TextStyle.normal, black, white))),
-      fallback = chain.map(CellFallback(FontSpec.fromAwt(primary), _, TestMeasure.wrapCache()))
+      fallback = chain.map(CellFallback(AwtFonts.spec(primary), _, TestMeasure.wrapCache()))
     )
     frame.toImage
 

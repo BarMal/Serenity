@@ -2,9 +2,8 @@ package com.serenity.ui.layout
 
 import java.awt.Font
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.TextCaretMeasurement.{ColumnFontRun, LineFontResolver}
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -19,8 +18,8 @@ class RowDescentSpec extends AnyFlatSpec with Matchers:
   private val body    = font(Font.MONOSPACED, Font.PLAIN, 12f)
 
   private def rowOf(fonts: Vector[Font]): (Int, Int) =
-    val runs = fonts.zipWithIndex.map((f, index) => ColumnFontRun(index * 10, index * 10 + 10, FontSpec.fromAwt(f)))
-    LineFontResolver(FontSpec.fromAwt(fonts.head), runs).lineMetrics(extents, 0, fonts.length * 10)
+    val runs = fonts.zipWithIndex.map((f, index) => ColumnFontRun(index * 10, index * 10 + 10, AwtFonts.spec(f)))
+    LineFontResolver(AwtFonts.spec(fonts.head), runs).lineMetrics(extents, 0, fonts.length * 10)
 
   private def assertRoomForDescenders(fonts: Vector[Font]): Unit =
     val metrics              = fonts.map(TestMeasure.skiaMetrics)
