@@ -243,10 +243,14 @@ jobs:
           # JVM falls back to Serial on small machines, which would ignore the periodic flag. Every 60 s of idleness
           # G1 runs a collection and returns freed heap to the OS: long enough not to disturb typing or rendering,
           # short enough that a closed large file stops costing memory within a minute.
+          # Skiko's FrameWatcher calls System.gc() as frames are drawn, which G1 serves with a full stop-the-world
+          # collection unless told otherwise: 90-152 ms each on the reference laptop, 6-8 ms as a concurrent cycle
+          # (#2845).
           APP_ARGS+=(
             --java-options '-XX:+UseG1GC'
             --java-options '-XX:MaxRAMPercentage=25'
             --java-options '-XX:G1PeriodicGCInterval=60000'
+            --java-options '-XX:+ExplicitGCInvokesConcurrent'
             --java-options '-Dskiko.library.path=$APPDIR/natives'
           )
           # JDK 24+ warns on every native library load (Skiko, JNA, JLine) and a later JDK will block it unless native

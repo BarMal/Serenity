@@ -148,7 +148,7 @@ awk 'BEGIN {
 jvm_flags=()
 if ((shipped)); then
   # Keep in step with .github/workflows/desktop-release.yml.
-  jvm_flags+=(-XX:+UseG1GC -XX:MaxRAMPercentage=25 -XX:G1PeriodicGCInterval=60000)
+  jvm_flags+=(-XX:+UseG1GC -XX:MaxRAMPercentage=25 -XX:G1PeriodicGCInterval=60000 -XX:+ExplicitGCInvokesConcurrent)
 fi
 if ((cds)); then
   cds_dir="${XDG_CACHE_HOME:-$HOME/.cache}/serenity-footprint"
