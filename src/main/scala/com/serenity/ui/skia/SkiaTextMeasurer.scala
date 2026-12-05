@@ -62,7 +62,7 @@ final class SkiaTextMeasurer(
   def measuresProportionally(font: FontSpec): Boolean =
     !isMonospaced(font) || font.ligatures || hasFractionalAdvanceDrift(font)
 
-  private def isMonospaced(font: FontSpec): Boolean =
+  def isMonospaced(font: FontSpec): Boolean =
     val face = skia(font)
     List("i", "m", "W").map(sample => math.round(face.measureTextWidth(sample))).distinct.sizeIs == 1
 

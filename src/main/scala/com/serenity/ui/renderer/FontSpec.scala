@@ -52,6 +52,11 @@ final case class FontSpec(
     */
   def hasLayoutAttributes: Boolean = toAwt.hasLayoutAttributes
 
+  /** Whether the font asks for layout of its own beyond what its family and size choose: the two text attributes a spec
+    * carries are the only ones the app sets.
+    */
+  def carriesLayoutAttributes: Boolean = ligatures || strikethrough
+
   /** This font set italic. */
   def italicised: FontSpec = if italic then this else copy(italic = true)(None)
 

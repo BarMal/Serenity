@@ -21,6 +21,12 @@ trait TextMeasurer:
   /** Whether text in `font` is laid out from measured glyphs rather than on its uniform cell grid. */
   def measuresProportionally(font: FontSpec): Boolean
 
+  /** Whether `font` gives `i`, `m` and `W` the same advance, which is what lets a column of its text sit on a cell
+    * grid. The font as this measurer draws it, so it can differ from the answer of a toolkit that measures with integer
+    * metrics.
+    */
+  def isMonospaced(font: FontSpec): Boolean
+
   def cellMetrics(font: FontSpec): CellMetrics
 
   /** Which slots of the chain `fallback` describes at `primary` have a glyph for a codepoint, answered from the fonts
