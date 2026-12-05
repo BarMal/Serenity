@@ -1,6 +1,6 @@
 package com.serenity.perf
 
-import com.serenity.diagnostics.PhaseStats
+import com.serenity.diagnostics.{KeyLatency, LatencySplit, LatencyStage, PhaseStats}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -85,12 +85,11 @@ class SdlKeyToSwapRowsSpec extends AnyFlatSpec with Matchers:
     lines.exists(_.contains(" key_to_swap p50=")) shouldBe true
   }
 
-  it should "leave out the render splits this path does not measure, which would read 0 and look like data" in {
-    val lines = outcome("frame_wait", "render_layout", "render_draw", "render_flush").lines
+  it should "print the render splits, which say what the frame spent on layout, drawing and the flush" in {
+    val lines = outcome("frame_wait", "render", "render_layout", "render_draw", "render_flush", "render_other").lines
 
-    lines.exists(_.contains(" frame_wait p50=")) shouldBe true
-    List("render_layout", "render_draw", "render_flush").foreach { split =>
-      lines.exists(_.contains(s" $split ")) shouldBe false
+    List("render", "render_layout", "render_draw", "render_flush", "render_other").foreach { row =>
+      lines.exists(_.contains(s" $row p50=1.00 p95=2.00 max=3.00 n=10")) shouldBe true
     }
   }
 
@@ -117,4 +116,51 @@ class SdlKeyToSwapRowsSpec extends AnyFlatSpec with Matchers:
 
     SdlKeyToSwapBenchmark.headerNotes(inProcess).mkString should include("compositor hop")
     SdlKeyToSwapBenchmark.headerNotes(compositor).mkString should not include "compositor hop"
+  }
+
+  it should "say what the render split rows are, so they are not added to render or read as SDL3's cost" in {
+    val notes = SdlKeyToSwapBenchmark.headerNotes(SdlKeyToSwapBenchmark.Options.default).mkString("\n")
+
+    notes should include("render_layout")
+    notes should include("render_draw")
+    notes should include("render_flush")
+    notes should include("render_other")
+    notes should include("inside render")
+    notes should not include "are not reported"
+  }
+
+  /** A key whose frame took `renderMs` to render, of which the frame's clock saw `splitsMs` in its phases. */
+  private def rendered(seq: Long, renderMs: Double, splitsMs: Map[LatencySplit, Double]): KeyLatency =
+    KeyLatency(
+      seq,
+      whenToEdtMs = 0L,
+      stageNanos = LatencyStage.values.toVector.map(stage => if stage == LatencyStage.Render then ms(renderMs) else 0L),
+      totalNanos = ms(renderMs),
+      splits = splitsMs.view.mapValues(ms).toMap
+    )
+
+  private def phases(layout: Double, draw: Double, flush: Double): Map[LatencySplit, Double] =
+    Map(LatencySplit.RenderLayout -> layout, LatencySplit.RenderDraw -> draw, LatencySplit.RenderFlush -> flush)
+
+  "render_other" should "be what each key's render took beyond its frame's layout, draw and flush" in {
+    val keys = Vector(rendered(1, 10.0, phases(1.0, 5.0, 2.0)), rendered(2, 20.0, phases(2.0, 9.0, 3.0)))
+
+    val (label, stats) = SdlKeyToSwapBenchmark.renderOther(keys).getOrElse(fail("no render_other row"))
+
+    label shouldBe "render_other"
+    stats.count shouldBe 2
+    stats.maxMs shouldBe 6.0 +- 1e-9
+    stats.p50Ms should (be >= 2.0 - 1e-9 and be <= 6.0 + 1e-9)
+  }
+
+  it should "not go below zero when the phases were clocked a little longer than the stage" in {
+    val (_, stats) =
+      SdlKeyToSwapBenchmark.renderOther(Vector(rendered(1, 5.0, phases(1.0, 4.0, 1.0)))).getOrElse(fail("no row"))
+
+    stats.maxMs shouldBe 0.0 +- 1e-9
+  }
+
+  it should "not be reported when no key's frame was split, since all of render would then pass for the rest" in {
+    SdlKeyToSwapBenchmark.renderOther(Vector(rendered(1, 10.0, Map.empty))) shouldBe None
+    SdlKeyToSwapBenchmark.renderOther(Vector.empty) shouldBe None
   }

@@ -11,10 +11,13 @@ import scala.jdk.OptionConverters.*
 import cats.effect.IO
 import com.serenity.ui.sdl.{SdlGlWindow, SdlLayouts, SdlLibrary, SdlWindow}
 
-/** How the SDL3 present benchmark asks for its window: a logical size, or the whole display. */
+/** How the SDL3 present benchmark asks for its window: a logical size, the whole display, or whatever size the
+  * compositor gives it (a tiling one gives the tile's whatever is asked), which is then the size to match.
+  */
 enum WindowRequest:
   case Logical(width: Int, height: Int)
   case Fullscreen
+  case Granted
 
 object WindowRequest:
 
@@ -23,13 +26,16 @@ object WindowRequest:
 
   val default: Logical = Logical(LaptopFrameBenchmarks.LogicalWidthPx, LaptopFrameBenchmarks.LogicalHeightPx)
 
-  /** `-Dserenity.sdl3.window=fullscreen` or `=WIDTHxHEIGHT` (logical pixels); anything else is the laptop size. */
+  /** `-Dserenity.sdl3.window=fullscreen`, `=granted` or `=WIDTHxHEIGHT` (logical pixels); anything else is the laptop
+    * size.
+    */
   def parse(properties: Map[String, String]): WindowRequest =
     properties
       .get(Property)
       .map(_.trim.toLowerCase(Locale.ROOT))
       .collect {
         case "fullscreen"                                           => Fullscreen
+        case "granted"                                              => Granted
         case Shape(width, height) if width.toInt * height.toInt > 0 => Logical(width.toInt, height.toInt)
       }
       .getOrElse(default)

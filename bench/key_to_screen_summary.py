@@ -4,24 +4,47 @@
 Reads the tagged `[LATENCY] summary` and `[FRAME]` lines (`ui.render.latency_trace`, `ui.render.frame_timing`) that
 bench-laptop.sh keeps, takes the median of each run's windows, then the median of the runs of each backend.
 
-    python3 -I bench/key_to_screen_summary.py bench/bench-results/<label>-run*.txt
+    python3 -I bench/key_to_screen_summary.py bench/bench-results/<label>-run*.txt [sdl3 log ...]
+
+A file with a `[sdl3-key] header` line is a log of `SdlKeyToSwapBenchmark` (the SDL3 arm). Every arm says what window
+it drew: the Swing harness in a `[WINDOW]` line, the SDL3 one in its header. The arms are put side by side, with
+`render` split into layout, draw and flush, only when every window is the same size; otherwise the output says
+`size_mismatch` (or `size_unknown`) and the exit status is 2. No pass bar is applied here.
 """
 
 import re
 import sys
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from statistics import median
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set, Tuple
 
 LATENCY = re.compile(
-    r"\[LATENCY\] summary backend=(\S+) presented=(\S+) window=\S+ keys=(\d+) unpainted=(\d+) \|.*?"
+    r"\[LATENCY\] summary backend=(\S+) presented=(\S+) window=\S+ keys=(\d+) unpainted=(\d+)"
+    r"(?: painted_by [^|]*?)? \|.*?"
     r"\btotal p50=([\d.]+) p95=([\d.]+)(?: \| key_to_screen p50=([\d.]+) p95=([\d.]+))?"
 )
+STAGE = re.compile(r"(\w+) p50=([\d.]+) p95=([\d.]+)")
+WINDOW = re.compile(r"\[WINDOW\] arm=swing backend=(\S+) window=(\d+)x(\d+)px")
+SDL_HEADER = re.compile(r"\[sdl3-key\] header .*?\bwindow=(\d+)x(\d+)px scale=([\d.]+) injector=(\S+)")
+SDL_ROW = re.compile(r"\[sdl3-key\] swap_interval=(\d+) (\w+) p50=([\d.]+) p95=([\d.]+)")
+SDL_KEYS = re.compile(r"\[sdl3-key\] swap_interval=(\d+) keys sent=(\d+) shown=(\d+) unpainted=(\d+)")
 FRAME = re.compile(r"\[FRAME\] backend=(\S+) .*?\binput-to-paint p50=([\d.]+) p95=([\d.]+)")
 
 GAP_NOTE = (
     "key-to-screen is total plus the OS-to-event-thread gap (when_to_edt), which total leaves out, added per keystroke."
+)
+
+RENDER_ROWS = ("render", "render_layout", "render_draw", "render_flush", "render_other")
+
+SIZE_TOLERANCE_PX = 1  # what SdlPresentWindow.sizeNote allows between the window asked for and the one given
+
+COMPARISON_NOTE = (
+    "key is key_to_screen for a Swing arm (the OS event time to the end of the paint or of Skiko's draw cycle) and "
+    "key_to_swap for an SDL3 arm (SDL's event timestamp to the swap returning); neither is display scan-out. "
+    "render_draw leaves out the flush inside it. render_other, the rest of render (on SDL3 the hand-over to the SDL "
+    "thread and the waits around the draw), is taken per keystroke, so only a harness that prints it has it. "
+    "No verdict is given here: the Stage A pass bar (#2380) is applied by the owner."
 )
 
 PRESENTED_NOTE = (
@@ -41,6 +64,7 @@ class LatencyWindow:
     p95: float
     key_to_screen_p50: Optional[float] = None
     key_to_screen_p95: Optional[float] = None
+    stages: Dict[str, Tuple[float, float]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -64,6 +88,34 @@ class BackendResult:
     key_to_screen_p95: Optional[float] = None
 
 
+@dataclass(frozen=True)
+class SdlRun:
+    """One log of the SDL3 key-to-swap benchmark: its window, and each swap interval's rows as (p50, p95)."""
+
+    window: Tuple[int, int]
+    scale: float
+    injector: str
+    rows: Dict[int, Dict[str, Tuple[float, float]]]
+    keys: Dict[int, Tuple[int, int, int]]
+
+
+@dataclass(frozen=True)
+class Arm:
+    """One side of the comparison: a Swing backend, or one swap interval of one SDL3 injector."""
+
+    name: str
+    windows: Set[Tuple[int, int]]
+    unsized_runs: int
+    key_metric: str
+    rows: Dict[str, Tuple[float, float]]
+
+
+@dataclass(frozen=True)
+class SizeCheck:
+    matched: bool
+    lines: List[str]
+
+
 def parse_latency(line: str) -> Optional[LatencyWindow]:
     match = LATENCY.search(line)
     if not match:
@@ -80,7 +132,35 @@ def parse_latency(line: str) -> Optional[LatencyWindow]:
         float(p95),
         None if gap_p50 is None else float(gap_p50),
         None if gap_p95 is None else float(gap_p95),
+        {name: (float(low), float(high)) for name, low, high in STAGE.findall(line[match.start() :])},
     )
+
+
+def parse_window(line: str) -> Optional[Tuple[str, Tuple[int, int]]]:
+    match = WINDOW.search(line)
+    if not match:
+        return None
+    backend, width, height = match.groups()
+    return backend, (int(width), int(height))
+
+
+def parse_sdl_log(lines: List[str]) -> Optional[SdlRun]:
+    header = next((match for match in (SDL_HEADER.search(line) for line in lines) if match), None)
+    if not header:
+        return None
+    width, height, scale, injector = header.groups()
+    rows: Dict[int, Dict[str, Tuple[float, float]]] = defaultdict(dict)
+    keys: Dict[int, Tuple[int, int, int]] = {}
+    for line in lines:
+        row = SDL_ROW.search(line)
+        if row:
+            interval, name, p50, p95 = row.groups()
+            rows[int(interval)][name] = (float(p50), float(p95))
+        counted = SDL_KEYS.search(line)
+        if counted:
+            interval, sent, shown, unpainted = counted.groups()
+            keys[int(interval)] = (int(sent), int(shown), int(unpainted))
+    return SdlRun((int(width), int(height)), float(scale), injector, dict(rows), keys)
 
 
 def parse_frame(line: str) -> Optional[FrameWindow]:
@@ -135,6 +215,122 @@ def summarise(runs: Dict[str, List[str]]) -> Dict[str, BackendResult]:
     return result
 
 
+def median_pair(pairs: List[Tuple[float, float]]) -> Tuple[float, float]:
+    return median(low for low, _ in pairs), median(high for _, high in pairs)
+
+
+def swing_arms(runs: Dict[str, List[str]]) -> List[Arm]:
+    latency: Dict[str, Dict[str, List[LatencyWindow]]] = defaultdict(lambda: defaultdict(list))
+    windows: Dict[str, Dict[str, Tuple[int, int]]] = defaultdict(dict)
+    for name, lines in runs.items():
+        for line in lines:
+            window = parse_latency(line)
+            if window:
+                latency[window.backend][name].append(window)
+            sized = parse_window(line)
+            if sized:
+                windows[sized[0]][name] = sized[1]
+    arms = []
+    for backend in sorted(latency):
+        per_run = latency[backend]
+
+        def reduced(stage: str) -> Optional[Tuple[float, float]]:
+            p50 = run_median(per_run, lambda w: w.stages.get(stage, (None, None))[0])
+            p95 = run_median(per_run, lambda w: w.stages.get(stage, (None, None))[1])
+            return None if p50 is None or p95 is None else (p50, p95)
+
+        rows = {stage: pair for stage in RENDER_ROWS for pair in [reduced(stage)] if pair}
+        key = reduced("key_to_screen")
+        if key:
+            rows["key"] = key
+        arms.append(
+            Arm(
+                name=f"swing {backend}",
+                windows=set(windows[backend].values()),
+                unsized_runs=sum(1 for run in per_run if run not in windows[backend]),
+                key_metric="key_to_screen",
+                rows=rows,
+            )
+        )
+    return arms
+
+
+def sdl_arms(runs: Dict[str, List[str]]) -> List[Arm]:
+    grouped: Dict[Tuple[str, int], List[SdlRun]] = defaultdict(list)
+    for lines in runs.values():
+        run = parse_sdl_log(lines)
+        if run:
+            for interval in run.rows:
+                grouped[(run.injector, interval)].append(run)
+    arms = []
+    for injector, interval in sorted(grouped, key=lambda group: (group[0], -group[1])):
+        logs = grouped[(injector, interval)]
+        names = sorted({name for log in logs for name in log.rows[interval]})
+        rows = {name: median_pair([log.rows[interval][name] for log in logs if name in log.rows[interval]]) for name in names}
+        if "key_to_swap" in rows:
+            rows["key"] = rows["key_to_swap"]
+        arms.append(
+            Arm(
+                name=f"sdl3 {injector} swap={interval}",
+                windows={log.window for log in logs},
+                unsized_runs=0,
+                key_metric="key_to_swap",
+                rows=rows,
+            )
+        )
+    return arms
+
+
+def arms(runs: Dict[str, List[str]]) -> List[Arm]:
+    """Every arm the files hold, Swing backends first."""
+    return swing_arms(runs) + sdl_arms(runs)
+
+
+def same_size(one: Tuple[int, int], other: Tuple[int, int]) -> bool:
+    return abs(one[0] - other[0]) <= SIZE_TOLERANCE_PX and abs(one[1] - other[1]) <= SIZE_TOLERANCE_PX
+
+
+def size_check(found: List[Arm]) -> SizeCheck:
+    """Whether every arm drew one window size, and the lines that say so or say which arm had which."""
+
+    def sizes(arm: Arm) -> str:
+        return ", ".join(f"{width}x{height}px" for width, height in sorted(arm.windows))
+
+    unsized = [arm for arm in found if arm.unsized_runs > 0 or not arm.windows]
+    if unsized:
+        named = "; ".join(
+            f"{arm.name} ({arm.unsized_runs} run(s) without a [WINDOW] line)" if arm.unsized_runs else arm.name
+            for arm in unsized
+        )
+        return SizeCheck(
+            False,
+            [f"size_unknown: no window size was recorded for {named}; the arms are not compared"],
+        )
+    every = [size for arm in found for size in arm.windows]
+    if all(same_size(every[0], size) for size in every):
+        return SizeCheck(True, [f"window: {sizes(found[0])} on every arm ({', '.join(arm.name for arm in found)})"])
+    named = "; ".join(f"{arm.name} {sizes(arm)}" for arm in found)
+    return SizeCheck(False, [f"size_mismatch: {named}; the arms are not compared"])
+
+
+def comparison(found: List[Arm]) -> str:
+    def cell(pair: Optional[Tuple[float, float]]) -> str:
+        return f"{'-':>7} {'-':>7}" if pair is None else f"{pair[0]:>7.2f} {pair[1]:>7.2f}"
+
+    width = max([len("arm")] + [len(arm.name) for arm in found])
+    columns = ("key",) + RENDER_ROWS
+    lines = [
+        "Arms side by side (ms, p50 then p95 of each)",
+        f"{'arm':<{width}} {'key is':<13} " + " ".join(f"{column:>15}" for column in columns),
+    ]
+    for arm in found:
+        lines.append(
+            f"{arm.name:<{width}} {arm.key_metric:<13} " + " ".join(cell(arm.rows.get(column)) for column in columns)
+        )
+    lines.append(COMPARISON_NOTE)
+    return "\n".join(lines)
+
+
 def table(result: Dict[str, BackendResult]) -> str:
     def cell(value: Optional[float]) -> str:
         return "-" if value is None else f"{value:.2f}"
@@ -162,10 +358,23 @@ def main(paths: List[str]) -> int:
         with open(path, encoding="utf-8", errors="replace") as handle:
             runs[path] = handle.read().splitlines()
     result = summarise(runs)
-    if not result:
+    found = arms(runs)
+    if not found:
         print("No tagged [LATENCY] summary with keystrokes in the given files.", file=sys.stderr)
         return 1
-    print(table(result))
+    if result:
+        print(table(result))
+        print()
+    swing_only_without_sizes = all(arm.name.startswith("swing ") and not arm.windows for arm in found)
+    if swing_only_without_sizes:
+        print("window: not recorded (run files from before bench-laptop.sh printed a [WINDOW] line)")
+        return 0
+    check = size_check(found)
+    print("\n".join(check.lines))
+    if not check.matched:
+        return 2
+    print()
+    print(comparison(found))
     return 0
 
 

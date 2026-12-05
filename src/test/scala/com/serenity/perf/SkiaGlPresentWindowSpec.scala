@@ -34,6 +34,11 @@ class SkiaGlPresentWindowSpec extends AnyFlatSpec with Matchers:
       WindowRequest.parse(Map("serenity.sdl3.window" -> text)) shouldBe WindowRequest.Fullscreen
     }
 
+  it should "take granted, which asks for no size and keeps the one the compositor gives" in
+    List("granted", " Granted ").foreach { text =>
+      WindowRequest.parse(Map("serenity.sdl3.window" -> text)) shouldBe WindowRequest.Granted
+    }
+
   it should "fall back to the default for a size it cannot read" in {
     val default = WindowRequest.parse(Map.empty)
     List("1200", "axb", "0x800", "-5x10", "", "full").foreach { text =>
@@ -89,4 +94,18 @@ class SkiaGlPresentWindowSpec extends AnyFlatSpec with Matchers:
       scale = 2.0,
       fix = "x"
     ) shouldBe None
+  }
+
+  "A granted window" should "be expected to have the size it has, so no size_mismatch is reported for it" in {
+    val expected = SkiaGlPresentBenchmarks.grantedExpectation(pixels = (1480, 1852), scale = 2.0)
+
+    expected.logical shouldBe (740, 926)
+    expected.notes shouldBe List("granted: window 1480x1852px, 740x926 logical at scale 2.0 (no size was asked for)")
+    SdlPresentWindow.sizeNote(expected.logical, (1480, 1852), 2.0, expected.fix) shouldBe None
+  }
+
+  it should "report no mismatch at a fractional scale either" in {
+    val expected = SkiaGlPresentBenchmarks.grantedExpectation(pixels = (1481, 1851), scale = 1.5)
+
+    SdlPresentWindow.sizeNote(expected.logical, (1481, 1851), 1.5, expected.fix) shouldBe None
   }
