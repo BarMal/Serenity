@@ -4,7 +4,7 @@ import com.serenity.config.MarkdownViewMode
 import com.serenity.markdown.{MarkdownBlockSpans, MarkdownInlineView, MarkerMode, TableColumns}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.state.models.{Buffer, Cursor, IndentationSettings}
-import com.serenity.ui.fonts.{FontFallback, FontLoader}
+import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.openings.{
   ChapterOpenings,
   LetterShape,
@@ -102,7 +102,7 @@ object RichTextContext:
         content,
         Some(ContentRevision(buffer.document.contentVersion, buffer.document.changesSince))
       )
-      val mono = FontLoader.isMonospacedFont(font)
+      val mono = wrapCache.layoutMemos.isMonospaced(font)
       val columns = wrapCache.layoutMemos
         .measuring(measured = true)
         .fold(TableColumns.None)(measuring =>

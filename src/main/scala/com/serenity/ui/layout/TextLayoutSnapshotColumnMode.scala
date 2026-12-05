@@ -2,7 +2,7 @@ package com.serenity.ui.layout
 
 import com.serenity.richtext.RichTextDocument
 import com.serenity.state.models.{Buffer, IndentationSettings, TextVisualLine}
-import com.serenity.ui.fonts.{FontFallback, FontLoader}
+import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.layout.ColumnPaging.{ColumnStart, Frame}
 import com.serenity.ui.openings.OpeningSettings
 import com.serenity.ui.renderer.FontSpec
@@ -268,7 +268,7 @@ object TextLayoutSnapshotColumnMode:
         panelWidthPx = math.max(1, columnWidthPx),
         lineHeightPx = lineHeightPx,
         ascentPx = ascentPx,
-        isProportional = !FontLoader.isMonospacedFont(font),
+        isProportional = !wrapCache.layoutMemos.isMonospaced(font),
         usesMeasuredLayout = measuredLayout,
         richTextDocument = richDocument,
         proseScale = proseScale,
@@ -298,7 +298,7 @@ object TextLayoutSnapshotColumnMode:
       panelWidthPx = math.max(1, columnWidthPx),
       lineHeightPx = lineHeightPx,
       ascentPx = ascentPx,
-      isProportional = !FontLoader.isMonospacedFont(font),
+      isProportional = !wrapCache.layoutMemos.isMonospaced(font),
       usesMeasuredLayout = measuredLayout,
       proseScale = proseScale,
       headings = headings

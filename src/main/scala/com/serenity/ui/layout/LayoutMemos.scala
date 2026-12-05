@@ -4,6 +4,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicLong
 
 import com.serenity.state.manager.ScrollCountExecutor
+import com.serenity.ui.renderer.FontSpec
 
 /** The font-keyed measurements layout and painting share, kept by whoever owns the wraps they were made for: the ascent
   * and descent of a font, the width and fit of a drop cap glyph, and the break iterators text is wrapped with. Each is
@@ -19,6 +20,11 @@ final private[serenity] class LayoutMemos(
     * grid.
     */
   def measurer: Option[TextMeasurer] = measurerSource()
+
+  /** Whether `font` lays out on a uniform cell: as its measurer draws it, and always for the cell grid, which has no
+    * measurer and is monospaced by construction.
+    */
+  private[layout] def isMonospaced(font: FontSpec): Boolean = measurer.forall(_.isMonospaced(font))
 
   /** What a layout that `measured` measures with: None for the cell grid, which a layout with no measurer always is. */
   private[layout] def measuring(measured: Boolean): Option[MeasuredBy] =

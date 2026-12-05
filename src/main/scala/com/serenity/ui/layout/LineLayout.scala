@@ -3,7 +3,7 @@ package com.serenity.ui.layout
 import com.serenity.markdown.MarkdownInlineSpans
 import com.serenity.richtext.ParagraphRole
 import com.serenity.state.models.{IndentationSettings, TextVisualLine, Viewport}
-import com.serenity.ui.fonts.{FontFallback, FontLoader}
+import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.layout.TextCaretMeasurement.{
   LineFontResolver,
   markdownResolver,
@@ -269,7 +269,7 @@ private[layout] object LineLayout:
     val (text, firstColumn) = if lineText.nonEmpty then (lineText, 0) else (sliceText, sliceFirstColumn)
     if text.isEmpty || wrapCache.isPlainAscii(text) then styled
     else
-      val monospaced = FontLoader.isMonospacedFont(font)
+      val monospaced = measuring.measurer.isMonospaced(font)
       val runs       = wrapCache.fallbackRuns(font, richText.fallback, text, stickyNeutrals = !monospaced)
       val itemised   = FallbackResolution(styled, runs, firstColumn, richText.fallback)
       if !monospaced then itemised
