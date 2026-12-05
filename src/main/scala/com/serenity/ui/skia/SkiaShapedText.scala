@@ -358,7 +358,7 @@ object SkiaShapedTextCache:
     * that join or reorder need the shaper whatever the attributes say.
     */
   def worthShaping(font: FontSpec, text: String): Boolean =
-    font.hasLayoutAttributes || text.exists(_ >= FirstCharNeedingScriptRuns)
+    font.carriesLayoutAttributes || text.exists(_ >= FirstCharNeedingScriptRuns)
 
   /** Below the combining marks, left-to-right Latin runs are all the explicit-run shaper is asked for. */
   private val FirstCharNeedingScriptRuns = '̀'

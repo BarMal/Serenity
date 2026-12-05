@@ -39,7 +39,7 @@ class TextLayoutSnapshotProportionalSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be false whatever the font when the layout has no measurer: a cell grid is monospaced by construction" in {
-    val buffer = Buffer.fromString(BufferId(0), "hello")
+    val buffer     = Buffer.fromString(BufferId(0), "hello")
     val noMeasurer = WrappedLineCache.bounded(layoutMemos = LayoutMemos())
     val snap =
       TextLayoutSnapshot.fromBuffer(buffer, 200, FontSpec.fromAwt(propFont), wrapCache = noMeasurer)

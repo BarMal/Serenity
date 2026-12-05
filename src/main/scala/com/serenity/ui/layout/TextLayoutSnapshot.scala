@@ -294,7 +294,7 @@ object TextLayoutSnapshot:
       panelWidthPx = math.max(1, panelWidthPx),
       lineHeightPx = lineHeightPx,
       ascentPx = ascentPx,
-      isProportional = !FontLoader.isMonospacedFont(font),
+      isProportional = !memos.isMonospaced(font),
       usesMeasuredLayout = measuredLayout,
       richTextDocument = richDocument,
       proseScale = proseScale,

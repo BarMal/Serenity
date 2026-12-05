@@ -48,10 +48,6 @@ final case class FontSpec(
   /** This font at `size`, keeping its style. */
   def atSize(size: Float): FontSpec = copy(sizePt = size)(None)
 
-  /** Whether the font asks for kerning, ligatures or other layout of its own, beyond what its family and size choose.
-    */
-  def hasLayoutAttributes: Boolean = toAwt.hasLayoutAttributes
-
   /** Whether the font asks for layout of its own beyond what its family and size choose: the two text attributes a spec
     * carries are the only ones the app sets.
     */

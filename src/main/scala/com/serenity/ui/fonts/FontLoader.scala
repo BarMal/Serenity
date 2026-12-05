@@ -218,9 +218,6 @@ object FontLoader:
   def previewSpecForRole(config: FontConfig, role: TypographyRole): FontSpec =
     FontSpec.fromAwt(previewFontForRole(config, role))
 
-  def isMonospacedFont(font: FontSpec): Boolean =
-    isMonospaced(font.toAwt)
-
   def ligaturesEnabled(font: Font): Boolean =
     Option(font.getAttributes.get(java.awt.font.TextAttribute.LIGATURES))
       .contains(java.awt.font.TextAttribute.LIGATURES_ON)
