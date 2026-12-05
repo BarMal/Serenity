@@ -56,7 +56,7 @@ object AwtFonts:
         font.isItalic,
         attributes.get(TextAttribute.LIGATURES) == TextAttribute.LIGATURES_ON,
         attributes.get(TextAttribute.STRIKETHROUGH) == TextAttribute.STRIKETHROUGH_ON
-      )()
+      )
       synchronized(readFrom.put(spec, font))
       RecentlyRead.set(slot, (font, spec))
       spec

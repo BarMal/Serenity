@@ -18,7 +18,13 @@ import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, FrameSurfaceFactory, FrameSurfaceRequest, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{
+  FrameOutput,
+  FrameSurfaceFactory,
+  FrameSurfaceRequest,
+  RendererFramePlanner,
+  ScreenIdentity
+}
 import com.serenity.ui.skia.{DiscardingImageLayer, PresentPhase, SkiaRasterSurfaceFactory}
 import com.serenity.ui.terminal.SwingWindow.ReusableImagePool
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite}

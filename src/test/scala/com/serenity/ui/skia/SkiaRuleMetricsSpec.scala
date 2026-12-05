@@ -21,7 +21,7 @@ class SkiaRuleMetricsSpec extends AnyFlatSpec with Matchers:
     "Monospaced"    -> AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 13))
   )
 
-  private def struck(spec: FontSpec): FontSpec = spec.copy(strikethrough = true)(spec.awtOrigin)
+  private def struck(spec: FontSpec): FontSpec = spec.copy(strikethrough = true)
 
   "A face's underline" should "sit where its Skia metrics put it: the stroke's top below the baseline, its thickness" in
     specs.foreach { (name, spec) =>

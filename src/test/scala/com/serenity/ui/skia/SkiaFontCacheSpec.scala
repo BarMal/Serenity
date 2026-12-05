@@ -36,7 +36,7 @@ final class SkiaFontCacheSpec extends AnyFlatSpec with Matchers:
   it should "choose a face from the family and style alone, so a spec made from data and one read from AWT share it" in {
     val resolver = new CountingResolver
     val cache    = new SkiaFontCache(resolveTypeface = resolver(_))
-    val data     = FontSpec(Font.SERIF, "Serif", 14f, false, false, false, false)()
+    val data     = FontSpec(Font.SERIF, "Serif", 14f, false, false, false, false)
     val read     = AwtFonts.spec(serif(Font.PLAIN, 14))
 
     cache.faceFor(data).font.getTypeface.getUniqueId shouldBe cache.faceFor(read).font.getTypeface.getUniqueId

@@ -66,7 +66,7 @@ final class AwtFontsSpec extends AnyFlatSpec with Matchers:
       read.isItalic,
       read.ligatures,
       read.strikethrough
-    )()
+    )
     val awt = AwtFonts.font(built)
     awt.getFamily shouldBe source.getFamily
     awt.getSize2D shouldBe 13.5f
@@ -92,7 +92,7 @@ final class AwtFontsSpec extends AnyFlatSpec with Matchers:
   it should "give back the spec a font was built from, for a family AWT does not list as well as for one it does" in
     List("NotInstalledAnywhere", Font.SERIF).foreach { family =>
       val built =
-        FontSpec(family, family, 17.5f, bold = true, italic = false, ligatures = false, strikethrough = true)()
+        FontSpec(family, family, 17.5f, bold = true, italic = false, ligatures = false, strikethrough = true)
 
       AwtFonts.spec(AwtFonts.font(built)) shouldBe built
       AwtFonts.spec(AwtFonts.font(built)).family shouldBe family

@@ -29,7 +29,7 @@ class SkiaAsciiAdvancesSpec extends AnyFlatSpec with Matchers:
     val measurer  = new SkiaTextMeasurer(faces, stretches, memos = new ShapingMemos())
     (
       measurer,
-      family => LineFonts(AwtFonts.spec(Font(family, Font.PLAIN, 14)).copy(ligatures = ligatures)(None), Vector.empty)
+      family => LineFonts(AwtFonts.spec(Font(family, Font.PLAIN, 14)).copy(ligatures = ligatures), Vector.empty)
     )
 
   Families.foreach { family =>

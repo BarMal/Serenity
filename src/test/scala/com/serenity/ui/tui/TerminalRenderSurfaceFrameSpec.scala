@@ -8,7 +8,14 @@ import com.serenity.state.models.UiSurface
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, LayoutRect, OverlayRow}
-import com.serenity.ui.renderer.{MeasuredTextAdvances, PinnedPanelRenderer, TextOverlayRenderer, TextOverlayView, TextPanelRow, TextPanelView}
+import com.serenity.ui.renderer.{
+  MeasuredTextAdvances,
+  PinnedPanelRenderer,
+  TextOverlayRenderer,
+  TextOverlayView,
+  TextPanelRow,
+  TextPanelView
+}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

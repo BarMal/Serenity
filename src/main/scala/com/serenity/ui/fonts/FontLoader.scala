@@ -252,7 +252,7 @@ object FontLoader:
 
   /** A plain spec in `family` as given: `faceName` is the family, as for every spec made from data. */
   private def roleSpec(family: String, size: Float, ligatures: Boolean): FontSpec =
-    FontSpec(family, family, size, bold = false, italic = false, ligatures, strikethrough = false)()
+    FontSpec(family, family, size, bold = false, italic = false, ligatures, strikethrough = false)
 
   private def listedRoleSpec(family: String, size: Float, ligatures: Boolean): FontSpec =
     roleSpec(FontDerivation.listedFamily(family), size, ligatures)
@@ -261,14 +261,6 @@ object FontLoader:
 
   private def defaultSystemMonospaceFamily(resolve: String => String): String =
     availableMonospaceFamilies.find(_ != BundledCodeFontFamily).getOrElse(resolve(Font.MONOSPACED))
-
-  def ligaturesEnabled(font: Font): Boolean =
-    Option(font.getAttributes.get(java.awt.font.TextAttribute.LIGATURES))
-      .contains(java.awt.font.TextAttribute.LIGATURES_ON)
-
-  /** Compatibility shim while the runtime moves to separate code/text fonts. */
-  def loadMonaspaceNeon(config: FontConfig)(using logger: Logger[IO]): IO[List[Font]] =
-    loadCodeFont(config).map(List(_))
 
   private lazy val availableSystemFontFamilies: List[String] =
     usableFamilyNames(GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames)

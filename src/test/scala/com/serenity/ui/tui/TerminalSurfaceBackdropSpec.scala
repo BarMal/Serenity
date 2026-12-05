@@ -23,7 +23,15 @@ import com.serenity.state.models.{
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, Layout, LayoutRect, OverlayRow, OverlaySegment, OverlayTone, ViewportSize}
-import com.serenity.ui.renderer.{MeasuredTextAdvances, PinnedPanelRenderer, RendererEntryPoints, TextOverlayRenderer, TextOverlayView, TextPanelRow, TextPanelView}
+import com.serenity.ui.renderer.{
+  MeasuredTextAdvances,
+  PinnedPanelRenderer,
+  RendererEntryPoints,
+  TextOverlayRenderer,
+  TextOverlayView,
+  TextPanelRow,
+  TextPanelView
+}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

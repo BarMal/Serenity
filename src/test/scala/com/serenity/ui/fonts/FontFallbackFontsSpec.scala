@@ -36,8 +36,8 @@ class FontFallbackFontsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "carry the primary's ligature setting onto the fallbacks" in {
-    chain.specFor(FontSlot(1), primary.copy(ligatures = true)(None)).ligatures shouldBe true
-    chain.specFor(FontSlot(1), primary.copy(ligatures = false)(None)).ligatures shouldBe false
+    chain.specFor(FontSlot(1), primary.copy(ligatures = true)).ligatures shouldBe true
+    chain.specFor(FontSlot(1), primary.copy(ligatures = false)).ligatures shouldBe false
   }
 
   it should "draw the primary slot with the primary itself" in {

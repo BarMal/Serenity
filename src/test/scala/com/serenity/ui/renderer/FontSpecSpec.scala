@@ -18,7 +18,7 @@ final class FontSpecSpec extends AnyFlatSpec with Matchers:
     val second = AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14).deriveFont(14.0f))
     first shouldBe second
     first.hashCode shouldBe second.hashCode
-    val fromData = FontSpec(first.family, first.faceName, first.sizePt, false, false, false, false)()
+    val fromData = FontSpec(first.family, first.faceName, first.sizePt, false, false, false, false)
     fromData shouldBe first
   }
 
