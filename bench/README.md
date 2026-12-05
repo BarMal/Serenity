@@ -133,6 +133,38 @@ The numbers are only comparable like-for-like: on the same machine, with the sam
 nix-shell -p xdotool wmctrl python3 xorg.xwininfo --run "bash bench/key-to-screen-abba.sh $PWD/Serenity.jar <label>"
 ```
 
+### Which JDK launches the jar
+
+The jar needs JDK 25. `bench-laptop.sh` launches it with `java` from `PATH` unless `BENCH_JAVA` names another, checks the version first and stops before any launch when it is older (under JDK 21 every run only timed out waiting for the first render). On a machine whose default `java` is older:
+
+```bash
+BENCH_JAVA=/path/to/jdk-25/bin/java nix-shell -p xdotool wmctrl python3 xorg.xwininfo --run "bash bench/key-to-screen-abba.sh $PWD/Serenity.jar <label>"
+```
+
+`nix-shell` keeps the environment it is started from, so the variable reaches the script; the conditions file records the path and its `-version`. On NixOS the JVM also needs the libraries of `DEVELOPMENT.md` ("Skia on NixOS") on `LD_LIBRARY_PATH`, set the same way.
+
+### Both arms at one window size
+
+Each run file has a line saying what window the run really had, the X window's pixels as `xdotool getwindowgeometry` gives them:
+
+```
+[WINDOW] arm=swing backend=skia window=1480x1852px source=xdotool
+```
+
+`BENCH_WINDOW_PX=WIDTHxHEIGHT` asks the window manager for that size (`xdotool windowsize`) before the input starts. A tiling manager keeps the tile's size whatever is asked, and the run file then also says `size_mismatch: window is ...px, ...px was asked for`. The run goes on either way; it is the summary that refuses to compare.
+
+The SDL3 arm (`com.serenity.perf.SdlKeyToSwapBenchmark`) prints its window in its header (`[sdl3-key] header ... window=1480x1852px scale=2.0 ...`). With `-Dserenity.sdl3.window=granted` it asks for no size and keeps the one the compositor gives, so on a tiling compositor the way to one size for both is: run the SDL3 arm `granted` first, read `window=` from its header, and run the Swing arm with `BENCH_WINDOW_PX` set to it and the workspace arranged the same (the same tiles), so that its window gets the same tile. On a compositor that honours sizes, give both the same one (`-Dserenity.sdl3.window=WIDTHxHEIGHT` is in logical pixels, `BENCH_WINDOW_PX` in device pixels).
+
+Give the SDL3 logs to the summary with the run files, or through `BENCH_SDL3_LOGS` to `key-to-screen-abba.sh`:
+
+```bash
+python3 -I bench/key_to_screen_summary.py bench/bench-results/<label>-*-run*.txt typed-swap1.log typed-swap0.log
+```
+
+When every window is the same size to within a pixel each way, it prints one row per arm (each Swing backend, each SDL3 swap interval) with the key latency and `render` split into `render_layout`, `render_draw` (without its flush), `render_flush` and `render_other` (the rest of `render`, which only the SDL3 harness prints). Otherwise it prints `size_mismatch: <arm> <size>; ...; the arms are not compared`, or `size_unknown` when a run file has no `[WINDOW]` line, and exits with status 2. It applies no pass bar.
+
+The two arms' key latencies are not the same interval: Swing's `key_to_screen` runs from the OS event time to the end of the paint or of Skiko's draw cycle, SDL3's `key_to_swap` from SDL's event timestamp to the swap returning. Under XWayland the X window's pixels are the JVM's drawing size only when the compositor does not scale X clients itself (Hyprland's `xwayland:force_zero_scaling` option); where it does, the Swing window is reported at its smaller, unscaled size and the summary reports the mismatch.
+
 The clock is `System.nanoTime`, from the key's arrival at the AWT listener on the event thread to the end of the frame's presentation. For the Skia raster that is the end of the canvas paint; for the Skia layer it is the end of Skiko's draw cycle on the event thread (our callback, the replay on the GPU canvas, the flush and the swap), **not GPU completion and not display scan-out** (the lines say so with `presented=`). `when_to_edt` is the gap from `KeyEvent.getWhen` to the event thread, in wall-clock milliseconds on a time base the platform decides; it is shown on its own and is not part of `total`, but it is part of `key_to_screen` (and so of the `key-to-screen` columns of `key_to_screen_summary.py`). The OS input path and the display's scan-out are outside these figures.
 
 ## Scaling with many open files and split panes (#2478)

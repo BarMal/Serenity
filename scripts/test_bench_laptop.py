@@ -75,6 +75,107 @@ class AcOnlineTests(unittest.TestCase):
             self.assertEqual(lib("ac_online", {"BENCH_POWER_SUPPLY_DIR": supplies}).stdout.strip(), "unknown")
 
 
+def fake_java(path, version_output, body="exit 1\n"):
+    """A `java` that answers `-version` on stderr, as a JDK does, and otherwise runs `body`."""
+    write(path, f'#!/usr/bin/env bash\nif [[ "$1" == "-version" ]]; then cat >&2 <<\'V\'\n{version_output}\nV\nexit 0; fi\n{body}')
+    os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+    return path
+
+
+JDK21 = 'openjdk version "21.0.12.1" 2026-07-21\nOpenJDK Runtime Environment (build 21.0.12.1+1)'
+JDK25 = (
+    "Picked up JAVA_TOOL_OPTIONS: -Dsome.option=1\n"
+    'openjdk version "25.0.4.1" 2026-07-21\nOpenJDK Runtime Environment (build 25.0.4.1+1)'
+)
+
+
+class JavaVersionTests(unittest.TestCase):
+    """The jar needs JDK 25; a laptop whose default `java` is older timed out on every launch (#2380, Stage A3)."""
+
+    def test_reads_the_major_version_past_any_line_the_jvm_prints_first(self):
+        with tempfile.TemporaryDirectory() as work:
+            java = fake_java(os.path.join(work, "java"), JDK25)
+            self.assertEqual(lib(f'java_major "{java}"').stdout.strip(), "25")
+
+    def test_reads_an_older_jdk(self):
+        with tempfile.TemporaryDirectory() as work:
+            java = fake_java(os.path.join(work, "java"), JDK21)
+            self.assertEqual(lib(f'java_major "{java}"').stdout.strip(), "21")
+
+    def test_accepts_a_jdk_of_at_least_the_version_asked_for(self):
+        with tempfile.TemporaryDirectory() as work:
+            java = fake_java(os.path.join(work, "java"), JDK25)
+            self.assertEqual(lib(f'require_java "{java}" 25').returncode, 0)
+
+    def test_refuses_an_older_jdk_and_says_how_to_name_another(self):
+        with tempfile.TemporaryDirectory() as work:
+            java = fake_java(os.path.join(work, "java"), JDK21)
+            result = lib(f'require_java "{java}" 25')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("JDK 21", result.stderr)
+            self.assertIn("needs JDK 25", result.stderr)
+            self.assertIn("BENCH_JAVA=", result.stderr)
+
+    def test_refuses_a_java_that_is_not_there(self):
+        result = lib('require_java /nonexistent/bin/java 25')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("BENCH_JAVA=", result.stderr)
+
+
+GEOMETRY = "Window 4194311\n  Position: 10,64 (screen: 0)\n  Geometry: 1480x1852\n"
+
+
+class WindowSizeTests(unittest.TestCase):
+    """The Swing arm says what window it ran at, in a line bench/key_to_screen_summary.py reads (#2380)."""
+
+    def test_takes_the_pixel_size_from_xdotools_geometry(self):
+        self.assertEqual(lib(f"window_px_of_geometry '{GEOMETRY}'").stdout.strip(), "1480x1852")
+
+    def test_gives_nothing_for_no_geometry(self):
+        self.assertEqual(lib("window_px_of_geometry ''").stdout.strip(), "")
+
+    def test_sizes_within_a_pixel_each_way_are_the_same(self):
+        self.assertEqual(lib("same_window_px 1480x1852 1481x1851").returncode, 0)
+        self.assertNotEqual(lib("same_window_px 1480x1852 1482x1852").returncode, 0)
+        self.assertNotEqual(lib("same_window_px 1480x1852 ''").returncode, 0)
+
+    def test_the_window_line_names_the_arm_the_backend_and_the_pixels(self):
+        self.assertEqual(
+            lib("window_report skia 1480x1852 ''").stdout.strip(),
+            "[WINDOW] arm=swing backend=skia window=1480x1852px source=xdotool",
+        )
+
+    def test_a_run_without_a_backend_is_the_default_backend(self):
+        self.assertIn("backend=default window=1480x1852px", lib("window_report '' 1480x1852 ''").stdout)
+
+    def test_the_line_is_one_the_summary_script_reads(self):
+        import sys
+
+        sys.path.insert(0, BENCH)
+        import key_to_screen_summary as summary
+
+        line = lib("window_report skia-raster 1480x1852 ''").stdout.strip()
+        self.assertEqual(summary.parse_window(line), ("skia-raster", (1480, 1852)))
+
+    def test_an_unknown_size_is_said_and_is_not_a_size(self):
+        import sys
+
+        sys.path.insert(0, BENCH)
+        import key_to_screen_summary as summary
+
+        line = lib("window_report skia '' ''").stdout.strip()
+        self.assertIn("window=unknown", line)
+        self.assertIsNone(summary.parse_window(line))
+
+    def test_a_window_of_another_size_than_the_one_asked_for_is_a_size_mismatch(self):
+        out = lib("window_report skia 1480x1852 3000x2000").stdout
+        self.assertIn("[WINDOW] arm=swing backend=skia window=1480x1852px", out)
+        self.assertIn("size_mismatch: window is 1480x1852px, 3000x2000px was asked for", out)
+
+    def test_a_window_of_the_size_asked_for_is_no_mismatch(self):
+        self.assertNotIn("size_mismatch", lib("window_report skia 3000x2000 3000x2000").stdout)
+
+
 class RunDataTests(unittest.TestCase):
     def test_a_run_with_frame_lines_has_data(self):
         with tempfile.TemporaryDirectory() as results:
@@ -339,6 +440,122 @@ class WholeScriptTests(unittest.TestCase):
             )
             with open(os.path.join(results, "t-run1.stdout"), encoding="utf-8") as handle:
                 self.assertIn("skiko says hello", handle.read())
+
+
+class DrivenRunTests(unittest.TestCase):
+    """bench-laptop.sh run whole against a pretend JVM and a pretend xdotool, with `sleep` cut short."""
+
+    APP = (
+        'home=""\n'
+        'for arg in "$@"; do case "$arg" in -Duser.home=*) home="${arg#-Duser.home=}";; esac; done\n'
+        'mkdir -p "$home/.local/state/serenity"\n'
+        'echo "Initial render completed, starting main loop" > "$home/.local/state/serenity/serenity.log"\n'
+        'echo "[FRAME] window=5.0s full=10 (2.0/s) cursor=0 (0.0/s) | render p50=2.00 p95=3.00 max=4.00 n=10 ms | '
+        'input-to-paint p50=1.00 p95=2.00 max=3.00 n=10 ms" >> "$home/.local/state/serenity/serenity.log"\n'
+        "exec /bin/sleep 600\n"
+    )
+
+    def run_script(self, work, env=None, java_version=JDK25, java_name="java"):
+        fake_bin = os.path.join(work, "bin")
+        os.makedirs(fake_bin)
+        fake_java(os.path.join(fake_bin, java_name), java_version, self.APP)
+        state = os.path.join(work, "geometry")
+        write(state, "1480x1852")
+        xdotool = (
+            "#!/usr/bin/env bash\n"
+            f'state="{state}"\n'
+            f'echo "$*" >> "{work}/xdotool.calls"\n'
+            'case "$1" in\n'
+            "  search) echo 4194311 ;;\n"
+            "  getwindowname) echo Serenity ;;\n"
+            '  getwindowgeometry) echo "Window 4194311"; echo "  Position: 10,64 (screen: 0)"; echo "  Geometry: $(cat "$state")" ;;\n'
+            '  windowsize) if [[ -n "${FAKE_XDOTOOL_RESIZES:-}" ]]; then echo "$3x$4" > "$state"; fi ;;\n'
+            "esac\n"
+        )
+        for name, body in (("xdotool", xdotool), ("wmctrl", "#!/usr/bin/env bash\n"), ("sleep", "#!/usr/bin/env bash\nexec /bin/sleep 0.01\n")):
+            path = os.path.join(fake_bin, name)
+            write(path, body)
+            os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+        jar = os.path.join(work, "Serenity.jar")
+        write(jar, "not a jar\n")
+        bench = os.path.join(work, "bench")
+        os.makedirs(bench)
+        for name in ("bench-laptop.sh", "bench-lib.sh"):
+            with open(os.path.join(BENCH, name), encoding="utf-8") as source:
+                write(os.path.join(bench, name), source.read())
+        write(os.path.join(bench, "lorem-bench.txt"), "lorem\n")
+        merged = dict(
+            os.environ, PATH=fake_bin + os.pathsep + os.environ["PATH"], BENCH_RUN_PAUSE="0", BENCH_QUIT_GRACE="5", BENCH_JCMD="/nonexistent/jcmd"
+        )
+        merged.update(env or {})
+        result = subprocess.run(
+            ["bash", os.path.join(bench, "bench-laptop.sh"), jar, "t", "skia"], capture_output=True, text=True, env=merged, check=False
+        )
+        return result, os.path.join(bench, "bench-results")
+
+    def read(self, path):
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+
+    def test_each_run_file_says_what_window_the_run_had(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            for run in (1, 2, 3):
+                self.assertIn(
+                    "[WINDOW] arm=swing backend=skia window=1480x1852px source=xdotool",
+                    self.read(os.path.join(results, f"t-run{run}.txt")),
+                )
+            self.assertNotIn("size_mismatch", self.read(os.path.join(results, "t-run1.txt")))
+            self.assertNotIn("windowsize", self.read(os.path.join(work, "xdotool.calls")))
+
+    def test_a_window_size_asked_for_is_asked_of_the_window_manager_and_the_result_reported(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_WINDOW_PX": "1600x1000", "FAKE_XDOTOOL_RESIZES": "1"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("windowsize 4194311 1600 1000", self.read(os.path.join(work, "xdotool.calls")))
+            run = self.read(os.path.join(results, "t-run1.txt"))
+            self.assertIn("[WINDOW] arm=swing backend=skia window=1600x1000px", run)
+            self.assertNotIn("size_mismatch", run)
+            self.assertIn("Window size asked for: 1600x1000", self.read(os.path.join(results, "t-conditions.txt")))
+
+    def test_a_window_manager_that_keeps_its_own_size_is_reported_as_a_mismatch(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_WINDOW_PX": "3000x2000"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            run = self.read(os.path.join(results, "t-run1.txt"))
+            self.assertIn("[WINDOW] arm=swing backend=skia window=1480x1852px", run)
+            self.assertIn("size_mismatch: window is 1480x1852px, 3000x2000px was asked for", run)
+
+    def test_a_window_size_it_cannot_read_stops_the_script_before_any_launch(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_WINDOW_PX": "big"})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("BENCH_WINDOW_PX", result.stderr)
+            self.assertFalse(os.path.exists(os.path.join(results, "t-run1.txt")))
+
+    def test_a_jdk_older_than_25_stops_the_script_before_any_launch(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, java_version=JDK21)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("needs JDK 25", result.stderr)
+            self.assertIn("BENCH_JAVA=", result.stderr)
+            self.assertFalse(os.path.exists(os.path.join(results, "t-run1.txt")))
+
+    def test_bench_java_names_the_jvm_that_is_launched_and_recorded(self):
+        with tempfile.TemporaryDirectory() as work:
+            older = os.path.join(work, "older")
+            os.makedirs(older)
+            fake_java(os.path.join(older, "java"), JDK21)
+            jdk25 = os.path.join(work, "bin", "java25")
+            result, results = self.run_script(
+                work, {"BENCH_JAVA": jdk25, "PATH": older + os.pathsep + os.path.join(work, "bin") + os.pathsep + os.environ["PATH"]}, java_name="java25"
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            conditions = self.read(os.path.join(results, "t-conditions.txt"))
+            self.assertIn(f"Java: {jdk25}", conditions)
+            self.assertIn('version "25.0.4.1"', conditions)
+            self.assertIn("[WINDOW] arm=swing", self.read(os.path.join(results, "t-run1.txt")))
 
 
 if __name__ == "__main__":
