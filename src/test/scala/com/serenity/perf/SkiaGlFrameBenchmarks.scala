@@ -50,23 +50,31 @@ private[perf] object SkiaGlFrameBenchmarks:
     private val screen    = ScreenIdentity(this)
     private val uiMetrics = TestMeasure.cellMetrics(uiFont)
 
+    /** Clocked as the app's own frame is (`RendererCursorOverlay`): the scene as layout, the frame as draw, and the
+      * flush by the planner inside the draw, so a key-latency trace over these frames can split `render`.
+      */
     def render(state: AppState, damage: Damage): Unit =
       draw { surface =>
-        val _ = RendererFramePlanner.renderFrame(
-          state,
-          cursorVisible = false,
-          surface,
-          grid,
-          caches.authoritativeScene.forState(state, grid, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
-          FontSpec.fromAwt(codeFont),
-          FontSpec.fromAwt(textFont),
-          FontSpec.fromAwt(uiFont),
-          metrics,
-          uiMetrics,
-          None,
-          Some(FrameOutput(screen, new AtomicReference(None))),
-          damage,
-          caches = caches
+        val scene = caches.framePhases.layout(
+          caches.authoritativeScene.forState(state, grid, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
+        )
+        val _ = caches.framePhases.draw(
+          RendererFramePlanner.renderFrame(
+            state,
+            cursorVisible = false,
+            surface,
+            grid,
+            scene,
+            FontSpec.fromAwt(codeFont),
+            FontSpec.fromAwt(textFont),
+            FontSpec.fromAwt(uiFont),
+            metrics,
+            uiMetrics,
+            None,
+            Some(FrameOutput(screen, new AtomicReference(None))),
+            damage,
+            caches = caches
+          )
         )
       }
 
