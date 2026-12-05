@@ -94,9 +94,12 @@ object RuntimeDisplayState:
 
   private def load(config: FontConfig, metricsOf: FontSpec => CellMetrics)(using logger: Logger[IO]): IO[Snapshot] =
     for
-      codeFont <- FontLoader.loadCodeFont(config).map(FontSpec.fromAwt)
-      textFont <- FontLoader.loadTextFont(config).map(FontSpec.fromAwt)
-      uiFont   <- FontLoader.loadUiFont(config).map(FontSpec.fromAwt)
+      codeFont <- FontLoader.loadCodeSpec(config)
+      textFont <- FontLoader.loadTextSpec(config)
+      uiFont   <- FontLoader.loadUiSpec(config)
+      _ <- logger.debug(
+        s"[FONT] code ${codeFont.family} ${codeFont.sizePt}, text ${textFont.family} ${textFont.sizePt}, ui ${uiFont.family} ${uiFont.sizePt}"
+      )
     yield Snapshot(
       codeFont = codeFont,
       textFont = textFont,

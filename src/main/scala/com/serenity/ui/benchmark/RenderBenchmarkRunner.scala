@@ -141,11 +141,9 @@ object RenderBenchmarkRunner:
 
   private def loadFonts(): Fonts =
     val config = FontLoader.FontConfig()
-    val code   = FontLoader.previewCodeFont(config)
-    val text   = FontLoader.previewTextFont(config)
-    val ui     = FontLoader.previewUiFont(config)
-    val spec   = (FontSpec.fromAwt(code), FontSpec.fromAwt(text), FontSpec.fromAwt(ui))
-    val grid   = SkiaTextCaches.fresh().fonts
+    val spec =
+      (FontLoader.previewCodeSpec(config), FontLoader.previewTextSpec(config), FontLoader.previewUiSpec(config))
+    val grid = SkiaTextCaches.fresh().fonts
     Fonts(spec._1, spec._2, spec._3, grid.cellMetrics(spec._1), grid.cellMetrics(spec._3))
 
   private def measure(

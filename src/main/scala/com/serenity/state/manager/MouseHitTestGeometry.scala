@@ -4,7 +4,6 @@ import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.FontSpec
 
 /** Pure pixel/cell geometry shared by every mouse hit-testing module: mapping a mouse event's column/row (and, when
   * available, its precise pixel position) onto floating-surface frames and their item rows. Holds no state and calls
@@ -14,7 +13,7 @@ private[manager] object MouseHitTestGeometry:
 
   def floatingCellMetrics(state: AppState): CellMetrics =
     TextLayoutSnapshot.cellMetricsOf(
-      FontSpec.fromAwt(FontLoader.previewCodeFont(state.persisted.config.editorConfig.fontConfig)),
+      FontLoader.previewCodeSpec(state.persisted.config.editorConfig.fontConfig),
       state.runtime.anchorWraps.lines.layoutMemos
     )
 
