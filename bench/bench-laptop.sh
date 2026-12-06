@@ -11,6 +11,12 @@
 # whole app log and stdout are kept beside its run file as <label>-run<N>.applog and .stdout. A JVM still alive after the
 # quit key is thread-dumped (<label>-run<N>.threads), sent SIGTERM and, after BENCH_QUIT_GRACE seconds (15), SIGKILL.
 #
+# BENCH_JAVA names the JVM that runs the jar (default: `java` on PATH); it must be JDK 25 or newer, and the script
+# stops before the first launch when it is not. BENCH_WINDOW_PX=WIDTHxHEIGHT asks the window manager for that window
+# size in pixels before the input starts. Either way each run file gets a `[WINDOW] arm=swing ...` line with the size
+# the window really had, which bench/key_to_screen_summary.py matches against the SDL3 arm's, and a `size_mismatch`
+# line when it is not the size asked for.
+#
 # Runs Serenity from <jar> with an isolated config, drives deterministic input,
 # collects [FRAME] timing lines, and reports p50/p95 per phase.
 # Runs 3 times; reports median across runs.
@@ -51,6 +57,15 @@ if [[ ! -f "$LOREM_FILE" ]]; then
   exit 1
 fi
 
+BENCH_JAVA="${BENCH_JAVA:-java}"
+require_java "$BENCH_JAVA" 25 || exit 1
+
+WINDOW_PX="${BENCH_WINDOW_PX:-}"
+if [[ -n "$WINDOW_PX" && ! "$WINDOW_PX" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]]; then
+  echo "ERROR: BENCH_WINDOW_PX must be WIDTHxHEIGHT in pixels (for instance 1480x1852), not: $WINDOW_PX" >&2
+  exit 1
+fi
+
 # ---------- conditions (recorded once) ----------
 record_conditions() {
   local out="$RESULTS_DIR/${LABEL}-conditions.txt"
@@ -59,13 +74,15 @@ record_conditions() {
   echo "Jar: $JAR" >> "$out"
   echo "Date: $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$out"
   echo "" >> "$out"
-  java -version 2>&1 | head -3 >> "$out"
+  echo "Java: $BENCH_JAVA" >> "$out"
+  "$BENCH_JAVA" -version 2>&1 | head -3 >> "$out"
   echo "" >> "$out"
   echo "AC online: $(ac_online)" >> "$out"
   echo "CPU governor: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo unknown)" >> "$out"
   echo "Load average: $(uptime)" >> "$out"
   echo "" >> "$out"
   echo "Java options: ${BENCH_JAVA_OPTS:-}" >> "$out"
+  echo "Window size asked for: ${WINDOW_PX:-none}" >> "$out"
   echo "Display:" >> "$out"
   display_conditions >> "$out"
   cat "$out"
@@ -94,7 +111,7 @@ CFG
   echo "--- Run $run_n: load average before: $(uptime | awk -F'load average:' '{print $2}')" | tee "$out"
 
   # Launch Serenity
-  java ${BENCH_JAVA_OPTS:-} -Duser.home="$bench_home" -jar "$JAR" --gui "${RENDERER_FLAG[@]}" "$LOREM_FILE" \
+  "$BENCH_JAVA" ${BENCH_JAVA_OPTS:-} -Duser.home="$bench_home" -jar "$JAR" --gui "${RENDERER_FLAG[@]}" "$LOREM_FILE" \
     > "$bench_home/stdout.log" 2>&1 &
   local serenity_pid=$!
   echo "Launched PID $serenity_pid" | tee -a "$out"
@@ -148,6 +165,12 @@ CFG
   # Click the centre of the window to land keyboard focus in the text area
   local geom wx wy ww wh cx cy
   geom=$(xdotool getwindowgeometry "$win_id" 2>/dev/null || true)
+  if [[ -n "$WINDOW_PX" ]] && ! same_window_px "$(window_px_of_geometry "$geom")" "$WINDOW_PX"; then
+    xdotool windowsize "$win_id" "${WINDOW_PX%x*}" "${WINDOW_PX#*x}" 2>/dev/null || true
+    sleep 1
+    geom=$(xdotool getwindowgeometry "$win_id" 2>/dev/null || true)
+  fi
+  window_report "$BACKEND" "$(window_px_of_geometry "$geom")" "$WINDOW_PX" | tee -a "$out"
   wx=$(echo "$geom" | awk '/Position/{split($2,a,","); print a[1]+0}')
   wy=$(echo "$geom" | awk '/Position/{split($2,a,","); print a[2]+0}')
   ww=$(echo "$geom" | awk '/Geometry/{split($2,a,"x"); print a[1]+0}')

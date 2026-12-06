@@ -74,6 +74,55 @@ display_conditions() {
   return 0
 }
 
+# The major version of the JDK behind <java>, from the first line of `-version` that names one (a JVM prints any
+# "Picked up JAVA_TOOL_OPTIONS" line before it). Prints nothing when <java> does not run.
+java_major() {
+  "$1" -version 2>&1 | sed -nE 's/^(openjdk|java)( version)? "?([0-9]+).*/\3/p' | head -1
+}
+
+# require_java <java> <major>: fails, saying how to name another JVM, unless <java> is JDK <major> or newer. The app
+# jar needs JDK 25; under an older `java` every launch only times out waiting for the first render.
+require_java() {
+  local java="$1" needed="$2" found
+  found="$(java_major "$java" 2>/dev/null || true)"
+  if [[ -n "$found" ]] && (( found >= needed )); then return 0; fi
+  echo "ERROR: $java is ${found:+JDK $found}${found:-not a runnable JVM}; the jar needs JDK $needed or newer." >&2
+  echo "  Name one with BENCH_JAVA=/path/to/jdk-$needed/bin/java (see bench/README.md, \"Which JDK launches the jar\")." >&2
+  return 1
+}
+
+# The WIDTHxHEIGHT in the output of `xdotool getwindowgeometry`: the X window's pixels, which is what the JVM draws.
+# Prints nothing when there is no Geometry line.
+window_px_of_geometry() {
+  awk '/Geometry:/ { print $2; exit }' <<<"$1"
+}
+
+# Whether two WIDTHxHEIGHT sizes agree to within a pixel each way, the allowance the SDL3 benchmark's own size check
+# and bench/key_to_screen_summary.py use.
+same_window_px() {
+  local size pattern='^([0-9]+)x([0-9]+)$' w1 h1 w2 h2
+  for size in "$1" "$2"; do [[ "$size" =~ $pattern ]] || return 1; done
+  [[ "$1" =~ $pattern ]]; w1="${BASH_REMATCH[1]}"; h1="${BASH_REMATCH[2]}"
+  [[ "$2" =~ $pattern ]]; w2="${BASH_REMATCH[1]}"; h2="${BASH_REMATCH[2]}"
+  (( w1 - w2 <= 1 && w2 - w1 <= 1 && h1 - h2 <= 1 && h2 - h1 <= 1 ))
+}
+
+# window_report <backend> <actual WIDTHxHEIGHT or empty> <asked WIDTHxHEIGHT or empty>: the [WINDOW] line
+# bench/key_to_screen_summary.py matches the arms' sizes by, and a size_mismatch line when a size was asked for and
+# the window has another.
+window_report() {
+  local backend="${1:-default}" actual="$2" asked="$3"
+  if [[ -z "$actual" ]]; then
+    echo "[WINDOW] arm=swing backend=$backend window=unknown source=xdotool"
+    return 0
+  fi
+  echo "[WINDOW] arm=swing backend=$backend window=${actual}px source=xdotool"
+  if [[ -n "$asked" ]] && ! same_window_px "$actual" "$asked"; then
+    echo "size_mismatch: window is ${actual}px, ${asked}px was asked for; the window manager kept its own size (on a tiling one, float the window or ask for the size its tile has)"
+  fi
+  return 0
+}
+
 # Whether the machine is on AC power, from whichever AC* supply reports it (AC, AC0, ACAD, ...).
 ac_online() {
   local dir="${BENCH_POWER_SUPPLY_DIR:-/sys/class/power_supply}" supply
