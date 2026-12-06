@@ -26,6 +26,57 @@ def frame_line(backend, p50, p95):
     )
 
 
+# The two shapes of the summary line `LatencyWindow.summaryLine` writes since it names what painted the keystrokes
+# (#2489): the raster's, and the Skia layer's, which counts two sources.
+STAGES = (
+    "when_to_edt p50=0.00 p95=1.00 | edt_to_enqueue p50=0.02 p95=0.04 | queue p50=0.68 p95=1.16 | "
+    "dispatch p50=0.26 p95=0.48 | apply p50=3.51 p95=7.49 | damage p50=1.14 p95=2.20 | frame_wait p50=2.10 p95=22.55 | "
+    "pacing_wait p50=0.13 p95=0.22 | pre_render p50=0.09 p95=0.16 | render p50=8.98 p95=36.25 | "
+    "publish_to_paint p50=0.03 p95=0.06 | paint p50=0.61 p95=2.47 | total p50=17.62 p95=81.35 | "
+    "key_to_screen p50=18.10 p95=82.00 | apply_decode p50=0.12 p95=0.20 | apply_typed_step p50=1.53 p95=2.56 | "
+    "apply_typed_commit p50=1.30 p95=2.23 | render_layout p50=0.40 p95=0.90 | render_draw p50=6.42 p95=43.27 | "
+    "render_flush p50=1.78 p95=15.16 ms"
+)
+RASTER_PAINTED_BY = (
+    "[LATENCY] summary backend=skia-raster presented=paint-end window=5.0s keys=48 unpainted=0 painted_by canvas=48 | "
+    + STAGES
+)
+LAYER_PAINTED_BY = (
+    "[LATENCY] summary backend=skia presented=draw-cycle-end window=5.0s keys=47 unpainted=1 "
+    "painted_by layer=47 canvas-under-layer=3 | " + STAGES
+)
+
+# From the Stage A3 laptop run of 4 Dec (#2380, comment 7418299714), as sbt printed them.
+SDL_HEADER = (
+    "[info] [sdl3-key] header driver=wayland renderer=Mesa Intel(R) UHD Graphics 620 (KBL GT2) window=1480x1852px "
+    "scale=2.0 injector=compositor keys=200 warmup=40 spacing_ms=5 vsync_at_open=true"
+)
+SDL_ROWS = [
+    "[info] [sdl3-key] swap_interval=1 keys sent=200 shown=200 unpainted=0 frames=201 render_fps_target=60",
+    "[info] [sdl3-key] swap_interval=1 key_to_swap p50=33.63 p95=49.26 max=59.89 n=200",
+    "[info] [sdl3-key] swap_interval=1 event_pickup p50=0.63 p95=1.22 max=4.54 n=200",
+    "[info] [sdl3-key] swap_interval=1 draw p50=22.04 p95=33.38 max=46.17 n=201",
+    "[info] [sdl3-key] swap_interval=1 frame_wait p50=0.95 p95=1.80 max=4.05 n=200",
+    "[info] [sdl3-key] swap_interval=1 render p50=22.51 p95=34.12 max=46.89 n=200",
+    "[info] [sdl3-key] swap_interval=1 key_to_screen p50=33.24 p95=48.72 max=59.04 n=200",
+]
+SDL_SPLIT_ROWS = [
+    "[info] [sdl3-key] swap_interval=1 render_layout p50=1.25 p95=2.50 max=3.00 n=200",
+    "[info] [sdl3-key] swap_interval=1 render_draw p50=15.00 p95=24.00 max=30.00 n=200",
+    "[info] [sdl3-key] swap_interval=1 render_flush p50=4.00 p95=6.00 max=9.00 n=200",
+    "[info] [sdl3-key] swap_interval=1 render_other p50=2.00 p95=3.50 max=5.00 n=200",
+]
+
+
+def window_line(backend, width, height):
+    return f"[WINDOW] arm=swing backend={backend} window={width}x{height}px source=xdotool"
+
+
+def sdl_log(width=1480, height=1852, rows=None):
+    header = SDL_HEADER.replace("window=1480x1852px", f"window={width}x{height}px")
+    return [header] + (SDL_ROWS + SDL_SPLIT_ROWS if rows is None else rows)
+
+
 class ParseTests(unittest.TestCase):
     def test_reads_the_total_of_a_tagged_latency_summary(self):
         window = summary.parse_latency(latency_line("skia", 12, 8.5, 14.25, unpainted=2))
@@ -52,6 +103,45 @@ class ParseTests(unittest.TestCase):
         self.assertIsNone(summary.parse_latency("[LATENCY] seq=7 when_to_edt=4 total=53.00 ms"))
         untagged = "[LATENCY] summary window=5.0s keys=3 unpainted=0 | total p50=1.00 p95=2.00 ms"
         self.assertIsNone(summary.parse_latency(untagged))
+
+    def test_reads_a_raster_summary_that_says_what_painted_its_keystrokes(self):
+        window = summary.parse_latency(RASTER_PAINTED_BY)
+        self.assertEqual((window.backend, window.presented), ("skia-raster", "paint-end"))
+        self.assertEqual((window.keys, window.unpainted), (48, 0))
+        self.assertEqual((window.p50, window.p95), (17.62, 81.35))
+        self.assertEqual((window.key_to_screen_p50, window.key_to_screen_p95), (18.10, 82.00))
+
+    def test_reads_a_layer_summary_that_names_two_paint_sources(self):
+        window = summary.parse_latency(LAYER_PAINTED_BY)
+        self.assertEqual((window.backend, window.presented), ("skia", "draw-cycle-end"))
+        self.assertEqual((window.keys, window.unpainted), (47, 1))
+        self.assertEqual((window.p50, window.p95), (17.62, 81.35))
+
+    def test_keeps_render_and_its_split_from_a_summary(self):
+        window = summary.parse_latency(RASTER_PAINTED_BY)
+        self.assertEqual(window.stages["render"], (8.98, 36.25))
+        self.assertEqual(window.stages["render_layout"], (0.40, 0.90))
+        self.assertEqual(window.stages["render_draw"], (6.42, 43.27))
+        self.assertEqual(window.stages["render_flush"], (1.78, 15.16))
+
+    def test_reads_the_window_line_the_swing_harness_prints(self):
+        self.assertEqual(summary.parse_window(window_line("skia", 1480, 1852)), ("skia", (1480, 1852)))
+        self.assertIsNone(summary.parse_window("[WINDOW] arm=swing backend=skia window=unknown source=xdotool"))
+        self.assertIsNone(summary.parse_window("Window ID: 123 (0x0000007b Serenity)"))
+
+    def test_reads_an_sdl3_log_with_its_window_and_rows(self):
+        run = summary.parse_sdl_log(sdl_log())
+        self.assertEqual(run.window, (1480, 1852))
+        self.assertEqual(run.scale, 2.0)
+        self.assertEqual(run.injector, "compositor")
+        self.assertEqual(run.rows[1]["key_to_swap"], (33.63, 49.26))
+        self.assertEqual(run.rows[1]["render"], (22.51, 34.12))
+        self.assertEqual(run.rows[1]["render_draw"], (15.00, 24.00))
+        self.assertEqual(run.keys[1], (200, 200, 0))
+
+    def test_a_file_with_no_sdl3_header_is_not_an_sdl3_log(self):
+        self.assertIsNone(summary.parse_sdl_log([RASTER_PAINTED_BY, frame_line("skia", 5.0, 8.0)]))
+        self.assertIsNone(summary.parse_sdl_log(SDL_ROWS))
 
     def test_reads_input_to_paint_of_a_tagged_frame_line(self):
         window = summary.parse_frame(frame_line("java2d", 7.5, 11.0))
@@ -120,6 +210,101 @@ class SummaryTests(unittest.TestCase):
         self.assertNotIn("render callback", table)
 
 
+class ArmTests(unittest.TestCase):
+    """Both arms side by side: only at one window size, and with render split the same way for each (#2380)."""
+
+    def swing(self, backend, size):
+        line = RASTER_PAINTED_BY if backend == "skia-raster" else LAYER_PAINTED_BY
+        return ([] if size is None else [window_line(backend, *size)]) + [line]
+
+    def test_a_swing_arm_carries_its_window_and_its_render_split(self):
+        arms = summary.arms({"a-run1.txt": self.swing("skia-raster", (1480, 1852))})
+        self.assertEqual(len(arms), 1)
+        arm = arms[0]
+        self.assertEqual(arm.name, "swing skia-raster")
+        self.assertEqual(arm.windows, {(1480, 1852)})
+        self.assertEqual(arm.key_metric, "key_to_screen")
+        self.assertEqual(arm.rows["key"], (18.10, 82.00))
+        self.assertEqual(arm.rows["render"], (8.98, 36.25))
+        self.assertEqual(arm.rows["render_layout"], (0.40, 0.90))
+        self.assertEqual(arm.rows["render_flush"], (1.78, 15.16))
+
+    def test_an_sdl3_arm_is_one_swap_interval_of_one_injector(self):
+        arms = summary.arms({"typed-swap1.log": sdl_log()})
+        self.assertEqual(len(arms), 1)
+        arm = arms[0]
+        self.assertEqual(arm.name, "sdl3 compositor swap=1")
+        self.assertEqual(arm.windows, {(1480, 1852)})
+        self.assertEqual(arm.key_metric, "key_to_swap")
+        self.assertEqual(arm.rows["key"], (33.63, 49.26))
+        self.assertEqual(arm.rows["render_other"], (2.00, 3.50))
+
+    def test_sdl3_logs_of_the_same_interval_are_reduced_by_their_median(self):
+        second = [row.replace("key_to_swap p50=33.63 p95=49.26", "key_to_swap p50=31.63 p95=45.26") for row in SDL_ROWS]
+        arms = summary.arms({"a.log": sdl_log(), "b.log": sdl_log(rows=second)})
+        self.assertEqual(len(arms), 1)
+        self.assertAlmostEqual(arms[0].rows["key"][0], 32.63)
+        self.assertAlmostEqual(arms[0].rows["key"][1], 47.26)
+
+    def test_arms_at_one_size_match_to_within_a_pixel(self):
+        arms = summary.arms({"s-run1.txt": self.swing("skia", (1480, 1851)), "typed.log": sdl_log()})
+        check = summary.size_check(arms)
+        self.assertTrue(check.matched)
+        self.assertIn("1480x185", "\n".join(check.lines))
+        self.assertNotIn("size_mismatch", "\n".join(check.lines))
+
+    def test_arms_at_different_sizes_are_a_size_mismatch_that_names_each(self):
+        arms = summary.arms({"s-run1.txt": self.swing("skia", (2960, 1852)), "typed.log": sdl_log()})
+        check = summary.size_check(arms)
+        self.assertFalse(check.matched)
+        text = "\n".join(check.lines)
+        self.assertIn("size_mismatch", text)
+        self.assertIn("swing skia 2960x1852px", text)
+        self.assertIn("sdl3 compositor swap=1 1480x1852px", text)
+
+    def test_runs_of_one_arm_at_different_sizes_are_a_mismatch_too(self):
+        runs = {"s-run1.txt": self.swing("skia", (1480, 1852)), "s-run2.txt": self.swing("skia", (1600, 1852))}
+        check = summary.size_check(summary.arms(runs))
+        self.assertFalse(check.matched)
+        self.assertIn("size_mismatch", "\n".join(check.lines))
+
+    def test_an_arm_whose_size_was_not_recorded_cannot_be_matched(self):
+        arms = summary.arms({"s-run1.txt": self.swing("skia", None), "typed.log": sdl_log()})
+        check = summary.size_check(arms)
+        self.assertFalse(check.matched)
+        text = "\n".join(check.lines)
+        self.assertIn("size_unknown", text)
+        self.assertIn("swing skia", text)
+        self.assertNotIn("size_mismatch", text)
+
+    def test_the_comparison_shows_each_arms_key_latency_and_render_split(self):
+        arms = summary.arms({"s-run1.txt": self.swing("skia-raster", (1480, 1852)), "typed.log": sdl_log()})
+        table = summary.comparison(arms)
+        self.assertIn("render_layout", table)
+        self.assertIn("render_draw", table)
+        self.assertIn("render_flush", table)
+        self.assertIn("render_other", table)
+        swing_row = next(line for line in table.splitlines() if line.startswith("swing skia-raster"))
+        sdl_row = next(line for line in table.splitlines() if line.startswith("sdl3 compositor swap=1"))
+        for value in ("key_to_screen", "18.10", "82.00", "8.98", "0.40", "6.42", "1.78"):
+            self.assertIn(value, swing_row)
+        for value in ("key_to_swap", "33.63", "49.26", "22.51", "1.25", "15.00", "4.00", "2.00"):
+            self.assertIn(value, sdl_row)
+
+    def test_the_comparison_leaves_a_dash_where_an_arm_has_no_such_row(self):
+        arms = summary.arms({"typed.log": sdl_log(rows=SDL_ROWS)})
+        row = next(line for line in summary.comparison(arms).splitlines() if line.startswith("sdl3"))
+        self.assertIn("22.51", row)
+        self.assertIn("-", row.split("22.51", 1)[1])
+
+    def test_the_comparison_does_not_rule_on_the_pass_bar(self):
+        arms = summary.arms({"s-run1.txt": self.swing("skia", (1480, 1852)), "typed.log": sdl_log()})
+        text = summary.comparison(arms).lower()
+        self.assertIn("no verdict", text)
+        self.assertNotIn("pass:", text)
+        self.assertNotIn("fail:", text)
+
+
 class CommandLineTests(unittest.TestCase):
     def test_prints_the_table_for_run_files(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -134,6 +319,61 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("skia", done.stdout)
         self.assertIn("4.00", done.stdout)
+
+    def run_summary(self, files):
+        with tempfile.TemporaryDirectory() as directory:
+            paths = []
+            for name, lines in files.items():
+                path = os.path.join(directory, name)
+                with open(path, "w") as handle:
+                    handle.write("\n".join(lines) + "\n")
+                paths.append(path)
+            return subprocess.run(
+                [sys.executable, "-I", os.path.join(HERE, "key_to_screen_summary.py"), *paths],
+                capture_output=True,
+                text=True,
+            )
+
+    def test_prints_the_table_for_run_files_whose_summaries_say_what_painted(self):
+        done = self.run_summary(
+            {
+                "x-skia-raster-1-run1.txt": [window_line("skia-raster", 1480, 1852), RASTER_PAINTED_BY],
+                "x-skia-1-run1.txt": [window_line("skia", 1480, 1852), LAYER_PAINTED_BY],
+            }
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("skia-raster", done.stdout)
+        self.assertIn("17.62", done.stdout)
+        self.assertIn("1480x1852px", done.stdout)
+
+    def test_compares_the_two_arms_when_their_windows_match(self):
+        done = self.run_summary(
+            {"x-skia-1-run1.txt": [window_line("skia", 1480, 1852), LAYER_PAINTED_BY], "typed-swap1.log": sdl_log()}
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("sdl3 compositor swap=1", done.stdout)
+        self.assertIn("render_layout", done.stdout)
+        self.assertNotIn("size_mismatch", done.stdout)
+
+    def test_reports_a_size_mismatch_and_does_not_compare_the_arms(self):
+        done = self.run_summary(
+            {"x-skia-1-run1.txt": [window_line("skia", 2960, 1852), LAYER_PAINTED_BY], "typed-swap1.log": sdl_log()}
+        )
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("size_mismatch", done.stdout)
+        self.assertIn("not compared", done.stdout)
+        self.assertNotIn("render_layout", done.stdout)
+
+    def test_does_not_compare_an_sdl3_arm_with_a_swing_arm_of_unrecorded_size(self):
+        done = self.run_summary({"x-skia-1-run1.txt": [LAYER_PAINTED_BY], "typed-swap1.log": sdl_log()})
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("size_unknown", done.stdout)
+        self.assertNotIn("render_layout", done.stdout)
+
+    def test_reads_sdl3_logs_alone(self):
+        done = self.run_summary({"typed-swap1.log": sdl_log(), "typed-swap0.log": sdl_log()})
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("sdl3 compositor swap=1", done.stdout)
 
     def test_fails_when_no_file_has_a_keystroke_window(self):
         with tempfile.TemporaryDirectory() as directory:
