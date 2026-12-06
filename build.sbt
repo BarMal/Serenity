@@ -500,7 +500,20 @@ lazy val app = (project in file("modules/app"))
       // FallbackRunsSpec) has its thread interrupted, so it fails under its own name with a thread dump, instead of
       // the whole job dying at its 40 or 52 minute guard with no test named. It watches every suite from here, so no
       // suite mixes anything in; see com.serenity.testkit.TestHangBound.
-      Tests.Argument(TestFrameworks.ScalaTest, "-C", "com.serenity.testkit.TestHangBoundReporter")
+      Tests.Argument(TestFrameworks.ScalaTest, "-C", "com.serenity.testkit.TestHangBoundReporter"),
+      // A test that ran on through that interrupt and ended without failing is one ScalaTest has already told sbt
+      // passed, and no reporter can change that. The reporter keeps a line for each test it interrupted that has not
+      // failed since in this property (TestHangBound.OverdueProperty; TestHangBoundSpec holds the two to the same
+      // name), and the run fails here with them once every suite has run, so a test past its bound is never a pass
+      // (#2854).
+      Tests.Setup(() => { System.clearProperty("serenity.test.overdueAtHangBound"); () }),
+      Tests.Cleanup(() =>
+        Option(System.clearProperty("serenity.test.overdueAtHangBound")).foreach { overdue =>
+          throw new MessageOnlyException(
+            s"[TEST-HANG] tests that did not fail when interrupted:${System.lineSeparator}$overdue"
+          )
+        }
+      )
     ),
     // Real-OS-boundary specs (a genuine loopback socket, a genuine sun.misc.Signal.raise -- see
     // com.serenity.testkit.RealBoundaryTest's doc comment) are excluded from `sbt test`'s discovery of the whole
