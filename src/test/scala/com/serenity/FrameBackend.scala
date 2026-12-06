@@ -7,9 +7,9 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.unused
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FontSpec, RenderSurface, ScreenIdentity}
+import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity}
 import com.serenity.ui.skia.{PaintLog, SkiaRenderSurface, SkiaTextCaches}
 import org.jetbrains.skia.{
   Bitmap,
@@ -190,7 +190,7 @@ object SkiaFrames extends FrameBackend:
           val (surface, log) = PaintLog.retaining(
             skia.surface,
             metrics,
-            FontSpec.fromAwt(font),
+            AwtFonts.spec(font),
             logicalWidthPx,
             logicalHeightPx,
             scale,
@@ -204,7 +204,7 @@ object SkiaFrames extends FrameBackend:
           SkiaRenderSurface.onCanvas(
             skia.surface.getCanvas,
             metrics,
-            FontSpec.fromAwt(font),
+            AwtFonts.spec(font),
             logicalWidthPx,
             logicalHeightPx,
             scale,

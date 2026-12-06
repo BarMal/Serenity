@@ -4,7 +4,7 @@ import java.awt.Font
 
 import com.serenity.MockRenderSurface
 import com.serenity.state.models.PaneId
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CalculatedLayout, LayoutRect, PixelRect}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -26,9 +26,9 @@ class PreservedPixelsSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, surface.width, surface.height)
       ),
-      codeFont = FontSpec.fromAwt(font),
-      textFont = FontSpec.fromAwt(font),
-      uiFont = FontSpec.fromAwt(font),
+      codeFont = AwtFonts.spec(font),
+      textFont = AwtFonts.spec(font),
+      uiFont = AwtFonts.spec(font),
       cellMetrics = metrics,
       uiMetrics = metrics
     )

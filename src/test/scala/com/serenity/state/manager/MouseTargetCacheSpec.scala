@@ -8,9 +8,9 @@ import com.serenity.frontend.FrontendCapabilities
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
 import com.serenity.ui.layout.{Layout, LayoutEngine, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -131,8 +131,8 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       size,
-      FontSpec.fromAwt(mono),
-      FontSpec.fromAwt(text),
+      AwtFonts.spec(mono),
+      AwtFonts.spec(text),
       TestMeasure.cellMetrics(mono),
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -205,8 +205,8 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       size,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       TestMeasure.cellMetrics(codeFont),
       None,
       caches
@@ -236,8 +236,8 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       size,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       TestMeasure.cellMetrics(codeFont),
       None,
       caches

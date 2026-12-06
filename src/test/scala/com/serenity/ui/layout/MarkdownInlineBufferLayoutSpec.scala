@@ -7,8 +7,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.markdown.MarkerMode
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -24,7 +23,7 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
   private val boldSerif = serif.deriveFont(Font.BOLD)
 
   private def advance(text: String, font: Font): Float =
-    TextLayoutSnapshot.caretXsForText(text, FontSpec.fromAwt(font), TestMeasure.layoutMemos()).last
+    TextLayoutSnapshot.caretXsForText(text, AwtFonts.spec(font), TestMeasure.layoutMemos()).last
 
   private val wrapsOnlyWithMarkers =
     (advance("aaaa ", serif) + advance("bbbb", boldSerif) + 3.0f).toInt
@@ -46,7 +45,7 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
       .forBuffer(
         buffer,
         wrapsOnlyWithMarkers,
-        FontSpec.fromAwt(serif),
+        AwtFonts.spec(serif),
         cellMetricsOverride = None,
         forceCellLayout = false,
         wrapCache = cache,
@@ -58,7 +57,7 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       wrapsOnlyWithMarkers,
-      FontSpec.fromAwt(serif),
+      AwtFonts.spec(serif),
       forceCellLayout = forceCellLayout,
       markdownViewMode = mode,
       wrapCache = TestMeasure.wrapCache()

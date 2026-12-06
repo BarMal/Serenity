@@ -8,10 +8,10 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -75,8 +75,8 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -91,7 +91,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
   private def rowWidthPx(runs: List[MockRenderSurface#DrawRunPxCall], usesTextFont: Boolean): Float =
     val measureFont = if usesTextFont then textFont else codeFont
     TextLayoutSnapshot
-      .caretXsForText(runs.map(_.s).mkString, FontSpec.fromAwt(measureFont), TestMeasure.layoutMemos())
+      .caretXsForText(runs.map(_.s).mkString, AwtFonts.spec(measureFont), TestMeasure.layoutMemos())
       .lastOption
       .getOrElse(0.0f)
 
@@ -203,7 +203,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
           content,
           cursor.column,
           gridWrapWidthPx,
-          FontSpec.fromAwt(proseFont),
+          AwtFonts.spec(proseFont),
           wrapCache = TestMeasure.wrapCache()
         )
 
@@ -221,7 +221,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
           content,
           0,
           gridWrapWidthPx,
-          FontSpec.fromAwt(proseFont),
+          AwtFonts.spec(proseFont),
           wrapCache = TestMeasure.wrapCache()
         )
         .length

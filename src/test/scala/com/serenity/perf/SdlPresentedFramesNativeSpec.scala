@@ -4,10 +4,10 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.IO
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.SdlNativeTest
+import com.serenity.testkit.{AwtFonts, SdlNativeTest}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{BackendCaches, FontSpec, RenderSurface, ScreenIdentity}
+import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity}
 import com.serenity.ui.sdl.SdlGlWindow
 import com.serenity.ui.skia.{GlFrameSettings, SkiaGlWindowFixture}
 import org.scalatest.DoNotDiscover
@@ -21,7 +21,7 @@ class SdlPresentedFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGl
   private val settings =
     GlFrameSettings(
       CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10),
-      FontSpec.fromAwt(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)),
+      AwtFonts.spec(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)),
       96,
       64,
       1.0,

@@ -3,9 +3,9 @@ package com.serenity.perf
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, AppMode, DockedCornerStyle}
 import com.serenity.state.models.AppState
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{RichTextContext, TextLayoutSnapshot, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.{ChromeOn, FramePixels, SkiaFrames}
 
 /** The GUI cell grid -- the layout a monospaced font with ligatures off and an exact integer advance gets -- on plain
@@ -63,8 +63,8 @@ private[perf] object CellGridBenchmarks:
         false,
         surface,
         viewport,
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(codeFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(codeFont),
         cells,
         None,
         caches
@@ -86,7 +86,7 @@ private[perf] object CellGridBenchmarks:
               content,
               0,
               width,
-              FontSpec.fromAwt(codeFont),
+              AwtFonts.spec(codeFont),
               forceCellLayout = true,
               richText = RichTextContext.plain,
               wrapCache = TestMeasure.wrapCache()

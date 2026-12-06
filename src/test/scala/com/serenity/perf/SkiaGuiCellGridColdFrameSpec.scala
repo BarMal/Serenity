@@ -11,10 +11,10 @@ import com.serenity.config.{AppConfig, AppMode}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -64,10 +64,10 @@ class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(textFont),
-        FontSpec.fromAwt(uiFont),
+        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         cellMetrics,
         uiMetrics,
         None,

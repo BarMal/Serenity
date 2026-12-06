@@ -6,11 +6,10 @@ import java.awt.font.TextAttribute
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.models.{TextCaretStop, TextVisualLine}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextCaretMeasurement.singleFontResolver
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.{SkiaTextMeasurer, TestBundledTypefaces}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -43,7 +42,7 @@ class LigatureFontMeasurementSpec extends AnyFlatSpec with Matchers:
 
   private val widths = Seq(40, 97, 233, 480, 1200)
 
-  private def resolver = singleFontResolver(FontSpec.fromAwt(codeFont))
+  private def resolver = singleFontResolver(AwtFonts.spec(codeFont))
 
   private def keyFor(text: String, widthPx: Int): WrappedLineKey =
     WrappedLineKey(
@@ -73,8 +72,8 @@ class LigatureFontMeasurementSpec extends AnyFlatSpec with Matchers:
     }
 
   "The bundled code font with ligatures on" should "still be measured, not laid out on the cell grid" in {
-    FontLoader.ligaturesEnabled(codeFont) shouldBe true
-    TextLayoutSnapshot.shouldUseMeasuredLayout(FontSpec.fromAwt(codeFont), TestMeasure.layoutMemos()) shouldBe true
+    AwtFonts.ligaturesEnabled(codeFont) shouldBe true
+    TextLayoutSnapshot.shouldUseMeasuredLayout(AwtFonts.spec(codeFont), TestMeasure.layoutMemos()) shouldBe true
   }
 
   it should "wrap code exactly where per-row TextLayout measurement did, with the same caret stops" in
@@ -87,7 +86,7 @@ class LigatureFontMeasurementSpec extends AnyFlatSpec with Matchers:
                 line,
                 3,
                 widthPx,
-                FontSpec.fromAwt(codeFont),
+                AwtFonts.spec(codeFont),
                 wrapCache = TestMeasure.wrapCache()
               ),
             LegacyLineMeasurement.wrap(
@@ -106,7 +105,7 @@ class LigatureFontMeasurementSpec extends AnyFlatSpec with Matchers:
 
   it should "give a single segment the carets TextLayout reports at every character" in
     codeLines.foreach { line =>
-      val xs = TextLayoutSnapshot.caretXsForText(line, FontSpec.fromAwt(codeFont), TestMeasure.layoutMemos())
+      val xs = TextLayoutSnapshot.caretXsForText(line, AwtFonts.spec(codeFont), TestMeasure.layoutMemos())
       val reference =
         LegacyLineMeasurement.caretXs(line, 0, resolver, frc, true, TestMeasure.cellMetrics(codeFont))
       xs.length shouldBe reference.length
@@ -165,7 +164,7 @@ class LigatureFontMeasurementSpec extends AnyFlatSpec with Matchers:
     val line   = "AVAVAVA WAWAWA To Ty Yo"
 
     val advances =
-      GlyphAdvances.measure(line, 0, line.length, 0, singleFontResolver(FontSpec.fromAwt(kerned)), TestMeasure.measurer)
+      GlyphAdvances.measure(line, 0, line.length, 0, singleFontResolver(AwtFonts.spec(kerned)), TestMeasure.measurer)
 
     advances.isContextFree(0, line.length) shouldBe false
   }

@@ -12,7 +12,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{AwtFonts, SharedDictionary, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
@@ -117,9 +117,9 @@ final class UiScenarioDriver private (
         cursorVisible = true,
         recordingSurface,
         environment.viewport,
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(uiFont),
         environment.cellMetrics,
         environment.cellMetrics,
         cursorColor = None,

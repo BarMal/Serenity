@@ -12,9 +12,9 @@ import com.serenity.config.WindowChromeMode
 import com.serenity.input.ImeRequestsHost
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{DisplayExclusive, TestMeasure}
+import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.renderer.{FontSpec, FrameSurfaceFactory, RendererCursorOverlay, RendererEntryPoints}
+import com.serenity.ui.renderer.{FrameSurfaceFactory, RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.{FrameBackend, PersistedFrameFixture, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -58,9 +58,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       state,
       cursorVisible = false,
       window,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       uiMetrics,
       None,
       repaintOnFlush = true,
@@ -155,9 +155,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       state,
       cursorVisible = false,
       window,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       uiMetrics,
       None,
       repaintOnFlush = true,
@@ -258,9 +258,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
         state,
         cursorVisible = true,
         window,
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(textFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         uiMetrics,
         Some(RenderColor.fromRgba(255, 255, 255)),
         caches
@@ -269,9 +269,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       RendererCursorOverlay.renderWithCursorOverlay(
         state,
         window,
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(textFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         uiMetrics,
         Some(RenderColor.fromRgba(255, 255, 255)),
         Damage.Everything,

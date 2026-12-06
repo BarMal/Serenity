@@ -3,8 +3,7 @@ package com.serenity.ui.layout
 import java.awt.Font
 import java.awt.font.TextAttribute
 
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.TableDrivenPropertyChecks
@@ -49,7 +48,7 @@ class WrappedRowMeasurementSpec extends AnyFlatSpec with Matchers with TableDriv
               line,
               4,
               widthPx,
-              FontSpec.fromAwt(font),
+              AwtFonts.spec(font),
               wrapCache = TestMeasure.wrapCache()
             )
           rows.map(_.text).mkString shouldBe line
@@ -57,7 +56,7 @@ class WrappedRowMeasurementSpec extends AnyFlatSpec with Matchers with TableDriv
             row shouldBe TextLayoutSnapshot.visualLineForText(
               row.text,
               4,
-              FontSpec.fromAwt(font),
+              AwtFonts.spec(font),
               TestMeasure.layoutMemos(),
               startColumn = row.startColumn,
               wrapCache = TestMeasure.wrapCache()

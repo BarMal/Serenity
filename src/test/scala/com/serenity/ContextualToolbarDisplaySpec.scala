@@ -9,10 +9,10 @@ import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -201,8 +201,8 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       TestMeasure.cellMetrics(font),
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -267,8 +267,8 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       TestMeasure.cellMetrics(font),
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -329,8 +329,8 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       TestMeasure.cellMetrics(font),
       None,
       com.serenity.testkit.TestMeasure.renderCaches()

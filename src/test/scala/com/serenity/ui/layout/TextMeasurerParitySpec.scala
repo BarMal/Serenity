@@ -3,11 +3,11 @@ package com.serenity.ui.layout
 import java.awt.Font
 import java.nio.file.Paths
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.layout.TextMeasureCorpus.PinnedFont
 import com.serenity.ui.layout.TextMeasureParity.Section
 import com.serenity.ui.layout.TextMeasurer.LineFonts
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.{SkiaTextMeasurer, TestBundledTypefaces}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -81,7 +81,7 @@ class TextMeasurerParitySpec extends AnyFlatSpec with Matchers:
       pinned <- TextMeasureCorpus.fonts ++ systemFonts
       line   <- TextMeasureCorpus.lines.filterNot(line => TextMeasureParity.notComparable.contains(line.id))
     do
-      val spec   = FontSpec.fromAwt(pinned.font)
+      val spec   = AwtFonts.spec(pinned.font)
       val carets = measurer.rawCaretXs(line.text, 0, LineFonts(spec, Vector.empty))
       withClue(s"${pinned.label} ${line.id}: ") {
         carets.length shouldBe line.text.length + 1
@@ -95,7 +95,7 @@ class TextMeasurerParitySpec extends AnyFlatSpec with Matchers:
       pinned <- TextMeasureCorpus.fonts
       line   <- TextMeasureCorpus.lines
     do
-      val spec  = FontSpec.fromAwt(pinned.font)
+      val spec  = AwtFonts.spec(pinned.font)
       val fonts = LineFonts(spec, Vector.empty)
       val runs  = measurer.itemise(line.text, 0, line.text.length, 0, fonts)
       runs.foreach { run =>

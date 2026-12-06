@@ -5,10 +5,10 @@ import java.awt.Font
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.openings.{HandDropCapRule, LetterMode, OpeningRules, OpeningSettings}
-import com.serenity.ui.renderer.{DropCapRenderer, FontSpec}
+import com.serenity.ui.renderer.DropCapRenderer
 import com.serenity.ui.skia.TestBundledTypefaces
 import com.serenity.ui.theme.TextStyle
 import com.serenity.{MockRenderSurface, ReferenceFrames}
@@ -33,7 +33,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
 
   /** The ink Skia itself gives `text` in `font`: the oracle for where a glyph stands, not AWT's glyph vector. */
   private def skiaInkOf(font: Font, text: String): org.jetbrains.skia.Rect =
-    skiaFaces.faceFor(FontSpec.fromAwt(font)).font.measureText(text, null)
+    skiaFaces.faceFor(AwtFonts.spec(font)).font.measureText(text, null)
   private val scales = List("1x" -> 14.0f, "2x" -> 28.0f)
 
   private val raised = OpeningSettings(enabled = true, letterMode = LetterMode.Raised)
@@ -99,7 +99,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = (sizePx * 40).toInt,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       proseScale = sizePx / 14.0f,
       dropCapsEnabled = dropCapsEnabled,
       openings = settings,
@@ -119,7 +119,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = FontSpec.fromAwt(laid.font),
+      baseFont = AwtFonts.spec(laid.font),
       theme = theme,
       glyphColour = theme.highlighted.foreground,
       xOriginPx = 0.0f,
@@ -128,7 +128,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
     )
     val call       = surface.drawRunPxCalls.head
     val glyphStyle = surface.styleCalls.collectFirst { case surface.StyleCall("enable", style) => style }.get
-    val glyphFont  = FontDerivation.styled(FontSpec.fromAwt(laid.font), glyphStyle).toAwt
+    val glyphFont  = AwtFonts.font(FontDerivation.styled(AwtFonts.spec(laid.font), glyphStyle))
     val ink        = skiaInkOf(glyphFont, letter)
     val baseline   = (call.yPx + call.ascentPx).toFloat - originPx
     Drawn(
@@ -159,7 +159,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = FontSpec.fromAwt(laid.font),
+      baseFont = AwtFonts.spec(laid.font),
       theme = theme,
       glyphColour = theme.highlighted.foreground,
       xOriginPx = 0.0f,

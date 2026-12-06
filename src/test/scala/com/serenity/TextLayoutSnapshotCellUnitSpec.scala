@@ -1,8 +1,7 @@
 package com.serenity
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, TextLayoutSnapshot}
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -21,7 +20,7 @@ class TextLayoutSnapshotCellUnitSpec extends AnyFlatSpec with Matchers:
 
     val xs = TextLayoutSnapshot.caretXsForText(
       "a漢b",
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       TestMeasure.layoutMemos(),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true
@@ -35,7 +34,7 @@ class TextLayoutSnapshotCellUnitSpec extends AnyFlatSpec with Matchers:
 
     val xs = TextLayoutSnapshot.caretXsForText(
       "🚀b",
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       TestMeasure.layoutMemos(),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true
@@ -53,7 +52,7 @@ class TextLayoutSnapshotCellUnitSpec extends AnyFlatSpec with Matchers:
 
     val xs = TextLayoutSnapshot.caretXsForText(
       "a漢b",
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       TestMeasure.layoutMemos(),
       cellMetricsOverride = Some(metrics),
       forceCellLayout = true
@@ -69,7 +68,7 @@ class TextLayoutSnapshotCellUnitSpec extends AnyFlatSpec with Matchers:
       "漢" * 10,
       bufferLine = 0,
       panelWidthPx = 7,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -88,7 +87,7 @@ class TextLayoutSnapshotCellUnitSpec extends AnyFlatSpec with Matchers:
       "ab漢cd",
       bufferLine = 0,
       panelWidthPx = 4,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()

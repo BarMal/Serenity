@@ -8,9 +8,8 @@ import com.serenity.markdown.MarkdownBlockLens.FenceRangeIndex
 import com.serenity.markdown.{MarkdownInlineView, MarkerMode}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontDerivation
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.{HeadingScale, HeadingSettings, HeadingStyle, TextStyle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -31,10 +30,10 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
     styled(serif, TextStyle(isBold = true, fontSize = Some(serif.getSize2D * HeadingStyle.default(level).sizeScale)))
 
   private def styled(base: Font, style: TextStyle): Font =
-    FontDerivation.styled(FontSpec.fromAwt(base), style).toAwt
+    AwtFonts.font(FontDerivation.styled(AwtFonts.spec(base), style))
 
   private def advance(text: String, font: Font): Float =
-    TextLayoutSnapshot.caretXsForText(text, FontSpec.fromAwt(font), TestMeasure.layoutMemos()).last
+    TextLayoutSnapshot.caretXsForText(text, AwtFonts.spec(font), TestMeasure.layoutMemos()).last
 
   private def view(
     mode: MarkerMode,
@@ -52,7 +51,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
       text,
       bufferLine,
       4000,
-      FontSpec.fromAwt(serif),
+      AwtFonts.spec(serif),
       richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, markdown = inline, headings = headings),
       wrapCache = TestMeasure.wrapCache()
     )
@@ -128,7 +127,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
           title,
           0,
           260,
-          FontSpec.fromAwt(serif),
+          AwtFonts.spec(serif),
           wrapCache = wrapCache,
           richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, markdown = inline, headings = headings)
         )
@@ -151,7 +150,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
         .forBuffer(
           buffer,
           260,
-          FontSpec.fromAwt(serif),
+          AwtFonts.spec(serif),
           None,
           false,
           cache,
@@ -197,7 +196,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       4000,
-      FontSpec.fromAwt(serif),
+      AwtFonts.spec(serif),
       markdownViewMode = mode,
       headings = headings,
       wrapCache = TestMeasure.wrapCache()
@@ -265,7 +264,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       4000,
-      FontSpec.fromAwt(serif),
+      AwtFonts.spec(serif),
       markdownViewMode = MarkdownViewMode.Read,
       wrapCache = TestMeasure.wrapCache()
     )

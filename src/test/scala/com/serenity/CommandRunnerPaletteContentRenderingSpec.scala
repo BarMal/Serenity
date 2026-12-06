@@ -7,11 +7,11 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.command.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, TestMeasure}
+import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.presets.UiPreset
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -95,8 +95,8 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       cursorVisible = true,
       surface,
       ViewportSize(100, 30),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(Font(Font.SANS_SERIF, Font.PLAIN, 12)),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 12)),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -127,7 +127,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
 
     val searchCursorXPx = cellMetrics.toPixelX(commandContentRect.x) +
       math.round(
-        TextLayoutSnapshot.caretXsForText(searchText, FontSpec.fromAwt(uiFont), TestMeasure.layoutMemos()).last
+        TextLayoutSnapshot.caretXsForText(searchText, AwtFonts.spec(uiFont), TestMeasure.layoutMemos()).last
       )
     val searchCursorYPx = cellMetrics.toPixelY(commandContentRect.y)
     surface.fillPixelRectCalls.exists(call =>

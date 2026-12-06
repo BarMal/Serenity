@@ -3,7 +3,7 @@ package com.serenity.ui.renderer
 import java.awt.Color
 
 import com.serenity.config.{AppConfig, CursorColorConfig}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, LayoutRect}
 import com.serenity.ui.theme.Theme
@@ -161,9 +161,9 @@ class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
         editorPanelRect = LayoutRect(0, 0, 80, 24)
       ),
       cursorColorOverride = cursorColorOverride,
-      codeFont = FontSpec.fromAwt(font),
-      textFont = FontSpec.fromAwt(font),
-      uiFont = FontSpec.fromAwt(font),
+      codeFont = AwtFonts.spec(font),
+      textFont = AwtFonts.spec(font),
+      uiFont = AwtFonts.spec(font),
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics
     )

@@ -6,9 +6,8 @@ import java.awt.font.TextAttribute
 import scala.util.Random
 
 import com.serenity.state.models.{MeasuredRow, TextVisualLine}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.Assertions
 
 /** Layouts, prose and edits for checking [[IncrementalWrap]] against the cold wrap. */
@@ -62,13 +61,13 @@ object WrapFixtures extends Assertions:
   def keyFor(text: String, layout: Layout, widthPx: Int, baseColumn: Int = 0): WrappedLineKey =
     val cellMetrics = layout.cellMetrics.getOrElse(TestMeasure.cellMetrics(layout.font))
     val measured = !layout.forceCellLayout && TextLayoutSnapshot.shouldUseMeasuredLayout(
-      FontSpec.fromAwt(layout.font),
+      AwtFonts.spec(layout.font),
       TestMeasure.layoutMemos()
     )
     WrappedLineKey(
       text,
       widthPx,
-      TextCaretMeasurement.singleFontResolver(FontSpec.fromAwt(layout.font)),
+      TextCaretMeasurement.singleFontResolver(AwtFonts.spec(layout.font)),
       measured,
       cellMetrics,
       baseColumn,
@@ -89,7 +88,7 @@ object WrapFixtures extends Assertions:
       text,
       bufferLine,
       widthPx,
-      FontSpec.fromAwt(layout.font),
+      AwtFonts.spec(layout.font),
       baseColumn = baseColumn,
       maxVisualLines = maxVisualLines,
       cellMetricsOverride = layout.cellMetrics,

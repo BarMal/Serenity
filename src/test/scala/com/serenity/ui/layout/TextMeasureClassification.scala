@@ -3,10 +3,10 @@ package com.serenity.ui.layout
 import java.awt.Font
 import java.awt.font.TextAttribute
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.TextMeasureCorpus.PinnedFont
 import com.serenity.ui.layout.TextMeasureParity.Compared
 import com.serenity.ui.layout.TextMeasurer.LineFonts
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.{SkiaFontCache, SkiaTextMeasurer}
 
 /** Why a Skia number differs from the AWT baseline, as information: the report lists each class, and nothing fails on a
@@ -50,7 +50,7 @@ private[layout] object TextMeasureClassification:
     measurer: SkiaTextMeasurer,
     faces: SkiaFontCache
   ): Reason =
-    val family = faces.faceFor(FontSpec.fromAwt(pinned.font)).font.getTypeface.getFamilyName
+    val family = faces.faceFor(AwtFonts.spec(pinned.font)).font.getTypeface.getFamilyName
     if !family.equalsIgnoreCase(pinned.font.getFamily) then Reason.Typeface
     else if isLineHeight(difference, kind) then Reason.Rounding
     else if kind != "carets" then Reason.Flagged
@@ -64,7 +64,7 @@ private[layout] object TextMeasureClassification:
     ((kind == "cell" && difference.index == 1) || kind.startsWith("heights")) && difference.size <= 1.0
 
   private def insideCluster(index: Int, pinned: PinnedFont, text: String, measurer: SkiaTextMeasurer): Boolean =
-    val fonts = LineFonts(FontSpec.fromAwt(pinned.font), Vector.empty)
+    val fonts = LineFonts(AwtFonts.spec(pinned.font), Vector.empty)
     val starts = measurer
       .itemise(text, 0, text.length, 0, fonts)
       .flatMap(run => measurer.shape(text, 0, run, 0.toByte).clusters.map(_ + run.startColumn))

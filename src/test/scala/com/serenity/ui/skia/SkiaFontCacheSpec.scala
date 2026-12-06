@@ -4,6 +4,7 @@ import java.awt.Font
 import java.awt.font.TextAttribute
 import java.util.concurrent.atomic.AtomicInteger
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.renderer.FontSpec
 import org.jetbrains.skia.Typeface
 import org.scalatest.flatspec.AnyFlatSpec
@@ -26,8 +27,8 @@ final class SkiaFontCacheSpec extends AnyFlatSpec with Matchers:
 
   "SkiaFontCache" should "give two AWT fonts that describe the same spec one face" in {
     val cache  = new SkiaFontCache()
-    val first  = FontSpec.fromAwt(serif(Font.PLAIN, 14))
-    val second = FontSpec.fromAwt(serif(Font.PLAIN, 14).deriveFont(14.0f))
+    val first  = AwtFonts.spec(serif(Font.PLAIN, 14))
+    val second = AwtFonts.spec(serif(Font.PLAIN, 14).deriveFont(14.0f))
     (cache.faceFor(first) eq cache.faceFor(second)) shouldBe true
     cache.size shouldBe 1
   }
@@ -35,8 +36,8 @@ final class SkiaFontCacheSpec extends AnyFlatSpec with Matchers:
   it should "choose a face from the family and style alone, so a spec made from data and one read from AWT share it" in {
     val resolver = new CountingResolver
     val cache    = new SkiaFontCache(resolveTypeface = resolver(_))
-    val data     = FontSpec(Font.SERIF, "Serif", 14f, false, false, false, false)()
-    val read     = FontSpec.fromAwt(serif(Font.PLAIN, 14))
+    val data     = FontSpec(Font.SERIF, "Serif", 14f, false, false, false, false)
+    val read     = AwtFonts.spec(serif(Font.PLAIN, 14))
 
     cache.faceFor(data).font.getTypeface.getUniqueId shouldBe cache.faceFor(read).font.getTypeface.getUniqueId
     resolver.calls.get shouldBe 1
@@ -49,8 +50,8 @@ final class SkiaFontCacheSpec extends AnyFlatSpec with Matchers:
     val struck   = struckThrough(plain)
     struck should not be plain
 
-    cache.faceFor(FontSpec.fromAwt(plain))
-    cache.faceFor(FontSpec.fromAwt(struck))
+    cache.faceFor(AwtFonts.spec(plain))
+    cache.faceFor(AwtFonts.spec(struck))
 
     resolver.calls.get shouldBe 1
     cache.size shouldBe 2
@@ -60,7 +61,7 @@ final class SkiaFontCacheSpec extends AnyFlatSpec with Matchers:
     val resolver = new CountingResolver
     val cache    = new SkiaFontCache(resolveTypeface = resolver(_))
 
-    val faces = List(14, 16, 18).map(size => cache.faceFor(FontSpec.fromAwt(serif(Font.PLAIN, size))))
+    val faces = List(14, 16, 18).map(size => cache.faceFor(AwtFonts.spec(serif(Font.PLAIN, size))))
 
     resolver.calls.get shouldBe 1
     faces.map(_.font.getSize) shouldBe List(14.0f, 16.0f, 18.0f)
@@ -72,7 +73,7 @@ final class SkiaFontCacheSpec extends AnyFlatSpec with Matchers:
     val cache    = new SkiaFontCache(resolveTypeface = resolver(_))
 
     List(Font.PLAIN, Font.BOLD, Font.ITALIC, Font.BOLD | Font.ITALIC).foreach(style =>
-      cache.faceFor(FontSpec.fromAwt(serif(style, 14)))
+      cache.faceFor(AwtFonts.spec(serif(style, 14)))
     )
 
     resolver.calls.get shouldBe 4
@@ -83,9 +84,9 @@ final class SkiaFontCacheSpec extends AnyFlatSpec with Matchers:
     val plain  = serif(Font.PLAIN, 14)
     val struck = struckThrough(plain)
 
-    cache.faceFor(FontSpec.fromAwt(plain))
-    val remembered = cache.faceFor(FontSpec.fromAwt(struck)).font
-    val fresh      = SkiaTypefaces.fontFor(FontSpec.fromAwt(struck))
+    cache.faceFor(AwtFonts.spec(plain))
+    val remembered = cache.faceFor(AwtFonts.spec(struck)).font
+    val fresh      = SkiaTypefaces.fontFor(AwtFonts.spec(struck))
 
     remembered.getTypeface.getUniqueId shouldBe fresh.getTypeface.getUniqueId
     remembered.getSize shouldBe fresh.getSize
@@ -99,9 +100,9 @@ final class SkiaFontCacheSpec extends AnyFlatSpec with Matchers:
     val cache    = new SkiaFontCache(maxFaces = 1, resolveTypeface = resolver(_))
     val first    = serif(Font.PLAIN, 14)
 
-    cache.faceFor(FontSpec.fromAwt(first))
-    cache.faceFor(FontSpec.fromAwt(serif(Font.PLAIN, 16)))
-    cache.faceFor(FontSpec.fromAwt(first))
+    cache.faceFor(AwtFonts.spec(first))
+    cache.faceFor(AwtFonts.spec(serif(Font.PLAIN, 16)))
+    cache.faceFor(AwtFonts.spec(first))
 
     resolver.calls.get shouldBe 3
   }

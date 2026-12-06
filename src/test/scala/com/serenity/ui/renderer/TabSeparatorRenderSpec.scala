@@ -6,7 +6,7 @@ import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
@@ -81,9 +81,9 @@ abstract class TabSeparatorRenderBehaviour extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(columns, rows),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(uiFont),
       metrics,
       TestMeasure.cellMetrics(uiFont),
       None,

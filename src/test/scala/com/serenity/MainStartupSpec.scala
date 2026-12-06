@@ -9,11 +9,11 @@ import com.serenity.config.AppConfig
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.{Focus, SurfaceContent}
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{AwtFonts, SharedDictionary, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import com.serenity.ui.theme.config.AppThemeManager
 import org.scalatest.flatspec.AnyFlatSpec
@@ -236,8 +236,8 @@ class MainStartupSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         initialViewportSize,
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
         cellMetrics,
         None,
         com.serenity.testkit.TestMeasure.renderCaches()

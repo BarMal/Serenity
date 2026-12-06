@@ -32,7 +32,7 @@ object FontDerivation:
           italic = style.isItalic,
           ligatures = false,
           strikethrough = style.isStrikethrough
-        )(None)
+        )
       case None =>
         base.copy(
           family = if style.isBold then staticBoldFamily(base.family) else base.family,
@@ -40,7 +40,7 @@ object FontDerivation:
           bold = style.isBold,
           italic = style.isItalic,
           strikethrough = base.strikethrough || style.isStrikethrough
-        )(None)
+        )
 
   /** `family` at `primary`'s weight, slant and size, with `primary`'s ligature setting unless `ligaturesOn` forces them
     * on.
@@ -52,7 +52,7 @@ object FontDerivation:
       faceName = named,
       ligatures = ligaturesOn || primary.ligatures,
       strikethrough = false
-    )(None)
+    )
 
   /** The static file whose Bold a bundled variable font draws bold with; its advances are the regular's exactly. */
   private val StaticBoldFamilies = Map("Monaspace Neon Var" -> "Monaspace Neon")

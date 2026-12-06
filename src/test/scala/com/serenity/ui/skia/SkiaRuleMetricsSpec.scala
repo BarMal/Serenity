@@ -2,6 +2,7 @@ package com.serenity.ui.skia
 
 import java.awt.Font
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,12 +16,12 @@ class SkiaRuleMetricsSpec extends AnyFlatSpec with Matchers:
   private val faces = TestBundledTypefaces.cacheWithInter()
 
   private val specs = Vector(
-    "bundled Inter" -> FontSpec.fromAwt(new Font("Inter", Font.PLAIN, 14)),
-    "DejaVu Sans"   -> FontSpec.fromAwt(new Font("DejaVu Sans", Font.PLAIN, 12)),
-    "Monospaced"    -> FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 13))
+    "bundled Inter" -> AwtFonts.spec(new Font("Inter", Font.PLAIN, 14)),
+    "DejaVu Sans"   -> AwtFonts.spec(new Font("DejaVu Sans", Font.PLAIN, 12)),
+    "Monospaced"    -> AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 13))
   )
 
-  private def struck(spec: FontSpec): FontSpec = spec.copy(strikethrough = true)(spec.awtOrigin)
+  private def struck(spec: FontSpec): FontSpec = spec.copy(strikethrough = true)
 
   "A face's underline" should "sit where its Skia metrics put it: the stroke's top below the baseline, its thickness" in
     specs.foreach { (name, spec) =>

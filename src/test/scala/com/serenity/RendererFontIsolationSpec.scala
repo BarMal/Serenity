@@ -7,10 +7,10 @@ import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -78,8 +78,8 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       Some(cursorColor),
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -95,7 +95,7 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         buffer,
         panelWidthPx,
-        FontSpec.fromAwt(textFont),
+        AwtFonts.spec(textFont),
         wrapCache = TestMeasure.wrapCache()
       )
     val textWidthPx = textSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no text visual line"))
@@ -106,7 +106,7 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         buffer,
         panelWidthPx,
-        FontSpec.fromAwt(codeFont),
+        AwtFonts.spec(codeFont),
         wrapCache = TestMeasure.wrapCache()
       )
     val codeWidthPx  = codeSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no code visual line"))
@@ -133,8 +133,8 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -153,9 +153,9 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       cellMetrics,
       TestMeasure.cellMetrics(uiFont),
       None,
@@ -176,8 +176,8 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -198,8 +198,8 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       Some(cursorColor),
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -215,7 +215,7 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         buffer,
         panelWidthPx,
-        FontSpec.fromAwt(textFont),
+        AwtFonts.spec(textFont),
         wrapCache = TestMeasure.wrapCache()
       )
     val textWidthPx = textSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no text visual line"))
@@ -226,7 +226,7 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         buffer,
         panelWidthPx,
-        FontSpec.fromAwt(codeFont),
+        AwtFonts.spec(codeFont),
         wrapCache = TestMeasure.wrapCache()
       )
     val codeWidthPx  = codeSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no code visual line"))

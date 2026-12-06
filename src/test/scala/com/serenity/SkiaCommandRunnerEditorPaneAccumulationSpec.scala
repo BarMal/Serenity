@@ -11,10 +11,10 @@ import com.serenity.perf.FrameImages
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -119,9 +119,9 @@ class SkiaCommandRunnerEditorPaneAccumulationSpec extends AnyFlatSpec with Match
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(uiFont),
       cellMetrics,
       uiMetrics,
       None,

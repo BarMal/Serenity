@@ -7,15 +7,10 @@ import com.serenity.ChromeOn
 import com.serenity.config.CursorMode
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.state.models.*
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{
-  FontSpec,
-  HardwareCursorShape,
-  HardwareCursorStyle,
-  RendererCursorOverlay,
-  RendererEntryPoints
-}
+import com.serenity.ui.renderer.{HardwareCursorShape, HardwareCursorStyle, RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -314,9 +309,9 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
         state,
         rs,
         ViewportSize(80, 24),
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
         cellMetrics,
         cellMetrics,
         None,
@@ -341,9 +336,9 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       state,
       rs,
       ViewportSize(80, 24),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       cellMetrics,
       None,
@@ -430,9 +425,9 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
         state,
         rs,
         ViewportSize(80, 24),
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
         cellMetrics,
         cellMetrics,
         None,
@@ -481,9 +476,9 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       state,
       rs,
       ViewportSize(80, 24),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       cellMetrics,
       None,

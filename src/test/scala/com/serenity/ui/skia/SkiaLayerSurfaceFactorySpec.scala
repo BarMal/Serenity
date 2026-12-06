@@ -6,11 +6,11 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.JPanel
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{FontSpec, FrameSurfaceFactory, FrameSurfaceRequest, SurfaceContentIdentity}
+import com.serenity.ui.renderer.{FrameSurfaceFactory, FrameSurfaceRequest, SurfaceContentIdentity}
 import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skia.{Bitmap, Image, Picture}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -56,7 +56,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     private def request(caches: RenderCaches, contentPersists: Boolean = true, scale: Double = 1.0) =
       FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
         SwingCanvasGeometry.of(canvas).copy(deviceScale = DeviceScale(scale, scale)),
         SwingPresentationSite(canvas),
         image =>
@@ -99,7 +99,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
           val surface = SkiaRasterSurfaceFactory.create(
             FrameSurfaceRequest(
               CellMetrics(8, 16, 12),
-              FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+              AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
               SwingCanvasGeometry.of(canvas),
               SwingPresentationSite(canvas),
               _ => (),

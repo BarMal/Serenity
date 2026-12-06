@@ -9,9 +9,9 @@ import com.serenity.keystroke.events.InsertChar
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{PanelPosition, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity, SurfaceSizing}
+import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity, SurfaceSizing}
 import com.serenity.{DockedPanelFixtures, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -64,10 +64,10 @@ class SkiaPanelLayerSpec extends AnyFlatSpec with Matchers:
         surface,
         viewport,
         caches.authoritativeScene
-          .forState(shownState, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(textFont),
-        FontSpec.fromAwt(uiFont),
+          .forState(shownState, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         cellMetrics,
         uiMetrics,
         None,

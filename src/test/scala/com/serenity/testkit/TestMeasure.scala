@@ -5,7 +5,7 @@ import java.util.concurrent.Executor
 
 import com.serenity.state.manager.{RenderCaches, ScrollCountExecutor, ScrollCounting}
 import com.serenity.ui.layout.{AnchorWrapCache, CellMetrics, LayoutMemos, TextMeasurer, WrappedLineCache}
-import com.serenity.ui.renderer.{BackendCaches, CacheSlots, FontSpec, StyledFontCache}
+import com.serenity.ui.renderer.{BackendCaches, CacheSlots, StyledFontCache}
 import com.serenity.ui.skia.{SkiaTextMeasurer, TestBundledTypefaces}
 
 /** What a spec measures a font with: the Skia measurer layout measures with in the app (#2660 item 2, step D2), over
@@ -23,7 +23,7 @@ object TestMeasure:
 
   lazy val measurer: TextMeasurer = new SkiaTextMeasurer(faces)
 
-  def cellMetrics(font: Font): CellMetrics = measurer.cellMetrics(FontSpec.fromAwt(font))
+  def cellMetrics(font: Font): CellMetrics = measurer.cellMetrics(AwtFonts.spec(font))
 
   /** The AWT context the specs that keep an AWT measurement as an oracle measure with: unscaled, anti-aliased,
     * fractional metrics.
@@ -35,7 +35,7 @@ object TestMeasure:
     * stands, in place of AWT's glyph vector.
     */
   def skiaInk(font: Font, text: String): org.jetbrains.skia.Rect =
-    faces.faceFor(FontSpec.fromAwt(font)).font.measureText(text, null)
+    faces.faceFor(AwtFonts.spec(font)).font.measureText(text, null)
 
   /** The ascent (negative above the baseline), descent and leading Skia itself gives `font`. */
   def skiaMetrics(font: Font): (Float, Float, Float) = com.serenity.ui.skia.SkiaTestMetrics.of(font)
@@ -43,7 +43,7 @@ object TestMeasure:
   /** How far the font really advances one character, which a run laid out by the measurer is spaced by, not the whole
     * pixels of its grid cell.
     */
-  def glyphAdvancePx(font: Font): Float = measurer.glyphWidthPx(FontSpec.fromAwt(font), "M")
+  def glyphAdvancePx(font: Font): Float = measurer.glyphWidthPx(AwtFonts.spec(font), "M")
 
   /** Memos that measure the way a GUI owner's do. */
   def layoutMemos(certificateBuilder: Executor = ScrollCountExecutor.shared): LayoutMemos =

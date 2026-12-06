@@ -3,11 +3,10 @@ package com.serenity
 import cats.effect.unsafe.implicits.global
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun}
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextLayoutSnapshot
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -39,7 +38,7 @@ class ProseFontScaleSnapshotSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 800,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       proseScale = proseScale,
       wrapCache = TestMeasure.wrapCache()
     )

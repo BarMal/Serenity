@@ -13,9 +13,9 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.state.reducers.EditorEventReducer
-import com.serenity.testkit.{FrameDiff, TestMeasure}
+import com.serenity.testkit.{AwtFonts, FrameDiff, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -94,10 +94,10 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(textFont),
-        FontSpec.fromAwt(uiFont),
+        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         cellMetrics,
         uiMetrics,
         None,
@@ -138,7 +138,7 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
     val scene = TestMeasure
       .renderCaches()
       .authoritativeScene
-      .forState(before, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
+      .forState(before, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
 
     scene.textSnapshot(paneId).map(_.visualLines.map(_.bufferLine).take(4)) shouldBe Some(Vector(0, 1, 2, 3))
     before.persisted.buffers(manuscriptId).annotations.notes.keySet shouldBe Set(storm)
@@ -199,7 +199,7 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
     val scene = TestMeasure
       .renderCaches()
       .authoritativeScene
-      .forState(before, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
+      .forState(before, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
     val rows = scene.textSnapshot(paneId).map(_.visualLines).getOrElse(fail("expected a snapshot"))
 
     rows.map(_.bufferLine).take(4) shouldBe Vector(0, 1, 2, 3)

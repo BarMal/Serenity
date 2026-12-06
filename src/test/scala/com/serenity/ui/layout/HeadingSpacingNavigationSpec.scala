@@ -5,8 +5,7 @@ import java.awt.Font
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, CursorPosition, RichTextState, Viewport}
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.theme.{HeadingSettings, HeadingStyle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -45,7 +44,7 @@ class HeadingSpacingNavigationSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       300,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       headings = headings,
       wrapCache = TestMeasure.wrapCache()
     )

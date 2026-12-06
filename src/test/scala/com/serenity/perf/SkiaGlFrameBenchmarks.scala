@@ -8,9 +8,9 @@ import cats.effect.unsafe.IORuntime
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaGlContext, SkiaGlFrames, SkiaGlTargets}
 import com.serenity.{FramePixels, SkiaFrames}
@@ -56,7 +56,7 @@ private[perf] object SkiaGlFrameBenchmarks:
     def render(state: AppState, damage: Damage): Unit =
       draw { surface =>
         val scene = caches.framePhases.layout(
-          caches.authoritativeScene.forState(state, grid, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont))
+          caches.authoritativeScene.forState(state, grid, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
         )
         val _ = caches.framePhases.draw(
           RendererFramePlanner.renderFrame(
@@ -65,9 +65,9 @@ private[perf] object SkiaGlFrameBenchmarks:
             surface,
             grid,
             scene,
-            FontSpec.fromAwt(codeFont),
-            FontSpec.fromAwt(textFont),
-            FontSpec.fromAwt(uiFont),
+            AwtFonts.spec(codeFont),
+            AwtFonts.spec(textFont),
+            AwtFonts.spec(uiFont),
             metrics,
             uiMetrics,
             None,
@@ -87,7 +87,7 @@ private[perf] object SkiaGlFrameBenchmarks:
     val caches = TestMeasure.renderCaches()
     val settings = GlFrameSettings(
       metrics,
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
       LogicalWidthPx,
       LogicalHeightPx,
       DeviceScale,

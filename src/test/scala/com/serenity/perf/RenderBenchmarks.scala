@@ -17,9 +17,9 @@ import com.serenity.perf.BenchmarkFixtures.{
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, TextLayoutSnapshot, WrappedLineCache}
-import com.serenity.ui.renderer.{CharacterRenderer, FontSpec, RendererCursorOverlay, RendererEntryPoints}
+import com.serenity.ui.renderer.{CharacterRenderer, RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.ui.theme.Theme
@@ -48,7 +48,7 @@ private[perf] object RenderBenchmarks:
     TextLayoutSnapshot.visualLineForText(
       "Wi" * 8_000,
       bufferLine = 0,
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(textFont),
       renderCaches.wrappedLines.layoutMemos,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -136,7 +136,7 @@ private[perf] object RenderBenchmarks:
           val _ = com.serenity.ui.layout.TextLayoutSnapshot.fromBuffer(
             buffer,
             panelWidthPx = frameWidthPx,
-            FontSpec.fromAwt(monoFont),
+            AwtFonts.spec(monoFont),
             wordWrapEnabled = false,
             wrapCache = unremembered
           )
@@ -180,7 +180,7 @@ private[perf] object RenderBenchmarks:
         TextLayoutSnapshot.fromBuffer(
           buffer,
           panelWidthPx = frameWidthPx,
-          FontSpec.fromAwt(monoFont),
+          AwtFonts.spec(monoFont),
           wordWrapEnabled = false,
           wrapCache = TestMeasure.wrapCache()
         )
@@ -272,8 +272,8 @@ private[perf] object RenderBenchmarks:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       None,
       caches
@@ -314,9 +314,9 @@ private[perf] object RenderBenchmarks:
       state,
       cursorVisible = false,
       window,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       uiMetrics,
       cursorColor = None,
       repaintOnFlush = false,
@@ -329,9 +329,9 @@ private[perf] object RenderBenchmarks:
       state,
       cursorVisible = true,
       window,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       uiMetrics,
       None,
       caches = caches

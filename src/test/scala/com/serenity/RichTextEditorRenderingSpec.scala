@@ -6,10 +6,10 @@ import com.serenity.config.AppConfig
 import com.serenity.richtext.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, CursorPosition}
-import com.serenity.testkit.{EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{Layout, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.{RichTextStyling, TextStyle, Theme}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -163,8 +163,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -190,8 +190,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -221,8 +221,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -245,8 +245,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -282,8 +282,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -315,8 +315,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -348,8 +348,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()

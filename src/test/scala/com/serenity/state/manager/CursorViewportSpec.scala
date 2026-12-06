@@ -4,7 +4,7 @@ import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
   LayoutEngine,
@@ -14,7 +14,6 @@ import com.serenity.ui.layout.{
   WorkspaceNodeId,
   WorkspaceTree
 }
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -185,7 +184,7 @@ class CursorViewportSpec extends AnyFlatSpec with Matchers:
             buffer.document.content.getLine(lineIndex).getOrElse(""),
             lineIndex,
             gridWidthPx,
-            FontSpec.fromAwt(textFont),
+            AwtFonts.spec(textFont),
             wrapCache = TestMeasure.wrapCache()
           )
           .length
@@ -196,7 +195,7 @@ class CursorViewportSpec extends AnyFlatSpec with Matchers:
             buffer.document.content.getLine(cursorPos.line).getOrElse(""),
             cursorPos.column,
             gridWidthPx,
-            FontSpec.fromAwt(textFont),
+            AwtFonts.spec(textFont),
             wordWrapEnabled = true,
             wrapCache = TestMeasure.wrapCache()
           )

@@ -4,7 +4,7 @@ import java.awt.image.BufferedImage
 
 import com.serenity.PersistedFrameFixture
 import com.serenity.state.models.{AppState, CursorPosition}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import org.scalatest.flatspec.AnyFlatSpec
@@ -25,9 +25,9 @@ class RenderTargetRenderSpec extends AnyFlatSpec with Matchers with PersistedFra
       state,
       cursorVisible,
       target,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       TestMeasure.cellMetrics(uiFont),
       None,
       repaintOnFlush = true,
@@ -66,9 +66,9 @@ class RenderTargetRenderSpec extends AnyFlatSpec with Matchers with PersistedFra
     val rendered = RendererCursorOverlay.renderWithCursorOverlay(
       state,
       target,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       TestMeasure.cellMetrics(uiFont),
       None,
       surfaces = SkiaRasterSurfaceFactory
@@ -86,9 +86,9 @@ class RenderTargetRenderSpec extends AnyFlatSpec with Matchers with PersistedFra
       state,
       cursorVisible = true,
       target,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       TestMeasure.cellMetrics(uiFont),
       None
     )

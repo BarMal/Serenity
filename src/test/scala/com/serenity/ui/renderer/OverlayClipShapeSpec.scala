@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import com.serenity.MockRenderSurface
 import com.serenity.config.{AppConfig, DockedCornerStyle}
 import com.serenity.state.models.UiSurface
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{LayoutRect, OverlayRow, RoundedCorners}
 import com.serenity.ui.theme.Theme
@@ -54,7 +54,7 @@ class OverlayClipShapeSpec extends AnyFlatSpec with Matchers:
       rows = List(OverlayRow(plainText = "ready")),
       surfaceId = surfaceId
     )
-    TextOverlayRenderer.render(surface, overlay, Theme.light, config, false, FontSpec.fromAwt(font), metrics, shaped)
+    TextOverlayRenderer.render(surface, overlay, Theme.light, config, false, AwtFonts.spec(font), metrics, shaped)
     surface
 
   "A status line with rounded corners" should "be filled with its corners and clipped to no shape" in {

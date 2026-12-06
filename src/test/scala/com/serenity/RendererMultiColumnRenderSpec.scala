@@ -5,9 +5,9 @@ import java.awt.Font
 import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -62,7 +62,7 @@ class RendererMultiColumnRenderSpec extends AnyFlatSpec with Matchers:
     // The authoritative scene owns the same per-column placements the render pass paints from, so the test asserts
     // against the placements the renderer itself will use rather than re-deriving the column geometry.
     val scene =
-      caches.authoritativeScene.forState(state, viewportSize, FontSpec.fromAwt(monoFont), FontSpec.fromAwt(monoFont))
+      caches.authoritativeScene.forState(state, viewportSize, AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
     val placements = scene.columnSnapshotsFor(paneId)
     assert(placements.length > 1, s"test setup expected a multi-column page, got ${placements.length} columns")
 
@@ -71,8 +71,8 @@ class RendererMultiColumnRenderSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       caches
@@ -93,7 +93,7 @@ class RendererMultiColumnRenderSpec extends AnyFlatSpec with Matchers:
   it should "flow content column -> column, later columns starting past the previous column's last line" in {
     val state = stateWith(columnConfig)
     val scene =
-      caches.authoritativeScene.forState(state, viewportSize, FontSpec.fromAwt(monoFont), FontSpec.fromAwt(monoFont))
+      caches.authoritativeScene.forState(state, viewportSize, AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
     val placements = scene.columnSnapshotsFor(paneId)
 
     placements.sliding(2).foreach {
@@ -107,7 +107,7 @@ class RendererMultiColumnRenderSpec extends AnyFlatSpec with Matchers:
     val state =
       stateWith(AppConfig.default.withoutStatusLine.withLineNumbers(false).withWordWrap(true).withColumnMode(false))
     val scene =
-      caches.authoritativeScene.forState(state, viewportSize, FontSpec.fromAwt(monoFont), FontSpec.fromAwt(monoFont))
+      caches.authoritativeScene.forState(state, viewportSize, AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
 
     scene.columnSnapshotsFor(paneId) shouldBe empty
 
@@ -117,8 +117,8 @@ class RendererMultiColumnRenderSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       caches

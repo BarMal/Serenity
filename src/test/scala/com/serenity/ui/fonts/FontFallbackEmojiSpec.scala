@@ -3,10 +3,9 @@ package com.serenity.ui.fonts
 import java.awt.Font
 import java.nio.file.Paths
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.text.fallback.{FallbackItemiser, FallbackRun, FontSlot}
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -26,7 +25,7 @@ class FontFallbackEmojiSpec extends AnyFlatSpec with Matchers:
       .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
       .deriveFont(Font.PLAIN, 14.0f)
 
-  private def coverage(chain: FontFallback) = TestMeasure.measurer.glyphCoverage(FontSpec.fromAwt(codeFont), chain)
+  private def coverage(chain: FontFallback) = TestMeasure.measurer.glyphCoverage(AwtFonts.spec(codeFont), chain)
 
   "A chain with an emoji family" should "order its slots as configured families, the emoji face, then Dialog" in {
     val chain = FontFallback(Vector("Configured"), Some(emoji))
@@ -52,7 +51,7 @@ class FontFallbackEmojiSpec extends AnyFlatSpec with Matchers:
     val slot  = coverage(chain).emojiSlot.getOrElse(fail("no emoji slot"))
     slot shouldBe FontSlot(1)
     coverage(chain).covers(slot, 0x1f600) shouldBe true
-    chain.specFor(slot, FontSpec.fromAwt(codeFont)).family shouldBe FontLoader.emojiFontFamily.getOrElse(
+    chain.specFor(slot, AwtFonts.spec(codeFont)).family shouldBe FontLoader.emojiFontFamily.getOrElse(
       fail("no emoji family")
     )
   }

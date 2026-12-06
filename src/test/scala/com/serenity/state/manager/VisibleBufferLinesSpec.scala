@@ -7,11 +7,10 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.lsp.model.LineRange
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextLayoutSnapshot
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.Logger
@@ -45,7 +44,7 @@ class VisibleBufferLinesSpec extends AnyFlatSpec with Matchers:
       .fromBuffer(
         buffer,
         panelWidthPx = charWidthPx * 10,
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
         wordWrapEnabled = wordWrapEnabled,
         wrapCache = TestMeasure.wrapCache()
       )

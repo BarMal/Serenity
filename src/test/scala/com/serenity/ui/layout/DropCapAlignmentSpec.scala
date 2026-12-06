@@ -7,8 +7,7 @@ import java.awt.geom.AffineTransform
 import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -48,7 +47,7 @@ class DropCapAlignmentSpec extends AnyFlatSpec with Matchers:
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = 40)
       )
     TextLayoutSnapshot
-      .fromBuffer(buffer, widthPx, FontSpec.fromAwt(serif), wrapCache = TestMeasure.wrapCache())
+      .fromBuffer(buffer, widthPx, AwtFonts.spec(serif), wrapCache = TestMeasure.wrapCache())
       .visualLines
 
   for

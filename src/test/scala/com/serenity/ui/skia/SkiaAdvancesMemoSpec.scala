@@ -3,8 +3,8 @@ package com.serenity.ui.skia
 import java.awt.Font
 import java.lang.ref.WeakReference
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.TextMeasurer.LineFonts
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -17,8 +17,8 @@ class SkiaAdvancesMemoSpec extends AnyFlatSpec with Matchers:
   private val faces     = new SkiaFontCache()
   private val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
   private val measurer  = new SkiaTextMeasurer(faces, stretches)
-  private val plain     = LineFonts(FontSpec.fromAwt(Font(Font.SANS_SERIF, Font.PLAIN, 14)), Vector.empty)
-  private val larger    = LineFonts(FontSpec.fromAwt(Font(Font.SANS_SERIF, Font.PLAIN, 18)), Vector.empty)
+  private val plain     = LineFonts(AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 14)), Vector.empty)
+  private val larger    = LineFonts(AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 18)), Vector.empty)
   private val text      = "The quick brown fox jumps over the lazy dog, again and again."
 
   "Measuring a paragraph's advances" should "give the same measurement for the same text and fonts while it is held" in {

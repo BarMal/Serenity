@@ -2,6 +2,7 @@ package com.serenity.ui.skia
 
 import java.awt.font.TextAttribute
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.TextMeasurer.{FontRun, LineFonts}
 import com.serenity.ui.renderer.FontSpec
@@ -16,7 +17,7 @@ final class SkiaLigatureFeaturesSpec extends AnyFlatSpec with Matchers:
   private val Dots = "..."
 
   private def monaspace(ligatures: Boolean): FontSpec =
-    FontSpec.fromAwt(FontLoader.previewCodeFont(FontLoader.FontConfig(fontSize = 14.0f, enableLigatures = ligatures)))
+    AwtFonts.spec(FontLoader.previewCodeFont(FontLoader.FontConfig(fontSize = 14.0f, enableLigatures = ligatures)))
 
   private def measuredClusters(spec: FontSpec): Int =
     val measurer = new SkiaTextMeasurer(new SkiaFontCache())
@@ -44,7 +45,7 @@ final class SkiaLigatureFeaturesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "set the letters of text that Skiko's line shaper sets, flags included, as it sets them beside Latin text" in {
-    val serif  = FontSpec.fromAwt(java.awt.Font(java.awt.Font.SERIF, java.awt.Font.ITALIC, 17))
+    val serif  = AwtFonts.spec(java.awt.Font(java.awt.Font.SERIF, java.awt.Font.ITALIC, 17))
     val caches = SkiaTextCaches.fresh()
     val face   = caches.fonts.faceFor(serif).font
     val edge   = (text: String) => caches.shapedText.stretchOf(text, face).leftEdgeOf(5)
@@ -53,8 +54,8 @@ final class SkiaLigatureFeaturesSpec extends AnyFlatSpec with Matchers:
 
   "An emoji sequence in a font with ligatures off" should "be set as wide as with them on, as emoji composition is not a typographic ligature" in {
     val plain = java.awt.Font(java.awt.Font.SERIF, java.awt.Font.PLAIN, 15)
-    val off   = FontSpec.fromAwt(plain)
-    val on = FontSpec.fromAwt(plain.deriveFont(java.util.Map.of(TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)))
+    val off   = AwtFonts.spec(plain)
+    val on    = AwtFonts.spec(plain.deriveFont(java.util.Map.of(TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)))
     val measurer = new SkiaTextMeasurer(new SkiaFontCache())
     def widthOf(spec: FontSpec, text: String): Float =
       measurer.rawCaretXs(text, 0, LineFonts(spec, Vector.empty)).last

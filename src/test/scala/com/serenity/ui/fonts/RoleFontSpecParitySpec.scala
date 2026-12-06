@@ -5,6 +5,7 @@ import java.awt.{Font, GraphicsEnvironment}
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.models.TypographyRole
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
@@ -57,9 +58,9 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
     val wrong = for
       (name, config) <- configs
       (role, fromData, fromAwt) <- List(
-        ("code", FontLoader.previewCodeSpec(config), FontSpec.fromAwt(FontLoader.previewCodeFont(config))),
-        ("text", FontLoader.previewTextSpec(config), FontSpec.fromAwt(FontLoader.previewTextFont(config))),
-        ("ui", FontLoader.previewUiSpec(config), FontSpec.fromAwt(FontLoader.previewUiFont(config)))
+        ("code", FontLoader.previewCodeSpec(config), AwtFonts.spec(FontLoader.previewCodeFont(config))),
+        ("text", FontLoader.previewTextSpec(config), AwtFonts.spec(FontLoader.previewTextFont(config))),
+        ("ui", FontLoader.previewUiSpec(config), AwtFonts.spec(FontLoader.previewUiFont(config)))
       )
       if view(fromData) != view(fromAwt)
     yield s"$name / $role\n    AWT:  ${view(fromAwt)}\n    data: ${view(fromData)}"
@@ -71,7 +72,7 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
       (name, config) <- configs
       role           <- TypographyRole.values.toList
       fromData = FontLoader.previewSpecForRole(config, role)
-      fromAwt  = FontSpec.fromAwt(FontLoader.previewFontForRole(config, role))
+      fromAwt  = AwtFonts.spec(FontLoader.previewFontForRole(config, role))
       if view(fromData) != view(fromAwt)
     yield s"$name / $role: AWT ${view(fromAwt)}, data ${view(fromData)}"
     wrong shouldBe Nil
@@ -81,13 +82,13 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
     configs.foreach { (name, config) =>
       withClue(s"$name: ") {
         view(FontLoader.loadCodeSpec(config).unsafeRunSync()) shouldBe view(
-          FontSpec.fromAwt(FontLoader.loadCodeFont(config).unsafeRunSync())
+          AwtFonts.spec(FontLoader.loadCodeFont(config).unsafeRunSync())
         )
         view(FontLoader.loadTextSpec(config).unsafeRunSync()) shouldBe view(
-          FontSpec.fromAwt(FontLoader.loadTextFont(config).unsafeRunSync())
+          AwtFonts.spec(FontLoader.loadTextFont(config).unsafeRunSync())
         )
         view(FontLoader.loadUiSpec(config).unsafeRunSync()) shouldBe view(
-          FontSpec.fromAwt(FontLoader.loadUiFont(config).unsafeRunSync())
+          AwtFonts.spec(FontLoader.loadUiFont(config).unsafeRunSync())
         )
       }
     }
@@ -97,7 +98,7 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
       family <- List("Monospaced", "SansSerif", "Serif", "Dialog", "DialogInput")
       size   <- List(9f, 12f, 13.5f, 24f)
       fromData = FontLoader.logicalSpec(family, size)
-      fromAwt  = FontSpec.fromAwt(FontLoader.logicalFont(family, size))
+      fromAwt  = AwtFonts.spec(FontLoader.logicalFont(family, size))
       if view(fromData) != view(fromAwt)
     yield s"$family $size: AWT ${view(fromAwt)}, data ${view(fromData)}"
     wrong shouldBe Nil

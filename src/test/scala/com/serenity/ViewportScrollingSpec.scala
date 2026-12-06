@@ -8,10 +8,9 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.manager.{CursorViewport, StateManager}
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{AwtFonts, SharedDictionary, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{TextLayoutSnapshot, ViewportSize}
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -279,7 +278,7 @@ class ViewportScrollingSpec extends AnyFlatSpec with Matchers:
         TestMeasure.layoutMemos()
       )
     val snapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, FontSpec.fromAwt(font), wrapCache = TestMeasure.wrapCache())
+      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache())
     val cursorShown = snapshot.visualLines.exists(line =>
       line.bufferLine == cursor.line && cursor.column >= line.startColumn && cursor.column <= line.endColumn
     )
@@ -359,7 +358,7 @@ class ViewportScrollingSpec extends AnyFlatSpec with Matchers:
       TestMeasure.layoutMemos()
     )
     val snapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, FontSpec.fromAwt(font), wrapCache = TestMeasure.wrapCache())
+      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache())
     val cursorShown = snapshot.visualLines.exists(line =>
       line.bufferLine == cursor.line && cursor.column >= line.startColumn && cursor.column <= line.endColumn
     )
@@ -427,7 +426,7 @@ class ViewportScrollingSpec extends AnyFlatSpec with Matchers:
     val renderBuffer = buffer.copy(viewport = buffer.viewport.copy(visibleLines = renderedVisibleLines))
 
     val snapshot =
-      TextLayoutSnapshot.fromBuffer(renderBuffer, wrapPx, FontSpec.fromAwt(font), wrapCache = TestMeasure.wrapCache())
+      TextLayoutSnapshot.fromBuffer(renderBuffer, wrapPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache())
 
     // How many "word" tokens fit per wrapped row -- and so how many total visual rows the six paragraphs produce --
     // is font-metric-dependent (word wrap is measured against the real, platform-resolved `previewTextFont`, not a
@@ -442,7 +441,7 @@ class ViewportScrollingSpec extends AnyFlatSpec with Matchers:
         renderBuffer.viewport.copy(topLine = 0, topVisualLine = 0, visibleLines = Int.MaxValue - 1)
       ),
       wrapPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       wrapCache = TestMeasure.wrapCache()
     )
     val expectedVisibleCount    = math.min(renderedVisibleLines, fullDocumentSnapshot.visualLines.length)

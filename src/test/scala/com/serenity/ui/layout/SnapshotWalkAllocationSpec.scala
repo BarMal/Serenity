@@ -5,8 +5,7 @@ import java.lang.management.ManagementFactory
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, Viewport}
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -35,7 +34,7 @@ class SnapshotWalkAllocationSpec extends AnyFlatSpec with Matchers:
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleLines = visibleLines, visibleColumns = 100))
     val cache = TestMeasure.wrapCache()
     def build() =
-      TextLayoutSnapshot.fromBuffer(buffer, 900, FontSpec.fromAwt(font), wordWrapEnabled = true, wrapCache = cache)
+      TextLayoutSnapshot.fromBuffer(buffer, 900, AwtFonts.spec(font), wordWrapEnabled = true, wrapCache = cache)
     val snapshot = build()
     (1 to 2000).foreach(_ => build())
     val builds = 300

@@ -8,11 +8,11 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, CursorColorConfig}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{ActivePane, AwtFonts, EditingStateFixtures, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -68,8 +68,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(textFontOverride.getOrElse(font)),
+      AwtFonts.spec(font),
+      AwtFonts.spec(textFontOverride.getOrElse(font)),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -124,8 +124,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -176,7 +176,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
             widthPx = (headerRight - headerLeft) * cellMetrics.charWidth.toFloat,
             heightPx = cellMetrics.lineHeight
           ),
-          FontSpec.fromAwt(uiFont),
+          AwtFonts.spec(uiFont),
           cellMetrics.lineHeight,
           cellMetrics.ascent,
           TextHorizontalAlignment.Center,
@@ -190,9 +190,9 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(uiFont),
       cellMetrics,
       uiMetrics,
       None,
@@ -337,8 +337,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetric,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -380,8 +380,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(100, 30),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -420,8 +420,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       visibleSurface,
       ViewportSize(100, 30),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -431,8 +431,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       hiddenSurface,
       ViewportSize(100, 30),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -476,8 +476,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(100, 30),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -518,8 +518,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       blinkOff,
       ViewportSize(100, 30),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()

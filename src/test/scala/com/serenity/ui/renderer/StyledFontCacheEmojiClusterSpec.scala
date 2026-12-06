@@ -3,6 +3,7 @@ package com.serenity.ui.renderer
 import java.awt.Font
 import java.awt.font.TextAttribute
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.fonts.FontLoader
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -26,7 +27,7 @@ class StyledFontCacheEmojiClusterSpec extends AnyFlatSpec with Matchers:
 
   "The fallback font asked for with ligatures on" should "have ligatures on when the primary's are off" in {
     ligaturesOf(
-      StyledFontCache().fallbackSpecFor(FontSpec.fromAwt(plainPrimary), emoji, ligaturesOn = true).toAwt
+      AwtFonts.font(StyledFontCache().fallbackSpecFor(AwtFonts.spec(plainPrimary), emoji, ligaturesOn = true))
     ) shouldBe Some(
       TextAttribute.LIGATURES_ON
     )
@@ -34,7 +35,7 @@ class StyledFontCacheEmojiClusterSpec extends AnyFlatSpec with Matchers:
 
   it should "have ligatures on when the primary's are on" in {
     ligaturesOf(
-      StyledFontCache().fallbackSpecFor(FontSpec.fromAwt(onPrimary), emoji, ligaturesOn = true).toAwt
+      AwtFonts.font(StyledFontCache().fallbackSpecFor(AwtFonts.spec(onPrimary), emoji, ligaturesOn = true))
     ) shouldBe Some(
       TextAttribute.LIGATURES_ON
     )
@@ -42,7 +43,7 @@ class StyledFontCacheEmojiClusterSpec extends AnyFlatSpec with Matchers:
 
   it should "keep the primary's family, size and style" in {
     val bold = plainPrimary.deriveFont(Font.BOLD, 20.0f)
-    val font = StyledFontCache().fallbackSpecFor(FontSpec.fromAwt(bold), emoji, ligaturesOn = true).toAwt
+    val font = AwtFonts.font(StyledFontCache().fallbackSpecFor(AwtFonts.spec(bold), emoji, ligaturesOn = true))
     font.getFamily shouldBe emoji
     font.getSize2D shouldBe 20.0f
     font.getStyle shouldBe Font.BOLD
@@ -50,22 +51,26 @@ class StyledFontCacheEmojiClusterSpec extends AnyFlatSpec with Matchers:
 
   "The fallback font asked for without" should "keep the primary's ligature setting" in {
     val cache = StyledFontCache()
-    ligaturesOf(cache.fallbackSpecFor(FontSpec.fromAwt(plainPrimary), emoji, ligaturesOn = false).toAwt) shouldBe None
-    ligaturesOf(cache.fallbackSpecFor(FontSpec.fromAwt(onPrimary), emoji, ligaturesOn = false).toAwt) shouldBe Some(
+    ligaturesOf(
+      AwtFonts.font(cache.fallbackSpecFor(AwtFonts.spec(plainPrimary), emoji, ligaturesOn = false))
+    ) shouldBe None
+    ligaturesOf(
+      AwtFonts.font(cache.fallbackSpecFor(AwtFonts.spec(onPrimary), emoji, ligaturesOn = false))
+    ) shouldBe Some(
       TextAttribute.LIGATURES_ON
     )
   }
 
   "The cache" should "keep one font with ligatures on and another without for the same family" in {
     val cache   = StyledFontCache()
-    val cluster = cache.fallbackSpecFor(FontSpec.fromAwt(plainPrimary), emoji, ligaturesOn = true).toAwt
-    val letter  = cache.fallbackSpecFor(FontSpec.fromAwt(plainPrimary), emoji, ligaturesOn = false).toAwt
+    val cluster = AwtFonts.font(cache.fallbackSpecFor(AwtFonts.spec(plainPrimary), emoji, ligaturesOn = true))
+    val letter  = AwtFonts.font(cache.fallbackSpecFor(AwtFonts.spec(plainPrimary), emoji, ligaturesOn = false))
 
     cluster should not be letter
-    cache
-      .fallbackSpecFor(FontSpec.fromAwt(plainPrimary), emoji, ligaturesOn = true)
-      .toAwt should be theSameInstanceAs cluster
-    cache
-      .fallbackSpecFor(FontSpec.fromAwt(plainPrimary), emoji, ligaturesOn = false)
-      .toAwt should be theSameInstanceAs letter
+    AwtFonts.font(
+      cache.fallbackSpecFor(AwtFonts.spec(plainPrimary), emoji, ligaturesOn = true)
+    ) should be theSameInstanceAs cluster
+    AwtFonts.font(
+      cache.fallbackSpecFor(AwtFonts.spec(plainPrimary), emoji, ligaturesOn = false)
+    ) should be theSameInstanceAs letter
   }

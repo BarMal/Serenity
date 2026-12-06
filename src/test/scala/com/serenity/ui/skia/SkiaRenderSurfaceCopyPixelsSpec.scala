@@ -3,9 +3,10 @@ package com.serenity.ui.skia
 import java.awt.{Color, Font}
 
 import com.serenity.SkiaPixels
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FontSpec, StyledFontCache}
+import com.serenity.ui.renderer.StyledFontCache
 import org.jetbrains.skia.Surface
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,7 +24,7 @@ class SkiaRenderSurfaceCopyPixelsSpec extends AnyFlatSpec with Matchers:
       SkiaRenderSurface.retaining(
         surface,
         CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10),
-        FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
         width,
         height,
         1.0,

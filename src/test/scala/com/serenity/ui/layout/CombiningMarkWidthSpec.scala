@@ -2,8 +2,7 @@ package com.serenity.ui.layout
 
 import java.awt.Font
 
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -27,7 +26,7 @@ class CombiningMarkWidthSpec extends AnyFlatSpec with Matchers:
       text,
       0,
       widthPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
     )

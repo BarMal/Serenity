@@ -2,10 +2,10 @@ package com.serenity.ui.skia
 
 import java.util.concurrent.atomic.AtomicReference
 
-import com.serenity.testkit.{SdlNativeTest, TestMeasure}
+import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{BackendCaches, FontSpec, RenderSurface, ScreenIdentity, SurfaceContentIdentity}
+import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity, SurfaceContentIdentity}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -20,7 +20,7 @@ class SkiaGlFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindow
   private val blue = RenderColor.fromArgb(0xff0000ff)
 
   private val metrics = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
-  private val font    = FontSpec.fromAwt(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12))
+  private val font    = AwtFonts.spec(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12))
 
   private def settings(width: Int, height: Int, backend: BackendCaches, screen: ScreenIdentity) =
     GlFrameSettings(metrics, font, width, height, 1.0, TestMeasure.renderCaches().surfaceText, backend, screen)

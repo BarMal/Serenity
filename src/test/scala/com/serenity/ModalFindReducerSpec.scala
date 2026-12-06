@@ -4,10 +4,9 @@ import com.serenity.keystroke.events.*
 import com.serenity.rope.{Leaf, Rope}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{AppEffect, ModalEventReducer, WorkflowEffect}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{SurfaceAction, TextLayoutSnapshot}
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -381,7 +380,7 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
         TestMeasure.layoutMemos()
       )
     val snapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, FontSpec.fromAwt(font), wrapCache = TestMeasure.wrapCache())
+      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache())
 
     buffer.viewport.topLine shouldBe 0
     buffer.viewport.topVisualLine should be > 0

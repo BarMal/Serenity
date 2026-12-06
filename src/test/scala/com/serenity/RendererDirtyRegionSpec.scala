@@ -2,7 +2,7 @@ package com.serenity
 
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
 import com.serenity.ui.layout.{
   LayoutEngine,
   TextLayoutSnapshot,
@@ -11,7 +11,7 @@ import com.serenity.ui.layout.{
   WorkspaceNodeId,
   WorkspaceTree
 }
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -446,7 +446,7 @@ class RendererDirtyRegionSpec extends AnyFlatSpec with Matchers:
         val snapshot = TextLayoutSnapshot.fromBuffer(
           buffer,
           panelWidthPx,
-          FontSpec.fromAwt(font),
+          AwtFonts.spec(font),
           wordWrapEnabled = true,
           cellMetricsOverride = Some(cellMetrics),
           wrapCache = TestMeasure.wrapCache()

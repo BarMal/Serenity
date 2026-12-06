@@ -11,7 +11,7 @@ import com.serenity.perf.LaptopFrameBenchmarks.{LogicalHeightPx, LogicalWidthPx}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
@@ -55,7 +55,7 @@ private[perf] object LigatureTypingBenchmarks:
           3,
           BenchmarkIterationCounts.RandomTyping,
           () =>
-            assert(FontLoader.ligaturesEnabled(font), "the benchmark font has no ligatures on")
+            assert(AwtFonts.ligaturesEnabled(font), "the benchmark font has no ligatures on")
             assert(LaptopFrameBenchmarks.hasPixels(typeAndShow()), "typing a letter drew nothing")
           ,
           () => typeAndShow(),

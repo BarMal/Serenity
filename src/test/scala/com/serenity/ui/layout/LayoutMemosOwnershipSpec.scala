@@ -2,8 +2,7 @@ package com.serenity.ui.layout
 
 import java.awt.Font
 
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -18,7 +17,7 @@ class LayoutMemosOwnershipSpec extends AnyFlatSpec with Matchers:
   "A wrap cache's line extents" should "be probed once per owner" in {
     val (owner, other) = (TestMeasure.wrapCache(), TestMeasure.wrapCache())
 
-    Vector.fill(10)(owner.layoutMemos.lineExtents.of(FontSpec.fromAwt(font)))
+    Vector.fill(10)(owner.layoutMemos.lineExtents.of(AwtFonts.spec(font)))
 
     owner.layoutMemos.lineExtents.measurements shouldBe 1L
     other.layoutMemos.lineExtents.measurements shouldBe 0L
@@ -27,14 +26,14 @@ class LayoutMemosOwnershipSpec extends AnyFlatSpec with Matchers:
   "A wrap cache's drop cap glyph widths" should "be measured once per owner" in {
     val (owner, other) = (TestMeasure.wrapCache(), TestMeasure.wrapCache())
 
-    Vector.fill(10)(owner.layoutMemos.dropCapWidths(FontSpec.fromAwt(font), "W"))
+    Vector.fill(10)(owner.layoutMemos.dropCapWidths(AwtFonts.spec(font), "W"))
 
     owner.layoutMemos.dropCapWidths.measurements shouldBe 1L
     other.layoutMemos.dropCapWidths.measurements shouldBe 0L
   }
 
   "A wrap cache that is not remembering" should "keep nothing between asks" in {
-    WrappedLineCache.Uncached.layoutMemos.lineExtents.of(FontSpec.fromAwt(font))
+    WrappedLineCache.Uncached.layoutMemos.lineExtents.of(AwtFonts.spec(font))
 
     WrappedLineCache.Uncached.layoutMemos.lineExtents.measurements shouldBe 0L
   }
@@ -47,7 +46,7 @@ class LayoutMemosOwnershipSpec extends AnyFlatSpec with Matchers:
     ExactCaretXs.layoutCaretXs(
       "Tales of AVAST waves",
       0,
-      TextCaretMeasurement.singleFontResolver(FontSpec.fromAwt(kerned)),
+      TextCaretMeasurement.singleFontResolver(AwtFonts.spec(kerned)),
       MeasuredBy(TestMeasure.measurer, owner)
     )
 

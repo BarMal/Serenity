@@ -10,10 +10,9 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ActivePane, AwtFonts, SharedDictionary, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -287,7 +286,7 @@ class MouseClickCursorSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       state.persisted.buffers(bufferId),
       panelWidthPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       wrapCache = TestMeasure.wrapCache()
     )
     val line   = snapshot.visualLines.head

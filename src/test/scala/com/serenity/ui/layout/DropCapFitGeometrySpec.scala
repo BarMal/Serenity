@@ -7,9 +7,9 @@ import com.serenity.config.AppConfig
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontDerivation
-import com.serenity.ui.renderer.{DropCapRenderer, FontSpec}
+import com.serenity.ui.renderer.DropCapRenderer
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -47,7 +47,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = (sizePx * 40).toInt,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       proseScale = sizePx / 14.0f,
       dropCapGapEm = gapEm,
       wrapCache = TestMeasure.wrapCache()
@@ -73,7 +73,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = FontSpec.fromAwt(sample.font),
+      baseFont = AwtFonts.spec(sample.font),
       theme = theme,
       glyphColour = theme.highlighted.foreground,
       xOriginPx = 0.0f,
@@ -82,7 +82,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
     )
     val call       = surface.drawRunPxCalls.head
     val glyphStyle = surface.styleCalls.collectFirst { case surface.StyleCall("enable", style) => style }.get
-    val glyphFont  = FontDerivation.styled(FontSpec.fromAwt(sample.font), glyphStyle).toAwt
+    val glyphFont  = AwtFonts.font(FontDerivation.styled(AwtFonts.spec(sample.font), glyphStyle))
     val ink        = TestMeasure.skiaInk(glyphFont, letter)
     val baseline   = (call.yPx + call.ascentPx).toFloat
     Drawn(

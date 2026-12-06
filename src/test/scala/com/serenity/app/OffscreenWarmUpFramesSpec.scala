@@ -8,10 +8,10 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FakeRenderTarget, FontSpec}
+import com.serenity.ui.renderer.FakeRenderTarget
 import com.serenity.ui.skia.{OffscreenRaster, SkiaTextCaches}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -30,9 +30,9 @@ class OffscreenWarmUpFramesSpec extends AnyFlatSpec with Matchers:
   private val heightPx = viewport.height * metrics.lineHeight
 
   private val display = RuntimeDisplayState.Snapshot(
-    FontSpec.fromAwt(font),
-    FontSpec.fromAwt(font),
-    FontSpec.fromAwt(font),
+    AwtFonts.spec(font),
+    AwtFonts.spec(font),
+    AwtFonts.spec(font),
     metrics,
     metrics,
     metrics

@@ -6,7 +6,7 @@ import java.awt.font.TextAttribute
 import com.serenity.SkiaFrames
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{TextCaretStop, TextVisualLine}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, TextLayoutSnapshot}
 import com.serenity.ui.skia.SkiaTextCaches
@@ -59,7 +59,7 @@ class SkiaShapedTextPaintSpec extends AnyFlatSpec with Matchers:
     CharacterRenderer.computeGraphemeSpans(text).map(_.startLocalIndex)
 
   private def lineOf(text: String): TextVisualLine =
-    val carets = TextLayoutSnapshot.caretXsForText(text, FontSpec.fromAwt(font), TestMeasure.layoutMemos())
+    val carets = TextLayoutSnapshot.caretXsForText(text, AwtFonts.spec(font), TestMeasure.layoutMemos())
     val stops =
       (graphemeStarts(text) :+ text.length).map(column => TextCaretStop(column, carets.lift(column).getOrElse(0.0f)))
     TextVisualLine(0, 0, text.length, text, carets.lastOption.getOrElse(0.0f), stops)

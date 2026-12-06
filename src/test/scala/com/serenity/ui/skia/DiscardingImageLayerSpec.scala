@@ -5,10 +5,10 @@ import java.awt.image.BufferedImage
 import javax.swing.JPanel
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{FontSpec, FrameSurfaceRequest}
+import com.serenity.ui.renderer.FrameSurfaceRequest
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,7 +19,7 @@ class DiscardingImageLayerSpec extends AnyFlatSpec with Matchers:
   private def frame(canvas: JPanel, caches: RenderCaches, paint: Boolean, persists: Boolean = true): Unit =
     val request = FrameSurfaceRequest(
       CellMetrics(8, 16, 12),
-      FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+      AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
       SwingCanvasGeometry.of(canvas),
       SwingPresentationSite(canvas),
       _ => (),

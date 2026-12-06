@@ -3,10 +3,10 @@ package com.serenity
 import java.awt.Font
 
 import com.serenity.state.models.{TextCaretStop, TextVisualLine}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.TextLayoutSnapshot
-import com.serenity.ui.renderer.{CharacterRenderer, FontSpec}
+import com.serenity.ui.renderer.CharacterRenderer
 import com.serenity.ui.theme.{StyledText, TextStyle, Theme}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -112,7 +112,7 @@ class CharacterRendererProportionalSpec extends AnyFlatSpec with Matchers:
     val visualLine = TextLayoutSnapshot.visualLineForText(
       text,
       bufferLine = 0,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       TestMeasure.layoutMemos(),
       wrapCache = TestMeasure.wrapCache()
     )

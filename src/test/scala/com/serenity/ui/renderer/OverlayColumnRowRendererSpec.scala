@@ -3,6 +3,7 @@ package com.serenity.ui.renderer
 import java.awt.Font
 
 import com.serenity.MockRenderSurface
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{OverlayRow, OverlaySegment}
 import com.serenity.ui.theme.Theme
@@ -95,7 +96,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      FontSpec.fromAwt(font)
+      AwtFonts.spec(font)
     )
 
     val (labelWidth, _, valueWidth) = OverlayColumnRowRenderer.threeColumnWidths(60)
@@ -125,7 +126,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      FontSpec.fromAwt(font)
+      AwtFonts.spec(font)
     )
 
     surface.getRow(0).trim should (include("fontSize") and include("14") and include("editor"))
@@ -144,7 +145,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      FontSpec.fromAwt(font)
+      AwtFonts.spec(font)
     )
 
     val (labelWidth, _) = twoColumnWidthsFor(40)
@@ -165,7 +166,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      FontSpec.fromAwt(font)
+      AwtFonts.spec(font)
     )
 
     surface.getRow(0).trim shouldBe "just one column"
@@ -187,7 +188,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      FontSpec.fromAwt(font)
+      AwtFonts.spec(font)
     )
 
     surface.getRow(0).trim should (include("Save File") and endWith("ctrl+s"))
@@ -206,7 +207,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      FontSpec.fromAwt(font)
+      AwtFonts.spec(font)
     )
 
     val (labelWidth, _) = twoColumnWidthsFor(40)

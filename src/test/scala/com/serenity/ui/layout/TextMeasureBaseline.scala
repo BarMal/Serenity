@@ -5,10 +5,9 @@ import java.nio.file.{Files, Paths}
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.TextMeasureCorpus.{Line, PinnedFont}
 import com.serenity.ui.layout.TextMeasurer.FontRun
-import com.serenity.ui.renderer.FontSpec
 
 /** What layout measures for the bundled fonts and the corpus lines, as data: cell metrics, whether a font takes the
   * measured layout, whether a ligature font's certificate holds, and for each line how the font alone shapes it, its
@@ -57,9 +56,9 @@ object TextMeasureBaseline:
   def entries(): Vector[Entry] = TextMeasureCorpus.fonts.flatMap(measureFont)
 
   private def measureFont(pinned: PinnedFont): Vector[Entry] =
-    val metrics  = TestMeasure.cellMetrics(pinned.font)
-    val measured = TextLayoutSnapshot.shouldUseMeasuredLayout(FontSpec.fromAwt(pinned.font), TestMeasure.layoutMemos())
-    val certificate = LigatureCertificate.of(FontSpec.fromAwt(pinned.font), TestMeasure.measurer).isDefined
+    val metrics     = TestMeasure.cellMetrics(pinned.font)
+    val measured    = TextLayoutSnapshot.shouldUseMeasuredLayout(AwtFonts.spec(pinned.font), TestMeasure.layoutMemos())
+    val certificate = LigatureCertificate.of(AwtFonts.spec(pinned.font), TestMeasure.measurer).isDefined
     val perFont = Vector(
       ints(s"${pinned.label}.cell", Seq(metrics.charWidth, metrics.lineHeight, metrics.ascent)),
       ints(s"${pinned.label}.measured", Seq(if measured then 1 else 0)),
@@ -71,7 +70,7 @@ object TextMeasureBaseline:
     TextLayoutSnapshot.fromBuffer(
       Buffer.fromString(BufferId(1), line.text),
       panelWidthPx = widthPx,
-      FontSpec.fromAwt(pinned.font),
+      AwtFonts.spec(pinned.font),
       wordWrapEnabled = widthPx != Unwrapped,
       fallback = pinned.fallback,
       wrapCache = TestMeasure.wrapCache()
@@ -81,7 +80,7 @@ object TextMeasureBaseline:
     * did, before layout snaps cells or draws a fallback font. One left-to-right run, in the order the glyphs are drawn.
     */
   private def glyphEntries(pinned: PinnedFont, line: Line, prefix: String): Vector[Entry] =
-    val run    = FontRun(0, line.text.length, FontSpec.fromAwt(pinned.font))
+    val run    = FontRun(0, line.text.length, AwtFonts.spec(pinned.font))
     val shaped = TestMeasure.measurer.shape(line.text, 0, run, 0.toByte)
     Vector(ints(s"$prefix.glyphs", Seq(shaped.glyphs.length)), ints(s"$prefix.clusters", shaped.clusters.toSeq))
 
