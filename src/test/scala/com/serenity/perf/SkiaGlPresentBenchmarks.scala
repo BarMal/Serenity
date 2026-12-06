@@ -37,7 +37,8 @@ import com.serenity.ui.skia.GlFrameSettings
   * says what the window and the display came to. Fullscreen may take a compositor's direct path to the screen, which a
   * windowed run does not, so set its `swap` rows beside a windowed run's with that in mind. The window's title is the
   * one `bench/hyprland-float.sh` floats, as the other way to keep a size, and the header says when the window has other
-  * pixels than were asked for.
+  * pixels than were asked for. `-Dserenity.sdl3.window=granted` asks for no size: the window keeps what the compositor
+  * gives it and the header says what that is, for a run that another harness is then matched to.
   */
 private[perf] object SkiaGlPresentBenchmarks:
 
@@ -141,6 +142,23 @@ private[perf] object SkiaGlPresentBenchmarks:
           )
         )
       case WindowRequest.Fullscreen => fullscreen(window)
+      case WindowRequest.Granted =>
+        for
+          pixels <- SdlPresentWindow.settledPixels(window, SettleSteady, SettleAttempts, SettlePauseMs.millis)
+          scale  <- window.deviceScale
+        yield grantedExpectation(pixels, scale)
+
+  /** A window nothing was asked of is expected to have the size it has. */
+  private[perf] def grantedExpectation(pixels: (Int, Int), scale: Double): Expectation =
+    val logical = (math.round(pixels._1 / scale).toInt, math.round(pixels._2 / scale).toInt)
+    Expectation(
+      logical,
+      "the window changed size after it was read",
+      List(
+        s"granted: window ${pixels._1}x${pixels._2}px, ${logical._1}x${logical._2} logical at scale $scale " +
+          "(no size was asked for)"
+      )
+    )
 
   private def fullscreen(window: SdlGlWindow): IO[Expectation] =
     val fallback = (WindowRequest.default.width, WindowRequest.default.height)
@@ -181,7 +199,8 @@ private[perf] object SkiaGlPresentBenchmarks:
       val request = WindowRequest.parse(sys.props.toMap)
       val asked = request match
         case WindowRequest.Logical(width, height) => (width, height)
-        case WindowRequest.Fullscreen             => (WindowRequest.default.width, WindowRequest.default.height)
+        case WindowRequest.Fullscreen | WindowRequest.Granted =>
+          (WindowRequest.default.width, WindowRequest.default.height)
       val lines = SdlGlWindow
         .open(sdl, SdlGlWindow.Settings(SdlPresentWindow.Title, asked._1, asked._2, Some(driver)))
         .use {

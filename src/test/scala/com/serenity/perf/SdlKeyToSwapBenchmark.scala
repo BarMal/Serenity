@@ -7,7 +7,7 @@ import cats.effect.{IO, Ref, Resource}
 import cats.syntax.all.*
 import com.serenity.app.{AppRuntime, AppRuntimeRenderLoops}
 import com.serenity.config.AppConfig
-import com.serenity.diagnostics.{FrameTimings, LatencyWindow, PhaseStats}
+import com.serenity.diagnostics.{FrameTimings, KeyLatency, LatencySplit, LatencyStage, LatencyWindow, PhaseStats}
 import com.serenity.input.{InputRouter, PendingInput, SystemClipboard}
 import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.translators.TextEntryTranslator
@@ -36,14 +36,19 @@ import org.typelevel.log4cats.noop.NoOpLogger
   *
   * With the in-process injector a key is stamped when the push runs on the SDL thread, behind whatever draw or swap
   * that thread is in, so `event_pickup` is then the pump's wait on that thread and not the compositor's hop; only a
-  * compositor run measures the hop. The trace's `render_layout`, `render_draw` and `render_flush` are not reported (see
-  * [[UnmeasuredSplits]]).
+  * compositor run measures the hop.
+  *
+  * `render` is split as the app's `[LATENCY]` lines split it: `render_layout` (building the scene), `render_draw`
+  * (drawing it, without the flush) and `render_flush` (the surface's flush), all clocked on the SDL thread by the
+  * renderer the benchmark draws with, and `render_other`, the rest of each key's `render` (see [[renderOther]]).
   *
   * The idle phase of the app's loop is reduced to waiting for the fast-mode signal, which is what ends it in the app;
   * it has no caret blink or window focus, and the caret is not drawn (as in [[SkiaGlPresentBenchmarks]]). Not part of
   * the perf gate.
   *
-  * Run it like [[SkiaGlPresentBenchmarks]], with the same `-D` window options, plus:
+  * Run it like [[SkiaGlPresentBenchmarks]], with the same `-D` window options (`-Dserenity.sdl3.window=granted` keeps
+  * the size the compositor gives, which the header prints as `window=WIDTHxHEIGHTpx`: the size to run the Swing arm at
+  * with `BENCH_WINDOW_PX`), plus:
   *   - `serenity.sdl3.keys` (200), `serenity.sdl3.keys.warmup` (40) and `serenity.sdl3.keys.spacing` (5, milliseconds)
   *   - `serenity.sdl3.keys.driver`: `inprocess` (default; keys pushed into SDL's queue, no compositor hop) or
   *     `compositor` (the benchmark prints that it is waiting, and the keys are typed into the window from outside, for
@@ -59,11 +64,18 @@ private[perf] object SdlKeyToSwapBenchmark:
   private val ClockReadings = 50
   private val PaintGrace    = 10.seconds
 
-  /** The trace's render splits come from the render-phase clock, which only the production overlay path feeds. This
-    * benchmark draws through the frame planner, as [[SkiaGlPresentBenchmarks]] does so that its `draw` row stays
-    * comparable with job 13, so these would read 0 and look like data.
+  private val RenderSplits = List(LatencySplit.RenderLayout, LatencySplit.RenderDraw, LatencySplit.RenderFlush)
+
+  /** What each key's `render` stage took beyond the layout, draw and flush its frame clocked: here the hand-over of the
+    * frame to the SDL thread and the waits around the draw. Taken per key, since percentiles do not subtract. Nothing
+    * when no key's frame was split, where all of `render` would pass for it.
     */
-  private val UnmeasuredSplits = Set("render_layout", "render_draw", "render_flush")
+  private[perf] def renderOther(keys: Vector[KeyLatency]): Option[(String, PhaseStats)] =
+    Option.when(keys.exists(key => RenderSplits.exists(key.splits.contains))) {
+      "render_other" -> PhaseStats.of(
+        keys.map(key => (key.stage(LatencyStage.Render) - RenderSplits.map(key.splits.getOrElse(_, 0L)).sum).max(0L))
+      )
+    }
 
   enum Injector(val label: String):
     case InProcess  extends Injector("inprocess")
@@ -152,9 +164,9 @@ private[perf] object SdlKeyToSwapBenchmark:
         List(
           KeySwapRows.line(context, "draw", drawn.draw.count, drawn.draw.p50Ms, drawn.draw.p95Ms, drawn.draw.maxMs)
         ) ++
-        stages
-          .filterNot((label, _) => UnmeasuredSplits.contains(label))
-          .map((label, stats) => KeySwapRows.line(context, label, stats.count, stats.p50Ms, stats.p95Ms, stats.maxMs))
+        stages.map((label, stats) =>
+          KeySwapRows.line(context, label, stats.count, stats.p50Ms, stats.p95Ms, stats.maxMs)
+        )
 
   /** One run at `interval`: `warmupKeys` keys that are not reported, then `keys` that are. */
   def trial(window: SdlGlWindow, geometry: Geometry, interval: Int, options: Options)(using
@@ -275,6 +287,7 @@ private[perf] object SdlKeyToSwapBenchmark:
         KeySwapStamps(arrival.event, arrival.pickup, arrival.pickup + key.totalNanos)
       }
       val lastWarmup = stamps.take(options.warmupKeys).lastOption.map(_.shown + offset)
+      val measured   = measuredKeys(painted, options.warmupKeys, options.keys)
       Outcome(
         swapInterval = interval,
         renderFpsTarget = initial.persisted.config.surfaceConfig.renderFpsTarget.framesPerSecond.toString,
@@ -282,7 +295,7 @@ private[perf] object SdlKeyToSwapBenchmark:
         arrived = seen.size,
         keys = measuredKeys(stamps, options.warmupKeys, options.keys),
         frames = allFrames.filter(frame => lastWarmup.forall(frame.requested > _)),
-        stages = latency.copy(keys = measuredKeys(painted, options.warmupKeys, options.keys)).stats,
+        stages = latency.copy(keys = measured).stats ++ renderOther(measured),
         unpainted = latency.unpainted
       )
 
@@ -401,7 +414,8 @@ private[perf] object SdlKeyToSwapBenchmark:
       val request = WindowRequest.parse(properties)
       val asked = request match
         case WindowRequest.Logical(width, height) => (width, height)
-        case WindowRequest.Fullscreen             => (WindowRequest.default.width, WindowRequest.default.height)
+        case WindowRequest.Fullscreen | WindowRequest.Granted =>
+          (WindowRequest.default.width, WindowRequest.default.height)
       val lines = SdlGlWindow
         .open(sdl, SdlGlWindow.Settings(SdlPresentWindow.Title, asked._1, asked._2, Some(driver)))
         .use {
@@ -414,8 +428,9 @@ private[perf] object SdlKeyToSwapBenchmark:
   /** What a reader of the rows needs to know about how the keys were made and counted. */
   private[perf] def headerNotes(options: Options): List[String] =
     List(
-      "[sdl3-key] note: render_layout, render_draw and render_flush are not reported; this path draws through the " +
-        "frame planner, which does not feed the render-phase clock they come from"
+      "[sdl3-key] note: render_layout, render_draw (without its flush), render_flush and render_other are inside " +
+        "render, not after it: the frame's scene, its drawing and its surface flush as clocked on the SDL thread, and " +
+        "the rest of each key's render (the hand-over to the SDL thread and the waits around the draw)"
     ) ++ Option
       .when(options.injector == Injector.InProcess)(
         "[sdl3-key] note: inprocess keys are stamped on the SDL thread, so event_pickup leaves out the compositor hop"
