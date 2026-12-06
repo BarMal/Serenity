@@ -29,3 +29,12 @@ class NamedFamilyDrawSpec extends AnyFlatSpec with Matchers:
   "A style naming a family nothing supplies" should "draw in Dialog's face, as it always has" in {
     drawn("NoSuchFont").getUniqueId shouldBe drawn("Dialog").getUniqueId
   }
+
+  "A family named by one of its localized names" should "draw in the family it is, as its English name does" in
+    List("IPAゴシック" -> "IPAGothic", "文泉驛正黑" -> "WenQuanYi Zen Hei").foreach { (localized, english) =>
+      assume(drawn(english).getFamilyName == english, s"$english is not installed here")
+      withClue(s"$localized: ") {
+        drawn(localized).getFamilyName shouldBe english
+        drawn(localized).getUniqueId shouldBe drawn(english).getUniqueId
+      }
+    }
