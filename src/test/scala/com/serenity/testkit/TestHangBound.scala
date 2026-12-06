@@ -23,7 +23,8 @@ import org.scalatest.events.{
   *
   * Applied to every suite by [[TestHangBoundReporter]], which `build.sbt` registers with ScalaTest's `-C`: no suite
   * extends or mixes in anything. A test that outlives its bound has its thread interrupted, which fails it, under its
-  * own name, with a thread dump in the log; the run goes on with the next test.
+  * own name, with a thread dump in the log; the run goes on with the next test. A test that runs on through the
+  * interrupt and ends without failing is not a pass: the run goes on, and fails at its end naming the test.
   */
 object TestHangBound:
 
@@ -49,12 +50,54 @@ object TestHangBound:
     * are both nothing to interrupt.
     */
   def interruptThread(name: String): Unit =
-    Thread.getAllStackTraces.keySet.asScala.find(_.getName == name).foreach(_.interrupt())
+    liveThread(name).foreach(_.interrupt())
+
+  /** ScalaTest gives a thread the suite's name only while the suite runs on it, so a name no live thread has is a suite
+    * that has returned.
+    */
+  def isLiveThread(name: String): Boolean = liveThread(name).isDefined
+
+  private def liveThread(name: String): Option[Thread] =
+    Thread.getAllStackTraces.keySet.asScala.find(_.getName == name)
+
+  /** The tests interrupted at their bound and not seen to fail since. Whatever is left when the run ends ran past its
+    * bound without failing, and the run fails for it.
+    */
+  trait Overdue:
+    def interrupted(test: String): Unit
+    def failed(test: String): Unit
+
+  object Overdue:
+
+    /** Kept one test to a line in a system property, for the `Tests.Cleanup` in `build.sbt` to read: sbt runs the
+      * suites in its own JVM, but loads them through another class loader than the build's.
+      */
+    def inProperty(property: String): Overdue = new Overdue:
+      def interrupted(test: String): Unit = update(_ :+ test)
+
+      def failed(test: String): Unit = update(_.filterNot(_ == test))
+
+      // Every reporter of the run writes the one property, so they take turns on the one lock.
+      private def update(change: List[String] => List[String]): Unit = Overdue.synchronized {
+        val tests = change(Option(System.getProperty(property)).toList.flatMap(_.linesIterator))
+        if tests.isEmpty then System.clearProperty(property)
+        else System.setProperty(property, tests.mkString(System.lineSeparator))
+        ()
+      }
+
+  /** A reporter cannot fail a test itself: ScalaTest has told sbt the result before any reporter hears of it. */
+  val OverdueProperty = "serenity.test.overdueAtHangBound"
 
 end TestHangBound
 
 /** Interrupts any test that runs past its [[TestHangBound]], and aborts the run, naming the test, if it ignores the
-  * interrupt.
+  * interrupt and does not return.
+  *
+  * A test interrupted here stays in `overdue` unless it then fails, so one that ends any other way is never left as a
+  * pass. Its end is not always reported: ScalaTest passes each event to its reporters through a queue whose `put`
+  * throws on a thread whose interrupt flag is set, and drops the event (#2854). So a test whose thread was running its
+  * suite at the interrupt is also taken to have ended once that thread starts another test or leaves the suite, and the
+  * run is not aborted for it.
   *
   * Time is counted as [[HangBound]] counts it: wall time less the time the collectors had the JVM stopped, so a long
   * pause on a loaded runner cannot fail a test that was about to finish. A test under `TestControl` runs in real time
@@ -64,6 +107,8 @@ end TestHangBound
   * interruptible. `unsafeRunSync` on a Cats Effect `IO` is (the bound's own spec runs an `IO.never` to check); a busy
   * loop or an uninterruptible region is not, and the abort after `grace` is for those.
   *
+  * @param alive
+  *   whether a live thread has the name ScalaTest gave in a test's start event
   * @param report
   *   renders the log entry for an overdue test, given the line that names it
   * @param period
@@ -74,9 +119,11 @@ final class TestHangBoundReporter(
     nanoTime: () => Long,
     paused: HangBound.PausedTime,
     interrupt: String => Unit,
+    alive: String => Boolean,
     report: String => String,
     emit: String => Unit,
     abort: String => Unit,
+    overdue: TestHangBound.Overdue,
     grace: FiniteDuration,
     period: Option[FiniteDuration]
 ) extends Reporter:
@@ -86,14 +133,22 @@ final class TestHangBoundReporter(
     () => System.nanoTime,
     HangBound.PausedTime.jvm,
     TestHangBound.interruptThread,
+    TestHangBound.isLiveThread,
     alert => HangReport.render(alert, HangReport.threadStacks(), HangReport.deadlockedThreadNames()),
     RuntimeWatch.print,
     RuntimeWatch.abortRun,
+    TestHangBound.Overdue.inProperty(TestHangBound.OverdueProperty),
     1.minute,
     Some(5.seconds)
   )
 
   final private case class Key(suiteId: String, testName: String)
+
+  /** @param threadInSuite
+    *   a live thread had the test's name then. A test that completes on another thread (an asynchronous one) has none,
+    *   and nothing its thread does later says it ended.
+    */
+  final private case class Interrupt(atNanos: Long, threadInSuite: Boolean)
 
   final private case class Running(
       suiteName: String,
@@ -102,15 +157,20 @@ final class TestHangBoundReporter(
       thread: String,
       startedNanos: Long,
       pausedAtStartMillis: Long,
-      interruptedAtNanos: Option[Long]
+      interrupted: Option[Interrupt]
   ):
     def label: String = s"$suiteName: $testName"
+
+    def pastBound: String = s"$label ran past its ${boundFor(suiteClassName).toSeconds} s bound"
+
+    def returnedFrom(threadName: String): Boolean = thread == threadName && interrupted.exists(_.threadInSuite)
 
   private val running = AtomicReference(Map.empty[Key, Running])
   private val ticking = AtomicBoolean(false)
 
   override def apply(event: Event): Unit = event match
     case started: TestStarting =>
+      stopWatching((_, test) => test.returnedFrom(started.threadName), Ending.WithoutFailing)
       running.updateAndGet(
         _.updated(
           Key(started.suiteId, started.testName),
@@ -126,21 +186,36 @@ final class TestHangBoundReporter(
         )
       )
       startTicking()
-    case done: TestSucceeded  => finished(done.suiteId, done.testName)
-    case done: TestFailed     => finished(done.suiteId, done.testName)
-    case done: TestCanceled   => finished(done.suiteId, done.testName)
-    case done: TestPending    => finished(done.suiteId, done.testName)
-    case done: SuiteCompleted => forgetSuite(done.suiteId)
-    case done: SuiteAborted   => forgetSuite(done.suiteId)
+    case done: TestSucceeded  => stopWatching(is(done.suiteId, done.testName), Ending.WithoutFailing)
+    case done: TestCanceled   => stopWatching(is(done.suiteId, done.testName), Ending.WithoutFailing)
+    case done: TestPending    => stopWatching(is(done.suiteId, done.testName), Ending.WithoutFailing)
+    case done: TestFailed     => stopWatching(is(done.suiteId, done.testName), Ending.Failed)
+    case done: SuiteCompleted => stopWatching((key, _) => key.suiteId == done.suiteId, Ending.WithoutFailing)
+    case done: SuiteAborted   => stopWatching((key, _) => key.suiteId == done.suiteId, Ending.Failed)
     case _                    => ()
 
-  private def finished(suiteId: String, testName: String): Unit =
-    running.updateAndGet(_ - Key(suiteId, testName))
-    ()
+  def isWatching: Boolean = running.get.nonEmpty
 
-  private def forgetSuite(suiteId: String): Unit =
-    running.updateAndGet(_.filterNot((key, _) => key.suiteId == suiteId))
-    ()
+  private enum Ending:
+    case Failed, WithoutFailing
+
+  private def is(suiteId: String, testName: String): (Key, Running) => Boolean =
+    (key, _) => key == Key(suiteId, testName)
+
+  private def stopWatching(ended: (Key, Running) => Boolean, ending: Ending): Unit =
+    val before = running.getAndUpdate(_.filterNot(ended(_, _)))
+    val now    = nanoTime()
+    for
+      test  <- before.filter(ended(_, _)).values
+      since <- test.interrupted
+    do
+      ending match
+        case Ending.Failed => overdue.failed(test.pastBound)
+        case Ending.WithoutFailing =>
+          emit(
+            s"[TEST-HANG] ${test.pastBound} and ended within ${(now - since.atNanos).nanos.toSeconds} s of its " +
+              "interrupt without failing; the run fails for it when it ends"
+          )
 
   private def startTicking(): Unit =
     period.foreach { every =>
@@ -167,15 +242,19 @@ final class TestHangBoundReporter(
     val pausedNow = paused.millis()
     running.get.foreach { (key, test) =>
       val unpaused = (now - test.startedNanos).nanos - (pausedNow - test.pausedAtStartMillis).millis
-      test.interruptedAtNanos match
+      test.interrupted match
         case None if unpaused >= boundFor(test.suiteClassName) => interruptOverdue(key, test, unpaused, now)
-        case Some(at) if (now - at).nanos >= grace             => abortStuck(test)
-        case _                                                 => ()
+        case Some(since) if since.threadInSuite && !alive(test.thread) =>
+          stopWatching((watched, _) => watched == key, Ending.WithoutFailing)
+        case Some(since) if (now - since.atNanos).nanos >= grace => abortStuck(test)
+        case _                                                   => ()
     }
 
   private def interruptOverdue(key: Key, test: Running, unpaused: FiniteDuration, now: Long): Unit =
-    val marked = running.updateAndGet(_.updatedWith(key)(_.map(_.copy(interruptedAtNanos = Some(now)))))
+    val since  = Interrupt(now, alive(test.thread))
+    val marked = running.updateAndGet(_.updatedWith(key)(_.map(_.copy(interrupted = Some(since)))))
     if marked.contains(key) then
+      overdue.interrupted(test.pastBound)
       emit(
         report(
           s"[TEST-HANG] ${test.label} has run for ${unpaused.toSeconds} s without the JVM paused, past its " +
