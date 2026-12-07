@@ -456,6 +456,10 @@ object CommandRunner:
   /** Empty/inactive command runner */
   def empty: CommandRunner = CommandRunner(isActive = false)
 
+  /** An empty runner that lists the font families `capabilities`' frontend can draw. */
+  def forFrontend(capabilities: FrontendCapabilities): CommandRunner =
+    CommandRunner(isActive = false, capabilities = capabilities, fontFamilies = capabilities.fontFamilies)
+
   /** Create command runner with specific commands for testing */
   def withCommands(commands: List[Command]): CommandRunner =
     CommandRunner(

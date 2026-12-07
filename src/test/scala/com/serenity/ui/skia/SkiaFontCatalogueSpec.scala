@@ -23,14 +23,13 @@ final class SkiaFontCatalogueSpec extends AnyFlatSpec with Matchers:
     catalogue.ui shouldBe catalogue.text
   }
 
-  it should "list no blank name and no family twice, whatever the case" in {
+  it should "list no blank name and no family twice, whatever the case" in
     roles.foreach { (role, families) =>
       withClue(s"$role: ") {
         families.filter(_.isBlank) shouldBe Nil
         families.map(_.toLowerCase).distinct shouldBe families.map(_.toLowerCase)
       }
     }
-  }
 
   it should "list no family as both monospace and proportional" in {
     catalogue.monospace.map(_.toLowerCase).intersect(catalogue.text.map(_.toLowerCase)) shouldBe Nil

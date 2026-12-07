@@ -181,7 +181,8 @@ object AppEventReducer:
     */
   private[reducers] def openRunnerSurface(state: AppState, registry: CommandRegistry): AppState =
     val reverted = SettingsPreviewReducer.revert(state).state
-    val runner = CommandRunner.empty
+    val runner = CommandRunner
+      .forFrontend(reverted.runtime.capabilities)
       .activate(registry, reverted.persisted.config, reverted.runtime.capabilities, reverted.commandRunnerContext)
       .copy(commandUsage = reverted.persisted.commandUsage)
     val (stateWithId, surfaceId) =
@@ -198,7 +199,8 @@ object AppEventReducer:
 
   /** Opens the command picker below the cursor, in place of any other modal workflow or inactive runner surface. */
   private def openCommandRunner(state: AppState, registry: CommandRegistry): AppState =
-    val runner = CommandRunner.empty
+    val runner = CommandRunner
+      .forFrontend(state.runtime.capabilities)
       .activate(registry, state.persisted.config, state.runtime.capabilities, state.commandRunnerContext)
       // issue #1048: `CommandRunner.empty` is reconstructed fresh on every open, so MRU ranking has to be seeded
       // back in from the one place it survives a close -- `state.persisted.commandUsage`.
@@ -239,12 +241,9 @@ object AppEventReducer:
     state.persisted.config.surfaceConfig.commandRunnerCursorPeekModifier
 
   private def beginCursorPeek(state: AppState, registry: CommandRegistry): AppState =
-    val activatedRunner = CommandRunner.empty.activate(
-      registry,
-      state.persisted.config,
-      state.runtime.capabilities,
-      state.commandRunnerContext
-    )
+    val activatedRunner = CommandRunner
+      .forFrontend(state.runtime.capabilities)
+      .activate(registry, state.persisted.config, state.runtime.capabilities, state.commandRunnerContext)
     val peekSurface = UiSurface(
       id = SurfaceId.CursorPeek,
       content = SurfaceContent.CommandRunnerPeek(activatedRunner),

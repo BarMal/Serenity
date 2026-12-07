@@ -2,7 +2,6 @@ package com.serenity.command
 
 import com.serenity.config.*
 import com.serenity.lsp.config.LanguageId
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.TextScaleMode
 import com.serenity.ui.presets.UiPreset
 
@@ -221,7 +220,7 @@ object CommandRunnerSettingsItems:
 
   private[command] def codeFontGroupItem(
     optionSelections: Map[String, Int],
-    availableFamilies: List[String] = FontLoader.availableMonospaceFamilies
+    availableFamilies: List[String]
   ): CommandSurfaceItem.GroupItem =
     fontFamilyGroupItem(
       id = "code-font",
@@ -235,7 +234,7 @@ object CommandRunnerSettingsItems:
 
   private[command] def textFontGroupItem(
     optionSelections: Map[String, Int],
-    availableFamilies: List[String] = FontLoader.availableTextFamilies
+    availableFamilies: List[String]
   ): CommandSurfaceItem.GroupItem =
     fontFamilyGroupItem(
       id = "text-font",
@@ -255,7 +254,7 @@ object CommandRunnerSettingsItems:
     */
   private[command] def richTextFontGroupItem(
     optionSelections: Map[String, Int],
-    availableFamilies: List[String] = FontLoader.availableTextFamilies
+    availableFamilies: List[String]
   ): CommandSurfaceItem.GroupItem =
     fontFamilyGroupItem(
       id = "rich-text-font-family",
@@ -268,7 +267,7 @@ object CommandRunnerSettingsItems:
 
   private[command] def uiFontGroupItem(
     optionSelections: Map[String, Int],
-    availableFamilies: List[String] = FontLoader.availableUiFamilies
+    availableFamilies: List[String]
   ): CommandSurfaceItem.GroupItem =
     fontFamilyGroupItem(
       id = "ui-font",

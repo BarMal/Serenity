@@ -308,7 +308,7 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
 
   it should "judge a preset's fonts against the families the frontend lists" in {
     val family = "Family-Only-The-Frontend-Lists"
-    val state = commandPaletteState()
+    val state  = commandPaletteState()
     val listing = state.copy(runtime =
       state.runtime.copy(capabilities =
         state.runtime.capabilities.copy(fontFamilies =
@@ -319,7 +319,8 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
     val fixture = harness(listing)
     val preset = UiPreset(
       name = "Custom",
-      config = AppConfig.default.withFontConfig(FontLoader.FontConfig().copy(textFontFamily = family, uiFontFamily = family)),
+      config =
+        AppConfig.default.withFontConfig(FontLoader.FontConfig().copy(textFontFamily = family, uiFontFamily = family)),
       themeName = Some(Theme.dark.name)
     )
     fixture.store.create(preset).unsafeRunSync()

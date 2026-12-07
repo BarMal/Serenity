@@ -85,7 +85,8 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers:
     val config = AppConfig.conventional.withFontConfig(
       FontConfig(codeFontFamily = "Mono B", textFontFamily = "Serif B", uiFontFamily = "Sans B")
     )
-    val runner = CommandRunner.empty.activate(registry, config, FrontendCapabilities.gui.copy(fontFamilies = families))
+    val capabilities = FrontendCapabilities.gui.copy(fontFamilies = families)
+    val runner       = CommandRunner.forFrontend(capabilities).activate(registry, config, capabilities)
 
     runner.fontFamilies shouldBe families
     runner.optionSelections.get("code-font") shouldBe Some(1)
@@ -98,7 +99,8 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers:
     val config = AppConfig.conventional.withHeadingsConfig(
       HeadingsConfig().withLevel(1)(_.copy(family = Some("Serif B")))
     )
-    val runner = CommandRunner.empty.activate(registry, config, FrontendCapabilities.gui.copy(fontFamilies = families))
+    val capabilities = FrontendCapabilities.gui.copy(fontFamilies = families)
+    val runner       = CommandRunner.forFrontend(capabilities).activate(registry, config, capabilities)
 
     runner.optionSelections.get("heading-h1-font") shouldBe Some(2)
   }

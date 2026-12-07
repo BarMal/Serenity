@@ -1,10 +1,10 @@
 package com.serenity.frontend
 
+import java.util.concurrent.atomic.AtomicInteger
+
 import com.serenity.app.AppRuntime
 import com.serenity.keystroke.KeyboardFidelityTier
 import com.serenity.ui.fonts.{FontFamilyCatalog, FontLoader}
-import java.util.concurrent.atomic.AtomicInteger
-
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -12,13 +12,12 @@ final class FrontendCapabilitiesFontFamiliesSpec extends AnyFlatSpec with Matche
 
   private val own = FontFamilyCatalog(monospace = List("Mono Z"), text = List("Serif Z"), ui = List("Sans Z"))
 
-  "FrontendCapabilities" should "list the families AWT sees unless the frontend says otherwise" in {
+  "FrontendCapabilities" should "list the families AWT sees unless the frontend says otherwise" in
     List(FrontendCapabilities.gui, FrontendCapabilities.tui()).foreach { capabilities =>
       capabilities.fontFamilies.monospace shouldBe FontLoader.availableMonospaceFamilies
       capabilities.fontFamilies.text shouldBe FontLoader.availableTextFamilies
       capabilities.fontFamilies.ui shouldBe FontLoader.availableUiFamilies
     }
-  }
 
   it should "carry the families a frontend publishes" in {
     FrontendCapabilities.gui.copy(fontFamilies = own).fontFamilies shouldBe own
@@ -40,9 +39,14 @@ final class FrontendCapabilitiesFontFamiliesSpec extends AnyFlatSpec with Matche
   "FontFamilyCatalog" should "not read a list until it is asked for it" in {
     val reads = new AtomicInteger(0)
     val lazyCatalog = FontFamilyCatalog.lazily(
-      monospace = { reads.incrementAndGet(); List("Mono") },
-      text = { reads.incrementAndGet(); List("Serif") },
-      ui = { reads.incrementAndGet(); List("Sans") }
+      monospace =
+        reads.incrementAndGet(); List("Mono")
+      ,
+      text =
+        reads.incrementAndGet(); List("Serif")
+      ,
+      ui =
+        reads.incrementAndGet(); List("Sans")
     )
     reads.get shouldBe 0
     lazyCatalog.text shouldBe List("Serif")

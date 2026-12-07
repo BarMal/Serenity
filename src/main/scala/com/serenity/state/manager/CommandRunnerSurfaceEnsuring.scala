@@ -9,12 +9,9 @@ private[manager] object CommandRunnerSurfaceEnsuring:
   def ensured(state: AppState): AppState =
     val registry = CommandRegistry.default
     val runner =
-      CommandRunner.empty.activate(
-        registry,
-        state.persisted.config,
-        state.runtime.capabilities,
-        state.commandRunnerContext
-      )
+      CommandRunner
+        .forFrontend(state.runtime.capabilities)
+        .activate(registry, state.persisted.config, state.runtime.capabilities, state.commandRunnerContext)
     val (stateWithId, surfaceId) =
       state.commandRunnerSurface.map(surface => (state, surface.id)).getOrElse(state.allocateSurfaceId)
     val surface = UiSurface(

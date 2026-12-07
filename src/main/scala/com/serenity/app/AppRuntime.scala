@@ -21,7 +21,7 @@ import com.serenity.diagnostics.{
   ShutdownLedger,
   ShutdownTrace
 }
-import com.serenity.frontend.{Frontend, FrontendRuntime}
+import com.serenity.frontend.{Frontend, FrontendCapabilities, FrontendRuntime}
 import com.serenity.input.*
 import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.translators.TextEntryTranslator
@@ -30,6 +30,7 @@ import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.*
 import com.serenity.state.models.{AppState, Damage, Notice, NoticeLevel, PointerShape}
 import com.serenity.trust.{ProjectTrustService, ProjectTrustStore}
+import com.serenity.ui.fonts.FontFamilyCatalog
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.RenderController
 import fs2.Stream
@@ -161,6 +162,14 @@ object AppRuntime:
       cause: Throwable
   ) extends RuntimeException(s"$loopName failed in phase=$phase; $diagnostics", cause)
 
+  /** The capabilities a session publishes into state: the frontend's own, with what only the launch knows. */
+  def publishedCapabilities(
+    frontend: Frontend,
+    fileOrFolderOpen: Boolean,
+    fontFamilies: FontFamilyCatalog
+  ): FrontendCapabilities =
+    frontend.capabilities.copy(opensFileOrFolder = fileOrFolderOpen, fontFamilies = fontFamilies)
+
   def run(
     initialViewportSize: ViewportSize,
     checkResize: IO[Option[ViewportSize]],
@@ -181,6 +190,7 @@ object AppRuntime:
     forwardedOpens: Stream[IO, List[Path]] = Stream.empty,
     quitRequests: Stream[IO, QuitResponse] = Stream.empty,
     fileOrFolderOpen: Boolean = false,
+    fontFamilies: FontFamilyCatalog = FontFamilyCatalog.system,
     afterEditorShutdown: IO[Unit] = IO.unit,
     hideWindow: IO[Unit] = IO.unit,
     scrollCountExecutor: Executor = ScrollCountExecutor.shared
@@ -217,7 +227,7 @@ object AppRuntime:
           initialViewportSize,
           appConfig,
           openPath,
-          frontend.capabilities.copy(opensFileOrFolder = fileOrFolderOpen),
+          publishedCapabilities(frontend, fileOrFolderOpen, fontFamilies),
           configNotice,
           recovery
         )

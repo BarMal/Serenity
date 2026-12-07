@@ -1,6 +1,7 @@
 package com.serenity.frontend
 
 import com.serenity.keystroke.KeyboardFidelityTier
+import com.serenity.ui.fonts.FontFamilyCatalog
 
 /** Which grid a frontend lays text out on: a real terminal's fixed character cell, or pixels measured from an actual
   * font. Replaces the binary "is this TUI" question everywhere a reducer/model/manager only ever needed this one fact
@@ -36,7 +37,10 @@ final case class FrontendCapabilities(
     opensFileOrFolder: Boolean = false,
     // Whether starting the platform's file manager shows the user anything: a window always has a screen, a
     // terminal only has one when it runs on a display (over SSH `open`/`xdg-open` would act on the remote machine).
-    opensFolderInFileManager: Boolean = false
+    opensFolderInFileManager: Boolean = false,
+    // The families this frontend can draw, per font role; the GUI publishes Skia's list at launch, a frontend that
+    // publishes none lists what AWT lists.
+    fontFamilies: FontFamilyCatalog = FontFamilyCatalog.system
 ):
   def isCellGrid: Boolean = grid == MetricGrid.Cells
 

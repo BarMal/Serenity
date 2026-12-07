@@ -2,10 +2,10 @@ package com.serenity.ui.layout
 
 import com.serenity.TestWorkspaceTrees
 import com.serenity.config.AppMode
+import com.serenity.frontend.FrontendCapabilities
 import com.serenity.lsp.config.LanguageId
 import com.serenity.richtext.*
 import com.serenity.rope.Balance
-import com.serenity.frontend.FrontendCapabilities
 import com.serenity.state.models.*
 import com.serenity.testkit.EditingStateFixtures
 import com.serenity.ui.fonts.FontFamilyCatalog
@@ -98,13 +98,16 @@ class ContextualToolbarContentResolverSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "offer the font families the frontend lists in the font dropdown" in {
-    val families = FontFamilyCatalog(monospace = List("Mono A"), text = List("Serif A", "Serif B"), ui = Nil)
-    val state    = proseState.copy(runtime = proseState.runtime.copy(capabilities = FrontendCapabilities.gui.copy(fontFamilies = families)))
+    val families =
+      FontFamilyCatalog(monospace = List("Mono A"), text = List("SansSerif", "Serif A", "Serif B"), ui = Nil)
+    val state = proseState.copy(runtime =
+      proseState.runtime.copy(capabilities = FrontendCapabilities.gui.copy(fontFamilies = families))
+    )
     val dropdown = ContextualToolbar
       .dropdownItem("font-family", ContextualToolbar.itemsFor(state))
       .getOrElse(fail("Expected a font-family dropdown"))
 
-    dropdown.optionItem.options.map(_.label) shouldBe List("Serif A", "Serif B")
+    dropdown.optionItem.options.map(_.label) shouldBe List("SansSerif", "Serif A", "Serif B")
   }
 
   it should "carry no extra detail rows when no dropdown or input is open" in {

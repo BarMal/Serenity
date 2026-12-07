@@ -43,7 +43,7 @@ import com.serenity.ui.benchmark.RenderBenchmark
 import com.serenity.ui.display.DisplayScale
 import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
-import com.serenity.ui.skia.SkiaTextMeasurer
+import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
 import com.serenity.ui.terminal.{SwingFailureDialog, SwingWindowHost}
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}
 import fs2.Stream
@@ -576,7 +576,8 @@ object Main extends IOApp:
               frontend = GuiFrontend,
               forwardedOpens = session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
               quitRequests = session.quitRequests,
-              fileOrFolderOpen = fileDialog.supportsFileOrFolder
+              fileOrFolderOpen = fileDialog.supportsFileOrFolder,
+              fontFamilies = SkiaFontCatalogue.catalogue
             )
           }
         }
