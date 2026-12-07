@@ -22,10 +22,6 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
 
   given Logger[IO] = Slf4jLogger.getLogger[IO]
 
-  // The loader registers its bundled faces with AWT on first use, which changes which families AWT lists.
-  locally(FontLoader.emojiFontFamily)
-  locally(FontLoader.toolbarIconFontFamily)
-
   private val installed =
     GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames.toList.filterNot(_.contains("Mono"))
 
@@ -98,7 +94,7 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
       family <- List("Monospaced", "SansSerif", "Serif", "Dialog", "DialogInput")
       size   <- List(9f, 12f, 13.5f, 24f)
       fromData = FontLoader.logicalSpec(family, size)
-      fromAwt  = AwtFonts.spec(FontLoader.logicalFont(family, size))
+      fromAwt  = AwtFonts.spec(Font(family, Font.PLAIN, size.toInt).deriveFont(size))
       if view(fromData) != view(fromAwt)
     yield s"$family $size: AWT ${view(fromAwt)}, data ${view(fromData)}"
     wrong shouldBe Nil

@@ -7,7 +7,6 @@ import java.nio.file.Paths
 import scala.jdk.CollectionConverters.*
 
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,10 +17,6 @@ import org.scalatest.matchers.should.Matchers
   * measures with integer metrics as proportional that Skia measures as monospaced.
   */
 class MonospacedParitySpec extends AnyFlatSpec with Matchers:
-
-  // The loader registers its bundled faces with AWT on first use, which adds families to the installed list below.
-  locally(FontLoader.emojiFontFamily)
-  locally(FontLoader.toolbarIconFontFamily)
 
   private def resource(name: String): Font =
     Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(s"/fonts/$name").toURI).toFile)

@@ -67,10 +67,12 @@ object FontDerivation:
     LogicalFontFamilies.DialogInput
   )
 
-  /** `family` as AWT spells it when it lists it, else `Dialog`. The list is read each time: the loader registers its
-    * bundled faces with AWT when they are first asked for, which adds families to it.
-    */
+  /** The families the app bundles that the loader used to register with AWT, which made AWT list them. */
+  private val BundledEmojiAndIcons = List("Noto Emoji", "Material Icons Round")
+
+  /** `family` as AWT spells it when it lists it, or as the bundle names it, else `Dialog`. */
   private[fonts] def listedFamily(family: String): String =
     val listed =
-      GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames.iterator ++ Logical.iterator
+      GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames.iterator ++ Logical.iterator ++
+        BundledEmojiAndIcons.iterator
     listed.find(_.equalsIgnoreCase(family)).getOrElse(LogicalFontFamilies.Dialog)

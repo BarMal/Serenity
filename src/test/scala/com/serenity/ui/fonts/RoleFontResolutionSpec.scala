@@ -26,7 +26,7 @@ class RoleFontResolutionSpec extends AnyFlatSpec with Matchers:
   }
 
   "AwtFonts.previewCodeFont" should "resolve a configured logical code family but leave the bundled one alone" in {
-    FontLoader
+    AwtFonts
       .previewCodeFont(FontLoader.FontConfig(codeFontFamily = Font.MONOSPACED), toPhysical)
       .getName shouldBe "Physical Mono"
     val bundled = AwtFonts.previewCodeFont(FontLoader.FontConfig(), _ => "never asked")
@@ -34,7 +34,7 @@ class RoleFontResolutionSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave a family the user named alone" in {
-    FontLoader
+    AwtFonts
       .previewTextFont(FontLoader.FontConfig(textFontFamily = "Georgia"), toPhysical)
       .getName shouldBe "Georgia"
   }

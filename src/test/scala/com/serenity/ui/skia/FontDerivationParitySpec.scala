@@ -4,8 +4,8 @@ import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 
 import com.serenity.testkit.AwtFonts
+import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.fonts.{FontDerivation, FontLoader}
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
@@ -25,11 +25,7 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
   private def resource(name: String): Font =
     Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(s"/fonts/$name").toURI).toFile)
 
-  // The loader registers its bundled emoji and icon faces with AWT the first time they are asked for, which changes the families
-  // AWT lists after fonts have already been derived; the derivation has to follow that.
   locally(FontDerivation.fallback(AwtFonts.spec(Font("Dialog", Font.PLAIN, 12)), "Dialog"))
-  locally(FontLoader.emojiFontFamily)
-  locally(FontLoader.toolbarIconFontFamily)
 
   private val installed = GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames.toList
   private val system =

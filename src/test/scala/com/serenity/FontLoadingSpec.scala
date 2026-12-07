@@ -98,7 +98,7 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "apply text ligature attributes when enabled" in {
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(FontConfig(textFontFamily = Font.SANS_SERIF, textLigatures = true))
       .unsafeRunSync()
 
@@ -107,7 +107,7 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "apply UI ligature attributes independently when enabled" in {
-    val font = FontLoader
+    val font = AwtFonts
       .loadUiFont(FontConfig(uiFontFamily = Font.SANS_SERIF, uiLigatures = true, textLigatures = false))
       .unsafeRunSync()
 

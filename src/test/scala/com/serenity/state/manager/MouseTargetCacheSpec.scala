@@ -122,7 +122,7 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val size  = ViewportSize(80, 24)
     val mono  = Font(Font.MONOSPACED, Font.PLAIN, 12)
     val text =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val surface = new com.serenity.MockRenderSurface(size.width, size.height)
 
@@ -152,10 +152,10 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val size  = ViewportSize(80, 24)
     val cache = MouseTargetCache.fromState(state, size, authoritativeScene)
     val codeFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val textFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val snapshot    = cache.scene.textSnapshot(paneId).getOrElse(fail("expected prepared text snapshot"))
     val contentRect = cache.scene.paneLayouts(paneId).contentRect
@@ -193,10 +193,10 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val caches = com.serenity.testkit.TestMeasure.renderCaches()
     val scene  = MouseTargetCache.fromState(state, size, caches.authoritativeScene).scene
     val codeFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val textFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val surface = new com.serenity.MockRenderSurface(size.width, size.height)
 
@@ -220,10 +220,10 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val state     = baseState
     val size      = ViewportSize(80, 24)
     val codeFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val textFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val surface = new com.serenity.MockRenderSurface(size.width, size.height)
     // Sharing this owner's caches with the assertions below is the point of the test (#1677): rendering and mouse
@@ -338,7 +338,7 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val size   = ViewportSize(200, 24)
     val cache  = MouseTargetCache.fromState(state, size, authoritativeScene)
     val codeFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val snapshot    = cache.scene.textSnapshot(paneId).getOrElse(fail("expected prepared text snapshot"))
     val contentRect = cache.scene.paneLayouts(paneId).contentRect

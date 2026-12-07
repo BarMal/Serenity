@@ -9,7 +9,6 @@ import com.serenity.config.{AppConfig, CursorColorConfig}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.{ActivePane, AwtFonts, EditingStateFixtures, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -225,7 +224,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "size document-font cursors from the buffer typography metrics rather than the code grid" in {
     val codeFont = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val textFont = FontLoader
+    val textFont = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "Serif", textFontSize = 22.0f)
       )
@@ -249,7 +248,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "baseline-align line numbers with document-font text rows" in {
     val codeFont = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val textFont = FontLoader
+    val textFont = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "Serif", fontSize = 22.0f)
       )

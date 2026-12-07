@@ -9,8 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{EditingStateFixtures, SharedDictionary, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{AwtFonts, EditingStateFixtures, SharedDictionary, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
 import org.scalatest.concurrent.Eventually
@@ -374,7 +373,7 @@ class EditorBehaviorSpec extends AnyFlatSpec with Matchers with Eventually:
     stateManager.applyEvent(ResizeEvent(ViewportSize(80, 24))).unsafeRunSync()
     stateManager.setCursorPosition(paneId, 0, 4).unsafeRunSync()
 
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )

@@ -45,3 +45,10 @@ class BundledFontsWithoutAwtSpec extends AnyFlatSpec with Matchers:
     FontLoader.emojiFontFamily.foreach(family => FontDerivation.fallback(base, family).family shouldBe family)
     FontLoader.toolbarIconFontFamily.foreach(family => FontDerivation.fallback(base, family).family shouldBe family)
   }
+
+  "The bundled emoji family in Skia" should "draw bold with its own Bold face, not by emboldening the Regular" in
+    FontLoader.emojiFontFamily.foreach { family =>
+      val bold = SkiaTypefaces.fontFor(base.copy(family = family, faceName = family, bold = true))
+      bold.getTypeface.getFamilyName shouldBe family
+      bold.isEmboldened shouldBe false
+    }

@@ -313,7 +313,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(3), "WiWi")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
@@ -329,7 +329,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(4), "iW")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
@@ -381,7 +381,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
 
   it should "retain grapheme-boundary caret positions for a long measured line" in {
     val text = "Wi" * 1_000
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
@@ -406,7 +406,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(5), "WWWW\niiii")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 4))
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
@@ -437,7 +437,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "derive a measured left column for cursor visibility in proportional text" in {
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
@@ -459,7 +459,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(7), "...")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader
+    val font = AwtFonts
       .loadCodeFont(
         FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, fontSize = 12.0f, enableLigatures = true)
       )
