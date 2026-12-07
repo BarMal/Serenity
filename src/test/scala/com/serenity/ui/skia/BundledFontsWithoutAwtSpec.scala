@@ -28,7 +28,9 @@ class BundledFontsWithoutAwtSpec extends AnyFlatSpec with Matchers:
     FontLoader.emojiFontFamily shouldBe Some(resource("NotoEmoji-Regular.ttf").getFamily)
     FontLoader.emojiFontFamily shouldBe Some(resource("NotoEmoji-Bold.ttf").getFamily)
     FontLoader.toolbarIconFontFamily shouldBe Some(resource("MaterialIconsRound-Regular.otf").getFamily)
-    FontLoader.previewCodeSpec(FontConfig()).family shouldBe resource("MonaspaceNeonVarVF[wght,wdth,slnt].ttf").getFamily
+    FontLoader.previewCodeSpec(FontConfig()).family shouldBe resource(
+      "MonaspaceNeonVarVF[wght,wdth,slnt].ttf"
+    ).getFamily
   }
 
   "Asking for the bundled families" should "register nothing with AWT" in {

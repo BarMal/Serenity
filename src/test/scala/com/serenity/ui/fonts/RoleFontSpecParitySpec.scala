@@ -24,7 +24,7 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
 
   // The loader registers its bundled faces with AWT on first use, which changes which families AWT lists.
   locally(FontLoader.emojiFontFamily)
-  locally(FontLoader.toolbarIconFont(14f))
+  locally(FontLoader.toolbarIconFontFamily)
 
   private val installed =
     GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames.toList.filterNot(_.contains("Mono"))
@@ -58,9 +58,9 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
     val wrong = for
       (name, config) <- configs
       (role, fromData, fromAwt) <- List(
-        ("code", FontLoader.previewCodeSpec(config), AwtFonts.spec(FontLoader.previewCodeFont(config))),
-        ("text", FontLoader.previewTextSpec(config), AwtFonts.spec(FontLoader.previewTextFont(config))),
-        ("ui", FontLoader.previewUiSpec(config), AwtFonts.spec(FontLoader.previewUiFont(config)))
+        ("code", FontLoader.previewCodeSpec(config), AwtFonts.spec(AwtFonts.previewCodeFont(config))),
+        ("text", FontLoader.previewTextSpec(config), AwtFonts.spec(AwtFonts.previewTextFont(config))),
+        ("ui", FontLoader.previewUiSpec(config), AwtFonts.spec(AwtFonts.previewUiFont(config)))
       )
       if view(fromData) != view(fromAwt)
     yield s"$name / $role\n    AWT:  ${view(fromAwt)}\n    data: ${view(fromData)}"
@@ -72,7 +72,7 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
       (name, config) <- configs
       role           <- TypographyRole.values.toList
       fromData = FontLoader.previewSpecForRole(config, role)
-      fromAwt  = AwtFonts.spec(FontLoader.previewFontForRole(config, role))
+      fromAwt  = AwtFonts.spec(AwtFonts.previewFontForRole(config, role))
       if view(fromData) != view(fromAwt)
     yield s"$name / $role: AWT ${view(fromAwt)}, data ${view(fromData)}"
     wrong shouldBe Nil
@@ -82,13 +82,13 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
     configs.foreach { (name, config) =>
       withClue(s"$name: ") {
         view(FontLoader.loadCodeSpec(config).unsafeRunSync()) shouldBe view(
-          AwtFonts.spec(FontLoader.loadCodeFont(config).unsafeRunSync())
+          AwtFonts.spec(AwtFonts.loadCodeFont(config).unsafeRunSync())
         )
         view(FontLoader.loadTextSpec(config).unsafeRunSync()) shouldBe view(
-          AwtFonts.spec(FontLoader.loadTextFont(config).unsafeRunSync())
+          AwtFonts.spec(AwtFonts.loadTextFont(config).unsafeRunSync())
         )
         view(FontLoader.loadUiSpec(config).unsafeRunSync()) shouldBe view(
-          AwtFonts.spec(FontLoader.loadUiFont(config).unsafeRunSync())
+          AwtFonts.spec(AwtFonts.loadUiFont(config).unsafeRunSync())
         )
       }
     }

@@ -4,8 +4,8 @@ import java.awt.Font
 import java.nio.file.Paths
 
 import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.fonts.{FontDerivation, FontLoader}
 import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -26,7 +26,7 @@ class TextStyleBoldFaceSpec extends AnyFlatSpec with Matchers:
     Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(s"/fonts/$name").toURI).toFile)
 
   private def bundledCode(size: Float, ligatures: Boolean = false): FontSpec =
-    AwtFonts.spec(FontLoader.previewCodeFont(FontConfig(fontSize = size, enableLigatures = ligatures)))
+    AwtFonts.spec(AwtFonts.previewCodeFont(FontConfig(fontSize = size, enableLigatures = ligatures)))
 
   private def drawnSynthetically(spec: FontSpec): Boolean = TestMeasure.faces.faceFor(spec).font.isEmboldened
 

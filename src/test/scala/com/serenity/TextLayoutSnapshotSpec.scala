@@ -79,7 +79,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(1), "abcdefghij")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 5, visibleLines = 4))
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
     val snapshot = fromBuffer(buffer, panelWidthPx = 24, font)
 
@@ -89,7 +89,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "prefer word boundaries when wrapping text" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val metrics = TestMeasure.cellMetrics(font)
     val buffer = Buffer
       .fromString(BufferId(8), "hello world again")
@@ -101,7 +101,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep logical lines unwrapped when word wrap is disabled" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val metrics = TestMeasure.cellMetrics(font)
     val buffer = Buffer
       .fromString(BufferId(12), "hello world again")
@@ -130,7 +130,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
         document = Document(content = content),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 8)
       )
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
     fromBuffer(buffer, panelWidthPx = 400, font)
 
@@ -138,7 +138,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "limit unwrapped visual lines to the visible viewport" in {
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val buffer = Buffer
       .fromString(BufferId(14), "abcdefghijklmnopqrstuvwxyz")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 2, visibleColumns = 5, visibleLines = 4))
@@ -150,7 +150,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "skip wrapped visual rows from the top of a long logical line" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val metrics = TestMeasure.cellMetrics(font)
     val buffer = Buffer
       .fromString(BufferId(9), "alpha beta gamma")
@@ -170,7 +170,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "ignore horizontal scroll when word wrap is enabled" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val metrics = TestMeasure.cellMetrics(font)
     val buffer = Buffer
       .fromString(BufferId(16), "alpha beta gamma")
@@ -183,7 +183,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "bound wrapped line shaping to the requested visible rows" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val metrics = TestMeasure.cellMetrics(font)
 
     val lines = TextLayoutSnapshot.boundedVisualLinesForText(
@@ -199,7 +199,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "shape only visible wrapped rows from a large logical line" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val metrics = TestMeasure.cellMetrics(font)
     val buffer = Buffer
       .fromString(BufferId(15), "abcdefghijklmnopqrstuvwxyz" * 100)
@@ -214,7 +214,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(2), "office")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
     val snapshot = fromBuffer(buffer, panelWidthPx = 400, font)
     val line     = snapshot.visualLines.head
@@ -232,7 +232,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(17), "a\uD83D\uDE42b cafe\u0301!")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
     val snapshot = fromBuffer(buffer, panelWidthPx = 400, font, wordWrapEnabled = false)
     val line     = snapshot.visualLines.head
@@ -255,7 +255,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2)
       )
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val metrics = TestMeasure.cellMetrics(font)
 
     val snapshot       = fromBuffer(buffer, panelWidthPx = metrics.charWidth * 10, font)
@@ -278,7 +278,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2)
       )
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val metrics = TestMeasure.cellMetrics(font)
 
     val snapshot = fromBuffer(buffer, panelWidthPx = metrics.charWidth * 10, font)
@@ -297,7 +297,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2)
       )
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val metrics = TestMeasure.cellMetrics(font)
 
     val snapshot       = fromBuffer(buffer, panelWidthPx = metrics.charWidth * 10, font)
@@ -426,7 +426,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(6), "abcdef")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 2, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
     val snapshot = fromBuffer(buffer, panelWidthPx = 400, font, wordWrapEnabled = false)
     val line     = snapshot.visualLines.head

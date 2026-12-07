@@ -29,15 +29,15 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
   // AWT lists after fonts have already been derived; the derivation has to follow that.
   locally(FontDerivation.fallback(AwtFonts.spec(Font("Dialog", Font.PLAIN, 12)), "Dialog"))
   locally(FontLoader.emojiFontFamily)
-  locally(FontLoader.toolbarIconFont(14f))
+  locally(FontLoader.toolbarIconFontFamily)
 
   private val installed = GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames.toList
   private val system =
     installed.find(name => name.startsWith("DejaVu Sans") && !name.contains("Mono")).getOrElse("DejaVu Sans")
 
   private val bases: List[(String, Font)] = List(
-    "bundled-code, ligatures" -> FontLoader.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = true)),
-    "bundled-code"            -> FontLoader.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = false)),
+    "bundled-code, ligatures" -> AwtFonts.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = true)),
+    "bundled-code"            -> AwtFonts.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = false)),
     "courier-prime"           -> resource("CourierPrime-Regular.ttf").deriveFont(14f),
     "Monospaced"              -> Font("Monospaced", Font.PLAIN, 14),
     "SansSerif"               -> Font("SansSerif", Font.PLAIN, 14),

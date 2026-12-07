@@ -80,7 +80,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
     (0 until surface.width).find(x => surface.getChar(x, row) != ' ').getOrElse(-1)
 
   "RendererEntryPoints.render" should "place a proportional-text cursor using measured advances rather than raw column count" in {
-    val font = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font        = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val cellMetrics = TestMeasure.cellMetrics(font)
     val surface     = renderState("iW", CursorPosition(0, 1), font)
     // Proportional text renders via drawRunPx, not putString.
@@ -116,7 +116,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
     )
     val viewportSize = ViewportSize(11, 6)
     val surface      = new MockRenderSurface(viewportSize.width, viewportSize.height)
-    val font         = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font         = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val cellMetrics  = TestMeasure.cellMetrics(font)
 
     RendererEntryPoints.render(
@@ -153,11 +153,11 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
     )
     val viewportSize = ViewportSize(100, 30)
     val surface      = new MockRenderSurface(viewportSize.width, viewportSize.height)
-    val font   = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
-    val uiFont = Font(Font.SANS_SERIF, Font.PLAIN, font.getSize).deriveFont(font.getSize2D)
-    val cellMetrics = TestMeasure.cellMetrics(font)
-    val uiMetrics   = TestMeasure.cellMetrics(uiFont)
-    val layout      = LayoutEngine.calculateLayout(state, viewportSize)
+    val font         = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val uiFont       = Font(Font.SANS_SERIF, Font.PLAIN, font.getSize).deriveFont(font.getSize2D)
+    val cellMetrics  = TestMeasure.cellMetrics(font)
+    val uiMetrics    = TestMeasure.cellMetrics(uiFont)
+    val layout       = LayoutEngine.calculateLayout(state, viewportSize)
     val headerRect = List(
       Some(ActivePane.of(state, layout).leftSpacerRect),
       ActivePane.of(state, layout).lineNumberRect,
@@ -206,7 +206,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "render a measured editor cursor using the full primary row height" in {
-    val font = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font        = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val textMetrics = TestMeasure.cellMetrics(font)
     val rowMetrics = CellMetrics(
       charWidth = textMetrics.charWidth,
@@ -224,7 +224,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "size document-font cursors from the buffer typography metrics rather than the code grid" in {
-    val codeFont = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val codeFont = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val textFont = FontLoader
       .loadTextFont(
         FontConfig(textFontFamily = "Serif", textFontSize = 22.0f)
@@ -248,7 +248,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "baseline-align line numbers with document-font text rows" in {
-    val codeFont = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val codeFont = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val textFont = FontLoader
       .loadTextFont(
         FontConfig(textFontFamily = "Serif", fontSize = 22.0f)
@@ -276,7 +276,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a measured cursor on the rendered text row below the first content row" in {
-    val font       = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font       = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val rowMetrics = TestMeasure.cellMetrics(font)
     val surface =
       renderState("top\nbottom", CursorPosition(1, 1), font, cellMetricsOverride = Some(rowMetrics))
@@ -289,7 +289,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "render proportional text via drawRunPx with the full content" in {
-    val font    = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font    = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val surface = renderState("WWW", CursorPosition(0, 0), font)
     // Proportional text must not go through putString.
     surface.putStringCalls.map(_.s).mkString should not include "WWW"
@@ -356,7 +356,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   it should "render every active cursor in proportional text layout" in {
     val paneId   = PaneId(0)
     val bufferId = BufferId(1)
-    val font     = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font     = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val buffer =
       val base = Buffer.fromString(bufferId, "iW")
       base.copy(
@@ -395,7 +395,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   it should "blink only the primary cursor when multiple cursors are active" in {
     val paneId   = PaneId(0)
     val bufferId = BufferId(1)
-    val font     = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font     = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val buffer =
       val base = Buffer.fromString(bufferId, "iW")
       base.copy(
@@ -447,10 +447,10 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "use configured active and inactive cursor colours for primary and secondary cursors" in {
-    val paneId   = PaneId(0)
-    val bufferId = BufferId(1)
-    val font     = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
-    val activeColor   = new Color(0x33, 0x66, 0xcc)
+    val paneId      = PaneId(0)
+    val bufferId    = BufferId(1)
+    val font        = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val activeColor = new Color(0x33, 0x66, 0xcc)
     val inactiveColor = new Color(0xcc, 0x66, 0x33)
     val buffer =
       val base = Buffer.fromString(bufferId, "iW")
@@ -488,7 +488,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "hide the only cursor during the hidden blink phase" in {
-    val font     = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font     = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val surface  = renderState("iW", CursorPosition(0, 1), font)
     val blinkOff = renderState("iW", CursorPosition(0, 1), font)
 
@@ -529,7 +529,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "render from the viewport left column when horizontally scrolled" in {
-    val font     = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font     = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val viewport = Viewport(topLine = 0, leftColumn = 2, visibleColumns = 10, visibleLines = 4)
     val surface = renderState(
       "abcdefgh",
@@ -546,7 +546,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "render unwrapped rows to the pane width when viewport columns are stale" in {
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val content =
       "0123456789012345678901234567890123456789012345678901234567890123456789"
     val viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 12, visibleLines = 4)
@@ -610,7 +610,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "dim text outside the active markdown body when focus mode is enabled" in {
-    val font = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val surface = renderState(
       "Alpha\nBeta\n\nGamma",
       CursorPosition(0, 0),
@@ -625,7 +625,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a centered long fenced block semantically active at its boundaries" in {
-    val font = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val content =
       (Vector.fill(5_000)("unrelated prose") ++
         Vector("```scala") ++
@@ -645,7 +645,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a visible fence row active when it is more than 512 lines from the cursor" in {
-    val font = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val content =
       (Vector.fill(1_000)("unrelated prose") ++
         Vector("```scala") ++
@@ -664,7 +664,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep distant fence rows active beyond a 2,048-line probe" in {
-    val font = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val content =
       (Vector.fill(1_000)("unrelated prose") ++
         Vector("```scala") ++
@@ -683,7 +683,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep distant fence rows active when only the opener exceeds the initial probe" in {
-    val font = FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
     val content =
       (Vector.fill(1_000)("unrelated prose") ++
         Vector("```scala") ++
@@ -703,7 +703,7 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "clamp stale horizontal scroll when the pane is wider than the stored viewport" in {
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val content =
       "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ"
     val viewport = Viewport(topLine = 0, leftColumn = 80, visibleColumns = 12, visibleLines = 4)

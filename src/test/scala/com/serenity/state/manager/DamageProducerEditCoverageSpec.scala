@@ -387,7 +387,7 @@ class DamageProducerEditCoverageSpec extends AnyFlatSpec with Matchers:
     val after =
       before.copy(persisted = before.persisted.copy(buffers = before.persisted.buffers.updated(bufferId, edited)))
 
-    val font = com.serenity.ui.fonts.FontLoader.previewTextFont(after.persisted.config.editorConfig.fontConfig)
+    val font = com.serenity.testkit.AwtFonts.previewTextFont(after.persisted.config.editorConfig.fontConfig)
     val wrapPx =
       com.serenity.ui.layout.TextLayoutSnapshot
         .gridWrapWidthPx(80, after.persisted.config.editorConfig.fontConfig, TestMeasure.layoutMemos())

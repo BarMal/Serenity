@@ -10,7 +10,6 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -414,7 +413,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     val viewport = ViewportSize(40, 12)
     val layout   = LayoutEngine.calculateLayout(state, viewport)
     val lineRect = ActivePane.of(state, layout).lineNumberRect.getOrElse(fail("Expected line number rect"))
-    val font     = FontLoader.previewCodeFont(FontConfig(fontSize = 12.0f))
+    val font     = AwtFonts.previewCodeFont(FontConfig(fontSize = 12.0f))
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       ActivePane.textRect(state, layout).width * TestMeasure.cellMetrics(font).charWidth,

@@ -4,7 +4,6 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun}
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextLayoutSnapshot
 import org.scalatest.flatspec.AnyFlatSpec
@@ -34,7 +33,7 @@ class ProseFontScaleSnapshotSpec extends AnyFlatSpec with Matchers:
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = 4)
       )
     val font =
-      FontLoader.loadTextFont(FontConfig(textFontFamily = "SansSerif", textFontSize = baseFontSize)).unsafeRunSync()
+      AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", textFontSize = baseFontSize)).unsafeRunSync()
     TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 800,

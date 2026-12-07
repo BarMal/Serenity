@@ -293,7 +293,7 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       ContextualToolbar.markdownItems.map(_.icon) ++
         ContextualToolbar.codeItems.map(_.icon) ++
         ContextualToolbar.itemsFor(stateManager.getCurrentState.unsafeRunSync()).map(_.icon)
-    val font = FontLoader.toolbarIconFont(24.0f).getOrElse(fail("Expected bundled Material Icons Round font"))
+    val font = AwtFonts.toolbarIconFont(24.0f).getOrElse(fail("Expected bundled Material Icons Round font"))
 
     glyphs.foreach { glyph =>
       withClue(s"Font '${font.getFontName}' cannot display toolbar glyph '$glyph': ") {

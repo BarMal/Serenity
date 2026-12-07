@@ -45,7 +45,7 @@ private[perf] object SourceRowCountBenchmarks:
   private val buffer = Buffer.fromString(BufferId(1), lines.mkString("\n"))
 
   private def codeFont(ligatures: Boolean): Font =
-    FontLoader.previewCodeFont(FontLoader.FontConfig(enableLigatures = ligatures))
+    AwtFonts.previewCodeFont(FontLoader.FontConfig(enableLigatures = ligatures))
 
   private def totalRows(font: Font, memos: LayoutMemos): Int =
     val rows = VisualRowCounts.forBuffer(

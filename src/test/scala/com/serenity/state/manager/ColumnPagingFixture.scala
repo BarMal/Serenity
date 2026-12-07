@@ -73,7 +73,7 @@ final class ColumnPagingFixture(
 
   val buffer: Buffer = state.persisted.buffers(bufferId)
 
-  val font: java.awt.Font = FontLoader.previewFontForRole(fontConfig, buffer.typographyRole)
+  val font: java.awt.Font = AwtFonts.previewFontForRole(fontConfig, buffer.typographyRole)
 
   /** The cells one column wraps its text in, as `CursorViewport` and the painter both derive them. */
   val textColumns: Int = math.max(1, buffer.viewport.visibleColumns - LayoutEngine.perColumnGutterWidth(state))
@@ -82,12 +82,12 @@ final class ColumnPagingFixture(
 
   /** The rows one column draws, sized the way the renderer sizes the pane it paints. */
   val rowsPerColumn: Int =
-    val codeHeight = TestMeasure.cellMetrics(FontLoader.previewCodeFont(fontConfig)).lineHeight
-    val textHeight = TestMeasure.cellMetrics(FontLoader.previewTextFont(fontConfig)).lineHeight
+    val codeHeight = TestMeasure.cellMetrics(AwtFonts.previewCodeFont(fontConfig)).lineHeight
+    val textHeight = TestMeasure.cellMetrics(AwtFonts.previewTextFont(fontConfig)).lineHeight
     math.max(1, gridRows * codeHeight / textHeight)
 
   /** The pixels the pane gives one column: its rows of the cell grid the pane is divided into. */
-  val columnHeightPx: Int = rowsPerColumn * TestMeasure.cellMetrics(FontLoader.previewTextFont(fontConfig)).lineHeight
+  val columnHeightPx: Int = rowsPerColumn * TestMeasure.cellMetrics(AwtFonts.previewTextFont(fontConfig)).lineHeight
 
   /** Kept across layouts as the running editor keeps its own, so a walk over a document measures each line once. */
   val wrapCache: WrappedLineCache = TestMeasure.wrapCache()

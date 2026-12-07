@@ -6,7 +6,6 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{LayoutEngine, ViewportSize}
 import com.serenity.ui.renderer.RenderContext
@@ -62,10 +61,10 @@ class TypographyRoleSpec extends AnyFlatSpec with Matchers:
       uiFontSize = 17.0f
     )
 
-    FontLoader.previewFontForRole(config, TypographyRole.Code).getSize2D shouldBe 13.0f
-    FontLoader.previewFontForRole(config, TypographyRole.Prose).getSize2D shouldBe 15.0f
-    FontLoader.previewFontForRole(config, TypographyRole.MarkdownSource).getSize2D shouldBe 15.0f
-    FontLoader.previewFontForRole(config, TypographyRole.Ui).getSize2D shouldBe 17.0f
+    AwtFonts.previewFontForRole(config, TypographyRole.Code).getSize2D shouldBe 13.0f
+    AwtFonts.previewFontForRole(config, TypographyRole.Prose).getSize2D shouldBe 15.0f
+    AwtFonts.previewFontForRole(config, TypographyRole.MarkdownSource).getSize2D shouldBe 15.0f
+    AwtFonts.previewFontForRole(config, TypographyRole.Ui).getSize2D shouldBe 17.0f
   }
 
   it should "apply the configured text scale multiplier to every preview font role" in {
@@ -79,9 +78,9 @@ class TypographyRoleSpec extends AnyFlatSpec with Matchers:
       textScaleMultiplier = 2.0
     )
 
-    FontLoader.previewFontForRole(config, TypographyRole.Code).getSize2D shouldBe 26.0f
-    FontLoader.previewFontForRole(config, TypographyRole.Prose).getSize2D shouldBe 30.0f
-    FontLoader.previewFontForRole(config, TypographyRole.MarkdownSource).getSize2D shouldBe 30.0f
-    FontLoader.previewFontForRole(config, TypographyRole.Ui).getSize2D shouldBe 34.0f
+    AwtFonts.previewFontForRole(config, TypographyRole.Code).getSize2D shouldBe 26.0f
+    AwtFonts.previewFontForRole(config, TypographyRole.Prose).getSize2D shouldBe 30.0f
+    AwtFonts.previewFontForRole(config, TypographyRole.MarkdownSource).getSize2D shouldBe 30.0f
+    AwtFonts.previewFontForRole(config, TypographyRole.Ui).getSize2D shouldBe 34.0f
   }
 end TypographyRoleSpec

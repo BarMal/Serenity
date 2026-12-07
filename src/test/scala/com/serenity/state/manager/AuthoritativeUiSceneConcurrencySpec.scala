@@ -12,7 +12,6 @@ import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.AwtFonts
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{Layout, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -98,7 +97,7 @@ class AuthoritativeUiSceneConcurrencySpec extends AnyFlatSpec with Matchers with
           real(st, size, codeFont, textFont, metrics)
     )
     val displayFont = Font(Font.MONOSPACED, Font.PLAIN, 23)
-    val previewCode = FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
+    val previewCode = AwtFonts.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     assume(previewCode.getSize2D != displayFont.getSize2D)
 
     val painted = scene.forState(state, viewport, AwtFonts.spec(displayFont), AwtFonts.spec(displayFont))

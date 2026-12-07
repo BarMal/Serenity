@@ -9,7 +9,6 @@ import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.manager.{CursorViewport, StateManager}
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, SharedDictionary, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{TextLayoutSnapshot, ViewportSize}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -270,7 +269,7 @@ class ViewportScrollingSpec extends AnyFlatSpec with Matchers:
     val finalState = stateManager.getCurrentState.unsafeRunSync()
     val buffer     = finalState.persisted.buffers(bufferId)
     val cursor     = buffer.editing.cursorPositions.head
-    val font       = FontLoader.previewTextFont(finalState.persisted.config.editorConfig.fontConfig)
+    val font       = AwtFonts.previewTextFont(finalState.persisted.config.editorConfig.fontConfig)
     val wrapPx =
       TextLayoutSnapshot.gridWrapWidthPx(
         buffer.viewport.visibleColumns,
@@ -351,7 +350,7 @@ class ViewportScrollingSpec extends AnyFlatSpec with Matchers:
     val finalState = stateManager.getCurrentState.unsafeRunSync()
     val buffer     = finalState.persisted.buffers(bufferId)
     val cursor     = buffer.editing.cursorPositions.head
-    val font       = FontLoader.previewTextFont(finalState.persisted.config.editorConfig.fontConfig)
+    val font       = AwtFonts.previewTextFont(finalState.persisted.config.editorConfig.fontConfig)
     val wrapPx = TextLayoutSnapshot.gridWrapWidthPx(
       buffer.viewport.visibleColumns,
       finalState.persisted.config.editorConfig.fontConfig,
@@ -404,7 +403,7 @@ class ViewportScrollingSpec extends AnyFlatSpec with Matchers:
     val finalState = stateManager.getCurrentState.unsafeRunSync()
     val buffer     = finalState.persisted.buffers(bufferId)
     val fontConfig = finalState.persisted.config.editorConfig.fontConfig
-    val font       = FontLoader.previewTextFont(fontConfig)
+    val font       = AwtFonts.previewTextFont(fontConfig)
     val wrapPx =
       TextLayoutSnapshot.gridWrapWidthPx(buffer.viewport.visibleColumns, fontConfig, TestMeasure.layoutMemos())
 
@@ -419,7 +418,7 @@ class ViewportScrollingSpec extends AnyFlatSpec with Matchers:
     // across platforms. Mirroring the same resize here measures what production actually renders (#1041's
     // `effectiveVisibleLines`), not an incidental platform coincidence.
     val codeLineHeightPx =
-      TestMeasure.cellMetrics(FontLoader.previewFontForRole(fontConfig, TypographyRole.Code)).lineHeight
+      TestMeasure.cellMetrics(AwtFonts.previewFontForRole(fontConfig, TypographyRole.Code)).lineHeight
     val panelHeightPx = buffer.viewport.visibleLines * codeLineHeightPx
     val renderedVisibleLines =
       math.max(1, panelHeightPx / math.max(1, TestMeasure.cellMetrics(font).lineHeight))

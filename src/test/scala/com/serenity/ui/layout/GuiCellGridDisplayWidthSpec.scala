@@ -3,7 +3,6 @@ package com.serenity.ui.layout
 import java.awt.Font
 
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -29,7 +28,7 @@ class GuiCellGridDisplayWidthSpec extends AnyFlatSpec with Matchers:
     )
 
   "GUI font metrics" should "allow a glyph to take more than one cell" in {
-    FontLoader.isMonospacedFont(font) shouldBe true
+    AwtFonts.isMonospacedFont(font) shouldBe true
     TestMeasure.cellMetrics(font).displayWidthAware shouldBe true
   }
 

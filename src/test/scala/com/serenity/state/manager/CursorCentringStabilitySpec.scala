@@ -7,7 +7,6 @@ import com.serenity.rope.Balance
 import com.serenity.state.components.{ComponentResult, EditorPaneComponent}
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
   LayoutEngine,
   ViewportSize,
@@ -95,7 +94,7 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     val b      = buffer(state)
     val cursor = b.editing.cursorPositions.head
     val config = state.persisted.config.editorConfig.fontConfig
-    val font   = com.serenity.ui.fonts.FontLoader.previewFontForRole(config, b.typographyRole)
+    val font   = com.serenity.testkit.AwtFonts.previewFontForRole(config, b.typographyRole)
     val width = com.serenity.ui.layout.TextLayoutSnapshot
       .gridWrapWidthPx(viewport.visibleColumns, config, TestMeasure.layoutMemos())
     val rows = VisualRowCounts.forBuffer(b, width, AwtFonts.spec(font), None, false, TestMeasure.wrapCache())
@@ -148,8 +147,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     val scene = caches.authoritativeScene.forState(
       state,
       size,
-      AwtFonts.spec(FontLoader.previewCodeFont(config)),
-      AwtFonts.spec(FontLoader.previewTextFont(config))
+      AwtFonts.spec(AwtFonts.previewCodeFont(config)),
+      AwtFonts.spec(AwtFonts.previewTextFont(config))
     )
     val b        = buffer(state)
     val snapshot = scene.textSnapshot(paneId).getOrElse(fail("no text snapshot"))
@@ -220,8 +219,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
       .forState(
         state,
         state.runtime.viewportSize.getOrElse(fail("no viewport size")),
-        AwtFonts.spec(FontLoader.previewCodeFont(config)),
-        AwtFonts.spec(FontLoader.previewTextFont(config))
+        AwtFonts.spec(AwtFonts.previewCodeFont(config)),
+        AwtFonts.spec(AwtFonts.previewTextFont(config))
       )
       .textSnapshot(paneId)
       .getOrElse(fail("no text snapshot"))

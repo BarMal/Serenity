@@ -8,7 +8,6 @@ import com.serenity.lsp.model.LineRange
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextLayoutSnapshot
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,7 +23,7 @@ class VisibleBufferLinesSpec extends AnyFlatSpec with Matchers:
   given Balance    = Balance.default
   given Logger[IO] = Slf4jLogger.getLogger[IO]
 
-  private val font        = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+  private val font        = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
   private val charWidthPx = TestMeasure.cellMetrics(font).charWidth
 
   private def bufferOf(text: String, viewport: Viewport): Buffer =
@@ -108,7 +107,7 @@ class VisibleBufferLinesSpec extends AnyFlatSpec with Matchers:
 
   private def lineHeightsIn(state: AppState): TypographyRole => Int =
     val fontConfig = state.persisted.config.editorConfig.fontConfig
-    role => TestMeasure.cellMetrics(FontLoader.previewFontForRole(fontConfig, role)).lineHeight
+    role => TestMeasure.cellMetrics(AwtFonts.previewFontForRole(fontConfig, role)).lineHeight
 
   "VisibleBufferLines.of" should "count the rows the viewport says on a cell grid" in {
     val state =
