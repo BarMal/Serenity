@@ -176,7 +176,7 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
   "A fallback font derived from data" should "be the one frozen from AWT, for every base font, family and ligature setting" in {
     val mismatches = for
       (baseName, awt) <- bases if frozenBases(baseName)
-      family          <- fallbackFamilies if family != "Noto Color Emoji"
+      family          <- fallbackFamilies if !keepsItsName(family)
       ligaturesOn     <- List(false, true)
       expected = frozenView(frozen(s"fallback\t$baseName\t$family / ligatures $ligaturesOn"))
       actual   = seen(FontDerivation.fallback(AwtFonts.spec(awt), family, ligaturesOn))
@@ -185,17 +185,22 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
     withClue(s"${mismatches.size} differ:\n${mismatches.mkString("\n")}\n")(mismatches shouldBe Nil)
   }
 
-  it should "be the Dialog row with the colour-emoji family where the machine lists it, for every base font" in {
+  // Step 5 (#2660): a fallback family keeps its name, where AWT made the families it does not list Dialog. Which
+  // families AWT lists depends on the machine, so these are held to the Dialog row with the name put in.
+  private def keepsItsName(family: String): Boolean = Set("Noto Color Emoji", "NoSuchFont").contains(family)
+
+  it should "be the Dialog row with the family named, for a family AWT may not list, for every base font" in {
     val mismatches = for
       (baseName, awt) <- bases if frozenBases(baseName)
+      family          <- fallbackFamilies if keepsItsName(family)
       ligaturesOn     <- List(false, true)
       dialog   = frozenView(frozen(s"fallback\t$baseName\tDialog / ligatures $ligaturesOn")).split("\t").toList
-      expected = (familyAwtDraws("Noto Color Emoji") :: dialog.tail).take(dataColumns).mkString("\t")
-      actual = seen(FontDerivation.fallback(AwtFonts.spec(awt), "Noto Color Emoji", ligaturesOn))
+      expected = (family :: dialog.tail).take(dataColumns).mkString("\t")
+      actual = seen(FontDerivation.fallback(AwtFonts.spec(awt), family, ligaturesOn))
         .split("\t")
         .take(dataColumns)
         .mkString("\t")
       if expected != actual
-    yield s"$baseName / ligatures $ligaturesOn\n    expected: $expected\n    data:     $actual"
+    yield s"$baseName / $family / ligatures $ligaturesOn\n    expected: $expected\n    data:     $actual"
     withClue(s"${mismatches.size} differ:\n${mismatches.mkString("\n")}\n")(mismatches shouldBe Nil)
   }
