@@ -3,9 +3,10 @@ package com.serenity.ui.skia
 import java.awt.{Color, Font}
 
 import com.serenity.SkiaPixels
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{FontSpec, StyledFontCache}
+import com.serenity.ui.renderer.StyledFontCache
 import org.jetbrains.skia.{Paint, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -29,7 +30,7 @@ class SkiaGlyphInkSpec extends AnyFlatSpec with Matchers:
       SkiaRenderSurface.retaining(
         surface,
         metrics,
-        FontSpec.fromAwt(awtFont),
+        AwtFonts.spec(awtFont),
         width,
         height,
         1.0,
@@ -49,7 +50,7 @@ class SkiaGlyphInkSpec extends AnyFlatSpec with Matchers:
     val paint = Paint()
     paint.setAntiAlias(true)
     paint.setColor(ink.getRGB)
-    val _ = surface.getCanvas.drawString(text, 5f, 20f, caches.fonts.faceFor(FontSpec.fromAwt(awtFont)).font, paint)
+    val _ = surface.getCanvas.drawString(text, 5f, 20f, caches.fonts.faceFor(AwtFonts.spec(awtFont)).font, paint)
     SkiaPixels.read(surface)
 
   private def channels(argb: Int): List[Int] = List(argb >>> 16 & 0xff, argb >>> 8 & 0xff, argb & 0xff)

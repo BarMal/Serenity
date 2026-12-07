@@ -7,9 +7,9 @@ import com.serenity.config.HotkeyAction
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Focus, Notice, NoticeLevel, NoticePrompt, NoticePromptId}
 import com.serenity.state.reducers.NoticeReducer
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -31,8 +31,8 @@ class TerminalNoticePromptSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       CellMetrics.cellUnit,
       None,
       TestMeasure.renderCaches()

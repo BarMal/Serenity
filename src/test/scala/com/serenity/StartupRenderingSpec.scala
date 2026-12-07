@@ -11,9 +11,9 @@ import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints, RendererStartPage}
+import com.serenity.ui.renderer.{RendererEntryPoints, RendererStartPage}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -157,9 +157,9 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(uiFont),
         codeMetrics,
         uiMetrics,
         None,
@@ -170,7 +170,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       val titleRun = surface.drawRunPxCalls.find(_.s == title).getOrElse(fail("expected measured title draw call"))
       val textWidth =
         com.serenity.testkit.TestMeasure.measurer
-          .glyphWidthPx(com.serenity.ui.renderer.FontSpec.fromAwt(uiFont), title)
+          .glyphWidthPx(com.serenity.testkit.AwtFonts.spec(uiFont), title)
           .toDouble
       val expectedX = ((100 * codeMetrics.charWidth) - textWidth) / 2.0
 
@@ -203,9 +203,9 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(uiFont),
         codeMetrics,
         uiMetrics,
         None,
@@ -245,9 +245,9 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(uiFont),
         codeMetrics,
         uiMetrics,
         None,
@@ -302,8 +302,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = FontSpec.fromAwt(codeFont),
-      textFont = FontSpec.fromAwt(textFont),
+      codeFont = AwtFonts.spec(codeFont),
+      textFont = AwtFonts.spec(textFont),
       cellMetrics = codeMetrics,
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -323,7 +323,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         contentRect.width.toFloat * codeMetrics.charWidth,
         codeMetrics.lineHeight
       ),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(textFont),
       codeMetrics.lineHeight,
       textMetrics.ascent,
       com.serenity.ui.layout.TextHorizontalAlignment.Center,
@@ -369,8 +369,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = FontSpec.fromAwt(codeFont),
-      textFont = FontSpec.fromAwt(textFont),
+      codeFont = AwtFonts.spec(codeFont),
+      textFont = AwtFonts.spec(textFont),
       cellMetrics = codeMetrics,
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -415,8 +415,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = FontSpec.fromAwt(codeFont),
-      textFont = FontSpec.fromAwt(textFont),
+      codeFont = AwtFonts.spec(codeFont),
+      textFont = AwtFonts.spec(textFont),
       cellMetrics = codeMetrics,
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -450,8 +450,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = FontSpec.fromAwt(codeFont),
-      textFont = FontSpec.fromAwt(textFont),
+      codeFont = AwtFonts.spec(codeFont),
+      textFont = AwtFonts.spec(textFont),
       cellMetrics = codeMetrics,
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()

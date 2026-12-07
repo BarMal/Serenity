@@ -5,9 +5,8 @@ import com.serenity.config.{RenderDamageGranularity, StatusLinePlacement, Status
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.DirtyLineDiff
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -394,10 +393,10 @@ class DamageProducerEditCoverageSpec extends AnyFlatSpec with Matchers:
         .gridWrapWidthPx(80, after.persisted.config.editorConfig.fontConfig, TestMeasure.layoutMemos())
     val beforeSnapshot =
       com.serenity.ui.layout.TextLayoutSnapshot
-        .fromBuffer(buffer, wrapPx, FontSpec.fromAwt(font), wrapCache = TestMeasure.wrapCache())
+        .fromBuffer(buffer, wrapPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache())
     val afterSnapshot =
       com.serenity.ui.layout.TextLayoutSnapshot
-        .fromBuffer(edited, wrapPx, FontSpec.fromAwt(font), wrapCache = TestMeasure.wrapCache())
+        .fromBuffer(edited, wrapPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache())
     val dirty = DirtyLineDiff.dirtyRows(Some(beforeSnapshot), afterSnapshot)
 
     val damage = DamageProducer.forTransition(before, after)

@@ -2,8 +2,8 @@ package com.serenity.ui.layout
 
 import java.awt.Font
 
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.{FontSpec, MeasuredTextAdvances}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.renderer.MeasuredTextAdvances
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -97,7 +97,7 @@ class TextWrappingSpec extends AnyFlatSpec with Matchers:
   private def proportional(insetPx: Double = 0.0): TextMeasure.Pixels =
     val font = Font(Font.SANS_SERIF, Font.PLAIN, 14)
     TextMeasure.Pixels(
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       TestMeasure.cellMetrics(Font(Font.MONOSPACED, Font.PLAIN, 14)).charWidth,
       insetPx,
       advances

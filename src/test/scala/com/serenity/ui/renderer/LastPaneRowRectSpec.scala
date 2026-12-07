@@ -5,7 +5,7 @@ import java.awt.Font
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
 import com.serenity.{MockRenderSurface, TestWorkspaceTrees}
@@ -50,15 +50,15 @@ class LastPaneRowRectSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, surface.width, surface.height)
       ),
-      codeFont = FontSpec.fromAwt(monoFont),
-      textFont = FontSpec.fromAwt(monoFont),
-      uiFont = FontSpec.fromAwt(monoFont),
+      codeFont = AwtFonts.spec(monoFont),
+      textFont = AwtFonts.spec(monoFont),
+      uiFont = AwtFonts.spec(monoFont),
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics,
       caches = caches
     )
     val scene =
-      caches.authoritativeScene.forState(state, viewportSize, FontSpec.fromAwt(monoFont), FontSpec.fromAwt(monoFont))
+      caches.authoritativeScene.forState(state, viewportSize, AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
     (context, RendererPaneSetup.prepareEditorPaneRenderPlan(state, context, scene))
 
   private def lastBandIsTheLastOfAll(snapshotOf: TextLayoutSnapshot => TextLayoutSnapshot, lines: Int): Unit =

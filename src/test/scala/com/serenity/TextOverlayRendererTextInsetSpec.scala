@@ -3,7 +3,7 @@ package com.serenity
 import java.awt.Font
 
 import com.serenity.config.{AppConfig, InterfaceDensity}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, LayoutRect, OverlayRow}
 import com.serenity.ui.renderer.*
 import com.serenity.ui.theme.Theme
@@ -32,7 +32,7 @@ class TextOverlayRendererTextInsetSpec extends AnyFlatSpec with Matchers:
     theme,
     config,
     cursorVisible,
-    FontSpec.fromAwt(font),
+    AwtFonts.spec(font),
     metrics,
     advances
   )

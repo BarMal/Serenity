@@ -9,7 +9,7 @@ import javax.imageio.ImageIO
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{Layout, ViewportSize}
 import com.serenity.ui.theme.Theme
 import com.serenity.{ChromeOn, ReferenceFrames}
@@ -73,8 +73,8 @@ class ImePreEditScreenshotSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
       metrics,
       None,
       TestMeasure.renderCaches()

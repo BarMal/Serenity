@@ -4,7 +4,7 @@ import java.awt.font.FontRenderContext
 import java.awt.image.BufferedImage
 
 import com.serenity.ReferenceFrames
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
@@ -29,7 +29,7 @@ class BoldTextCellGridPaintSpec extends AnyFlatSpec with Matchers:
 
   private val fallback = Some(
     CellFallback(
-      FontSpec.fromAwt(primary),
+      AwtFonts.spec(primary),
       FontFallback(Vector.empty, FontLoader.emojiFontFamily),
       TestMeasure.wrapCache()
     )

@@ -9,10 +9,10 @@ import scala.jdk.CollectionConverters.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.testkit.{SdlNativeTest, TestMeasure}
+import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{BackendCaches, FontSpec, RenderSurface, ScreenIdentity}
+import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity}
 import com.serenity.ui.sdl.{GlProbe, Sdl, SdlGlWindow}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
@@ -38,7 +38,7 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
   private val settings =
     GlFrameSettings(
       CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10),
-      FontSpec.fromAwt(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)),
+      AwtFonts.spec(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)),
       Width,
       Height,
       1.0,

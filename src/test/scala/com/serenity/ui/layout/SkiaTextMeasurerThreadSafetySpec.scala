@@ -3,8 +3,8 @@ package com.serenity.ui.layout
 import java.lang.management.ManagementFactory
 import java.util.concurrent.{Callable, CountDownLatch, Executors}
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.TextMeasurer.LineFonts
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.{SkiaFontCache, SkiaTextMeasurer}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,7 +21,7 @@ class SkiaTextMeasurerThreadSafetySpec extends AnyFlatSpec with Matchers:
       pinned <- TextMeasureCorpus.fonts
       line   <- TextMeasureCorpus.lines
     yield
-      val spec = FontSpec.fromAwt(pinned.font)
+      val spec = AwtFonts.spec(pinned.font)
       val xs   = measurer.rawCaretXs(line.text, 0, LineFonts(spec, Vector.empty))
       val cell = measurer.cellMetrics(spec)
       xs.toVector.map(java.lang.Float.floatToRawIntBits) :+ cell.charWidth :+ cell.lineHeight :+ cell.ascent
@@ -53,7 +53,7 @@ class SkiaTextMeasurerThreadSafetySpec extends AnyFlatSpec with Matchers:
     val bean = ManagementFactory.getThreadMXBean
     assume(bean.isThreadContentionMonitoringSupported, "needs thread contention monitoring")
     bean.setThreadContentionMonitoringEnabled(true)
-    val fonts     = LineFonts(FontSpec.fromAwt(TextMeasureCorpus.fonts.head.font), Vector.empty)
+    val fonts     = LineFonts(AwtFonts.spec(TextMeasureCorpus.fonts.head.font), Vector.empty)
     val perThread = 150
     val measurer  = new SkiaTextMeasurer(new SkiaFontCache())
 

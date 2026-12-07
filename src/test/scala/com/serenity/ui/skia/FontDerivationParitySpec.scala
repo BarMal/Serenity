@@ -3,6 +3,7 @@ package com.serenity.ui.skia
 import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.{FontDerivation, FontLoader}
 import com.serenity.ui.renderer.FontSpec
@@ -26,7 +27,7 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
 
   // The loader registers its bundled emoji and icon faces with AWT the first time they are asked for, which changes the families
   // AWT lists after fonts have already been derived; the derivation has to follow that.
-  locally(FontDerivation.fallback(FontSpec.fromAwt(Font("Dialog", Font.PLAIN, 12)), "Dialog"))
+  locally(FontDerivation.fallback(AwtFonts.spec(Font("Dialog", Font.PLAIN, 12)), "Dialog"))
   locally(FontLoader.emojiFontFamily)
   locally(FontLoader.toolbarIconFont(14f))
 
@@ -121,7 +122,7 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
       (styleName, style) <- styles if !style.fontFamily.contains(system) && !machineResolved(styleName) &&
         !namedFamily.contains(styleName)
       expected = frozenView(frozen(s"styled\t$baseName\t$styleName"))
-      actual   = seen(FontDerivation.styled(FontSpec.fromAwt(awt), style))
+      actual   = seen(FontDerivation.styled(AwtFonts.spec(awt), style))
       if expected != actual
     yield s"$baseName / $styleName\n    frozen: $expected\n    data:   $actual"
     withClue(s"${mismatches.size} differ:\n${mismatches.mkString("\n")}\n")(mismatches shouldBe Nil)
@@ -137,7 +138,7 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
     val wrong = for
       (_, awt)              <- bases
       (style, bold, italic) <- styled
-      result = FontDerivation.styled(FontSpec.fromAwt(awt), style)
+      result = FontDerivation.styled(AwtFonts.spec(awt), style)
       expected = (
         familyAwtDraws(com.serenity.ui.fonts.LogicalFontFamilies.system.resolve(style.fontFamily.getOrElse(""))),
         14.0f,
@@ -155,7 +156,7 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
     val wrong = for
       (baseName, awt)           <- bases if frozenBases(baseName)
       (styleName, (name, bold)) <- namedFamily
-      result = FontDerivation.styled(FontSpec.fromAwt(awt), styles.toMap.apply(styleName))
+      result = FontDerivation.styled(AwtFonts.spec(awt), styles.toMap.apply(styleName))
       if (result.family, result.sizePt, result.bold, result.italic, result.ligatures, result.strikethrough) !=
         (name, 14.0f, bold, false, false, false)
     yield s"$baseName / $styleName: $result"
@@ -163,9 +164,9 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep an installed family and take the style's weight and slant, and a style with no weight is plain, whatever the base was" in {
-    val base      = FontSpec.fromAwt(Font(system, Font.PLAIN, 14))
+    val base      = AwtFonts.spec(Font(system, Font.PLAIN, 14))
     val named     = FontDerivation.styled(base, TextStyle(fontFamily = Some(system), isBold = true, isItalic = true))
-    val unstyled  = FontDerivation.styled(FontSpec.fromAwt(Font(system, Font.BOLD, 14)), TextStyle.normal)
+    val unstyled  = FontDerivation.styled(AwtFonts.spec(Font(system, Font.BOLD, 14)), TextStyle.normal)
     val withStyle = FontDerivation.styled(base, TextStyle.boldItalic)
     List(named, unstyled, withStyle).foreach(_.family shouldBe system)
     List(named, withStyle).foreach(spec => (spec.bold, spec.italic) shouldBe (true, true))
@@ -175,26 +176,31 @@ class FontDerivationParitySpec extends AnyFlatSpec with Matchers:
   "A fallback font derived from data" should "be the one frozen from AWT, for every base font, family and ligature setting" in {
     val mismatches = for
       (baseName, awt) <- bases if frozenBases(baseName)
-      family          <- fallbackFamilies if family != "Noto Color Emoji"
+      family          <- fallbackFamilies if !keepsItsName(family)
       ligaturesOn     <- List(false, true)
       expected = frozenView(frozen(s"fallback\t$baseName\t$family / ligatures $ligaturesOn"))
-      actual   = seen(FontDerivation.fallback(FontSpec.fromAwt(awt), family, ligaturesOn))
+      actual   = seen(FontDerivation.fallback(AwtFonts.spec(awt), family, ligaturesOn))
       if expected != actual
     yield s"$baseName / $family / ligatures $ligaturesOn\n    frozen: $expected\n    data:   $actual"
     withClue(s"${mismatches.size} differ:\n${mismatches.mkString("\n")}\n")(mismatches shouldBe Nil)
   }
 
-  it should "be the Dialog row with the colour-emoji family where the machine lists it, for every base font" in {
+  // Step 5 (#2660): a fallback family keeps its name, where AWT made the families it does not list Dialog. Which
+  // families AWT lists depends on the machine, so these are held to the Dialog row with the name put in.
+  private def keepsItsName(family: String): Boolean = Set("Noto Color Emoji", "NoSuchFont").contains(family)
+
+  it should "be the Dialog row with the family named, for a family AWT may not list, for every base font" in {
     val mismatches = for
       (baseName, awt) <- bases if frozenBases(baseName)
+      family          <- fallbackFamilies if keepsItsName(family)
       ligaturesOn     <- List(false, true)
       dialog   = frozenView(frozen(s"fallback\t$baseName\tDialog / ligatures $ligaturesOn")).split("\t").toList
-      expected = (familyAwtDraws("Noto Color Emoji") :: dialog.tail).take(dataColumns).mkString("\t")
-      actual = seen(FontDerivation.fallback(FontSpec.fromAwt(awt), "Noto Color Emoji", ligaturesOn))
+      expected = (family :: dialog.tail).take(dataColumns).mkString("\t")
+      actual = seen(FontDerivation.fallback(AwtFonts.spec(awt), family, ligaturesOn))
         .split("\t")
         .take(dataColumns)
         .mkString("\t")
       if expected != actual
-    yield s"$baseName / ligatures $ligaturesOn\n    expected: $expected\n    data:     $actual"
+    yield s"$baseName / $family / ligatures $ligaturesOn\n    expected: $expected\n    data:     $actual"
     withClue(s"${mismatches.size} differ:\n${mismatches.mkString("\n")}\n")(mismatches shouldBe Nil)
   }

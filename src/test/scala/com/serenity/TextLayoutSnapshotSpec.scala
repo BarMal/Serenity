@@ -8,11 +8,10 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.richtext.{ParagraphAlignment, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.{Balance, Leaf, Rope}
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{CellMetrics, TextLayoutSnapshot}
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.Logger
@@ -27,7 +26,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       wordWrapEnabled,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -116,7 +115,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
       "hello world again",
       cursorColumn = 12,
       panelWidthPx = metrics.charWidth * 8,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       wordWrapEnabled = false,
       wrapCache = TestMeasure.wrapCache()
     ) shouldBe 0
@@ -191,7 +190,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
       text = "abcdefghijkl",
       bufferLine = 0,
       panelWidthPx = metrics.charWidth * 3,
-      font = FontSpec.fromAwt(font),
+      font = AwtFonts.spec(font),
       maxVisualLines = 2,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -391,7 +390,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val line = TextLayoutSnapshot.visualLineForText(
       text,
       bufferLine = 0,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       TestMeasure.layoutMemos(),
       wrapCache = TestMeasure.wrapCache()
     )
@@ -448,7 +447,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
       lineText = "iiiiiiiiWW",
       cursorColumn = 10,
       visibleWidthPx = TestMeasure.cellMetrics(font).charWidth * 4,
-      font = FontSpec.fromAwt(font),
+      font = AwtFonts.spec(font),
       wrapCache = TestMeasure.wrapCache()
     )
 
@@ -489,7 +488,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
 
     val xs = TextLayoutSnapshot.caretXsForText(
       "abcde",
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       TestMeasure.layoutMemos(),
       cellMetricsOverride = Some(override1x1),
       forceCellLayout = true
@@ -508,7 +507,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 80,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetricsOverride = Some(override1x1),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()

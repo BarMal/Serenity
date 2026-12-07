@@ -3,8 +3,8 @@ package com.serenity.ui.skia
 import java.awt.{Dimension, Font}
 import javax.swing.JPanel
 
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.{FontSpec, SurfaceGeometry}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.renderer.SurfaceGeometry
 import com.serenity.ui.terminal.SwingCanvasGeometry
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaCaretCanvasesSpec extends AnyFlatSpec with Matchers:
 
-  private val font    = FontSpec.fromAwt(Font(Font.MONOSPACED, Font.PLAIN, 12))
+  private val font    = AwtFonts.spec(Font(Font.MONOSPACED, Font.PLAIN, 12))
   private val metrics = TestMeasure.cellMetrics(Font(Font.MONOSPACED, Font.PLAIN, 12))
 
   private def geometry(width: Int, height: Int): SurfaceGeometry =
@@ -46,7 +46,7 @@ class SkiaCaretCanvasesSpec extends AnyFlatSpec with Matchers:
     val canvases = new SkiaCaretCanvases
     val window   = geometry(400, 300)
     val first    = canvases.forGeometry(metrics, font, window)
-    val bigger   = FontSpec.fromAwt(Font(Font.MONOSPACED, Font.PLAIN, 20))
+    val bigger   = AwtFonts.spec(Font(Font.MONOSPACED, Font.PLAIN, 20))
     val second   = canvases.forGeometry(metrics, bigger, window)
     val coarser  = canvases.forGeometry(metrics.copy(charWidth = metrics.charWidth + 1), bigger, window)
 

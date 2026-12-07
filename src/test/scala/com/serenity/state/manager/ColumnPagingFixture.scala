@@ -5,7 +5,7 @@ import com.serenity.frontend.FrontendCapabilities
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
   LayoutEngine,
@@ -16,7 +16,6 @@ import com.serenity.ui.layout.{
   WorkspaceTree,
   WrappedLineCache
 }
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.RichTextStyling
 
 /** A multi-column pane over a rich document whose rows are not all one line tall: headings at three sizes with space
@@ -98,7 +97,7 @@ final class ColumnPagingFixture(
     TextLayoutSnapshot.fromBufferColumns(
       buffer.copy(viewport = viewport.copy(visibleLines = rows)),
       widthPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       proseScale = RichTextStyling.proseZoom(font.getSize2D),
       columnCount = count,
       wrapCache = wrapCache,

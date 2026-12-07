@@ -8,9 +8,9 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.richtext.{RichTextDocument, RichTextParagraph}
 import com.serenity.rope.{Balance, Leaf, Rope}
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints, RendererPaneSetup}
+import com.serenity.ui.renderer.{RendererEntryPoints, RendererPaneSetup}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -157,8 +157,8 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -174,7 +174,7 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       state.persisted.buffers(BufferId(1)),
       panelWidthPx,
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
       wrapCache = TestMeasure.wrapCache()
     )
     val expectedXPx = cellMetrics.toPixelX(paneRect.x) + math.round(
@@ -191,8 +191,8 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -268,8 +268,8 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -304,8 +304,8 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -341,8 +341,8 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -378,8 +378,8 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -425,8 +425,8 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -469,8 +469,8 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -511,8 +511,8 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -549,8 +549,8 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       new MockRenderSurface(viewportSize.width, viewportSize.height),
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()

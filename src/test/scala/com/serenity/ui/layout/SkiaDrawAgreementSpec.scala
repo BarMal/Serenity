@@ -1,9 +1,9 @@
 package com.serenity.ui.layout
 
 import com.serenity.SkiaPixels
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.TextMeasureCorpus.{Line, PinnedFont}
 import com.serenity.ui.layout.TextMeasurer.LineFonts
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.{SkiaShapedTextCache, SkiaTextMeasurer, TestBundledTypefaces}
 import org.jetbrains.skia.{Canvas, Paint, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -40,10 +40,10 @@ class SkiaDrawAgreementSpec extends AnyFlatSpec with Matchers:
     * moved by `shift` pixels. `None` when the line has no cluster to place.
     */
   private def worstAlphaDifference(pinned: PinnedFont, line: Line, shift: Float): Option[Int] =
-    val fonts  = LineFonts(FontSpec.fromAwt(pinned.font), Vector.empty)
+    val fonts  = LineFonts(AwtFonts.spec(pinned.font), Vector.empty)
     val text   = line.text
     val carets = measurer.rawCaretXs(text, 0, fonts)
-    val skia   = faces.faceFor(FontSpec.fromAwt(pinned.font)).font
+    val skia   = faces.faceFor(AwtFonts.spec(pinned.font)).font
     val shaped = stretches.stretchOf(text, skia)
     val starts = measurer.clusterStarts(text, fonts.base)
     val ends   = starts.drop(1) :+ text.length

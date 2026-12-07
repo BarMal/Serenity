@@ -8,16 +8,9 @@ import com.serenity.diagnostics.FrameCounts
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.{FrameMismatchDump, TestMeasure}
+import com.serenity.testkit.{AwtFonts, FrameMismatchDump, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{
-  EditorPaneRenderPlan,
-  FontSpec,
-  FrameOutput,
-  RenderSurface,
-  RendererFramePlanner,
-  ScreenIdentity
-}
+import com.serenity.ui.renderer.{EditorPaneRenderPlan, FrameOutput, RenderSurface, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.theme.Theme
 import org.scalatest.matchers.should.Matchers
 
@@ -108,12 +101,28 @@ trait PersistedFrameFixture:
       )
     )
 
-  private def surfaceOver(frame: FramePixels, scale: Double, persists: Boolean, caches: RenderCaches): RenderSurface =
-    frames.surfaceOver(frame, cellMetrics, codeFont, logicalW, logicalH, scale, persists, caches)
+  private def surfaceOver(
+    frame: FramePixels,
+    scale: Double,
+    persists: Boolean,
+    caches: RenderCaches,
+    code: Font = codeFont,
+    metrics: CellMetrics = cellMetrics
+  ): RenderSurface =
+    frames.surfaceOver(frame, metrics, code, logicalW, logicalH, scale, persists, caches)
 
-  final protected class Session(scale: Double = 2.0):
-    private val caches = TestMeasure.renderCaches()
-    private val token  = ScreenIdentity(new javax.swing.JPanel)
+  /** `code`, `text` and `ui` default to the fixture's fonts; a spec that draws under a configured font passes its own.
+    */
+  final protected class Session(
+      scale: Double = 2.0,
+      code: Font = codeFont,
+      text: Font = textFont,
+      ui: Font = uiFont
+  ):
+    private val codeCell = if code eq codeFont then cellMetrics else TestMeasure.cellMetrics(code)
+    private val uiCell   = if ui eq uiFont then uiMetrics else TestMeasure.cellMetrics(ui)
+    private val caches   = TestMeasure.renderCaches()
+    private val token    = ScreenIdentity(new javax.swing.JPanel)
     caches.frameCounters.setEnabled(true)
 
     private val pool =
@@ -138,14 +147,14 @@ trait PersistedFrameFixture:
         .renderFrame(
           state,
           cursorVisible = false,
-          surfaceOver(image, scale, persists = true, caches),
+          surfaceOver(image, scale, persists = true, caches, code, codeCell),
           viewport,
-          caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
-          FontSpec.fromAwt(codeFont),
-          FontSpec.fromAwt(textFont),
-          FontSpec.fromAwt(uiFont),
-          cellMetrics,
-          uiMetrics,
+          caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(code), AwtFonts.spec(text)),
+          AwtFonts.spec(code),
+          AwtFonts.spec(text),
+          AwtFonts.spec(ui),
+          codeCell,
+          uiCell,
           None,
           Some(FrameOutput(token, region)),
           damage,
@@ -168,10 +177,10 @@ trait PersistedFrameFixture:
       cursorVisible = false,
       surfaceOver(image, scale, persists = false, caches),
       viewport,
-      caches.authoritativeScene.forState(state, viewport, FontSpec.fromAwt(codeFont), FontSpec.fromAwt(textFont)),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       cellMetrics,
       uiMetrics,
       None,

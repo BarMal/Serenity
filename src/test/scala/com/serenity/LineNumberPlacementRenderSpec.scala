@@ -4,9 +4,9 @@ import java.awt.Font
 
 import com.serenity.config.{LineNumberLayout, LineNumberSide}
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, TestMeasure}
+import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -122,8 +122,8 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(proseFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(proseFont),
       TestMeasure.cellMetrics(codeFont),
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -144,10 +144,10 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
     val screenXPx = call.xPx + call.translationXPx.toFloat
     val startPx = screenXPx + TextAlignment.measureTextWidth(
       call.s.takeWhile(_ == ' '),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       TestMeasure.measurer
     )
-    (startPx, startPx + TextAlignment.measureTextWidth(call.s.trim, FontSpec.fromAwt(font), TestMeasure.measurer))
+    (startPx, startPx + TextAlignment.measureTextWidth(call.s.trim, AwtFonts.spec(font), TestMeasure.measurer))
 
   "A left counter on a buffer of 100+ lines" should "draw every three-digit number whole, clear of its divider" in {
     val state = proseStateWith(LineNumberSide.Left, lineCount = 150, topLine = 99)

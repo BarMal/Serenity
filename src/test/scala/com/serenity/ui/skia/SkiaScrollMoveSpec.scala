@@ -3,9 +3,10 @@ package com.serenity.ui.skia
 import java.awt.Font
 
 import com.serenity.SkiaPixels
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FontSpec, StyledFontCache}
+import com.serenity.ui.renderer.StyledFontCache
 import org.jetbrains.skia.Surface
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -34,7 +35,7 @@ class SkiaScrollMoveSpec extends AnyFlatSpec with Matchers:
       SkiaRenderSurface.retaining(
         surface,
         metrics,
-        FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
         width,
         height,
         scale,

@@ -6,8 +6,7 @@ import java.awt.font.TextAttribute
 import scala.util.Random
 
 import com.serenity.state.models.TextVisualLine
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.TableDrivenPropertyChecks
@@ -53,7 +52,7 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
       text,
       3,
       widthPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       wrapCache = WrappedLineCache.measuring(memos)
     )
 
@@ -67,7 +66,7 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
 
   "Wrapping kerned prose" should "build a constant number of exact measurements however many rows wrap" in
     forAll(kernedFonts) { font =>
-      TextLayoutSnapshot.shouldUseMeasuredLayout(FontSpec.fromAwt(font), TestMeasure.layoutMemos()) shouldBe true
+      TextLayoutSnapshot.shouldUseMeasuredLayout(AwtFonts.spec(font), TestMeasure.layoutMemos()) shouldBe true
       wrap("warm up the font probes", 200, font)
       forAll(widths) { widthPx =>
         val (rows, built) = constructedWhile(kernedProse, widthPx, font)
@@ -109,7 +108,7 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
       text,
       3,
       widthPx,
-      TextCaretMeasurement.singleFontResolver(FontSpec.fromAwt(font)),
+      TextCaretMeasurement.singleFontResolver(AwtFonts.spec(font)),
       frc,
       measuredLayout = true,
       TestMeasure.cellMetrics(font)

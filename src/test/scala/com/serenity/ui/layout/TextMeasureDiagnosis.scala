@@ -3,9 +3,9 @@ package com.serenity.ui.layout
 import java.awt.Font
 import java.awt.font.{GlyphVector, TextAttribute}
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.TextMeasureCorpus.PinnedFont
 import com.serenity.ui.layout.TextMeasurer.LineFonts
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.{SkiaFontCache, SkiaTextMeasurer}
 
 /** Why Skia and AWT disagree for a bundled font: which face and size each side measures with, and where along one line
@@ -20,7 +20,7 @@ private[layout] object TextMeasureDiagnosis:
   def lines(pinned: PinnedFont, measurer: SkiaTextMeasurer, faces: SkiaFontCache): Vector[String] =
     val awt      = pinned.font
     val frc      = com.serenity.testkit.TestMeasure.awtFontRenderContext
-    val skia     = faces.faceFor(FontSpec.fromAwt(awt)).font
+    val skia     = faces.faceFor(AwtFonts.spec(awt)).font
     val typeface = skia.getTypeface
     val header = Vector(
       s"### ${pinned.label}",
@@ -42,7 +42,7 @@ private[layout] object TextMeasureDiagnosis:
     val plain = glyphXs(pinned.font, chars, frc)
     val kerned =
       glyphXs(pinned.font.deriveFont(java.util.Map.of(TextAttribute.KERNING, TextAttribute.KERNING_ON)), chars, frc)
-    val skiaXs = measurer.rawCaretXs(text, 0, LineFonts(FontSpec.fromAwt(pinned.font), Vector.empty))
+    val skiaXs = measurer.rawCaretXs(text, 0, LineFonts(AwtFonts.spec(pinned.font), Vector.empty))
     val rows = (0 until math.min(Shown, chars.length)).map { index =>
       val character = if chars(index) == ' ' then "space" else chars(index).toString
       f"| $index | $character | ${plain(index)}%.4f | ${kerned(index)}%.4f | ${skiaXs(index)}%.4f | ${skiaXs(index) - plain(index)}%+.4f |"

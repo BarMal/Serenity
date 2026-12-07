@@ -6,9 +6,9 @@ import com.serenity.config.{AppConfig, MarkdownViewMode}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -50,8 +50,8 @@ class MarkdownBlockRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(100, 20),
-      codeFont = FontSpec.fromAwt(codeFont),
-      textFont = FontSpec.fromAwt(textFont),
+      codeFont = AwtFonts.spec(codeFont),
+      textFont = AwtFonts.spec(textFont),
       cellMetrics = TestMeasure.cellMetrics(codeFont),
       cursorColor = None,
       TestMeasure.renderCaches()

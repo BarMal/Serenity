@@ -6,7 +6,7 @@ import java.nio.file.Paths
 
 import com.serenity.ReferenceFrames
 import com.serenity.state.models.TextVisualLine
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
 import com.serenity.ui.layout.{CellMetrics, RichTextContext, TextLayoutSnapshot}
@@ -45,7 +45,7 @@ class EmojiWeightSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         10_000,
-        FontSpec.fromAwt(fontOf(style)),
+        AwtFonts.spec(fontOf(style)),
         richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, fallback = fallback),
         wrapCache = TestMeasure.wrapCache()
       )

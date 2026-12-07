@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.renderer.FontSpec
 import org.scalatest.OptionValues
@@ -21,7 +21,7 @@ class LigatureCertificateSpec extends AnyFlatSpec with Matchers with OptionValue
   private val sizes     = List(11.0f, 12.0f, 13.0f, 14.0f, 15.0f, 16.0f, 18.0f)
 
   private def ligatureFont(sizePt: Float): FontSpec =
-    FontSpec.fromAwt(FontLoader.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = true)))
+    AwtFonts.spec(FontLoader.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = true)))
 
   private val honest = LigatureCertificate.measuredShaper(ligatureFont(12.0f), measurer)
 
@@ -48,7 +48,7 @@ class LigatureCertificateSpec extends AnyFlatSpec with Matchers with OptionValue
 
   it should "call a line one row exactly as the table of the same font without ligatures does" in {
     val font    = ligatureFont(12.0f)
-    val plain   = FontSpec.fromAwt(FontLoader.previewCodeFont(config.copy(fontSize = 12.0f, enableLigatures = false)))
+    val plain   = AwtFonts.spec(FontLoader.previewCodeFont(config.copy(fontSize = 12.0f, enableLigatures = false)))
     val granted = LigatureCertificate.of(font, measurer).value
     val exact   = NominalAdvances.of(plain, measurer).value
     List("a -> b => c", "x" * 90, "  val value = a |> f >>= g").foreach { text =>
@@ -104,5 +104,5 @@ class LigatureCertificateSpec extends AnyFlatSpec with Matchers with OptionValue
   }
 
   "The proportional text font" should "have no certificate" in {
-    LigatureCertificate.of(FontSpec.fromAwt(FontLoader.previewTextFont(config)), measurer) shouldBe None
+    LigatureCertificate.of(AwtFonts.spec(FontLoader.previewTextFont(config)), measurer) shouldBe None
   }

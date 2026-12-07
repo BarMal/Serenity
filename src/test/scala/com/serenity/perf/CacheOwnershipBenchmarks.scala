@@ -11,7 +11,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Buffer, BufferId, CursorPosition, EditingState, PaneId}
 import com.serenity.state.reducers.EditorEventReducer
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{
   ColdFontProbes,
@@ -21,7 +21,6 @@ import com.serenity.ui.layout.{
   TextLayoutSnapshot,
   WrappedLineCache
 }
-import com.serenity.ui.renderer.FontSpec
 
 /** Scenarios that make a move of a process-wide cache into state a runtime owns measurable: what such a move costs when
   * the cache is cold, and what two runtimes in one process stop sharing.
@@ -188,7 +187,7 @@ private[perf] object CacheOwnershipBenchmarks:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 900,
-      font = FontSpec.fromAwt(font),
+      font = AwtFonts.spec(font),
       wrapCache = WrappedLineCache.measuring(TestMeasure.layoutMemos())
     )
 

@@ -3,8 +3,8 @@ package com.serenity.ui.fonts
 import java.awt.Font
 import java.nio.file.Paths
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.text.fallback.FontSlot
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -18,7 +18,7 @@ class FontFallbackFontsSpec extends AnyFlatSpec with Matchers:
       .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
       .deriveFont(Font.BOLD, 14.0f)
 
-  private val primary = FontSpec.fromAwt(codeFont)
+  private val primary = AwtFonts.spec(codeFont)
 
   private val chain = FontFallback(Vector("Material Icons Round"))
 
@@ -36,8 +36,8 @@ class FontFallbackFontsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "carry the primary's ligature setting onto the fallbacks" in {
-    chain.specFor(FontSlot(1), primary.copy(ligatures = true)(None)).ligatures shouldBe true
-    chain.specFor(FontSlot(1), primary.copy(ligatures = false)(None)).ligatures shouldBe false
+    chain.specFor(FontSlot(1), primary.copy(ligatures = true)).ligatures shouldBe true
+    chain.specFor(FontSlot(1), primary.copy(ligatures = false)).ligatures shouldBe false
   }
 
   it should "draw the primary slot with the primary itself" in {

@@ -3,10 +3,10 @@ package com.serenity
 import java.awt.{Color, Dimension, Font}
 import javax.swing.JPanel
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.{CaretRecordingSurface, FontSpec}
+import com.serenity.ui.renderer.CaretRecordingSurface
 import com.serenity.ui.skia.SkiaCaretCanvases
 import com.serenity.ui.terminal.SwingCanvasGeometry
 import org.scalatest.flatspec.AnyFlatSpec
@@ -27,7 +27,7 @@ class CaretRecordingSurfaceSpec extends AnyFlatSpec with Matchers:
     val surface = CaretRecordingSurface.forGeometry(
       new SkiaCaretCanvases,
       metrics,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       SwingCanvasGeometry.of(canvas)
     )
     surface.pixels.fillPixelRect(10, 20, 2, 14, RenderColor.fromAwt(Color.WHITE))
@@ -44,7 +44,7 @@ class CaretRecordingSurfaceSpec extends AnyFlatSpec with Matchers:
     val surface = CaretRecordingSurface.forGeometry(
       new SkiaCaretCanvases,
       metrics,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       SwingCanvasGeometry.of(canvas)
     )
     surface.pixels.fillPixelRect(5, 5, 0, 0, RenderColor.fromAwt(Color.WHITE))
@@ -56,7 +56,7 @@ class CaretRecordingSurfaceSpec extends AnyFlatSpec with Matchers:
     val surface = CaretRecordingSurface.forGeometry(
       new SkiaCaretCanvases,
       metrics,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       SwingCanvasGeometry.of(canvas)
     )
 
@@ -67,7 +67,7 @@ class CaretRecordingSurfaceSpec extends AnyFlatSpec with Matchers:
     val surface = CaretRecordingSurface.forGeometry(
       new SkiaCaretCanvases,
       metrics,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       SwingCanvasGeometry.of(canvas)
     )
 

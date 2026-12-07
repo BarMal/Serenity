@@ -8,9 +8,9 @@ import com.serenity.app.{AppStartup, StartupRecovery}
 import com.serenity.config.{AppConfig, LayoutPin, WindowChromeMode}
 import com.serenity.diagnostics.{FramePhase, FrameTimings}
 import com.serenity.state.models.Damage
-import com.serenity.testkit.{DisplayExclusive, TestMeasure}
+import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererCursorOverlay}
+import com.serenity.ui.renderer.RendererCursorOverlay
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.ui.theme.Theme
@@ -52,7 +52,7 @@ class StartupModalFirstFramePresentSpec extends AnyFlatSpec with Matchers with S
         window.start()
         settle()
         timings.setEnabled(true)
-        val font = FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 13))
+        val font = AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 13))
         val _ = RendererCursorOverlay.renderWithCursorOverlay(
           state,
           window,

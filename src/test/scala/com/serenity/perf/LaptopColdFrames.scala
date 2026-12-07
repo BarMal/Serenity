@@ -2,7 +2,8 @@ package com.serenity.perf
 
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.AppState
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.testkit.AwtFonts
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.{FrameBackend, FramePixels}
 
 /** Frames of the laptop-sized window drawn from scratch with a chosen renderer, as the reference the frame-reuse specs
@@ -32,8 +33,8 @@ private[perf] object LaptopColdFrames:
       cursorVisible,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       None,
       caches

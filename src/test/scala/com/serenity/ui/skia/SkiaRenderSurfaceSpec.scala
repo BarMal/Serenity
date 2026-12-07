@@ -4,9 +4,10 @@ import java.awt.{Color, Font}
 
 import com.serenity.SkiaPixels
 import com.serenity.diagnostics.{FrameCounter, FrameCounters}
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FontSpec, StyledFontCache, SurfaceActivity}
+import com.serenity.ui.renderer.{StyledFontCache, SurfaceActivity}
 import com.serenity.ui.theme.TextStyle
 import org.jetbrains.skia.Surface
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,7 +25,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   private val caches      = SkiaTextCaches.fresh()
   private val styledFonts = StyledFontCache()
   private val awtFont     = new Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val font        = FontSpec.fromAwt(awtFont)
+  private val font        = AwtFonts.spec(awtFont)
   private val width       = 210
   private val height      = 130
   private val navy        = new Color(10, 20, 60)
@@ -322,7 +323,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       surface.text.drawRunPx(14f, 26, 100f, metrics.lineHeight, metrics.ascent, text)
     }
 
-    val advance             = caches.fonts.faceFor(FontSpec.fromAwt(awtFont)).font.measureTextWidth(text)
+    val advance             = caches.fonts.faceFor(AwtFonts.spec(awtFont)).font.measureTextWidth(text)
     val (left, _, right, _) = inkBox(canvas, Color.BLACK.getRGB).getOrElse(fail("expected ink"))
     // A glyph's ink can sit up to a pixel inside its advance box and antialiasing adds one more pixel each side.
     left should (be >= 13 and be <= 17)
@@ -430,7 +431,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       new SkiaRenderSurface(
         target.getCanvas,
         metrics,
-        FontSpec.fromAwt(ligated),
+        AwtFonts.spec(ligated),
         () => (),
         width,
         height,
@@ -445,7 +446,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       val s = new SkiaRenderSurface(
         over.getCanvas,
         metrics,
-        FontSpec.fromAwt(ligated),
+        AwtFonts.spec(ligated),
         () => (),
         width,
         height,
@@ -457,7 +458,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       s.flush()
       SkiaPixels.read(over)
 
-    val shaped  = caches.shapedText.stretchOf(stretch, caches.fonts.faceFor(FontSpec.fromAwt(ligated)).font)
+    val shaped  = caches.shapedText.stretchOf(stretch, caches.fonts.faceFor(AwtFonts.spec(ligated)).font)
     val splitAt = 8
     val splitX  = shaped.leftEdgeOf(splitAt).getOrElse(fail("expected a glyph at the split"))
     val whole =
@@ -514,7 +515,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       val asked = (0 until 64).map { index =>
         pool.submit(
           new java.util.concurrent.Callable[SkiaFace]:
-            def call(): SkiaFace = cache.faceFor(FontSpec.fromAwt(fonts(index % fonts.size)))
+            def call(): SkiaFace = cache.faceFor(AwtFonts.spec(fonts(index % fonts.size)))
         )
       }
       val faces = asked.map(_.get())
@@ -524,7 +525,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "size a face from the AWT font, with unhinted fractional metrics" in {
-    val face = new SkiaFontCache().faceFor(FontSpec.fromAwt(new Font(Font.SERIF, Font.PLAIN, 17)))
+    val face = new SkiaFontCache().faceFor(AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 17)))
 
     face.font.getSize shouldBe 17f
     face.strikethrough shouldBe None
@@ -536,13 +537,13 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
         java.util.Map.of(java.awt.font.TextAttribute.STRIKETHROUGH, java.awt.font.TextAttribute.STRIKETHROUGH_ON)
       )
 
-    new SkiaFontCache().faceFor(FontSpec.fromAwt(struck)).strikethrough should not be empty
+    new SkiaFontCache().faceFor(AwtFonts.spec(struck)).strikethrough should not be empty
   }
 
   it should "forget its faces rather than grow without bound" in {
     val cache = new SkiaFontCache(maxFaces = 4)
 
-    (10 until 30).foreach(size => cache.faceFor(FontSpec.fromAwt(new Font(Font.SERIF, Font.PLAIN, size))))
+    (10 until 30).foreach(size => cache.faceFor(AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, size))))
 
     cache.size should be <= 4
   }

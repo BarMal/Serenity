@@ -5,10 +5,10 @@ import java.awt.{Color, Dimension, Font, Rectangle}
 import javax.swing.JPanel
 
 import com.serenity.state.models.CaretStyle
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.{CaretGeometry, CaretPaint, CaretRecordingSurface, FontSpec}
+import com.serenity.ui.renderer.{CaretGeometry, CaretPaint, CaretRecordingSurface}
 import com.serenity.ui.skia.{SkiaCaretCanvases, SkiaCaretInk}
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingWindow}
 import org.jetbrains.skia.{Bitmap, Surface}
@@ -141,7 +141,7 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
     val surface = CaretRecordingSurface.forGeometry(
       new SkiaCaretCanvases,
       metrics,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       SwingCanvasGeometry.of(canvas)
     )
     surface.pixels.fillCaret(10, 20, 2, 14, RenderColor.fromAwt(Color.WHITE), italic)

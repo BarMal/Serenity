@@ -5,9 +5,8 @@ import java.util.concurrent.Executor
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -29,7 +28,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
 
   private def cacheWithCertificate(font: Font): WrappedLineCache.Bounded =
     val cache = WrappedLineCache.bounded(layoutMemos = TestMeasure.layoutMemos(inline))
-    val key   = NominalAdvances.Key(FontSpec.fromAwt(font))
+    val key   = NominalAdvances.Key(AwtFonts.spec(font))
     cache.layoutMemos.rowCertificates.of(key)
     cache.layoutMemos.rowCertificates.of(key) shouldBe defined
     cache
@@ -46,7 +45,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         widthPx,
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
         cellMetricsOverride = Some(TestMeasure.cellMetrics(font)),
         wrapCache = TestMeasure.wrapCache()
       )
@@ -63,7 +62,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       buffer,
       widthPx,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       Some(TestMeasure.cellMetrics(font)),
       false,
       cache,
@@ -125,7 +124,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
     val font   = ligatureFont()
     val buffer = Buffer.fromString(bufferId, source.mkString("\n"))
     val cache  = cacheWithCertificate(font)
-    val key    = NominalAdvances.Key(FontSpec.fromAwt(font))
+    val key    = NominalAdvances.Key(AwtFonts.spec(font))
 
     val rows = counted(buffer, 1472, font, cache, painted = Map(3 -> 2))
 
@@ -142,7 +141,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
 
     counted(buffer, 1472, font, cache, painted = Map(3 -> 1, 4 -> 1))
 
-    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(FontSpec.fromAwt(font))) shouldBe defined
+    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(AwtFonts.spec(font))) shouldBe defined
   }
 
   it should "not count a line the certificate did not call one row as a miscount" in {
@@ -152,7 +151,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
 
     counted(buffer, 1472, font, cache, painted = Map(0 -> 3))
 
-    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(FontSpec.fromAwt(font))) shouldBe defined
+    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(AwtFonts.spec(font))) shouldBe defined
   }
 
   it should "also revoke the certificate of a font set without ligatures" in {
@@ -162,7 +161,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
 
     counted(buffer, 1472, font, cache, painted = Map(3 -> 2))
 
-    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(FontSpec.fromAwt(font))) shouldBe None
+    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(AwtFonts.spec(font))) shouldBe None
   }
 
   it should "drop the row counts already kept, so lines counted by the old certificate are counted again" in {

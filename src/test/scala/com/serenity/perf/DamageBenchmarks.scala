@@ -15,9 +15,9 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, BufferId, Damage, PaneId}
 import com.serenity.state.reducers.EditorEventReducer
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.{MockRenderSurface, VerticalNavSupport}
 
 /** #997's Rows-vs-Cells damage-computation comparison, across the five scenarios the issue names. This measures the
@@ -162,9 +162,9 @@ private[perf] object DamageBenchmarks:
           cursorVisible = false,
           surface,
           viewport,
-          FontSpec.fromAwt(font),
-          FontSpec.fromAwt(font),
-          FontSpec.fromAwt(font),
+          AwtFonts.spec(font),
+          AwtFonts.spec(font),
+          AwtFonts.spec(font),
           metrics,
           metrics,
           None,

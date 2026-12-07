@@ -13,9 +13,8 @@ import com.serenity.richtext.{
 }
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.WrapFixtures.*
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -311,7 +310,7 @@ class IncrementalWrapSpec extends AnyFlatSpec with Matchers:
         TextLayoutSnapshot.fromBuffer(
           buffer(bold(body, role)),
           200,
-          FontSpec.fromAwt(serif.font),
+          AwtFonts.spec(serif.font),
           wrapCache = wrapCache
         )
       val before = text
@@ -339,7 +338,7 @@ class IncrementalWrapSpec extends AnyFlatSpec with Matchers:
           after,
           0,
           160,
-          FontSpec.fromAwt(sans.font),
+          AwtFonts.spec(sans.font),
           cellMetricsOverride = Some(wideCell),
           wrapCache = cache
         ),

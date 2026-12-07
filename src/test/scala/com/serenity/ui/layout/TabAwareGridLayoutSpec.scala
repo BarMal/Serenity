@@ -3,9 +3,8 @@ package com.serenity.ui.layout
 import java.awt.Font
 
 import com.serenity.state.models.IndentationSettings
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.TextCaretMeasurement.singleFontResolver
-import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -23,7 +22,7 @@ class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
 
   private def caretXs(text: String, tabSize: Int, cells: CellMetrics): List[Float] =
     TextCaretMeasurement
-      .caretXs(text, 0, singleFontResolver(FontSpec.fromAwt(font), tabSize), None, cells)
+      .caretXs(text, 0, singleFontResolver(AwtFonts.spec(font), tabSize), None, cells)
       .toList
 
   "Grid caret stops" should "advance a tab to the next stop at the configured size" in {
@@ -77,7 +76,7 @@ class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
         line,
         0,
         12,
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
         cellMetricsOverride = Some(oneCell),
         forceCellLayout = true,
         richText = RichTextContext.plain.copy(tabSize = tabSize),
@@ -96,7 +95,7 @@ class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
       "abcdefgh\tij",
       0,
       10,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetricsOverride = Some(oneCell),
       forceCellLayout = true,
       richText = RichTextContext.plain.copy(tabSize = 4),
@@ -112,7 +111,7 @@ class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
         "\t\t\t\tabcdef",
         10,
         10,
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
         cellMetricsOverride = Some(oneCell),
         forceCellLayout = true,
         tabSize = tabSize,
@@ -127,7 +126,7 @@ class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
       "abcdefghijkl",
       12,
       10,
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
       cellMetricsOverride = Some(oneCell),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()

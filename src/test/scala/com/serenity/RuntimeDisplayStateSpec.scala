@@ -24,9 +24,9 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
   "RuntimeDisplayState" should "derive cell metrics from the current runtime font" in {
     val runtime = RuntimeDisplayState.create(FontConfig(fontSize = 12.0f, uiFontSize = 14.0f)).unsafeRunSync()
 
-    runtime.codeMetrics shouldBe TestMeasure.cellMetrics(runtime.codeFont.toAwt)
-    runtime.textMetrics shouldBe TestMeasure.cellMetrics(runtime.textFont.toAwt)
-    runtime.uiMetrics shouldBe TestMeasure.cellMetrics(runtime.uiFont.toAwt)
+    runtime.codeMetrics shouldBe TestMeasure.measurer.cellMetrics(runtime.codeFont)
+    runtime.textMetrics shouldBe TestMeasure.measurer.cellMetrics(runtime.textFont)
+    runtime.uiMetrics shouldBe TestMeasure.measurer.cellMetrics(runtime.uiFont)
   }
 
   it should "refresh both runtime fonts and metrics when the font config changes" in {
@@ -49,9 +49,9 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
     runtime.codeFont.sizePt shouldBe 18.0f
     runtime.textFont.sizePt shouldBe 18.0f
     runtime.uiFont.sizePt shouldBe 16.0f
-    runtime.codeMetrics shouldBe TestMeasure.cellMetrics(runtime.codeFont.toAwt)
-    runtime.textMetrics shouldBe TestMeasure.cellMetrics(runtime.textFont.toAwt)
-    runtime.uiMetrics shouldBe TestMeasure.cellMetrics(runtime.uiFont.toAwt)
+    runtime.codeMetrics shouldBe TestMeasure.measurer.cellMetrics(runtime.codeFont)
+    runtime.textMetrics shouldBe TestMeasure.measurer.cellMetrics(runtime.textFont)
+    runtime.uiMetrics shouldBe TestMeasure.measurer.cellMetrics(runtime.uiFont)
     runtime.codeFont.sizePt should not be originalCodeFont.sizePt
     runtime.codeMetrics should not be originalCodeMetric
   }
@@ -74,9 +74,9 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
     runtime.codeFont.sizePt shouldBe 18.0f
     runtime.textFont.sizePt shouldBe 21.0f
     runtime.uiFont.sizePt shouldBe 24.0f
-    runtime.codeMetrics shouldBe TestMeasure.cellMetrics(runtime.codeFont.toAwt)
-    runtime.textMetrics shouldBe TestMeasure.cellMetrics(runtime.textFont.toAwt)
-    runtime.uiMetrics shouldBe TestMeasure.cellMetrics(runtime.uiFont.toAwt)
+    runtime.codeMetrics shouldBe TestMeasure.measurer.cellMetrics(runtime.codeFont)
+    runtime.textMetrics shouldBe TestMeasure.measurer.cellMetrics(runtime.textFont)
+    runtime.uiMetrics shouldBe TestMeasure.measurer.cellMetrics(runtime.uiFont)
   }
 
   it should "use code metrics for the primary editor grid" in {
@@ -184,13 +184,13 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
     // A reader holding one snapshot cannot observe a font from one generation beside a metric from
     // another, which is exactly what six independently-set references allowed.
     before.codeFont.sizePt shouldBe 12.0f
-    before.codeMetrics shouldBe TestMeasure.cellMetrics(before.codeFont.toAwt)
-    before.uiMetrics shouldBe TestMeasure.cellMetrics(before.uiFont.toAwt)
+    before.codeMetrics shouldBe TestMeasure.measurer.cellMetrics(before.codeFont)
+    before.uiMetrics shouldBe TestMeasure.measurer.cellMetrics(before.uiFont)
 
     val after = runtime.snapshot
     after.codeFont.sizePt shouldBe 24.0f
-    after.codeMetrics shouldBe TestMeasure.cellMetrics(after.codeFont.toAwt)
-    after.uiMetrics shouldBe TestMeasure.cellMetrics(after.uiFont.toAwt)
+    after.codeMetrics shouldBe TestMeasure.measurer.cellMetrics(after.codeFont)
+    after.uiMetrics shouldBe TestMeasure.measurer.cellMetrics(after.uiFont)
   }
 
   it should "keep every accessor agreeing with the current snapshot" in {

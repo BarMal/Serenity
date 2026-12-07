@@ -6,9 +6,8 @@ import com.serenity.command.{CommandRegistry, CommandRunner}
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -89,7 +88,7 @@ class SceneSnapshotSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 640,
-      FontSpec.fromAwt(Font(Font.MONOSPACED, Font.PLAIN, 12)),
+      AwtFonts.spec(Font(Font.MONOSPACED, Font.PLAIN, 12)),
       wrapCache = TestMeasure.wrapCache()
     )
 

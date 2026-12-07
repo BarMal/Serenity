@@ -6,9 +6,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import com.serenity.config.AppConfig
 import com.serenity.rope.{Balance, Leaf}
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{Layout, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -76,8 +76,8 @@ class ScrollReadBoundSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         viewportSize,
-        FontSpec.fromAwt(monoFont),
-        FontSpec.fromAwt(monoFont),
+        AwtFonts.spec(monoFont),
+        AwtFonts.spec(monoFont),
         cellMetrics,
         None,
         caches
