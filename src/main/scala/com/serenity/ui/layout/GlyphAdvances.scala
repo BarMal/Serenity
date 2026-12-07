@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.TextCaretMeasurement.LineFontResolver
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 
@@ -118,10 +117,10 @@ private[ui] object GlyphAdvances:
 
   /** Whether the characters `[from, until)` of `chars` need more than one glyph per character to be laid out. */
   private[ui] def requiresLayout(chars: Array[Char], from: Int, until: Int): Boolean =
-    FontLoader.textRequiresLayout(chars, from, until)
+    ComplexText.requiresLayout(chars, from, until)
 
   def hasContextFreeCharacters(text: String): Boolean =
-    !FontLoader.textRequiresLayout(text.toCharArray, 0, text.length) && text.forall(isContextFreeCharacter)
+    !ComplexText.requiresLayout(text.toCharArray, 0, text.length) && text.forall(isContextFreeCharacter)
 
   /** A format character (zero-width space, joiner) is shaped with its neighbours, not on its own. */
   private[ui] def isContextFreeCharacter(char: Char): Boolean =
