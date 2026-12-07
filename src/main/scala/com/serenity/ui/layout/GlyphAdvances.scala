@@ -1,4 +1,5 @@
 package com.serenity.ui.layout
+
 import com.serenity.ui.layout.TextCaretMeasurement.LineFontResolver
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 
