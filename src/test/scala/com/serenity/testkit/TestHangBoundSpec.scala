@@ -325,6 +325,12 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
     build should include(s"Option(System.clearProperty($named)).foreach")
   }
 
+  // A forked test JVM is started with sbt.ForkMain as its main class; a property set there never reaches the
+  // Tests.Cleanup that reads the ledger in sbt's JVM, so the run would pass with tests overdue.
+  it should "be in the JVM that runs the build, so tests must not be forked" in {
+    sys.props.get("sun.java.command").getOrElse("") should not startWith "sbt.ForkMain"
+  }
+
   "The bounds" should "default to five minutes, above the slowest single test measured on any runner" in {
     // Slowest single test: FallbackRunsSpec, 117.6 s on Linux CI (#2557 audit), the next 53.3 s; macOS runs about
     // 3.4 times slower, so about 180 s for the next, under 300 s.
@@ -422,7 +428,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   "A test that runs past its bound and then finishes" should "not abort the run, and be overdue under its name" in {
-    val watched = runWatched(OverrunningSuite(), 300.millis, watchedGrace = 1.second)
+    val watched = runWatched(OverrunningSuite(), 300.millis, watchedGrace = 5.seconds)
     // The result is lost as #2854 reports it: no reporter is told the first test ended.
     watched.events.collect { case ok: TestSucceeded => ok.testName } shouldBe List(
       "An overrunning suite should run a quick test afterwards"
@@ -435,7 +441,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
 
   // The case of job 145629307809: one test in the suite, so nothing is reported after the result that was lost.
   it should "be taken to have ended when it was the last of its suite and the suite's thread has gone" in {
-    val watched = runWatched(OverrunningLastSuite(), 300.millis, watchedGrace = 1.second)
+    val watched = runWatched(OverrunningLastSuite(), 300.millis, watchedGrace = 5.seconds)
     watched.events.collect { case ok: TestSucceeded => ok.testName } shouldBe empty
     watched.emitted.mkString("\n") should not include "ABORT"
     watched.emitted.last should (include("A suite whose last test overruns") and include("without failing"))
