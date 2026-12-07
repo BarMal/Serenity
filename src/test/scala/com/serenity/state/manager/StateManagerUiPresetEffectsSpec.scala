@@ -10,7 +10,7 @@ import com.serenity.config.{AppConfig, PreferredWindowSize}
 import com.serenity.rope.Balance
 import com.serenity.session.{SessionManager, SessionPersistence, SessionSaveTrigger}
 import com.serenity.state.models.*
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.ui.fonts.{FontFamilyCatalog, FontLoader}
 import com.serenity.ui.layout.PanelPosition
 import com.serenity.ui.presets.{UiPreset, UiPresetStore}
 import com.serenity.ui.theme.Theme
@@ -304,6 +304,29 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
       "Cannot preview Custom: Preset requires unavailable text font 'Definitely-Not-An-Installed-Font-XYZ'."
     )
     fixture.persistedConfigs.get.unsafeRunSync() shouldBe Nil
+  }
+
+  it should "judge a preset's fonts against the families the frontend lists" in {
+    val family = "Family-Only-The-Frontend-Lists"
+    val state = commandPaletteState()
+    val listing = state.copy(runtime =
+      state.runtime.copy(capabilities =
+        state.runtime.capabilities.copy(fontFamilies =
+          FontFamilyCatalog(monospace = List(FontLoader.BundledCodeFontFamily), text = List(family), ui = List(family))
+        )
+      )
+    )
+    val fixture = harness(listing)
+    val preset = UiPreset(
+      name = "Custom",
+      config = AppConfig.default.withFontConfig(FontLoader.FontConfig().copy(textFontFamily = family, uiFontFamily = family)),
+      themeName = Some(Theme.dark.name)
+    )
+    fixture.store.create(preset).unsafeRunSync()
+
+    fixture.presets.interpret(UiPresetsIntent.ApplyUiPreset("Custom")).unsafeRunSync()
+
+    fixture.currentRunner.statusMessage.exists(_.contains("unavailable")) shouldBe false
   }
 
   it should "reject applying a preset whose theme cannot be loaded" in {
