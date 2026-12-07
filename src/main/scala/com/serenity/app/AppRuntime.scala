@@ -21,7 +21,7 @@ import com.serenity.diagnostics.{
   ShutdownLedger,
   ShutdownTrace
 }
-import com.serenity.frontend.{Frontend, FrontendCapabilities, FrontendRuntime}
+import com.serenity.frontend.{Frontend, FrontendRuntime}
 import com.serenity.input.*
 import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.translators.TextEntryTranslator
@@ -162,14 +162,6 @@ object AppRuntime:
       cause: Throwable
   ) extends RuntimeException(s"$loopName failed in phase=$phase; $diagnostics", cause)
 
-  /** The capabilities a session publishes into state: the frontend's own, with what only the launch knows. */
-  def publishedCapabilities(
-    frontend: Frontend,
-    fileOrFolderOpen: Boolean,
-    fontFamilies: FontFamilyCatalog
-  ): FrontendCapabilities =
-    frontend.capabilities.copy(opensFileOrFolder = fileOrFolderOpen, fontFamilies = fontFamilies)
-
   def run(
     initialViewportSize: ViewportSize,
     checkResize: IO[Option[ViewportSize]],
@@ -227,7 +219,7 @@ object AppRuntime:
           initialViewportSize,
           appConfig,
           openPath,
-          publishedCapabilities(frontend, fileOrFolderOpen, fontFamilies),
+          frontend.capabilities.published(fileOrFolderOpen, fontFamilies),
           configNotice,
           recovery
         )

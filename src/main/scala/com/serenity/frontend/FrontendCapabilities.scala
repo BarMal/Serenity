@@ -44,6 +44,10 @@ final case class FrontendCapabilities(
 ):
   def isCellGrid: Boolean = grid == MetricGrid.Cells
 
+  /** What a session publishes into state: these, with what only the launch knows. */
+  def published(fileOrFolderOpen: Boolean, fontFamilies: FontFamilyCatalog): FrontendCapabilities =
+    copy(opensFileOrFolder = fileOrFolderOpen, fontFamilies = fontFamilies)
+
 object FrontendCapabilities:
 
   /** Every GUI session's capabilities. */

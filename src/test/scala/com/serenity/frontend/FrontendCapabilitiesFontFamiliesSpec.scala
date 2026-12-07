@@ -2,7 +2,6 @@ package com.serenity.frontend
 
 import java.util.concurrent.atomic.AtomicInteger
 
-import com.serenity.app.AppRuntime
 import com.serenity.keystroke.KeyboardFidelityTier
 import com.serenity.ui.fonts.{FontFamilyCatalog, FontLoader}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,7 +23,7 @@ final class FrontendCapabilitiesFontFamiliesSpec extends AnyFlatSpec with Matche
   }
 
   it should "reach the session published into state, with the file manager fact beside it" in {
-    val published = AppRuntime.publishedCapabilities(GuiFrontend, fileOrFolderOpen = true, fontFamilies = own)
+    val published = GuiFrontend.capabilities.published(fileOrFolderOpen = true, fontFamilies = own)
 
     published.fontFamilies shouldBe own
     published.opensFileOrFolder shouldBe true

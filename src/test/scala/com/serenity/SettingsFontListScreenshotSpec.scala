@@ -32,9 +32,8 @@ class SettingsFontListScreenshotSpec extends AnyFlatSpec with Matchers:
     val driver      = UiScenarioDriver.create("font-list", environment, artifactDirectory = directory).unsafeRunSync()
     driver
       .updateState(state =>
-        state.copy(runtime =
-          state.runtime.copy(capabilities = state.runtime.capabilities.copy(fontFamilies = catalogue))
-        )
+        state
+          .copy(runtime = state.runtime.copy(capabilities = state.runtime.capabilities.copy(fontFamilies = catalogue)))
       )
       .unsafeRunSync()
     driver.dispatch(ToggleCommandRunner).unsafeRunSync()
@@ -57,11 +56,10 @@ class SettingsFontListScreenshotSpec extends AnyFlatSpec with Matchers:
     drawn should contain allOf ("Sans Alpha", "Sans Beta")
   }
 
-  "The pickers before and after the GUI lists Skia's families" should "paint a surface each" in {
+  "The pickers before and after the GUI lists Skia's families" should "paint a surface each" in
     directory.foreach { _ =>
       for
         (label, catalogue) <- List("before" -> FontFamilyCatalog.system, "after" -> SkiaFontCatalogue.catalogue)
         (role, rowsDown)   <- List("code" -> 1, "ui" -> 2)
       do pickerFrame(catalogue, rowsDown, s"$label-$role-font").evidence.surfaceRects should not be empty
     }
-  }
