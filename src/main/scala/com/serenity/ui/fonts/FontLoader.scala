@@ -11,12 +11,6 @@ import org.typelevel.log4cats.Logger
 
 object FontLoader:
 
-  /** Whether `chars[from, until)` needs more than one glyph per character to be laid out: the JDK's own answer, kept
-    * here so layout names no AWT font until a Skia-side rule replaces it.
-    */
-  def textRequiresLayout(chars: Array[Char], from: Int, until: Int): Boolean =
-    Font.textRequiresLayout(chars, from, until)
-
   val BundledCodeFontFamily = "Monaspace Neon (Bundled)"
   val ToolbarIconFontFamily = "Material Icons Round"
 
