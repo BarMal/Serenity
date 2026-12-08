@@ -7,7 +7,6 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.models.{TextCaretStop, TextVisualLine}
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextCaretMeasurement.singleFontResolver
 import com.serenity.ui.skia.{SkiaTextMeasurer, TestBundledTypefaces}
@@ -27,7 +26,7 @@ class LigatureFontMeasurementSpec extends AnyFlatSpec with Matchers:
   private val frc       = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val tolerance = 0.02f
 
-  private val codeFont = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+  private val codeFont = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
   private val codeLines = Vector(
     "val x = a => b != c // note",

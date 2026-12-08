@@ -9,7 +9,6 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -144,7 +143,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
   "TextLayoutSnapshot.gridWrapWidthPx" should "size the wrap width from the code font, not the buffer font" in {
     val config    = AppConfig.default.editorConfig.fontConfig
     val columns   = 40
-    val codeWidth = TestMeasure.cellMetrics(FontLoader.previewFontForRole(config, TypographyRole.Code)).charWidth
+    val codeWidth = TestMeasure.cellMetrics(AwtFonts.previewFontForRole(config, TypographyRole.Code)).charWidth
     TextLayoutSnapshot.gridWrapWidthPx(columns, config, TestMeasure.layoutMemos()) shouldBe columns * codeWidth
   }
 
@@ -191,7 +190,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
       // The caret's true wrapped row: measured at the width the renderer wraps at (the code-font grid width), with
       // the buffer's own prose font for glyph advances.
       val proseFont =
-        FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, syncedBuffer.typographyRole)
+        AwtFonts.previewFontForRole(state.persisted.config.editorConfig.fontConfig, syncedBuffer.typographyRole)
       val gridWrapWidthPx =
         TextLayoutSnapshot.gridWrapWidthPx(
           syncedBuffer.viewport.visibleColumns,

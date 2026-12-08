@@ -9,7 +9,6 @@ import com.serenity.state.manager.CursorViewport
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -408,7 +407,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
     val startCursor = CursorPosition(0, startColumn)
     val startState  = stateManager.getCurrentState.unsafeRunSync()
     val startBuffer = startState.persisted.buffers(bufferId)
-    val font = FontLoader.previewFontForRole(
+    val font = AwtFonts.previewFontForRole(
       startState.persisted.config.editorConfig.fontConfig,
       startBuffer.typographyRole
     )
@@ -482,7 +481,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
     info(s"Before navigation: line=${beforeCursor.line}, column=${beforeCursor.column}")
     info(s"After move up: line=${afterUpCursor.line}, column=${afterUpCursor.column}")
 
-    val font = FontLoader.previewFontForRole(
+    val font = AwtFonts.previewFontForRole(
       beforeNavState.persisted.config.editorConfig.fontConfig,
       beforeBuffer.typographyRole
     )

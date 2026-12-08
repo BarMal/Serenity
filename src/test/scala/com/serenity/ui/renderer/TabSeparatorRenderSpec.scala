@@ -7,7 +7,6 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames, TestWorkspaceTrees}
@@ -68,8 +67,8 @@ abstract class TabSeparatorRenderBehaviour extends AnyFlatSpec with Matchers:
     val config =
       base.withFontConfig(base.editorConfig.fontConfig.copy(fontSize = 14.0f * scale, uiFontSize = 12.0f * scale))
     val state    = stateWith(config)
-    val codeFont = FontLoader.previewCodeFont(config.editorConfig.fontConfig)
-    val uiFont   = FontLoader.previewUiFont(config.editorConfig.fontConfig)
+    val codeFont = AwtFonts.previewCodeFont(config.editorConfig.fontConfig)
+    val uiFont   = AwtFonts.previewUiFont(config.editorConfig.fontConfig)
     val metrics  = TestMeasure.cellMetrics(codeFont)
     val widthPx  = columns * metrics.charWidth
     val heightPx = rows * metrics.lineHeight

@@ -19,7 +19,7 @@ class NominalAdvancesSpec extends AnyFlatSpec with Matchers with OptionValues:
   private val printable = (0x20 to 0x7e).map(_.toChar)
 
   private def codeFont(sizePt: Float, ligatures: Boolean): Font =
-    FontLoader.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = ligatures))
+    AwtFonts.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = ligatures))
 
   private val sizes = List(11.0f, 12.0f, 13.0f, 14.0f, 15.0f, 16.0f, 18.0f)
 
@@ -49,7 +49,7 @@ class NominalAdvancesSpec extends AnyFlatSpec with Matchers with OptionValues:
     }
 
   "The proportional text font" should "have no table" in {
-    NominalAdvances.of(AwtFonts.spec(FontLoader.previewTextFont(config)), TestMeasure.measurer) shouldBe None
+    NominalAdvances.of(AwtFonts.spec(AwtFonts.previewTextFont(config)), TestMeasure.measurer) shouldBe None
   }
 
   "A line of printable ASCII" should "fit one row when its summed advance plus the wrap's margin is under the width" in {

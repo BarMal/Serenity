@@ -12,7 +12,6 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
 import org.typelevel.log4cats.noop.NoOpLogger
@@ -29,7 +28,7 @@ private[perf] object LigatureTypingBenchmarks:
 
   /** The bundled code font as the app loads it, ligatures on, for both the code and the text font of the frame. */
   private def ligatureFont(using IORuntime): Font =
-    FontLoader
+    AwtFonts
       .loadCodeFont(FontConfig(fontSize = LaptopFrameBenchmarks.codeFont.getSize2D))(using NoOpLogger[IO])
       .unsafeRunSync()
 

@@ -7,7 +7,7 @@ import com.serenity.ui.renderer.SurfaceTextInset
 /** The tab strip's layout settings for a state, built the same way for the renderer, accessibility, and click and drag
   * hit testing, so all four lay the strip out identically.
   *
-  * A GUI measures a title in the UI font the renderer draws with, which is `FontLoader.previewUiFont` of the config
+  * A GUI measures a title in the UI font the renderer draws with, which is `FontLoader.previewUiSpec` of the config
   * (`loadUiFont` is that and nothing else), against the code font's cell width, and counts the text inset the title is
   * drawn with. A cell-grid frontend counts characters. Which close boxes show is the active tab's alone, plus the one
   * under the pointer in a GUI; the accessibility tree asks for every tab's.

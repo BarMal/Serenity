@@ -7,7 +7,6 @@ import cats.effect.IO
 import com.serenity.state.models.TypographyRole
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.HeadingScale
-import org.typelevel.log4cats.Logger
 
 object FontLoader:
 
@@ -136,76 +135,11 @@ object FontLoader:
     if family == BundledCodeFontFamily then true
     else isMonospaced(Font(family, Font.PLAIN, 12))
 
-  def loadCodeFont(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve)(using
-    logger: Logger[IO]
-  ): IO[Font] =
-    val size = config.scaledCodeFontSize
-    val baseFontIO =
-      if config.codeFontFamily == BundledCodeFontFamily then
-        loadBundledMonospace(size, resolve).handleErrorWith { error =>
-          logger.warn(s"Failed to load bundled code font, falling back to system fonts: ${error.getMessage}") *>
-            IO.pure(defaultSystemMonospace(size, resolve))
-        }
-      else IO.pure(Font(resolve(config.codeFontFamily), Font.PLAIN, size.toInt).deriveFont(size))
-
-    baseFontIO.map(applyFontFeatures(_, config.enableLigatures))
-
-  def loadTextFont(config: FontConfig): IO[Font] =
-    IO.pure(previewTextFont(config))
-
-  def loadUiFont(config: FontConfig): IO[Font] =
-    IO.pure(previewUiFont(config))
-
-  /** The role fonts name one physical face for each of AWT's logical families (`resolve`), the face layout measures
-    * with and a surface draws with; a bundled or user-named family passes through.
-    */
-  def previewCodeFont(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): Font =
-    val size = config.scaledCodeFontSize
-    val base =
-      if config.codeFontFamily == BundledCodeFontFamily then
-        bundledMonospace(size).getOrElse(defaultSystemMonospace(size, resolve))
-      else Font(resolve(config.codeFontFamily), Font.PLAIN, size.toInt).deriveFont(size)
-    applyFontFeatures(base, config.enableLigatures)
-
-  def previewTextFont(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): Font =
-    val size = config.scaledTextFontSize
-    applyFontFeatures(
-      Font(resolve(config.textFontFamily), Font.PLAIN, size.toInt).deriveFont(size),
-      config.textLigatures
-    )
-
-  def previewUiFont(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): Font =
-    val size = config.scaledUiFontSize
-    applyFontFeatures(
-      Font(resolve(config.uiFontFamily), Font.PLAIN, size.toInt).deriveFont(size),
-      config.uiLigatures
-    )
-
-  def previewFontForRole(config: FontConfig, role: TypographyRole): Font =
-    role match
-      case TypographyRole.Code            => previewCodeFont(config)
-      case TypographyRole.Prose           => previewTextFont(config)
-      case TypographyRole.MarkdownSource  => previewTextFont(config)
-      case TypographyRole.MarkdownPreview => previewTextFont(config)
-      case TypographyRole.Ui              => previewUiFont(config)
-      case TypographyRole.Mixed           => previewTextFont(config)
-
-  /** Loads the bundled toolbar icon font at the requested point size. */
-  def toolbarIconFont(size: Float): Option[Font] =
-    toolbarIconFontBase.map(_.deriveFont(size.max(1.0f)))
-
-  /** Provides the registered toolbar icon font family when its bundled asset is available. */
+  /** The bundled toolbar icon font's family, when the bundle carries its file. */
   def toolbarIconFontFamily: Option[String] =
-    toolbarIconFontBase.map(_.getFamily)
+    Option.when(bundled("/fonts/MaterialIconsRound-Regular.otf"))(ToolbarIconFontFamily)
 
-  def isMonospacedFont(font: Font): Boolean =
-    isMonospaced(font)
-
-  /** A plain font of one of the JDK's generic families at `size`. */
-  def logicalFont(family: String, size: Float): Font =
-    new Font(family, Font.PLAIN, size.toInt).deriveFont(size)
-
-  /** [[logicalFont]] read as a spec. */
+  /** [[logicalSpec]]: a plain spec of one of the JDK's generic families at `size`. */
   def logicalSpec(family: String, size: Float): FontSpec =
     roleSpec(family, size, ligatures = false)
 
@@ -248,7 +182,12 @@ object FontLoader:
   private def roleSpec(family: String, size: Float, ligatures: Boolean): FontSpec =
     FontSpec(family, family, size, bold = false, italic = false, ligatures, strikethrough = false)
 
-  private lazy val bundledCodeFamily: Option[String] = bundledFontBase.map(_.getFamily)
+  /** The family of the bundled code font: the variable file's when the bundle carries it, else the static ones'. */
+  private lazy val bundledCodeFamily: Option[String] =
+    if bundled("/fonts/MonaspaceNeonVarVF[wght,wdth,slnt].ttf") then Some("Monaspace Neon Var")
+    else if bundled("/fonts/MonaspaceNeon-Regular.otf") || bundled("/fonts/MonaspaceNeon-Bold.otf") then
+      Some("Monaspace Neon")
+    else None
 
   private def defaultSystemMonospaceFamily(resolve: String => String): String =
     availableMonospaceFamilies.find(_ != BundledCodeFontFamily).getOrElse(resolve(Font.MONOSPACED))
@@ -262,48 +201,16 @@ object FontLoader:
   private[serenity] def usableFamilyNames(reported: Array[String]): List[String] =
     reported.toList.flatMap(Option(_)).sorted
 
-  private def loadBundledMonospace(size: Float, resolve: String => String): IO[Font] =
-    IO.pure(bundledMonospace(size).getOrElse(defaultSystemMonospace(size, resolve)))
-
-  private def bundledMonospace(size: Float): Option[Font] =
-    bundledFontBase.map(_.deriveFont(size))
-
-  private lazy val bundledFontBase: Option[Font] =
-    loadBundledFontBase("/fonts/MonaspaceNeonVarVF[wght,wdth,slnt].ttf")
-      .orElse(loadBundledFontBase("/fonts/MonaspaceNeon-Regular.otf"))
-      .orElse(loadBundledFontBase("/fonts/MonaspaceNeon-Bold.otf"))
-
-  private lazy val toolbarIconFontBase: Option[Font] =
-    loadBundledFontBase("/fonts/MaterialIconsRound-Regular.otf").filter(registerBundled)
-
-  /** The family of the bundled monochrome emoji face, registered with a Regular and a Bold file so that a bold request
-    * finds a face of its own: AWT cannot select a variable font's weight axis, and its synthetic bold would widen the
-    * advance.
+  /** The family of the bundled monochrome emoji face, which the bundle carries as a Regular and a Bold file so that a
+    * bold request finds a face of its own: a variable font's synthetic bold would widen the advance. Skia draws it by
+    * name from the bundle; nothing registers it with AWT.
     */
   lazy val emojiFontFamily: Option[String] =
-    val faces = List("/fonts/NotoEmoji-Regular.ttf", "/fonts/NotoEmoji-Bold.ttf").flatMap(loadBundledFontBase)
-    faces match
-      case regular :: _ :: Nil if faces.forall(registerBundled) => Some(regular.getFamily)
-      case _                                                    => None
+    Option.when(bundled("/fonts/NotoEmoji-Regular.ttf") && bundled("/fonts/NotoEmoji-Bold.ttf"))(NotoEmojiFamily)
 
-  private def registerBundled(font: Font): Boolean =
-    try
-      val environment = GraphicsEnvironment.getLocalGraphicsEnvironment
-      environment.registerFont(font) || environment.getAvailableFontFamilyNames.contains(font.getFamily)
-    catch case _: Exception => false
+  private val NotoEmojiFamily = "Noto Emoji"
 
-  private def loadBundledFontBase(resourcePath: String): Option[Font] =
-    Option(getClass.getResourceAsStream(resourcePath)).flatMap { stream =>
-      try Some(Font.createFont(Font.TRUETYPE_FONT, stream))
-      catch case _: Exception => None
-      finally stream.close()
-    }
-
-  private def defaultSystemMonospace(size: Float, resolve: String => String): Font =
-    availableMonospaceFamilies
-      .find(_ != BundledCodeFontFamily)
-      .map(family => Font(family, Font.PLAIN, size.toInt).deriveFont(size))
-      .getOrElse(Font(resolve(Font.MONOSPACED), Font.PLAIN, size.toInt).deriveFont(size))
+  private def bundled(resource: String): Boolean = Option(getClass.getResource(resource)).isDefined
 
   private def canRenderBasicText(family: String): Boolean =
     try
@@ -331,12 +238,3 @@ object FontLoader:
         iWidth == mWidth && mWidth == wWidth
       finally graphics.dispose()
     catch case _: Exception => false
-
-  private def applyFontFeatures(font: Font, enableLigatures: Boolean): Font =
-    if enableLigatures then font.deriveFont(createLigatureAttributes())
-    else font
-
-  private def createLigatureAttributes(): java.util.Map[java.awt.font.TextAttribute, Any] =
-    val attributes = new java.util.HashMap[java.awt.font.TextAttribute, Any]()
-    attributes.put(java.awt.font.TextAttribute.LIGATURES, java.awt.font.TextAttribute.LIGATURES_ON)
-    attributes

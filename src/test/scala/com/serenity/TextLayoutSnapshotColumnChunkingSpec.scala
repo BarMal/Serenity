@@ -17,7 +17,7 @@ class TextLayoutSnapshotColumnChunkingSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val bufferId = BufferId(0)
-  private val font     = com.serenity.ui.fonts.FontLoader.previewCodeFont(com.serenity.ui.fonts.FontLoader.FontConfig())
+  private val font     = com.serenity.testkit.AwtFonts.previewCodeFont(com.serenity.ui.fonts.FontLoader.FontConfig())
 
   // A wide column and short lines keep every logical line to exactly one visual row, so chunk boundaries land on
   // simple, predictable line numbers.

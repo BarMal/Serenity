@@ -17,7 +17,7 @@ final class SkiaLigatureFeaturesSpec extends AnyFlatSpec with Matchers:
   private val Dots = "..."
 
   private def monaspace(ligatures: Boolean): FontSpec =
-    AwtFonts.spec(FontLoader.previewCodeFont(FontLoader.FontConfig(fontSize = 14.0f, enableLigatures = ligatures)))
+    AwtFonts.spec(AwtFonts.previewCodeFont(FontLoader.FontConfig(fontSize = 14.0f, enableLigatures = ligatures)))
 
   private def measuredClusters(spec: FontSpec): Int =
     val measurer = new SkiaTextMeasurer(new SkiaFontCache())

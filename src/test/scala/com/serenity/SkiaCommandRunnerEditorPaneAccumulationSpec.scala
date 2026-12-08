@@ -38,7 +38,7 @@ class SkiaCommandRunnerEditorPaneAccumulationSpec extends AnyFlatSpec with Match
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
 
-  private val codeFont = FontLoader
+  private val codeFont = AwtFonts
     .loadCodeFont(FontLoader.FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, enableLigatures = true))
     .unsafeRunSync()
 

@@ -171,8 +171,8 @@ class CursorViewportSpec extends AnyFlatSpec with Matchers:
       val adjusted = CursorViewport.adjustForCursor(buffer, state, cursorPos, TestMeasure.wrapCache())
 
       // Mirrors RendererPaneSetup.snapshotForBuffer's own row-fit calculation for the pane actually painted.
-      val codeFont            = FontLoader.previewCodeFont(fontConfig)
-      val textFont            = FontLoader.previewTextFont(fontConfig)
+      val codeFont            = AwtFonts.previewCodeFont(fontConfig)
+      val textFont            = AwtFonts.previewTextFont(fontConfig)
       val panelHeightPx       = buffer.viewport.visibleLines * TestMeasure.cellMetrics(codeFont).lineHeight
       val actuallyVisibleRows = math.max(1, panelHeightPx / TestMeasure.cellMetrics(textFont).lineHeight)
 

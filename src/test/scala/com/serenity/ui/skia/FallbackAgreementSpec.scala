@@ -11,8 +11,8 @@ final class FallbackAgreementSpec extends AnyFlatSpec with Matchers:
   private def fonts: Vector[(String, Font)] =
     val config = FontLoader.FontConfig()
     Vector(
-      "text" -> SkiaTypefaces.fontFor(AwtFonts.spec(FontLoader.previewTextFont(config))),
-      "code" -> SkiaTypefaces.fontFor(AwtFonts.spec(FontLoader.previewCodeFont(config)))
+      "text" -> SkiaTypefaces.fontFor(AwtFonts.spec(AwtFonts.previewTextFont(config))),
+      "code" -> SkiaTypefaces.fontFor(AwtFonts.spec(AwtFonts.previewCodeFont(config)))
     )
 
   "The fallback agreement check" should "find one string per allowlisted code point and font, all identical to TextLine" in {

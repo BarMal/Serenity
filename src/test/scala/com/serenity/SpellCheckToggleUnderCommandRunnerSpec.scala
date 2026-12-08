@@ -37,7 +37,7 @@ class SpellCheckToggleUnderCommandRunnerSpec extends AnyFlatSpec with Matchers:
   private val bufferId = BufferId(1)
   private val runnerId = SurfaceId("command-runner")
 
-  private val codeFont = FontLoader
+  private val codeFont = AwtFonts
     .loadCodeFont(FontLoader.FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, enableLigatures = true))
     .unsafeRunSync()
 

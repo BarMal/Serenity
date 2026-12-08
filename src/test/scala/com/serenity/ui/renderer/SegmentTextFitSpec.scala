@@ -2,7 +2,6 @@ package com.serenity.ui.renderer
 
 import com.serenity.config.AppConfig
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.SegmentTitleFit
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -12,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class SegmentTextFitSpec extends AnyFlatSpec with Matchers:
 
-  private val font        = FontLoader.previewUiFont(AppConfig.conventional.editorConfig.fontConfig)
+  private val font        = AwtFonts.previewUiFont(AppConfig.conventional.editorConfig.fontConfig)
   private val cellWidthPx = 9
   private val insetPx     = 4.0
   private val fit         = SegmentTitleFit(1, 6, "…")

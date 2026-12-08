@@ -29,7 +29,7 @@ object WrapFixtures extends Assertions:
   private def derived(font: Font, attributes: (TextAttribute, AnyRef)*): Font =
     font.deriveFont(java.util.Map.copyOf(java.util.Map.ofEntries(attributes.map((k, v) => java.util.Map.entry(k, v))*)))
 
-  val defaultProse: Font = FontLoader.previewTextFont(FontLoader.FontConfig())
+  val defaultProse: Font = AwtFonts.previewTextFont(FontLoader.FontConfig())
 
   val layouts: Vector[Layout] = Vector(
     Layout("mono-cells", Font(Font.MONOSPACED, Font.PLAIN, 12), forceCellLayout = true),

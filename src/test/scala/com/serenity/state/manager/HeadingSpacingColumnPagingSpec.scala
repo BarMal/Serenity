@@ -124,7 +124,7 @@ class HeadingSpacingColumnPagingSpec extends AnyFlatSpec with Matchers:
 
   "A column page" should "start every column below the top of its column, with no heading space above its first row" in {
     val state = stateWith(spacing, 3)
-    val font  = FontLoader.previewFontForRole(fontConfig, headingBelowColumnTop.typographyRole)
+    val font  = AwtFonts.previewFontForRole(fontConfig, headingBelowColumnTop.typographyRole)
 
     val columns = TextLayoutSnapshot.fromBufferColumns(
       headingBelowColumnTop,

@@ -7,7 +7,6 @@ import java.nio.file.Paths
 import scala.jdk.CollectionConverters.*
 
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,10 +18,6 @@ import org.scalatest.matchers.should.Matchers
   */
 class MonospacedParitySpec extends AnyFlatSpec with Matchers:
 
-  // The loader registers its bundled faces with AWT on first use, which adds families to the installed list below.
-  locally(FontLoader.emojiFontFamily)
-  locally(FontLoader.toolbarIconFont(14f))
-
   private def resource(name: String): Font =
     Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(s"/fonts/$name").toURI).toFile)
 
@@ -30,8 +25,8 @@ class MonospacedParitySpec extends AnyFlatSpec with Matchers:
 
   private val fonts: List[(String, Font)] =
     List(
-      "bundled code"            -> FontLoader.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = false)),
-      "bundled code, ligatures" -> FontLoader.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = true)),
+      "bundled code"            -> AwtFonts.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = false)),
+      "bundled code, ligatures" -> AwtFonts.previewCodeFont(FontConfig(fontSize = 14f, enableLigatures = true)),
       "Courier Prime"           -> resource("CourierPrime-Regular.ttf").deriveFont(14f),
       "Courier Prime bold"      -> resource("CourierPrime-Bold.ttf").deriveFont(14f)
     ) ++ (List("Monospaced", "SansSerif", "Serif", "Dialog", "DialogInput", "NoSuchFont") ++ installed).distinct
@@ -43,7 +38,7 @@ class MonospacedParitySpec extends AnyFlatSpec with Matchers:
   "Skia's monospaced test" should "classify every font as AWT does, bar the one accepted difference" in {
     val differing = for
       (name, awt) <- fonts
-      expected = FontLoader.isMonospacedFont(awt)
+      expected = AwtFonts.isMonospacedFont(awt)
       actual   = TestMeasure.measurer.isMonospaced(AwtFonts.spec(awt))
       if expected != actual
     yield (name, expected, actual)

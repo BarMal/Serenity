@@ -7,8 +7,7 @@ import com.serenity.config.InterfaceDensity
 import com.serenity.keystroke.events.*
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -280,7 +279,7 @@ class CommandRunnerMouseSpec extends AnyFlatSpec with Matchers with StateManager
       )
 
   private def floatingMetrics(state: AppState): CellMetrics =
-    TestMeasure.cellMetrics(FontLoader.previewCodeFont(state.persisted.config.editorConfig.fontConfig))
+    TestMeasure.cellMetrics(AwtFonts.previewCodeFont(state.persisted.config.editorConfig.fontConfig))
 
   /** Enters "settings-status-line" (search "status line" exact-matches its label; issue #1057 -- was
     * "settings-language", then "settings-cursor" until the status line took over its segment rows).

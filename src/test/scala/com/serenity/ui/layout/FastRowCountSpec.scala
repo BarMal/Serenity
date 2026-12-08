@@ -26,7 +26,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
   private val bufferId = BufferId(1)
 
   private def codeFont(sizePt: Float, ligatures: Boolean): Font =
-    FontLoader.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = ligatures))
+    AwtFonts.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = ligatures))
 
   private val sizes = List(11.0f, 12.0f, 13.0f, 14.0f, 15.0f, 16.0f, 18.0f)
 
@@ -173,7 +173,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
   }
 
   "The proportional text font" should "wrap every line" in {
-    val font   = FontLoader.previewTextFont(config)
+    val font   = AwtFonts.previewTextFont(config)
     val buffer = Buffer.fromString(bufferId, Vector.tabulate(40)(line => s"short line $line").mkString("\n"))
     val cache  = TestMeasure.wrapCache()
 
@@ -226,7 +226,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
     val plainOf = List(Font.SERIF, Font.SANS_SERIF)
     val withKern = (font: Font) =>
       font.deriveFont(java.util.Map.of(java.awt.font.TextAttribute.KERNING, java.awt.font.TextAttribute.KERNING_ON))
-    val textNoLig = (size: Float) => FontLoader.previewTextFont(config.copy(fontSize = size, textLigatures = false))
+    val textNoLig = (size: Float) => AwtFonts.previewTextFont(config.copy(fontSize = size, textLigatures = false))
     plainOf.flatMap(family =>
       List(12.0f, 14.0f, 18.0f).map(size =>
         s"$family $size pt" -> Font(family, Font.PLAIN, size.toInt).deriveFont(size)

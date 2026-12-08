@@ -54,9 +54,9 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
   private def baseFonts: Vector[(String, Font)] =
     val config = FontLoader.FontConfig()
     val awt = Vector(
-      "text"       -> FontLoader.previewTextFont(config),
-      "code"       -> FontLoader.previewCodeFont(config),
-      "ui"         -> FontLoader.previewUiFont(config),
+      "text"       -> AwtFonts.previewTextFont(config),
+      "code"       -> AwtFonts.previewCodeFont(config),
+      "ui"         -> AwtFonts.previewUiFont(config),
       "Serif"      -> new java.awt.Font(java.awt.Font.SERIF, java.awt.Font.PLAIN, 12),
       "SansSerif"  -> new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 12),
       "Monospaced" -> new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)

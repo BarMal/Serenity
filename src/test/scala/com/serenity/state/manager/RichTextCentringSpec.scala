@@ -145,7 +145,7 @@ class RichTextCentringSpec extends AnyFlatSpec with Matchers:
     val styled = RichTextDocument(List.fill(8)(RichTextParagraph(List(RichTextRun(sentence, large)))))
     val base   = buffer(stateWith(plain, CursorPosition(0, 0), 60))
     val cache  = TestMeasure.wrapCache()
-    val font   = FontLoader.previewCodeFont(AppState.initial.persisted.config.editorConfig.fontConfig)
+    val font   = AwtFonts.previewCodeFont(AppState.initial.persisted.config.editorConfig.fontConfig)
     def rows(document: RichTextDocument): Int =
       val b = base.copy(richText = base.richText.withSyncedDocument(Some(document), 0L))
       VisualRowCounts.forBuffer(b, 400, AwtFonts.spec(font), None, false, cache).rowsBetween(0, 8)
