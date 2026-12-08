@@ -30,6 +30,7 @@ import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.*
 import com.serenity.state.models.{AppState, Damage, Notice, NoticeLevel, PointerShape}
 import com.serenity.trust.{ProjectTrustService, ProjectTrustStore}
+import com.serenity.ui.fonts.FontFamilyCatalog
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.RenderController
 import fs2.Stream
@@ -181,6 +182,7 @@ object AppRuntime:
     forwardedOpens: Stream[IO, List[Path]] = Stream.empty,
     quitRequests: Stream[IO, QuitResponse] = Stream.empty,
     fileOrFolderOpen: Boolean = false,
+    fontFamilies: FontFamilyCatalog = FontFamilyCatalog.system,
     afterEditorShutdown: IO[Unit] = IO.unit,
     hideWindow: IO[Unit] = IO.unit,
     scrollCountExecutor: Executor = ScrollCountExecutor.shared
@@ -217,7 +219,7 @@ object AppRuntime:
           initialViewportSize,
           appConfig,
           openPath,
-          frontend.capabilities.copy(opensFileOrFolder = fileOrFolderOpen),
+          frontend.capabilities.published(fileOrFolderOpen, fontFamilies),
           configNotice,
           recovery
         )

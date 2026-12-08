@@ -11,6 +11,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.SurfaceContent
 import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.ui.fonts.FontFamilyCatalog
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -73,6 +74,35 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers:
     val expectedIndex = com.serenity.ui.fonts.FontLoader.availableMonospaceFamilies.indexOf("Courier New")
     if expectedIndex >= 0 then runner.optionSelections.get("code-font") shouldBe Some(expectedIndex)
     else succeed
+  }
+
+  it should "number the font rows by the families the frontend lists, not by the ones AWT lists" in {
+    val families = FontFamilyCatalog(
+      monospace = List("Mono A", "Mono B"),
+      text = List("Serif A", "Serif B"),
+      ui = List("Sans A", "Sans B")
+    )
+    val config = AppConfig.conventional.withFontConfig(
+      FontConfig(codeFontFamily = "Mono B", textFontFamily = "Serif B", uiFontFamily = "Sans B")
+    )
+    val capabilities = FrontendCapabilities.gui.copy(fontFamilies = families)
+    val runner       = CommandRunner.forFrontend(capabilities).activate(registry, config, capabilities)
+
+    runner.fontFamilies shouldBe families
+    runner.optionSelections.get("code-font") shouldBe Some(1)
+    runner.optionSelections.get("text-font") shouldBe Some(1)
+    runner.optionSelections.get("ui-font") shouldBe Some(1)
+  }
+
+  it should "number a heading level's font by the families the frontend lists" in {
+    val families = FontFamilyCatalog(monospace = List("Mono A"), text = List("Serif A", "Serif B"), ui = Nil)
+    val config = AppConfig.conventional.withHeadingsConfig(
+      HeadingsConfig().withLevel(1)(_.copy(family = Some("Serif B")))
+    )
+    val capabilities = FrontendCapabilities.gui.copy(fontFamilies = families)
+    val runner       = CommandRunner.forFrontend(capabilities).activate(registry, config, capabilities)
+
+    runner.optionSelections.get("heading-h1-font") shouldBe Some(2)
   }
 
   it should "include keymap editing rows seeded from current bindings" in {

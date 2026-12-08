@@ -86,6 +86,11 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
       .filter(files.contains) shouldBe Nil
   }
 
+  it should "list installed families only through the catalogue the frontend publishes" in {
+    val allowed = Set("com/serenity/ui/fonts/FontLoader.scala", "com/serenity/ui/fonts/FontFamilyCatalog.scala")
+    filesMentioning("""FontLoader\.available(Monospace|Text|Ui)Families""").filterNot(allowed.contains) shouldBe Nil
+  }
+
   it should "confine java.awt.Font to the font loader, the Markdown preview and the Swing chrome" in {
     val allowed         = Set("com/serenity/ui/fonts/FontLoader.scala")
     val allowedPrefixes = List("com/serenity/markdown/", "com/serenity/ui/terminal/")
