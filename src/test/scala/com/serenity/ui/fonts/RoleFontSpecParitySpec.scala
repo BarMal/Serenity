@@ -26,10 +26,6 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
 
   given Logger[IO] = Slf4jLogger.getLogger[IO]
 
-  // The loader registers its bundled faces with AWT on first use, which changes which families AWT lists.
-  locally(FontLoader.emojiFontFamily)
-  locally(FontLoader.toolbarIconFont(14f))
-
   private val installed =
     GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames.toList.filterNot(_.contains("Mono"))
 
@@ -76,16 +72,16 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
         (
           "code",
           FontLoader.previewCodeSpec(config),
-          AwtFonts.spec(FontLoader.previewCodeFont(config)),
+          AwtFonts.spec(AwtFonts.previewCodeFont(config)),
           config.codeFontFamily
         ),
         (
           "text",
           FontLoader.previewTextSpec(config),
-          AwtFonts.spec(FontLoader.previewTextFont(config)),
+          AwtFonts.spec(AwtFonts.previewTextFont(config)),
           config.textFontFamily
         ),
-        ("ui", FontLoader.previewUiSpec(config), AwtFonts.spec(FontLoader.previewUiFont(config)), config.uiFontFamily)
+        ("ui", FontLoader.previewUiSpec(config), AwtFonts.spec(AwtFonts.previewUiFont(config)), config.uiFontFamily)
       )
       if view(fromData) != awtView(fromAwt, configured)
     yield s"$name / $role\n    AWT:  ${awtView(fromAwt, configured)}\n    data: ${view(fromData)}"
@@ -97,7 +93,7 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
       (name, config) <- configs
       role           <- TypographyRole.values.toList
       fromData   = FontLoader.previewSpecForRole(config, role)
-      fromAwt    = AwtFonts.spec(FontLoader.previewFontForRole(config, role))
+      fromAwt    = AwtFonts.spec(AwtFonts.previewFontForRole(config, role))
       configured = configuredFamily(config, role)
       if view(fromData) != awtView(fromAwt, configured)
     yield s"$name / $role: AWT ${awtView(fromAwt, configured)}, data ${view(fromData)}"
@@ -108,15 +104,15 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
     configs.foreach { (name, config) =>
       withClue(s"$name: ") {
         view(FontLoader.loadCodeSpec(config).unsafeRunSync()) shouldBe awtView(
-          AwtFonts.spec(FontLoader.loadCodeFont(config).unsafeRunSync()),
+          AwtFonts.spec(AwtFonts.loadCodeFont(config).unsafeRunSync()),
           config.codeFontFamily
         )
         view(FontLoader.loadTextSpec(config).unsafeRunSync()) shouldBe awtView(
-          AwtFonts.spec(FontLoader.loadTextFont(config).unsafeRunSync()),
+          AwtFonts.spec(AwtFonts.loadTextFont(config).unsafeRunSync()),
           config.textFontFamily
         )
         view(FontLoader.loadUiSpec(config).unsafeRunSync()) shouldBe awtView(
-          AwtFonts.spec(FontLoader.loadUiFont(config).unsafeRunSync()),
+          AwtFonts.spec(AwtFonts.loadUiFont(config).unsafeRunSync()),
           config.uiFontFamily
         )
       }
@@ -126,7 +122,7 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
     val config = FontConfig(textFontFamily = "Courier Prime", uiFontFamily = "Monaspace Neon")
     FontLoader.previewTextSpec(config).family shouldBe "Courier Prime"
     FontLoader.previewUiSpec(config).family shouldBe "Monaspace Neon"
-    AwtFonts.spec(FontLoader.previewTextFont(config)).family shouldBe "Dialog"
+    AwtFonts.spec(AwtFonts.previewTextFont(config)).family shouldBe "Dialog"
   }
 
   "A logical font spec" should "be the one read from the logical AWT font, at every size" in {
@@ -134,7 +130,7 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
       family <- List("Monospaced", "SansSerif", "Serif", "Dialog", "DialogInput")
       size   <- List(9f, 12f, 13.5f, 24f)
       fromData = FontLoader.logicalSpec(family, size)
-      fromAwt  = AwtFonts.spec(FontLoader.logicalFont(family, size))
+      fromAwt  = AwtFonts.spec(Font(family, Font.PLAIN, size.toInt).deriveFont(size))
       if view(fromData) != view(fromAwt)
     yield s"$family $size: AWT ${view(fromAwt)}, data ${view(fromData)}"
     wrong shouldBe Nil

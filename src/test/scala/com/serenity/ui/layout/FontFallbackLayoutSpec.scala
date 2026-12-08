@@ -5,7 +5,7 @@ import java.nio.file.Paths
 
 import com.serenity.state.models.{MeasuredRow, TextVisualLine}
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.{FontFallback, FontLoader}
+import com.serenity.ui.fonts.FontFallback
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -72,7 +72,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "grow the row to fit the taller fallback glyphs in a proportional font" in {
-    FontLoader.isMonospacedFont(proseFont) shouldBe false
+    AwtFonts.isMonospacedFont(proseFont) shouldBe false
     val plain  = rowOf("ab", proseFont)
     val mixed  = rowOf("a中b", proseFont)
     val tallPx = math.ceil(1.8 * sizePx).toInt
@@ -182,7 +182,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a fixed line pitch however tall the fallback glyphs are" in {
-    FontLoader.isMonospacedFont(codeFont) shouldBe true
+    AwtFonts.isMonospacedFont(codeFont) shouldBe true
     val plain = rowOf("ab", codeFont)
     val mixed = rowOf("a中b", codeFont)
     mixed.heightPx shouldBe plain.heightPx

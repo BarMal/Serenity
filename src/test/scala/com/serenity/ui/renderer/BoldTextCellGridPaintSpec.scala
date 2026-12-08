@@ -21,7 +21,7 @@ class BoldTextCellGridPaintSpec extends AnyFlatSpec with Matchers:
 
   private val white   = RenderColor.fromRgba(255, 255, 255)
   private val black   = RenderColor.fromRgba(0, 0, 0)
-  private val primary = FontLoader.previewCodeFont(FontConfig(fontSize = 14.5f, enableLigatures = false))
+  private val primary = AwtFonts.previewCodeFont(FontConfig(fontSize = 14.5f, enableLigatures = false))
   private val metrics = TestMeasure.cellMetrics(primary)
   private val cell    = metrics.charWidth
   private val label   = "bold run "

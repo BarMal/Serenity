@@ -3,7 +3,6 @@ package com.serenity.state.manager
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextLayoutSnapshot
 import com.serenity.ui.skia.SkiaTextCaches
@@ -20,7 +19,7 @@ class RenderCachesLayoutOwnershipSpec extends AnyFlatSpec with Matchers:
 
   given Logger[IO] = Slf4jLogger.getLogger[IO]
 
-  private val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+  private val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
   private val widthPx = 900
   private val line    = "val owned = items.map(_ + 1).filter(_ >= 2) // a => b != c, distinct to the ownership spec"
 

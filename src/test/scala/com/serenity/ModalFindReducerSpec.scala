@@ -5,7 +5,6 @@ import com.serenity.rope.{Leaf, Rope}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{AppEffect, ModalEventReducer, WorkflowEffect}
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{SurfaceAction, TextLayoutSnapshot}
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
@@ -372,7 +371,7 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
     val updatedState = initialState
     val buffer       = updatedState.persisted.buffers(bufferId)
     val cursor       = buffer.editing.cursorPositions.head
-    val font         = FontLoader.previewTextFont(updatedState.persisted.config.editorConfig.fontConfig)
+    val font         = AwtFonts.previewTextFont(updatedState.persisted.config.editorConfig.fontConfig)
     val wrapPx =
       TextLayoutSnapshot.gridWrapWidthPx(
         buffer.viewport.visibleColumns,

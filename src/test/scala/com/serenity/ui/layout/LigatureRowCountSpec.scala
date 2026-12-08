@@ -24,7 +24,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
   private val inline: Executor = _.run()
 
   private def ligatureFont(sizePt: Float = 12.0f): Font =
-    FontLoader.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = true))
+    AwtFonts.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = true))
 
   private def cacheWithCertificate(font: Font): WrappedLineCache.Bounded =
     val cache = WrappedLineCache.bounded(layoutMemos = TestMeasure.layoutMemos(inline))
@@ -155,7 +155,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "also revoke the certificate of a font set without ligatures" in {
-    val font   = FontLoader.previewCodeFont(config.copy(enableLigatures = false))
+    val font   = AwtFonts.previewCodeFont(config.copy(enableLigatures = false))
     val buffer = Buffer.fromString(bufferId, source.mkString("\n"))
     val cache  = WrappedLineCache.bounded(layoutMemos = TestMeasure.layoutMemos(inline))
 

@@ -29,9 +29,9 @@ class RowCountCertificateTimingSpec extends AnyFlatSpec with Matchers:
   private val never: Executor  = _ => ()
 
   private val config  = AppConfig.default
-  private val prose   = FontLoader.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Prose)
-  private val code    = FontLoader.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Code)
-  private val ligated = FontLoader.previewCodeFont(FontLoader.FontConfig(fontSize = 12.0f, enableLigatures = true))
+  private val prose   = AwtFonts.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Prose)
+  private val code    = AwtFonts.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Code)
+  private val ligated = AwtFonts.previewCodeFont(FontLoader.FontConfig(fontSize = 12.0f, enableLigatures = true))
 
   private val words =
     "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore".split(" ")

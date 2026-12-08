@@ -12,7 +12,6 @@ import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -111,7 +110,7 @@ class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers:
     (before, stateManager.getCurrentState.unsafeRunSync())
 
   "The fixture" should "use a physical monospaced font that lacks the wide characters, on whole cells" in {
-    FontLoader.isMonospacedFont(codeFont) shouldBe true
+    AwtFonts.isMonospacedFont(codeFont) shouldBe true
     codeFont.canDisplay('中') shouldBe false
     codeFont.getStringBounds("iiiiiiiiiiii", java.awt.font.FontRenderContext(null, true, true)).getWidth shouldBe
       (12.0 * cellMetrics.charWidth) +- 0.5

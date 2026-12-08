@@ -11,7 +11,6 @@ import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, FrameDiff, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, SkiaFrames}
@@ -34,7 +33,7 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
 
   private val fontConfig =
     ChromeOn.config.editorConfig.fontConfig.copy(textFontFamily = Font.SERIF, textFontSize = 14f)
-  private val textFont = FontLoader.previewTextFont(fontConfig)
+  private val textFont = AwtFonts.previewTextFont(fontConfig)
 
   private val columnConfig =
     ChromeOn.config

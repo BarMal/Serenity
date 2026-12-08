@@ -24,7 +24,7 @@ class LigatureCorpusOracleSpec extends AnyFlatSpec with Matchers with OptionValu
   private val config = FontLoader.FontConfig()
 
   private def ligatureFont(sizePt: Float): Font =
-    FontLoader.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = true))
+    AwtFonts.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = true))
 
   private def widthsAround(text: String, font: Font): List[Int] =
     val total = font.createGlyphVector(frc, text).getGlyphPosition(text.length).getX.toFloat

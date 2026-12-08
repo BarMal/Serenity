@@ -11,7 +11,6 @@ import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, FrameDiff, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -106,7 +105,7 @@ class SkiaFontFallbackColdFrameSpec extends AnyFlatSpec with Matchers:
     (before, stateManager.getCurrentState.unsafeRunSync())
 
   "The fixture" should "use physical fonts, so nothing falls back by itself" in {
-    FontLoader.isMonospacedFont(codeFont) shouldBe true
+    AwtFonts.isMonospacedFont(codeFont) shouldBe true
     codeFont.canDisplay('中') shouldBe false
   }
 
