@@ -101,9 +101,9 @@ object ArchitectureChecks {
     // a Swing component is the Swing window's own business, so a second window system (SDL3) can plug in beside it.
     ImportRule(
       "com/serenity/ui/renderer",
-      Seq("javax.swing"),
+      Seq("javax.swing", "java.awt.Color", "java.awt.Rectangle", "java.awt.geom"),
       "the renderer paints into a RenderTarget and reads its size and scale from it (#2380): a Swing component " +
-        "belongs to the Swing window in ui.terminal",
+        "belongs to the Swing window in ui.terminal, and its colours and rects are RenderColor and PixelRect (#2660)",
       mainOnly = true
     ),
     // R3 (#2522): the server host runs in a process of its own, with no editor in it. Its pure core reads and writes
@@ -621,6 +621,17 @@ object ArchitectureChecks {
       Vector(
         "package com.serenity.ui.renderer",
         "  def scaleOf(canvas: javax.swing.JPanel): Double = 1.0"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/renderer/Sample.scala"
+    )
+
+    check(
+      "an AWT colour or rect named from the renderer, whose seam carries RenderColor and PixelRect",
+      Vector(
+        "package com.serenity.ui.renderer",
+        "import java.awt.Rectangle",
+        "  def tint: java.awt.Color = java.awt.Color.RED"
       ),
       expectCaught = true,
       path = "main/scala/com/serenity/ui/renderer/Sample.scala"

@@ -18,7 +18,7 @@ import com.serenity.input.{FileDropHandler, ImeRequestsHost}
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.{AccessibilityPublishGate, AccessibilitySnapshot, SwingAccessibilityBridge}
 import com.serenity.ui.display.DisplayScale
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{CaretCanvases, CaretPaint, PresentationSite, RenderTarget, SurfaceGeometry}
 import com.serenity.ui.theme.Theme
 import org.typelevel.log4cats.Logger
@@ -70,7 +70,7 @@ class SwingWindow(
   private val publishedCaretsRef       = new AtomicReference[scala.List[CaretPaint]](Nil)
   // Kept through the caret's blink-off phases, so the input method's candidate window has somewhere to be.
   private val lastCaretRef           = new AtomicReference[Option[Rectangle]](None)
-  private val previousCursorRectsRef = new AtomicReference[scala.List[Rectangle]](Nil)
+  private val previousCursorRectsRef = new AtomicReference[scala.List[PixelRect]](Nil)
   private val pendingRepaintRef      = new AtomicReference[Option[SwingWindow.CanvasRepaint]](None)
   private val baseImagePool          = new SwingWindow.ReusableImagePool
   private val layerPresenterRef      = new AtomicReference[Option[LayerPresenter]](None)
@@ -161,7 +161,7 @@ class SwingWindow(
   /** Publish a finished base frame, repainting only `dirtyRects` when the rest of the frame is known to be identical to
     * what is already on screen -- plus any carets this frame drops, whose pixels would otherwise survive.
     */
-  def onImageReady(image: BufferedImage, dirtyRects: Option[scala.List[Rectangle]]): Unit =
+  def onImageReady(image: BufferedImage, dirtyRects: Option[scala.List[PixelRect]]): Unit =
     val displayedCarets = publishedCaretsRef.getAndSet(Nil)
     baseImagePool.publish(image)
     baseImageRef.set(Some(image))
@@ -182,7 +182,7 @@ class SwingWindow(
   private def paintPendingRepaint(): Unit =
     pendingRepaintRef.getAndSet(None).foreach {
       case SwingWindow.CanvasRepaint.Whole        => canvas.repaint()
-      case SwingWindow.CanvasRepaint.Rects(rects) => rects.foreach(rect => canvas.paintImmediately(rect))
+      case SwingWindow.CanvasRepaint.Rects(rects) => rects.map(SwingWindow.awtRect).foreach(canvas.paintImmediately)
     }
 
   def onBaseImageReady(image: BufferedImage): Unit =
@@ -198,14 +198,14 @@ class SwingWindow(
     * changed"); `paintCarets` reports the carets to fill. The repaint covers all three ([[SwingWindow.cursorRepaint]]),
     * or the whole canvas whenever `baseDirtyRects` itself is `None`.
     */
-  def onCursorOverlayReady(baseDirtyRects: Option[scala.List[Rectangle]])(
+  def onCursorOverlayReady(baseDirtyRects: Option[scala.List[PixelRect]])(
     paintCarets: => scala.List[CaretPaint]
   ): Boolean =
     val presenter = layerPresenterRef.get()
     if baseImageRef.get().isDefined || presenter.exists(_.baseAvailable) then
       val carets = paintCarets
       publishedCaretsRef.set(carets)
-      carets.headOption.foreach(caret => lastCaretRef.set(Some(caret.rect)))
+      carets.headOption.foreach(caret => lastCaretRef.set(Some(SwingWindow.awtRect(caret.rect))))
       val currentCursorRects  = carets.map(_.rect)
       val previousCursorRects = previousCursorRectsRef.getAndSet(currentCursorRects)
       presenter.fold(

@@ -5,6 +5,8 @@ import java.awt.{Color, Graphics2D, Rectangle}
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.{JPanel, JRootPane}
 
+import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.terminal.SwingWindow
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -68,8 +70,8 @@ class SwingWindowPresentSpec extends AnyFlatSpec with Matchers:
     val base   = filled(20, 20, Color.BLACK)
     val target = filled(20, 20, Color.BLUE)
     val carets = List(
-      SwingWindow.CaretPaint(new Rectangle(2, 2, 2, 6), Color.WHITE),
-      SwingWindow.CaretPaint(new Rectangle(10, 2, 2, 6), new Color(255, 255, 255, 128))
+      SwingWindow.CaretPaint(PixelRect(2, 2, 2, 6), RenderColor.White),
+      SwingWindow.CaretPaint(PixelRect(10, 2, 2, 6), RenderColor.fromRgba(255, 255, 255, 128))
     )
     paintInto(target, new Rectangle(0, 0, 20, 20))(g => SwingWindow.paintPresentedFrame(g, Some(base), carets, 20, 20))
 

@@ -1,7 +1,7 @@
 package com.serenity
 
 import java.awt.image.BufferedImage
-import java.awt.{Color, Dimension, Font, Rectangle}
+import java.awt.{Dimension, Font}
 import javax.swing.JPanel
 
 import com.serenity.state.models.CaretStyle
@@ -20,7 +20,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
 
-  private val body   = new Rectangle(20, 10, 2, 20)
+  private val body   = PixelRect(20, 10, 2, 20)
   private val edgePx = 60
   private val black  = 0xff000000
   private val white  = 0xffffffff
@@ -61,13 +61,13 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
 
   backends.foreach { (name, paint) =>
     s"$name" should "paint a plain caret as its rect, byte for byte" in {
-      val pixel = paint(List(CaretPaint(body, Color.WHITE)))
+      val pixel = paint(List(CaretPaint(body, RenderColor.White)))
       for x <- 0 until edgePx; y <- 0 until edgePx do
         pixel(x)(y) shouldBe (if body.contains(x, y) then white else black)
     }
 
     it should "slant an italic caret to the right at the top, about its base" in {
-      val pixel = paint(List(CaretPaint.styled(body, Color.WHITE, italic)))
+      val pixel = paint(List(CaretPaint.styled(body, RenderColor.White, italic)))
       pixel(21)(28) shouldBe white
       pixel(24)(12) shouldBe white
       pixel(20)(12) shouldBe black
@@ -75,14 +75,14 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
     }
 
     it should "thicken a bold caret" in {
-      val pixel = paint(List(CaretPaint.styled(body, Color.WHITE, CaretStyle(bold = true))))
+      val pixel = paint(List(CaretPaint.styled(body, RenderColor.White, CaretStyle(bold = true))))
       pixel(23)(20) shouldBe white
       pixel(24)(20) shouldBe black
     }
 
     it should "rule under an underlined caret and through a struck-through one" in {
-      val under  = paint(List(CaretPaint.styled(body, Color.WHITE, CaretStyle(underline = true))))
-      val struck = paint(List(CaretPaint.styled(body, Color.WHITE, CaretStyle(strikethrough = true))))
+      val under  = paint(List(CaretPaint.styled(body, RenderColor.White, CaretStyle(underline = true))))
+      val struck = paint(List(CaretPaint.styled(body, RenderColor.White, CaretStyle(strikethrough = true))))
       under(16)(29) shouldBe white
       under(16)(20) shouldBe black
       struck(16)(19) shouldBe white
@@ -90,7 +90,7 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
     }
 
     it should "paint a shadowed caret's shadow one pixel down and to the right at 40%, under the caret" in {
-      val pixel               = paint(List(CaretPaint.styled(body, Color.WHITE, CaretStyle(shadow = true))))
+      val pixel               = paint(List(CaretPaint.styled(body, RenderColor.White, CaretStyle(shadow = true))))
       def red(argb: Int): Int = (argb >> 16) & 0xff
 
       pixel(21)(20) shouldBe white
@@ -103,8 +103,8 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
     }
 
     it should "paint a shadowed slanted caret's shadow along the slant" in {
-      val plain   = paint(List(CaretPaint.styled(body, Color.WHITE, italic)))
-      val shadowy = paint(List(CaretPaint.styled(body, Color.WHITE, CaretStyle(italic = true, shadow = true))))
+      val plain   = paint(List(CaretPaint.styled(body, RenderColor.White, italic)))
+      val shadowy = paint(List(CaretPaint.styled(body, RenderColor.White, CaretStyle(italic = true, shadow = true))))
       def red(argb: Int): Int = (argb >> 16) & 0xff
 
       shadowy(24)(12) shouldBe white
@@ -114,7 +114,7 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
 
     it should "paint nothing outside the bounds a styled caret reports" in
       styles.foreach { style =>
-        val caret  = CaretPaint.styled(body, Color.WHITE, style)
+        val caret  = CaretPaint.styled(body, RenderColor.White, style)
         val pixel  = paint(List(caret))
         val bounds = caret.rect
         for x <- 0 until edgePx; y <- 0 until edgePx if !bounds.contains(x, y) do pixel(x)(y) shouldBe black
@@ -122,14 +122,14 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
   }
 
   "CaretPaint" should "report the bounds of a styled caret as its rect, so a repaint of it covers every pixel" in {
-    CaretPaint.styled(body, Color.WHITE, italic).rect shouldBe CaretGeometry.bounds(body, italic)
-    CaretPaint.styled(body, Color.WHITE, CaretStyle(shadow = true)).rect shouldBe
+    CaretPaint.styled(body, RenderColor.White, italic).rect shouldBe CaretGeometry.bounds(body, italic)
+    CaretPaint.styled(body, RenderColor.White, CaretStyle(shadow = true)).rect shouldBe
       CaretGeometry.bounds(body, CaretStyle(shadow = true))
-    CaretPaint.styled(body, Color.WHITE, CaretStyle.Plain) shouldBe CaretPaint(body, Color.WHITE)
+    CaretPaint.styled(body, RenderColor.White, CaretStyle.Plain) shouldBe CaretPaint(body, RenderColor.White)
   }
 
   "Skia" should "scale a styled caret with the layer's content scale" in {
-    val pixel = skia(List(CaretPaint.styled(new Rectangle(10, 5, 2, 10), Color.WHITE, CaretStyle(bold = true))), 2f)
+    val pixel = skia(List(CaretPaint.styled(PixelRect(10, 5, 2, 10), RenderColor.White, CaretStyle(bold = true))), 2f)
     pixel(20)(20) shouldBe white
     pixel(27)(20) shouldBe white
     pixel(28)(20) shouldBe black
@@ -144,12 +144,12 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
       AwtFonts.spec(font),
       SwingCanvasGeometry.of(canvas)
     )
-    surface.pixels.fillCaret(10, 20, 2, 14, RenderColor.fromAwt(Color.WHITE), italic)
-    surface.pixels.fillPixelRect(50, 60, 2, 14, RenderColor.fromAwt(Color.WHITE))
+    surface.pixels.fillCaret(10, 20, 2, 14, RenderColor.White, italic)
+    surface.pixels.fillPixelRect(50, 60, 2, 14, RenderColor.White)
 
     surface.recordedFills shouldBe List(
-      CaretRecordingSurface.CaretFill(PixelRect(10, 20, 2, 14), Color.WHITE, italic),
-      CaretRecordingSurface.CaretFill(PixelRect(50, 60, 2, 14), Color.WHITE)
+      CaretRecordingSurface.CaretFill(PixelRect(10, 20, 2, 14), RenderColor.White, italic),
+      CaretRecordingSurface.CaretFill(PixelRect(50, 60, 2, 14), RenderColor.White)
     )
   }
 end CaretStylePaintSpec

@@ -1,9 +1,9 @@
 package com.serenity.ui.skia
 
-import java.awt.Rectangle
 import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.CaretPaint
 import org.jetbrains.skia.Surface
 
@@ -19,9 +19,9 @@ final class SkiaCaretTiles:
 
   /** `caret`, in logical pixels, drawn for a frame of `scaleX` x `scaleY` device pixels to each. */
   def tileFor(caret: CaretPaint, scaleX: Double, scaleY: Double): Tile =
-    val leftPx = math.floor(caret.rect.x * scaleX).toInt
-    val topPx  = math.floor(caret.rect.y * scaleY).toInt
-    val look   = Look(atOrigin(caret), scaleX, scaleY, caret.rect.x * scaleX - leftPx, caret.rect.y * scaleY - topPx)
+    val leftPx = math.floor(caret.rect.xPx * scaleX).toInt
+    val topPx  = math.floor(caret.rect.yPx * scaleY).toInt
+    val look = Look(atOrigin(caret), scaleX, scaleY, caret.rect.xPx * scaleX - leftPx, caret.rect.yPx * scaleY - topPx)
     Tile(leftPx, topPx, tiles.get().getOrElse(look, remember(look)))
 
   private def remember(look: Look): BufferedImage =
@@ -52,14 +52,15 @@ object SkiaCaretTiles:
 
   private def atOrigin(caret: CaretPaint): CaretPaint =
     caret.copy(
-      rect = new Rectangle(0, 0, caret.rect.width, caret.rect.height),
-      body =
-        caret.body.map(body => new Rectangle(body.x - caret.rect.x, body.y - caret.rect.y, body.width, body.height))
+      rect = PixelRect(0, 0, caret.rect.widthPx, caret.rect.heightPx),
+      body = caret.body.map(body =>
+        PixelRect(body.xPx - caret.rect.xPx, body.yPx - caret.rect.yPx, body.widthPx, body.heightPx)
+      )
     )
 
   private def draw(look: Look): BufferedImage =
-    val widthPx  = math.ceil(look.offsetX + look.caret.rect.width * look.scaleX).toInt.max(1)
-    val heightPx = math.ceil(look.offsetY + look.caret.rect.height * look.scaleY).toInt.max(1)
+    val widthPx  = math.ceil(look.offsetX + look.caret.rect.widthPx * look.scaleX).toInt.max(1)
+    val heightPx = math.ceil(look.offsetY + look.caret.rect.heightPx * look.scaleY).toInt.max(1)
     val surface  = Surface.Companion.makeRaster(RasterFrames.frameInfo(widthPx, heightPx))
     try
       val canvas = surface.getCanvas
