@@ -164,9 +164,11 @@ object FontLoader:
   def loadCodeSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): IO[FontSpec] =
     IO.pure(previewCodeSpec(config, resolve))
 
-  def loadTextSpec(config: FontConfig): IO[FontSpec] = IO.pure(previewTextSpec(config))
+  def loadTextSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): IO[FontSpec] =
+    IO.pure(previewTextSpec(config, resolve))
 
-  def loadUiSpec(config: FontConfig): IO[FontSpec] = IO.pure(previewUiSpec(config))
+  def loadUiSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): IO[FontSpec] =
+    IO.pure(previewUiSpec(config, resolve))
 
   /** A plain spec in `family` as given: `faceName` is the family, as for every spec made from data. */
   private def roleSpec(family: String, size: Float, ligatures: Boolean): FontSpec =
