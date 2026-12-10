@@ -142,7 +142,10 @@ class LayerPresentStampsSpec extends AnyFlatSpec with Matchers:
     summary.phases(FramePhase.Paint).p50Ms shouldBe 2.0
     summary.phases.get(FramePhase.PaintCycle) shouldBe None
     summary.phases.get(FramePhase.PaintHop) shouldBe None
-    timings.keyLatency.drain().keys.head.splits.keySet should contain noneOf (LatencySplit.PaintCycle, LatencySplit.PaintHop)
+    timings.keyLatency.drain().keys.head.splits.keySet should contain noneOf (
+      LatencySplit.PaintCycle,
+      LatencySplit.PaintHop
+    )
   }
 
   it should "leave a draw that shows no new frame as nothing to report" in {
