@@ -131,6 +131,7 @@ class TestSuiteStyleSpec extends AnyFlatSpec with Matchers:
       "crash/KillRecoveryChild.scala",
       "app/SkiaLazinessChild.scala",
       "app/ToolkitSelectionChild.scala",
+      "config/ConfigColourAwtFreeChild.scala",
       "diagnostics/ShutdownBoundChild.scala"
     )
 
