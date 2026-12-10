@@ -114,7 +114,6 @@ com.serenity.ui.renderer.MeasuredLineRunsAllocationSpec	1	0.921
 com.serenity.state.manager.LateScrollbarResizeSpec	1	0.908
 com.serenity.state.manager.LineEndingStateManagerSpec	1	0.896
 com.serenity.ModelessModalOutsideClickSpec	1	0.876
-com.serenity.state.manager.MarkdownPreviewWindowStateSpec	1	0.868
 com.serenity.lsp.LspNoticeRoutingSpec	1	0.856
 com.serenity.ui.skia.SkiaScrollMoveSpec	1	0.849
 com.serenity.ui.skia.RasterCopyPlanDisjointSpec	1	0.829
@@ -940,7 +939,6 @@ com.serenity.PaneNavigationSpec	2	0.258
 com.serenity.CommentCursorLensSpec	2	0.256
 com.serenity.CommandRunnerSettingsSurfaceMigrationSpec	2	0.25
 com.serenity.rope.RopeSummaryLazinessSpec	2	0.25
-com.serenity.markdown.MarkdownPreviewCacheBytesSpec	2	0.245
 com.serenity.state.manager.MarkdownLensMouseHitTestSpec	2	0.243
 com.serenity.state.reducers.EditRemapSpec	2	0.24
 com.serenity.io.TextEncodingRoundTripSpec	2	0.232
