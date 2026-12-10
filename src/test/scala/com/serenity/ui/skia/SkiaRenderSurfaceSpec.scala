@@ -377,6 +377,54 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     counters.lastFrame(FrameCounter.RunsDrawn) shouldBe 2L
   }
 
+  private def rasterisedBy(scale: Double)(draw: SkiaRenderSurface => Unit): Long =
+    val activity = SurfaceActivity()
+    val target = Surface.Companion.makeRasterN32Premul(
+      SkiaRenderSurface.deviceDimension(width, scale),
+      SkiaRenderSurface.deviceDimension(height, scale)
+    )
+    val surface = new SkiaRenderSurface(
+      target.getCanvas,
+      metrics,
+      font,
+      () => (),
+      width,
+      height,
+      scale,
+      scale,
+      caches = caches,
+      styledFonts = styledFonts,
+      activity = activity
+    )
+    draw(surface)
+    val counters = FrameCounters()
+    counters.setEnabled(true)
+    activity.drainInto(counters)
+    counters.frameFinished()
+    counters.lastFrame(FrameCounter.RasterPx)
+
+  it should "count the device pixels its draws cover, each draw in full, so a pixel drawn twice counts twice" in {
+    val counted = rasterisedBy(2.0) { surface =>
+      surface.pixels.fillPixelRect(10, 10, 20, 5, colour(navy))
+      surface.pixels.fillPixelRect(15, 10, 20, 5, colour(navy))
+    }
+    counted shouldBe 2L * 20 * 5 * 4
+  }
+
+  it should "count each rectangle of a batch of rectangles drawn as one path" in {
+    val counted = rasterisedBy(1.0)(_.pixels.fillPixelRects(IArray(0, 0, 4, 3, 10, 10, 2, 5), colour(navy)))
+    counted shouldBe 4L * 3 + 2L * 5
+  }
+
+  it should "count a run's text by the box it is drawn in, not by the wider area its damage is recorded with" in {
+    val runWidth = 56
+    val counted =
+      rasterisedBy(1.0)(_.text.drawRunPx(14f, 26, runWidth.toFloat, metrics.lineHeight, metrics.ascent, "a"))
+    val textBox = runWidth.toLong * metrics.lineHeight
+    counted should be >= textBox
+    counted should be <= 2 * textBox
+  }
+
   "withFallbackFamily" should "shape a plain run only when asked to draw with ligatures on" in {
     def shapingsOf(ligaturesOn: Boolean): Long =
       val activity = SurfaceActivity()

@@ -261,7 +261,10 @@ The same line carries what each frame drew, as `avg` and `max` per frame over th
 `rows-preserved` (document rows redrawn against rows kept from the frame before, copied scroll rows included), `runs`
 (text runs painted), `shapings` (strings shaped rather than served from the shaping cache), `layer-composites`,
 `chrome-painted` (its average is the share of frames that repainted any chrome), `present-px` (logical pixels published
-to the screen; the whole cell grid when the frame was not bounded) and `tui-bytes` (UTF-8 bytes the terminal frontend
+to the screen; the whole cell grid when the frame was not bounded), `raster-px` (device pixels a Skia surface's draws
+covered, each draw in full, so a run's background and its glyphs both count and pixels kept or copied from the frame
+before count none; it is the rasteriser's work, where `present-px` is the area that changed) and `tui-bytes`
+(UTF-8 bytes the terminal frontend
 wrote, escape sequences included; a caret flush made after a frame's content flush is counted with the next frame).
 Only counters that were ever non-zero are listed. A typing frame that lists `rows-drawn max=` far above a handful, or a
 `present-px` near the whole window, is over-repainting however fast it happens to be. The `laptop.render.typing_frame_2x`
@@ -291,7 +294,8 @@ bundled Inter subset, so the cell grid and wraps do not depend on the platform's
 It catches what a timing cannot see in one run: a damaged frame that redraws a row it used to keep (`rows-drawn`,
 `rows-preserved`), extra text runs, extra shaping, a larger published area (`present-px`), chrome repainted when it need
 not be, and more terminal bytes. An idle frame must draw, shape and present nothing whatever the file says. Counts the
-spec leaves out: `promotions`, `layer-composites`, `layer-px` and `overlay-models`, which no scenario here has a use for.
+spec leaves out: `promotions`, `layer-composites`, `layer-px`, `overlay-models` and `raster-px` (#2489 item 3, a
+diagnostic for the laptop runs, not pinned), which no scenario here has a use for.
 
 Any difference fails, up or down, with a table of scenario, counter, baseline and now. A count that fell is reuse
 gained, and the baseline should record it so it cannot be lost again. To update it in a PR, run
