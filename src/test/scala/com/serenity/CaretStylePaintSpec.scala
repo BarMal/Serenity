@@ -15,8 +15,8 @@ import org.jetbrains.skia.{Bitmap, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** A styled caret is drawn as the same shapes on Java2D and Skia, a plain one exactly as before, and what a caret
-  * covers is what a repaint of its rect covers.
+/** A styled caret is drawn as the same shapes on the raster window and the GPU layer, a plain one exactly as before,
+  * and what a caret covers is what a repaint of its rect covers.
   */
 class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
 
@@ -39,7 +39,7 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
   private val font    = Font(Font.MONOSPACED, Font.PLAIN, 10)
   private val metrics = TestMeasure.cellMetrics(font)
 
-  private def java2d(carets: List[CaretPaint]): Int => Int => Int =
+  private def presented(carets: List[CaretPaint]): Int => Int => Int =
     val base   = new BufferedImage(edgePx, edgePx, BufferedImage.TYPE_INT_RGB)
     val target = new BufferedImage(edgePx, edgePx, BufferedImage.TYPE_INT_RGB)
     val g      = target.createGraphics()
@@ -57,7 +57,7 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
     x => y => bitmap.getColor(x, y) | black
 
   private val backends: List[(String, List[CaretPaint] => Int => Int => Int)] =
-    List("Java2D" -> (java2d(_)), "Skia" -> (skia(_)))
+    List("The raster window" -> (presented(_)), "Skia" -> (skia(_)))
 
   backends.foreach { (name, paint) =>
     s"$name" should "paint a plain caret as its rect, byte for byte" in {

@@ -2,14 +2,13 @@ package com.serenity.ui.terminal
 
 import java.awt.*
 import java.awt.event.{ContainerAdapter, ContainerEvent}
-import java.awt.geom.Path2D
 import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 
-import com.serenity.state.models.CaretStyle
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.{CaretGeometry, RenderTarget, TextShadow}
+import com.serenity.ui.renderer.RenderTarget
+import com.serenity.ui.skia.SkiaCaretTiles
 
 /** Frame-buffer pooling and cursor-overlay repaint math for [[SwingWindow]]. Mixed into that class's companion object
   * so callers keep seeing `SwingWindow.ReusableImagePool` etc.; split into its own file to keep `SwingWindow.scala`
@@ -211,64 +210,54 @@ private[terminal] trait SwingWindowImageSupport:
   private[serenity] def needsBackgroundFill(base: Option[BufferedImage]): Boolean =
     !base.exists(image => image.getWidth > 0 && image.getHeight > 0 && image.getTransparency == Transparency.OPAQUE)
 
+  /** A caret's drawing depends only on how it looks, so every window shows its carets from the one set of drawings. */
+  private val presentedCaretTiles = SkiaCaretTiles()
+
   /** Present a frame into `g`, touching only its clip: AWT bounds a software image upload by the destination rectangle,
-    * not the clip, so drawing the whole image for a caret-sized repaint copies the whole window.
+    * not the clip, so drawing the whole image for a caret-sized repaint copies the whole window. Skia draws the carets,
+    * as on the GPU layer; this only lays its drawings over the frame.
     */
   private[serenity] def paintPresentedFrame(
     g: Graphics2D,
     base: Option[BufferedImage],
     carets: scala.List[CaretPaint],
     panelWidth: Int,
-    panelHeight: Int
+    panelHeight: Int,
+    tiles: SkiaCaretTiles = presentedCaretTiles
   ): Unit =
     val clip = Option(g.getClipBounds).getOrElse(new Rectangle(0, 0, panelWidth, panelHeight))
     if needsBackgroundFill(base) then
       val background = g.create().asInstanceOf[Graphics2D]
       try SwingWindow.paintCanvasBackground(background, panelWidth, panelHeight)
       finally background.dispose()
-    base.foreach(image => drawImageRegion(g, image, clip, panelWidth, panelHeight))
-    carets.filter(_.rect.intersects(clip)).foreach { caret =>
-      g.setColor(caret.color)
-      caret.body match
-        case Some(body) if !caret.style.isPlain => fillStyledCaret(g, body, caret.style)
-        case _ => g.fillRect(caret.rect.x, caret.rect.y, caret.rect.width.max(1), caret.rect.height.max(1))
-    }
+    val shown = carets.filter(_.rect.intersects(clip))
+    if base.isDefined || shown.nonEmpty then
+      val device = g.create().asInstanceOf[Graphics2D]
+      try
+        base.foreach(image =>
+          device.scale(panelWidth.toDouble / image.getWidth, panelHeight.toDouble / image.getHeight)
+          drawImageRegion(device, image, clip, panelWidth, panelHeight)
+        )
+        val (scaleX, scaleY) =
+          base.fold((1.0, 1.0))(image => (image.getWidth.toDouble / panelWidth, image.getHeight.toDouble / panelHeight))
+        shown.foreach { caret =>
+          val tile = tiles.tileFor(caret, scaleX, scaleY)
+          val _    = device.drawImage(tile.image, tile.leftPx, tile.topPx, null)
+        }
+      finally device.dispose()
 
-  /** The shapes of [[CaretGeometry]], with smoothed edges so a slant is not stair-stepped. */
-  private def fillStyledCaret(g: Graphics2D, body: Rectangle, style: CaretStyle): Unit =
-    val smooth = g.create().asInstanceOf[Graphics2D]
-    try
-      smooth.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-      val ink = smooth.getColor
-      smooth.setColor(TextShadow.colorOf(ink))
-      CaretGeometry.shadowPolygons(body, style).foreach(fillPolygon(smooth, _))
-      smooth.setColor(ink)
-      CaretGeometry.polygons(body, style).foreach(fillPolygon(smooth, _))
-    finally smooth.dispose()
-
-  private def fillPolygon(g: Graphics2D, polygon: CaretGeometry.Polygon): Unit =
-    val path = new Path2D.Double()
-    polygon.points.zipWithIndex.foreach {
-      case ((x, y), 0) => path.moveTo(x, y)
-      case ((x, y), _) => path.lineTo(x, y)
-    }
-    path.closePath()
-    g.fill(path)
-
-  /** Scaling `g` to image pixels keeps the image-to-panel mapping exact even when the scale is fractional. */
+  /** `device` is scaled to the image's pixels, which keeps the image-to-panel mapping exact even when the scale is
+    * fractional; the carets are laid in the same space.
+    */
   private def drawImageRegion(
-    g: Graphics2D,
+    device: Graphics2D,
     image: BufferedImage,
     clip: Rectangle,
     panelWidth: Int,
     panelHeight: Int
   ): Unit =
     imageSourceRegion(clip, panelWidth, panelHeight, image.getWidth, image.getHeight).foreach { source =>
-      val scaled = g.create().asInstanceOf[Graphics2D]
-      try
-        scaled.scale(panelWidth.toDouble / image.getWidth, panelHeight.toDouble / image.getHeight)
-        val right  = source.x + source.width
-        val bottom = source.y + source.height
-        val _      = scaled.drawImage(image, source.x, source.y, right, bottom, source.x, source.y, right, bottom, null)
-      finally scaled.dispose()
+      val right  = source.x + source.width
+      val bottom = source.y + source.height
+      val _      = device.drawImage(image, source.x, source.y, right, bottom, source.x, source.y, right, bottom, null)
     }
