@@ -4,6 +4,7 @@ import java.nio.file.Files
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import com.serenity.TestTemp
 
 /** Run by [[ConfigColourAwtFreeSpec]] in a separate JVM whose class loading the spec reads. Loads a config file that
   * sets the status-line colours through the path `Main` loads the user's file with, writes the result back out and
@@ -17,10 +18,10 @@ object ConfigColourAwtFreeChild:
       |""".stripMargin
 
   private def loaded(text: String): IO[AppConfig] =
-    IO.blocking(Files.createTempFile("serenity-colour", ".conf"))
-      .bracket(path => IO.blocking(Files.writeString(path, text)) >> ConfigManager.loadConfigIO(Some(path.toString)))(
-        path => IO.blocking(Files.deleteIfExists(path): Unit)
-      )
+    TestTemp.scoped("serenity-colour").use { folder =>
+      val path = folder.resolve("serenity.conf")
+      IO.blocking(Files.writeString(path, text)) >> ConfigManager.loadConfigIO(Some(path.toString))
+    }
 
   def main(args: Array[String]): Unit =
     val (first, second) =
