@@ -418,8 +418,9 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
 
   it should "count a run's text by the box it is drawn in, not by the wider area its damage is recorded with" in {
     val runWidth = 56
-    val counted  = rasterisedBy(1.0)(_.text.drawRunPx(14f, 26, runWidth.toFloat, metrics.lineHeight, metrics.ascent, "a"))
-    val textBox  = runWidth.toLong * metrics.lineHeight
+    val counted =
+      rasterisedBy(1.0)(_.text.drawRunPx(14f, 26, runWidth.toFloat, metrics.lineHeight, metrics.ascent, "a"))
+    val textBox = runWidth.toLong * metrics.lineHeight
     counted should be >= textBox
     counted should be <= 2 * textBox
   }
