@@ -62,12 +62,12 @@ class LogicalFontFamiliesSpec extends AnyFlatSpec with Matchers:
     asked.toSet shouldBe Set("sans-serif", "serif", "monospace")
   }
 
-  it should "match the installed family case-insensitively and return it as AWT lists it" in {
+  it should "match the installed family case-insensitively and return it as fontconfig lists it" in {
     val linux = resolver("Linux", Set("Inter"), _ => Some("inter"))
     linux.resolve("sansserif") shouldBe "inter"
   }
 
-  it should "keep the logical name when fontconfig has no answer or names a family AWT does not list" in {
+  it should "keep the logical name when fontconfig has no answer or names a family it does not list" in {
     resolver("Linux", Set("Inter")).resolve("SansSerif") shouldBe "SansSerif"
     resolver("Linux", Set("Inter"), _ => Some("Not Installed")).resolve("SansSerif") shouldBe "SansSerif"
   }
@@ -112,4 +112,14 @@ class LogicalFontFamiliesSpec extends AnyFlatSpec with Matchers:
   it should "give nothing for empty output" in {
     Fontconfig.parseFamily("") shouldBe None
     Fontconfig.parseFamily("   \n") shouldBe None
+  }
+
+  "Fontconfig.parseFamilies" should "list every family of every font, each name a font goes by included" in {
+    Fontconfig.parseFamilies("Inter\nIPAGothic,IPAゴシック\n\n  DejaVu Sans Mono  \nInter\n") shouldBe
+      Set("Inter", "IPAGothic", "IPAゴシック", "DejaVu Sans Mono")
+  }
+
+  it should "give nothing for empty output" in {
+    Fontconfig.parseFamilies("") shouldBe Set.empty
+    Fontconfig.parseFamilies(" \n,\n") shouldBe Set.empty
   }
