@@ -41,7 +41,6 @@ object AppRuntime:
 
   export AppRuntimeExternalChanges.{externalChangeWatchLoop, watchInputsChanged}
   export AppRuntimeSettingFollowers.{followFrameTimingSetting, followLatencyTraceSetting}
-  export AppRuntimeCallbacks.{closeMarkdownPreviewWindowInState, markdownPreviewCloseCallbackBridge}
   export AppRuntimeDiagnostics.describeStateForDiagnostics
 
   /** Issue #1669's remaining scope moved this onto [[FrontendRuntime]], the frontend-owned render/input bundle; kept as
@@ -172,7 +171,6 @@ object AppRuntime:
     registerResizeCallback: (() => Unit) => Unit = _ => (),
     registerFocusCallback: (Boolean => Unit) => Unit = _ => (),
     registerCloseCallback: (() => Unit) => Unit = _ => (),
-    registerMarkdownPreviewCloseCallback: (() => Unit) => Unit = _ => (),
     openPath: Option[Path] = None,
     systemClipboard: SystemClipboard[IO] = SystemClipboard.awt[IO],
     frontend: Frontend = com.serenity.frontend.GuiFrontend,
@@ -278,11 +276,6 @@ object AppRuntime:
               stateManager.fileService.autoSaveOnWindowFocusLost,
               markUserInput
             )
-          )
-        )
-        _ <- IO(
-          registerMarkdownPreviewCloseCallback(
-            markdownPreviewCloseCallbackBridge(stateManager, resizeCallbackDispatcher)
           )
         )
         lastFastFrameStart <- Ref.of[IO, Option[FiniteDuration]](None)

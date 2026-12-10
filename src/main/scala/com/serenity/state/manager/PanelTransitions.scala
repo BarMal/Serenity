@@ -183,12 +183,6 @@ private[manager] object PanelTransitions:
           val withoutValue = values.patch(from, Nil, 1)
           withoutValue.patch(to, List(value), 0)
 
-  def withMarkdownPreviewWindowBuffer(state: AppState, bufferId: Option[BufferId]): AppState =
-    state.copy(runtime = state.runtime.copy(markdownPreviewWindowBuffer = bufferId))
-
-  def markdownPreviewBufferId(state: AppState): Option[BufferId] =
-    activeMarkdownBuffer(state).map(_.id)
-
   private def markdownPreviewContent(state: AppState): Option[SurfaceContent] =
     activeMarkdownBuffer(state).map(PanelContentSync.markdownPreviewContent)
 

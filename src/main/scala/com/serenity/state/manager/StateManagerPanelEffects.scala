@@ -6,7 +6,6 @@ import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.command.ViewIntent
 import com.serenity.config.{AppConfig, AppMode, MarkdownViewMode}
-import com.serenity.frontend.MarkdownPreviewWindowAvailability
 import com.serenity.io.FileUtils
 import com.serenity.keystroke.events.Event
 import com.serenity.state.core.ChapterNoteTransitions
@@ -27,7 +26,6 @@ import com.serenity.ui.layout.{PanelPosition, PanelTarget, SplitAxis}
 final private[manager] class StateManagerPanelEffects(
     currentState: IO[AppState],
     logger: org.typelevel.log4cats.Logger[IO],
-    markdownPreviewWindow: MarkdownPreviewWindowAvailability,
     updateModelValidated: (Model => Option[Model]) => IO[Unit],
     enqueueEvent: Event => IO[Unit],
     showPeek: (com.serenity.ui.layout.PeekContent, CursorPosition) => IO[Unit],
@@ -83,10 +81,7 @@ final private[manager] class StateManagerPanelEffects(
       case ViewIntent.FocusInDirection(direction) =>
         commitApp(DirectionalFocus.moved(_, direction))
       case ViewIntent.OpenMarkdownPreview =>
-        // In-pane preview is structurally unavailable on a fixed-cell surface (cell surfaces cannot `drawImage`) --
-        // toggle the spawned Swing window there instead of pinning the GUI-only panel (issue #1113).
-        if state.runtime.capabilities.isCellGrid then toggleMarkdownPreviewWindow(state)
-        else pinAtDefaultEdge(PanelId.MarkdownPreview)
+        pinAtDefaultEdge(PanelId.MarkdownPreview)
       case ViewIntent.SetPanelPin(id, position) =>
         setPanelPin(id, position)
       case ViewIntent.PlacePanel(id, position, index) =>
@@ -211,25 +206,6 @@ final private[manager] class StateManagerPanelEffects(
         case PanelPinPlan.Ignore(debugLog) =>
           logger.debug(debugLog)
     }
-
-  /** Toggles the TUI's spawned Swing preview window (issue #1113): closes it when already open for the focused buffer,
-    * opens it (following the focused buffer) when closed, and reports unavailability -- rather than silently no-op'ing
-    * -- both when no display was reachable at startup and when there is no Markdown buffer to preview.
-    */
-  private def toggleMarkdownPreviewWindow(state: AppState): IO[Unit] =
-    markdownPreviewWindow match
-      case MarkdownPreviewWindowAvailability.Unavailable =>
-        showQuickInfo(state, "Markdown preview window needs a graphical display.")
-      case MarkdownPreviewWindowAvailability.Available(window) =>
-        state.runtime.markdownPreviewWindowBuffer match
-          case Some(_) =>
-            window.hide() >> commitApp(PanelTransitions.withMarkdownPreviewWindowBuffer(_, None))
-          case None =>
-            PanelTransitions.markdownPreviewBufferId(state) match
-              case Some(bufferId) =>
-                window.show() >> commitApp(PanelTransitions.withMarkdownPreviewWindowBuffer(_, Some(bufferId)))
-              case None =>
-                showQuickInfo(state, "Markdown preview needs an active Markdown buffer.")
 
   private def showQuickInfo(state: AppState, message: String): IO[Unit] =
     showPeek(

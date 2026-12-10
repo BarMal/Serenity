@@ -6,11 +6,10 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.concurrent.duration.FiniteDuration
 
 import cats.effect.{IO, Resource}
-import cats.syntax.all.*
 import com.serenity.app.{AppRuntime, StartupRecovery}
 import com.serenity.config.AppConfig
 import com.serenity.diagnostics.ShutdownLedger
-import com.serenity.frontend.{FrontendRuntime, MarkdownPreviewWindowAvailability, TuiFrontend}
+import com.serenity.frontend.{FrontendRuntime, TuiFrontend}
 import com.serenity.input.{
   ClipboardStrategy,
   ExternalClipboardTool,
@@ -20,9 +19,8 @@ import com.serenity.input.{
   SystemClipboard
 }
 import com.serenity.keystroke.KeyboardFidelityTier
-import com.serenity.markdown.MarkdownDocumentPreview
 import com.serenity.state.manager.StateManager
-import com.serenity.state.models.{AppState, Buffer, BufferId, Damage, RestartMode}
+import com.serenity.state.models.{AppState, Damage, RestartMode}
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync, TuiAccessibilityBridge}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
@@ -78,104 +76,98 @@ object TuiRuntime:
     // the running session's own state -- see `HotkeyConfig.forTerminalUse`.
     val terminalConfig =
       appConfig.withHotkeyConfig(appConfig.inputConfig.hotkeyConfig.forTerminalUse)
-    (shell, markdownPreviewWindowResource(hasDisplay)).tupled.use {
-      case (terminalShell, previewWindowAvailability) =>
-        for
-          initialViewportSize <- terminalShell.viewportSize
-          // Diagnostic (#1320): which keyboard-protocol tier the terminal negotiated determines whether modified
-          // control keys like Ctrl+Backspace (word-delete) carry their modifier at all -- Legacy collapses them.
-          _ <- logger.info(
-            s"[TUI] Keyboard protocol tier: ${terminalShell.keyboardProtocolTier} " +
-              "(Ctrl+Backspace word-delete needs Kitty/ModifyOtherKeys/Win32Input; Legacy collapses it to plain Backspace)"
-          )
-          surfaceHolder = new SurfaceHolder(terminalShell)
-          systemClipboard <- buildClipboard(terminalShell, hasDisplay)
-          // TerminalInputHandler decodes terminal focus reporting (CSI I/CSI O, #1171) and is only constructed once
-          // `makeInputHandler` runs -- which `AppRuntime.run` sequences before its own `registerFocusCallback` call --
-          // so this holder is always populated by the time that callback registration reaches into it.
-          inputHandlerHolder <- IO(new AtomicReference[Option[TerminalInputHandler]](None))
-          accessibilitySync  <- AccessibilitySync.empty
-          accessibilityBridge = new TuiAccessibilityBridge(writeToTerminal(terminalShell))
-          frontend = TuiFrontend(
-            keyboardFidelityTier(terminalShell.keyboardProtocolTier),
-            markdownPreviewWindow = previewWindowAvailability,
-            hasDisplay = hasDisplay
-          )
-          frontendRuntime = FrontendRuntime(
-            inputHandler = router =>
-              TerminalInputMetrics.create(logger).flatMap { metrics =>
-                TerminalInputHandler
-                  .create(
-                    terminalShell.terminal,
-                    router,
-                    systemClipboard,
-                    terminalShell.pendingInputPrefix,
-                    terminalConfig.inputConfig.wheelScrollLines,
-                    escDeadline = escDeadline,
-                    metrics = metrics
-                  )
-                  .flatTap { handler =>
-                    // #1532: graceful degradation, discoverable the same way the keyboard-protocol tier above is --
-                    // stdin isn't a real console/pty (e.g. Git Bash/mintty on Windows without winpty), so mouse
-                    // tracking was never enabled; bracketed paste still works.
-                    IO.whenA(!handler.mouseTrackingSupported)(
-                      logger.warn(
-                        "[TUI] Mouse tracking unavailable: stdin isn't a real console/pty (seen on Git Bash/mintty on " +
-                          "Windows without winpty) -- mouse clicks/drags/scrolling will not work this session"
-                      )
+    shell.use { terminalShell =>
+      for
+        initialViewportSize <- terminalShell.viewportSize
+        // Diagnostic (#1320): which keyboard-protocol tier the terminal negotiated determines whether modified
+        // control keys like Ctrl+Backspace (word-delete) carry their modifier at all -- Legacy collapses them.
+        _ <- logger.info(
+          s"[TUI] Keyboard protocol tier: ${terminalShell.keyboardProtocolTier} " +
+            "(Ctrl+Backspace word-delete needs Kitty/ModifyOtherKeys/Win32Input; Legacy collapses it to plain Backspace)"
+        )
+        surfaceHolder = new SurfaceHolder(terminalShell)
+        systemClipboard <- buildClipboard(terminalShell, hasDisplay)
+        // TerminalInputHandler decodes terminal focus reporting (CSI I/CSI O, #1171) and is only constructed once
+        // `makeInputHandler` runs -- which `AppRuntime.run` sequences before its own `registerFocusCallback` call --
+        // so this holder is always populated by the time that callback registration reaches into it.
+        inputHandlerHolder <- IO(new AtomicReference[Option[TerminalInputHandler]](None))
+        accessibilitySync  <- AccessibilitySync.empty
+        accessibilityBridge = new TuiAccessibilityBridge(writeToTerminal(terminalShell))
+        frontend = TuiFrontend(
+          keyboardFidelityTier(terminalShell.keyboardProtocolTier),
+          hasDisplay = hasDisplay
+        )
+        frontendRuntime = FrontendRuntime(
+          inputHandler = router =>
+            TerminalInputMetrics.create(logger).flatMap { metrics =>
+              TerminalInputHandler
+                .create(
+                  terminalShell.terminal,
+                  router,
+                  systemClipboard,
+                  terminalShell.pendingInputPrefix,
+                  terminalConfig.inputConfig.wheelScrollLines,
+                  escDeadline = escDeadline,
+                  metrics = metrics
+                )
+                .flatTap { handler =>
+                  // #1532: graceful degradation, discoverable the same way the keyboard-protocol tier above is --
+                  // stdin isn't a real console/pty (e.g. Git Bash/mintty on Windows without winpty), so mouse
+                  // tracking was never enabled; bracketed paste still works.
+                  IO.whenA(!handler.mouseTrackingSupported)(
+                    logger.warn(
+                      "[TUI] Mouse tracking unavailable: stdin isn't a real console/pty (seen on Git Bash/mintty on " +
+                        "Windows without winpty) -- mouse clicks/drags/scrolling will not work this session"
                     )
-                  }
-                  .map { handler =>
-                    inputHandlerHolder.set(Some(handler))
-                    handler
-                  }
-              },
-            renderFull = renderFullFn(
-              surfaceHolder,
-              terminalShell,
-              previewWindowAvailability,
-              accessibilitySync,
-              accessibilityBridge
-            ),
-            renderCursorOnly = renderCursorOnlyFn(
-              surfaceHolder,
-              terminalShell,
-              previewWindowAvailability,
-              accessibilitySync,
-              accessibilityBridge
-            )
+                  )
+                }
+                .map { handler =>
+                  inputHandlerHolder.set(Some(handler))
+                  handler
+                }
+            },
+          renderFull = renderFullFn(
+            surfaceHolder,
+            terminalShell,
+            accessibilitySync,
+            accessibilityBridge
+          ),
+          renderCursorOnly = renderCursorOnlyFn(
+            surfaceHolder,
+            terminalShell,
+            accessibilitySync,
+            accessibilityBridge
           )
-          _ <- AppRuntime.run(
-            initialViewportSize = initialViewportSize,
-            checkResize = terminalShell.checkResize,
-            runtime = frontendRuntime,
-            appConfig = terminalConfig,
-            registerFocusCallback = cb => inputHandlerHolder.get().foreach(_.registerFocusCallback(cb)),
-            // A terminal keeps counting a pane's rows inside the frame, so the counting the runtime offers is not taken.
-            makeStateManager = Some((logger, _) =>
-              makeStateManager(
-                terminalConfig,
-                sessionRootOverride,
-                configPersistencePath,
-                frontend.markdownPreviewWindow,
-                projectTasksEnabled = !recovery.safeMode,
-                restarter = restarter,
-                uiPresetStore = recovery.uiPresetStore(sessionRootOverride)
-              )(logger)
-            ),
-            awaitExternalQuit = terminalShell.awaitExternalQuit,
-            registerResizeCallback = cb => terminalShell.registerResizeCallback(cb),
-            registerMarkdownPreviewCloseCallback = registerMarkdownPreviewCloseCallbackFn(previewWindowAvailability),
-            openPath = openPath,
-            systemClipboard = systemClipboard,
-            frontend = frontend,
-            configNotice = configNotice,
-            recovery = recovery,
-            onFirstFrame = onFirstFrame,
-            forwardedOpens = forwardedOpens,
-            afterEditorShutdown = afterEditorShutdown
-          )
-        yield ()
+        )
+        _ <- AppRuntime.run(
+          initialViewportSize = initialViewportSize,
+          checkResize = terminalShell.checkResize,
+          runtime = frontendRuntime,
+          appConfig = terminalConfig,
+          registerFocusCallback = cb => inputHandlerHolder.get().foreach(_.registerFocusCallback(cb)),
+          // A terminal keeps counting a pane's rows inside the frame, so the counting the runtime offers is not taken.
+          makeStateManager = Some((logger, _) =>
+            makeStateManager(
+              terminalConfig,
+              sessionRootOverride,
+              configPersistencePath,
+              projectTasksEnabled = !recovery.safeMode,
+              restarter = restarter,
+              uiPresetStore = recovery.uiPresetStore(sessionRootOverride)
+            )(logger)
+          ),
+          awaitExternalQuit = terminalShell.awaitExternalQuit,
+          registerResizeCallback = cb => terminalShell.registerResizeCallback(cb),
+          openPath = openPath,
+          systemClipboard = systemClipboard,
+          frontend = frontend,
+          configNotice = configNotice,
+          recovery = recovery,
+          onFirstFrame = onFirstFrame,
+          forwardedOpens = forwardedOpens,
+          afterEditorShutdown = afterEditorShutdown
+        )
+      yield ()
     }
 
   /** The `StateManager` a TUI session runs on: a terminal has no device pixel ratio, no window to resize, no typography
@@ -187,7 +179,6 @@ object TuiRuntime:
     terminalConfig: AppConfig,
     sessionRootOverride: Option[Path],
     configPersistencePath: Option[Path],
-    previewWindowAvailability: MarkdownPreviewWindowAvailability,
     projectTasksEnabled: Boolean = true,
     restarter: Option[RestartMode => IO[Unit]] = None,
     uiPresetStore: com.serenity.ui.presets.UiPresetStore = com.serenity.ui.presets.UiPresetStore.default,
@@ -207,7 +198,6 @@ object TuiRuntime:
         // None: no native dialog exists in a terminal. StateManager's save-as/open workflow already falls back to the
         // in-app form (#1110) whenever fileDialog is None, distinct from a dialog being shown and cancelled.
         fileDialog = None,
-        markdownPreviewWindow = previewWindowAvailability,
         projectTasksEnabled = projectTasksEnabled,
         restarter = restarter,
         uiPresetStore = uiPresetStore,
@@ -351,7 +341,6 @@ object TuiRuntime:
   private def renderFullFn(
     surfaceHolder: SurfaceHolder,
     shell: TerminalShell,
-    previewWindowAvailability: MarkdownPreviewWindowAvailability,
     accessibilitySync: AccessibilitySync,
     accessibilityBridge: TuiAccessibilityBridge
   ): AppRuntime.RenderFn =
@@ -361,13 +350,11 @@ object TuiRuntime:
         surface = surfaceHolder.forSize(size)
         _ <- IO(paintFrame(state, surface, size, cursorVisible, cursorColor, damage, caches))
         _ <- syncAccessibility(state, size, accessibilitySync, accessibilityBridge)
-        _ <- syncMarkdownPreviewWindow(state, previewWindowAvailability, caches)
       yield ()
 
   private def renderCursorOnlyFn(
     surfaceHolder: SurfaceHolder,
     shell: TerminalShell,
-    previewWindowAvailability: MarkdownPreviewWindowAvailability,
     accessibilitySync: AccessibilitySync,
     accessibilityBridge: TuiAccessibilityBridge
   ): AppRuntime.RenderFn =
@@ -377,102 +364,7 @@ object TuiRuntime:
         surface = surfaceHolder.forSize(size)
         _ <- IO(paintCursorOnly(state, surface, size, cursorVisible, cursorColor, caches))
         _ <- syncAccessibility(state, size, accessibilitySync, accessibilityBridge)
-        _ <- syncMarkdownPreviewWindow(state, previewWindowAvailability, caches)
       yield ()
-
-  /** Pushes a freshly rendered image into the spawned preview window (issue #1113) whenever one is open for the active
-    * buffer, following the same rate-limited/reuse-while-editing cadence the GUI's in-app panel already uses
-    * (`Buffer.markdownPreviewEditGeneration`/`markdownPreviewCommittedGeneration`, see `MarkdownDocumentPreview`) -- it
-    * is called from both render phases, exactly like the terminal cell surface itself, so the window updates on the
-    * same cadence as everything else rather than polling independently.
-    */
-  private def syncMarkdownPreviewWindow(
-    state: AppState,
-    availability: MarkdownPreviewWindowAvailability,
-    caches: com.serenity.state.manager.RenderCaches
-  ): IO[Unit] =
-    (availability, state.runtime.markdownPreviewWindowBuffer.flatMap(state.persisted.buffers.get)) match
-      case (MarkdownPreviewWindowAvailability.Available(window), Some(buffer)) =>
-        window.currentSize.flatMap {
-          case (widthPx, heightPx) if widthPx > 0 && heightPx > 0 =>
-            IO(renderMarkdownPreviewImage(state, buffer, widthPx, heightPx, caches)).flatMap(window.updateImage)
-          case _ =>
-            // The window hasn't been shown/laid out yet (its panel reports a 0x0 size) -- nothing to draw into.
-            IO.unit
-        }
-      case _ =>
-        IO.unit
-
-  private def renderMarkdownPreviewImage(
-    state: AppState,
-    buffer: Buffer,
-    widthPx: Int,
-    heightPx: Int,
-    caches: com.serenity.state.manager.RenderCaches
-  ): java.awt.image.BufferedImage =
-    val title = buffer.document.filePath
-      .flatMap(path => Option(path.getFileName).map(_.toString))
-      .getOrElse("Untitled")
-    val previewWindow = markdownPreviewSourceWindow(buffer, heightPx)
-    val baseUri       = buffer.document.filePath.flatMap(path => Option(path.toAbsolutePath.getParent).map(_.toUri))
-    MarkdownDocumentPreview.renderImage(
-      source = previewWindow.source,
-      title = title,
-      widthPx = widthPx,
-      heightPx = heightPx,
-      theme = state.persisted.theme,
-      font = MarkdownPreviewWindow.PreviewFont,
-      cache = caches.markdownPreviewCache,
-      baseUri = baseUri,
-      reuseLastRenderWhileEditing = buffer.markdownPreviewEditGeneration != buffer.markdownPreviewCommittedGeneration
-    )
-
-  private val MinMarkdownPreviewSourceLines = 40
-
-  /** The Markdown source window to render, following the editor viewport (scroll position) the same way the GUI's
-    * in-app split-preview panel does -- approximating visible line count from the window's pixel height and the preview
-    * font's line height, since a Swing window (unlike the GUI's cell grid) has no natural row count.
-    */
-  private[tui] def markdownPreviewSourceWindow(
-    buffer: Buffer,
-    heightPx: Int
-  ): MarkdownDocumentPreview.PreviewWindow =
-    val lineCount = buffer.document.content.lineCount
-    if lineCount == 0 then MarkdownDocumentPreview.PreviewWindow(0, 0, "")
-    else
-      val approxLineHeightPx = math.ceil(MarkdownPreviewWindow.PreviewFont.getSize2D * 1.6).toInt.max(1)
-      val visibleLines       = math.max(1, heightPx / approxLineHeightPx)
-      val maxSourceLines     = math.max(MinMarkdownPreviewSourceLines, visibleLines)
-      val maxStart           = (lineCount - maxSourceLines).max(0)
-      val fallbackStart      = buffer.viewport.topLine.max(0).min(maxStart)
-      val anchorLine = buffer.editing.cursorPositions.headOption
-        .map(_.line)
-        .filter(line => line >= 0 && line < lineCount)
-        .getOrElse(buffer.viewport.topLine.max(0).min(lineCount - 1))
-      val firstSourceLine =
-        if anchorLine < fallbackStart then anchorLine.min(maxStart)
-        else if anchorLine >= fallbackStart + maxSourceLines then (anchorLine - maxSourceLines / 2).max(0).min(maxStart)
-        else fallbackStart
-      MarkdownDocumentPreview.PreviewWindow(
-        firstSourceLine,
-        firstPreviewRow = 0,
-        buffer.document.content.linesFrom(firstSourceLine, maxSourceLines).mkString("\n")
-      )
-
-  private def registerMarkdownPreviewCloseCallbackFn(
-    availability: MarkdownPreviewWindowAvailability
-  ): (() => Unit) => Unit =
-    cb =>
-      availability match
-        case MarkdownPreviewWindowAvailability.Available(window) => window.setOnUserClose(cb)
-        case MarkdownPreviewWindowAvailability.Unavailable       => ()
-
-  /** Builds the spawned preview window only when a display is reachable (issue #1113) -- never touching AWT/Swing
-    * otherwise, so an SSH session with no X11/Wayland forwarding can never trip a `HeadlessException`.
-    */
-  private def markdownPreviewWindowResource(hasDisplay: Boolean): Resource[IO, MarkdownPreviewWindowAvailability] =
-    if hasDisplay then MarkdownPreviewWindow.resource.map(MarkdownPreviewWindowAvailability.Available.apply)
-    else Resource.pure(MarkdownPreviewWindowAvailability.Unavailable)
 
   /** Resolve which [[SystemClipboard]] to use per #1111's `ClipboardStrategy.select`: AWT reuse when a display is
     * reachable, OSC 52 through the terminal's own writer otherwise, an external CLI tool next, and an in-process

@@ -147,6 +147,13 @@ object ArchitectureChecks {
       "the window-host seam names capabilities, not a window system (#2380): its Swing implementation lives in " +
         "ui.terminal",
       mainOnly = true
+    ),
+    // #2660 PR 5: Markdown is previewed in a docked panel of the editor's own cells, in the GUI and the terminal alike.
+    ImportRule(
+      "com/serenity/markdown",
+      Seq("java.awt", "javax.swing", "javax.imageio", "org.xhtmlrenderer"),
+      "the Markdown preview is rows of text in a docked panel: it draws no image, opens no window and loads no AWT",
+      mainOnly = true
     )
   )
 
@@ -614,6 +621,16 @@ object ArchitectureChecks {
         "import com.serenity.ui.fonts.FontLoader"
       ),
       expectCaught = true
+    )
+
+    check(
+      "an AWT image read back into the Markdown preview",
+      Vector(
+        "package com.serenity.markdown",
+        "import java.awt.image.BufferedImage"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/markdown/Sample.scala"
     )
 
     check(

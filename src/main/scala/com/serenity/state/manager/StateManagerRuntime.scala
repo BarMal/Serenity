@@ -157,7 +157,6 @@ final private[manager] case class StateManagerRuntime(
     windowSizeProvider: IO[Option[PreferredWindowSize]],
     onPreferredWindowSizeChanged: PreferredWindowSize => IO[Unit],
     fileDialog: Option[FileDialog],
-    markdownPreviewWindow: com.serenity.frontend.MarkdownPreviewWindowAvailability,
     runProjectTask: ProjectTaskLauncher,
     fileManager: FileManager,
     sessionManager: SessionManager,
@@ -191,8 +190,6 @@ private[manager] object StateManagerRuntime:
     windowSizeProvider: IO[Option[PreferredWindowSize]],
     onPreferredWindowSizeChanged: PreferredWindowSize => IO[Unit],
     fileDialog: Option[FileDialog],
-    markdownPreviewWindow: com.serenity.frontend.MarkdownPreviewWindowAvailability =
-      com.serenity.frontend.MarkdownPreviewWindowAvailability.Unavailable,
     renderCaches: RenderCaches = RenderCaches.create(),
     projectTasksEnabled: Boolean = true,
     restarter: Option[RestartMode => IO[Unit]] = None,
@@ -220,7 +217,6 @@ private[manager] object StateManagerRuntime:
       windowSizeProvider = windowSizeProvider,
       onPreferredWindowSizeChanged = onPreferredWindowSizeChanged,
       fileDialog = fileDialog,
-      markdownPreviewWindow = markdownPreviewWindow,
       runProjectTask =
         if projectTasksEnabled then (command, onOutput) => ProjectTaskRunner.runStreaming(command)(onOutput)
         else (_, _) => IO.raiseError(new IllegalStateException(ProjectTasksDisabledMessage)),

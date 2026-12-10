@@ -156,13 +156,3 @@ class PanelTransitionsSpec extends AnyFlatSpec with Matchers:
           List(SurfaceContent.MarkdownPreview(BufferId(0), "Untitled"))
       case other => fail(s"Expected a commit, got $other")
   }
-
-  "withMarkdownPreviewWindowBuffer" should "record which buffer the preview window follows" in {
-    val following = PanelTransitions.withMarkdownPreviewWindowBuffer(AppState.initial, Some(BufferId(0)))
-
-    valid(following).runtime.markdownPreviewWindowBuffer shouldBe Some(BufferId(0))
-    valid(
-      PanelTransitions.withMarkdownPreviewWindowBuffer(following, None)
-    ).runtime.markdownPreviewWindowBuffer shouldBe
-      None
-  }
