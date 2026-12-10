@@ -7,9 +7,12 @@ import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 
+import scala.annotation.unused
+
 import com.serenity.state.models.CaretStyle
 import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{CaretGeometry, RenderTarget, TextShadow}
+import com.serenity.ui.skia.SkiaCaretTiles
 
 /** Frame-buffer pooling and cursor-overlay repaint math for [[SwingWindow]]. Mixed into that class's companion object
   * so callers keep seeing `SwingWindow.ReusableImagePool` etc.; split into its own file to keep `SwingWindow.scala`
@@ -219,7 +222,8 @@ private[terminal] trait SwingWindowImageSupport:
     base: Option[BufferedImage],
     carets: scala.List[CaretPaint],
     panelWidth: Int,
-    panelHeight: Int
+    panelHeight: Int,
+    @unused tiles: SkiaCaretTiles = SkiaCaretTiles()
   ): Unit =
     val clip = Option(g.getClipBounds).getOrElse(new Rectangle(0, 0, panelWidth, panelHeight))
     if needsBackgroundFill(base) then
