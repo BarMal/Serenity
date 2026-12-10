@@ -103,6 +103,10 @@ object Fontconfig:
   def parseFamily(output: String): Option[String] =
     output.linesIterator.map(_.trim).find(_.nonEmpty).map(_.takeWhile(_ != ',').trim).filter(_.nonEmpty)
 
+  /** `fc-list` prints one font a line, each family it goes by separated by commas. */
+  def parseFamilies(output: String): Set[String] =
+    output.linesIterator.flatMap(_.split(',')).map(_.trim).filter(_.nonEmpty).toSet
+
   def bestFamily(generic: String): Option[String] =
     Try {
       val process = new ProcessBuilder("fc-match", "-f", "%{family[0]}", generic).redirectErrorStream(false).start()

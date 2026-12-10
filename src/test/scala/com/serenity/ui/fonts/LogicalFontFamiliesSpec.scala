@@ -113,3 +113,13 @@ class LogicalFontFamiliesSpec extends AnyFlatSpec with Matchers:
     Fontconfig.parseFamily("") shouldBe None
     Fontconfig.parseFamily("   \n") shouldBe None
   }
+
+  "Fontconfig.parseFamilies" should "list every family of every font, each name a font goes by included" in {
+    Fontconfig.parseFamilies("Inter\nIPAGothic,IPAゴシック\n\n  DejaVu Sans Mono  \nInter\n") shouldBe
+      Set("Inter", "IPAGothic", "IPAゴシック", "DejaVu Sans Mono")
+  }
+
+  it should "give nothing for empty output" in {
+    Fontconfig.parseFamilies("") shouldBe Set.empty
+    Fontconfig.parseFamilies(" \n,\n") shouldBe Set.empty
+  }
