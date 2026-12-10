@@ -5,7 +5,7 @@ import java.nio.file.Paths
 import cats.effect.unsafe.implicits.global
 import cats.effect.{IO, Ref}
 import com.serenity.command.ViewIntent
-import com.serenity.frontend.{FrontendCapabilities, MarkdownPreviewWindowAvailability}
+import com.serenity.frontend.FrontendCapabilities
 import com.serenity.keystroke.events.{Direction, Event}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
@@ -35,8 +35,7 @@ class StateManagerPanelEffectsSpec extends AnyFlatSpec with Matchers:
     def currentSurfaces: List[UiSurface] = stateRef.get.unsafeRunSync().runtime.uiSurfaces
 
   private def harness(
-    initialState: AppState = AppState.initial,
-    markdownPreviewWindow: MarkdownPreviewWindowAvailability = MarkdownPreviewWindowAvailability.Unavailable
+    initialState: AppState = AppState.initial
   ): Harness =
     val modelRef  = Ref.of[IO, Model](Model(initialState, UndoState())).unsafeRunSync()
     val stateRef  = ModelViews.appRef(modelRef)
@@ -55,7 +54,6 @@ class StateManagerPanelEffectsSpec extends AnyFlatSpec with Matchers:
       new StateManagerPanelEffects(
         stateRef.get,
         NoOpLogger.impl[IO],
-        markdownPreviewWindow,
         transition =>
           modelRef.get.flatMap(model =>
             transition(model).fold(IO.unit)(next => committed.update(_ :+ next.app) >> modelRef.set(next))

@@ -35,7 +35,6 @@ net.java.dev.jna:jna-platform	Apache-2.0 (used under this option of Apache-2.0 O
 org.commonmark:commonmark	BSD-2-Clause	BSD-2-Clause-commonmark	Atlassian Pty Ltd	https://github.com/commonmark/commonmark-java
 org.commonmark:commonmark-ext-gfm-tables	BSD-2-Clause	BSD-2-Clause-commonmark	Atlassian Pty Ltd	https://github.com/commonmark/commonmark-java
 org.commonmark:commonmark-ext-task-list-items	BSD-2-Clause	BSD-2-Clause-commonmark	Atlassian Pty Ltd	https://github.com/commonmark/commonmark-java
-org.xhtmlrenderer:flying-saucer-core	LGPL-2.1-or-later	LGPL-2.1	Patrick Wright and Flying Saucer contributors	https://github.com/flyingsaucerproject/flyingsaucer
 org.jline:jline-terminal	BSD-3-Clause	BSD-3-Clause-jline	the original JLine authors	https://github.com/jline/jline3
 org.jline:jline-terminal-jni	BSD-3-Clause	BSD-3-Clause-jline	the original JLine authors	https://github.com/jline/jline3
 org.jline:jline-native	BSD-3-Clause	BSD-3-Clause-jline	the original JLine authors	https://github.com/jline/jline3

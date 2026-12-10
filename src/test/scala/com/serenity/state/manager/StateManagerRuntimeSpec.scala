@@ -78,7 +78,6 @@ class StateManagerRuntimeSpec extends AnyFlatSpec with Matchers:
       runtime.uiPresetStore,
       runtime.windowSizeProvider,
       runtime.fileDialog,
-      runtime.markdownPreviewWindow,
       runtime.runProjectTask,
       runtime.fileManager,
       runtime.sessionManager,

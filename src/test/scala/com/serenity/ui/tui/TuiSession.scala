@@ -11,7 +11,6 @@ import cats.effect.{FiberIO, IO, Ref, Resource}
 import cats.syntax.all.*
 import com.serenity.TestTemp
 import com.serenity.app.{AppRuntimeRenderLoops, AppStartup}
-import com.serenity.frontend.MarkdownPreviewWindowAvailability
 import com.serenity.input.{FocusedInputTranslator, InProcessClipboard, InputRouter, Osc52Clipboard, SystemClipboard}
 import com.serenity.keystroke.events.{Event, MousePress}
 import com.serenity.keystroke.translators.TextEntryTranslator
@@ -311,7 +310,6 @@ object TuiSession:
         terminalConfig,
         sessionRootOverride = Some(workspace.resolve("session")),
         configPersistencePath = None,
-        previewWindowAvailability = MarkdownPreviewWindowAvailability.Unavailable,
         dictionaryCache = com.serenity.testkit.SharedDictionary.cacheFor(terminalConfig)
       )(logger)
       theme    <- AppStartup.startupTheme(stateManager.sessionStartupInfo, AppThemeManager.create)

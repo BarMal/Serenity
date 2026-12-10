@@ -36,7 +36,6 @@ private[manager] trait EffectRuntimePort:
   def configOnDisk: Option[AppConfig] = None
   def uiPresetStore: UiPresetStore
   def windowSizeProvider: IO[Option[PreferredWindowSize]]
-  def markdownPreviewWindow: com.serenity.frontend.MarkdownPreviewWindowAvailability
   def renderCaches: RenderCaches
   def trackRecentFile(current: List[Path], path: Path): List[Path] =
     (path :: current.filterNot(_ == path)).take(20)

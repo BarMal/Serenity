@@ -39,9 +39,8 @@ class StateManagerCapabilityPortsSpec extends AnyFlatSpec with Matchers:
     val deviceTextScaleProvider             = IO.pure(1.0)
     val configPersistencePath               = None
     val uiPresetStore = UiPresetStore(Paths.get(System.getProperty("java.io.tmpdir"), "capability-ports-spec.json"))
-    val windowSizeProvider    = IO.pure(Option.empty[PreferredWindowSize])
-    val markdownPreviewWindow = com.serenity.frontend.MarkdownPreviewWindowAvailability.Unavailable
-    val renderCaches          = TestMeasure.renderCaches()
+    val windowSizeProvider = IO.pure(Option.empty[PreferredWindowSize])
+    val renderCaches       = TestMeasure.renderCaches()
 
   private def path(name: String): Path = Paths.get(name)
 

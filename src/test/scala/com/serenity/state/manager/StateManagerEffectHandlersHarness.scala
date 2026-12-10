@@ -6,7 +6,6 @@ import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO, Ref}
 import com.serenity.TestTemp
 import com.serenity.command.*
-import com.serenity.frontend.MarkdownPreviewWindowAvailability
 import com.serenity.io.{FileDialog, FileManager}
 import com.serenity.keystroke.events.Event
 import com.serenity.rope.Balance
@@ -84,7 +83,6 @@ private[manager] trait StateManagerEffectHandlersHarness:
       val configPersistencePath   = None
       val uiPresetStore           = UiPresetStore(sessionRoot.resolve("ui-presets.json"))
       val windowSizeProvider      = IO.pure(None)
-      val markdownPreviewWindow   = MarkdownPreviewWindowAvailability.Unavailable
       val renderCaches            = TestMeasure.renderCaches()
 
     val editor = new EffectEditorPort:

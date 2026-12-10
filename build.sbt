@@ -217,8 +217,7 @@ lazy val appDependencies: Seq[Setting[?]] = Seq(
   libraryDependencies ++= Seq(
     "org.commonmark"    % "commonmark"                     % commonMarkVersion,
     "org.commonmark"    % "commonmark-ext-gfm-tables"      % commonMarkVersion,
-    "org.commonmark"    % "commonmark-ext-task-list-items" % commonMarkVersion,
-    "org.xhtmlrenderer" % "flying-saucer-core"             % "10.5.0"
+    "org.commonmark"    % "commonmark-ext-task-list-items" % commonMarkVersion
   ),
   libraryDependencies += ("org.w3c" % "epubcheck" % "5.4.0" % Test).exclude("xerces", "xercesImpl"),
   externalResolvers += "Serenity Skiko natives" at skikoNativesRepository,
