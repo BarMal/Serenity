@@ -31,10 +31,12 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
     def onRendered(callback: () => Unit): Unit             = rendered.set(Some(callback))
     def renderApi: String                                  = "FAKE"
     val drawStarted                                        = new AtomicReference[Option[() => Unit]](None)
-    val drawEnded                                          = new AtomicReference[Option[() => Unit]](None)
+    val drawEnded                                          = new AtomicReference[Option[Long => Unit]](None)
     override def onDrawStarted(callback: () => Unit): Unit = drawStarted.set(Some(callback))
     override def tellsWhenDrawsEnd: Boolean                = reportsDrawEnd
-    override def onDrawEnded(callback: () => Unit): Unit   = drawEnded.set(Some(callback))
+    override def onDrawEnded(callback: Long => Unit): Unit = drawEnded.set(Some(callback))
+    def endDraw(hopNanos: Long): Unit =
+      drawEnded.get().fold(fail("the presenter was given no draw-end callback"))(_.apply(hopNanos))
     def fire(slot: AtomicReference[Option[() => Unit]]): Unit =
       slot.get().fold(fail("the presenter was given no callback"))(_.apply())
 
@@ -154,8 +156,11 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
       clock.advanceMs(1)
       presenter.fire(presenter.rendered)
       clock.advanceMs(9)
-      presenter.fire(presenter.drawEnded)
-      timings.drain().phases(com.serenity.diagnostics.FramePhase.Paint).maxMs shouldBe 10.0
+      presenter.endDraw(hopNanos = 3_000_000L)
+      val phases = timings.drain().phases
+      phases(com.serenity.diagnostics.FramePhase.Paint).maxMs shouldBe 10.0
+      phases(com.serenity.diagnostics.FramePhase.PaintCycle).maxMs shouldBe 7.0
+      phases(com.serenity.diagnostics.FramePhase.PaintHop).maxMs shouldBe 3.0
     }
   }
 

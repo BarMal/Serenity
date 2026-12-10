@@ -161,7 +161,7 @@ object FlushSweep:
     private val pending = new AtomicReference(Option.empty[Pending])
 
     host.onDrawStarted(() => pending.get().foreach(_.startedAt.compareAndSet(0L, System.nanoTime())))
-    host.onDrawEnded { () =>
+    host.onDrawEnded { _ =>
       pending.get().foreach { draw =>
         val started = draw.startedAt.get()
         if started != 0L && draw.elapsedNanos.compareAndSet(0L, System.nanoTime() - started) then draw.done.countDown()
