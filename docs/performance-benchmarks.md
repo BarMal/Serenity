@@ -245,7 +245,10 @@ paragraph, cold paced typing, move, page) for long enough to profile with JFR an
 Set `ui.render.frame_timing = true` in `~/.serenity/config.conf` and the app logs a `[FRAME]` line to
 `~/.serenity/serenity.log` every 5 seconds: frame counts and rates, then p50/p95/max per stage -- `input-queue`,
 `input-apply`, `render-wait`, `sync`, `render` (sync included), `paint-wait`, `paint`, and `input-to-paint`, the time
-from an input arriving to the end of the first paint that shows it. The `laptop.*` benchmarks measure the same stages,
+from an input arriving to the end of the first paint that shows it. On the Skia layer, `paint` also splits into
+`paint-cycle` (Skiko's draw cycle: the replay, the flush and the swap) and `paint-hop` (the cycle's end reaching the
+event thread, where the paint is stamped as ended); each `[LATENCY]` line carries the same split as `paint_cycle` and
+`paint_hop`, which add up to its `paint`. The `laptop.*` benchmarks measure the same stages,
 so a laptop log and a CI run can be compared stage by stage.
 
 In a window launch the line also carries `edt-lag`: every 50 ms the app posts a no-op to the AWT event thread and

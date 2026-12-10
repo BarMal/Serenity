@@ -157,7 +157,7 @@ results_dir, label = sys.argv[1], sys.argv[2]
 phases = [
     "input-to-paint", "render", "input-queue", "input-apply", "render-wait", "paint",
     "apply-decode", "apply-typed-step", "apply-event", "apply-typed-commit", "apply-damage",
-    "render-layout", "render-draw", "render-flush",
+    "render-layout", "render-draw", "render-flush", "paint-cycle", "paint-hop",
 ]
 
 all_runs = {}

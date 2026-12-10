@@ -37,6 +37,12 @@ enum FramePhase(val label: String):
   case RenderFlush  extends FramePhase("render-flush")
   case PaintWait    extends FramePhase("paint-wait")
   case Paint        extends FramePhase("paint")
+
+  /** What a layer's `Paint` splits into, when the layer says how its draw ended: Skiko's draw cycle (the replay, the
+    * flush and the swap), and the hop of the cycle's end to the event thread, where the paint is stamped as ended.
+    */
+  case PaintCycle   extends FramePhase("paint-cycle")
+  case PaintHop     extends FramePhase("paint-hop")
   case InputToPaint extends FramePhase("input-to-paint")
 
 enum FrameKind(val label: String):
@@ -44,6 +50,11 @@ enum FrameKind(val label: String):
   case CursorOnly extends FrameKind("cursor")
 
 final case class PhaseStats(count: Int, p50Ms: Double, p95Ms: Double, maxMs: Double)
+
+private[diagnostics] object PaintSplit:
+
+  /** The share of a paint the hop takes: a clock skew or a lost stamp can make it read longer than the paint itself. */
+  def hopWithin(paintNanos: Long, hopNanos: Long): Long = hopNanos.max(0L).min(paintNanos.max(0L))
 
 object PhaseStats:
   private val NanosPerMs = 1_000_000.0
@@ -171,11 +182,15 @@ final case class FrameTimingState(
         .fold(this)(published => record(FramePhase.PaintWait, now - published))
         .copy(publishedAt = None, painting = painting.orElse(awaitingPaint), awaitingPaint = None)
 
-  def paintFinished(startedAt: Long, source: PaintSource, now: Long): FrameTimingState =
+  def paintFinished(startedAt: Long, source: PaintSource, now: Long, hopNanos: Option[Long] = None): FrameTimingState =
     val counted = copy(paints = paints.updated(source, paints.getOrElse(source, 0) + 1))
     if !source.shows then counted
     else
-      val painted = counted.record(FramePhase.Paint, now - startedAt)
+      val paint = now - startedAt
+      val painted = hopNanos.foldLeft(counted.record(FramePhase.Paint, paint)) { (recorded, reported) =>
+        val hop = PaintSplit.hopWithin(paint, reported)
+        recorded.record(FramePhase.PaintCycle, paint - hop).record(FramePhase.PaintHop, hop)
+      }
       painting
         .fold(painted)(arrival => painted.record(FramePhase.InputToPaint, now - arrival))
         .copy(painting = None)
@@ -257,9 +272,11 @@ final class FrameTimings(clock: () => Long = () => System.nanoTime(), backend: S
   final case class CanvasPaint(startedAt: Long, source: PaintSource):
     def finished(): Unit = paintFinished(startedAt, source)
 
-  def paintFinished(startedAt: Long, source: PaintSource = PaintSource.Canvas): Unit =
-    update(_.paintFinished(startedAt, source, _))
-    keyLatency.paintFinished(source)
+  /** `hopNanos` is how long the end of the paint took to reach this call, when the layer says so; it splits the paint.
+    */
+  def paintFinished(startedAt: Long, source: PaintSource = PaintSource.Canvas, hopNanos: Option[Long] = None): Unit =
+    update(_.paintFinished(startedAt, source, _, hopNanos))
+    keyLatency.paintFinished(source, hopNanos)
 
   def timed[A](phase: FramePhase)(work: => A): A =
     if measuring then

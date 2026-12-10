@@ -25,8 +25,9 @@ final class LayerPresentStamps(timings: FrameTimings):
     val _ = waiting.add(timings.paintStarted(PaintSource.Layer))
     if waiting.size > MaxWaitingStarts then waiting.poll(): Unit
 
-  def drawFinished(): Unit =
-    Option(waiting.poll()).foreach(started => timings.paintFinished(started, PaintSource.Layer))
+  /** `hopNanos` is how long the draw cycle's end took to reach this call, for a layer that says so. */
+  def drawFinished(hopNanos: Option[Long] = None): Unit =
+    Option(waiting.poll()).foreach(started => timings.paintFinished(started, PaintSource.Layer, hopNanos))
 
 object LayerPresentStamps:
   private val MaxWaitingStarts = 16
