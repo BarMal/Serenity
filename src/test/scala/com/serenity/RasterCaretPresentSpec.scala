@@ -1,7 +1,7 @@
 package com.serenity
 
 import java.awt.image.BufferedImage
-import java.awt.{Color, Rectangle}
+import java.awt.{Color, Rectangle, Transparency}
 
 import com.serenity.state.models.CaretStyle
 import com.serenity.ui.renderer.CaretPaint
@@ -96,6 +96,18 @@ class RasterCaretPresentSpec extends AnyFlatSpec with Matchers:
       presented(List(CaretPaint(new Rectangle(5, 5, 2, height % 50 + 1), Color.WHITE)), 1, tiles)
     )
     tiles.kept should be <= SkiaCaretTiles.Kept
+  }
+
+  it should "keep a caret Skia fills edge to edge opaque, so laying it over the frame is a copy, not a blend" in {
+    val tiles = SkiaCaretTiles()
+    tiles.tileFor(CaretPaint(body, Color.WHITE), 1, 1).image.getTransparency shouldBe Transparency.OPAQUE
+    tiles.tileFor(CaretPaint(body, Color.WHITE), 2, 2).image.getTransparency shouldBe Transparency.OPAQUE
+    tiles.tileFor(CaretPaint(body, new Color(255, 255, 255, 128)), 1, 1).image.getTransparency should not be
+      Transparency.OPAQUE
+    tiles
+      .tileFor(CaretPaint.styled(body, Color.WHITE, CaretStyle(italic = true)), 1, 1)
+      .image
+      .getTransparency should not be Transparency.OPAQUE
   }
 
 end RasterCaretPresentSpec

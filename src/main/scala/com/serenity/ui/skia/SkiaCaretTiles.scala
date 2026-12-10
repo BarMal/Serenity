@@ -68,5 +68,17 @@ object SkiaCaretTiles:
       SkiaCaretInk.draw(canvas, List(look.caret), 1f)
       val image = new BufferedImage(widthPx, heightPx, BufferedImage.TYPE_INT_ARGB_PRE)
       RasterFrames.copyWhole(surface, image)
-      image
+      opaqueIfFilled(image)
     finally surface.close()
+
+  /** A tile Skia filled edge to edge (a plain caret in an opaque colour) is copied over the frame rather than blended,
+    * which is what a blink of the commonest caret costs.
+    */
+  private def opaqueIfFilled(image: BufferedImage): BufferedImage =
+    val (width, height) = (image.getWidth, image.getHeight)
+    val pixels          = image.getRGB(0, 0, width, height, new Array[Int](width * height), 0, width)
+    if pixels.forall(_ >>> 24 == 0xff) then
+      val opaque = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+      opaque.setRGB(0, 0, width, height, pixels, 0, width)
+      opaque
+    else image
