@@ -1,9 +1,9 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
 import java.io.StringWriter
 import java.lang.management.ManagementFactory
 
+import com.serenity.testkit.NamedColours
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -15,9 +15,9 @@ import org.scalatest.matchers.should.Matchers
   */
 class TerminalGridCostSpec extends AnyFlatSpec with Matchers:
 
-  private val white = RenderColor.fromAwt(Color.WHITE)
-  private val black = RenderColor.fromAwt(Color.BLACK)
-  private val grey  = RenderColor.fromAwt(Color.GRAY)
+  private val white = RenderColor.White
+  private val black = RenderColor.Black
+  private val grey  = NamedColours.Gray
 
   /** Far above what a typing frame needs and far below one object per screen cell (12,000 cells at 200x60). */
   private val TypingFrameBudgetBytes = 48L * 1024

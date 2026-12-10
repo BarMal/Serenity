@@ -3,6 +3,7 @@ package com.serenity.ui.tui
 import cats.syntax.all.*
 import com.serenity.config.{StatusLinePlacement, StatusSegment}
 import com.serenity.state.models.CursorPosition
+import com.serenity.ui.color.RenderColor
 
 /** Regression cover for the three TUI cursor/word-wrap defects fixed in #1266, each of which was invisible to
   * unit-level tests because each only appears once real input, real state and a real incremental repaint are in the
@@ -53,11 +54,11 @@ class TuiWrappedNavigationSpec extends TuiSpec:
     val end   = line.indexOf("words") + "words".length
     if start < 0 || end <= start then Vector.empty else (start until end).toVector
 
-  private def panelBackground(screen: TuiScreen, row: Int): java.awt.Color =
+  private def panelBackground(screen: TuiScreen, row: Int): RenderColor =
     screen.backgroundAt(barTextColumns(screen, row).headOption.getOrElse(0), row)
 
   /** Whether any cell on `row` is still painted in the background `panel` -- the stale trail #1266 removed. */
-  private def stillPainted(screen: TuiScreen, row: Int, columns: Vector[Int], panel: java.awt.Color): Vector[Int] =
+  private def stillPainted(screen: TuiScreen, row: Int, columns: Vector[Int], panel: RenderColor): Vector[Int] =
     columns.filter(col => screen.backgroundAt(col, row) == panel)
 
   private def cursorOf(state: com.serenity.state.models.AppState): Option[CursorPosition] =

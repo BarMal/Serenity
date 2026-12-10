@@ -1,7 +1,6 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
-
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.TextStyle
 import org.scalacheck.Gen
 import org.scalatest.matchers.should.Matchers
@@ -19,17 +18,17 @@ class TerminalAnsiDiffPropertySpec extends AnyPropSpec with ScalaCheckPropertyCh
   private val width  = 4
   private val height = 3
 
-  private val genColor: Gen[Color] =
+  private val genColor: Gen[RenderColor] =
     for
       r <- Gen.choose(0, 255)
       g <- Gen.choose(0, 255)
       b <- Gen.choose(0, 255)
-    yield new Color(r, g, b)
+    yield RenderColor.fromRgba(r, g, b)
 
   /** Background colors additionally cover the alpha-0 "use the terminal's native background" sentinel (SGR 49), on top
     * of the ordinary opaque truecolor backgrounds `genColor` produces.
     */
-  private val genBgColor: Gen[Color] =
+  private val genBgColor: Gen[RenderColor] =
     Gen.frequency(9 -> genColor, 1 -> Gen.const(AnsiInterpreter.TransparentBackground))
 
   private val genStyle: Gen[TextStyle] =

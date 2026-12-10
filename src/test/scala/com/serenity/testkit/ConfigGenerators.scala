@@ -1,7 +1,5 @@
 package com.serenity.testkit
 
-import java.awt.Color
-
 import com.serenity.config.*
 import com.serenity.keystroke.Modifier
 import com.serenity.richtext.ParagraphAlignment
@@ -38,13 +36,13 @@ object ConfigGenerators:
 
   private def oneOfEnum[A](values: Array[A]): Gen[A] = Gen.oneOf(values.toIndexedSeq)
 
-  val genColor: Gen[Color] =
+  val genColor: Gen[RenderColor] =
     for
       red   <- Gen.choose(0, 255)
       green <- Gen.choose(0, 255)
       blue  <- Gen.choose(0, 255)
       alpha <- Gen.choose(0, 255)
-    yield Color(red, green, blue, alpha)
+    yield RenderColor.fromRgba(red, green, blue, alpha)
 
   /** Font families are written as plain strings, so they are where a quoting fault in the writer would show first:
     * spaces, quotes, backslashes and HOCON's own comment and substitution markers all have to survive.
@@ -161,7 +159,7 @@ object ConfigGenerators:
     Gen.oneOf(
       Gen.const(HeadingColour.Text),
       Gen.const(HeadingColour.Heading),
-      genColor.map(color => HeadingColour.Fixed(RenderColor.fromAwt(color)))
+      genColor.map(HeadingColour.Fixed.apply)
     )
 
   private val genHeadingLevelConfig: Gen[HeadingLevelConfig] =

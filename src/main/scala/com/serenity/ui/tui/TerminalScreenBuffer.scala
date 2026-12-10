@@ -1,10 +1,10 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import scala.annotation.tailrec
 
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CharWidth
 import com.serenity.ui.theme.TextStyle
 
@@ -20,14 +20,14 @@ import com.serenity.ui.theme.TextStyle
 final class TerminalScreenBuffer(val width: Int, val height: Int):
   import TerminalScreenBuffer.Clip
 
-  private val fgColorRef     = AtomicReference[Color](Color.WHITE)
-  private val bgColorRef     = AtomicReference[Color](Color.BLACK)
+  private val fgColorRef     = AtomicReference[RenderColor](RenderColor.White)
+  private val bgColorRef     = AtomicReference[RenderColor](RenderColor.Black)
   private val activeStyleRef = AtomicReference[TextStyle](TextStyle.normal)
   private val clipRef        = AtomicReference[Clip](Clip(0, 0, width, height))
 
   private val styles = new StyleTable
   // The style a write gets, re-interned whenever the colours or the active style change rather than once per cell.
-  private val penStyleId = new AtomicInteger(styles.intern(Color.WHITE, Color.BLACK, TextStyle.normal))
+  private val penStyleId = new AtomicInteger(styles.intern(RenderColor.White, RenderColor.Black, TextStyle.normal))
 
   private val grid: CellGrid = new CellGrid(width, height, styles, penStyleId.get())
 
@@ -42,16 +42,16 @@ final class TerminalScreenBuffer(val width: Int, val height: Int):
   // `flushDiff` bring the flushed grid up to date by copying only the rows in it.
   private val dirtyRows: java.util.BitSet = new java.util.BitSet(height)
 
-  def setForegroundColor(color: Color): Unit =
+  def setForegroundColor(color: RenderColor): Unit =
     fgColorRef.set(color)
     refreshPen()
 
-  def setBackgroundColor(color: Color): Unit =
+  def setBackgroundColor(color: RenderColor): Unit =
     bgColorRef.set(color)
     refreshPen()
 
-  def getForegroundColor: Color = fgColorRef.get()
-  def getBackgroundColor: Color = bgColorRef.get()
+  def getForegroundColor: RenderColor = fgColorRef.get()
+  def getBackgroundColor: RenderColor = bgColorRef.get()
 
   def enableStyle(style: TextStyle): Unit =
     activeStyleRef.set(activeStyleRef.get().combine(style))
@@ -88,7 +88,7 @@ final class TerminalScreenBuffer(val width: Int, val height: Int):
       (math.max(math.max(y, clip.y0), 0) until math.min(math.min(y + h, clip.y1), height))
         .foreach(row => fillSpan(row, from, to, CellGrid.pack(char.toInt, CellSpan.Narrow)))
 
-  def backgroundAt(x: Int, y: Int): Option[Color] = Option.when(inBounds(x, y))(grid.styleAt(x, y).bg)
+  def backgroundAt(x: Int, y: Int): Option[RenderColor] = Option.when(inBounds(x, y))(grid.styleAt(x, y).bg)
 
   def snapshot: TerminalFrame = grid.toFrame
 

@@ -1,6 +1,5 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
 import java.io.StringWriter
 
 import com.serenity.ChromeOn
@@ -8,6 +7,7 @@ import com.serenity.config.CursorMode
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.state.models.*
 import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.NamedColours
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.{HardwareCursorShape, HardwareCursorStyle, RendererCursorOverlay, RendererEntryPoints}
@@ -33,8 +33,8 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
 
   "putString/fillRect" should "forward to the underlying screen buffer, visible through flush's ANSI diff" in {
     val (rs, writer) = surface()
-    rs.setForegroundColor(RenderColor.fromAwt(Color.RED))
-    rs.setBackgroundColor(RenderColor.fromAwt(Color.BLUE))
+    rs.setForegroundColor(NamedColours.Red)
+    rs.setBackgroundColor(NamedColours.Blue)
     rs.putString(1, 2, "hi")
     rs.flush()
 
@@ -60,8 +60,8 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   // combination end to end through `flush`, rather than leaving it as an untested description-only claim.
   "flush" should "capture damage from multiple distinct paint calls -- chrome, panel, and a clipped modal -- in one frame" in {
     val (rs, writer) = surface(width = 20, height = 6)
-    rs.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
-    rs.setBackgroundColor(RenderColor.fromAwt(Color.BLACK))
+    rs.setForegroundColor(RenderColor.White)
+    rs.setBackgroundColor(RenderColor.Black)
 
     rs.putString(0, 0, "TITLEBAR") // chrome
     rs.fillRect(0, 2, 3, 2, '#')   // panel
@@ -85,14 +85,14 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
 
   "clearViewportExcept" should "blank every cell outside the preserved rectangles and leave the rest untouched" in {
     val (rs, writer) = surface(width = 4, height = 2)
-    rs.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
-    rs.setBackgroundColor(RenderColor.fromAwt(Color.BLACK))
+    rs.setForegroundColor(RenderColor.White)
+    rs.setBackgroundColor(RenderColor.Black)
     rs.putString(0, 0, "ab")
     rs.putString(2, 0, "cd")
     rs.flush()
     writer.getBuffer.setLength(0)
 
-    rs.clearViewportExcept(RenderColor.fromAwt(Color.BLACK), List(PixelRect(0, 0, 2, 1)))
+    rs.clearViewportExcept(RenderColor.Black, List(PixelRect(0, 0, 2, 1)))
     rs.flush()
 
     // "ab" was preserved and never rewritten, so it produces no diff; "cd" was cleared to blanks.
@@ -128,7 +128,7 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     val (rs, _) = surface()
     noException should be thrownBy rs.text.drawRunPx(0f, 0, 1f, 1, 1, "x")
     noException should be thrownBy rs.text.withLogicalPixelRow(0, 0)(())
-    noException should be thrownBy rs.pixels.fillPixelRect(0, 0, 1, 1, RenderColor.fromAwt(Color.RED))
+    noException should be thrownBy rs.pixels.fillPixelRect(0, 0, 1, 1, NamedColours.Red)
     noException should be thrownBy rs.pixels.withPixelTranslation(0.0, 0.0)(())
   }
 
@@ -140,7 +140,7 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     rs.flush() // baseline frame, so the next flush's diff reflects only what fillPixelRect did (nothing)
     writer.getBuffer.setLength(0)
 
-    rs.pixels.fillPixelRect(1, 1, 2, 1, RenderColor.fromAwt(Color.RED))
+    rs.pixels.fillPixelRect(1, 1, 2, 1, NamedColours.Red)
     rs.flush()
 
     writer.toString shouldBe ""
@@ -148,8 +148,8 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
 
   "withRectClip" should "restrict putString to a rectangular cell region" in {
     val (rs, writer) = surface(width = 4, height = 1)
-    rs.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
-    rs.setBackgroundColor(RenderColor.fromAwt(Color.BLACK))
+    rs.setForegroundColor(RenderColor.White)
+    rs.setBackgroundColor(RenderColor.Black)
     rs.panelOutlines shouldBe defined
     rs.panelOutlines.get.withRectClip(0, 0, 2, 1) {
       rs.putString(0, 0, "abcd") // would overflow the 2-wide clip if it weren't enforced

@@ -1,7 +1,6 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
-
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -55,15 +54,15 @@ class TerminalEmulatorSpec extends AnyFlatSpec with Matchers:
 
     val cell = result.cellAt(0, 0)
     cell.text shouldBe "x"
-    cell.fg shouldBe new Color(10, 20, 30)
-    cell.bg shouldBe new Color(40, 50, 60)
+    cell.fg shouldBe RenderColor.fromRgba(10, 20, 30)
+    cell.bg shouldBe RenderColor.fromRgba(40, 50, 60)
     cell.style shouldBe TextStyle(isBold = true, isUnderlined = true)
   }
 
   it should "read SGR 49 back as the alpha-0 native-background sentinel TerminalAnsiDiff emits it for" in {
     val result = emulator().consume(s"$esc[0;38;2;1;2;3;49m" + cup(1, 1) + "x")
 
-    result.cellAt(0, 0).bg.getAlpha shouldBe 0
+    result.cellAt(0, 0).bg.alpha shouldBe 0
   }
 
   it should "reset every attribute on SGR 0" in {
@@ -77,7 +76,7 @@ class TerminalEmulatorSpec extends AnyFlatSpec with Matchers:
     val cleared = painted.consume(s"$esc[48;2;9;9;9m" + s"$esc[2J")
 
     cleared.rows.foreach(_ shouldBe "        ")
-    cleared.cellAt(0, 0).bg shouldBe new Color(9, 9, 9)
+    cleared.cellAt(0, 0).bg shouldBe RenderColor.fromRgba(9, 9, 9)
   }
 
   "ED 0 and ED 1" should "clear forwards from and backwards to the cursor" in {
@@ -186,8 +185,8 @@ class TerminalEmulatorSpec extends AnyFlatSpec with Matchers:
 
   "a frame emitted by TerminalAnsiDiff" should "replay onto the exact cells it was diffed from" in {
     val buffer = new TerminalScreenBuffer(8, 3)
-    buffer.setForegroundColor(Color.WHITE)
-    buffer.setBackgroundColor(Color.BLACK)
+    buffer.setForegroundColor(RenderColor.White)
+    buffer.setBackgroundColor(RenderColor.Black)
     buffer.putString(0, 0, "hello")
     buffer.putString(2, 2, "xy")
     val frame = buffer.snapshot

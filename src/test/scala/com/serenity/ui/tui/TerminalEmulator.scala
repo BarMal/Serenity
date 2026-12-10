@@ -1,11 +1,11 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 
 import scala.annotation.tailrec
 
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CharWidth
 import com.serenity.ui.theme.TextStyle
 
@@ -84,12 +84,12 @@ object TerminalEmulator:
   final case class Cursor(col: Int, row: Int, visible: Boolean, shape: Option[Int])
 
   /** The colours and style subsequent glyphs are drawn with -- the running SGR state. */
-  final case class Pen(fg: Color, bg: Color, style: TextStyle)
+  final case class Pen(fg: RenderColor, bg: RenderColor, style: TextStyle)
 
   /** SGR 49 resets to the terminal's own background; `TerminalAnsiDiff` emits it for an alpha-0 background, so it reads
     * back as that same sentinel and an emit/replay round trip reproduces a transparent cell.
     */
-  val TransparentBackground: Color = new Color(0, 0, 0, 0)
+  val TransparentBackground: RenderColor = RenderColor.fromRgba(0, 0, 0, 0)
 
   private val AlternateScreenMode    = 1049
   private val CursorVisibilityMode   = 25
@@ -101,10 +101,19 @@ object TerminalEmulator:
   private val Esc = 0x1b.toChar
   private val Bel = 0x07.toChar
 
-  def blank(width: Int, height: Int, fg: Color = Color.WHITE, bg: Color = Color.BLACK): TerminalEmulator =
+  def blank(
+    width: Int,
+    height: Int,
+    fg: RenderColor = RenderColor.White,
+    bg: RenderColor = RenderColor.Black
+  ): TerminalEmulator =
     fromFrame(TerminalFrame.blank(width, height, fg, bg), fg, bg)
 
-  def fromFrame(frame: TerminalFrame, fg: Color = Color.WHITE, bg: Color = Color.BLACK): TerminalEmulator =
+  def fromFrame(
+    frame: TerminalFrame,
+    fg: RenderColor = RenderColor.White,
+    bg: RenderColor = RenderColor.Black
+  ): TerminalEmulator =
     TerminalEmulator(
       frame = frame,
       cursor = Cursor(col = 0, row = 0, visible = true, shape = None),
@@ -358,9 +367,9 @@ object TerminalEmulator:
 
     loop(0, pen)
 
-  private def truecolor(fields: Array[String], index: Int): Color =
+  private def truecolor(fields: Array[String], index: Int): RenderColor =
     val channels = (2 to 4).map(offset => fields.lift(index + offset).flatMap(_.toIntOption).getOrElse(0))
-    new Color(channels(0), channels(1), channels(2))
+    RenderColor.fromRgba(channels(0), channels(1), channels(2))
 
   private def isParamByte(char: Char): Boolean        = char >= 0x30 && char <= 0x3f
   private def isIntermediateByte(char: Char): Boolean = char >= 0x20 && char <= 0x2f

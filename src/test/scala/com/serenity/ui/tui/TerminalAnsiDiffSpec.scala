@@ -1,7 +1,7 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
-
+import com.serenity.testkit.NamedColours
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -10,11 +10,11 @@ class TerminalAnsiDiffSpec extends AnyFlatSpec with Matchers:
 
   private val esc = 0x1b.toChar.toString
 
-  private def cell(char: Char, fg: Color = Color.WHITE, bg: Color = Color.BLACK): TerminalCell =
+  private def cell(char: Char, fg: RenderColor = RenderColor.White, bg: RenderColor = RenderColor.Black): TerminalCell =
     TerminalCell(char.toInt, fg, bg, TextStyle.normal, CellSpan.Narrow)
 
-  private def sgr(fg: Color, bg: Color): String =
-    s"$esc[0;38;2;${fg.getRed};${fg.getGreen};${fg.getBlue};48;2;${bg.getRed};${bg.getGreen};${bg.getBlue}m"
+  private def sgr(fg: RenderColor, bg: RenderColor): String =
+    s"$esc[0;38;2;${fg.red};${fg.green};${fg.blue};48;2;${bg.red};${bg.green};${bg.blue}m"
 
   "TerminalAnsiDiff.emit" should "produce the empty string for two identical frames" in {
     val frame = TerminalFrame.blank(3, 2)
@@ -25,14 +25,14 @@ class TerminalAnsiDiffSpec extends AnyFlatSpec with Matchers:
     val previous = TerminalFrame.blank(3, 2)
     val next     = previous.copy(cells = previous.cells.updated(1, previous.cells(1).updated(2, cell('x'))))
 
-    val expected = s"$esc[2;3H${sgr(Color.WHITE, Color.BLACK)}x$esc[0m"
+    val expected = s"$esc[2;3H${sgr(RenderColor.White, RenderColor.Black)}x$esc[0m"
     TerminalAnsiDiff.emit(Some(previous), next) shouldBe expected
   }
 
   it should "emit a full clear-and-repaint when there is no previous frame" in {
     val next = TerminalFrame(1, 1, Vector(Vector(cell('x'))))
 
-    val expected = s"$esc[2J$esc[H${sgr(Color.WHITE, Color.BLACK)}x$esc[0m"
+    val expected = s"$esc[2J$esc[H${sgr(RenderColor.White, RenderColor.Black)}x$esc[0m"
     TerminalAnsiDiff.emit(None, next) shouldBe expected
   }
 
@@ -41,7 +41,7 @@ class TerminalAnsiDiffSpec extends AnyFlatSpec with Matchers:
     val next     = TerminalFrame(2, 1, Vector(Vector(cell('a'), cell('b'))))
 
     val expected =
-      s"$esc[2J$esc[H${sgr(Color.WHITE, Color.BLACK)}ab$esc[0m"
+      s"$esc[2J$esc[H${sgr(RenderColor.White, RenderColor.Black)}ab$esc[0m"
     TerminalAnsiDiff.emit(Some(previous), next) shouldBe expected
   }
 
@@ -49,16 +49,16 @@ class TerminalAnsiDiffSpec extends AnyFlatSpec with Matchers:
     val previous = TerminalFrame.blank(4, 1)
     val next     = TerminalFrame(4, 1, Vector(Vector(cell('a'), cell('b'), cell('c'), previous.cells.head(3))))
 
-    val expected = s"$esc[1;1H${sgr(Color.WHITE, Color.BLACK)}abc$esc[0m"
+    val expected = s"$esc[1;1H${sgr(RenderColor.White, RenderColor.Black)}abc$esc[0m"
     TerminalAnsiDiff.emit(Some(previous), next) shouldBe expected
   }
 
   it should "re-emit SGR mid-run when the colour changes cell to cell" in {
     val previous = TerminalFrame.blank(2, 1)
-    val next     = TerminalFrame(2, 1, Vector(Vector(cell('a', fg = Color.RED), cell('b', fg = Color.GREEN))))
+    val next = TerminalFrame(2, 1, Vector(Vector(cell('a', fg = NamedColours.Red), cell('b', fg = NamedColours.Green))))
 
     val expected =
-      s"$esc[1;1H${sgr(Color.RED, Color.BLACK)}a$esc[38;2;0;255;0mb$esc[0m"
+      s"$esc[1;1H${sgr(NamedColours.Red, RenderColor.Black)}a$esc[38;2;0;255;0mb$esc[0m"
     TerminalAnsiDiff.emit(Some(previous), next) shouldBe expected
   }
 
@@ -66,7 +66,7 @@ class TerminalAnsiDiffSpec extends AnyFlatSpec with Matchers:
   // default background) instead of an explicit 24-bit truecolor fill, so a compositor's own transparency (e.g.
   // kitty's background_opacity) can show through cells the app never paints an opaque color into.
   it should "emit SGR 49 instead of an explicit truecolor fill for a fully transparent background" in {
-    val transparentBg = new Color(0, 0, 0, 0)
+    val transparentBg = RenderColor.fromRgba(0, 0, 0, 0)
     val previous      = TerminalFrame.blank(1, 1)
     val next          = TerminalFrame(1, 1, Vector(Vector(cell('x', bg = transparentBg))))
 
@@ -124,8 +124,8 @@ class TerminalAnsiDiffSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "distinguish a transparent background from an opaque one with identical RGB when batching runs" in {
-    val opaqueBlack      = Color.BLACK
-    val transparentBlack = new Color(0, 0, 0, 0)
+    val opaqueBlack      = RenderColor.Black
+    val transparentBlack = RenderColor.fromRgba(0, 0, 0, 0)
     val previous         = TerminalFrame.blank(2, 1)
     val next = TerminalFrame(
       2,
@@ -134,6 +134,6 @@ class TerminalAnsiDiffSpec extends AnyFlatSpec with Matchers:
     )
 
     val expected =
-      s"$esc[1;1H${sgr(Color.WHITE, opaqueBlack)}a$esc[49mb$esc[0m"
+      s"$esc[1;1H${sgr(RenderColor.White, opaqueBlack)}a$esc[49mb$esc[0m"
     TerminalAnsiDiff.emit(Some(previous), next) shouldBe expected
   }

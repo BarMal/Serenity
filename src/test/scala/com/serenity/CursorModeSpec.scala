@@ -1,7 +1,5 @@
 package com.serenity
 
-import java.awt.Color
-
 import _root_.io.circe.syntax.*
 import cats.effect.unsafe.implicits.global
 import com.serenity.command.*
@@ -44,8 +42,8 @@ class CursorModeSpec extends AnyFlatSpec with Matchers with StateManagerTestSupp
   }
 
   it should "store cursor settings inside the cursor sub-config" in {
-    val active   = new Color(0x22, 0x44, 0x88)
-    val inactive = new Color(0x88, 0x44, 0x22, 0x99)
+    val active   = RenderColor.fromRgba(0x22, 0x44, 0x88)
+    val inactive = RenderColor.fromRgba(0x88, 0x44, 0x22, 0x99)
     val config = AppConfig.conventional
       .withCursorMode(CursorMode.Blink)
       .withCursorColors(CursorColorConfig(Some(active), Some(inactive)))
@@ -166,8 +164,8 @@ class CursorModeSpec extends AnyFlatSpec with Matchers with StateManagerTestSupp
   }
 
   it should "round-trip configured cursor colours through JSON" in {
-    val active = new Color(0x22, 0x44, 0x88)
-    val inactive = new Color(
+    val active = RenderColor.fromRgba(0x22, 0x44, 0x88)
+    val inactive = RenderColor.fromRgba(
       0x88,
       0x44,
       0x22,

@@ -1,8 +1,7 @@
 package com.serenity
 
-import java.awt.Color
-
 import com.serenity.config.*
+import com.serenity.ui.color.RenderColor
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -29,10 +28,10 @@ class CursorConfigSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "group cursor mode and colours under AppConfig, and the status line beside it" in {
-    val active     = new Color(0x22, 0x44, 0x88)
-    val inactive   = new Color(0x88, 0x44, 0x22, 0x99)
-    val foreground = new Color(0x11, 0x22, 0x33)
-    val background = new Color(0x44, 0x55, 0x66, 0x77)
+    val active     = RenderColor.fromRgba(0x22, 0x44, 0x88)
+    val inactive   = RenderColor.fromRgba(0x88, 0x44, 0x22, 0x99)
+    val foreground = RenderColor.fromRgba(0x11, 0x22, 0x33)
+    val background = RenderColor.fromRgba(0x44, 0x55, 0x66, 0x77)
     val config = AppConfig.default
       .withCursorMode(CursorMode.Blink)
       .withCursorColors(CursorColorConfig(Some(active), Some(inactive)))
@@ -65,10 +64,10 @@ class CursorConfigSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "parse cursor config entries centrally" in {
-    val active     = new Color(0x33, 0x66, 0xcc)
-    val inactive   = new Color(0xcc, 0x66, 0x33, 0x80)
-    val foreground = new Color(0x11, 0x22, 0x33)
-    val background = new Color(0x44, 0x55, 0x66, 0x80)
+    val active     = RenderColor.fromRgba(0x33, 0x66, 0xcc)
+    val inactive   = RenderColor.fromRgba(0xcc, 0x66, 0x33, 0x80)
+    val foreground = RenderColor.fromRgba(0x11, 0x22, 0x33)
+    val background = RenderColor.fromRgba(0x44, 0x55, 0x66, 0x80)
     val modeConfig =
       ConfigRegistry
         .read(AppConfig.default, "cursor_mode", "breathing")

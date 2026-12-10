@@ -1,11 +1,12 @@
 package com.serenity.ui.tui
 
-import java.awt.{Color, Font}
+import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.config.{AppConfig, StatusLineColors, StatusLinePlacement}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, EditorPane, Focus, PaneId}
+import com.serenity.testkit.NamedColours
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{
@@ -38,10 +39,10 @@ class TerminalEditorChromeBackdropSpec extends AnyFlatSpec with Matchers:
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
 
-  private def sameRgb(cell: Color, expected: RenderColor): Boolean =
-    (cell.getRGB & 0xffffff) == (expected.argb & 0xffffff)
-  private def isPanel(color: Color): Boolean = sameRgb(color, transparent.panel.background)
-  private def isPanelOrEditor(color: Color): Boolean =
+  private def sameRgb(cell: RenderColor, expected: RenderColor): Boolean =
+    (cell.argb & 0xffffff) == (expected.argb & 0xffffff)
+  private def isPanel(color: RenderColor): Boolean = sameRgb(color, transparent.panel.background)
+  private def isPanelOrEditor(color: RenderColor): Boolean =
     isPanel(color) || color == TerminalEmulator.TransparentBackground
 
   private def render(state: AppState): TerminalEmulator =
@@ -125,10 +126,10 @@ class TerminalEditorChromeBackdropSpec extends AnyFlatSpec with Matchers:
   it should "keep a background it was explicitly configured with" in {
     val config = ChromeOn.config
       .withStatusLinePlacement(StatusLinePlacement.Pinned)
-      .withStatusLineColors(StatusLineColors(background = Some(Color.BLUE)))
+      .withStatusLineColors(StatusLineColors(background = Some(NamedColours.Blue)))
     val screen = render(editorState(transparent, config))
 
-    sameRgb(screen.cellAt(viewport.width - 1, viewport.height - 1).bg, RenderColor.fromAwt(Color.BLUE)) shouldBe true
+    sameRgb(screen.cellAt(viewport.width - 1, viewport.height - 1).bg, NamedColours.Blue) shouldBe true
   }
 
   "pane headers in the TUI under a transparent theme" should

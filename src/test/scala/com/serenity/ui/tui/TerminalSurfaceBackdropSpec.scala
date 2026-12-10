@@ -1,6 +1,6 @@
 package com.serenity.ui.tui
 
-import java.awt.{Color, Font}
+import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.command.{Command, CommandIntent, CommandRegistry, CommandRunner, FileIntent}
@@ -20,6 +20,7 @@ import com.serenity.state.models.{
   SurfacePresentation,
   UiSurface
 }
+import com.serenity.testkit.NamedColours
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, Layout, LayoutRect, OverlayRow, OverlaySegment, OverlayTone, ViewportSize}
@@ -58,10 +59,10 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
     rs.flush()
     TerminalEmulator.blank(width, height).consume(writer.toString)
 
-  private def sameRgb(cell: Color, expected: RenderColor): Boolean =
-    (cell.getRGB & 0xffffff) == (expected.argb & 0xffffff)
+  private def sameRgb(cell: RenderColor, expected: RenderColor): Boolean =
+    (cell.argb & 0xffffff) == (expected.argb & 0xffffff)
 
-  private def isPanel(color: Color): Boolean = sameRgb(color, transparent.panel.background)
+  private def isPanel(color: RenderColor): Boolean = sameRgb(color, transparent.panel.background)
 
   private def renderOverlay(
     overlay: TextOverlayView,
@@ -137,11 +138,11 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
       rows = List(OverlayRow("NORMAL")),
       surfaceId = Some(UiSurface.StatusLineSurfaceId)
     )
-    val config = AppConfig.default.withStatusLineColors(StatusLineColors(background = Some(Color.BLUE)))
+    val config = AppConfig.default.withStatusLineColors(StatusLineColors(background = Some(NamedColours.Blue)))
 
     val screen = renderOverlay(overlay, transparent, config)
 
-    sameRgb(screen.cellAt(15, 1).bg, RenderColor.fromAwt(Color.BLUE)) shouldBe true
+    sameRgb(screen.cellAt(15, 1).bg, NamedColours.Blue) shouldBe true
   }
 
   "a floating overlay in the TUI under an opaque theme" should "keep painting the theme's panel colour" in {

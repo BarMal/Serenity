@@ -1,7 +1,6 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
-
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -96,7 +95,7 @@ class TerminalCombiningMarkSpec extends AnyFlatSpec with Matchers:
 
   "TerminalAnsiDiff.emit" should "repaint a cell whose only change is a mark" in {
     def cell(marks: String): TerminalCell =
-      TerminalCell('e'.toInt, Color.WHITE, Color.BLACK, TextStyle.normal, CellSpan.Narrow, marks)
+      TerminalCell('e'.toInt, RenderColor.White, RenderColor.Black, TextStyle.normal, CellSpan.Narrow, marks)
     val before = TerminalFrame(1, 1, Vector(Vector(cell(""))))
     val after  = TerminalFrame(1, 1, Vector(Vector(cell(acute))))
 

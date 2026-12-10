@@ -1,7 +1,6 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
-
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.TextStyle
 
 /** One rendered frame as the terminal received it: the cell grid, the caret, the terminal-side modes, and the bytes
@@ -55,9 +54,9 @@ final case class TuiScreen(terminal: TerminalEmulator, emitted: String):
   /** A vertical slice, one character per row -- the readable way to assert on the gutter or a pane divider. */
   def column(col: Int): String = (0 until height).map(row => cellAt(col, row).text).mkString
 
-  def foregroundAt(col: Int, row: Int): Color = cellAt(col, row).fg
-  def backgroundAt(col: Int, row: Int): Color = cellAt(col, row).bg
-  def styleAt(col: Int, row: Int): TextStyle  = cellAt(col, row).style
+  def foregroundAt(col: Int, row: Int): RenderColor = cellAt(col, row).fg
+  def backgroundAt(col: Int, row: Int): RenderColor = cellAt(col, row).bg
+  def styleAt(col: Int, row: Int): TextStyle        = cellAt(col, row).style
   def textAt(col: Int, row: Int, length: Int): String =
     (col until math.min(col + length, width)).map(x => cellAt(x, row).text).mkString
 
@@ -92,7 +91,7 @@ final case class TuiScreen(terminal: TerminalEmulator, emitted: String):
   /** The distinct background colours in use, most-used first -- a cheap way to assert that a highlight, selection or
     * overlay actually painted something distinguishable rather than blending into the body.
     */
-  def backgroundHistogram: List[(Color, Int)] =
+  def backgroundHistogram: List[(RenderColor, Int)] =
     val counts =
       for
         row <- 0 until height

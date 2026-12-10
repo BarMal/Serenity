@@ -1,6 +1,6 @@
 package com.serenity
 
-import java.awt.{Color, Font}
+import java.awt.Font
 import java.nio.file.Path
 
 import cats.effect.IO
@@ -9,6 +9,7 @@ import com.serenity.config.{AppConfig, CursorColorConfig}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.{ActivePane, AwtFonts, EditingStateFixtures, TestMeasure}
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -449,8 +450,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
     val paneId      = PaneId(0)
     val bufferId    = BufferId(1)
     val font        = AwtFonts.loadTextFont(FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f)).unsafeRunSync()
-    val activeColor = new Color(0x33, 0x66, 0xcc)
-    val inactiveColor = new Color(0xcc, 0x66, 0x33)
+    val activeColor = RenderColor.fromRgba(0x33, 0x66, 0xcc)
+    val inactiveColor = RenderColor.fromRgba(0xcc, 0x66, 0x33)
     val buffer =
       val base = Buffer.fromString(bufferId, "iW")
       base.copy(
@@ -482,8 +483,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
       com.serenity.testkit.TestMeasure.renderCaches()
     )
 
-    surface.fillPixelRectCalls.count(_.color.toAwt == activeColor) shouldBe 1
-    surface.fillPixelRectCalls.count(_.color.toAwt == inactiveColor) shouldBe 2
+    surface.fillPixelRectCalls.count(_.color == activeColor) shouldBe 1
+    surface.fillPixelRectCalls.count(_.color == inactiveColor) shouldBe 2
   }
 
   it should "hide the only cursor during the hidden blink phase" in {
