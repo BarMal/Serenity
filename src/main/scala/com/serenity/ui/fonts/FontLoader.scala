@@ -161,14 +161,19 @@ object FontLoader:
   def previewUiSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): FontSpec =
     roleSpec(resolve(config.uiFontFamily), config.scaledUiFontSize, config.uiLigatures)
 
-  def loadCodeSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): IO[FontSpec] =
-    IO.pure(previewCodeSpec(config, resolve))
+  /** Resolving a family can ask fontconfig, which spawns a process: it runs when the `IO` does, on a blocking thread.
+    */
+  def loadCodeSpec(config: FontConfig, resolve: String => String = resolveSystemFamily): IO[FontSpec] =
+    IO.blocking(previewCodeSpec(config, resolve))
 
-  def loadTextSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): IO[FontSpec] =
-    IO.pure(previewTextSpec(config, resolve))
+  def loadTextSpec(config: FontConfig, resolve: String => String = resolveSystemFamily): IO[FontSpec] =
+    IO.blocking(previewTextSpec(config, resolve))
 
-  def loadUiSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): IO[FontSpec] =
-    IO.pure(previewUiSpec(config, resolve))
+  def loadUiSpec(config: FontConfig, resolve: String => String = resolveSystemFamily): IO[FontSpec] =
+    IO.blocking(previewUiSpec(config, resolve))
+
+  /** Reaches this machine's resolver only when a family is resolved, so building a load does not make it. */
+  private def resolveSystemFamily(family: String): String = LogicalFontFamilies.system.resolve(family)
 
   /** A plain spec in `family` as given: `faceName` is the family, as for every spec made from data. */
   private def roleSpec(family: String, size: Float, ligatures: Boolean): FontSpec =
