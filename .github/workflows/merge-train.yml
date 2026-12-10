@@ -9,15 +9,17 @@ name: Merge Train
 # would do, and "live" builds and merges trains (and stands Auto Squash Merge down). MERGE_TRAIN_BATCH caps a batch
 # (default 6); MERGE_TRAIN_FLAKE_ISSUE is the issue that flakes passed on re-run are recorded on.
 on:
+  # Only a backstop: GitHub fired the old */10 schedule about three times a day (#2860), and drops runs first at the
+  # top of the hour.
   schedule:
-    - cron: '*/10 * * * *'
-  # A train's own runs finishing is the earliest moment there is something to do. Scheduled steps cover the case where
-  # a run started by the workflow token raises no workflow_run event.
+    - cron: '37 * * * *'
+  # A pull request's CI going green is when it can join a batch. A train's own runs are started by the workflow token,
+  # which raises no workflow_run event, so their last job (Wake the merge train) dispatches a step instead.
   workflow_run:
     workflows: [CI, Cross-OS Tests]
     types: [completed]
-  # Master advancing is when the next batch can start: a train's merges, or a manual one. The schedule alone is not
-  # enough, because scheduled events can be dropped under load.
+  # A hand merge moving master is when a held batch can start. A train's own merges use the workflow token and raise no
+  # push; the step that merges starts the next batch itself.
   push:
     branches: [master]
   workflow_dispatch:
@@ -29,10 +31,10 @@ permissions:
   issues: write
 
 # One step at a time, and a step is never cancelled: one stopped half-way through merging would leave master with part
-# of a batch. GitHub keeps one pending run per group, so a workflow_run event for a non-train branch (which the job
-# below skips) gets a group of its own: in the shared group it would replace the pending step that has real work.
+# of a batch. GitHub keeps one pending run per group, so a workflow_run event the job below skips gets a group of its
+# own: in the shared group it would replace the pending step that has real work. The two conditions must agree.
 concurrency:
-  group: ${{ (github.event_name == 'workflow_run' && !startsWith(github.event.workflow_run.head_branch, 'train/')) && format('merge-train-noop-{0}', github.run_id) || 'merge-train' }}
+  group: ${{ (github.event_name == 'workflow_run' && !startsWith(github.event.workflow_run.head_branch, 'train/') && !(github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success')) && format('merge-train-noop-{0}', github.run_id) || 'merge-train' }}
   cancel-in-progress: false
 
 jobs:
@@ -40,7 +42,9 @@ jobs:
     name: Merge train step
     if: >
       (vars.MERGE_TRAIN_MODE == 'dry-run' || vars.MERGE_TRAIN_MODE == 'live') &&
-      (github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'train/'))
+      (github.event_name != 'workflow_run' ||
+       startsWith(github.event.workflow_run.head_branch, 'train/') ||
+       (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
