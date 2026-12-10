@@ -690,6 +690,7 @@ jobs:
 
   # GITHUB_TOKEN-created runs raise no workflow_run event, so a train's own CI and Cross-OS runs cannot wake the merge
   # train when they finish. This last job does, on train branches only; the token may start a workflow_dispatch run.
+  # A pull request's runs raise workflow_run as usual, and merge-train.yml takes a green one as its cue (#2860).
   wake-train:
     name: Wake the merge train
     needs: [checks, scripts, test, sdl-native, perf, perf-2x]
