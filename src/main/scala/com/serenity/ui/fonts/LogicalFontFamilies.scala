@@ -1,7 +1,7 @@
 package com.serenity.ui.fonts
 
-import java.awt.GraphicsEnvironment
-import java.util.concurrent.TimeUnit
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.{CompletableFuture, TimeUnit}
 
 import scala.util.Try
 
@@ -77,13 +77,15 @@ object LogicalFontFamilies:
     else if isMac(osName) then MacOs.get(key)
     else None
 
-  /** This machine's resolver: the OS is asked once per generic family, and only about the five logical names. */
+  /** This machine's resolver: the OS is asked once per generic family, and only about the five logical names. On Linux
+    * the installed families are fontconfig's, the list Skia draws from; nothing is asked elsewhere, where nothing
+    * resolves.
+    */
   lazy val system: LogicalFontFamilies =
+    val osName = System.getProperty("os.name", "")
     new LogicalFontFamilies(
-      System.getProperty("os.name", ""),
-      Try(GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames.toSet)
-        .getOrElse(Set.empty)
-        .map(_.toLowerCase),
+      osName,
+      if isLinux(osName) then Fontconfig.installedFamilies().map(_.toLowerCase) else Set.empty,
       Fontconfig.bestFamily
     )
 
@@ -108,11 +110,21 @@ object Fontconfig:
     output.linesIterator.flatMap(_.split(',')).map(_.trim).filter(_.nonEmpty).toSet
 
   def bestFamily(generic: String): Option[String] =
+    run("fc-match", "-f", "%{family[0]}", generic).flatMap(parseFamily)
+
+  /** Every name an installed family goes by, as `fc-list` reports it. */
+  def installedFamilies(): Set[String] =
+    run("fc-list", ":", "family").fold(Set.empty)(parseFamilies)
+
+  /** The output is read while the tool runs, so a long list cannot fill the pipe and stall it past the timeout. */
+  private def run(command: String*): Option[String] =
     Try {
-      val process = new ProcessBuilder("fc-match", "-f", "%{family[0]}", generic).redirectErrorStream(false).start()
+      val process = new ProcessBuilder(command*).redirectError(ProcessBuilder.Redirect.DISCARD).start()
       process.getOutputStream.close()
+      val output =
+        CompletableFuture.supplyAsync(() => new String(process.getInputStream.readAllBytes(), StandardCharsets.UTF_8))
       if process.waitFor(TimeoutSeconds, TimeUnit.SECONDS) && process.exitValue() == 0 then
-        parseFamily(new String(process.getInputStream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
+        Some(output.get(TimeoutSeconds, TimeUnit.SECONDS))
       else
         process.destroyForcibly()
         None
