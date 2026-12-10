@@ -162,8 +162,16 @@ final class SkiaRenderSurface(
     recordPaint(area.getLeft, area.getTop, area.getWidth, area.getHeight, grow)
     awayFromKept(area.getLeft, area.getTop, area.getRight, area.getBottom)(canvas.drawRect(area, paint): Unit)
 
-  /** Tells the frame's record where this surface is about to paint, in the coordinates it paints in now. */
+  /** Counts a draw of this box and tells the frame's record where it is, `growPx` wider on every side. */
   private def recordPaint(xPx: Double, yPx: Double, widthPx: Double, heightPx: Double, growPx: Double = 0.0): Unit =
+    countRaster(widthPx, heightPx)
+    recordChange(xPx, yPx, widthPx, heightPx, growPx)
+
+  private def countRaster(widthPx: Double, heightPx: Double): Unit =
+    activity.rasterised(math.round(widthPx.max(0.0) * deviceScaleX * heightPx.max(0.0) * deviceScaleY))
+
+  /** Tells the frame's record where this surface is about to paint, in the coordinates it paints in now. */
+  private def recordChange(xPx: Double, yPx: Double, widthPx: Double, heightPx: Double, growPx: Double = 0.0): Unit =
     changes.foreach { recorder =>
       val (shiftX, shiftY) = translation.get()
       recorder.painted(xPx + shiftX, yPx + shiftY, widthPx, heightPx, growPx)
@@ -174,7 +182,8 @@ final class SkiaRenderSurface(
     * row, and no further.
     */
   private def recordText(xPx: Double, yPx: Double, widthPx: Double, lineHeightPx: Int): Unit =
-    recordPaint(xPx - lineHeightPx, yPx - lineHeightPx / 4.0, widthPx + 2.0 * lineHeightPx, lineHeightPx * 1.5)
+    countRaster(widthPx, lineHeightPx.toDouble)
+    recordChange(xPx - lineHeightPx, yPx - lineHeightPx / 4.0, widthPx + 2.0 * lineHeightPx, lineHeightPx * 1.5)
 
   private lazy val roundedOutlines =
     SkiaRoundedOutlines(this, canvas, metrics, argbOf, recordPaint(_, _, _, _, _), userClipDepth)
@@ -357,7 +366,8 @@ final class SkiaRenderSurface(
     fillBackground(bgRef.get(), px, py, pw, ph)
     painted.touched(px, py, pw, ph)
     if char != ' ' then
-      recordPaint(
+      countRaster(pw.toDouble, ph.toDouble)
+      recordChange(
         px - metrics.charWidth,
         py - metrics.lineHeight,
         pw + 2 * metrics.charWidth,
