@@ -6,8 +6,7 @@ import java.io.StringWriter
 import com.serenity.config.{AppConfig, StatusLineColors, StatusLinePlacement}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, EditorPane, Focus, PaneId}
-import com.serenity.testkit.NamedColours
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, NamedColours, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{
   CellMetrics,

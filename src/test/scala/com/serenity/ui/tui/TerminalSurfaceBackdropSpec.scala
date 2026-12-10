@@ -20,8 +20,7 @@ import com.serenity.state.models.{
   SurfacePresentation,
   UiSurface
 }
-import com.serenity.testkit.NamedColours
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, NamedColours, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, Layout, LayoutRect, OverlayRow, OverlaySegment, OverlayTone, ViewportSize}
 import com.serenity.ui.renderer.{

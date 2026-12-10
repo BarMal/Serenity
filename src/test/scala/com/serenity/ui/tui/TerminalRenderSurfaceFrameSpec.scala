@@ -5,8 +5,7 @@ import java.io.StringWriter
 
 import com.serenity.config.AppConfig
 import com.serenity.state.models.UiSurface
-import com.serenity.testkit.NamedColours
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, NamedColours, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, LayoutRect, OverlayRow}
 import com.serenity.ui.renderer.{

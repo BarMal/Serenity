@@ -6,8 +6,7 @@ import com.serenity.ChromeOn
 import com.serenity.config.CursorMode
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.state.models.*
-import com.serenity.testkit.AwtFonts
-import com.serenity.testkit.NamedColours
+import com.serenity.testkit.{AwtFonts, NamedColours}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.{HardwareCursorShape, HardwareCursorStyle, RendererCursorOverlay, RendererEntryPoints}
