@@ -223,7 +223,7 @@ class SwingWindow(
     presenter.onPublished(() => stamps.published())
     presenter.onDrawStarted(() => stamps.drawStarted())
     if presenter.tellsWhenDrawsEnd then
-      presenter.onDrawEnded(() => stamps.drawFinished())
+      presenter.onDrawEnded(hopNanos => stamps.drawFinished(Some(hopNanos)))
       presenter.onRendered(() => framePresentedRef.get().foreach(_.apply()))
     else
       presenter.onRendered { () =>
