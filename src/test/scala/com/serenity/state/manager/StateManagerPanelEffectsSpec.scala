@@ -340,16 +340,17 @@ class StateManagerPanelEffectsSpec extends AnyFlatSpec with Matchers:
     fixture.currentSurfaces shouldBe AppState.initial.runtime.uiSurfaces
   }
 
-  it should "report an unavailable markdown preview window instead of silently doing nothing in the TUI" in {
+  it should "open the Markdown preview in the TUI as it does in the GUI: as the docked panel, not a window" in {
     val tuiState =
       AppState.initial.copy(runtime = AppState.initial.runtime.copy(capabilities = FrontendCapabilities.tui()))
-    val fixture = harness(tuiState)
+    val gui = harness()
+    val tui = harness(tuiState)
 
-    fixture.panels.interpret(ViewIntent.OpenMarkdownPreview, tuiState).unsafeRunSync()
+    gui.panels.interpret(ViewIntent.OpenMarkdownPreview, AppState.initial).unsafeRunSync()
+    tui.panels.interpret(ViewIntent.OpenMarkdownPreview, tuiState).unsafeRunSync()
 
-    fixture.peeks.get.unsafeRunSync() shouldBe List(
-      PeekContent.QuickInfo("Markdown preview window needs a graphical display.")
-    )
+    tui.currentSurfaces.map(_.content) shouldBe gui.currentSurfaces.map(_.content)
+    tui.peeks.get.unsafeRunSync() shouldBe gui.peeks.get.unsafeRunSync()
   }
 
   it should "pin the comments panel when comment display is not turned off" in {
