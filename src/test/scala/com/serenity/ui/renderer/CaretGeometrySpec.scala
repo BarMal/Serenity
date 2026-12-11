@@ -1,8 +1,7 @@
 package com.serenity.ui.renderer
 
-import com.serenity.ui.layout.PixelRect
-
 import com.serenity.state.models.CaretStyle
+import com.serenity.ui.layout.PixelRect
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

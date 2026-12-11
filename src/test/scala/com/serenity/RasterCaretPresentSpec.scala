@@ -1,7 +1,7 @@
 package com.serenity
 
-import java.awt.image.BufferedImage
 import java.awt.Transparency
+import java.awt.image.BufferedImage
 
 import com.serenity.state.models.CaretStyle
 import com.serenity.ui.color.RenderColor
