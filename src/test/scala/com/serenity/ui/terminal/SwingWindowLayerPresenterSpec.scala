@@ -75,7 +75,7 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
       window.attachLayerPresenter(presenter)
       window.onCursorOverlayReady(None)(List(caret)) shouldBe true
       presenter.carets.get shouldBe List(caret)
-      window.canvas.asInstanceOf[ImeRequestsHost].caretBounds shouldBe Some(caret.rect)
+      window.canvas.asInstanceOf[ImeRequestsHost].caretBounds shouldBe Some(SwingWindow.awtRect(caret.rect))
     }
 
   it should "dispose a presenter that another replaces, and leave the same one attached alone" in
