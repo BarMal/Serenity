@@ -1,6 +1,5 @@
 package com.serenity.config
 
-import java.awt.Color
 import java.nio.file.{Files, Path}
 
 import cats.effect.unsafe.implicits.global
@@ -180,12 +179,15 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
       )
     )
     .withCursorColors(
-      CursorColorConfig(active = Some(Color(0x11, 0x22, 0x33)), inactive = Some(Color(0x44, 0x55, 0x66)))
+      CursorColorConfig(
+        active = Some(RenderColor.fromRgba(0x11, 0x22, 0x33)),
+        inactive = Some(RenderColor.fromRgba(0x44, 0x55, 0x66))
+      )
     )
     .withStatusLineColors(
       StatusLineColors(
-        foreground = Some(Color(0x77, 0x88, 0x99)),
-        background = Some(Color(0xaa, 0xbb, 0xcc)),
+        foreground = Some(RenderColor.fromRgba(0x77, 0x88, 0x99)),
+        background = Some(RenderColor.fromRgba(0xaa, 0xbb, 0xcc)),
         backgroundAlpha = Some(0.5)
       )
     )

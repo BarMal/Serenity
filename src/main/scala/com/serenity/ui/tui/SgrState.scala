@@ -1,27 +1,26 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
-
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.TextStyle
 
 /** The SGR attributes a terminal holds after [[TerminalAnsiDiff]] has drawn a cell, so the next cell is reached by
   * sending only what differs. A background with alpha 0 is stored as [[SgrState.NativeBackground]]: it is drawn with
   * SGR 49 (the terminal's own background) and every such background is the same state.
   */
-final case class SgrState(fg: Color, bg: Color, bold: Boolean, italic: Boolean, underline: Boolean)
+final case class SgrState(fg: RenderColor, bg: RenderColor, bold: Boolean, italic: Boolean, underline: Boolean)
 
 object SgrState:
 
-  val NativeBackground: Color = new Color(0, 0, 0, 0)
+  val NativeBackground: RenderColor = RenderColor.fromArgb(0x00000000)
 
   private val Esc = 0x1b.toChar
 
   def of(cell: TerminalCell): SgrState = of(cell.fg, cell.bg, cell.style)
 
-  def of(fg: Color, bg: Color, style: TextStyle): SgrState =
+  def of(fg: RenderColor, bg: RenderColor, style: TextStyle): SgrState =
     SgrState(
       fg,
-      if bg.getAlpha == 0 then NativeBackground else bg,
+      if bg.alpha == 0 then NativeBackground else bg,
       style.isBold,
       style.isItalic,
       style.isUnderlined
@@ -63,7 +62,7 @@ object SgrState:
   private def toggle(was: Boolean, now: Boolean, on: String, off: String): Option[String] =
     Option.when(was != now)(if now then on else off)
 
-  private def foregroundParam(fg: Color): String = s"38;2;${fg.getRed};${fg.getGreen};${fg.getBlue}"
+  private def foregroundParam(fg: RenderColor): String = s"38;2;${fg.red};${fg.green};${fg.blue}"
 
-  private def backgroundParam(bg: Color): String =
-    if bg.getAlpha == 0 then "49" else s"48;2;${bg.getRed};${bg.getGreen};${bg.getBlue}"
+  private def backgroundParam(bg: RenderColor): String =
+    if bg.alpha == 0 then "49" else s"48;2;${bg.red};${bg.green};${bg.blue}"

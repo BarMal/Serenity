@@ -1,7 +1,7 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
-
+import com.serenity.testkit.NamedColours
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,18 +14,18 @@ class CellGridSpec extends AnyFlatSpec with Matchers:
 
   private val styled = TextStyle(isBold = true, fontFamily = Some("Fira Code"), fontSize = Some(13f))
 
-  private def cell(char: Char, fg: Color = Color.WHITE, style: TextStyle = TextStyle.normal): TerminalCell =
-    TerminalCell(char.toInt, fg, Color.BLACK, style, CellSpan.Narrow)
+  private def cell(char: Char, fg: RenderColor = RenderColor.White, style: TextStyle = TextStyle.normal): TerminalCell =
+    TerminalCell(char.toInt, fg, RenderColor.Black, style, CellSpan.Narrow)
 
   private def frameOf(rows: Vector[Vector[TerminalCell]]): TerminalFrame =
     TerminalFrame(rows.headOption.fold(0)(_.size), rows.size, rows)
 
   "a grid built from a frame" should "give back that frame, wide cells and every style attribute included" in {
-    val wide = TerminalCell(0x6f22, Color.RED, Color.BLUE, styled, CellSpan.Wide)
-    val tail = TerminalCell.continuation(Color.RED, Color.BLUE, styled)
+    val wide = TerminalCell(0x6f22, NamedColours.Red, NamedColours.Blue, styled, CellSpan.Wide)
+    val tail = TerminalCell.continuation(NamedColours.Red, NamedColours.Blue, styled)
     val frame = frameOf(
       Vector(
-        Vector(cell('a'), wide, tail, cell('b', Color.GREEN, TextStyle.italic)),
+        Vector(cell('a'), wide, tail, cell('b', NamedColours.Green, TextStyle.italic)),
         Vector(cell('z'), cell('c'), cell('d'), cell('e', style = styled))
       )
     )
@@ -34,20 +34,21 @@ class CellGridSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep supplementary-plane codepoints intact" in {
-    val emoji = TerminalCell(0x1f600, Color.WHITE, Color.BLACK, TextStyle.normal, CellSpan.Wide)
-    val frame = frameOf(Vector(Vector(emoji, TerminalCell.continuation(Color.WHITE, Color.BLACK, TextStyle.normal))))
+    val emoji = TerminalCell(0x1f600, RenderColor.White, RenderColor.Black, TextStyle.normal, CellSpan.Wide)
+    val frame =
+      frameOf(Vector(Vector(emoji, TerminalCell.continuation(RenderColor.White, RenderColor.Black, TextStyle.normal))))
 
     CellGrid.fromFrame(frame, new StyleTable).toFrame shouldBe frame
   }
 
   "a style table" should "give equal styles one id and different styles different ids" in {
     val table = new StyleTable
-    val first = table.intern(Color.RED, Color.BLACK, TextStyle.normal)
+    val first = table.intern(NamedColours.Red, RenderColor.Black, TextStyle.normal)
 
-    table.intern(new Color(Color.RED.getRGB), Color.BLACK, TextStyle.normal) shouldBe first
-    table.intern(Color.RED, Color.BLACK, TextStyle.bold) should not be first
-    table.intern(Color.BLUE, Color.BLACK, TextStyle.normal) should not be first
-    table(first).fg shouldBe Color.RED
+    table.intern(RenderColor.fromArgb(NamedColours.Red.argb), RenderColor.Black, TextStyle.normal) shouldBe first
+    table.intern(NamedColours.Red, RenderColor.Black, TextStyle.bold) should not be first
+    table.intern(NamedColours.Blue, RenderColor.Black, TextStyle.normal) should not be first
+    table(first).fg shouldBe NamedColours.Red
   }
 
   "row comparison" should "see a difference in glyph, in colour or in style, and nothing else" in {
@@ -58,7 +59,7 @@ class CellGridSpec extends AnyFlatSpec with Matchers:
       frameOf(
         Vector(
           Vector(cell('a'), cell('X'), cell('c'), cell('d')),
-          Vector(cell('a'), cell('b', Color.RED), cell('c'), cell('d', style = TextStyle.bold))
+          Vector(cell('a'), cell('b', NamedColours.Red), cell('c'), cell('d', style = TextStyle.bold))
         )
       ),
       table
@@ -75,7 +76,7 @@ class CellGridSpec extends AnyFlatSpec with Matchers:
 
   "fillSpan" should "report a change only when a cell actually differed" in {
     val table = new StyleTable
-    val style = table.intern(Color.WHITE, Color.BLACK, TextStyle.normal)
+    val style = table.intern(RenderColor.White, RenderColor.Black, TextStyle.normal)
     val grid  = new CellGrid(6, 2, table, style)
 
     grid.fillSpan(1, 1, 5, CellGrid.Blank, style) shouldBe false
@@ -115,13 +116,13 @@ class CellGridSpec extends AnyFlatSpec with Matchers:
     val edits: List[TerminalScreenBuffer => Unit] = List(
       _.putString(0, 0, "hello 漢字"),
       b =>
-        b.setForegroundColor(Color.RED)
+        b.setForegroundColor(NamedColours.Red)
         b.putString(1, 1, "red")
       ,
       _.putString(7, 0, "x"),
       _.fillRect(0, 2, 10, 2, '-'),
       b =>
-        b.setForegroundColor(Color.WHITE)
+        b.setForegroundColor(RenderColor.White)
         b.enableStyle(TextStyle.bold)
         b.putString(2, 3, "bold😀")
       ,
