@@ -1,6 +1,6 @@
 package com.serenity.config
 
-import java.awt.Color
+import com.serenity.ui.color.RenderColor
 
 /** One piece of text the status line can show, in the order the user has chosen to include them. */
 enum StatusSegment(val configKey: String):
@@ -78,12 +78,12 @@ object StatusLinePlacement:
   * status line, independent of theme (#1295).
   */
 final case class StatusLineColors(
-    foreground: Option[Color] = None,
-    background: Option[Color] = None,
+    foreground: Option[RenderColor] = None,
+    background: Option[RenderColor] = None,
     backgroundAlpha: Option[Double] = None
 ):
-  def foregroundOr(default: Color): Color = foreground.getOrElse(default)
-  def backgroundOr(default: Color): Color = background.getOrElse(default)
+  def foregroundOr(default: RenderColor): RenderColor = foreground.getOrElse(default)
+  def backgroundOr(default: RenderColor): RenderColor = background.getOrElse(default)
 
 final case class StatusLineConfig(
     segments: List[StatusSegment] = StatusLineConfig.defaultSegments,

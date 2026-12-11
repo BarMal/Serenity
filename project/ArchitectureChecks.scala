@@ -148,7 +148,22 @@ object ArchitectureChecks {
         "ui.terminal",
       mainOnly = true
     )
+  ) ++ RenderColorOnlyPackages.map(pkg =>
+    // #2660: a colour outside the Swing window is a RenderColor; convert with `toAwt` at a Swing or Java2D call.
+    ImportRule(
+      pkg,
+      Seq("java.awt.Color"),
+      "colours here are RenderColor values (#2660): convert with RenderColor#toAwt only where a Swing or Java2D API " +
+        "needs one",
+      mainOnly = true
+    )
   )
+
+  /** `ui/tui` also holds `MarkdownPreviewWindow`, a Swing window, but it names no `java.awt.Color`, so the rule does
+    * not reach it.
+    */
+  private lazy val RenderColorOnlyPackages: Seq[String] =
+    Seq("com/serenity/config", "com/serenity/session", "com/serenity/ui/theme", "com/serenity/ui/tui")
 
   /** #1911: the files that decide an event on the state dispatcher do no I/O. Disk work goes to a lane job in a file of
     * its own and comes back as an `EffectResult`, so a key never waits behind a read or a write.
@@ -645,6 +660,38 @@ object ArchitectureChecks {
       ),
       expectCaught = true,
       path = "main/scala/com/serenity/ui/host/Sample.scala"
+    )
+
+    check(
+      "a java.awt.Color in the terminal cell model",
+      Vector(
+        "package com.serenity.ui.tui",
+        "import java.awt.Color"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/tui/Sample.scala"
+    )
+
+    check(
+      "a config colour spelled as a fully-qualified java.awt.Color",
+      Vector(
+        "package com.serenity.config",
+        "  foreground: Option[java.awt.Color] = None"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/config/Sample.scala"
+    )
+
+    check(
+      "the Markdown preview window's Swing imports in ui.tui",
+      Vector(
+        "package com.serenity.ui.tui",
+        "import java.awt.event.{WindowAdapter, WindowEvent}",
+        "import java.awt.image.BufferedImage",
+        "import java.awt.{BorderLayout, Dimension, Graphics}"
+      ),
+      expectCaught = false,
+      path = "main/scala/com/serenity/ui/tui/MarkdownPreviewWindow.scala"
     )
 
     check(

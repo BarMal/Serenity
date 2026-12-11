@@ -1,8 +1,7 @@
 package com.serenity.config
 
-import java.awt.Color
-
 import com.serenity.state.models.IndentationSettings
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.theme.{DropCapColour, DropCapGap}
 
@@ -23,13 +22,13 @@ final case class WindowConfig(
     copy(preferredSize = preferredSize.map(_.normalized))
 
 final case class CursorColorConfig(
-    active: Option[Color] = None,
-    inactive: Option[Color] = None
+    active: Option[RenderColor] = None,
+    inactive: Option[RenderColor] = None
 ):
-  def activeOr(default: Color): Color =
+  def activeOr(default: RenderColor): RenderColor =
     active.getOrElse(default)
 
-  def inactiveOr(activeColor: Color): Color =
+  def inactiveOr(activeColor: RenderColor): RenderColor =
     inactive.getOrElse(activeColor)
 
 /** `blinkTimeoutMillis` is how long a focused caret keeps blinking without input before it holds solid, so an idle
