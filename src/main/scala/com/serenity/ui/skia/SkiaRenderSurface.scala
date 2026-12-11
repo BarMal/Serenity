@@ -1,6 +1,5 @@
 package com.serenity.ui.skia
 
-import java.awt.Color
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 
 import com.serenity.ui.color.RenderColor
@@ -114,9 +113,8 @@ final class SkiaRenderSurface(
   stroke.setStrokeCap(PaintStrokeCap.SQUARE)
   stroke.setStrokeJoin(PaintStrokeJoin.MITER)
 
-  private val fgRef                   = AtomicReference(Color.WHITE)
-  private val bgRef                   = AtomicReference(Color.BLACK)
-  private val lastPaintColorRef       = AtomicReference(Color.WHITE)
+  private val fgRef                   = AtomicInteger(RenderColor.White.argb)
+  private val bgRef                   = AtomicInteger(RenderColor.Black.argb)
   private val baseFontRef             = AtomicReference(font)
   private val currentFontRef          = AtomicReference(font)
   private val alphaRef                = AtomicInteger(OpaqueAlpha)
@@ -136,25 +134,23 @@ final class SkiaRenderSurface(
 
   override def measuresText: Boolean = true
 
-  def setForegroundColor(color: RenderColor): Unit = fgRef.set(awtColor(color, fgRef.get()))
-  def setBackgroundColor(color: RenderColor): Unit = bgRef.set(awtColor(color, bgRef.get()))
-  def getBackgroundColor: RenderColor              = RenderColor.fromAwt(bgRef.get())
+  def setForegroundColor(color: RenderColor): Unit = fgRef.set(color.argb)
+  def setBackgroundColor(color: RenderColor): Unit = bgRef.set(color.argb)
+  def getBackgroundColor: RenderColor              = background
 
-  private def paintColor(color: RenderColor): Color =
-    val awt = awtColor(color, lastPaintColorRef.get())
-    lastPaintColorRef.set(awt)
-    awt
+  private def foreground: RenderColor = RenderColor.fromArgb(fgRef.get())
+  private def background: RenderColor = RenderColor.fromArgb(bgRef.get())
 
   /** `argb` with this frame's translucency (see [[setAlpha]]) applied to its own alpha. */
   private def blended(argb: Int): Int =
     val scale = alphaRef.get()
     if scale == OpaqueAlpha then argb else (((argb >>> 24) * scale / OpaqueAlpha) << 24) | (argb & 0x00ffffff)
 
-  private def argbOf(color: RenderColor): Int = blended(paintColor(color).getRGB)
+  private def argbOf(color: RenderColor): Int = blended(color.argb)
 
-  private def filled(color: Color): Paint =
+  private def filled(color: RenderColor): Paint =
     fill.setBlendMode(BlendMode.SRC_OVER)
-    fill.setColor(blended(color.getRGB))
+    fill.setColor(blended(color.argb))
     fill
 
   private def paintRect(area: Rect, paint: Paint): Unit =
@@ -198,8 +194,8 @@ final class SkiaRenderSurface(
     * the "use the desktop's own backdrop" sentinel, #1240), which a source-over fill would leave untouched. A surface
     * with no alpha of its own shows black through a transparent pixel, so it gets that black.
     */
-  private def fillBackground(color: Color, px: Int, py: Int, pw: Int, ph: Int): Unit =
-    if color.getAlpha == 0 then
+  private def fillBackground(color: RenderColor, px: Int, py: Int, pw: Int, ph: Int): Unit =
+    if color.alpha == 0 then
       fill.setBlendMode(BlendMode.SRC)
       fill.setColor(if opaque then OpaqueBlack else 0)
       paintRect(rect(px.toFloat, py.toFloat, pw.toFloat, ph.toFloat), fill)
@@ -208,9 +204,9 @@ final class SkiaRenderSurface(
 
   override def clearViewport(color: RenderColor): Unit =
     setBackgroundColor(color)
-    fillBackground(bgRef.get(), 0, 0, effectiveWidthPx, effectiveHeightPx)
+    fillBackground(background, 0, 0, effectiveWidthPx, effectiveHeightPx)
     painted.cleared(
-      bgRef.get(),
+      background,
       scala.collection.immutable.List(PixelRect(0, 0, effectiveWidthPx, effectiveHeightPx)),
       clipped = userClipDepth.get() > 0
     )
@@ -219,10 +215,10 @@ final class SkiaRenderSurface(
     if preserved.isEmpty then clearViewport(color)
     else
       setBackgroundColor(color)
-      val background = bgRef.get()
-      val uncovered  = PixelRect.uncoveredWithin(PixelRect(0, 0, effectiveWidthPx, effectiveHeightPx), preserved)
-      uncovered.foreach(area => fillBackground(background, area.xPx, area.yPx, area.widthPx, area.heightPx))
-      painted.cleared(background, uncovered, clipped = userClipDepth.get() > 0)
+      val fill      = background
+      val uncovered = PixelRect.uncoveredWithin(PixelRect(0, 0, effectiveWidthPx, effectiveHeightPx), preserved)
+      uncovered.foreach(area => fillBackground(fill, area.xPx, area.yPx, area.widthPx, area.heightPx))
+      painted.cleared(fill, uncovered, clipped = userClipDepth.get() > 0)
 
   override def drawRunPx(
     xPx: Float,
@@ -276,7 +272,7 @@ final class SkiaRenderSurface(
   private def glyphPaint(): Paint =
     glyphs.setBlendMode(BlendMode.SRC_OVER)
     glyphs.setColor(OpaqueBlack)
-    glyphs.setShader(inks.shaderOf(blended(fgRef.get().getRGB)))
+    glyphs.setShader(inks.shaderOf(blended(fgRef.get())))
     glyphs
 
   private def paintRun(
@@ -297,8 +293,8 @@ final class SkiaRenderSurface(
       activity.runDrawn()
       val boundedWidth  = boundedRight - boundedLeft
       val boundedHeight = boundedBottom - boundedTop
-      if painted.needsBackground(boundedLeft, boundedTop, boundedRight, boundedBottom, bgRef.get()) then
-        fillBackground(bgRef.get(), boundedLeft, boundedTop, boundedWidth, boundedHeight)
+      if painted.needsBackground(boundedLeft, boundedTop, boundedRight, boundedBottom, background) then
+        fillBackground(background, boundedLeft, boundedTop, boundedWidth, boundedHeight)
         painted.ranOver(boundedLeft, boundedTop, boundedRight, boundedBottom)
       if hasText then
         recordText(boundedLeft.toDouble, yPx.toDouble, boundedWidth.toDouble, lineHeightPx)
@@ -342,14 +338,14 @@ final class SkiaRenderSurface(
 
   private def drawRule(leftPx: Int, widthPx: Int, baselinePx: Int, rule: TextRule): Unit =
     val thickness = rule.thicknessPx.max((1.0 / deviceScaleY).toFloat)
-    paintRect(rect(leftPx.toFloat, baselinePx + rule.offsetPx, widthPx.toFloat, thickness), filled(fgRef.get()))
+    paintRect(rect(leftPx.toFloat, baselinePx + rule.offsetPx, widthPx.toFloat, thickness), filled(foreground))
 
   def putString(x: Int, y: Int, s: String): Unit =
     if s.nonEmpty then
       val px    = metrics.toPixelX(x)
       val py    = pixelYForRow(y)
       val width = CellRuns.cellsIn(s) * metrics.charWidth
-      fillBackground(bgRef.get(), px, py, width, metrics.lineHeight)
+      fillBackground(background, px, py, width, metrics.lineHeight)
       painted.touched(px, py, width, metrics.lineHeight)
       recordText(px.toDouble, py.toDouble, width.toDouble, metrics.lineHeight)
       awayFromKept(px.toFloat, py.toFloat, (px + width).toFloat, (py + metrics.lineHeight).toFloat):
@@ -363,7 +359,7 @@ final class SkiaRenderSurface(
     val py = pixelYForRow(y)
     val pw = width * metrics.charWidth
     val ph = height * metrics.lineHeight
-    fillBackground(bgRef.get(), px, py, pw, ph)
+    fillBackground(background, px, py, pw, ph)
     painted.touched(px, py, pw, ph)
     if char != ' ' then
       countRaster(pw.toDouble, ph.toDouble)
@@ -460,7 +456,7 @@ final class SkiaRenderSurface(
     painted.touched(xPx, yPx, widthPx.max(1), heightPx.max(1))
     paintRect(
       rect(xPx.toFloat, yPx.toFloat, widthPx.max(1).toFloat, heightPx.max(1).toFloat),
-      filled(paintColor(color))
+      filled(color)
     )
 
   /** One path of all the rects and one draw into Skia, not a native call each. The frame's record still gets each. */
@@ -483,7 +479,7 @@ final class SkiaRenderSurface(
             )
         }
       awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
-        RectPath.fill(canvas, rects, filled(paintColor(color)))
+        RectPath.fill(canvas, rects, filled(color))
       )
 
   override def copyPixels(from: PixelRect, dyPx: Int): Unit =
@@ -505,10 +501,6 @@ object SkiaRenderSurface:
 
   private val OpaqueAlpha = 255
   private val OpaqueBlack = 0xff000000
-
-  /** Reuses `current` when it already carries `color`, so re-setting a theme colour on every run allocates nothing. */
-  private def awtColor(color: RenderColor, current: Color): Color =
-    if current.getRGB == color.argb then current else color.toAwt
 
   /** A surface over the canvas of a window's render callback (a `SkiaLayer`'s `onRender`, or any `Canvas`). The canvas
     * is in device pixels, scaled here by the device scale, so the width and height are the layer's logical size.

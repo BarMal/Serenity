@@ -1,12 +1,13 @@
 package com.serenity.perf
 
-import java.awt.{Color, Rectangle, Toolkit}
+import java.awt.Toolkit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.SwingUtilities
 
 import cats.effect.{IO, Resource}
 import com.serenity.config.PreferredWindowSize
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.terminal.SwingWindow
 
 /** The laptop-sized window's presents: the frame through to the display, and a caret blink over it. */
@@ -62,7 +63,7 @@ object LaptopPresentBenchmarks:
     */
   private def presentCaretBenchmark(presentWindow: => SwingWindow): BenchmarkRunner.Benchmark =
     lazy val window = presentWindow
-    val caret       = SwingWindow.CaretPaint(new Rectangle(700, 500, 2, 18), Color.WHITE)
+    val caret       = SwingWindow.CaretPaint(PixelRect(700, 500, 2, 18), RenderColor.White)
     val ticks       = new AtomicInteger(0)
     def blink(): Boolean =
       window.onCursorOverlayReady(Some(Nil))(if ticks.incrementAndGet() % 2 == 0 then List(caret) else Nil)

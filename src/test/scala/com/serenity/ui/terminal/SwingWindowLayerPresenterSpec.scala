@@ -1,13 +1,14 @@
 package com.serenity.ui.terminal
 
-import java.awt.{Color, Cursor, Dimension, GraphicsEnvironment, Rectangle}
+import java.awt.{Cursor, Dimension, GraphicsEnvironment}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.SwingUtilities
 
 import com.serenity.config.WindowChromeMode
 import com.serenity.input.ImeRequestsHost
 import com.serenity.testkit.DisplayExclusive
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -58,7 +59,7 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
         window.stop()
         SwingUtilities.invokeAndWait(() => ())
 
-  private val caret = SwingWindow.CaretPaint(new Rectangle(10, 20, 2, 16), Color.WHITE)
+  private val caret = SwingWindow.CaretPaint(PixelRect(10, 20, 2, 16), RenderColor.White)
 
   "SwingWindow with a layer presenter" should "decline the caret overlay until the presenter has a base frame" in
     withWindow { window =>
@@ -74,7 +75,7 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
       window.attachLayerPresenter(presenter)
       window.onCursorOverlayReady(None)(List(caret)) shouldBe true
       presenter.carets.get shouldBe List(caret)
-      window.canvas.asInstanceOf[ImeRequestsHost].caretBounds shouldBe Some(caret.rect)
+      window.canvas.asInstanceOf[ImeRequestsHost].caretBounds shouldBe Some(SwingWindow.awtRect(caret.rect))
     }
 
   it should "dispose a presenter that another replaces, and leave the same one attached alone" in

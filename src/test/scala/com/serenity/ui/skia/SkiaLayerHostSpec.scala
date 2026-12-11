@@ -10,6 +10,8 @@ import scala.annotation.tailrec
 
 import com.serenity.SkiaPixels
 import com.serenity.testkit.{DisplayExclusive, ScreenLocation}
+import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.terminal.SwingWindow
 import org.jetbrains.skia.{Paint, Picture, PictureRecorder, Rect, Surface}
 import org.jetbrains.skiko.SkiaLayer
@@ -216,7 +218,7 @@ class SkiaLayerHostSpec extends AnyFlatSpec with Matchers:
       window.host.publish(record(scene))
       eventually("the first frame")(window.host.renderCount > 0)
       val published = window.host.publishCount
-      val caret     = SwingWindow.CaretPaint(new Rectangle(300, 40, 4, 20), Color.WHITE)
+      val caret     = SwingWindow.CaretPaint(PixelRect(300, 40, 4, 20), RenderColor.White)
       List(List(caret), Nil, List(caret)).foreach { carets =>
         val before = window.host.renderCount
         window.host.showCarets(carets)
@@ -301,7 +303,7 @@ class SkiaLayerHostSpec extends AnyFlatSpec with Matchers:
     withWindow { window =>
       window.host.publish(record(scene))
       eventually("the first frame")(window.host.renderCount > 0)
-      val caret = SwingWindow.CaretPaint(new Rectangle(300, 40, 4, 20), Color.WHITE)
+      val caret = SwingWindow.CaretPaint(PixelRect(300, 40, 4, 20), RenderColor.White)
       window.host.showCarets(List(caret))
       val expected = Surface.Companion.makeRasterN32Premul(width, height)
       scene(expected.getCanvas)
