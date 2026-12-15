@@ -51,7 +51,7 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
       |
       |See [docs](https://x.example) here.""".stripMargin
 
-  private def stateOf(mode: MarkdownViewMode): AppState =
+  private def stateOf(mode: MarkdownViewMode, liveInTerminal: Boolean = false): AppState =
     val base = Buffer.fromString(bufferId, document)
     val buffer = base.copy(
       document = base.document.copy(language = Some(LanguageId.Markdown)),
@@ -70,7 +70,10 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
         ),
         focus = Focus.EditorPane(paneId),
         theme = theme,
-        config = AppConfig.conventional.withSyntaxHighlighting(true).withMarkdownViewMode(mode)
+        config = AppConfig.conventional
+          .withSyntaxHighlighting(true)
+          .withMarkdownViewMode(mode)
+          .withMarkdownLiveInTerminal(liveInTerminal)
       )
     )
 
@@ -151,6 +154,18 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
     withClue(read.render) {
       read.find("See [docs](https://x.example) here.") should not be empty
     }
+
+  "Live preview in the terminal" should "show markers on the caret's line only when the terminal setting is on" in {
+    val live = renderState(stateOf(MarkdownViewMode.LivePreview, liveInTerminal = true))
+    withClue(live.render) {
+      live.find("# Chapter") should not be empty
+      live.find("Some bold and slanted and gone and code text.") should not be empty
+    }
+    val off = render(MarkdownViewMode.LivePreview)
+    withClue(off.render) {
+      off.find("Some **bold** and *slanted* and ~~gone~~ and `code` text.") should not be empty
+    }
+  }
 
   "Source mode in the terminal" should "keep every marker where it was written" in {
     val source = render(MarkdownViewMode.Source)

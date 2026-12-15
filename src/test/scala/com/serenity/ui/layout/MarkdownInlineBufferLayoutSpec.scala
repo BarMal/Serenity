@@ -53,13 +53,19 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
       )
       .rowsIn(0)
 
-  private def snapshot(buffer: Buffer, mode: MarkdownViewMode, forceCellLayout: Boolean = false) =
+  private def snapshot(
+    buffer: Buffer,
+    mode: MarkdownViewMode,
+    forceCellLayout: Boolean = false,
+    markdownLiveOnCells: Boolean = false
+  ) =
     TextLayoutSnapshot.fromBuffer(
       buffer,
       wrapsOnlyWithMarkers,
       AwtFonts.spec(serif),
       forceCellLayout = forceCellLayout,
       markdownViewMode = mode,
+      markdownLiveOnCells = markdownLiveOnCells,
       wrapCache = TestMeasure.wrapCache()
     )
 
@@ -147,6 +153,19 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
     read.markdownInline.mode shouldBe MarkerMode.Read
     read.usesMeasuredLayout shouldBe false
     read.visualLines(0).widthPx shouldBe plain.visualLines(0).widthPx
+  }
+
+  it should "hide markers off the caret's line on a cell grid in live preview when the terminal setting is on" in {
+    val text = "**a** b\n**c** d"
+    val live = snapshot(
+      markdownBuffer(text, List(CursorPosition(0, 0))),
+      MarkdownViewMode.LivePreview,
+      forceCellLayout = true,
+      markdownLiveOnCells = true
+    )
+
+    live.markdownInline.mode shouldBe MarkerMode.Live
+    live.visualLines(0).widthPx should be > live.visualLines(1).widthPx
   }
 
   it should "keep every marker in its cell on a cell grid in source and live preview" in {
