@@ -353,8 +353,14 @@ class StateManagerPanelEffectsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "dock the Markdown preview in the TUI when the split preview is chosen" in {
-    val tuiState =
-      AppState.initial.copy(runtime = AppState.initial.runtime.copy(capabilities = FrontendCapabilities.tui()))
+    val initial = AppState.initial
+    val buffer  = initial.persisted.buffers(BufferId(0))
+    val notes =
+      buffer.copy(document = buffer.document.copy(language = Some(com.serenity.lsp.config.LanguageId.Markdown)))
+    val tuiState = initial.copy(
+      persisted = initial.persisted.copy(buffers = Map(BufferId(0) -> notes)),
+      runtime = initial.runtime.copy(capabilities = FrontendCapabilities.tui())
+    )
     val fixture = harness(tuiState)
 
     fixture.panels

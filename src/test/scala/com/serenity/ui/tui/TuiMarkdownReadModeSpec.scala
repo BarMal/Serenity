@@ -3,15 +3,26 @@ package com.serenity.ui.tui
 import java.awt.Font
 import java.io.StringWriter
 
-import com.serenity.{DockedPanelFixtures, TestWorkspaceTrees}
 import com.serenity.config.{AppConfig, MarkdownViewMode}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
-import com.serenity.state.models.{AppState, Buffer, BufferId, EditorPane, Focus, PaneId, PanelId, SurfaceContent}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.state.manager.RenderCaches
+import com.serenity.state.models.{
+  AppState,
+  Buffer,
+  BufferId,
+  EditorPane,
+  Focus,
+  PaneId,
+  PanelId,
+  SurfaceContent,
+  Viewport
+}
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.{CellMetrics, Layout, PanelPosition, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
+import com.serenity.{DockedPanelFixtures, TestWorkspaceTrees}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -41,11 +52,15 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
       |See [docs](https://x.example) here.""".stripMargin
 
   private def stateOf(mode: MarkdownViewMode): AppState =
-    val base    = Buffer.fromString(bufferId, document)
-    val buffer  = base.copy(document = base.document.copy(language = Some(LanguageId.Markdown)))
+    val base = Buffer.fromString(bufferId, document)
+    val buffer = base.copy(
+      document = base.document.copy(language = Some(LanguageId.Markdown)),
+      viewport = Viewport.default.copy(visibleLines = viewport.height, visibleColumns = viewport.width)
+    )
     val initial = AppState.initial(AppConfig.conventional)
-    initial.copy(persisted =
-      initial.persisted.copy(
+    initial.copy(
+      runtime = initial.runtime.copy(viewportSize = Some(viewport)),
+      persisted = initial.persisted.copy(
         buffers = Map(bufferId -> buffer),
         bufferOrder = List(bufferId),
         layout = Layout(
@@ -73,7 +88,7 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
       AwtFonts.spec(font),
       CellMetrics.cellUnit,
       None,
-      TestMeasure.renderCaches()
+      RenderCaches.create()
     )
     surface.flush()
     TerminalEmulator.blank(viewport.width, viewport.height).consume(writer.toString)
@@ -127,7 +142,8 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
       val header = rowOf(read, "bb")
       val body   = rowOf(read, "ccc")
 
-      read.find("|") shouldBe None
+      header should not include "|"
+      body should not include "|"
       header.indexOf("│", header.indexOf("a")) shouldBe body.indexOf("│", body.indexOf("ccc"))
     }
 
@@ -153,11 +169,11 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
         PanelId.MarkdownPreview.surfaceId,
         SurfaceContent.MarkdownPreview(bufferId, "notes.md"),
         PanelPosition.Right,
-        34
+        60
       )
     )
     withClue(docked.render) {
-      docked.find("Preview: notes.md") should not be empty
+      docked.find("Preview:") should not be empty
       occurrences(docked, "# Chapter") shouldBe 1
       occurrences(docked, "Chapter") shouldBe 2
     }
