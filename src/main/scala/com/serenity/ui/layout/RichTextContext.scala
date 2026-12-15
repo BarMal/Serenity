@@ -67,7 +67,8 @@ object RichTextContext:
     headings: HeadingSettings = HeadingSettings.default,
     openings: OpeningSettings = OpeningSettings.default,
     dropCapGapEm: Float = DropCapLayout.DefaultGapEm,
-    fallback: FontFallback = FontFallback.Default
+    fallback: FontFallback = FontFallback.Default,
+    markdownLiveOnCells: Boolean = false
   ): RichTextContext =
     val content  = buffer.document.content
     val document = buffer.richText.richTextDocument.filter(_.matchesPlainTextShape(content.lineCount, content.weight))
@@ -75,7 +76,7 @@ object RichTextContext:
       document,
       RichTextStyling.proseZoom(font.sizePt),
       dropCapsEnabled,
-      markdownViewFor(buffer, markdownViewMode, cellGrid, wrapCache, font, tabSize),
+      markdownViewFor(buffer, markdownViewMode, cellGrid, wrapCache, font, tabSize, markdownLiveOnCells),
       tabSize,
       headings,
       document.flatMap(wrapCache.virtualDropCaps(_, openings)),
@@ -103,9 +104,15 @@ object RichTextContext:
     cellGrid: Boolean,
     wrapCache: WrappedLineCache,
     font: FontSpec,
-    tabSize: Int = IndentationSettings.DefaultTabSize
+    tabSize: Int = IndentationSettings.DefaultTabSize,
+    liveOnCells: Boolean = false
   ): MarkdownInlineView =
-    val mode = MarkerMode.of(viewMode, buffer.document.language, cellGrid || wrapCache.layoutMemos.measurer.isEmpty)
+    val mode = MarkerMode.of(
+      viewMode,
+      buffer.document.language,
+      cellGrid || wrapCache.layoutMemos.measurer.isEmpty,
+      liveOnCells
+    )
     if mode == MarkerMode.Off || buffer.richText.richTextDocument.isDefined then MarkdownInlineView.Off
     else
       val content = buffer.document.content

@@ -155,6 +155,7 @@ enum ViewIntent:
   case SetPanelPin(id: PanelId, position: Option[PanelPosition])
   case OpenMarkdownPreview
   case SetMarkdownViewMode(mode: MarkdownViewMode)
+  case SetMarkdownLiveInTerminal(enabled: Boolean)
 
   /** Switches between hiding Markdown markers everywhere (read) and hiding them off the caret line (live preview). */
   case ToggleMarkdownReadMode

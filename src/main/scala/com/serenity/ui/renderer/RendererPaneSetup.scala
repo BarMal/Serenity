@@ -341,7 +341,8 @@ object RendererPaneSetup:
           headings = state.effectiveHeadingSettings,
           openings = renderBuffer.effectiveOpenings(state.persisted.config.openingsConfig),
           dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
-          fallback = state.persisted.config.editorConfig.fontConfig.fallback
+          fallback = state.persisted.config.editorConfig.fontConfig.fallback,
+          markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
         )
     if measuresText then snapshot else snapshot.copy(usesMeasuredLayout = false)
 

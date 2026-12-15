@@ -26,6 +26,10 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
     )(
       enumerated(MarkdownViewMode.fromConfigKey, _.configKey, text => MarkdownViewMode.values.find(_.toString == text))
     )(_.markdownViewMode, (config, value) => config.withMarkdownViewMode(value)),
+    field("document.markdown_live_in_terminal")(boolean)(
+      _.documentConfig.markdownLiveInTerminal,
+      (config, value) => config.withMarkdownLiveInTerminal(value)
+    ),
     named(
       "editor.default_document_mode",
       "defaultDocumentMode",

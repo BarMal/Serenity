@@ -185,7 +185,8 @@ object EditorGeometryProducer:
         headings = headings,
         openings = openings,
         dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
-        fallback = fontFallback
+        fallback = fontFallback,
+        markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
       )
     val cursorRowInWindow =
       if !wordWrapEnabled then cursor.line - windowTopLine
@@ -213,7 +214,8 @@ object EditorGeometryProducer:
                 headings = headings,
                 openings = openings,
                 dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
-                fallback = fontFallback
+                fallback = fontFallback,
+                markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
               )
           )
     val windowTopVisualLine = math.max(0, cursorRowInWindow - rowsAbove)
@@ -247,7 +249,8 @@ object EditorGeometryProducer:
         headings = headings,
         openings = openings,
         dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
-        fallback = fontFallback
+        fallback = fontFallback,
+        markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
       )
     EditorGeometry(snapshot.navigationGeometry, metrics.charWidth, panelWidthColumns)
 

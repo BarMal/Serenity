@@ -97,6 +97,7 @@ private[command] object CommandRunnerSettingsEditableGroups:
         List(
           CommandRunnerSettingsItems.defaultDocumentModeOptionItem(optionSelections),
           CommandRunnerSettingsItems.markdownViewOptionItem(optionSelections),
+          CommandRunnerSettingsItems.markdownLiveInTerminalOptionItem(optionSelections),
           CommandRunnerSettingsItems.dropCapsEnabledOptionItem(optionSelections)
         )
       ),

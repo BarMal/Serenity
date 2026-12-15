@@ -103,7 +103,8 @@ object VisualRowCounts:
     headings: HeadingSettings = HeadingSettings.default,
     openings: OpeningSettings = OpeningSettings.default,
     dropCapGapEm: Float = DropCapLayout.DefaultGapEm,
-    fallback: FontFallback = FontFallback.Default
+    fallback: FontFallback = FontFallback.Default,
+    markdownLiveOnCells: Boolean = false
   ): VisualRowCounts =
     val content = buffer.document.content
     val richText =
@@ -118,7 +119,8 @@ object VisualRowCounts:
         headings,
         openings,
         dropCapGapEm,
-        fallback
+        fallback,
+        markdownLiveOnCells
       )
     val certificateKey = NominalAdvances.Key(font)
     val certificates   = wrapCache.layoutMemos.rowCertificates
