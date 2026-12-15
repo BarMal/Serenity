@@ -100,6 +100,7 @@ class CommandRunnerUiPresetsSettingsSpec extends AnyFlatSpec with Matchers:
       s"${own}ui-font-size",
       s"${own}default-document-mode",
       s"${own}markdown-view",
+      s"${own}markdown-live-in-terminal",
       s"${own}drop-caps-enabled",
       s"${own}spellcheck-enabled",
       s"${own}spellcheck-languages",
