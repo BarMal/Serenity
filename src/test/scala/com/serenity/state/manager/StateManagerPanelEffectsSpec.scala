@@ -352,6 +352,18 @@ class StateManagerPanelEffectsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "dock the Markdown preview in the TUI when the split preview is chosen" in {
+    val tuiState =
+      AppState.initial.copy(runtime = AppState.initial.runtime.copy(capabilities = FrontendCapabilities.tui()))
+    val fixture = harness(tuiState)
+
+    fixture.panels
+      .interpret(ViewIntent.SetMarkdownViewMode(com.serenity.config.MarkdownViewMode.SplitPreview), tuiState)
+      .unsafeRunSync()
+
+    fixture.currentSurfaces.map(_.id) should contain(PanelId.MarkdownPreview.surfaceId)
+  }
+
   it should "pin the comments panel when comment display is not turned off" in {
     val fixture = harness()
 

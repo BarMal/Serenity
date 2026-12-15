@@ -360,6 +360,8 @@ object TerminalEmulator:
           case "22"     => loop(index + 1, current.copy(style = current.style.copy(isBold = false)))
           case "23"     => loop(index + 1, current.copy(style = current.style.copy(isItalic = false)))
           case "24"     => loop(index + 1, current.copy(style = current.style.copy(isUnderlined = false)))
+          case "9"      => loop(index + 1, current.copy(style = current.style.copy(isStrikethrough = true)))
+          case "29"     => loop(index + 1, current.copy(style = current.style.copy(isStrikethrough = false)))
           case "38"     => loop(index + 5, current.copy(fg = truecolor(fields, index)))
           case "48"     => loop(index + 5, current.copy(bg = truecolor(fields, index)))
           case "49"     => loop(index + 1, current.copy(bg = TransparentBackground))

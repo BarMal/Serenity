@@ -72,6 +72,25 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
     rowsOfFirstLine(buffer, MarkdownViewMode.Source, cache) shouldBe 2
   }
 
+  they should "wrap a terminal line on the cells its visible text takes in read mode" in {
+    val buffer = markdownBuffer("aaaa **bbbb**", Nil)
+    def rows(mode: MarkdownViewMode) =
+      VisualRowCounts
+        .forBuffer(
+          buffer,
+          panelWidthPx = 10,
+          AwtFonts.spec(serif),
+          cellMetricsOverride = Some(CellMetrics.cellUnit),
+          forceCellLayout = true,
+          wrapCache = TestMeasure.wrapCache(),
+          markdownViewMode = mode
+        )
+        .rowsIn(0)
+
+    rows(MarkdownViewMode.Read) shouldBe 1
+    rows(MarkdownViewMode.Source) shouldBe 2
+  }
+
   they should "follow the caret in live preview, which reveals the line it is on" in {
     val cache = TestMeasure.wrapCache()
     val text  = "aaaa **bbbb**\nsecond line"
@@ -121,9 +140,21 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
     snapshot(markdownBuffer(text, Nil, language = None), MarkdownViewMode.Read).markdownInline.isActive shouldBe false
   }
 
-  it should "not hide anything on a cell-grid surface" in {
-    val snapshot = this.snapshot(markdownBuffer("aaaa **bbbb**", Nil), MarkdownViewMode.Read, forceCellLayout = true)
+  it should "hide markers on a cell-grid surface in read mode, each hidden column taking no cell" in {
+    val read  = snapshot(markdownBuffer("aaaa **bbbb**", Nil), MarkdownViewMode.Read, forceCellLayout = true)
+    val plain = snapshot(markdownBuffer("aaaa bbbb", Nil), MarkdownViewMode.Source, forceCellLayout = true)
 
-    snapshot.markdownInline.isActive shouldBe false
-    snapshot.usesMeasuredLayout shouldBe false
+    read.markdownInline.mode shouldBe MarkerMode.Read
+    read.usesMeasuredLayout shouldBe false
+    read.visualLines(0).widthPx shouldBe plain.visualLines(0).widthPx
+  }
+
+  it should "keep every marker in its cell on a cell grid in source and live preview" in {
+    val source = snapshot(markdownBuffer("aaaa **bbbb**", Nil), MarkdownViewMode.Source, forceCellLayout = true)
+    val live   = snapshot(markdownBuffer("aaaa **bbbb**", Nil), MarkdownViewMode.LivePreview, forceCellLayout = true)
+    val raw    = snapshot(markdownBuffer("aaaa **bbbb**", Nil, language = None), MarkdownViewMode.Read, true)
+
+    source.markdownInline.isActive shouldBe false
+    live.markdownInline.isActive shouldBe false
+    source.visualLines(0).widthPx shouldBe raw.visualLines(0).widthPx
   }
