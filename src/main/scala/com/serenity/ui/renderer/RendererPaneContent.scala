@@ -384,7 +384,8 @@ object RendererPaneContent:
               xOriginPx,
               contentRightXPx,
               lineTopPx,
-              rowHeightPxFor(visualLine, snapshot)
+              rowHeightPxFor(visualLine, snapshot),
+              onCells = !snapshot.usesMeasuredLayout
             )
 
             RendererHighlights.renderDocumentCommentHighlights(

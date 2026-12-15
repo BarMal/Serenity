@@ -4,7 +4,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.lsp.model.SemanticToken
 import com.serenity.state.models.{AppState, Buffer, TextVisualLine}
 import com.serenity.state.reducers.CompositionPreview
-import com.serenity.ui.layout.TextLayoutSnapshot
+import com.serenity.ui.layout.{RichTextContext, TextLayoutSnapshot}
 import com.serenity.ui.theme.{MarkdownInlineStyling, RichTextStyling, StyledText, TextStyle, Theme}
 
 /** The styled segments one visual line is painted with when its styling is not simply the syntax highlighter's: rich
@@ -59,7 +59,18 @@ private[renderer] object RendererLineSegments:
             theme,
             view.baseIsMonospaced,
             context.fontForBuffer(buffer).sizePt,
-            snapshot.headings
+            snapshot.headings,
+            onCells = !snapshot.usesMeasuredLayout,
+            cellPadding =
+              if snapshot.usesMeasuredLayout then Map.empty
+              else
+                RichTextContext.cellTablePadding(
+                  view,
+                  visualLine.bufferLine,
+                  line,
+                  context.fontForBuffer(buffer),
+                  buffer.effectiveIndentation(state.persisted.config.indentation).tabSize
+                )
           )
         )
 

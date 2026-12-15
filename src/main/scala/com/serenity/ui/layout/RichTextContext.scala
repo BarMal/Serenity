@@ -1,7 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.config.MarkdownViewMode
-import com.serenity.markdown.{MarkdownBlockSpans, MarkdownInlineView, MarkerMode, TableColumns}
+import com.serenity.markdown.{MarkdownBlockSpans, MarkdownInlineView, MarkerMode}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.state.models.{Buffer, Cursor, IndentationSettings}
 import com.serenity.ui.fonts.FontFallback
@@ -75,13 +75,24 @@ object RichTextContext:
       document,
       RichTextStyling.proseZoom(font.sizePt),
       dropCapsEnabled,
-      markdownViewFor(buffer, markdownViewMode, cellGrid, wrapCache, font),
+      markdownViewFor(buffer, markdownViewMode, cellGrid, wrapCache, font, tabSize),
       tabSize,
       headings,
       document.flatMap(wrapCache.virtualDropCaps(_, openings)),
       dropCapGapEm,
       fallback = fallback
     )
+
+  /** The blank cells a cell grid paints after each padded column of `view`'s table row `line`, buffer line `lineIndex`.
+    */
+  def cellTablePadding(
+    view: MarkdownInlineView,
+    lineIndex: Int,
+    line: String,
+    font: FontSpec,
+    tabSize: Int
+  ): Map[Int, Int] =
+    MarkdownTableMetrics.cellPaddingOn(view, lineIndex, line, font, tabSize)
 
   /** How `buffer`'s inline Markdown is restyled under `viewMode`. A buffer carrying a rich-text document styles its own
     * runs, so it is never restyled twice.
@@ -91,7 +102,8 @@ object RichTextContext:
     viewMode: MarkdownViewMode,
     cellGrid: Boolean,
     wrapCache: WrappedLineCache,
-    font: FontSpec
+    font: FontSpec,
+    tabSize: Int = IndentationSettings.DefaultTabSize
   ): MarkdownInlineView =
     val mode = MarkerMode.of(viewMode, buffer.document.language, cellGrid || wrapCache.layoutMemos.measurer.isEmpty)
     if mode == MarkerMode.Off || buffer.richText.richTextDocument.isDefined then MarkdownInlineView.Off
@@ -104,8 +116,10 @@ object RichTextContext:
       )
       val mono = wrapCache.layoutMemos.isMonospaced(font)
       val columns = wrapCache.layoutMemos
-        .measuring(measured = true)
-        .fold(TableColumns.None)(measuring =>
+        .measuring(measured = !cellGrid)
+        .fold(
+          wrapCache.tableColumns(buffer.id, content, font)(MarkdownTableMetrics.cellColumnsFor(content, font, tabSize))
+        )(measuring =>
           wrapCache.tableColumns(buffer.id, content, font)(
             MarkdownTableMetrics.columnsFor(content, font, mono, measuring)
           )

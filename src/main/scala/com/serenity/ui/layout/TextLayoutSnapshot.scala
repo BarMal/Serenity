@@ -252,7 +252,7 @@ object TextLayoutSnapshot:
     val richDocument =
       buffer.richText.richTextDocument.filter(_.matchesPlainTextShape(totalLines, buffer.document.content.weight))
     val markdownInline =
-      RichTextContext.markdownViewFor(buffer, markdownViewMode, cellOnly, wrapCache, font)
+      RichTextContext.markdownViewFor(buffer, markdownViewMode, cellOnly, wrapCache, font, tabSize)
     val caps = richDocument.flatMap(wrapCache.virtualDropCaps(_, openings))
     val richText =
       RichTextContext(

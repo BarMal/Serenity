@@ -238,13 +238,38 @@ private[layout] object LineLayout:
     }
     inputs.getOrElse {
       val paragraphRole = richText.layoutRole(lineIndex)
+      val markdownRuns  = Option.when(richText.markdown.isActive)(richText.markdown.runsOn(lineIndex, lineText))
       LineLayoutInputs(
-        singleFontResolver(font, richText.tabSize),
+        markdownRuns
+          .filter(_.nonEmpty)
+          .fold(singleFontResolver(font, richText.tabSize))(
+            cellMarkdownResolver(font, richText, lineIndex, lineLength, lineText)
+          ),
         paragraphRole,
         DropCapLayout.Reserve.none,
-        headingLevelOf(paragraphRole, None)
+        headingLevelOf(paragraphRole, markdownRuns)
       )
     }
+
+  /** On a cell grid only which columns are hidden, and a table cell's padding, matter: every visible column takes its
+    * cell whatever its style.
+    */
+  private def cellMarkdownResolver(
+    font: FontSpec,
+    richText: RichTextContext,
+    lineIndex: Int,
+    lineLength: Int,
+    lineText: String
+  )(runs: Vector[MarkdownInlineSpans.Run]): LineFontResolver =
+    val hiding = markdownResolver(
+      font,
+      lineLength,
+      runs,
+      richText.markdown.hidesMarkersOn(lineIndex),
+      richText.markdown.baseIsMonospaced,
+      richText.headings
+    ).copy(tabSize = richText.tabSize)
+    richText.markdown.columnsOn(lineIndex).fold(hiding)(MarkdownTableMetrics.paddedOnCells(lineText, hiding, _))
 
   private def headingLevelOf(role: ParagraphRole, markdownRuns: Option[Vector[MarkdownInlineSpans.Run]]): Option[Int] =
     role match

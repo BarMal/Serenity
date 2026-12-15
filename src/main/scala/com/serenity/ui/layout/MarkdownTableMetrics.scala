@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 import com.serenity.markdown.MarkdownBlockLens.TableRow
 import com.serenity.markdown.MarkdownTableColumns.Columns
-import com.serenity.markdown.{MarkdownBlockSpans, MarkdownTableColumns, TableColumns}
+import com.serenity.markdown.{MarkdownBlockSpans, MarkdownInlineView, MarkdownTableColumns, TableColumns}
 import com.serenity.rope.Rope
 import com.serenity.ui.layout.TextCaretMeasurement.{
   LineFontResolver,
@@ -98,3 +98,65 @@ private[layout] object MarkdownTableMetrics:
         resolver.isHidden
       )
     if extra.isEmpty then resolver else resolver.copy(extraAdvances = extra)
+
+  /** [[columnsFor]] on a cell grid: each cell's width is the cells its visible text takes. */
+  def cellColumnsFor(content: Rope, font: FontSpec, tabSize: Int): TableColumns =
+    val measured = new ConcurrentHashMap[Int, Columns]
+    table =>
+      Some(
+        measured.computeIfAbsent(
+          table.start,
+          _ =>
+            val rows = table.map(line => content.getLine(line).getOrElse("")).toVector
+            val widths = rows.zipWithIndex.collect {
+              case (row, index) if index != 1 =>
+                val role     = if index == 0 then TableRow.Header else TableRow.Body
+                val resolver = hiddenMarkerResolver(row, role, font, mono = true).copy(tabSize = tabSize)
+                cellWidthsOnCells(row, resolver)
+            }
+            val count = widths.map(_.length).maxOption.getOrElse(0)
+            Columns(
+              Vector.tabulate(count)(column => widths.flatMap(_.lift(column)).maxOption.getOrElse(0.0f)),
+              MarkdownTableColumns.alignments(rows.lift(1).getOrElse(""))
+            )
+        )
+      )
+
+  /** `resolver`, a table row's on a cell grid, with each cell padded out to its column in whole cells. */
+  def paddedOnCells(line: String, resolver: LineFontResolver, columns: Columns): LineFontResolver =
+    val extra = MarkdownTableColumns.extraAdvances(
+      line,
+      cellWidthsOnCells(line, resolver),
+      columns,
+      resolver.isHidden,
+      padding =>
+        val before = math.floor(padding / 2).toFloat
+        (before, padding - before)
+    )
+    if extra.isEmpty then resolver else resolver.copy(extraAdvances = extra)
+
+  private def cellWidthsOnCells(line: String, resolver: LineFontResolver): Vector[Float] =
+    if line.isEmpty then Vector.empty
+    else
+      val carets = HiddenCellCarets.caretXs(line, 1.0f, resolver.copy(extraAdvances = Map.empty), true, 0)
+      MarkdownTableColumns.cells(line).map(cell => carets(cell.end) - carets(cell.start))
+
+  /** The blank cells a cell grid paints after each padded column of table row `line`, buffer line `lineIndex`. */
+  def cellPaddingOn(
+    view: MarkdownInlineView,
+    lineIndex: Int,
+    line: String,
+    font: FontSpec,
+    tabSize: Int
+  ): Map[Int, Int] =
+    view.columnsOn(lineIndex).fold(Map.empty[Int, Int]) { columns =>
+      val resolver = markdownResolver(
+        font,
+        line.length,
+        view.runsOn(lineIndex, line),
+        view.hidesMarkersOn(lineIndex),
+        baseIsMonospaced = true,
+        headings = HeadingSettings.default
+      ).copy(tabSize = tabSize)
+      paddedOnCells(line, resolver, columns).extraAdvances.map((column, cells) => column -> math.round(cells))
+    }

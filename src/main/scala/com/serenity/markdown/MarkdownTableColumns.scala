@@ -40,13 +40,15 @@ object MarkdownTableColumns:
 
   /** The extra advance, by column of `line`, that pads each pipe-terminated cell from its measured `cellWidthsPx` up to
     * its column's width. The padding sits where the alignment puts it: after the text, before it, or split. It never
-    * lands on a hidden column, which has no advance to widen.
+    * lands on a hidden column, which has no advance to widen. `centred` splits a centred cell's padding into its share
+    * before and after the text; a cell grid splits it into whole cells.
     */
   def extraAdvances(
     line: String,
     cellWidthsPx: Vector[Float],
     columns: Columns,
-    isHidden: Int => Boolean
+    isHidden: Int => Boolean,
+    centred: Float => (Float, Float) = padding => (padding / 2, padding - padding / 2)
   ): Map[Int, Float] =
     cells(line).zipWithIndex.foldLeft(Map.empty[Int, Float]) {
       case (found, (cell, index)) =>
@@ -60,8 +62,10 @@ object MarkdownTableColumns:
             case Alignment.Right => openingPipe.orElse(lastVisible).map((_, padding)).toList
             case Alignment.Center =>
               (openingPipe, lastVisible) match
-                case (Some(opening), Some(last)) => List((opening, padding / 2), (last, padding - padding / 2))
-                case (opening, last)             => opening.orElse(last).map((_, padding)).toList
+                case (Some(opening), Some(last)) =>
+                  val (before, after) = centred(padding)
+                  List((opening, before), (last, after))
+                case (opening, last) => opening.orElse(last).map((_, padding)).toList
           targets.foldLeft(found) {
             case (acc, (column, share)) => acc.updated(column, acc.getOrElse(column, 0.0f) + share)
           }
