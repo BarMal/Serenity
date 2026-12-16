@@ -34,7 +34,7 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val font     = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val viewport = ViewportSize(70, 16)
+  private val viewport = ViewportSize(70, 20)
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
   private val theme    = Theme.dark
@@ -203,5 +203,9 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
       docked.find("Preview:") should not be empty
       occurrences(docked, "# Chapter") shouldBe 1
       occurrences(docked, "Chapter") shouldBe 2
+      val frameTop  = docked.rowsContaining("Preview:").headOption.getOrElse(fail("no preview frame"))
+      val rightEdge = docked.rowText(frameTop).lastIndexWhere(_ == '╮')
+      val frameRows = (frameTop + 1) until docked.rowsContaining("╯").headOption.getOrElse(fail("no frame bottom"))
+      frameRows.map(docked.rowText(_)(rightEdge)).toSet shouldBe Set('│')
     }
   }
