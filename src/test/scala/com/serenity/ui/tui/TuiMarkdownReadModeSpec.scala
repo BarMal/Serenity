@@ -140,14 +140,26 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
       read.rowsContaining("─" * 20) should not be empty
     }
 
-  it should "line a table's cells up between box-drawn pipes" in
+  it should "draw a table as a box of muted lines, as wide as the table" in
     withClue(read.render) {
-      val header = rowOf(read, "bb")
-      val body   = rowOf(read, "ccc")
+      val headerRow                     = read.rowsContaining("bb").headOption.getOrElse(fail("no header row"))
+      val bodyRow                       = read.rowsContaining("ccc").headOption.getOrElse(fail("no body row"))
+      val header                        = read.rowText(headerRow)
+      val pipes                         = header.indices.filter(header(_) == '│').toVector
+      def junctionsOn(row: Int): String = pipes.map(read.rowText(row)(_)).mkString
 
+      pipes should have size 3
+      read.rowText(bodyRow).indices.filter(read.rowText(bodyRow)(_) == '│') shouldBe pipes
+      junctionsOn(headerRow - 1) shouldBe "┌┬┐"
+      junctionsOn(headerRow + 1) shouldBe "├┼┤"
+      junctionsOn(bodyRow + 1) shouldBe "└┴┘"
+      Seq(headerRow - 1, headerRow + 1, bodyRow + 1).foreach { border =>
+        val text = read.rowText(border)
+        text.substring(pipes.head, pipes.last + 1).filterNot("┌┬┐├┼┤└┴┘".contains(_)).toSet shouldBe Set('─')
+        text.substring(pipes.last + 1).trim shouldBe empty
+        read.cellAt(pipes.head, border).fg shouldBe theme.muted
+      }
       header should not include "|"
-      body should not include "|"
-      header.indexOf("│", header.indexOf("a")) shouldBe body.indexOf("│", body.indexOf("ccc"))
     }
 
   it should "show a link as written" in

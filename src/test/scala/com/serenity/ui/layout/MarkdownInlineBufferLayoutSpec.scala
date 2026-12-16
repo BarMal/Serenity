@@ -168,6 +168,25 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
     live.visualLines(0).widthPx should be > live.visualLines(1).widthPx
   }
 
+  it should "give a table a row of room above its header and below its last row on a cell grid in read mode" in {
+    val table = "intro\n| a | b |\n|---|---|\n| c | d |\nafter"
+    def onCells(mode: MarkdownViewMode) =
+      TextLayoutSnapshot.fromBuffer(
+        markdownBuffer(table, List(CursorPosition(0, 0))),
+        200,
+        AwtFonts.spec(serif),
+        cellMetricsOverride = Some(CellMetrics.cellUnit),
+        forceCellLayout = true,
+        markdownViewMode = mode,
+        wrapCache = TestMeasure.wrapCache()
+      )
+    def room(mode: MarkdownViewMode) =
+      onCells(mode).visualLines.map(line => (line.bufferLine, line.spaceBeforePx, line.spaceAfterPx))
+
+    room(MarkdownViewMode.Read) shouldBe Vector((0, 0, 0), (1, 1, 0), (2, 0, 0), (3, 0, 1), (4, 0, 0))
+    room(MarkdownViewMode.Source).map((_, before, after) => before + after).sum shouldBe 0
+  }
+
   it should "keep every marker in its cell on a cell grid in source and live preview" in {
     val source = snapshot(markdownBuffer("aaaa **bbbb**", Nil), MarkdownViewMode.Source, forceCellLayout = true)
     val live   = snapshot(markdownBuffer("aaaa **bbbb**", Nil), MarkdownViewMode.LivePreview, forceCellLayout = true)
