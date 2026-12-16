@@ -375,6 +375,17 @@ object RendererPaneContent:
                 screenY,
                 dimmed = !activeBodyLines(visualLine.bufferLine)
               )
+              if !snapshot.usesMeasuredLayout then
+                RendererMarkdownTableBox.paintBorders(
+                  context.surface,
+                  snapshot.markdownInline,
+                  buffer.document.content,
+                  visualLine,
+                  lineTheme,
+                  screenX,
+                  screenY,
+                  rect.right
+                )
 
             RendererMarkdownRules.paint(
               context.surface,
@@ -385,7 +396,8 @@ object RendererPaneContent:
               contentRightXPx,
               lineTopPx,
               rowHeightPxFor(visualLine, snapshot),
-              onCells = !snapshot.usesMeasuredLayout
+              onCells = !snapshot.usesMeasuredLayout,
+              buffer.document.content
             )
 
             RendererHighlights.renderDocumentCommentHighlights(
