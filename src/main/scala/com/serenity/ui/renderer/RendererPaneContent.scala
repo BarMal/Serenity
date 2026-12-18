@@ -353,6 +353,15 @@ object RendererPaneContent:
               val paneCells = snapshot.panelWidthPx / math.max(1, context.cellMetrics.charWidth)
               val content   = buffer.document.content
               val view      = snapshot.markdownInline
+              StopPlacedRowRenderer.paint(
+                context.surface,
+                screenX,
+                screenY,
+                visualLine,
+                styledSegments,
+                lineTheme,
+                rect.right
+              )
               RendererMarkdownTableBox
                 .paintDividers(
                   context.surface,
@@ -365,15 +374,6 @@ object RendererPaneContent:
                   rect.right,
                   paneCells
                 )
-              StopPlacedRowRenderer.paint(
-                context.surface,
-                screenX,
-                screenY,
-                visualLine,
-                styledSegments,
-                lineTheme,
-                rect.right
-              )
               RendererMarkdownTableBox
                 .paintBorders(
                   context.surface,

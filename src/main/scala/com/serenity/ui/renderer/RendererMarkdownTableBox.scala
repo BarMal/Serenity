@@ -41,8 +41,9 @@ private[renderer] object RendererMarkdownTableBox:
         if visualLine.spaceAfterPx > 0 && visualLine.bufferLine == table.end then border(screenRow + 1, '└', '┴', '┘')
     }
 
-  /** The table's column lines across a screen row of one of its rows, under whatever cell slices the row draws: a row
-    * wrapped onto several screen rows keeps its dividers on each.
+  /** The table's column lines across a screen row of one of its rows, a row wrapped onto several screen rows keeping
+    * its dividers on each. Drawn over the row's cell slices: the space a slice ends on takes no cell, yet sits at the
+    * next divider's x.
     */
   def paintDividers(
     surface: RenderSurface,
