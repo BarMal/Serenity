@@ -247,7 +247,7 @@ private[layout] object LineLayout:
         markdownRuns
           .filter(_.nonEmpty)
           .fold(singleFontResolver(font, richText.tabSize))(
-            cellMarkdownResolver(font, richText, lineIndex, lineLength, lineText)
+            cellMarkdownResolver(font, richText, lineIndex, lineLength)
           ),
         paragraphRole,
         DropCapLayout.Reserve.none,
@@ -255,15 +255,14 @@ private[layout] object LineLayout:
       )
     }
 
-  /** On a cell grid only which columns are hidden, and a table cell's padding, matter: every visible column takes its
-    * cell whatever its style.
+  /** On a cell grid only which columns are hidden, and a table row's column widths, matter: every visible column takes
+    * its cell whatever its style.
     */
   private def cellMarkdownResolver(
     font: FontSpec,
     richText: RichTextContext,
     lineIndex: Int,
-    lineLength: Int,
-    lineText: String
+    lineLength: Int
   )(runs: Vector[MarkdownInlineSpans.Run]): LineFontResolver =
     val hiding = markdownResolver(
       font,
@@ -273,7 +272,11 @@ private[layout] object LineLayout:
       richText.markdown.baseIsMonospaced,
       richText.headings
     ).copy(tabSize = richText.tabSize)
-    richText.markdown.columnsOn(lineIndex).fold(hiding)(MarkdownTableMetrics.paddedOnCells(lineText, hiding, _))
+    richText.markdown
+      .columnsOn(lineIndex)
+      .fold(hiding)(columns =>
+        hiding.copy(table = Some(TableCells(columns.widthsPx.map(math.round), columns.alignments)))
+      )
 
   private def headingLevelOf(role: ParagraphRole, markdownRuns: Option[Vector[MarkdownInlineSpans.Run]]): Option[Int] =
     role match

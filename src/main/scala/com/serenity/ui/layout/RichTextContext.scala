@@ -84,16 +84,13 @@ object RichTextContext:
       fallback = fallback
     )
 
-  /** The blank cells a cell grid paints after each padded column of `view`'s table row `line`, buffer line `lineIndex`.
+  /** The x of each pipe of read-mode table row `header` fitted to `paneCells`, as the rows of the table are laid out on
+    * a cell grid, or none when `table` has no measured columns.
     */
-  def cellTablePadding(
-    view: MarkdownInlineView,
-    lineIndex: Int,
-    line: String,
-    font: FontSpec,
-    tabSize: Int
-  ): Map[Int, Int] =
-    MarkdownTableMetrics.cellPaddingOn(view, lineIndex, line, font, tabSize)
+  def cellTablePipeXs(view: MarkdownInlineView, table: Range.Inclusive, header: String, paneCells: Int): Vector[Int] =
+    view.tableColumns
+      .of(table)
+      .fold(Vector.empty[Int])(columns => TableRowWrap.pipeXs(header, columns.widthsPx.map(math.round), paneCells))
 
   /** How `buffer`'s inline Markdown is restyled under `viewMode`. A buffer carrying a rich-text document styles its own
     * runs, so it is never restyled twice.

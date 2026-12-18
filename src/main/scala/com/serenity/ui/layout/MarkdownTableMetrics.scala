@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 import com.serenity.markdown.MarkdownBlockLens.TableRow
 import com.serenity.markdown.MarkdownTableColumns.Columns
-import com.serenity.markdown.{MarkdownBlockSpans, MarkdownInlineView, MarkdownTableColumns, TableColumns}
+import com.serenity.markdown.{MarkdownBlockSpans, MarkdownTableColumns, TableColumns}
 import com.serenity.rope.Rope
 import com.serenity.ui.layout.TextCaretMeasurement.{
   LineFontResolver,
@@ -122,41 +122,9 @@ private[layout] object MarkdownTableMetrics:
         )
       )
 
-  /** `resolver`, a table row's on a cell grid, with each cell padded out to its column in whole cells. */
-  def paddedOnCells(line: String, resolver: LineFontResolver, columns: Columns): LineFontResolver =
-    val extra = MarkdownTableColumns.extraAdvances(
-      line,
-      cellWidthsOnCells(line, resolver),
-      columns,
-      resolver.isHidden,
-      padding =>
-        val before = math.floor(padding / 2).toFloat
-        (before, padding - before)
-    )
-    if extra.isEmpty then resolver else resolver.copy(extraAdvances = extra)
-
+  /** The width of each cell of `line` in cells, its hidden columns taking none. */
   private def cellWidthsOnCells(line: String, resolver: LineFontResolver): Vector[Float] =
     if line.isEmpty then Vector.empty
     else
-      val carets = HiddenCellCarets.caretXs(line, 1.0f, resolver.copy(extraAdvances = Map.empty), true, 0)
+      val carets = HiddenCellCarets.caretXs(line, 1.0f, resolver, true, 0)
       MarkdownTableColumns.cells(line).map(cell => carets(cell.end) - carets(cell.start))
-
-  /** The blank cells a cell grid paints after each padded column of table row `line`, buffer line `lineIndex`. */
-  def cellPaddingOn(
-    view: MarkdownInlineView,
-    lineIndex: Int,
-    line: String,
-    font: FontSpec,
-    tabSize: Int
-  ): Map[Int, Int] =
-    view.columnsOn(lineIndex).fold(Map.empty[Int, Int]) { columns =>
-      val resolver = markdownResolver(
-        font,
-        line.length,
-        view.runsOn(lineIndex, line),
-        view.hidesMarkersOn(lineIndex),
-        baseIsMonospaced = true,
-        headings = HeadingSettings.default
-      ).copy(tabSize = tabSize)
-      paddedOnCells(line, resolver, columns).extraAdvances.map((column, cells) => column -> math.round(cells))
-    }

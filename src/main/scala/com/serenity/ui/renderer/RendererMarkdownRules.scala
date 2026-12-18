@@ -21,13 +21,24 @@ private[renderer] object RendererMarkdownRules:
     lineTopPx: Int,
     lineHeightPx: Int,
     onCells: Boolean,
-    content: Rope
+    content: Rope,
+    paneCells: Int
   ): Unit =
     if view.isActive && visualLine.startColumn == 0 && view.drawsRuleOn(visualLine.bufferLine, visualLine.text) then
       val widthPx = (rightPx - leftPx).toInt
       if onCells then
         if !RendererMarkdownTableBox
-              .paintDelimiter(surface, view, content, visualLine, theme, leftPx.toInt, lineTopPx, rightPx.toInt)
+              .paintDelimiter(
+                surface,
+                view,
+                content,
+                visualLine,
+                theme,
+                leftPx.toInt,
+                lineTopPx,
+                rightPx.toInt,
+                paneCells
+              )
         then
           surface.setForegroundColor(theme.muted)
           surface.setBackgroundColor(theme.background)

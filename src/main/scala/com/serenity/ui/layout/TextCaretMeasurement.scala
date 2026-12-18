@@ -46,7 +46,9 @@ private[layout] object TextCaretMeasurement:
       tabSize: Int = IndentationSettings.DefaultTabSize,
       fixedLinePitch: Boolean = false,
       wideCellPx: Float = 0.0f,
-      fallbackFamilies: Vector[String] = Vector.empty
+      fallbackFamilies: Vector[String] = Vector.empty,
+      // A read-mode table row on a cell grid: wrapped within its columns rather than as a run (see TableRowWrap).
+      table: Option[TableCells] = None
   ):
     val hasHidden: Boolean = runs.exists(_.hidden)
 

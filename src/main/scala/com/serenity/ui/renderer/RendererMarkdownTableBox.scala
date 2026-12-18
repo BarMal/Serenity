@@ -1,9 +1,10 @@
 package com.serenity.ui.renderer
 
 import com.serenity.markdown.MarkdownBlockLens.TableRow
-import com.serenity.markdown.{MarkdownBlockSpans, MarkdownInlineView, MarkdownTableColumns}
+import com.serenity.markdown.MarkdownInlineView
 import com.serenity.rope.Rope
 import com.serenity.state.models.TextVisualLine
+import com.serenity.ui.layout.RichTextContext
 import com.serenity.ui.theme.Theme
 
 /** The box a cell grid draws round a read-mode table: a top border in the room above its header row, a bottom border in
@@ -14,7 +15,9 @@ private[renderer] object RendererMarkdownTableBox:
 
   private val Line = '─'
 
-  /** The top and bottom borders of the table `visualLine` opens or closes, drawn from screen cell `screenX`. */
+  /** The top and bottom borders of the table `visualLine` opens or closes, drawn from screen cell `screenX` on the
+    * pane's rows above `bottomRow`.
+    */
   def paintBorders(
     surface: RenderSurface,
     view: MarkdownInlineView,
@@ -23,17 +26,39 @@ private[renderer] object RendererMarkdownTableBox:
     theme: Theme,
     screenX: Int,
     screenRow: Int,
-    rightX: Int
+    rightX: Int,
+    bottomRow: Int,
+    paneCells: Int
   ): Unit =
     view.fences.tableAt(visualLine.bufferLine).filter(_ => view.hidesMarkersOn(visualLine.bufferLine)).foreach {
       table =>
         def border(row: Int, left: Char, junction: Char, right: Char): Unit =
-          if row >= 0 && row < surface.viewportHeight then
-            pipes(view, content, table)
+          if row >= 0 && row < math.min(bottomRow, surface.viewportHeight) then
+            pipes(view, content, table, paneCells)
               .foreach(xs => draw(surface, theme, screenX, row, rightX, xs, left, junction, right))
         if visualLine.spaceBeforePx > 0 && visualLine.bufferLine == table.start && visualLine.startColumn == 0 then
           border(screenRow - 1, '┌', '┬', '┐')
         if visualLine.spaceAfterPx > 0 && visualLine.bufferLine == table.end then border(screenRow + 1, '└', '┴', '┘')
+    }
+
+  /** The table's column lines across a screen row of one of its rows, under whatever cell slices the row draws: a row
+    * wrapped onto several screen rows keeps its dividers on each.
+    */
+  def paintDividers(
+    surface: RenderSurface,
+    view: MarkdownInlineView,
+    content: Rope,
+    visualLine: TextVisualLine,
+    theme: Theme,
+    screenX: Int,
+    screenRow: Int,
+    rightX: Int,
+    paneCells: Int
+  ): Unit =
+    view.fences.tableAt(visualLine.bufferLine).flatMap(pipes(view, content, _, paneCells)).foreach { xs =>
+      surface.setForegroundColor(theme.muted)
+      surface.setBackgroundColor(theme.background)
+      xs.filter(x => screenX + x < rightX).foreach(x => surface.putString(screenX + x, screenRow, "│"))
     }
 
   /** The line between a table's header and its body, in place of the delimiter row `visualLine`, when it is one. */
@@ -45,40 +70,26 @@ private[renderer] object RendererMarkdownTableBox:
     theme: Theme,
     screenX: Int,
     screenRow: Int,
-    rightX: Int
+    rightX: Int,
+    paneCells: Int
   ): Boolean =
     view.fences.tableRowAt(visualLine.bufferLine) == TableRow.Delimiter && {
-      view.fences.tableAt(visualLine.bufferLine).flatMap(pipes(view, content, _)) match
+      view.fences.tableAt(visualLine.bufferLine).flatMap(pipes(view, content, _, paneCells)) match
         case Some(xs) =>
           draw(surface, theme, screenX, screenRow, rightX, xs, '├', '┼', '┤')
           true
         case None => false
     }
 
-  /** The cells of the table's pipes, from its first column: each cell is padded to its column's width, so a pipe falls
-    * where the widths before it put it.
-    */
-  private def pipes(view: MarkdownInlineView, content: Rope, table: Range.Inclusive): Option[Vector[Int]] =
-    view.tableColumns
-      .of(table)
-      .map { columns =>
-        val header    = content.getLine(table.start).getOrElse("")
-        val cells     = MarkdownTableColumns.cells(header)
-        val indent    = header.takeWhile(_.isWhitespace).length
-        val leading   = MarkdownBlockSpans.pipeColumns(header).headOption.contains(indent)
-        val widths    = cells.indices.map(index => math.round(columns.widthsPx.lift(index).getOrElse(0.0f)))
-        val firstLeft = indent + (if leading then 1 else 0)
-        val closing = cells
-          .zip(widths)
-          .foldLeft((firstLeft, Vector.empty[Int])) {
-            case ((left, found), (cell, width)) =>
-              val right = left + width
-              (right + 1, if cell.hasClosingPipe(header) then found :+ right else found)
-          }
-          ._2
-        if leading then indent +: closing else closing
-      }
-      .filter(_.length >= 2)
+  /** The cells of the table's pipes, from its first column, as its rows are laid out in a pane `paneCells` wide. */
+  private def pipes(
+    view: MarkdownInlineView,
+    content: Rope,
+    table: Range.Inclusive,
+    paneCells: Int
+  ): Option[Vector[Int]] =
+    val header = content.getLine(table.start).getOrElse("")
+    Some(RichTextContext.cellTablePipeXs(view, table, header, paneCells)).filter(_.length >= 2)
 
   private def draw(
     surface: RenderSurface,

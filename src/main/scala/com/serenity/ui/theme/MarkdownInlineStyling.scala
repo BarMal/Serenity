@@ -44,50 +44,17 @@ object MarkdownInlineStyling:
     baseIsMonospaced: Boolean,
     baseFontSize: Float,
     headings: HeadingSettings,
-    onCells: Boolean = false,
-    cellPadding: Map[Int, Int] = Map.empty
+    onCells: Boolean = false
   ): List[StyledText] =
     val (_, result) = segments.foldLeft((startColumn, List.empty[StyledText])) {
       case ((column, acc), segment) =>
-        val (_, pieces) = split(segment, column, runs).foldLeft((column, List.empty[StyledText])) {
-          case ((at, kept), (piece, run)) =>
-            val drawn =
-              if onCells && hideMarkers && run.exists(_.isMarker) then Nil
-              else
-                val styled =
-                  run.fold(piece)(restyledPiece(piece, _, hideMarkers, theme, baseIsMonospaced, baseFontSize, headings))
-                if onCells then onCellGrid(styled, at, run, cellPadding) else List(styled)
-            (at + piece.content.length, kept ++ drawn)
+        val pieces = split(segment, column, runs).collect {
+          case (piece, run) if !(onCells && hideMarkers && run.exists(_.isMarker)) =>
+            run.fold(piece)(restyledPiece(piece, _, hideMarkers, theme, baseIsMonospaced, baseFontSize, headings))
         }
         (column + segment.content.length, acc ++ pieces)
     }
     result
-
-  /** A table's pipes as box-drawing lines, and each padded column followed by its padding's blank cells. A pipe is a
-    * muted piece of a table row that is not a marker.
-    */
-  private def onCellGrid(
-    piece: StyledText,
-    firstColumn: Int,
-    run: Option[Run],
-    cellPadding: Map[Int, Int]
-  ): List[StyledText] =
-    val boxed =
-      if run.exists(covering => covering.style.muted && !covering.isMarker) then
-        piece.copy(content = piece.content.replace('|', '│'))
-      else piece
-    val padded = (firstColumn until firstColumn + boxed.content.length).filter(cellPadding.contains)
-    if padded.isEmpty then List(boxed)
-    else
-      val cuts = (padded.map(_ - firstColumn + 1) :+ boxed.content.length).distinct
-      val (_, parts) = cuts.foldLeft((0, List.empty[StyledText])) {
-        case ((from, acc), until) =>
-          val text    = boxed.copy(content = boxed.content.substring(from, until))
-          val padding = cellPadding.getOrElse(firstColumn + until - 1, 0)
-          val blank   = Option.when(padding > 0)(boxed.copy(content = " " * padding, style = TextStyle.normal))
-          (until, acc ++ (text :: blank.toList))
-      }
-      parts.filter(_.content.nonEmpty)
 
   private def restyledPiece(
     piece: StyledText,

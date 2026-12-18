@@ -410,6 +410,16 @@ object TextLayoutSnapshot:
 
   private[layout] def wrapRows(spec: WrappedLineKey, maxVisualLines: Int, memos: LayoutMemos): RowWrap =
     import spec.{baseColumn, cellMetrics, measuredLayout, resolver, text}
+    val tableRow = resolver.table.filter(_ => !measuredLayout && baseColumn == 0 && text.nonEmpty)
+    tableRow match
+      case Some(table) =>
+        val paneCells = spec.panelWidthPx / math.max(1, cellMetrics.charWidth)
+        val rows      = TableRowWrap.rows(text, resolver, table, paneCells, maxVisualLines)
+        RowWrap(rows, rows.length, text.length, None)
+      case None => wrapTextRows(spec, maxVisualLines, memos)
+
+  private def wrapTextRows(spec: WrappedLineKey, maxVisualLines: Int, memos: LayoutMemos): RowWrap =
+    import spec.{baseColumn, cellMetrics, measuredLayout, resolver, text}
     if text.isEmpty then
       val empty = measureSegment("", baseColumn, baseColumn, resolver, measuredLayout, cellMetrics, memos)
       RowWrap(Vector(empty), 1, 0, None)
