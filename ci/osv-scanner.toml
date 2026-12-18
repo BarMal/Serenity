@@ -1,0 +1,8 @@
+# Advisories the weekly dependency scan (.github/workflows/security-scan.yml) skips (#2417). Each entry needs a `reason`
+# and an `effectiveUntil` date no more than 30 days away, so an ignore is re-examined rather than forgotten;
+# scripts/test_osv_gate.py fails otherwise. OSV-Scanner matches `id` against an advisory's aliases too.
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# reason = "Why this cannot affect Serenity"
+# effectiveUntil = 2027-01-31

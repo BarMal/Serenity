@@ -1,0 +1,145 @@
+name: Security Scan
+
+# Weekly check of the runtime dependencies Serenity ships against the OSV database (#2417). It scans the CycloneDX SBOM
+# the release carries (`sbt makeBom`, see DEVELOPMENT.md) with OSV-Scanner, and scripts/osv_gate.py fails the run on any
+# advisory at CVSS 7.0 or above or with no score. Findings also go to one tracking issue. Advisories that cannot affect
+# Serenity are skipped through ci/osv-scanner.toml, each with a reason and an expiry no more than 30 days away.
+on:
+  # Monday morning, clear of the 03:17 Cross-OS and 05:29 perf nightlies.
+  schedule:
+    - cron: '41 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Scan the SBOM
+    runs-on: ubuntu-latest
+    # One sbt resolution and makeBom, no compile; the scan itself takes seconds.
+    timeout-minutes: 30
+    outputs:
+      blocking: ${{ steps.gate.outputs.blocking }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: sbt
+
+      - name: Set up sbt launcher
+        uses: sbt/setup-sbt@v1
+
+      - name: Generate the SBOM
+        run: sbt -v makeBom
+
+      # The checksum is the one google/osv-scanner publishes in osv-scanner_SHA256SUMS for this release.
+      - name: Install OSV-Scanner
+        env:
+          OSV_SCANNER_VERSION: v2.8.0
+          OSV_SCANNER_SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/$OSV_SCANNER_VERSION/osv-scanner_linux_amd64"
+          echo "$OSV_SCANNER_SHA256  $RUNNER_TEMP/osv-scanner" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+
+      # OSV-Scanner exits 1 whenever it finds an advisory at any severity, so that is left to the gate. Anything above 1
+      # is the scanner failing (128: it read no packages), which must not pass as a clean scan.
+      - name: Scan the SBOM
+        run: |
+          set -uo pipefail
+          "$RUNNER_TEMP/osv-scanner" scan source --config ci/osv-scanner.toml \
+            --lockfile target/Serenity.cdx.json --format json > osv.json
+          rc=$?
+          if [ "$rc" -gt 1 ]; then
+            echo "::error::OSV-Scanner failed with exit code $rc"
+            exit "$rc"
+          fi
+
+      # The verdict is exported before the run is failed, so the report job sees it.
+      - name: Gate on high, critical and unscored advisories
+        id: gate
+        run: |
+          set -uo pipefail
+          python3 scripts/osv_gate.py osv.json --markdown findings.md
+          rc=$?
+          if [ "$rc" -gt 1 ]; then
+            exit "$rc"
+          fi
+          if [ "$rc" -eq 1 ]; then
+            echo "blocking=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "blocking=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the scan results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-scan
+          path: |
+            osv.json
+            findings.md
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Fail on blocking advisories
+        if: steps.gate.outputs.blocking == 'true'
+        run: |
+          echo "::error::Advisories at CVSS 7.0 or above, or unscored, were found; see findings.md in the security-scan artifact."
+          exit 1
+
+  report:
+    name: Open or update the tracking issue
+    needs: scan
+    if: always() && needs.scan.outputs.blocking == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+
+    steps:
+      - name: Download the scan results
+        uses: actions/download-artifact@v4
+        with:
+          name: security-scan
+
+      # One issue, found by its exact title: a still-open issue gets the new findings and a comment, so it is not lost
+      # under a pile of weekly duplicates.
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: 'Dependency scan: blocking advisories'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          {
+            echo "The weekly dependency scan found advisories at CVSS 7.0 or above, or with no score, in the runtime"
+            echo "dependencies Serenity ships. Latest run: $RUN_URL"
+            echo
+            cat findings.md
+            echo
+            echo "Fix by upgrading the dependency. An advisory that cannot affect Serenity can be skipped in"
+            echo "\`ci/osv-scanner.toml\` with a reason and an \`effectiveUntil\` no more than 30 days away."
+          } > body.md
+          number="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file body.md
+            gh issue comment "$number" --body "Still failing: $RUN_URL"
+          else
+            gh issue create --title "$TITLE" --body-file body.md
+          fi

@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Checks the weekly dependency scan workflow (#2417):
+
+    python3 -m unittest scripts.test_security_scan_workflow -v
+
+The scan reads the SBOM the release ships, runs a pinned and checksummed OSV-Scanner over it, and lets
+scripts/osv_gate.py decide. Only the job that files the tracking issue may write, and only to issues.
+"""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parent.parent
+_WORKFLOW = (_ROOT / ".github" / "workflows" / "security-scan.yml").read_text()
+
+
+def _job(name: str) -> str:
+    lines = _WORKFLOW.splitlines()
+    start = next(i for i, line in enumerate(lines) if line == f"  {name}:")
+    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^  [A-Za-z0-9_-]+:\s*$", lines[i])), len(lines))
+    return "\n".join(lines[start:end])
+
+
+def _step(job: str, name: str) -> str:
+    return next(step for step in re.split(r"(?m)^      - name: ", job)[1:] if step.startswith(name))
+
+
+def _header() -> str:
+    return _WORKFLOW.split("\njobs:")[0]
+
+
+class TriggerTests(unittest.TestCase):
+    def test_runs_weekly(self) -> None:
+        cron = re.search(r"\n  schedule:\n    - cron: '([^']+)'\n", _header())
+        assert cron is not None, "no schedule"
+        minute, hour, day_of_month, month, day_of_week = cron.group(1).split()
+        self.assertEqual(("*", "*"), (day_of_month, month))
+        self.assertRegex(day_of_week, r"^[0-6]$")
+        self.assertRegex(minute + hour, r"^\d+$")
+
+    def test_can_be_run_by_hand(self) -> None:
+        self.assertIn("\n  workflow_dispatch:\n", _header())
+
+    def test_never_runs_on_pull_requests(self) -> None:
+        self.assertNotIn("pull_request", _header())
+
+
+class PermissionTests(unittest.TestCase):
+    def test_the_workflow_reads_contents_and_nothing_else(self) -> None:
+        self.assertIn("\npermissions:\n  contents: read\n\n", _header() + "\n")
+
+    def test_the_scan_job_adds_no_permissions(self) -> None:
+        self.assertNotIn("permissions:", _job("scan"))
+
+    def test_the_report_job_writes_issues_only(self) -> None:
+        self.assertIn("    permissions:\n      issues: write\n\n", _job("report") + "\n")
+
+    def test_nothing_else_writes(self) -> None:
+        writes = re.findall(r"^\s+[a-z-]+: write$", _WORKFLOW, re.MULTILINE)
+        self.assertEqual(["      issues: write"], writes)
+
+
+class ScanJobTests(unittest.TestCase):
+    def test_builds_the_sbom_the_release_ships(self) -> None:
+        self.assertIn("sbt -v makeBom", _step(_job("scan"), "Generate the SBOM"))
+
+    def test_installs_a_pinned_scanner_and_checks_its_checksum(self) -> None:
+        step = _step(_job("scan"), "Install OSV-Scanner")
+        self.assertRegex(step, r"OSV_SCANNER_VERSION: v\d+\.\d+\.\d+\n")
+        self.assertRegex(step, r"OSV_SCANNER_SHA256: [0-9a-f]{64}\n")
+        self.assertIn("sha256sum --check --strict", step)
+
+    def test_scans_the_sbom_with_the_ignore_list(self) -> None:
+        step = _step(_job("scan"), "Scan the SBOM")
+        self.assertIn("--config ci/osv-scanner.toml", step)
+        self.assertIn("--lockfile target/Serenity.cdx.json", step)
+        self.assertIn("--format json > osv.json", step)
+
+    def test_a_scanner_error_fails_the_run_but_advisories_go_to_the_gate(self) -> None:
+        self.assertIn('if [ "$rc" -gt 1 ]; then', _step(_job("scan"), "Scan the SBOM"))
+
+    def test_the_gate_judges_the_report_and_exports_its_verdict(self) -> None:
+        step = _step(_job("scan"), "Gate on high, critical and unscored advisories")
+        self.assertIn("id: gate", step)
+        self.assertIn("python3 scripts/osv_gate.py osv.json --markdown findings.md", step)
+        self.assertIn('>> "$GITHUB_OUTPUT"', step)
+        self.assertIn("blocking: ${{ steps.gate.outputs.blocking }}", _job("scan"))
+
+    def test_blocking_advisories_fail_the_run(self) -> None:
+        step = _step(_job("scan"), "Fail on blocking advisories")
+        self.assertIn("if: steps.gate.outputs.blocking == 'true'", step)
+        self.assertIn("exit 1", step)
+
+    def test_the_results_are_kept_even_when_the_run_fails(self) -> None:
+        step = _step(_job("scan"), "Upload the scan results")
+        self.assertIn("if: always()", step)
+        self.assertIn("osv.json", step)
+        self.assertIn("findings.md", step)
+
+
+class ReportJobTests(unittest.TestCase):
+    def test_runs_after_the_scan_and_only_on_blocking_advisories(self) -> None:
+        job = _job("report")
+        self.assertIn("    needs: scan\n", job)
+        self.assertIn("    if: always() && needs.scan.outputs.blocking == 'true'\n", job)
+
+    def test_updates_the_one_open_tracking_issue_or_opens_it(self) -> None:
+        step = _step(_job("report"), "Open or update the tracking issue")
+        self.assertIn("gh issue list --state open", step)
+        self.assertIn("gh issue edit", step)
+        self.assertIn("gh issue comment", step)
+        self.assertIn("gh issue create", step)
+        self.assertIn("select(.title == env.TITLE)", step)
+
+    def test_needs_no_checkout(self) -> None:
+        self.assertNotIn("actions/checkout", _job("report"))
+
+
+if __name__ == "__main__":
+    unittest.main()
