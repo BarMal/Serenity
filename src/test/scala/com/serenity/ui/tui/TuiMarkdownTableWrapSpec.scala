@@ -132,6 +132,7 @@ class TuiMarkdownTableWrapSpec extends AnyFlatSpec with Matchers:
 
       screen.rowText(top) should include("┐")
       pipes should have size 3
+      (top + 1 until bottom).filterNot(_ == row(screen, "├")).foreach(inside => pipesOn(screen, inside) shouldBe pipes)
       val shown =
         (row(screen, "Ada") until bottom).map(inside => screen.rowText(inside).substring(pipes(1) + 1, pipes(2)))
       shown.mkString.filterNot(_ == ' ') shouldBe notes.filterNot(_ == ' ')
