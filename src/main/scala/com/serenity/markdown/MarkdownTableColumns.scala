@@ -9,6 +9,32 @@ object MarkdownTableColumns:
   enum Alignment:
     case Left, Right, Center
 
+  /** The width of each column of a table fitted to a pane, and whether even the narrowest widths overflow it, so the
+    * table is cut at the pane's edge.
+    */
+  final case class FittedWidths(widths: Vector[Int], cut: Boolean)
+
+  /** No column is narrowed below this many cells: narrower, a column of prose holds a word or two a row. */
+  val MinimumColumnCells = 6
+
+  /** The columns of `natural` widths fitted to `available` cells. They keep their natural widths when those fit;
+    * otherwise each first gets its minimum (its natural width or [[MinimumColumnCells]], the smaller), and the room
+    * left is shared max-min fairly from the column that wants least, so narrow columns keep their width and only wide
+    * ones shrink. When even the minimums don't fit, the columns take them and the table is cut.
+    */
+  def fitWidths(natural: Vector[Int], available: Int): FittedWidths =
+    val minimums = natural.map(width => math.min(width, MinimumColumnCells))
+    if natural.sum <= available then FittedWidths(natural, cut = false)
+    else if minimums.sum >= available then FittedWidths(minimums, cut = minimums.sum > available)
+    else
+      val wants = natural.indices.sortBy(index => natural(index) - minimums(index))
+      val (_, extras) = wants.zipWithIndex.foldLeft((available - minimums.sum, Map.empty[Int, Int])) {
+        case ((room, shared), (index, rank)) =>
+          val share = math.min(natural(index) - minimums(index), room / (wants.length - rank))
+          (room - share, shared.updated(index, share))
+      }
+      FittedWidths(natural.indices.map(index => minimums(index) + extras.getOrElse(index, 0)).toVector, cut = false)
+
   /** The widest cell of each column, in pixels, measured with the markers hidden, and the column alignments. */
   final case class Columns(widthsPx: Vector[Float], alignments: Vector[Alignment])
 
