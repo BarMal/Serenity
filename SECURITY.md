@@ -27,5 +27,5 @@ Out of scope:
 
 ## Dependency scanning
 
-A weekly workflow (`.github/workflows/security-scan.yml`) checks the shipped runtime dependencies against the
-[OSV](https://osv.dev) database and fails on any advisory at CVSS 7.0 or above, or without a score.
+A weekly workflow (`.github/workflows/security-scan.yml`) checks the shipped runtime dependencies, and the Java
+runtime bundled in each published app image, against the [OSV](https://osv.dev) database and fails on any advisory at CVSS 7.0 or above, or without a score.

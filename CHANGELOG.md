@@ -4,7 +4,7 @@
 
 ### 2026-12-18
 
-- Added `SECURITY.md`: report vulnerabilities privately through GitHub's private vulnerability reporting. The runtime dependencies Serenity ships are now checked weekly against the OSV vulnerability database (#2417).
+- Added `SECURITY.md`: report vulnerabilities privately through GitHub's private vulnerability reporting. The runtime dependencies Serenity ships are now checked weekly against the OSV vulnerability database (#2417), and so is the Java runtime bundled in each published app image.
 
 ### 2026-11-15
 

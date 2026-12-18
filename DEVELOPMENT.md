@@ -111,13 +111,29 @@ JSON and fails the run on any advisory at CVSS 7.0 or above, or without a score.
 `security-scan` artifact and written to one open tracking issue, titled `Dependency scan: blocking advisories`, which
 later runs update rather than duplicate.
 
+Two things the SBOM alone would miss are scanned too:
+
+- **The forked Skiko runtime.** `io.github.barmal:skiko-awt-runtime-*` never matches an advisory filed against JetBrains'
+  artifact, so `scripts/scan_sbom.py` adds an `org.jetbrains.skiko` twin at `SKIKO_VERSION` from `ci/skiko/pins.env` to
+  the copy that is scanned (`target/scan.cdx.json`). OSV has no Skiko advisories today, so this is a net for later ones.
+- **The Java runtime in the published app images.** A release keeps the runtime it was packaged with, so the workflow
+  downloads the `desktop-latest` app images (and the newest stable release's, once there is one) and
+  `scripts/release_jre.py` lists each image's `JAVA_VERSION` as `pkg:bitnami/jre`, the package OSV files OpenJDK
+  advisories under. The version is cut to three parts (`25.0.5.1` to `25.0.5`): OSV compares it as SemVer, and the
+  four-part form matched 39 advisories that 25.0.5 does not have. These advisories carry no score, so a runtime behind
+  a security release always fails the scan; repackaging the app images on a current JDK clears it.
+
 To skip an advisory that cannot affect Serenity, add it to `ci/osv-scanner.toml` with a `reason` and an
 `effectiveUntil` date no more than 30 days away. `scripts.test_osv_gate` fails on an entry without either, so every
 skip is looked at again within a month. To run the scan locally:
 
 ```bash
 sbt makeBom
-osv-scanner scan source --config ci/osv-scanner.toml --lockfile target/Serenity.cdx.json --format json > osv.json
+python3 scripts/scan_sbom.py target/Serenity.cdx.json ci/skiko/pins.env target/scan.cdx.json
+gh release download desktop-latest --pattern 'Serenity-*.zip' --dir assets/desktop-latest
+python3 scripts/release_jre.py target/jre.cdx.json assets/*/Serenity-*.zip
+osv-scanner scan source --config ci/osv-scanner.toml --lockfile target/scan.cdx.json --lockfile target/jre.cdx.json \
+  --format json > osv.json
 python3 scripts/osv_gate.py osv.json
 ```
 

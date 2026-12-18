@@ -73,11 +73,28 @@ class ScanJobTests(unittest.TestCase):
         self.assertRegex(step, r"OSV_SCANNER_SHA256: [0-9a-f]{64}\n")
         self.assertIn("sha256sum --check --strict", step)
 
-    def test_scans_the_sbom_with_the_ignore_list(self) -> None:
+    def test_maps_the_forked_skiko_runtime_onto_upstream(self) -> None:
+        step = _step(_job("scan"), "Map the forked Skiko runtime onto upstream")
+        self.assertIn("python3 scripts/scan_sbom.py target/Serenity.cdx.json ci/skiko/pins.env target/scan.cdx.json", step)
+
+    def test_reads_the_runtime_bundled_in_each_published_app_image(self) -> None:
+        step = _step(_job("scan"), "Read the runtimes bundled in the published app images")
+        self.assertIn("GH_TOKEN: ${{ github.token }}", step)
+        self.assertIn("gh release download desktop-latest --pattern 'Serenity-*.zip' --dir assets/desktop-latest", step)
+        self.assertIn('releases/latest" --jq .tag_name', step)
+        self.assertIn("python3 scripts/release_jre.py target/jre.cdx.json --markdown jre.md assets/*/Serenity-*.zip", step)
+
+    def test_scans_both_sboms_with_the_ignore_list(self) -> None:
         step = _step(_job("scan"), "Scan the SBOM")
         self.assertIn("--config ci/osv-scanner.toml", step)
-        self.assertIn("--lockfile target/Serenity.cdx.json", step)
+        self.assertIn("--lockfile target/scan.cdx.json", step)
+        self.assertIn("--lockfile target/jre.cdx.json", step)
         self.assertIn("--format json > osv.json", step)
+
+    def test_the_findings_say_which_runtime_each_app_image_carries(self) -> None:
+        step = _step(_job("scan"), "Gate on high, critical and unscored advisories")
+        self.assertIn("cat jre.md", step)
+        self.assertIn(">> findings.md", step)
 
     def test_a_scanner_error_fails_the_run_but_advisories_go_to_the_gate(self) -> None:
         self.assertIn('if [ "$rc" -gt 1 ]; then', _step(_job("scan"), "Scan the SBOM"))
@@ -97,8 +114,9 @@ class ScanJobTests(unittest.TestCase):
     def test_the_results_are_kept_even_when_the_run_fails(self) -> None:
         step = _step(_job("scan"), "Upload the scan results")
         self.assertIn("if: always()", step)
-        self.assertIn("osv.json", step)
-        self.assertIn("findings.md", step)
+        for path in ("osv.json", "findings.md", "jre.md", "target/scan.cdx.json", "target/jre.cdx.json"):
+            with self.subTest(path=path):
+                self.assertIn(path, step)
 
 
 class ReportJobTests(unittest.TestCase):
