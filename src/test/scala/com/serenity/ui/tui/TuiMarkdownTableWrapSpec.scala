@@ -31,14 +31,16 @@ class TuiMarkdownTableWrapSpec extends AnyFlatSpec with Matchers:
   private val notes = "wrote the first published program for a computing machine"
 
   private val document =
-    s"""| Name | Notes |
+    s"""|Before the table.
+       |
+       || Name | Notes |
        ||---|---|
        || Ada | $notes |
        |
        |After the table.""".stripMargin
 
-  private def render(width: Int, mode: MarkdownViewMode = MarkdownViewMode.Read): TerminalEmulator =
-    val viewport = ViewportSize(width, 24)
+  private def render(width: Int, mode: MarkdownViewMode = MarkdownViewMode.Read, height: Int = 24): TerminalEmulator =
+    val viewport = ViewportSize(width, height)
     val base     = Buffer.fromString(bufferId, document)
     val buffer = base.copy(
       document = base.document.copy(language = Some(LanguageId.Markdown)),
@@ -79,9 +81,12 @@ class TuiMarkdownTableWrapSpec extends AnyFlatSpec with Matchers:
   private def row(screen: TerminalEmulator, text: String): Int =
     screen.rowsContaining(text).headOption.getOrElse(fail(s"no '$text' on screen:\n${screen.render}"))
 
+  /** The box's column lines on screen row `row`, from the box's left edge: the gutter marks a wrapped row with a `│`.
+    */
   private def pipesOn(screen: TerminalEmulator, row: Int): Vector[Int] =
     val text = screen.rowText(row)
-    text.indices.filter(text(_) == '│').toVector
+    val left = screen.find("┌").fold(0)(_._1)
+    text.indices.filter(index => index >= left && text(index) == '│').toVector
 
   "A read-mode table wider than its terminal pane" should "wrap its long cell within its column, keeping the box whole" in {
     val screen = render(width = 44)
@@ -119,11 +124,11 @@ class TuiMarkdownTableWrapSpec extends AnyFlatSpec with Matchers:
   }
 
   "A table whose columns can't fit even at their narrowest" should "be cut at the pane's edge, its box open there" in {
-    val screen = render(width = 18)
+    val screen = render(width = 18, height = 40)
     withClue(screen.render) {
       val top = row(screen, "┌")
       screen.rowText(top) should not include "┐"
-      row(screen, "After the table.") should be > row(screen, "└")
+      row(screen, "After the") should be > row(screen, "└")
       screen.rows.foreach(text => text.length shouldBe 18)
     }
   }

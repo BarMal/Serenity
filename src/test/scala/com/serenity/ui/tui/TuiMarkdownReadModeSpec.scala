@@ -209,3 +209,22 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
       frameRows.map(docked.rowText(_)(rightEdge)).toSet shouldBe Set('│')
     }
   }
+
+  it should "keep a table's box inside its frame when the table reaches the frame's last row" in {
+    val docked = renderState(
+      DockedPanelFixtures.dock(
+        stateOf(MarkdownViewMode.SplitPreview),
+        PanelId.MarkdownPreview.surfaceId,
+        SurfaceContent.MarkdownPreview(bufferId, "notes.md"),
+        PanelPosition.Right,
+        16
+      )
+    )
+    withClue(docked.render) {
+      val frameTop    = docked.rowsContaining("Preview:").headOption.getOrElse(fail("no preview frame"))
+      val leftEdge    = docked.rowText(frameTop).indexOf('╭')
+      val rightEdge   = docked.rowText(frameTop).lastIndexWhere(_ == '╮')
+      val frameBottom = docked.rowsContaining("╯").headOption.getOrElse(fail("no frame bottom"))
+      docked.rowText(frameBottom).substring(leftEdge, rightEdge + 1) should fullyMatch regex "╰─*╯"
+    }
+  }

@@ -61,10 +61,11 @@ class MarkdownTableWrapCaretSpec extends AnyFlatSpec with Matchers:
 
     down.line shouldBe 2
     down.column should be > start
-    // The next screen row of the cell starts with the next word of its text, at the caret's own x: the column is the
-    // first one after the cell's first slice, which is narrower than the pane less the Name column.
+    // The next screen row of the cell starts with the next word of its text, set in after the cell's padding as the
+    // first row is, so the caret's own x lands on that word's first letter.
     body.charAt(down.column - 1) shouldBe ' '
-    down.column - start should be < 30
+    body.charAt(down.column) should not be ' '
+    down.column should be < body.lastIndexOf('|')
   }
 
   "Moving up again" should "come back to where the caret started" in {
