@@ -102,6 +102,27 @@ Its sources are still under `src/`; they move into `modules/<name>/` in a later 
 `third-party/`; `sbt checkThirdPartyNotices` (run in CI) fails if it is stale or a dependency has no registry row. See
 [CONTRIBUTING.md](CONTRIBUTING.md#licensing).
 
+### Dependency vulnerability scan
+
+`.github/workflows/security-scan.yml` runs every Monday (and by hand) to check the runtime dependencies Serenity ships
+against [OSV](https://osv.dev) (#2417). It builds the same CycloneDX SBOM the release carries (`sbt makeBom`, see
+[Releasing](#releasing)) and scans it with a pinned, checksummed OSV-Scanner. `scripts/osv_gate.py` reads the scanner's
+JSON and fails the run on any advisory at CVSS 7.0 or above, or without a score. The findings are uploaded as the
+`security-scan` artifact and written to one open tracking issue, titled `Dependency scan: blocking advisories`, which
+later runs update rather than duplicate.
+
+To skip an advisory that cannot affect Serenity, add it to `ci/osv-scanner.toml` with a `reason` and an
+`effectiveUntil` date no more than 30 days away. `scripts.test_osv_gate` fails on an entry without either, so every
+skip is looked at again within a month. To run the scan locally:
+
+```bash
+sbt makeBom
+osv-scanner scan source --config ci/osv-scanner.toml --lockfile target/Serenity.cdx.json --format json > osv.json
+python3 scripts/osv_gate.py osv.json
+```
+
+How to report a vulnerability is in [SECURITY.md](SECURITY.md).
+
 ### DNG-free Skiko natives
 
 The stock Skiko natives link the Adobe DNG SDK, whose licence terms conflict with GPLv3 (#2028). `.github/workflows/skiko-natives.yml`
