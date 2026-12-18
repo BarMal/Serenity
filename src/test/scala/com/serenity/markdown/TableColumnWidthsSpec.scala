@@ -5,7 +5,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** How a table's columns share a pane narrower than the table: naturals when they fit, max-min fair shares down to a
-  * per-column minimum when they don't, and the minimums, cut at the pane, when even those don't fit.
+  * per-column minimum when they don't, then shares below the minimums down to a padding cell and one character each,
+  * and those narrowest widths, cut at the pane, only when even they don't fit.
   */
 class TableColumnWidthsSpec extends AnyFlatSpec with Matchers:
 
@@ -35,6 +36,23 @@ class TableColumnWidthsSpec extends AnyFlatSpec with Matchers:
     fitted shouldBe FittedWidths(Vector(6, 6, 2), cut = false)
   }
 
-  it should "fall back to the minimums, cut at the pane, when even they don't fit" in {
-    MarkdownTableColumns.fitWidths(Vector(40, 40, 2), available = 9) shouldBe FittedWidths(Vector(6, 6, 2), cut = true)
+  it should "shrink columns below their minimum, fairly, before cutting the table" in {
+    val fitted = MarkdownTableColumns.fitWidths(Vector(40, 40, 2), available = 9)
+
+    fitted.widths.sum shouldBe 9
+    fitted.widths(2) shouldBe 2
+    math.abs(fitted.widths(0) - fitted.widths(1)) should be <= 1
+    fitted.cut shouldBe false
+  }
+
+  it should "keep a padding cell and one character in every column" in {
+    MarkdownTableColumns.fitWidths(Vector(40, 40, 2), available = 6) shouldBe FittedWidths(Vector(2, 2, 2), cut = false)
+  }
+
+  it should "keep a one-cell column at its one cell" in {
+    MarkdownTableColumns.fitWidths(Vector(1, 40), available = 3) shouldBe FittedWidths(Vector(1, 2), cut = false)
+  }
+
+  it should "cut at the pane, at the narrowest widths, only when even they don't fit" in {
+    MarkdownTableColumns.fitWidths(Vector(40, 40, 2), available = 5) shouldBe FittedWidths(Vector(2, 2, 2), cut = true)
   }

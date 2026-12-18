@@ -123,12 +123,28 @@ class TuiMarkdownTableWrapSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  "A table too wide for its columns' minimums" should "shrink them further rather than cut, keeping every word readable" in {
+    val screen = render(width = 18, height = 60)
+    withClue(screen.render) {
+      val top    = row(screen, "┌")
+      val bottom = row(screen, "└")
+      val pipes  = pipesOn(screen, row(screen, "Ada"))
+
+      screen.rowText(top) should include("┐")
+      pipes should have size 3
+      val shown =
+        (row(screen, "Ada") until bottom).map(inside => screen.rowText(inside).substring(pipes(1) + 1, pipes(2)))
+      shown.mkString.filterNot(_ == ' ') shouldBe notes.filterNot(_ == ' ')
+      row(screen, "After the") should be > bottom
+    }
+  }
+
   "A table whose columns can't fit even at their narrowest" should "be cut at the pane's edge, its box open there" in {
-    val screen = render(width = 18, height = 40)
+    val screen = render(width = 12, height = 90)
     withClue(screen.render) {
       val top = row(screen, "┌")
       screen.rowText(top) should not include "┐"
-      row(screen, "After the") should be > row(screen, "└")
-      screen.rows.foreach(text => text.length shouldBe 18)
+      row(screen, "After") should be > row(screen, "└")
+      screen.rows.foreach(text => text.length shouldBe 12)
     }
   }
