@@ -120,7 +120,8 @@ object CursorViewport:
         headings = headings,
         openings = openings,
         dropCapGapEm = currentState.persisted.config.documentConfig.dropCapGapEm,
-        fallback = fontFallback
+        fallback = fontFallback,
+        markdownLiveOnCells = currentState.persisted.config.documentConfig.markdownLiveInTerminal
       )
     val cursorVisualLine =
       if !wordWrapEnabled then 0
@@ -283,7 +284,8 @@ object CursorViewport:
         headings = currentState.effectiveHeadingSettings,
         openings = buffer.effectiveOpenings(config.openingsConfig),
         dropCapGapEm = config.documentConfig.dropCapGapEm,
-        fallback = fontConfig.fallback
+        fallback = fontConfig.fallback,
+        markdownLiveOnCells = config.documentConfig.markdownLiveInTerminal
       )
 
   /** The rows of the pane's own font that fit `buffer`'s pane. */

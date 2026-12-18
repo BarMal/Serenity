@@ -166,6 +166,7 @@ object PaneTextLayout:
         headings = state.effectiveHeadingSettings,
         openings = buffer.effectiveOpenings(config.openingsConfig),
         dropCapGapEm = config.documentConfig.dropCapGapEm,
-        fallback = config.editorConfig.fontConfig.fallback
+        fallback = config.editorConfig.fontConfig.fallback,
+        markdownLiveOnCells = config.documentConfig.markdownLiveInTerminal
       )
       PaneTextLayout(single, Vector.empty, viewport, width, font, fontMetrics, gridMetrics, forceCellLayout)

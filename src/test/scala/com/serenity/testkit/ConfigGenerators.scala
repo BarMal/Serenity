@@ -229,11 +229,12 @@ object ConfigGenerators:
       outline   <- Gen.chooseNum(0L, 5000L)
       gap       <- Gen.choose(0, 8).map(quarters => quarters * 0.25f)
       capColour <- genDropCapColour
+      live      <- Gen.oneOf(true, false)
       // "auto" and "default" are how the file spells no author, so they cannot be one.
       author <- Gen.option(
         Gen.alphaNumStr.suchThat(name => name.nonEmpty && !Set("auto", "default").contains(name.toLowerCase))
       )
-    yield DocumentConfig(markdown, default, goal, dropCaps, author, ghosts, analysis, outline, gap, capColour)
+    yield DocumentConfig(markdown, default, goal, dropCaps, author, ghosts, analysis, outline, gap, capColour, live)
 
   val genAutoSaveConfig: Gen[AutoSaveConfig] =
     for

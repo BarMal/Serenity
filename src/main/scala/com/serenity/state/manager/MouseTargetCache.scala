@@ -175,7 +175,8 @@ private[manager] object MouseTargetLayoutKey:
         mode = MarkerMode.of(
           state.persisted.config.inlineMarkdownViewMode,
           buffer.document.language,
-          state.runtime.capabilities.isCellGrid
+          state.runtime.capabilities.isCellGrid,
+          state.persisted.config.documentConfig.markdownLiveInTerminal
         )
         if mode != MarkerMode.Off
       yield (paneId, mode, if mode == MarkerMode.Live then RichTextContext.revealedLines(buffer) else Vector.empty)

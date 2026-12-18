@@ -7,7 +7,14 @@ import com.serenity.ui.theme.TextStyle
   * sending only what differs. A background with alpha 0 is stored as [[SgrState.NativeBackground]]: it is drawn with
   * SGR 49 (the terminal's own background) and every such background is the same state.
   */
-final case class SgrState(fg: RenderColor, bg: RenderColor, bold: Boolean, italic: Boolean, underline: Boolean)
+final case class SgrState(
+    fg: RenderColor,
+    bg: RenderColor,
+    bold: Boolean,
+    italic: Boolean,
+    underline: Boolean,
+    strikethrough: Boolean = false
+)
 
 object SgrState:
 
@@ -23,7 +30,8 @@ object SgrState:
       if bg.alpha == 0 then NativeBackground else bg,
       style.isBold,
       style.isItalic,
-      style.isUnderlined
+      style.isUnderlined,
+      style.isStrikethrough
     )
 
   /** The sequence that takes a terminal from `from` to `to`, or `""` when they are equal. `from` is `None` when the
@@ -45,6 +53,7 @@ object SgrState:
       toggle(from.bold, to.bold, on = "1", off = "22"),
       toggle(from.italic, to.italic, on = "3", off = "23"),
       toggle(from.underline, to.underline, on = "4", off = "24"),
+      toggle(from.strikethrough, to.strikethrough, on = "9", off = "29"),
       Option.when(from.fg != to.fg)(foregroundParam(to.fg)),
       Option.when(from.bg != to.bg)(backgroundParam(to.bg))
     ).flatten
@@ -55,6 +64,7 @@ object SgrState:
       Option.when(to.bold)("1"),
       Option.when(to.italic)("3"),
       Option.when(to.underline)("4"),
+      Option.when(to.strikethrough)("9"),
       Some(foregroundParam(to.fg)),
       Some(backgroundParam(to.bg))
     ).flatten

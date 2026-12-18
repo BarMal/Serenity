@@ -64,6 +64,7 @@ final class TerminalScreenBuffer(val width: Int, val height: Int):
         isBold = current.isBold && !style.isBold,
         isItalic = current.isItalic && !style.isItalic,
         isUnderlined = current.isUnderlined && !style.isUnderlined,
+        isStrikethrough = current.isStrikethrough && !style.isStrikethrough,
         fontFamily = current.fontFamily,
         fontSize = current.fontSize
       )

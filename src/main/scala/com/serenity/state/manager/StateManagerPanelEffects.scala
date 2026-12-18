@@ -95,6 +95,8 @@ final private[manager] class StateManagerPanelEffects(
         commitApp(state => ModalStateReducer.show(Modal.PanelArrangement(PanelArrangement.of(state)), state).state)
       case ViewIntent.SetMarkdownViewMode(mode) =>
         setMarkdownViewMode(mode)
+      case ViewIntent.SetMarkdownLiveInTerminal(enabled) =>
+        updateConfig(_.withMarkdownLiveInTerminal(enabled)).void
       case ViewIntent.ToggleMarkdownReadMode =>
         setMarkdownViewMode(
           if state.persisted.config.markdownViewMode == MarkdownViewMode.Read then MarkdownViewMode.LivePreview

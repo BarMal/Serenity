@@ -19,16 +19,21 @@ enum MarkerMode:
 
 object MarkerMode:
 
-  /** A live preview needs per-glyph measurement and a pixel surface, so a Markdown buffer on a cell grid keeps its
-    * markers whatever the view mode says.
+  /** On a cell grid a hidden marker takes no cell, so read mode hides them there too. A live preview stays off on cells
+    * unless `liveOnCells`: the caret's line changes width under it at every move.
     */
-  def of(viewMode: MarkdownViewMode, language: Option[LanguageId], cellGrid: Boolean): MarkerMode =
-    if cellGrid || !language.contains(LanguageId.Markdown) then Off
+  def of(
+    viewMode: MarkdownViewMode,
+    language: Option[LanguageId],
+    cellGrid: Boolean,
+    liveOnCells: Boolean = false
+  ): MarkerMode =
+    if !language.contains(LanguageId.Markdown) then Off
     else
       viewMode match
-        case MarkdownViewMode.LivePreview => Live
-        case MarkdownViewMode.Read        => Read
-        case _                            => Off
+        case MarkdownViewMode.LivePreview if !cellGrid || liveOnCells => Live
+        case MarkdownViewMode.Read                                    => Read
+        case _                                                        => Off
 
 /** The padding geometry of a document's tables, measured when a table is first asked about rather than for all of them
   * at once.

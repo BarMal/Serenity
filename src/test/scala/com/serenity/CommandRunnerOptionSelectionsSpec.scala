@@ -26,6 +26,13 @@ class CommandRunnerOptionSelectionsSpec extends AnyFlatSpec with Matchers:
     disabled("drop-caps-enabled") shouldBe 1
   }
 
+  it should "select live Markdown in the terminal off by default" in {
+    CommandRunnerOptionSelections.default(AppConfig.default)("markdown-live-in-terminal") shouldBe 1
+
+    val enabled = CommandRunnerOptionSelections.default(AppConfig.default.withMarkdownLiveInTerminal(true))
+    enabled("markdown-live-in-terminal") shouldBe 0
+  }
+
   "CommandRunnerOptionSelections" should "derive option indices from current app config" in {
     val codeFont = FontLoader.availableMonospaceFamilies.drop(1).headOption.getOrElse("missing-code-font")
     val textFont = FontLoader.availableTextFamilies.drop(1).headOption.getOrElse("missing-text-font")

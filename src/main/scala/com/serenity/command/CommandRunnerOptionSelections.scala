@@ -43,6 +43,7 @@ object CommandRunnerOptionSelections:
       "markdown-view"              -> markdownViewModeIndex(documentConfig.markdownViewMode),
       "default-document-mode"      -> defaultDocumentModeIndex(documentConfig.defaultMode),
       "drop-caps-enabled"          -> enabledIndex(documentConfig.dropCapsEnabled),
+      "markdown-live-in-terminal"  -> enabledIndex(documentConfig.markdownLiveInTerminal),
       "auto-save-mode"             -> autoSaveModeIndex(config.autoSaveConfig.mode),
       "follow-system-theme"        -> enabledIndex(config.themeFollowConfig.followSystem),
       "spellcheck-enabled"         -> enabledIndex(languageToolsConfig.spellCheck.enabled),
