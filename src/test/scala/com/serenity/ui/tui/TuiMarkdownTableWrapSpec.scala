@@ -5,6 +5,7 @@ import java.io.StringWriter
 
 import com.serenity.TestWorkspaceTrees
 import com.serenity.config.{AppConfig, MarkdownViewMode}
+import com.serenity.frontend.FrontendCapabilities
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
@@ -48,7 +49,7 @@ class TuiMarkdownTableWrapSpec extends AnyFlatSpec with Matchers:
     )
     val initial = AppState.initial(AppConfig.conventional)
     val state = initial.copy(
-      runtime = initial.runtime.copy(viewportSize = Some(viewport)),
+      runtime = initial.runtime.copy(viewportSize = Some(viewport), capabilities = FrontendCapabilities.tui()),
       persisted = initial.persisted.copy(
         buffers = Map(bufferId -> buffer),
         bufferOrder = List(bufferId),
@@ -140,12 +141,24 @@ class TuiMarkdownTableWrapSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "keep a narrow column's text whole while the wide column can give way" in {
+    val screen = render(width = 14, height = 90)
+    withClue(screen.render) {
+      val header = screen.rowText(row(screen, "Name"))
+      val pipes  = pipesOn(screen, row(screen, "Name"))
+
+      pipes should have size 3
+      header.substring(pipes(0) + 1, pipes(1)).trim shouldBe "Name"
+      screen.rowText(row(screen, "┌")) should include("┐")
+    }
+  }
+
   "A table whose columns can't fit even at their narrowest" should "be cut at the pane's edge, its box open there" in {
-    val screen = render(width = 12, height = 90)
+    val screen = render(width = 8, height = 90)
     withClue(screen.render) {
       val top = row(screen, "┌")
       screen.rowText(top) should not include "┐"
       row(screen, "After") should be > row(screen, "└")
-      screen.rows.foreach(text => text.length shouldBe 12)
+      screen.rows.foreach(text => text.length shouldBe 8)
     }
   }

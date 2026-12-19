@@ -45,6 +45,19 @@ class TableColumnWidthsSpec extends AnyFlatSpec with Matchers:
     fitted.cut shouldBe false
   }
 
+  it should "keep a narrow column whole, below the minimums, while the wide ones can give way" in {
+    MarkdownTableColumns.fitWidths(Vector(6, 60), available = 9) shouldBe FittedWidths(Vector(6, 3), cut = false)
+    MarkdownTableColumns.fitWidths(Vector(6, 60), available = 8) shouldBe FittedWidths(Vector(6, 2), cut = false)
+  }
+
+  it should "share the room fairly once a narrow column can't stay whole" in {
+    val fitted = MarkdownTableColumns.fitWidths(Vector(6, 60), available = 7)
+
+    fitted.widths.sum shouldBe 7
+    all(fitted.widths) should be >= 2
+    fitted.cut shouldBe false
+  }
+
   it should "keep a padding cell and one character in every column" in {
     MarkdownTableColumns.fitWidths(Vector(40, 40, 2), available = 6) shouldBe FittedWidths(Vector(2, 2, 2), cut = false)
   }
