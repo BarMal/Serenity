@@ -4,6 +4,7 @@ import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.config.{AppConfig, MarkdownViewMode}
+import com.serenity.frontend.FrontendCapabilities
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
@@ -59,7 +60,7 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
     )
     val initial = AppState.initial(AppConfig.conventional)
     initial.copy(
-      runtime = initial.runtime.copy(viewportSize = Some(viewport)),
+      runtime = initial.runtime.copy(viewportSize = Some(viewport), capabilities = FrontendCapabilities.tui()),
       persisted = initial.persisted.copy(
         buffers = Map(bufferId -> buffer),
         bufferOrder = List(bufferId),
