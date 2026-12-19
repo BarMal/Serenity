@@ -111,7 +111,7 @@ JSON and fails the run on any advisory at CVSS 7.0 or above, or without a score.
 `security-scan` artifact and written to one open tracking issue, titled `Dependency scan: blocking advisories`, which
 later runs update rather than duplicate.
 
-Two things the SBOM alone would miss are scanned too:
+Three things the SBOM alone would miss are checked too:
 
 - **The forked Skiko runtime.** `io.github.barmal:skiko-awt-runtime-*` never matches an advisory filed against JetBrains'
   artifact, so `scripts/scan_sbom.py` adds an `org.jetbrains.skiko` twin at `SKIKO_VERSION` from `ci/skiko/pins.env` to
@@ -122,6 +122,12 @@ Two things the SBOM alone would miss are scanned too:
   advisories under. The version is cut to three parts (`25.0.5.1` to `25.0.5`): OSV compares it as SemVer, and the
   four-part form matched 39 advisories that 25.0.5 does not have. These advisories carry no score, so a runtime behind
   a security release always fails the scan; repackaging the app images on a current JDK clears it.
+- **Skia's age.** No advisory database tracks Skia's own CVEs usefully, so `scripts/skia_age.py` compares the milestone
+  of `SKIA_TAG` in `ci/skiko/pins.env` with the Skia of the newest Skiko release (`dependencies.skia` in Skiko's
+  `skiko/gradle.properties` at that tag), the newest Serenity could move to. More than two milestones behind fails the
+  scan like an advisory and goes to the same tracking issue; upgrading Skiko (see
+  [DNG-free Skiko natives](#dng-free-skiko-natives)) clears it. When it landed Serenity was on m153 against Skiko
+  v0.158.0's m158, so the scan was red from its first run by design (owner decision, #2417).
 
 To skip an advisory that cannot affect Serenity, add it to `ci/osv-scanner.toml` with a `reason` and an
 `effectiveUntil` date no more than 30 days away. `scripts.test_osv_gate` fails on an entry without either, so every
@@ -135,6 +141,10 @@ python3 scripts/release_jre.py target/jre.cdx.json assets/*/Serenity-*.zip
 osv-scanner scan source --config ci/osv-scanner.toml --lockfile target/scan.cdx.json --lockfile target/jre.cdx.json \
   --format json > osv.json
 python3 scripts/osv_gate.py osv.json
+git ls-remote --tags --refs https://github.com/JetBrains/skiko > skiko-tags.txt
+tag="$(python3 scripts/skia_age.py newest-release skiko-tags.txt)"
+curl -sSfL "https://raw.githubusercontent.com/JetBrains/skiko/$tag/skiko/gradle.properties" > skiko.properties
+python3 scripts/skia_age.py check ci/skiko/pins.env skiko.properties --release "$tag"
 ```
 
 How to report a vulnerability is in [SECURITY.md](SECURITY.md).

@@ -88,9 +88,32 @@ jobs:
             exit "$rc"
           fi
 
+      # No advisory database tracks Skia's own CVEs usefully, so its age stands in: more than two milestones behind the
+      # Skia of the newest Skiko release, the newest Serenity could move to, blocks like an advisory (owner decision).
+      # A failure to fetch or read Skiko's tags is an error, not a pass.
+      - name: Check the Skia milestone against Skiko's
+        id: skia
+        run: |
+          set -euo pipefail
+          git ls-remote --tags --refs https://github.com/JetBrains/skiko > skiko-tags.txt
+          tag="$(python3 scripts/skia_age.py newest-release skiko-tags.txt)"
+          curl -sSfL "https://raw.githubusercontent.com/JetBrains/skiko/$tag/skiko/gradle.properties" > skiko.properties
+          rc=0
+          python3 scripts/skia_age.py check ci/skiko/pins.env skiko.properties --release "$tag" --markdown skia.md || rc=$?
+          if [ "$rc" -gt 1 ]; then
+            exit "$rc"
+          fi
+          if [ "$rc" -eq 1 ]; then
+            echo "too_old=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "too_old=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # The verdict is exported before the run is failed, so the report job sees it.
       - name: Gate on high, critical and unscored advisories
         id: gate
+        env:
+          SKIA_TOO_OLD: ${{ steps.skia.outputs.too_old }}
         run: |
           set -uo pipefail
           python3 scripts/osv_gate.py osv.json --markdown findings.md
@@ -98,7 +121,10 @@ jobs:
           if [ "$rc" -gt 1 ]; then
             exit "$rc"
           fi
-          { echo; echo "Java runtime in each published app image:"; echo; cat jre.md; } >> findings.md
+          { echo; echo "Java runtime in each published app image:"; echo; cat jre.md; echo; cat skia.md; } >> findings.md
+          if [ "$SKIA_TOO_OLD" = true ]; then
+            rc=1
+          fi
           if [ "$rc" -eq 1 ]; then
             echo "blocking=true" >> "$GITHUB_OUTPUT"
           else
@@ -114,6 +140,7 @@ jobs:
             osv.json
             findings.md
             jre.md
+            skia.md
             target/scan.cdx.json
             target/jre.cdx.json
           if-no-files-found: ignore
@@ -122,7 +149,7 @@ jobs:
       - name: Fail on blocking advisories
         if: steps.gate.outputs.blocking == 'true'
         run: |
-          echo "::error::Advisories at CVSS 7.0 or above, or unscored, were found; see findings.md in the security-scan artifact."
+          echo "::error::Advisories at CVSS 7.0 or above or unscored, or a Skia too far behind Skiko's; see findings.md in the security-scan artifact."
           exit 1
 
   report:
@@ -152,7 +179,8 @@ jobs:
           set -euo pipefail
           {
             echo "The weekly dependency scan found advisories at CVSS 7.0 or above, or with no score, in the runtime"
-            echo "dependencies Serenity ships. Latest run: $RUN_URL"
+            echo "dependencies Serenity ships, or found its Skia more than two milestones behind the newest Skiko"
+            echo "release's. Latest run: $RUN_URL"
             echo
             cat findings.md
             echo

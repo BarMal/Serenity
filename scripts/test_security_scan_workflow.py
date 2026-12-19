@@ -91,6 +91,25 @@ class ScanJobTests(unittest.TestCase):
         self.assertIn("--lockfile target/jre.cdx.json", step)
         self.assertIn("--format json > osv.json", step)
 
+    def test_checks_the_skia_milestone_against_the_newest_skiko_release(self) -> None:
+        step = _step(_job("scan"), "Check the Skia milestone against Skiko's")
+        self.assertIn("id: skia", step)
+        self.assertIn("git ls-remote --tags --refs https://github.com/JetBrains/skiko > skiko-tags.txt", step)
+        self.assertIn('tag="$(python3 scripts/skia_age.py newest-release skiko-tags.txt)"', step)
+        self.assertIn('https://raw.githubusercontent.com/JetBrains/skiko/$tag/skiko/gradle.properties', step)
+        self.assertIn(
+            'python3 scripts/skia_age.py check ci/skiko/pins.env skiko.properties --release "$tag" --markdown skia.md',
+            step,
+        )
+        self.assertIn('echo "too_old=true" >> "$GITHUB_OUTPUT"', step)
+        self.assertIn('if [ "$rc" -gt 1 ]; then', step)
+
+    def test_a_stale_skia_blocks_like_an_advisory(self) -> None:
+        step = _step(_job("scan"), "Gate on high, critical and unscored advisories")
+        self.assertIn("SKIA_TOO_OLD: ${{ steps.skia.outputs.too_old }}", step)
+        self.assertIn('[ "$SKIA_TOO_OLD" = true ]', step)
+        self.assertIn("cat skia.md", step)
+
     def test_the_findings_say_which_runtime_each_app_image_carries(self) -> None:
         step = _step(_job("scan"), "Gate on high, critical and unscored advisories")
         self.assertIn("cat jre.md", step)
@@ -114,7 +133,7 @@ class ScanJobTests(unittest.TestCase):
     def test_the_results_are_kept_even_when_the_run_fails(self) -> None:
         step = _step(_job("scan"), "Upload the scan results")
         self.assertIn("if: always()", step)
-        for path in ("osv.json", "findings.md", "jre.md", "target/scan.cdx.json", "target/jre.cdx.json"):
+        for path in ("osv.json", "findings.md", "jre.md", "skia.md", "target/scan.cdx.json", "target/jre.cdx.json"):
             with self.subTest(path=path):
                 self.assertIn(path, step)
 
@@ -132,6 +151,9 @@ class ReportJobTests(unittest.TestCase):
         self.assertIn("gh issue comment", step)
         self.assertIn("gh issue create", step)
         self.assertIn("select(.title == env.TITLE)", step)
+
+    def test_the_issue_says_a_stale_skia_can_be_the_cause(self) -> None:
+        self.assertIn("Skia", _step(_job("report"), "Open or update the tracking issue"))
 
     def test_needs_no_checkout(self) -> None:
         self.assertNotIn("actions/checkout", _job("report"))
