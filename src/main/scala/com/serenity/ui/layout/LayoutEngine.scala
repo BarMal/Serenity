@@ -150,7 +150,8 @@ object LayoutEngine:
             bounds,
             PaneTextArea.minimumWidth(state, _, textAreaInsets, minimumPaneWidth),
             MinimumVerticalPaneHeight,
-            uiElementGap
+            uiElementGap,
+            Option.when(state.runtime.capabilities.isCellGrid)(bounds.width)
           )
         )
         .getOrElse(PinnedPanelLayoutEngine.PinnedPanelLayout(Map.empty, Map.empty))
