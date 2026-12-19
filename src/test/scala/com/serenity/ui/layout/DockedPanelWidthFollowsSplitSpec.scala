@@ -14,9 +14,10 @@ import com.serenity.{DockedPanelFixtures, TestWorkspaceTrees}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** A docked panel's width follows its split in a narrow window too (#2871). The editor keeps its full minimum only
-  * while that leaves the dock at least as much; below that it gives way down to a floor of
-  * [[NarrowWindowEditorFloor]] cells, so a 70-cell terminal's preview is not pinned at a dozen cells.
+/** A docked panel's width follows its split in a narrow terminal too (#2871). The editor keeps its full minimum only
+  * while the window is at least twice that wide; below that it gives way down to a floor of
+  * [[NarrowWindowEditorFloor]] cells, so a 70-cell terminal's preview is not pinned at a dozen cells. The GUI keeps
+  * the editor's full minimum at any width, as `PinnedPanelLayoutSpec` pins.
   */
 class DockedPanelWidthFollowsSplitSpec extends AnyFlatSpec with Matchers:
 
@@ -30,10 +31,14 @@ class DockedPanelWidthFollowsSplitSpec extends AnyFlatSpec with Matchers:
   private val font      = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val document  = (1 to 10).map(n => s"line $n").mkString("\n")
 
-  private def atSize(viewport: ViewportSize, size: Int): AppState =
+  private def atSize(
+    viewport: ViewportSize,
+    size: Int,
+    capabilities: FrontendCapabilities = FrontendCapabilities.tui()
+  ): AppState =
     val initial = AppState.initial(AppConfig.conventional)
     val state = initial.copy(
-      runtime = initial.runtime.copy(viewportSize = Some(viewport), capabilities = FrontendCapabilities.tui()),
+      runtime = initial.runtime.copy(viewportSize = Some(viewport), capabilities = capabilities),
       persisted = initial.persisted.copy(
         buffers = Map(bufferId -> Buffer.fromString(bufferId, document)),
         bufferOrder = List(bufferId),
@@ -53,8 +58,12 @@ class DockedPanelWidthFollowsSplitSpec extends AnyFlatSpec with Matchers:
       size
     )
 
-  private def atRatio(viewport: ViewportSize, ratio: Double): AppState =
-    val state = atSize(viewport, viewport.width / 4)
+  private def atRatio(
+    viewport: ViewportSize,
+    ratio: Double,
+    capabilities: FrontendCapabilities = FrontendCapabilities.tui()
+  ): AppState =
+    val state = atSize(viewport, viewport.width / 4, capabilities)
     val tree  = state.persisted.layout.workspaceTree.flatMap(_.resizeSurface(surfaceId, ratio))
     state.copy(persisted = state.persisted.copy(layout = state.persisted.layout.copy(workspaceTree = tree)))
 
@@ -141,5 +150,19 @@ class DockedPanelWidthFollowsSplitSpec extends AnyFlatSpec with Matchers:
     val wide  = ViewportSize(160, 40)
     val state = atSize(wide, 150)
     wide.width should be >= 2 * editorMinimum(state)
+    editorWidth(state) shouldBe editorMinimum(state)
+  }
+
+  it should "keep the editor its full minimum between docks on both sides" in {
+    val wide    = ViewportSize(120, 40)
+    val outline = SurfaceId("left-outline")
+    val state = DockedPanelFixtures.dock(atSize(wide, 1000), outline, SurfaceContent.Outline(Nil), PanelPosition.Left, 1000)
+    wide.width should be >= 2 * editorMinimum(state)
+    editorWidth(state) shouldBe editorMinimum(state)
+  }
+
+  "A docked panel in a narrow GUI window" should "leave the editor its full minimum, as before" in {
+    val state = atRatio(narrow, WorkspaceTree.MaximumSplitRatio, FrontendCapabilities.gui)
+    narrow.width should be < 2 * editorMinimum(state)
     editorWidth(state) shouldBe editorMinimum(state)
   }
