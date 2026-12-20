@@ -19,12 +19,13 @@ class TuiMarkdownPreviewSpec extends TuiSpec:
               preview
           } should have size 1
         )
-        // The panel follows the document beside the editor. A terminal shows Markdown's markers in read mode too, so
-        // the panel's rows are the document's own text.
+        // The panel follows the document beside the editor, in read mode: the heading's `#` shows only in the editor.
         _ <- verify("the preview beside the document") { docked =>
+          def occurrences(text: String) = docked.rows.map(_.sliding(text.length).count(_ == text)).sum
           docked.containsText("Preview: scratch.md") shouldBe true
-          docked.rows.map(_.sliding("# Preview heading".length).count(_ == "# Preview heading")).sum shouldBe 2
-          docked.rows.map(_.sliding("A plain paragraph.".length).count(_ == "A plain paragraph.")).sum shouldBe 2
+          occurrences("# Preview heading") shouldBe 1
+          occurrences("Preview heading") shouldBe 2
+          occurrences("A plain paragraph.") shouldBe 2
         }
       yield ()
     }
