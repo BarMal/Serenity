@@ -141,14 +141,19 @@ class TuiMarkdownTableWrapSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "keep a narrow column's text whole while the wide column can give way" in {
+  it should "split the room evenly between its columns below their minimums" in {
     val screen = render(width = 14, height = 90)
     withClue(screen.render) {
-      val header = screen.rowText(row(screen, "Name"))
-      val pipes  = pipesOn(screen, row(screen, "Name"))
+      val headerRow = row(screen, "Nam")
+      val pipes     = pipesOn(screen, headerRow)
+      def cells(at: Int) =
+        val text = screen.rowText(at)
+        (text.substring(pipes(0) + 1, pipes(1)).trim, text.substring(pipes(1) + 1, pipes(2)).trim)
 
       pipes should have size 3
-      header.substring(pipes(0) + 1, pipes(1)).trim shouldBe "Name"
+      pipes(1) - pipes(0) shouldBe pipes(2) - pipes(1)
+      cells(headerRow) shouldBe ("Nam", "Not")
+      cells(headerRow + 1) shouldBe ("e", "es")
       screen.rowText(row(screen, "┌")) should include("┐")
     }
   }

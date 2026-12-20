@@ -45,9 +45,8 @@ class TableColumnWidthsSpec extends AnyFlatSpec with Matchers:
     fitted.cut shouldBe false
   }
 
-  it should "keep a narrow column whole, below the minimums, while the wide ones can give way" in {
-    MarkdownTableColumns.fitWidths(Vector(6, 60), available = 9) shouldBe FittedWidths(Vector(6, 3), cut = false)
-    MarkdownTableColumns.fitWidths(Vector(6, 60), available = 8) shouldBe FittedWidths(Vector(6, 2), cut = false)
+  it should "split the room evenly below the minimums, even where a narrow column could stay whole" in {
+    MarkdownTableColumns.fitWidths(Vector(6, 60), available = 8) shouldBe FittedWidths(Vector(4, 4), cut = false)
   }
 
   it should "share the room fairly once a narrow column can't stay whole" in {
