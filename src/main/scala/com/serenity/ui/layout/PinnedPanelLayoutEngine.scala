@@ -111,9 +111,9 @@ object PinnedPanelLayoutEngine:
             minimumHeight(split.second, gapDebtFor(split.second, split, heightDebt, axisCharges = true))
 
     /** In a terminal, a pane's minimum never claims more of the window than it leaves (#2871): in a window narrower
-      * than twice that minimum the split wins instead, down to [[NarrowWindowEditorFloor]] cells. Each pane is judged on
-      * its own minimum against the whole window -- not the editor side's sum, nor a split already narrowed by a dock on
-      * the other edge -- so a window at least twice any one pane's minimum keeps every pane's full minimum, as
+      * than twice that minimum the split wins instead, down to [[NarrowWindowEditorFloor]] cells. Each pane is judged
+      * on its own minimum against the whole window -- not the editor side's sum, nor a split already narrowed by a dock
+      * on the other edge -- so a window at least twice any one pane's minimum keeps every pane's full minimum, as
       * `MinimumPaneWidthSpec` pins. The GUI always keeps the full minimum, as `PinnedPanelLayoutSpec` pins.
       */
     def yieldingToDock(split: WorkspaceNode.Split, minimums: (Int, Int), widthDebt: Int): (Int, Int) =
@@ -141,12 +141,12 @@ object PinnedPanelLayoutEngine:
         case docked: WorkspaceNode.DockedSurface =>
           Map(docked.id -> rect)
         case split: WorkspaceNode.Split =>
-          val horizontal                    = split.splitAxis == SplitAxis.Horizontal
-          val total                         = if horizontal then rect.width else rect.height
-          val requestedExtent               = splitWorkspaceExtent(total, split.ratio)
+          val horizontal      = split.splitAxis == SplitAxis.Horizontal
+          val total           = if horizontal then rect.width else rect.height
+          val requestedExtent = splitWorkspaceExtent(total, split.ratio)
           val (minimumFirst, minimumSecond) =
             yieldingToDock(split, childMinimums(split, widthDebt, heightDebt), widthDebt)
-          val extent                        = clampWorkspaceExtent(total, requestedExtent, minimumFirst, minimumSecond)
+          val extent = clampWorkspaceExtent(total, requestedExtent, minimumFirst, minimumSecond)
           val (firstRect, secondRect) =
             split.splitAxis match
               case SplitAxis.Horizontal =>

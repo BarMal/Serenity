@@ -15,9 +15,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** A docked panel's width follows its split in a narrow terminal too (#2871). The editor keeps its full minimum only
-  * while the window is at least twice that wide; below that it gives way down to a floor of
-  * [[NarrowWindowEditorFloor]] cells, so a 70-cell terminal's preview is not pinned at a dozen cells. The GUI keeps
-  * the editor's full minimum at any width, as `PinnedPanelLayoutSpec` pins.
+  * while the window is at least twice that wide; below that it gives way down to a floor of [[NarrowWindowEditorFloor]]
+  * cells, so a 70-cell terminal's preview is not pinned at a dozen cells. The GUI keeps the editor's full minimum at
+  * any width, as `PinnedPanelLayoutSpec` pins.
   */
 class DockedPanelWidthFollowsSplitSpec extends AnyFlatSpec with Matchers:
 
@@ -156,7 +156,8 @@ class DockedPanelWidthFollowsSplitSpec extends AnyFlatSpec with Matchers:
   it should "keep the editor its full minimum between docks on both sides" in {
     val wide    = ViewportSize(120, 40)
     val outline = SurfaceId("left-outline")
-    val state = DockedPanelFixtures.dock(atSize(wide, 1000), outline, SurfaceContent.Outline(Nil), PanelPosition.Left, 1000)
+    val state =
+      DockedPanelFixtures.dock(atSize(wide, 1000), outline, SurfaceContent.Outline(Nil), PanelPosition.Left, 1000)
     wide.width should be >= 2 * editorMinimum(state)
     editorWidth(state) shouldBe editorMinimum(state)
   }
