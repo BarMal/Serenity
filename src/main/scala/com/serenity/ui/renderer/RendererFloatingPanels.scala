@@ -186,7 +186,12 @@ object RendererFloatingPanels:
     )
 
     state.persisted.buffers.get(bufferId).foreach { buffer =>
-      val textRect     = markdownPreviewTextRect(rect, contentRect, context)
+      val textRect = markdownPreviewTextRect(
+        rect,
+        contentRect,
+        context.surface.viewportWidth,
+        onCells = !context.surface.text.measuresText
+      )
       val previewState = readingState(state)
       val lineStart =
         buffer.clearSelections.copy(viewport = MarkdownPreviewScroll.previewViewport(buffer.viewport))
@@ -247,16 +252,20 @@ object RendererFloatingPanels:
       )
     )
 
-  private def markdownPreviewTextRect(
+  /** Where the preview sets its text: out to the panel's own edge where it meets the window's, except on a cell grid,
+    * where the frame's border takes those edge cells.
+    */
+  private[renderer] def markdownPreviewTextRect(
     rect: LayoutRect,
     contentRect: LayoutRect,
-    context: RenderContext
+    viewportWidth: Int,
+    onCells: Boolean
   ): LayoutRect =
     val x =
-      if rect.x <= 0 then rect.x
+      if rect.x <= 0 && !onCells then rect.x
       else contentRect.x
     val right =
-      if rect.right >= context.surface.viewportWidth then rect.right
+      if rect.right >= viewportWidth && !onCells then rect.right
       else contentRect.right
 
     LayoutRect(

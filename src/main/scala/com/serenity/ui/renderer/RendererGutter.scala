@@ -512,9 +512,9 @@ object RendererGutter:
       val surface = context.surface
       val colors  = state.persisted.config.statusLine.colors
 
-      val background = colors.background.fold(gutterBackground(state))(RenderColor.fromAwt)
+      val background = colors.backgroundOr(gutterBackground(state))
       surface.setBackgroundColor(background)
-      surface.setForegroundColor(colors.foreground.fold(state.persisted.theme.panel.foreground)(RenderColor.fromAwt))
+      surface.setForegroundColor(colors.foregroundOr(state.persisted.theme.panel.foreground))
       val window = context.windowSize(state)
       val corners =
         CornerRounding.corners(

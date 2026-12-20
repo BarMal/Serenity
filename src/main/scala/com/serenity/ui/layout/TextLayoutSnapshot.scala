@@ -243,7 +243,9 @@ object TextLayoutSnapshot:
     openings: OpeningSettings = OpeningSettings.default,
     // `document.drop_cap_gap`: the room beside a drop cap's glyph, in em of the body font.
     dropCapGapEm: Float = DropCapLayout.DefaultGapEm,
-    fallback: FontFallback = FontFallback.Default
+    fallback: FontFallback = FontFallback.Default,
+    // `document.markdown_live_in_terminal`: whether live preview hides markers on a cell grid too.
+    markdownLiveOnCells: Boolean = false
   ): TextLayoutSnapshot =
     val memos       = wrapCache.layoutMemos
     val cellOnly    = forceCellLayout || memos.measurer.isEmpty
@@ -252,7 +254,15 @@ object TextLayoutSnapshot:
     val richDocument =
       buffer.richText.richTextDocument.filter(_.matchesPlainTextShape(totalLines, buffer.document.content.weight))
     val markdownInline =
-      RichTextContext.markdownViewFor(buffer, markdownViewMode, cellOnly, wrapCache, font)
+      RichTextContext.markdownViewFor(
+        buffer,
+        markdownViewMode,
+        cellOnly,
+        wrapCache,
+        font,
+        tabSize,
+        markdownLiveOnCells
+      )
     val caps = richDocument.flatMap(wrapCache.virtualDropCaps(_, openings))
     val richText =
       RichTextContext(
@@ -399,6 +409,16 @@ object TextLayoutSnapshot:
       if rows.length < maxVisualLines then DropCapLayout.reservingGlyphHeight(placedRows, paragraphRole) else placedRows
 
   private[layout] def wrapRows(spec: WrappedLineKey, maxVisualLines: Int, memos: LayoutMemos): RowWrap =
+    import spec.{baseColumn, cellMetrics, measuredLayout, resolver, text}
+    val tableRow = resolver.table.filter(_ => !measuredLayout && baseColumn == 0 && text.nonEmpty)
+    tableRow match
+      case Some(table) =>
+        val paneCells = spec.panelWidthPx / math.max(1, cellMetrics.charWidth)
+        val rows      = TableRowWrap.rows(text, resolver, table, paneCells, maxVisualLines)
+        RowWrap(rows, rows.length, text.length, None)
+      case None => wrapTextRows(spec, maxVisualLines, memos)
+
+  private def wrapTextRows(spec: WrappedLineKey, maxVisualLines: Int, memos: LayoutMemos): RowWrap =
     import spec.{baseColumn, cellMetrics, measuredLayout, resolver, text}
     if text.isEmpty then
       val empty = measureSegment("", baseColumn, baseColumn, resolver, measuredLayout, cellMetrics, memos)

@@ -1,8 +1,8 @@
 package com.serenity.ui.skia
 
-import java.awt.Color
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
 
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.renderer.TextShadow
 import org.jetbrains.skia.{Canvas, Rect}
 
@@ -11,13 +11,13 @@ import org.jetbrains.skia.{Canvas, Rect}
   */
 private[skia] object SkiaTextShadow:
 
-  def pass(canvas: Canvas, foreground: AtomicReference[Color], deviceScale: Double)(
+  def pass(canvas: Canvas, foreground: AtomicInteger, deviceScale: Double)(
     left: Int,
     top: Int,
     width: Int,
     height: Int
   )(draw: => Unit): Unit =
-    val ink   = foreground.getAndUpdate(TextShadow.colorOf(_))
+    val ink   = foreground.getAndUpdate(argb => TextShadow.colorOf(RenderColor.fromArgb(argb)).argb)
     val saved = canvas.save()
     try
       val offset = TextShadow.offsetOf(deviceScale).toFloat

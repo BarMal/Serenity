@@ -140,6 +140,6 @@ object RendererCursorGlyphs:
     isPrimaryCursor: Boolean
   ): RenderColor =
     val activeColor =
-      context.cursorColorOverride.getOrElse(config.cursorColors.active.fold(theme.cursor)(RenderColor.fromAwt))
+      context.cursorColorOverride.getOrElse(config.cursorColors.activeOr(theme.cursor))
     if isPrimaryCursor then activeColor
-    else config.cursorColors.inactive.fold(activeColor)(RenderColor.fromAwt)
+    else config.cursorColors.inactiveOr(activeColor)

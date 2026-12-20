@@ -10,6 +10,8 @@ import scala.annotation.tailrec
 
 import com.serenity.SkiaPixels
 import com.serenity.testkit.{DisplayExclusive, ScreenLocation}
+import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.terminal.SwingWindow
 import org.jetbrains.skia.{Paint, Picture, PictureRecorder, Rect, Surface}
 import org.jetbrains.skiko.SkiaLayer
@@ -193,18 +195,21 @@ class SkiaLayerHostSpec extends AnyFlatSpec with Matchers:
 
   it should "tell when a draw cycle has ended, on the event thread and after the render callback that began it" in {
     val events = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val hops   = new java.util.concurrent.ConcurrentLinkedQueue[java.lang.Long]()
     withWindow { window =>
       window.host.tellsWhenDrawsEnd shouldBe true
       window.host.onRendered(() => events.add("rendered"): Unit)
-      window.host.onDrawEnded(() =>
+      window.host.onDrawEnded { hopNanos =>
+        hops.add(hopNanos)
         events.add(if SwingUtilities.isEventDispatchThread then "ended" else "ended-off-edt"): Unit
-      )
+      }
       window.host.publish(record(scene))
       eventually("a render callback followed by the end of a draw cycle") {
         val seen = events.toArray.toList
         seen.dropWhile(_ != "rendered").contains("ended")
       }
       events.toArray.toList should not contain "ended-off-edt"
+      all(hops.toArray.toList.map(_.asInstanceOf[java.lang.Long].longValue)) should be >= 0L
     }
   }
 
@@ -213,7 +218,7 @@ class SkiaLayerHostSpec extends AnyFlatSpec with Matchers:
       window.host.publish(record(scene))
       eventually("the first frame")(window.host.renderCount > 0)
       val published = window.host.publishCount
-      val caret     = SwingWindow.CaretPaint(new Rectangle(300, 40, 4, 20), Color.WHITE)
+      val caret     = SwingWindow.CaretPaint(PixelRect(300, 40, 4, 20), RenderColor.White)
       List(List(caret), Nil, List(caret)).foreach { carets =>
         val before = window.host.renderCount
         window.host.showCarets(carets)
@@ -298,7 +303,7 @@ class SkiaLayerHostSpec extends AnyFlatSpec with Matchers:
     withWindow { window =>
       window.host.publish(record(scene))
       eventually("the first frame")(window.host.renderCount > 0)
-      val caret = SwingWindow.CaretPaint(new Rectangle(300, 40, 4, 20), Color.WHITE)
+      val caret = SwingWindow.CaretPaint(PixelRect(300, 40, 4, 20), RenderColor.White)
       window.host.showCarets(List(caret))
       val expected = Surface.Companion.makeRasterN32Premul(width, height)
       scene(expected.getCanvas)

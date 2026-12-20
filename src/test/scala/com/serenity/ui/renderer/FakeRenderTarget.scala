@@ -1,11 +1,10 @@
 package com.serenity.ui.renderer
 
-import java.awt.Rectangle
 import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.ui.display.DisplayScale.DeviceScale
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
 import com.serenity.ui.skia.SkiaCaretCanvases
 
 /** A [[RenderTarget]] with no window system behind it: it hands out images, records what the renderer publishes, and
@@ -19,7 +18,7 @@ final class FakeRenderTarget(
     scale: DeviceScale
 ) extends RenderTarget:
 
-  final case class Published(image: BufferedImage, dirtyRects: Option[List[Rectangle]])
+  final case class Published(image: BufferedImage, dirtyRects: Option[List[PixelRect]])
   final case class Acquired(width: Int, height: Int, imageType: Int, image: BufferedImage)
 
   private val publishedFrames = new AtomicReference(Vector.empty[Published])
@@ -44,13 +43,13 @@ final class FakeRenderTarget(
     val _     = acquired.updateAndGet(_ :+ Acquired(width, height, imageType, image))
     image
 
-  def onImageReady(image: BufferedImage, dirtyRects: Option[List[Rectangle]]): Unit =
+  def onImageReady(image: BufferedImage, dirtyRects: Option[List[PixelRect]]): Unit =
     val _ = publishedFrames.updateAndGet(_ :+ Published(image, dirtyRects))
 
   def onBaseImageReady(image: BufferedImage): Unit =
     val _ = baseFrames.updateAndGet(_ :+ image)
 
-  def onCursorOverlayReady(baseDirtyRects: Option[List[Rectangle]])(paintCarets: => List[CaretPaint]): Boolean =
+  def onCursorOverlayReady(baseDirtyRects: Option[List[PixelRect]])(paintCarets: => List[CaretPaint]): Boolean =
     if publishedFrames.get().isEmpty && baseFrames.get().isEmpty then false
     else
       val _ = overlays.updateAndGet(_ :+ paintCarets)

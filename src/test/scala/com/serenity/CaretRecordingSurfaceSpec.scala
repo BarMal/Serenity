@@ -1,6 +1,6 @@
 package com.serenity
 
-import java.awt.{Color, Dimension, Font}
+import java.awt.{Dimension, Font}
 import javax.swing.JPanel
 
 import com.serenity.testkit.{AwtFonts, TestMeasure}
@@ -30,13 +30,13 @@ class CaretRecordingSurfaceSpec extends AnyFlatSpec with Matchers:
       AwtFonts.spec(font),
       SwingCanvasGeometry.of(canvas)
     )
-    surface.pixels.fillPixelRect(10, 20, 2, 14, RenderColor.fromAwt(Color.WHITE))
-    surface.pixels.fillPixelRect(50, 60, 2, 14, RenderColor.fromAwt(new Color(255, 0, 0, 90)))
+    surface.pixels.fillPixelRect(10, 20, 2, 14, RenderColor.White)
+    surface.pixels.fillPixelRect(50, 60, 2, 14, RenderColor.fromRgba(255, 0, 0, 90))
     surface.flush()
 
     surface.recordedFills shouldBe List(
-      CaretRecordingSurface.CaretFill(PixelRect(10, 20, 2, 14), Color.WHITE),
-      CaretRecordingSurface.CaretFill(PixelRect(50, 60, 2, 14), new Color(255, 0, 0, 90))
+      CaretRecordingSurface.CaretFill(PixelRect(10, 20, 2, 14), RenderColor.White),
+      CaretRecordingSurface.CaretFill(PixelRect(50, 60, 2, 14), RenderColor.fromRgba(255, 0, 0, 90))
     )
   }
 
@@ -47,7 +47,7 @@ class CaretRecordingSurfaceSpec extends AnyFlatSpec with Matchers:
       AwtFonts.spec(font),
       SwingCanvasGeometry.of(canvas)
     )
-    surface.pixels.fillPixelRect(5, 5, 0, 0, RenderColor.fromAwt(Color.WHITE))
+    surface.pixels.fillPixelRect(5, 5, 0, 0, RenderColor.White)
 
     surface.recordedFills.map(_.rect) shouldBe List(PixelRect(5, 5, 1, 1))
   }

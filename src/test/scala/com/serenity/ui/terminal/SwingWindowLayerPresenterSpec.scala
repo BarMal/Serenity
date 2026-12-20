@@ -1,13 +1,14 @@
 package com.serenity.ui.terminal
 
-import java.awt.{Color, Cursor, Dimension, GraphicsEnvironment, Rectangle}
+import java.awt.{Cursor, Dimension, GraphicsEnvironment}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.SwingUtilities
 
 import com.serenity.config.WindowChromeMode
 import com.serenity.input.ImeRequestsHost
 import com.serenity.testkit.DisplayExclusive
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -31,10 +32,12 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
     def onRendered(callback: () => Unit): Unit             = rendered.set(Some(callback))
     def renderApi: String                                  = "FAKE"
     val drawStarted                                        = new AtomicReference[Option[() => Unit]](None)
-    val drawEnded                                          = new AtomicReference[Option[() => Unit]](None)
+    val drawEnded                                          = new AtomicReference[Option[Long => Unit]](None)
     override def onDrawStarted(callback: () => Unit): Unit = drawStarted.set(Some(callback))
     override def tellsWhenDrawsEnd: Boolean                = reportsDrawEnd
-    override def onDrawEnded(callback: () => Unit): Unit   = drawEnded.set(Some(callback))
+    override def onDrawEnded(callback: Long => Unit): Unit = drawEnded.set(Some(callback))
+    def endDraw(hopNanos: Long): Unit =
+      drawEnded.get().fold(fail("the presenter was given no draw-end callback"))(_.apply(hopNanos))
     def fire(slot: AtomicReference[Option[() => Unit]]): Unit =
       slot.get().fold(fail("the presenter was given no callback"))(_.apply())
 
@@ -56,7 +59,7 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
         window.stop()
         SwingUtilities.invokeAndWait(() => ())
 
-  private val caret = SwingWindow.CaretPaint(new Rectangle(10, 20, 2, 16), Color.WHITE)
+  private val caret = SwingWindow.CaretPaint(PixelRect(10, 20, 2, 16), RenderColor.White)
 
   "SwingWindow with a layer presenter" should "decline the caret overlay until the presenter has a base frame" in
     withWindow { window =>
@@ -72,7 +75,7 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
       window.attachLayerPresenter(presenter)
       window.onCursorOverlayReady(None)(List(caret)) shouldBe true
       presenter.carets.get shouldBe List(caret)
-      window.canvas.asInstanceOf[ImeRequestsHost].caretBounds shouldBe Some(caret.rect)
+      window.canvas.asInstanceOf[ImeRequestsHost].caretBounds shouldBe Some(SwingWindow.awtRect(caret.rect))
     }
 
   it should "dispose a presenter that another replaces, and leave the same one attached alone" in
@@ -154,8 +157,11 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
       clock.advanceMs(1)
       presenter.fire(presenter.rendered)
       clock.advanceMs(9)
-      presenter.fire(presenter.drawEnded)
-      timings.drain().phases(com.serenity.diagnostics.FramePhase.Paint).maxMs shouldBe 10.0
+      presenter.endDraw(hopNanos = 3_000_000L)
+      val phases = timings.drain().phases
+      phases(com.serenity.diagnostics.FramePhase.Paint).maxMs shouldBe 10.0
+      phases(com.serenity.diagnostics.FramePhase.PaintCycle).maxMs shouldBe 7.0
+      phases(com.serenity.diagnostics.FramePhase.PaintHop).maxMs shouldBe 3.0
     }
   }
 

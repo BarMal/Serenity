@@ -6,8 +6,9 @@ Usage: python3 bench/latency-summary.py serenity.log [more.log ...]
 Prints p50/p95/max per stage over every keystroke line, plus each stage's share of the summed p50s, so the stage
 holding the unexplained time stands out. `when_to_edt` is wall-clock milliseconds between the OS event and the
 event thread; `total` is monotonic from the event thread to the end of the paint, so the two add up to the
-keystroke's in-app latency. The `apply_*` and `render_*` fields, when present, split `apply` and `render` into the
-parts its batch and its frame spent; they are listed under the stages, indented, and left out of the shares.
+keystroke's in-app latency. The `apply_*`, `render_*` and `paint_*` fields, when present, split `apply`, `render` and
+`paint` into the parts its batch, its frame and the layer's draw spent; they are listed under the stages, indented, and
+left out of the shares.
 """
 
 import re
@@ -21,6 +22,8 @@ SPLITS = (
     "render_layout",
     "render_draw",
     "render_flush",
+    "paint_cycle",
+    "paint_hop",
 )
 LINE = re.compile(r"\[LATENCY\] seq=\d+ (.*) ms$")
 FIELD = re.compile(r"(\w+)=(-?[0-9.]+)")

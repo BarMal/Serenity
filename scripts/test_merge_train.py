@@ -1507,25 +1507,24 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("  cancel-in-progress: false\n", self.train)
         self.assertNotIn("cancel-in-progress: true", self.train)
 
-    def test_runs_the_job_would_skip_do_not_queue_in_the_trains_concurrency_group(self) -> None:
-        # GitHub keeps one pending run per group, so a skipped workflow_run event for a non-train branch would cancel
-        # the pending step that has real work (27 dry-run steps were starved this way).
-        not_a_train = "github.event_name == 'workflow_run' && !startsWith(github.event.workflow_run.head_branch, 'train/')"
-        self.assertIn(
-            f"group: ${{{{ ({not_a_train}) && format('merge-train-noop-{{0}}', github.run_id) || 'merge-train' }}}}",
-            self.train,
-        )
-        self.assertIn("(github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'train/'))", self.train)
-
     def test_nothing_runs_unless_the_owner_set_the_mode_variable(self) -> None:
         self.assertIn("vars.MERGE_TRAIN_MODE == 'dry-run' || vars.MERGE_TRAIN_MODE == 'live'", self.train)
         self.assertIn("MERGE_TRAIN_MODE: ${{ vars.MERGE_TRAIN_MODE }}", self.train)
         self.assertIn("python3 scripts/merge_train.py tick", self.train)
 
-    def test_a_finished_run_wakes_the_train_only_when_it_ran_on_a_train_branch(self) -> None:
+    def test_ci_and_cross_os_finishing_raise_the_workflow_run_event(self) -> None:
         self.assertIn("workflows: [CI, Cross-OS Tests]", self.train)
-        self.assertIn("startsWith(github.event.workflow_run.head_branch, 'train/')", self.train)
-        self.assertRegex(self.train, r"schedule:\n    - cron: '[^']+'")
+
+    def test_the_schedule_is_hourly_off_the_top_of_the_hour(self) -> None:
+        # GitHub fired the */10 schedule about three times a day (#2860), and it drops runs first at the top of the hour.
+        # The schedule is only a backstop, so it asks for no more than GitHub delivers.
+        cron = re.search(r"schedule:\n    - cron: '([^']+)'", self.train)
+        assert cron is not None
+        minute, *rest = cron.group(1).split()
+        self.assertEqual(["*", "*", "*", "*"], rest)
+        self.assertRegex(minute, r"^[0-9]+$")
+        self.assertNotIn(int(minute), (0, 30))
+
 
     def test_master_advancing_wakes_the_train_so_the_next_batch_starts_without_waiting_for_a_tick(self) -> None:
         # Scheduled ticks were not firing (none after 18:32Z on 2026-11-04), and nothing else wakes the train between
@@ -1565,6 +1564,119 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("python3 scripts/merge_train.py perf-base", ci)
         self.assertNotIn('git worktree add --detach "$RUNNER_TEMP/base" HEAD^1', ci)
         self.assertIn("scripts.test_merge_train", ci)
+
+
+
+def _expression_to_python(expression: str) -> str:
+    """The subset of GitHub's expression syntax merge-train.yml uses, as Python over `_get`, `startsWith` and `format`.
+    Python's `not` binds looser than `==`, unlike GitHub's `!`, so `!` may only precede a call or a parenthesis."""
+    tokens = re.findall(r"'(?:[^']|'')*'|==|!=|&&|\|\||!|\(|\)|,|[A-Za-z_][A-Za-z0-9_.-]*|\S", expression)
+    out = []
+    for i, token in enumerate(tokens):
+        if token == "!":
+            following = tokens[i + 1 : i + 3]
+            assert following[0] == "(" or following[1:] == ["("], f"! before {following} would bind differently in Python"
+            out.append(" not ")
+        elif token in ("&&", "||"):
+            out.append(" and " if token == "&&" else " or ")
+        elif token.startswith("'"):
+            out.append(repr(token[1:-1].replace("''", "'")))
+        elif token in ("startsWith", "format"):
+            out.append(token)
+        elif re.match(r"[A-Za-z_]", token):
+            out.append(f"_get({token!r})")
+        else:
+            out.append(f" {token} ")
+    return "".join(out)
+
+
+def _evaluate(expression: str, context: dict[str, object]) -> object:
+    def get(path: str) -> object:
+        value: object = context
+        for part in path.split("."):
+            value = value.get(part) if isinstance(value, dict) else None
+        return value
+
+    functions = {
+        "_get": get,
+        "startsWith": lambda text, prefix: isinstance(text, str) and text.lower().startswith(prefix.lower()),
+        "format": lambda template, *args: re.sub(r"\{(\d+)\}", lambda m: str(args[int(m.group(1))]), template),
+    }
+    return eval(_expression_to_python(expression), {"__builtins__": {}}, functions)  # noqa: S307 (our own workflow)
+
+
+def _train_conditions() -> tuple[str, str]:
+    """The step job's `if:` and the workflow's concurrency group, as bare expressions."""
+    text = _workflow("merge-train.yml")
+    group = re.search(r"^  group: \$\{\{(.*)\}\}\s*$", text, re.MULTILINE)
+    assert group is not None
+    job = _job_text(text, "step").splitlines()
+    start = next(i for i, line in enumerate(job) if line.strip() == "if: >")
+    body = []
+    for line in job[start + 1 :]:
+        if not line.startswith("      "):
+            break
+        body.append(line.strip())
+    return " ".join(body), group.group(1)
+
+
+def _event(name: str, *, branch: str = "", triggered_by: str = "", conclusion: str = "", mode: str = "live") -> dict[str, object]:
+    context: dict[str, object] = {"github": {"event_name": name, "run_id": 4242}, "vars": {"MERGE_TRAIN_MODE": mode}}
+    if name == "workflow_run":
+        context["github"]["event"] = {  # type: ignore[index]
+            "workflow_run": {"head_branch": branch, "event": triggered_by, "conclusion": conclusion}
+        }
+    return context
+
+
+class TriggerTests(unittest.TestCase):
+    """Which events run a step, evaluated from merge-train.yml's own expressions. A step that runs must share the
+    `merge-train` concurrency group, and one that skips must not: GitHub keeps one pending run per group, so a skipped
+    run there would cancel the pending step that has real work (27 dry-run steps were starved this way)."""
+
+    def setUp(self) -> None:
+        self.condition, self.group = _train_conditions()
+
+    def _decide(self, context: dict[str, object]) -> tuple[bool, str]:
+        return bool(_evaluate(self.condition, context)), str(_evaluate(self.group, context))
+
+    def test_a_pull_requests_green_ci_runs_a_step_so_a_ready_pull_request_does_not_wait_for_a_schedule(self) -> None:
+        # #2860: PR CI finishing was the one event marking a ready pull request eligible, and it was skipped.
+        self.assertEqual(
+            (True, "merge-train"),
+            self._decide(_event("workflow_run", branch="claude/x", triggered_by="pull_request", conclusion="success")),
+        )
+
+    def test_a_train_branchs_finished_runs_run_a_step_whatever_their_conclusion(self) -> None:
+        for conclusion in ("success", "failure", "cancelled"):
+            for triggered_by in ("workflow_dispatch", "push"):
+                with self.subTest(conclusion=conclusion, triggered_by=triggered_by):
+                    event = _event("workflow_run", branch="train/7", triggered_by=triggered_by, conclusion=conclusion)
+                    self.assertEqual((True, "merge-train"), self._decide(event))
+
+    def test_schedule_dispatch_and_master_advancing_run_a_step(self) -> None:
+        for name in ("schedule", "workflow_dispatch", "push"):
+            with self.subTest(event=name):
+                self.assertEqual((True, "merge-train"), self._decide(_event(name)))
+
+    def test_other_finished_runs_skip_in_a_group_of_their_own(self) -> None:
+        cases = {
+            "red pull request CI": ("claude/x", "pull_request", "failure"),
+            "skipped pull request Cross-OS": ("claude/x", "pull_request", "skipped"),
+            "cancelled pull request CI": ("claude/x", "pull_request", "cancelled"),
+            "master's own CI": ("master", "push", "success"),
+            "nightly": ("master", "schedule", "success"),
+        }
+        for label, (branch, triggered_by, conclusion) in cases.items():
+            with self.subTest(label):
+                event = _event("workflow_run", branch=branch, triggered_by=triggered_by, conclusion=conclusion)
+                self.assertEqual((False, "merge-train-noop-4242"), self._decide(event))
+
+    def test_nothing_runs_while_the_mode_is_off(self) -> None:
+        for mode in ("", "off"):
+            with self.subTest(mode=mode):
+                event = _event("workflow_run", branch="claude/x", triggered_by="pull_request", conclusion="success", mode=mode)
+                self.assertFalse(self._decide(event)[0])
 
 
 class LinuxOnlyTests(TrainRig):

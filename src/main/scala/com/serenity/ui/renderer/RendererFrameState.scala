@@ -392,12 +392,6 @@ object RendererFrameState:
 
   def apply(capacity: Int): RendererFrameState = new RendererFrameState(capacity)
 
-  /** Logical pixels map one-to-one onto canvas component pixels: the canvas scales the frame image back to its own
-    * logical size when it paints, so a region measured against the frame is already in component coordinates.
-    */
-  def toAwtRectangle(rect: PixelRect): java.awt.Rectangle =
-    new java.awt.Rectangle(rect.xPx, rect.yPx, rect.widthPx, rect.heightPx)
-
   def renderInputsFor(context: RenderContext, viewportSize: ViewportSize): RenderInputs =
     RenderInputs(
       viewportSize,

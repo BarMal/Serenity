@@ -179,13 +179,18 @@ jobs:
             scripts.test_linux_only_ci \
             scripts.test_merge_train \
             scripts.test_module_graph_baseline_growth \
+            scripts.test_osv_gate \
             scripts.test_perf_matrix \
             scripts.test_perf_nightly \
             scripts.test_present_abba_summary \
             scripts.test_pull_nightly \
             scripts.test_regenerate_base_cds_archive \
+            scripts.test_release_jre \
             scripts.test_run_perf_benchmark \
             scripts.test_sample_os_memory \
+            scripts.test_scan_sbom \
+            scripts.test_security_scan_workflow \
+            scripts.test_skia_age \
             scripts.test_smoke_test_app_image \
             scripts.test_startup_rows \
             scripts.test_startup_spread \
@@ -690,6 +695,7 @@ jobs:
 
   # GITHUB_TOKEN-created runs raise no workflow_run event, so a train's own CI and Cross-OS runs cannot wake the merge
   # train when they finish. This last job does, on train branches only; the token may start a workflow_dispatch run.
+  # A pull request's runs raise workflow_run as usual, and merge-train.yml takes a green one as its cue (#2860).
   wake-train:
     name: Wake the merge train
     needs: [checks, scripts, test, sdl-native, perf, perf-2x]

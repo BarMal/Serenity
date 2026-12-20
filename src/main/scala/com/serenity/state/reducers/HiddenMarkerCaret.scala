@@ -34,7 +34,8 @@ private[state] object HiddenMarkerCaret:
     MarkerMode.of(
       state.persisted.config.inlineMarkdownViewMode,
       buffer.document.language,
-      state.runtime.capabilities.isCellGrid
+      state.runtime.capabilities.isCellGrid,
+      state.persisted.config.documentConfig.markdownLiveInTerminal
     ) match
       case MarkerMode.Off  => Set.empty
       case MarkerMode.Read => hiddenColumns(state, buffer, line)
@@ -46,7 +47,8 @@ private[state] object HiddenMarkerCaret:
     MarkerMode.of(
       state.persisted.config.inlineMarkdownViewMode,
       buffer.document.language,
-      state.runtime.capabilities.isCellGrid
+      state.runtime.capabilities.isCellGrid,
+      state.persisted.config.documentConfig.markdownLiveInTerminal
     ) == MarkerMode.Read
 
   private def hiddenColumns(state: AppState, buffer: Buffer, line: Int): Set[Int] =

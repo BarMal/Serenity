@@ -349,6 +349,44 @@ object RendererPaneContent:
                 lineSemanticTokens,
                 rowsBottomPx
               )
+            else if visualLine.row.placedByStops then
+              val paneCells = snapshot.panelWidthPx / math.max(1, context.cellMetrics.charWidth)
+              val content   = buffer.document.content
+              val view      = snapshot.markdownInline
+              StopPlacedRowRenderer.paint(
+                context.surface,
+                screenX,
+                screenY,
+                visualLine,
+                styledSegments,
+                lineTheme,
+                rect.right
+              )
+              RendererMarkdownTableBox
+                .paintDividers(
+                  context.surface,
+                  view,
+                  content,
+                  visualLine,
+                  lineTheme,
+                  screenX,
+                  screenY,
+                  rect.right,
+                  paneCells
+                )
+              RendererMarkdownTableBox
+                .paintBorders(
+                  context.surface,
+                  view,
+                  content,
+                  visualLine,
+                  lineTheme,
+                  screenX,
+                  screenY,
+                  rect.right,
+                  rect.bottom,
+                  paneCells
+                )
             else
               CharacterRenderer.renderStyledString(
                 context.surface,
@@ -384,7 +422,10 @@ object RendererPaneContent:
               xOriginPx,
               contentRightXPx,
               lineTopPx,
-              rowHeightPxFor(visualLine, snapshot)
+              rowHeightPxFor(visualLine, snapshot),
+              onCells = !snapshot.usesMeasuredLayout,
+              buffer.document.content,
+              snapshot.panelWidthPx / math.max(1, context.cellMetrics.charWidth)
             )
 
             RendererHighlights.renderDocumentCommentHighlights(

@@ -77,8 +77,7 @@ object RendererEntryPoints:
     val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
     val output        = Some(FrameOutput(target.geometry.identity, repaintRegion))
     val publishFrame: java.awt.image.BufferedImage => Unit =
-      if repaintOnFlush then
-        image => target.onImageReady(image, repaintRegion.get().map(_.map(RendererFrameState.toAwtRectangle)))
+      if repaintOnFlush then image => target.onImageReady(image, repaintRegion.get())
       else target.onBaseImageReady
     val surface = surfaces.create(
       FrameSurfaceRequest(

@@ -1,18 +1,18 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
 import java.util.Arrays
 
 import scala.annotation.tailrec
 import scala.collection.immutable.ArraySeq
 import scala.collection.mutable
 
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.TextStyle
 
 /** What a cell looks like apart from its glyph. Cells hold a small integer naming one of these in a [[StyleTable]], so
   * a screenful of cells shares a handful of colour and style objects instead of owning its own.
   */
-final case class CellStyle(fg: Color, bg: Color, text: TextStyle):
+final case class CellStyle(fg: RenderColor, bg: RenderColor, text: TextStyle):
   val sgr: SgrState = SgrState.of(fg, bg, text)
 
 /** Interns [[CellStyle]]s: equal styles get one id for the life of the table, so two cells have the same look exactly
@@ -22,7 +22,7 @@ final class StyleTable:
   private val styles = mutable.ArrayBuffer.empty[CellStyle]
   private val ids    = mutable.HashMap.empty[CellStyle, Int]
 
-  def intern(fg: Color, bg: Color, text: TextStyle): Int =
+  def intern(fg: RenderColor, bg: RenderColor, text: TextStyle): Int =
     val style = CellStyle(fg, bg, text)
     ids.getOrElseUpdate(style, register(style))
 
@@ -159,7 +159,7 @@ object CellGrid:
   val Blank: Int = pack(' '.toInt, CellSpan.Narrow)
 
   def fromFrame(frame: TerminalFrame, styles: StyleTable): CellGrid =
-    val blankStyle = styles.intern(Color.WHITE, Color.BLACK, TextStyle.normal)
+    val blankStyle = styles.intern(RenderColor.White, RenderColor.Black, TextStyle.normal)
     val grid       = new CellGrid(frame.width, frame.height, styles, blankStyle)
     for
       y <- 0 until frame.height

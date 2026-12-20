@@ -20,6 +20,7 @@ final class SurfaceActivity:
   private val layerPixels = new AtomicLong(0)
   private val clipSweeps  = new AtomicInteger(0)
   private val clipPieces  = new AtomicInteger(0)
+  private val rasterPx    = new AtomicLong(0)
 
   def runDrawn(): Unit =
     val _ = runs.incrementAndGet()
@@ -48,6 +49,9 @@ final class SurfaceActivity:
   def clipDrawn(pieces: Int): Unit =
     val _ = clipPieces.addAndGet(pieces)
 
+  def rasterised(devicePixels: Long): Unit =
+    val _ = rasterPx.addAndGet(devicePixels)
+
   def layerComposited(): Unit =
     val _ = composites.incrementAndGet()
 
@@ -70,6 +74,7 @@ final class SurfaceActivity:
     counters.add(FrameCounter.TuiBytes, flushBytes.getAndSet(0))
     counters.add(FrameCounter.ClipSweeps, clipSweeps.getAndSet(0).toLong)
     counters.add(FrameCounter.ClipPieces, clipPieces.getAndSet(0).toLong)
+    counters.add(FrameCounter.RasterPx, rasterPx.getAndSet(0))
 
 object SurfaceActivity:
 

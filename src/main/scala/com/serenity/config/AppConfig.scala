@@ -358,6 +358,9 @@ final case class AppConfig(
   def withMarkdownViewMode(mode: MarkdownViewMode): AppConfig =
     withDocumentConfig(documentConfig.copy(markdownViewMode = mode))
 
+  def withMarkdownLiveInTerminal(enabled: Boolean): AppConfig =
+    withDocumentConfig(documentConfig.copy(markdownLiveInTerminal = enabled))
+
   /** Create a new config with the default mode used for new empty buffers. */
   def withDefaultDocumentMode(mode: DefaultDocumentMode): AppConfig =
     withDocumentConfig(documentConfig.copy(defaultMode = mode))

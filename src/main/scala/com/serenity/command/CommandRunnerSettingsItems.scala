@@ -127,6 +127,18 @@ object CommandRunnerSettingsItems:
       hint = Some("Mode for newly-created documents")
     )
 
+  private[command] def markdownLiveInTerminalOptionItem(
+    optionSelections: Map[String, Int]
+  ): CommandSurfaceItem.OptionItem =
+    CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
+      id = "markdown-live-in-terminal",
+      label = "Live Markdown in the Terminal",
+      selectedIndex = optionSelections.getOrElse("markdown-live-in-terminal", 1),
+      enabledIntent = CommandIntent.View(ViewIntent.SetMarkdownLiveInTerminal(true)),
+      disabledIntent = CommandIntent.View(ViewIntent.SetMarkdownLiveInTerminal(false)),
+      hint = "Hide Markdown markers off the caret's line in live preview in the terminal"
+    )
+
   private[command] def dropCapsEnabledOptionItem(optionSelections: Map[String, Int]): CommandSurfaceItem.OptionItem =
     CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
       id = "drop-caps-enabled",

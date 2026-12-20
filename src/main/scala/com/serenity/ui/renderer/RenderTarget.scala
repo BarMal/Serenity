@@ -1,25 +1,26 @@
 package com.serenity.ui.renderer
 
 import java.awt.image.BufferedImage
-import java.awt.{Color, Rectangle}
 
 import com.serenity.state.models.CaretStyle
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.terminal.LayerPresenter
 
 /** A caret to fill over a presented frame. `rect` is what a repaint of the caret has to cover; for a styled caret that
   * is wider than the rect the layout placed, which stays in `body`. A plain caret is `rect` alone.
   */
 final case class CaretPaint(
-    rect: Rectangle,
-    color: Color,
+    rect: PixelRect,
+    color: RenderColor,
     style: CaretStyle = CaretStyle.Plain,
-    body: Option[Rectangle] = None
+    body: Option[PixelRect] = None
 )
 
 object CaretPaint:
 
-  def styled(body: Rectangle, color: Color, style: CaretStyle): CaretPaint =
+  def styled(body: PixelRect, color: RenderColor, style: CaretStyle): CaretPaint =
     if style.isPlain then CaretPaint(body, color)
     else CaretPaint(CaretGeometry.bounds(body, style), color, style, Some(body))
 
@@ -52,13 +53,13 @@ trait RenderTarget extends SurfaceView:
   def acquireBaseImage(width: Int, height: Int, imageType: Int): BufferedImage
 
   /** Publish a finished base frame, repainting only `dirtyRects` when the rest is known to match what is shown. */
-  def onImageReady(image: BufferedImage, dirtyRects: Option[List[Rectangle]]): Unit
+  def onImageReady(image: BufferedImage, dirtyRects: Option[List[PixelRect]]): Unit
 
   /** Publish a base frame whose repaint is left to the carets that follow it. */
   def onBaseImageReady(image: BufferedImage): Unit
 
   /** Publish the carets to fill over the current base frame; false when there is no base frame to fill them over. */
-  def onCursorOverlayReady(baseDirtyRects: Option[List[Rectangle]])(paintCarets: => List[CaretPaint]): Boolean
+  def onCursorOverlayReady(baseDirtyRects: Option[List[PixelRect]])(paintCarets: => List[CaretPaint]): Boolean
 
 object RenderTarget:
 

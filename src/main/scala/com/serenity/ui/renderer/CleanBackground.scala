@@ -1,9 +1,8 @@
 package com.serenity.ui.renderer
 
-import java.awt.Color
-
 import scala.annotation.tailrec
 
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
 
 /** The opaque colour a clear painted, and the rectangles it painted it into.
@@ -14,9 +13,9 @@ import com.serenity.ui.layout.PixelRect
   *
   * Asked once per run per frame, so [[covers]] takes the run's edges as plain ints and allocates nothing.
   */
-final private[renderer] case class CleanBackground(color: Color, cleared: List[PixelRect]):
+final private[renderer] case class CleanBackground(color: RenderColor, cleared: List[PixelRect]):
 
-  def covers(left: Int, top: Int, right: Int, bottom: Int, background: Color): Boolean =
+  def covers(left: Int, top: Int, right: Int, bottom: Int, background: RenderColor): Boolean =
     background == color && clearedAround(cleared, left, top, right, bottom)
 
   @tailrec
@@ -30,5 +29,5 @@ final private[renderer] case class CleanBackground(color: Color, cleared: List[P
 private[renderer] object CleanBackground:
 
   /** Only an opaque colour replaces what is under it; a translucent one blends, so painting it twice differs. */
-  def cleared(color: Color, rects: List[PixelRect]): Option[CleanBackground] =
-    Option.when(color.getAlpha == 255)(CleanBackground(color, rects))
+  def cleared(color: RenderColor, rects: List[PixelRect]): Option[CleanBackground] =
+    Option.when(color.alpha == 255)(CleanBackground(color, rects))

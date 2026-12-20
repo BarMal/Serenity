@@ -1,6 +1,6 @@
 package com.serenity.ui.tui
 
-import java.awt.{Color, Font}
+import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.TestWorkspaceTrees
@@ -147,8 +147,7 @@ class HeadingStyleTuiSpec extends AnyFlatSpec with Matchers:
     withClue(s"'$text' cells: ")(colours.distinct.size shouldBe 1)
     colours.head
 
-  private def rgb(color: Color): Int       = color.getRGB & 0xffffff
-  private def rgb(color: RenderColor): Int = rgb(color.toAwt)
+  private def rgb(color: RenderColor): Int = color.argb & 0xffffff
 
   private def headingColour(theme: Theme): Int = rgb(theme.colorFor(SyntaxElement.Heading).foreground)
   private def stringColour(theme: Theme): Int  = rgb(theme.colorFor(SyntaxElement.String).foreground)

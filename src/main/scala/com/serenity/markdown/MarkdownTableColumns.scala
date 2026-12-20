@@ -9,6 +9,44 @@ object MarkdownTableColumns:
   enum Alignment:
     case Left, Right, Center
 
+  /** The width of each column of a table fitted to a pane, and whether even the narrowest widths overflow it, so the
+    * table is cut at the pane's edge.
+    */
+  final case class FittedWidths(widths: Vector[Int], cut: Boolean)
+
+  /** A column is narrowed below this many cells only when the table would otherwise be cut: narrower, a column of prose
+    * holds a word or two a row.
+    */
+  val MinimumColumnCells = 6
+
+  /** The narrowest a column ever gets: its padding cell and one character, so every row of it still shows text. */
+  val NarrowestColumnCells = 2
+
+  /** The columns of `natural` widths fitted to `available` cells. They keep their natural widths when those fit.
+    * Otherwise each first gets its minimum (its natural width or [[MinimumColumnCells]], the smaller), and the room
+    * left is shared max-min fairly from the column that wants least, so narrow columns keep their width and only wide
+    * ones shrink. When the minimums don't fit, the same sharing runs from each column's narrowest (its natural width or
+    * [[NarrowestColumnCells]]) up to its minimum, and only when even the narrowest don't fit is the table cut.
+    */
+  def fitWidths(natural: Vector[Int], available: Int): FittedWidths =
+    val minimums  = natural.map(width => math.min(width, MinimumColumnCells))
+    val narrowest = natural.map(width => math.min(width, NarrowestColumnCells))
+    if natural.sum <= available then FittedWidths(natural, cut = false)
+    else if minimums.sum <= available then FittedWidths(shared(minimums, natural, available), cut = false)
+    else if narrowest.sum <= available then FittedWidths(shared(narrowest, minimums, available), cut = false)
+    else FittedWidths(narrowest, cut = true)
+
+  /** `floors` grown towards `caps` with the room `available` leaves, max-min fairly from the column that wants least.
+    */
+  private def shared(floors: Vector[Int], caps: Vector[Int], available: Int): Vector[Int] =
+    val wants = floors.indices.sortBy(index => caps(index) - floors(index))
+    val (_, extras) = wants.zipWithIndex.foldLeft((available - floors.sum, Map.empty[Int, Int])) {
+      case ((room, grown), (index, rank)) =>
+        val share = math.min(caps(index) - floors(index), room / (wants.length - rank))
+        (room - share, grown.updated(index, share))
+    }
+    floors.indices.map(index => floors(index) + extras.getOrElse(index, 0)).toVector
+
   /** The widest cell of each column, in pixels, measured with the markers hidden, and the column alignments. */
   final case class Columns(widthsPx: Vector[Float], alignments: Vector[Alignment])
 

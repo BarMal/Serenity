@@ -1,8 +1,8 @@
 package com.serenity.perf
 
-import java.awt.Color
 import java.io.StringWriter
 
+import com.serenity.testkit.NamedColours
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.tui.TerminalRenderSurface
@@ -17,9 +17,9 @@ private[perf] object TuiBenchmarks:
   private val Width        = 200
   private val Height       = 60
   private val EditedRow    = 30
-  private val white        = RenderColor.fromAwt(Color.WHITE)
-  private val grey         = RenderColor.fromAwt(Color.GRAY)
-  private val black        = RenderColor.fromAwt(Color.BLACK)
+  private val white        = RenderColor.White
+  private val grey         = NamedColours.Gray
+  private val black        = RenderColor.Black
   private val TextVariants = 16
   private val Warmups      = 200
   private val Iterations   = BenchmarkIterationCounts.Tui

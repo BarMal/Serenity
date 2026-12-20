@@ -12,22 +12,22 @@ private[serenity] object SkiaCaretInk:
     val ink = new Paint()
     try
       carets.foreach { caret =>
-        ink.setColor(caret.color.getRGB)
+        ink.setColor(caret.color.argb)
         caret.body match
           case Some(body) if !caret.style.isPlain =>
             ink.setAntiAlias(true)
-            ink.setColor(TextShadow.colorOf(caret.color).getRGB)
+            ink.setColor(TextShadow.colorOf(caret.color).argb)
             CaretGeometry.shadowPolygons(body, caret.style).foreach(drawPolygon(canvas, _, scale, ink))
-            ink.setColor(caret.color.getRGB)
+            ink.setColor(caret.color.argb)
             CaretGeometry.polygons(body, caret.style).foreach(drawPolygon(canvas, _, scale, ink))
             ink.setAntiAlias(false)
           case _ =>
             canvas.drawRect(
               Rect.Companion.makeXYWH(
-                caret.rect.x * scale,
-                caret.rect.y * scale,
-                caret.rect.width * scale,
-                caret.rect.height * scale
+                caret.rect.xPx * scale,
+                caret.rect.yPx * scale,
+                caret.rect.widthPx * scale,
+                caret.rect.heightPx * scale
               ),
               ink
             )

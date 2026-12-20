@@ -1,8 +1,8 @@
 package com.serenity.ui.renderer
 
-import java.awt.Color
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
 
 /** What a [[com.serenity.ui.skia.SkiaRenderSurface]] knows about the pixels it has painted since it last cleared the
@@ -36,7 +36,7 @@ final private[ui] class PaintedPixels:
   /** The viewport was cleared to `color` everywhere in `cleared`. A clear that was itself moved, clipped or blended is
     * not a clean slate.
     */
-  def cleared(color: Color, cleared: scala.collection.immutable.List[PixelRect], clipped: Boolean): Unit =
+  def cleared(color: RenderColor, cleared: scala.collection.immutable.List[PixelRect], clipped: Boolean): Unit =
     val everythingCleared = translation.get().isZero && !translucent.get() && !clipped
     clean.set(if everythingCleared then CleanBackground.cleared(color, cleared) else None)
     reset(lastRun)
@@ -66,7 +66,7 @@ final private[ui] class PaintedPixels:
     * position can share), has reached them, and nothing translucent is in force to make a second fill differ from the
     * first.
     */
-  def needsBackground(left: Int, top: Int, right: Int, bottom: Int, background: Color): Boolean =
+  def needsBackground(left: Int, top: Int, right: Int, bottom: Int, background: RenderColor): Boolean =
     val moved = translation.get()
     val l     = moved.left(left)
     val t     = moved.top(top)

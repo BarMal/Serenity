@@ -41,7 +41,10 @@ final case class MeasuredRow(
     // character snapped to its two cells. Everything between them is drawn in the row's own font. Empty, and the one
     // shared array, when the row has none.
     fontRuns: IArray[Int] = MeasuredRow.NoFontRuns,
-    fallbackFamilies: Vector[String] = Vector.empty
+    fallbackFamilies: Vector[String] = Vector.empty,
+    // A row placed by its stops rather than read as a run of text: a read-mode table row wrapped within its columns on
+    // a cell grid, which holds only some of the columns in [startColumn, endColumn), each at its cell's x.
+    placedByStops: Boolean = false
 ):
 
   // Arrays compare by reference, so the generated equals would call two identical measurements different. Row
@@ -53,7 +56,8 @@ final case class MeasuredRow(
         reservedBelowPx == that.reservedBelowPx && dropCapHeightPx == that.dropCapHeightPx &&
         caretXs.sameElements(that.caretXs) && caretOffsets.sameElements(that.caretOffsets) &&
         landingXs.sameElements(that.landingXs) && landingOffsets.sameElements(that.landingOffsets) &&
-        fontRuns.sameElements(that.fontRuns) && fallbackFamilies == that.fallbackFamilies)
+        fontRuns.sameElements(that.fontRuns) && fallbackFamilies == that.fallbackFamilies &&
+        placedByStops == that.placedByStops)
     case _ => false
 
   override def hashCode: Int =
@@ -65,6 +69,13 @@ final case class MeasuredRow(
   def caretCount: Int = caretXs.length
 
   def caretColumn(index: Int): Int = startColumn + caretOffsets(index)
+
+  /** Whether `column` is one of this row's own: any in its range, or for a row placed by its stops, one it has a stop
+    * at.
+    */
+  def holdsColumn(column: Int): Boolean =
+    column >= startColumn && column <= endColumn &&
+      (!placedByStops || caretOffsets.contains(column - startColumn))
 
   /** The stops as objects, allocated on each call: for tests and diagnostics, never for layout or painting. */
   def caretStops: Vector[TextCaretStop] = MeasuredRow.stops(startColumn, caretOffsets, caretXs)
@@ -257,7 +268,7 @@ final case class NavigationGeometry(
   def visualRowIndexFor(cursor: CursorPosition): Option[Int] =
     val matching = visualLines.zipWithIndex.filter {
       case (line, _) =>
-        line.bufferLine == cursor.line && cursor.column >= line.startColumn && cursor.column <= line.endColumn
+        line.bufferLine == cursor.line && line.row.holdsColumn(cursor.column)
     }
     val resolved = cursor.rowAffinity match
       case RowAffinity.Upstream   => matching.headOption

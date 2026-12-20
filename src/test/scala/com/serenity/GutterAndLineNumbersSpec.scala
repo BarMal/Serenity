@@ -1,6 +1,6 @@
 package com.serenity
 
-import java.awt.{Color, Font}
+import java.awt.Font
 import java.nio.file.Paths
 
 import cats.effect.IO
@@ -10,6 +10,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -519,8 +520,8 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
   // gutter row), so its colour override needs its own guard here -- TextOverlayRendererLayoutSpec only covers the
   // floating placement's render path.
   it should "override the pinned cursor info bar's colours when configured" in {
-    val foreground = new Color(0x11, 0x22, 0x33)
-    val background = new Color(0x44, 0x55, 0x66)
+    val foreground = RenderColor.fromRgba(0x11, 0x22, 0x33)
+    val background = RenderColor.fromRgba(0x44, 0x55, 0x66)
     val buffer0    = Buffer.fromString(BufferId(6), "alpha\nbeta")
     val buffer     = buffer0.copy(editing = EditingState(List(CursorPosition(1, 2))))
     val state = ChromeOn.initial.copy(
@@ -554,8 +555,8 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     val call = surface.drawRunPxCalls
       .find(_.s.contains("Line 2, Col 3"))
       .getOrElse(fail("Expected a gutter draw call showing the cursor info bar text"))
-    call.foreground.toAwt shouldBe foreground
-    call.background.toAwt shouldBe background
+    call.foreground shouldBe foreground
+    call.background shouldBe background
   }
 
   it should "keep the theme's own panel colours in the gutter when no cursor info bar colour override is configured" in {

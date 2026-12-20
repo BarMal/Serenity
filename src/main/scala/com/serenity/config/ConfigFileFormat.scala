@@ -183,6 +183,8 @@ object ConfigFileFormat:
     field("editor.cursor.blink_timeout_ms"),
     comment("Markdown rendering mode: source, split-preview, live-preview, read"),
     field("editor.markdown_view"),
+    comment("Live preview in a terminal: hide Markdown markers off the caret's line there too (true/false)"),
+    field("document.markdown_live_in_terminal"),
     comment("Default mode for new buffers: plain-text, markdown, rich-text"),
     field("editor.default_document_mode"),
     comment("Word-count goal for the active document; auto means no goal is set"),

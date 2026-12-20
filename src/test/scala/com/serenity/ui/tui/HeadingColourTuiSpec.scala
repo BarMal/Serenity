@@ -1,6 +1,6 @@
 package com.serenity.ui.tui
 
-import java.awt.{Color, Font}
+import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.TestWorkspaceTrees
@@ -89,34 +89,34 @@ class HeadingColourTuiSpec extends AnyFlatSpec with Matchers:
       config
     )
 
-  private def foreground(screen: TerminalEmulator, text: String): Color =
+  private def foreground(screen: TerminalEmulator, text: String): RenderColor =
     val (col, row) = screen.find(text).getOrElse(fail(s"no '$text' on screen:\n${screen.render}"))
     screen.cellAt(col, row).fg
 
-  private def rgb(color: Color): Int = color.getRGB & 0xffffff
+  private def rgb(color: RenderColor): Int = color.argb & 0xffffff
 
   private def withHeadings(headings: HeadingsConfig): AppConfig = AppConfig.conventional.withHeadingsConfig(headings)
 
-  private def proseColours(config: AppConfig): (Color, Color, Color) =
+  private def proseColours(config: AppConfig): (RenderColor, RenderColor, RenderColor) =
     val screen = render(proseState(config))
     (foreground(screen, "Headline"), foreground(screen, "Subhead"), foreground(screen, "Plain body"))
 
   "A rich-text heading in the terminal" should "be painted in the text colour by default, as body text is" in {
     val (headline, subhead, body) = proseColours(AppConfig.conventional)
 
-    rgb(headline) shouldBe rgb(theme.foreground.toAwt)
-    rgb(subhead) shouldBe rgb(theme.foreground.toAwt)
-    rgb(body) shouldBe rgb(theme.foreground.toAwt)
+    rgb(headline) shouldBe rgb(theme.foreground)
+    rgb(subhead) shouldBe rgb(theme.foreground)
+    rgb(body) shouldBe rgb(theme.foreground)
   }
 
   it should "follow the global heading colour" in {
     val (headline, subhead, body) = proseColours(withHeadings(HeadingsConfig(colour = Some(HeadingColour.Heading))))
-    rgb(headline) shouldBe rgb(teal.toAwt)
-    rgb(subhead) shouldBe rgb(teal.toAwt)
-    rgb(body) shouldBe rgb(theme.foreground.toAwt)
+    rgb(headline) shouldBe rgb(teal)
+    rgb(subhead) shouldBe rgb(teal)
+    rgb(body) shouldBe rgb(theme.foreground)
 
     rgb(proseColours(withHeadings(HeadingsConfig(colour = Some(HeadingColour.Text))))._1) shouldBe
-      rgb(theme.foreground.toAwt)
+      rgb(theme.foreground)
   }
 
   it should "let a level override the global colour" in {
@@ -126,22 +126,22 @@ class HeadingColourTuiSpec extends AnyFlatSpec with Matchers:
     )
     val (headline, subhead, _) = proseColours(config)
 
-    rgb(headline) shouldBe rgb(teal.toAwt)
-    rgb(subhead) shouldBe rgb(orange.toAwt)
+    rgb(headline) shouldBe rgb(teal)
+    rgb(subhead) shouldBe rgb(orange)
     rgb(
       proseColours(withHeadings(HeadingsConfig().withLevel(1)(_.copy(colour = Some(HeadingColour.Heading)))))._1
     ) shouldBe
-      rgb(teal.toAwt)
+      rgb(teal)
   }
 
   it should "show a colour changed between frames that share their render caches" in {
     val caches = TestMeasure.renderCaches()
     val orangeConfig =
       withHeadings(HeadingsConfig().withLevel(1)(_.copy(colour = Some(HeadingColour.Fixed(orange)))))
-    val plain = rgb(theme.foreground.toAwt)
+    val plain = rgb(theme.foreground)
 
     rgb(foreground(render(proseState(AppConfig.conventional), caches), "Headline")) shouldBe plain
-    rgb(foreground(render(proseState(orangeConfig), caches), "Headline")) shouldBe rgb(orange.toAwt)
+    rgb(foreground(render(proseState(orangeConfig), caches), "Headline")) shouldBe rgb(orange)
     rgb(foreground(render(proseState(AppConfig.conventional), caches), "Headline")) shouldBe plain
   }
 
@@ -150,7 +150,7 @@ class HeadingColourTuiSpec extends AnyFlatSpec with Matchers:
     val buffer = base.copy(document = base.document.copy(language = Some(LanguageId.Markdown)))
     stateOf(buffer, config.withSyntaxHighlighting(true))
 
-  private def markdownColours(config: AppConfig): (Color, Color, Color, Color) =
+  private def markdownColours(config: AppConfig): (RenderColor, RenderColor, RenderColor, RenderColor) =
     val screen = render(markdownState(config))
     (
       foreground(screen, "Chapter"),
@@ -162,18 +162,18 @@ class HeadingColourTuiSpec extends AnyFlatSpec with Matchers:
   "A Markdown heading in the terminal" should "be painted in the theme's heading and heading-marker colours by default" in {
     val (chapter, third, marker, body) = markdownColours(AppConfig.conventional)
 
-    rgb(chapter) shouldBe rgb(teal.toAwt)
-    rgb(third) shouldBe rgb(teal.toAwt)
-    rgb(marker) shouldBe rgb(purple.toAwt)
-    rgb(body) shouldBe rgb(theme.foreground.toAwt)
+    rgb(chapter) shouldBe rgb(teal)
+    rgb(third) shouldBe rgb(teal)
+    rgb(marker) shouldBe rgb(purple)
+    rgb(body) shouldBe rgb(theme.foreground)
   }
 
   it should "follow the global text colour, keeping its marker colour" in {
     val (chapter, third, marker, _) = markdownColours(withHeadings(HeadingsConfig(colour = Some(HeadingColour.Text))))
 
-    rgb(chapter) shouldBe rgb(theme.foreground.toAwt)
-    rgb(third) shouldBe rgb(theme.foreground.toAwt)
-    rgb(marker) shouldBe rgb(purple.toAwt)
+    rgb(chapter) shouldBe rgb(theme.foreground)
+    rgb(third) shouldBe rgb(theme.foreground)
+    rgb(marker) shouldBe rgb(purple)
   }
 
   it should "follow the global heading colour, and a level's own over it" in {
@@ -184,7 +184,7 @@ class HeadingColourTuiSpec extends AnyFlatSpec with Matchers:
     )
     val (chapter, third, _, _) = markdownColours(config)
 
-    rgb(chapter) shouldBe rgb(teal.toAwt)
-    rgb(third) shouldBe rgb(orange.toAwt)
-    rgb(markdownColours(withHeadings(HeadingsConfig(colour = Some(HeadingColour.Heading))))._1) shouldBe rgb(teal.toAwt)
+    rgb(chapter) shouldBe rgb(teal)
+    rgb(third) shouldBe rgb(orange)
+    rgb(markdownColours(withHeadings(HeadingsConfig(colour = Some(HeadingColour.Heading))))._1) shouldBe rgb(teal)
   }

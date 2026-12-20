@@ -69,6 +69,14 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Nil
   }
 
+  it should "fill no shape with Java2D: Skia draws carets; only the chrome buttons and Markdown preview set hints" in {
+    filesMentioning("""\bPath2D\b""") shouldBe Nil
+    filesMentioning("""\bRenderingHints\b""") shouldBe List(
+      "com/serenity/markdown/MarkdownPreviewImageResources.scala",
+      "com/serenity/ui/terminal/ChromeControls.scala"
+    )
+  }
+
   it should "keep java.awt.Font out of the files that only held or defaulted a font: they name families and specs" in {
     val files = Set(
       "app/RuntimeDisplayState.scala",

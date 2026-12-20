@@ -351,6 +351,24 @@ class StateManagerPanelEffectsSpec extends AnyFlatSpec with Matchers:
     tui.peeks.get.unsafeRunSync() shouldBe gui.peeks.get.unsafeRunSync()
   }
 
+  it should "dock the Markdown preview in the TUI when the split preview is chosen" in {
+    val initial = AppState.initial
+    val buffer  = initial.persisted.buffers(BufferId(0))
+    val notes =
+      buffer.copy(document = buffer.document.copy(language = Some(com.serenity.lsp.config.LanguageId.Markdown)))
+    val tuiState = initial.copy(
+      persisted = initial.persisted.copy(buffers = Map(BufferId(0) -> notes)),
+      runtime = initial.runtime.copy(capabilities = FrontendCapabilities.tui())
+    )
+    val fixture = harness(tuiState)
+
+    fixture.panels
+      .interpret(ViewIntent.SetMarkdownViewMode(com.serenity.config.MarkdownViewMode.SplitPreview), tuiState)
+      .unsafeRunSync()
+
+    fixture.currentSurfaces.map(_.id) should contain(PanelId.MarkdownPreview.surfaceId)
+  }
+
   it should "pin the comments panel when comment display is not turned off" in {
     val fixture = harness()
 

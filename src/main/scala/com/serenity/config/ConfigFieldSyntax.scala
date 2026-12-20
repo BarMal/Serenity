@@ -1,8 +1,8 @@
 package com.serenity.config
 
-import java.awt.Color
 import java.util.Locale
 
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.TextScaleMode
 import com.serenity.ui.fonts.FontSizes
 import com.serenity.ui.theme.ColorFormat
@@ -15,7 +15,7 @@ private[config] object ConfigFieldSyntax:
   import FieldCodec.*
 
   /** `#RRGGBB` or `#RRGGBBAA`, which is what [[ColorFormat.toHex]] writes. */
-  private[config] def colorFromHex(value: String): Option[Color] =
+  private[config] def colorFromHex(value: String): Option[RenderColor] =
     val hex = value.trim.stripPrefix("#")
     Option
       .when(hex.length == 6 || hex.length == 8)(hex)
@@ -26,15 +26,15 @@ private[config] object ConfigFieldSyntax:
           val green = Integer.parseInt(normalized.substring(2, 4), 16)
           val blue  = Integer.parseInt(normalized.substring(4, 6), 16)
           val alpha = if normalized.length == 8 then Integer.parseInt(normalized.substring(6, 8), 16) else 255
-          Color(red, green, blue, alpha)
+          RenderColor.fromRgba(red, green, blue, alpha)
         }.toOption
       }
 
-  private[config] def colorToHex(value: Color): String = ColorFormat.toHex(value, withAlpha = true)
+  private[config] def colorToHex(value: RenderColor): String = ColorFormat.toHex(value, withAlpha = true)
 
-  private[config] val color: FieldCodec[Color] =
-    given io.circe.Encoder[Color] = io.circe.Encoder.encodeString.contramap(colorToHex)
-    given io.circe.Decoder[Color] =
+  private[config] val color: FieldCodec[RenderColor] =
+    given io.circe.Encoder[RenderColor] = io.circe.Encoder.encodeString.contramap(colorToHex)
+    given io.circe.Decoder[RenderColor] =
       io.circe.Decoder.decodeString.emap(text => colorFromHex(text).toRight(s"Not a colour: $text"))
     FieldCodec.of(colorFromHex, value => HoconValue.string(colorToHex(value)))
 

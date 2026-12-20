@@ -1,9 +1,9 @@
 package com.serenity
 
-import java.awt.Color
 import java.nio.file.Files
 
 import com.serenity.config.*
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.TextScaleMode
 import com.serenity.ui.fonts.{FontLoader, FontSizes}
 import org.scalatest.OptionValues
@@ -141,8 +141,8 @@ class ConfigManagerFontCursorConfigSpec extends AnyFlatSpec with Matchers with O
 
     val config = ConfigManagerTestSupport.loadConfig(Some(configFile.toString))
 
-    config.cursorColors.active shouldBe Some(new Color(0x33, 0x66, 0xcc))
-    config.cursorColors.inactive shouldBe Some(new Color(0xcc, 0x66, 0x33, 0x80))
+    config.cursorColors.active shouldBe Some(RenderColor.fromRgba(0x33, 0x66, 0xcc))
+    config.cursorColors.inactive shouldBe Some(RenderColor.fromRgba(0xcc, 0x66, 0x33, 0x80))
     ConfigManager.configToString(config) should include("editor.cursor.active_color = \"#3366CC\"")
     ConfigManager.configToString(config) should include("editor.cursor.inactive_color = \"#CC663380\"")
   }

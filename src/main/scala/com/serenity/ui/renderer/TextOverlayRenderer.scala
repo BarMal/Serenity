@@ -57,9 +57,9 @@ object TextOverlayRenderer:
         .flatten
         .map(alpha => math.round(alpha * 255.0).toInt.max(0).min(255))
     val statusForegroundOverride: Option[RenderColor] =
-      Option.when(isStatusLine)(statusColors.foreground).flatten.map(RenderColor.fromAwt)
+      Option.when(isStatusLine)(statusColors.foreground).flatten
     val statusBackgroundOverride: Option[RenderColor] =
-      Option.when(isStatusLine)(statusColors.background).flatten.map(RenderColor.fromAwt)
+      Option.when(isStatusLine)(statusColors.background).flatten
 
     val fg = statusForegroundOverride.getOrElse(theme.panel.foreground)
     val bg = overlay.noticeLevel

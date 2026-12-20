@@ -101,9 +101,9 @@ object ArchitectureChecks {
     // a Swing component is the Swing window's own business, so a second window system (SDL3) can plug in beside it.
     ImportRule(
       "com/serenity/ui/renderer",
-      Seq("javax.swing"),
+      Seq("javax.swing", "java.awt.Color", "java.awt.Rectangle", "java.awt.geom"),
       "the renderer paints into a RenderTarget and reads its size and scale from it (#2380): a Swing component " +
-        "belongs to the Swing window in ui.terminal",
+        "belongs to the Swing window in ui.terminal, and its colours and rects are RenderColor and PixelRect (#2660)",
       mainOnly = true
     ),
     // R3 (#2522): the server host runs in a process of its own, with no editor in it. Its pure core reads and writes
@@ -155,7 +155,22 @@ object ArchitectureChecks {
       "the Markdown preview is rows of text in a docked panel: it draws no image, opens no window and loads no AWT",
       mainOnly = true
     )
+  ) ++ RenderColorOnlyPackages.map(pkg =>
+    // #2660: a colour outside the Swing window is a RenderColor; convert with `toAwt` at a Swing or Java2D call.
+    ImportRule(
+      pkg,
+      Seq("java.awt.Color"),
+      "colours here are RenderColor values (#2660): convert with RenderColor#toAwt only where a Swing or Java2D API " +
+        "needs one",
+      mainOnly = true
+    )
   )
+
+  /** `ui/tui` also holds `MarkdownPreviewWindow`, a Swing window, but it names no `java.awt.Color`, so the rule does
+    * not reach it.
+    */
+  private lazy val RenderColorOnlyPackages: Seq[String] =
+    Seq("com/serenity/config", "com/serenity/session", "com/serenity/ui/theme", "com/serenity/ui/tui")
 
   /** #1911: the files that decide an event on the state dispatcher do no I/O. Disk work goes to a lane job in a file of
     * its own and comes back as an `EffectResult`, so a key never waits behind a read or a write.
@@ -644,6 +659,17 @@ object ArchitectureChecks {
     )
 
     check(
+      "an AWT colour or rect named from the renderer, whose seam carries RenderColor and PixelRect",
+      Vector(
+        "package com.serenity.ui.renderer",
+        "import java.awt.Rectangle",
+        "  def tint: java.awt.Color = java.awt.Color.RED"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/renderer/Sample.scala"
+    )
+
+    check(
       "a window-system class named from the host seam",
       Vector(
         "package com.serenity.ui.host",
@@ -651,6 +677,38 @@ object ArchitectureChecks {
       ),
       expectCaught = true,
       path = "main/scala/com/serenity/ui/host/Sample.scala"
+    )
+
+    check(
+      "a java.awt.Color in the terminal cell model",
+      Vector(
+        "package com.serenity.ui.tui",
+        "import java.awt.Color"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/tui/Sample.scala"
+    )
+
+    check(
+      "a config colour spelled as a fully-qualified java.awt.Color",
+      Vector(
+        "package com.serenity.config",
+        "  foreground: Option[java.awt.Color] = None"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/config/Sample.scala"
+    )
+
+    check(
+      "the Markdown preview window's Swing imports in ui.tui",
+      Vector(
+        "package com.serenity.ui.tui",
+        "import java.awt.event.{WindowAdapter, WindowEvent}",
+        "import java.awt.image.BufferedImage",
+        "import java.awt.{BorderLayout, Dimension, Graphics}"
+      ),
+      expectCaught = false,
+      path = "main/scala/com/serenity/ui/tui/MarkdownPreviewWindow.scala"
     )
 
     check(

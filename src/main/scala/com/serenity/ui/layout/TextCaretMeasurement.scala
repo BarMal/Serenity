@@ -46,7 +46,9 @@ private[layout] object TextCaretMeasurement:
       tabSize: Int = IndentationSettings.DefaultTabSize,
       fixedLinePitch: Boolean = false,
       wideCellPx: Float = 0.0f,
-      fallbackFamilies: Vector[String] = Vector.empty
+      fallbackFamilies: Vector[String] = Vector.empty,
+      // A read-mode table row on a cell grid: wrapped within its columns rather than as a run (see TableRowWrap).
+      table: Option[TableCells] = None
   ):
     val hasHidden: Boolean = runs.exists(_.hidden)
 
@@ -232,7 +234,9 @@ private[layout] object TextCaretMeasurement:
       case _ if text.isEmpty => IArray(0.0f)
       case None =>
         val charWidth = cellMetrics.charWidth.toFloat
-        if cellMetrics.displayWidthAware then displayWidthCaretXs(text, charWidth, resolver.tabSize)
+        if resolver.hasHidden || resolver.extraAdvances.nonEmpty then
+          HiddenCellCarets.caretXs(text, charWidth, resolver, cellMetrics.displayWidthAware, absoluteStartColumn)
+        else if cellMetrics.displayWidthAware then displayWidthCaretXs(text, charWidth, resolver.tabSize)
         else uniformCaretXs(text, charWidth, resolver.tabSize)
       case Some(measurer) =>
         normalizeCollapsedCarets(
@@ -304,7 +308,19 @@ private[layout] object TextCaretMeasurement:
       case None =>
         val charWidth = math.max(1, cellMetrics.charWidth)
         val widthPx   = panelWidthPx + math.round(givenBackPx)
-        if cellMetrics.displayWidthAware then
+        if spec.resolver.hasHidden || spec.resolver.extraAdvances.nonEmpty then
+          SegmentFit(
+            HiddenCellCarets.fittingSegmentLength(
+              line,
+              from,
+              widthPx,
+              charWidth,
+              spec.resolver,
+              cellMetrics.displayWidthAware,
+              absoluteStartColumn - from
+            )
+          )
+        else if cellMetrics.displayWidthAware then
           SegmentFit(fittingDisplayWidthSegmentLength(line, from, widthPx, charWidth, spec.resolver.tabSize))
         else SegmentFit(fittingUniformSegmentLength(line, from, widthPx, charWidth, spec.resolver.tabSize))
       case Some(measuring) =>
@@ -378,7 +394,7 @@ private[layout] object TextCaretMeasurement:
   /** The cells the cluster `text[from, until)` takes at cell `column`: a tab spans to the next stop, anything else its
     * [[CharWidth.ofCluster]].
     */
-  private def clusterAdvance(text: String, from: Int, until: Int, column: Int, tabSize: Int): Int =
+  private[layout] def clusterAdvance(text: String, from: Int, until: Int, column: Int, tabSize: Int): Int =
     val codePoint = text.codePointAt(from)
     if until == from + Character.charCount(codePoint) then TabStops.advance(codePoint, column, tabSize)
     else CharWidth.ofCluster(text, from, until)

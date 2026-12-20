@@ -1,7 +1,6 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
-
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.TextStyle
 
 /** A cell's relationship to the glyph occupying it. A wide glyph (CJK, most emoji) is stored once, at its leading
@@ -16,8 +15,8 @@ enum CellSpan:
   */
 final case class TerminalCell(
     codePoint: Int,
-    fg: Color,
-    bg: Color,
+    fg: RenderColor,
+    bg: RenderColor,
     style: TextStyle,
     span: CellSpan,
     marks: String = ""
@@ -28,8 +27,8 @@ final case class TerminalCell(
 
 object TerminalCell:
 
-  def blank(fg: Color, bg: Color): TerminalCell =
+  def blank(fg: RenderColor, bg: RenderColor): TerminalCell =
     TerminalCell(' '.toInt, fg, bg, TextStyle.normal, CellSpan.Narrow)
 
-  def continuation(fg: Color, bg: Color, style: TextStyle): TerminalCell =
+  def continuation(fg: RenderColor, bg: RenderColor, style: TextStyle): TerminalCell =
     TerminalCell(' '.toInt, fg, bg, style, CellSpan.Continuation)

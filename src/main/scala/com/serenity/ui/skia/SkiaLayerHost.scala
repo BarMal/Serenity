@@ -39,7 +39,7 @@ final class SkiaLayerHost private (
     syncGpu: Boolean,
     redraw: LayerRedraw,
     report: String => Unit,
-    onDrawEnd: AtomicReference[Option[() => Unit]],
+    onDrawEnd: AtomicReference[Option[Long => Unit]],
     adapterName: AtomicReference[Option[String]]
 ) extends LayerHost:
 
@@ -144,7 +144,7 @@ final class SkiaLayerHost private (
 
   override def tellsWhenDrawsEnd: Boolean = true
 
-  override def onDrawEnded(callback: () => Unit): Unit = onDrawEnd.set(Some(callback))
+  override def onDrawEnded(callback: Long => Unit): Unit = onDrawEnd.set(Some(callback))
 
   def renderApi: String = layer.getRenderApi.toString
 
@@ -315,7 +315,7 @@ object SkiaLayerHost:
     report: String => Unit = line => log.info(line)
   ): SkiaLayerHost =
     onEventThread {
-      val drawEnd = new AtomicReference[Option[() => Unit]](None)
+      val drawEnd = new AtomicReference[Option[Long => Unit]](None)
       val device  = new AtomicReference[Option[String]](None)
       val layer   = newLayer(drawEnd, device)
       val host    = new SkiaLayerHost(canvas, layer, syncGpu, redraw(layer), report, drawEnd, device)
@@ -324,11 +324,12 @@ object SkiaLayerHost:
     }
 
   /** Skiko calls `afterFrameRender` once its frame is drawn and swapped, on the thread that drew it, which is not
-    * always the event thread; the callback is posted there, where the render callback also runs. Skiko also names the
+    * always the event thread; the callback is posted there, where the render callback also runs, and is told how long
+    * the post took, which is time the paint's stamp counts but Skiko's draw cycle does not. Skiko also names the
     * graphics adapter when it sets the layer up, which is kept for the `[RENDER]` line.
     */
   private def drawEndAnalytics(
-    drawEnd: AtomicReference[Option[() => Unit]],
+    drawEnd: AtomicReference[Option[Long => Unit]],
     adapter: AtomicReference[Option[String]]
   ): SkiaLayerAnalytics =
     new SkiaLayerAnalytics:
@@ -341,12 +342,13 @@ object SkiaLayerHost:
         adapter.set(Option(deviceName))
         new SkiaLayerAnalytics.DeviceAnalytics:
           override def afterFrameRender(): Unit =
-            drawEnd.get().foreach(callback => SwingUtilities.invokeLater(() => callback()))
+            val endedAt = System.nanoTime()
+            drawEnd.get().foreach(callback => SwingUtilities.invokeLater(() => callback(System.nanoTime() - endedAt)))
 
   // Skiko's accessibility hook is a Kotlin function parameter whose default is "none".
   @SuppressWarnings(Array("org.wartremover.warts.Null"))
   private def newLayer(
-    drawEnd: AtomicReference[Option[() => Unit]],
+    drawEnd: AtomicReference[Option[Long => Unit]],
     adapter: AtomicReference[Option[String]]
   ): SkiaLayer =
     new SkiaLayer(

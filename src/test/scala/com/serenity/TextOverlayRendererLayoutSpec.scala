@@ -1,6 +1,6 @@
 package com.serenity
 
-import java.awt.{Color, Font}
+import java.awt.Font
 
 import com.serenity.config.{AppConfig, StatusLineColors}
 import com.serenity.rope.Balance
@@ -460,8 +460,8 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
     val surface    = new MockRenderSurface(24, 6)
     val font       = Font(Font.MONOSPACED, Font.PLAIN, 12)
     val metrics    = TestMeasure.cellMetrics(font)
-    val foreground = new Color(0x11, 0x22, 0x33)
-    val background = new Color(0x44, 0x55, 0x66)
+    val foreground = RenderColor.fromRgba(0x11, 0x22, 0x33)
+    val background = RenderColor.fromRgba(0x44, 0x55, 0x66)
     val config = AppConfig.default.withStatusLineColors(
       com.serenity.config.StatusLineColors(Some(foreground), Some(background))
     )
@@ -473,8 +473,8 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
     renderOverlay(surface, overlay, Theme.light, config, cursorVisible = false, font, metrics)
 
-    surface.getFg(1, 1) shouldBe RenderColor.fromAwt(foreground)
-    surface.getBg(1, 1) shouldBe RenderColor.fromAwt(background)
+    surface.getFg(1, 1) shouldBe foreground
+    surface.getBg(1, 1) shouldBe background
   }
 
   it should "keep the theme's own panel colours for the cursor info bar when no colour override is configured" in {
@@ -498,7 +498,8 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
     val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
     val metrics = TestMeasure.cellMetrics(font)
     val config = AppConfig.default.withStatusLineColors(
-      com.serenity.config.StatusLineColors(Some(new Color(0x11, 0x22, 0x33)), Some(new Color(0x44, 0x55, 0x66)))
+      com.serenity.config
+        .StatusLineColors(Some(RenderColor.fromRgba(0x11, 0x22, 0x33)), Some(RenderColor.fromRgba(0x44, 0x55, 0x66)))
     )
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 18, 4),

@@ -410,8 +410,7 @@ object RendererCursorOverlay:
         // No plan means the start page was drawn under a blocking prompt: no caret and nothing to reuse, but the
         // window must still repaint it, or the frame stays unseen until something else does.
         .fold(target.onCursorOverlayReady(None)(Nil)) { renderPlan =>
-          val baseDirtyRects = repaintRegion.get().map(_.map(RendererFrameState.toAwtRectangle))
-          target.onCursorOverlayReady(baseDirtyRects) {
+          target.onCursorOverlayReady(repaintRegion.get()) {
             val cursorSurface =
               CaretRecordingSurface.forGeometry(target.caretCanvases, target.metrics, codeFont, target.geometry)
             val _ = paintCursorsOnly(
@@ -434,6 +433,4 @@ object RendererCursorOverlay:
     }
 
   private def caretPaints(surface: CaretRecordingSurface): List[CaretPaint] =
-    surface.recordedFills.map(fill =>
-      CaretPaint.styled(RendererFrameState.toAwtRectangle(fill.rect), fill.color, fill.style)
-    )
+    surface.recordedFills.map(fill => CaretPaint.styled(fill.rect, fill.color, fill.style))

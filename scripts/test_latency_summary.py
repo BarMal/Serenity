@@ -44,6 +44,16 @@ class SplitTests(unittest.TestCase):
         split_row = [row for row in rows if "apply_decode" in row][0]
         self.assertFalse(split_row.rstrip().endswith("%"))
 
+    def test_lists_the_paint_split_under_the_stages_and_leaves_it_out_of_the_shares(self):
+        status, text = summary([f"{STAGES} paint_cycle=0.70 paint_hop=0.30"] * 3)
+        self.assertEqual(status, 0)
+        rows = text.splitlines()
+        names = [row.split()[0] for row in rows[2:]]
+        self.assertEqual(names[-2:], ["paint_cycle", "paint_hop"])
+        for name in ("paint_cycle", "paint_hop"):
+            row = [row for row in rows if row.split()[0] == name][0]
+            self.assertFalse(row.rstrip().endswith("%"))
+
     def test_reads_lines_without_split_fields_as_before(self):
         status, text = summary([STAGES] * 2)
         self.assertEqual(status, 0)

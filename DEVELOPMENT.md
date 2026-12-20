@@ -102,6 +102,53 @@ Its sources are still under `src/`; they move into `modules/<name>/` in a later 
 `third-party/`; `sbt checkThirdPartyNotices` (run in CI) fails if it is stale or a dependency has no registry row. See
 [CONTRIBUTING.md](CONTRIBUTING.md#licensing).
 
+### Dependency vulnerability scan
+
+`.github/workflows/security-scan.yml` runs every Monday (and by hand) to check the runtime dependencies Serenity ships
+against [OSV](https://osv.dev) (#2417). It builds the same CycloneDX SBOM the release carries (`sbt makeBom`, see
+[Releasing](#releasing)) and scans it with a pinned, checksummed OSV-Scanner. `scripts/osv_gate.py` reads the scanner's
+JSON and fails the run on any advisory at CVSS 7.0 or above, or without a score. The findings are uploaded as the
+`security-scan` artifact and written to one open tracking issue, titled `Dependency scan: blocking advisories`, which
+later runs update rather than duplicate.
+
+Three things the SBOM alone would miss are checked too:
+
+- **The forked Skiko runtime.** `io.github.barmal:skiko-awt-runtime-*` never matches an advisory filed against JetBrains'
+  artifact, so `scripts/scan_sbom.py` adds an `org.jetbrains.skiko` twin at `SKIKO_VERSION` from `ci/skiko/pins.env` to
+  the copy that is scanned (`target/scan.cdx.json`). OSV has no Skiko advisories today, so this is a net for later ones.
+- **The Java runtime in the published app images.** A release keeps the runtime it was packaged with, so the workflow
+  downloads the `desktop-latest` app images (and the newest stable release's, once there is one) and
+  `scripts/release_jre.py` lists each image's `JAVA_VERSION` as `pkg:bitnami/jre`, the package OSV files OpenJDK
+  advisories under. The version is cut to three parts (`25.0.5.1` to `25.0.5`): OSV compares it as SemVer, and the
+  four-part form matched 39 advisories that 25.0.5 does not have. These advisories carry no score, so a runtime behind
+  a security release always fails the scan; repackaging the app images on a current JDK clears it.
+- **Skia's age.** No advisory database tracks Skia's own CVEs usefully, so `scripts/skia_age.py` compares the milestone
+  of `SKIA_TAG` in `ci/skiko/pins.env` with the Skia of the newest Skiko release (`dependencies.skia` in Skiko's
+  `skiko/gradle.properties` at that tag), the newest Serenity could move to. More than two milestones behind fails the
+  scan like an advisory and goes to the same tracking issue; upgrading Skiko (see
+  [DNG-free Skiko natives](#dng-free-skiko-natives)) clears it. When it landed Serenity was on m153 against Skiko
+  v0.158.0's m158, so the scan was red from its first run by design (owner decision, #2417).
+
+To skip an advisory that cannot affect Serenity, add it to `ci/osv-scanner.toml` with a `reason` and an
+`effectiveUntil` date no more than 30 days away. `scripts.test_osv_gate` fails on an entry without either, so every
+skip is looked at again within a month. To run the scan locally:
+
+```bash
+sbt makeBom
+python3 scripts/scan_sbom.py target/Serenity.cdx.json ci/skiko/pins.env target/scan.cdx.json
+gh release download desktop-latest --pattern 'Serenity-*.zip' --dir assets/desktop-latest
+python3 scripts/release_jre.py target/jre.cdx.json assets/*/Serenity-*.zip
+osv-scanner scan source --config ci/osv-scanner.toml --lockfile target/scan.cdx.json --lockfile target/jre.cdx.json \
+  --format json > osv.json
+python3 scripts/osv_gate.py osv.json
+git ls-remote --tags --refs https://github.com/JetBrains/skiko > skiko-tags.txt
+tag="$(python3 scripts/skia_age.py newest-release skiko-tags.txt)"
+curl -sSfL "https://raw.githubusercontent.com/JetBrains/skiko/$tag/skiko/gradle.properties" > skiko.properties
+python3 scripts/skia_age.py check ci/skiko/pins.env skiko.properties --release "$tag"
+```
+
+How to report a vulnerability is in [SECURITY.md](SECURITY.md).
+
 ### DNG-free Skiko natives
 
 The stock Skiko natives link the Adobe DNG SDK, whose licence terms conflict with GPLv3 (#2028). `.github/workflows/skiko-natives.yml`

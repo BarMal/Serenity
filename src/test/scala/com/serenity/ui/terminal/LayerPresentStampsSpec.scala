@@ -2,7 +2,7 @@ package com.serenity.ui.terminal
 
 import java.util.concurrent.atomic.AtomicLong
 
-import com.serenity.diagnostics.{FrameKind, FramePhase, FrameTimings, PaintSource}
+import com.serenity.diagnostics.{FrameKind, FramePhase, FrameTimings, LatencySplit, LatencyStage, PaintSource}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -81,6 +81,71 @@ class LayerPresentStampsSpec extends AnyFlatSpec with Matchers:
     window.keys should have size 1
     window.keys.head.totalNanos shouldBe 13 * Ms
     window.unpainted shouldBe 0
+  }
+
+  it should "split the layer's paint into Skiko's draw cycle and the hop of its end to the event thread" in {
+    val (timings, clock) = recorder()
+    val stamps           = new LayerPresentStamps(timings)
+
+    keystrokeReadByAFrame(timings, clock)
+    stamps.published()
+    timings.renderFinished(FrameKind.Full)
+    timings.keyLatency.frameEnded()
+    clock.advanceMs(3)
+    stamps.drawStarted()
+    clock.advanceMs(5)
+    stamps.drawFinished(hopNanos = Some(2 * Ms))
+
+    val summary = timings.drain()
+    summary.phases(FramePhase.Paint).p50Ms shouldBe 5.0
+    summary.phases(FramePhase.PaintCycle).p50Ms shouldBe 3.0
+    summary.phases(FramePhase.PaintHop).p50Ms shouldBe 2.0
+    val key = timings.keyLatency.drain().keys.head
+    key.stage(LatencyStage.Paint) shouldBe 5 * Ms
+    key.splits(LatencySplit.PaintCycle) shouldBe 3 * Ms
+    key.splits(LatencySplit.PaintHop) shouldBe 2 * Ms
+  }
+
+  it should "never give the hop more than the paint it ended, nor the cycle less than nothing" in {
+    val (timings, clock) = recorder()
+    val stamps           = new LayerPresentStamps(timings)
+
+    keystrokeReadByAFrame(timings, clock)
+    stamps.published()
+    timings.renderFinished(FrameKind.Full)
+    timings.keyLatency.frameEnded()
+    stamps.drawStarted()
+    clock.advanceMs(4)
+    stamps.drawFinished(hopNanos = Some(9 * Ms))
+
+    val summary = timings.drain()
+    summary.phases(FramePhase.PaintHop).p50Ms shouldBe 4.0
+    summary.phases(FramePhase.PaintCycle).p50Ms shouldBe 0.0
+    val key = timings.keyLatency.drain().keys.head
+    key.splits(LatencySplit.PaintHop) shouldBe 4 * Ms
+    key.splits(LatencySplit.PaintCycle) shouldBe 0L
+  }
+
+  it should "leave the paint unsplit when the end comes with no hop, as from a layer that does not say when draws end" in {
+    val (timings, clock) = recorder()
+    val stamps           = new LayerPresentStamps(timings)
+
+    keystrokeReadByAFrame(timings, clock)
+    stamps.published()
+    timings.renderFinished(FrameKind.Full)
+    timings.keyLatency.frameEnded()
+    stamps.drawStarted()
+    clock.advanceMs(2)
+    stamps.drawFinished()
+
+    val summary = timings.drain()
+    summary.phases(FramePhase.Paint).p50Ms shouldBe 2.0
+    summary.phases.get(FramePhase.PaintCycle) shouldBe None
+    summary.phases.get(FramePhase.PaintHop) shouldBe None
+    timings.keyLatency.drain().keys.head.splits.keySet should contain noneOf (
+      LatencySplit.PaintCycle,
+      LatencySplit.PaintHop
+    )
   }
 
   it should "leave a draw that shows no new frame as nothing to report" in {

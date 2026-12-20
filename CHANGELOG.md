@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 2026-12-18
+
+- Added `SECURITY.md`: report vulnerabilities privately through GitHub's private vulnerability reporting. The runtime dependencies Serenity ships are now checked weekly against the OSV vulnerability database (#2417), and so is the Java runtime bundled in each published app image.
+
 ### 2026-11-15
 
 - `serenity --optimize-renderer` now runs a failed trial once more, and says so as it does and in its report, so one flaky trial no longer voids a mode's measurement; the time it announces is three minutes a trial (12 for the default run, 18 with `--thorough`), which is what a real run took (#2618).

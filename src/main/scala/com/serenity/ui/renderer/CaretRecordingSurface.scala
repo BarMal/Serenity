@@ -1,6 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Color
 import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.state.models.CaretStyle
@@ -30,7 +29,7 @@ final class CaretRecordingSurface private (inner: RenderSurface) extends RenderS
       val _ = fills.updateAndGet(
         _ :+ CaretRecordingSurface.CaretFill(
           PixelRect(xPx, yPx, widthPx.max(1), heightPx.max(1)),
-          color.toAwt,
+          color,
           style
         )
       )
@@ -79,7 +78,7 @@ final class CaretRecordingSurface private (inner: RenderSurface) extends RenderS
 
 object CaretRecordingSurface:
 
-  final case class CaretFill(rect: PixelRect, color: Color, style: CaretStyle = CaretStyle.Plain)
+  final case class CaretFill(rect: PixelRect, color: RenderColor, style: CaretStyle = CaretStyle.Plain)
 
   def forGeometry(
     canvases: CaretCanvases,
