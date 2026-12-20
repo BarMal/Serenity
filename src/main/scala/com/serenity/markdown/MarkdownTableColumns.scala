@@ -25,31 +25,16 @@ object MarkdownTableColumns:
   /** The columns of `natural` widths fitted to `available` cells. They keep their natural widths when those fit.
     * Otherwise each first gets its minimum (its natural width or [[MinimumColumnCells]], the smaller), and the room
     * left is shared max-min fairly from the column that wants least, so narrow columns keep their width and only wide
-    * ones shrink. When the minimums don't fit, each column starts from its narrowest (its natural width or
-    * [[NarrowestColumnCells]]); a column whose whole text is within its minimum keeps that natural width first, from
-    * the narrowest such column, while the rest can still take their narrowest; and the room left is shared the same way
-    * up to the minimums. Only when even the narrowest don't fit is the table cut.
+    * ones shrink. When the minimums don't fit, the same sharing runs from each column's narrowest (its natural width or
+    * [[NarrowestColumnCells]]) up to its minimum, and only when even the narrowest don't fit is the table cut.
     */
   def fitWidths(natural: Vector[Int], available: Int): FittedWidths =
     val minimums  = natural.map(width => math.min(width, MinimumColumnCells))
     val narrowest = natural.map(width => math.min(width, NarrowestColumnCells))
     if natural.sum <= available then FittedWidths(natural, cut = false)
     else if minimums.sum <= available then FittedWidths(shared(minimums, natural, available), cut = false)
-    else if narrowest.sum <= available then
-      FittedWidths(shared(wholeWhereTheyFit(natural, narrowest, available), minimums, available), cut = false)
+    else if narrowest.sum <= available then FittedWidths(shared(narrowest, minimums, available), cut = false)
     else FittedWidths(narrowest, cut = true)
-
-  /** `narrowest`, with each column whose natural width is within the minimum widened to it, from the narrowest such
-    * column, while the widths still fit `available`.
-    */
-  private def wholeWhereTheyFit(natural: Vector[Int], narrowest: Vector[Int], available: Int): Vector[Int] =
-    natural.indices
-      .filter(index => natural(index) <= MinimumColumnCells)
-      .sortBy(natural)
-      .foldLeft(narrowest) { (widths, index) =>
-        val widened = widths.updated(index, natural(index))
-        if widened.sum <= available then widened else widths
-      }
 
   /** `floors` grown towards `caps` with the room `available` leaves, max-min fairly from the column that wants least.
     */
