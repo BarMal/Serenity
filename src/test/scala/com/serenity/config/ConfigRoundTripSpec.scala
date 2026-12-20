@@ -127,6 +127,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withStatusLineSegments(List(StatusSegment.Position, StatusSegment.WordCount))
     .withStatusLinePlacement(StatusLinePlacement.Floating)
     .withMarkdownViewMode(MarkdownViewMode.SplitPreview)
+    .withMarkdownLiveInTerminal(true)
     .withDefaultDocumentMode(DefaultDocumentMode.Markdown)
     .withWordGoal(Some(50000))
     .withCommentAuthor(Some("Ada Lovelace"))

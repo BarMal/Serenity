@@ -218,6 +218,7 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
     nestedGroup("settings-document-defaults").children.map(_.id) should contain allOf (
       "default-document-mode",
       "markdown-view",
+      "markdown-live-in-terminal",
       "drop-caps-enabled"
     )
   }

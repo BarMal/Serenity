@@ -41,6 +41,7 @@ class CommandRunnerPresetSettingsScopeSpec extends AnyFlatSpec with Matchers:
     "ui-font-size",
     "default-document-mode",
     "markdown-view",
+    "markdown-live-in-terminal",
     "drop-caps-enabled",
     "spellcheck-enabled",
     "spellcheck-languages",

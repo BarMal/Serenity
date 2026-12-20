@@ -120,13 +120,15 @@ private[layout] object LineLayout:
       inputs.paragraphRole
     )
     val aligned = ParagraphAlignmentLayout.apply(wrapped, lineIndex, panelWidthPx, richText)
-    HeadingSpacingLayout.apply(aligned, inputs.headingLevel, true, font, measuredLayout, cellMetrics, richText)
+    val spaced =
+      HeadingSpacingLayout.apply(aligned, inputs.headingLevel, true, font, measuredLayout, cellMetrics, richText)
+    TableBorderLayout(spaced, lineIndex, true, measuredLayout, cellMetrics, richText)
 
   private val OverscanColumns = 2
 
   /** The rows of one whole-line wrap (at most `maxVisualLines` of them), placed as the painted layout places them:
-    * alignment, drop cap inset and heading space applied. A heading's space below its last row is left off when the
-    * limit cut the paragraph short, since that row is not the paragraph's last.
+    * alignment, drop cap inset, heading space and a table's border room applied. A heading's space below its last row
+    * is left off when the limit cut the paragraph short, since that row is not the paragraph's last.
     */
   def placedWrappedLine(
     lineIndex: Int,
@@ -166,7 +168,9 @@ private[layout] object LineLayout:
       )
       val aligned  = ParagraphAlignmentLayout.apply(wrapped, lineIndex, panelWidthPx, richText)
       val complete = wrapped.length < maxVisualLines
-      HeadingSpacingLayout.apply(aligned, inputs.headingLevel, complete, font, measuredLayout, cellMetrics, richText)
+      val spaced =
+        HeadingSpacingLayout.apply(aligned, inputs.headingLevel, complete, font, measuredLayout, cellMetrics, richText)
+      TableBorderLayout(spaced, lineIndex, complete, measuredLayout, cellMetrics, richText)
 
   /** A cell grid is forced when the caller has no glyph metrics at all, or the owner of `memos` no measurer; otherwise
     * a font is measured glyph by glyph when it needs to be, or when hiding Markdown markers needs it to be.
@@ -238,13 +242,41 @@ private[layout] object LineLayout:
     }
     inputs.getOrElse {
       val paragraphRole = richText.layoutRole(lineIndex)
+      val markdownRuns  = Option.when(richText.markdown.isActive)(richText.markdown.runsOn(lineIndex, lineText))
       LineLayoutInputs(
-        singleFontResolver(font, richText.tabSize),
+        markdownRuns
+          .filter(_.nonEmpty)
+          .fold(singleFontResolver(font, richText.tabSize))(
+            cellMarkdownResolver(font, richText, lineIndex, lineLength)
+          ),
         paragraphRole,
         DropCapLayout.Reserve.none,
-        headingLevelOf(paragraphRole, None)
+        headingLevelOf(paragraphRole, markdownRuns)
       )
     }
+
+  /** On a cell grid only which columns are hidden, and a table row's column widths, matter: every visible column takes
+    * its cell whatever its style.
+    */
+  private def cellMarkdownResolver(
+    font: FontSpec,
+    richText: RichTextContext,
+    lineIndex: Int,
+    lineLength: Int
+  )(runs: Vector[MarkdownInlineSpans.Run]): LineFontResolver =
+    val hiding = markdownResolver(
+      font,
+      lineLength,
+      runs,
+      richText.markdown.hidesMarkersOn(lineIndex),
+      richText.markdown.baseIsMonospaced,
+      richText.headings
+    ).copy(tabSize = richText.tabSize)
+    richText.markdown
+      .columnsOn(lineIndex)
+      .fold(hiding)(columns =>
+        hiding.copy(table = Some(TableCells(columns.widthsPx.map(math.round), columns.alignments)))
+      )
 
   private def headingLevelOf(role: ParagraphRole, markdownRuns: Option[Vector[MarkdownInlineSpans.Run]]): Option[Int] =
     role match

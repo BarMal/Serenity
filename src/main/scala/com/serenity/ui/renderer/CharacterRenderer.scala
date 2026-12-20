@@ -81,15 +81,19 @@ object CharacterRenderer:
     def paint(column: Int): Unit =
       val index = column - visualLine.startColumn
       if column < rangeEnd && index < text.length then
-        if index < 0 then paint(column + 1)
+        if index < 0 || !visualLine.row.holdsColumn(column) then paint(column + 1)
         else
           val codePoint = text.codePointAt(index)
           val end       = CharWidth.clusterEnd(text, index)
           val cell      = cellOf(column)
           val cells     = cellOf(column + end - index) - cell
-          if cell >= leftCell && cell < rightCell then
+          // A row placed by its stops gives a column that takes no cell no width, and draws a pipe as a box line.
+          val placed = visualLine.row.placedByStops
+          if cell >= leftCell && cell < rightCell && !(placed && cells <= 0) then
             val shown =
-              if Character.isISOControl(codePoint) then " ".repeat(math.max(1, cells)) else text.substring(index, end)
+              if Character.isISOControl(codePoint) then " ".repeat(math.max(1, cells))
+              else if placed && codePoint == '|' then "│"
+              else text.substring(index, end)
             familyAt(index).fold(surface.putString(cell, y, shown))(family =>
               surface.text.withFallbackFamily(family, CharWidth.needsLigaturesToJoin(text, index, end))(
                 withinCells(surface, cell, y, math.max(1, cells))(surface.putString(cell, y, shown))

@@ -53,13 +53,19 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
       )
       .rowsIn(0)
 
-  private def snapshot(buffer: Buffer, mode: MarkdownViewMode, forceCellLayout: Boolean = false) =
+  private def snapshot(
+    buffer: Buffer,
+    mode: MarkdownViewMode,
+    forceCellLayout: Boolean = false,
+    markdownLiveOnCells: Boolean = false
+  ) =
     TextLayoutSnapshot.fromBuffer(
       buffer,
       wrapsOnlyWithMarkers,
       AwtFonts.spec(serif),
       forceCellLayout = forceCellLayout,
       markdownViewMode = mode,
+      markdownLiveOnCells = markdownLiveOnCells,
       wrapCache = TestMeasure.wrapCache()
     )
 
@@ -70,6 +76,25 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
     rowsOfFirstLine(buffer, MarkdownViewMode.Source, cache) shouldBe 2
     rowsOfFirstLine(buffer, MarkdownViewMode.Read, cache) shouldBe 1
     rowsOfFirstLine(buffer, MarkdownViewMode.Source, cache) shouldBe 2
+  }
+
+  they should "wrap a terminal line on the cells its visible text takes in read mode" in {
+    val buffer = markdownBuffer("aaaa **bbbb**", Nil)
+    def rows(mode: MarkdownViewMode) =
+      VisualRowCounts
+        .forBuffer(
+          buffer,
+          panelWidthPx = 10,
+          AwtFonts.spec(serif),
+          cellMetricsOverride = Some(CellMetrics.cellUnit),
+          forceCellLayout = true,
+          wrapCache = TestMeasure.wrapCache(),
+          markdownViewMode = mode
+        )
+        .rowsIn(0)
+
+    rows(MarkdownViewMode.Read) shouldBe 1
+    rows(MarkdownViewMode.Source) shouldBe 2
   }
 
   they should "follow the caret in live preview, which reveals the line it is on" in {
@@ -121,9 +146,53 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
     snapshot(markdownBuffer(text, Nil, language = None), MarkdownViewMode.Read).markdownInline.isActive shouldBe false
   }
 
-  it should "not hide anything on a cell-grid surface" in {
-    val snapshot = this.snapshot(markdownBuffer("aaaa **bbbb**", Nil), MarkdownViewMode.Read, forceCellLayout = true)
+  it should "hide markers on a cell-grid surface in read mode, each hidden column taking no cell" in {
+    val read  = snapshot(markdownBuffer("aaaa **bbbb**", Nil), MarkdownViewMode.Read, forceCellLayout = true)
+    val plain = snapshot(markdownBuffer("aaaa bbbb", Nil), MarkdownViewMode.Source, forceCellLayout = true)
 
-    snapshot.markdownInline.isActive shouldBe false
-    snapshot.usesMeasuredLayout shouldBe false
+    read.markdownInline.mode shouldBe MarkerMode.Read
+    read.usesMeasuredLayout shouldBe false
+    read.visualLines(0).widthPx shouldBe plain.visualLines(0).widthPx
+  }
+
+  it should "hide markers off the caret's line on a cell grid in live preview when the terminal setting is on" in {
+    val text = "**a** b\n**c** d"
+    val live = snapshot(
+      markdownBuffer(text, List(CursorPosition(0, 0))),
+      MarkdownViewMode.LivePreview,
+      forceCellLayout = true,
+      markdownLiveOnCells = true
+    )
+
+    live.markdownInline.mode shouldBe MarkerMode.Live
+    live.visualLines(0).widthPx should be > live.visualLines(1).widthPx
+  }
+
+  it should "give a table a row of room above its header and below its last row on a cell grid in read mode" in {
+    val table = "intro\n| a | b |\n|---|---|\n| c | d |\nafter"
+    def onCells(mode: MarkdownViewMode) =
+      TextLayoutSnapshot.fromBuffer(
+        markdownBuffer(table, List(CursorPosition(0, 0))),
+        200,
+        AwtFonts.spec(serif),
+        cellMetricsOverride = Some(CellMetrics.cellUnit),
+        forceCellLayout = true,
+        markdownViewMode = mode,
+        wrapCache = TestMeasure.wrapCache()
+      )
+    def room(mode: MarkdownViewMode) =
+      onCells(mode).visualLines.map(line => (line.bufferLine, line.spaceBeforePx, line.spaceAfterPx))
+
+    room(MarkdownViewMode.Read) shouldBe Vector((0, 0, 0), (1, 1, 0), (2, 0, 0), (3, 0, 1), (4, 0, 0))
+    room(MarkdownViewMode.Source).map((_, before, after) => before + after).sum shouldBe 0
+  }
+
+  it should "keep every marker in its cell on a cell grid in source and live preview" in {
+    val source = snapshot(markdownBuffer("aaaa **bbbb**", Nil), MarkdownViewMode.Source, forceCellLayout = true)
+    val live   = snapshot(markdownBuffer("aaaa **bbbb**", Nil), MarkdownViewMode.LivePreview, forceCellLayout = true)
+    val raw    = snapshot(markdownBuffer("aaaa **bbbb**", Nil, language = None), MarkdownViewMode.Read, true)
+
+    source.markdownInline.isActive shouldBe false
+    live.markdownInline.isActive shouldBe false
+    source.visualLines(0).widthPx shouldBe raw.visualLines(0).widthPx
   }

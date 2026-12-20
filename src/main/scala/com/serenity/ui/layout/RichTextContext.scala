@@ -1,7 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.config.MarkdownViewMode
-import com.serenity.markdown.{MarkdownBlockSpans, MarkdownInlineView, MarkerMode, TableColumns}
+import com.serenity.markdown.{MarkdownBlockSpans, MarkdownInlineView, MarkerMode}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.state.models.{Buffer, Cursor, IndentationSettings}
 import com.serenity.ui.fonts.FontFallback
@@ -67,7 +67,8 @@ object RichTextContext:
     headings: HeadingSettings = HeadingSettings.default,
     openings: OpeningSettings = OpeningSettings.default,
     dropCapGapEm: Float = DropCapLayout.DefaultGapEm,
-    fallback: FontFallback = FontFallback.Default
+    fallback: FontFallback = FontFallback.Default,
+    markdownLiveOnCells: Boolean = false
   ): RichTextContext =
     val content  = buffer.document.content
     val document = buffer.richText.richTextDocument.filter(_.matchesPlainTextShape(content.lineCount, content.weight))
@@ -75,13 +76,21 @@ object RichTextContext:
       document,
       RichTextStyling.proseZoom(font.sizePt),
       dropCapsEnabled,
-      markdownViewFor(buffer, markdownViewMode, cellGrid, wrapCache, font),
+      markdownViewFor(buffer, markdownViewMode, cellGrid, wrapCache, font, tabSize, markdownLiveOnCells),
       tabSize,
       headings,
       document.flatMap(wrapCache.virtualDropCaps(_, openings)),
       dropCapGapEm,
       fallback = fallback
     )
+
+  /** The x of each pipe of read-mode table row `header` fitted to `paneCells`, as the rows of the table are laid out on
+    * a cell grid, or none when `table` has no measured columns.
+    */
+  def cellTablePipeXs(view: MarkdownInlineView, table: Range.Inclusive, header: String, paneCells: Int): Vector[Int] =
+    view.tableColumns
+      .of(table)
+      .fold(Vector.empty[Int])(columns => TableRowWrap.pipeXs(header, columns.widthsPx.map(math.round), paneCells))
 
   /** How `buffer`'s inline Markdown is restyled under `viewMode`. A buffer carrying a rich-text document styles its own
     * runs, so it is never restyled twice.
@@ -91,9 +100,16 @@ object RichTextContext:
     viewMode: MarkdownViewMode,
     cellGrid: Boolean,
     wrapCache: WrappedLineCache,
-    font: FontSpec
+    font: FontSpec,
+    tabSize: Int = IndentationSettings.DefaultTabSize,
+    liveOnCells: Boolean = false
   ): MarkdownInlineView =
-    val mode = MarkerMode.of(viewMode, buffer.document.language, cellGrid || wrapCache.layoutMemos.measurer.isEmpty)
+    val mode = MarkerMode.of(
+      viewMode,
+      buffer.document.language,
+      cellGrid || wrapCache.layoutMemos.measurer.isEmpty,
+      liveOnCells
+    )
     if mode == MarkerMode.Off || buffer.richText.richTextDocument.isDefined then MarkdownInlineView.Off
     else
       val content = buffer.document.content
@@ -104,8 +120,10 @@ object RichTextContext:
       )
       val mono = wrapCache.layoutMemos.isMonospaced(font)
       val columns = wrapCache.layoutMemos
-        .measuring(measured = true)
-        .fold(TableColumns.None)(measuring =>
+        .measuring(measured = !cellGrid)
+        .fold(
+          wrapCache.tableColumns(buffer.id, content, font)(MarkdownTableMetrics.cellColumnsFor(content, font, tabSize))
+        )(measuring =>
           wrapCache.tableColumns(buffer.id, content, font)(
             MarkdownTableMetrics.columnsFor(content, font, mono, measuring)
           )

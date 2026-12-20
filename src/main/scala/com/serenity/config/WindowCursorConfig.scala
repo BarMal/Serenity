@@ -73,7 +73,10 @@ final case class DocumentConfig(
     // The room between a drop cap's glyph and the text beside it, in em of the body font. It moves the rows that wrap
     // beside the glyph, so it is part of layout; the colour below only repaints the glyph.
     dropCapGapEm: Float = DropCapGap.Default,
-    dropCapColour: DropCapColour = DropCapColour.Accent
+    dropCapColour: DropCapColour = DropCapColour.Accent,
+    // Live preview on a cell grid reveals markers only on the caret's line, which then changes width as the caret moves,
+    // so a terminal shows every marker in live preview unless this is set.
+    markdownLiveInTerminal: Boolean = false
 )
 
 final case class AppModeConfig(

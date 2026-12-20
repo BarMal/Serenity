@@ -23,6 +23,8 @@ object PresetSettingsEdit:
         Some(UiPreset.Patch.DocumentDefaults(config.withDefaultDocumentMode(mode)).applyTo(preset))
       case CommandIntent.View(ViewIntent.SetMarkdownViewMode(mode)) =>
         Some(UiPreset.Patch.DocumentDefaults(config.withMarkdownViewMode(mode)).applyTo(preset))
+      case CommandIntent.View(ViewIntent.SetMarkdownLiveInTerminal(enabled)) =>
+        Some(UiPreset.Patch.DocumentDefaults(config.withMarkdownLiveInTerminal(enabled)).applyTo(preset))
       case CommandIntent.Settings(SettingsIntent.SpellCheck(spellCheck)) =>
         SpellCheckConfigEdit(spellCheck).map { edit =>
           UiPreset.Patch

@@ -114,7 +114,8 @@ private[serenity] object UiSceneBuilder:
           headings = state.effectiveHeadingSettings,
           openings = buffer.effectiveOpenings(state.persisted.config.openingsConfig),
           dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
-          fallback = state.persisted.config.editorConfig.fontConfig.fallback
+          fallback = state.persisted.config.editorConfig.fontConfig.fallback,
+          markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
         )
     if counting.isDeferred then
       val pending = PendingScroll(rows, viewport.topLine, viewport.topVisualLine, viewport.visibleLines)

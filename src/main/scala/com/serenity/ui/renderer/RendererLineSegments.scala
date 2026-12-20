@@ -59,7 +59,10 @@ private[renderer] object RendererLineSegments:
             theme,
             view.baseIsMonospaced,
             context.fontForBuffer(buffer).sizePt,
-            snapshot.headings
+            snapshot.headings,
+            // A table row placed by its stops keeps every column, hidden or not, so the painter can find each one's
+            // glyph and style by its column.
+            onCells = !snapshot.usesMeasuredLayout && !visualLine.row.placedByStops
           )
         )
 

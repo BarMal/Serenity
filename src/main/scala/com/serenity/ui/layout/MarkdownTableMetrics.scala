@@ -98,3 +98,33 @@ private[layout] object MarkdownTableMetrics:
         resolver.isHidden
       )
     if extra.isEmpty then resolver else resolver.copy(extraAdvances = extra)
+
+  /** [[columnsFor]] on a cell grid: each cell's width is the cells its visible text takes. */
+  def cellColumnsFor(content: Rope, font: FontSpec, tabSize: Int): TableColumns =
+    val measured = new ConcurrentHashMap[Int, Columns]
+    table =>
+      Some(
+        measured.computeIfAbsent(
+          table.start,
+          _ =>
+            val rows = table.map(line => content.getLine(line).getOrElse("")).toVector
+            val widths = rows.zipWithIndex.collect {
+              case (row, index) if index != 1 =>
+                val role     = if index == 0 then TableRow.Header else TableRow.Body
+                val resolver = hiddenMarkerResolver(row, role, font, mono = true).copy(tabSize = tabSize)
+                cellWidthsOnCells(row, resolver)
+            }
+            val count = widths.map(_.length).maxOption.getOrElse(0)
+            Columns(
+              Vector.tabulate(count)(column => widths.flatMap(_.lift(column)).maxOption.getOrElse(0.0f)),
+              MarkdownTableColumns.alignments(rows.lift(1).getOrElse(""))
+            )
+        )
+      )
+
+  /** The width of each cell of `line` in cells, its hidden columns taking none. */
+  private def cellWidthsOnCells(line: String, resolver: LineFontResolver): Vector[Float] =
+    if line.isEmpty then Vector.empty
+    else
+      val carets = HiddenCellCarets.caretXs(line, 1.0f, resolver, true, 0)
+      MarkdownTableColumns.cells(line).map(cell => carets(cell.end) - carets(cell.start))
