@@ -21,8 +21,15 @@ import com.serenity.ui.theme.HeadingSettings
   *
   * The state dispatcher and a render may run on different threads, so every map access holds this instance's monitor;
   * measuring happens outside it, and the last refinement stored wins.
+  *
+  * `unmeasuredUnits` is what a key's index counts a line nobody has measured as: one row for row counts, a base row's
+  * pixels for pixel heights.
   */
-final class VisualLineIndexStore[K](maxEntries: Int, seedsFrom: (K, K) => Boolean = (_: K, _: K) => false):
+final class VisualLineIndexStore[K](
+    maxEntries: Int,
+    seedsFrom: (K, K) => Boolean = (_: K, _: K) => false,
+    unmeasuredUnits: K => Int = (_: K) => 1
+):
 
   final private case class Entry(
       content: Rope,
@@ -59,9 +66,9 @@ final class VisualLineIndexStore[K](maxEntries: Int, seedsFrom: (K, K) => Boolea
     revision: Option[ContentRevision] = None
   ): VisualLineIndex =
     synchronized(Option(entries.get(key)).toRight(seedingEntry(key))) match
-      case Left(None)        => VisualLineIndex.unmeasured(content.lineCount)
-      case Left(Some(donor)) => described(donor, content, stamp, revision).keepingOneRowLines
-      case Right(head)       => described(head, content, stamp, revision)
+      case Left(None)        => VisualLineIndex.unmeasured(content.lineCount, unmeasuredUnits(key))
+      case Left(Some(donor)) => described(key, donor, content, stamp, revision).keepingOneRowLines
+      case Right(head)       => described(key, head, content, stamp, revision)
 
   /** The entry of the key that seeds `key` and knows the most: of the keys that may seed it, the one every other seeds.
     * Call with the monitor held.
@@ -71,6 +78,7 @@ final class VisualLineIndexStore[K](maxEntries: Int, seedsFrom: (K, K) => Boolea
     donors.reduceOption((a, b) => if seedsFrom(a.getKey, b.getKey) then b else a).map(_.getValue)
 
   private def described(
+    key: K,
     head: Entry,
     content: Rope,
     stamp: AnyRef,
@@ -78,7 +86,7 @@ final class VisualLineIndexStore[K](maxEntries: Int, seedsFrom: (K, K) => Boolea
   ): VisualLineIndex =
     val entry = head.describing(content).getOrElse(head)
     VisualLineIndexStore.stampsRelate(entry.stamp, stamp) match
-      case StampRelation.Unrelated => VisualLineIndex.unmeasured(content.lineCount)
+      case StampRelation.Unrelated => VisualLineIndex.unmeasured(content.lineCount, unmeasuredUnits(key))
       case StampRelation.Same      => followed(entry, content, revision)
       case StampRelation.AgreesBefore(line) =>
         VisualLineIndexStore.unmeasuredFrom(followed(entry, content, revision), line)
@@ -194,20 +202,20 @@ object VisualLineIndexStore:
     * parts touched become unmeasured and every other line keeps its measurement, without reading either text.
     */
   def followChange(index: VisualLineIndex, before: Rope, after: Rope, change: ChangeSet): VisualLineIndex =
-    if index.lineCount != before.lineCount then VisualLineIndex.unmeasured(after.lineCount)
+    if index.lineCount != before.lineCount then VisualLineIndex.unmeasured(after.lineCount, index.unmeasuredUnits)
     else
       val spans = change.lineSpans(before)
       val followed = spans.foldLeft(index) { (current, span) =>
         current.replacedLines(span.newFirst, span.oldLast - span.oldFirst + 1, span.newLast - span.newFirst + 1)
       }
       if followed.lineCount == after.lineCount then unmeasuredBeyond(followed, before, after, spans)
-      else VisualLineIndex.unmeasured(after.lineCount)
+      else VisualLineIndex.unmeasured(after.lineCount, index.unmeasuredUnits)
 
   /** `index`, which describes `before`, carried over to `after`: the lines an edit may have changed become unmeasured,
     * and every line outside them -- identical text, so an identical row count -- keeps its measurement.
     */
   def followEdit(index: VisualLineIndex, before: Rope, after: Rope): VisualLineIndex =
-    if index.lineCount != before.lineCount then VisualLineIndex.unmeasured(after.lineCount)
+    if index.lineCount != before.lineCount then VisualLineIndex.unmeasured(after.lineCount, index.unmeasuredUnits)
     else
       val bound  = math.min(before.weight, after.weight)
       val prefix = sharedRun(before, after, bound, fromEnd = false)
@@ -220,7 +228,7 @@ object VisualLineIndexStore:
         val followed   = index.replacedLines(firstLine, lastBefore - firstLine + 1, lastAfter - firstLine + 1)
         if followed.lineCount == after.lineCount then
           unmeasuredBeyond(followed, before, after, Vector(LineSpan(firstLine, lastBefore, firstLine, lastAfter)))
-        else VisualLineIndex.unmeasured(after.lineCount)
+        else VisualLineIndex.unmeasured(after.lineCount, index.unmeasuredUnits)
 
   /** `index`, which describes `after`, with the lines unmeasured that an edit can change the chapter-opening status of
     * without touching them (see [[OpeningInvalidation]]).

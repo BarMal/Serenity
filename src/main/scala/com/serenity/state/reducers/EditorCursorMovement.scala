@@ -130,9 +130,10 @@ private[reducers] object EditorCursorMovement:
       .sortBy(cursor => (cursor.line, cursor.column))
     buffer.copy(editing = EditingState(cursors))
 
-  /** A page is a screenful of what the reader can see. Under word wrap that is a screenful of *visual rows*, which is
-    * far fewer logical lines than `visibleLines` -- counted in logical lines, one PageDown through wrapped prose jumps
-    * several screens, usually straight to the end of the document.
+  /** A page is a screenful of what the reader can see. Under word wrap that is a screen's height of *visual rows* as
+    * they paint, which is far fewer logical lines than `visibleLines` -- counted in logical lines, one PageDown through
+    * wrapped prose jumps several screens, usually straight to the end of the document -- and fewer rows than
+    * `visibleLines` where headings and larger runs paint taller than a row.
     *
     * The viewport is deliberately not set here. Placing it needs the same text measurement placing the cursor does, and
     * that belongs at the effect boundary (`CursorViewport.ensureVisibleCursors`, which runs after every reduce that
@@ -167,10 +168,27 @@ private[reducers] object EditorCursorMovement:
     // anchored on -- falls back to logical lines rather than being left where it is.
     def visualTarget(navigation: NavigationGeometry)(cursor: CursorPosition): Option[CursorPosition] =
       navigation.visualRowIndexFor(cursor).flatMap { row =>
-        val lastRow   = navigation.visualLines.length - 1
-        val targetRow = math.max(0, math.min(lastRow, row + direction * visibleRows))
+        val lastRow = navigation.visualLines.length - 1
+        val targetRow = geometry.flatMap(_.paging) match
+          case Some(paging) => screenAway(navigation.visualLines, row, paging)
+          case None         => math.max(0, math.min(lastRow, row + direction * visibleRows))
         navigation.visualLines.lift(targetRow).map(line => CursorPosition(line.bufferLine, line.startColumn))
       }
+
+    // A screen's height away in the direction of travel: the furthest row whose text starts no more than the pane's
+    // height from the cursor's row's, however tall the rows between paint (#1917).
+    def screenAway(rows: Vector[TextVisualLine], from: Int, paging: RowPaging): Int =
+      @annotation.tailrec
+      def walk(at: Int, travelledPx: Int): Int =
+        val next = at + direction
+        rows.lift(next) match
+          case None => at
+          case Some(nextRow) =>
+            val step =
+              if direction > 0 then paging.stacking.textTopStepPx(rows(at), nextRow)
+              else paging.stacking.textTopStepPx(nextRow, rows(at))
+            if travelledPx + step > paging.paneHeightPx then at else walk(next, travelledPx + step)
+      walk(from, 0)
 
     navigation match
       case Some(nav) => cursor => visualTarget(nav)(cursor).getOrElse(logicalTarget(cursor))

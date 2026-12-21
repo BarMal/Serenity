@@ -3,18 +3,20 @@ package com.serenity.ui.layout
 import scala.annotation.tailrec
 
 /** A persistent prefix-sum index of how many visual rows each logical line wraps into, so a line's visual row, the line
-  * at a visual row, and the rows between two lines are O(log n) lookups rather than a line-by-line walk.
+  * at a visual row, and the rows between two lines are O(log n) lookups rather than a line-by-line walk. The same index
+  * holds any per-line amount that sums: [[PaneHeights]] keeps the pixels each line paints to in one.
   *
-  * A line counts as one row until it is measured; [[VisualRowCounts]] measures every line an answer depends on before
-  * reading it, so those estimates only ever stand in for lines outside the span being placed. Runs of unmeasured lines
-  * are held as a single piece, so indexing a document starts in constant space and grows only with what is measured.
+  * A line counts as `unmeasuredUnits` (one row) until it is measured; [[VisualRowCounts]] measures every line an answer
+  * depends on before reading it, so those estimates only ever stand in for lines outside the span being placed. Runs of
+  * unmeasured lines are held as a single piece, so indexing a document starts in constant space and grows only with
+  * what is measured.
   */
-final class VisualLineIndex private (private val root: VisualLineIndex.Tree):
+final class VisualLineIndex private (private val root: VisualLineIndex.Tree, val unmeasuredUnits: Int):
   import VisualLineIndex.*
 
   def lineCount: Int = root.lines
 
-  /** Rows above `line`, with every unmeasured line counted as one. */
+  /** Rows above `line`, with every unmeasured line counted as `unmeasuredUnits`. */
   def rowOfLine(line: Int): Int = rowsBefore(root, math.max(0, math.min(line, lineCount)))
 
   def rowsBetween(from: Int, until: Int): Int = rowOfLine(until) - rowOfLine(from)
@@ -31,7 +33,7 @@ final class VisualLineIndex private (private val root: VisualLineIndex.Tree):
     else
       val (before, rest) = split(root, line)
       val (_, after)     = split(rest, 1)
-      new VisualLineIndex(join(before, Piece.line(math.max(1, rows)), after))
+      new VisualLineIndex(join(before, Piece.line(math.max(1, rows)), after), unmeasuredUnits)
 
   /** The last unmeasured line above `line`. */
   def lastUnmeasuredBefore(line: Int): Option[Int] = lastUnmeasured(root, line, 0)
@@ -46,32 +48,39 @@ final class VisualLineIndex private (private val root: VisualLineIndex.Tree):
     val start          = math.max(0, math.min(from, lineCount))
     val (before, rest) = split(root, start)
     val (_, after)     = split(rest, math.max(0, removed))
-    val middle         = if inserted > 0 then node(Leaf, Piece.unmeasured(inserted), Leaf) else Leaf
-    new VisualLineIndex(concat(concat(before, middle), after))
+    val middle =
+      if inserted > 0 then node(Leaf, Piece.unmeasured(inserted, unmeasuredUnits), Leaf) else Leaf
+    new VisualLineIndex(concat(concat(before, middle), after), unmeasuredUnits)
 
   /** This index with every line unmeasured except those measured as one row. */
-  def keepingOneRowLines: VisualLineIndex = new VisualLineIndex(onlyOneRowLines(root))
+  def keepingOneRowLines: VisualLineIndex =
+    new VisualLineIndex(onlyOneRowLines(root, unmeasuredUnits), unmeasuredUnits)
 
   private[layout] def isBalanced: Boolean = balanced(root)
 
 object VisualLineIndex:
 
-  private def onlyOneRowLines(tree: Tree): Tree =
+  private def onlyOneRowLines(tree: Tree, unmeasuredUnits: Int): Tree =
     tree match
       case Leaf => Leaf
       case Node(left, piece, right) =>
-        val kept = if piece.measured && piece.rows != 1 then Piece.unmeasured(1) else piece
-        node(onlyOneRowLines(left), kept, onlyOneRowLines(right))
+        val kept = if piece.measured && piece.rows != 1 then Piece.unmeasured(1, unmeasuredUnits) else piece
+        node(onlyOneRowLines(left, unmeasuredUnits), kept, onlyOneRowLines(right, unmeasuredUnits))
 
-  def unmeasured(lineCount: Int): VisualLineIndex =
-    new VisualLineIndex(if lineCount > 0 then node(Leaf, Piece.unmeasured(lineCount), Leaf) else Leaf)
+  /** `lineCount` lines nobody has measured, each counted as `unmeasuredUnits` (at least one) until it is. */
+  def unmeasured(lineCount: Int, unmeasuredUnits: Int = 1): VisualLineIndex =
+    val units = math.max(1, unmeasuredUnits)
+    new VisualLineIndex(if lineCount > 0 then node(Leaf, Piece.unmeasured(lineCount, units), Leaf) else Leaf, units)
 
-  /** `lines` consecutive lines spanning `rows` rows: one measured line, or a run of unmeasured ones at a row each. */
-  final private case class Piece(lines: Int, rows: Int, measured: Boolean)
+  /** `lines` consecutive lines spanning `rows` rows: one measured line, or a run of unmeasured ones at the same estimate
+    * each, so a run's rows are always a whole multiple of its lines.
+    */
+  final private case class Piece(lines: Int, rows: Int, measured: Boolean):
+    def unitsPerLine: Int = if lines > 0 then rows / lines else 0
 
   private object Piece:
-    def line(rows: Int): Piece        = Piece(1, rows, measured = true)
-    def unmeasured(lines: Int): Piece = Piece(lines, lines, measured = false)
+    def line(rows: Int): Piece                       = Piece(1, rows, measured = true)
+    def unmeasured(lines: Int, unitsPerLine: Int): Piece = Piece(lines, lines * unitsPerLine, measured = false)
 
   sealed private trait Tree:
     def height: Int
@@ -106,7 +115,8 @@ object VisualLineIndex:
       case Leaf => acc
       case Node(left, piece, right) =>
         if line <= left.lines then rowsBefore(left, line, acc)
-        else if line < left.lines + piece.lines then acc + left.rows + (if piece.measured then 0 else line - left.lines)
+        else if line < left.lines + piece.lines then
+          acc + left.rows + (if piece.measured then 0 else (line - left.lines) * piece.unitsPerLine)
         else rowsBefore(right, line - left.lines - piece.lines, acc + left.rows + piece.rows)
 
   @tailrec
@@ -119,7 +129,8 @@ object VisualLineIndex:
           val withinPiece = row - left.rows
           val pieceLine   = firstLine + left.lines
           if withinPiece < piece.rows then
-            if piece.measured then (pieceLine, withinPiece) else (pieceLine + withinPiece, 0)
+            if piece.measured then (pieceLine, withinPiece)
+            else (pieceLine + withinPiece / piece.unitsPerLine, withinPiece % piece.unitsPerLine)
           else lineAt(right, withinPiece - piece.rows, pieceLine + piece.lines)
 
   @tailrec
@@ -171,7 +182,8 @@ object VisualLineIndex:
           (join(left, piece, rightBefore), rightAfter)
         else
           val cut = line - pieceStart
-          (join(left, Piece.unmeasured(cut), Leaf), join(Leaf, Piece.unmeasured(piece.lines - cut), right))
+          val per = piece.unitsPerLine
+          (join(left, Piece.unmeasured(cut, per), Leaf), join(Leaf, Piece.unmeasured(piece.lines - cut, per), right))
 
   private def concat(left: Tree, right: Tree): Tree =
     right match
@@ -186,7 +198,7 @@ object VisualLineIndex:
       case Node(left, piece, right) =>
         val (first, rest) = removeFirst(left)
         (first, join(rest, piece, right))
-      case Leaf => (Piece.unmeasured(0), Leaf)
+      case Leaf => (Piece.unmeasured(0, 1), Leaf)
 
   /** AVL join: every line of `left`, then `piece`, then every line of `right`, rebalanced in O(|height difference|). */
   private def join(left: Tree, piece: Piece, right: Tree): Tree =

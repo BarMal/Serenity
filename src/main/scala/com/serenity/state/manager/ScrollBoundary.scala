@@ -1,7 +1,7 @@
 package com.serenity.state.manager
 
 import com.serenity.state.models.*
-import com.serenity.ui.layout.{ColumnPaging, ScrollLimits, WrappedLineCache}
+import com.serenity.ui.layout.{ColumnPaging, WrappedLineCache}
 
 /** Keeps a wheel-scrolled pane from resting past the end of its document. The reducer cannot: how many rows the pane
   * fits and how the last paragraph wraps need font measurement, which belongs at the effect boundary (see
@@ -72,11 +72,8 @@ object ScrollBoundary:
     shown match
       case Some(buffer) if !columnMode =>
         val viewport = buffer.viewport
-        val limit = ScrollLimits.last(
-          CursorViewport.visualRowsFor(buffer, state, wrapCache),
-          CursorViewport.rowsThatFit(buffer, state, wrapCache.layoutMemos)
-        )
-        val (line, row) = limit.clamp(viewport.topLine, viewport.topVisualLine)
+        val (line, row) =
+          CursorViewport.lastScreen(buffer, state, wrapCache).clamp(viewport.topLine, viewport.topVisualLine)
         if line == viewport.topLine && row == viewport.topVisualLine then state
         else
           val moved = buffer.copy(viewport = viewport.scrolledAwayTo(line, viewport.leftColumn, row))
