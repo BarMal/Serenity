@@ -12,7 +12,7 @@ import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.benchmark.ShapingTraffic
 import com.serenity.ui.layout.{BundledInterFont, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, RenderSurface, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.skia.SkiaTestFonts
 import com.serenity.ui.tui.TuiFrameCountScenario
 import com.serenity.{ChromeOn, SkiaFrames}
@@ -30,11 +30,12 @@ private[perf] object FrameCountScenarios:
   val LogicalWidthPx  = 1500
   val LogicalHeightPx = 1000
 
-  private val codeFont    = BundledInterFont.plain(12f)
-  private val textFont    = BundledInterFont.plain(14f)
-  private val uiFont      = BundledInterFont.plain(12f)
-  private val cellMetrics = TestMeasure.cellMetrics(codeFont)
-  private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
+  private val codeFont                     = BundledInterFont.plain(12f)
+  private val textFont                     = BundledInterFont.plain(14f)
+  private val uiFont                       = BundledInterFont.plain(12f)
+  private[perf] val cellMetrics            = TestMeasure.cellMetrics(codeFont)
+  private[perf] def codeFontSpec: FontSpec = AwtFonts.spec(codeFont)
+  private val uiMetrics                    = TestMeasure.cellMetrics(uiFont)
   private val viewport = ViewportSize(LogicalWidthPx / cellMetrics.charWidth, LogicalHeightPx / cellMetrics.lineHeight)
 
   /** The state manager lays out, scrolls and reports damage with the fonts its configuration names, so it names the
@@ -72,8 +73,37 @@ private[perf] object FrameCountScenarios:
     def entries: Vector[(String, Long)] =
       counters.toVector.map(counter => s"$scenario.${counter.label}" -> counts(counter))
 
-  /** A window's frame loop over one persisting Skia surface, counting every frame it draws. */
-  final private class CountedFrames(scale: Double):
+  /** A window's frame loop over one surface that keeps its pixels, counting every frame it draws. */
+  trait SurfaceFrames:
+    def render(state: AppState, damage: Damage): FrameCounts
+
+  /** The renderer's frame of `state` with `damage` on `surface`, as a window's frame loop draws it. */
+  private[perf] def planFrame(
+    state: AppState,
+    damage: Damage,
+    surface: RenderSurface,
+    caches: RenderCaches,
+    screen: ScreenIdentity
+  ): Unit =
+    val _ = RendererFramePlanner.renderFrame(
+      state,
+      cursorVisible = false,
+      surface,
+      viewport,
+      caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
+      cellMetrics,
+      uiMetrics,
+      None,
+      Some(FrameOutput(screen, new AtomicReference(None))),
+      damage,
+      caches = caches
+    )
+
+  /** A window's frame loop over one persisting Skia CPU raster surface. */
+  final private class CountedFrames(scale: Double) extends SurfaceFrames:
     private val frame  = SkiaFrames.newFrame(deviceSize(LogicalWidthPx, scale), deviceSize(LogicalHeightPx, scale))
     private val caches = pinnedInterCaches()
     private val screen = ScreenIdentity(this)
@@ -91,22 +121,7 @@ private[perf] object FrameCountScenarios:
         caches,
         Some(screen)
       )
-      val _ = RendererFramePlanner.renderFrame(
-        state,
-        cursorVisible = false,
-        surface,
-        viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
-        cellMetrics,
-        uiMetrics,
-        None,
-        Some(FrameOutput(screen, new AtomicReference(None))),
-        damage,
-        caches = caches
-      )
+      planFrame(state, damage, surface, caches, screen)
       caches.frameCounters.lastFrame
 
   /** Frames drawn from scratch over a surface that keeps nothing, the way a window's first paint is drawn. */
@@ -174,26 +189,28 @@ private[perf] object FrameCountScenarios:
 
   private def counted(scenario: String, counts: FrameCounts): Counted = Counted(scenario, SurfaceCounters, counts)
 
-  private def damagedFrame(scenario: String, scale: Double, events: Event*)(using IORuntime): Counted =
+  private def damagedFrame(scenario: String, newFrames: () => SurfaceFrames, events: Event*)(using
+    IORuntime
+  ): Counted =
     val (before, after) = transition(events*)
-    val frames          = CountedFrames(scale)
+    val frames          = newFrames()
     val _               = frames.render(before, Damage.Everything)
     counted(scenario, frames.render(after, DamageProducer.forTransition(before, after)))
 
-  private def typingFrame(scale: Double)(using IORuntime): Counted =
+  private def typingFrame(newFrames: () => SurfaceFrames)(using IORuntime): Counted =
     val (before, after) =
       TypingTransition.of(LaptopFrameBenchmarks.proseStateManager(config = pinnedConfig, grid = viewport)._1)
-    val frames = CountedFrames(scale)
+    val frames = newFrames()
     val _      = frames.render(before, Damage.Everything)
     counted("type_one_char", frames.render(after, DamageProducer.forTransition(before, after)))
 
-  private def firstFrame(scale: Double)(using IORuntime): Counted =
+  private def firstFrame(newFrames: () => SurfaceFrames)(using IORuntime): Counted =
     val (before, _) = transition()
-    counted("first_frame", CountedFrames(scale).render(before, Damage.Everything))
+    counted("first_frame", newFrames().render(before, Damage.Everything))
 
-  private def idleFrame(scale: Double)(using IORuntime): Counted =
+  private def idleFrame(newFrames: () => SurfaceFrames)(using IORuntime): Counted =
     val (before, _) = transition()
-    val frames      = CountedFrames(scale)
+    val frames      = newFrames()
     val _           = frames.render(before, Damage.Everything)
     counted(IdleScenario, frames.render(before, Damage.Nothing))
 
@@ -216,16 +233,20 @@ private[perf] object FrameCountScenarios:
       TuiFrameCountScenario.typingFrame.unsafeRunSync()
     )
 
+  /** The scenarios a window's frame loop draws, each on a fresh frame loop from `newFrames`, in baseline order. */
+  def surfaceScenarios(newFrames: () => SurfaceFrames)(using IORuntime): Vector[Counted] =
+    Vector(
+      firstFrame(newFrames),
+      idleFrame(newFrames),
+      typingFrame(newFrames),
+      damagedFrame("scroll_1_line", newFrames, ScrollDown(1)),
+      damagedFrame("scroll_3_lines", newFrames, ScrollDown(3)),
+      damagedFrame("page_down", newFrames, PageDown)
+    )
+
   /** Every scenario at one device scale, in the order the baseline lists them. */
   def measure(scale: Double)(using IORuntime): Vector[Counted] =
-    Vector(
-      firstFrame(scale),
-      idleFrame(scale),
-      typingFrame(scale),
-      damagedFrame("scroll_1_line", scale, ScrollDown(1)),
-      damagedFrame("scroll_3_lines", scale, ScrollDown(3)),
-      damagedFrame("page_down", scale, PageDown)
-    ) ++ coldAndWarmFrames(scale) :+ tuiTypingFrame()
+    surfaceScenarios(() => CountedFrames(scale)) ++ coldAndWarmFrames(scale) :+ tuiTypingFrame()
 
   /** Every count of every scenario, keyed `scenario.counter`. */
   def entries(scale: Double)(using IORuntime): Vector[(String, Long)] = measure(scale).flatMap(_.entries)
