@@ -171,10 +171,20 @@ from statistics import median
 
 results_dir, label = sys.argv[1], sys.argv[2]
 phases = [
-    "input-to-paint", "render", "input-queue", "input-apply", "render-wait", "paint",
+    "input-to-paint", "render", "render-cursor", "input-queue", "input-apply", "render-wait", "paint",
     "apply-decode", "apply-typed-step", "apply-event", "apply-typed-commit", "apply-damage",
     "render-layout", "render-draw", "render-flush", "paint-cycle", "paint-hop",
 ]
+# What each phase's percentiles are over (FrameTimingState). A sub-stage compares with its parent only over the same
+# population, so the table says which; a cursor-only frame is its own phase and not a `render` sample (#2794).
+sampled_per = {
+    "input-to-paint": "per input", "input-queue": "per dispatch", "input-apply": "per dispatch",
+    "render-wait": "per frame after input", "render": "per full frame", "render-cursor": "per cursor frame",
+    "render-layout": "per full frame", "render-draw": "per full frame", "render-flush": "per full frame",
+    "apply-decode": "per input or event", "apply-typed-step": "per input or event", "apply-event": "per input or event",
+    "apply-typed-commit": "per input or event", "apply-damage": "per dispatch",
+    "paint": "per paint", "paint-cycle": "per paint", "paint-hop": "per paint",
+}
 
 all_runs = {}
 for n in (1, 2, 3):
@@ -209,13 +219,13 @@ out_path = os.path.join(results_dir, f"{label}-summary.txt")
 with open(out_path, "w") as f:
     def w(s): print(s); f.write(s + "\n")
     w(f"\n=== Benchmark summary: {label} ({len(all_runs)} runs) ===")
-    w(f"{'Phase':<20} {'p50 median':>12} {'p95 median':>12}  (ms, median of runs)")
-    w("-" * 48)
+    w(f"{'Phase':<20} {'p50 median':>12} {'p95 median':>12}  {'sampled':<22} (ms, median of runs)")
+    w("-" * 72)
     for phase in phases:
         p50s = [median(all_runs[r][phase]["p50"]) for r in all_runs if phase in all_runs[r]]
         p95s = [median(all_runs[r][phase]["p95"]) for r in all_runs if phase in all_runs[r]]
         if p50s:
-            w(f"{phase:<20} {median(p50s):>12.2f} {median(p95s):>12.2f}")
+            w(f"{phase:<20} {median(p50s):>12.2f} {median(p95s):>12.2f}  {sampled_per[phase]}")
     w("")
     fps_fulls = [median(all_runs[r]["fps_full"]) for r in all_runs if "fps_full" in all_runs[r]]
     fps_cursors = [median(all_runs[r]["fps_cursor"]) for r in all_runs if "fps_cursor" in all_runs[r]]

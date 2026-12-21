@@ -26,8 +26,15 @@ enum FramePhase(val label: String):
   case RenderWait       extends FramePhase("render-wait")
   case Sync             extends FramePhase("sync")
 
-  /** The whole frame on the render thread, `Sync` included. */
+  /** The whole of a full frame on the render thread, `Sync` included: one sample per full frame, the frames the render
+    * splits below are sampled over.
+    */
   case Render extends FramePhase("render")
+
+  /** The whole of a cursor-only frame, which draws no scene and so has no split; kept apart from `Render` so that the
+    * many cheap caret frames do not sit under its percentiles (#2794).
+    */
+  case RenderCursor extends FramePhase("render-cursor")
 
   /** What a frame's render splits into: building the scene (layout), drawing it without the flush, and flushing the
     * surface. The first two are the time inside each, so they do not add up to `Render`, which also holds the rest.
@@ -172,7 +179,7 @@ final case class FrameTimingState(
 
   def renderFinished(kind: FrameKind, now: Long): FrameTimingState =
     renderStartedAt
-      .fold(this)(start => record(FramePhase.Render, now - start))
+      .fold(this)(start => record(FrameTimingState.renderPhaseOf(kind), now - start))
       .copy(renderStartedAt = None, frames = frames.updated(kind, frames.getOrElse(kind, 0) + 1))
 
   def paintStarted(now: Long, source: PaintSource): FrameTimingState =
@@ -207,6 +214,11 @@ final case class FrameTimingState(
     copy(windowStartNanos = now, samples = Map.empty, frames = Map.empty, paints = Map.empty)
 
 object FrameTimingState:
+
+  private[diagnostics] def renderPhaseOf(kind: FrameKind): FramePhase = kind match
+    case FrameKind.Full       => FramePhase.Render
+    case FrameKind.CursorOnly => FramePhase.RenderCursor
+
   /** Several minutes of samples at 60fps, so a summary interval never truncates in practice. */
   val MaxSamplesPerPhase = 4096
 

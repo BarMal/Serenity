@@ -357,6 +357,24 @@ class StatsTests(unittest.TestCase):
                 self.assertIn(phase, result.stdout)
 
 
+    def test_stats_say_what_each_phase_is_sampled_over_and_keep_cursor_frames_apart(self):
+        # A phase's percentile is over its own samples: per full frame, per cursor frame, per paint, per dispatch,
+        # per input or event. A sub-stage is comparable with its parent only over the same population (#2794).
+        stages = " | ".join(
+            f"{phase} p50=1.50 p95=3.00 max=4.00 n=9 ms"
+            for phase in ("render-cursor", "render-draw", "apply-event", "paint-hop", "input-apply")
+        )
+        with tempfile.TemporaryDirectory() as results:
+            write(os.path.join(results, "x-run1.txt"), f"=== [FRAME] lines ===\n{FRAME} | {stages}\n")
+            result = lib(f'compute_stats "{results}" x')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            rows = {line.split()[0]: line for line in result.stdout.splitlines() if line.strip()}
+            self.assertTrue(rows["render-cursor"].rstrip().endswith("per cursor frame"), rows["render-cursor"])
+            self.assertTrue(rows["render-draw"].rstrip().endswith("per full frame"), rows["render-draw"])
+            self.assertTrue(rows["apply-event"].rstrip().endswith("per input or event"), rows["apply-event"])
+            self.assertTrue(rows["paint-hop"].rstrip().endswith("per paint"), rows["paint-hop"])
+            self.assertTrue(rows["input-apply"].rstrip().endswith("per dispatch"), rows["input-apply"])
+
     def test_stats_report_the_two_parts_of_the_layers_paint(self):
         stages = " | ".join(f"{phase} p50=1.50 p95=3.00 max=4.00 n=9 ms" for phase in ("paint-cycle", "paint-hop"))
         with tempfile.TemporaryDirectory() as results:
