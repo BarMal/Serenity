@@ -209,6 +209,16 @@ final class RendererFrameState(initialCapacity: Int):
   def rememberRowGhosts(key: SurfaceContentIdentity, ghosts: Map[PaneId, Vector[Option[String]]]): Unit =
     previousRowGhosts.put(key, ghosts)
 
+  /** How far each row a surface holds spilled past its band when those pixels were painted ([[RowSpillMemory]]). */
+  private val rowSpills =
+    new BoundedRefCache[SurfaceContentIdentity, Map[PaneId, PaneSpills]](cacheCapacity)
+
+  def rowSpillsFor(key: SurfaceContentIdentity): Map[PaneId, PaneSpills] =
+    rowSpills.get(key).getOrElse(Map.empty)
+
+  def rememberRowSpills(key: SurfaceContentIdentity, spills: Map[PaneId, PaneSpills]): Unit =
+    rowSpills.put(key, spills)
+
   /** The scrollbars each pixel buffer still holds, as `key` last drew them, and what the screen last showed of each
     * bar, to present a bar when it has moved.
     */
@@ -247,6 +257,7 @@ final class RendererFrameState(initialCapacity: Int):
   def forgetPreviousFrameState(key: SurfaceContentIdentity): Unit =
     previousSnapshots.remove(key)
     previousRowGhosts.remove(key)
+    rowSpills.remove(key)
     previousFloatingSurfaceRects.remove(key)
     bufferBars.remove(key)
 

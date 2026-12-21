@@ -12,7 +12,8 @@ final case class FramePlan(
     preserved: List[PixelRect],
     repaintRegion: Option[List[PixelRect]],
     keptPanels: Set[SurfaceId] = Set.empty,
-    keptBands: List[PixelRect] = Nil
+    keptBands: List[PixelRect] = Nil,
+    rowInk: Map[PaneId, PaneRowInk] = Map.empty
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan
@@ -188,16 +189,48 @@ object RendererFramePlanner:
     val paintByLayer: Map[LayerId, () => Unit] = Map(
       ChromeLayerId -> { () => keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome)) },
       EditorContentLayerId -> { () =>
+        val spills = rowSpillOwner(context, framePlan).map(_ -> PaintedRowSpills())
         keptOff {
-          RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome)
+          RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome, spills.map(_._2))
           RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow)
         }
+        spills.foreach((owner, painted) => rememberRowSpills(context, owner, editorRenderPlan, painted))
       },
       PinnedPanelsLayerId   -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, panels) },
       FloatingPanelsLayerId -> { () => RendererFloatingPanels.renderFloatingPanels(state, context, panels) },
       ModalLayerId          -> { () => RendererFloatingPanels.renderModalLayer(state, context, scene, panels) }
     )
     LayerCompositor.orderedForComposite(layers).foreach(layer => paintByLayer(layer.id)())
+
+  /** The pixels whose rows' spills are worth recording: those of a surface that keeps them from frame to frame and can
+    * keep a frame's painting off them, which is what lets a later frame leave a row that spills nothing unpainted.
+    */
+  private def rowSpillOwner(context: RenderContext, framePlan: Option[FramePlan]): Option[SurfaceContentIdentity] =
+    framePlan
+      .flatMap(_ => context.surface.persistentContentKey)
+      .filter(_ => PreservedPixels.clipsKeptPixels(context.surface))
+
+  /** Each pane's spills from now on ([[RowSpillMemory.next]]), for the rows it shows. A pane laid out in columns
+    * records none, and keeps none.
+    */
+  private def rememberRowSpills(
+    context: RenderContext,
+    owner: SurfaceContentIdentity,
+    renderPlan: EditorPaneRenderPlan,
+    painted: PaintedRowSpills
+  ): Unit =
+    val previous = context.caches.frameState.rowSpillsFor(owner)
+    val measured = painted.byPane
+    val next = renderPlan.snapshots.collect {
+      case (paneId, snapshot) if renderPlan.columnSnapshotsFor(paneId).isEmpty =>
+        paneId -> RowSpillMemory.next(
+          previous.getOrElse(paneId, PaneSpills.Empty),
+          snapshot.visualLines.map(RowKey.of),
+          snapshot.visualLines.length,
+          measured.getOrElse(paneId, Map.empty)
+        )
+    }
+    context.caches.frameState.rememberRowSpills(owner, next)
 
   /** Whether the modal layer needs repainting this frame -- `Damage.Nothing` means it doesn't, matching
     * `renderModalLayer`'s own `scene.modalBackdrop.foreach` no-op. `runtime.modalStack` (#814) can hold more than one
@@ -347,6 +380,19 @@ object RendererFramePlanner:
         val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
         val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
 
+        val rememberedSpills = context.caches.frameState.rowSpillsFor(persistenceKey)
+        val rowInk = panes.map { (paneId, record) =>
+          // A chapter ghost is painted by a pass of its own, which does not record where its ink went.
+          val spills =
+            rememberedSpills.get(paneId).filterNot(_ => ghostPaneIds.contains(paneId)).getOrElse(PaneSpills.Empty)
+          val lines = record.snapshot.visualLines
+          paneId -> PaneRowInk(
+            record.rowRects,
+            row => lines.lift(row).flatMap(line => spills.spillOf(RowKey.of(line))),
+            spills.reachPx
+          )
+        }
+
         val blits = redraws.values.flatMap(_.blits).toList
         val keptPanels =
           if Damage.isEverything(effectiveDamage) || blits.nonEmpty || !PanelPainting.canKeep(context) ||
@@ -402,7 +448,8 @@ object RendererFramePlanner:
           preserved = preserved ++ keptPanels.toList.flatMap(panels.sites.get).map(_.painted),
           keptBands = keptBands,
           repaintRegion = repaintRegion,
-          keptPanels = keptPanels
+          keptPanels = keptPanels,
+          rowInk = rowInk
         )
       }
 
