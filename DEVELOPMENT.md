@@ -580,8 +580,21 @@ nix-shell -p libx11 libxext libxrender libxtst libxi libglvnd fontconfig.lib std
 ```
 
 Skia loaded with these libraries on Java 21.0.12 (the diagnostic, #2570) and on Java 25.0.4.1 (the benchmark runs,
-#2489), both from nixpkgs; the JDK this document expects is Temurin 25 (see "Java version and launch options"). On
-Wayland, the JetBrains Runtime's native toolkit needs its own libraries on the same path (#2479).
+#2489), both from nixpkgs; the JDK this document expects is Temurin 25 (see "Java version and launch options").
+
+**Native Wayland on NixOS.** The JetBrains Runtime's native toolkit (`WLToolkit`) loads two more libraries the same way,
+and on the laptop it would not start without them (#2479):
+
+| Library | Package (nixpkgs) |
+| --- | --- |
+| `libwayland-client.so.0` | `wayland` |
+| `libxkbcommon.so` | `libxkbcommon` |
+
+Add both packages to the `paths` list of the launcher script above, or to the `nix-shell -p` line, when running under
+`SERENITY_TOOLKIT=wayland` or on a Wayland session where the JetBrains Runtime picks the native toolkit itself.
+
+Caution, here be imagine dragons: the library names are from the laptop's failed launches; the package names are the
+nixpkgs packages that ship those libraries, and this combination has not been run as written.
 
 #### Comparing the renderers
 
