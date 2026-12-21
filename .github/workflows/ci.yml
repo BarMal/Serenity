@@ -170,6 +170,7 @@ jobs:
             scripts.test_cross_os_nightly_gate \
             scripts.test_cross_os_workflow \
             scripts.test_desktop_publish_workflow \
+            scripts.test_ensure_xvfb \
             scripts.test_footprint_parse \
             scripts.test_hang_dump_script \
             scripts.test_hyprland_float \
@@ -237,7 +238,7 @@ jobs:
       # job's virtual display, at a size that fits its largest window, lets them run; the one test that needs AWT to be
       # headless is excluded here and run by the real-boundary job (`headlessAwtTest`).
       - name: Install Xvfb
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+        run: ci/apt/ensure-xvfb.sh
 
       - name: Run tests
         # Fails with a thread dump after 40 minutes instead of holding the runner for 6 hours on a hang.
@@ -405,7 +406,7 @@ jobs:
       # needs a display even though nothing is ever shown on screen -- a runner with no X server at all raises
       # `HeadlessException` constructing it, so this job needs a virtual one.
       - name: Install Xvfb
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+        run: ci/apt/ensure-xvfb.sh
 
       # Absolute timings only compare on the same machine: GitHub's runners differ by about 2x, so a baseline recorded
       # on one runner and checked on another fails or passes by which runner each got. Instead the base commit and this
@@ -572,7 +573,7 @@ jobs:
       # needs a display even though nothing is ever shown on screen -- a runner with no X server at all raises
       # `HeadlessException` constructing it, so this job needs a virtual one.
       - name: Install Xvfb
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+        run: ci/apt/ensure-xvfb.sh
 
       # Absolute timings only compare on the same machine: GitHub's runners differ by about 2x, so a baseline recorded
       # on one runner and checked on another fails or passes by which runner each got. Instead the base commit and this
