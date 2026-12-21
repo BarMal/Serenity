@@ -53,7 +53,7 @@ jobs:
 
       - name: Apply scalafmt and scalafix
         if: ${{ !cancelled() }}
-        run: sbt -v scalafmtAll "Compile / scalafix" "Test / scalafix"
+        run: ci/sbt/retry-on-fetch-failure.sh sbt -v scalafmtAll "Compile / scalafix" "Test / scalafix"
 
       - name: Check style tasks did not change files
         if: ${{ !cancelled() }}
@@ -188,6 +188,7 @@ jobs:
             scripts.test_regenerate_base_cds_archive \
             scripts.test_release_images \
             scripts.test_release_jre \
+            scripts.test_retry_on_fetch_failure \
             scripts.test_run_perf_benchmark \
             scripts.test_sample_os_memory \
             scripts.test_scan_sbom \
