@@ -32,7 +32,10 @@ class ChangedSpillDamagedFrameSpec extends AnyFlatSpec with Matchers:
 
   private val steps: List[(String, SplitPaneFixture => (AppState, AppState))] = List(
     "one more vertical in a row" -> afterAnEdit(InsertChar('\u2502')),
-    "one vertical less in a row" -> afterAnEdit(DeleteBackward)
+    "one vertical less in a row" -> afterAnEdit(DeleteBackward),
+    // The first edit marks the buffer modified, which repaints its pane's header; the kept first row's ink reaches a
+    // device pixel up into the header, which the repaint must leave as a frame drawn from scratch does.
+    "the first edit, which repaints the pane's header" -> (_.transition(InsertChar('\u2502')))
   )
 
   steps.foreach { (name, step) =>
