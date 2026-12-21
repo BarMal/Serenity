@@ -407,18 +407,28 @@ final private[manager] class StateManagerOperationBoundary private (
       .timed("analysis.documentAnalysisJob") {
         modelCommit.currentState.flatMap { snapshot =>
           val spellCheckConfig = snapshot.persisted.config.languageToolsConfig.spellCheck
-          heldDictionary.snapshotFor(spellCheckConfig).flatMap { dictionary =>
-            val expected = SpellChecker.analysisFingerprints(snapshot, dictionary.fingerprints)
-            val analyzed = SpellChecker.refreshDiagnostics(snapshot, dictionary)
-            announceMissingDictionary(
-              Option
-                .when(spellCheckConfig.enabled && hasProseToCheck(snapshot))(dictionary.context.missingDictionary)
-                .flatten
-            ) >>
-              postResult(EffectResult.DocumentAnalysisCompleted(analyzed, expected, dictionary.fingerprints)) >>
-              // Idle time after the result is published, so the first request for corrections does not pay for it.
-              detachedBlocking(dictionary.context.stems.foreach(_.prepareSuggestions()))
-          }
+          // With nothing to check the result needs no dictionary, so it is not parsed until there is (#2422).
+          if !SpellChecker.needsDictionary(snapshot) then
+            postResult(
+              EffectResult.DocumentAnalysisCompleted(
+                SpellChecker.refreshDiagnostics(snapshot, DictionarySnapshot.unloaded),
+                Map.empty,
+                Nil
+              )
+            )
+          else
+            heldDictionary.snapshotFor(spellCheckConfig).flatMap { dictionary =>
+              val expected = SpellChecker.analysisFingerprints(snapshot, dictionary.fingerprints)
+              val analyzed = SpellChecker.refreshDiagnostics(snapshot, dictionary)
+              announceMissingDictionary(
+                Option
+                  .when(spellCheckConfig.enabled && hasProseToCheck(snapshot))(dictionary.context.missingDictionary)
+                  .flatten
+              ) >>
+                postResult(EffectResult.DocumentAnalysisCompleted(analyzed, expected, dictionary.fingerprints)) >>
+                // Idle time after the result is published, so the first request for corrections does not pay for it.
+                detachedBlocking(dictionary.context.stems.foreach(_.prepareSuggestions()))
+            }
         }
       }
       .handleErrorWith(error =>
