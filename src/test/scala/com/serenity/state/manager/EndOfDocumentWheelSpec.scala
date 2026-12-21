@@ -29,9 +29,10 @@ class EndOfDocumentWheelSpec extends AnyFlatSpec with Matchers:
 
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
-  private val paneSize     = ViewportSize(90, 40)
+  private val paneSize = ViewportSize(90, 40)
 
-  private val longCode = Vector.tabulate(573)(line => s"  val value$line = compute($line) // line $line of the file").mkString("\n")
+  private val longCode =
+    Vector.tabulate(573)(line => s"  val value$line = compute($line) // line $line of the file").mkString("\n")
 
   private val minifiedJson =
     (1 to 1500).map(id => s"""{"id":$id,"name":"item $id","tags":["a","b","c"]}""").mkString("[", ",", "]")
