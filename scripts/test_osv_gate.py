@@ -109,6 +109,11 @@ class MarkdownTest(unittest.TestCase):
         self.assertIn("2.15.0", text)
         self.assertIn("unscored", text)
 
+    def test_says_so_when_nothing_blocks_instead_of_printing_an_empty_table(self) -> None:
+        # A run can block on Skia alone; its tracking issue must not show an empty advisory table.
+        text = gate.markdown(gate.findings(_report(_MEDIUM)))
+        self.assertEqual("No advisories at CVSS 7.0 or above, or unscored.\n", text)
+
     def test_leaves_out_findings_below_the_threshold(self) -> None:
         self.assertNotIn("GHSA-8489-44mv-ggj8", gate.markdown(gate.findings(_report(_CRITICAL, _MEDIUM))))
 
