@@ -1,5 +1,7 @@
 package com.serenity.ui.fonts
 
+import scala.annotation.unused
+
 import java.awt.image.BufferedImage
 import java.awt.{Font, GraphicsEnvironment}
 
@@ -74,10 +76,13 @@ object FontLoader:
     def uiChromeScale: Double =
       if uiFontSize > 0.0f then scaledUiFontSize.toDouble / FontConfig.BaselineUiFontSizePx else 1.0
 
-    def resolveAutoTextScale(detectedDeviceScale: Double): FontConfig =
+    /** `Auto` is the display's own scale, which the renderer already draws every logical pixel through (#2389), so it
+      * adds no factor of its own.
+      */
+    def resolveAutoTextScale(@unused detectedDeviceScale: Double): FontConfig =
       textScaleMode match
         case TextScaleMode.Auto =>
-          copy(textScaleMultiplier = FontConfig.clampTextScale(detectedDeviceScale.max(1.0)))
+          copy(textScaleMultiplier = 1.0)
         case TextScaleMode.Manual =>
           copy(textScaleMultiplier = FontConfig.clampTextScale(textScaleMultiplier))
         case TextScaleMode.Off =>
