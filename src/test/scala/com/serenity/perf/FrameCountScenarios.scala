@@ -2,6 +2,7 @@ package com.serenity.perf
 
 import java.util.concurrent.atomic.AtomicReference
 
+import cats.effect.IO
 import cats.effect.unsafe.IORuntime
 import com.serenity.config.AppConfig
 import com.serenity.diagnostics.{FrameCounter, FrameCounts}
@@ -226,11 +227,14 @@ private[perf] object FrameCountScenarios:
       Counted(scenario, List(FrameCounter.ShapingCalls), FrameCounts(Map(FrameCounter.ShapingCalls -> shapings)))
     }
 
-  private def tuiTypingFrame()(using IORuntime): Counted =
-    Counted(
-      "tui_typing_frame",
-      SurfaceCounters :+ FrameCounter.TuiBytes,
-      TuiFrameCountScenario.typingFrame.unsafeRunSync()
+  private def tuiFrame(scenario: String, frame: IO[FrameCounts])(using IORuntime): Counted =
+    Counted(scenario, SurfaceCounters :+ FrameCounter.TuiBytes, frame.unsafeRunSync())
+
+  private def tuiFrames()(using IORuntime): Vector[Counted] =
+    Vector(
+      tuiFrame("tui_typing_frame", TuiFrameCountScenario.typingFrame),
+      tuiFrame("tui_wheel_scroll_frame", TuiFrameCountScenario.wheelScrollFrame),
+      tuiFrame("tui_page_down_frame", TuiFrameCountScenario.pageDownFrame)
     )
 
   /** The scenarios a window's frame loop draws, each on a fresh frame loop from `newFrames`, in baseline order. */
@@ -246,7 +250,7 @@ private[perf] object FrameCountScenarios:
 
   /** Every scenario at one device scale, in the order the baseline lists them. */
   def measure(scale: Double)(using IORuntime): Vector[Counted] =
-    surfaceScenarios(() => CountedFrames(scale)) ++ coldAndWarmFrames(scale) :+ tuiTypingFrame()
+    surfaceScenarios(() => CountedFrames(scale)) ++ coldAndWarmFrames(scale) ++ tuiFrames()
 
   /** Every count of every scenario, keyed `scenario.counter`. */
   def entries(scale: Double)(using IORuntime): Vector[(String, Long)] = measure(scale).flatMap(_.entries)
