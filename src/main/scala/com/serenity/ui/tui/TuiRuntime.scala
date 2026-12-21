@@ -63,7 +63,7 @@ object TuiRuntime:
     onFirstFrame: IO[Unit] = IO.unit,
     forwardedOpens: Stream[IO, List[Path]] = Stream.empty,
     escDeadline: FiniteDuration = TerminalInputHandler.EscDisambiguationDeadline,
-    afterEditorShutdown: IO[Unit] = IO.unit
+    onQuitPersisted: IO[Unit] = IO.unit
   )(using
     logger: Logger[IO],
     loggerFactory: LoggerFactory[IO],
@@ -165,7 +165,7 @@ object TuiRuntime:
           recovery = recovery,
           onFirstFrame = onFirstFrame,
           forwardedOpens = forwardedOpens,
-          afterEditorShutdown = afterEditorShutdown
+          onQuitPersisted = onQuitPersisted
         )
       yield ()
     }

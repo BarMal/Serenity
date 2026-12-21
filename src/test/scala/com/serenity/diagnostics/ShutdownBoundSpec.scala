@@ -33,6 +33,7 @@ class ShutdownBoundSpec extends AnyFlatSpec with Matchers:
         "-Djava.awt.headless=true",
         "-Dchild.hookTimeoutSeconds=3",
         "-Dchild.dumpAfterSeconds=1",
+        "-Dchild.signalHaltSeconds=4",
         "-cp",
         testClasspath,
         "com.serenity.diagnostics.ShutdownBoundChild",
@@ -80,6 +81,29 @@ class ShutdownBoundSpec extends AnyFlatSpec with Matchers:
       run.output.exists(_.startsWith("\"main\" (")) shouldBe true
     }
   }
+
+  "A JVM told to terminate while another shutdown hook hangs" should
+    "dump the threads and halt with the watchdog's exit code once the bound has passed" in {
+      assume(posix, "Process.destroy ends a Windows process without running its shutdown hooks")
+      val run = runChild("signal-stuck-hook", _.toHandle.destroy())
+
+      withClue(describe(run)) {
+        run.exitCode shouldBe Some(ShutdownWatchdog.HaltExitCode)
+        run.output.exists(_.startsWith("\"stuck shutdown hook\" (")) shouldBe true
+        run.output.exists(_.contains("[SHUTDOWN] halting:")) shouldBe true
+      }
+    }
+
+  "A persisted quit whose window release hangs before the editor finishes" should
+    "dump the threads and halt with the watchdog's exit code" in {
+      val run = runChild("quit-persisted-stuck", _ => ())
+
+      withClue(describe(run)) {
+        run.exitCode shouldBe Some(ShutdownWatchdog.HaltExitCode)
+        run.output.exists(_.contains("steps that started releasing and have not finished: stuck window")) shouldBe true
+        run.output.exists(_.startsWith("\"main\" (")) shouldBe true
+      }
+    }
 
   "A quit whose release hangs" should "dump the threads and halt with the watchdog's exit code" in {
     val run = runChild("quit-stuck", _ => ())

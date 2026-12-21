@@ -80,3 +80,22 @@ class FaceChoiceSpec extends AnyFlatSpec with Matchers:
     )
     FaceChoice.choose(generic, bold = false, italic = true) shouldBe Some("Free Italic")
   }
+
+  // fonts-urw-base35 installs D050000L as Type1 (.t1, .pfb) and OpenType files, and only the OpenType one maps
+  // codepoints to its glyphs through Skia (#2896).
+  it should "pass over a face that maps no basic Latin codepoint to a glyph when the family has one that does" in {
+    val dingbats = Vector(
+      face("D050000L.t1", 400).copy(mapsBasicLatin = false),
+      face("D050000L.otf", 400),
+      face("D050000L.pfb", 400).copy(mapsBasicLatin = false)
+    )
+    FaceChoice.choose(dingbats, bold = false, italic = false) shouldBe Some("D050000L.otf")
+  }
+
+  it should "keep to style matching among faces that map no basic Latin when none of the family does" in {
+    val symbols = Vector(
+      face("Regular", 400).copy(mapsBasicLatin = false),
+      face("Bold", 700).copy(mapsBasicLatin = false)
+    )
+    FaceChoice.choose(symbols, bold = true, italic = false) shouldBe Some("Bold")
+  }

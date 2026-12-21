@@ -347,3 +347,24 @@ class FrameTimingsSpec extends AnyFlatSpec with Matchers:
     timings.keyLatency.drain().keys.map(_.splits) shouldBe Vector(Map(LatencySplit.ApplyDecode -> 3 * Ms))
     timings.drain().phases shouldBe empty
   }
+
+  it should "time a cursor-only frame apart from the full frames its render's split belongs to (#2794)" in {
+    // `render-layout`, `render-draw` and `render-flush` are sampled once per full frame; a cursor-only frame draws
+    // none of them. Were its render a `render` sample, the many cheap caret frames would sit under `render`'s
+    // percentiles and push them below the full frames' own `render-draw`.
+    val (timings, clock) = recorder()
+    def frame(kind: FrameKind, ms: Double): Unit =
+      timings.renderStarted()
+      clock.advanceMs(ms)
+      timings.framePublished()
+      timings.renderFinished(kind)
+    frame(FrameKind.Full, 20)
+    timings.recordPhase(FramePhase.RenderDraw, 18 * Ms)
+    (1 to 9).foreach(_ => frame(FrameKind.CursorOnly, 1))
+
+    val summary = timings.drain()
+    summary.phases(FramePhase.Render).count shouldBe 1
+    summary.phases(FramePhase.Render).p95Ms shouldBe 20.0
+    summary.phases(FramePhase.RenderCursor).count shouldBe 9
+    summary.phases(FramePhase.Render).p95Ms should be >= summary.phases(FramePhase.RenderDraw).p95Ms
+  }

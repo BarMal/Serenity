@@ -167,6 +167,14 @@ The two arms' key latencies are not the same interval: Swing's `key_to_screen` r
 
 The clock is `System.nanoTime`, from the key's arrival at the AWT listener on the event thread to the end of the frame's presentation. For the Skia raster that is the end of the canvas paint; for the Skia layer it is the end of Skiko's draw cycle on the event thread (our callback, the replay on the GPU canvas, the flush and the swap), **not GPU completion and not display scan-out** (the lines say so with `presented=`). `when_to_edt` is the gap from `KeyEvent.getWhen` to the event thread, in wall-clock milliseconds on a time base the platform decides; it is shown on its own and is not part of `total`, but it is part of `key_to_screen` (and so of the `key-to-screen` columns of `key_to_screen_summary.py`). The OS input path and the display's scan-out are outside these figures.
 
+### Running the Skia layer on OpenGL without a GPU (a container or CI)
+
+Skiko refuses OpenGL on Linux when the GL renderer is Mesa's `llvmpipe` or `virgl` (its denylist in `isVideoCardSupported`), so under Xvfb the `skia` arm normally falls back to `SOFTWARE_FAST` and logs `Cannot create Linux GL context`. Mesa's other software driver is not on that list: with `GALLIUM_DRIVER=softpipe` (and Xvfb, `libgl1-mesa-dri`) the app's log shows `[RENDER] skia layer renderApi=OPENGL device=softpipe`, so the Skia layer's real OpenGL path (context, swap, and its release on quit) runs. It is slow, so use it for behaviour such as quitting (#2793), not for timings.
+
+```bash
+GALLIUM_DRIVER=softpipe xvfb-run -a -s "-screen 0 1920x1200x24" java -jar Serenity.jar --gui --renderer=skia
+```
+
 ## Scaling with many open files and split panes (#2478)
 
 `bench/bench-scaling.sh <jar> <label> <a|b|c|d> [skia|skia-raster]` is the laptop side of the harness rows that ask how

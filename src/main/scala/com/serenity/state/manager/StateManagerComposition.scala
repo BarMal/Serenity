@@ -398,8 +398,9 @@ private[manager] class StateManagerComposition(
 
   def followSystemAppearance: IO[Unit] = settled(effects.followSystemAppearance)
 
+  /** Not `settled`: the first frame waits for this, and draining every lane would hold it behind all startup work. */
   def followSystemAppearanceWithin(bound: scala.concurrent.duration.FiniteDuration): IO[Unit] =
-    settled(effects.followSystemAppearanceWithin(bound))
+    effects.followSystemAppearanceWithin(bound) >> drainPendingOperations
 
   val sessionService: SessionService = SessionService(loadSession = loadSession)
 

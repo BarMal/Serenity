@@ -54,6 +54,18 @@ class SplitTests(unittest.TestCase):
             row = [row for row in rows if row.split()[0] == name][0]
             self.assertFalse(row.rstrip().endswith("%"))
 
+    def test_counts_a_split_a_keystroke_does_not_carry_as_zero_so_it_shares_its_parent_s_population(self):
+        # Only a batch that applied a non-typed event carries apply_event (#2794): one slow batch among twenty
+        # keystrokes must not become the whole population of the split, or its p95 would exceed its parent's.
+        slow = STAGES.replace("apply=6.00", "apply=20.00") + " apply_event=19.00"
+        status, text = summary([STAGES] * 19 + [slow])
+        self.assertEqual(status, 0)
+        rows = {row.split()[0]: row.split() for row in text.splitlines()[2:]}
+        apply_p95, event_p95 = float(rows["apply"][2]), float(rows["apply_event"][2])
+        self.assertEqual(event_p95, 0.0)
+        self.assertLessEqual(event_p95, apply_p95)
+        self.assertEqual(float(rows["apply_event"][3]), 19.0)
+
     def test_reads_lines_without_split_fields_as_before(self):
         status, text = summary([STAGES] * 2)
         self.assertEqual(status, 0)

@@ -47,9 +47,11 @@ private[perf] object PresentBenchmarks:
   private val metrics   = TestMeasure.cellMetrics(codeFont)
   private val uiMetrics = TestMeasure.cellMetrics(uiFont)
 
-  /** A canvas that reports a device scale without being on screen. */
+  /** A canvas that reports a device scale without being on screen. The screen's own configuration is read only if
+    * something asks for more than the scale, so a frame renders without a display.
+    */
   final private class ScaledConfiguration(scale: Double) extends GraphicsConfiguration:
-    private val underlying =
+    private lazy val underlying =
       GraphicsEnvironment.getLocalGraphicsEnvironment.getDefaultScreenDevice.getDefaultConfiguration
     def getDevice: GraphicsDevice                = underlying.getDevice
     def getColorModel: ColorModel                = underlying.getColorModel

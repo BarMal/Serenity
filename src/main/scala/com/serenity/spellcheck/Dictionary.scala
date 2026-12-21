@@ -89,6 +89,11 @@ final case class DictionarySnapshot(
     fingerprints: List[SpellCheckDictionaryFingerprint]
 )
 
+object DictionarySnapshot:
+
+  /** What an analysis with no buffer to check runs against: nothing reads a word from it (#2422). */
+  val unloaded: DictionarySnapshot = DictionarySnapshot(DictionaryContext(Set.empty, Map.empty, Nil), Nil)
+
 /** The canonical form every word takes before it is used as a dictionary key.
   *
   * Every producer and consumer of `DictionaryContext` must agree on this single function or lookups silently miss: it

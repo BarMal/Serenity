@@ -98,13 +98,20 @@ final private[manager] class StateManagerSurfacePopupEffects(
   /** Records `themeName` as the latest request before loading it, so a slower load of an earlier request is dropped. */
   private def requestTheme(themeName: String, loaded: Theme => EffectResult, failure: => String): IO[Unit] =
     commitCurrent(ThemeStateReducer.withRequestedTheme(themeName, _)) >>
-      lanes.submitEffect(
-        ThemeLoadLane,
-        themeManager
-          .loadTheme(themeName)
-          .flatMap(theme => lanes.dispatchEffectResult(loaded(theme), _ => IO.unit))
-          .handleErrorWith(ex => logger.error(ex)(failure))
-      )
+      lanes.submitEffect(ThemeLoadLane, loadAndApply(themeName, loaded, failure))
+
+  /** The same switch, returning once the theme is applied rather than handing the load to its lane: before the first
+    * frame, so the frame is drawn in it without waiting for every other lane to drain (#2422).
+    */
+  private[manager] def switchThemeNow(themeName: String): IO[Unit] =
+    commitCurrent(ThemeStateReducer.withRequestedTheme(themeName, _)) >>
+      loadAndApply(themeName, EffectResult.ThemeLoaded(themeName, _), s"[THEME] Failed to switch theme to $themeName")
+
+  private def loadAndApply(themeName: String, loaded: Theme => EffectResult, failure: => String): IO[Unit] =
+    themeManager
+      .loadTheme(themeName)
+      .flatMap(theme => lanes.dispatchEffectResult(loaded(theme), _ => IO.unit))
+      .handleErrorWith(ex => logger.error(ex)(failure))
 
   private def saveUserTheme(config: ThemeConfig): IO[Unit] =
     themeManager
