@@ -3,7 +3,7 @@ package com.serenity.ui.layout
 import scala.annotation.tailrec
 
 import com.serenity.config.MarkdownViewMode
-import com.serenity.rope.ChangeSet
+import com.serenity.rope.{ChangeSet, LineReader}
 import com.serenity.state.models.{Buffer, BufferId, IndentationSettings}
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.openings.OpeningSettings
@@ -118,6 +118,9 @@ object VisualRowCounts:
     markdownLiveOnCells: Boolean = false
   ): VisualRowCounts =
     val content = buffer.document.content
+    // A count reads its lines in order; a reader carries on from the last one rather than walking the rope again (#2445).
+    val lines                       = LineReader(content)
+    def lineText(line: Int): String = lines.line(line).getOrElse("")
     val richText =
       RichTextContext.forBuffer(
         buffer,
@@ -144,7 +147,7 @@ object VisualRowCounts:
         )(certificates.of(certificateKey))
         .flatten
     def callsOneRow(table: NominalAdvances, line: Int): Boolean =
-      table.fitsOneRow(content.getLine(line).getOrElse(""), math.max(1, panelWidthPx))
+      table.fitsOneRow(lineText(line), math.max(1, panelWidthPx))
     // A row the layout painted is the truth the certificate answers to: a line it calls one row that was painted as
     // more means it is wrong for this font, so it goes and every line it counted is counted again.
     val contradicted =
@@ -155,7 +158,7 @@ object VisualRowCounts:
     def measure(line: Int): Int =
       known(line).getOrElse(wrap(line))
     def wrap(line: Int): Int =
-      val text = content.getLine(line).getOrElse("")
+      val text = lineText(line)
       if nominalAdvances.exists(_.fitsOneRow(text, math.max(1, panelWidthPx))) then 1
       else
         TextLayoutSnapshot
