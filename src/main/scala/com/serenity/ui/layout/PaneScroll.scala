@@ -24,19 +24,23 @@ trait ScrollPlacement:
 object ScrollPlacement:
 
   val Rows: ScrollPlacement = new ScrollPlacement:
-    def offsetOf(line: Int, row: Int): Int                           = row
+    def offsetOf(line: Int, row: Int): Int                          = row
     def topAt(line: Int, offset: Int, roundUp: Boolean): (Int, Int) = (line, offset)
-    val leading: Int                                                 = 0
-    val trailing: Int                                                = 0
-    val rowUnits: Int                                                = 1
+    val leading: Int                                                = 0
+    val trailing: Int                                               = 0
+    val rowUnits: Int                                               = 1
 
 /** One pane's scroll position, with the counts it was measured from so a position picked on the scrollbar can be turned
   * back into the line and row the viewport rests on.
   */
-final case class PaneScroll(extent: ScrollExtent, rows: VisualRowCounts, placement: ScrollPlacement = ScrollPlacement.Rows):
+final case class PaneScroll(
+    extent: ScrollExtent,
+    rows: VisualRowCounts,
+    placement: ScrollPlacement = ScrollPlacement.Rows
+):
 
-  /** The viewport's `(topLine, topVisualLine)` that shows the document from `firstRow`. The last screen rounds up, so it
-    * shows the document's last row whole.
+  /** The viewport's `(topLine, topVisualLine)` that shows the document from `firstRow`. The last screen rounds up, so
+    * it shows the document's last row whole.
     */
   def viewportTop(firstRow: Int): (Int, Int) =
     val first        = extent.clamped(firstRow)

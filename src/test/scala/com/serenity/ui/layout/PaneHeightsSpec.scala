@@ -28,7 +28,7 @@ class PaneHeightsSpec extends AnyFlatSpec with Matchers:
 
   "The pixel heights of a plain buffer" should "be the pixels its painted rows stack to" in {
     for width <- List(200, 400, 800) do
-      val cache  = TestMeasure.wrapCache()
+      val cache = TestMeasure.wrapCache()
       val buffer = Buffer
         .fromString(BufferId(1), text)
         .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 80, visibleLines = 100000))
@@ -42,7 +42,16 @@ class PaneHeightsSpec extends AnyFlatSpec with Matchers:
       val stacking = com.serenity.state.models.RowStacking(snapshot.lineHeightPx, snapshot.usesMeasuredLayout)
       val painted  = snapshot.visualLines.groupBy(_.bufferLine).view.mapValues(_.map(stacking.bandPx).sum).toMap
       val rows     = VisualRowCounts.forBuffer(buffer, width, font, None, false, cache)
-      val heights  = PaneHeights.forBuffer(buffer, width, font, None, false, RichTextContext.forBuffer(buffer, font, true), cache, rows)
+      val heights = PaneHeights.forBuffer(
+        buffer,
+        width,
+        font,
+        None,
+        false,
+        RichTextContext.forBuffer(buffer, font, true),
+        cache,
+        rows
+      )
       withClue(s"width=$width: ") {
         (0 until buffer.document.content.lineCount).map(line => line -> heights.linePx.rowsIn(line)).toMap shouldBe
           painted

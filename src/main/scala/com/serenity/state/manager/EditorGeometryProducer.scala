@@ -262,7 +262,12 @@ object EditorGeometryProducer:
     // With word wrap a page is a screen's height of the rows as they paint (#1917); without it, a screen of lines.
     val paging = Option.when(wordWrapEnabled)(
       RowPaging(
-        CursorViewport.paneHeightPxFor(buffer.viewport, state.persisted.config.editorConfig.fontConfig, isTui, wrapCache.layoutMemos),
+        CursorViewport.paneHeightPxFor(
+          buffer.viewport,
+          state.persisted.config.editorConfig.fontConfig,
+          isTui,
+          wrapCache.layoutMemos
+        ),
         RowStacking(snapshot.lineHeightPx, snapshot.usesMeasuredLayout)
       )
     )

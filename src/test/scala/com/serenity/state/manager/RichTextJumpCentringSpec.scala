@@ -16,8 +16,8 @@ class RichTextJumpCentringSpec extends AnyFlatSpec with Matchers:
     val misses = for
       columns <- List(40, 60, 80)
       line    <- List(30, 33, 41, 44)
-      cursor = CursorPosition(line, lines(line).length / 2)
-      placedState = placed(state(cursor, columns))
+      cursor            = CursorPosition(line, lines(line).length / 2)
+      placedState       = placed(state(cursor, columns))
       (painted, middle) = paintedRow(placedState, cursor)
       nearest = tops(placedState, math.max(0, line - 20), line)
         .flatMap((top, row) => paintedRow(withTop(placedState, top, row), cursor)._1)

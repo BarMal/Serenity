@@ -332,10 +332,18 @@ object CursorViewport:
       paneHeightsFor(buffer, currentState, wrapCache)
         .lastScreen(paneHeightPxFor(buffer.viewport, fontConfig, isTui, wrapCache.layoutMemos))
     else
-      ScrollLimits.last(visualRowsFor(buffer, currentState, wrapCache), rowsThatFit(buffer, currentState, wrapCache.layoutMemos))
+      ScrollLimits.last(
+        visualRowsFor(buffer, currentState, wrapCache),
+        rowsThatFit(buffer, currentState, wrapCache.layoutMemos)
+      )
 
   /** The width a pane wraps at: the terminal's cells, or the code grid's pixels in a window. */
-  private def wrapWidthPxFor(viewport: Viewport, fontConfig: FontLoader.FontConfig, isTui: Boolean, memos: LayoutMemos) =
+  private def wrapWidthPxFor(
+    viewport: Viewport,
+    fontConfig: FontLoader.FontConfig,
+    isTui: Boolean,
+    memos: LayoutMemos
+  ) =
     if isTui then viewport.visibleColumns * CellMetrics.cellUnit.charWidth
     else TextLayoutSnapshot.gridWrapWidthPx(viewport.visibleColumns, fontConfig, memos)
 

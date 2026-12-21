@@ -18,7 +18,10 @@ class ColumnRowsPaintedSpec extends AnyFlatSpec with Matchers:
       (line, startColumn) <- fixture.truth
       placed = fixture.placed(fixture.buffer, (line, startColumn))
       state  = fixture.state.copy(persisted = fixture.state.persisted.copy(buffers = Map(placed.id -> placed)))
-      panes  = LayoutEngine.laidOutPanes(state, LayoutEngine.calculateLayoutWithUI(state, ColumnPagingFixture.viewportSize))
+      panes = LayoutEngine.laidOutPanes(
+        state,
+        LayoutEngine.calculateLayoutWithUI(state, ColumnPagingFixture.viewportSize)
+      )
       if panes.screenPosition(ColumnPagingFixture.paneId, CursorPosition(line, startColumn)).isEmpty
     yield s"${scale}x/$columns columns: row ($line, $startColumn) is on its page but not painted"
     unpainted.take(5) shouldBe empty

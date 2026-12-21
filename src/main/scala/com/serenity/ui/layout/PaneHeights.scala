@@ -3,10 +3,10 @@ package com.serenity.ui.layout
 import com.serenity.state.models.{Buffer, TextVisualLine}
 import com.serenity.ui.renderer.FontSpec
 
-/** How tall a word-wrapped row-mode pane's document paints, line by line: each line's rows stacked as the painter stacks
-  * them ([[PaneRowBands]]), summed in an edit-following index. Where the view can rest at the document's end, where the
-  * scrollbar puts the view and how long its thumb is are read from these pixels, not from a count of rows, which a
-  * document of headings, drop caps and larger runs paints taller than (#1917).
+/** How tall a word-wrapped row-mode pane's document paints, line by line: each line's rows stacked as the painter
+  * stacks them ([[PaneRowBands]]), summed in an edit-following index. Where the view can rest at the document's end,
+  * where the scrollbar puts the view and how long its thumb is are read from these pixels, not from a count of rows,
+  * which a document of headings, drop caps and larger runs paints taller than (#1917).
   *
   * The index counts a line nobody has measured as one base line, so a long document's scrollbar is an estimate beyond
   * the lines measured so far, as its row count was.
@@ -46,8 +46,8 @@ final class PaneHeights private (val linePx: VisualRowCounts, bands: PaneRowBand
     if lineCount <= 0 then 0 else rowsIn(lineCount - 1).lastOption.fold(0)(_.spaceAfterPx)
 
   /** Where a pane `paneHeightPx` tall rests on the document's last screen: the earliest top that paints the last row
-    * whole. A pane drops the space above its first row, so the document from that top's text to the last row's text
-    * box fits the pane.
+    * whole. A pane drops the space above its first row, so the document from that top's text to the last row's text box
+    * fits the pane.
     */
   def lastScreen(paneHeightPx: Int): ScrollLimit =
     if lineCount <= 0 then ScrollLimit(0, 0)
@@ -58,17 +58,17 @@ final class PaneHeights private (val linePx: VisualRowCounts, bands: PaneRowBand
 
   /** The scrollbar's measure of this document: pixels from the first row's text to the last row's text box. */
   val placement: ScrollPlacement = new ScrollPlacement:
-    def offsetOf(line: Int, row: Int): Int                           = textTopWithin(line, row)
+    def offsetOf(line: Int, row: Int): Int                          = textTopWithin(line, row)
     def topAt(line: Int, offset: Int, roundUp: Boolean): (Int, Int) = PaneHeights.this.topAt(line, offset, roundUp)
-    def leading: Int                                                 = leadingPx
-    def trailing: Int                                                = trailingPx
-    def rowUnits: Int                                                = rowPx
+    def leading: Int                                                = leadingPx
+    def trailing: Int                                               = trailingPx
+    def rowUnits: Int                                               = rowPx
 
 object PaneHeights:
 
-  /** The heights of `buffer` wrapped at `wrapWidthPx` in `font`, as the pane paints it. `rows` must count the same wrap:
-    * a line of plain ASCII text with no styling paints each of its rows one base line tall, so its height is read off
-    * its row count -- which a row certificate can answer without wrapping it -- rather than off a wrap of its own.
+  /** The heights of `buffer` wrapped at `wrapWidthPx` in `font`, as the pane paints it. `rows` must count the same
+    * wrap: a line of plain ASCII text with no styling paints each of its rows one base line tall, so its height is read
+    * off its row count -- which a row certificate can answer without wrapping it -- rather than off a wrap of its own.
     */
   def forBuffer(
     buffer: Buffer,

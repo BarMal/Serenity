@@ -1,6 +1,13 @@
 package com.serenity.state.manager
 
-import com.serenity.richtext.{InlineMark, ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun, RichTextStyle}
+import com.serenity.richtext.{
+  InlineMark,
+  ParagraphRole,
+  RichTextDocument,
+  RichTextParagraph,
+  RichTextRun,
+  RichTextStyle
+}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
@@ -60,8 +67,9 @@ object RichScrollFixture:
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = columns, visibleLines = 24),
         editing = EditingState(List(cursor))
       )
-    val base    = AppState.initial
-    val surface = base.persisted.config.surfaceConfig.copy(wordWrapEnabled = true, typewriterScrollingEnabled = false, scrollbarEnabled = true)
+    val base = AppState.initial
+    val surface = base.persisted.config.surfaceConfig
+      .copy(wordWrapEnabled = true, typewriterScrollingEnabled = false, scrollbarEnabled = true)
     base.copy(
       persisted = base.persisted.copy(
         config = base.persisted.config.withSurfaceConfig(surface),
@@ -74,8 +82,7 @@ object RichScrollFixture:
         ),
         focus = Focus.EditorPane(paneId)
       ),
-      runtime =
-        base.runtime.copy(viewportSize = Some(paneSize(columns)), anchorWraps = TestMeasure.anchorWraps())
+      runtime = base.runtime.copy(viewportSize = Some(paneSize(columns)), anchorWraps = TestMeasure.anchorWraps())
     )
 
   def buffer(state: AppState): Buffer = state.persisted.buffers(bufferId)
@@ -127,7 +134,8 @@ object RichScrollFixture:
     )
 
   def contentRect(state: AppState): LayoutRect =
-    LayoutEngine.calculateEditorPaneLayouts(state, LayoutEngine.calculateLayoutWithUI(state, sizeOf(state)))(paneId)
+    LayoutEngine
+      .calculateEditorPaneLayouts(state, LayoutEngine.calculateLayoutWithUI(state, sizeOf(state)))(paneId)
       .contentRect
 
   /** Where every row of the whole document is painted, from the document's top, as the painter stacks the rows of a
@@ -159,8 +167,8 @@ object RichScrollFixture:
 
   /** Whether the pane, as it is painted, shows the document's last row whole: its text box ends inside the pane. */
   def showsLastRowWhole(state: AppState): Boolean =
-    val rect = contentRect(state)
-    val text = laidOut(state, rect)
+    val rect     = contentRect(state)
+    val text     = laidOut(state, rect)
     val snapshot = text.snapshot
     val metrics  = TextRowMetrics.forSnapshot(rect, text.gridMetrics, snapshot, snapshot.usesMeasuredLayout)
     val last     = snapshot.visualLines.lastIndexWhere(_.bufferLine == lastLine)

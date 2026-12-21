@@ -2,7 +2,14 @@ package com.serenity.ui.layout
 
 import com.serenity.config.MarkdownViewMode
 import com.serenity.lsp.config.LanguageId
-import com.serenity.richtext.{InlineMark, ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun, RichTextStyle}
+import com.serenity.richtext.{
+  InlineMark,
+  ParagraphRole,
+  RichTextDocument,
+  RichTextParagraph,
+  RichTextRun,
+  RichTextStyle
+}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, Viewport}
 import com.serenity.testkit.{AwtFonts, TestMeasure}
@@ -29,8 +36,8 @@ class RowCountsFollowPaintSpec extends AnyFlatSpec with Matchers:
 
   private val paragraphCount = 20
 
-  /** Paragraph `index` takes a different shape in turn: plain, large, mixed-run, drop cap, heading. Each starts with its
-    * own index, so no two share a wrap.
+  /** Paragraph `index` takes a different shape in turn: plain, large, mixed-run, drop cap, heading. Each starts with
+    * its own index, so no two share a wrap.
     */
   private def paragraph(index: Int): RichTextParagraph =
     val text = s"$index $sentence $sentence"
@@ -50,7 +57,7 @@ class RowCountsFollowPaintSpec extends AnyFlatSpec with Matchers:
 
   "Row counts of a rich document" should "be the rows the snapshot paints, from the wraps painting cached" in {
     for width <- List(300, 400, 600) do
-      val cache  = TestMeasure.wrapCache()
+      val cache = TestMeasure.wrapCache()
       val buffer = Buffer
         .fromString(bufferId, document.plainText)
         .copy(
@@ -110,7 +117,16 @@ class RowCountsFollowPaintSpec extends AnyFlatSpec with Matchers:
       val painted = paintedRows(snapshot)
       val entries = cache.size
       val counts =
-        VisualRowCounts.forBuffer(buffer, width, font, cell, true, cache, markdownViewMode = mode, markdownLiveOnCells = live)
+        VisualRowCounts.forBuffer(
+          buffer,
+          width,
+          font,
+          cell,
+          true,
+          cache,
+          markdownViewMode = mode,
+          markdownLiveOnCells = live
+        )
       withClue(s"width=$width mode=$mode live=$live: ") {
         (0 until 12).map(line => line -> counts.rowsIn(line)).toMap shouldBe painted
         cache.size shouldBe entries

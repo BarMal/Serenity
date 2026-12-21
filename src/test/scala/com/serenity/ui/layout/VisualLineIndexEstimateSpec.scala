@@ -35,9 +35,9 @@ class VisualLineIndexEstimateSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "carry the estimate to a rope it follows when it cannot follow the edit" in {
-    val store = new VisualLineIndexStore[Unit](1, unmeasuredUnits = _ => basePx)
+    val store                       = new VisualLineIndexStore[Unit](1, unmeasuredUnits = _ => basePx)
     given com.serenity.rope.Balance = com.serenity.rope.Balance.default
-    val content = com.serenity.rope.Rope("a\nb\nc")
+    val content                     = com.serenity.rope.Rope("a\nb\nc")
 
     store.indexFor((), content).rowOfLine(3) shouldBe 3 * basePx
   }

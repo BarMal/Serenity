@@ -72,14 +72,14 @@ object VisualLineIndex:
     val units = math.max(1, unmeasuredUnits)
     new VisualLineIndex(if lineCount > 0 then node(Leaf, Piece.unmeasured(lineCount, units), Leaf) else Leaf, units)
 
-  /** `lines` consecutive lines spanning `rows` rows: one measured line, or a run of unmeasured ones at the same estimate
-    * each, so a run's rows are always a whole multiple of its lines.
+  /** `lines` consecutive lines spanning `rows` rows: one measured line, or a run of unmeasured ones at the same
+    * estimate each, so a run's rows are always a whole multiple of its lines.
     */
   final private case class Piece(lines: Int, rows: Int, measured: Boolean):
     def unitsPerLine: Int = if lines > 0 then rows / lines else 0
 
   private object Piece:
-    def line(rows: Int): Piece                       = Piece(1, rows, measured = true)
+    def line(rows: Int): Piece                           = Piece(1, rows, measured = true)
     def unmeasured(lines: Int, unitsPerLine: Int): Piece = Piece(lines, lines * unitsPerLine, measured = false)
 
   sealed private trait Tree:

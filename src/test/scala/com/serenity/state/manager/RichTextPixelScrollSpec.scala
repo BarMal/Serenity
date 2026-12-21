@@ -32,10 +32,13 @@ class RichTextPixelScrollSpec extends AnyFlatSpec with Matchers:
   "The scrollbar of a rich document" should "measure the document, the screen and the view's place in painted pixels" in {
     val misses = for
       columns <- widths
-      base   = placedAt(columns, CursorPosition(20, 0))
-      view   = at(base, 20, 0)
-      rows   = wholeDocument(view)
-      extent = AuthoritativeUiScene(TestMeasure.wrapCache()).forState(view, paneSize(columns)).paneScrolls(paneId).extent
+      base = placedAt(columns, CursorPosition(20, 0))
+      view = at(base, 20, 0)
+      rows = wholeDocument(view)
+      extent = AuthoritativeUiScene(TestMeasure.wrapCache())
+        .forState(view, paneSize(columns))
+        .paneScrolls(paneId)
+        .extent
       expected = (rows(painted(rows, 20, 0)).topPx, paneHeightPx(view), rows.last.bottomPx)
       if (extent.firstRow, extent.visibleRows, extent.totalRows) != expected
     yield s"columns=$columns: (first, visible, total) = ${(extent.firstRow, extent.visibleRows, extent.totalRows)}, painted $expected"
@@ -45,13 +48,13 @@ class RichTextPixelScrollSpec extends AnyFlatSpec with Matchers:
   "A click in the track below the thumb" should "move the view on a screen, less a row of context, skipping no row" in {
     val misses = for
       columns <- widths
-      base   = placedAt(columns, CursorPosition(20, 0))
-      view   = at(base, 20, 0)
-      rows   = wholeDocument(view)
-      scroll = AuthoritativeUiScene(TestMeasure.wrapCache()).forState(view, paneSize(columns)).paneScrolls(paneId)
+      base        = placedAt(columns, CursorPosition(20, 0))
+      view        = at(base, 20, 0)
+      rows        = wholeDocument(view)
+      scroll      = AuthoritativeUiScene(TestMeasure.wrapCache()).forState(view, paneSize(columns)).paneScrolls(paneId)
       (line, row) = scroll.viewportTop(ScrollbarGeometry.firstRowAfterPress(scroll.extent, TrackHit.BelowThumb))
-      reach  = rows(painted(rows, 20, 0)).topPx + paneHeightPx(view) - baseRowPx(view)
-      target = painted(rows, line, row)
+      reach       = rows(painted(rows, 20, 0)).topPx + paneHeightPx(view) - baseRowPx(view)
+      target      = painted(rows, line, row)
       if rows(target).topPx > reach || rows.lift(target + 1).exists(_.topPx <= reach)
     yield s"columns=$columns: lands on ($line, $row) at ${rows(target).topPx}px, a screen less a row reaches ${reach}px"
     misses shouldBe empty

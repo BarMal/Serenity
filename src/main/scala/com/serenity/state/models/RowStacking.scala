@@ -1,8 +1,8 @@
 package com.serenity.state.models
 
 /** How a row-mode pane stacks its visual rows, as `TextRowMetrics` paints them: each row's text box -- its measured
-  * height and what its paragraph reserves below it, or one grid row on a cell grid -- with the space a heading gives
-  * it above and below.
+  * height and what its paragraph reserves below it, or one grid row on a cell grid -- with the space a heading gives it
+  * above and below.
   */
 final case class RowStacking(lineHeightPx: Int, measuredLayout: Boolean):
 
