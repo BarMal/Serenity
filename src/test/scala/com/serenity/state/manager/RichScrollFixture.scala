@@ -7,6 +7,7 @@ import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
   LayoutEngine,
+  LayoutRect,
   PaneTextLayout,
   TextRowMetrics,
   ViewportSize,
@@ -49,7 +50,7 @@ object RichScrollFixture:
 
   val documentEnd: CursorPosition = CursorPosition(lastLine, lines(lastLine).length)
 
-  def size(columns: Int): ViewportSize = ViewportSize(columns + 10, 30)
+  def paneSize(columns: Int): ViewportSize = ViewportSize(columns + 10, 30)
 
   def state(cursor: CursorPosition, columns: Int): AppState =
     val buffer = Buffer
@@ -60,7 +61,7 @@ object RichScrollFixture:
         editing = EditingState(List(cursor))
       )
     val base    = AppState.initial
-    val surface = base.persisted.config.surfaceConfig.copy(wordWrapEnabled = true, typewriterScrollingEnabled = false)
+    val surface = base.persisted.config.surfaceConfig.copy(wordWrapEnabled = true, typewriterScrollingEnabled = false, scrollbarEnabled = true)
     base.copy(
       persisted = base.persisted.copy(
         config = base.persisted.config.withSurfaceConfig(surface),
@@ -74,13 +75,13 @@ object RichScrollFixture:
         focus = Focus.EditorPane(paneId)
       ),
       runtime =
-        base.runtime.copy(viewportSize = Some(size(columns)), anchorWraps = TestMeasure.anchorWraps())
+        base.runtime.copy(viewportSize = Some(paneSize(columns)), anchorWraps = TestMeasure.anchorWraps())
     )
 
   def buffer(state: AppState): Buffer = state.persisted.buffers(bufferId)
 
   private def sizeOf(state: AppState): ViewportSize =
-    state.runtime.viewportSize.getOrElse(size(buffer(state).viewport.visibleColumns))
+    state.runtime.viewportSize.getOrElse(paneSize(buffer(state).viewport.visibleColumns))
 
   /** `state` with the viewport sized to its pane and placed for the cursor, as a cursor move leaves it. */
   def placed(state: AppState): AppState =
@@ -112,12 +113,10 @@ object RichScrollFixture:
       row  <- 0 until counts.rowsIn(line)
     yield (line, row)).toVector
 
-  /** Whether the pane, as it is painted, shows the document's last row whole: its text box ends inside the pane. */
-  def showsLastRowWhole(state: AppState): Boolean =
-    val layout     = LayoutEngine.calculateLayoutWithUI(state, sizeOf(state))
-    val rect       = LayoutEngine.calculateEditorPaneLayouts(state, layout)(paneId).contentRect
+  /** The pane's laid-out text as the painter lays it out, in `rect`. */
+  private def laidOut(state: AppState, rect: LayoutRect): PaneTextLayout =
     val fontConfig = state.persisted.config.editorConfig.fontConfig
-    val text = PaneTextLayout.build(
+    PaneTextLayout.build(
       state,
       buffer(state),
       rect,
@@ -126,6 +125,42 @@ object RichScrollFixture:
       None,
       TestMeasure.wrapCache()
     )
+
+  def contentRect(state: AppState): LayoutRect =
+    LayoutEngine.calculateEditorPaneLayouts(state, LayoutEngine.calculateLayoutWithUI(state, sizeOf(state)))(paneId)
+      .contentRect
+
+  /** Where every row of the whole document is painted, from the document's top, as the painter stacks the rows of a
+    * pane tall enough to hold them all: each row's `(line, startColumn)`, the top of its text box and its bottom.
+    */
+  final case class PaintedRow(line: Int, startColumn: Int, topPx: Int, bottomPx: Int)
+
+  def wholeDocument(state: AppState): Vector[PaintedRow] =
+    val rect     = contentRect(state).copy(height = 100000)
+    val top      = withTop(state, 0, 0)
+    val text     = laidOut(top, rect)
+    val snapshot = text.snapshot
+    val metrics  = TextRowMetrics.forSnapshot(rect, text.gridMetrics, snapshot, snapshot.usesMeasuredLayout)
+    val origin   = metrics.lineTopPx(0)
+    snapshot.visualLines.zipWithIndex.map { (row, index) =>
+      val topPx = metrics.lineTopPx(index) - origin
+      PaintedRow(row.bufferLine, row.startColumn, topPx, topPx + metrics.rowHeightPx(index))
+    }
+
+  /** The pixels of the pane's own height, as the painter divides it. */
+  def paneHeightPx(state: AppState): Int =
+    val rect    = contentRect(state)
+    val text    = laidOut(state, rect)
+    val metrics = TextRowMetrics.forSnapshot(rect, text.gridMetrics, text.snapshot, text.snapshot.usesMeasuredLayout)
+    metrics.contentBottomPx - text.gridMetrics.toPixelY(rect.y)
+
+  /** The height of one row of the buffer's own font: what a page leaves of the screen before it for context. */
+  def baseRowPx(state: AppState): Int = laidOut(state, contentRect(state)).snapshot.lineHeightPx
+
+  /** Whether the pane, as it is painted, shows the document's last row whole: its text box ends inside the pane. */
+  def showsLastRowWhole(state: AppState): Boolean =
+    val rect = contentRect(state)
+    val text = laidOut(state, rect)
     val snapshot = text.snapshot
     val metrics  = TextRowMetrics.forSnapshot(rect, text.gridMetrics, snapshot, snapshot.usesMeasuredLayout)
     val last     = snapshot.visualLines.lastIndexWhere(_.bufferLine == lastLine)
