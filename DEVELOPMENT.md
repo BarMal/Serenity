@@ -408,12 +408,14 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   draw only what changed; a present draws that whole surface onto the window's framebuffer (a swap leaves the back
   buffer undefined), fills the carets over it, and swaps. Everything runs on the window's SDL thread in the order the
   calls were made (`SdlGlWindow.post`); drawing is never skipped, and a run of present requests that has not started
-  is one present. A resize or a scale change makes new surfaces, which is the renderer's cue for a cold frame. The
-  scroll move (`copyPixels`) does not yet work on a GPU surface, because `PixelMove` needs CPU pixels.
+  is one present. A resize or a scale change makes new surfaces, which is the renderer's cue for a cold frame. A GPU
+  surface has no CPU pixels to move in place, so the scroll move (`copyPixels`) draws a snapshot of the rows at their
+  new offset instead (`SkiaPixelMover`).
 - `SkiaGlFrameBenchmarks` times the real renderer on that thread over the GL surface and over Skia's CPU raster surface
-  (typing, idle and cold frames at 2x). It is not part of the perf gate: `sbt 'set app / Test / javaOptions +=
-  "-Dserenity.sdl3.library.path=<directory>"' "app / Test / runMain com.serenity.perf.SkiaGlFrameBenchmarks"`; on the
-  `offscreen` driver the GL is Mesa's software rasteriser, so the numbers are not a GPU's.
+  (typing, idle and cold frames at 2x, and a three-line scroll on the GL surface). It is not part of the perf gate:
+  `sbt 'set app / Test / javaOptions += "-Dserenity.sdl3.library.path=<directory>"'
+  "app / Test / runMain com.serenity.perf.SkiaGlFrameBenchmarks"`; on the `offscreen` driver the GL is Mesa's software
+  rasteriser, so the numbers are not a GPU's.
 
 ### JetBrains Runtime and native Wayland
 
