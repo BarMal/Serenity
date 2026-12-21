@@ -55,11 +55,11 @@ class PanelArrangementSpec extends AnyFlatSpec with Matchers:
     prose should contain noneOf (PanelId.Diagnostics, PanelId.ProjectOutput)
   }
 
-  it should "leave out the docked Markdown preview in the terminal, which opens it in a window instead" in {
+  it should "list the docked Markdown preview in the terminal, which docks it as the graphical app does" in {
     val tui =
       codeState.copy(runtime = codeState.runtime.copy(capabilities = com.serenity.frontend.FrontendCapabilities.tui()))
 
-    PanelArrangement.of(tui).panelsIn(Hidden) should not contain PanelId.MarkdownPreview
+    PanelArrangement.of(tui).panelsIn(Hidden) should contain(PanelId.MarkdownPreview)
     PanelArrangement.of(codeState).panelsIn(Hidden) should contain(PanelId.MarkdownPreview)
   }
 

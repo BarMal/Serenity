@@ -52,8 +52,8 @@ class PanelCommandsSpec extends AnyFlatSpec with Matchers:
     command("toggle-outline-panel").scope shouldBe CommandScope.core
   }
 
-  it should "keep the docked Markdown preview to the graphical app" in {
-    command("toggle-markdown-preview-panel").scope.admits(context(AppMode.Prose, Shell.Tui)) shouldBe false
+  it should "offer the docked Markdown preview in the terminal as well as the graphical app" in {
+    command("toggle-markdown-preview-panel").scope.admits(context(AppMode.Prose, Shell.Tui)) shouldBe true
     command("toggle-markdown-preview-panel").scope.admits(context(AppMode.Prose, Shell.Gui)) shouldBe true
   }
 
