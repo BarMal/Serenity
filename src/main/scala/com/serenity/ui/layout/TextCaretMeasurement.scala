@@ -128,6 +128,15 @@ private[layout] object TextCaretMeasurement:
       covered < endColumn - startColumn
 
     def lineMetrics(extents: FontLineExtents, startColumn: Int, endColumn: Int): (Int, Int) =
+      if runs.isEmpty then
+        // Every row of a line with no runs comes here (#2445): the fold below over just the base font, without
+        // collecting a vector of one.
+        val extent = extents.of(baseFont)
+        val ascent = math.max(1, extent.ascentPx)
+        (ascent + math.max(0, extent.descentPx), ascent)
+      else lineMetricsOfRuns(extents, startColumn, endColumn)
+
+    private def lineMetricsOfRuns(extents: FontLineExtents, startColumn: Int, endColumn: Int): (Int, Int) =
       val covering = runs.collect {
         case run
             if !run.hidden && run.endColumn > startColumn && run.startColumn < endColumn &&

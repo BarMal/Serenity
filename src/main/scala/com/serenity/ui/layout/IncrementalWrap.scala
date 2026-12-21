@@ -57,8 +57,15 @@ private[layout] object IncrementalWrap:
   def traceable(spec: WrappedLineKey): Boolean =
     val text = spec.text
     text.nonEmpty && text.length <= ParagraphMeasurement.MaxWindowChars && spec.resolver.runs.isEmpty &&
-    !DropCapLayout.spansLine(spec.paragraphRole, 0) && text.forall(breaksFromNearbyText) &&
+    !DropCapLayout.spansLine(spec.paragraphRole, 0) && breaksFromNearbyText(text, 0) &&
     (!spec.measuredLayout || GlyphAdvances.hasContextFreeCharacters(text))
+
+  /** Whether every character of `text` from `index` on breaks from nearby text. A loop rather than `forall`, which
+    * boxes each character: every line of a cold count comes here (#2445).
+    */
+  @annotation.tailrec
+  private def breaksFromNearbyText(text: String, index: Int): Boolean =
+    index >= text.length || breaksFromNearbyText(text.charAt(index)) && breaksFromNearbyText(text, index + 1)
 
   /** Scripts ICU's line instance segments with a dictionary, which sees the whole run of them at once. */
   private def breaksFromNearbyText(char: Char): Boolean =
