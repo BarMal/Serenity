@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity, SurfaceContentIdentity}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
@@ -51,6 +51,15 @@ class SkiaGlFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindow
   private def fill(x: Int, y: Int, color: RenderColor)(surface: RenderSurface): Unit =
     surface.pixels.fillPixelRect(x, y, 20, 20, color)
 
+  private def band(y: Int, color: RenderColor)(surface: RenderSurface): Unit =
+    surface.pixels.fillPixelRect(0, y, 96, 20, color)
+
+  private def scroll(from: PixelRect, dyPx: Int)(surface: RenderSurface): Unit =
+    surface.pixelCopying.getOrElse(fail("a retained GL frame offers no pixel copy")).copyPixels(from, dyPx)
+
+  private def columnAt(targets: SkiaGlTargets, settings: GlFrameSettings, ys: Int*): List[Int] =
+    ys.toList.map(pixel(targets, settings, 5, _))
+
   "A direct-drawn frame" should "land on the persistent offscreen surface" taggedAs SdlNativeTest in {
     val drawn = withFrames { (frames, targets, frame) =>
       frames.draw(frame)(fill(0, 0, red)) shouldBe Right(())
@@ -94,4 +103,24 @@ class SkiaGlFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindow
     }
     failure.left.map(_.contains("boom")) shouldBe Left(true)
     drawn shouldBe 0xffff0000.toInt
+  }
+
+  "A scroll on the GL surface" should "move the rows up, as the CPU surface does" taggedAs SdlNativeTest in {
+    val column = withFrames { (frames, targets, frame) =>
+      frames.draw(frame)(band(20, red)) shouldBe Right(())
+      frames.draw(frame)(scroll(PixelRect(0, 20, 96, 20), -20)) shouldBe Right(())
+      columnAt(targets, frame, 5)
+    }
+    column shouldBe List(0xffff0000.toInt)
+  }
+
+  it should "read every source row as it was before the move, when moving down over itself" taggedAs SdlNativeTest in {
+    val column = withFrames { (frames, targets, frame) =>
+      frames.draw(frame)(surface =>
+        band(0, red)(surface); band(20, blue)(surface)
+      ) shouldBe Right(())
+      frames.draw(frame)(scroll(PixelRect(0, 0, 96, 40), 10)) shouldBe Right(())
+      columnAt(targets, frame, 15, 25, 35, 45)
+    }
+    column shouldBe List(0xffff0000.toInt, 0xffff0000.toInt, 0xff0000ff, 0xff0000ff)
   }
