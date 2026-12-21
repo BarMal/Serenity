@@ -28,10 +28,10 @@ private[config] object ConfigFieldsSurface:
       "text.area.left.percent",
       "text_area_left_percent"
     )(
-      insetPercent
+      gutter(allowAuto = true, allowCh = true)
     )(
-      _.surfaceConfig.textAreaInsets.leftPercent,
-      (config, value) => config.withTextAreaLeftInset(fractionOfPercent(value))
+      _.surfaceConfig.textAreaInsets.left,
+      (config, value) => config.withTextAreaLeft(value)
     ),
     named(
       "editor.text_area.right",
@@ -40,10 +40,10 @@ private[config] object ConfigFieldsSurface:
       "text.area.right.percent",
       "text_area_right_percent"
     )(
-      insetPercent
+      gutter(allowAuto = true, allowCh = true)
     )(
-      _.surfaceConfig.textAreaInsets.rightPercent,
-      (config, value) => config.withTextAreaRightInset(fractionOfPercent(value))
+      _.surfaceConfig.textAreaInsets.right,
+      (config, value) => config.withTextAreaRight(value)
     ),
     named(
       "editor.text_area.top",
@@ -52,10 +52,10 @@ private[config] object ConfigFieldsSurface:
       "text.area.top.percent",
       "text_area_top_percent"
     )(
-      insetPercent
+      gutter(allowAuto = false, allowCh = false)
     )(
-      _.surfaceConfig.textAreaInsets.topPercent,
-      (config, value) => config.withTextAreaTopInset(fractionOfPercent(value))
+      _.surfaceConfig.textAreaInsets.top,
+      (config, value) => config.withTextAreaTop(value)
     ),
     named(
       "editor.text_area.bottom",
@@ -64,44 +64,9 @@ private[config] object ConfigFieldsSurface:
       "text.area.bottom.percent",
       "text_area_bottom_percent"
     )(
-      insetPercent
+      gutter(allowAuto = false, allowCh = false)
     )(
-      _.surfaceConfig.textAreaInsets.bottomPercent,
-      (config, value) => config.withTextAreaBottomInset(fractionOfPercent(value))
-    ),
-    named("window.viewport.width_percent", "viewportWidthPercent", "viewport.width.percent", "viewport_width_percent")(
-      viewportPercent
-    )(
-      _.surfaceConfig.viewportSizing.width.percentValue,
-      (config, value) =>
-        config.withViewportWidthSizing(
-          config.surfaceConfig.viewportSizing.width.copy(percent = fractionOfPercent(value))
-        )
-    ),
-    named("window.viewport.width_max", "viewportWidthMax", "viewport.width.max", "viewport_width_max")(
-      int.filtered(_ >= 1).orEmpty
-    )(
-      _.surfaceConfig.viewportSizing.width.maxCells,
-      (config, value) =>
-        config.withViewportWidthSizing(config.surfaceConfig.viewportSizing.width.copy(maxCells = value))
-    ),
-    named(
-      "window.viewport.height_percent",
-      "viewportHeightPercent",
-      "viewport.height.percent",
-      "viewport_height_percent"
-    )(viewportPercent)(
-      _.surfaceConfig.viewportSizing.height.percentValue,
-      (config, value) =>
-        config.withViewportHeightSizing(
-          config.surfaceConfig.viewportSizing.height.copy(percent = fractionOfPercent(value))
-        )
-    ),
-    named("window.viewport.height_max", "viewportHeightMax", "viewport.height.max", "viewport_height_max")(
-      int.filtered(_ >= 1).orEmpty
-    )(
-      _.surfaceConfig.viewportSizing.height.maxCells,
-      (config, value) =>
-        config.withViewportHeightSizing(config.surfaceConfig.viewportSizing.height.copy(maxCells = value))
+      _.surfaceConfig.textAreaInsets.bottom,
+      (config, value) => config.withTextAreaBottom(value)
     )
   )

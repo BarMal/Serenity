@@ -6,8 +6,9 @@ import cats.effect.IO
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints, ShapedTextCache}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -25,7 +26,7 @@ class WordWrapRenderingSpec extends AnyFlatSpec with Matchers:
     val viewportSize = ViewportSize(50, 14)
     val codeFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
     val textFont     = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-    val cellMetrics  = CellMetrics.fromFont(codeFont)
+    val cellMetrics  = TestMeasure.cellMetrics(codeFont)
     val content      = "abcdefghij" * 9
     val buffer = Buffer
       .fromString(bufferId, content)
@@ -56,11 +57,11 @@ class WordWrapRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val contentRuns =
@@ -72,7 +73,7 @@ class WordWrapRenderingSpec extends AnyFlatSpec with Matchers:
     contentRows.length should be >= 2
     contentRows.foreach { (_, runs) =>
       val rowWidthPx = TextLayoutSnapshot
-        .caretXsForText(runs.map(_.s).mkString, textFont, ShapedTextCache())
+        .caretXsForText(runs.map(_.s).mkString, AwtFonts.spec(textFont), TestMeasure.layoutMemos())
         .lastOption
         .getOrElse(0.0f)
       rowWidthPx should be <= panelWidthPx

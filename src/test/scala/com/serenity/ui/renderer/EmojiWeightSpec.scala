@@ -6,6 +6,7 @@ import java.nio.file.Paths
 
 import com.serenity.ReferenceFrames
 import com.serenity.state.models.TextVisualLine
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
 import com.serenity.ui.layout.{CellMetrics, RichTextContext, TextLayoutSnapshot}
@@ -19,7 +20,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class EmojiWeightSpec extends AnyFlatSpec with Matchers:
 
-  private val frc       = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc       = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val sizePx    = 28.0f
   private val white     = RenderColor.fromRgba(255, 255, 255)
   private val black     = RenderColor.fromRgba(0, 0, 0)
@@ -44,9 +45,9 @@ class EmojiWeightSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         10_000,
-        fontOf(style),
-        frc,
-        richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, fallback = fallback)
+        AwtFonts.spec(fontOf(style)),
+        richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, fallback = fallback),
+        wrapCache = TestMeasure.wrapCache()
       )
       .head
 

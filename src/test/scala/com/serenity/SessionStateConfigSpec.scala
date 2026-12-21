@@ -1,7 +1,5 @@
 package com.serenity
 
-import java.awt.Color
-
 import _root_.io.circe.syntax.*
 import com.serenity.config.*
 import com.serenity.config.AppConfigOps.*
@@ -10,6 +8,7 @@ import com.serenity.rope.Balance
 import com.serenity.session.SessionState
 import com.serenity.session.given
 import com.serenity.state.models.*
+import com.serenity.ui.color.RenderColor
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -44,8 +43,8 @@ class SessionStateConfigSpec extends AnyFlatSpec with Matchers:
           cursorConfig = CursorConfig(
             mode = CursorMode.Blink,
             colors = CursorColorConfig(
-              active = Some(Color(0x22, 0x44, 0x88)),
-              inactive = Some(Color(0x88, 0x44, 0x22, 0x99))
+              active = Some(RenderColor.fromRgba(0x22, 0x44, 0x88)),
+              inactive = Some(RenderColor.fromRgba(0x88, 0x44, 0x22, 0x99))
             )
           ),
           statusLine = StatusLineConfig(List(StatusSegment.Position, StatusSegment.Title), StatusLinePlacement.Pinned),
@@ -94,8 +93,8 @@ class SessionStateConfigSpec extends AnyFlatSpec with Matchers:
     decoded.config.cursorConfig shouldBe CursorConfig(
       mode = CursorMode.Blink,
       colors = CursorColorConfig(
-        active = Some(Color(0x22, 0x44, 0x88)),
-        inactive = Some(Color(0x88, 0x44, 0x22, 0x99))
+        active = Some(RenderColor.fromRgba(0x22, 0x44, 0x88)),
+        inactive = Some(RenderColor.fromRgba(0x88, 0x44, 0x22, 0x99))
       )
     )
     decoded.config.statusLine shouldBe

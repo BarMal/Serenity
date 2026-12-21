@@ -19,18 +19,33 @@ object RemovedConfigKeys:
     "ui.blur_radius",
     "ui.blur.radius",
     "ui_blur_radius",
-    "ui.corner_radius",
-    "ui.corner.radius",
-    "ui_corner_radius",
     "ui.visual_flair",
     "visual.flair.level",
+    "window.viewport.width_percent",
+    "viewport.width.percent",
+    "viewport_width_percent",
+    "window.viewport.height_percent",
+    "viewport.height.percent",
+    "viewport_height_percent",
+    "window.viewport.width_max",
+    "viewport.width.max",
+    "viewport_width_max",
+    "window.viewport.height_max",
+    "viewport.height.max",
+    "viewport_height_max",
     "window.translucent",
     "window_translucent",
+    // The modal/panel layer cache: no renderer holds layer images any more, so the setting does nothing.
+    "ui.render.layer_cache",
+    "render.layer_cache",
+    "render_layer_cache",
     // `ui.motion` once was a leaf beside `ui.motion.*`; `character.animation` and `character_animation` the same.
     "ui.motion",
     "ui_motion",
     "character.animation",
-    "character_animation"
+    "character_animation",
+    // A raised letter's row always grows to make room for it now; the clamp mode this chose between is gone.
+    "openings.raised_row"
   )
 
   private val prefixes: List[String] = List(

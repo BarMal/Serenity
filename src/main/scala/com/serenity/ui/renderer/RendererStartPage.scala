@@ -11,10 +11,10 @@ import com.serenity.ui.theme.Theme
 object RendererStartPage:
 
   def renderEmptyPane(rect: LayoutRect, theme: Theme, context: RenderContext): Unit =
-    val textMetrics  = CellMetrics.fromFont(context.textFont)
+    val textMetrics  = context.caches.cellMetricsOf(context.textFont)
     val lineHeightPx = math.max(context.cellMetrics.lineHeight, textMetrics.lineHeight)
     val yPx          = centeredBlockTopPx(rect, context.cellMetrics, 1, lineHeightPx)
-    context.surface.text.setFont(FontSpec.fromAwt(context.textFont))
+    context.surface.text.setFont(context.textFont)
     context.surface.setForegroundColor(theme.foreground)
     context.surface.setBackgroundColor(theme.background)
     renderAlignedTextLine(
@@ -24,7 +24,8 @@ object RendererStartPage:
       yPx = yPx,
       font = context.textFont,
       cellMetrics = context.cellMetrics,
-      textMetrics = textMetrics
+      textMetrics = textMetrics,
+      measurer = context.textMeasurer
     )
 
   def welcomeLines(hotkeys: HotkeyConfig, osName: String): List[String] =
@@ -43,11 +44,11 @@ object RendererStartPage:
   ): Unit =
     val lines = welcomeLines(config.inputConfig.hotkeyConfig, osName)
 
-    val textMetrics  = CellMetrics.fromFont(context.textFont)
+    val textMetrics  = context.caches.cellMetricsOf(context.textFont)
     val lineHeightPx = math.max(context.cellMetrics.lineHeight, textMetrics.lineHeight)
     val startYPx     = centeredBlockTopPx(rect, context.cellMetrics, lines.length, lineHeightPx)
 
-    context.surface.text.setFont(FontSpec.fromAwt(context.textFont))
+    context.surface.text.setFont(context.textFont)
     context.surface.setForegroundColor(theme.muted)
     context.surface.setBackgroundColor(theme.background)
 
@@ -60,7 +61,8 @@ object RendererStartPage:
           yPx = startYPx + (index * lineHeightPx),
           font = context.textFont,
           cellMetrics = context.cellMetrics,
-          textMetrics = textMetrics
+          textMetrics = textMetrics,
+          measurer = context.textMeasurer
         )
     }
 
@@ -69,15 +71,16 @@ object RendererStartPage:
     line: String,
     rect: LayoutRect,
     yPx: Int,
-    font: java.awt.Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
-    textMetrics: CellMetrics
+    textMetrics: CellMetrics,
+    measurer: Option[TextMeasurer]
   ): Unit =
     val lineHeightPx     = math.max(cellMetrics.lineHeight, textMetrics.lineHeight)
     val viewportHeightPx = surface.viewportHeight * cellMetrics.lineHeight
     if yPx + lineHeightPx > 0 && yPx < viewportHeightPx then
-      surface.text.fontRenderContext match
-        case Some(frc) =>
+      measurer match
+        case Some(textMeasurer) =>
           val placement = TextAlignment.placeLine(
             text = line,
             area = TextAreaPx(
@@ -91,7 +94,7 @@ object RendererStartPage:
             ascentPx = textMetrics.ascent,
             horizontal = TextHorizontalAlignment.Center,
             vertical = TextVerticalAlignment.Top,
-            fontRenderContext = frc
+            measurer = textMeasurer
           )
           surface.text.drawRunPx(
             placement.xPx,
@@ -111,12 +114,13 @@ object RendererStartPage:
     surface: RenderSurface,
     viewportSize: ViewportSize,
     theme: Theme,
-    uiFont: java.awt.Font,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
-    uiMetrics: CellMetrics
+    uiMetrics: CellMetrics,
+    measurer: Option[TextMeasurer]
   ): Unit =
-    surface.text.setFont(FontSpec.fromAwt(uiFont))
-    val lines         = page.renderLines
+    surface.text.setFont(uiFont)
+    val lines         = page.renderLinesWithin(viewportSize.width)
     val lineHeightPx  = math.max(cellMetrics.lineHeight, uiMetrics.lineHeight)
     val totalHeightPx = lines.size * lineHeightPx
     val startYPx      = math.max(0, ((viewportSize.height * cellMetrics.lineHeight) - totalHeightPx) / 2)
@@ -147,7 +151,7 @@ object RendererStartPage:
                 color = theme.highlighted.background
               )
             }
-            renderCenteredStartPageLine(surface, line, yPx, viewportSize, uiFont, cellMetrics, uiMetrics)
+            renderCenteredStartPageLine(surface, line, yPx, viewportSize, uiFont, cellMetrics, uiMetrics, measurer)
             surface.disableStyle(theme.focusStyle)
           else
             val foreground =
@@ -155,10 +159,10 @@ object RendererStartPage:
               else theme.muted
             surface.setForegroundColor(foreground)
             surface.setBackgroundColor(theme.background)
-            renderCenteredStartPageLine(surface, line, yPx, viewportSize, uiFont, cellMetrics, uiMetrics)
+            renderCenteredStartPageLine(surface, line, yPx, viewportSize, uiFont, cellMetrics, uiMetrics, measurer)
     }
 
-    renderBottomHints(page, surface, viewportSize, theme, uiFont, cellMetrics, uiMetrics)
+    renderBottomHints(page, surface, viewportSize, theme, uiFont, cellMetrics, uiMetrics, measurer)
 
   /** Keyboard-shortcut hints pinned to the bottom of the screen, outside the vertically-centered menu: the quick-resume
     * line on its own row, with the workflow-preset shortcuts on the row below it.
@@ -168,14 +172,15 @@ object RendererStartPage:
     surface: RenderSurface,
     viewportSize: ViewportSize,
     theme: Theme,
-    uiFont: java.awt.Font,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
-    uiMetrics: CellMetrics
+    uiMetrics: CellMetrics,
+    measurer: Option[TextMeasurer]
   ): Unit =
     val lineHeightPx     = math.max(cellMetrics.lineHeight, uiMetrics.lineHeight)
     val viewportHeightPx = viewportSize.height * cellMetrics.lineHeight
     val hintLines =
-      page.resume.map(hint => s"[Tab] Quick resume last session — ${hint.identifier}").toList ++
+      page.resume.map(hint => s"[Tab] ${hint.line}").toList ++
         Option
           .when(page.workflows.nonEmpty)(
             page.workflows
@@ -190,7 +195,7 @@ object RendererStartPage:
         if yPx >= 0 && yPx + lineHeightPx <= viewportHeightPx then
           surface.setForegroundColor(theme.muted)
           surface.setBackgroundColor(theme.background)
-          renderCenteredStartPageLine(surface, line, yPx, viewportSize, uiFont, cellMetrics, uiMetrics)
+          renderCenteredStartPageLine(surface, line, yPx, viewportSize, uiFont, cellMetrics, uiMetrics, measurer)
     }
 
   private def renderCenteredStartPageLine(
@@ -198,12 +203,13 @@ object RendererStartPage:
     line: String,
     yPx: Int,
     viewportSize: ViewportSize,
-    uiFont: java.awt.Font,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
-    uiMetrics: CellMetrics
+    uiMetrics: CellMetrics,
+    measurer: Option[TextMeasurer]
   ): Unit =
-    surface.text.fontRenderContext match
-      case Some(frc) =>
+    measurer match
+      case Some(textMeasurer) =>
         val lineHeightPx = math.max(cellMetrics.lineHeight, uiMetrics.lineHeight)
         val placement = TextAlignment.placeLine(
           text = line,
@@ -218,7 +224,7 @@ object RendererStartPage:
           ascentPx = uiMetrics.ascent,
           horizontal = TextHorizontalAlignment.Center,
           vertical = TextVerticalAlignment.Top,
-          fontRenderContext = frc
+          measurer = textMeasurer
         )
         surface.text.drawRunPx(
           xPx = placement.xPx,

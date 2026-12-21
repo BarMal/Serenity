@@ -3,7 +3,7 @@ package com.serenity.input
 import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.translators.*
-import com.serenity.state.models.{AppState, Modal, SurfaceContent}
+import com.serenity.state.models.{AppState, Modal, Notice, SurfaceContent}
 
 object FocusedInputTranslator:
 
@@ -72,6 +72,7 @@ object FocusedInputTranslator:
                   case SurfaceContent.ContextualToolbar(_) => translators.form
                   case SurfaceContent.CommentLens(_)       => translators.form
                   case SurfaceContent.StartPage(_)         => translators.editor
+                  case SurfaceContent.Notice(n, _)         => noticeTranslator(n, translators)
                   case _                                   => translators.peekOverlay
           case None =>
             translators.editor
@@ -85,4 +86,16 @@ object FocusedInputTranslator:
     if state.hasBlockingModal then translators.form
     else if recordingBinding then new HotkeyRecordingTranslator(now)
     else if arranging then CompositeTranslator(translators.itemMoves, translators.globalHotkey, localTranslator)
+    else if questionFocused(state) then
+      CompositeTranslator(new QuestionFocusedHotkeyTranslator(translators.globalHotkey), localTranslator)
     else CompositeTranslator(translators.globalHotkey, localTranslator)
+
+  private def questionFocused(state: AppState): Boolean =
+    state.activeSurface.exists(_.content match
+      case SurfaceContent.Notice(notice, _) => notice.prompt.isDefined
+      case _                                => false)
+
+  // A question notice is answered through the component's own (editor) key vocabulary; the peek translator would turn
+  // its keys into events the component does not match, and they would bubble to the editor.
+  private def noticeTranslator(notice: Notice, translators: TranslatorSet): Translator[Event] =
+    if notice.prompt.isDefined then translators.editor else translators.peekOverlay

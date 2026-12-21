@@ -9,11 +9,10 @@ import com.serenity.config.AppConfig
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.{Focus, SurfaceContent}
-import com.serenity.testkit.SharedDictionary
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{AwtFonts, SharedDictionary, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.layout.ViewportSize
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import com.serenity.ui.theme.config.AppThemeManager
 import org.scalatest.flatspec.AnyFlatSpec
@@ -35,7 +34,11 @@ class MainStartupSpec extends AnyFlatSpec with Matchers:
     val result = for
       themeManager <- IO.pure(AppThemeManager.create)
       defaultTheme <- themeManager.initializeWithTheme()
-      stateManager <- StateManager.apply(logger, dictionaryCache = SharedDictionary.default)
+      stateManager <- StateManager.apply(
+        logger,
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
       finalState <- AppStartup.initializeState(
         stateManager,
         stateManager.sessionStartupInfo,
@@ -80,7 +83,11 @@ class MainStartupSpec extends AnyFlatSpec with Matchers:
       for
         themeManager <- IO.pure(AppThemeManager.create)
         defaultTheme <- themeManager.initializeWithTheme()
-        stateManager <- StateManager.apply(logger, dictionaryCache = SharedDictionary.default)
+        stateManager <- StateManager.apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
         finalState <- AppStartup.initializeState(
           stateManager,
           stateManager.sessionStartupInfo,
@@ -115,7 +122,11 @@ class MainStartupSpec extends AnyFlatSpec with Matchers:
     val result = for
       themeManager <- IO.pure(AppThemeManager.create)
       defaultTheme <- themeManager.initializeWithTheme()
-      stateManager <- StateManager.apply(logger, dictionaryCache = SharedDictionary.default)
+      stateManager <- StateManager.apply(
+        logger,
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
       openedState <- AppStartup.initializeState(
         stateManager,
         stateManager.sessionStartupInfo,
@@ -140,7 +151,11 @@ class MainStartupSpec extends AnyFlatSpec with Matchers:
     val result = for
       themeManager <- IO.pure(AppThemeManager.create)
       defaultTheme <- themeManager.initializeWithTheme()
-      stateManager <- StateManager.apply(logger, dictionaryCache = SharedDictionary.default)
+      stateManager <- StateManager.apply(
+        logger,
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
       finalState <- AppStartup.initializeState(
         stateManager,
         stateManager.sessionStartupInfo,
@@ -176,7 +191,11 @@ class MainStartupSpec extends AnyFlatSpec with Matchers:
       val result = for
         themeManager <- IO.pure(AppThemeManager.create)
         defaultTheme <- themeManager.initializeWithTheme()
-        stateManager <- StateManager.apply(logger, dictionaryCache = SharedDictionary.default)
+        stateManager <- StateManager.apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
         finalState <- AppStartup.initializeState(
           stateManager,
           stateManager.sessionStartupInfo,
@@ -208,19 +227,19 @@ class MainStartupSpec extends AnyFlatSpec with Matchers:
       finalState.persisted.buffers(activeBufferId).document.filePath shouldBe Some(selectedFile)
 
       val surface     = new MockRenderSurface(initialViewportSize.width, initialViewportSize.height)
-      val font        = FontLoader.previewCodeFont(FontConfig(fontSize = 12.0f))
-      val cellMetrics = CellMetrics.fromFont(font)
+      val font        = AwtFonts.previewCodeFont(FontConfig(fontSize = 12.0f))
+      val cellMetrics = TestMeasure.cellMetrics(font)
 
       RendererEntryPoints.render(
         finalState,
         cursorVisible = true,
         surface,
         initialViewportSize,
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
         cellMetrics,
         None,
-        com.serenity.state.manager.RenderCaches.create()
+        com.serenity.testkit.TestMeasure.renderCaches()
       )
 
       (0 until initialViewportSize.height).map(surface.getRow).mkString("\n") should include(
@@ -241,14 +260,16 @@ class MainStartupSpec extends AnyFlatSpec with Matchers:
       firstManager <- StateManager.apply(
         logger,
         sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
       )
       _ <- firstManager.updateState(state => state.copy(persisted = state.persisted.copy(theme = Theme.light)))
       _ <- firstManager.saveSession
       secondManager <- StateManager.apply(
         logger,
         sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
       )
       startupTheme <- AppStartup.startupTheme(secondManager.sessionStartupInfo, AppThemeManager.create)
       finalState <- AppStartup.initializeState(

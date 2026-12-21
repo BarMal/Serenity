@@ -1,9 +1,7 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.{InterfaceDensityMetrics, SurfaceConfig, TextAreaInsets}
+import com.serenity.config.{SurfaceConfig, TextAreaInsets}
 import com.serenity.state.models.*
-
-final case class ViewportSize(width: Int, height: Int)
 
 final case class LayoutRect(x: Int, y: Int, width: Int, height: Int):
   def right: Int   = x + width
@@ -24,17 +22,28 @@ final case class EditorPaneLayout(
     contentRect: LayoutRect,
     topSpacerRect: LayoutRect = LayoutRect(0, 0, 0, 0),
     bottomSpacerRect: LayoutRect = LayoutRect(0, 0, 0, 0),
+    leftSpacerRect: LayoutRect = LayoutRect(0, 0, 0, 0),
+    rightSpacerRect: LayoutRect = LayoutRect(0, 0, 0, 0),
+    lineNumberRect: Option[LayoutRect] = None,
+    rightLineNumberRect: Option[LayoutRect] = None,
     // The column a terminal pane gives its scrollbar, taken out of `contentRect`; empty in the GUI, where the bar is
     // an overlay (see ScrollbarLayout).
     scrollbarRect: LayoutRect = LayoutRect(0, 0, 0, 0)
-)
+):
+  def lineNumberRowSlots(itemCount: Int): List[SurfaceContentRowSlot] = rowSlotsFor(lineNumberRect, itemCount)
+
+  def rightLineNumberRowSlots(itemCount: Int): List[SurfaceContentRowSlot] =
+    rowSlotsFor(rightLineNumberRect, itemCount)
+
+  private def rowSlotsFor(rect: Option[LayoutRect], itemCount: Int): List[SurfaceContentRowSlot] =
+    rect.toList.flatMap(rect =>
+      SurfaceFrameLayout.contentRowSlotsFor(content = rect, itemCount = itemCount, hasHeader = false, hasFooter = false)
+    )
 
 final case class EditorWorkspaceLayout(
     editorPanelRect: LayoutRect,
-    lineNumberRect: Option[LayoutRect],
     gutterRect: Option[LayoutRect],
-    paneLayouts: Map[PaneId, EditorPaneLayout],
-    rightLineNumberRect: Option[LayoutRect] = None
+    paneLayouts: Map[PaneId, EditorPaneLayout]
 ):
   def activePaneLayout(state: AppState): Option[EditorPaneLayout] =
     state.persisted.layout.activeEditorPaneId.flatMap(paneLayouts.get)
@@ -45,28 +54,9 @@ final case class EditorWorkspaceLayout(
   def activeContentRect(state: AppState): Option[LayoutRect] =
     activePaneLayout(state).map(_.contentRect)
 
-  def lineNumberRowSlots(itemCount: Int): List[SurfaceContentRowSlot] =
-    rowSlotsFor(lineNumberRect, itemCount)
-
-  def rightLineNumberRowSlots(itemCount: Int): List[SurfaceContentRowSlot] =
-    rowSlotsFor(rightLineNumberRect, itemCount)
-
-  private def rowSlotsFor(rect: Option[LayoutRect], itemCount: Int): List[SurfaceContentRowSlot] =
-    rect.toList.flatMap(rect =>
-      SurfaceFrameLayout.contentRowSlotsFor(
-        content = rect,
-        itemCount = itemCount,
-        hasHeader = false,
-        hasFooter = false
-      )
-    )
-
 final case class CalculatedLayout(
     editorPanelRect: LayoutRect,
-    leftSpacerRect: LayoutRect,
-    rightSpacerRect: LayoutRect,
-    topSpacerRect: LayoutRect = LayoutRect(0, 0, 0, 0),
-    bottomSpacerRect: LayoutRect = LayoutRect(0, 0, 0, 0),
+    textAreaInsets: TextAreaInsets = TextAreaInsets(),
     pinnedPanelRects: Map[PanelPosition, LayoutRect] = Map.empty,
     pinnedSurfaceRects: Map[SurfaceId, LayoutRect] = Map.empty,
     floatingPanelRect: Option[LayoutRect] = None,
@@ -78,8 +68,6 @@ final case class CalculatedLayout(
     cornerOverlayStack: List[(SurfaceId, LayoutRect)] = Nil,
     collapsedFloatingSurfaceIds: Set[SurfaceId] = Set.empty,
     floatingOverlayOffsetRows: Map[SurfaceId, Double] = Map.empty,
-    lineNumberRect: Option[LayoutRect] = None,
-    rightLineNumberRect: Option[LayoutRect] = None,
     gutterRect: Option[LayoutRect] = None,
     tabBarRect: Option[LayoutRect] = None
 )
@@ -135,45 +123,14 @@ object LayoutEngine:
     viewportSize: ViewportSize,
     spacerPercentage: Double
   ): CalculatedLayout =
-    val densityMetrics = InterfaceDensityMetrics.forDensity(state.persisted.config.interfaceDensity)
-    val gutterHeight   = if usesBottomGutter(state) then densityMetrics.gutterHeight else 0
-    val tabBarHeight   = if showsTabBar(state) then TabBarHeight else 0
-    val contentHeight  = math.max(1, viewportSize.height - gutterHeight - tabBarHeight)
-    val uiElementGap   = math.ceil(math.max(0.0, state.effectiveUiElementGap)).toInt
+    val frame         = ChromeFrame.of(state, viewportSize)
+    val bounds        = frame.panelBounds
+    val contentHeight = bounds.height
+    val uiElementGap  = math.ceil(math.max(0.0, state.effectiveUiElementGap)).toInt
     val textAreaInsets =
       if spacerPercentage == DefaultSpacerPercentage then state.persisted.config.surfaceConfig.textAreaInsets.normalized
-      else TextAreaInsets(spacerPercentage, spacerPercentage).normalized
-    // Multi-column e-reader layout (issue #1338, Phase 2 / slice 2): a column-mode page carries its line numbers as a
-    // per-column rail on each column's own left edge (`RendererGutter`/`perColumnGutterWidth`), so the single
-    // pane-level rail slice 1 still reserved here is dropped -- reserving it as well would take the gutter's width out
-    // of the page twice. The editor panel therefore tiles at full width; each column subtracts the rail from its own
-    // text width instead.
-    val columnModeActive =
-      state.persisted.config.surfaceConfig.columnModeEnabled && state.persisted.config.surfaceConfig.wordWrapEnabled
-    val lineNumbersOn        = state.chrome.lineNumbers && !columnModeActive
-    val lineNumberLayout     = state.persisted.config.surfaceConfig.lineNumberLayout.normalized
-    val lineNumberMarginLeft = state.effectiveLineNumberMarginLeft
-    val lineNumberPadding    = state.effectiveLineNumberPadding
-    val counterWidth         = if lineNumbersOn then calculateLineNumberWidth(state) else 0
-    val hasLeftCounter       = lineNumbersOn && lineNumberLayout.side.showsLeft
-    val hasRightCounter      = lineNumbersOn && lineNumberLayout.side.showsRight
-    // Margins apply to their side while line numbers are enabled -- even a side with no counter -- so toggling a
-    // side's counter does not shift content. Padding sits between a counter and the content, so only on counter sides.
-    val leftBlock =
-      if lineNumbersOn then lineNumberMarginLeft + (if hasLeftCounter then counterWidth + lineNumberPadding else 0)
-      else 0
-    val rightBlock =
-      if lineNumbersOn then
-        lineNumberLayout.marginRight + (if hasRightCounter then counterWidth + lineNumberPadding else 0)
-      else 0
-    val horizontalTextFraction = (1.0 - textAreaInsets.left - textAreaInsets.right).max(0.01)
-    val minimumEditorWorkspaceWidth =
-      math
-        .ceil(
-          (state.persisted.config.editorConfig.minimumPaneWidth
-            .max(1) + leftBlock + rightBlock) / horizontalTextFraction
-        )
-        .toInt
+      else TextAreaInsets.percent(left = spacerPercentage, right = spacerPercentage).normalized
+    val minimumPaneWidth = state.persisted.config.editorConfig.minimumPaneWidth
     // An expanded/maximized panel (issue #817: `Layout.maximizedWorkspaceNodeId`, not a separate presentation) takes
     // over the whole central editor workspace via `expandedPanelRect` below, so its own dock space is excluded here
     // rather than still being reserved for it as an ordinary docked panel.
@@ -190,10 +147,11 @@ object LayoutEngine:
             // Bounds start below the reserved tab bar strip (issue #1074/#1075/#1076/#1077), not at the frame's own
             // top -- unlike the bottom gutter (which only shrinks a total nothing sits below), a top strip must shift
             // everything beneath it down by its own height.
-            LayoutRect(0, tabBarHeight, viewportSize.width, contentHeight),
-            minimumEditorWorkspaceWidth,
+            bounds,
+            PaneTextArea.minimumWidth(state, _, textAreaInsets, minimumPaneWidth),
             MinimumVerticalPaneHeight,
-            uiElementGap
+            uiElementGap,
+            Option.when(state.runtime.capabilities.isCellGrid)(bounds.width)
           )
         )
         .getOrElse(PinnedPanelLayoutEngine.PinnedPanelLayout(Map.empty, Map.empty))
@@ -213,110 +171,29 @@ object LayoutEngine:
     val topGap    = if topPinnedHeight > 0 then uiElementGap else 0
     val bottomGap = if bottomPinnedHeight > 0 then uiElementGap else 0
 
-    val workspaceX = leftPinnedWidth + leftGap
-    val workspaceY = tabBarHeight + topPinnedHeight + topGap
+    val workspaceX = bounds.x + leftPinnedWidth + leftGap
+    val workspaceY = bounds.y + topPinnedHeight + topGap
     val workspaceWidth =
-      math.max(1, viewportSize.width - leftPinnedWidth - rightPinnedWidth - leftGap - rightGap)
+      math.max(1, bounds.width - leftPinnedWidth - rightPinnedWidth - leftGap - rightGap)
     val workspaceHeight =
       math.max(1, contentHeight - topPinnedHeight - bottomPinnedHeight - topGap - bottomGap)
 
-    val editorPaneHeaderHeight = paneHeaderHeight(state)
-    val (leftSpacerWidth, rightSpacerWidth) = ProseColumn.spacers(
-      workspaceWidth - leftBlock - rightBlock,
-      (workspaceWidth * textAreaInsets.left).toInt,
-      (workspaceWidth * textAreaInsets.right).toInt,
-      ProseColumn.widthCells(state)
-    )
-    val contentAreaHeight  = math.max(1, workspaceHeight - editorPaneHeaderHeight)
-    val topSpacerHeight    = (contentAreaHeight * textAreaInsets.top).toInt
-    val bottomSpacerHeight = (contentAreaHeight * textAreaInsets.bottom).toInt
+    val editorPanelRect = LayoutRect(workspaceX, workspaceY, workspaceWidth, workspaceHeight)
 
-    // Adjust editor area to accommodate UI elements
-    val availableWidth  = math.max(1, workspaceWidth - leftSpacerWidth - rightSpacerWidth - leftBlock - rightBlock)
-    val availableHeight = workspaceHeight
-
-    val lineNumberY      = workspaceY + editorPaneHeaderHeight + topSpacerHeight
-    val lineNumberHeight = math.max(1, contentAreaHeight - topSpacerHeight - bottomSpacerHeight)
-    val editorPanelX     = workspaceX + leftSpacerWidth + leftBlock
-
-    val leftSpacerRect = LayoutRect(workspaceX, workspaceY, leftSpacerWidth, availableHeight)
-    val lineNumberRect =
-      if hasLeftCounter then
-        Some(
-          LayoutRect(
-            workspaceX + leftSpacerWidth + lineNumberMarginLeft,
-            lineNumberY,
-            counterWidth,
-            lineNumberHeight
-          )
-        )
-      else None
-    val rightLineNumberRect =
-      if hasRightCounter then
-        Some(
-          LayoutRect(
-            editorPanelX + availableWidth + lineNumberPadding,
-            lineNumberY,
-            counterWidth,
-            lineNumberHeight
-          )
-        )
-      else None
-
-    val textBandWidth = leftBlock + availableWidth + rightBlock
-    val topSpacerRect = LayoutRect(
-      workspaceX + leftSpacerWidth,
-      workspaceY + editorPaneHeaderHeight,
-      textBandWidth,
-      topSpacerHeight
-    )
-    val bottomSpacerRect = LayoutRect(
-      workspaceX + leftSpacerWidth,
-      workspaceY + editorPaneHeaderHeight + topSpacerHeight + math.max(
-        1,
-        contentAreaHeight - topSpacerHeight - bottomSpacerHeight
-      ),
-      textBandWidth,
-      bottomSpacerHeight
-    )
-    val editorPanelRect = LayoutRect(
-      x = editorPanelX,
-      y = workspaceY,
-      width = availableWidth,
-      height = availableHeight
-    )
-    val rightSpacerRect =
-      LayoutRect(
-        editorPanelX + availableWidth + rightBlock,
-        workspaceY,
-        rightSpacerWidth,
-        availableHeight
-      )
-
-    val gutterRect =
-      if usesBottomGutter(state) then
-        Some(LayoutRect(0, viewportSize.height - gutterHeight, viewportSize.width, gutterHeight))
-      else None
-
-    val tabBarRect =
-      if tabBarHeight > 0 then Some(LayoutRect(0, 0, viewportSize.width, tabBarHeight)) else None
+    val gutterRect = frame.gutterRect
+    val tabBarRect = frame.tabBarRect
 
     val baseLayout = CalculatedLayout(
       editorPanelRect = editorPanelRect,
-      leftSpacerRect = leftSpacerRect,
-      rightSpacerRect = rightSpacerRect,
-      topSpacerRect = topSpacerRect,
-      bottomSpacerRect = bottomSpacerRect,
+      textAreaInsets = textAreaInsets,
       pinnedPanelRects = pinnedPanelRects,
       pinnedSurfaceRects = pinnedPanelLayout.surfaceRects,
-      expandedPanelRect = state.expandedPanelSurface.map(_ => editorPanelRect),
-      lineNumberRect = lineNumberRect,
-      rightLineNumberRect = rightLineNumberRect,
       gutterRect = gutterRect,
       tabBarRect = tabBarRect
     )
 
-    val panes = laidOutPanes(state, baseLayout)
+    val panes    = laidOutPanes(state, baseLayout)
+    val textRect = primaryTextRect(state, panes, editorPanelRect)
 
     val aboveSurfaces = OverlayStackLayout.orderedAboveCursorSurfaces(state)
     val belowSurfaces = OverlayStackLayout.orderedBelowCursorSurfaces(state)
@@ -334,11 +211,15 @@ object LayoutEngine:
     )
 
     baseLayout.copy(
+      expandedPanelRect = state.expandedPanelSurface.map(_ => textRect),
       aboveCursorOverlayRect = aboveCursorOverlayStack.headOption.map(_._2),
       belowCursorOverlayRect = belowLayout.stack.headOption.map(_._2),
       aboveCursorOverlayStack = aboveCursorOverlayStack,
       belowCursorOverlayStack = belowLayout.stack,
-      cornerOverlayStack = OverlayStackLayout.calculateCornerOverlays(state, editorPanelRect),
+      cornerOverlayStack = OverlayStackLayout.calculateCornerOverlays(state, textRect) ++
+        PinnedSurfaceLayout.calculate(state, textRect) ++
+        OverlayStackLayout.calculateTopEdgeOverlays(state, viewportSize) ++
+        NoticeStripLayout.placed(state, viewportSize, frame).toList,
       collapsedFloatingSurfaceIds = aboveLayout.collapsedSurfaceIds ++ belowLayout.collapsedSurfaceIds,
       floatingOverlayOffsetRows = floatingOffsets
     )
@@ -369,8 +250,16 @@ object LayoutEngine:
   private[layout] def paneHeaderHeight(state: AppState): Int =
     if state.chrome.paneHeaders then EditorPaneHeaderHeight else 0
 
-  private def calculateLineNumberWidth(state: AppState): Int =
-    lineNumberCounterWidth(state)
+  /** What a modal or corner overlay centres in or anchors to: the active pane's text across the workspace's height,
+    * which is the editor panel itself while one pane fills it.
+    */
+  private def primaryTextRect(state: AppState, panes: LaidOutPanes, workspace: LayoutRect): LayoutRect =
+    state.persisted.layout.activeEditorPaneId
+      .flatMap(panes.layouts.get)
+      .orElse(panes.layouts.values.headOption)
+      .fold(workspace)(pane =>
+        LayoutRect(pane.contentRect.x, workspace.y, pane.contentRect.width + pane.scrollbarRect.width, workspace.height)
+      )
 
   /** The gutter counter's width in cells: digits for the largest line number across all buffers, plus one spacer cell,
     * minimum three. Shared by the single-column rail's own reservation and the per-column e-reader rail
@@ -419,7 +308,7 @@ object LayoutEngine:
       panelRect,
       wordWrapEnabled,
       columnModeEnabled = false,
-      columnTargetWidthCells = SurfaceConfig().columnTargetWidthCells,
+      columnTargetWidthCells = None,
       columnGap = SurfaceConfig().columnGap
     )
 
@@ -434,7 +323,7 @@ object LayoutEngine:
     panelRect: LayoutRect,
     wordWrapEnabled: Boolean,
     columnModeEnabled: Boolean,
-    columnTargetWidthCells: Int,
+    columnTargetWidthCells: Option[Int],
     columnGap: Int
   ): Viewport =
     updateBufferViewportDimensions(
@@ -442,24 +331,27 @@ object LayoutEngine:
       panelRect,
       wordWrapEnabled,
       columnModeEnabled,
-      SurfaceConfig(columnTargetWidthCells = columnTargetWidthCells, columnGap = columnGap)
+      SurfaceConfig(columnGap = columnGap),
+      columnTargetWidthCells
     )
 
   /** Multi-column e-reader layout (issue #1338, Phase 2 / slice 4): the count-driven seam. The number of columns comes
     * from [[resolvedColumnCount]] (Auto reproduces the width-driven count; `Some(n)` pins n, clamped to the pane), and
-    * a single column's text width from [[columnWidthCellsForCount]]. Only takes effect while `columnModeEnabled &&
-    * wordWrapEnabled`, otherwise this is the plain full-width viewport sizing.
+    * a single column's text width from [[columnWidthCellsForCount]]. `targetCells` is the wrap column in grid cells
+    * ([[ProseColumn.wrapCells]]). Only takes effect while `columnModeEnabled && wordWrapEnabled`, otherwise this is the
+    * plain full-width viewport sizing.
     */
   def updateBufferViewportDimensions(
     buffer: Buffer,
     panelRect: LayoutRect,
     wordWrapEnabled: Boolean,
     columnModeEnabled: Boolean,
-    surfaceConfig: SurfaceConfig
+    surfaceConfig: SurfaceConfig,
+    targetCells: Option[Int]
   ): Viewport =
     val effectivePanelRect =
       if columnModeEnabled && wordWrapEnabled then
-        val count = resolvedColumnCount(panelRect.width, surfaceConfig)
+        val count = resolvedColumnCount(panelRect.width, surfaceConfig, targetCells)
         panelRect.copy(width = columnWidthCellsForCount(panelRect.width, count, surfaceConfig.columnGap))
       else panelRect
     val resizedViewport = updateViewportDimensions(buffer.viewport, effectivePanelRect)
@@ -469,26 +361,35 @@ object LayoutEngine:
 
     resizedViewport.copy(leftColumn = clampedLeftColumn)
 
-  /** How many columns of `columnTargetWidthCells` (plus `columnGap` between them) fit `contentWidthCells` -- e-reader
-    * style "as many as fit", never fewer than one.
+  /** How many columns of the target width (plus `columnGap` between them) fit `contentWidthCells` -- e-reader style "as
+    * many as fit", never fewer than one.
     */
   def columnCount(contentWidthCells: Int, columnTargetWidthCells: Int, columnGap: Int): Int =
-    val gap    = columnGap.max(0)
-    val target = columnTargetWidthCells.max(1)
-    math.max(1, (contentWidthCells + gap) / (target + gap))
+    columnCount(contentWidthCells, Some(columnTargetWidthCells), columnGap)
+
+  /** No target width means unlimited: a single column fills the pane. */
+  def columnCount(contentWidthCells: Int, columnTargetWidthCells: Option[Int], columnGap: Int): Int =
+    columnTargetWidthCells.fold(1) { targetCells =>
+      val gap    = columnGap.max(0)
+      val target = targetCells.max(1)
+      math.max(1, (contentWidthCells + gap) / (target + gap))
+    }
 
   /** The width of a single column once `columnCount` columns (and the gaps between them) are fitted into
     * `contentWidthCells`.
     */
   def columnWidthCells(contentWidthCells: Int, columnTargetWidthCells: Int, columnGap: Int): Int =
+    columnWidthCells(contentWidthCells, Some(columnTargetWidthCells), columnGap)
+
+  def columnWidthCells(contentWidthCells: Int, columnTargetWidthCells: Option[Int], columnGap: Int): Int =
     val gap   = columnGap.max(0)
     val count = columnCount(contentWidthCells, columnTargetWidthCells, columnGap)
     math.max(1, (contentWidthCells - (count - 1) * gap) / count)
 
   /** Multi-column e-reader layout (issue #1338, Phase 2 / slice 4): the anti-absurdity floor on a column's text width
-    * in cells -- NOT a readability target (that is `columnTargetWidthCells`, which drives Auto mode), just the point
-    * below which pinning yet another column would leave each one too narrow to hold anything meaningful. It exists only
-    * to bound `columnCount = Some(n)` against the pane in `maxColumnsThatFit`/`resolvedColumnCount`.
+    * in cells -- NOT a readability target (that is the wrap column, which drives Auto mode), just the point below which
+    * pinning yet another column would leave each one too narrow to hold anything meaningful. It exists only to bound
+    * `columnCount = Some(n)` against the pane in `maxColumnsThatFit`/`resolvedColumnCount`.
     */
   val MinColumnTextWidthCells = 8
 
@@ -505,11 +406,9 @@ object LayoutEngine:
     * absurd count can never leave columns below the anti-absurdity floor. A zero-width pane (no laid-out window yet)
     * collapses to a single column on either path, since `maxColumnsThatFit` is then one.
     */
-  def resolvedColumnCount(contentWidthCells: Int, surfaceConfig: SurfaceConfig): Int =
+  def resolvedColumnCount(contentWidthCells: Int, surfaceConfig: SurfaceConfig, targetCells: Option[Int]): Int =
     val requested =
-      surfaceConfig.columnCount.getOrElse(
-        columnCount(contentWidthCells, surfaceConfig.columnTargetWidthCells, surfaceConfig.columnGap)
-      )
+      surfaceConfig.columnCount.getOrElse(columnCount(contentWidthCells, targetCells, surfaceConfig.columnGap))
     requested.max(1).min(maxColumnsThatFit(contentWidthCells, surfaceConfig.columnGap))
 
   /** The width of one column when exactly `count` columns (and the `count - 1` gaps between them) are fitted into
@@ -556,7 +455,8 @@ object LayoutEngine:
                   contentRect,
                   surfaceConfig.wordWrapEnabled,
                   columnModeEnabled = surfaceConfig.columnModeEnabled,
-                  surfaceConfig
+                  surfaceConfig,
+                  ProseColumn.wrapCells(state)
                 )
               )
           }

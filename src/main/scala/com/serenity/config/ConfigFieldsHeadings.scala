@@ -3,7 +3,6 @@ package com.serenity.config
 import java.util.Locale
 
 import com.serenity.richtext.ParagraphAlignment
-import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.{HeadingColour, HeadingStyle}
 
 /** How headings are styled, per level and overall. */
@@ -47,7 +46,7 @@ private[config] object ConfigFieldsHeadings:
       case "accent"    => Some(HeadingColour.Accent)
       case "secondary" => Some(HeadingColour.Secondary)
       case "muted"     => Some(HeadingColour.Muted)
-      case other       => colorFromHex(other).map(color => HeadingColour.Fixed(RenderColor.fromAwt(color)))
+      case other       => colorFromHex(other).map(HeadingColour.Fixed.apply)
 
   private def colourKey(colour: HeadingColour): String =
     colour match
@@ -56,7 +55,7 @@ private[config] object ConfigFieldsHeadings:
       case HeadingColour.Accent       => "accent"
       case HeadingColour.Secondary    => "secondary"
       case HeadingColour.Muted        => "muted"
-      case HeadingColour.Fixed(color) => colorToHex(color.toAwt)
+      case HeadingColour.Fixed(color) => colorToHex(color)
 
   /** `auto` follows the global colour; `text`, `heading`, `accent`, `secondary`, `muted` or `#RRGGBB` say what this
     * level is.

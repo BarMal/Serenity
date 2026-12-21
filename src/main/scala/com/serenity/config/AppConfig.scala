@@ -101,6 +101,15 @@ final case class AppConfig(
   def uiOutlineThicknessPx: Int =
     interfaceConfig.outlineThicknessPx
 
+  def uiCornerRadiusPx: Int =
+    interfaceConfig.cornerRadiusPx
+
+  def dockedCornerStyle: DockedCornerStyle =
+    interfaceConfig.dockedCornerStyle
+
+  def paneHeaderCorners: PaneHeaderCorners =
+    interfaceConfig.paneHeaderCorners
+
   def menuBarMode: MenuBarMode =
     interfaceConfig.menuBar
 
@@ -121,6 +130,12 @@ final case class AppConfig(
     */
   def scaledUiOutlineThicknessPx: Float =
     (uiOutlineThicknessPx * uiChromeScale).toFloat.max(0.5f)
+
+  /** [[uiCornerRadiusPx]] scaled by [[uiChromeScale]] for the same reason as [[scaledUiOutlineThicknessPx]]: the radius
+    * stays proportionate to the panel as the UI font size changes.
+    */
+  def scaledUiCornerRadiusPx: Int =
+    math.round(uiCornerRadiusPx * uiChromeScale).toInt.max(0)
 
   /** Create a new config with syntax highlighting toggled */
   def withSyntaxHighlighting(enabled: Boolean): AppConfig =
@@ -211,6 +226,9 @@ final case class AppConfig(
   def withTabStrip(mode: TabStripMode): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(tabStrip = mode))
 
+  def withTabMaxWidth(value: Int): AppConfig =
+    withSurfaceConfig(surfaceConfig.copy(tabMaxWidth = value))
+
   /** Create a new config with word wrapping toggled */
   def withWordWrap(enabled: Boolean): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(wordWrapEnabled = enabled))
@@ -224,9 +242,6 @@ final case class AppConfig(
   def withColumnMode(enabled: Boolean): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(columnModeEnabled = enabled))
 
-  def withColumnTargetWidth(cells: Int): AppConfig =
-    withSurfaceConfig(surfaceConfig.copy(columnTargetWidthCells = cells))
-
   def withColumnGap(cells: Int): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(columnGap = cells))
 
@@ -236,8 +251,8 @@ final case class AppConfig(
   def withFocusedTextBody(enabled: Boolean): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(focusedTextBodyEnabled = enabled))
 
-  def withProseMeasure(measure: Option[Int]): AppConfig =
-    withSurfaceConfig(surfaceConfig.copy(proseMeasure = measure.map(ProseMeasure.clamp)))
+  def withWrapColumn(wrapColumn: WrapColumn): AppConfig =
+    withSurfaceConfig(surfaceConfig.copy(wrapColumn = wrapColumn))
 
   /** Show or hide the command runner's persistent key-hint footer row (issue #931, Stage 3). */
   def withCommandRunnerShowKeyHints(enabled: Boolean): AppConfig =
@@ -269,11 +284,11 @@ final case class AppConfig(
   def withRendererFrameStateCacheCapacity(capacity: Int): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(rendererFrameStateCacheCapacity = capacity))
 
-  def withLayerCaching(enabled: Boolean): AppConfig =
-    withSurfaceConfig(surfaceConfig.copy(layerCachingEnabled = enabled))
-
   def withRenderSkiaVsync(enabled: Boolean): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(renderSkiaVsync = enabled))
+
+  def withRenderSkiaFrames(frames: SkiaFrames): AppConfig =
+    withSurfaceConfig(surfaceConfig.copy(renderSkiaFrames = frames))
 
   def withFrameTiming(enabled: Boolean): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(frameTimingEnabled = enabled))
@@ -342,6 +357,9 @@ final case class AppConfig(
 
   def withMarkdownViewMode(mode: MarkdownViewMode): AppConfig =
     withDocumentConfig(documentConfig.copy(markdownViewMode = mode))
+
+  def withMarkdownLiveInTerminal(enabled: Boolean): AppConfig =
+    withDocumentConfig(documentConfig.copy(markdownLiveInTerminal = enabled))
 
   /** Create a new config with the default mode used for new empty buffers. */
   def withDefaultDocumentMode(mode: DefaultDocumentMode): AppConfig =
@@ -433,32 +451,38 @@ final case class AppConfig(
   def withUiOutlineThicknessPx(thickness: Int): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(outlineThicknessPx = thickness))
 
+  def withUiCornerRadiusPx(radius: Int): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(cornerRadiusPx = radius))
+
+  def withDockedCornerStyle(style: DockedCornerStyle): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(dockedCornerStyle = style))
+
+  def withPaneHeaderCorners(corners: PaneHeaderCorners): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(paneHeaderCorners = corners))
+
   def withThemeFollowConfig(config: ThemeFollowConfig): AppConfig =
     copy(themeFollowConfig = config)
 
   def withTextAreaInsets(insets: TextAreaInsets): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(textAreaInsets = insets))
 
-  def withTextAreaLeftInset(value: Double): AppConfig =
-    withTextAreaInsets(surfaceConfig.textAreaInsets.copy(left = value))
+  def withTextAreaLeft(gutter: Gutter): AppConfig =
+    withTextAreaInsets(surfaceConfig.textAreaInsets.copy(left = gutter))
 
-  def withTextAreaRightInset(value: Double): AppConfig =
-    withTextAreaInsets(surfaceConfig.textAreaInsets.copy(right = value))
+  def withTextAreaRight(gutter: Gutter): AppConfig =
+    withTextAreaInsets(surfaceConfig.textAreaInsets.copy(right = gutter))
 
-  def withTextAreaTopInset(value: Double): AppConfig =
-    withTextAreaInsets(surfaceConfig.textAreaInsets.copy(top = value))
+  def withTextAreaTop(gutter: Gutter): AppConfig =
+    withTextAreaInsets(surfaceConfig.textAreaInsets.copy(top = gutter))
 
-  def withTextAreaBottomInset(value: Double): AppConfig =
-    withTextAreaInsets(surfaceConfig.textAreaInsets.copy(bottom = value))
+  def withTextAreaBottom(gutter: Gutter): AppConfig =
+    withTextAreaInsets(surfaceConfig.textAreaInsets.copy(bottom = gutter))
 
-  def withViewportSizing(sizing: ViewportSizing): AppConfig =
-    withSurfaceConfig(surfaceConfig.copy(viewportSizing = sizing))
-
-  def withViewportWidthSizing(sizing: ViewportAxisSizing): AppConfig =
-    withViewportSizing(surfaceConfig.viewportSizing.copy(width = sizing))
-
-  def withViewportHeightSizing(sizing: ViewportAxisSizing): AppConfig =
-    withViewportSizing(surfaceConfig.viewportSizing.copy(height = sizing))
+  /** A side as a share of the width, which is what dragging an edge and the settings dialog set. */
+  def withTextAreaLeftInset(share: Double): AppConfig   = withTextAreaLeft(Gutter.Percent(share))
+  def withTextAreaRightInset(share: Double): AppConfig  = withTextAreaRight(Gutter.Percent(share))
+  def withTextAreaTopInset(share: Double): AppConfig    = withTextAreaTop(Gutter.Percent(share))
+  def withTextAreaBottomInset(share: Double): AppConfig = withTextAreaBottom(Gutter.Percent(share))
 
   def withPreferredWindowSize(size: PreferredWindowSize): AppConfig =
     withWindowConfig(windowConfig.copy(preferredSize = Some(size.normalized)))
@@ -475,6 +499,8 @@ object AppConfig:
   val MaxUiElementGap: Double                   = 8.0
   val MinUiOutlineThicknessPx: Int              = 1
   val MaxUiOutlineThicknessPx: Int              = 8
+  val MinUiCornerRadiusPx: Int                  = 0
+  val MaxUiCornerRadiusPx: Int                  = 32
   val MinCommandRunnerVisibleRows: Int          = 1
   val MaxCommandRunnerVisibleRows: Int          = 20
   val MinCommandRunnerItemGapRows: Double       = 0.0
@@ -497,6 +523,9 @@ object AppConfig:
 
   def clampUiOutlineThicknessPx(thickness: Int): Int =
     thickness.max(MinUiOutlineThicknessPx).min(MaxUiOutlineThicknessPx)
+
+  def clampUiCornerRadiusPx(radius: Int): Int =
+    radius.max(MinUiCornerRadiusPx).min(MaxUiCornerRadiusPx)
 
   def clampWheelScrollLines(lines: Int): Int =
     lines.max(1).min(50)

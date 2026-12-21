@@ -48,6 +48,7 @@ private[layout] object FallbackResolution:
       val slot     = slotAt(from)
       if slot == FontSlot.Primary then original.map(_.copy(startColumn = from, endColumn = until))
       else
-        val styled = original.map(_.font).getOrElse(resolver.baseFont)
-        Some(ColumnFontRun(from, until, fallback.fontFor(slot, styled), original.exists(_.hidden), slot))
+        val styled  = original.map(_.font).getOrElse(resolver.baseFont)
+        val drawnIn = fallback.specFor(slot, styled)
+        Some(ColumnFontRun(from, until, drawnIn, original.exists(_.hidden), slot))
     }

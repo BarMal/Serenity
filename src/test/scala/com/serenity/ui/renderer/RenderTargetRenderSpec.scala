@@ -4,8 +4,9 @@ import java.awt.image.BufferedImage
 
 import com.serenity.PersistedFrameFixture
 import com.serenity.state.models.{AppState, CursorPosition}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.display.DisplayScale.DeviceScale
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -24,12 +25,13 @@ class RenderTargetRenderSpec extends AnyFlatSpec with Matchers with PersistedFra
       state,
       cursorVisible,
       target,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
-      CellMetrics.fromFont(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
+      TestMeasure.cellMetrics(uiFont),
       None,
-      repaintOnFlush = true
+      repaintOnFlush = true,
+      surfaces = SkiaRasterSurfaceFactory
     )
 
   "RendererEntryPoints.render" should "publish one opaque frame at the target's device size" in {
@@ -64,11 +66,12 @@ class RenderTargetRenderSpec extends AnyFlatSpec with Matchers with PersistedFra
     val rendered = RendererCursorOverlay.renderWithCursorOverlay(
       state,
       target,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
-      CellMetrics.fromFont(uiFont),
-      None
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
+      TestMeasure.cellMetrics(uiFont),
+      None,
+      surfaces = SkiaRasterSurfaceFactory
     )
 
     rendered shouldBe true
@@ -83,10 +86,10 @@ class RenderTargetRenderSpec extends AnyFlatSpec with Matchers with PersistedFra
       state,
       cursorVisible = true,
       target,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
-      CellMetrics.fromFont(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
+      TestMeasure.cellMetrics(uiFont),
       None
     )
 

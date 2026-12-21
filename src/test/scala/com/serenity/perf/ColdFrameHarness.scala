@@ -1,21 +1,22 @@
 package com.serenity.perf
 
+import java.awt.Font
 import java.awt.image.BufferedImage
-import java.awt.{Font, Rectangle}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.command.CommandRegistry
 import com.serenity.config.{AppConfig, StatusLinePlacement, TabStripMode}
-import com.serenity.diagnostics.FrameCounter
+import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.richtext.RichTextDocument
-import com.serenity.state.manager.StateManagerTestFacade.{executeCommand, updateState}
+import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, executeCommand, switchToPane, updateState}
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.ui.layout.{BundledInterFont, CellMetrics, PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
-import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition}
+import com.serenity.testkit.{AwtFonts, FrameDiff, FrameMismatchDump, FramePlanReport, PresentAreas, TestMeasure}
+import com.serenity.ui.layout.{BundledInterFont, PixelRect, ViewportSize}
+import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity}
+import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
 
 /** Draws a document through the window's incremental path, one image of a pool at a time, and compares each frame with
   * a cold frame of the same state. The window shows only the rects each frame names, as in
@@ -29,8 +30,8 @@ trait ColdFrameHarness:
   protected val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
   protected val textFont    = BundledInterFont.plain(15f)
   protected val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
-  protected val cellMetrics = CellMetrics.fromFont(codeFont)
-  protected val uiMetrics   = CellMetrics.fromFont(uiFont)
+  protected val cellMetrics = TestMeasure.cellMetrics(codeFont)
+  protected val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
   protected val windowWidth  = 640
   protected val windowHeight = 600
@@ -54,7 +55,7 @@ trait ColdFrameHarness:
 
   final protected class Pooled(scale: Double, persists: Boolean, frames: FrameImages, caches: RenderCaches):
 
-    def this(scale: Double, persists: Boolean = true, caches: RenderCaches = RenderCaches.create()) =
+    def this(scale: Double, persists: Boolean = true, caches: RenderCaches = TestMeasure.renderCaches()) =
       this(
         scale,
         persists,
@@ -65,10 +66,17 @@ trait ColdFrameHarness:
     private val images      = frames.drawn
     private val screenImage = frames.screen
     caches.frameCounters.setEnabled(true)
-    private val screen = ScreenIdentity(this)
-    private val drawn  = AtomicInteger(0)
+    private val screen     = ScreenIdentity(this)
+    private val drawn      = AtomicInteger(0)
+    private val lastOutput = AtomicReference(FrameOutput(screen, new AtomicReference(None)))
 
-    def render(state: AppState, damage: Damage): BufferedImage =
+    /** What the planner drew and kept for the latest frame. */
+    def lastPlan: Option[FramePlan] = lastOutput.get.lastPlan.get
+
+    def render(state: AppState, damage: Damage): BufferedImage = renderFrame(state, damage).toImage
+
+    /** Draws the frame and returns the pixels the window shows, which later frames draw over. */
+    def renderFrame(state: AppState, damage: Damage): FramePixels =
       val image = images(drawn.getAndIncrement() % images.length)
       val surface = referenceFrames.surfaceOver(
         image,
@@ -82,63 +90,90 @@ trait ColdFrameHarness:
         Some(screen)
       )
       val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
+      val output        = FrameOutput(screen, repaintRegion)
+      lastOutput.set(output)
       val _ = RendererFramePlanner.renderFrame(
         state,
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
-        codeFont,
-        textFont,
-        uiFont,
+        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         cellMetrics,
         uiMetrics,
         None,
-        Some(FrameOutput(screen, repaintRegion)),
+        Some(output),
         damage,
         caches = caches
       )
       present(image, repaintRegion.get())
-      screenImage.toImage
+      screenImage
 
     def rowsDrawn: Long = caches.frameCounters.lastFrame(FrameCounter.RowsDrawn)
 
+    def counts: FrameCounts = caches.frameCounters.lastFrame
+
     private def present(image: FramePixels, region: Option[List[PixelRect]]): Unit =
-      region match
+      PresentAreas.of(region, image.recordedPaint, scale, image.widthPx, image.heightPx) match
         case None => screenImage.blit(image, 0, 0, image.widthPx, image.heightPx)
-        case Some(rects) =>
-          rects.foreach { rect =>
-            val x       = math.floor(rect.xPx * scale).toInt
-            val y       = math.floor(rect.yPx * scale).toInt
-            val w       = math.ceil(rect.widthPx * scale).toInt
-            val h       = math.ceil(rect.heightPx * scale).toInt
-            val clipped = new Rectangle(x, y, w, h).intersection(new Rectangle(0, 0, image.widthPx, image.heightPx))
-            if !clipped.isEmpty then screenImage.blit(image, clipped.x, clipped.y, clipped.width, clipped.height)
-          }
+        case Some(areas) =>
+          areas.foreach(area => screenImage.blit(image, area.x, area.y, area.width, area.height))
 
   protected val oracleImages: OracleImages = OracleImages(referenceFrames)
+
+  /** How many failing steps of one session get the full report and its PNGs; the rest get the short line. */
+  private val FullReports = 3
 
   /** Draws the cold frame of `state` into lent images, with caches made for this frame alone, and runs `use` on it
     * before the images go back; the frame is valid only inside `use`.
     */
   protected def coldFrameWith[A](state: AppState, scale: Double)(use: BufferedImage => A): A =
+    coldFramePixelsWith(state, scale)(pixels =>
+      use(FramePixels.image(deviceWidthPx(scale), deviceHeightPx(scale), pixels))
+    )
+
+  /** The same, read as pixels, which builds no image. */
+  protected def coldFramePixelsWith[A](state: AppState, scale: Double)(use: Array[Int] => A): A =
     oracleImages.lend(deviceWidthPx(scale), deviceHeightPx(scale), imagePoolSize(persists = false)) { frames =>
-      use(Pooled(scale, persists = false, frames, RenderCaches.create()).render(state, Damage.Everything))
+      use(
+        Pooled(scale, persists = false, frames, TestMeasure.renderCaches())
+          .renderFrame(state, Damage.Everything)
+          .rgbPixels
+      )
     }
 
   protected def differing(drawn: BufferedImage, state: AppState, scale: Double): Seq[(Int, Int)] =
-    coldFrameWith(state, scale) { cold =>
-      for
-        x <- 0 until drawn.getWidth
-        y <- 0 until drawn.getHeight
-        if (drawn.getRGB(x, y) & 0xffffff) != (cold.getRGB(x, y) & 0xffffff)
-      yield (x, y)
-    }
+    coldFrameWith(state, scale)(cold => FrameDiff.differing(drawn, cold))
+
+  protected def differingPixels(drawn: Array[Int], state: AppState, scale: Double): Seq[(Int, Int)] =
+    coldFramePixelsWith(state, scale)(cold =>
+      FrameDiff.differing(drawn, cold, deviceWidthPx(scale), deviceHeightPx(scale))
+    )
 
   protected def summary(d: Seq[(Int, Int)]): String =
     val ys = d.map(_._2)
     val xs = d.map(_._1)
     s"${d.size} px differ, x ${xs.minOption.getOrElse(0)}-${xs.maxOption.getOrElse(0)}, y ${ys.minOption.getOrElse(0)}-${ys.maxOption.getOrElse(0)}"
+
+  protected def failureLine(step: Int, label: String, diff: Seq[(Int, Int)], plan: Option[FramePlan]): String =
+    s"step $step ($label): ${summary(diff)}; ${FramePlanReport.describe(plan)}"
+
+  /** [[failureLine]] plus what a log needs to say why: the colours of the first differing pixels in each frame, which
+    * of them lie outside every rect the window presented, and the frames as PNGs beside the JUnit reports.
+    */
+  protected def failureReport(
+    step: Int,
+    label: String,
+    drawn: BufferedImage,
+    cold: BufferedImage,
+    diff: Seq[(Int, Int)],
+    plan: Option[FramePlan],
+    scale: Double
+  ): String =
+    val coverage = FramePlanReport.coverage(plan, diff, scale, drawn.getWidth, drawn.getHeight)
+    s"${failureLine(step, label, diff, plan)}\n${FrameMismatchDump.write(s"step $step $label", drawn, cold, diff, Some(coverage))}"
 
   final protected class Session(document: RichTextDocument, scale: Double, config: AppConfig = baseConfig):
     private val (stateManager, id) =
@@ -159,14 +194,16 @@ trait ColdFrameHarness:
     private val shown     = AtomicReference(stateManager.getCurrentState.unsafeRunSync())
     private val failures  = AtomicReference(Vector.empty[String])
     private val stepCount = AtomicInteger(0)
-    private val onScreen  = AtomicReference(frames.render(shown.get, Damage.Everything))
+    private val reported  = AtomicInteger(0)
+    private val onScreen  = AtomicReference(frames.renderFrame(shown.get, Damage.Everything).rgbPixels)
+    private val built     = AtomicInteger(0)
 
     def placeCursor(line: Int, column: Int): Unit =
       val before = shown.get
       stateManager.setCursorPosition(paneId, line, column).unsafeRunSync()
       val after = stateManager.getCurrentState.unsafeRunSync()
       shown.set(after)
-      frames.render(after, DamageProducer.forTransition(before, after))
+      val _ = frames.renderFrame(after, DamageProducer.forTransition(before, after))
 
     /** The first edit changes the buffer's chrome as well as its rows; later keystrokes change rows alone. */
     def markModified(): Unit =
@@ -182,6 +219,30 @@ trait ColdFrameHarness:
         case Some(found) => step(label)(stateManager.executeCommand(found).unsafeRunSync())
         case None        => failures.updateAndGet(_ :+ s"$label: no command named $name")
 
+    /** Opens `text` in a new pane beside (or, for `stacked`, below) the first, and makes it the active one. */
+    def split(text: String, stacked: Boolean, label: String): Unit =
+      step(label) {
+        given com.serenity.rope.Balance = com.serenity.rope.Balance.default
+        val buffer                      = stateManager.createBuffer(text, None).unsafeRunSync()
+        val opened =
+          if stacked then stateManager.splitPaneVertical(paneId, Some(buffer))
+          else stateManager.splitPaneHorizontal(paneId, Some(buffer))
+        val pane = opened.unsafeRunSync()
+        stateManager.switchToPane(pane).unsafeRunSync()
+      }
+
+    /** Makes the `index`th pane, in the order they were opened, the active one. */
+    def focusPane(index: Int, label: String): Unit =
+      step(label) {
+        stateManager.getCurrentState
+          .unsafeRunSync()
+          .persisted
+          .layout
+          .orderedPaneIds
+          .lift(index)
+          .foreach(pane => stateManager.switchToPane(pane).unsafeRunSync())
+      }
+
     /** Replaces the whole state the way a setting change would, then compares the frame it draws with a cold one. */
     def change(label: String)(update: AppState => AppState): Unit =
       step(label)(stateManager.updateState(update).unsafeRunSync())
@@ -191,19 +252,43 @@ trait ColdFrameHarness:
       act
       val after = stateManager.getCurrentState.unsafeRunSync()
       shown.set(after)
-      val drawn = frames.render(after, DamageProducer.forTransition(before, after))
+      val drawn = frames.renderFrame(after, DamageProducer.forTransition(before, after)).rgbPixels
       onScreen.set(drawn)
-      val diff = differing(drawn, after, scale)
-      val n    = stepCount.incrementAndGet()
-      if diff.nonEmpty then failures.updateAndGet(_ :+ s"step $n ($label): ${summary(diff)}")
+      val n = stepCount.incrementAndGet()
+      coldFramePixelsWith(after, scale) { cold =>
+        val diff = FrameDiff.differing(drawn, cold, deviceWidthPx(scale), deviceHeightPx(scale))
+        if diff.nonEmpty then
+          val full = reported.incrementAndGet() <= FullReports
+          val report =
+            if full then
+              val (width, height) = (deviceWidthPx(scale), deviceHeightPx(scale))
+              val drawnImage      = FramePixels.image(width, height, drawn)
+              val coldImage       = FramePixels.image(width, height, cold)
+              failureReport(n, label, drawnImage, coldImage, diff, frames.lastPlan, scale)
+            else failureLine(n, label, diff, frames.lastPlan)
+          failures.updateAndGet(_ :+ report)
+      }
 
     /** What a cold frame draws for the state as it now stands. */
-    def coldFrame(): BufferedImage = Pooled(scale, persists = false).render(shown.get, Damage.Everything)
+    def coldFrame(): BufferedImage =
+      built.incrementAndGet()
+      Pooled(scale, persists = false).render(shown.get, Damage.Everything)
 
     def currentState: AppState = shown.get
 
+    /** What the latest frame counted. */
+    def lastFrameCounts: FrameCounts = frames.counts
+
+    /** What the planner drew and kept for the latest frame. */
+    def planOfLastFrame: Option[FramePlan] = frames.lastPlan
+
     /** What the window shows after the latest step. */
-    def screen: BufferedImage = onScreen.get
+    def screen: BufferedImage =
+      built.incrementAndGet()
+      FramePixels.image(deviceWidthPx(scale), deviceHeightPx(scale), onScreen.get)
+
+    /** How many images this session has built; a step builds none. */
+    def imagesBuilt: Int = built.get
 
     def mismatches: List[String] = failures.get.take(4).toList
 

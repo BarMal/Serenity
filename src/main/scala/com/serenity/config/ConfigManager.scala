@@ -108,12 +108,13 @@ object ConfigManager:
             config)
     }
 
-    val scaled             = inferTextScaleMode(parsed, entries)
-    val withStatus         = LegacyStatusLineKeys.applied(scaled, entries.map(entry => entry.key -> entry.value))
-    val withLists          = applyHoconLists(withStatus, source)
-    val withLspLists       = PreferredWindowSizeParsing.applied(LspConfigEntries.applyLists(withLists, source), source)
-    val explicitCommandIds = entries.flatMap(entry => ConfigGroups.commandIdOf(entry.key)).toSet
-    val hotkeys            = withLspLists.inputConfig.hotkeyConfig.yieldingDefaultCommandBindings(explicitCommandIds)
+    val scaled       = inferTextScaleMode(parsed, entries)
+    val keyedEntries = entries.map(entry => entry.key -> entry.value)
+    val withStatus   = LegacyStatusLineKeys.applied(LegacyWrapColumnKeys.applied(scaled, keyedEntries), keyedEntries)
+    val withLists    = applyHoconLists(withStatus, source)
+    val withLspLists = PreferredWindowSizeParsing.applied(LspConfigEntries.applyLists(withLists, source), source)
+    val explicitCommandIds   = entries.flatMap(entry => ConfigGroups.commandIdOf(entry.key)).toSet
+    val hotkeys              = withLspLists.inputConfig.hotkeyConfig.yieldingDefaultCommandBindings(explicitCommandIds)
     val (settled, conflicts) = HotkeyConflict.settle(hotkeys)
     val (summon, summonConflicts) =
       withLspLists.summon.settled(settled, withLspLists.inputConfig.focusedKeymapConfig)
@@ -335,11 +336,10 @@ object ConfigManager:
     status: ConfigVersionStatus,
     supported: ConfigVersion
   ): ConfigMigrationReport =
-    val entries = hoconEntries(source)
+    val entries      = hoconEntries(source)
+    val keyedEntries = entries.map(entry => entry.key -> entry.value)
     val deprecatedEntries = entries
-      .flatMap(entry =>
-        deprecatedReplacement(entry.key).map(replacement => DeprecatedConfigEntry(entry.key, replacement))
-      )
+      .flatMap(entry => LegacyWrapColumnKeys.deprecation(entry.key, keyedEntries, deprecatedReplacement))
       .distinctBy(_.key)
     val removedKeys = entries
       .map(_.key)
@@ -491,6 +491,22 @@ object ConfigManager:
           Option.when(field.codec.parse(value).isEmpty)(
             s"not a whole number of pixels, so the window $word falls back to $default and the other size is kept"
           )
+        case Some(field) if field.key == "ui.corner_radius" =>
+          value.trim.toIntOption match
+            case Some(radius) if radius > AppConfig.MaxUiCornerRadiusPx =>
+              Some(s"above the maximum ${AppConfig.MaxUiCornerRadiusPx}, using ${AppConfig.MaxUiCornerRadiusPx}")
+            case Some(radius) if radius < AppConfig.MinUiCornerRadiusPx =>
+              Some(s"below the minimum ${AppConfig.MinUiCornerRadiusPx}, using ${AppConfig.MinUiCornerRadiusPx}")
+            case Some(_) => None
+            case None    => Some(SettingChoices.rejection(field.key, field.setting(AppConfig.default)._2.rendered))
+        case Some(field) if field.key == "editor.tab_max_width" =>
+          value.trim.toIntOption match
+            case Some(width) if width > TabMaxWidth.Max =>
+              Some(s"above the maximum ${TabMaxWidth.Max}, using ${TabMaxWidth.Max}")
+            case Some(width) if width < TabMaxWidth.Min =>
+              Some(s"below the minimum ${TabMaxWidth.Min}, using ${TabMaxWidth.Min}")
+            case Some(_) => None
+            case None    => Some(SettingChoices.rejection(field.key, field.setting(AppConfig.default)._2.rendered))
         case Some(field) =>
           Option.when(field.codec.parse(value).isEmpty)(
             SettingChoices.rejection(field.key, field.setting(AppConfig.default)._2.rendered)
@@ -501,6 +517,7 @@ object ConfigManager:
               Option.when(value.trim.toIntOption.forall(_ <= 0))(
                 "not a whole number above zero, read as an unversioned file"
               )
+            case key if LegacyWrapColumnKeys.handles(key) => LegacyWrapColumnKeys.rejection(key, value)
             case key if LegacyStatusLineKeys.handles(key) =>
               Option.when(LegacyStatusLineKeys.rejects(key, value))("not a recognised value, using the default")
             case key if key.startsWith("hotkey.") || key.startsWith("keymap.") =>

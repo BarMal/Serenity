@@ -2,10 +2,10 @@ package com.serenity.ui.renderer
 
 import java.awt.Font
 
-import com.serenity.state.manager.RenderCaches
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.{FrameBackend, FramePixels, Java2DFrames, SkiaFrames}
+import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -29,10 +29,11 @@ abstract class PixelLiftingBehaviour extends AnyFlatSpec with Matchers:
 
   private def painted(scale: Double): (FramePixels, RenderSurface) =
     val image = frames.newFrame(
-      Java2DRenderSurface.deviceImageDimension(width, scale),
-      Java2DRenderSurface.deviceImageDimension(height, scale)
+      SurfaceSizing.deviceImageDimension(width, scale),
+      SurfaceSizing.deviceImageDimension(height, scale)
     )
-    val surface = frames.surfaceOver(image, metrics, font, width, height, scale, persists = true, RenderCaches.create())
+    val surface =
+      frames.surfaceOver(image, metrics, font, width, height, scale, persists = true, TestMeasure.renderCaches())
     surface.clearViewport(black)
     surface.setForegroundColor(white)
     surface.setBackgroundColor(black)
@@ -98,9 +99,6 @@ abstract class PixelLiftingBehaviour extends AnyFlatSpec with Matchers:
 
       withClue(s"at scale $scale: ")(image.rgbPixels shouldBe before)
     }
-
-class Java2DPixelLiftingSpec extends PixelLiftingBehaviour:
-  override protected def frames: FrameBackend = Java2DFrames
 
 class SkiaPixelLiftingSpec extends PixelLiftingBehaviour:
   override protected def frames: FrameBackend = SkiaFrames

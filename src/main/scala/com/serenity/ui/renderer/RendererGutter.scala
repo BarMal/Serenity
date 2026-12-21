@@ -1,8 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-import java.awt.font.FontRenderContext
-
 import com.serenity.state.models.*
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
@@ -15,14 +12,14 @@ object RendererGutter:
   /** How far, in logical pixels, a label's ink can spill past the band of its row. */
   private val InkSpillPx = 2
 
-  /** Paints the line numbers of the active pane's rows that `rows` names. The other rows' bands are left alone: a
+  /** Paints each pane's line numbers on the rows `rows` names for it. The other rows' bands are left alone: a
     * persisting surface still holds their numbers, and a number repaints only with its own row.
     */
   def renderLineNumbers(
     state: AppState,
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
-    rows: Repaint[Int],
+    rows: PaneId => Repaint[Int],
     railRows: PaneId => Repaint[Int] = _ => Repaint.all[Int]
   ): Unit =
     if state.chrome.lineNumbers then
@@ -31,13 +28,15 @@ object RendererGutter:
       // painted inline against that column's own chunk of rows.
       if paintsColumnRails(state) then renderPerColumnRails(state, context, renderPlan, railRows)
       else
-        context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
-        renderPlan.layoutContract.lineNumberRect.foreach(rect =>
-          renderCounterColumn(state, context, renderPlan, rect, dividerOnLeft = false, rows)
-        )
-        renderPlan.layoutContract.rightLineNumberRect.foreach(rect =>
-          renderCounterColumn(state, context, renderPlan, rect, dividerOnLeft = true, rows)
-        )
+        context.surface.text.setFont(context.uiFont)
+        renderPlan.layoutContract.panesInOrder.foreach { (paneId, pane) =>
+          pane.lineNumberRect.foreach(rect =>
+            renderCounterColumn(state, context, renderPlan, paneId, rect, dividerOnLeft = false, rows(paneId))
+          )
+          pane.rightLineNumberRect.foreach(rect =>
+            renderCounterColumn(state, context, renderPlan, paneId, rect, dividerOnLeft = true, rows(paneId))
+          )
+        }
 
   /** Whether line numbers are drawn as one rail per e-reader column rather than as the pane's single counter. */
   private[renderer] def paintsColumnRails(state: AppState): Boolean =
@@ -55,7 +54,7 @@ object RendererGutter:
     renderPlan: EditorPaneRenderPlan,
     railRows: PaneId => Repaint[Int]
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+    context.surface.text.setFont(context.uiFont)
     state.persisted.layout.editorPanes.foreach {
       case (paneId, _) =>
         renderPlan.paneLayouts.get(paneId).foreach { paneLayout =>
@@ -78,6 +77,7 @@ object RendererGutter:
     val railRect = ColumnRails.railRect(contentRect, placement)
     val snapshot = placement.snapshot
     val kept     = ColumnRails.keptBands(context, railRect, snapshot, rows)
+    val cells    = context.cellMetrics
 
     surface.setBackgroundColor(gutterBackground(state))
     surface.setForegroundColor(state.persisted.theme.muted)
@@ -95,7 +95,7 @@ object RendererGutter:
           if shouldRenderLineNumberForVisualLine(visualLine, wordWrapEnabled) then
             val numberWidth = math.max(1, railRect.width - 1)
             (visualLine.bufferLine + 1).toString.reverse.padTo(numberWidth, ' ').reverse + " "
-          else continuationIndicatorText(railRect.width)
+          else ContinuationMark.text(context, railRect.width)
         if RendererPaneSetup.usesMeasuredDrawing(snapshot, context) then
           surface.text.drawLabelPx(
             context.cellMetrics.toPixelX(railRect.x).toFloat,
@@ -106,6 +106,12 @@ object RendererGutter:
             text
           )
         else surface.putString(railRect.x, rowMetrics.screenRow(rowIndex), text)
+        if !shouldRenderLineNumberForVisualLine(visualLine, wordWrapEnabled) then
+          val measured = RendererPaneSetup.usesMeasuredDrawing(snapshot, context)
+          val topPx =
+            if measured then rowMetrics.lineTopPx(rowIndex) else cells.toPixelY(rowMetrics.screenRow(rowIndex))
+          val heightPx = if measured then snapshot.lineHeightPx else cells.lineHeight
+          ContinuationMark.paint(context, railRect, topPx, heightPx, 0, state.persisted.theme.muted)
       case _ => ()
     }
 
@@ -116,16 +122,17 @@ object RendererGutter:
     state: AppState,
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
+    paneId: PaneId,
     lineRect: LayoutRect,
     dividerOnLeft: Boolean,
     rows: Repaint[Int]
   ): Unit =
     val surface    = context.surface
     val background = gutterBackground(state)
-    val kept = state.persisted.layout.activeEditorPaneId
-      .flatMap(renderPlan.snapshots.get)
+    val kept = renderPlan.snapshots
+      .get(paneId)
       .toList
-      .flatMap(keptRowBands(state, context, _, lineRect, rows))
+      .flatMap(keptRowBands(state, context, paneId, _, lineRect, rows))
     val toPixels = RendererChromePlan.pixelRectOf(context.cellMetrics)
     val repainted =
       if kept.isEmpty then Nil else PixelRect.uncoveredWithin(toPixels(lineRect), kept)
@@ -139,7 +146,8 @@ object RendererGutter:
     // Diagnostic markers share the divider's own column, so they are collected here and repainted afterwards -- once
     // the divider itself has been painted as one continuous stroke -- rather than drawn inline per row, which would
     // have the divider immediately paint back over them.
-    val diagnosticRows = renderLineNumberRows(state, context, renderPlan, lineRect, surface, dividerOnLeft, rows)
+    val diagnosticRows =
+      renderLineNumberRows(state, context, renderPlan, paneId, lineRect, surface, dividerOnLeft, rows)
 
     // The gutter/body boundary, painted once per frame as a single full-height fill (#1483) rather than implicitly by
     // each row's own background fill: a divider assembled that way is only as continuous as every row's fill agrees
@@ -173,6 +181,7 @@ object RendererGutter:
   private[renderer] def keptRowBands(
     state: AppState,
     context: RenderContext,
+    paneId: PaneId,
     snapshot: TextLayoutSnapshot,
     lineRect: LayoutRect,
     rows: Repaint[Int]
@@ -180,8 +189,34 @@ object RendererGutter:
     val reach = math.ceil(SurfaceTextInset.px(state.persisted.config)).toInt
     if rows.everything then Nil
     else
-      counterRowBands(state, context, snapshot, lineRect).toList.zipWithIndex.collect {
+      counterRowBands(state, context, paneId, snapshot, lineRect).toList.zipWithIndex.collect {
         case (band, row) if !rows.includes(row) => band.copy(xPx = band.xPx - reach, widthPx = band.widthPx + 2 * reach)
+      }
+
+  /** The top [[InkSpillPx]] of each band of `lineRect` that `rows` keeps directly below a band it repaints: the ink a
+    * repainted number spills downward reaches only there, and a frame drawn from scratch paints the row below over it.
+    * The bands are as wide as [[keptRowBands]].
+    */
+  private[renderer] def spillGuardBands(
+    state: AppState,
+    context: RenderContext,
+    paneId: PaneId,
+    snapshot: TextLayoutSnapshot,
+    lineRect: LayoutRect,
+    rows: Repaint[Int]
+  ): List[PixelRect] =
+    if rows.everything then Nil
+    else
+      val reach = math.ceil(SurfaceTextInset.px(state.persisted.config)).toInt
+      val bands = counterRowBands(state, context, paneId, snapshot, lineRect)
+      bands.indices.toList.collect {
+        case row if row > 0 && !rows.includes(row) && rows.includes(row - 1) =>
+          val band = bands(row)
+          band.copy(
+            xPx = band.xPx - reach,
+            widthPx = band.widthPx + 2 * reach,
+            heightPx = band.heightPx.min(InkSpillPx)
+          )
       }
 
   /** The pixels each of `snapshot`'s rows owns in the counter: from where its number is drawn to where the next row's
@@ -194,16 +229,17 @@ object RendererGutter:
   private[renderer] def counterRowBands(
     state: AppState,
     context: RenderContext,
+    paneId: PaneId,
     snapshot: TextLayoutSnapshot,
     lineRect: LayoutRect
   ): Vector[PixelRect] =
     val measured =
-      state.persisted.layout.activeEditorPaneId
-        .flatMap(state.persisted.layout.editorPanes.get)
+      state.persisted.layout.editorPanes
+        .get(paneId)
         .flatMap(_.bufferId)
         .flatMap(state.persisted.buffers.get)
         .exists(useMeasuredLineNumberFont(_, context)) &&
-        context.surface.text.fontRenderContext.isDefined && RendererPaneSetup.usesMeasuredDrawing(snapshot, context)
+        context.surface.text.measuresText && RendererPaneSetup.usesMeasuredDrawing(snapshot, context)
     val bands =
       if measured then RendererPaneSetup.paneRowRects(lineRect, context, snapshot)
       else cellRowBands(context, snapshot, lineRect)
@@ -244,29 +280,34 @@ object RendererGutter:
     state: AppState,
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
+    paneId: PaneId,
     lineRect: LayoutRect,
     surface: RenderSurface,
     dividerOnLeft: Boolean,
     rows: Repaint[Int]
   ): List[DiagnosticMarker] =
-    state.persisted.layout.activeEditorPaneId
-      .flatMap(state.persisted.layout.editorPanes.get)
+    state.persisted.layout.editorPanes
+      .get(paneId)
       .toList
       .flatMap { pane =>
         val buffer = pane.bufferId.flatMap(state.persisted.buffers.get)
         val snapshot =
-          state.persisted.layout.activeEditorPaneId
-            .flatMap(renderPlan.snapshots.get)
+          renderPlan.snapshots
+            .get(paneId)
             .orElse {
               for
-                paneLayout <- state.persisted.layout.activeEditorPaneId.flatMap(renderPlan.paneLayouts.get)
+                paneLayout <- renderPlan.paneLayouts.get(paneId)
                 buf        <- buffer
               yield RendererPaneSetup.snapshotForBuffer(buf, paneLayout.contentRect, state, context)
             }
+        val rowCount = snapshot.map(_.visualLines.length).getOrElse(0)
         val rowSlots =
-          if dividerOnLeft then
-            renderPlan.layoutContract.rightLineNumberRowSlots(snapshot.map(_.visualLines.length).getOrElse(0))
-          else renderPlan.layoutContract.lineNumberRowSlots(snapshot.map(_.visualLines.length).getOrElse(0))
+          renderPlan.paneLayouts
+            .get(paneId)
+            .toList
+            .flatMap(layout =>
+              if dividerOnLeft then layout.rightLineNumberRowSlots(rowCount) else layout.lineNumberRowSlots(rowCount)
+            )
         snapshot.toList.flatMap { snapshot =>
           val rowMetrics   = RendererPaneContent.textRowMetrics(lineRect, context, snapshot)
           val measuredFont = measuredLineNumberFont(buffer, snapshot, context, lineRect)
@@ -318,11 +359,11 @@ object RendererGutter:
         // The single spacer cell falls on the divider's own column: trailing for a left counter, leading for a right
         // one, so digits always sit against the panel edge and the divider always against the content.
         if dividerOnLeft then " " + rightAligned else rightAligned + " "
-      else continuationIndicatorText(lineRect.width)
+      else ContinuationMark.text(context, lineRect.width)
     if paintsNumber then
       measuredFont match
         case Some(measured) =>
-          surface.text.setFont(FontSpec.fromAwt(measured.font))
+          surface.text.setFont(measured.font)
           // Issue #1542 (pixel-precision follow-up): nudge the digits a sub-cell amount away from the pane's outer edge
           // -- right for a left counter, left for a right one -- the same `SurfaceTextInset` value every other piece of
           // framed chrome already insets by. Purely a paint-time refinement: `LayoutEngine`'s cell grid (hit-testing,
@@ -355,8 +396,15 @@ object RendererGutter:
               run.text
             )
           }
-          surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+          surface.text.setFont(context.uiFont)
         case None => surface.putString(lineRect.x, rowY, lineNumberText)
+    if paintsNumber && !rendersLineNumber then
+      val measured = measuredFont.isDefined
+      val topPx    = if measured then lineTopPx else context.cellMetrics.toPixelY(rowY)
+      val heightPx = if measured then snapshot.lineHeightPx else context.cellMetrics.lineHeight
+      val insetPx  = if measured then SurfaceTextInset.px(state.persisted.config) else 0.0
+      val shiftPx  = math.round(if dividerOnLeft then -insetPx else insetPx).toInt
+      ContinuationMark.paint(context, lineRect, topPx, heightPx, shiftPx, state.persisted.theme.muted)
     if rendersLineNumber then
       for
         bufferId   <- pane.bufferId.toList
@@ -378,8 +426,8 @@ object RendererGutter:
   private def useMeasuredLineNumberFont(buffer: Buffer, context: RenderContext): Boolean =
     buffer.typographyRole != TypographyRole.Code && context.fontForBuffer(buffer) != context.codeFont
 
-  final private case class MeasuredLineNumberFont(font: Font, fontRenderContext: FontRenderContext):
-    def widthPx(text: String): Float = TextAlignment.measureTextWidth(text, font, fontRenderContext)
+  final private case class MeasuredLineNumberFont(font: FontSpec, measurer: TextMeasurer):
+    def widthPx(text: String): Float = TextAlignment.measureTextWidth(text, font, measurer)
 
   final private case class MeasuredLineNumberRun(xPx: Float, widthPx: Float, text: String)
 
@@ -394,16 +442,16 @@ object RendererGutter:
     lineRect: LayoutRect
   ): Option[MeasuredLineNumberFont] =
     for
-      measuredBuffer    <- buffer.filter(useMeasuredLineNumberFont(_, context))
-      fontRenderContext <- context.surface.text.fontRenderContext
+      measuredBuffer <- buffer.filter(useMeasuredLineNumberFont(_, context))
+      measurer       <- context.textMeasurer
       if RendererPaneSetup.usesMeasuredDrawing(snapshot, context)
     yield
-      val bufferFont  = MeasuredLineNumberFont(context.fontForBuffer(measuredBuffer), fontRenderContext)
+      val bufferFont  = MeasuredLineNumberFont(context.fontForBuffer(measuredBuffer), measurer)
       val widestPx    = snapshot.visualLines.map(line => bufferFont.widthPx((line.bufferLine + 1).toString)).maxOption
       val digitAreaPx = math.max(1, lineRect.width - 1) * context.cellMetrics.charWidth.toFloat
       widestPx.filter(_ > digitAreaPx) match
         case Some(overflowingPx) =>
-          bufferFont.copy(font = bufferFont.font.deriveFont(bufferFont.font.getSize2D * digitAreaPx / overflowingPx))
+          bufferFont.copy(font = bufferFont.font.atSize(bufferFont.font.sizePt * digitAreaPx / overflowingPx))
         case None => bufferFont
 
   /** Where a measured number's digits start on screen: flush against the divider for a left counter, and against the
@@ -425,11 +473,6 @@ object RendererGutter:
 
   private def shouldRenderLineNumberForVisualLine(visualLine: TextVisualLine, wordWrapEnabled: Boolean): Boolean =
     !wordWrapEnabled || visualLine.startColumn == 0
-
-  private def continuationIndicatorText(width: Int): String =
-    val safeWidth = math.max(1, width)
-    val leftWidth = (safeWidth - 1) / 2
-    " " * leftWidth + "│" + " " * (safeWidth - leftWidth - 1)
 
   /** A row's diagnostic marker, and where its row is when the counter is measured: the marker sits on that row's own
     * band, not on the cell grid, which a measured row's band does not follow.
@@ -465,13 +508,36 @@ object RendererGutter:
 
   def renderGutter(state: AppState, context: RenderContext, contract: EditorLayoutContract): Unit =
     contract.gutterRect.foreach { gutterRect =>
-      context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+      context.surface.text.setFont(context.uiFont)
       val surface = context.surface
       val colors  = state.persisted.config.statusLine.colors
 
-      surface.setBackgroundColor(colors.background.fold(gutterBackground(state))(RenderColor.fromAwt))
-      surface.setForegroundColor(colors.foreground.fold(state.persisted.theme.panel.foreground)(RenderColor.fromAwt))
-      surface.fillRect(gutterRect.x, gutterRect.y, gutterRect.width, gutterRect.height, ' ')
+      val background = colors.backgroundOr(gutterBackground(state))
+      surface.setBackgroundColor(background)
+      surface.setForegroundColor(colors.foregroundOr(state.persisted.theme.panel.foreground))
+      val window = context.windowSize(state)
+      val corners =
+        CornerRounding.corners(
+          ChromeElement.StatusBar,
+          gutterRect,
+          window,
+          state.persisted.config.dockedCornerStyle,
+          state.persisted.config.paneHeaderCorners
+        )
+      val fillGutter = () => surface.fillRect(gutterRect.x, gutterRect.y, gutterRect.width, gutterRect.height, ' ')
+      val roundedFill = surface.panelOutlines.exists(
+        _.fillRoundRect(
+          gutterRect.x,
+          gutterRect.y,
+          gutterRect.width,
+          gutterRect.height,
+          corners,
+          state.persisted.config.scaledUiCornerRadiusPx,
+          background,
+          CornerUnderlay.over(gutterRect, corners, contract, state.persisted.theme)
+        )
+      )
+      if !roundedFill then fillGutter()
 
       val content = s" ${state.statusLineText.getOrElse(emptyWorkspaceStatus(state))} "
       val displayContent =
@@ -493,8 +559,8 @@ object RendererGutter:
     rect: LayoutRect,
     text: String
   ): Unit =
-    surface.text.fontRenderContext match
-      case Some(frc) =>
+    context.textMeasurer match
+      case Some(measurer) =>
         val rowHeightPx  = math.max(1, rect.height * context.cellMetrics.lineHeight)
         val lineHeightPx = math.max(1, math.min(context.uiMetrics.lineHeight, rowHeightPx - 2))
         val ascentPx     = math.max(1, math.min(context.uiMetrics.ascent, lineHeightPx))
@@ -511,7 +577,7 @@ object RendererGutter:
           ascentPx = ascentPx,
           horizontal = TextHorizontalAlignment.Left,
           vertical = TextVerticalAlignment.Middle,
-          fontRenderContext = frc
+          measurer = measurer
         )
 
         surface.text.drawRunPx(

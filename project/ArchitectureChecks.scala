@@ -101,9 +101,44 @@ object ArchitectureChecks {
     // a Swing component is the Swing window's own business, so a second window system (SDL3) can plug in beside it.
     ImportRule(
       "com/serenity/ui/renderer",
-      Seq("javax.swing"),
+      Seq("javax.swing", "java.awt.Color", "java.awt.Rectangle", "java.awt.geom"),
       "the renderer paints into a RenderTarget and reads its size and scale from it (#2380): a Swing component " +
-        "belongs to the Swing window in ui.terminal",
+        "belongs to the Swing window in ui.terminal, and its colours and rects are RenderColor and PixelRect (#2660)",
+      mainOnly = true
+    ),
+    // R3 (#2522): the server host runs in a process of its own, with no editor in it. Its pure core reads and writes
+    // values; the editor's state, windows and configuration are what a host must never need to load.
+    ImportRule(
+      "com/serenity/host",
+      Seq(
+        "java.awt",
+        "javax.swing",
+        "com.serenity.state",
+        "com.serenity.ui",
+        "com.serenity.app",
+        "com.serenity.config",
+        "com.serenity.command",
+        "com.serenity.session",
+        "com.serenity.document",
+        "com.serenity.frontend"
+      ),
+      "the server host is a headless process (#2522 R3): it must not load the editor, a window or its configuration",
+      mainOnly = true
+    ),
+    ImportRule(
+      "com/serenity/facts",
+      Seq(
+        "com.serenity.state",
+        "com.serenity.ui",
+        "com.serenity.config",
+        "com.serenity.command",
+        "com.serenity.app",
+        "com.serenity.session",
+        "com.serenity.document",
+        "com.serenity.frontend",
+        "com.serenity.lsp"
+      ),
+      "the fact store sits low and knows no languages (#2531 R2): producers are handed to it, it reaches for nothing",
       mainOnly = true
     ),
     ImportRule(
@@ -113,7 +148,22 @@ object ArchitectureChecks {
         "ui.terminal",
       mainOnly = true
     )
+  ) ++ RenderColorOnlyPackages.map(pkg =>
+    // #2660: a colour outside the Swing window is a RenderColor; convert with `toAwt` at a Swing or Java2D call.
+    ImportRule(
+      pkg,
+      Seq("java.awt.Color"),
+      "colours here are RenderColor values (#2660): convert with RenderColor#toAwt only where a Swing or Java2D API " +
+        "needs one",
+      mainOnly = true
+    )
   )
+
+  /** `ui/tui` also holds `MarkdownPreviewWindow`, a Swing window, but it names no `java.awt.Color`, so the rule does
+    * not reach it.
+    */
+  private lazy val RenderColorOnlyPackages: Seq[String] =
+    Seq("com/serenity/config", "com/serenity/session", "com/serenity/ui/theme", "com/serenity/ui/tui")
 
   /** #1911: the files that decide an event on the state dispatcher do no I/O. Disk work goes to a lane job in a file of
     * its own and comes back as an `EffectResult`, so a key never waits behind a read or a write.
@@ -221,6 +271,21 @@ object ArchitectureChecks {
       }
     }
 
+  /** #1690: a raw C0 control byte (NUL, ESC, ...) in a source file is invisible in review and breaks diffs, greps and
+    * some editors. Tab is the one allowed; line breaks never reach a line. Write the byte as an escape instead.
+    */
+  private def controlByteViolations(path: String, lines: Vector[String]): Seq[Violation] =
+    lines.zipWithIndex.flatMap { case (line, index) =>
+      val bytes = line.filter(c => c < ' ' && c != '\t')
+      bytes.headOption.map { first =>
+        Violation(
+          path,
+          f"raw control byte 0x${first.toInt}%02X at line ${index + 1}: write it as a unicode escape (#1690)",
+          bytes.length
+        )
+      }
+    }
+
   final case class Violation(path: String, detail: String, measured: Int) {
     def key: String = s"$path\t$detail"
     def render: String = s"$key\t$measured"
@@ -313,6 +378,41 @@ object ArchitectureChecks {
           }
       }
 
+  /** #2508: every external process starts through the process service, which owns the launch, the stop, the tree kill
+    * and the live list. The one file allowed to name the JDK's, fs2's or Scala's process API is the service's launcher.
+    *
+    * The tokens are deliberately narrow: `.exec(` alone would catch fs2's `Stream.exec`, and `ProcessHandle` would
+    * catch the repo's own trait of that name. `main/` only, as the other call rules are: specs start child JVMs.
+    */
+  val ProcessLauncherFile: String = "main/scala/com/serenity/process/ProcessLauncher.scala"
+
+  val ProcessTokens: Seq[String] =
+    Seq("ProcessBuilder", "Runtime.getRuntime.exec", "getRuntime().exec", "sys.process")
+
+  /** One violation per file and token, measured in the lines that hit, so a line shift is not a new violation. */
+  private def processOwnershipViolations(path: String, lines: Vector[String]): Seq[Violation] =
+    if (!path.startsWith("main/") || path == ProcessLauncherFile) Nil
+    else {
+      val code = lines.filterNot(line => line.trim.startsWith("//") || line.trim.startsWith("*"))
+      ProcessTokens.flatMap { token =>
+        val hits = code.count(_.contains(token))
+        if (hits == 0) None
+        else Some(Violation(path, s"process ownership: `$token` outside the process service (#2508)", hits))
+      }
+    }
+
+  /** The process service is a leaf: it may be used from anywhere, so it must not depend on the code that uses it. */
+  private def processLeafViolations(path: String, lines: Vector[String]): Seq[Violation] =
+    if (!path.startsWith("main/scala/com/serenity/process/")) Nil
+    else {
+      val hits = lines.count { line =>
+        val text = line.trim
+        text.startsWith("import com.serenity.") && !text.startsWith("import com.serenity.process")
+      }
+      if (hits == 0) Nil
+      else Seq(Violation(path, "process service depends on other Serenity packages (#2508)", hits))
+    }
+
   /** Declarations that can never move out of an object, each with the reason. Kept apart from the baseline: the
     * baseline only shrinks as code is fixed, while an entry here is removed by a redesign, argued in
     * docs/allowlist-review.md. An entry that no longer matches a declaration fails [[check]], so this list cannot rot.
@@ -357,7 +457,9 @@ object ArchitectureChecks {
       val fileViolation =
         if (lines.length > MaxFileLines) Seq(Violation(path, "file length", lines.length)) else Nil
       fileViolation ++ methodViolations(path, lines) ++ importViolations(path, lines) ++ callViolations(path, lines) ++
-        stateOwnershipViolations(path, lines) ++ documentContentViolations(path, lines)
+        stateOwnershipViolations(path, lines) ++ documentContentViolations(path, lines) ++
+        processOwnershipViolations(path, lines) ++ processLeafViolations(path, lines) ++
+        controlByteViolations(path, lines)
     }
     structural ++ purityViolations(files.map { case (path, lines) => PurityChecks.parse(path, lines) })
   }
@@ -540,6 +642,17 @@ object ArchitectureChecks {
     )
 
     check(
+      "an AWT colour or rect named from the renderer, whose seam carries RenderColor and PixelRect",
+      Vector(
+        "package com.serenity.ui.renderer",
+        "import java.awt.Rectangle",
+        "  def tint: java.awt.Color = java.awt.Color.RED"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/renderer/Sample.scala"
+    )
+
+    check(
       "a window-system class named from the host seam",
       Vector(
         "package com.serenity.ui.host",
@@ -547,6 +660,38 @@ object ArchitectureChecks {
       ),
       expectCaught = true,
       path = "main/scala/com/serenity/ui/host/Sample.scala"
+    )
+
+    check(
+      "a java.awt.Color in the terminal cell model",
+      Vector(
+        "package com.serenity.ui.tui",
+        "import java.awt.Color"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/tui/Sample.scala"
+    )
+
+    check(
+      "a config colour spelled as a fully-qualified java.awt.Color",
+      Vector(
+        "package com.serenity.config",
+        "  foreground: Option[java.awt.Color] = None"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/config/Sample.scala"
+    )
+
+    check(
+      "the Markdown preview window's Swing imports in ui.tui",
+      Vector(
+        "package com.serenity.ui.tui",
+        "import java.awt.event.{WindowAdapter, WindowEvent}",
+        "import java.awt.image.BufferedImage",
+        "import java.awt.{BorderLayout, Dimension, Graphics}"
+      ),
+      expectCaught = false,
+      path = "main/scala/com/serenity/ui/tui/MarkdownPreviewWindow.scala"
     )
 
     check(
@@ -732,5 +877,135 @@ object ArchitectureChecks {
       expectCaught = false,
       path = "test/scala/com/serenity/state/reducers/SampleSpec.scala"
     )
+
+    def checkProcess(
+        description: String,
+        lines: Vector[String],
+        expectCaught: Boolean,
+        path: String = "main/scala/com/serenity/lsp/client/Sample.scala"
+    ): Unit = {
+      val violations = processOwnershipViolations(path, lines)
+      require(
+        violations.nonEmpty == expectCaught,
+        s"ArchitectureChecks self-test failed ($description): expected a process start to be " +
+          s"${if (expectCaught) "caught" else "ignored"}, got ${violations.size} violation(s)"
+      )
+    }
+
+    checkProcess(
+      "a new ProcessBuilder in a main file",
+      Vector("  val process = new ProcessBuilder(command*).start()"),
+      expectCaught = true
+    )
+
+    checkProcess(
+      "a fully-qualified java.lang.ProcessBuilder",
+      Vector("  IO.blocking(new java.lang.ProcessBuilder(command.toArray*).start())"),
+      expectCaught = true
+    )
+
+    checkProcess(
+      "fs2's ProcessBuilder",
+      Vector("  fs2.io.process.ProcessBuilder(\"git\", args).spawn[IO]"),
+      expectCaught = true
+    )
+
+    checkProcess(
+      "scala.sys.process",
+      Vector("import scala.sys.process.Process"),
+      expectCaught = true
+    )
+
+    checkProcess(
+      "Runtime.getRuntime.exec",
+      Vector("  val process = Runtime.getRuntime.exec(Array(\"ls\"))"),
+      expectCaught = true
+    )
+
+    checkProcess(
+      "a comment line that mentions ProcessBuilder",
+      Vector("  // ProcessBuilder merges stderr into stdout when asked to"),
+      expectCaught = false
+    )
+
+    checkProcess(
+      "a doc comment line that mentions ProcessBuilder",
+      Vector("  * Starts it with a ProcessBuilder."),
+      expectCaught = false
+    )
+
+    checkProcess(
+      "fs2's Stream.exec, which starts nothing",
+      Vector("  Stream.exec(IO(trace.setEnabled(on))) ++ rest"),
+      expectCaught = false
+    )
+
+    checkProcess(
+      "the repo's own trait called ProcessHandle",
+      Vector("  private[project] trait ProcessHandle:", "    def waitFor: IO[Int]"),
+      expectCaught = false
+    )
+
+    checkProcess(
+      "the process service's own launcher file",
+      Vector("  val process = new ProcessBuilder(command*).start()"),
+      expectCaught = false,
+      path = ProcessLauncherFile
+    )
+
+    checkProcess(
+      "a spec that starts a child JVM",
+      Vector("  val process = new ProcessBuilder(command*).start()"),
+      expectCaught = false,
+      path = "test/scala/com/serenity/app/SkiaLazinessSpec.scala"
+    )
+
+    checkProcess(
+      "the same file counted by its hits, so a line shift is not a new violation",
+      Vector("  new ProcessBuilder(a)", "  new ProcessBuilder(b)"),
+      expectCaught = true
+    )
+    require(
+      processOwnershipViolations(
+        "main/scala/com/serenity/lsp/client/Sample.scala",
+        Vector("  new ProcessBuilder(a)", "", "  new ProcessBuilder(b)")
+      ).map(v => (v.detail, v.measured)) ==
+        processOwnershipViolations(
+          "main/scala/com/serenity/lsp/client/Sample.scala",
+          Vector("", "  new ProcessBuilder(a)", "  new ProcessBuilder(b)", "")
+        ).map(v => (v.detail, v.measured)),
+      "ArchitectureChecks self-test failed (a process violation's identity must not depend on its line number)"
+    )
+
+    def checkLeaf(description: String, path: String, line: String, expectCaught: Boolean): Unit =
+      require(
+        processLeafViolations(path, Vector(line)).nonEmpty == expectCaught,
+        s"ArchitectureChecks self-test failed ($description): expected the import to be " +
+          s"${if (expectCaught) "caught" else "ignored"}"
+      )
+
+    val servicePath = "main/scala/com/serenity/process/Sample.scala"
+    checkLeaf("the service importing editor state", servicePath, "import com.serenity.state.models.AppState", true)
+    checkLeaf("the service importing its own package", servicePath, "import com.serenity.process.ProcessSpec", false)
+    checkLeaf(
+      "another package importing the service",
+      "main/scala/com/serenity/lsp/Sample.scala",
+      "import com.serenity.process.ProcessService",
+      false
+    )
+
+    def checkControlBytes(description: String, line: String, expectCaught: Boolean): Unit = {
+      val violations = controlByteViolations("main/scala/com/serenity/Sample.scala", Vector(line))
+      require(
+        violations.nonEmpty == expectCaught,
+        s"ArchitectureChecks self-test failed ($description): expected a raw control byte to be " +
+          s"${if (expectCaught) "caught" else "ignored"}, got ${violations.size} violation(s)"
+      )
+    }
+
+    checkControlBytes("a raw NUL in a string literal", "  private val Separator = \"\u0000\"", expectCaught = true)
+    checkControlBytes("a raw ESC in a string literal", "  private val Reset = \"\u001b[0m\"", expectCaught = true)
+    checkControlBytes("a tab in indentation", "\tprivate val Separator = \"x\"", expectCaught = false)
+    checkControlBytes("the NUL written as an escape", "  private val Separator = \"\\u0000\"", expectCaught = false)
   }
 }

@@ -1,13 +1,7 @@
 package com.serenity.app
 
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.renderer.{
-  FontSpec,
-  FrameSurfaceFactory,
-  RenderTarget,
-  RendererCursorOverlay,
-  RendererEntryPoints
-}
+import com.serenity.ui.renderer.{FrameSurfaceFactory, RenderTarget, RendererCursorOverlay, RendererEntryPoints}
 
 object GuiFramePainting:
 
@@ -31,9 +25,9 @@ object GuiFramePainting:
       val _ = RendererCursorOverlay.renderWithCursorOverlay(
         state,
         target,
-        FontSpec.fromAwt(display.codeFont),
-        FontSpec.fromAwt(display.textFont),
-        FontSpec.fromAwt(display.uiFont),
+        display.codeFont,
+        display.textFont,
+        display.uiFont,
         display.uiMetrics,
         cursorColor,
         damage,
@@ -46,9 +40,9 @@ object GuiFramePainting:
         state,
         cursorVisible = false,
         target,
-        FontSpec.fromAwt(display.codeFont),
-        FontSpec.fromAwt(display.textFont),
-        FontSpec.fromAwt(display.uiFont),
+        display.codeFont,
+        display.textFont,
+        display.uiFont,
         display.uiMetrics,
         None,
         repaintOnFlush = RenderTarget.shouldRepaintBaseFrameBeforeCursorOverlay(cursorVisible),
@@ -72,9 +66,9 @@ object GuiFramePainting:
       state,
       cursorVisible,
       target,
-      FontSpec.fromAwt(display.codeFont),
-      FontSpec.fromAwt(display.textFont),
-      FontSpec.fromAwt(display.uiFont),
+      display.codeFont,
+      display.textFont,
+      display.uiFont,
       display.uiMetrics,
       cursorColor,
       caches
@@ -84,9 +78,9 @@ object GuiFramePainting:
         state,
         cursorVisible,
         target,
-        FontSpec.fromAwt(display.codeFont),
-        FontSpec.fromAwt(display.textFont),
-        FontSpec.fromAwt(display.uiFont),
+        display.codeFont,
+        display.textFont,
+        display.uiFont,
         display.uiMetrics,
         cursorColor,
         repaintOnFlush = true,

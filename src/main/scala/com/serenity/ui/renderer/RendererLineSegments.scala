@@ -58,8 +58,11 @@ private[renderer] object RendererLineSegments:
             view.hidesMarkersOn(visualLine.bufferLine),
             theme,
             view.baseIsMonospaced,
-            context.fontForBuffer(buffer).getSize2D,
-            snapshot.headings
+            context.fontForBuffer(buffer).sizePt,
+            snapshot.headings,
+            // A table row placed by its stops keeps every column, hidden or not, so the painter can find each one's
+            // glyph and style by its column.
+            onCells = !snapshot.usesMeasuredLayout && !visualLine.row.placedByStops
           )
         )
 

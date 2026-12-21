@@ -19,8 +19,8 @@ import com.serenity.state.reducers.{AppEffect, LspQueueEffect, NoticeReducer}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The keys of a notice that asks a question (#1847): moving the highlight, choosing, and dismissing are its own;
-  * everything else is the editor's, which keeps typing while a language server waits.
+/** The keys of a notice that asks a question (#1847): while it has focus, moving the highlight, choosing, and
+  * dismissing are its own and every other key is swallowed; it is not focused until the user asks.
   */
 class NoticePromptComponentSpec extends AnyFlatSpec with Matchers:
 
@@ -29,7 +29,7 @@ class NoticePromptComponentSpec extends AnyFlatSpec with Matchers:
   private val promptId  = NoticePromptId(3)
   private val component = NoticePromptComponent()
 
-  private val asked: AppState =
+  private val unfocused: AppState =
     NoticeReducer.shown(
       AppState.initial,
       Notice(
@@ -39,6 +39,9 @@ class NoticePromptComponentSpec extends AnyFlatSpec with Matchers:
       ),
       0L
     )
+
+  // Focused without the highlight the focus command adds, so each case starts from "nothing highlighted".
+  private val asked: AppState = unfocused.pushFocus(Focus.Surface(unfocused.runtime.uiSurfaces.last.id))
 
   private def highlight(state: AppState): Option[Int] =
     NoticeReducer.visible(state).flatMap(_.prompt).headOption.flatMap(_.highlighted)
@@ -76,8 +79,8 @@ class NoticePromptComponentSpec extends AnyFlatSpec with Matchers:
     answer(component.processEvent(NewLine, onSecond))._2 shouldBe List(chosen(1))
   }
 
-  it should "leave Enter to the editor while nothing is highlighted" in {
-    component.processEvent(Enter, asked) shouldBe ComponentResult.Unhandled
+  it should "answer nothing, and keep Enter from the editor, while nothing is highlighted" in {
+    component.processEvent(Enter, asked) shouldBe ComponentResult.NoChange
   }
 
   it should "answer with no choice on Escape" in {
@@ -89,9 +92,9 @@ class NoticePromptComponentSpec extends AnyFlatSpec with Matchers:
     NoticeReducer.visible(closed) shouldBe empty
   }
 
-  it should "pass typing and cursor movement on to the editor" in {
-    component.processEvent(InsertChar('x'), asked) shouldBe ComponentResult.Unhandled
-    component.processEvent(MoveUp, asked) shouldBe ComponentResult.Unhandled
+  it should "swallow typing and cursor movement, so none of it reaches the editor" in {
+    component.processEvent(InsertChar('x'), asked) shouldBe ComponentResult.NoChange
+    component.processEvent(MoveUp, asked).bubbles shouldBe false
   }
 
   it should "ignore every key when no question holds focus" in {

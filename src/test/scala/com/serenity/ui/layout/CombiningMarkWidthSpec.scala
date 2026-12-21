@@ -2,6 +2,7 @@ package com.serenity.ui.layout
 
 import java.awt.Font
 
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,11 +17,19 @@ class CombiningMarkWidthSpec extends AnyFlatSpec with Matchers:
   private val devanagariAa    = 0x093e
   private val enclosingCircle = 0x20dd
 
-  private val frc    = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc    = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val font   = Font(Font.MONOSPACED, Font.PLAIN, 14)
-  private val cellPx = CellMetrics.fromFont(font).charWidth
+  private val cellPx = TestMeasure.cellMetrics(font).charWidth
+
   private def rows(text: String, widthPx: Int = 10_000) =
-    TextLayoutSnapshot.boundedVisualLinesForText(text, 0, widthPx, font, frc, forceCellLayout = true)
+    TextLayoutSnapshot.boundedVisualLinesForText(
+      text,
+      0,
+      widthPx,
+      AwtFonts.spec(font),
+      forceCellLayout = true,
+      wrapCache = TestMeasure.wrapCache()
+    )
 
   "CharWidth.of" should "give a combining mark no cells, whichever kind of mark it is" in {
     CharWidth.of(0x0301) shouldBe 0

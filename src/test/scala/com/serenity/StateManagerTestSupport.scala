@@ -10,7 +10,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.AppState
-import com.serenity.testkit.{AwaitCondition, SharedDictionary}
+import com.serenity.testkit.{AwaitCondition, SharedDictionary, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{Logger, LoggerFactory, LoggerName}
@@ -27,7 +27,8 @@ trait StateManagerTestSupport:
     loggerName: String,
     onFontConfigChanged: FontConfig => IO[Unit] = _ => IO.unit,
     deviceTextScaleProvider: IO[Double] = IO.pure(1.0),
-    fileDialog: Option[FileDialog] = None
+    fileDialog: Option[FileDialog] = None,
+    initialConfig: AppConfig = ChromeOn.config
   ): IO[StateManager] =
     IO.blocking(TestTemp.directory(s"${loggerName.toLowerCase}-state-manager"))
       .flatMap(root =>
@@ -36,9 +37,10 @@ trait StateManagerTestSupport:
           onFontConfigChanged = onFontConfigChanged,
           deviceTextScaleProvider = deviceTextScaleProvider,
           sessionRootOverride = Some(root),
-          initialConfig = AppConfig.conventional,
+          initialConfig = initialConfig,
           fileDialog = fileDialog,
-          dictionaryCache = SharedDictionary.default
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
         )
       )
 
@@ -46,9 +48,11 @@ trait StateManagerTestSupport:
     loggerName: String,
     onFontConfigChanged: FontConfig => IO[Unit] = _ => IO.unit,
     deviceTextScaleProvider: IO[Double] = IO.pure(1.0),
-    fileDialog: Option[FileDialog] = None
+    fileDialog: Option[FileDialog] = None,
+    initialConfig: AppConfig = ChromeOn.config
   ): StateManager =
-    createStateManagerIO(loggerName, onFontConfigChanged, deviceTextScaleProvider, fileDialog).unsafeRunSync()
+    createStateManagerIO(loggerName, onFontConfigChanged, deviceTextScaleProvider, fileDialog, initialConfig)
+      .unsafeRunSync()
 
   /** A state manager in prose mode, for specs exercising prose-only tooling (rich text, the formatting toolbar). */
   protected def createProseStateManager(loggerName: String): StateManager =

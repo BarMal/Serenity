@@ -1,13 +1,23 @@
 package com.serenity.state.components
 
-import com.serenity.keystroke.events.{Enter, Escape, Event, MoveLeft, MoveRight, NewLine, ReverseTabKey, TabKey}
+import com.serenity.keystroke.events.{
+  Enter,
+  Escape,
+  Event,
+  MoveDown,
+  MoveLeft,
+  MoveRight,
+  MoveUp,
+  NewLine,
+  ReverseTabKey,
+  TabKey
+}
 import com.serenity.state.models.{AppState, NoticePrompt, SurfaceContent}
 import com.serenity.state.reducers.NoticeReducer
 
-/** Keyboard handling for a notice that asks a question: Left/Right or Tab/Shift+Tab move the highlight, Enter chooses
-  * the highlighted action and Escape dismisses the question. Every other key goes on to the editor, so typing is not
-  * interrupted -- and so is Enter while nothing is highlighted, since an Enter meant for the text must not answer for
-  * the user.
+/** Keyboard handling for a question notice that has focus: Left/Right or Tab/Shift+Tab move the highlight, Up/Down step
+  * between questions, Enter chooses the highlighted action and Escape dismisses the question. While it has focus it is
+  * the only thing that receives keys: every other key is swallowed, never passed on to the editor.
   */
 class NoticePromptComponent extends TypedFocusedComponent[Event]:
 
@@ -19,11 +29,13 @@ class NoticePromptComponent extends TypedFocusedComponent[Event]:
         case MoveRight | TabKey       => ComponentResult.updateState(NoticeReducer.highlighted(_, prompt.id, 1))
         case MoveLeft | ReverseTabKey => ComponentResult.updateState(NoticeReducer.highlighted(_, prompt.id, -1))
         case Enter | NewLine =>
-          prompt.highlighted.fold(ComponentResult.unhandled) { index =>
+          prompt.highlighted.fold(ComponentResult.noChange) { index =>
             ComponentResult.reducerResult(NoticeReducer.answered(currentState, prompt.id, Some(index)))
           }
-        case Escape => ComponentResult.reducerResult(NoticeReducer.answered(currentState, prompt.id, None))
-        case _      => ComponentResult.unhandled
+        case MoveDown => ComponentResult.updateState(NoticeReducer.focusStepped(_, 1))
+        case MoveUp   => ComponentResult.updateState(NoticeReducer.focusStepped(_, -1))
+        case Escape   => ComponentResult.reducerResult(NoticeReducer.answered(currentState, prompt.id, None))
+        case _        => ComponentResult.noChange
     }
 
   private def focusedPrompt(state: AppState): Option[NoticePrompt] =

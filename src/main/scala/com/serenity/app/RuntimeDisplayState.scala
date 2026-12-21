@@ -1,12 +1,13 @@
 package com.serenity.app
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.renderer.{BackendCaches, CacheSlots, FontSpec}
+import com.serenity.ui.skia.{SharedTypefaces, SkiaFontCache, SkiaTextCaches}
 import org.typelevel.log4cats.Logger
 
 /** The fonts and cell metrics the renderer is currently drawing with.
@@ -29,16 +30,17 @@ import org.typelevel.log4cats.Logger
   * accept for their writes doesn't even arise here; only the reads are synchronous.
   */
 final class RuntimeDisplayState private (
-    current: AtomicReference[RuntimeDisplayState.Snapshot]
+    current: AtomicReference[RuntimeDisplayState.Snapshot],
+    metricsOf: FontSpec => CellMetrics
 ):
 
   /** The current fonts and metrics as one coherent value. Prefer this wherever more than one is needed. */
   def snapshot: RuntimeDisplayState.Snapshot =
     current.get()
 
-  def codeFont: Font = snapshot.codeFont
-  def textFont: Font = snapshot.textFont
-  def uiFont: Font   = snapshot.uiFont
+  def codeFont: FontSpec = snapshot.codeFont
+  def textFont: FontSpec = snapshot.textFont
+  def uiFont: FontSpec   = snapshot.uiFont
 
   def codeMetrics: CellMetrics = snapshot.codeMetrics
   def textMetrics: CellMetrics = snapshot.textMetrics
@@ -50,7 +52,7 @@ final class RuntimeDisplayState private (
   /** Load `config` and publish it as one generation, or keep the current one if its metrics are unusable. */
   def update(config: FontConfig)(using logger: Logger[IO]): IO[Unit] =
     RuntimeDisplayState
-      .load(config)
+      .load(config, metricsOf)
       .flatMap { next =>
         if next.isValid then IO(current.set(next))
         else
@@ -65,28 +67,44 @@ object RuntimeDisplayState:
 
   /** One generation of runtime typography: three fonts and the cell metrics derived from them. */
   final case class Snapshot(
-      codeFont: Font,
-      textFont: Font,
-      uiFont: Font,
+      codeFont: FontSpec,
+      textFont: FontSpec,
+      uiFont: FontSpec,
       codeMetrics: CellMetrics,
       textMetrics: CellMetrics,
       uiMetrics: CellMetrics
   ):
     def isValid: Boolean = codeMetrics.isValid && textMetrics.isValid && uiMetrics.isValid
 
-  def create(config: FontConfig)(using logger: Logger[IO]): IO[RuntimeDisplayState] =
-    load(config).map(snapshot => new RuntimeDisplayState(new AtomicReference(snapshot)))
+  /** `metricsOf` sizes the grid of each font; by default the Skia measurer's, which is what layout measures with. The
+    * GUI uses [[createSharing]], so that the grid and the layout resolve a logical family to the same face.
+    */
+  def create(config: FontConfig, metricsOf: FontSpec => CellMetrics = skiaMetrics(new SharedTypefaces()))(using
+    logger: Logger[IO]
+  ): IO[RuntimeDisplayState] =
+    load(config, metricsOf).map(snapshot => new RuntimeDisplayState(new AtomicReference(snapshot), metricsOf))
 
-  private def load(config: FontConfig)(using logger: Logger[IO]): IO[Snapshot] =
+  /** As [[create]], with the grid sized over the typefaces the windows of `slots` share. */
+  def createSharing(config: FontConfig, slots: CacheSlots)(using logger: Logger[IO]): IO[RuntimeDisplayState] =
+    create(config, skiaMetrics(SkiaTextCaches.typefacesOf(BackendCaches(slots))))
+
+  private def skiaMetrics(typefaces: SharedTypefaces): FontSpec => CellMetrics =
+    val fonts = new SkiaFontCache(resolveTypeface = typefaces.typefaceFor)
+    font => fonts.cellMetrics(font)
+
+  private def load(config: FontConfig, metricsOf: FontSpec => CellMetrics)(using logger: Logger[IO]): IO[Snapshot] =
     for
-      codeFont <- FontLoader.loadCodeFont(config)
-      textFont <- FontLoader.loadTextFont(config)
-      uiFont   <- FontLoader.loadUiFont(config)
+      codeFont <- FontLoader.loadCodeSpec(config)
+      textFont <- FontLoader.loadTextSpec(config)
+      uiFont   <- FontLoader.loadUiSpec(config)
+      _ <- logger.debug(
+        s"[FONT] code ${codeFont.family} ${codeFont.sizePt}, text ${textFont.family} ${textFont.sizePt}, ui ${uiFont.family} ${uiFont.sizePt}"
+      )
     yield Snapshot(
       codeFont = codeFont,
       textFont = textFont,
       uiFont = uiFont,
-      codeMetrics = CellMetrics.fromFont(codeFont),
-      textMetrics = CellMetrics.fromFont(textFont),
-      uiMetrics = CellMetrics.fromFont(uiFont)
+      codeMetrics = metricsOf(codeFont),
+      textMetrics = metricsOf(textFont),
+      uiMetrics = metricsOf(uiFont)
     )

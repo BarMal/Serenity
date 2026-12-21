@@ -27,23 +27,6 @@ class SkiaPixelOrderSpec extends AnyFlatSpec with Matchers:
     val at    = (y * 4 + x) * 4
     ((bytes(at + 3) & 0xff) << 24) | ((bytes(at + 2) & 0xff) << 16) | ((bytes(at + 1) & 0xff) << 8) | (bytes(at) & 0xff)
 
-  "SkiaImageCache" should "convert an image into an explicitly BGRA Skia image" in {
-    val source = new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB)
-    source.setRGB(0, 0, Red)
-    new SkiaImageCache().imageOf(source).getImageInfo.getColorType shouldBe ColorType.BGRA_8888
-  }
-
-  it should "draw a red pixel red onto a surface of either order" in {
-    val source = new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB)
-    source.setRGB(0, 0, Red)
-    val image = new SkiaImageCache().imageOf(source)
-    Orders.foreach { order =>
-      val surface = surfaceOf(order)
-      surface.getCanvas.drawImage(image, 0f, 0f)
-      withClue(s"$order: ")(argbAt(surface, 0, 0) shouldBe Red)
-    }
-  }
-
   "RasterFrames.copyWhole" should "copy a red pixel into the image as red from a surface of either order" in
     Orders.foreach { order =>
       val surface = surfaceOf(order)

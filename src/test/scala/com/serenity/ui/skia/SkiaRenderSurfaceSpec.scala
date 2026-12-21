@@ -1,13 +1,13 @@
 package com.serenity.ui.skia
 
-import java.awt.image.BufferedImage
 import java.awt.{Color, Font}
 
 import com.serenity.SkiaPixels
 import com.serenity.diagnostics.{FrameCounter, FrameCounters}
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FontSpec, RenderImage, StyledFontCache, SurfaceActivity}
+import com.serenity.ui.renderer.{StyledFontCache, SurfaceActivity}
 import com.serenity.ui.theme.TextStyle
 import org.jetbrains.skia.Surface
 import org.scalatest.flatspec.AnyFlatSpec
@@ -25,7 +25,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   private val caches      = SkiaTextCaches.fresh()
   private val styledFonts = StyledFontCache()
   private val awtFont     = new Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val font        = FontSpec.fromAwt(awtFont)
+  private val font        = AwtFonts.spec(awtFont)
   private val width       = 210
   private val height      = 130
   private val navy        = new Color(10, 20, 60)
@@ -88,7 +88,6 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
 
     onCanvas.persistentContentKey shouldBe None
     onCanvas.pixelCopying shouldBe None
-    onCanvas.layerBuffers shouldBe None
     onCanvas.addressesPixels shouldBe true
     onCanvas.effects should not be empty
     onCanvas.panelOutlines should not be empty
@@ -105,7 +104,6 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     retaining(first, 1.0).persistentContentKey should not be retaining(second, 1.0).persistentContentKey
     retaining(first, 2.0).pixelCopying should not be empty
     retaining(first, 1.5).pixelCopying shouldBe None
-    retaining(first, 1.0).layerBuffers shouldBe None
   }
 
   it should "report the viewport in cells and the device scale it was built with" in {
@@ -118,15 +116,11 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     surface.devicePixelScaleY shouldBe 2.0
   }
 
-  it should "measure text in the render context layout shares, scaled to the device" in {
+  it should "measure text, whatever the device scale" in {
     val surface =
       SkiaRenderSurface.retaining(canvasAt(2.0).surface, metrics, font, width, height, 2.0, caches, styledFonts)
 
-    val context = surface.text.fontRenderContext.getOrElse(fail("expected a font render context"))
-    context.getTransform.getScaleX shouldBe 2.0
-    context.getTransform.getScaleY shouldBe 2.0
-    context.isAntiAliased shouldBe true
-    context.usesFractionalMetrics shouldBe true
+    surface.text.measuresText shouldBe true
   }
 
   "fillPixelRect" should "paint exactly the device pixels of a logical rectangle, at 2x" in {
@@ -272,43 +266,6 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     canvas.at(3, 30) shouldBe Color.BLACK.getRGB
   }
 
-  "drawImage" should "stretch the image over its cell rectangle and clip to it" in {
-    val source = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB)
-    List((0, 0), (1, 0), (0, 1), (1, 1)).foreach((x, y) => source.setRGB(x, y, Color.RED.getRGB))
-    val canvas = painted(canvasAt()) { surface =>
-      blackWhite(surface)
-      surface.pixels.drawImage(RenderImage.fromAwt(source), 2, 1, 3, 2)
-    }
-
-    canvas.at(14, 13) shouldBe Color.RED.getRGB
-    canvas.at(34, 38) shouldBe Color.RED.getRGB
-    canvas.at(13, 20) shouldBe Color.BLACK.getRGB
-    canvas.at(35, 20) shouldBe Color.BLACK.getRGB
-    canvas.at(20, 12) shouldBe Color.BLACK.getRGB
-    canvas.at(20, 39) shouldBe Color.BLACK.getRGB
-  }
-
-  it should "convert a source image once, however often it is drawn" in {
-    val cache  = new SkiaImageCache()
-    val source = new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB)
-
-    val first = cache.imageOf(source)
-
-    cache.imageOf(source) should be theSameInstanceAs first
-    cache.size shouldBe 1
-  }
-
-  it should "keep the transparency of the source" in {
-    val source = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
-    source.setRGB(0, 0, 0x00ff0000)
-    val canvas = painted(canvasAt()) { surface =>
-      surface.clearViewport(colour(navy))
-      surface.pixels.drawImage(RenderImage.fromAwt(source), 0, 0, 2, 2)
-    }
-
-    canvas.at(3, 3) shouldBe navy.getRGB
-  }
-
   "copyPixels" should "move a band of pixels down, reading every source pixel as it was before the copy" in {
     val canvas  = canvasAt()
     val surface = canvas.renderSurface
@@ -366,7 +323,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       surface.text.drawRunPx(14f, 26, 100f, metrics.lineHeight, metrics.ascent, text)
     }
 
-    val advance             = caches.fonts.faceFor(awtFont).font.measureTextWidth(text)
+    val advance             = caches.fonts.faceFor(AwtFonts.spec(awtFont)).font.measureTextWidth(text)
     val (left, _, right, _) = inkBox(canvas, Color.BLACK.getRGB).getOrElse(fail("expected ink"))
     // A glyph's ink can sit up to a pixel inside its advance box and antialiasing adds one more pixel each side.
     left should (be >= 13 and be <= 17)
@@ -418,6 +375,54 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     counters.frameFinished()
 
     counters.lastFrame(FrameCounter.RunsDrawn) shouldBe 2L
+  }
+
+  private def rasterisedBy(scale: Double)(draw: SkiaRenderSurface => Unit): Long =
+    val activity = SurfaceActivity()
+    val target = Surface.Companion.makeRasterN32Premul(
+      SkiaRenderSurface.deviceDimension(width, scale),
+      SkiaRenderSurface.deviceDimension(height, scale)
+    )
+    val surface = new SkiaRenderSurface(
+      target.getCanvas,
+      metrics,
+      font,
+      () => (),
+      width,
+      height,
+      scale,
+      scale,
+      caches = caches,
+      styledFonts = styledFonts,
+      activity = activity
+    )
+    draw(surface)
+    val counters = FrameCounters()
+    counters.setEnabled(true)
+    activity.drainInto(counters)
+    counters.frameFinished()
+    counters.lastFrame(FrameCounter.RasterPx)
+
+  it should "count the device pixels its draws cover, each draw in full, so a pixel drawn twice counts twice" in {
+    val counted = rasterisedBy(2.0) { surface =>
+      surface.pixels.fillPixelRect(10, 10, 20, 5, colour(navy))
+      surface.pixels.fillPixelRect(15, 10, 20, 5, colour(navy))
+    }
+    counted shouldBe 2L * 20 * 5 * 4
+  }
+
+  it should "count each rectangle of a batch of rectangles drawn as one path" in {
+    val counted = rasterisedBy(1.0)(_.pixels.fillPixelRects(IArray(0, 0, 4, 3, 10, 10, 2, 5), colour(navy)))
+    counted shouldBe 4L * 3 + 2L * 5
+  }
+
+  it should "count a run's text by the box it is drawn in, not by the wider area its damage is recorded with" in {
+    val runWidth = 56
+    val counted =
+      rasterisedBy(1.0)(_.text.drawRunPx(14f, 26, runWidth.toFloat, metrics.lineHeight, metrics.ascent, "a"))
+    val textBox = runWidth.toLong * metrics.lineHeight
+    counted should be >= textBox
+    counted should be <= 2 * textBox
   }
 
   "withFallbackFamily" should "shape a plain run only when asked to draw with ligatures on" in {
@@ -474,7 +479,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       new SkiaRenderSurface(
         target.getCanvas,
         metrics,
-        FontSpec.fromAwt(ligated),
+        AwtFonts.spec(ligated),
         () => (),
         width,
         height,
@@ -489,7 +494,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       val s = new SkiaRenderSurface(
         over.getCanvas,
         metrics,
-        FontSpec.fromAwt(ligated),
+        AwtFonts.spec(ligated),
         () => (),
         width,
         height,
@@ -501,7 +506,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       s.flush()
       SkiaPixels.read(over)
 
-    val shaped  = caches.shapedText.stretchOf(stretch, caches.fonts.faceFor(ligated).font)
+    val shaped  = caches.shapedText.stretchOf(stretch, caches.fonts.faceFor(AwtFonts.spec(ligated)).font)
     val splitAt = 8
     val splitX  = shaped.leftEdgeOf(splitAt).getOrElse(fail("expected a glyph at the split"))
     val whole =
@@ -558,7 +563,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       val asked = (0 until 64).map { index =>
         pool.submit(
           new java.util.concurrent.Callable[SkiaFace]:
-            def call(): SkiaFace = cache.faceFor(fonts(index % fonts.size))
+            def call(): SkiaFace = cache.faceFor(AwtFonts.spec(fonts(index % fonts.size)))
         )
       }
       val faces = asked.map(_.get())
@@ -568,7 +573,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "size a face from the AWT font, with unhinted fractional metrics" in {
-    val face = new SkiaFontCache().faceFor(new Font(Font.SERIF, Font.PLAIN, 17))
+    val face = new SkiaFontCache().faceFor(AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 17)))
 
     face.font.getSize shouldBe 17f
     face.strikethrough shouldBe None
@@ -580,13 +585,13 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
         java.util.Map.of(java.awt.font.TextAttribute.STRIKETHROUGH, java.awt.font.TextAttribute.STRIKETHROUGH_ON)
       )
 
-    new SkiaFontCache().faceFor(struck).strikethrough should not be empty
+    new SkiaFontCache().faceFor(AwtFonts.spec(struck)).strikethrough should not be empty
   }
 
   it should "forget its faces rather than grow without bound" in {
     val cache = new SkiaFontCache(maxFaces = 4)
 
-    (10 until 30).foreach(size => cache.faceFor(new Font(Font.SERIF, Font.PLAIN, size)))
+    (10 until 30).foreach(size => cache.faceFor(AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, size))))
 
     cache.size should be <= 4
   }

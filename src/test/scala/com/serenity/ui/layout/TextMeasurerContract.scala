@@ -78,6 +78,17 @@ trait TextMeasurerContract extends AnyPropSpec with ScalaCheckPropertyChecks wit
       (java.lang.Float.floatToRawIntBits(advances.caretsFrom(index, 1)(1)), advances.isContextFree(index, index + 1))
     }
 
+  property("contract: two distinct measurers share a metrics key, so the alike properties compare across measurers") {
+    val available = measurers
+    val distinctWithEqualKeys = for
+      first  <- available
+      second <- available
+      if (first ne second) && first.metricsKey == second.metricsKey
+    yield (first, second)
+
+    distinctWithEqualKeys should not be empty
+  }
+
   property("contract: measurers with equal metrics keys measure alike") {
     forAll(genLine, genMeasurer) { (line, other) =>
       whenever(other.metricsKey == line.measurer.metricsKey) {
@@ -206,6 +217,40 @@ trait TextMeasurerContract extends AnyPropSpec with ScalaCheckPropertyChecks wit
         val cell = CellMetrics(charWidth, 16, 12)
         val fit  = line.measurer.exactFit(line.text, 0, width, line.startColumn, line.fonts, cell)
         fit should (be >= 1 and be <= line.text.length)
+      }
+    }
+  }
+
+  property("contract: an empty text has no ink") {
+    forAll(genFont, genMeasurer)((font, measurer) => measurer.inkBounds(font, "") shouldBe TextMeasurer.InkBounds.Empty)
+  }
+
+  property("contract: ink is a box with its left before its right and its top above its bottom") {
+    forAll(genFont, genText, genMeasurer) { (font, text, measurer) =>
+      val ink = measurer.inkBounds(font, text)
+      ink.left should be <= ink.right
+      ink.top should be <= ink.bottom
+    }
+  }
+
+  property("contract: a capital H stands on the baseline and reaches above it") {
+    forAll(genFont, genMeasurer) { (font, measurer) =>
+      val ink = measurer.inkBounds(font, "H")
+      ink.top should be < 0.0f
+      ink.bottom should be <= 1.0f
+      ink.right should be > ink.left
+    }
+  }
+
+  property("contract: a g hangs below the baseline") {
+    forAll(genFont, genMeasurer)((font, measurer) => measurer.inkBounds(font, "g").bottom should be > 0.0f)
+  }
+
+  property("contract: measurers with equal metrics keys find the same ink") {
+    forAll(genFont, genText, genMeasurer) { (font, text, other) =>
+      whenever(measurers.forall(_.metricsKey == other.metricsKey)) {
+        val inks = measurers.map(_.inkBounds(font, text))
+        inks.distinct.size shouldBe 1
       }
     }
   }

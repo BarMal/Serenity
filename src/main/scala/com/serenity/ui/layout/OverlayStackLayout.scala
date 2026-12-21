@@ -17,7 +17,7 @@ object OverlayStackLayout:
 
   private[layout] def orderedBelowCursorSurfaces(state: AppState): List[UiSurface] =
     val maybeToolbar = state.contextualToolbarSurface.filter(isBelowCursorSurface).toList
-    val maybeRunner  = state.commandRunnerSurface.filter(isBelowCursorSurface).toList
+    val maybeRunner  = state.commandRunnerSurface.orElse(state.commandPickerSurface).filter(isBelowCursorSurface).toList
     if maybeToolbar.nonEmpty && maybeRunner.nonEmpty then maybeToolbar ++ maybeRunner
     else
       val belowSurfaces = state.floatingSurfaces.filter {
@@ -324,6 +324,13 @@ object OverlayStackLayout:
           CornerPanelSlot(surface.id, width, FloatingSurfaceSizing.height(surface.content, width, inset.height, state))
       }
       calculateCornerOverlayStack(position, slots, inset, gapRows).stack
+    }
+
+  /** The whole top row, for each surface that takes it: not inset like a corner, since it covers the row. */
+  private[layout] def calculateTopEdgeOverlays(state: AppState, viewport: ViewportSize): List[(SurfaceId, LayoutRect)] =
+    state.floatingSurfaces.collect {
+      case UiSurface(id, _, SurfacePresentation.Floating(_, SurfacePlacement.TopEdge), _) =>
+        id -> LayoutRect(0, 0, viewport.width, 1)
     }
 
   /** Lays out every panel assigned to one screen corner as a vertical list (issue #1310, mode 3), stacking from the

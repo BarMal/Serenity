@@ -7,7 +7,8 @@ import com.serenity.config.AppConfig
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextPosition, RichTextRange}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, Viewport}
-import com.serenity.ui.renderer.{DropCapRenderer, ShapedTextCache}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.renderer.DropCapRenderer
 import com.serenity.ui.theme.RichTextStyling
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,9 +16,7 @@ import org.scalatest.matchers.should.Matchers
 /** Pins what a drop cap paragraph does to layout, paint and dirty tracking with the drop-caps toggle on and off. */
 class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
 
-  given Balance = Balance.default
-
-  private val frc  = TextLayoutSnapshot.defaultFontRenderContext()
+  given Balance    = Balance.default
   private val font = Font(Font.SANS_SERIF, Font.PLAIN, 13)
   private val prose =
     "The quick brown fox jumps over the lazy dog, again and again, until the row finally has to wrap somewhere. " * 3
@@ -35,7 +34,13 @@ class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
       )
 
   private def snapshot(role: ParagraphRole, dropCapsEnabled: Boolean): TextLayoutSnapshot =
-    TextLayoutSnapshot.fromBuffer(buffer(role), 240, font, frc, dropCapsEnabled = dropCapsEnabled)
+    TextLayoutSnapshot.fromBuffer(
+      buffer(role),
+      240,
+      AwtFonts.spec(font),
+      dropCapsEnabled = dropCapsEnabled,
+      wrapCache = TestMeasure.wrapCache()
+    )
 
   private val dropCap = ParagraphRole.dropCap(3)
 
@@ -79,15 +84,13 @@ class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
 
   private def inputsFor(dropCapsEnabled: Boolean): LineLayout.LineLayoutInputs =
     LineLayout.lineLayoutInputs(
-      font,
-      frc,
+      AwtFonts.spec(font),
       measuredLayout = true,
       RichTextContext(Some(document(dropCap)), 1.0f, dropCapsEnabled),
       lineIndex = 0,
       lineLength = prose.length,
       lineText = prose,
-      shapedText = ShapedTextCache(),
-      memos = LayoutMemos()
+      wrapCache = TestMeasure.wrapCache()
     )
 
   "dropCapSplitFontSpans" should "single the first character out at the paragraph's start" in {
@@ -125,12 +128,11 @@ class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = font,
-      frc = Some(frc),
+      baseFont = AwtFonts.spec(font),
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,
       lineTopPx = 0,
-      memos = LayoutMemos()
+      memos = TestMeasure.layoutMemos()
     )
     surface.drawRunPxCalls.size

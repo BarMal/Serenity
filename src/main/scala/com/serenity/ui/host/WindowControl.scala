@@ -19,6 +19,17 @@ trait WindowControl:
   /** Completes once the user has asked to close the window. */
   def awaitClose: IO[Unit]
 
+  /** Hands each later request to close the window to `cb` instead of ending the run through [[awaitClose]]: the quit it
+    * asks for may be cancelled, after which the window must be closable again. A window without this keeps
+    * `awaitClose`.
+    */
+  def setOnCloseRequested(cb: () => Unit): Unit = ()
+
+  /** Shows `title` as the window's title, in the title bar the window draws or the one the system draws. A window with
+    * no title of its own keeps the one it was opened with.
+    */
+  def setTitle(title: String): Unit = ()
+
   def setOnResize(cb: () => Unit): Unit
 
   /** Registers a callback fired with `true` when the window gains keyboard focus and `false` when it loses it. */
@@ -26,6 +37,9 @@ trait WindowControl:
 
   /** The size the window was last resized to, once, until it changes again. */
   def doResizeIfNecessary(): Option[ViewportSize]
+
+  /** Takes the window off the screen without waiting for it to be released; calling it again does nothing. */
+  def hide(): Unit
 
   /** Raises the window for a later launch that handed its files over to this one. */
   def bringToFront(): Unit

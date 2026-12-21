@@ -1,15 +1,14 @@
 package com.serenity.session
 
-import java.awt.{Color, Font}
-
 import scala.concurrent.duration.FiniteDuration
 
 import cats.syntax.all.*
 import com.serenity.config.*
 import com.serenity.lsp.config.{LspServerOverride, LspUserConfig}
 import com.serenity.richtext.*
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.{FontConfig, TextScaleMode}
-import com.serenity.ui.fonts.FontSizes
+import com.serenity.ui.fonts.{FontSizes, LogicalFontFamilies}
 import com.serenity.ui.theme.{ColorFormat, DropCapColour}
 import io.circe.*
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
@@ -57,7 +56,7 @@ given Decoder[FontConfig] = Decoder.instance { cursor =>
   for
     codeFontFamily   <- cursor.getOrElse[String]("codeFontFamily")(FontConfig().codeFontFamily)
     textFontFamily   <- cursor.getOrElse[String]("textFontFamily")(FontConfig().textFontFamily)
-    uiFontFamily     <- cursor.getOrElse[String]("uiFontFamily")(Font.SANS_SERIF)
+    uiFontFamily     <- cursor.getOrElse[String]("uiFontFamily")(LogicalFontFamilies.SansSerif)
     legacyFontSize   <- cursor.getOrElse[Float]("fontSize")(FontConfig().fontSize)
     codeFontSize     <- cursor.getOrElse[Float]("codeFontSize")(legacyFontSize)
     textFontSize     <- cursor.getOrElse[Float]("textFontSize")(legacyFontSize)
@@ -128,25 +127,21 @@ given Decoder[RenderDamageGranularity] =
     RenderDamageGranularity.fromConfigKey(value).toRight(s"Unknown RenderDamageGranularity: $value")
   )
 
-given Encoder[RenderBackendSetting] = configKeyEncoder(_.configKey)
-
-given Decoder[RenderBackendSetting] =
-  configKeyDecoder("RenderBackendSetting", RenderBackendSetting.values, _.configKey)
-
-given Encoder[WaylandRender] = configKeyEncoder(_.configKey)
-given Decoder[WaylandRender] = configKeyDecoder("WaylandRender", WaylandRender.values, _.configKey)
-
 given Encoder[InterfaceDensity] = configKeyEncoder(_.configKey)
 given Decoder[InterfaceDensity] = configKeyDecoder("InterfaceDensity", InterfaceDensity.values, _.configKey)
 
-given Encoder[MenuBarMode]    = configKeyEncoder(_.configKey)
-given Decoder[MenuBarMode]    = configKeyDecoder("MenuBarMode", MenuBarMode.values, _.configKey)
-given Encoder[UiLayout]       = configKeyEncoder(_.configKey)
-given Decoder[UiLayout]       = configKeyDecoder("UiLayout", UiLayout.values, _.configKey)
-given Encoder[TabStripMode]   = configKeyEncoder(_.configKey)
-given Decoder[TabStripMode]   = configKeyDecoder("TabStripMode", TabStripMode.values, _.configKey)
-given Encoder[FileDialogMode] = configKeyEncoder(_.configKey)
-given Decoder[FileDialogMode] = configKeyDecoder("FileDialogMode", FileDialogMode.values, _.configKey)
+given Encoder[MenuBarMode]       = configKeyEncoder(_.configKey)
+given Decoder[MenuBarMode]       = configKeyDecoder("MenuBarMode", MenuBarMode.values, _.configKey)
+given Encoder[UiLayout]          = configKeyEncoder(_.configKey)
+given Decoder[UiLayout]          = configKeyDecoder("UiLayout", UiLayout.values, _.configKey)
+given Encoder[TabStripMode]      = configKeyEncoder(_.configKey)
+given Decoder[TabStripMode]      = configKeyDecoder("TabStripMode", TabStripMode.values, _.configKey)
+given Encoder[FileDialogMode]    = configKeyEncoder(_.configKey)
+given Decoder[FileDialogMode]    = configKeyDecoder("FileDialogMode", FileDialogMode.values, _.configKey)
+given Encoder[DockedCornerStyle] = configKeyEncoder(_.configKey)
+given Decoder[DockedCornerStyle] = configKeyDecoder("DockedCornerStyle", DockedCornerStyle.values, _.configKey)
+given Encoder[PaneHeaderCorners] = configKeyEncoder(_.configKey)
+given Decoder[PaneHeaderCorners] = configKeyDecoder("PaneHeaderCorners", PaneHeaderCorners.values, _.configKey)
 
 given Encoder[PreferredWindowSize] = deriveEncoder
 given Decoder[PreferredWindowSize] = deriveDecoder
@@ -166,9 +161,10 @@ given Decoder[InterfaceConfig] = deriveDecoder
 given Encoder[TextAreaInsets] = deriveEncoder
 given Decoder[TextAreaInsets] = deriveDecoder
 
-given Encoder[Color] = Encoder.encodeString.contramap(formatColor)
+given Encoder[RenderColor] = Encoder.encodeString.contramap(formatColor)
 
-given Decoder[Color] = Decoder.decodeString.emap(value => parseColor(value).toRight(s"Invalid colour value: $value"))
+given Decoder[RenderColor] =
+  Decoder.decodeString.emap(value => parseColor(value).toRight(s"Invalid colour value: $value"))
 
 given Encoder[CursorColorConfig] = deriveEncoder
 given Decoder[CursorColorConfig] = deriveDecoder
@@ -214,6 +210,7 @@ given Decoder[InlineMark] = Decoder.decodeString.emap {
   case "Bold"      => Right(InlineMark.Bold)
   case "Italic"    => Right(InlineMark.Italic)
   case "Underline" => Right(InlineMark.Underline)
+  case "Shadow"    => Right(InlineMark.Shadow)
   case other       => Left(s"Unknown InlineMark: $other")
 }
 
@@ -380,7 +377,7 @@ given Encoder[AppConfig] = Encoder.instance(SessionConfigCodec.encode)
 
 given Decoder[AppConfig] = Decoder.instance(cursor => Right(SessionConfigCodec.decode(cursor)))
 
-private def parseColor(value: String): Option[Color] =
+private def parseColor(value: String): Option[RenderColor] =
   val hex = value.stripPrefix("#")
   Option
     .when(hex.length == 6 || hex.length == 8)(hex)
@@ -391,9 +388,9 @@ private def parseColor(value: String): Option[Color] =
         val green = Integer.parseInt(normalized.substring(2, 4), 16)
         val blue  = Integer.parseInt(normalized.substring(4, 6), 16)
         val alpha = if normalized.length == 8 then Integer.parseInt(normalized.substring(6, 8), 16) else 255
-        Color(red, green, blue, alpha)
+        RenderColor.fromRgba(red, green, blue, alpha)
       }.toOption
     }
 
-private def formatColor(color: Color): String =
+private def formatColor(color: RenderColor): String =
   ColorFormat.toHex(color, withAlpha = true)

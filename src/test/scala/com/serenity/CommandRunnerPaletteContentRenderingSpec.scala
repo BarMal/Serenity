@@ -5,13 +5,13 @@ import java.awt.Font
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.command.*
-import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.presets.UiPreset
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints, ShapedTextCache}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -26,11 +26,11 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
 
-  private val codeFont = FontLoader
+  private val codeFont = AwtFonts
     .loadCodeFont(FontLoader.FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, enableLigatures = true))
     .unsafeRunSync()
 
-  private val cellMetrics = CellMetrics.fromFont(codeFont)
+  private val cellMetrics = TestMeasure.cellMetrics(codeFont)
 
   private def singlePaneLayout: Layout =
     Layout(
@@ -47,7 +47,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
   ): AppState =
     val registry = CommandRegistry(commands)
     val runner = CommandRunner.empty
-      .activate(registry, AppConfig.conventional)
+      .activate(registry, ChromeOn.config)
       .updateSearchTerm(searchTerm)(using registry)
     val buffer = Buffer
       .fromString(bufferId, "alpha\nbeta\ngamma")
@@ -55,7 +55,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
         editing = EditingState(cursors)
       )
 
-    val initialState = AppState.initial(AppConfig.conventional)
+    val initialState = AppState.initial(ChromeOn.config)
     initialState.copy(
       persisted = initialState.persisted.copy(
         buffers = Map(bufferId -> buffer),
@@ -80,13 +80,11 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       Command.typed("open", "Open file", CommandIntent.File(FileIntent.OpenFile)),
       Command.typed("close", "Close current file", CommandIntent.File(FileIntent.CloseCurrentFile))
     )
-    val state   = stateWithRunner(Theme.light, "op", commands)
-    val surface = new MockRenderSurface(100, 30)
-    val layout  = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
-    val overlay = layout.belowCursorOverlayRect.getOrElse(fail("Expected below-cursor overlay rect"))
-    val paneRect = LayoutEngine
-      .calculatePaneLayouts(state, layout)
-      .getOrElse(paneId, fail("Expected pane layout"))
+    val state           = stateWithRunner(Theme.light, "op", commands)
+    val surface         = new MockRenderSurface(100, 30)
+    val layout          = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
+    val overlay         = layout.belowCursorOverlayRect.getOrElse(fail("Expected below-cursor overlay rect"))
+    val paneRect        = ActivePane.textColumn(state, layout, paneId)
     val paneContentRect = CursorLayout.contentRectForPane(paneRect)
     val commandContentRect = SurfaceFrameLayout
       .forContent(overlay, state.runtime.uiSurfaces.head.content)
@@ -97,11 +95,11 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       cursorVisible = true,
       surface,
       ViewportSize(100, 30),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(Font(Font.SANS_SERIF, Font.PLAIN, 12)),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 12)),
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val commandLine =
@@ -129,7 +127,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
 
     val searchCursorXPx = cellMetrics.toPixelX(commandContentRect.x) +
       math.round(
-        TextLayoutSnapshot.caretXsForText(searchText, uiFont, ShapedTextCache(), surface.fontRenderContext.get).last
+        TextLayoutSnapshot.caretXsForText(searchText, AwtFonts.spec(uiFont), TestMeasure.layoutMemos()).last
       )
     val searchCursorYPx = cellMetrics.toPixelY(commandContentRect.y)
     surface.fillPixelRectCalls.exists(call =>
@@ -156,11 +154,11 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       cursorVisible = true,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
-    paneLayout.contentRect.x shouldBe layout.editorPanelRect.x
-    paneLayout.contentRect.width shouldBe layout.editorPanelRect.width
+    paneLayout.contentRect.x shouldBe ActivePane.textRect(state, layout).x
+    paneLayout.contentRect.width shouldBe ActivePane.textRect(state, layout).width
     overlay.width should be <= paneLayout.contentRect.width
     overlay.x shouldBe paneLayout.contentRect.x + (paneLayout.contentRect.width - overlay.width) / 2
     surface.drawRunPxCalls.map(_.s) should contain("beta")
@@ -171,7 +169,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
     val commands = List(Command.typed("open", "Open file", CommandIntent.File(FileIntent.OpenFile)))
     val registry = CommandRegistry(commands)
     val runner = CommandRunner.empty
-      .activate(registry, AppConfig.conventional)
+      .activate(registry, ChromeOn.config)
       .updateSearchTerm("open")(using registry)
     val content = (1 to 60).map(i => s"line $i").mkString("\n")
 
@@ -179,7 +177,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       val buffer = Buffer
         .fromString(bufferId, content)
         .copy(editing = EditingState(List(cursor)))
-      val initialState = AppState.initial(AppConfig.conventional.withFontConfig(MeasuredRows.driftingFontConfig))
+      val initialState = AppState.initial(ChromeOn.config.withFontConfig(MeasuredRows.driftingFontConfig))
       val state = initialState.copy(
         persisted = initialState.persisted.copy(
           buffers = Map(bufferId -> buffer),
@@ -198,10 +196,8 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
           )
         )
       )
-      val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 40))
-      val paneRect = LayoutEngine
-        .calculatePaneLayouts(state, layout)
-        .getOrElse(paneId, fail("Expected pane layout"))
+      val layout   = LayoutEngine.calculateLayout(state, ViewportSize(100, 40))
+      val paneRect = ActivePane.textColumn(state, layout, paneId)
       val caretRow =
         MeasuredRows.caretRow(state, layout, paneId, cursor).getOrElse(fail("Expected the cursor to be painted"))
 
@@ -239,14 +235,14 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
     val registry          = CommandRegistry(commands)
     given CommandRegistry = registry
     val runner = CommandRunner.empty
-      .activate(registry, AppConfig.conventional.withShowAllSettingsRegardlessOfMode(true))
+      .activate(registry, ChromeOn.config.withShowAllSettingsRegardlessOfMode(true))
       .openSettings
     val buffer = Buffer
       .fromString(bufferId, "alpha\nbeta\ngamma")
       .copy(
         editing = EditingState(List(CursorPosition(1, 2)))
       )
-    val initialState = AppState.initial(AppConfig.conventional)
+    val initialState = AppState.initial(ChromeOn.config)
     val state = initialState.copy(
       persisted = initialState.persisted.copy(
         buffers = Map(bufferId -> buffer),
@@ -277,7 +273,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       cursorVisible = true,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val headerLine =
@@ -312,7 +308,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       cursorVisible = false,
       surface,
       ViewportSize(55, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val resultLine =
@@ -335,7 +331,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
     val registry          = CommandRegistry.default
     given CommandRegistry = registry
     val runner = CommandRunner.empty
-      .activate(registry, AppConfig.conventional)
+      .activate(registry, ChromeOn.config)
       .openSettings
       .enterSelectedGroup
     val buffer = Buffer
@@ -343,7 +339,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       .copy(
         editing = EditingState(List(CursorPosition(1, 1), CursorPosition(1, 2), CursorPosition(1, 3)))
       )
-    val initialState = AppState.initial(AppConfig.conventional)
+    val initialState = AppState.initial(ChromeOn.config)
     val state = initialState.copy(
       persisted = initialState.persisted.copy(
         buffers = Map(bufferId -> buffer),
@@ -370,14 +366,14 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       cursorVisible = true,
       visibleSurface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       hiddenSurface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val visibleCursors = visibleSurface.fillPixelRectCalls.filter(_.color == state.persisted.theme.cursor)
@@ -396,7 +392,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
     val registry          = CommandRegistry.default
     given CommandRegistry = registry
     val runner = CommandRunner.empty
-      .activate(registry, AppConfig.conventional)
+      .activate(registry, ChromeOn.config)
       .updateSearchTerm("UI Outline Thickness")
       .enterSelectedGroup
     val buffer = Buffer
@@ -404,7 +400,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       .copy(
         editing = EditingState(List(CursorPosition(1, 1), CursorPosition(1, 2), CursorPosition(1, 3)))
       )
-    val initialState = AppState.initial(AppConfig.conventional)
+    val initialState = AppState.initial(ChromeOn.config)
     val state = initialState.copy(
       persisted = initialState.persisted.copy(
         buffers = Map(bufferId -> buffer),
@@ -431,14 +427,14 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       cursorVisible = true,
       visibleSurface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       hiddenSurface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))

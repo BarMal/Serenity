@@ -1,24 +1,45 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 /** The font a [[RenderSurface]] draws text with and the renderer entry points are handed. Owned by the render seam so
   * frontends and renderers name a font without naming `java.awt` (#1812).
   *
-  * Fonts are still loaded, registered and measured through Java2D (bundled TTFs, ligature attributes, the
-  * `FontRenderContext` the measurer shares), so the spec is the loaded `java.awt.Font` itself: it carries everything a
-  * derived font holds, and wrapping it per `setFont` costs nothing. A backend that loads fonts elsewhere reads
-  * [[family]]/[[sizePt]]/[[isBold]]/[[isItalic]] rather than unwrapping it.
+  * A spec is the data that picks a face: family, the face's own name, size, style and the two text attributes layout
+  * and drawing read. Two specs with the same data are equal, so caches key on what chooses the face and not on which
+  * AWT instance happened to describe it. `faceName` is there because AWT calls a bundled bold file plain: only the face
+  * name tells it from the regular file of the same family.
+  *
+  * Nothing here names AWT: a spec is built from a configuration or derived from another spec ([[FontDerivation]]), and
+  * Skia reads only its family, weight, slant and size.
   */
-opaque type FontSpec = Font
+final case class FontSpec(
+    family: String,
+    faceName: String,
+    sizePt: Float,
+    bold: Boolean,
+    italic: Boolean,
+    ligatures: Boolean,
+    strikethrough: Boolean
+):
 
-object FontSpec:
+  def isBold: Boolean = bold
 
-  def fromAwt(font: Font): FontSpec = font
+  def isItalic: Boolean = italic
 
-  extension (font: FontSpec)
-    def family: String    = font.getFamily
-    def sizePt: Float     = font.getSize2D
-    def isBold: Boolean   = font.isBold
-    def isItalic: Boolean = font.isItalic
-    def toAwt: Font       = font
+  /** The same size and style in `family`, with none of the text attributes: what a named family is asked for. */
+  def inFamily(family: String): FontSpec =
+    copy(family = family, faceName = family, ligatures = false, strikethrough = false)
+
+  /** A plain font of this size in `family`: what a generic family is asked for at a size. */
+  def plainIn(family: String): FontSpec =
+    copy(family = family, faceName = family, bold = false, italic = false, ligatures = false, strikethrough = false)
+
+  /** This font at `size`, keeping its style. */
+  def atSize(size: Float): FontSpec = copy(sizePt = size)
+
+  /** Whether the font asks for layout of its own beyond what its family and size choose: the two text attributes a spec
+    * carries are the only ones the app sets.
+    */
+  def carriesLayoutAttributes: Boolean = ligatures || strikethrough
+
+  /** This font set italic. */
+  def italicised: FontSpec = if italic then this else copy(italic = true)

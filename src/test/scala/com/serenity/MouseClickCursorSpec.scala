@@ -10,8 +10,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{ActivePane, AwtFonts, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -29,7 +28,8 @@ class MouseClickCursorSpec extends AnyFlatSpec with Matchers:
       .apply(
         logger,
         dictionaryCache = SharedDictionary.default,
-        initialConfig = com.serenity.config.AppConfig.conventional
+        initialConfig = com.serenity.ChromeOn.config,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
       )(using
         com.serenity.rope.Balance.default,
         LoggerFactory[IO]
@@ -220,7 +220,7 @@ class MouseClickCursorSpec extends AnyFlatSpec with Matchers:
     sm.setBufferForPane(PaneId(0), bufferId).unsafeRunSync()
     sm.updateState(state =>
       state.copy(persisted =
-        state.persisted.copy(config = state.persisted.config.withTextAreaInsets(TextAreaInsets(0.15, 0.15)))
+        state.persisted.copy(config = state.persisted.config.withTextAreaInsets(TextAreaInsets.percent(0.15, 0.15)))
       )
     ).unsafeRunSync()
     sm.applyEvent(ResizeEvent(ViewportSize(80, 24))).unsafeRunSync()
@@ -273,19 +273,24 @@ class MouseClickCursorSpec extends AnyFlatSpec with Matchers:
 
     val state       = sm.getCurrentState.unsafeRunSync()
     val layout      = LayoutEngine.calculateLayout(state, ViewportSize(80, 24))
-    val paneRect    = LayoutEngine.calculatePaneLayouts(state, layout)(PaneId(0))
+    val paneRect    = ActivePane.textColumn(state, layout, PaneId(0))
     val contentRect = CursorLayout.contentRectForPane(paneRect)
-    val font = FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
+    val font        = AwtFonts.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     // Mouse pixels arrive in the screen grid's coordinates, and that grid is the code font's even for prose.
     val gridMetrics =
-      CellMetrics.fromFont(
-        FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
+      TestMeasure.cellMetrics(
+        AwtFonts.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
       )
     val panelWidthPx = contentRect.width * gridMetrics.charWidth
-    val snapshot     = TextLayoutSnapshot.fromBuffer(state.persisted.buffers(bufferId), panelWidthPx, font)
-    val line         = snapshot.visualLines.head
-    val pixelX       = contentRect.x * gridMetrics.charWidth + math.round(line.xForColumn(1).getOrElse(0.0f) + 1.0f)
-    val pixelY       = contentRect.y * gridMetrics.lineHeight
+    val snapshot = TextLayoutSnapshot.fromBuffer(
+      state.persisted.buffers(bufferId),
+      panelWidthPx,
+      AwtFonts.spec(font),
+      wrapCache = TestMeasure.wrapCache()
+    )
+    val line   = snapshot.visualLines.head
+    val pixelX = contentRect.x * gridMetrics.charWidth + math.round(line.xForColumn(1).getOrElse(0.0f) + 1.0f)
+    val pixelY = contentRect.y * gridMetrics.lineHeight
 
     sm.applyEvent(
       MouseClick(
@@ -314,7 +319,7 @@ class MouseClickCursorSpec extends AnyFlatSpec with Matchers:
 
     val state       = sm.getCurrentState.unsafeRunSync()
     val layout      = LayoutEngine.calculateLayout(state, ViewportSize(80, 24))
-    val paneRect    = LayoutEngine.calculatePaneLayouts(state, layout)(PaneId(0))
+    val paneRect    = ActivePane.textColumn(state, layout, PaneId(0))
     val contentRect = CursorLayout.contentRectForPane(paneRect)
 
     // One logical line, long enough to wrap into three visual rows on the cell grid: two full-width rows plus a

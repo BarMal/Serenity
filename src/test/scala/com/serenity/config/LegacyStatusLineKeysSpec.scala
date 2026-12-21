@@ -61,7 +61,7 @@ class LegacyStatusLineKeysSpec extends AnyFlatSpec with Matchers:
     val text   = "cursor.info_bar.foreground_color = \"#112233\"\ndisplay.cursor_info_bar_background_alpha = 0.5\n"
     val colors = load(text).config.statusLine.colors
 
-    colors.foreground.map(_.getRGB & 0xffffff) shouldBe Some(0x112233)
+    colors.foreground.map(_.argb & 0xffffff) shouldBe Some(0x112233)
     colors.backgroundAlpha shouldBe Some(0.5)
   }
 

@@ -90,7 +90,8 @@ private[manager] object UiPresetTransitions:
         val (stateWithId, surfaceId) = state.allocateSurfaceId
         val surface = UiSurface(
           id = surfaceId,
-          content = SurfaceContent.CommandPalette(CommandRunner.empty.copy(isActive = true)),
+          content =
+            SurfaceContent.CommandPalette(CommandRunner.forFrontend(state.runtime.capabilities).copy(isActive = true)),
           presentation = SurfacePresentation.Floating(stateWithId.activeCursorPosition, SurfacePlacement.BelowCursor)
         )
         stateWithId

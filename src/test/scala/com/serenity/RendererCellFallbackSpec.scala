@@ -6,9 +6,9 @@ import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.EditingStateFixtures
-import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
+import com.serenity.ui.layout.{Layout, ViewportSize}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -22,13 +22,13 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
 
   private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val propFont     = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-  private val monoMetrics  = CellMetrics.fromFont(monoFont)
+  private val monoMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(80, 24)
 
   private def buildState(
     content: String,
     language: Option[LanguageId] = None,
-    config: AppConfig = AppConfig.conventional,
+    config: AppConfig = ChromeOn.config,
     selection: Option[Selection] = None
   ): AppState =
     val paneId     = PaneId(0)
@@ -40,10 +40,10 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
     )
     val pane = EditorPane.withBuffer(paneId, bufferId)
     AppState
-      .initial(AppConfig.conventional)
+      .initial(ChromeOn.config)
       .copy(
         persisted = AppState
-          .initial(AppConfig.conventional)
+          .initial(ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -61,18 +61,18 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
   "Renderer" should "render a Markdown buffer (proportional textFont) via putString when the surface has no FontRenderContext" in {
     val state = buildState("hello markdown", language = Some(LanguageId.Markdown))
     val surface =
-      new MockRenderSurface(viewportSize.width, viewportSize.height, fontRenderContextOverride = None)
+      new MockRenderSurface(viewportSize.width, viewportSize.height, measuresText = false)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls shouldBe empty
@@ -82,18 +82,18 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
   it should "render a plain-text buffer (Prose typography role) via putString when the surface has no FontRenderContext" in {
     val state = buildState("hello prose", language = None)
     val surface =
-      new MockRenderSurface(viewportSize.width, viewportSize.height, fontRenderContextOverride = None)
+      new MockRenderSurface(viewportSize.width, viewportSize.height, measuresText = false)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls shouldBe empty
@@ -103,18 +103,18 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
   it should "still render a code buffer via putString when the surface has no FontRenderContext" in {
     val state = buildState("val x = 1")
     val surface =
-      new MockRenderSurface(viewportSize.width, viewportSize.height, fontRenderContextOverride = None)
+      new MockRenderSurface(viewportSize.width, viewportSize.height, measuresText = false)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls shouldBe empty
@@ -128,18 +128,18 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
       selection = Some(Selection(CursorPosition(0, 0), CursorPosition(0, 5)))
     )
     val surface =
-      new MockRenderSurface(viewportSize.width, viewportSize.height, fontRenderContextOverride = None)
+      new MockRenderSurface(viewportSize.width, viewportSize.height, measuresText = false)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls shouldBe empty
@@ -159,11 +159,11 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls should not be empty
@@ -172,18 +172,18 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
   it should "render the active pane's header title via putString when the surface has no FontRenderContext" in {
     val state = buildState("hello markdown", language = Some(LanguageId.Markdown))
     val surface =
-      new MockRenderSurface(viewportSize.width, viewportSize.height, fontRenderContextOverride = None)
+      new MockRenderSurface(viewportSize.width, viewportSize.height, measuresText = false)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val titledRows = (0 until viewportSize.height).map(surface.getRow)
@@ -193,18 +193,18 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
   it should "render the gutter/status bar text via putString when the surface has no FontRenderContext" in {
     val state = buildState("val x = 1")
     val surface =
-      new MockRenderSurface(viewportSize.width, viewportSize.height, fontRenderContextOverride = None)
+      new MockRenderSurface(viewportSize.width, viewportSize.height, measuresText = false)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val rows = (0 until viewportSize.height).map(surface.getRow)

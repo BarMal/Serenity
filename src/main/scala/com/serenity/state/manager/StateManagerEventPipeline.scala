@@ -189,7 +189,8 @@ final private[manager] class StateManagerEventPipeline(
     MouseHitTestingPort(
       currentState = modelCommit.currentState,
       applyReducerResult = applyReducerResult,
-      authoritativeScene = state.authoritativeScene
+      authoritativeScene = state.authoritativeScene,
+      wrapCache = wrappedLines
     ),
     editorMouseTargeting,
     editorContextMenuHitTesting,
@@ -232,7 +233,9 @@ final private[manager] class StateManagerEventPipeline(
       EventPipelineTransitions.commandRunnerFocusNormalized(rawState)
     )
     val handleEvent: cats.effect.IO[Unit] =
-      if prevState.hasBlockingModal && !allowedWhileBlockingModal(event) then cats.effect.IO.unit
+      if FallbackHeaderReducer.isShown(prevState) && takenByFallbackHeader(event) then
+        dismissOrConsumeFallbackHeader(event, prevState)
+      else if prevState.hasBlockingModal && !allowedWhileBlockingModal(event) then cats.effect.IO.unit
       else Trace.timed(s"$eventLabel.dispatch")(dispatchEvent(event, prevState))
     handleEvent >>
       Trace.timed(s"$eventLabel.enqueueChangedLspDocuments")(
@@ -273,20 +276,41 @@ final private[manager] class StateManagerEventPipeline(
                         .map(committed =>
                           EventPipelineTransitions
                             .committed(model, result)
-                            .copy(app = ViewportResolution.markFollow(model.app, committed))
+                            .copy(app =
+                              ViewportResolution
+                                .markFollow(model.app, committed, ViewportResolution.focusedEditorBuffer(base))
+                            )
                         )
                     )
                 case _ => None
             case FocusScopes.PeekKeyOutcome.Consumed(_) => None
       case _ => None
 
-  /** Commits a run [[typedRunStep]] folded from `start`, with the cursor centred once for all of its keys. */
+  /** Commits a run [[typedRunStep]] folded from `start`, with the cursor placed once for all of its keys. */
   private[manager] def commitTypedRun(start: Model, typed: Model): cats.effect.IO[Unit] =
     val centred =
-      typed.copy(app = ViewportResolution.resolve(ViewportResolution.markFollow(start.app, typed.app), wrappedLines))
+      typed.copy(app =
+        ViewportResolution.resolve(
+          ViewportResolution.markFollow(start.app, typed.app, ViewportResolution.focusedEditorBuffer(start.app)),
+          wrappedLines
+        )
+      )
     modelCommit.commitValidated(start.app)(_ => centred) >>
       lspDocumentSync.enqueueChangedLspDocuments(start.app) >>
       scheduleMarkdownPreviewCommits(start.app)
+
+  /** Escape and a mouse event on the header's row are the header's, ahead of the modal gate and any peek. */
+  private def takenByFallbackHeader(event: Event): Boolean =
+    event match
+      case Escape            => true
+      case click: MouseClick => click.row == 0
+      case press: MousePress => press.row == 0
+      case _                 => false
+
+  private def dismissOrConsumeFallbackHeader(event: Event, prevState: AppState): cats.effect.IO[Unit] =
+    event match
+      case _: MousePress => cats.effect.IO.unit
+      case _             => modelCommit.commitState(FallbackHeaderReducer.dismissed(prevState), prevState)
 
   private def allowedWhileBlockingModal(event: Event): Boolean =
     event match
@@ -395,7 +419,12 @@ final private[manager] class StateManagerEventPipeline(
         // only place that otherwise applies this pass -- without it, MoveUp/MoveDown/ExtendSelectionUp/
         // ExtendSelectionDown move the cursor but never scroll the viewport to follow it.
         modelCommit.commitState(
-          CursorViewport.ensureVisibleCursors(base, reducedState, wrapCache = wrappedLines),
+          CursorViewport.ensureVisibleCursors(
+            base,
+            reducedState,
+            wrapCache = wrappedLines,
+            keyedIn = base.persisted.layout.editorPanes.get(paneId).flatMap(_.bufferId)
+          ),
           prevState
         )
       case None =>
@@ -431,10 +460,13 @@ final private[manager] class StateManagerEventPipeline(
     registry: CommandRegistry
   ): cats.effect.IO[Unit] =
     val unchecked = prevState.copy(runtime = prevState.runtime.copy(projectPresence = ProjectPresence.Unchecked))
-    applyReducerResult(AppEventReducer.reduce(event, unchecked, registry)(using balance), prevState) >>
-      modelCommit.currentState.flatMap(opened =>
-        CommandRunnerOpening.openedBy(prevState, opened).traverse_(commandRunnerLoads.request(_, prevState))
-      )
+    applyReducerResult(AppEventReducer.reduce(event, unchecked, registry)(using balance), prevState)
+
+  /** The reads a just-opened command picker or settings view fills in (#1911): installed on the commit boundary, so it
+    * runs however the surface was opened -- Ctrl+P, or the Open Settings command.
+    */
+  private[manager] def requestRunnerLoads(surfaceId: SurfaceId, before: AppState): cats.effect.IO[Unit] =
+    commandRunnerLoads.request(surfaceId, before)
 
   /** Bumps `markdownPreviewEditGeneration` synchronously for any buffer this event's dispatch changed the content of,
     * provided that buffer currently has a live markdown preview -- and schedules a debounced commit of that generation

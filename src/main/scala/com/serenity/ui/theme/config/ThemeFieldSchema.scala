@@ -33,6 +33,9 @@ object ThemeFieldSchema:
     */
   val warningDefault: UiTokenConfig = UiTokenConfig(foreground = "#F0B429", background = "#2B2000")
 
+  /** Fallback for `UiColors.info` when a theme config omits it. */
+  val infoDefault: UiTokenConfig = UiTokenConfig(foreground = "#5DADE2", background = "#10253A")
+
   val typeField: SyntaxFieldSchema = SyntaxFieldSchema(
     element = SyntaxElement.Type,
     path = "syntax.type.foreground",

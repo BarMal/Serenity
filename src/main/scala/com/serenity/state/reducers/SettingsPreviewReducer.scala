@@ -57,13 +57,13 @@ object SettingsPreviewReducer:
           TextDisplayIntent.SetLineNumberMarginLeft(_) | TextDisplayIntent.SetLineNumberMarginRight(_) |
           TextDisplayIntent.SetLineNumberPadding(_) | TextDisplayIntent.SetWordWrap(_) |
           TextDisplayIntent.SetVisualLineCursorNavigation(_) | TextDisplayIntent.SetTypewriterScrolling(_) |
-          TextDisplayIntent.SetColumnMode(_) | TextDisplayIntent.SetColumnTargetWidth(_) |
-          TextDisplayIntent.SetColumnGap(_) | TextDisplayIntent.SetColumnCount(_) |
-          TextDisplayIntent.SetFocusedTextBody(_) | TextDisplayIntent.SetContextualToolbarEnabled(_) |
-          TextDisplayIntent.SetContextualToolbarDisplayMode(_) | TextDisplayIntent.SetTextAreaLeftInset(_) |
-          TextDisplayIntent.SetTextAreaRightInset(_) | TextDisplayIntent.SetTextAreaTopInset(_) |
-          TextDisplayIntent.SetTextAreaBottomInset(_) | TextDisplayIntent.SetDropCapsEnabled(_) |
-          TextDisplayIntent.SetTabSize(_) | TextDisplayIntent.SetInsertSpaces(_) =>
+          TextDisplayIntent.SetColumnMode(_) | TextDisplayIntent.SetWrapColumn(_) | TextDisplayIntent.SetColumnGap(_) |
+          TextDisplayIntent.SetColumnCount(_) | TextDisplayIntent.SetFocusedTextBody(_) |
+          TextDisplayIntent.SetContextualToolbarEnabled(_) | TextDisplayIntent.SetContextualToolbarDisplayMode(_) |
+          TextDisplayIntent.SetTextAreaLeftInset(_) | TextDisplayIntent.SetTextAreaRightInset(_) |
+          TextDisplayIntent.SetTextAreaTopInset(_) | TextDisplayIntent.SetTextAreaBottomInset(_) |
+          TextDisplayIntent.SetDropCapsEnabled(_) | TextDisplayIntent.SetTabSize(_) |
+          TextDisplayIntent.SetInsertSpaces(_) =>
         true
       case _ => false
 
@@ -80,7 +80,8 @@ object SettingsPreviewReducer:
           GeneralSettingsIntent.SetCommandRunnerVisibleRows(_) | GeneralSettingsIntent.SetCommandRunnerItemGapRows(_) |
           GeneralSettingsIntent.SetCommandRunnerCursorGapRows(_) =>
         true
-      case GeneralSettingsIntent.OpenSettings | GeneralSettingsIntent.SaveConfig | GeneralSettingsIntent.ResetSettings |
+      case GeneralSettingsIntent.OpenSettings | GeneralSettingsIntent.OpenSettingsAt(_, _, _) |
+          GeneralSettingsIntent.SaveConfig | GeneralSettingsIntent.ResetSettings |
           GeneralSettingsIntent.SetRenderBackend(_) | GeneralSettingsIntent.SetRenderWayland(_) |
           GeneralSettingsIntent.SetAutoSaveMode(_) | GeneralSettingsIntent.SetAutoSaveDelayMillis(_) =>
         false

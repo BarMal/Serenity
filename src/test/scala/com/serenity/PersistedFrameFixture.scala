@@ -8,7 +8,7 @@ import com.serenity.diagnostics.FrameCounts
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.FrameMismatchDump
+import com.serenity.testkit.{AwtFonts, FrameMismatchDump, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.{EditorPaneRenderPlan, FrameOutput, RenderSurface, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.theme.Theme
@@ -32,8 +32,8 @@ trait PersistedFrameFixture:
   protected lazy val codeFont: Font           = Font(Font.MONOSPACED, Font.PLAIN, 12)
   protected val textFont: Font                = Font(Font.SERIF, Font.PLAIN, 14)
   protected val uiFont: Font                  = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-  protected lazy val cellMetrics: CellMetrics = CellMetrics.fromFont(codeFont)
-  private val uiMetrics                       = CellMetrics.fromFont(uiFont)
+  protected lazy val cellMetrics: CellMetrics = TestMeasure.cellMetrics(codeFont)
+  private val uiMetrics                       = TestMeasure.cellMetrics(uiFont)
   protected lazy val logicalW: Int            = 900
   protected lazy val logicalH: Int            = 600
   protected lazy val viewport: ViewportSize =
@@ -46,14 +46,17 @@ trait PersistedFrameFixture:
   protected def deviceSize(logicalPx: Int, scale: Double): Int = math.ceil(logicalPx * scale).toInt
 
   protected def withMargins(config: AppConfig): AppConfig =
-    config.copy(surfaceConfig = config.surfaceConfig.copy(textAreaInsets = TextAreaInsets(0.04, 0.04, 0.04, 0.04)))
+    config.copy(surfaceConfig =
+      config.surfaceConfig.copy(textAreaInsets = TextAreaInsets.percent(0.04, 0.04, 0.04, 0.04))
+    )
 
   protected def stateOf(
     text: String,
     cursor: CursorPosition,
     dirty: Boolean = true,
     topLine: Int = 0,
-    language: Option[LanguageId] = None
+    language: Option[LanguageId] = None,
+    chrome: AppConfig = AppConfig.conventional
   ): AppState =
     val base = Buffer.fromString(bufferId, text)
     val buffer = base.copy(
@@ -62,7 +65,7 @@ trait PersistedFrameFixture:
         Viewport(topLine = topLine, leftColumn = 0, visibleLines = viewport.height, visibleColumns = viewport.width),
       editing = EditingState(List(cursor))
     )
-    val initial = AppState.initial(AppConfig.conventional)
+    val initial = AppState.initial(chrome)
     initial.copy(persisted =
       initial.persisted.copy(
         buffers = Map(buffer.id -> buffer),
@@ -74,7 +77,7 @@ trait PersistedFrameFixture:
         ),
         focus = Focus.EditorPane(paneId),
         theme = Theme.light,
-        config = withMargins(AppConfig.conventional.withoutStatusLine)
+        config = withMargins(chrome.withoutStatusLine)
       )
     )
 
@@ -98,12 +101,28 @@ trait PersistedFrameFixture:
       )
     )
 
-  private def surfaceOver(frame: FramePixels, scale: Double, persists: Boolean, caches: RenderCaches): RenderSurface =
-    frames.surfaceOver(frame, cellMetrics, codeFont, logicalW, logicalH, scale, persists, caches)
+  private def surfaceOver(
+    frame: FramePixels,
+    scale: Double,
+    persists: Boolean,
+    caches: RenderCaches,
+    code: Font = codeFont,
+    metrics: CellMetrics = cellMetrics
+  ): RenderSurface =
+    frames.surfaceOver(frame, metrics, code, logicalW, logicalH, scale, persists, caches)
 
-  final protected class Session(scale: Double = 2.0):
-    private val caches = RenderCaches.create()
-    private val token  = ScreenIdentity(new javax.swing.JPanel)
+  /** `code`, `text` and `ui` default to the fixture's fonts; a spec that draws under a configured font passes its own.
+    */
+  final protected class Session(
+      scale: Double = 2.0,
+      code: Font = codeFont,
+      text: Font = textFont,
+      ui: Font = uiFont
+  ):
+    private val codeCell = if code eq codeFont then cellMetrics else TestMeasure.cellMetrics(code)
+    private val uiCell   = if ui eq uiFont then uiMetrics else TestMeasure.cellMetrics(ui)
+    private val caches   = TestMeasure.renderCaches()
+    private val token    = ScreenIdentity(new javax.swing.JPanel)
     caches.frameCounters.setEnabled(true)
 
     private val pool =
@@ -128,14 +147,14 @@ trait PersistedFrameFixture:
         .renderFrame(
           state,
           cursorVisible = false,
-          surfaceOver(image, scale, persists = true, caches),
+          surfaceOver(image, scale, persists = true, caches, code, codeCell),
           viewport,
-          caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
-          codeFont,
-          textFont,
-          uiFont,
-          cellMetrics,
-          uiMetrics,
+          caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(code), AwtFonts.spec(text)),
+          AwtFonts.spec(code),
+          AwtFonts.spec(text),
+          AwtFonts.spec(ui),
+          codeCell,
+          uiCell,
           None,
           Some(FrameOutput(token, region)),
           damage,
@@ -152,16 +171,16 @@ trait PersistedFrameFixture:
 
   protected def cold(state: AppState, scale: Double = 2.0): FramePixels =
     val image  = frames.newFrame(deviceSize(logicalW, scale), deviceSize(logicalH, scale))
-    val caches = RenderCaches.create()
+    val caches = TestMeasure.renderCaches()
     val _ = RendererFramePlanner.renderFrame(
       state,
       cursorVisible = false,
       surfaceOver(image, scale, persists = false, caches),
       viewport,
-      caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
-      codeFont,
-      textFont,
-      uiFont,
+      caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       cellMetrics,
       uiMetrics,
       None,

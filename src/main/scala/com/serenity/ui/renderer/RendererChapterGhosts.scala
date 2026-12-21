@@ -67,7 +67,7 @@ object RendererChapterGhosts:
     state: AppState,
     context: RenderContext
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.fontForBuffer(buffer)))
+    context.surface.text.setFont(context.fontForBuffer(buffer))
     val ghostOfRow = rowGhosts(snapshot, ghosts)
     snapshot.visualLines.zipWithIndex.foreach { (visualLine, index) =>
       val ghost   = ghostOfRow.lift(index).flatten.filter(_ => dirtyRows.forall(_.contains(index)))

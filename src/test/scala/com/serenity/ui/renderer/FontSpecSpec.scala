@@ -1,55 +1,38 @@
 package com.serenity.ui.renderer
 
 import java.awt.Font
-import java.awt.font.TextAttribute
-import java.awt.image.BufferedImage
 
-import scala.jdk.CollectionConverters.*
-
-import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.testkit.AwtFonts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Pins the render seam's font type (#1812 step 3): wrapping a loaded Java2D font keeps the very same instance --
-  * derived attributes such as ligatures included -- reports its family/size/style without unwrapping, and is exactly
-  * the font the Java2D surface then draws with.
-  */
-class FontSpecSpec extends AnyFlatSpec with Matchers:
+final class FontSpecSpec extends AnyFlatSpec with Matchers:
 
-  private val base = new Font(Font.MONOSPACED, Font.PLAIN, 12).deriveFont(13.5f)
+  private def bundled(resource: String): Font =
+    val stream = getClass.getResourceAsStream(resource)
+    try Font.createFont(Font.TRUETYPE_FONT, stream).deriveFont(14f)
+    finally stream.close()
 
-  "FontSpec" should "wrap and unwrap the very same java.awt.Font, attributes included" in {
-    val ligatures = base.deriveFont(Map(TextAttribute.LIGATURES -> TextAttribute.LIGATURES_ON).asJava)
-
-    FontSpec.fromAwt(ligatures).toAwt should be theSameInstanceAs ligatures
+  "A FontSpec" should "be equal to another with the same data whichever AWT font it was read from" in {
+    val first  = AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14))
+    val second = AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14).deriveFont(14.0f))
+    first shouldBe second
+    first.hashCode shouldBe second.hashCode
+    val fromData = FontSpec(first.family, first.faceName, first.sizePt, false, false, false, false)
+    fromData shouldBe first
   }
 
-  it should "report the font's family, fractional point size and style" in {
-    val boldItalic = FontSpec.fromAwt(base.deriveFont(Font.BOLD | Font.ITALIC))
-
-    (boldItalic.family, boldItalic.sizePt, boldItalic.isBold, boldItalic.isItalic) shouldBe
-      (base.getFamily, 13.5f, true, true)
-    (FontSpec.fromAwt(base).isBold, FontSpec.fromAwt(base).isItalic) shouldBe (false, false)
+  it should "differ when the face, size, style or an attribute differs" in {
+    val base = AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14))
+    base should not be AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 15))
+    base should not be AwtFonts.spec(new Font(Font.SERIF, Font.BOLD, 14))
+    base should not be AwtFonts.spec(new Font(Font.SERIF, Font.ITALIC, 14))
+    base should not be AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 14))
   }
 
-  "Java2DRenderSurface.setFont" should "draw with exactly the font behind the spec" in {
-    val serif = new Font(Font.SERIF, Font.BOLD, 20)
-
-    val viaSpec   = glyphPixels(base)(surface => surface.setFont(FontSpec.fromAwt(serif)))
-    val direct    = glyphPixels(serif)(_ => ())
-    val unchanged = glyphPixels(base)(_ => ())
-
-    viaSpec shouldBe direct
-    viaSpec should not be unchanged
+  it should "tell two faces of one family apart, though AWT calls both of a bundled pair plain" in {
+    val regular = AwtFonts.spec(bundled("/fonts/CourierPrime-Regular.ttf"))
+    val bold    = AwtFonts.spec(bundled("/fonts/CourierPrime-Bold.ttf"))
+    regular.family shouldBe bold.family
+    regular should not be bold
   }
-
-  private def glyphPixels(font: Font)(prepare: Java2DRenderSurface => Unit): Vector[Int] =
-    val image = new BufferedImage(60, 40, BufferedImage.TYPE_INT_ARGB)
-    val surface =
-      new Java2DRenderSurface(image, CellMetrics(charWidth = 30, lineHeight = 40, ascent = 30), font, _ => ())
-    prepare(surface)
-    surface.setForegroundColor(RenderColor.fromArgb(0xffffffff))
-    surface.setBackgroundColor(RenderColor.fromArgb(0xff000000))
-    surface.putString(0, 0, "Wg")
-    image.getRGB(0, 0, 60, 40, null, 0, 60).toVector

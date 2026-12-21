@@ -10,14 +10,13 @@ import scala.annotation.tailrec
 
 import com.serenity.config.WindowChromeMode
 import com.serenity.input.ImeRequestsHost
-import com.serenity.state.manager.RenderCaches
+import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.DisplayExclusive
+import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{FontSpec, FrameSurfaceFactory, RendererCursorOverlay, RendererEntryPoints}
+import com.serenity.ui.renderer.{FrameSurfaceFactory, RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.terminal.SwingWindow
-import com.serenity.{FrameBackend, Java2DFrames, PersistedFrameFixture}
+import com.serenity.{FrameBackend, PersistedFrameFixture, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -27,10 +26,10 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameFixture:
 
-  override protected def frames: FrameBackend = Java2DFrames
+  override protected def frames: FrameBackend = SkiaFrames
 
   private val evidence  = Path.of("target", "test-reports", "skia-layer-window")
-  private val uiMetrics = CellMetrics.fromFont(uiFont)
+  private val uiMetrics = TestMeasure.cellMetrics(uiFont)
 
   private def settle(): Unit =
     SwingUtilities.invokeAndWait(() => ())
@@ -59,9 +58,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       state,
       cursorVisible = false,
       window,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       uiMetrics,
       None,
       repaintOnFlush = true,
@@ -116,44 +115,152 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
   private def eventually(what: String)(condition: => Boolean): Unit =
     withClue(s"timed out waiting for $what: ")(awaited(condition, System.nanoTime() + 15_000_000_000L) shouldBe true)
 
-  "A window presenting through the Skia layer" should "show the same cells as Java2D for prose and for code" in
+  "A window presenting through the Skia layer" should "show the same cells as the Skia raster for prose and for code" in
     withWindow { window =>
       List("prose" -> proseLines, "code" -> codeLines).foreach {
         case (name, lines) =>
           val state = stateOf(lines.mkString("\n"), CursorPosition(2, 3))
-          render(window, state, RenderCaches.create(), FrameSurfaceFactory.Java2D)
-          val java2d = canvasImage(window)
-          // The layer is added over the canvas by the first layer frame, so the Java2D frame is taken first.
-          render(window, state, RenderCaches.create(), SkiaLayerSurfaceFactory)
+          render(window, state, TestMeasure.renderCaches(), SkiaRasterSurfaceFactory)
+          val raster = canvasImage(window)
+          // The layer is added over the canvas by the first layer frame, so the raster frame is taken first.
+          render(window, state, TestMeasure.renderCaches(), SkiaLayerSurfaceFactory)
           val layerHost = window.canvas.getComponents.length
           layerHost should be >= 1
-          val left = inkMap(java2d)
+          val left = inkMap(raster)
           def agreement(shown: BufferedImage): Double =
             val right = inkMap(shown)
             left.zip(right).count(_ == _).toDouble / left.length
           eventually("the layer's frame on screen")(inkMap(onScreen(window)).count(identity) > 20)
           eventually("the layer's whole frame on screen")(agreement(onScreen(window)) >= 0.95)
           val skia = onScreen(window)
-          keep(s"$name-java2d", java2d)
+          keep(s"$name-skia-raster", raster)
           keep(s"$name-skia-layer", skia)
           left.length shouldBe inkMap(skia).length
-          withClue(s"$name: share of cells where Java2D and the layer agree on ink: ")(
+          withClue(s"$name: share of cells where the Skia raster and the layer agree on ink: ")(
             agreement(skia) should be >= 0.95
           )
       }
     }
 
+  /** The layer with image frames, as `auto` now makes it, whatever the property says. */
+  private val imageLayer =
+    new LayerSurfaceFactory(
+      canvas => SkiaLayerHost.create(canvas),
+      SkiaRasterSurfaceFactory,
+      LayerFrames.Image
+    )
+
+  private def present(window: SwingWindow, state: AppState, damage: Damage, caches: RenderCaches): Unit =
+    RendererEntryPoints.render(
+      state,
+      cursorVisible = false,
+      window,
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
+      uiMetrics,
+      None,
+      repaintOnFlush = true,
+      damage,
+      caches,
+      imageLayer
+    )
+    settle()
+
+  private def pixelsOf(image: BufferedImage): Array[Int] =
+    image.getRGB(0, 0, image.getWidth, image.getHeight, null, 0, image.getWidth).map(_ & 0xffffff)
+
+  /** A stale glyph differs by hundreds of pixels; a few may differ where a repainted row meets a kept one and the two
+    * frames blend the one pixel they share differently (the artefact `SkiaRasterWindowSpec` forgives).
+    */
+  private val MostPixelsDiffering = 8
+
+  private def differing(a: BufferedImage, b: BufferedImage): Int =
+    pixelsOf(a).zip(pixelsOf(b)).count(_ != _)
+
+  /** The screen once it shows something, differs from `before` and has stopped changing: two captures in a row agree. A
+    * layer that has not painted yet is a stable blank, so a picture without ink is never taken as settled.
+    */
+  @tailrec
+  private def settledScreen(
+    window: SwingWindow,
+    before: Option[BufferedImage],
+    previous: Option[BufferedImage],
+    deadlineNanos: Long
+  ): BufferedImage =
+    val shot  = onScreen(window)
+    val inked = inkMap(shot).count(identity) > 20
+    if inked && before.forall(differing(_, shot) > 0) && previous.exists(differing(_, shot) == 0) then shot
+    else if System.nanoTime() >= deadlineNanos then fail("the layer's frame never settled on a new picture")
+    else settledScreen(window, before, Some(shot), deadlineNanos)
+
+  /** Captures the screen until one capture is within [[MostPixelsDiffering]] of `expected`, or time runs out, and
+    * returns the closest capture with its distance: the one asserted on is the one that was measured.
+    */
+  @tailrec
+  private def closestScreen(
+    window: SwingWindow,
+    expected: BufferedImage,
+    best: Option[(Int, BufferedImage)],
+    deadlineNanos: Long
+  ): (Int, BufferedImage) =
+    val shot     = onScreen(window)
+    val distance = differing(shot, expected)
+    val closest  = best.filter(_._1 <= distance).getOrElse((distance, shot))
+    if closest._1 <= MostPixelsDiffering || System.nanoTime() >= deadlineNanos then closest
+    else closestScreen(window, expected, Some(closest), deadlineNanos)
+
+  it should "show, frame for frame, what a window drawing every frame from scratch shows, through typing, undo and scroll" in {
+    val first  = stateOf(proseLines.mkString("\n"), CursorPosition(4, 5))
+    val second = typedAt(first, proseLines, line = 4, text = "x")
+    val third  = typedAt(second, proseLines, line = 6, text = "yz")
+    val moved  = scrolledTo(third, 12)
+    val steps = List(
+      ("open", first, Damage.Everything),
+      ("type", second, DamageProducer.forTransition(first, second)),
+      ("type-2", third, DamageProducer.forTransition(second, third)),
+      ("undo", second, DamageProducer.forTransition(third, second)),
+      ("scroll", moved, DamageProducer.forTransition(second, moved)),
+      ("back", second, DamageProducer.forTransition(moved, second))
+    )
+    val scratch = withWindow { window =>
+      steps
+        .foldLeft(Vector.empty[(String, BufferedImage)]) {
+          case (done, (name, state, _)) =>
+            present(window, state, Damage.Everything, TestMeasure.renderCaches())
+            val shot = withClue(s"scratch frame after $name: ")(
+              settledScreen(window, done.lastOption.map(_._2), None, System.nanoTime() + 15_000_000_000L)
+            )
+            keep(s"sequence-$name-scratch", shot)
+            done :+ (name -> shot)
+        }
+    }
+    withWindow { window =>
+      val caches = TestMeasure.renderCaches()
+      steps.zip(scratch).foreach {
+        case ((name, state, damage), (_, expected)) =>
+          present(window, state, damage, caches)
+          val (distance, shown) = closestScreen(window, expected, None, System.nanoTime() + 15_000_000_000L)
+          keep(s"sequence-$name-incremental", shown)
+          keep(s"sequence-$name-scratch", expected)
+          withClue(s"after $name, pixels differing from a frame drawn from scratch: ")(
+            distance should be <= MostPixelsDiffering
+          )
+      }
+    }
+  }
+
   it should "draw the caret over the retained frame, and decline the caret-only path only until a frame exists" in
     withWindow { window =>
       val state  = stateOf(proseLines.mkString("\n"), CursorPosition(2, 3))
-      val caches = RenderCaches.create()
+      val caches = TestMeasure.renderCaches()
       RendererCursorOverlay.renderCursorOnly(
         state,
         cursorVisible = true,
         window,
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(textFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         uiMetrics,
         Some(RenderColor.fromRgba(255, 255, 255)),
         caches
@@ -162,9 +269,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       RendererCursorOverlay.renderWithCursorOverlay(
         state,
         window,
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(textFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         uiMetrics,
         Some(RenderColor.fromRgba(255, 255, 255)),
         Damage.Everything,

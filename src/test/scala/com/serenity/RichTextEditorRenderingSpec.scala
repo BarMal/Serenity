@@ -6,10 +6,10 @@ import com.serenity.config.AppConfig
 import com.serenity.richtext.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, CursorPosition}
-import com.serenity.testkit.EditingStateFixtures
+import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.layout.{Layout, ViewportSize}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.{RichTextStyling, TextStyle, Theme}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -20,7 +20,7 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
 
   private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val textFont     = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-  private val monoMetrics  = CellMetrics.fromFont(monoFont)
+  private val monoMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(80, 24)
 
   private def richDocument: RichTextDocument =
@@ -163,11 +163,11 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.styleCalls should contain(surface.StyleCall("enable", TextStyle.bold))
@@ -190,11 +190,11 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.styleCalls should contain(surface.StyleCall("enable", TextStyle.bold))
@@ -221,11 +221,11 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.styleCalls should contain(surface.StyleCall("enable", TextStyle.italic))
@@ -245,11 +245,11 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.styleCalls should not contain surface.StyleCall("enable", TextStyle.bold)
@@ -282,11 +282,11 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.styleCalls should contain(
@@ -315,11 +315,11 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.styleCalls should contain(
@@ -348,11 +348,11 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(textFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val drawCall = surface.drawRunPxCalls.find(_.s == "Centered").getOrElse(fail("expected centered rich text draw"))

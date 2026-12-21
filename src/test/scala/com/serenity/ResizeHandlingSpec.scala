@@ -2,13 +2,12 @@ package com.serenity
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.config.{AppConfig, ViewportAxisSizing, ViewportSizing}
 import com.serenity.keystroke.events.ResizeEvent
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ActivePane, SharedDictionary}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -34,7 +33,7 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
     val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = AppConfig.conventional)(using
+      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
         com.serenity.rope.Balance.default,
         LoggerFactory[IO]
       )
@@ -52,7 +51,8 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     // bottom-gutter row, one row less than a single-buffer session would get.
     // 2 cells narrower than before the line-number margin/padding Option conversion: unset now resolves to one GUI
     // cell of breathing room each side of the counter, not zero.
-    initialLayout.editorPanelRect.width shouldBe 75
+    // Two panes share the workspace, each with its own rail: the workspace is the viewport's whole width.
+    initialLayout.editorPanelRect.width shouldBe 80
     initialLayout.editorPanelRect.height shouldBe 22
 
     // Apply resize event
@@ -65,7 +65,7 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     val newLayout    = LayoutEngine.calculateLayout(updatedState, newSize)
 
     // Same 2-cell reduction as above (unset line-number margin/padding's GUI default), independent of viewport size.
-    newLayout.editorPanelRect.width shouldBe 115
+    newLayout.editorPanelRect.width shouldBe 120
     newLayout.editorPanelRect.height shouldBe 38
 
     updatedState.persisted.buffers.get(bufferId) match
@@ -87,10 +87,10 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     val firstBuffer  = Buffer.fromString(BufferId(0), "first")
     val secondBuffer = Buffer.fromString(BufferId(1), "second")
     val initialState = com.serenity.state.models.AppState
-      .initial(AppConfig.conventional)
+      .initial(ChromeOn.config)
       .copy(
         persisted = com.serenity.state.models.AppState
-          .initial(AppConfig.conventional)
+          .initial(ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(firstBuffer.id -> firstBuffer, secondBuffer.id -> secondBuffer),
@@ -116,7 +116,7 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
             focus = Focus.EditorPane(firstPaneId)
           ),
         runtime = com.serenity.state.models.AppState
-          .initial(AppConfig.conventional)
+          .initial(ChromeOn.config)
           .runtime
           .copy(
             nextBufferId = BufferId(2),
@@ -158,28 +158,15 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep editor viewport dimensions matched to the available pane area" in {
-    val viewportSizing = ViewportSizing(
-      width = ViewportAxisSizing(percent = 0.8, maxCells = None),
-      height = ViewportAxisSizing(percent = 1.0, maxCells = Some(20))
-    )
-    val initialState = com.serenity.state.models.AppState
-      .initial(AppConfig.conventional)
-      .copy(
-        persisted = com.serenity.state.models.AppState
-          .initial(AppConfig.conventional)
-          .persisted
-          .copy(
-            config = AppConfig.conventional.withViewportSizing(viewportSizing)
-          )
-      )
-    val newSize = ViewportSize(120, 40)
+    val initialState = com.serenity.state.models.AppState.initial(ChromeOn.config)
+    val newSize      = ViewportSize(120, 40)
 
     val resizedState = com.serenity.state.reducers.SystemEventReducer
       .reduce(ResizeEvent(newSize), initialState)
       .state
     val calculatedLayout = LayoutEngine.calculateLayout(resizedState, newSize)
     val paneId           = resizedState.persisted.layout.activeEditorPaneId.getOrElse(fail("Expected active pane"))
-    val paneRect         = LayoutEngine.calculatePaneLayouts(resizedState, calculatedLayout)(paneId)
+    val paneRect         = ActivePane.textColumn(resizedState, calculatedLayout, paneId)
     val bufferId =
       resizedState.persisted.layout.editorPanes(paneId).bufferId.getOrElse(fail("Expected active buffer"))
 
@@ -193,7 +180,7 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
     val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = AppConfig.conventional)(using
+      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
         com.serenity.rope.Balance.default,
         LoggerFactory[IO]
       )
@@ -223,7 +210,7 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
     val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = AppConfig.conventional)(using
+      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
         com.serenity.rope.Balance.default,
         LoggerFactory[IO]
       )
@@ -252,7 +239,7 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     val layout2 = LayoutEngine.calculateLayout(state2, widerSize)
 
     // Verify that layout dimensions changed
-    layout1.editorPanelRect.width should be < layout2.editorPanelRect.width
+    ActivePane.textRect(state1, layout1).width should be < ActivePane.textRect(state2, layout2).width
 
     state2.persisted.buffers.get(bufferId) match
       case Some(buffer) =>
@@ -261,7 +248,7 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
             case (paneId, pane) if pane.bufferId.contains(bufferId) => paneId
           }
           .getOrElse(fail("No pane found for buffer"))
-        val paneRect = LayoutEngine.calculatePaneLayouts(state2, layout2)(paneId)
+        val paneRect = ActivePane.textColumn(state2, layout2, paneId)
         buffer.viewport.visibleColumns.shouldBe(paneRect.width)
       case None => fail("No buffer found in state")
   }
@@ -270,7 +257,7 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
     val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = AppConfig.conventional)(using
+      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
         com.serenity.rope.Balance.default,
         LoggerFactory[IO]
       )
@@ -309,10 +296,10 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     val bufferId = BufferId(0)
     val paneId   = PaneId(0)
     val state = com.serenity.state.models.AppState
-      .initial(AppConfig.conventional)
+      .initial(ChromeOn.config)
       .copy(
         persisted = com.serenity.state.models.AppState
-          .initial(AppConfig.conventional)
+          .initial(ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> Buffer.fromString(bufferId, longLine)),
@@ -325,7 +312,7 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
             )
           ),
         runtime = com.serenity.state.models.AppState
-          .initial(AppConfig.conventional)
+          .initial(ChromeOn.config)
           .runtime
           .copy(
             nextBufferId = BufferId(1),
@@ -345,7 +332,10 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     val layoutAfterWide = LayoutEngine.calculateLayout(stateAfterWide, wideSize)
 
     // Verify that layout calculations reflect the size change
-    layoutAfterNarrow.editorPanelRect.width.should(be < layoutAfterWide.editorPanelRect.width)
+    ActivePane
+      .textRect(stateAfterNarrow, layoutAfterNarrow)
+      .width
+      .should(be < ActivePane.textRect(stateAfterWide, layoutAfterWide).width)
 
     stateAfterWide.persisted.buffers.get(bufferId) match
       case Some(buffer) =>

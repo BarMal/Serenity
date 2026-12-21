@@ -1,6 +1,6 @@
 package com.serenity.ui.renderer
 
-import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.atomic.AtomicInteger
 
 import com.serenity.config.AppConfig
 import com.serenity.state.models.*
@@ -15,11 +15,6 @@ opaque type ScreenIdentity = AnyRef
 object ScreenIdentity:
   def apply(value: AnyRef): ScreenIdentity = value
 
-/** Where a frame goes: the screen it will be shown on, and the region sink that screen's repaint should honour --
-  * `None` for the whole canvas, otherwise the disjoint rects outside which the frame matches what is on screen.
-  */
-final case class FrameOutput(screenToken: ScreenIdentity, repaintRegion: AtomicReference[Option[List[PixelRect]]])
-
 /** The render parameters that shape a frame but are not part of `AppState`, so `DamageProducer` -- which only diffs
   * `AppState` -- has no way to see them change: the window's pixel size, the three fonts, and the metrics/overrides a
   * caller derives from them. Tracked per persistence key so a mismatch against the last frame drawn with that key can
@@ -28,9 +23,9 @@ final case class FrameOutput(screenToken: ScreenIdentity, repaintRegion: AtomicR
   */
 final case class RenderInputs(
     viewportSize: ViewportSize,
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     cursorVisible: Boolean,
@@ -46,51 +41,6 @@ final case class RenderInputs(
   * `paneChromeDamage`'s usual signal for that), and the non-`AppState` [[RenderInputs]] above.
   */
 final case class DrawState(paneIds: Set[PaneId], inputs: RenderInputs)
-
-/** What [[RendererFramePlanner.paintModalLayer]] cached the last time it painted the modal layer into its own buffer
-  * (#1100 stage 2): the flushed image, and the frame shape/cursor-blink state it was painted for. Reused only when a
-  * later frame's modal layer is clean (see [[DamageProducer]]'s `modalOnlyContentChange`) *and* still matches both
-  * fields -- a viewport resize or a blink toggle invalidates the cache even though neither is `AppState`, so a stale
-  * buffer is never composited over a frame it no longer matches. One slot per surface, not keyed by frame-buffer
-  * identity, because exactly one modal is ever open at a time on a given surface and the cached image is just a source
-  * for `drawImage`, independent of which of the (possibly pooled) frame buffers it gets composited onto.
-  */
-final case class CachedModalLayer(
-    image: RenderImage,
-    viewportWidth: Int,
-    viewportHeight: Int,
-    cursorVisible: Boolean
-)
-
-/** What [[RendererFramePlanner.paintPanelLayer]] cached the last time it painted a given pinned/expanded/floating panel
-  * into its own buffer (#1100 stage 3): the [[CachedModalLayer]] pattern generalised to every panel kind, keyed by
-  * [[SurfaceId]] rather than held as a single slot, since -- unlike the modal -- more than one of these panels can be
-  * on screen at once. `frameRect` is remembered alongside viewport shape and cursor-blink state because a panel's own
-  * rect can shift (another panel appearing/disappearing reflows pinned layout) without the panel's own `UiSurface`
-  * fields changing, which [[Damage.Surface]] narrowing alone would not catch.
-  */
-final case class CachedPanelLayer(
-    image: RenderImage,
-    viewportWidth: Int,
-    viewportHeight: Int,
-    cursorVisible: Boolean,
-    frameRect: LayoutRect,
-    bounds: Option[PixelRect] = None,
-    compositedOnto: Set[SurfaceContentIdentity] = Set.empty
-):
-
-  /** Whether this layer still describes a panel at `frameRect`, painted within `layerBounds`, on a window of this
-    * shape.
-    */
-  def matches(
-    viewportWidth: Int,
-    viewportHeight: Int,
-    cursorVisible: Boolean,
-    frameRect: LayoutRect,
-    layerBounds: PixelRect
-  ): Boolean =
-    this.viewportWidth == viewportWidth && this.viewportHeight == viewportHeight &&
-      this.cursorVisible == cursorVisible && this.frameRect == frameRect && bounds.forall(_ == layerBounds)
 
 /** What a frame's annotations are worked out from, compared by object identity: each part is an immutable value the
   * state replaces rather than edits, so the same object is the same answer and nothing needs deep comparison.
@@ -109,9 +59,9 @@ object AnnotationInputs:
 final case class PreparedScene(
     scene: UiSceneSnapshot,
     renderPlan: EditorPaneRenderPlan,
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     viewportSize: ViewportSize
@@ -119,9 +69,9 @@ final case class PreparedScene(
 
   def matches(
     candidateScene: UiSceneSnapshot,
-    candidateCodeFont: java.awt.Font,
-    candidateTextFont: java.awt.Font,
-    candidateUiFont: java.awt.Font,
+    candidateCodeFont: FontSpec,
+    candidateTextFont: FontSpec,
+    candidateUiFont: FontSpec,
     candidateCellMetrics: CellMetrics,
     candidateUiMetrics: CellMetrics,
     candidateViewportSize: ViewportSize
@@ -133,75 +83,6 @@ final case class PreparedScene(
       cellMetrics == candidateCellMetrics &&
       uiMetrics == candidateUiMetrics &&
       viewportSize == candidateViewportSize
-
-/** An `AtomicReference[Map[K, V]]`-backed cache bounded to [[RendererFrameState.cacheCapacity]] most-recently- written
-  * entries, standing in for `java.util.WeakHashMap`'s GC-driven eviction (see that constant's doc comment for why a
-  * recency bound is an equivalent, and simpler, way to keep these process-wide caches from growing without limit). A
-  * manual compare-and-set retry loop ([[casUpdate]]/[[casModify]]) replaces the manual `synchronized` blocks this
-  * module used to need for the same "render thread isn't guaranteed to be one thread" reason -- this module was briefly
-  * `Ref[IO, ...]`-backed (#1431), but every accessor forced that `IO` synchronously via `unsafeRunSync` right back out
-  * again to keep the module's long-standing synchronous API, which just hid a plain in-memory CAS behind an effect type
-  * nothing here ever suspended on (#1434). `AtomicReference` gives the same lock-free CAS semantics without the
-  * indirection.
-  */
-final private class BoundedRefCache[K, V](capacity: AtomicInteger):
-  private case class Contents(entries: Map[K, V], order: Vector[K])
-
-  private val state: AtomicReference[Contents] = new AtomicReference(Contents(Map.empty, Vector.empty))
-
-  private def bounded(contents: Contents): Contents =
-    val currentCapacity = capacity.get()
-    if contents.order.size <= currentCapacity then contents
-    else
-      val dropCount = contents.order.size - currentCapacity
-      val dropped   = contents.order.take(dropCount)
-      Contents(contents.entries -- dropped, contents.order.drop(dropCount))
-
-  /** Retries `f` against the current [[Contents]] until its compare-and-set succeeds -- the plain-value equivalent of
-    * `Ref.update`.
-    */
-  @annotation.tailrec
-  private def casUpdate(f: Contents => Contents): Unit =
-    val current = state.get()
-    val next    = f(current)
-    if !state.compareAndSet(current, next) then casUpdate(f)
-
-  /** As [[casUpdate]], but `f` also reports a value computed alongside the transform -- the plain-value equivalent of
-    * `Ref.modify`.
-    */
-  @annotation.tailrec
-  private def casModify[A](f: Contents => (Contents, A)): A =
-    val current        = state.get()
-    val (next, result) = f(current)
-    if state.compareAndSet(current, next) then result else casModify(f)
-
-  def get(key: K): Option[V] =
-    state.get().entries.get(key)
-
-  def snapshot: Map[K, V] =
-    state.get().entries
-
-  def put(key: K, value: V): Unit =
-    casUpdate(c => bounded(Contents(c.entries.updated(key, value), c.order.filterNot(_ == key) :+ key)))
-
-  def remove(key: K): Unit =
-    casUpdate(c => Contents(c.entries - key, c.order.filterNot(_ == key)))
-
-  /** Rewrites every entry at once (e.g. folding damage into several tracked identities together) rather than one key at
-    * a time.
-    */
-  def replaceAll(f: Map[K, V] => Map[K, V]): Unit =
-    modify(entries => (f(entries), ()))
-
-  /** As [[casModify]], scoped to just the entries map: transforms the whole map and reports a value computed alongside
-    * that transform, atomically.
-    */
-  def modify[A](f: Map[K, V] => (Map[K, V], A)): A =
-    casModify { c =>
-      val (nextEntries, result) = f(c.entries)
-      val nextOrder = c.order.filter(nextEntries.contains) ++ nextEntries.keySet.diff(c.order.toSet).toVector
-      (bounded(Contents(nextEntries, nextOrder)), result)
-    }
 
 /** Per-frame caches consulted across the whole module: the prepared render plan a cursor-only redraw can reuse, the
   * accumulated repaint damage a persisting surface hasn't drawn yet, and the previous frame's floating-panel rects/pane
@@ -368,7 +249,6 @@ final class RendererFrameState(initialCapacity: Int):
     previousRowGhosts.remove(key)
     previousFloatingSurfaceRects.remove(key)
     bufferBars.remove(key)
-    forgetPanelCompositions(key)
 
   private val bufferDamage    = new BoundedRefCache[SurfaceContentIdentity, Damage](cacheCapacity)
   private val bufferDrawState = new BoundedRefCache[SurfaceContentIdentity, DrawState](cacheCapacity)
@@ -398,76 +278,7 @@ final class RendererFrameState(initialCapacity: Int):
   private val screenDamage  = new BoundedRefCache[ScreenIdentity, Damage](cacheCapacity)
   private val screenPaneIds = new BoundedRefCache[ScreenIdentity, Set[PaneId]](cacheCapacity)
 
-  /** Keyed by [[RenderSurface.layerCacheOwner]] rather than the surface itself: a GUI frame is a fresh surface every
-    * time, so a surface key never hit and each frame pinned another full-window image until eviction (#1798). Still per
-    * owner, never one JVM-wide slot, so one window's cached modal image can't leak into another's frame.
-    */
-  private val modalLayerBuffers = new BoundedRefCache[ScreenIdentity, CachedModalLayer](cacheCapacity)
-
-  def cachedModalLayerFor(surface: RenderSurface): Option[CachedModalLayer] =
-    modalLayerBuffers.get(surface.layerCacheOwner)
-
-  def rememberModalLayerBuffer(surface: RenderSurface, layer: CachedModalLayer): Unit =
-    modalLayerBuffers.put(surface.layerCacheOwner, layer)
-
-  def forgetModalLayerBuffer(surface: RenderSurface): Unit = modalLayerBuffers.remove(surface.layerCacheOwner)
-
-  /** Keyed by owner first and [[SurfaceId]] second, for the same reason as [[modalLayerBuffers]] -- a bare
-    * `Map[SurfaceId, CachedPanelLayer]` shared process-wide let any two independently rendered surfaces that happen to
-    * reuse the same `SurfaceId` (unremarkable: tests across many specs all use `SurfaceId("outline")`) stomp on each
-    * other's cached panel image.
-    */
-  private val panelLayerBuffers =
-    new BoundedRefCache[ScreenIdentity, Map[SurfaceId, CachedPanelLayer]](cacheCapacity)
   val paintedPanels = new PaintedPanelRecords(cacheCapacity)
-
-  def cachedPanelLayersFor(surface: RenderSurface): Map[SurfaceId, CachedPanelLayer] =
-    panelLayerBuffers.get(surface.layerCacheOwner).getOrElse(Map.empty)
-
-  def rememberPanelLayer(surface: RenderSurface, surfaceId: SurfaceId, layer: CachedPanelLayer): Unit =
-    val owner = surface.layerCacheOwner
-    panelLayerBuffers.replaceAll { tracked =>
-      val current = tracked.getOrElse(owner, Map.empty[SurfaceId, CachedPanelLayer])
-      tracked.updated(owner, current.updated(surfaceId, layer))
-    }
-
-  /** Records that `surfaceId`'s cached layer now sits in the pixels `key` holds, so a later frame that keeps those
-    * pixels need not composite it again.
-    */
-  def panelCompositedOnto(surface: RenderSurface, surfaceId: SurfaceId, key: SurfaceContentIdentity): Unit =
-    val owner = surface.layerCacheOwner
-    panelLayerBuffers.replaceAll { tracked =>
-      tracked.get(owner).fold(tracked) { layers =>
-        layers.get(surfaceId).fold(tracked) { layer =>
-          tracked.updated(owner, layers.updated(surfaceId, layer.copy(compositedOnto = layer.compositedOnto + key)))
-        }
-      }
-    }
-
-  /** `key`'s pixels no longer hold any cached panel, because they were cleared or are about to be repainted whole. */
-  private def forgetPanelCompositions(key: SurfaceContentIdentity): Unit =
-    panelLayerBuffers.replaceAll { tracked =>
-      tracked.map((owner, layers) =>
-        owner -> layers.map((id, layer) => id -> layer.copy(compositedOnto = layer.compositedOnto - key))
-      )
-    }
-
-  /** Drop cached panel buffers for surfaces no longer on screen this frame, scoped to `surface`'s own entry -- a
-    * dismissed panel's cache would otherwise sit in that inner `Map[SurfaceId, _]` forever ([[SurfaceId]] is a plain
-    * value, not an object this module can bound the lifetime of any other way).
-    */
-  def pruneStalePanelLayers(surface: RenderSurface, activeIds: Set[SurfaceId]): Unit =
-    val owner = surface.layerCacheOwner
-    panelLayerBuffers.replaceAll { tracked =>
-      tracked.get(owner).fold(tracked) { current =>
-        tracked.updated(owner, current.filter { case (id, _) => activeIds.contains(id) })
-      }
-    }
-
-  /** Releases every cached layer image `surface`'s owner holds, for when layer caching is switched off. */
-  def forgetLayerBuffers(surface: RenderSurface): Unit =
-    forgetModalLayerBuffer(surface)
-    panelLayerBuffers.remove(surface.layerCacheOwner)
 
   /** Drops every buffer-scoped cache entry for `key` -- used by [[RendererFramePlanner.forgetPreservedContent]]
     * alongside [[forgetPreviousFrameState]] when a surface's preserved pixels are no longer valid.
@@ -580,12 +391,6 @@ final class RendererFrameState(initialCapacity: Int):
 object RendererFrameState:
 
   def apply(capacity: Int): RendererFrameState = new RendererFrameState(capacity)
-
-  /** Logical pixels map one-to-one onto canvas component pixels: the canvas scales the frame image back to its own
-    * logical size when it paints, so a region measured against the frame is already in component coordinates.
-    */
-  def toAwtRectangle(rect: PixelRect): java.awt.Rectangle =
-    new java.awt.Rectangle(rect.xPx, rect.yPx, rect.widthPx, rect.heightPx)
 
   def renderInputsFor(context: RenderContext, viewportSize: ViewportSize): RenderInputs =
     RenderInputs(

@@ -5,14 +5,14 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-import com.serenity.state.manager.RenderCaches
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class SkiaTextCachesSpec extends AnyFlatSpec with Matchers:
 
   "The Skia text caches of an owner" should "be created when Skia first asks for them and not before" in {
-    val owner = RenderCaches.create()
+    val owner = TestMeasure.renderCaches()
 
     SkiaTextCaches.heldBy(owner.backendCaches) shouldBe false
 
@@ -22,7 +22,7 @@ class SkiaTextCachesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be the same set for every surface the owner draws" in {
-    val owner = RenderCaches.create()
+    val owner = TestMeasure.renderCaches()
 
     val first  = SkiaTextCaches.of(owner.backendCaches)
     val second = SkiaTextCaches.of(owner.backendCaches)
@@ -30,21 +30,19 @@ class SkiaTextCachesSpec extends AnyFlatSpec with Matchers:
     second should be theSameInstanceAs first
     second.fonts should be theSameInstanceAs first.fonts
     second.shapedText should be theSameInstanceAs first.shapedText
-    second.images should be theSameInstanceAs first.images
   }
 
   it should "not be shared with another owner" in {
-    val one = SkiaTextCaches.of(RenderCaches.create().backendCaches)
-    val two = SkiaTextCaches.of(RenderCaches.create().backendCaches)
+    val one = SkiaTextCaches.of(TestMeasure.renderCaches().backendCaches)
+    val two = SkiaTextCaches.of(TestMeasure.renderCaches().backendCaches)
 
     one should not be theSameInstanceAs(two)
     one.fonts should not be theSameInstanceAs(two.fonts)
     one.shapedText should not be theSameInstanceAs(two.shapedText)
-    one.images should not be theSameInstanceAs(two.images)
   }
 
   "The warm-up stats of an owner" should "be absent until its Skia text caches exist" in {
-    val owner = RenderCaches.create()
+    val owner = TestMeasure.renderCaches()
 
     SkiaTextCaches.warmupOf(owner.backendCaches) shouldBe None
 
@@ -54,15 +52,15 @@ class SkiaTextCachesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "count the shaper, each face built once and each text shaped once" in {
-    val owner  = RenderCaches.create()
+    val owner  = TestMeasure.renderCaches()
     val caches = SkiaTextCaches.of(owner.backendCaches)
     caches.warmup.snapshot.shapers shouldBe 1
     caches.warmup.snapshot.shaperNanos should be > 0L
     caches.warmup.snapshot.faces shouldBe 0
 
     val awt  = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 14)
-    val face = caches.fonts.faceFor(awt)
-    caches.fonts.faceFor(awt)
+    val face = caches.fonts.faceFor(AwtFonts.spec(awt))
+    caches.fonts.faceFor(AwtFonts.spec(awt))
     caches.warmup.snapshot.faces shouldBe 1
     caches.warmup.snapshot.faceNanos should be > 0L
     caches.warmup.snapshot.shapings shouldBe 0

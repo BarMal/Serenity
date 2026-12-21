@@ -8,9 +8,9 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints, ShapedTextCache}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -32,7 +32,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
   ): (List[(Int, List[MockRenderSurface#DrawRunPxCall])], Float, List[MockRenderSurface#FillPixelRectCall], String) =
     val paneId      = PaneId(0)
     val bufferId    = BufferId(1)
-    val cellMetrics = CellMetrics.fromFont(codeFont)
+    val cellMetrics = TestMeasure.cellMetrics(codeFont)
     val content     = "abcdefghij" * 9
 
     // A Prose-role buffer uses the text (wider) font; a Code-role buffer uses the code font.
@@ -74,11 +74,11 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val contentRuns =
@@ -89,12 +89,15 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
 
   private def rowWidthPx(runs: List[MockRenderSurface#DrawRunPxCall], usesTextFont: Boolean): Float =
     val measureFont = if usesTextFont then textFont else codeFont
-    TextLayoutSnapshot.caretXsForText(runs.map(_.s).mkString, measureFont, ShapedTextCache()).lastOption.getOrElse(0.0f)
+    TextLayoutSnapshot
+      .caretXsForText(runs.map(_.s).mkString, AwtFonts.spec(measureFont), TestMeasure.layoutMemos())
+      .lastOption
+      .getOrElse(0.0f)
 
   "RendererEntryPoints.render with a large horizontal margin (text font)" should
     "keep every wrapped row within the margin-adjusted content width" in {
       val viewportSize                             = ViewportSize(80, 24)
-      val largeMargin                              = TextAreaInsets(left = 0.35, right = 0.35)
+      val largeMargin                              = TextAreaInsets.percent(left = 0.35, right = 0.35)
       val (rows, panelWidthPx, cursorRects, drawn) = renderAndInspect(largeMargin, usesTextFont = true, viewportSize)
 
       info(s"panelWidthPx=$panelWidthPx rows=${rows.length}")
@@ -126,7 +129,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
   "RendererEntryPoints.render with a large horizontal margin (code font)" should
     "keep every wrapped row within the content width" in {
       val viewportSize                             = ViewportSize(80, 24)
-      val largeMargin                              = TextAreaInsets(left = 0.35, right = 0.35)
+      val largeMargin                              = TextAreaInsets.percent(left = 0.35, right = 0.35)
       val (rows, panelWidthPx, cursorRects, drawn) = renderAndInspect(largeMargin, usesTextFont = false, viewportSize)
 
       info(s"panelWidthPx=$panelWidthPx rows=${rows.length}")
@@ -140,8 +143,8 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
   "TextLayoutSnapshot.gridWrapWidthPx" should "size the wrap width from the code font, not the buffer font" in {
     val config    = AppConfig.default.editorConfig.fontConfig
     val columns   = 40
-    val codeWidth = CellMetrics.fromFont(FontLoader.previewFontForRole(config, TypographyRole.Code)).charWidth
-    TextLayoutSnapshot.gridWrapWidthPx(columns, config) shouldBe columns * codeWidth
+    val codeWidth = TestMeasure.cellMetrics(AwtFonts.previewFontForRole(config, TypographyRole.Code)).charWidth
+    TextLayoutSnapshot.gridWrapWidthPx(columns, config, TestMeasure.layoutMemos()) shouldBe columns * codeWidth
   }
 
   // The scroll bug: CursorViewport.adjustForCursor decided which visual row holds the cursor (and hence
@@ -152,7 +155,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
   "CursorViewport.adjustForCursor" should
     "scroll to the caret's wrapped row measured at the grid wrap width (text font)" in {
       val viewportSize = ViewportSize(80, 24)
-      val largeMargin  = TextAreaInsets(left = 0.35, right = 0.35)
+      val largeMargin  = TextAreaInsets.percent(left = 0.35, right = 0.35)
       val paneId       = PaneId(0)
       val bufferId     = BufferId(1)
       val content      = "abcdefghij" * 60
@@ -187,16 +190,23 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
       // The caret's true wrapped row: measured at the width the renderer wraps at (the code-font grid width), with
       // the buffer's own prose font for glyph advances.
       val proseFont =
-        FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, syncedBuffer.typographyRole)
+        AwtFonts.previewFontForRole(state.persisted.config.editorConfig.fontConfig, syncedBuffer.typographyRole)
       val gridWrapWidthPx =
         TextLayoutSnapshot.gridWrapWidthPx(
           syncedBuffer.viewport.visibleColumns,
-          state.persisted.config.editorConfig.fontConfig
+          state.persisted.config.editorConfig.fontConfig,
+          TestMeasure.layoutMemos()
         )
       val trueVisualRow =
-        TextLayoutSnapshot.visualLineIndexForCursor(content, cursor.column, gridWrapWidthPx, proseFont)
+        TextLayoutSnapshot.visualLineIndexForCursor(
+          content,
+          cursor.column,
+          gridWrapWidthPx,
+          AwtFonts.spec(proseFont),
+          wrapCache = TestMeasure.wrapCache()
+        )
 
-      val adjusted = CursorViewport.adjustForCursor(syncedBuffer, state, cursor)
+      val adjusted = CursorViewport.adjustForCursor(syncedBuffer, state, cursor, TestMeasure.wrapCache())
 
       info(s"gridWrapWidthPx=$gridWrapWidthPx trueVisualRow=$trueVisualRow topVisualLine=${adjusted.topVisualLine}")
 
@@ -205,7 +215,15 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
       // here the whole wrapped line is short enough to fit the viewport outright, so the clamp pins it to 0).
       // Measuring the caret's row at the buffer font's wider width (the bug this spec is named for) would instead
       // yield a different, too-small row.
-      val totalVisualRows  = TextLayoutSnapshot.boundedVisualLinesForText(content, 0, gridWrapWidthPx, proseFont).length
+      val totalVisualRows = TextLayoutSnapshot
+        .boundedVisualLinesForText(
+          content,
+          0,
+          gridWrapWidthPx,
+          AwtFonts.spec(proseFont),
+          wrapCache = TestMeasure.wrapCache()
+        )
+        .length
       val maxTopVisualLine = math.max(0, totalVisualRows - syncedBuffer.viewport.visibleLines)
       val expectedTopVisualLine =
         math.min(maxTopVisualLine, math.max(0, trueVisualRow - syncedBuffer.viewport.visibleLines / 2))

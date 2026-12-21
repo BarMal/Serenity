@@ -3,8 +3,9 @@ package com.serenity.ui.skia
 import java.awt.Font
 import java.awt.image.BufferedImage
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{DeviceArea, FontSpec, StyledFontCache}
+import com.serenity.ui.renderer.{DeviceArea, StyledFontCache}
 import org.jetbrains.skia.Surface
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -81,7 +82,7 @@ class PresentPhasesSpec extends AnyFlatSpec with Matchers:
     val surface = SkiaRenderSurface.retaining(
       Surface.Companion.makeRasterN32Premul(width, height),
       metrics,
-      FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+      AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
       width,
       height,
       1.0,

@@ -7,9 +7,10 @@ import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -20,7 +21,7 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
   private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 14)
   private val textFont    = Font(Font.SANS_SERIF, Font.PLAIN, 14)
   private val uiFont      = Font(Font.SANS_SERIF, Font.BOLD, 16)
-  private val cellMetrics = CellMetrics.fromFont(codeFont)
+  private val cellMetrics = TestMeasure.cellMetrics(codeFont)
 
   private val paneId    = PaneId(0)
   private val bufferId  = BufferId(1)
@@ -77,11 +78,11 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       Some(cursorColor),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val buffer       = state.persisted.buffers(bufferId)
@@ -90,12 +91,24 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
     val contentRect  = LayoutRect(paneRect.x, paneRect.y + 1, paneRect.width, math.max(1, paneRect.height - 1))
     val panelWidthPx = contentRect.width * cellMetrics.charWidth
 
-    val textSnapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx, textFont)
-    val textWidthPx  = textSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no text visual line"))
-    val textXPx      = textSnapshot.xPxForCursor(CursorPosition(0, cursorCol)).getOrElse(fail("no text caret stop"))
-    val expectedXPx  = cellMetrics.toPixelX(contentRect.x) + math.round(textXPx)
+    val textSnapshot =
+      TextLayoutSnapshot.fromBuffer(
+        buffer,
+        panelWidthPx,
+        AwtFonts.spec(textFont),
+        wrapCache = TestMeasure.wrapCache()
+      )
+    val textWidthPx = textSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no text visual line"))
+    val textXPx     = textSnapshot.xPxForCursor(CursorPosition(0, cursorCol)).getOrElse(fail("no text caret stop"))
+    val expectedXPx = cellMetrics.toPixelX(contentRect.x) + math.round(textXPx)
 
-    val codeSnapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx, codeFont)
+    val codeSnapshot =
+      TextLayoutSnapshot.fromBuffer(
+        buffer,
+        panelWidthPx,
+        AwtFonts.spec(codeFont),
+        wrapCache = TestMeasure.wrapCache()
+      )
     val codeWidthPx  = codeSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no code visual line"))
     val codeXPx      = codeSnapshot.xPxForCursor(CursorPosition(0, cursorCol)).getOrElse(fail("no code caret stop"))
     val codeExpected = cellMetrics.toPixelX(contentRect.x) + math.round(codeXPx)
@@ -120,11 +133,11 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.setFontCalls should contain(textFont)
@@ -140,13 +153,13 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       cellMetrics,
-      CellMetrics.fromFont(uiFont),
+      TestMeasure.cellMetrics(uiFont),
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.setFontCalls should contain(uiFont)
@@ -163,11 +176,11 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.setFontCalls.last.getFamily shouldBe Font.SANS_SERIF
@@ -185,11 +198,11 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       Some(cursorColor),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val buffer       = state.persisted.buffers(bufferId)
@@ -198,12 +211,24 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
     val contentRect  = LayoutRect(paneRect.x, paneRect.y + 1, paneRect.width, math.max(1, paneRect.height - 1))
     val panelWidthPx = contentRect.width * cellMetrics.charWidth
 
-    val textSnapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx, textFont)
-    val textWidthPx  = textSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no text visual line"))
-    val textXPx      = textSnapshot.xPxForCursor(CursorPosition(0, cursorCol)).getOrElse(fail("no text caret stop"))
-    val expectedXPx  = cellMetrics.toPixelX(contentRect.x) + math.round(textXPx)
+    val textSnapshot =
+      TextLayoutSnapshot.fromBuffer(
+        buffer,
+        panelWidthPx,
+        AwtFonts.spec(textFont),
+        wrapCache = TestMeasure.wrapCache()
+      )
+    val textWidthPx = textSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no text visual line"))
+    val textXPx     = textSnapshot.xPxForCursor(CursorPosition(0, cursorCol)).getOrElse(fail("no text caret stop"))
+    val expectedXPx = cellMetrics.toPixelX(contentRect.x) + math.round(textXPx)
 
-    val codeSnapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx, codeFont)
+    val codeSnapshot =
+      TextLayoutSnapshot.fromBuffer(
+        buffer,
+        panelWidthPx,
+        AwtFonts.spec(codeFont),
+        wrapCache = TestMeasure.wrapCache()
+      )
     val codeWidthPx  = codeSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no code visual line"))
     val codeXPx      = codeSnapshot.xPxForCursor(CursorPosition(0, cursorCol)).getOrElse(fail("no code caret stop"))
     val codeExpected = cellMetrics.toPixelX(contentRect.x) + math.round(codeXPx)

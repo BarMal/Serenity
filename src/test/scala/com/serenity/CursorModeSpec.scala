@@ -1,36 +1,26 @@
 package com.serenity
 
-import java.awt.Color
-
 import _root_.io.circe.syntax.*
-import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.command.*
 import com.serenity.config.*
 import com.serenity.keystroke.events.*
-import com.serenity.rope.Balance
 import com.serenity.session.SessionState
 import com.serenity.session.given
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.ActivePane
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{LayoutEngine, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import org.typelevel.log4cats.slf4j.Slf4jFactory
-import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class CursorModeSpec extends AnyFlatSpec with Matchers:
-
-  given Balance           = Balance.default
-  given LoggerFactory[IO] = Slf4jFactory.create[IO]
+class CursorModeSpec extends AnyFlatSpec with Matchers with StateManagerTestSupport:
 
   private def makeStateManager(): StateManager =
-    val logger = LoggerFactory[IO].getLogger(using LoggerName("CursorModeSpec"))
-    StateManager.apply(logger, dictionaryCache = SharedDictionary.default).unsafeRunSync()
+    createStateManager("CursorModeSpec", initialConfig = AppConfig.default)
 
   private def settingsItems(runner: CommandRunner): List[CommandSurfaceItem] =
     def descendants(group: CommandSurfaceItem.GroupItem): List[CommandSurfaceItem] =
@@ -52,8 +42,8 @@ class CursorModeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "store cursor settings inside the cursor sub-config" in {
-    val active   = new Color(0x22, 0x44, 0x88)
-    val inactive = new Color(0x88, 0x44, 0x22, 0x99)
+    val active   = RenderColor.fromRgba(0x22, 0x44, 0x88)
+    val inactive = RenderColor.fromRgba(0x88, 0x44, 0x22, 0x99)
     val config = AppConfig.conventional
       .withCursorMode(CursorMode.Blink)
       .withCursorColors(CursorColorConfig(Some(active), Some(inactive)))
@@ -174,8 +164,8 @@ class CursorModeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "round-trip configured cursor colours through JSON" in {
-    val active = new Color(0x22, 0x44, 0x88)
-    val inactive = new Color(
+    val active = RenderColor.fromRgba(0x22, 0x44, 0x88)
+    val inactive = RenderColor.fromRgba(
       0x88,
       0x44,
       0x22,
@@ -204,7 +194,7 @@ class CursorModeSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val (cx, cy) = cursorScreenPos(state)
@@ -221,7 +211,7 @@ class CursorModeSpec extends AnyFlatSpec with Matchers:
       surface,
       ViewportSize(80, 24),
       cursorColor = Some(overrideColor),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val (cx, cy) = cursorScreenPos(state)
@@ -238,7 +228,7 @@ class CursorModeSpec extends AnyFlatSpec with Matchers:
       surface,
       ViewportSize(80, 24),
       cursorColor = Some(overrideColor),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val (cx, cy) = cursorScreenPos(state)
@@ -247,7 +237,7 @@ class CursorModeSpec extends AnyFlatSpec with Matchers:
 
   private def cursorScreenPos(state: AppState): (Int, Int) =
     val layout   = LayoutEngine.calculateLayout(state, ViewportSize(80, 24))
-    val paneRect = LayoutEngine.calculatePaneLayouts(state, layout).get(PaneId(0)).get
+    val paneRect = ActivePane.textColumn(state, layout, PaneId(0))
     (paneRect.x, paneRect.y + 1) // header row at paneRect.y, content starts at +1
 
   private def openSettingsGroup(sm: StateManager, search: String): Unit =

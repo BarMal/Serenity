@@ -2,8 +2,7 @@ package com.serenity.ui.layout
 
 import java.awt.Font
 
-import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.renderer.ShapedTextCache
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -13,17 +12,24 @@ import org.scalatest.matchers.should.Matchers
   */
 class GuiCellGridDisplayWidthSpec extends AnyFlatSpec with Matchers:
 
-  private val frc      = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc      = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val font     = Font(Font.MONOSPACED, Font.PLAIN, 14)
-  private val cellPx   = CellMetrics.fromFont(font).charWidth
+  private val cellPx   = TestMeasure.cellMetrics(font).charWidth
   private val cellGrid = true
 
   private def rows(text: String, widthPx: Int) =
-    TextLayoutSnapshot.boundedVisualLinesForText(text, 0, widthPx, font, frc, forceCellLayout = cellGrid)
+    TextLayoutSnapshot.boundedVisualLinesForText(
+      text,
+      0,
+      widthPx,
+      AwtFonts.spec(font),
+      forceCellLayout = cellGrid,
+      wrapCache = TestMeasure.wrapCache()
+    )
 
   "GUI font metrics" should "allow a glyph to take more than one cell" in {
-    FontLoader.isMonospacedFont(font) shouldBe true
-    CellMetrics.fromFont(font).displayWidthAware shouldBe true
+    AwtFonts.isMonospacedFont(font) shouldBe true
+    TestMeasure.cellMetrics(font).displayWidthAware shouldBe true
   }
 
   "A cell-grid row with a wide character" should "put the next caret two cells later" in {
@@ -49,10 +55,9 @@ class GuiCellGridDisplayWidthSpec extends AnyFlatSpec with Matchers:
       "中中中中中中中中中中",
       9,
       6 * cellPx,
-      font,
-      ShapedTextCache(),
-      frc,
-      forceCellLayout = cellGrid
+      AwtFonts.spec(font),
+      forceCellLayout = cellGrid,
+      wrapCache = TestMeasure.wrapCache()
     )
     // Column 9 sits at cell 18, so a six-cell window ending there starts at cell 12, which is column 6. One cell a
     // character would give column 4, which leaves the cursor three wide characters off screen.

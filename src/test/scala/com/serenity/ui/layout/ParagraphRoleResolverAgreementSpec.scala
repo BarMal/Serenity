@@ -6,8 +6,9 @@ import com.serenity.MockRenderSurface
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, Viewport}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.openings.{ChapterOpenings, EffectiveRole, OpeningContext, ParagraphRoles}
-import com.serenity.ui.renderer.{DropCapRenderer, ShapedTextCache}
+import com.serenity.ui.renderer.DropCapRenderer
 import com.serenity.ui.theme.RichTextStyling
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,9 +18,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
 
-  given Balance = Balance.default
-
-  private val frc  = TextLayoutSnapshot.defaultFontRenderContext()
+  given Balance    = Balance.default
   private val font = Font(Font.SANS_SERIF, Font.PLAIN, 13)
   private val prose =
     "The quick brown fox jumps over the lazy dog, again and again, until the row finally has to wrap somewhere. " * 3
@@ -48,14 +47,13 @@ class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
       buffer,
       buffer.document.content.lineCount,
       240,
-      font,
-      frc,
+      AwtFonts.spec(font),
       measuredLayout = true,
-      CellMetrics.fromFont(font),
+      TestMeasure.cellMetrics(font),
       Int.MaxValue,
       richText,
       wordWrapEnabled = true,
-      WrappedLineCache.Uncached
+      TestMeasure.wrapCache()
     )
     TextLayoutSnapshot(
       visualLines = lines,
@@ -69,15 +67,13 @@ class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
 
   "the line layout" should "reserve the glyph's width for a paragraph the resolver declares a drop cap" in {
     val inputs = LineLayout.lineLayoutInputs(
-      font,
-      frc,
+      AwtFonts.spec(font),
       measuredLayout = true,
       context(bodyAsCap),
       lineIndex = 0,
       lineLength = prose.length,
       lineText = prose,
-      shapedText = ShapedTextCache(),
-      memos = LayoutMemos()
+      wrapCache = TestMeasure.wrapCache()
     )
 
     inputs.paragraphRole shouldBe ParagraphRole.dropCap(3)
@@ -121,13 +117,12 @@ class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = font,
-      frc = Some(frc),
+      baseFont = AwtFonts.spec(font),
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,
       lineTopPx = 0,
-      memos = LayoutMemos()
+      memos = TestMeasure.layoutMemos()
     )
 
     surface.drawRunPxCalls should have size 1

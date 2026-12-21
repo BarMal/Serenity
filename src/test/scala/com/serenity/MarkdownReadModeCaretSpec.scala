@@ -1,6 +1,7 @@
 package com.serenity
 
 import com.serenity.config.{AppConfig, MarkdownViewMode}
+import com.serenity.frontend.FrontendCapabilities
 import com.serenity.keystroke.events.{
   EditorEvent,
   ExtendSelectionLeft,
@@ -30,13 +31,19 @@ class MarkdownReadModeCaretSpec extends AnyFlatSpec with Matchers:
   // "a **b** c": the markers are columns 2, 3, 5 and 6.
   private val line = "a **b** c"
 
-  private def stateAt(source: String, mode: MarkdownViewMode, cursor: CursorPosition): AppState =
+  private def stateAt(
+    source: String,
+    mode: MarkdownViewMode,
+    cursor: CursorPosition,
+    capabilities: FrontendCapabilities = AppState.empty.runtime.capabilities
+  ): AppState =
     val base = Buffer.fromString(bufferId, source)
     val buffer = base.copy(
       document = base.document.copy(language = Some(LanguageId.Markdown)),
       editing = EditingState(List(cursor))
     )
     AppState.empty.copy(
+      runtime = AppState.empty.runtime.copy(capabilities = capabilities),
       persisted = AppState.empty.persisted.copy(
         buffers = Map(bufferId -> buffer),
         bufferOrder = List(bufferId),
@@ -129,4 +136,16 @@ class MarkdownReadModeCaretSpec extends AnyFlatSpec with Matchers:
 
   "Moving in live preview on a heading" should "step one column at a time, its hashes being visible there" in {
     caretAfter(MoveRight, "## Title", MarkdownViewMode.LivePreview, 0) shouldBe CursorPosition(0, 1)
+  }
+
+  "Moving in read mode in the terminal" should "step over hidden markers as it does in a window" in {
+    def inTerminal(event: EditorEvent, mode: MarkdownViewMode, column: Int): CursorPosition =
+      after(
+        event,
+        stateAt(line, mode, CursorPosition(0, column), FrontendCapabilities.tui())
+      ).editing.cursorPositions.head
+
+    inTerminal(MoveRight, MarkdownViewMode.Read, 1) shouldBe CursorPosition(0, 4)
+    inTerminal(MoveLeft, MarkdownViewMode.Read, 7) shouldBe CursorPosition(0, 4)
+    inTerminal(MoveRight, MarkdownViewMode.LivePreview, 1) shouldBe CursorPosition(0, 2)
   }

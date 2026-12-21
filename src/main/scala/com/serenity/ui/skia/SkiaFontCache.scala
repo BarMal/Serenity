@@ -1,47 +1,55 @@
 package com.serenity.ui.skia
 
-import java.awt.font.{FontRenderContext, TextAttribute}
-import java.awt.geom.AffineTransform
+import java.lang.invoke.{MethodHandle, MethodHandles, MethodType}
 import java.util.concurrent.ConcurrentHashMap
 
+import scala.util.Try
+
 import com.serenity.ui.fonts.LogicalFontFamilies
-import com.serenity.ui.renderer.{FontFirstUse, StyledFontCache}
+import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.renderer.FontSpec
 import org.jetbrains.skia.{Data, Font, FontEdging, FontHinting, FontMgr, FontStyleSet, FontVariation, Typeface}
 
 /** What painting with one AWT font needs from Skia: the Skia font, and the strikethrough the AWT font asks for, which
   * Skia draws as a rule rather than a font attribute.
   */
-final case class SkiaFace(font: Font, strikethrough: Option[StyledFontCache.Underline])
+final case class SkiaFace(font: Font, underline: TextRule, strikethrough: Option[TextRule])
 
-/** The Skia font that stands in for each AWT font layout measures with.
+/** The Skia font that stands in for each font spec layout measures with.
   *
-  * Layout measures with `java.awt.Font`, so Skia has to draw the same glyphs at the same advances: the bundled fonts
-  * are loaded from the very files AWT loads them from, and a system family is looked up by name. Metrics are unhinted
-  * and linear, the same fractional advances AWT reports, so a run starting at a layout-given x ends where layout says.
+  * Layout still measures through AWT, so Skia has to draw the same glyphs at the same advances: the bundled fonts are
+  * loaded from the very files AWT loads them from, and a system family is looked up by name. Metrics are unhinted and
+  * linear, the same fractional advances AWT reports, so a run starting at a layout-given x ends where layout says.
   *
-  * A face is built once per distinct AWT font, under one lock, and warmed before it is handed out: the first use of a
-  * typeface (table loading, the glyph cache) is where `FontFirstUse` found AWT disagreeing with itself across threads,
-  * and Skia's font manager is not documented as safe for two threads' first lookups.
+  * A face is built once per distinct font spec, under one lock, and warmed before it is handed out: the first use of a
+  * typeface (table loading, the glyph cache) is where AWT was found disagreeing with itself across threads, and Skia's
+  * font manager is not documented as safe for two threads' first lookups.
   */
 final class SkiaFontCache(
     maxFaces: Int = SkiaFontCache.DefaultMaxFaces,
     warmup: WarmupStats = new WarmupStats(),
-    resolveTypeface: SkiaTypefaces.TypefaceKey => Typeface = SkiaTypefaces.typefaceFor
+    resolveTypeface: SkiaTypefaces.TypefaceKey => Typeface = new SharedTypefaces().typefaceFor
 ):
   import SkiaFontCache.*
 
-  private val faces     = new ConcurrentHashMap[java.awt.Font, SkiaFace]()
+  private val faces     = new ConcurrentHashMap[FontSpec, SkiaFace]()
+  private val ligatures = new ConcurrentHashMap[Font, Boolean]()
+  private val keys      = new ConcurrentHashMap[Font, ShapingMemos.FontKey]()
   private val typefaces = new ConcurrentHashMap[SkiaTypefaces.TypefaceKey, Typeface]()
   private val lock      = new Object
 
-  def faceFor(font: java.awt.Font): SkiaFace =
+  def faceFor(font: FontSpec): SkiaFace =
     Option(faces.get(font)).getOrElse {
       lock.synchronized {
         Option(faces.get(font)).getOrElse {
           if faces.size >= maxFaces then
             faces.clear()
+            ligatures.clear()
+            keys.clear()
             typefaces.clear()
           val face = build(font)
+          val _    = ligatures.put(face.font, font.ligatures)
+          val _    = keys.put(face.font, ShapingMemos.FontKey.of(face.font, font.ligatures))
           val _    = faces.put(font, face)
           face
         }
@@ -50,12 +58,36 @@ final class SkiaFontCache(
 
   def size: Int = faces.size
 
-  private def build(font: java.awt.Font): SkiaFace =
+  /** The grid a font is laid out on: the width of its `M` rounded up, its ascent rounded up and, under the baseline,
+    * its descent and leading rounded up, so the line is the two summed and a descender always has the room Skia says it
+    * needs. Rounding the sum instead can leave a pixel too few under the baseline.
+    */
+  def cellMetrics(font: FontSpec): CellMetrics =
+    val skia                       = faceFor(font).font
+    val (ascent, descent, leading) = SkiaVerticalMetrics.of(skia)
+    val aboveBaseline              = math.ceil((-ascent).toDouble).toInt
+    val belowBaseline              = math.ceil((descent + leading).toDouble).toInt
+    CellMetrics(
+      math.max(1, math.ceil(skia.measureTextWidth("M").toDouble).toInt),
+      math.max(1, aboveBaseline + belowBaseline),
+      math.max(1, aboveBaseline),
+      displayWidthAware = true
+    )
+
+  /** Whether text is shaped with `font`'s ligatures on: what the spec it was built for says, and on for any other font.
+    */
+  def ligaturesOf(font: Font): Boolean = Option(ligatures.get(font)).forall(identity)
+
+  /** What a shaping reads of `font`, by value, so owners that made equal fonts find each other's shapings. */
+  private[skia] def shapingKeyOf(font: Font): ShapingMemos.FontKey =
+    Option(keys.get(font)).getOrElse(ShapingMemos.FontKey.of(font, ligaturesOf(font)))
+
+  private def build(font: FontSpec): SkiaFace =
     val started = System.nanoTime()
-    FontFirstUse.settle(font, StrikeContext)
-    val skia = SkiaTypefaces.fontFor(font, typefaceOf)
-    val _    = skia.measureTextWidth(WarmUpText)
-    val face = SkiaFace(skia, strikethroughOf(font))
+    val skia    = SkiaTypefaces.fontFor(font, typefaceOf)
+    val _       = skia.measureTextWidth(WarmUpText)
+    val face =
+      SkiaFace(skia, TextRules.underlineOf(skia), Option.when(font.strikethrough)(TextRules.strikethroughOf(skia)))
     warmup.faceBuilt(System.nanoTime() - started)
     face
 
@@ -67,20 +99,11 @@ final class SkiaFontCache(
       typeface
     }
 
-  private def strikethroughOf(font: java.awt.Font): Option[StyledFontCache.Underline] =
-    Option.when(font.getAttributes.get(TextAttribute.STRIKETHROUGH) == TextAttribute.STRIKETHROUGH_ON) {
-      val metrics = font.getLineMetrics("", StrikeContext)
-      StyledFontCache.Underline(metrics.getStrikethroughOffset, metrics.getStrikethroughThickness)
-    }
-
 object SkiaFontCache:
 
   val DefaultMaxFaces: Int = 256
 
   private val WarmUpText = "Hoxi AVATAR fi To"
-
-  /** The strikethrough rule belongs to the font, not to the surface that paints it. */
-  private val StrikeContext = FontRenderContext(AffineTransform(), true, true)
 
 /** Finds the Skia typeface for an AWT font's family and style, and sets a Skia font up the way layout measures. */
 private[skia] object SkiaTypefaces:
@@ -95,6 +118,9 @@ private[skia] object SkiaTypefaces:
     "sansserif"   -> "sans-serif",
     "dialog"      -> "sans-serif"
   )
+
+  /** Whether `family` is one of AWT's logical names, which stand for composites of whatever the system holds. */
+  def isLogical(family: String): Boolean = LogicalFamilies.contains(family.toLowerCase)
 
   private val BundledResources = List(
     "/fonts/MonaspaceNeonVarVF[wght,wdth,slnt].ttf",
@@ -114,26 +140,21 @@ private[skia] object SkiaTypefaces:
   /** Whether a bundled face carries `family`, whatever the system holds. */
   def hasBundled(family: String): Boolean = Bundled.faces.exists(_.getFamilyName.equalsIgnoreCase(family))
 
-  /** Everything the choice of a face reads from an AWT font: two fonts with the same key get the same typeface. */
-  final case class TypefaceKey(family: String, bold: Boolean, italic: Boolean, size: Float, advance: Double)
+  /** Everything the choice of a face reads from a font: two fonts with the same key get the same typeface, at whatever
+    * size each is drawn.
+    */
+  final case class TypefaceKey(family: String, bold: Boolean, italic: Boolean)
 
-  def keyOf(awt: java.awt.Font): TypefaceKey =
-    TypefaceKey(
-      awt.getFamily,
-      awt.isBold,
-      awt.isItalic,
-      awt.getSize2D.max(1.0f),
-      awt.getStringBounds(MeasureProbe, MeasureContext).getWidth
-    )
+  def keyOf(spec: FontSpec): TypefaceKey = TypefaceKey(spec.family, spec.bold, spec.italic)
 
-  def fontFor(awt: java.awt.Font): Font = fontFor(awt, typefaceFor)
+  def fontFor(spec: FontSpec): Font = fontFor(spec, typefaceFor)
 
-  def fontFor(awt: java.awt.Font, typefaceOf: TypefaceKey => Typeface): Font =
-    val key      = keyOf(awt)
+  def fontFor(spec: FontSpec, typefaceOf: TypefaceKey => Typeface): Font =
+    val key      = keyOf(spec)
     val bold     = key.bold
     val italic   = key.italic
     val resolved = typefaceOf(key)
-    val font     = new Font(resolved, key.size)
+    val font     = new Font(resolved, spec.sizePt.max(1.0f))
     font.setSubpixel(true)
     font.setLinearMetrics(true)
     font.setHinting(FontHinting.NONE)
@@ -151,52 +172,53 @@ private[skia] object SkiaTypefaces:
   def physicalFamilyFor(logical: String, osName: String): Option[String] =
     LogicalFontFamilies.documentedFamily(logical, osName)
 
-  /** What AWT measured a probe string at, for choosing among the weights of a family the one that advances the same. */
-  final private case class Reference(size: Float, advance: Double)
-
-  private val MeasureProbe   = "Buffer 1 - unsaved Hamburgefonstiv"
-  private val MeasureContext = FontRenderContext(AffineTransform(), true, true)
-
   def typefaceFor(key: TypefaceKey): Typeface =
-    typefaceFor(key.family, key.bold, key.italic, Reference(key.size, key.advance))
+    typefaceFor(key.family, key.bold, key.italic)
 
-  private def typefaceFor(family: String, bold: Boolean, italic: Boolean, reference: Reference): Typeface =
-    systemTypeface(family, bold, italic, reference)
-      .orElse(
-        physicalFamilyFor(family, System.getProperty("os.name", "")).flatMap(systemTypeface(_, bold, italic, reference))
-      )
+  /** A logical family is drawn in the family the project's own resolver gives it, the one layout measures with: the
+    * platform's documented family where the JDK documents one (Windows, macOS), else what `fc-match` ranks first for
+    * its generic name. A font manager's own list for a generic name is not ranked that way (fontconfig lists IPAGothic
+    * before Inter for `sans-serif`), and one asked for a name it does not know answers with its default list.
+    */
+  private def typefaceFor(family: String, bold: Boolean, italic: Boolean): Typeface =
+    logicalTypeface(family, bold, italic)
+      .orElse(systemTypeface(family, bold, italic))
       .orElse(bundledTypeface(family, bold, italic))
-      .orElse(systemTypeface(LogicalFamilies.getOrElse(family.toLowerCase, family), bold, italic, reference))
-      .orElse(systemTypeface("sans-serif", bold, italic, reference))
-      .orElse(anySystemTypeface(bold, italic, reference))
+      .orElse(logicalTypeface(LogicalFontFamilies.Dialog, bold, italic))
+      .orElse(systemTypeface("sans-serif", bold, italic))
+      .orElse(anySystemTypeface(bold, italic))
       .getOrElse(Typeface.Companion.makeEmpty())
+
+  /** The face a logical family stands for. A family nothing supplies is drawn in `Dialog`'s, the project's default. */
+  private def logicalTypeface(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
+    physicalFamilyFor(family, System.getProperty("os.name", ""))
+      .flatMap(systemTypeface(_, bold, italic))
+      .orElse(
+        Option(LogicalFontFamilies.system.resolve(family))
+          .filter(_ != family)
+          .flatMap(systemTypeface(_, bold, italic))
+      )
+      .orElse(LogicalFamilies.get(family.toLowerCase).flatMap(systemTypeface(_, bold, italic)))
 
   /** The installed face of `family` closest to the requested style. `FontStyle` is a Kotlin value class as of Skiko
     * 0.153, so its factory methods carry compiler-mangled names that Scala cannot call stably; the style set's faces
     * report `isBold` and `isItalic` plainly.
     */
-  private def systemTypeface(family: String, bold: Boolean, italic: Boolean, reference: Reference): Option[Typeface] =
-    Option(FontMgr.Companion.getDefault().matchFamily(family)).flatMap(closest(_, bold, italic, reference))
+  private def systemTypeface(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
+    Option(FontMgr.Companion.getDefault().matchFamily(family)).flatMap(closest(_, bold, italic))
 
-  private def anySystemTypeface(bold: Boolean, italic: Boolean, reference: Reference): Option[Typeface] =
+  private def anySystemTypeface(bold: Boolean, italic: Boolean): Option[Typeface] =
     val manager = FontMgr.Companion.getDefault()
     (0 until manager.getFamiliesCount).iterator
-      .flatMap(index => Option(manager.makeStyleSet(index)).flatMap(closest(_, bold, italic, reference)))
+      .flatMap(index => Option(manager.makeStyleSet(index)).flatMap(closest(_, bold, italic)))
       .nextOption()
 
-  private def closest(set: FontStyleSet, bold: Boolean, italic: Boolean, reference: Reference): Option[Typeface] =
+  private def closest(set: FontStyleSet, bold: Boolean, italic: Boolean): Option[Typeface] =
     val candidates = (0 until set.count()).iterator
       .flatMap(index => Option(set.getTypeface(index)))
-      .map(face => FaceChoice.Candidate(face, face.isBold, face.isItalic, () => advanceOf(face, reference)))
+      .map(face => FaceChoice.Candidate(face, SkiaFontWeight.of(face), face.isItalic, face.getFamilyName))
       .toVector
-    FaceChoice.choose(candidates, bold, italic, Some(reference.advance))
-
-  private def advanceOf(face: Typeface, reference: Reference): Double =
-    val font = new Font(face, reference.size)
-    font.setSubpixel(true)
-    font.setLinearMetrics(true)
-    font.setHinting(FontHinting.NONE)
-    font.measureTextWidth(MeasureProbe).toDouble
+    FaceChoice.choose(candidates, bold, italic)
 
   private def bundledTypeface(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
     val sameFamily = Bundled.faces.filter(_.getFamilyName.equalsIgnoreCase(family))
@@ -224,3 +246,56 @@ private[skia] object SkiaTypefaces:
         catch case _: Exception => None
         finally stream.close()
       }
+
+/** A face's weight, which Skiko hands out as part of a Kotlin value class under a name Scala cannot call stably. The
+  * weight is the low half of the packed style; without the accessor a face is regular or bold by its flag.
+  */
+private[skia] object SkiaFontWeight:
+
+  private val StyleOf: Option[MethodHandle] =
+    classOf[Typeface].getMethods
+      .find(m => m.getName.startsWith("getFontStyle-") && m.getParameterCount == 0 && m.getReturnType == classOf[Int])
+      .flatMap(method => Try(MethodHandles.publicLookup().unreflect(method)).toOption)
+
+  def of(face: Typeface): Int =
+    StyleOf
+      .flatMap { handle =>
+        val packed: Object = handle.invoke(face)
+        Option(packed).collect { case value: Integer => value.intValue & 0xffff }
+      }
+      .getOrElse(if face.isBold then FaceChoice.BoldWeight else FaceChoice.RegularWeight)
+
+/** Skia's vertical metrics of a font. Skiko hands its `FontMetrics` value class out as a float array under a name Scala
+  * cannot call, in the order top, ascent, descent, bottom, leading.
+  */
+private[skia] object SkiaVerticalMetrics:
+
+  private val MetricsOf: Option[MethodHandle] =
+    Try(
+      MethodHandles
+        .publicLookup()
+        .findVirtual(classOf[Font], "getMetrics-l-OL_C8", MethodType.methodType(classOf[Array[Float]]))
+    ).toOption
+
+  def available: Boolean = MetricsOf.isDefined
+
+  /** The metrics as Skiko hands them out: top, ascent, descent, bottom, leading, average and widest character width, x
+    * minimum and maximum, x-height, cap height, then the rules' four optional values (read by [[TextRules]]).
+    */
+  def raw(font: Font): Option[Array[Float]] =
+    MetricsOf.flatMap { handle =>
+      val answer: Object = handle.invoke(font)
+      Option(answer).collect { case metrics: Array[Float] => metrics }
+    }
+
+  /** Ascent (negative above the baseline), descent and leading; without the Skiko accessor, the proportions of a
+    * typical face, which the measurer's spec catches before anyone measures with them.
+    */
+  def of(font: Font): (Float, Float, Float) =
+    MetricsOf
+      .map { handle =>
+        val answer: Object = handle.invoke(font)
+        answer
+      }
+      .collect { case metrics: Array[Float] => (metrics(1), metrics(2), metrics(4)) }
+      .getOrElse((-0.9f * font.getSize, 0.25f * font.getSize, 0.0f))

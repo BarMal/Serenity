@@ -1,6 +1,6 @@
 package com.serenity
 
-import java.awt.{Color, Font}
+import java.awt.Font
 import java.nio.file.Paths
 
 import cats.effect.IO
@@ -9,10 +9,11 @@ import com.serenity.config.{InterfaceDensity, StatusLineColors, StatusLinePlacem
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -57,7 +58,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls.map(_.s).mkString should include("Markdown")
@@ -109,7 +110,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        com.serenity.state.manager.RenderCaches.create()
+        com.serenity.testkit.TestMeasure.renderCaches()
       )
 
       surface.drawRunPxCalls.map(_.s).find(_.contains("Line 3, Col 5")) shouldBe Some(expected)
@@ -125,7 +126,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls.map(_.s).mkString should include("No active editor pane")
@@ -219,9 +220,8 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     yield
       // Then: Layout should allocate space for line numbers and gutter
       if stateWithLineNumbers.persisted.config.surfaceConfig.showLineNumbers then
-        layout.editorPanelRect.x should be >= lineNumberWidth
-        layout.lineNumberRect should be(defined)
-        layout.lineNumberRect.get.width should be(lineNumberWidth)
+        ActivePane.of(stateWithLineNumbers, layout).contentRect.x should be >= lineNumberWidth
+        ActivePane.of(stateWithLineNumbers, layout).lineNumberRect.map(_.width) shouldBe Some(lineNumberWidth)
 
       if stateWithLineNumbers.persisted.config.statusLine.isPinned then
         layout.gutterRect should be(defined)
@@ -289,14 +289,14 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     val surface  = new MockRenderSurface(80, 24)
     val viewport = ViewportSize(80, 24)
     val layout   = LayoutEngine.calculateLayout(state, viewport)
-    val gutter   = layout.lineNumberRect.getOrElse(fail("Expected line number rect"))
+    val gutter   = ActivePane.of(state, layout).lineNumberRect.getOrElse(fail("Expected line number rect"))
 
     RendererEntryPoints.render(
       state,
       cursorVisible = true,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.getRow(gutter.y).slice(gutter.x, gutter.x + gutter.width) shouldBe "   1 "
@@ -329,14 +329,14 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     val surface  = new MockRenderSurface(80, 24)
     val viewport = ViewportSize(80, 24)
     val layout   = LayoutEngine.calculateLayout(state, viewport)
-    val lineRect = layout.lineNumberRect.getOrElse(fail("Expected line number rect"))
+    val lineRect = ActivePane.of(state, layout).lineNumberRect.getOrElse(fail("Expected line number rect"))
 
     RendererEntryPoints.render(
       state,
       cursorVisible = true,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val firstRenderedLine =
@@ -369,10 +369,10 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       val surface  = new MockRenderSurface(80, 24)
       val viewport = ViewportSize(80, 24)
       val layout   = LayoutEngine.calculateLayout(state, viewport)
-      val lineRect = layout.lineNumberRect.getOrElse(fail("Expected line number rect"))
+      val lineRect = ActivePane.of(state, layout).lineNumberRect.getOrElse(fail("Expected line number rect"))
       val firstRowY =
-        LayoutEngine
-          .calculateEditorWorkspaceLayout(state, layout)
+        ActivePane
+          .of(state, layout)
           .lineNumberRowSlots(itemCount = 1)
           .headOption
           .map(_.y)
@@ -383,7 +383,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         viewport,
-        com.serenity.state.manager.RenderCaches.create()
+        com.serenity.testkit.TestMeasure.renderCaches()
       )
 
       withClue(s"density=$density:") {
@@ -413,12 +413,13 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     val surface  = new MockRenderSurface(40, 12)
     val viewport = ViewportSize(40, 12)
     val layout   = LayoutEngine.calculateLayout(state, viewport)
-    val lineRect = layout.lineNumberRect.getOrElse(fail("Expected line number rect"))
-    val font     = FontLoader.previewCodeFont(FontConfig(fontSize = 12.0f))
+    val lineRect = ActivePane.of(state, layout).lineNumberRect.getOrElse(fail("Expected line number rect"))
+    val font     = AwtFonts.previewCodeFont(FontConfig(fontSize = 12.0f))
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
-      layout.editorPanelRect.width * CellMetrics.fromFont(font).charWidth,
-      font
+      ActivePane.textRect(state, layout).width * TestMeasure.cellMetrics(font).charWidth,
+      AwtFonts.spec(font),
+      wrapCache = TestMeasure.wrapCache()
     )
     val secondLineVisualRow =
       snapshot.visualLines.indexWhere(_.bufferLine == 1) match
@@ -430,7 +431,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val continuationRow =
@@ -471,7 +472,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       layout.gutterRect.get.y should be(viewportSize.height - 1)
 
       // Editor panel should have reduced height to accommodate gutter
-      layout.editorPanelRect.height should be < viewportSize.height
+      ActivePane.textRect(stateWithGutter, layout).height should be < viewportSize.height
 
       // Verify gutter styling would be black (this will be tested in rendering)
       checkGutterStyling() shouldBe "black_background"
@@ -508,7 +509,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls.map(_.s).mkString should include("Line 2, Col 3")
@@ -519,8 +520,8 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
   // gutter row), so its colour override needs its own guard here -- TextOverlayRendererLayoutSpec only covers the
   // floating placement's render path.
   it should "override the pinned cursor info bar's colours when configured" in {
-    val foreground = new Color(0x11, 0x22, 0x33)
-    val background = new Color(0x44, 0x55, 0x66)
+    val foreground = RenderColor.fromRgba(0x11, 0x22, 0x33)
+    val background = RenderColor.fromRgba(0x44, 0x55, 0x66)
     val buffer0    = Buffer.fromString(BufferId(6), "alpha\nbeta")
     val buffer     = buffer0.copy(editing = EditingState(List(CursorPosition(1, 2))))
     val state = ChromeOn.initial.copy(
@@ -548,14 +549,14 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val call = surface.drawRunPxCalls
       .find(_.s.contains("Line 2, Col 3"))
       .getOrElse(fail("Expected a gutter draw call showing the cursor info bar text"))
-    call.foreground.toAwt shouldBe foreground
-    call.background.toAwt shouldBe background
+    call.foreground shouldBe foreground
+    call.background shouldBe background
   }
 
   it should "keep the theme's own panel colours in the gutter when no cursor info bar colour override is configured" in {
@@ -585,7 +586,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val call = surface.drawRunPxCalls
@@ -620,7 +621,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     val textFont    = codeFont
     val uiFont      = new Font(Font.SANS_SERIF, Font.PLAIN, 18)
     val cellMetrics = CellMetrics(charWidth = 8, lineHeight = 16, ascent = 11)
-    val uiMetrics   = CellMetrics.fromFont(uiFont)
+    val uiMetrics   = TestMeasure.cellMetrics(uiFont)
     val gutter      = LayoutEngine.calculateLayout(state, viewport).gutterRect.getOrElse(fail("Expected gutter rect"))
 
     RendererEntryPoints.render(
@@ -628,13 +629,13 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      FontSpec.fromAwt(uiFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       cellMetrics,
       uiMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val gutterTextDraw =
@@ -650,12 +651,12 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
         widthPx = gutter.width * cellMetrics.charWidth.toFloat,
         heightPx = gutterHeightPx
       ),
-      font = uiFont,
+      font = AwtFonts.spec(uiFont),
       lineHeightPx = math.max(1, math.min(uiMetrics.lineHeight, gutterHeightPx - 2)),
       ascentPx = math.max(1, math.min(uiMetrics.ascent, math.min(uiMetrics.lineHeight, gutterHeightPx - 2))),
       horizontal = TextHorizontalAlignment.Left,
       vertical = TextVerticalAlignment.Middle,
-      fontRenderContext = surface.fontRenderContext.get
+      measurer = com.serenity.testkit.TestMeasure.measurer
     )
 
     gutterTextDraw.font shouldBe Some(uiFont)

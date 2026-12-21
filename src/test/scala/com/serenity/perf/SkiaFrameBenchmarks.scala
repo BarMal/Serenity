@@ -5,19 +5,20 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import cats.effect.IO
 import cats.effect.unsafe.IORuntime
+import com.serenity.diagnostics.FrameCounts
 import com.serenity.keystroke.events.{InsertChar, ScrollDown}
 import com.serenity.rope.Balance
-import com.serenity.state.manager.{DamageProducer, RenderCaches}
+import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
-import com.serenity.{FrameBackend, FramePixels, Java2DFrames, SkiaFrames}
+import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.typelevel.log4cats.noop.NoOpLogger
 
-/** A typing frame and a scroll frame, drawn by Java2D and by Skia's CPU rasteriser into the same 1500x1000 logical
-  * window at 2x, so the two renderers meet the same states, the same damage and the same renderer code.
+/** A typing frame and a scroll frame, drawn by Skia's CPU rasteriser, with a system monospace font and with the bundled
+  * ligature font, in the same 1500x1000 logical window at 2x, so both meet the same states and the same damage.
   *
   * Not part of the perf gate: run it with `Test / runMain com.serenity.perf.SkiaFrameBenchmarks` (optionally followed
   * by benchmark name prefixes) under `-Dsun.java2d.uiScale=2`. The Skia numbers are for the raster surface the specs
@@ -34,16 +35,24 @@ private[perf] object SkiaFrameBenchmarks:
   private val textFont        = Font(Font.SERIF, Font.PLAIN, 14)
   private val uiFont          = Font(Font.SANS_SERIF, Font.PLAIN, 12)
 
-  /** A window's frame loop over one persisting image of `backend`, as `LaptopFrameBenchmarks.PersistingFrames` is for
-    * Java2D: every frame told what the transition into it damaged, so only damaged rows are redrawn.
+  /** A window's frame loop over one persisting image of `backend`, as `LaptopFrameBenchmarks.PersistingFrames` is:
+    * every frame told what the transition into it damaged, so only damaged rows are redrawn.
     */
-  final private class Frames(backend: FrameBackend, codeFont: Font, metrics: CellMetrics, grid: ViewportSize):
+  final private[perf] class Frames(backend: FrameBackend, codeFont: Font, metrics: CellMetrics, grid: ViewportSize):
     private val frame     = backend.newFrame(deviceSize(LogicalWidthPx), deviceSize(LogicalHeightPx))
-    private val caches    = RenderCaches.create()
+    private val caches    = TestMeasure.renderCaches()
     private val screen    = ScreenIdentity(this)
-    private val uiMetrics = CellMetrics.fromFont(uiFont)
+    private val uiMetrics = TestMeasure.cellMetrics(uiFont)
 
     private def deviceSize(logicalPx: Int): Int = math.ceil(logicalPx * DeviceScale).toInt
+
+    def lastFrame: FrameCounts = caches.frameCounters.lastFrame
+
+    /** Counts only the frames drawn in `work`, so the timed frames carry no counting at all. */
+    def counting[A](work: => A): A =
+      caches.frameCounters.setEnabled(true)
+      try work
+      finally caches.frameCounters.setEnabled(false)
 
     def render(state: AppState, damage: Damage): FramePixels =
       val surface = backend.surfaceOver(
@@ -54,17 +63,17 @@ private[perf] object SkiaFrameBenchmarks:
         LogicalHeightPx,
         DeviceScale,
         true,
-        RenderCaches.create()
+        caches
       )
       val _ = RendererFramePlanner.renderFrame(
         state,
         cursorVisible = false,
         surface,
         grid,
-        caches.authoritativeScene.forState(state, grid, codeFont, textFont),
-        codeFont,
-        textFont,
-        uiFont,
+        caches.authoritativeScene.forState(state, grid, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         metrics,
         uiMetrics,
         None,
@@ -91,21 +100,25 @@ private[perf] object SkiaFrameBenchmarks:
       val (state, damage) = steps.next()
       frames.render(state, damage)
 
-  private def backendBenchmarks(label: String, backend: FrameBackend, codeFont: Font)(using
+  private def backendBenchmarks(label: String, backend: FrameBackend, codeFont: => Font)(using
     IORuntime
   ): List[BenchmarkRunner.Benchmark] =
-    val metrics           = CellMetrics.fromFont(codeFont)
-    val grid              = ViewportSize(LogicalWidthPx / metrics.charWidth, LogicalHeightPx / metrics.lineHeight)
-    val (stateManager, _) = LaptopFrameBenchmarks.proseStateManager(grid = grid)
-    def current: AppState = stateManager.getCurrentState.unsafeRunSync()
-    val (beforeTyping, afterTyping) = TypingTransition.of(stateManager)
-    stateManager.applyEvent(ScrollDown(3)).unsafeRunSync()
-    val afterScroll = current
-    val typing      = Alternating(Frames(backend, codeFont, metrics, grid), beforeTyping, afterTyping)
-    val scroll      = Alternating(Frames(backend, codeFont, metrics, grid), afterTyping, afterScroll)
+    lazy val font    = codeFont
+    lazy val metrics = TestMeasure.cellMetrics(font)
+    lazy val grid =
+      ViewportSize(LogicalWidthPx / metrics.charWidth, LogicalHeightPx / metrics.lineHeight)
+    lazy val (stateManager, _)           = LaptopFrameBenchmarks.proseStateManager(grid = grid)
+    def current: AppState                = stateManager.getCurrentState.unsafeRunSync()
+    lazy val (beforeTyping, afterTyping) = TypingTransition.of(stateManager)
+    lazy val afterScroll =
+      val _ = afterTyping
+      stateManager.applyEvent(ScrollDown(3)).unsafeRunSync()
+      current
+    lazy val typing = Alternating(Frames(backend, font, metrics, grid), beforeTyping, afterTyping)
+    lazy val scroll = Alternating(Frames(backend, font, metrics, grid), afterTyping, afterScroll)
     val letters     = BenchmarkFixtures.randomLetters(seed = 42L)
-    val fresh       = Frames(backend, codeFont, metrics, grid)
-    val shown       = AtomicReference(current)
+    lazy val fresh  = Frames(backend, font, metrics, grid)
+    lazy val shown  = AtomicReference(current)
     val primed      = AtomicBoolean(false)
     def typeAndShow(): FramePixels =
       if primed.compareAndSet(false, true) then
@@ -114,48 +127,49 @@ private[perf] object SkiaFrameBenchmarks:
       val next     = current
       val previous = shown.getAndSet(next)
       fresh.render(next, DamageProducer.forTransition(previous, next))
-    List(
-      BenchmarkRunner.Benchmark(
-        s"skia.compare.$label.typing_frame_2x",
-        2,
-        12,
-        () =>
-          assert(typing.forwardDamage != Damage.Everything, "typing damaged the whole frame")
-          assert(hasPixels(typing.nextFrame()), "typing frame drew nothing")
-        ,
-        () => typing.nextFrame()
-      ),
-      BenchmarkRunner.Benchmark(
-        s"skia.compare.$label.scroll_frame_2x",
-        2,
-        12,
-        () =>
-          assert(scroll.forwardDamage != Damage.Everything, "scrolling damaged the whole frame")
-          assert(hasPixels(scroll.nextFrame()), "scroll frame drew nothing")
-        ,
-        () => scroll.nextFrame()
-      ),
-      BenchmarkRunner.Benchmark(
-        s"skia.compare.$label.typing_new_letter_2x",
-        3,
-        BenchmarkIterationCounts.RandomTyping,
-        () => assert(hasPixels(typeAndShow()), "typing a letter drew nothing"),
-        () => typeAndShow(),
-        fixedSampleCount = true
+    BenchmarkRunner.Benchmark.sharing((typing, scroll, fresh, shown))(
+      List(
+        BenchmarkRunner.Benchmark(
+          s"skia.compare.$label.typing_frame_2x",
+          2,
+          12,
+          () =>
+            assert(typing.forwardDamage != Damage.Everything, "typing damaged the whole frame")
+            assert(hasPixels(typing.nextFrame()), "typing frame drew nothing")
+          ,
+          () => typing.nextFrame()
+        ),
+        BenchmarkRunner.Benchmark(
+          s"skia.compare.$label.scroll_frame_2x",
+          2,
+          12,
+          () =>
+            assert(scroll.forwardDamage != Damage.Everything, "scrolling damaged the whole frame")
+            assert(hasPixels(scroll.nextFrame()), "scroll frame drew nothing")
+          ,
+          () => scroll.nextFrame()
+        ),
+        BenchmarkRunner.Benchmark(
+          s"skia.compare.$label.typing_new_letter_2x",
+          3,
+          BenchmarkIterationCounts.RandomTyping,
+          () => assert(hasPixels(typeAndShow()), "typing a letter drew nothing"),
+          () => typeAndShow(),
+          fixedSampleCount = true
+        )
       )
     )
 
   private def bundledFont(using IORuntime): Font =
-    FontLoader
+    AwtFonts
       .loadCodeFont(FontConfig(fontSize = LaptopFrameBenchmarks.codeFont.getSize2D))(using NoOpLogger[IO])
       .unsafeRunSync()
 
   def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
-    val system  = LaptopFrameBenchmarks.codeFont
-    val bundled = bundledFont
-    backendBenchmarks("java2d.system_monospace", Java2DFrames, system) ++
-      backendBenchmarks("skia_raster.system_monospace", SkiaFrames, system) ++
-      backendBenchmarks("java2d.bundled_ligature_font", Java2DFrames, bundled) ++
+    val system = LaptopFrameBenchmarks.codeFont
+
+    lazy val bundled = bundledFont
+    backendBenchmarks("skia_raster.system_monospace", SkiaFrames, system) ++
       backendBenchmarks("skia_raster.bundled_ligature_font", SkiaFrames, bundled)
 
   def main(args: Array[String]): Unit =

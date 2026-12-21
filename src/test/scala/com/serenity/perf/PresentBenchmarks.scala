@@ -14,8 +14,9 @@ import com.serenity.config.AppConfig
 import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.ScrollDown
 import com.serenity.rope.Balance
-import com.serenity.state.manager.{DamageProducer, RenderCaches, StateManager}
+import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{AppState, Damage}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{
   FrameOutput,
@@ -24,17 +25,17 @@ import com.serenity.ui.renderer.{
   RendererFramePlanner,
   ScreenIdentity
 }
-import com.serenity.ui.skia.{PresentPhase, SkiaRasterSurfaceFactory}
+import com.serenity.ui.skia.{DiscardingImageLayer, PresentPhase, SkiaRasterSurfaceFactory}
 import com.serenity.ui.terminal.SwingWindow.ReusableImagePool
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite}
 
-/** Scratch benchmark for #2380: a window's frame through `FrameSurfaceFactory.Java2D` or `SkiaRasterSurfaceFactory`,
-  * end to end from the surface request to the published image (so including the raster copy-out), with the
+/** Scratch benchmark for #2380: a window's frame through `SkiaRasterSurfaceFactory` or the layer's image frames, end to
+  * end from the surface request to the published image (so including the raster copy-out), with the
   * `RendererFramePlanner` and every state, damage and cache identical on both sides.
   *
   * One JVM runs one backend at one window size and scale, so `bench/abba.sh`-style A B B A runs can alternate JVMs. Row
   * names do not mention the backend, so the two sides' CSVs compare. Settings are system properties:
-  * `present.backend=java2d|skia`, `present.width`, `present.height` (logical), `present.scale`.
+  * `present.backend=skia|layer-image`, `present.width`, `present.height` (logical), `present.scale`.
   */
 private[perf] object PresentBenchmarks:
 
@@ -43,8 +44,8 @@ private[perf] object PresentBenchmarks:
   private val codeFont  = LaptopFrameBenchmarks.codeFont
   private val textFont  = Font(Font.SERIF, Font.PLAIN, 14)
   private val uiFont    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-  private val metrics   = CellMetrics.fromFont(codeFont)
-  private val uiMetrics = CellMetrics.fromFont(uiFont)
+  private val metrics   = TestMeasure.cellMetrics(codeFont)
+  private val uiMetrics = TestMeasure.cellMetrics(uiFont)
 
   /** A canvas that reports a device scale without being on screen. */
   final private class ScaledConfiguration(scale: Double) extends GraphicsConfiguration:
@@ -59,7 +60,7 @@ private[perf] object PresentBenchmarks:
 
   /** The fonts a window draws with; the cell metrics follow the code font. */
   final private[perf] case class Fonts(code: Font, text: Font):
-    val metrics: CellMetrics = CellMetrics.fromFont(code)
+    val metrics: CellMetrics = TestMeasure.cellMetrics(code)
 
   private[perf] object Fonts:
     val default: Fonts = Fonts(codeFont, textFont)
@@ -79,7 +80,7 @@ private[perf] object PresentBenchmarks:
 
     canvas.setSize(widthPx, heightPx)
     private val pool   = new ReusableImagePool()
-    private val caches = RenderCaches.create()
+    private val caches = TestMeasure.renderCaches()
     caches.frameCounters.setEnabled(true)
     private val screen    = ScreenIdentity(canvas)
     private val published = new AtomicReference[BufferedImage]()
@@ -88,7 +89,7 @@ private[perf] object PresentBenchmarks:
 
     def lastFrame: FrameCounts = caches.frameCounters.lastFrame
 
-    /** What the Skia raster path spent in each present phase since this was last asked; nothing on Java2D. */
+    /** What the Skia raster path spent in each present phase since this was last asked. */
     def drainPhases(): Map[PresentPhase, Long] =
       SkiaRasterSurfaceFactory.drainPhases(caches.backendCaches).getOrElse(Map.empty)
 
@@ -98,12 +99,18 @@ private[perf] object PresentBenchmarks:
       val copied = SkiaRasterSurfaceFactory.lastCopiedPixels(caches.backendCaches).fold("")(px => s" copiedPx=$px")
       counts + copied
 
+    /** Whether the frame just drawn drew anything: from the image it handed back, or, on the layer's image frames,
+      * which hand back none, from the frame the layer was given.
+      */
+    def drew(image: BufferedImage): Boolean =
+      if factory eq DiscardingImageLayer.factory then DiscardingImageLayer.latestHasInk else hasPixels(image)
+
     def render(state: AppState, damage: Damage): BufferedImage =
       val repaintRegion = new AtomicReference[Option[List[com.serenity.ui.layout.PixelRect]]](None)
       val surface = factory.create(
         FrameSurfaceRequest(
           fonts.metrics,
-          fonts.code,
+          AwtFonts.spec(fonts.code),
           SwingCanvasGeometry.of(canvas),
           SwingPresentationSite(canvas),
           image =>
@@ -121,10 +128,10 @@ private[perf] object PresentBenchmarks:
         cursorVisible = false,
         surface,
         grid,
-        caches.authoritativeScene.forState(state, grid, fonts.code, fonts.text),
-        fonts.code,
-        fonts.text,
-        uiFont,
+        caches.authoritativeScene.forState(state, grid, AwtFonts.spec(fonts.code), AwtFonts.spec(fonts.text)),
+        AwtFonts.spec(fonts.code),
+        AwtFonts.spec(fonts.text),
+        AwtFonts.spec(uiFont),
         fonts.metrics,
         uiMetrics,
         None,
@@ -132,7 +139,10 @@ private[perf] object PresentBenchmarks:
         damage,
         caches = caches
       )
-      published.get
+      Option(published.get).getOrElse(NoReadback)
+
+  /** What a frame's window hands back where the frame leaves no image to read: the layer's image frames. */
+  private val NoReadback = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)
 
   private def hasPixels(image: BufferedImage): Boolean =
     val row = image.getHeight / 2
@@ -158,9 +168,11 @@ private[perf] object PresentBenchmarks:
       val (state, damage) = steps.next()
       window.render(state, damage)
 
+    def drew(image: BufferedImage): Boolean = window.drew(image)
+
   /** The prose window's states a benchmark shows: the typing pair, and the same document scrolled three lines at a
     * time. The scroll states are three, not two, because the window's pool hands out two images in turn: two states
-    * would give each image the same state every time, and Java2D, which keeps what an image shows, would draw nothing.
+    * would give each image the same state every time, and a surface that keeps what an image shows would draw nothing.
     */
   final private[perf] class ProseStates(prose: StateManager)(using IORuntime):
     val (beforeTyping, afterTyping) = TypingTransition.of(prose)
@@ -301,17 +313,20 @@ private[perf] object PresentBenchmarks:
 
     def trafficOf(name: String): Option[PresentReport.ShapeTrafficStats] = logs.get(name).map(_.traffic)
 
+  /** The frame surfaces a `present.backend` names: the Skia raster surface, or the GPU layer's image frames. */
+  private[perf] def factoryFor(backend: String): Either[String, FrameSurfaceFactory] =
+    backend match
+      case "skia"        => Right(SkiaRasterSurfaceFactory)
+      case "layer-image" => Right(DiscardingImageLayer.factory)
+      case other         => Left(s"present.backend must be skia or layer-image, not '$other'")
+
   def benchmarks(using IORuntime): Rows =
-    val backend  = sys.props.getOrElse("present.backend", "java2d")
-    val widthPx  = sys.props.getOrElse("present.width", "1920").toInt
-    val heightPx = sys.props.getOrElse("present.height", "1080").toInt
-    val scale    = sys.props.getOrElse("present.scale", "1").toDouble
-    val label    = s"${heightPx}p_${scale.toInt}x"
-    val factory =
-      backend match
-        case "java2d" => FrameSurfaceFactory.Java2D
-        case "skia"   => SkiaRasterSurfaceFactory
-        case other    => throw IllegalArgumentException(s"present.backend must be java2d or skia, not $other")
+    val backend   = sys.props.getOrElse("present.backend", "skia")
+    val widthPx   = sys.props.getOrElse("present.width", "1920").toInt
+    val heightPx  = sys.props.getOrElse("present.height", "1080").toInt
+    val scale     = sys.props.getOrElse("present.scale", "1").toDouble
+    val label     = s"${heightPx}p_${scale.toInt}x"
+    val factory   = factoryFor(backend).fold(message => throw IllegalArgumentException(message), identity)
     val scenarios = Scenarios(factory, widthPx, heightPx, scale)
     import scenarios.{codeFull, codeWin, longShown, longWindow, proseFull, proseWin, scroll, scrollDown, typing}
 
@@ -336,7 +351,7 @@ private[perf] object PresentBenchmarks:
         60,
         () =>
           val before = longShown.get
-          assert(hasPixels(scrollDown()), "scroll down drew nothing")
+          assert(longWindow.drew(scrollDown()), "scroll down drew nothing")
           assert(longShown.get != before, "scroll down did not scroll")
         ,
         log.timing(() => scrollDown()),
@@ -349,7 +364,7 @@ private[perf] object PresentBenchmarks:
         PhaseSource.of(typing),
         () =>
           assert(typing.forwardDamage != Damage.Everything, "typing damaged the whole frame")
-          assert(hasPixels(typing.next()), "typing frame drew nothing")
+          assert(typing.drew(typing.next()), "typing frame drew nothing")
         ,
         () => typing.next()
       ),
@@ -358,7 +373,7 @@ private[perf] object PresentBenchmarks:
         PhaseSource.of(scroll),
         () =>
           assert(scroll.forwardDamage != Damage.Everything, "scrolling damaged the whole frame")
-          assert(hasPixels(scroll.next()), "scroll frame drew nothing")
+          assert(scroll.drew(scroll.next()), "scroll frame drew nothing")
         ,
         () => scroll.next()
       ),
@@ -366,13 +381,13 @@ private[perf] object PresentBenchmarks:
       row(
         "full_prose_frame",
         PhaseSource.of(proseWin),
-        () => assert(hasPixels(proseWin.render(proseFull, Damage.Everything)), "prose frame drew nothing"),
+        () => assert(proseWin.drew(proseWin.render(proseFull, Damage.Everything)), "prose frame drew nothing"),
         () => proseWin.render(proseFull, Damage.Everything)
       ),
       row(
         "full_code_frame",
         PhaseSource.of(codeWin),
-        () => assert(hasPixels(codeWin.render(codeFull, Damage.Everything)), "code frame drew nothing"),
+        () => assert(codeWin.drew(codeWin.render(codeFull, Damage.Everything)), "code frame drew nothing"),
         () => codeWin.render(codeFull, Damage.Everything)
       )
     )

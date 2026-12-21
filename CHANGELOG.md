@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+### 2026-12-18
+
+- Added `SECURITY.md`: report vulnerabilities privately through GitHub's private vulnerability reporting. The runtime dependencies Serenity ships are now checked weekly against the OSV vulnerability database (#2417), and so is the Java runtime bundled in each published app image.
+
+### 2026-11-15
+
+- `serenity --optimize-renderer` now runs a failed trial once more, and says so as it does and in its report, so one flaky trial no longer voids a mode's measurement; the time it announces is three minutes a trial (12 for the default run, 18 with `--thorough`), which is what a real run took (#2618).
+
+### 2026-11-13
+
+- Added `serenity --optimize-renderer` (with `--thorough` and `--apply`): it measures the GPU layer's image frames, the Skia raster surface and, with `--thorough`, the layer's picture frames on your machine, each twice in a window of its own, and recommends a mode only when it is clearly better, printing the settings to use or, with `--apply`, writing `ui.render.backend` and `ui.render.skia_frames`. It reports where each mode stands against the 16.7 ms typing target (#2489) and says when none reaches it, which is the case on the reference laptop today. Linux only for now; see docs/user/choosing-a-renderer.md (#2618).
+
+### 2026-11-11
+
+- Added `ui.render.skia_frames` (`image` or `picture`, default `image`): what Skia's GPU window layer is handed for each frame. `image` is the default since 2026-11-08; `picture` brings back the recorded-picture replay. It is read at startup, so a change needs a restart, and `-Dserenity.skia.layerFrames` beats it (#2618).
+
+### 2026-11-08
+
+- Made the GPU window layer draw CPU-painted images by default instead of replaying recorded pictures on the event thread. On the reference laptop a keystroke reached the screen in about 32 ms (median) against about 133 ms, and the event thread went from about 20% CPU to about 2% (#2618). `-Dserenity.skia.layerFrames=picture` brings the earlier behaviour back.
+
+### 2026-11-01
+
+- Added `editor.tab_max_width` (cells, 8 to 60, default 28): the widest a tab in the tab strip may be. A width outside the range is clamped to the nearest bound and reported. It is also in the palette's Look settings, under Advanced.
+
+### 2026-10-31
+
+- Brought back `ui.corner_radius` (pixels, 0 to 32, default 12; removed in #1811) and added `ui.docked_corner_style` (`floating` or `flush`, default `floating`) and `ui.pane_header_corners` (`rounded` or `square`, default `rounded`) (#2389). A radius outside the range is clamped to the nearest bound and reported.
+
 ### 2026-10-20
 
 - Fixed the terminal interface dropping characters outside the Basic Multilingual Plane (emoji and rare CJK ideographs such as 𠮷): they now insert whole, as one edit, under the same undo grouping as typed text (#2008).

@@ -1,8 +1,7 @@
 package com.serenity.config
 
-import java.awt.Color
-
 import com.serenity.state.models.IndentationSettings
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.theme.{DropCapColour, DropCapGap}
 
@@ -23,13 +22,13 @@ final case class WindowConfig(
     copy(preferredSize = preferredSize.map(_.normalized))
 
 final case class CursorColorConfig(
-    active: Option[Color] = None,
-    inactive: Option[Color] = None
+    active: Option[RenderColor] = None,
+    inactive: Option[RenderColor] = None
 ):
-  def activeOr(default: Color): Color =
+  def activeOr(default: RenderColor): RenderColor =
     active.getOrElse(default)
 
-  def inactiveOr(activeColor: Color): Color =
+  def inactiveOr(activeColor: RenderColor): RenderColor =
     inactive.getOrElse(activeColor)
 
 /** `blinkTimeoutMillis` is how long a focused caret keeps blinking without input before it holds solid, so an idle
@@ -74,7 +73,10 @@ final case class DocumentConfig(
     // The room between a drop cap's glyph and the text beside it, in em of the body font. It moves the rows that wrap
     // beside the glyph, so it is part of layout; the colour below only repaints the glyph.
     dropCapGapEm: Float = DropCapGap.Default,
-    dropCapColour: DropCapColour = DropCapColour.Accent
+    dropCapColour: DropCapColour = DropCapColour.Accent,
+    // Live preview on a cell grid reveals markers only on the caret's line, which then changes width as the caret moves,
+    // so a terminal shows every marker in live preview unless this is set.
+    markdownLiveInTerminal: Boolean = false
 )
 
 final case class AppModeConfig(

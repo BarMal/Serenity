@@ -5,8 +5,9 @@ import java.awt.Font
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.ui.layout.{CellMetrics, Layout, LayoutEngine, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.layout.{Layout, LayoutEngine, ViewportSize}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -32,7 +33,7 @@ class RendererUnwrappedOverscanClippingSpec extends AnyFlatSpec with Matchers:
     // test environment, where font-rendering quirks can otherwise tip an ordinary monospace font onto the measured
     // path via `shouldUseMeasuredLayout`'s fractional-advance-drift probe.
     val font        = Font(Font.MONOSPACED, Font.PLAIN, 12)
-    val cellMetrics = CellMetrics.fromFont(font)
+    val cellMetrics = TestMeasure.cellMetrics(font)
 
     val paneId      = PaneId(0)
     val bufferId    = BufferId(1)
@@ -62,18 +63,18 @@ class RendererUnwrappedOverscanClippingSpec extends AnyFlatSpec with Matchers:
 
     val viewportSize = ViewportSize(60, 20)
     val panelRect    = LayoutEngine.calculateLayout(state, viewportSize).editorPanelRect
-    val surface      = new MockRenderSurface(viewportSize.width, viewportSize.height, fontRenderContextOverride = None)
+    val surface      = new MockRenderSurface(viewportSize.width, viewportSize.height, measuresText = false)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     // Sanity check: the cell/non-measured path is the one under test -- if this ever starts drawing via drawRunPx

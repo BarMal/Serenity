@@ -1,6 +1,5 @@
 package com.serenity.config
 
-import java.awt.Color
 import java.nio.file.{Files, Path}
 
 import cats.effect.unsafe.implicits.global
@@ -19,7 +18,6 @@ import com.serenity.ui.openings.{
   LetterMode,
   OpeningRules,
   OpeningSettings,
-  RaisedRowRule,
   SceneBreakRule
 }
 import com.serenity.ui.theme.{DropCapColour, HeadingColour}
@@ -86,8 +84,12 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withWordWrap(false)
     .withVisualLineCursorNavigation(false)
     .withTypewriterScrolling(true)
+    .withOffscreenCursorSurfaces(OffscreenCursorSurfaces.SummonCursor)
+    .withNoticePlacement(NoticePlacement.Top)
+    .withNoticeTint(NoticeTint.Strong)
+    .withNoticeAccentBar(false)
     .withColumnMode(true)
-    .withColumnTargetWidth(60)
+    .withWrapColumn(WrapColumn.Cells(60))
     .withColumnGap(4)
     .withColumnCount(Some(5))
     .withFocusedTextBody(true)
@@ -106,14 +108,15 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withRenderBackend(RenderBackendSetting.Skia)
     .withRenderWayland(WaylandRender.XWayland)
     .withRenderSkiaVsync(true)
+    .withRenderSkiaFrames(SkiaFrames.Picture)
     .withRendererFrameStateCacheCapacity(96)
-    .withLayerCaching(true)
     .withFrameTiming(true)
     .withLatencyTrace(true)
     .withMemoryCompaction(false)
     .withStartupWarmUp(false)
     .withScrollbar(true)
     .withTabStrip(TabStripMode.Auto)
+    .withTabMaxWidth(40)
     .withUiLayout(UiLayout.Conventional)
     .withDiagnosticHighlightBlendWeight(0.2)
     .withCursorMode(CursorMode.Steady)
@@ -124,6 +127,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withStatusLineSegments(List(StatusSegment.Position, StatusSegment.WordCount))
     .withStatusLinePlacement(StatusLinePlacement.Floating)
     .withMarkdownViewMode(MarkdownViewMode.SplitPreview)
+    .withMarkdownLiveInTerminal(true)
     .withDefaultDocumentMode(DefaultDocumentMode.Markdown)
     .withWordGoal(Some(50000))
     .withCommentAuthor(Some("Ada Lovelace"))
@@ -137,6 +141,9 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withInterfaceDensity(InterfaceDensity.Compact)
     .withUiElementGap(Some(2.0))
     .withUiOutlineThicknessPx(3)
+    .withUiCornerRadiusPx(20)
+    .withDockedCornerStyle(DockedCornerStyle.Floating)
+    .withPaneHeaderCorners(PaneHeaderCorners.Square)
     .withFileDialogMode(FileDialogMode.Swing)
     .withThemeFollowConfig(
       ThemeFollowConfig(followSystem = true, lightTheme = "paper", darkTheme = "ink", highContrastTheme = "contrast")
@@ -173,12 +180,15 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
       )
     )
     .withCursorColors(
-      CursorColorConfig(active = Some(Color(0x11, 0x22, 0x33)), inactive = Some(Color(0x44, 0x55, 0x66)))
+      CursorColorConfig(
+        active = Some(RenderColor.fromRgba(0x11, 0x22, 0x33)),
+        inactive = Some(RenderColor.fromRgba(0x44, 0x55, 0x66))
+      )
     )
     .withStatusLineColors(
       StatusLineColors(
-        foreground = Some(Color(0x77, 0x88, 0x99)),
-        background = Some(Color(0xaa, 0xbb, 0xcc)),
+        foreground = Some(RenderColor.fromRgba(0x77, 0x88, 0x99)),
+        background = Some(RenderColor.fromRgba(0xaa, 0xbb, 0xcc)),
         backgroundAlpha = Some(0.5)
       )
     )
@@ -190,9 +200,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
         additionalWords = List("Serenity", "scalafix")
       )
     )
-    .withViewportWidthSizing(ViewportAxisSizing(percent = 0.8, maxCells = Some(120)))
-    .withProseMeasure(Some(72))
-    .withViewportHeightSizing(ViewportAxisSizing(percent = 0.9, maxCells = Some(60)))
+    .withWrapColumn(WrapColumn.Ch(72))
     .withPreferredWindowSize(PreferredWindowSize(1280, 800))
     .withWheelScrollLines(5)
     .withExplorerOpenMode(ExplorerOpenMode.Preview)
@@ -250,7 +258,6 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
       OpeningSettings(
         enabled = true,
         letterMode = LetterMode.Hybrid,
-        raisedRow = RaisedRowRule.Clamp,
         hybridSinkLines = 5,
         smallCapsFirstLine = true,
         epigraphMarker = "motto",

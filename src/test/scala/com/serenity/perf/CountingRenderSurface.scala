@@ -1,22 +1,19 @@
 package com.serenity.perf
 
-import java.awt.font.FontRenderContext
-
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.PixelRect
+import com.serenity.ui.layout.{PixelRect, RoundedCorners}
 import com.serenity.ui.renderer.{
+  CornerUnderlay,
   Effects,
   FontSpec,
   FrameSurfaceFactory,
   FrameSurfaceRequest,
   HardwareCursor,
-  LayerBufferSupport,
   LiftedPixels,
   PanelOutlineDrawing,
   PixelCopying,
   PixelDrawing,
   PixelLifting,
-  RenderImage,
   RenderSurface,
   ScreenIdentity,
   SurfaceActivity,
@@ -27,9 +24,8 @@ import com.serenity.ui.theme.TextStyle
 
 enum DrawKind:
 
-  case PutString, FillRect, DrawRunPx, DrawShapedRunPx, DrawLabelPx, FillPixelRect, FillPixelRects, DrawImage,
-    CompositeLayer,
-    CompositeFullSurfaceLayer, ClipPush, ClipPop, StrokeRect, SetAlpha, CopyPixels, Lift, PutBack, SetFont,
+  case PutString, FillRect, DrawRunPx, DrawShapedRunPx, DrawLabelPx, FillPixelRect, FillPixelRects,
+    ClipPush, ClipPop, StrokeRect, SetAlpha, CopyPixels, Lift, PutBack, SetFont,
     PixelTranslation, FallbackFamily, LogicalPixelRow, ClearViewport, ClearViewportExcept, Flush
 
 /** Single-threaded tallies, one slot per [[DrawKind]], because a frame is drawn on one thread. */
@@ -63,14 +59,13 @@ final class CountingRenderSurface(inner: RenderSurface, counts: DrawCounts)
   override def pixelLifting: Option[PixelLifting] = inner.pixelLifting.map(CountingLifting(_, counts))
 
   override def persistentContentKey: Option[SurfaceContentIdentity] = inner.persistentContentKey
-  override def layerCacheOwner: ScreenIdentity                      = inner.layerCacheOwner
+  override def screenIdentity: ScreenIdentity                       = inner.screenIdentity
   override def addressesPixels: Boolean                             = inner.addressesPixels
   override def devicePixelScaleX: Double                            = inner.devicePixelScaleX
   override def devicePixelScaleY: Double                            = inner.devicePixelScaleY
   override def activity: SurfaceActivity                            = inner.activity
-  override def layerBuffers: Option[LayerBufferSupport]             = inner.layerBuffers
   override def hardwareCursor: Option[HardwareCursor]               = inner.hardwareCursor
-  override def fontRenderContext: Option[FontRenderContext]         = inner.text.fontRenderContext
+  override def measuresText: Boolean                                = inner.text.measuresText
   def viewportWidth: Int                                            = inner.viewportWidth
   def viewportHeight: Int                                           = inner.viewportHeight
 
@@ -153,18 +148,6 @@ final class CountingRenderSurface(inner: RenderSurface, counts: DrawCounts)
     counts.increment(DrawKind.FillPixelRects)
     inner.pixels.fillPixelRects(rects, color)
 
-  def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit =
-    counts.increment(DrawKind.DrawImage)
-    inner.pixels.drawImage(image, x, y, width, height)
-
-  override def compositeFullSurfaceLayer(image: RenderImage): Unit =
-    counts.increment(DrawKind.CompositeFullSurfaceLayer)
-    inner.pixels.compositeFullSurfaceLayer(image)
-
-  override def compositeLayer(image: RenderImage, bounds: PixelRect): Unit =
-    counts.increment(DrawKind.CompositeLayer)
-    inner.pixels.compositeLayer(image, bounds)
-
   def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit =
     counts.increment(DrawKind.PixelTranslation)
     inner.pixels.withPixelTranslation(xPx, yPx)(render)
@@ -180,6 +163,40 @@ final class CountingRenderSurface(inner: RenderSurface, counts: DrawCounts)
   def withRectClip(x: Int, y: Int, width: Int, height: Int)(render: => Unit): Unit =
     counts.increment(DrawKind.ClipPush)
     try inner.panelOutlines.fold(render)(_.withRectClip(x, y, width, height)(render))
+    finally counts.increment(DrawKind.ClipPop)
+
+  override def fillRoundRect(
+    x: Int,
+    y: Int,
+    width: Int,
+    height: Int,
+    corners: RoundedCorners,
+    radiusPx: Int,
+    color: RenderColor,
+    underlay: CornerUnderlay
+  ): Boolean =
+    val drew = inner.panelOutlines.exists(_.fillRoundRect(x, y, width, height, corners, radiusPx, color, underlay))
+    if drew then counts.increment(DrawKind.FillRect)
+    drew
+
+  override def strokeRoundRect(
+    x: Int,
+    y: Int,
+    width: Int,
+    height: Int,
+    corners: RoundedCorners,
+    radiusPx: Int,
+    color: RenderColor,
+    strokeWidth: Float
+  ): Unit =
+    counts.increment(DrawKind.StrokeRect)
+    inner.panelOutlines.foreach(_.strokeRoundRect(x, y, width, height, corners, radiusPx, color, strokeWidth))
+
+  override def withRoundRectClip(x: Int, y: Int, width: Int, height: Int, corners: RoundedCorners, radiusPx: Int)(
+    render: => Unit
+  ): Unit =
+    counts.increment(DrawKind.ClipPush)
+    try inner.panelOutlines.fold(render)(_.withRoundRectClip(x, y, width, height, corners, radiusPx)(render))
     finally counts.increment(DrawKind.ClipPop)
 
   override def withPixelClip(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int)(render: => Unit): Unit =

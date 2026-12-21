@@ -1,0 +1,197 @@
+name: Security Scan
+
+# Weekly check of the runtime dependencies Serenity ships against the OSV database (#2417). It scans the CycloneDX SBOM
+# the release carries (`sbt makeBom`, see DEVELOPMENT.md), with the forked Skiko runtime also listed under upstream Skiko,
+# and the Java runtime bundled in each published app image, with OSV-Scanner. scripts/osv_gate.py fails the run on any
+# advisory at CVSS 7.0 or above or with no score. Findings also go to one tracking issue. Advisories that cannot affect
+# Serenity are skipped through ci/osv-scanner.toml, each with a reason and an expiry no more than 30 days away.
+on:
+  # Monday morning, clear of the 03:17 Cross-OS and 05:29 perf nightlies.
+  schedule:
+    - cron: '41 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Scan the SBOM
+    runs-on: ubuntu-latest
+    # One sbt resolution and makeBom, no compile; the scan itself takes seconds.
+    timeout-minutes: 30
+    outputs:
+      blocking: ${{ steps.gate.outputs.blocking }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: sbt
+
+      - name: Set up sbt launcher
+        uses: sbt/setup-sbt@v1
+
+      - name: Generate the SBOM
+        run: sbt -v makeBom
+
+      # The forked natives (io.github.barmal) would never match an advisory filed against JetBrains' Skiko; the scan copy
+      # also lists them under org.jetbrains.skiko at the Skiko version they are built from.
+      - name: Map the forked Skiko runtime onto upstream
+        run: python3 scripts/scan_sbom.py target/Serenity.cdx.json ci/skiko/pins.env target/scan.cdx.json
+
+      # A release keeps the Java runtime it was packaged with, so the published app images are what users run. The newest
+      # stable release is checked as well once one exists; `releases/latest` skips pre-releases such as desktop-latest.
+      - name: Read the runtimes bundled in the published app images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download desktop-latest --pattern 'Serenity-*.zip' --dir assets/desktop-latest
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          if [ -n "$latest" ] && [ "$latest" != desktop-latest ]; then
+            gh release download "$latest" --pattern 'Serenity-*.zip' --dir "assets/$latest"
+          fi
+          python3 scripts/release_jre.py target/jre.cdx.json --markdown jre.md assets/*/Serenity-*.zip
+
+      # The checksum is the one google/osv-scanner publishes in osv-scanner_SHA256SUMS for this release.
+      - name: Install OSV-Scanner
+        env:
+          OSV_SCANNER_VERSION: v2.8.0
+          OSV_SCANNER_SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/$OSV_SCANNER_VERSION/osv-scanner_linux_amd64"
+          echo "$OSV_SCANNER_SHA256  $RUNNER_TEMP/osv-scanner" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+
+      # OSV-Scanner exits 1 whenever it finds an advisory at any severity, so that is left to the gate. Anything above 1
+      # is the scanner failing (128: it read no packages), which must not pass as a clean scan.
+      - name: Scan the SBOM
+        run: |
+          set -uo pipefail
+          "$RUNNER_TEMP/osv-scanner" scan source --config ci/osv-scanner.toml \
+            --lockfile target/scan.cdx.json --lockfile target/jre.cdx.json --format json > osv.json
+          rc=$?
+          if [ "$rc" -gt 1 ]; then
+            echo "::error::OSV-Scanner failed with exit code $rc"
+            exit "$rc"
+          fi
+
+      # No advisory database tracks Skia's own CVEs usefully, so its age stands in: more than two milestones behind the
+      # Skia of the newest Skiko release, the newest Serenity could move to, blocks like an advisory (owner decision).
+      # A failure to fetch or read Skiko's tags is an error, not a pass.
+      - name: Check the Skia milestone against Skiko's
+        id: skia
+        run: |
+          set -euo pipefail
+          git ls-remote --tags --refs https://github.com/JetBrains/skiko > skiko-tags.txt
+          tag="$(python3 scripts/skia_age.py newest-release skiko-tags.txt)"
+          curl -sSfL "https://raw.githubusercontent.com/JetBrains/skiko/$tag/skiko/gradle.properties" > skiko.properties
+          rc=0
+          python3 scripts/skia_age.py check ci/skiko/pins.env skiko.properties --release "$tag" --markdown skia.md || rc=$?
+          if [ "$rc" -gt 1 ]; then
+            exit "$rc"
+          fi
+          if [ "$rc" -eq 1 ]; then
+            echo "too_old=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "too_old=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The verdict is exported before the run is failed, so the report job sees it.
+      - name: Gate on high, critical and unscored advisories
+        id: gate
+        env:
+          SKIA_TOO_OLD: ${{ steps.skia.outputs.too_old }}
+        run: |
+          set -uo pipefail
+          python3 scripts/osv_gate.py osv.json --markdown findings.md
+          rc=$?
+          if [ "$rc" -gt 1 ]; then
+            exit "$rc"
+          fi
+          { echo; echo "Java runtime in each published app image:"; echo; cat jre.md; echo; cat skia.md; } >> findings.md
+          if [ "$SKIA_TOO_OLD" = true ]; then
+            rc=1
+          fi
+          if [ "$rc" -eq 1 ]; then
+            echo "blocking=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "blocking=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the scan results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-scan
+          path: |
+            osv.json
+            findings.md
+            jre.md
+            skia.md
+            target/scan.cdx.json
+            target/jre.cdx.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Fail on blocking advisories
+        if: steps.gate.outputs.blocking == 'true'
+        run: |
+          echo "::error::Advisories at CVSS 7.0 or above or unscored, or a Skia too far behind Skiko's; see findings.md in the security-scan artifact."
+          exit 1
+
+  report:
+    name: Open or update the tracking issue
+    needs: scan
+    if: always() && needs.scan.outputs.blocking == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+
+    steps:
+      - name: Download the scan results
+        uses: actions/download-artifact@v4
+        with:
+          name: security-scan
+
+      # One issue, found by its exact title: a still-open issue gets the new findings and a comment, so it is not lost
+      # under a pile of weekly duplicates.
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: 'Dependency scan: blocking advisories'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          {
+            echo "The weekly dependency scan found advisories at CVSS 7.0 or above, or with no score, in the runtime"
+            echo "dependencies Serenity ships, or found its Skia more than two milestones behind the newest Skiko"
+            echo "release's. Latest run: $RUN_URL"
+            echo
+            cat findings.md
+            echo
+            echo "Fix by upgrading the dependency. An advisory that cannot affect Serenity can be skipped in"
+            echo "\`ci/osv-scanner.toml\` with a reason and an \`effectiveUntil\` no more than 30 days away."
+          } > body.md
+          number="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file body.md
+            gh issue comment "$number" --body "Still failing: $RUN_URL"
+          else
+            gh issue create --title "$TITLE" --body-file body.md
+          fi

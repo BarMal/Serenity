@@ -2,8 +2,8 @@ package com.serenity.ui.layout
 
 import java.awt.Font
 
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.renderer.ShapedTextCache
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,45 +14,47 @@ import org.scalatest.matchers.should.Matchers
   */
 class NominalAdvancesSpec extends AnyFlatSpec with Matchers with OptionValues:
 
-  private val frc       = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc       = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val config    = FontLoader.FontConfig()
   private val printable = (0x20 to 0x7e).map(_.toChar)
 
   private def codeFont(sizePt: Float, ligatures: Boolean): Font =
-    FontLoader.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = ligatures))
+    AwtFonts.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = ligatures))
 
   private val sizes = List(11.0f, 12.0f, 13.0f, 14.0f, 15.0f, 16.0f, 18.0f)
 
   "A code font set without ligatures" should "have a table, at every size, including those the cell grid drifts from" in
     sizes.foreach { size =>
-      withClue(s"$size pt: ")(NominalAdvances.of(codeFont(size, ligatures = false), frc) shouldBe defined)
+      withClue(s"$size pt: ")(
+        NominalAdvances.of(AwtFonts.spec(codeFont(size, ligatures = false)), TestMeasure.measurer) shouldBe defined
+      )
     }
 
-  it should "list, for each printable character, the advance the measured path gives it" in {
-    val shapedText = ShapedTextCache()
+  it should "list, for each printable character, the advance the measured path gives it" in
     sizes.foreach { size =>
       val font     = codeFont(size, ligatures = false)
-      val resolver = TextCaretMeasurement.singleFontResolver(font)
-      val table    = NominalAdvances.of(font, frc).value
+      val resolver = TextCaretMeasurement.singleFontResolver(AwtFonts.spec(font))
+      val table    = NominalAdvances.of(AwtFonts.spec(font), TestMeasure.measurer).value
       printable.foreach { char =>
-        val measured = GlyphAdvances.measure(char.toString, 0, 1, 0, resolver, frc, shapedText).caretsFrom(0, 1)(1)
+        val measured = GlyphAdvances.measure(char.toString, 0, 1, 0, resolver, TestMeasure.measurer).caretsFrom(0, 1)(1)
         withClue(s"$size pt, '$char': ")(table.advanceOf(char) shouldBe measured)
       }
     }
-  }
 
   "A code font set with ligatures" should "have no table, since shaping may change what a character advances" in
     sizes.foreach { size =>
-      withClue(s"$size pt: ")(NominalAdvances.of(codeFont(size, ligatures = true), frc) shouldBe None)
+      withClue(s"$size pt: ")(
+        NominalAdvances.of(AwtFonts.spec(codeFont(size, ligatures = true)), TestMeasure.measurer) shouldBe None
+      )
     }
 
   "The proportional text font" should "have no table" in {
-    NominalAdvances.of(FontLoader.previewTextFont(config), frc) shouldBe None
+    NominalAdvances.of(AwtFonts.spec(AwtFonts.previewTextFont(config)), TestMeasure.measurer) shouldBe None
   }
 
   "A line of printable ASCII" should "fit one row when its summed advance plus the wrap's margin is under the width" in {
     val font  = codeFont(12.0f, ligatures = false)
-    val table = NominalAdvances.of(font, frc).value
+    val table = NominalAdvances.of(AwtFonts.spec(font), TestMeasure.measurer).value
     val width = table.advanceOf('a') * 10
 
     table.fitsOneRow("a" * 9, math.round(width)) shouldBe true
@@ -61,7 +63,7 @@ class NominalAdvancesSpec extends AnyFlatSpec with Matchers with OptionValues:
   }
 
   it should "never be called one row when it holds a character outside printable ASCII" in {
-    val table = NominalAdvances.of(codeFont(12.0f, ligatures = false), frc).value
+    val table = NominalAdvances.of(AwtFonts.spec(codeFont(12.0f, ligatures = false)), TestMeasure.measurer).value
 
     List("\tx", "é", "日本語", "á", "x​y").foreach { text =>
       withClue(s"'$text': ")(table.fitsOneRow(text, 100_000) shouldBe false)
@@ -69,5 +71,8 @@ class NominalAdvancesSpec extends AnyFlatSpec with Matchers with OptionValues:
   }
 
   "An empty line" should "fit one row" in {
-    NominalAdvances.of(codeFont(12.0f, ligatures = false), frc).value.fitsOneRow("", 1) shouldBe true
+    NominalAdvances
+      .of(AwtFonts.spec(codeFont(12.0f, ligatures = false)), TestMeasure.measurer)
+      .value
+      .fitsOneRow("", 1) shouldBe true
   }

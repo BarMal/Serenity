@@ -2,9 +2,10 @@ package com.serenity
 
 import java.awt.Font
 
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.{RenderContext, RendererPaneSetup}
 import com.serenity.ui.theme.Theme
@@ -20,22 +21,21 @@ class RendererPaneSetupColumnModeSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val monoFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val cellMetrics = CellMetrics.fromFont(monoFont)
+  private val cellMetrics = TestMeasure.cellMetrics(monoFont)
   private val contentRect = LayoutRect(0, 0, 100, 10)
 
   private def renderContext(surface: MockRenderSurface): RenderContext =
     RenderContext(
       surface = surface,
       layout = CalculatedLayout(
-        editorPanelRect = LayoutRect(0, 0, 100, 10),
-        leftSpacerRect = LayoutRect(0, 0, 0, 0),
-        rightSpacerRect = LayoutRect(0, 0, 0, 0)
+        editorPanelRect = LayoutRect(0, 0, 100, 10)
       ),
-      codeFont = monoFont,
-      textFont = monoFont,
-      uiFont = monoFont,
+      codeFont = AwtFonts.spec(monoFont),
+      textFont = AwtFonts.spec(monoFont),
+      uiFont = AwtFonts.spec(monoFont),
       cellMetrics = cellMetrics,
-      uiMetrics = cellMetrics
+      uiMetrics = cellMetrics,
+      caches = TestMeasure.renderCaches()
     )
 
   private def stateWithBuffer(buffer: Buffer, config: AppConfig): AppState =
@@ -57,7 +57,7 @@ class RendererPaneSetupColumnModeSpec extends AnyFlatSpec with Matchers:
   // genuinely narrower than the full pane -- the default 80-cell target fits only one column at the pane's own full
   // width, which would not prove wrapping used the column width rather than the pane width.
   private def twoColumnConfig: AppConfig =
-    AppConfig.default.withoutStatusLine.withLineNumbers(false).withColumnMode(true).withColumnTargetWidth(40)
+    AppConfig.default.withoutStatusLine.withLineNumbers(false).withColumnMode(true).withWrapColumn(WrapColumn.Cells(40))
 
   "RendererPaneSetup.snapshotForBuffer" should "show only the active column's rows when column mode is on" in {
     val buffer  = bufferOfLines(60)
@@ -103,10 +103,10 @@ class RendererPaneSetupColumnModeSpec extends AnyFlatSpec with Matchers:
     val expected = TextLayoutSnapshot.fromBuffer(
       buffer.copy(viewport = LayoutEngine.updateBufferViewportDimensions(buffer, contentRect, wordWrapEnabled = true)),
       contentRect.width * cellMetrics.charWidth,
-      monoFont,
-      surfaceOff.fontRenderContext.getOrElse(fail("missing frc")),
+      AwtFonts.spec(monoFont),
       wordWrapEnabled = true,
-      cellMetricsOverride = Some(cellMetrics)
+      cellMetricsOverride = Some(cellMetrics),
+      wrapCache = TestMeasure.wrapCache()
     )
 
     snapshotOff.visualLines.map(_.bufferLine) shouldBe expected.visualLines.map(_.bufferLine)

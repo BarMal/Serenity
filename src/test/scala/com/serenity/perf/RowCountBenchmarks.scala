@@ -4,6 +4,7 @@ import java.awt.Font
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.{VisualRowCounts, WrappedLineCache}
 
 /** Counting the visual rows of every line of a 1200-line document of prose and code, the document the render benchmark
@@ -36,7 +37,7 @@ private[perf] object RowCountBenchmarks:
   )
 
   private def totalRows(cache: WrappedLineCache, widthPx: Int): Int =
-    val rows = VisualRowCounts.forBuffer(buffer, widthPx, font, None, false, cache)
+    val rows = VisualRowCounts.forBuffer(buffer, widthPx, AwtFonts.spec(font), None, false, cache)
     Vector.tabulate(lineCount)(rows.rowsIn).sum
 
   private def cold(): Int = totalRows(WrappedLineCache.bounded(), narrowPx)
@@ -47,24 +48,26 @@ private[perf] object RowCountBenchmarks:
     totalRows(cache, widePx)
 
   def benchmarks(): List[BenchmarkRunner.Benchmark] =
-    val expectedCold = totalRows(WrappedLineCache.Uncached, narrowPx)
-    val expectedWide = totalRows(WrappedLineCache.Uncached, widePx)
-    List(
-      BenchmarkRunner.Benchmark(
-        "layout.row_count.cold",
-        2,
-        10,
-        () => assert(cold() == expectedCold),
-        () => cold(),
-        settleJit = true
-      ),
-      BenchmarkRunner.Benchmark(
-        "layout.row_count.after_grow",
-        2,
-        10,
-        () => assert(afterGrow() == expectedWide),
-        () => afterGrow(),
-        settleJit = true
+    lazy val expectedCold = totalRows(WrappedLineCache.Uncached, narrowPx)
+    lazy val expectedWide = totalRows(WrappedLineCache.Uncached, widePx)
+    BenchmarkRunner.Benchmark.sharing((expectedCold, expectedWide))(
+      List(
+        BenchmarkRunner.Benchmark(
+          "layout.row_count.cold",
+          2,
+          10,
+          () => assert(cold() == expectedCold),
+          () => cold(),
+          settleJit = true
+        ),
+        BenchmarkRunner.Benchmark(
+          "layout.row_count.after_grow",
+          2,
+          10,
+          () => assert(afterGrow() == expectedWide),
+          () => afterGrow(),
+          settleJit = true
+        )
       )
     )
 

@@ -10,7 +10,7 @@ its `Ctrl` form.
 ## Default bindings
 
 This table is generated from the default keymap by `KeyboardReferenceTable`, and a test fails when it is out of date.
-Run `sbt "Test/runMain com.serenity.docs.KeyboardReferenceTable"` to rewrite it after a default changes.
+Run `sbt "app/Test/runMain com.serenity.docs.KeyboardReferenceTable"` to rewrite it after a default changes.
 
 <!-- keyboard-table:start -->
 | Action | Config key | Linux and Windows | macOS |
@@ -43,6 +43,8 @@ Run `sbt "Test/runMain com.serenity.docs.KeyboardReferenceTable"` to rewrite it 
 | Go to line | `go_to_line` | `Ctrl+G` | `Cmd+G` |
 | Save as | `save_as` | `Ctrl+Shift+S` | `Cmd+Shift+S` |
 | Toggle shortcuts help | `toggle_shortcuts_help` | `F1` | `F1` |
+| Open logs folder | `open_logs_folder` | `F2` | `F2` |
+| Focus notice | `focus_notice` | `F6` | `F6` |
 | Focus left | `focus_left` | `Alt+Left` | `Alt+Left` |
 | Focus right | `focus_right` | `Alt+Right` | `Alt+Right` |
 | Focus up | `focus_up` | `Alt+Up` | `Alt+Up` |

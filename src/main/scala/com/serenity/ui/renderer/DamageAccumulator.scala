@@ -3,25 +3,23 @@ package com.serenity.ui.renderer
 import cats.syntax.semigroup.*
 import com.serenity.state.models.Damage
 
-/** Pure accumulation logic standing in for the renderer's current `WeakHashMap[AnyRef, FrameRecord]`-based structural
-  * diff (`frameRecords`/`publishedRecords`), once `#999` finishes wiring `planFrame` to consume `Damage` instead of
-  * reconstructing and comparing a full frame description every frame. Landed here, tested standalone; `planFrame` does
-  * not read this yet -- see `DamageProducer`'s doc comment for what still has to land before it safely can.
+/** Pure accumulation logic behind the renderer's damage tracking. `RendererFrameState` calls these functions every
+  * frame, and `planFrame` scopes its paint from the `Damage` they accumulate instead of from a structural diff of full
+  * frame descriptions (`#999`; see `DamageProducer`'s doc comment for what produces the `Damage`).
   *
-  * Two independent accumulators mirror the two independent comparisons `planFrame` makes today:
+  * Two independent accumulators track the two independent comparisons `planFrame` makes:
   *
   *   - '''Per buffer''' (`accumulateBuffers`/`observeBufferDraw`): "what changed since this specific pixel buffer was
-  *     last drawn into." Necessary because `SwingWindow.ReusableImagePool` (`SwingWindow.scala:650-665`) alternates
-  *     between two images, so a buffer's own damage history spans however many frames it has been sitting unused, not
-  *     just the one frame immediately prior -- accumulating via `Damage`'s `Monoid` across that whole span is exactly
-  *     what a `Map[K, Damage]` keyed by buffer identity gives for free.
+  *     last drawn into." Necessary because `SwingWindowImageSupport.ReusableImagePool` alternates between two images,
+  *     so a buffer's own damage history spans however many frames it has been sitting unused, not just the one frame
+  *     immediately prior -- accumulating via `Damage`'s `Monoid` across that whole span is exactly what a
+  *     `Map[K, Damage]` keyed by buffer identity gives for free.
   *   - '''Screen''' (`accumulateScreen`/`observeScreenPublish`): "what changed since the currently-displayed image was
   *     published." Exactly one buffer is ever on screen at a time, so this needs only one `Damage` value, reset each
   *     time a frame is actually published rather than per buffer identity.
   *
   * Every operation here is a pure function over immutable values so the accumulation semantics can be proven correct in
-  * isolation; the mutable, synchronized shell `frameRecords`/`publishedRecords` currently provide is a wiring concern
-  * for whichever later change actually calls these from the renderer.
+  * isolation; the mutable state they act on lives in `RendererFrameState`.
   */
 object DamageAccumulator:
 

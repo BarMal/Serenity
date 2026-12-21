@@ -6,6 +6,7 @@ import com.serenity.config.{AppConfig, ChromeElement}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
+import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{
   CellMetrics,
   Layout,
@@ -15,7 +16,7 @@ import com.serenity.ui.layout.{
   WorkspaceNodeId,
   WorkspaceTree
 }
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -38,9 +39,9 @@ class SummonedChromeFrameSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       metrics,
       metrics,
       cursorColor = None,
@@ -66,10 +67,14 @@ class SummonedChromeFrameSpec extends AnyFlatSpec with Matchers:
     )
     val held =
       hidden.copy(runtime = hidden.runtime.copy(summons = hidden.runtime.summons.pressed(ChromeElement.LineNumbers)))
-    val caches = RenderCaches.create()
+    val caches = TestMeasure.renderCaches()
 
     paint(hidden, caches)
-    val gutter = LayoutEngine.calculateLayoutWithUI(held, viewport).lineNumberRect.getOrElse(fail("no gutter reserved"))
+    val gutter =
+      ActivePane
+        .of(held, LayoutEngine.calculateLayoutWithUI(held, viewport))
+        .lineNumberRect
+        .getOrElse(fail("no gutter reserved"))
     val before = paint(hidden, caches)
     val after  = paint(held, caches)
 

@@ -5,7 +5,7 @@ import java.nio.file.Path
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.EditingStateFixtures
+import com.serenity.testkit.{ActivePane, AwtFonts, EditingStateFixtures, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.{RendererEntryPoints, RendererHighlights}
 import com.serenity.ui.theme.Theme
@@ -29,10 +29,10 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       )
     val pane = EditorPane.withBuffer(paneId, bufferId)
     val state = AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(com.serenity.ChromeOn.config)
       .copy(persisted =
         AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -43,7 +43,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.config.AppConfig.conventional.withSyntaxHighlighting(false)
+            config = com.serenity.ChromeOn.config.withSyntaxHighlighting(false)
           )
       )
 
@@ -54,7 +54,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val selectedCells = for
@@ -72,10 +72,10 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
     val buffer   = Buffer.fromFile(bufferId, Path.of("notes.md"), "alpha")
     val pane     = EditorPane.withBuffer(paneId, bufferId)
     val state = AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(com.serenity.ChromeOn.config)
       .copy(persisted =
         AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -86,7 +86,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.config.AppConfig.conventional.withLineNumbers(false)
+            config = com.serenity.ChromeOn.config.withLineNumbers(false)
           )
       )
     val viewport = ViewportSize(80, 24)
@@ -97,11 +97,11 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val title       = "notes.md"
-    val cellMetrics = CellMetrics.fromFont(Font(Font.MONOSPACED, Font.PLAIN, 12))
+    val cellMetrics = TestMeasure.cellMetrics(Font(Font.MONOSPACED, Font.PLAIN, 12))
     val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, 12).deriveFont(12.0f)
     val expectedPlacement = TextAlignment.placeLine(
       title,
@@ -111,12 +111,12 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
         widthPx = viewport.width * cellMetrics.charWidth.toFloat,
         heightPx = cellMetrics.lineHeight
       ),
-      uiFont,
+      AwtFonts.spec(uiFont),
       cellMetrics.lineHeight,
       cellMetrics.ascent,
       TextHorizontalAlignment.Center,
       TextVerticalAlignment.Top,
-      surface.fontRenderContext.getOrElse(TextLayoutSnapshot.defaultFontRenderContext())
+      com.serenity.testkit.TestMeasure.measurer
     )
     val titleDraw = surface.drawRunPxCalls.find(_.s == title).getOrElse(fail("Expected measured title draw call"))
 
@@ -132,10 +132,10 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
     val buffer   = Buffer.fromFile(bufferId, Path.of("notes.md"), "alpha\nbeta\ngamma")
     val pane     = EditorPane.withBuffer(paneId, bufferId)
     val state = AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(com.serenity.ChromeOn.config)
       .copy(persisted =
         AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -146,7 +146,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.config.AppConfig.conventional.withLineNumbers(true)
+            config = com.serenity.ChromeOn.config.withLineNumbers(true)
           )
       )
     val viewport = ViewportSize(80, 24)
@@ -158,19 +158,19 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val title = "notes.md"
     val headerRects = List(
-      Some(layout.leftSpacerRect),
-      layout.lineNumberRect,
+      Some(ActivePane.of(state, layout).leftSpacerRect),
+      ActivePane.of(state, layout).lineNumberRect,
       Some(layout.editorPanelRect),
-      Some(layout.rightSpacerRect)
+      Some(ActivePane.of(state, layout).rightSpacerRect)
     ).flatten
     val headerLeft  = headerRects.map(_.x).min
     val headerRight = headerRects.map(_.right).max
-    val cellMetrics = CellMetrics.fromFont(Font(Font.MONOSPACED, Font.PLAIN, 12))
+    val cellMetrics = TestMeasure.cellMetrics(Font(Font.MONOSPACED, Font.PLAIN, 12))
     val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, 12).deriveFont(12.0f)
     val expectedPlacement = TextAlignment.placeLine(
       title,
@@ -180,12 +180,12 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
         widthPx = (headerRight - headerLeft) * cellMetrics.charWidth.toFloat,
         heightPx = cellMetrics.lineHeight
       ),
-      uiFont,
+      AwtFonts.spec(uiFont),
       cellMetrics.lineHeight,
       cellMetrics.ascent,
       TextHorizontalAlignment.Center,
       TextVerticalAlignment.Top,
-      surface.fontRenderContext.getOrElse(TextLayoutSnapshot.defaultFontRenderContext())
+      com.serenity.testkit.TestMeasure.measurer
     )
     val titleDraw = surface.drawRunPxCalls.find(_.s == title).getOrElse(fail("Expected measured title draw call"))
 
@@ -209,10 +209,10 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       )
     val pane = EditorPane.withBuffer(paneId, bufferId)
     val state = AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(com.serenity.ChromeOn.config)
       .copy(persisted =
         AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -223,7 +223,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.config.AppConfig.conventional.withSyntaxHighlighting(false)
+            config = com.serenity.ChromeOn.config.withSyntaxHighlighting(false)
           )
       )
 
@@ -234,7 +234,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val highlightedLetters = for
@@ -251,10 +251,10 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
     val buffer   = Buffer.fromString(bufferId, "alpha\nbeta")
     val pane     = EditorPane.withBuffer(paneId, bufferId)
     val state = AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(com.serenity.ChromeOn.config)
       .copy(
         persisted = AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -265,17 +265,17 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.config.AppConfig.conventional
+            config = com.serenity.ChromeOn.config
               .withSyntaxHighlighting(false)
               .withLineNumbers(false)
               .withoutStatusLine
           ),
         runtime = AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .runtime
           .copy(
             pointerGesture = AppState
-              .initial(com.serenity.config.AppConfig.conventional)
+              .initial(com.serenity.ChromeOn.config)
               .runtime
               .pointerGesture
               .copy(
@@ -291,7 +291,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val hoveredLineBackgrounds =
@@ -313,10 +313,10 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       )
     val pane = EditorPane.withBuffer(paneId, bufferId)
     val state = AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(com.serenity.ChromeOn.config)
       .copy(persisted =
         AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -327,7 +327,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.config.AppConfig.conventional.withSyntaxHighlighting(false)
+            config = com.serenity.ChromeOn.config.withSyntaxHighlighting(false)
           )
       )
 
@@ -339,7 +339,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val commentCells = for
@@ -366,10 +366,10 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       )
     val pane = EditorPane.withBuffer(paneId, bufferId)
     val state = AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(com.serenity.ChromeOn.config)
       .copy(persisted =
         AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -380,7 +380,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.config.AppConfig.conventional.withSyntaxHighlighting(false)
+            config = com.serenity.ChromeOn.config.withSyntaxHighlighting(false)
           )
       )
 
@@ -392,7 +392,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val activeCommentLetters = for
@@ -419,10 +419,10 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       )
     val pane = EditorPane.withBuffer(paneId, bufferId)
     val state = AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(com.serenity.ChromeOn.config)
       .copy(persisted =
         AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -433,7 +433,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.config.AppConfig.conventional.withSyntaxHighlighting(false)
+            config = com.serenity.ChromeOn.config.withSyntaxHighlighting(false)
           )
       )
 
@@ -445,7 +445,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val highlightedRuns = surface.drawRunPxCalls.filter(_.background == commentBackground).map(_.s)
@@ -468,10 +468,10 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       )
     val pane = EditorPane.withBuffer(paneId, bufferId)
     val state = AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(com.serenity.ChromeOn.config)
       .copy(persisted =
         AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -482,7 +482,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.config.AppConfig.conventional.withSyntaxHighlighting(false)
+            config = com.serenity.ChromeOn.config.withSyntaxHighlighting(false)
           )
       )
 
@@ -494,7 +494,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val alphaStart = (0 until surface.width)

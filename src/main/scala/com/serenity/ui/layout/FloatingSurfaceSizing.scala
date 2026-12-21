@@ -30,11 +30,14 @@ private[layout] object FloatingSurfaceSizing:
       case SurfaceContent.CommandPalette(_) | SurfaceContent.ShortcutsHelp(_) |
           SurfaceContent.ModalWorkflow(Modal.FileWorkflow(_)) =>
         capWidth(contentRect.width)
+      // The command picker is the palette (#2577), so it keeps the palette's width.
+      case SurfaceContent.ModalWorkflow(Modal.ListPicker(picker)) if picker.isCommandPicker =>
+        capWidth(contentRect.width)
       // A quiet single row: as wide as its text (plus a cell of padding each side), never the whole pane.
       case SurfaceContent.StatusLine(text) =>
         math.min(contentRect.width, text.length + 2)
       case SurfaceContent.Notice(notice, _) =>
-        NoticeContent.frameWidth(notice, contentRect.width)
+        NoticeContent.frameWidth(contentRect.width)
       case SurfaceContent.ContextMenu(menu) =>
         math.min(contentRect.width, ContextMenuSurfaceComposition.preferredWidth(menu) + (borderCells * 2))
       case _ =>
@@ -62,6 +65,7 @@ private[layout] object FloatingSurfaceSizing:
       case SurfaceContent.FilePreview(_, content) => math.max(4, math.min(6, content.linesIterator.take(4).size + 2))
       case SurfaceContent.SymbolDefinition(_, _)  => 4
       case SurfaceContent.StatusLine(_)           => 1
+      case SurfaceContent.FallbackHeader(_)       => 1
       case SurfaceContent.DirectoryListing(_, entries, _) => math.max(4, math.min(6, entries.take(4).size + 2))
       case SurfaceContent.DirectoryTree(tree, _, _) =>
         math.max(4, math.min(8, DirectoryTreeData.visibleRows(tree).size + 2))
@@ -114,13 +118,13 @@ private[layout] object FloatingSurfaceSizing:
       case SurfaceContent.RecentFilesInMode(_, paths) =>
         math.min(maxHeight - 1, math.max(4, paths.size + 2))
       case SurfaceContent.Notice(notice, _) =>
-        NoticeContent.frameHeight(notice, maxWidth)
+        NoticeContent.frameHeight(notice, state.noticeStrip.fold(0)(_.queued), maxWidth)
       case SurfaceContent.TabBar(_, _) =>
         // A single always-visible strip row, the same "quiet single line" sizing as StatusLine below -- see also
         // the matching `floor` case for it just below.
         1
 
     val floor = content match
-      case SurfaceContent.StatusLine(_) | SurfaceContent.TabBar(_, _) => 1
-      case _                                                          => 3
+      case SurfaceContent.StatusLine(_) | SurfaceContent.TabBar(_, _) | SurfaceContent.FallbackHeader(_) => 1
+      case _                                                                                             => 3
     math.max(floor, math.min(maxHeight, preferredHeight))

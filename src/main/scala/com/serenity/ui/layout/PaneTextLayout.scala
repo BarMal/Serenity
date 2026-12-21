@@ -1,8 +1,7 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.state.models.*
+import com.serenity.ui.renderer.FontSpec
 
 /** A pane's text as it is laid out for painting: the snapshot every non-column consumer reads, the per-column
   * placements of a multi-column page, and the viewport and metrics they were wrapped against.
@@ -12,7 +11,7 @@ final case class PaneTextLayout(
     columns: Vector[ColumnSnapshotPlacement],
     viewport: Viewport,
     widthPx: Int,
-    font: Font,
+    font: FontSpec,
     fontMetrics: CellMetrics,
     gridMetrics: CellMetrics,
     forceCellLayout: Boolean
@@ -35,16 +34,17 @@ object PaneTextLayout:
     state: AppState,
     buffer: Buffer,
     contentRect: LayoutRect,
-    codeFont: Font,
-    textFont: Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
     cellMetrics: Option[CellMetrics],
     wrappedLines: WrappedLineCache
   ): PaneTextLayout =
-    val gridMetrics      = cellMetrics.getOrElse(CellMetrics.fromFont(codeFont))
+    val memos            = wrappedLines.layoutMemos
+    val gridMetrics      = cellMetrics.getOrElse(TextLayoutSnapshot.cellMetricsOf(codeFont, memos))
     val surfaceConfig    = state.persisted.config.surfaceConfig
     val columnModeActive = surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled
     val font             = if buffer.usesTextFont then textFont else codeFont
-    val fontMetrics      = cellMetrics.getOrElse(CellMetrics.fromFont(font))
+    val fontMetrics      = cellMetrics.getOrElse(TextLayoutSnapshot.cellMetricsOf(font, memos))
     val width            = contentRect.width * gridMetrics.charWidth
     val heightPx         = contentRect.height * gridMetrics.lineHeight
     val baseViewport = LayoutEngine
@@ -53,7 +53,8 @@ object PaneTextLayout:
         contentRect,
         surfaceConfig.wordWrapEnabled,
         columnModeEnabled = surfaceConfig.columnModeEnabled,
-        surfaceConfig
+        surfaceConfig,
+        ProseColumn.wrapCells(state)
       )
     val visibleColumns =
       if surfaceConfig.wordWrapEnabled then baseViewport.visibleColumns
@@ -64,8 +65,7 @@ object PaneTextLayout:
             .caretXsForText(
               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
               font,
-              wrappedLines.shapedText,
-              TextLayoutSnapshot.defaultFontRenderContext()
+              memos
             )
             .lastOption
             .getOrElse(0.0f) / 62.0f
@@ -85,7 +85,7 @@ object PaneTextLayout:
       visibleColumns = visibleColumns,
       visibleLines = ScrollLimits.rowsThatFit(heightPx, fontMetrics.lineHeight)
     )
-    val proseScale      = com.serenity.ui.theme.RichTextStyling.proseZoom(font.getSize2D)
+    val proseScale      = com.serenity.ui.theme.RichTextStyling.proseZoom(font.sizePt)
     val forceCellLayout = cellMetrics.isDefined
     val config          = state.persisted.config
     if columnModeActive then
@@ -93,7 +93,7 @@ object PaneTextLayout:
       val gutterWidthCells     = LayoutEngine.perColumnGutterWidth(state)
       val columnTextWidthCells = math.max(1, columnWidthCells - gutterWidthCells)
       val columnTextWidthPx    = math.max(1, columnTextWidthCells * gridMetrics.charWidth)
-      val columnCount          = LayoutEngine.resolvedColumnCount(contentRect.width, surfaceConfig)
+      val columnCount = LayoutEngine.resolvedColumnCount(contentRect.width, surfaceConfig, ProseColumn.wrapCells(state))
       val columnSnapshotList = TextLayoutSnapshot.fromBufferColumns(
         buffer.copy(viewport = viewport),
         columnTextWidthPx,
@@ -166,6 +166,7 @@ object PaneTextLayout:
         headings = state.effectiveHeadingSettings,
         openings = buffer.effectiveOpenings(config.openingsConfig),
         dropCapGapEm = config.documentConfig.dropCapGapEm,
-        fallback = config.editorConfig.fontConfig.fallback
+        fallback = config.editorConfig.fontConfig.fallback,
+        markdownLiveOnCells = config.documentConfig.markdownLiveInTerminal
       )
       PaneTextLayout(single, Vector.empty, viewport, width, font, fontMetrics, gridMetrics, forceCellLayout)

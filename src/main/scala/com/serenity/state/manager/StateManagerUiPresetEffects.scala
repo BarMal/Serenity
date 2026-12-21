@@ -6,7 +6,7 @@ import com.serenity.command.{CommandIntent, PresetSettingsEdit, UiPresetsIntent}
 import com.serenity.config.{AppConfig, MarkdownViewMode}
 import com.serenity.session.{SessionPersistence, SessionSaveTrigger}
 import com.serenity.state.models.*
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.ui.fonts.{FontFamilyCatalog, FontLoader}
 import com.serenity.ui.presets.{UiPreset, UiPresetDiff}
 import com.serenity.ui.theme.Theme
 import com.serenity.ui.theme.config.AppThemeManager
@@ -217,7 +217,7 @@ final private[manager] class StateManagerUiPresetEffects(
       case None =>
         logger.warn(s"[PRESET] UI preset not found: $presetName").as(UiPresetApplyResolution.Abandon)
       case Some((preset, isBuiltInWorkflow)) =>
-        loadUiPresetResources(preset).flatMap {
+        currentState.flatMap(state => loadUiPresetResources(preset, state.runtime.capabilities.fontFamilies)).flatMap {
           case Left(reason) =>
             logger
               .warn(s"[PRESET] Cannot preview UI preset '$presetName': $reason")
@@ -414,8 +414,11 @@ final private[manager] class StateManagerUiPresetEffects(
         lanes.dispatchEffectResult(EffectResult.UiPresetFeedback(Some(previews), context), _ => IO.unit)
       )
 
-  private def loadUiPresetResources(preset: UiPreset): IO[Either[String, Option[Theme]]] =
-    FontLoader.missingFamilies(preset.config.editorConfig.fontConfig) match
+  private def loadUiPresetResources(
+    preset: UiPreset,
+    fontFamilies: FontFamilyCatalog
+  ): IO[Either[String, Option[Theme]]] =
+    FontLoader.missingFamilies(preset.config.editorConfig.fontConfig, fontFamilies) match
       case missing :: _ => IO.pure(Left(s"Preset requires unavailable $missing."))
       case Nil =>
         preset.themeName

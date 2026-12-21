@@ -7,6 +7,8 @@ import com.serenity.config.AppConfig
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.renderer.DropCapRenderer
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
@@ -19,8 +21,6 @@ import org.scalatest.matchers.should.Matchers
 class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
-
-  private val frc = TextLayoutSnapshot.defaultFontRenderContext()
 
   private val prose =
     "he quick brown fox jumps over the lazy dog while the afternoon sun settles over the hills and the river runs " +
@@ -47,9 +47,10 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = (sizePx * 40).toInt,
-      font,
+      AwtFonts.spec(font),
       proseScale = sizePx / 14.0f,
-      dropCapGapEm = gapEm
+      dropCapGapEm = gapEm,
+      wrapCache = TestMeasure.wrapCache()
     )
     Sample(snapshot, font, lines)
 
@@ -72,29 +73,28 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = sample.font,
-      frc = Some(frc),
+      baseFont = AwtFonts.spec(sample.font),
       theme = theme,
       glyphColour = theme.highlighted.foreground,
       xOriginPx = 0.0f,
       lineTopPx = 0,
-      memos = LayoutMemos()
+      memos = TestMeasure.layoutMemos()
     )
     val call       = surface.drawRunPxCalls.head
     val glyphStyle = surface.styleCalls.collectFirst { case surface.StyleCall("enable", style) => style }.get
-    val glyphFont  = TextStyle.styledFont(sample.font, glyphStyle)
-    val ink        = glyphFont.createGlyphVector(frc, letter).getVisualBounds
+    val glyphFont  = AwtFonts.font(FontDerivation.styled(AwtFonts.spec(sample.font), glyphStyle))
+    val ink        = TestMeasure.skiaInk(glyphFont, letter)
     val baseline   = (call.yPx + call.ascentPx).toFloat
     Drawn(
       baseline,
-      baseline + ink.getMinY.toFloat,
-      baseline + ink.getMaxY.toFloat,
-      math.ceil(ink.getMaxX).toFloat,
+      baseline + ink.getTop,
+      baseline + ink.getBottom,
+      math.ceil(ink.getRight.toDouble).toFloat,
       drawLine
     )
 
   private def capHeightOf(font: Font): Float =
-    -font.createGlyphVector(frc, "H").getVisualBounds.getMinY.toFloat
+    -TestMeasure.skiaInk(font, "H").getTop
 
   private def topOfRow(snapshot: TextLayoutSnapshot, row: Int): Int = snapshot.rowHeightsPx.take(row).sum
 

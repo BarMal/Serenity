@@ -22,7 +22,7 @@ private[renderer] object OverlayRowPainter:
     cursorVisible: Boolean,
     defaultForeground: Option[RenderColor],
     defaultBackground: Option[RenderColor],
-    font: java.awt.Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     textInsetPx: Double,
@@ -59,7 +59,7 @@ private[renderer] object OverlayRowPainter:
     cursorVisible: Boolean,
     defaultForeground: Option[RenderColor],
     defaultBackground: Option[RenderColor],
-    font: java.awt.Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     textInsetPx: Double,
@@ -130,7 +130,7 @@ private[renderer] object OverlayRowPainter:
     cursorVisible: Boolean,
     rowForeground: RenderColor,
     rowBackground: RenderColor,
-    font: java.awt.Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     pixelY: Option[Int]
@@ -181,7 +181,10 @@ private[renderer] object OverlayRowPainter:
           theme,
           rowForeground,
           rowBackground,
-          font
+          font,
+          cellMetrics.charWidth,
+          Some(advances),
+          Some(cellMetrics)
         )
       case OverlayRowLayout.Split =>
         OverlaySegmentRowRenderer.renderSplitRow(
@@ -330,14 +333,14 @@ private[renderer] object OverlayRowPainter:
         useMeasuredCursor
       )
 
-  // #1105: drawRunPx is a no-op on a surface with no FontRenderContext (a terminal), so the measured path can never be
+  // #1105: drawRunPx is a no-op on a surface that measures no text (a terminal), so the measured path can never be
   // taken there regardless of what the font alone would call for (ligatures, proportional advances, ...). Every real
-  // (GUI) surface reports a FontRenderContext unconditionally, so this was already the de facto behaviour for GUI mode
+  // (GUI) surface measures text unconditionally, so this was already the de facto behaviour for GUI mode
   // -- the font-only checks previously OR'd in here never had the chance to matter on a real surface, only on a
   // cell-only one, where they were exactly the bug: they could force the measured (dropped) path even with no
-  // FontRenderContext to measure against.
+  // text to measure.
   private def shouldUseMeasuredCursor(surface: RenderSurface): Boolean =
-    surface.text.fontRenderContext.nonEmpty
+    surface.text.measuresText
 
   private def renderMeasuredPlainRow(
     surface: RenderSurface,
@@ -345,15 +348,14 @@ private[renderer] object OverlayRowPainter:
     yPx: Int,
     width: Int,
     text: String,
-    font: java.awt.Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     maxRightXPx: Int
   ): Unit =
     val visibleText = text.take(width)
     if visibleText.nonEmpty then
-      val frc        = surface.text.fontRenderContext.getOrElse(TextLayoutSnapshot.defaultFontRenderContext())
-      val advancePx  = advances.advanceOf(visibleText, font, frc)
+      val advancePx  = advances.advanceOf(visibleText, font)
       val textXPx    = cellMetrics.toPixelX(x).toFloat
       val maxWidthPx = math.max(1.0f, maxRightXPx.toFloat - textXPx)
       val widthPx    = advancePx.max(1.0f).min(maxWidthPx)
@@ -365,14 +367,13 @@ private[renderer] object OverlayRowPainter:
     yPx: Int,
     textBeforeCursor: String,
     theme: Theme,
-    font: java.awt.Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     minXPx: Int,
     maxRightXPx: Int
   ): Unit =
-    val frc          = surface.text.fontRenderContext.getOrElse(TextLayoutSnapshot.defaultFontRenderContext())
-    val advancePx    = advances.advanceOf(textBeforeCursor, font, frc)
+    val advancePx    = advances.advanceOf(textBeforeCursor, font)
     val rawWidthPx   = math.max(2, math.round(cellMetrics.charWidth * 0.12f))
     val caretWidthPx = math.min(rawWidthPx, math.max(1, maxRightXPx - minXPx))
     val unclampedXPx = cellMetrics.toPixelX(x) + math.round(advancePx)

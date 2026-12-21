@@ -11,8 +11,9 @@ import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints, RendererStartPage}
+import com.serenity.ui.renderer.{RendererEntryPoints, RendererStartPage}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -71,7 +72,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        com.serenity.state.manager.RenderCaches.create()
+        com.serenity.testkit.TestMeasure.renderCaches()
       )
       surface.drawRunPxCalls.map(_.s) should contain(
         state.startPageSurface.get.content.asInstanceOf[SurfaceContent.StartPage].page.title
@@ -100,7 +101,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        com.serenity.state.manager.RenderCaches.create()
+        com.serenity.testkit.TestMeasure.renderCaches()
       )
 
       val renderedLines =
@@ -114,8 +115,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       val expectedLines     = fullExpectedLines.filter(_.nonEmpty)
       val codeFont          = Font(Font.MONOSPACED, Font.PLAIN, 12)
       val uiFont            = Font(Font.SANS_SERIF, Font.PLAIN, 12).deriveFont(codeFont.getSize2D)
-      val codeMetrics       = CellMetrics.fromFont(codeFont)
-      val uiMetrics         = CellMetrics.fromFont(uiFont)
+      val codeMetrics       = TestMeasure.cellMetrics(codeFont)
+      val uiMetrics         = TestMeasure.cellMetrics(uiFont)
       val lineHeightPx      = math.max(codeMetrics.lineHeight, uiMetrics.lineHeight)
       val expectedStartYPx  = math.max(0, ((30 * codeMetrics.lineHeight) - (fullExpectedLines.size * lineHeightPx)) / 2)
       val titleRun =
@@ -148,27 +149,29 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       val surface     = new MockRenderSurface(100, 30)
       val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
       val uiFont      = Font(Font.SERIF, Font.PLAIN, 12)
-      val codeMetrics = CellMetrics.fromFont(codeFont)
-      val uiMetrics   = CellMetrics.fromFont(uiFont)
+      val codeMetrics = TestMeasure.cellMetrics(codeFont)
+      val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
       RendererEntryPoints.render(
         state,
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(uiFont),
         codeMetrics,
         uiMetrics,
         None,
-        com.serenity.state.manager.RenderCaches.create()
+        com.serenity.testkit.TestMeasure.renderCaches()
       )
 
       val title    = state.startPageSurface.get.content.asInstanceOf[SurfaceContent.StartPage].page.title
       val titleRun = surface.drawRunPxCalls.find(_.s == title).getOrElse(fail("expected measured title draw call"))
       val textWidth =
-        uiFont.getStringBounds(title, surface.fontRenderContext.getOrElse(fail("missing font render context"))).getWidth
+        com.serenity.testkit.TestMeasure.measurer
+          .glyphWidthPx(com.serenity.testkit.AwtFonts.spec(uiFont), title)
+          .toDouble
       val expectedX = ((100 * codeMetrics.charWidth) - textWidth) / 2.0
 
       titleRun.xPx.toDouble shouldBe expectedX +- 1.0
@@ -192,21 +195,21 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       val surface     = new MockRenderSurface(100, 30)
       val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
       val uiFont      = Font(Font.SANS_SERIF, Font.BOLD, 20)
-      val codeMetrics = CellMetrics.fromFont(codeFont)
-      val uiMetrics   = CellMetrics.fromFont(uiFont)
+      val codeMetrics = TestMeasure.cellMetrics(codeFont)
+      val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
       RendererEntryPoints.render(
         state,
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(uiFont),
         codeMetrics,
         uiMetrics,
         None,
-        com.serenity.state.manager.RenderCaches.create()
+        com.serenity.testkit.TestMeasure.renderCaches()
       )
 
       val title    = state.startPageSurface.get.content.asInstanceOf[SurfaceContent.StartPage].page.title
@@ -234,21 +237,21 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       val surface     = new MockRenderSurface(100, 30)
       val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
       val uiFont      = Font(Font.SANS_SERIF, Font.BOLD, 20)
-      val codeMetrics = CellMetrics.fromFont(codeFont)
-      val uiMetrics   = CellMetrics.fromFont(uiFont)
+      val codeMetrics = TestMeasure.cellMetrics(codeFont)
+      val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
       RendererEntryPoints.render(
         state,
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(uiFont),
         codeMetrics,
         uiMetrics,
         None,
-        com.serenity.state.manager.RenderCaches.create()
+        com.serenity.testkit.TestMeasure.renderCaches()
       )
 
       val startPage     = state.startPageSurface.get.content.asInstanceOf[SurfaceContent.StartPage].page
@@ -291,19 +294,19 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
     val surface     = new MockRenderSurface(80, 24)
     val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
     val textFont    = Font(Font.SERIF, Font.PLAIN, 12)
-    val codeMetrics = CellMetrics.fromFont(codeFont)
-    val textMetrics = CellMetrics.fromFont(textFont)
+    val codeMetrics = TestMeasure.cellMetrics(codeFont)
+    val textMetrics = TestMeasure.cellMetrics(textFont)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = FontSpec.fromAwt(codeFont),
-      textFont = FontSpec.fromAwt(textFont),
+      codeFont = AwtFonts.spec(codeFont),
+      textFont = AwtFonts.spec(textFont),
       cellMetrics = codeMetrics,
       cursorColor = None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val paneRect =
@@ -320,12 +323,12 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         contentRect.width.toFloat * codeMetrics.charWidth,
         codeMetrics.lineHeight
       ),
-      textFont,
+      AwtFonts.spec(textFont),
       codeMetrics.lineHeight,
       textMetrics.ascent,
       com.serenity.ui.layout.TextHorizontalAlignment.Center,
       com.serenity.ui.layout.TextVerticalAlignment.Top,
-      surface.fontRenderContext.get
+      com.serenity.testkit.TestMeasure.measurer
     )
 
     val call = surface.drawRunPxCalls
@@ -358,19 +361,19 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
     val surface     = new MockRenderSurface(80, 24)
     val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
     val textFont    = Font(Font.SANS_SERIF, Font.PLAIN, 20)
-    val codeMetrics = CellMetrics.fromFont(codeFont)
-    val textMetrics = CellMetrics.fromFont(textFont)
+    val codeMetrics = TestMeasure.cellMetrics(codeFont)
+    val textMetrics = TestMeasure.cellMetrics(textFont)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = FontSpec.fromAwt(codeFont),
-      textFont = FontSpec.fromAwt(textFont),
+      codeFont = AwtFonts.spec(codeFont),
+      textFont = AwtFonts.spec(textFont),
       cellMetrics = codeMetrics,
       cursorColor = None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val call = surface.drawRunPxCalls
@@ -404,19 +407,19 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
     val surface     = new MockRenderSurface(80, 24)
     val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
     val textFont    = Font(Font.SANS_SERIF, Font.PLAIN, 20)
-    val codeMetrics = CellMetrics.fromFont(codeFont)
-    val textMetrics = CellMetrics.fromFont(textFont)
+    val codeMetrics = TestMeasure.cellMetrics(codeFont)
+    val textMetrics = TestMeasure.cellMetrics(textFont)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = FontSpec.fromAwt(codeFont),
-      textFont = FontSpec.fromAwt(textFont),
+      codeFont = AwtFonts.spec(codeFont),
+      textFont = AwtFonts.spec(textFont),
       cellMetrics = codeMetrics,
       cursorColor = None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val contentRect = LayoutEngine
@@ -439,19 +442,19 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
     val surface     = new MockRenderSurface(80, 24)
     val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
     val textFont    = Font(Font.SANS_SERIF, Font.PLAIN, 20)
-    val codeMetrics = CellMetrics.fromFont(codeFont)
-    val textMetrics = CellMetrics.fromFont(textFont)
+    val codeMetrics = TestMeasure.cellMetrics(codeFont)
+    val textMetrics = TestMeasure.cellMetrics(textFont)
 
     RendererEntryPoints.render(
       state,
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = FontSpec.fromAwt(codeFont),
-      textFont = FontSpec.fromAwt(textFont),
+      codeFont = AwtFonts.spec(codeFont),
+      textFont = AwtFonts.spec(textFont),
       cellMetrics = codeMetrics,
       cursorColor = None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val paneId = state.persisted.layout.activeEditorPaneId.getOrElse(fail("expected active pane"))

@@ -8,8 +8,9 @@ import com.serenity.state.models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** A notice that asks a question (#1847): it takes focus so its actions can be chosen from the keyboard, waits for the
-  * answer however low its level, and hands the answer back to the language server that asked.
+/** A notice that asks a question (#1847): it can be given focus so its actions can be chosen from the keyboard, but
+  * does not take it on appearing; it waits for the answer however low its level, and hands the answer back to the
+  * language server that asked.
   */
 class NoticePromptReducerSpec extends AnyFlatSpec with Matchers:
 
@@ -34,12 +35,12 @@ class NoticePromptReducerSpec extends AnyFlatSpec with Matchers:
   private def highlight(state: AppState): Option[Int] =
     NoticeReducer.visible(state).flatMap(_.prompt).headOption.flatMap(_.highlighted)
 
-  "A notice with actions" should "take focus, as a surface its keys can be routed to" in {
+  "A notice with actions" should "be a surface that can be given focus, without taking it" in {
     val shown   = asked
     val surface = shown.runtime.uiSurfaces.lastOption.getOrElse(fail("no surface was added"))
 
     surface.focusPolicy shouldBe SurfaceFocusPolicy.Focusable
-    shown.persisted.focus shouldBe Focus.Surface(surface.id)
+    shown.persisted.focus shouldBe editor
     NoticeReducer.visible(shown) shouldBe List(question())
   }
 
@@ -59,16 +60,18 @@ class NoticePromptReducerSpec extends AnyFlatSpec with Matchers:
     NoticeReducer.visible(crowded) shouldBe List(question(), error(2), error(3))
   }
 
-  it should "leave focus on the newest question, and return to the earlier one when that is answered" in {
+  it should "leave a second question's arrival with the editor, and answering the focused one return there" in {
     val first         = asked
     val second        = NoticeReducer.shown(first, question(NoticePromptId(8)), start)
-    val firstSurface  = first.runtime.uiSurfaces.last.id
     val secondSurface = second.runtime.uiSurfaces.last.id
 
-    second.persisted.focus shouldBe Focus.Surface(secondSurface)
+    second.persisted.focus shouldBe editor
 
-    val back = NoticeReducer.answered(second, NoticePromptId(8), None).state
-    back.persisted.focus shouldBe Focus.Surface(firstSurface)
+    val focused = NoticeReducer.focusToggled(second)
+    focused.persisted.focus shouldBe Focus.Surface(secondSurface)
+
+    val back = NoticeReducer.answered(focused, NoticePromptId(8), None).state
+    back.persisted.focus shouldBe editor
     NoticeReducer.visible(back).flatMap(_.prompt).map(_.id) shouldBe List(promptId)
   }
 
@@ -92,7 +95,7 @@ class NoticePromptReducerSpec extends AnyFlatSpec with Matchers:
   }
 
   "Answering" should "close the question, return focus, and tell the language server which action was chosen" in {
-    val result = NoticeReducer.answered(asked, promptId, Some(1))
+    val result = NoticeReducer.answered(NoticeReducer.focusToggled(asked), promptId, Some(1))
 
     NoticeReducer.visible(result.state) shouldBe empty
     result.state.persisted.focus shouldBe editor
@@ -122,7 +125,7 @@ class NoticePromptReducerSpec extends AnyFlatSpec with Matchers:
   }
 
   "Withdrawing a question" should "close it and return focus without telling anyone" in {
-    val withdrawn = NoticeReducer.withdrawn(asked, promptId)
+    val withdrawn = NoticeReducer.withdrawn(NoticeReducer.focusToggled(asked), promptId)
 
     NoticeReducer.visible(withdrawn) shouldBe empty
     withdrawn.persisted.focus shouldBe editor

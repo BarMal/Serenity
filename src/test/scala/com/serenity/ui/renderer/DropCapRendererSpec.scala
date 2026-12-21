@@ -6,8 +6,9 @@ import com.serenity.MockRenderSurface
 import com.serenity.config.{AppConfig, HeadingsConfig}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.state.models.{AppState, TextCaretStop, TextVisualLine}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.{LayoutMemos, TextLayoutSnapshot}
+import com.serenity.ui.layout.TextLayoutSnapshot
 import com.serenity.ui.theme.{DropCapColour, HeadingColour, SyntaxElement, TextStyle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -147,7 +148,6 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
       val state                  = AppState.empty
       val surface                = MockRenderSurface(200, 40)
       val font                   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-      val frc                    = TextLayoutSnapshot.defaultFontRenderContext()
 
       val (drawLine, drawSegments) = DropCapRenderer.adjustHomeLineDraw(
         snapshot = snapshot,
@@ -155,13 +155,12 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
         styledSegments = None,
         measured = true,
         surface = surface,
-        baseFont = font,
-        frc = Some(frc),
+        baseFont = AwtFonts.spec(font),
         theme = state.persisted.theme,
         glyphColour = state.persisted.theme.highlighted.foreground,
         xOriginPx = 0.0f,
         lineTopPx = 0,
-        memos = LayoutMemos()
+        memos = TestMeasure.layoutMemos()
       )
 
       surface.drawRunPxCalls should have size 1
@@ -176,7 +175,6 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
     val state                  = AppState.empty
     val surface                = MockRenderSurface(200, 40)
     val font                   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-    val frc                    = TextLayoutSnapshot.defaultFontRenderContext()
     val segments = Some(
       List(
         com.serenity.ui.theme.StyledText("Hello", TextStyle.normal, RenderColor.fromRgba(255, 0, 0), RenderColor.Black),
@@ -190,13 +188,12 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
       styledSegments = segments,
       measured = true,
       surface = surface,
-      baseFont = font,
-      frc = Some(frc),
+      baseFont = AwtFonts.spec(font),
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,
       lineTopPx = 0,
-      memos = LayoutMemos()
+      memos = TestMeasure.layoutMemos()
     )
 
     drawSegments.map(_.map(_.content)) shouldBe Some(List("ello", " world"))
@@ -210,7 +207,6 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
     val state                  = AppState.empty
     val surface                = MockRenderSurface(200, 40)
     val font                   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-    val frc                    = TextLayoutSnapshot.defaultFontRenderContext()
     val chosen                 = RenderColor.fromRgba(200, 80, 30)
 
     DropCapRenderer.adjustHomeLineDraw(
@@ -219,13 +215,12 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = font,
-      frc = Some(frc),
+      baseFont = AwtFonts.spec(font),
       theme = state.persisted.theme,
       glyphColour = chosen,
       xOriginPx = 0.0f,
       lineTopPx = 0,
-      memos = LayoutMemos()
+      memos = TestMeasure.layoutMemos()
     )
 
     surface.drawRunPxCalls.head.foreground shouldBe chosen
@@ -244,13 +239,12 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = false,
       surface = surface,
-      baseFont = font,
-      frc = None,
+      baseFont = AwtFonts.spec(font),
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,
       lineTopPx = 0,
-      memos = LayoutMemos()
+      memos = TestMeasure.layoutMemos()
     )
 
     drawLine shouldBe visualLine
@@ -265,7 +259,6 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
     val state                     = AppState.empty
     val surface                   = MockRenderSurface(200, 40)
     val font                      = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-    val frc                       = TextLayoutSnapshot.defaultFontRenderContext()
 
     val (drawLine, _) = DropCapRenderer.adjustHomeLineDraw(
       snapshot = snapshot,
@@ -273,13 +266,12 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = font,
-      frc = Some(frc),
+      baseFont = AwtFonts.spec(font),
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,
       lineTopPx = 0,
-      memos = LayoutMemos()
+      memos = TestMeasure.layoutMemos()
     )
 
     drawLine shouldBe visualLine

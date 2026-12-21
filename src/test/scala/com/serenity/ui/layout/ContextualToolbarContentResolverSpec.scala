@@ -2,10 +2,13 @@ package com.serenity.ui.layout
 
 import com.serenity.TestWorkspaceTrees
 import com.serenity.config.AppMode
+import com.serenity.frontend.FrontendCapabilities
+import com.serenity.lsp.config.LanguageId
 import com.serenity.richtext.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.EditingStateFixtures
+import com.serenity.ui.fonts.FontFamilyCatalog
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -49,13 +52,25 @@ class ContextualToolbarContentResolverSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-  "itemsFor" should "offer no prose formatting controls in a code workspace" in {
+  "itemsFor" should "keep the formatting controls of a rich text document in a code workspace" in {
     val codeState = proseState.copy(persisted =
       proseState.persisted.copy(config = proseState.persisted.config.withAppMode(AppMode.Code))
     )
 
-    ContextualToolbar.itemsFor(codeState) shouldBe empty
+    ContextualToolbar.itemsFor(codeState).map(_.id) should contain("bold")
     ContextualToolbar.itemsFor(proseState).map(_.id) should contain("bold")
+  }
+
+  it should "offer no prose formatting controls on a code document, whatever the workspace's mode" in {
+    val scalaFile = proseState.copy(persisted =
+      proseState.persisted.copy(buffers =
+        proseState.persisted.buffers.view
+          .mapValues(buffer => buffer.copy(document = buffer.document.copy(language = Some(LanguageId.Scala))))
+          .toMap
+      )
+    )
+
+    ContextualToolbar.itemsFor(scalaFile) shouldBe empty
   }
 
   "resolve" should "wrap toolbar items across multiple Distributed rows when the rect is narrow" in {
@@ -80,6 +95,19 @@ class ContextualToolbarContentResolverSpec extends AnyFlatSpec with Matchers:
 
     val allSegments = resolved.rows.flatMap(_.segments)
     allSegments.count(_.selected) should be >= 1
+  }
+
+  it should "offer the font families the frontend lists in the font dropdown" in {
+    val families =
+      FontFamilyCatalog(monospace = List("Mono A"), text = List("SansSerif", "Serif A", "Serif B"), ui = Nil)
+    val state = proseState.copy(runtime =
+      proseState.runtime.copy(capabilities = FrontendCapabilities.gui.copy(fontFamilies = families))
+    )
+    val dropdown = ContextualToolbar
+      .dropdownItem("font-family", ContextualToolbar.itemsFor(state))
+      .getOrElse(fail("Expected a font-family dropdown"))
+
+    dropdown.optionItem.options.map(_.label) shouldBe List("SansSerif", "Serif A", "Serif B")
   }
 
   it should "carry no extra detail rows when no dropdown or input is open" in {
@@ -154,8 +182,10 @@ class ContextualToolbarContentResolverSpec extends AnyFlatSpec with Matchers:
 
     val boldSegment = resolved.rows.flatMap(_.segments).find(_.text.contains("Bold"))
     boldSegment.map(_.trailingSeparator) shouldBe Some(false)
-    // "underline" is the last item of formatting group 0 before "font-family" (group 1) -- it must carry the
-    // group-boundary separator (ContextualToolbar.hasTrailingGroupSeparator).
+    // "shadow" is the last item of formatting group 0 before "font-family" (group 1) -- it must carry the
+    // group-boundary separator (ContextualToolbar.hasTrailingGroupSeparator), and "underline" before it must not.
     val underlineSegment = resolved.rows.flatMap(_.segments).find(_.text.contains("Underline"))
-    underlineSegment.map(_.trailingSeparator) shouldBe Some(true)
+    underlineSegment.map(_.trailingSeparator) shouldBe Some(false)
+    val shadowSegment = resolved.rows.flatMap(_.segments).find(_.text.contains("Shadow"))
+    shadowSegment.map(_.trailingSeparator) shouldBe Some(true)
   }

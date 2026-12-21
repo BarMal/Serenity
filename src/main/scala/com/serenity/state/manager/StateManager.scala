@@ -16,7 +16,9 @@ import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
 import com.serenity.ui.fonts.FontLoader.FontConfig
+import com.serenity.ui.layout.TextMeasurer
 import com.serenity.ui.presets.UiPresetStore
+import com.serenity.ui.renderer.{BackendCaches, CacheSlots}
 import com.serenity.ui.theme.appearance.OsAppearanceDetector
 import com.serenity.ui.theme.config.AppThemeManager
 import fs2.Stream
@@ -226,11 +228,18 @@ object StateManager:
     restarter: Option[RestartMode => IO[Unit]] = None,
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
-    scrollCounting: ScrollCounting = ScrollCounting.Inline
+    scrollCounting: ScrollCounting = ScrollCounting.Inline,
+    layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
+    sharedBackendCaches: CacheSlots = new CacheSlots
   )(using Balance, LoggerFactory[IO]): IO[StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
-      RenderCaches.create(initialConfig.surfaceConfig.rendererFrameStateCacheCapacity, scrollCounting)
+      RenderCaches.create(
+        initialConfig.surfaceConfig.rendererFrameStateCacheCapacity,
+        scrollCounting,
+        measurerFor = layoutMeasurerFor,
+        sharedBackendCaches = sharedBackendCaches
+      )
     for
       resolvedSessionRootOverride <- resolveSessionRootOverride(sessionRootOverride)
       themeNames                  <- themeManager.listAvailableThemes.handleErrorWith(_ => IO.pure(Nil))
@@ -239,7 +248,10 @@ object StateManager:
         Model(
           app = initialState.copy(runtime =
             initialState.runtime
-              .copy(themeDiscovery = initialState.runtime.themeDiscovery.copy(availableThemeNames = themeNames))
+              .copy(
+                themeDiscovery = initialState.runtime.themeDiscovery.copy(availableThemeNames = themeNames),
+                anchorWraps = renderCaches.anchorWraps
+              )
           ),
           undo = UndoState(maxUndoDepth = policy.maxUndoDepth)
         )
@@ -297,7 +309,8 @@ object StateManager:
       )
       .flatMap { operations =>
         val manager = new StateManagerImpl(runtime, operations)
-        operations.installAutoSave(manager.composition.autoSave.saveBuffer).as(manager)
+        (operations.installAutoSave(manager.composition.autoSave.saveBuffer) >>
+          operations.installRunnerOpenedLoads(manager.composition.events.requestRunnerLoads)).as(manager)
       }
 
   def describeCommandRunnerEvent(event: Event, runner: CommandRunner): String =

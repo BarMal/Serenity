@@ -2,15 +2,14 @@ package com.serenity.state.reducers
 
 import scala.concurrent.duration.*
 
-import com.serenity.config.CornerPosition
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.ui.layout.PeekContent
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The notice surface (#1717): a corner message that never takes focus, replaces an older one on its own topic, and
-  * leaves by itself only when it is not an error.
+/** The notice surface (#1717): a message on the notice strip that never takes focus, replaces an older one on its own
+  * topic, and leaves by itself only when it is not an error.
   */
 class NoticeReducerSpec extends AnyFlatSpec with Matchers:
 
@@ -24,7 +23,7 @@ class NoticeReducerSpec extends AnyFlatSpec with Matchers:
   private val restored = Notice(NoticeLevel.Info, "Session restored.")
   private val warning  = Notice(NoticeLevel.Warning, "Couldn't back up this session: permission denied.")
 
-  "Showing a notice" should "float it in the bottom-right corner without moving focus" in {
+  "Showing a notice" should "put it on the notice strip without moving focus" in {
     val state = AppState.initial
     val error = saveFailed(1, "Couldn't save notes.md: permission denied.")
 
@@ -33,10 +32,7 @@ class NoticeReducerSpec extends AnyFlatSpec with Matchers:
     NoticeReducer.visible(shown) shouldBe List(error)
     shown.persisted.focus shouldBe state.persisted.focus
     val surface = shown.runtime.uiSurfaces.lastOption.getOrElse(fail("no surface was added"))
-    surface.presentation shouldBe SurfacePresentation.Floating(
-      None,
-      SurfacePlacement.Corner(CornerPosition.BottomRight)
-    )
+    surface.presentation shouldBe SurfacePresentation.Floating(None, SurfacePlacement.Strip)
     surface.focusPolicy shouldBe SurfaceFocusPolicy.Peek
     surface.isFloatingPeek shouldBe false
   }

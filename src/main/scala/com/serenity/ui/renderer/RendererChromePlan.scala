@@ -18,21 +18,29 @@ object Repaint:
   *
   * `columnRails` names, for a multi-column pane, the pane rows ([[ColumnPaneRows]]) whose line-number rail bands the
   * frame repaints; a pane it does not name repaints its rails whole.
+  *
+  * `slack` names the panes whose room below the last row ([[RendererChromePlan.roomBelowRows]]) the frame repaints.
   */
 final case class ChromeRepaint(
     spacers: Boolean,
     statusRow: Boolean,
     headers: Repaint[PaneId],
-    lineNumberRows: Repaint[Int],
-    columnRails: Map[PaneId, Repaint[Int]] = Map.empty
+    lineNumberRows: Map[PaneId, Repaint[Int]],
+    columnRails: Map[PaneId, Repaint[Int]] = Map.empty,
+    slack: Repaint[PaneId] = Repaint.all
 ):
+
   def paintsAny: Boolean =
-    spacers || statusRow || headers.nonEmpty || lineNumberRows.nonEmpty || columnRails.values.exists(_.nonEmpty)
+    spacers || statusRow || headers.nonEmpty || lineNumberRows.values.exists(_.nonEmpty) || columnRails.values.exists(
+      _.nonEmpty
+    )
 
   def railRows(paneId: PaneId): Repaint[Int] = columnRails.getOrElse(paneId, Repaint.all[Int])
 
+  def numberRows(paneId: PaneId): Repaint[Int] = lineNumberRows.getOrElse(paneId, Repaint.all[Int])
+
 object ChromeRepaint:
-  val Whole: ChromeRepaint = ChromeRepaint(spacers = true, statusRow = true, Repaint.all, Repaint.all)
+  val Whole: ChromeRepaint = ChromeRepaint(spacers = true, statusRow = true, Repaint.all, Map.empty)
 
 /** The rects chrome is painted into. Chrome kept from an earlier frame is only valid while they hold still.
   *
@@ -51,9 +59,9 @@ object ChromeGeometry:
   def of(renderPlan: EditorPaneRenderPlan): ChromeGeometry =
     val contract = renderPlan.layoutContract
     ChromeGeometry(
-      spacers = List(contract.leftSpacerRect, contract.rightSpacerRect),
+      spacers = contract.sideSpacerRects,
       statusRow = contract.gutterRect,
-      lineNumbers = contract.lineNumberRect.toList ++ contract.rightLineNumberRect.toList,
+      lineNumbers = contract.lineNumberRects,
       panes = renderPlan.paneLayouts
     )
 
@@ -71,7 +79,8 @@ private[renderer] object RendererChromePlan:
       geometryChanged: Boolean,
       rowsOverflow: Boolean,
       surfaceOverChrome: Boolean,
-      lastRowMoved: Set[Int]
+      lastRowMoved: Map[PaneId, Set[Int]],
+      staleSlack: Set[PaneId] = Set.empty
   )
 
   /** The chrome this frame repaints: [[repaintFor]] over [[Signals]] read off the frame's panes and surfaces. */
@@ -91,8 +100,9 @@ private[renderer] object RendererChromePlan:
       Signals(
         geometryChanged || !context.surface.addressesPixels,
         rowsOverflow(context, renderPlan, panes, persistenceKey),
-        surfacesMayTouch(context, renderPlan, persistenceKey, damage, chromeRegions(context, renderPlan)),
-        lastRowIfRowCountChanged(context, renderPlan.layoutContract.activePaneId, panes, persistenceKey)
+        surfacesMayTouch(context, renderPlan, persistenceKey, damage, chromeRegions(context, renderPlan, panes)),
+        lastRowsIfRowCountChanged(context, panes, persistenceKey),
+        staleRoomBelowRows(context, renderPlan, panes, persistenceKey)
       )
     )
 
@@ -114,11 +124,20 @@ private[renderer] object RendererChromePlan:
       ChromeRepaint(
         spacers = signals.rowsOverflow,
         statusRow = Damage.touchesChrome(damage),
-        headers = Repaint.only(Damage.paneChromeIds(damage)),
-        lineNumberRows =
-          if signals.rowsOverflow && contract.rightLineNumberRect.isDefined then Repaint.all[Int]
-          else lineNumberRowsToRepaint(contract.activePaneId, dirtyRowsByPane, signals.lastRowMoved),
-        columnRails = dirtyRowsByPane.map((paneId, rows) => paneId -> Repaint.only(rows))
+        headers = Repaint.only(Damage.paneChromeIds(damage) ++ dirtyRowsByPane.collect {
+          case (id, rows) if rows.contains(0) => id
+        }),
+        lineNumberRows = contract.panesInOrder.map { (paneId, pane) =>
+          paneId ->
+            (if signals.rowsOverflow && pane.rightLineNumberRect.isDefined then Repaint.all[Int]
+             else
+               lineNumberRowsToRepaint(
+                 dirtyRowsByPane.get(paneId),
+                 signals.lastRowMoved.getOrElse(paneId, Set.empty)
+               ))
+        }.toMap,
+        columnRails = dirtyRowsByPane.map((paneId, rows) => paneId -> Repaint.only(rows)),
+        slack = Repaint.only(signals.staleSlack)
       )
 
   /** Whether a surface `damage` names may have left pixels in `regions`: it is, or was last frame, over one, or its
@@ -147,9 +166,28 @@ private[renderer] object RendererChromePlan:
     */
   val BleedPx: Int = 1
 
+  /** How far under its row a glyph's descender and its antialiasing reach: the pixel the floating-mode scroll check
+    * found missing. Kept to that: a bounded repaint of the status row has to stay inside the tenth of the window
+    * `RendererRepaintRectsSpec` allows it, which a second pixel would exceed.
+    */
+  val DescenderBleedPx: Int = 1
+
   def withBleed(context: RenderContext)(band: PixelRect): PixelRect =
     if context.surface.addressesPixels then band.copy(xPx = band.xPx - BleedPx, widthPx = band.widthPx + 2 * BleedPx)
     else band
+
+  /** A status row with the room under it that a glyph's descender can reach. With floating chrome the gap below the row
+    * holds those pixels, so a row that is kept keeps them and a row that is cleared clears them; against the window's
+    * bottom edge there is nothing below to take. The window's rows are the layout's own, which a surface cut larger
+    * than the layout does not change.
+    */
+  def withDescenderBleed(context: RenderContext)(band: PixelRect): PixelRect =
+    if !context.surface.addressesPixels then band
+    else
+      val rows       = context.window.fold(context.surface.viewportHeight)(_.height)
+      val gridBottom = rows * context.cellMetrics.lineHeight
+      val room       = DescenderBleedPx.min((gridBottom - band.yPx - band.heightPx).max(0))
+      band.copy(heightPx = band.heightPx + room)
 
   /** [[withBleed]] without the margin on a side another pane abuts, where it would be that pane's pixels. */
   def withBleedOutsideShared(context: RenderContext, shared: SharedSides)(band: PixelRect): PixelRect =
@@ -160,10 +198,18 @@ private[renderer] object RendererChromePlan:
     else band
 
   /** Every place chrome is painted. */
-  private[renderer] def regions(context: RenderContext, renderPlan: EditorPaneRenderPlan): List[PixelRect] =
-    chromeRegions(context, renderPlan)
+  private[renderer] def regions(
+    context: RenderContext,
+    renderPlan: EditorPaneRenderPlan,
+    panes: Map[PaneId, PaneFrameRecord]
+  ): List[PixelRect] =
+    chromeRegions(context, renderPlan, panes)
 
-  private def chromeRegions(context: RenderContext, renderPlan: EditorPaneRenderPlan): List[PixelRect] =
+  private def chromeRegions(
+    context: RenderContext,
+    renderPlan: EditorPaneRenderPlan,
+    records: Map[PaneId, PaneFrameRecord]
+  ): List[PixelRect] =
     val contract = renderPlan.layoutContract
     val panes = renderPlan.paneLayouts.values.toList.flatMap(layout =>
       List(layout.headerRect, layout.topSpacerRect, layout.bottomSpacerRect)
@@ -174,26 +220,92 @@ private[renderer] object RendererChromePlan:
         .filter(_.gutterWidthCells > 0)
         .map(ColumnRails.railRect(layout.contentRect, _))
     }
-    (List(contract.leftSpacerRect, contract.rightSpacerRect) ++ contract.gutterRect.toList ++
-      contract.lineNumberRect.toList ++ contract.rightLineNumberRect.toList ++ columnRails ++ panes)
-      .map(pixelRectOf(context.cellMetrics))
+    val toPixels = pixelRectOf(context.cellMetrics)
+    (contract.sideSpacerRects ++ contract.lineNumberRects ++ columnRails ++ panes)
+      .map(toPixels) ++ contract.gutterRect.map(toPixels).map(withDescenderBleed(context)) ++
+      roomsBelowRows(context, renderPlan, records, renderPlan.paneLayouts.keySet)
 
-  /** The active pane's last row when the pane showed another number of rows in the frame this surface last drew: the
-    * counter below the last row belongs to it, and what lay there then is no longer what lies there now.
+  /** The room below a pane's last row, when it is less than a row: the rows are tiled from the top of the content, so
+    * what is left of the content rect under the last one is too short for another. Row ink is clipped to the rows
+    * ([[RendererPaneContent]]'s `rowsBottomPx`), so only the clear paints it, and a kept one is the background the
+    * surface already holds. Taller room, below a short document, is left to be cleared: it is where a row appears.
     */
-  def lastRowIfRowCountChanged(
+  private[renderer] def roomBelowRows(
     context: RenderContext,
-    activePaneId: Option[PaneId],
+    renderPlan: EditorPaneRenderPlan,
+    paneId: PaneId,
+    snapshot: TextLayoutSnapshot
+  ): Option[PixelRect] =
+    roomBelow(context, renderPlan, paneId)(RendererPaneSetup.lastPaneRowRect(_, context, snapshot))
+
+  /** [[roomBelowRows]] for the pane as this frame draws it. A pane with a frame record already has the band of each of
+    * its rows, built from the same snapshot and content rect, so the last is read off the record instead of being built
+    * again for each of the frame's uses of the room.
+    */
+  private[renderer] def currentRoomBelowRows(
+    context: RenderContext,
+    renderPlan: EditorPaneRenderPlan,
+    panes: Map[PaneId, PaneFrameRecord],
+    paneId: PaneId
+  ): Option[PixelRect] =
+    renderPlan.snapshots.get(paneId).flatMap { snapshot =>
+      roomBelow(context, renderPlan, paneId) { contentRect =>
+        panes
+          .get(paneId)
+          .fold(RendererPaneSetup.lastPaneRowRect(contentRect, context, snapshot))(_.rowRects.lastOption)
+      }
+    }
+
+  private def roomBelow(context: RenderContext, renderPlan: EditorPaneRenderPlan, paneId: PaneId)(
+    lastRowIn: LayoutRect => Option[PixelRect]
+  ): Option[PixelRect] =
+    for
+      layout <- renderPlan.paneLayouts.get(paneId)
+      if context.surface.addressesPixels && renderPlan.columnSnapshotsFor(paneId).isEmpty
+      last <- lastRowIn(layout.contentRect)
+      topPx    = last.yPx + last.heightPx
+      bottomPx = context.cellMetrics.toPixelY(layout.contentRect.bottom)
+      if bottomPx > topPx && bottomPx - topPx < last.heightPx
+    yield PixelRect(last.xPx, topPx, last.widthPx, bottomPx - topPx)
+
+  private def roomsBelowRows(
+    context: RenderContext,
+    renderPlan: EditorPaneRenderPlan,
+    panes: Map[PaneId, PaneFrameRecord],
+    paneIds: Set[PaneId]
+  ): List[PixelRect] =
+    paneIds.toList.flatMap(paneId => currentRoomBelowRows(context, renderPlan, panes, paneId))
+
+  /** The panes whose room below the last row is not the one this surface last drew: a different place, or none known.
+    * Only a room kept in the same place holds what is there now.
+    */
+  private def staleRoomBelowRows(
+    context: RenderContext,
+    renderPlan: EditorPaneRenderPlan,
     panes: Map[PaneId, PaneFrameRecord],
     persistenceKey: SurfaceContentIdentity
-  ): Set[Int] =
-    for
-      paneId   <- activePaneId.toSet
-      record   <- panes.get(paneId).toSet
-      previous <- context.caches.frameState.previousSnapshotsFor(persistenceKey).get(paneId).toSet
-      if previous.visualLines.length != record.rowRects.length
-      lastRow <- record.rowRects.indices.lastOption.toSet
-    yield lastRow
+  ): Set[PaneId] =
+    val previous = context.caches.frameState.previousSnapshotsFor(persistenceKey)
+    panes.keySet.filter { paneId =>
+      val now = currentRoomBelowRows(context, renderPlan, panes, paneId)
+      now.exists(room => !previous.get(paneId).flatMap(roomBelowRows(context, renderPlan, paneId, _)).contains(room))
+    }
+
+  /** Each pane's last row when it showed another number of rows in the frame this surface last drew: the counter below
+    * the last row belongs to it, and what lay there then is no longer what lies there now.
+    */
+  def lastRowsIfRowCountChanged(
+    context: RenderContext,
+    panes: Map[PaneId, PaneFrameRecord],
+    persistenceKey: SurfaceContentIdentity
+  ): Map[PaneId, Set[Int]] =
+    val previous = context.caches.frameState.previousSnapshotsFor(persistenceKey)
+    (for
+      (paneId, record) <- panes.toList
+      before           <- previous.get(paneId).toList
+      if before.visualLines.length != record.rowRects.length
+      lastRow <- record.rowRects.indices.lastOption.toList
+    yield paneId -> Set(lastRow)).toMap
 
   /** Whether any pane has a row whose glyphs reach past its content rect, now or in the frame this surface last drew.
     */
@@ -210,22 +322,18 @@ private[renderer] object RendererChromePlan:
           .exists(layout => RendererPaneSetup.overflowingRows(layout.contentRect, context, snapshot).nonEmpty)
       }
 
-  /** A line number sits beside its row and repaints with it. An active pane the frame redraws without row records (a
-    * markdown lens, an empty buffer) has no rows to pair them with, so its numbers repaint whole.
+  /** A line number sits beside its row and repaints with it. A pane the frame redraws without row records (a markdown
+    * lens, an empty buffer) has no rows to pair them with, so its numbers repaint whole.
     */
-  private def lineNumberRowsToRepaint(
-    activePaneId: Option[PaneId],
-    dirtyRowsByPane: Map[PaneId, Set[Int]],
-    lastRowMoved: Set[Int]
-  ): Repaint[Int] =
-    activePaneId.flatMap(dirtyRowsByPane.get) match
-      case Some(dirtyRows) => Repaint.only(dirtyRows ++ lastRowMoved)
-      case None            => Repaint.all[Int]
+  private def lineNumberRowsToRepaint(dirtyRows: Option[Set[Int]], lastRowMoved: Set[Int]): Repaint[Int] =
+    dirtyRows match
+      case Some(rows) => Repaint.only(rows ++ lastRowMoved)
+      case None       => Repaint.all[Int]
 
   /** Paints the chrome `repaint` names, in the order a whole frame paints it. */
   def paint(state: AppState, context: RenderContext, renderPlan: EditorPaneRenderPlan, repaint: ChromeRepaint): Unit =
     if repaint.spacers then RendererPaneSetup.renderSpacerColumns(state, context, renderPlan.layoutContract)
-    RendererGutter.renderLineNumbers(state, context, renderPlan, repaint.lineNumberRows, repaint.railRows)
+    RendererGutter.renderLineNumbers(state, context, renderPlan, repaint.numberRows, repaint.railRows)
     if repaint.statusRow then RendererGutter.renderGutter(state, context, renderPlan.layoutContract)
 
   /** The pixel bands `repaint` leaves alone, to be handed to `clearViewportExcept` so they survive the clear. */
@@ -245,17 +353,21 @@ private[renderer] object RendererChromePlan:
     val spacers =
       if repaint.spacers then Nil
       else
-        List(
-          trimmedTowardsContent(context, toPixels(contract.leftSpacerRect), contentOnRight = true),
-          trimmedTowardsContent(context, toPixels(contract.rightSpacerRect), contentOnRight = false)
+        editorPaneLayouts.flatMap((_, layout) =>
+          List(
+            trimmedTowardsContent(context, toPixels(layout.leftSpacerRect), contentOnRight = true),
+            trimmedTowardsContent(context, toPixels(layout.rightSpacerRect), contentOnRight = false)
+          )
         ) ++ editorPaneLayouts.flatMap((_, layout) => List(layout.topSpacerRect, layout.bottomSpacerRect)).map(toPixels)
     val statusRow = contract.gutterRect.filter(_ => !repaint.statusRow).toList
     val headers = editorPaneLayouts.collect {
       case (paneId, layout) if !repaint.headers.includes(paneId) =>
         contract.paneHeaderRect(paneId).getOrElse(layout.headerRect)
     }
-    spacers ++ (statusRow ++ headers).map(toPixels) ++
-      keptLineNumberBands(state, context, renderPlan, panes, repaint.lineNumberRows) ++
+    val rooms = panes.keys.filterNot(repaint.slack.includes).toSet
+    spacers ++ headers.map(toPixels) ++ statusRow.map(toPixels).map(withDescenderBleed(context)) ++
+      roomsBelowRows(context, renderPlan, panes, rooms) ++
+      keptLineNumberBands(state, context, renderPlan, panes, repaint) ++
       keptColumnRailBands(state, context, renderPlan, repaint)
 
   /** A side spacer without the margin ([[BleedPx]]) beside the text: a glyph's antialiasing can land a pixel there, and
@@ -290,21 +402,36 @@ private[renderer] object RendererChromePlan:
         )
       yield band
 
-  /** The line-number bands of the active pane's rows that `rows` leaves alone, in both counters. */
+  /** The line-number bands of each pane's rows that `repaint` leaves alone, in both counters. */
   private def keptLineNumberBands(
     state: AppState,
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     panes: Map[PaneId, PaneFrameRecord],
-    rows: Repaint[Int]
+    repaint: ChromeRepaint
   ): List[PixelRect] =
-    val contract = renderPlan.layoutContract
     for
-      paneId <- state.persisted.layout.activeEditorPaneId.toList
-      record <- panes.get(paneId).toList
+      (paneId, layout) <- renderPlan.layoutContract.panesInOrder
+      record           <- panes.get(paneId).toList
       if state.chrome.lineNumbers
-      rect <- contract.lineNumberRect.toList ++ contract.rightLineNumberRect.toList
-      band <- RendererGutter.keptRowBands(state, context, record.snapshot, rect, rows)
+      rect <- layout.lineNumberRect.toList ++ layout.rightLineNumberRect.toList
+      band <- RendererGutter.keptRowBands(state, context, paneId, record.snapshot, rect, repaint.numberRows(paneId))
+    yield band
+
+  /** The counter pixels a repainted line number must not paint on: the top of each kept row below a repainted one. */
+  def guardedGutterBands(
+    state: AppState,
+    context: RenderContext,
+    renderPlan: EditorPaneRenderPlan,
+    panes: Map[PaneId, PaneFrameRecord],
+    repaint: ChromeRepaint
+  ): List[PixelRect] =
+    for
+      (paneId, layout) <- renderPlan.layoutContract.panesInOrder
+      record           <- panes.get(paneId).toList
+      if state.chrome.lineNumbers
+      rect <- layout.lineNumberRect.toList ++ layout.rightLineNumberRect.toList
+      band <- RendererGutter.spillGuardBands(state, context, paneId, record.snapshot, rect, repaint.numberRows(paneId))
     yield band
 
   def pixelRectOf(cellMetrics: CellMetrics)(rect: LayoutRect): PixelRect =

@@ -94,6 +94,10 @@ object ConfigFileFormat:
     field("workspace.mode"),
     comment("Show every setting regardless of the mode filter above"),
     field("workspace.show_all_settings"),
+    comment(
+      "The narrowest a pane's text may be, in cells, before that pane's gutters and line numbers are added; a dock " +
+        "stops growing when the panes beside it are down to this"
+    ),
     field("workspace.minimum_pane_width"),
     blank,
     comment("Saving: write a file's unsaved changes to the file itself. off, after-delay, on-focus-change (switching"),
@@ -118,15 +122,36 @@ object ConfigFileFormat:
     field("editor.scrollbar"),
     comment("The tab strip: auto shows it once two or more files are open, off never does"),
     field("editor.tab_strip"),
+    comment("The widest a tab in the tab strip may be, in cells (8 to 60; a value outside the range is clamped and"),
+    comment("reported)"),
+    field("editor.tab_max_width"),
     field("editor.visual_line_navigation"),
     comment("Keep the cursor's line vertically centred (typewriter scrolling), padding past the document's end"),
     field("editor.typewriter_scrolling"),
     comment(
-      "E-reader-style column layout: as many columns as fit the target width (in cells) plus the gap between " +
-        "them. Only takes effect while word wrap is also on"
+      "A popup opened with the cursor scrolled out of view: reveal-cursor scrolls back to it, summon-cursor moves it to the middle of the view, clamp leaves both and pins the popup to the view's edge"
+    ),
+    field("editor.cursor.offscreen_surfaces"),
+    comment(
+      "Where notices appear: a strip across the top or the bottom of the window. A question pushes the text aside and waits for an answer; an info or warning overlays the text and leaves by itself"
+    ),
+    field("notices.placement"),
+    comment(
+      "How strongly the notice strip is tinted by its level, from the theme's own colours: off, subtle or strong. " +
+        "accent_bar adds a bar in the level's colour down its left edge"
+    ),
+    field("notices.tint"),
+    field("notices.accent_bar"),
+    comment(
+      "Where a line wraps inside the text area, in every mode: edge, a count of cells (80) or of the prose font's " +
+        "ch (66ch). With auto gutters a set column is centred. In column mode it is one column's width"
+    ),
+    field("editor.wrap_column"),
+    comment(
+      "E-reader-style column layout: as many columns as fit the wrap column plus the gap between them. Only takes " +
+        "effect while word wrap is also on"
     ),
     field("editor.column_mode"),
-    field("editor.column_target_width"),
     field("editor.column_gap"),
     field("editor.column_count"),
     field("editor.line_numbers"),
@@ -158,6 +183,8 @@ object ConfigFileFormat:
     field("editor.cursor.blink_timeout_ms"),
     comment("Markdown rendering mode: source, split-preview, live-preview, read"),
     field("editor.markdown_view"),
+    comment("Live preview in a terminal: hide Markdown markers off the caret's line there too (true/false)"),
+    field("document.markdown_live_in_terminal"),
     comment("Default mode for new buffers: plain-text, markdown, rich-text"),
     field("editor.default_document_mode"),
     comment("Word-count goal for the active document; auto means no goal is set"),
@@ -209,8 +236,6 @@ object ConfigFileFormat:
         "the system's own fonts follow. Family names, e.g. [\"Noto Sans CJK JP\"]"
     ),
     field("typography.fallback.families"),
-    comment("Prose line length in characters (e.g. 66ch) while the workspace is in prose mode, or off"),
-    field("typography.prose.measure"),
     comment("How all text adapts to the display: auto, manual (uses the factor below), off"),
     field("typography.scale.mode"),
     field("typography.scale.factor"),
@@ -315,13 +340,12 @@ object ConfigFileFormat:
     blank,
     comment("Chapter openings: the first paragraph after each chapter title (and, per scene_break, after a scene"),
     comment("break) can be set off. enabled is off by default. letter is drop, raised or hybrid (a raised letter"),
-    comment("that sinks hybrid_sink_lines, 2-6, lines); raised_row is grow or clamp; small_caps sets the first line"),
-    comment("in small capitals. epigraph is auto, never or marker (only paragraphs carrying epigraph_marker); a"),
+    comment("that sinks hybrid_sink_lines, 2-6, lines); small_caps sets the first line in small capitals."),
+    comment("epigraph is auto, never or marker (only paragraphs carrying epigraph_marker); a"),
     comment("scene_break is none, small-caps or full; hand_drop_cap, for an opening that already has a hand-made"),
     comment("drop cap, is hand, hand-small-caps or opening. A document can override every one of these."),
     field("openings.enabled"),
     field("openings.letter"),
-    field("openings.raised_row"),
     field("openings.hybrid_sink_lines"),
     field("openings.small_caps"),
     field("openings.epigraph"),
@@ -342,9 +366,17 @@ object ConfigFileFormat:
     field("ui.file_dialog"),
     field("ui.element_gap"),
     field("ui.outline_thickness"),
+    comment("Corner radius in pixels (0 to 32; 0 is square; a value outside the range is clamped and reported), the"),
+    comment("style of docked panels, the status bar and the tab strip (floating insets them by the element gap so"),
+    comment("every corner rounds; flush keeps them against the window and rounds only the corners facing the"),
+    comment("workspace), and whether the editor pane header's top corners are rounded or square"),
+    field("ui.corner_radius"),
+    field("ui.docked_corner_style"),
+    field("ui.pane_header_corners"),
     comment("Layout: minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar"),
-    comment("all off, conventional with all of them on. It only chooses what those start as: any of their own keys"),
-    comment("(editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar) you"),
+    comment("all off and docked chrome flush against the window, conventional with all of them on and docked chrome"),
+    comment("floating. It only chooses what those start as: any of their own keys (editor.line_numbers,"),
+    comment("editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, ui.docked_corner_style) you"),
     comment("set anywhere in this file still wins"),
     field("ui.layout"),
     comment("Menu bar in the desktop window: hidden (every command stays in the command runner), alt (shown while Alt"),
@@ -383,12 +415,14 @@ object ConfigFileFormat:
     ),
     comment("monospaced buffers only, falling back to rows for proportional or ligature-shaped text"),
     field("ui.render.damage_granularity"),
-    comment("Renderer for the window: auto uses Skia's GPU layer where it loads, falling back to Skia on the CPU and"),
-    comment("then to Java2D; skia or java2d forces one."),
+    comment(
+      "Renderer for the window: auto uses Skia's GPU layer where it loads, falling back to Skia on the CPU if the"
+    ),
+    comment("layer cannot be made; skia or skia-raster (Skia on the CPU, any display) forces one."),
     comment("SERENITY_RENDER_BACKEND overrides this. Needs a restart."),
     field("ui.render.backend"),
-    comment("On a Wayland session on native Wayland: skia-raster, the default, paints Skia on the CPU; java2d keeps"),
-    comment("Java2D; xwayland switches to the X11 toolkit so Skia's GPU layer can run."),
+    comment("On a Wayland session on native Wayland: skia-raster, the default, paints Skia on the CPU; xwayland"),
+    comment("switches to the X11 toolkit so Skia's GPU layer can run."),
     comment("SERENITY_WAYLAND_RENDER overrides this. Needs a restart."),
     field("ui.render.wayland"),
     comment(
@@ -400,11 +434,16 @@ object ConfigFileFormat:
     comment("Turn it on if you see tearing, for example on X11 without a compositor. SKIKO_VSYNC_ENABLED or"),
     comment("-Dskiko.vsync.enabled beat this. Needs a restart."),
     field("ui.render.skia_vsync"),
+    comment("What Skia's GPU layer is handed for each frame. image paints the frame on a CPU surface that keeps its"),
+    comment(
+      "pixels, so a typing frame repaints only what changed, and the layer draws the result; picture records the"
+    ),
+    comment("frame and has the layer replay it. image was about four times faster to the screen on the reference"),
+    comment("laptop (#2618). -Dserenity.skia.layerFrames beats this. Needs a restart."),
+    field("ui.render.skia_frames"),
     comment("Per-cache capacity for the renderer's bounded frame-state caches (issue #1433). Default 64 suits a"),
     comment("single window; raise it for a session with many concurrently open surfaces."),
     field("ui.render.cache_capacity"),
-    comment("Cache modal/panel layers between frames instead of repainting them (each holds a full-window image)"),
-    field("ui.render.layer_cache"),
     comment("Log a [FRAME] timing summary (input, render and paint latency) to the app log every 5 seconds"),
     field("ui.render.frame_timing"),
     comment("Log a [LATENCY] line per keystroke (each stage from key event to paint) and a summary every 5 seconds"),
@@ -426,11 +465,6 @@ object ConfigFileFormat:
     comment("Preferred desktop window size. Leave empty to use the default."),
     field("window.preferred.width"),
     field("window.preferred.height"),
-    comment("Editor viewport as a share of the window, with optional caps in cells"),
-    field("window.viewport.width_percent"),
-    field("window.viewport.width_max"),
-    field("window.viewport.height_percent"),
-    field("window.viewport.height_max"),
     blank,
     comment("Theme: follow the operating system's light, dark or high-contrast setting (off by default). When on, the"),
     comment("theme is re-checked at startup and on window focus; picking a theme by hand turns it off"),

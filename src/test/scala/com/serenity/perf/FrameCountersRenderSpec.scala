@@ -7,15 +7,17 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.SkiaFrames
 import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.{Event, InsertChar, ScrollDown}
-import com.serenity.state.manager.{DamageProducer, RenderCaches}
+import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** What the frames `laptop.render.typing_frame_2x` and `scroll_frame_2x` time actually draw, counted: a damaged frame
-  * over a persisting image redraws the rows its damage names and keeps the rest, and says so in its frame counters.
+/** What the frames `skia.laptop.render.typing_frame_2x` and `scroll_frame_2x` time actually draw, counted: a damaged
+  * frame over a persisting image redraws the rows its damage names and keeps the rest, and says so in its frame
+  * counters.
   */
 class FrameCountersRenderSpec extends AnyFlatSpec with Matchers:
 
@@ -24,14 +26,14 @@ class FrameCountersRenderSpec extends AnyFlatSpec with Matchers:
   private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val textFont    = Font(Font.SERIF, Font.PLAIN, 14)
   private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
-  private val cellMetrics = CellMetrics.fromFont(codeFont)
-  private val uiMetrics   = CellMetrics.fromFont(uiFont)
+  private val cellMetrics = TestMeasure.cellMetrics(codeFont)
+  private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(1500 / cellMetrics.charWidth, 1000 / cellMetrics.lineHeight)
   private val wholeGridPx = viewport.width.toLong * cellMetrics.charWidth * viewport.height * cellMetrics.lineHeight
 
   final private class CountedFrames:
     private val frame  = SkiaFrames.newFrame(LaptopColdFrames.DeviceWidthPx, LaptopColdFrames.DeviceHeightPx)
-    private val caches = RenderCaches.create()
+    private val caches = TestMeasure.renderCaches()
     private val screen = ScreenIdentity(this)
     caches.frameCounters.setEnabled(true)
 
@@ -52,10 +54,10 @@ class FrameCountersRenderSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
-        codeFont,
-        textFont,
-        uiFont,
+        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         cellMetrics,
         uiMetrics,
         None,
@@ -143,7 +145,7 @@ class FrameCountersRenderSpec extends AnyFlatSpec with Matchers:
 
   "Frame counters left off" should "record nothing while frames are drawn" in {
     val (before, _) = transition(InsertChar('x'))
-    val caches      = RenderCaches.create()
+    val caches      = TestMeasure.renderCaches()
     val surface = SkiaFrames.surfaceOver(
       SkiaFrames.newFrame(LaptopColdFrames.DeviceWidthPx, LaptopColdFrames.DeviceHeightPx),
       cellMetrics,
@@ -160,10 +162,10 @@ class FrameCountersRenderSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      caches.authoritativeScene.forState(before, viewport, codeFont, textFont),
-      codeFont,
-      textFont,
-      uiFont,
+      caches.authoritativeScene.forState(before, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
       cellMetrics,
       uiMetrics,
       None,

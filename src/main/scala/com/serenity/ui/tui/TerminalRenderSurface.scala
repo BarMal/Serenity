@@ -1,6 +1,5 @@
 package com.serenity.ui.tui
 
-import java.awt.font.FontRenderContext
 import java.io.Writer
 import java.util.concurrent.atomic.AtomicReference
 
@@ -56,9 +55,9 @@ final class TerminalRenderSurface(
   override def persistentContentKey: Option[SurfaceContentIdentity] =
     Some(SurfaceContentIdentity(screenBuffer))
 
-  def setForegroundColor(color: RenderColor): Unit = screenBuffer.setForegroundColor(color.toAwt)
-  def setBackgroundColor(color: RenderColor): Unit = screenBuffer.setBackgroundColor(color.toAwt)
-  def getBackgroundColor: RenderColor              = RenderColor.fromAwt(screenBuffer.getBackgroundColor)
+  def setForegroundColor(color: RenderColor): Unit = screenBuffer.setForegroundColor(color)
+  def setBackgroundColor(color: RenderColor): Unit = screenBuffer.setBackgroundColor(color)
+  def getBackgroundColor: RenderColor              = screenBuffer.getBackgroundColor
 
   override def clearViewportExcept(color: RenderColor, preserved: List[PixelRect]): Unit =
     if preserved.isEmpty then clearViewport(color)
@@ -158,12 +157,12 @@ final class TerminalRenderSurface(
   override def setFont(font: FontSpec): Unit = ()
 
   // `None` unconditionally: this is what drives #1105's cell-fallback path for callers that would otherwise measure
-  // text with a FontRenderContext this surface does not have.
-  override def fontRenderContext: Option[FontRenderContext] = None
+  // text this surface does not measure.
+  override def measuresText: Boolean = false
 
   // Pixel-precise proportional text has no meaning on a fixed-cell surface -- real text drawing goes through
   // putString/fillRect, which every RenderSurface (including this one) implements for real. #1105 is what keeps
-  // callers from reaching this method on a surface reporting fontRenderContext = None; not this issue's job.
+  // callers from reaching this method on a surface reporting measuresText = false; not this issue's job.
   override def drawRunPx(
     xPx: Float,
     yPx: Int,
@@ -181,40 +180,17 @@ final class TerminalRenderSurface(
   // -- PixelDrawing ---------------------------------------------------------------------------------------------------
   // `cellMetrics` here is always `CellMetrics.cellUnit` (charWidth = lineHeight = 1, see `TuiRuntime`), so every
   // "pixel" coordinate `RenderSurface` callers pass is already a cell coordinate -- no metrics conversion needed, in
-  // contrast to `Java2DRenderSurface`'s real pixel scaling.
+  // contrast to a pixel surface's real pixel scaling.
   //
-  // `drawImage` renders through `HalfBlockImageRenderer` (notcurses/ratatui-image/Jexer's technique): the source image
-  // is downsampled to twice the target cell grid's vertical resolution, and each cell becomes an upper-half-block
-  // glyph (`▀`) whose foreground paints its top sub-pixel and whose background paints its bottom one, doubling the
-  // effective vertical resolution a plain ANSI-color terminal can show. Sixel/Kitty/iTerm2 true-pixel protocols are a
-  // distinct capability this does not attempt to negotiate.
-
-  // fillPixelRect stays a no-op deliberately, unlike drawImage: Renderer's full-frame caret paint
+  // fillPixelRect stays a no-op deliberately: Renderer's full-frame caret paint
   // (paintCursorOverlay/similar call sites) calls `pixels.fillPixelRect` with coordinates computed from real font
-  // pixel geometry regardless of surface -- correct on `Java2DRenderSurface`, but on this cell surface (`cellMetrics`
+  // pixel geometry regardless of surface -- correct on a pixel surface, but on this cell surface (`cellMetrics`
   // is always `CellMetrics.cellUnit`) that same call lands on real character cells and, if it painted for real, would
   // silently overwrite live buffer text with a solid caret-colored block every full render (confirmed empirically: it
   // reliably blanked two characters of "alpha" immediately after the gutter on every frame). TUI's real caret is
   // `HardwareCursor` (`present`/`hide`, DECSCUSR/CUP) -- this call is simply never meant to paint cell content here,
   // so it must stay inert the way #1012 originally left it.
   override def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit = ()
-
-  override def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit =
-    val previousForeground = screenBuffer.getForegroundColor
-    val previousBackground = screenBuffer.getBackgroundColor
-    val grid               = HalfBlockImageRenderer.render(image.toAwt, width, height, fallback = previousBackground)
-    grid.zipWithIndex.foreach {
-      case (row, rowOffset) =>
-        row.zipWithIndex.foreach {
-          case (Some(cell), colOffset) =>
-            screenBuffer.setForegroundColor(cell.foreground)
-            screenBuffer.setBackgroundColor(cell.background)
-            screenBuffer.putString(x + colOffset, y + rowOffset, HalfBlockImageRenderer.UpperHalfBlock.toString)
-          case (None, _) => ()
-        }
-    }
-    screenBuffer.setForegroundColor(previousForeground)
-    screenBuffer.setBackgroundColor(previousBackground)
 
   override def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit = render
 
@@ -228,7 +204,7 @@ final class TerminalRenderSurface(
     if width >= 2 && height >= 2 then
       val previousForeground = screenBuffer.getForegroundColor
       val previousBackground = screenBuffer.getBackgroundColor
-      screenBuffer.setForegroundColor(color.toAwt)
+      screenBuffer.setForegroundColor(color)
       TerminalRenderSurface.frameGlyphs(x, y, width, height).foreach { glyph =>
         screenBuffer.setBackgroundColor(screenBuffer.backgroundAt(glyph.x, glyph.y).getOrElse(previousBackground))
         screenBuffer.putString(glyph.x, glyph.y, glyph.char.toString)

@@ -2,6 +2,7 @@ package com.serenity.ui.renderer
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.*
 import com.serenity.{AboveCursorStackFixtures, DockedPanelFixtures, MockRenderSurface, TestWorkspaceTrees}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -74,13 +75,13 @@ class RendererFloatingPanelsSpec extends AnyFlatSpec with Matchers:
     val surface      = new MockRenderSurface(100, 30, persistentContent = true)
     val viewportSize = ViewportSize(100, 30)
 
-    val caches = com.serenity.state.manager.RenderCaches.create()
+    val caches = com.serenity.testkit.TestMeasure.renderCaches()
     RendererEntryPoints.render(state, cursorVisible = false, surface, viewportSize, caches)
 
     val layout  = LayoutEngine.calculateLayout(state, viewportSize)
     val overlay = layout.aboveCursorOverlayRect.getOrElse(fail("expected an above-cursor overlay rect"))
     // Mirrors the (defaultFont, cellMetrics) `RendererEntryPoints.render`'s no-font overload resolves to internally.
-    val cellMetrics = CellMetrics.fromFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12))
+    val cellMetrics = TestMeasure.cellMetrics(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12))
     val leftPx      = cellMetrics.toPixelX(overlay.x)
     val topPx       = cellMetrics.toPixelY(overlay.y)
     val expectedRect = PixelRect(
@@ -97,7 +98,7 @@ class RendererFloatingPanelsSpec extends AnyFlatSpec with Matchers:
   it should "paint every surface stacked above the cursor, not just one of them" in {
     val state   = AboveCursorStackFixtures.lensAndPeek(20)
     val surface = new MockRenderSurface(100, 30, persistentContent = true)
-    val caches  = com.serenity.state.manager.RenderCaches.create()
+    val caches  = com.serenity.testkit.TestMeasure.renderCaches()
 
     RendererEntryPoints.render(state, cursorVisible = false, surface, AboveCursorStackFixtures.StackViewport, caches)
 
@@ -114,14 +115,16 @@ class RendererFloatingPanelsSpec extends AnyFlatSpec with Matchers:
       PanelPosition.Right,
       22
     )
+    // Square corners: a rounded panel is clipped to its shape, which the mock surface records as a rect clip.
+    val squared = state.copy(persisted = state.persisted.copy(config = state.persisted.config.withUiCornerRadiusPx(0)))
     val surface = new MockRenderSurface(100, 30)
 
     RendererEntryPoints.render(
-      state,
+      squared,
       cursorVisible = true,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.rectClipCalls shouldBe empty
@@ -144,7 +147,7 @@ class RendererFloatingPanelsSpec extends AnyFlatSpec with Matchers:
     val withoutPeek  = baseState()
     val surface      = new MockRenderSurface(100, 30, persistentContent = true)
     val viewportSize = ViewportSize(100, 30)
-    val caches       = com.serenity.state.manager.RenderCaches.create()
+    val caches       = com.serenity.testkit.TestMeasure.renderCaches()
 
     RendererEntryPoints.render(withPeek, cursorVisible = false, surface, viewportSize, caches)
     RendererEntryPoints.render(withoutPeek, cursorVisible = false, surface, viewportSize, caches)

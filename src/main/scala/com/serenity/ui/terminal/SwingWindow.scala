@@ -18,9 +18,8 @@ import com.serenity.input.{FileDropHandler, ImeRequestsHost}
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.{AccessibilityPublishGate, AccessibilitySnapshot, SwingAccessibilityBridge}
 import com.serenity.ui.display.DisplayScale
-import com.serenity.ui.host.WindowControl
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{CaretPaint, PresentationSite, RenderTarget, SurfaceGeometry}
+import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
+import com.serenity.ui.renderer.{CaretCanvases, CaretPaint, PresentationSite, RenderTarget, SurfaceGeometry}
 import com.serenity.ui.theme.Theme
 import org.typelevel.log4cats.Logger
 
@@ -33,7 +32,8 @@ class SwingWindow(
     env: Map[String, String] = sys.env,
     windowTitle: String = SwingWindow.WindowTitle
 ) extends RenderTarget
-    with WindowControl:
+    with WindowTitling
+    with CloseRequestRouting:
 
   private val usesCustomChrome =
     SwingWindow.shouldUseCustomChrome(
@@ -66,12 +66,11 @@ class SwingWindow(
   private val menuBarPaletteRef        = new AtomicReference[Option[MenuBarPalette]](None)
   private val attachedBarRef           = new AtomicReference[Option[SwingWindow.AttachedBar]](None)
   private val pendingResize            = new AtomicReference[Option[ViewportSize]](None)
-  private val closeLatch               = new CountDownLatch(1)
   private val baseImageRef             = new AtomicReference[Option[BufferedImage]](None)
   private val publishedCaretsRef       = new AtomicReference[scala.List[CaretPaint]](Nil)
   // Kept through the caret's blink-off phases, so the input method's candidate window has somewhere to be.
   private val lastCaretRef           = new AtomicReference[Option[Rectangle]](None)
-  private val previousCursorRectsRef = new AtomicReference[scala.List[Rectangle]](Nil)
+  private val previousCursorRectsRef = new AtomicReference[scala.List[PixelRect]](Nil)
   private val pendingRepaintRef      = new AtomicReference[Option[SwingWindow.CanvasRepaint]](None)
   private val baseImagePool          = new SwingWindow.ReusableImagePool
   private val layerPresenterRef      = new AtomicReference[Option[LayerPresenter]](None)
@@ -119,7 +118,7 @@ class SwingWindow(
           publishCanvasResize(getSize())
     )
     override def paintComponent(g: java.awt.Graphics): Unit =
-      val paintStart = frameTimings.paintStarted()
+      val paint = frameTimings.canvasPaintStarted(layerPresenterRef.get().isDefined)
       paintProbe.painted()
       // Read before the lease: an image published in between is then counted as not yet shown, never as shown early.
       val shownAtPaint = baseImagesPublished.get()
@@ -130,7 +129,7 @@ class SwingWindow(
       finally
         baseImagePool.releaseLease()
         g2.dispose()
-        frameTimings.paintFinished(paintStart)
+        paint.finished()
         baseImagesShown.set(shownAtPaint)
         framePresentedRef.get().foreach(_.apply())
 
@@ -162,7 +161,7 @@ class SwingWindow(
   /** Publish a finished base frame, repainting only `dirtyRects` when the rest of the frame is known to be identical to
     * what is already on screen -- plus any carets this frame drops, whose pixels would otherwise survive.
     */
-  def onImageReady(image: BufferedImage, dirtyRects: Option[scala.List[Rectangle]]): Unit =
+  def onImageReady(image: BufferedImage, dirtyRects: Option[scala.List[PixelRect]]): Unit =
     val displayedCarets = publishedCaretsRef.getAndSet(Nil)
     baseImagePool.publish(image)
     baseImageRef.set(Some(image))
@@ -183,7 +182,7 @@ class SwingWindow(
   private def paintPendingRepaint(): Unit =
     pendingRepaintRef.getAndSet(None).foreach {
       case SwingWindow.CanvasRepaint.Whole        => canvas.repaint()
-      case SwingWindow.CanvasRepaint.Rects(rects) => rects.foreach(rect => canvas.paintImmediately(rect))
+      case SwingWindow.CanvasRepaint.Rects(rects) => rects.map(SwingWindow.awtRect).foreach(canvas.paintImmediately)
     }
 
   def onBaseImageReady(image: BufferedImage): Unit =
@@ -199,14 +198,14 @@ class SwingWindow(
     * changed"); `paintCarets` reports the carets to fill. The repaint covers all three ([[SwingWindow.cursorRepaint]]),
     * or the whole canvas whenever `baseDirtyRects` itself is `None`.
     */
-  def onCursorOverlayReady(baseDirtyRects: Option[scala.List[Rectangle]])(
+  def onCursorOverlayReady(baseDirtyRects: Option[scala.List[PixelRect]])(
     paintCarets: => scala.List[CaretPaint]
   ): Boolean =
     val presenter = layerPresenterRef.get()
     if baseImageRef.get().isDefined || presenter.exists(_.baseAvailable) then
       val carets = paintCarets
       publishedCaretsRef.set(carets)
-      carets.headOption.foreach(caret => lastCaretRef.set(Some(caret.rect)))
+      carets.headOption.foreach(caret => lastCaretRef.set(Some(SwingWindow.awtRect(caret.rect))))
       val currentCursorRects  = carets.map(_.rect)
       val previousCursorRects = previousCursorRectsRef.getAndSet(currentCursorRects)
       presenter.fold(
@@ -223,10 +222,14 @@ class SwingWindow(
     val stamps = new LayerPresentStamps(frameTimings)
     presenter.onPublished(() => stamps.published())
     presenter.onDrawStarted(() => stamps.drawStarted())
-    presenter.onRendered { () =>
-      stamps.drawFinished()
-      framePresentedRef.get().foreach(_.apply())
-    }
+    if presenter.tellsWhenDrawsEnd then
+      presenter.onDrawEnded(hopNanos => stamps.drawFinished(Some(hopNanos)))
+      presenter.onRendered(() => framePresentedRef.get().foreach(_.apply()))
+    else
+      presenter.onRendered { () =>
+        stamps.drawFinished()
+        framePresentedRef.get().foreach(_.apply())
+      }
 
   private[serenity] def layerPresenter: Option[LayerPresenter] = layerPresenterRef.get()
 
@@ -260,7 +263,7 @@ class SwingWindow(
       case SwingWindow.ChromeControlKind.Maximize | SwingWindow.ChromeControlKind.Restore =>
         toggleMaximize()
       case SwingWindow.ChromeControlKind.Close =>
-        closeLatch.countDown()
+        requestClose()
 
   private val chromeTitleBar: ChromeTitleBar = new ChromeTitleBar(
     chromePaletteRef,
@@ -291,7 +294,7 @@ class SwingWindow(
     f.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE)
     f.addWindowListener(
       new WindowAdapter:
-        override def windowClosing(e: WindowEvent): Unit = closeLatch.countDown()
+        override def windowClosing(e: WindowEvent): Unit = requestClose()
     )
     f.addWindowFocusListener(
       new WindowFocusListener:
@@ -330,7 +333,8 @@ class SwingWindow(
     f.setLocationRelativeTo(null)
     f
 
-  def awaitClose: IO[Unit] = SwingWindow.awaitCloseLatch(closeLatch)
+  def awaitClose: IO[Unit]                               = SwingWindow.awaitCloseLatch(closeLatch)
+  override protected def applyTitle(title: String): Unit = chromeTitleBar.showTitle(title)
 
   /** Puts `bar` where [[SwingWindow.menuBarPlacement]] says, on the event-dispatch thread, and makes room for it so the
     * canvas keeps its size: before the window is shown by packing, afterwards by growing the frame. A bar already
@@ -404,16 +408,16 @@ class SwingWindow(
       if usesNativeThemedChrome then updateNativeChromeTheme(chromePaletteRef.get())
       publishCanvasResize(canvas.getSize())
       val _ = canvas.requestFocusInWindow()
-    if SwingUtilities.isEventDispatchThread then showWindow.run()
-    else SwingUtilities.invokeAndWait(showWindow)
+    onEventDispatchThread(showWindow)
+
+  def hide(): Unit = SwingUtilities.invokeLater(() => frame.setVisible(false))
 
   def stop(): Unit =
     val dispose: Runnable = () =>
       layerPresenterRef.getAndSet(None).foreach(_.dispose())
       frame.setVisible(false)
       frame.dispose()
-    if SwingUtilities.isEventDispatchThread then dispose.run()
-    else SwingUtilities.invokeAndWait(dispose)
+    onEventDispatchThread(dispose)
 
   def viewportSize: ViewportSize =
     val d = pixelSize.get()
@@ -502,9 +506,9 @@ class SwingWindow(
   def detectedDeviceTextScale: Double =
     DisplayScale.forComponent(canvas).textScale
 
-  def geometry: SurfaceGeometry = SwingCanvasGeometry.of(canvas)
-
+  def geometry: SurfaceGeometry                   = SwingCanvasGeometry.of(canvas)
   override def presentationSite: PresentationSite = SwingPresentationSite(canvas)
+  override lazy val caretCanvases: CaretCanvases  = new com.serenity.ui.skia.SkiaCaretCanvases
 
   override def reportFirstPaints(logger: Logger[IO]): IO[Unit] = SwingPaintProbe.report(this, logger)
 

@@ -5,6 +5,7 @@ import java.nio.file.Path
 import cats.data.Validated
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Help, Opts}
+import com.serenity.app.RendererChoice.Candidate
 import com.serenity.config.{RenderBackendSetting, WaylandRender}
 import com.serenity.ui.benchmark.RenderBenchmarkOptions
 
@@ -17,17 +18,30 @@ import com.serenity.ui.benchmark.RenderBenchmarkOptions
   * @param smokeTest
   *   `--smoke-test`: open the window, print [[SmokeTest.readyLine]] once the first frame is painted, then quit as if
   *   the window had been closed. Used by CI to prove a packaged app image starts. Always the windowed interface.
+  * @param startupProbe
+  *   `--startup-probe`: a benchmark hook (#2420), left out of `--help`. Like `--smoke-test` it prints the ready line at
+  *   the first painted frame, but instead of quitting it types one character and quits once that keystroke has been
+  *   painted, printing [[StartupProbe.interactiveLine]]. The character lands in whatever buffer the start-up opened, so
+  *   [[StartupProbe.refusal]] stops it unless safe mode is on or the home carries [[StartupProbe.IsolatedHomeMarker]].
   * @param resetConfig
   *   `--reset-config`: move `config.conf` aside to a timestamped backup before starting. See [[LaunchReset]].
   * @param resetSession
   *   `--reset-session`: move the saved session aside to a timestamped backup before starting. See [[LaunchReset]].
   * @param renderer
-  *   `--renderer=auto|skia|java2d`: beats `SERENITY_RENDER_BACKEND` and `ui.render.backend`.
+  *   `--renderer=auto|skia|skia-raster`: beats `SERENITY_RENDER_BACKEND` and `ui.render.backend`.
   * @param waylandRender
-  *   `--wayland-render=java2d|skia-raster|xwayland`: beats `SERENITY_WAYLAND_RENDER` and `ui.render.wayland`.
+  *   `--wayland-render=skia-raster|xwayland`: beats `SERENITY_WAYLAND_RENDER` and `ui.render.wayland`.
+  * @param optimizeRenderer
+  *   `--optimize-renderer`: measure the renderer modes on this machine, say which is clearly fastest and quit. See
+  *   [[RendererCoordinator]]. `thorough` adds layer+picture to the modes; `apply` writes the recommended mode to
+  *   `config.conf`.
+  * @param rendererTrial
+  *   `--renderer-trial=<mode>`: one trial of `--optimize-renderer`, run by the coordinator in a child process and left
+  *   out of `--help` like `--startup-probe`. It types into the window, so [[RendererTrialChild.refusal]] stops it
+  *   unless safe mode is on.
   * @param renderBenchmark
-  *   `--render-benchmark`: time Java2D and the Skia layer side by side on one scripted document, print and write the
-  *   report, and quit without starting the editor. `None` unless the flag is given.
+  *   `--render-benchmark`: time the Skia layer on one scripted document, print and write the report, and quit without
+  *   starting the editor. `None` unless the flag is given.
   */
 final case class LaunchOptions(
     openPaths: List[Path] = Nil,
@@ -42,12 +56,25 @@ final case class LaunchOptions(
     resetSession: Boolean = false,
     renderer: Option[RenderBackendSetting] = None,
     waylandRender: Option[WaylandRender] = None,
-    renderBenchmark: Option[RenderBenchmarkOptions] = None
+    renderBenchmark: Option[RenderBenchmarkOptions] = None,
+    startupProbe: Boolean = false,
+    optimizeRenderer: Boolean = false,
+    thorough: Boolean = false,
+    apply: Boolean = false,
+    rendererTrial: Option[Candidate] = None
 ):
   def openPath: Option[Path]     = openPaths.headOption
   def extraOpenPaths: List[Path] = openPaths.drop(1)
 
+  /** Runs that quit themselves, so closing their window ends the run outright rather than asking about unsaved work. */
+  def endsItself: Boolean = smokeTest || startupProbe || rendererTrial.isDefined
+
 object LaunchOptions:
+
+  /** Taken out of the arguments before decline sees them, so it is in no help or usage text. */
+  private val StartupProbeFlag = "--startup-probe"
+
+  private val RendererTrialPrefix = "--renderer-trial="
 
   /** `--open`/`--file` first, then any bare paths, which a file manager passes several of for a multi-file selection.
     */
@@ -115,13 +142,14 @@ object LaunchOptions:
     Opts
       .option[String](
         "renderer",
-        "Which renderer paints the window: auto, skia or java2d. Beats SERENITY_RENDER_BACKEND and ui.render.backend.",
-        metavar = "auto|skia|java2d"
+        "Which renderer paints the window: auto, skia or skia-raster. Beats SERENITY_RENDER_BACKEND and " +
+          "ui.render.backend.",
+        metavar = "auto|skia|skia-raster"
       )
       .mapValidated(value =>
         RenderBackendSetting
           .fromConfigKey(value)
-          .toValidNel(s"Unknown renderer '$value'; expected auto, skia or java2d.")
+          .toValidNel(s"Unknown renderer '$value'; expected auto, skia or skia-raster.")
       )
       .orNone
 
@@ -129,15 +157,15 @@ object LaunchOptions:
     Opts
       .option[String](
         "wayland-render",
-        "What a Wayland session does when Skia would paint the window: java2d (keep native Wayland and Java2D), " +
-          "skia-raster (Skia on the CPU under native Wayland) or xwayland (X11 toolkit, so Skia can use the GPU). " +
+        "What a Wayland session does when Skia would paint the window: skia-raster (Skia on the CPU under native " +
+          "Wayland) or xwayland (X11 toolkit, so Skia can use the GPU). " +
           "Beats SERENITY_WAYLAND_RENDER and ui.render.wayland.",
-        metavar = "java2d|skia-raster|xwayland"
+        metavar = "skia-raster|xwayland"
       )
       .mapValidated(value =>
         WaylandRender
           .fromConfigKey(value)
-          .toValidNel(s"Unknown Wayland render '$value'; expected java2d, skia-raster or xwayland.")
+          .toValidNel(s"Unknown Wayland render '$value'; expected skia-raster or xwayland.")
       )
       .orNone
 
@@ -147,7 +175,7 @@ object LaunchOptions:
       Opts
         .flag(
           "render-benchmark",
-          "Time Java2D and the Skia layer side by side on one scripted document, print and save the report, then quit."
+          "Time the Skia layer on one scripted document, print and save the report, then quit."
         )
         .orFalse,
       Opts
@@ -173,6 +201,26 @@ object LaunchOptions:
       )
     }
 
+  private val optimizeRenderer: Opts[Boolean] =
+    Opts
+      .flag(
+        "optimize-renderer",
+        "Measure the renderers on this machine, recommend the clearly fastest and quit. It takes about 12 minutes " +
+          "(18 with --thorough), opens windows and types into them: leave the keyboard and mouse alone."
+      )
+      .orFalse
+
+  private val thorough: Opts[Boolean] =
+    Opts.flag("thorough", "With --optimize-renderer, also measure the Skia layer with picture frames.").orFalse
+
+  private val apply: Opts[Boolean] =
+    Opts
+      .flag(
+        "apply",
+        "With --optimize-renderer, write a recommended renderer to config.conf instead of only printing it."
+      )
+      .orFalse
+
   val command: Command[LaunchOptions] =
     Command("serenity", "A calm text editor.")(
       (
@@ -188,8 +236,54 @@ object LaunchOptions:
         resetSession,
         renderer,
         waylandRender,
-        renderBenchmark
-      ).mapN(LaunchOptions.apply)
+        renderBenchmark,
+        optimizeRenderer,
+        thorough,
+        apply
+      ).mapN {
+        (
+          open,
+          eco,
+          tui,
+          gui,
+          alpha,
+          version,
+          safeMode,
+          smokeTest,
+          resetConfig,
+          resetSession,
+          renderer,
+          wayland,
+          benchmark,
+          optimize,
+          thorough,
+          apply
+        ) =>
+          LaunchOptions(
+            open,
+            eco,
+            tui,
+            gui,
+            alpha,
+            version,
+            safeMode,
+            smokeTest,
+            resetConfig,
+            resetSession,
+            renderer,
+            wayland,
+            benchmark,
+            optimizeRenderer = optimize,
+            thorough = thorough,
+            apply = apply
+          )
+      }.mapValidated(options =>
+        Validated.condNel(
+          (!options.thorough && !options.apply) || options.optimizeRenderer,
+          options,
+          "--thorough and --apply need --optimize-renderer."
+        )
+      )
     )
 
   /** `Left` carries the text to print. `Help.errors` distinguishes the two reasons: empty for a `--help` request,
@@ -201,17 +295,33 @@ object LaunchOptions:
     * from a correct one. Issue #1280.
     */
   def parse(args: List[String]): Either[Help, LaunchOptions] =
-    command.parse(args, sys.env)
+    val (probe, afterProbe) = args.partition(_ == StartupProbeFlag)
+    val (trial, rest)       = afterProbe.partition(_.startsWith(RendererTrialPrefix))
+    val mode: Either[Help, Option[Candidate]] = trial.lastOption.traverse { flag =>
+      val label = flag.drop(RendererTrialPrefix.length)
+      Candidate.values
+        .find(_.label == label)
+        .toRight(
+          Help
+            .fromCommand(command)
+            .withErrors(
+              List(s"Unknown renderer trial mode '$label'; expected ${Candidate.values.map(_.label).mkString(", ")}.")
+            )
+        )
+    }
+    mode.flatMap(candidate =>
+      command.parse(rest, sys.env).map(_.copy(startupProbe = probe.nonEmpty, rendererTrial = candidate))
+    )
 
   /** Whether this launch should use the terminal shell rather than Swing.
     *
-    * `--smoke-test` always uses the window, as `--gui` does. `--gui` always wins when both flags are given -- it exists
-    * specifically to force the Swing path even when auto-detection would otherwise pick the terminal (see issue #1112).
-    * Absent an explicit flag, the terminal is used only when there is no display to put a window on (`$DISPLAY` and
-    * `$WAYLAND_DISPLAY` both unset/empty) *and* stdout is actually a terminal a person can interact with -- a
-    * display-less, non-interactive invocation (e.g. a script piping stdout, or a CI job with neither a display nor a
-    * pty) falls through to the GUI path rather than silently entering raw terminal mode against a stream that can never
-    * supply keystrokes.
+    * `--smoke-test` and `--startup-probe` always use the window, as `--gui` does. `--gui` always wins when both flags
+    * are given -- it exists specifically to force the Swing path even when auto-detection would otherwise pick the
+    * terminal (see issue #1112). Absent an explicit flag, the terminal is used only when there is no display to put a
+    * window on (`$DISPLAY` and `$WAYLAND_DISPLAY` both unset/empty) *and* stdout is actually a terminal a person can
+    * interact with -- a display-less, non-interactive invocation (e.g. a script piping stdout, or a CI job with neither
+    * a display nor a pty) falls through to the GUI path rather than silently entering raw terminal mode against a
+    * stream that can never supply keystrokes.
     */
   def resolveTuiMode(
     options: LaunchOptions,
@@ -219,7 +329,7 @@ object LaunchOptions:
     stdoutIsTty: Boolean = System.console() != null,
     osName: String = osNameProperty
   ): Boolean =
-    if options.gui || options.smokeTest then false
+    if options.gui || options.smokeTest || options.startupProbe || options.rendererTrial.isDefined then false
     else if options.tui then true
     else detectTuiByDefault(env, stdoutIsTty, osName)
 

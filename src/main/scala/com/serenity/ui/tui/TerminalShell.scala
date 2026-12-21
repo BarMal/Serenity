@@ -176,15 +176,15 @@ object TerminalShell:
       */
     case Legacy
 
-  private val KittyQuery: String             = "[?u"
-  private val KittyPushFlags: String         = "[>3u" // 1 (disambiguate) | 2 (report event types)
-  private val KittyPop: String               = "[<u"
-  private val ModifyOtherKeysEnable: String  = "[>4;2m"
-  private val ModifyOtherKeysDisable: String = "[>4;0m"
-  private val FormatOtherKeysEnable: String  = "[>4;1f"
-  private val FormatOtherKeysDisable: String = "[>4;0f"
-  private val XtqModKeysQuery: String        = "[?4m" // XTQMODKEYS: query the current modifyOtherKeys value.
-  private val XtqFmtKeysQuery: String        = "[?4g" // XTQFMTKEYS: query the current formatOtherKeys value.
+  private val KittyQuery: String             = "\u001b[?u"
+  private val KittyPushFlags: String         = "\u001b[>3u" // 1 (disambiguate) | 2 (report event types)
+  private val KittyPop: String               = "\u001b[<u"
+  private val ModifyOtherKeysEnable: String  = "\u001b[>4;2m"
+  private val ModifyOtherKeysDisable: String = "\u001b[>4;0m"
+  private val FormatOtherKeysEnable: String  = "\u001b[>4;1f"
+  private val FormatOtherKeysDisable: String = "\u001b[>4;0f"
+  private val XtqModKeysQuery: String        = "\u001b[?4m" // XTQMODKEYS: query the current modifyOtherKeys value.
+  private val XtqFmtKeysQuery: String        = "\u001b[?4g" // XTQFMTKEYS: query the current formatOtherKeys value.
 
   /** The `Pp` resource id both `XTMODKEYS`/`XTQMODKEYS` and `XTFMTKEYS`/`XTQFMTKEYS` address for
     * `modifyOtherKeys`/`formatOtherKeys` (xterm's `ctlseqs.txt`, resource table shared by both controls).
@@ -202,8 +202,8 @@ object TerminalShell:
     * capability by [[TerminalInputHandler]] -- the TUI counterpart to the Swing window's own focus-lost/focus-gained
     * listeners, letting the idle-phase cursor tick park itself while the terminal is unfocused (same as the GUI path).
     */
-  private[tui] val FocusReportingEnable: String  = "[?1004h"
-  private[tui] val FocusReportingDisable: String = "[?1004l"
+  private[tui] val FocusReportingEnable: String  = "\u001b[?1004h"
+  private[tui] val FocusReportingDisable: String = "\u001b[?1004l"
 
   /** SGR 0. The render surface leaves its last cell's attributes set between frames; this is what clears them. */
   private[tui] val ResetAttributes: String = "\u001b[0m"
@@ -211,8 +211,8 @@ object TerminalShell:
   /** Windows `win32-input-mode` (#1320, [[KeyboardProtocolTier.Win32Input]]'s doc): `CSI ?9001h`/`CSI ?9001l`, the
     * DECSET/DECRST pair ConPTY defines for it (github.com/microsoft/terminal#8343).
     */
-  private[tui] val Win32InputModeEnable: String  = "[?9001h"
-  private[tui] val Win32InputModeDisable: String = "[?9001l"
+  private[tui] val Win32InputModeEnable: String  = "\u001b[?9001h"
+  private[tui] val Win32InputModeDisable: String = "\u001b[?9001l"
 
   /** Disables the four input modes [[TerminalInputHandler]] enables: bracketed paste (2004), SGR mouse encoding (1006),
     * any-event mouse tracking (1003), and button-event mouse tracking (1002). Mirrored in
@@ -220,7 +220,7 @@ object TerminalShell:
     * included in [[TerminalShell.restore]] itself as a fallback for crash paths where the input handler's shutdown
     * never fires.
     */
-  private[tui] val AllInputModesDisable: String = "[?2004l[?1006l[?1003l[?1002l"
+  private[tui] val AllInputModesDisable: String = "\u001b[?2004l\u001b[?1006l\u001b[?1003l\u001b[?1002l"
 
   /** How long [[acquire]] waits for a kitty `CSI ? flags u` response before falling back to `modifyOtherKeys`, and
     * separately how long it waits for the `XTQMODKEYS`/`XTQFMTKEYS` confirmation replies before falling further back to

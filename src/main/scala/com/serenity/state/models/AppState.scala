@@ -186,6 +186,17 @@ final case class AppState(
       )
     }
 
+  /** Whether a notice on screen is asking a question, which the focus-notice command needs to have something to focus.
+    */
+  def hasNoticeQuestion: Boolean =
+    runtime.uiSurfaces.exists(_.content match
+      case SurfaceContent.Notice(notice, _) => notice.prompt.isDefined
+      case _                                => false)
+
+  /** The notice the strip shows, if any notice is on screen. */
+  def noticeStrip: Option[NoticeStrip.Shown] =
+    NoticeStrip.shown(runtime.uiSurfaces, persisted.focus)
+
   def commandRunnerContext: com.serenity.command.CommandRunnerContext =
     com.serenity.command.CommandRunnerContext(
       bufferLanguage = activeBuffer.flatMap(_.document.language),
@@ -193,7 +204,8 @@ final case class AppState(
       currentThemeName = Some(persisted.theme.name),
       editingContext = Some(editingContext),
       projectPresence = runtime.projectPresence,
-      opensFileOrFolder = runtime.capabilities.opensFileOrFolder
+      opensFileOrFolder = runtime.capabilities.opensFileOrFolder,
+      noticeQuestionOpen = hasNoticeQuestion
     )
 
   /** The active editor pane's buffer, if any. */
@@ -277,6 +289,13 @@ final case class AppState(
     findSurface {
       case SurfaceContent.CommandPalette(_) => true
       case _                                => false
+    }
+
+  /** The open command picker (#2577): what Ctrl+P opens. */
+  def commandPickerSurface: Option[UiSurface] =
+    findSurface {
+      case SurfaceContent.ModalWorkflow(Modal.ListPicker(picker)) => picker.isCommandPicker
+      case _                                                      => false
     }
 
   // `commandRunnerSubmenuSurface` (the second floating UiSurface for a settings group's ghost preview) is gone
@@ -403,10 +422,16 @@ final case class AppState(
 
   def pushFocus(newFocus: Focus): AppState =
     val deduplicated = runtime.focusHistory.filterNot(_ == persisted.focus)
+    val live         = (persisted.focus :: deduplicated).filterNot(isRemovedSurface).take(AppState.MaxFocusHistory)
     copy(
       persisted = persisted.copy(focus = newFocus),
-      runtime = runtime.copy(focusHistory = persisted.focus :: deduplicated)
+      runtime = runtime.copy(focusHistory = live)
     )
+
+  private def isRemovedSurface(focus: Focus): Boolean =
+    focus match
+      case Focus.Surface(id) => surfaceById(id).isEmpty
+      case _                 => false
 
   /** A peek is shown without ever taking focus (#1940), so only other surfaces are focused here. */
   def pushFocusUnlessPeek(surface: UiSurface): AppState =
@@ -462,6 +487,9 @@ final case class AppState(
         Some(persisted.bufferOrder(prevIndex))
 
 object AppState:
+
+  /** The depth Vim's jumplist keeps; older focus entries are dropped when a new one is pushed. */
+  val MaxFocusHistory = 100
 
   def initial(using com.serenity.rope.Balance): AppState = initial(AppConfig.default)
 

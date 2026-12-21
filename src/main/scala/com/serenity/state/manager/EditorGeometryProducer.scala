@@ -8,8 +8,8 @@ import com.serenity.ui.layout.{
   CellMetrics,
   ColumnPaging,
   LayoutEngine,
+  ProseColumn,
   RichTextContext,
-  ScrollbarLayout,
   TextLayoutSnapshot,
   ViewportSize,
   VisualRowCounts,
@@ -91,16 +91,17 @@ object EditorGeometryProducer:
     * the viewport use, and carries where each of those columns starts.
     */
   private def columnGeometry(state: AppState, buffer: Buffer, wrapCache: WrappedLineCache): EditorGeometry =
-    val fontConfig        = state.persisted.config.editorConfig.fontConfig
-    val font              = FontLoader.previewFontForRole(fontConfig, buffer.typographyRole)
-    val isTui             = state.runtime.capabilities.isCellGrid
-    val metrics           = if isTui then CellMetrics.cellUnit else CellMetrics.fromFont(font)
+    val fontConfig = state.persisted.config.editorConfig.fontConfig
+    val font       = FontLoader.previewSpecForRole(fontConfig, buffer.typographyRole)
+    val isTui      = state.runtime.capabilities.isCellGrid
+    val metrics = if isTui then CellMetrics.cellUnit else TextLayoutSnapshot.cellMetricsOf(font, wrapCache.layoutMemos)
     val panelWidthColumns = effectivePanelWidth(state, buffer)
     val panelWidthPx =
       if isTui then panelWidthColumns * CellMetrics.cellUnit.charWidth
-      else TextLayoutSnapshot.gridWrapWidthPx(panelWidthColumns, fontConfig)
+      else TextLayoutSnapshot.gridWrapWidthPx(panelWidthColumns, fontConfig, wrapCache.layoutMemos)
     val cellMetricsOverride = if isTui then Some(CellMetrics.cellUnit) else None
-    val visibleLines        = math.max(1, CursorViewport.rowsDrawnPerScreen(buffer.viewport, fontConfig, font, isTui))
+    val visibleLines =
+      math.max(1, CursorViewport.rowsDrawnPerScreen(buffer.viewport, fontConfig, font, isTui, wrapCache.layoutMemos))
     val pager = CursorViewport
       .columnPagerFor(buffer, state, panelWidthPx, font, visibleLines, cellMetricsOverride, isTui, wrapCache)
     val cursor = buffer.editing.cursorPositions.headOption.getOrElse(CursorPosition(0, 0))
@@ -128,16 +129,21 @@ object EditorGeometryProducer:
     rowsAbove: Int,
     wrapCache: WrappedLineCache
   ): EditorGeometry =
-    val font    = FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, buffer.typographyRole)
+    val font    = FontLoader.previewSpecForRole(state.persisted.config.editorConfig.fontConfig, buffer.typographyRole)
     val isTui   = state.runtime.capabilities.isCellGrid
-    val metrics = if isTui then CellMetrics.cellUnit else CellMetrics.fromFont(font)
+    val metrics = if isTui then CellMetrics.cellUnit else TextLayoutSnapshot.cellMetricsOf(font, wrapCache.layoutMemos)
     val panelWidthColumns = effectivePanelWidth(state, buffer)
     // TUI mode's terminal cell is 1px wide by definition, not `font`'s measured pixel width -- `font` is never
     // actually rendered with in TUI mode (`TuiRuntime.CellFont`'s doc comment), so wrapping geometry for it here must
     // agree with `TerminalAnsiDiff`'s cell grid, not a pixel measurement of an inert AWT font.
     val panelWidthPx =
       if isTui then panelWidthColumns * CellMetrics.cellUnit.charWidth
-      else TextLayoutSnapshot.gridWrapWidthPx(panelWidthColumns, state.persisted.config.editorConfig.fontConfig)
+      else
+        TextLayoutSnapshot.gridWrapWidthPx(
+          panelWidthColumns,
+          state.persisted.config.editorConfig.fontConfig,
+          wrapCache.layoutMemos
+        )
     // Build the geometry over a window centred on the cursor rather than pinned to the viewport's top line. Pinning to
     // the top let a single heavily-wrapped line there fill the whole visual-row budget, so the cursor's own line fell
     // out of the geometry entirely -- `moveVertical`/`visualLineFor` then found nothing and vertical navigation dropped
@@ -179,7 +185,8 @@ object EditorGeometryProducer:
         headings = headings,
         openings = openings,
         dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
-        fallback = fontFallback
+        fallback = fontFallback,
+        markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
       )
     val cursorRowInWindow =
       if !wordWrapEnabled then cursor.line - windowTopLine
@@ -207,7 +214,8 @@ object EditorGeometryProducer:
                 headings = headings,
                 openings = openings,
                 dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
-                fallback = fontFallback
+                fallback = fontFallback,
+                markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
               )
           )
     val windowTopVisualLine = math.max(0, cursorRowInWindow - rowsAbove)
@@ -233,7 +241,7 @@ object EditorGeometryProducer:
         cellMetricsOverride = cellMetricsOverride,
         forceCellLayout = isTui,
         // Same prose zoom as the render path so navigation caret advances match the drawn glyphs.
-        proseScale = com.serenity.ui.theme.RichTextStyling.proseZoom(font.getSize2D),
+        proseScale = com.serenity.ui.theme.RichTextStyling.proseZoom(font.sizePt),
         dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
         wrapCache = wrapCache,
         markdownViewMode = markdownViewMode,
@@ -241,7 +249,8 @@ object EditorGeometryProducer:
         headings = headings,
         openings = openings,
         dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
-        fallback = fontFallback
+        fallback = fontFallback,
+        markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
       )
     EditorGeometry(snapshot.navigationGeometry, metrics.charWidth, panelWidthColumns)
 
@@ -256,12 +265,22 @@ object EditorGeometryProducer:
   private def effectivePanelWidth(state: AppState, buffer: Buffer): Int =
     val surfaceConfig    = state.persisted.config.surfaceConfig
     val columnModeActive = surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled
-    columnWidthForBuffer(state, buffer).filter(_ => columnModeActive).getOrElse(fullPanelWidth(state))
+    columnWidthForBuffer(state, buffer).filter(_ => columnModeActive).getOrElse(fullPanelWidth(state, buffer))
 
-  private def fullPanelWidth(state: AppState): Int =
+  /** The text width of the pane showing `buffer` -- the active pane when none does -- which is the whole text area
+    * while one pane fills the workspace.
+    */
+  private def fullPanelWidth(state: AppState, buffer: Buffer): Int =
     val viewportSize = state.runtime.viewportSize.getOrElse(ViewportSize(80, 24))
-    val panelWidth   = LayoutEngine.calculateLayout(state, viewportSize).editorPanelRect.width
-    panelWidth - ScrollbarLayout.terminalColumns(state, panelWidth)
+    val layout       = LayoutEngine.calculateLayout(state, viewportSize)
+    val panes        = LayoutEngine.calculateEditorPaneLayouts(state, layout)
+    val own = state.persisted.layout.orderedPaneIds.find(id =>
+      state.persisted.layout.editorPanes.get(id).exists(_.bufferId.contains(buffer.id))
+    )
+    own
+      .orElse(state.persisted.layout.activeEditorPaneId)
+      .flatMap(panes.get)
+      .fold(layout.editorPanelRect.width)(_.contentRect.width)
 
   /** One column's TEXT width in cells for `buffer`'s own pane, derived the same way
     * `CursorViewport.adjustForCursorColumnMode` (via `columnCountForBuffer`) and `RendererPaneSetup` do -- the count
@@ -285,7 +304,7 @@ object EditorGeometryProducer:
         .flatten
         .filter(_ > 0)
         .map { contentWidth =>
-          val count     = LayoutEngine.resolvedColumnCount(contentWidth, surfaceConfig)
+          val count     = LayoutEngine.resolvedColumnCount(contentWidth, surfaceConfig, ProseColumn.wrapCells(state))
           val bandWidth = LayoutEngine.columnWidthCellsForCount(contentWidth, count, surfaceConfig.columnGap)
           (bandWidth - LayoutEngine.perColumnGutterWidth(state)).max(1)
         }

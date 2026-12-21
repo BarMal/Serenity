@@ -9,6 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, switchToPane, updateState}
 import com.serenity.state.manager.{CursorViewport, StateManager}
 import com.serenity.state.models.{AppState, BufferId, PaneId}
+import com.serenity.testkit.TestMeasure
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
 import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
@@ -44,7 +45,8 @@ private[perf] object SplitPaneFixture:
     val manager = StateManager(
       NoOpLogger[IO],
       sessionRootOverride = Some(TestTemp.directory("serenity-split-pane-frames")),
-      dictionaryCache = WarmDictionary.cacheFor(config)
+      dictionaryCache = WarmDictionary.cacheFor(config),
+      layoutMeasurerFor = TestMeasure.layoutMeasurerFor
     ).unsafeRunSync()
     val shown = (for
       _       <- manager.updateState(state => state.copy(persisted = state.persisted.copy(config = config)))
@@ -67,6 +69,12 @@ private[perf] object SplitPaneFixture:
     */
   def overhangingLines(index: Int): String =
     (1 to 800).map(line => s"́ pane $index line $line, with words enough to fill out the row").mkString("\n")
+
+  /** Lines of box-drawing verticals, whose glyphs fill the whole height of a row and so spill antialiased ink into the
+    * row above and below (#2481).
+    */
+  def boxDrawingLines(index: Int): String =
+    (1 to 800).map(line => "│" * (30 + (line + index) % 20)).mkString("\n")
 
   private def showTheRest(manager: StateManager, first: PaneId, buffers: List[BufferId]): IO[List[PaneId]] =
     buffers match

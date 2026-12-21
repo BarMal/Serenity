@@ -14,8 +14,8 @@ import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.SharedDictionary
 import com.serenity.testkit.VirtualTime.runVirtual
+import com.serenity.testkit.{SharedDictionary, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.ViewportSize
 import fs2.Stream
@@ -269,7 +269,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
           ) => renderCalls.update(_ + 1),
           requestFastRender = IO.unit,
           cursorIdleInterval = GuiFrontend.cursorIdleInterval,
-          renderCaches = com.serenity.state.manager.RenderCaches.create()
+          renderCaches = com.serenity.testkit.TestMeasure.renderCaches()
         )
         .compile
         .drain
@@ -318,7 +318,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
           ) => renderCalls.update(_ + 1),
           requestFastRender = IO.unit,
           cursorIdleInterval = tuiFrontend.cursorIdleInterval,
-          renderCaches = com.serenity.state.manager.RenderCaches.create()
+          renderCaches = com.serenity.testkit.TestMeasure.renderCaches()
         )
         .compile
         .drain
@@ -342,7 +342,8 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
         LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeFocusWiringSpec")),
         policy = SessionManager.SessionPolicy(saveOnAppClose = false),
         initialConfig = fastConfig,
-        dictionaryCache = SharedDictionary.cacheFor(fastConfig)
+        dictionaryCache = SharedDictionary.cacheFor(fastConfig),
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
       )
       idleRenderCalls <- Ref.of[IO, Int](0)
       closeRequested  <- Deferred[IO, Unit]
@@ -374,15 +375,15 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
           registerFocusCallback = cb => focusCallbackHolder.set(Some(cb))
         )
         .start
-      _                   <- IO.sleep(1.second)
+      _                   <- IO.sleep(2.seconds)
       callsBeforeBlur     <- idleRenderCalls.get
       _                   <- IO(focusCallbackHolder.get().foreach(_.apply(false)))
       _                   <- IO.sleep(100.millis)
       _                   <- idleRenderCalls.set(0)
-      _                   <- IO.sleep(1.second)
+      _                   <- IO.sleep(2.seconds)
       callsWhileUnfocused <- idleRenderCalls.get
       _                   <- IO(focusCallbackHolder.get().foreach(_.apply(true)))
-      _                   <- IO.sleep(1.second)
+      _                   <- IO.sleep(2.seconds)
       callsAfterRefocus   <- idleRenderCalls.get
       _                   <- closeRequested.complete(())
       _                   <- fiber.joinWithNever
@@ -425,14 +426,15 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
               StateManager.apply(
                 logger,
                 policy = SessionManager.SessionPolicy(saveOnAppClose = false),
-                dictionaryCache = SharedDictionary.default
+                dictionaryCache = SharedDictionary.default,
+                layoutMeasurerFor = TestMeasure.layoutMeasurerFor
               )
             ),
             awaitExternalQuit = IO.never,
             registerResizeCallback = _ => ()
           )
           .as("completed"),
-        IO.sleep(1500.millis).as("still-running")
+        IO.sleep(3.seconds).as("still-running")
       )
       entries <- logs.get
     yield

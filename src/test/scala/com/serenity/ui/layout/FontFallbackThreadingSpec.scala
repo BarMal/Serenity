@@ -5,6 +5,7 @@ import java.nio.file.Paths
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontFallback
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,7 +17,7 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val frc    = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc    = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val sizePx = 14.0f
 
   private def registered(resource: String): Font =
@@ -35,10 +36,10 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       buffer,
       panelPx,
-      font,
+      AwtFonts.spec(font),
       None,
       false,
-      WrappedLineCache.bounded(),
+      TestMeasure.wrapCache(),
       fallback = fallback
     )
     rows.rowsIn(0) shouldBe 2
@@ -48,10 +49,9 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelPx,
-      font,
-      frc,
+      AwtFonts.spec(font),
       wordWrapEnabled = true,
-      wrapCache = WrappedLineCache.bounded(),
+      wrapCache = TestMeasure.wrapCache(),
       fallback = fallback
     )
     snapshot.visualLines.map(_.text) shouldBe Vector("中中中中", "中中中中")
@@ -60,7 +60,15 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
 
   "The row-count key" should "differ when the fallback chain does" in {
     def key(chain: FontFallback) =
-      VisualRowKey(BufferId(1), panelPx, font, frc, None, forceCellLayout = false, dropCapsEnabled = true, chain)
+      VisualRowKey(
+        BufferId(1),
+        panelPx,
+        AwtFonts.spec(font),
+        None,
+        forceCellLayout = false,
+        dropCapsEnabled = true,
+        chain
+      )
     key(fallback) should not be key(FontFallback.Default)
     key(fallback) shouldBe key(FontFallback(fallback.families))
   }

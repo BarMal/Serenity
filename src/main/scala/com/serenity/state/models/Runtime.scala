@@ -23,6 +23,9 @@ final case class Runtime(
     // Never persisted: recent copies for Paste from History. Its newest entry also says whether `clipboard` still holds
     // a whole-line copy, which pastes above the caret line (#1962).
     clipboardHistory: ClipboardHistory = ClipboardHistory.empty,
+    // Never persisted: counts Copy and Cut so the system clipboard is rewritten for each, even for text it already
+    // holds, which another application may have replaced since.
+    clipboardExports: Long = 0L,
     focusHistory: List[Focus] = List.empty,
     navigation: NavigationHistory = NavigationHistory(),
     typingActivity: TypingActivity = TypingActivity.idle,
@@ -76,7 +79,7 @@ final case class Runtime(
     // Never persisted: the last chrome layouts, which one keystroke's scene, hit-testing and accessibility paths share.
     chromeLayouts: ChromeLayoutMemo = ChromeLayoutMemo(),
     // Never persisted: the wraps measured while locating a caret, which are a function of the state alone.
-    anchorWraps: AnchorWrapCache = AnchorWrapCache(),
+    anchorWraps: AnchorWrapCache = AnchorWrapCache()(),
     // Never persisted: the prose font's measured widths, which only a font change alters.
     proseGlyphWidths: ProseGlyphWidths = ProseGlyphWidths(),
     // Never persisted: the notes pane's source headings as of its last retarget (#1848). See `NotesPaneSync`.

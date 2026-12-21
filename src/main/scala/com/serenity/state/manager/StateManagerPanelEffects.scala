@@ -11,7 +11,13 @@ import com.serenity.io.FileUtils
 import com.serenity.keystroke.events.Event
 import com.serenity.state.core.ChapterNoteTransitions
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{DirectionalFocus, ModalStateReducer, PanelStateReducer, PinnedPanelContentReducer}
+import com.serenity.state.reducers.{
+  DirectionalFocus,
+  ModalStateReducer,
+  NoticeReducer,
+  PanelStateReducer,
+  PinnedPanelContentReducer
+}
 import com.serenity.ui.layout.{PanelPosition, PanelTarget, SplitAxis}
 
 /** Pinned-panel management: pinning/unpinning/moving/resizing the explorer, outline, comments, diagnostics, and
@@ -89,6 +95,8 @@ final private[manager] class StateManagerPanelEffects(
         commitApp(state => ModalStateReducer.show(Modal.PanelArrangement(PanelArrangement.of(state)), state).state)
       case ViewIntent.SetMarkdownViewMode(mode) =>
         setMarkdownViewMode(mode)
+      case ViewIntent.SetMarkdownLiveInTerminal(enabled) =>
+        updateConfig(_.withMarkdownLiveInTerminal(enabled)).void
       case ViewIntent.ToggleMarkdownReadMode =>
         setMarkdownViewMode(
           if state.persisted.config.markdownViewMode == MarkdownViewMode.Read then MarkdownViewMode.LivePreview
@@ -96,15 +104,15 @@ final private[manager] class StateManagerPanelEffects(
         )
       case ViewIntent.SetDefaultDocumentMode(mode) =>
         updateConfig(_.withDefaultDocumentMode(mode)).void
-      case ViewIntent.SetAppMode(mode) =>
-        state.runtime.projectTasks.running match
-          case Some(task) if leavesCodeTooling(state, mode) =>
-            showModal(Modal.Confirm(ConfirmPrompt.stopProjectTaskToLeaveCode(task, mode)))
-          case _ => switchAppMode(mode)
+      case ViewIntent.SetAppMode(mode) => setAppMode(state, mode)
+      case ViewIntent.ToggleAppMode =>
+        setAppMode(state, if state.persisted.config.appMode == AppMode.Code then AppMode.Prose else AppMode.Code)
       case ViewIntent.SetAppModeStoppingProjectTask(mode) =>
         switchAppMode(mode)
       case ViewIntent.SetShowAllSettingsRegardlessOfMode(value) =>
         updateConfig(_.withShowAllSettingsRegardlessOfMode(value)).void
+      case ViewIntent.FocusNotice =>
+        commitApp(NoticeReducer.focusToggled)
       case ViewIntent.ToggleShortcutsHelp =>
         enqueueEvent(com.serenity.keystroke.events.ToggleShortcutsHelp)
       case ViewIntent.ToggleTabList =>
@@ -144,6 +152,12 @@ final private[manager] class StateManagerPanelEffects(
 
   private def leavesCodeTooling(state: AppState, mode: AppMode): Boolean =
     state.editingContext.hasCodeTooling && mode != AppMode.Code
+
+  private def setAppMode(state: AppState, mode: AppMode): IO[Unit] =
+    state.runtime.projectTasks.running match
+      case Some(task) if leavesCodeTooling(state, mode) =>
+        showModal(Modal.Confirm(ConfirmPrompt.stopProjectTaskToLeaveCode(task, mode)))
+      case _ => switchAppMode(mode)
 
   private def switchAppMode(mode: AppMode): IO[Unit] =
     updateConfig(_.withAppMode(mode)).void

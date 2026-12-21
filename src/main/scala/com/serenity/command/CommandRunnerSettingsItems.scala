@@ -2,7 +2,6 @@ package com.serenity.command
 
 import com.serenity.config.*
 import com.serenity.lsp.config.LanguageId
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.TextScaleMode
 import com.serenity.ui.presets.UiPreset
 
@@ -128,6 +127,18 @@ object CommandRunnerSettingsItems:
       hint = Some("Mode for newly-created documents")
     )
 
+  private[command] def markdownLiveInTerminalOptionItem(
+    optionSelections: Map[String, Int]
+  ): CommandSurfaceItem.OptionItem =
+    CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
+      id = "markdown-live-in-terminal",
+      label = "Live Markdown in the Terminal",
+      selectedIndex = optionSelections.getOrElse("markdown-live-in-terminal", 1),
+      enabledIntent = CommandIntent.View(ViewIntent.SetMarkdownLiveInTerminal(true)),
+      disabledIntent = CommandIntent.View(ViewIntent.SetMarkdownLiveInTerminal(false)),
+      hint = "Hide Markdown markers off the caret's line in live preview in the terminal"
+    )
+
   private[command] def dropCapsEnabledOptionItem(optionSelections: Map[String, Int]): CommandSurfaceItem.OptionItem =
     CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
       id = "drop-caps-enabled",
@@ -221,7 +232,7 @@ object CommandRunnerSettingsItems:
 
   private[command] def codeFontGroupItem(
     optionSelections: Map[String, Int],
-    availableFamilies: List[String] = FontLoader.availableMonospaceFamilies
+    availableFamilies: List[String]
   ): CommandSurfaceItem.GroupItem =
     fontFamilyGroupItem(
       id = "code-font",
@@ -235,7 +246,7 @@ object CommandRunnerSettingsItems:
 
   private[command] def textFontGroupItem(
     optionSelections: Map[String, Int],
-    availableFamilies: List[String] = FontLoader.availableTextFamilies
+    availableFamilies: List[String]
   ): CommandSurfaceItem.GroupItem =
     fontFamilyGroupItem(
       id = "text-font",
@@ -255,7 +266,7 @@ object CommandRunnerSettingsItems:
     */
   private[command] def richTextFontGroupItem(
     optionSelections: Map[String, Int],
-    availableFamilies: List[String] = FontLoader.availableTextFamilies
+    availableFamilies: List[String]
   ): CommandSurfaceItem.GroupItem =
     fontFamilyGroupItem(
       id = "rich-text-font-family",
@@ -268,7 +279,7 @@ object CommandRunnerSettingsItems:
 
   private[command] def uiFontGroupItem(
     optionSelections: Map[String, Int],
-    availableFamilies: List[String] = FontLoader.availableUiFamilies
+    availableFamilies: List[String]
   ): CommandSurfaceItem.GroupItem =
     fontFamilyGroupItem(
       id = "ui-font",

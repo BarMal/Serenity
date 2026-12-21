@@ -1,8 +1,7 @@
 package com.serenity.ui.renderer
 
-import java.awt.Color
-
 import com.serenity.config.{AppConfig, CursorColorConfig}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, LayoutRect}
 import com.serenity.ui.theme.Theme
@@ -19,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
 class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
 
   private val font        = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
-  private val cellMetrics = CellMetrics.fromFont(font)
+  private val cellMetrics = TestMeasure.cellMetrics(font)
   private val rect        = LayoutRect(2, 0, 10, 5) // cells [2, 12)
 
   "caretWithin" should "place a caret already inside the pane at its desired position unmoved" in {
@@ -106,14 +105,14 @@ class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
   "cursorColorFor" should "use the active cursor colour override when one is present, for the primary cursor" in {
     val theme         = Theme.dark
     val config        = AppConfig.default
-    val overrideColor = new Color(1, 2, 3)
+    val overrideColor = RenderColor.fromRgba(1, 2, 3)
 
     RendererCursorGlyphs.cursorColorFor(
       config,
       theme,
-      contextWith(cellMetrics, cursorColorOverride = Some(RenderColor.fromAwt(overrideColor))),
+      contextWith(cellMetrics, cursorColorOverride = Some(overrideColor)),
       isPrimaryCursor = true
-    ) shouldBe RenderColor.fromAwt(overrideColor)
+    ) shouldBe overrideColor
   }
 
   it should "fall back to the theme's cursor colour when config has no active colour and no override applies" in {
@@ -141,13 +140,13 @@ class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
 
   it should "prefer an explicit inactive colour over the active colour for a secondary cursor" in {
     val theme    = Theme.dark
-    val inactive = new Color(9, 8, 7)
+    val inactive = RenderColor.fromRgba(9, 8, 7)
     val config = AppConfig.default.withCursorConfig(
       AppConfig.default.cursorConfig.copy(colors = CursorColorConfig(active = None, inactive = Some(inactive)))
     )
 
     RendererCursorGlyphs.cursorColorFor(config, theme, contextWith(cellMetrics), isPrimaryCursor = false) shouldBe
-      RenderColor.fromAwt(inactive)
+      inactive
   }
 
   private def contextWith(
@@ -157,14 +156,12 @@ class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
     RenderContext(
       surface = new NoopSurface,
       layout = com.serenity.ui.layout.CalculatedLayout(
-        editorPanelRect = LayoutRect(0, 0, 80, 24),
-        leftSpacerRect = LayoutRect(0, 0, 0, 0),
-        rightSpacerRect = LayoutRect(0, 0, 0, 0)
+        editorPanelRect = LayoutRect(0, 0, 80, 24)
       ),
       cursorColorOverride = cursorColorOverride,
-      codeFont = font,
-      textFont = font,
-      uiFont = font,
+      codeFont = AwtFonts.spec(font),
+      textFont = AwtFonts.spec(font),
+      uiFont = AwtFonts.spec(font),
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics
     )
@@ -177,7 +174,7 @@ class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
     def pixels: PixelDrawing = throw new UnsupportedOperationException("not exercised by these specs")
     def setForegroundColor(color: RenderColor): Unit                        = ()
     def setBackgroundColor(color: RenderColor): Unit                        = ()
-    def getBackgroundColor: RenderColor                                     = RenderColor.fromAwt(Color.BLACK)
+    def getBackgroundColor: RenderColor                                     = RenderColor.Black
     def putString(x: Int, y: Int, s: String): Unit                          = ()
     def fillRect(x: Int, y: Int, width: Int, height: Int, char: Char): Unit = ()
     def enableStyle(style: com.serenity.ui.theme.TextStyle): Unit           = ()

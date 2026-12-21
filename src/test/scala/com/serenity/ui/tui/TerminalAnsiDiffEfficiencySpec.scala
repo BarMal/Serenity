@@ -1,8 +1,9 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
 import java.io.StringWriter
 
+import com.serenity.testkit.NamedColours
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
@@ -19,7 +20,12 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
   private val Width  = 40
   private val Height = 12
 
-  private def cell(char: Char, fg: Color = Color.WHITE, bg: Color = Color.BLACK, style: TextStyle = TextStyle.normal) =
+  private def cell(
+    char: Char,
+    fg: RenderColor = RenderColor.White,
+    bg: RenderColor = RenderColor.Black,
+    style: TextStyle = TextStyle.normal
+  ) =
     TerminalCell(char.toInt, fg, bg, style, CellSpan.Narrow)
 
   private def rowOf(text: String, width: Int): Vector[TerminalCell] = text.padTo(width, ' ').map(cell(_)).toVector
@@ -42,9 +48,9 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
     frame.copy(cells = frame.cells.updated(y, row))
 
   /** The SGR a cell gets when the terminal's attributes are unknown: a reset followed by everything the cell needs. */
-  private def fullSgr(fg: Color, bg: Color, attributes: String = ""): String =
+  private def fullSgr(fg: RenderColor, bg: RenderColor, attributes: String = ""): String =
     s"$esc[0;$attributes" +
-      s"38;2;${fg.getRed};${fg.getGreen};${fg.getBlue};48;2;${bg.getRed};${bg.getGreen};${bg.getBlue}m"
+      s"38;2;${fg.red};${fg.green};${fg.blue};48;2;${bg.red};${bg.green};${bg.blue}m"
 
   private def replayed(previous: TerminalFrame, ansi: String): TerminalFrame = AnsiInterpreter(previous, ansi)
 
@@ -56,7 +62,7 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
 
     val ansi = TerminalAnsiDiff.emit(Some(previous), next)
 
-    ansi shouldBe s"$esc[1;1H${fullSgr(Color.WHITE, Color.BLACK)}a$esc[1mb$esc[0m"
+    ansi shouldBe s"$esc[1;1H${fullSgr(RenderColor.White, RenderColor.Black)}a$esc[1mb$esc[0m"
     replayed(previous, ansi) shouldBe next
   }
 
@@ -66,7 +72,7 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
 
     val ansi = TerminalAnsiDiff.emit(Some(previous), next)
 
-    ansi shouldBe s"$esc[1;1H${fullSgr(Color.WHITE, Color.BLACK, "1;")}a$esc[22mb$esc[0m"
+    ansi shouldBe s"$esc[1;1H${fullSgr(RenderColor.White, RenderColor.Black, "1;")}a$esc[22mb$esc[0m"
     replayed(previous, ansi) shouldBe next
   }
 
@@ -90,7 +96,7 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
     val next = TerminalFrame(
       2,
       1,
-      Vector(Vector(cell('a', fg = Color.RED, style = loud), cell('b', bg = Color.BLUE)))
+      Vector(Vector(cell('a', fg = NamedColours.Red, style = loud), cell('b', bg = NamedColours.Blue)))
     )
 
     val ansi = TerminalAnsiDiff.emit(Some(previous), next)
@@ -104,7 +110,10 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
     val previous = TerminalFrame.blank(3, 1)
     val next     = TerminalFrame(3, 1, Vector(Vector(cell('a'), cell('b'), cell('c'))))
 
-    TerminalAnsiDiff.emit(Some(previous), next) shouldBe s"$esc[1;1H${fullSgr(Color.WHITE, Color.BLACK)}abc$esc[0m"
+    TerminalAnsiDiff.emit(
+      Some(previous),
+      next
+    ) shouldBe s"$esc[1;1H${fullSgr(RenderColor.White, RenderColor.Black)}abc$esc[0m"
   }
 
   // -- cursor movement ------------------------------------------------------------------------------------------------
@@ -116,12 +125,12 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
 
     val ansi = TerminalAnsiDiff.emit(Some(previous), next)
 
-    ansi shouldBe s"$esc[1;3H${fullSgr(Color.WHITE, Color.BLACK)}x  y$esc[0m"
+    ansi shouldBe s"$esc[1;3H${fullSgr(RenderColor.White, RenderColor.Black)}x  y$esc[0m"
     replayed(previous, ansi) shouldBe next
   }
 
   it should "still be skipped when rewriting the gap would need more bytes than moving over it" in {
-    val redGap   = cell('z', fg = Color.RED)
+    val redGap   = cell('z', fg = NamedColours.Red)
     val previous = TerminalFrame(6, 1, Vector(Vector.tabulate(6)(x => if x == 3 then redGap else cell(' '))))
     val next =
       TerminalFrame(
@@ -132,7 +141,7 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
 
     val ansi = TerminalAnsiDiff.emit(Some(previous), next)
 
-    ansi shouldBe s"$esc[1;3H${fullSgr(Color.WHITE, Color.BLACK)}x$esc[Cy$esc[0m"
+    ansi shouldBe s"$esc[1;3H${fullSgr(RenderColor.White, RenderColor.Black)}x$esc[Cy$esc[0m"
     replayed(previous, ansi) shouldBe next
   }
 
@@ -146,7 +155,7 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
 
     val ansi = TerminalAnsiDiff.emit(Some(previous), next)
 
-    ansi shouldBe s"$esc[1;2H${fullSgr(Color.WHITE, Color.BLACK)}x$esc[21Gy$esc[0m"
+    ansi shouldBe s"$esc[1;2H${fullSgr(RenderColor.White, RenderColor.Black)}x$esc[21Gy$esc[0m"
     replayed(previous, ansi) shouldBe next
   }
 
@@ -157,7 +166,7 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
 
     val ansi = TerminalAnsiDiff.emit(Some(previous), next)
 
-    ansi shouldBe s"$esc[1;1H${fullSgr(Color.WHITE, Color.BLACK)}a\r\nb$esc[0m"
+    ansi shouldBe s"$esc[1;1H${fullSgr(RenderColor.White, RenderColor.Black)}a\r\nb$esc[0m"
     replayed(previous, ansi) shouldBe next
   }
 
@@ -167,7 +176,7 @@ class TerminalAnsiDiffEfficiencySpec extends AnyFlatSpec with Matchers:
     val ansi = TerminalAnsiDiff.emit(None, next)
 
     ansi should not include s"$esc[2;1H"
-    replayed(TerminalFrame.blank(10, 4, Color.RED, Color.BLUE), ansi) shouldBe next
+    replayed(TerminalFrame.blank(10, 4, NamedColours.Red, NamedColours.Blue), ansi) shouldBe next
   }
 
   // -- scroll regions -------------------------------------------------------------------------------------------------

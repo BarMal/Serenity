@@ -1,19 +1,16 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.FontRenderContext
-
 import com.serenity.markdown.MarkdownInlineSpans
 import com.serenity.richtext.ParagraphRole
 import com.serenity.state.models.{IndentationSettings, TextVisualLine, Viewport}
-import com.serenity.ui.fonts.{FontFallback, FontLoader}
+import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.layout.TextCaretMeasurement.{
   LineFontResolver,
   markdownResolver,
   resolverForLine,
   singleFontResolver
 }
-import com.serenity.ui.renderer.{FontProbes, ShapedTextCache}
+import com.serenity.ui.renderer.FontSpec
 
 /** The line-level inputs of a wrap -- per-run fonts, drop cap role and the room its glyph reserves -- shared by the
   * painted layout and every row count so the two cannot disagree.
@@ -28,8 +25,7 @@ private[layout] object LineLayout:
     text: String,
     bufferLine: Int,
     panelWidthPx: Int,
-    font: Font,
-    frc: FontRenderContext,
+    font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     richText: RichTextContext,
@@ -43,14 +39,11 @@ private[layout] object LineLayout:
     val inputs =
       lineLayoutInputs(
         font,
-        frc,
         measuredLayout,
         richText,
         bufferLine,
         lineLength,
         lineText,
-        wrapCache.shapedText,
-        wrapCache.layoutMemos,
         fallbackText = text,
         fallbackFirstColumn = baseColumn,
         wrapCache = wrapCache
@@ -60,7 +53,6 @@ private[layout] object LineLayout:
       bufferLine,
       panelWidthPx,
       inputs.resolver,
-      frc,
       measuredLayout,
       cellMetrics,
       baseColumn,
@@ -76,8 +68,7 @@ private[layout] object LineLayout:
   def plainResolver(
     text: String,
     startColumn: Int,
-    font: Font,
-    fontRenderContext: FontRenderContext,
+    font: FontSpec,
     measuredLayout: Boolean,
     tabSize: Int = IndentationSettings.DefaultTabSize,
     wrapCache: WrappedLineCache = WrappedLineCache.Uncached,
@@ -85,14 +76,11 @@ private[layout] object LineLayout:
   ): LineFontResolver =
     lineLayoutInputs(
       font,
-      fontRenderContext,
       measuredLayout,
       RichTextContext.plain.copy(tabSize = tabSize, fallback = fallback),
       0,
       text.length,
       "",
-      wrapCache.shapedText,
-      wrapCache.layoutMemos,
       fallbackText = text,
       fallbackFirstColumn = startColumn,
       wrapCache = wrapCache
@@ -106,8 +94,7 @@ private[layout] object LineLayout:
     rawLine: String,
     viewport: Viewport,
     panelWidthPx: Int,
-    font: Font,
-    frc: FontRenderContext,
+    font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     richText: RichTextContext,
@@ -117,28 +104,15 @@ private[layout] object LineLayout:
     val endColumn   = math.min(rawLine.length, startColumn + math.max(1, viewport.visibleColumns) + OverscanColumns)
     val slice       = rawLine.slice(startColumn, endColumn)
     val inputs =
-      lineLayoutInputs(
-        font,
-        frc,
-        measuredLayout,
-        richText,
-        lineIndex,
-        rawLine.length,
-        rawLine,
-        wrapCache.shapedText,
-        wrapCache.layoutMemos,
-        wrapCache = wrapCache
-      )
+      lineLayoutInputs(font, measuredLayout, richText, lineIndex, rawLine.length, rawLine, wrapCache = wrapCache)
     val row =
       SegmentMeasurement.measureSegment(
         slice,
         startColumn,
         startColumn + slice.length,
         inputs.resolver,
-        frc,
         measuredLayout,
         cellMetrics,
-        wrapCache.shapedText,
         wrapCache.layoutMemos
       )
     val wrapped = DropCapLayout.reservingGlyphHeight(
@@ -146,20 +120,21 @@ private[layout] object LineLayout:
       inputs.paragraphRole
     )
     val aligned = ParagraphAlignmentLayout.apply(wrapped, lineIndex, panelWidthPx, richText)
-    HeadingSpacingLayout.apply(aligned, inputs.headingLevel, true, font, measuredLayout, cellMetrics, richText)
+    val spaced =
+      HeadingSpacingLayout.apply(aligned, inputs.headingLevel, true, font, measuredLayout, cellMetrics, richText)
+    TableBorderLayout(spaced, lineIndex, true, measuredLayout, cellMetrics, richText)
 
   private val OverscanColumns = 2
 
   /** The rows of one whole-line wrap (at most `maxVisualLines` of them), placed as the painted layout places them:
-    * alignment, drop cap inset and heading space applied. A heading's space below its last row is left off when the
-    * limit cut the paragraph short, since that row is not the paragraph's last.
+    * alignment, drop cap inset, heading space and a table's border room applied. A heading's space below its last row
+    * is left off when the limit cut the paragraph short, since that row is not the paragraph's last.
     */
   def placedWrappedLine(
     lineIndex: Int,
     rawLine: String,
     panelWidthPx: Int,
-    font: Font,
-    frc: FontRenderContext,
+    font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     maxVisualLines: Int,
@@ -171,14 +146,11 @@ private[layout] object LineLayout:
       val inputs =
         LineLayout.lineLayoutInputs(
           font,
-          frc,
           measuredLayout,
           richText,
           lineIndex,
           rawLine.length,
           rawLine,
-          wrapCache.shapedText,
-          wrapCache.layoutMemos,
           wrapCache = wrapCache
         )
       val wrapped = TextLayoutSnapshot.wrapLogicalLine(
@@ -186,7 +158,6 @@ private[layout] object LineLayout:
         lineIndex,
         panelWidthPx,
         inputs.resolver,
-        frc,
         measuredLayout,
         cellMetrics,
         0,
@@ -197,20 +168,21 @@ private[layout] object LineLayout:
       )
       val aligned  = ParagraphAlignmentLayout.apply(wrapped, lineIndex, panelWidthPx, richText)
       val complete = wrapped.length < maxVisualLines
-      HeadingSpacingLayout.apply(aligned, inputs.headingLevel, complete, font, measuredLayout, cellMetrics, richText)
+      val spaced =
+        HeadingSpacingLayout.apply(aligned, inputs.headingLevel, complete, font, measuredLayout, cellMetrics, richText)
+      TableBorderLayout(spaced, lineIndex, complete, measuredLayout, cellMetrics, richText)
 
-  /** A cell grid is forced only when the caller has no glyph metrics at all; otherwise a font is measured glyph by
-    * glyph when it needs to be, or when hiding Markdown markers needs it to be.
+  /** A cell grid is forced when the caller has no glyph metrics at all, or the owner of `memos` no measurer; otherwise
+    * a font is measured glyph by glyph when it needs to be, or when hiding Markdown markers needs it to be.
     */
   def measuredLayoutFor(
-    font: Font,
-    frc: FontRenderContext,
+    font: FontSpec,
     forceCellLayout: Boolean,
     richText: RichTextContext,
-    probes: FontProbes
+    memos: LayoutMemos
   ): Boolean =
-    !forceCellLayout &&
-      (richText.requiresMeasuredLayout || TextLayoutSnapshot.shouldUseMeasuredLayout(font, frc, probes))
+    !forceCellLayout && memos.measurer.isDefined &&
+      (richText.requiresMeasuredLayout || TextLayoutSnapshot.shouldUseMeasuredLayout(font, memos))
 
   /** `headingLevel` is the level of the heading the line is, whether its paragraph says so or its Markdown does. */
   final case class LineLayoutInputs(
@@ -225,25 +197,21 @@ private[layout] object LineLayout:
     * whole logical line, which the inline Markdown view scans for the stretches it restyles.
     */
   def lineLayoutInputs(
-    font: Font,
-    frc: FontRenderContext,
+    font: FontSpec,
     measuredLayout: Boolean,
     richText: RichTextContext,
     lineIndex: Int,
     lineLength: Int,
     lineText: String,
-    shapedText: ShapedTextCache,
-    memos: LayoutMemos,
     fallbackText: String = "",
     fallbackFirstColumn: Int = 0,
     wrapCache: WrappedLineCache = WrappedLineCache.Uncached
   ): LineLayoutInputs =
-    val markdownRuns =
-      if measuredLayout && richText.markdown.isActive then Some(richText.markdown.runsOn(lineIndex, lineText))
-      else None
-    val styled =
-      if !measuredLayout then singleFontResolver(font, richText.tabSize)
-      else
+    val memos     = wrapCache.layoutMemos
+    val measuring = memos.measuring(measuredLayout)
+    val inputs = measuring.map { measured =>
+      val markdownRuns = Option.when(richText.markdown.isActive)(richText.markdown.runsOn(lineIndex, lineText))
+      val styled =
         markdownRuns.fold(
           resolverForLine(
             font,
@@ -254,16 +222,13 @@ private[layout] object LineLayout:
             richText.headings,
             richText.roles
           )
-        )(markdownAwareResolver(font, frc, richText, lineIndex, lineLength, lineText, shapedText, _))
-    val resolver =
-      if !measuredLayout then styled
-      else withFallback(styled, font, richText, lineText, fallbackText, fallbackFirstColumn, wrapCache, frc)
-    val paragraphRole = richText.layoutRole(lineIndex)
-    val dropCap =
-      if measuredLayout then
+        )(markdownAwareResolver(font, richText, lineIndex, lineLength, lineText, measured, _))
+      val paragraphRole = richText.layoutRole(lineIndex)
+      LineLayoutInputs(
+        withFallback(styled, font, richText, lineText, fallbackText, fallbackFirstColumn, wrapCache, measured),
+        paragraphRole,
         DropCapLayout.reserve(
           font,
-          frc,
           richText.document,
           lineIndex,
           paragraphRole,
@@ -271,9 +236,47 @@ private[layout] object LineLayout:
           richText.dropCapGapEm,
           memos,
           richText.letterShape(lineIndex)
-        )
-      else DropCapLayout.Reserve.none
-    LineLayoutInputs(resolver, paragraphRole, dropCap, headingLevelOf(paragraphRole, markdownRuns))
+        ),
+        headingLevelOf(paragraphRole, markdownRuns)
+      )
+    }
+    inputs.getOrElse {
+      val paragraphRole = richText.layoutRole(lineIndex)
+      val markdownRuns  = Option.when(richText.markdown.isActive)(richText.markdown.runsOn(lineIndex, lineText))
+      LineLayoutInputs(
+        markdownRuns
+          .filter(_.nonEmpty)
+          .fold(singleFontResolver(font, richText.tabSize))(
+            cellMarkdownResolver(font, richText, lineIndex, lineLength)
+          ),
+        paragraphRole,
+        DropCapLayout.Reserve.none,
+        headingLevelOf(paragraphRole, markdownRuns)
+      )
+    }
+
+  /** On a cell grid only which columns are hidden, and a table row's column widths, matter: every visible column takes
+    * its cell whatever its style.
+    */
+  private def cellMarkdownResolver(
+    font: FontSpec,
+    richText: RichTextContext,
+    lineIndex: Int,
+    lineLength: Int
+  )(runs: Vector[MarkdownInlineSpans.Run]): LineFontResolver =
+    val hiding = markdownResolver(
+      font,
+      lineLength,
+      runs,
+      richText.markdown.hidesMarkersOn(lineIndex),
+      richText.markdown.baseIsMonospaced,
+      richText.headings
+    ).copy(tabSize = richText.tabSize)
+    richText.markdown
+      .columnsOn(lineIndex)
+      .fold(hiding)(columns =>
+        hiding.copy(table = Some(TableCells(columns.widthsPx.map(math.round), columns.alignments)))
+      )
 
   private def headingLevelOf(role: ParagraphRole, markdownRuns: Option[Vector[MarkdownInlineSpans.Run]]): Option[Int] =
     role match
@@ -283,39 +286,38 @@ private[layout] object LineLayout:
 
   /** `styled` with the runs the line needs in fallback fonts. The whole logical line is itemised when it is at hand, a
     * wrapped slice (which cannot see what precedes it) otherwise. Code rows keep their pitch whatever glyphs the
-    * fallback fonts add.
+    * fallback fonts add, and set each wide character on two cells of the advance of `0`.
     */
   private def withFallback(
     styled: LineFontResolver,
-    font: Font,
+    font: FontSpec,
     richText: RichTextContext,
     lineText: String,
     sliceText: String,
     sliceFirstColumn: Int,
     wrapCache: WrappedLineCache,
-    frc: FontRenderContext
+    measuring: MeasuredBy
   ): LineFontResolver =
     val (text, firstColumn) = if lineText.nonEmpty then (lineText, 0) else (sliceText, sliceFirstColumn)
     if text.isEmpty || wrapCache.isPlainAscii(text) then styled
     else
-      val monospaced = FontLoader.isMonospacedFont(font)
+      val monospaced = measuring.measurer.isMonospaced(font)
       val runs       = wrapCache.fallbackRuns(font, richText.fallback, text, stickyNeutrals = !monospaced)
       val itemised   = FallbackResolution(styled, runs, firstColumn, richText.fallback)
       if !monospaced then itemised
       else
         val coded = if itemised eq styled then styled else itemised.copy(fixedLinePitch = true)
         if WideCells.hasWide(text) || (itemised ne styled) then
-          coded.copy(wideCellPx = WideCells.cellAdvancePx(font, frc))
+          coded.copy(wideCellPx = measuring.measurer.glyphWidthPx(font, "0"))
         else coded
 
   private def markdownAwareResolver(
-    font: Font,
-    frc: FontRenderContext,
+    font: FontSpec,
     richText: RichTextContext,
     lineIndex: Int,
     lineLength: Int,
     lineText: String,
-    shapedText: ShapedTextCache,
+    measuring: MeasuredBy,
     runs: Vector[MarkdownInlineSpans.Run]
   ): LineFontResolver =
     if runs.isEmpty then
@@ -339,4 +341,4 @@ private[layout] object LineLayout:
       )
       richText.markdown
         .columnsOn(lineIndex)
-        .fold(resolver)(MarkdownTableMetrics.padded(lineText, resolver, _, frc, shapedText))
+        .fold(resolver)(MarkdownTableMetrics.padded(lineText, resolver, _, measuring))

@@ -1,7 +1,6 @@
 package com.serenity
 
 import java.awt.Font
-import java.awt.font.FontRenderContext
 import java.awt.image.BufferedImage
 import java.nio.file.{Files, Path}
 import java.util.concurrent.atomic.AtomicReference
@@ -13,7 +12,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{AwtFonts, SharedDictionary, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
@@ -23,7 +22,6 @@ import com.serenity.ui.renderer.{
   FontSpec,
   PanelOutlineDrawing,
   PixelDrawing,
-  RenderImage,
   RenderSurface,
   RendererEntryPoints,
   SurfaceContentIdentity,
@@ -52,7 +50,6 @@ final case class ScenarioFrameEvidence(
     borders: List[ScenarioBorder],
     styleCalls: List[ScenarioStyleCall],
     drawnItems: Map[SurfaceId, List[ScenarioDrawnItem]],
-    drawnImageRects: List[LayoutRect],
     renderedContentRows: Set[Int],
     layoutViolations: List[LayoutContractViolation]
 )
@@ -99,7 +96,7 @@ final class UiScenarioDriver private (
     state.map { current =>
       val logicalWidth  = environment.viewport.width * environment.cellMetrics.charWidth
       val logicalHeight = environment.viewport.height * environment.cellMetrics.lineHeight
-      val caches        = com.serenity.state.manager.RenderCaches.create()
+      val caches        = com.serenity.testkit.TestMeasure.renderCaches()
       val frame0 = SkiaFrames.newFrame(
         math.ceil(logicalWidth * environment.deviceScale).toInt,
         math.ceil(logicalHeight * environment.deviceScale).toInt
@@ -120,9 +117,9 @@ final class UiScenarioDriver private (
         cursorVisible = true,
         recordingSurface,
         environment.viewport,
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(codeFont),
-        FontSpec.fromAwt(uiFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(uiFont),
         environment.cellMetrics,
         environment.cellMetrics,
         cursorColor = None,
@@ -210,14 +207,12 @@ final class UiScenarioDriver private (
       recordingSurface.borders,
       recordingSurface.styleCalls,
       drawnItems,
-      recordingSurface.drawnImages.map(_.bounds),
       renderedContentRows,
       contract.violations
     )
 
 final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: CellMetrics) extends RenderSurface:
   private val drawnTextBuffer      = scala.collection.mutable.ListBuffer.empty[ScenarioDrawnText]
-  private val drawnImageBuffer     = scala.collection.mutable.ListBuffer.empty[ScenarioDrawnImage]
   private val paintedRegionsBuffer = scala.collection.mutable.ListBuffer.empty[ScenarioPaintedRegion]
   private val bordersBuffer        = scala.collection.mutable.ListBuffer.empty[ScenarioBorder]
   private val styleCallsBuffer     = scala.collection.mutable.ListBuffer.empty[ScenarioStyleCall]
@@ -225,8 +220,6 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
   private val backgroundColor      = AtomicReference(RenderColor.Black)
 
   def drawnText: List[ScenarioDrawnText] = drawnTextBuffer.toList
-
-  def drawnImages: List[ScenarioDrawnImage] = drawnImageBuffer.toList
 
   def paintedRegions: List[ScenarioPaintedRegion] = paintedRegionsBuffer.toList
 
@@ -275,8 +268,8 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
     * `render` un-adjusted instead of forwarding to the real surface.
     */
   private val textDrawing: TextDrawing = new TextDrawing:
-    def setFont(font: FontSpec): Unit                = delegate.text.setFont(font)
-    def fontRenderContext: Option[FontRenderContext] = delegate.text.fontRenderContext
+    def setFont(font: FontSpec): Unit = delegate.text.setFont(font)
+    def measuresText: Boolean         = delegate.text.measuresText
 
     def drawRunPx(
       xPx: Float,
@@ -306,10 +299,6 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
   private val pixelDrawing: PixelDrawing = new PixelDrawing:
     def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit =
       delegate.pixels.fillPixelRect(xPx, yPx, widthPx, heightPx, color)
-
-    def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit =
-      drawnImageBuffer += ScenarioDrawnImage(image.toAwt, LayoutRect(x, y, width, height))
-      delegate.pixels.drawImage(image, x, y, width, height)
 
     def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit =
       delegate.pixels.withPixelTranslation(xPx, yPx)(render)
@@ -345,8 +334,6 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
   private def recordPaint(bounds: LayoutRect): Unit =
     paintedRegionsBuffer += ScenarioPaintedRegion(bounds, foregroundColor.get, backgroundColor.get)
 
-final private case class ScenarioDrawnImage(image: BufferedImage, bounds: LayoutRect)
-
 object UiScenarioDriver:
 
   def create(
@@ -372,7 +359,8 @@ object UiScenarioDriver:
         sessionRootOverride = Some(configuredSessionRoot),
         initialConfig = configuredInitialConfig,
         uiPresetStore = uiPresetStore.getOrElse(UiPresetStore.default),
-        dictionaryCache = SharedDictionary.cacheFor(configuredInitialConfig)
+        dictionaryCache = SharedDictionary.cacheFor(configuredInitialConfig),
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
       )
       driver <- over(manager, environment, artifactDirectory)
     yield driver

@@ -25,9 +25,9 @@ object RendererCursorOverlay:
     viewportSize: ViewportSize,
     cursorVisible: Boolean,
     cursorColor: Option[RenderColor],
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     caches: RenderCaches
@@ -66,9 +66,9 @@ object RendererCursorOverlay:
     renderPlan: EditorPaneRenderPlan,
     cursorVisible: Boolean,
     cursorColor: Option[RenderColor],
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     caches: RenderCaches
@@ -130,16 +130,16 @@ object RendererCursorOverlay:
     cursorColor: Option[RenderColor],
     caches: RenderCaches
   ): Boolean =
-    // #1105/#1215: a surface reporting no FontRenderContext (a terminal) has no real font rendering to measure
+    // #1105/#1215: a surface that measures no text (a terminal) has no real font rendering to measure
     // against at all -- its own declared cellMetrics must reach this scene's cell-based layout, and must force it,
     // rather than being silently discarded by the font's own measured-vs-cell auto-detection. A surface that does
     // report one (every GUI canvas, and any other surface-generic caller with real font rendering) keeps this scene's
     // long-standing auto-detected behaviour untouched.
-    val cellMetricsOverride = Option.when(surface.text.fontRenderContext.isEmpty)(cellMetrics)
+    val cellMetricsOverride = Option.when(!surface.text.measuresText)(cellMetrics)
     RendererEntryPoints.withSceneIfNeeded(
       state,
       caches.authoritativeScene
-        .forState(state, viewportSize, codeFont.toAwt, textFont.toAwt, cellMetrics = cellMetricsOverride)
+        .forState(state, viewportSize, codeFont, textFont, cellMetrics = cellMetricsOverride)
     )(_ => false) { authoritativeScene =>
       val (layout, renderPlan) = resolveCursorRenderPlan(
         state,
@@ -148,9 +148,9 @@ object RendererCursorOverlay:
         viewportSize,
         cursorVisible,
         cursorColor,
-        codeFont.toAwt,
-        textFont.toAwt,
-        uiFont.toAwt,
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         caches
@@ -162,9 +162,9 @@ object RendererCursorOverlay:
         renderPlan,
         cursorVisible,
         cursorColor,
-        codeFont.toAwt,
-        textFont.toAwt,
-        uiFont.toAwt,
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         caches
@@ -184,16 +184,16 @@ object RendererCursorOverlay:
     caches: RenderCaches = RenderCaches.create()
   ): Boolean =
     val viewportSize = target.viewportSize
-    // Swing/Java2D always has a real FontRenderContext -- no cellMetrics override needed, see the render() entry
+    // A GUI surface (Swing, AWT fonts) always measures text -- no cellMetrics override needed, see the render() entry
     // point in RendererEntryPoints.
     RendererEntryPoints.withSceneIfNeeded(
       state,
-      caches.authoritativeScene.forState(state, viewportSize, codeFont.toAwt, textFont.toAwt)
+      caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont)
     )(_ => false) { authoritativeScene =>
       // No base content is redrawn by this call, so the base frame contributes nothing to the repaint bound --
       // only the cursor's own old and new pixel rects can have changed on screen.
       target.onCursorOverlayReady(Some(Nil)) {
-        val surface = CaretRecordingSurface.forGeometry(target.metrics, codeFont.toAwt, target.geometry)
+        val surface = CaretRecordingSurface.forGeometry(target.caretCanvases, target.metrics, codeFont, target.geometry)
         val (layout, renderPlan) = resolveCursorRenderPlan(
           state,
           authoritativeScene,
@@ -201,9 +201,9 @@ object RendererCursorOverlay:
           viewportSize,
           cursorVisible,
           cursorColor,
-          codeFont.toAwt,
-          textFont.toAwt,
-          uiFont.toAwt,
+          codeFont,
+          textFont,
+          uiFont,
           target.metrics,
           uiMetrics,
           caches
@@ -215,9 +215,9 @@ object RendererCursorOverlay:
           renderPlan,
           cursorVisible,
           cursorColor,
-          codeFont.toAwt,
-          textFont.toAwt,
-          uiFont.toAwt,
+          codeFont,
+          textFont,
+          uiFont,
           target.metrics,
           uiMetrics,
           caches
@@ -274,12 +274,12 @@ object RendererCursorOverlay:
     val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
     val output        = Some(FrameOutput(ScreenIdentity(surface), repaintRegion))
     // #1105/#1215: see the surface-generic renderCursorOnly above for why this is scoped to a surface with no real
-    // FontRenderContext.
-    val cellMetricsOverride = Option.when(surface.text.fontRenderContext.isEmpty)(cellMetrics)
+    // measured text.
+    val cellMetricsOverride = Option.when(!surface.text.measuresText)(cellMetrics)
     RendererEntryPoints.withSceneIfNeeded(
       state,
       caches.authoritativeScene
-        .forState(state, viewportSize, codeFont.toAwt, textFont.toAwt, cellMetrics = cellMetricsOverride)
+        .forState(state, viewportSize, codeFont, textFont, cellMetrics = cellMetricsOverride)
     ) { page =>
       RendererEntryPoints.renderStartPageFrame(
         state,
@@ -301,9 +301,9 @@ object RendererCursorOverlay:
           surface,
           viewportSize,
           scene,
-          codeFont.toAwt,
-          textFont.toAwt,
-          uiFont.toAwt,
+          codeFont,
+          textFont,
+          uiFont,
           cellMetrics,
           uiMetrics,
           cursorColor = None,
@@ -319,9 +319,9 @@ object RendererCursorOverlay:
             renderPlan,
             true,
             cursorColor,
-            codeFont.toAwt,
-            textFont.toAwt,
-            uiFont.toAwt,
+            codeFont,
+            textFont,
+            uiFont,
             cellMetrics,
             uiMetrics,
             caches = caches
@@ -341,7 +341,7 @@ object RendererCursorOverlay:
     cursorColor: Option[RenderColor],
     damage: Damage = Damage.Everything,
     caches: RenderCaches = RenderCaches.create(),
-    surfaces: FrameSurfaceFactory = FrameSurfaceFactory.Java2D
+    surfaces: FrameSurfaceFactory
   ): Boolean =
     val viewportSize = target.viewportSize
     // The window fills the carets over the presented frame, so this base frame is repainted whole every time; the
@@ -353,7 +353,7 @@ object RendererCursorOverlay:
     val surface = surfaces.create(
       FrameSurfaceRequest(
         target.metrics,
-        codeFont.toAwt,
+        codeFont,
         target.geometry,
         target.presentationSite,
         target.onBaseImageReady,
@@ -364,11 +364,11 @@ object RendererCursorOverlay:
         attachLayer = target.attachLayerPresenter
       )
     )
-    // Swing/Java2D always has a real FontRenderContext -- no cellMetrics override needed, see the render() entry
+    // A GUI surface (Swing, AWT fonts) always measures text -- no cellMetrics override needed, see the render() entry
     // point in RendererEntryPoints.
     RendererEntryPoints.withSceneIfNeeded(
       state,
-      caches.framePhases.layout(caches.authoritativeScene.forState(state, viewportSize, codeFont.toAwt, textFont.toAwt))
+      caches.framePhases.layout(caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont))
     ) { page =>
       RendererEntryPoints.renderStartPageFrame(
         state,
@@ -396,9 +396,9 @@ object RendererCursorOverlay:
               surface,
               viewportSize,
               scene,
-              codeFont.toAwt,
-              textFont.toAwt,
-              uiFont.toAwt,
+              codeFont,
+              textFont,
+              uiFont,
               target.metrics,
               uiMetrics,
               cursorColor = None,
@@ -410,9 +410,9 @@ object RendererCursorOverlay:
         // No plan means the start page was drawn under a blocking prompt: no caret and nothing to reuse, but the
         // window must still repaint it, or the frame stays unseen until something else does.
         .fold(target.onCursorOverlayReady(None)(Nil)) { renderPlan =>
-          val baseDirtyRects = repaintRegion.get().map(_.map(RendererFrameState.toAwtRectangle))
-          target.onCursorOverlayReady(baseDirtyRects) {
-            val cursorSurface = CaretRecordingSurface.forGeometry(target.metrics, codeFont.toAwt, target.geometry)
+          target.onCursorOverlayReady(repaintRegion.get()) {
+            val cursorSurface =
+              CaretRecordingSurface.forGeometry(target.caretCanvases, target.metrics, codeFont, target.geometry)
             val _ = paintCursorsOnly(
               state,
               cursorSurface,
@@ -420,9 +420,9 @@ object RendererCursorOverlay:
               renderPlan,
               true,
               cursorColor,
-              codeFont.toAwt,
-              textFont.toAwt,
-              uiFont.toAwt,
+              codeFont,
+              textFont,
+              uiFont,
               target.metrics,
               uiMetrics,
               caches
@@ -433,4 +433,4 @@ object RendererCursorOverlay:
     }
 
   private def caretPaints(surface: CaretRecordingSurface): List[CaretPaint] =
-    surface.recordedFills.map(fill => CaretPaint(RendererFrameState.toAwtRectangle(fill.rect), fill.color))
+    surface.recordedFills.map(fill => CaretPaint.styled(fill.rect, fill.color, fill.style))

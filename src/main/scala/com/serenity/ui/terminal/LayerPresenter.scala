@@ -22,6 +22,14 @@ trait LayerPresenter:
   /** `callback` is called, on the event thread, as each draw of the layer starts. */
   def onDrawStarted(callback: () => Unit): Unit = ()
 
+  /** Whether [[onDrawEnded]] is called. A layer that draws its frame after the render callback has returned says so. */
+  def tellsWhenDrawsEnd: Boolean = false
+
+  /** `callback` is called, on the event thread, once a draw's frame has been replayed, flushed and swapped, with the
+    * nanoseconds that end took to reach the event thread.
+    */
+  def onDrawEnded(callback: Long => Unit): Unit = ()
+
   /** How many frames have been published to the layer, and how many of them its latest draw showed. */
   def publishedFrames: Int = 0
 
@@ -29,6 +37,9 @@ trait LayerPresenter:
 
   /** The render API the layer ended up with, which is a software one where the GPU's could not start. */
   def renderApi: String
+
+  /** The graphics adapter the layer was set up on, as the toolkit names it, once it is known. */
+  def deviceName: Option[String] = None
 
   /** What the layer's draws have cost so far; a presenter that does not measure reports [[LayerDrawStats.None]]. */
   def drawStats: LayerDrawStats = LayerDrawStats.None

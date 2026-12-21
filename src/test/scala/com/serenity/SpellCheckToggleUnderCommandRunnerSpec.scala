@@ -10,8 +10,9 @@ import com.serenity.config.{AppConfig, SpellCheckConfig}
 import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange}
 import com.serenity.rope.Balance
 import com.serenity.spellcheck.SpellChecker
-import com.serenity.state.manager.{DamageProducer, RenderCaches}
+import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, FixedFontCatalog, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
@@ -36,13 +37,13 @@ class SpellCheckToggleUnderCommandRunnerSpec extends AnyFlatSpec with Matchers:
   private val bufferId = BufferId(1)
   private val runnerId = SurfaceId("command-runner")
 
-  private val codeFont = FontLoader
+  private val codeFont = AwtFonts
     .loadCodeFont(FontLoader.FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, enableLigatures = true))
     .unsafeRunSync()
 
-  private val cellMetrics = CellMetrics.fromFont(codeFont)
+  private val cellMetrics = TestMeasure.cellMetrics(codeFont)
   private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
-  private val uiMetrics   = CellMetrics.fromFont(uiFont)
+  private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(90, 30)
   private val widthPx     = viewport.width * cellMetrics.charWidth
   private val heightPx    = viewport.height * cellMetrics.lineHeight
@@ -59,11 +60,10 @@ class SpellCheckToggleUnderCommandRunnerSpec extends AnyFlatSpec with Matchers:
     code = Some("unknown-word")
   )
 
-  private def editorState(spellCheckEnabled: Boolean, layerCaching: Boolean, runnerShown: Boolean): AppState =
+  private def editorState(spellCheckEnabled: Boolean, runnerShown: Boolean): AppState =
     val config = AppConfig.default
-      .withLayerCaching(layerCaching)
       .withSpellCheck(SpellCheckConfig(enabled = spellCheckEnabled, languages = List("en")))
-    val runner = CommandRunner.empty
+    val runner = FixedFontCatalog.emptyRunner
       .activate(CommandRegistry.default, config)
       .updateSearchTerm("")(using
         CommandRegistry.default
@@ -109,7 +109,7 @@ class SpellCheckToggleUnderCommandRunnerSpec extends AnyFlatSpec with Matchers:
   private val referenceFrames: FrameBackend = SkiaFrames
 
   final private class Frames:
-    private val caches = RenderCaches.create()
+    private val caches = TestMeasure.renderCaches()
     private val screen = ScreenIdentity(new Object)
     private val pool   = Vector.fill(2)(referenceFrames.newFrame(widthPx, heightPx))
     private val drawn  = new AtomicInteger(0)
@@ -131,10 +131,10 @@ class SpellCheckToggleUnderCommandRunnerSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, codeFont, codeFont),
-        codeFont,
-        codeFont,
-        uiFont,
+        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(codeFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(uiFont),
         cellMetrics,
         uiMetrics,
         None,
@@ -148,17 +148,15 @@ class SpellCheckToggleUnderCommandRunnerSpec extends AnyFlatSpec with Matchers:
     val error = Theme.light.error.foreground.argb
     image.rgbPixels.count(_ == error)
 
-  for
-    runnerShown  <- List(true, false)
-    layerCaching <- List(false, true)
+  for runnerShown <- List(true, false)
   do
     val setting = if runnerShown then "with the command runner open" else "with nothing over the editor"
 
-    s"Enabling spell check $setting (layer caching $layerCaching)" should
+    s"Enabling spell check $setting" should
       "mark the misspelling in the editor before the runner closes" in {
         val frames  = new Frames
-        val off     = editorState(spellCheckEnabled = false, layerCaching, runnerShown)
-        val toggled = editorState(spellCheckEnabled = true, layerCaching, runnerShown)
+        val off     = editorState(spellCheckEnabled = false, runnerShown)
+        val toggled = editorState(spellCheckEnabled = true, runnerShown)
         val checked = withMisspelling(toggled)
 
         frames.paint(off, Damage.Everything)
@@ -171,9 +169,9 @@ class SpellCheckToggleUnderCommandRunnerSpec extends AnyFlatSpec with Matchers:
 
     it should "clear the marks again when switched off before the runner closes" in {
       val frames  = new Frames
-      val checked = withMisspelling(editorState(spellCheckEnabled = true, layerCaching, runnerShown))
-      val toggled = editorState(spellCheckEnabled = false, layerCaching, runnerShown).copy(runtime = checked.runtime)
-      val cleared = editorState(spellCheckEnabled = false, layerCaching, runnerShown)
+      val checked = withMisspelling(editorState(spellCheckEnabled = true, runnerShown))
+      val toggled = editorState(spellCheckEnabled = false, runnerShown).copy(runtime = checked.runtime)
+      val cleared = editorState(spellCheckEnabled = false, runnerShown)
 
       frames.paint(checked, Damage.Everything)
       frames.paint(checked, Damage.Nothing)

@@ -4,7 +4,7 @@ import com.serenity.command.*
 import com.serenity.config.{MarkdownViewMode, ToolbarDisplayMode}
 import com.serenity.project.ProjectTaskKind
 import com.serenity.richtext.*
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.ui.fonts.FontFamilyCatalog
 
 enum ContextualToolbarItem:
   def id: String
@@ -153,6 +153,7 @@ object ContextualToolbar:
     "bold"             -> 0,
     "italic"           -> 0,
     "underline"        -> 0,
+    "shadow"           -> 0,
     "font-family"      -> 1,
     "font-family-text" -> 1,
     "font-size"        -> 1,
@@ -340,7 +341,11 @@ object ContextualToolbar:
     val currentColorText = currentColor.getOrElse("#202020")
     val paragraphRole    = paragraph.map(_.role).getOrElse(ParagraphRole.Body)
 
-    markButtons(style.marks) ++ fontFamilyItems(currentFamily, currentFontSize)
+    markButtons(style.marks, withShadow = true) ++ fontFamilyItems(
+      currentFamily,
+      currentFontSize,
+      state.runtime.capabilities.fontFamilies
+    )
       ++ colorItems(currentColor, currentColorText)
       ++ paragraphRoleItems(paragraphRole)
       ++ List(
@@ -381,7 +386,7 @@ object ContextualToolbar:
     markButtons(MarkdownSelection.marksAt(buffer)) ++
       paragraphRoleItems(if level == 0 then ParagraphRole.Body else ParagraphRole.Heading(level), withDropCap = false)
 
-  private def markButtons(marks: Set[InlineMark]): List[ContextualToolbarItem] =
+  private def markButtons(marks: Set[InlineMark], withShadow: Boolean = false): List[ContextualToolbarItem] =
     List(
       ContextualToolbarItem.Button(
         "bold",
@@ -404,10 +409,24 @@ object ContextualToolbar:
         "\ue765",
         selected = marks.contains(InlineMark.Underline)
       )
-    )
+    ) ++ Option
+      .when(withShadow)(
+        ContextualToolbarItem.Button(
+          "shadow",
+          "Shadow",
+          CommandIntent.RichText(RichTextIntent.ToggleRichTextMark(InlineMark.Shadow)),
+          "\ue25e",
+          selected = marks.contains(InlineMark.Shadow)
+        )
+      )
+      .toList
 
-  private def fontFamilyItems(currentFamily: String, currentFontSize: Float): List[ContextualToolbarItem] =
-    val familyOptions = normalizedFontFamilies(currentFamily).map(family =>
+  private def fontFamilyItems(
+    currentFamily: String,
+    currentFontSize: Float,
+    fontFamilies: FontFamilyCatalog
+  ): List[ContextualToolbarItem] =
+    val familyOptions = normalizedFontFamilies(currentFamily, fontFamilies).map(family =>
       CommandOption(family, CommandIntent.RichText(RichTextIntent.SetRichTextFontFamily(family)))
     )
     val familyIndex = familyOptions.indexWhere(_.label.equalsIgnoreCase(currentFamily)) match
@@ -539,9 +558,9 @@ object ContextualToolbar:
       )
     )
 
-  private def normalizedFontFamilies(currentFamily: String): List[String] =
+  private def normalizedFontFamilies(currentFamily: String, fontFamilies: FontFamilyCatalog): List[String] =
     val trimmedCurrent = currentFamily.trim
-    val available      = FontLoader.availableTextFamilies
+    val available      = fontFamilies.text
     if trimmedCurrent.nonEmpty && !available.exists(_.equalsIgnoreCase(trimmedCurrent)) then trimmedCurrent :: available
     else available
 

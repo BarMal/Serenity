@@ -1,6 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
 import java.awt.image.BufferedImage
 
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
@@ -15,7 +14,7 @@ import com.serenity.ui.terminal.LayerPresenter
   */
 final case class FrameSurfaceRequest(
     metrics: CellMetrics,
-    font: Font,
+    font: FontSpec,
     geometry: SurfaceGeometry,
     site: PresentationSite,
     onFlush: BufferedImage => Unit,
@@ -30,16 +29,3 @@ final case class FrameSurfaceRequest(
 /** The seam the frontend draws a frame through. The backend chosen at startup supplies the implementation. */
 trait FrameSurfaceFactory:
   def create(request: FrameSurfaceRequest): RenderSurface
-
-object FrameSurfaceFactory:
-
-  val Java2D: FrameSurfaceFactory = request =>
-    Java2DRenderSurface.forFrame(
-      request.metrics,
-      request.font,
-      request.geometry,
-      request.onFlush,
-      request.acquireImage,
-      request.textCaches,
-      request.contentPersists
-    )

@@ -4,7 +4,8 @@ import cats.effect.unsafe.IORuntime
 import com.serenity.config.{AppConfig, LayoutPreset, SpellCheckConfig, StatusLinePlacement, TabStripMode, UiLayout}
 import com.serenity.rope.Balance
 import com.serenity.state.models.Damage
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.testkit.TestMeasure
+import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 
@@ -51,7 +52,7 @@ private[perf] object TypingPaintProfile:
     english: Boolean = false
   )(using IORuntime): PresentBenchmarks.Cycling =
     given Balance = Balance.default
-    val metrics   = CellMetrics.fromFont(LaptopFrameBenchmarks.codeFont)
+    val metrics   = TestMeasure.cellMetrics(LaptopFrameBenchmarks.codeFont)
     val grid      = ViewportSize(widthPx / metrics.charWidth, heightPx / metrics.lineHeight)
     val (prose, _) =
       if english then
@@ -127,30 +128,16 @@ private[perf] object TypingPaintProfile:
       heightPx,
       scale
     )
-    val java2d = variants.take(2).map { variant =>
-      timedRow(
-        s"render.profile.$label.typing_java2d.${variant.label}",
-        FrameSurfaceFactory.Java2D,
-        variant,
-        widthPx,
-        heightPx,
-        scale
-      )
-    }
-    val rows    = skia ++ java2d :+ floor
+    val rows    = skia :+ floor
     val results = BenchmarkRunner.runMatching(Nil, rows.map(_._1))
     val phases  = rows.map((benchmark, log) => benchmark.name -> log).toMap
     PresentReport.print(results, name => phases.get(name).map(_.breakdown), name => phases.get(name).map(_.traffic))
     def timingOf(result: BenchmarkRunner.BenchmarkResult) =
       TypingPaintReport.VariantTiming(result.name.split('.').last, result.p50Ms, result.p95Ms)
-    val (skiaResults, rest)           = results.splitAt(skia.length)
-    val (java2dResults, floorResults) = rest.splitAt(java2d.length)
-    val timings                       = skiaResults.map(timingOf)
+    val (skiaResults, floorResults) = results.splitAt(skia.length)
+    val timings                     = skiaResults.map(timingOf)
     println()
     println(TypingPaintReport.timingTable(timings))
-    println()
-    println("Java2D, same frames:")
-    println(TypingPaintReport.timingTable(java2dResults.map(timingOf)))
     floorResults.headOption.foreach(floorResult =>
       println(TypingPaintReport.floorLine(skiaP50Ms = timings.head.p50Ms, floorP50Ms = floorResult.p50Ms))
     )

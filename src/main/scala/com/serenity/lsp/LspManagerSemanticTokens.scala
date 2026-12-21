@@ -34,16 +34,22 @@ final private[lsp] case class TokenBaseline(resultId: String, data: IArray[Int])
 private[lsp] enum PendingRefresh:
   case Everything, VisibleLines
 
+/** How many whole-document requests in a row failed for a document, and when the last one did. */
+final private[lsp] case class SemanticTokensFailures(consecutive: Int, lastAt: FiniteDuration):
+
+  def retryAt: FiniteDuration = lastAt + LspManagerSemanticTokens.backoffDelay(consecutive)
+
 /** What [[LspManagerSemanticTokens]] remembers per document between requests: the server's last result (the base of the
-  * next delta), the lines the editor shows, and whether tokens are on screen -- with the document version a
-  * whole-document result was shown for, if one was.
+  * next delta), the lines the editor shows, whether tokens are on screen -- with the document version a whole-document
+  * result was shown for, if one was -- and how its requests have been failing.
   */
 final private[lsp] class SemanticTokensSession private (
     baselines: Ref[IO, Map[DocumentUri, TokenBaseline]],
     visible: Ref[IO, Map[DocumentUri, LineRange]],
     shown: Ref[IO, Map[DocumentUri, Option[Int]]],
     claimed: Ref[IO, Map[DocumentUri, LineRange]],
-    pending: Ref[IO, Map[DocumentUri, PendingRefresh]]
+    pending: Ref[IO, Map[DocumentUri, PendingRefresh]],
+    failures: Ref[IO, Map[DocumentUri, SemanticTokensFailures]]
 ):
 
   def baselineOf(uri: DocumentUri): IO[Option[TokenBaseline]] = baselines.get.map(_.get(uri))
@@ -83,7 +89,19 @@ final private[lsp] class SemanticTokensSession private (
   def forgetResults(uri: DocumentUri): IO[Unit] =
     baselines.update(_ - uri) >> shown.update(_ - uri) >> claimed.update(_ - uri) >> pending.update(_ - uri)
 
-  def forget(uri: DocumentUri): IO[Unit] = forgetResults(uri) >> visible.update(_ - uri)
+  /** Records a failed request, returning how many in a row have now failed. */
+  def recordFailure(uri: DocumentUri, now: FiniteDuration): IO[Int] =
+    failures.modify { held =>
+      val consecutive = held.get(uri).fold(1)(_.consecutive + 1)
+      (held.updated(uri, SemanticTokensFailures(consecutive, now)), consecutive)
+    }
+
+  def recordSuccess(uri: DocumentUri): IO[Unit] = failures.update(_ - uri)
+
+  def isBackingOff(uri: DocumentUri, now: FiniteDuration): IO[Boolean] =
+    failures.get.map(_.get(uri).exists(failure => now < failure.retryAt))
+
+  def forget(uri: DocumentUri): IO[Unit] = forgetResults(uri) >> visible.update(_ - uri) >> failures.update(_ - uri)
 
 private[lsp] object SemanticTokensSession:
 
@@ -94,7 +112,8 @@ private[lsp] object SemanticTokensSession:
       shown     <- Ref.of[IO, Map[DocumentUri, Option[Int]]](Map.empty)
       claimed   <- Ref.of[IO, Map[DocumentUri, LineRange]](Map.empty)
       pending   <- Ref.of[IO, Map[DocumentUri, PendingRefresh]](Map.empty)
-    yield new SemanticTokensSession(baselines, visible, shown, claimed, pending)
+      failures  <- Ref.of[IO, Map[DocumentUri, SemanticTokensFailures]](Map.empty)
+    yield new SemanticTokensSession(baselines, visible, shown, claimed, pending, failures)
 
 /** Semantic tokens for the documents [[LspManager]] serves: debounced requests, `full/delta` and `range` where the
   * server offers them, and tokens that move with the text between a local edit and the server's answer.
@@ -130,9 +149,19 @@ final private[lsp] class LspManagerSemanticTokens(
 
   def cancelPendingRefresh(uri: DocumentUri): IO[Unit] = session.takePending(uri).void
 
-  /** Requests tokens now, without waiting for the document to go quiet. */
+  /** Requests tokens now, without waiting for the document to go quiet -- unless the server has been failing to answer
+    * and the wait before asking again has not passed.
+    */
   def refreshNow(rawUri: String, languageId: LanguageId): IO[Unit] =
     val uri = DocumentUri(rawUri)
+    IO.monotonic
+      .flatMap(session.isBackingOff(uri, _))
+      .ifM(
+        logger.debug(s"[LSP] semanticTokens not requested, the server has been failing to answer: $rawUri"),
+        requestTokens(rawUri, uri, languageId)
+      )
+
+  private def requestTokens(rawUri: String, uri: DocumentUri, languageId: LanguageId): IO[Unit] =
     for
       connection <- pool.connectionFor(uri)
       features   <- connection.fold(IO.pure(SemanticTokensFeatures.FullOnly))(_.semanticTokensFeatures)
@@ -257,11 +286,21 @@ final private[lsp] class LspManagerSemanticTokens(
       Trace
         .timed(s"lsp.semanticTokens.$rawUri")(
           whenServed(connection)(_.full) { legend =>
-            fetch(connection, uri, primary).flatMap(_.traverse_(showPrimary(rawUri, uri, legend, context, _)))
+            fetch(connection, uri, primary)
+              .flatTap(_ => session.recordSuccess(uri))
+              .flatMap(_.traverse_(showPrimary(rawUri, uri, legend, context, _)))
           }
         )
-        .handleErrorWith(ex => logger.error(ex)(s"[LSP] semanticTokens failed: $rawUri"))
+        .handleErrorWith(ex => logger.error(ex)(s"[LSP] semanticTokens failed: $rawUri") >> backOff(rawUri, uri))
     }
+
+  private def backOff(rawUri: String, uri: DocumentUri): IO[Unit] =
+    for
+      now         <- IO.monotonic
+      consecutive <- session.recordFailure(uri, now)
+      wait = LspManagerSemanticTokens.backoffDelay(consecutive)
+      _ <- logger.warn(s"[LSP] semanticTokens: no answer, not asking again for $wait: $rawUri").whenA(consecutive == 1)
+    yield ()
 
   /** The server's result is recorded as the base of the next delta even when it is stale -- it is still what the server
     * will compare that delta against -- but only a result for the current document version is shown.
@@ -394,3 +433,12 @@ private[lsp] object LspManagerSemanticTokens:
     * burst, and the tokens on screen have been moved with the text meanwhile.
     */
   val MaxQuietWait: FiniteDuration = 1.second
+
+  val BackoffStart: FiniteDuration   = 10.seconds
+  val BackoffCeiling: FiniteDuration = 5.minutes
+
+  /** The wait before asking again after `consecutiveFailures` failures in a row: the start, doubling up to the ceiling.
+    */
+  def backoffDelay(consecutiveFailures: Int): FiniteDuration =
+    val doubled = BackoffStart * (1L << (consecutiveFailures - 1).max(0).min(10))
+    if doubled > BackoffCeiling then BackoffCeiling else doubled

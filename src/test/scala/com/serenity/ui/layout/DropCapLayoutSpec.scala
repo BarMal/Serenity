@@ -3,6 +3,7 @@ package com.serenity.ui.layout
 import java.awt.Font
 
 import com.serenity.richtext.ParagraphRole
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -41,17 +42,17 @@ class DropCapLayoutSpec extends AnyFlatSpec with Matchers:
 
   "DropCapWidths" should "measure a font's advance width for the glyph text" in {
     val font  = Font(Font.SERIF, Font.BOLD, 36)
-    val frc   = TextLayoutSnapshot.defaultFontRenderContext()
-    val width = DropCapWidths()(font, frc, "C")
+    val frc   = com.serenity.testkit.TestMeasure.awtFontRenderContext
+    val width = DropCapWidths(TestMeasure.measurer.glyphWidthPx)(AwtFonts.spec(font), "C")
 
     width should be > 0.0f
   }
 
   it should "measure zero width for empty glyph text" in {
     val font = Font(Font.SERIF, Font.BOLD, 36)
-    val frc  = TextLayoutSnapshot.defaultFontRenderContext()
+    val frc  = com.serenity.testkit.TestMeasure.awtFontRenderContext
 
-    DropCapWidths()(font, frc, "") shouldBe 0.0f
+    DropCapWidths(TestMeasure.measurer.glyphWidthPx)(AwtFonts.spec(font), "") shouldBe 0.0f
   }
 
   "DropCapLayout.glyphHeightPx" should "be the room of the drop cap's line count at the paragraph's normal line height" in {

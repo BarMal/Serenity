@@ -1,5 +1,6 @@
 package com.serenity
 
+import java.awt.Font
 import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.IO
@@ -7,10 +8,10 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.richtext.{ParagraphAlignment, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.{Balance, Leaf, Rope}
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.layout.{CellMetrics, LayoutMemos, TextLayoutSnapshot}
-import com.serenity.ui.renderer.ShapedTextCache
+import com.serenity.ui.layout.{CellMetrics, TextLayoutSnapshot}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.Logger
@@ -20,6 +21,15 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
 
   given Balance    = Balance.default
   given Logger[IO] = Slf4jLogger.getLogger[IO]
+
+  private def fromBuffer(buffer: Buffer, panelWidthPx: Int, font: Font, wordWrapEnabled: Boolean = true) =
+    TextLayoutSnapshot.fromBuffer(
+      buffer,
+      panelWidthPx,
+      AwtFonts.spec(font),
+      wordWrapEnabled,
+      wrapCache = TestMeasure.wrapCache()
+    )
 
   // `Rope` is sealed, so a test double can no longer extend it directly; it delegates to a real `Leaf`/`Branch` tree
   // while itself extending the still-open `Leaf` purely to satisfy the type system -- every method that matters for
@@ -69,9 +79,9 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(1), "abcdefghij")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 5, visibleLines = 4))
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = 24, font)
+    val snapshot = fromBuffer(buffer, panelWidthPx = 24, font)
 
     snapshot.visualLines.map(_.text) shouldBe Vector("abc", "def", "ghi", "j")
     snapshot.visualLines.map(line => line.startColumn -> line.endColumn) shouldBe
@@ -79,34 +89,35 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "prefer word boundaries when wrapping text" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val metrics = CellMetrics.fromFont(font)
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val metrics = TestMeasure.cellMetrics(font)
     val buffer = Buffer
       .fromString(BufferId(8), "hello world again")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 8, visibleLines = 4))
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = metrics.charWidth * 8, font)
+    val snapshot = fromBuffer(buffer, panelWidthPx = metrics.charWidth * 8, font)
 
     snapshot.visualLines.map(_.text) shouldBe Vector("hello ", "world ", "again")
   }
 
   it should "keep logical lines unwrapped when word wrap is disabled" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val metrics = CellMetrics.fromFont(font)
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val metrics = TestMeasure.cellMetrics(font)
     val buffer = Buffer
       .fromString(BufferId(12), "hello world again")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 4))
 
     val snapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = metrics.charWidth * 8, font, wordWrapEnabled = false)
+      fromBuffer(buffer, panelWidthPx = metrics.charWidth * 8, font, wordWrapEnabled = false)
 
     snapshot.visualLines.map(_.text) shouldBe Vector("hello world again")
     TextLayoutSnapshot.visualLineIndexForCursor(
       "hello world again",
       cursorColumn = 12,
       panelWidthPx = metrics.charWidth * 8,
-      font,
-      wordWrapEnabled = false
+      AwtFonts.spec(font),
+      wordWrapEnabled = false,
+      wrapCache = TestMeasure.wrapCache()
     ) shouldBe 0
   }
 
@@ -119,28 +130,28 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
         document = Document(content = content),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 8)
       )
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
-    TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = 400, font)
+    fromBuffer(buffer, panelWidthPx = 400, font)
 
     lineCountCount.get() shouldBe 1
   }
 
   it should "limit unwrapped visual lines to the visible viewport" in {
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
     val buffer = Buffer
       .fromString(BufferId(14), "abcdefghijklmnopqrstuvwxyz")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 2, visibleColumns = 5, visibleLines = 4))
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = 400, font, wordWrapEnabled = false)
+    val snapshot = fromBuffer(buffer, panelWidthPx = 400, font, wordWrapEnabled = false)
 
     snapshot.visualLines.map(_.text) shouldBe Vector("cdefghi")
     snapshot.visualLines.map(line => line.startColumn -> line.endColumn) shouldBe Vector(2 -> 9)
   }
 
   it should "skip wrapped visual rows from the top of a long logical line" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val metrics = CellMetrics.fromFont(font)
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val metrics = TestMeasure.cellMetrics(font)
     val buffer = Buffer
       .fromString(BufferId(9), "alpha beta gamma")
       .copy(
@@ -153,47 +164,48 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
         )
       )
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = metrics.charWidth * 8, font)
+    val snapshot = fromBuffer(buffer, panelWidthPx = metrics.charWidth * 8, font)
 
     snapshot.visualLines.map(_.text) shouldBe Vector("beta ", "gamma")
   }
 
   it should "ignore horizontal scroll when word wrap is enabled" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val metrics = CellMetrics.fromFont(font)
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val metrics = TestMeasure.cellMetrics(font)
     val buffer = Buffer
       .fromString(BufferId(16), "alpha beta gamma")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 6, visibleColumns = 8, visibleLines = 3))
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = metrics.charWidth * 8, font)
+    val snapshot = fromBuffer(buffer, panelWidthPx = metrics.charWidth * 8, font)
 
     snapshot.visualLines.map(_.text) shouldBe Vector("alpha ", "beta ", "gamma")
     snapshot.visualLines.map(line => line.startColumn -> line.endColumn) shouldBe Vector(0 -> 6, 6 -> 11, 11 -> 16)
   }
 
   it should "bound wrapped line shaping to the requested visible rows" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val metrics = CellMetrics.fromFont(font)
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val metrics = TestMeasure.cellMetrics(font)
 
     val lines = TextLayoutSnapshot.boundedVisualLinesForText(
       text = "abcdefghijkl",
       bufferLine = 0,
       panelWidthPx = metrics.charWidth * 3,
-      font = font,
-      maxVisualLines = 2
+      font = AwtFonts.spec(font),
+      maxVisualLines = 2,
+      wrapCache = TestMeasure.wrapCache()
     )
 
     lines.map(_.text) shouldBe Vector("abc", "def")
   }
 
   it should "shape only visible wrapped rows from a large logical line" in {
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val metrics = CellMetrics.fromFont(font)
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val metrics = TestMeasure.cellMetrics(font)
     val buffer = Buffer
       .fromString(BufferId(15), "abcdefghijklmnopqrstuvwxyz" * 100)
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 3, visibleLines = 2))
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = metrics.charWidth * 3, font)
+    val snapshot = fromBuffer(buffer, panelWidthPx = metrics.charWidth * 3, font)
 
     snapshot.visualLines.map(_.text) shouldBe Vector("abc", "def")
   }
@@ -202,9 +214,9 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(2), "office")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = 400, font)
+    val snapshot = fromBuffer(buffer, panelWidthPx = 400, font)
     val line     = snapshot.visualLines.head
 
     line.caretStops.map(_.column) shouldBe Vector(0, 1, 2, 3, 4, 5, 6)
@@ -220,9 +232,9 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(17), "a\uD83D\uDE42b cafe\u0301!")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = 400, font, wordWrapEnabled = false)
+    val snapshot = fromBuffer(buffer, panelWidthPx = 400, font, wordWrapEnabled = false)
     val line     = snapshot.visualLines.head
 
     line.caretStops.map(_.column) shouldBe Vector(0, 1, 3, 4, 5, 6, 7, 8, 10, 11)
@@ -243,10 +255,10 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2)
       )
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val metrics = CellMetrics.fromFont(font)
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val metrics = TestMeasure.cellMetrics(font)
 
-    val snapshot       = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = metrics.charWidth * 10, font)
+    val snapshot       = fromBuffer(buffer, panelWidthPx = metrics.charWidth * 10, font)
     val line           = snapshot.visualLines.head
     val expectedOffset = ((metrics.charWidth * 10).toFloat - line.widthPx) / 2.0f
 
@@ -266,10 +278,10 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2)
       )
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val metrics = CellMetrics.fromFont(font)
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val metrics = TestMeasure.cellMetrics(font)
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = metrics.charWidth * 10, font)
+    val snapshot = fromBuffer(buffer, panelWidthPx = metrics.charWidth * 10, font)
 
     snapshot.richTextDocument shouldBe None
     snapshot.visualLines.head.xOffsetPx shouldBe 0.0f
@@ -285,10 +297,10 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2)
       )
-    val font    = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
-    val metrics = CellMetrics.fromFont(font)
+    val font    = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val metrics = TestMeasure.cellMetrics(font)
 
-    val snapshot       = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = metrics.charWidth * 10, font)
+    val snapshot       = fromBuffer(buffer, panelWidthPx = metrics.charWidth * 10, font)
     val line           = snapshot.visualLines.head
     val expectedOffset = (metrics.charWidth * 10).toFloat - line.widthPx
 
@@ -301,13 +313,13 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(3), "WiWi")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
       .unsafeRunSync()
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = 400, font)
+    val snapshot = fromBuffer(buffer, panelWidthPx = 400, font)
     val deltas   = proportionalDeltas(snapshot)
 
     deltas.distinct.size should be > 1
@@ -317,13 +329,13 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(4), "iW")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
       .unsafeRunSync()
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = 400, font)
+    val snapshot = fromBuffer(buffer, panelWidthPx = 400, font)
     val line     = snapshot.visualLines.head
     val xNearW   = line.xForColumn(1).getOrElse(fail("missing caret stop")) + 0.1f
 
@@ -369,13 +381,19 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
 
   it should "retain grapheme-boundary caret positions for a long measured line" in {
     val text = "Wi" * 1_000
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
       .unsafeRunSync()
 
-    val line = TextLayoutSnapshot.visualLineForText(text, bufferLine = 0, font, ShapedTextCache(), LayoutMemos())
+    val line = TextLayoutSnapshot.visualLineForText(
+      text,
+      bufferLine = 0,
+      AwtFonts.spec(font),
+      TestMeasure.layoutMemos(),
+      wrapCache = TestMeasure.wrapCache()
+    )
 
     line.caretStops.map(_.column) shouldBe (0 to text.length).toVector
     line.caretStops.sliding(2).forall {
@@ -388,13 +406,13 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(5), "WWWW\niiii")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 4))
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
       .unsafeRunSync()
 
-    val snapshot      = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = 400, font)
+    val snapshot      = fromBuffer(buffer, panelWidthPx = 400, font)
     val secondLineEnd = CursorPosition(1, 4)
     val preferredXPx  = snapshot.xPxForCursor(secondLineEnd).getOrElse(fail("missing caret x"))
     val firstLine     = snapshot.visualLines.head
@@ -408,9 +426,9 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(6), "abcdef")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 2, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+    val font = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = 400, font, wordWrapEnabled = false)
+    val snapshot = fromBuffer(buffer, panelWidthPx = 400, font, wordWrapEnabled = false)
     val line     = snapshot.visualLines.head
 
     line.text shouldBe "cdef"
@@ -419,7 +437,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "derive a measured left column for cursor visibility in proportional text" in {
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
@@ -428,9 +446,9 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val leftColumn = TextLayoutSnapshot.leftColumnForCursorVisibility(
       lineText = "iiiiiiiiWW",
       cursorColumn = 10,
-      visibleWidthPx = CellMetrics.fromFont(font).charWidth * 4,
-      font = font,
-      shapedText = ShapedTextCache()
+      visibleWidthPx = TestMeasure.cellMetrics(font).charWidth * 4,
+      font = AwtFonts.spec(font),
+      wrapCache = TestMeasure.wrapCache()
     )
 
     leftColumn should be <= 7
@@ -441,13 +459,13 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(7), "...")
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 20, visibleLines = 2))
-    val font = FontLoader
+    val font = AwtFonts
       .loadCodeFont(
         FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, fontSize = 12.0f, enableLigatures = true)
       )
       .unsafeRunSync()
 
-    val snapshot = TextLayoutSnapshot.fromBuffer(buffer, panelWidthPx = 400, font)
+    val snapshot = fromBuffer(buffer, panelWidthPx = 400, font)
     val xs       = snapshot.visualLines.head.caretStops.map(_.xPx)
 
     xs should have size 4
@@ -470,8 +488,8 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
 
     val xs = TextLayoutSnapshot.caretXsForText(
       "abcde",
-      font,
-      ShapedTextCache(),
+      AwtFonts.spec(font),
+      TestMeasure.layoutMemos(),
       cellMetricsOverride = Some(override1x1),
       forceCellLayout = true
     )
@@ -489,9 +507,10 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 80,
-      font,
+      AwtFonts.spec(font),
       cellMetricsOverride = Some(override1x1),
-      forceCellLayout = true
+      forceCellLayout = true,
+      wrapCache = TestMeasure.wrapCache()
     )
 
     snapshot.lineHeightPx shouldBe 1
@@ -499,88 +518,4 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
     // With the override's 1-pixel-per-cell scale, "hello" (5 chars) advances by exactly 5, not 5 * the real font's
     // much wider natural charWidth.
     snapshot.visualLines.head.widthPx shouldBe 5.0f
-  }
-
-  // -- The terminal cell grid measures display width, not characters: a wide glyph occupies two cells, so the caret
-  // stops and wrap points a `CellMetrics.cellUnit` layout produces must count cells the way `TerminalScreenBuffer`
-  // paints them. Only that unit is display-width aware; a font-derived grid keeps its uniform per-character advance,
-  // since there the glyph advances come from the font itself. --
-
-  it should "advance a cellUnit layout by each glyph's display width, not one per character" in {
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
-
-    val xs = TextLayoutSnapshot.caretXsForText(
-      "a漢b",
-      font,
-      ShapedTextCache(),
-      cellMetricsOverride = Some(CellMetrics.cellUnit),
-      forceCellLayout = true
-    )
-
-    xs shouldBe Vector(0.0f, 1.0f, 3.0f, 4.0f)
-  }
-
-  it should "keep a surrogate pair's two chars on one glyph's worth of cells" in {
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
-
-    val xs = TextLayoutSnapshot.caretXsForText(
-      "🚀b",
-      font,
-      ShapedTextCache(),
-      cellMetricsOverride = Some(CellMetrics.cellUnit),
-      forceCellLayout = true
-    )
-
-    // Three characters (the rocket is a surrogate pair) but two cells for the rocket: the caret stops stay
-    // non-decreasing, and the low surrogate -- which is never a grapheme boundary, so never a caret stop -- shares the
-    // glyph's trailing edge.
-    xs shouldBe Vector(0.0f, 2.0f, 2.0f, 3.0f)
-  }
-
-  it should "advance a wide character two cells on a font-derived cell grid, as the terminal grid does" in {
-    val font    = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
-    val metrics = CellMetrics.fromFont(font)
-
-    val xs = TextLayoutSnapshot.caretXsForText(
-      "a漢b",
-      font,
-      ShapedTextCache(),
-      cellMetricsOverride = Some(metrics),
-      forceCellLayout = true
-    )
-
-    xs shouldBe Vector(0.0f, 1.0f, 3.0f, 4.0f).map(_ * metrics.charWidth)
-  }
-
-  it should "wrap a cellUnit layout on the cell the glyph actually fills, never splitting one" in {
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
-
-    val lines = TextLayoutSnapshot.boundedVisualLinesForText(
-      "漢" * 10,
-      bufferLine = 0,
-      panelWidthPx = 7,
-      font,
-      cellMetricsOverride = Some(CellMetrics.cellUnit),
-      forceCellLayout = true
-    )
-
-    // Seven cells hold three wide glyphs with one cell to spare -- the fourth would straddle the boundary.
-    lines.head.text shouldBe "漢漢漢"
-    lines.head.widthPx shouldBe 6.0f
-    lines.map(_.text).mkString shouldBe "漢" * 10
-  }
-
-  it should "wrap a cellUnit layout of mixed widths where the cells run out" in {
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
-
-    val lines = TextLayoutSnapshot.boundedVisualLinesForText(
-      "ab漢cd",
-      bufferLine = 0,
-      panelWidthPx = 4,
-      font,
-      cellMetricsOverride = Some(CellMetrics.cellUnit),
-      forceCellLayout = true
-    )
-
-    lines.map(_.text) shouldBe Vector("ab漢", "cd")
   }

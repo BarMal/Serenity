@@ -9,8 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{EditingStateFixtures, SharedDictionary}
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{AwtFonts, EditingStateFixtures, SharedDictionary, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
 import org.scalatest.concurrent.Eventually
@@ -374,18 +373,19 @@ class EditorBehaviorSpec extends AnyFlatSpec with Matchers with Eventually:
     stateManager.applyEvent(ResizeEvent(ViewportSize(80, 24))).unsafeRunSync()
     stateManager.setCursorPosition(paneId, 0, 4).unsafeRunSync()
 
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
       .unsafeRunSync()
     val currentState = stateManager.getCurrentState.unsafeRunSync()
     val layout       = LayoutEngine.calculateLayout(currentState, ViewportSize(80, 24))
-    val panelWidthPx = layout.editorPanelRect.width * CellMetrics.fromFont(font).charWidth
+    val panelWidthPx = layout.editorPanelRect.width * TestMeasure.cellMetrics(font).charWidth
     val snapshot = TextLayoutSnapshot.fromBuffer(
       currentState.persisted.buffers(bufferId),
       panelWidthPx,
-      font
+      com.serenity.testkit.AwtFonts.spec(font),
+      wrapCache = TestMeasure.wrapCache()
     )
     val preferredXPx = snapshot.xPxForCursor(CursorPosition(0, 4)).getOrElse(fail("missing caret x"))
     val expectedCol  = snapshot.visualLines(2).nearestColumnForXPx(preferredXPx)
@@ -591,7 +591,8 @@ class EditorBehaviorSpec extends AnyFlatSpec with Matchers with Eventually:
 
     val stateManager: StateManager =
       StateManager
-        .apply(logger, dictionaryCache = SharedDictionary.default)(using
+        .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)(
+          using
           com.serenity.rope.Balance.default,
           LoggerFactory[IO]
         )

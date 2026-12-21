@@ -1,14 +1,28 @@
 package com.serenity.ui.renderer
 
 import java.awt.image.BufferedImage
-import java.awt.{Color, Rectangle}
 
+import com.serenity.state.models.CaretStyle
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.terminal.LayerPresenter
 
-/** A caret to fill over a presented frame. */
-final case class CaretPaint(rect: Rectangle, color: Color)
+/** A caret to fill over a presented frame. `rect` is what a repaint of the caret has to cover; for a styled caret that
+  * is wider than the rect the layout placed, which stays in `body`. A plain caret is `rect` alone.
+  */
+final case class CaretPaint(
+    rect: PixelRect,
+    color: RenderColor,
+    style: CaretStyle = CaretStyle.Plain,
+    body: Option[PixelRect] = None
+)
+
+object CaretPaint:
+
+  def styled(body: PixelRect, color: RenderColor, style: CaretStyle): CaretPaint =
+    if style.isPlain then CaretPaint(body, color)
+    else CaretPaint(CaretGeometry.bounds(body, style), color, style, Some(body))
 
 /** What a target tells the renderer about the surface it paints: its size in logical pixels, the device scale between
   * those and the pixels it shows, and the identity that frames of one surface share their cached layers under.
@@ -19,16 +33,13 @@ final case class SurfaceGeometry(
     deviceScale: DeviceScale,
     identity: ScreenIdentity
 ):
-  def deviceWidthPx: Int  = Java2DRenderSurface.deviceImageDimension(logicalWidthPx, deviceScale.x)
-  def deviceHeightPx: Int = Java2DRenderSurface.deviceImageDimension(logicalHeightPx, deviceScale.y)
+  def deviceWidthPx: Int  = SurfaceSizing.deviceImageDimension(logicalWidthPx, deviceScale.x)
+  def deviceHeightPx: Int = SurfaceSizing.deviceImageDimension(logicalHeightPx, deviceScale.y)
 
 /** Where the renderer paints a window's frames. A window system implements it; the renderer asks it for the surface to
   * draw into and hands the finished frame back, with no window-system type crossing the boundary.
   */
-trait RenderTarget:
-  def metrics: CellMetrics
-  def viewportSize: ViewportSize
-  def geometry: SurfaceGeometry
+trait RenderTarget extends SurfaceView:
 
   /** What a backend that hosts a layer needs to find on the target; a target that hosts nothing has none. */
   def presentationSite: PresentationSite = PresentationSite.None
@@ -36,16 +47,19 @@ trait RenderTarget:
   /** Hands the target the layer a backend made, so it can give the layer the carets and the pointer cursor. */
   def attachLayerPresenter(presenter: LayerPresenter): Unit = ()
 
+  /** The surfaces the cursor path records carets against, made by the backend that paints this target's frames. */
+  def caretCanvases: CaretCanvases
+
   def acquireBaseImage(width: Int, height: Int, imageType: Int): BufferedImage
 
   /** Publish a finished base frame, repainting only `dirtyRects` when the rest is known to match what is shown. */
-  def onImageReady(image: BufferedImage, dirtyRects: Option[List[Rectangle]]): Unit
+  def onImageReady(image: BufferedImage, dirtyRects: Option[List[PixelRect]]): Unit
 
   /** Publish a base frame whose repaint is left to the carets that follow it. */
   def onBaseImageReady(image: BufferedImage): Unit
 
   /** Publish the carets to fill over the current base frame; false when there is no base frame to fill them over. */
-  def onCursorOverlayReady(baseDirtyRects: Option[List[Rectangle]])(paintCarets: => List[CaretPaint]): Boolean
+  def onCursorOverlayReady(baseDirtyRects: Option[List[PixelRect]])(paintCarets: => List[CaretPaint]): Boolean
 
 object RenderTarget:
 

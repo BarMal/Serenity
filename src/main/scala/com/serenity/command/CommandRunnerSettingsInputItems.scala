@@ -36,6 +36,8 @@ object CommandRunnerSettingsInputItems:
       textAreaBottomValue: String,
       elementGapValue: String,
       outlineThicknessValue: String,
+      cornerRadiusValue: String,
+      tabMaxWidthValue: String,
       lineNumberMarginLeftValue: String,
       lineNumberMarginRightValue: String,
       lineNumberPaddingValue: String,
@@ -55,16 +57,18 @@ object CommandRunnerSettingsInputItems:
       textFontSizeValue = editorConfig.fontConfig.textFontSize.toString,
       uiFontSizeValue = editorConfig.fontConfig.uiFontSize.toString,
       textScaleValue = f"${editorConfig.fontConfig.textScaleMultiplier}%.2f",
-      textAreaLeftValue = f"${surfaceConfig.textAreaInsets.leftPercent}%.1f",
-      textAreaRightValue = f"${surfaceConfig.textAreaInsets.rightPercent}%.1f",
-      textAreaTopValue = f"${surfaceConfig.textAreaInsets.topPercent}%.1f",
-      textAreaBottomValue = f"${surfaceConfig.textAreaInsets.bottomPercent}%.1f",
+      textAreaLeftValue = Gutter.display(surfaceConfig.textAreaInsets.left),
+      textAreaRightValue = Gutter.display(surfaceConfig.textAreaInsets.right),
+      textAreaTopValue = Gutter.display(surfaceConfig.textAreaInsets.top),
+      textAreaBottomValue = Gutter.display(surfaceConfig.textAreaInsets.bottom),
       // Unset resolves to the same surface-specific number `AppState.effectiveUiElementGap` and its
       // `effectiveLineNumberMarginLeft`/`effectiveLineNumberPadding` siblings would show -- a GUI cell of breathing
       // room, or the TUI's existing zero -- rather than the literal string "auto" (issue #1621 carve-out).
       elementGapValue =
         interfaceConfig.elementGap.fold(formatDecimal(if capabilities.isCellGrid then 0.0 else 1.0))(formatDecimal),
       outlineThicknessValue = interfaceConfig.outlineThicknessPx.toString,
+      cornerRadiusValue = interfaceConfig.cornerRadiusPx.toString,
+      tabMaxWidthValue = surfaceConfig.tabMaxWidth.toString,
       lineNumberMarginLeftValue =
         surfaceConfig.lineNumberLayout.marginLeft.fold(if capabilities.isCellGrid then "0" else "1")(_.toString),
       lineNumberMarginRightValue = surfaceConfig.lineNumberLayout.marginRight.toString,
@@ -152,7 +156,9 @@ object CommandRunnerSettingsInputItems:
       CommandRunnerSettingsInputItemsTextAreaAndSpellCheck.spellCheckItems(v.spellCheck) ++
       CommandRunnerSettingsInputItemsUiLayout.uiSpacingItems(
         v.elementGapValue,
-        v.outlineThicknessValue
+        v.outlineThicknessValue,
+        v.cornerRadiusValue,
+        v.tabMaxWidthValue
       ) ++
       CommandRunnerSettingsInputItemsSummon.items(config.summon) ++
       CommandRunnerSettingsInputItemsUiLayout.indentationItems(config.indentation.tabSize) ++

@@ -1,19 +1,20 @@
 package com.serenity.ui.terminal
 
-import java.awt.{Color, Cursor, Dimension, GraphicsEnvironment, Rectangle}
+import java.awt.{Cursor, Dimension, GraphicsEnvironment}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.SwingUtilities
 
 import com.serenity.config.WindowChromeMode
 import com.serenity.input.ImeRequestsHost
 import com.serenity.testkit.DisplayExclusive
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
 
-  final private class FakePresenter(hasBase: Boolean) extends LayerPresenter:
+  final private class FakePresenter(hasBase: Boolean, reportsDrawEnd: Boolean = false) extends LayerPresenter:
     val carets                                            = new AtomicReference(List.empty[SwingWindow.CaretPaint])
     val cursors                                           = new AtomicReference(List.empty[Cursor])
     val disposed                                          = new AtomicInteger(0)
@@ -27,9 +28,18 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
       val _ = cursors.updateAndGet(cursor :: _)
     def dispose(): Unit =
       val _ = disposed.incrementAndGet()
-    val rendered                               = new AtomicReference[Option[() => Unit]](None)
-    def onRendered(callback: () => Unit): Unit = rendered.set(Some(callback))
-    def renderApi: String                      = "FAKE"
+    val rendered                                           = new AtomicReference[Option[() => Unit]](None)
+    def onRendered(callback: () => Unit): Unit             = rendered.set(Some(callback))
+    def renderApi: String                                  = "FAKE"
+    val drawStarted                                        = new AtomicReference[Option[() => Unit]](None)
+    val drawEnded                                          = new AtomicReference[Option[Long => Unit]](None)
+    override def onDrawStarted(callback: () => Unit): Unit = drawStarted.set(Some(callback))
+    override def tellsWhenDrawsEnd: Boolean                = reportsDrawEnd
+    override def onDrawEnded(callback: Long => Unit): Unit = drawEnded.set(Some(callback))
+    def endDraw(hopNanos: Long): Unit =
+      drawEnded.get().fold(fail("the presenter was given no draw-end callback"))(_.apply(hopNanos))
+    def fire(slot: AtomicReference[Option[() => Unit]]): Unit =
+      slot.get().fold(fail("the presenter was given no callback"))(_.apply())
 
   private def withWindow[A](body: SwingWindow => A): A =
     assume(!GraphicsEnvironment.isHeadless, "A window needs a display")
@@ -49,7 +59,7 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
         window.stop()
         SwingUtilities.invokeAndWait(() => ())
 
-  private val caret = SwingWindow.CaretPaint(new Rectangle(10, 20, 2, 16), Color.WHITE)
+  private val caret = SwingWindow.CaretPaint(PixelRect(10, 20, 2, 16), RenderColor.White)
 
   "SwingWindow with a layer presenter" should "decline the caret overlay until the presenter has a base frame" in
     withWindow { window =>
@@ -65,7 +75,7 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
       window.attachLayerPresenter(presenter)
       window.onCursorOverlayReady(None)(List(caret)) shouldBe true
       presenter.carets.get shouldBe List(caret)
-      window.canvas.asInstanceOf[ImeRequestsHost].caretBounds shouldBe Some(caret.rect)
+      window.canvas.asInstanceOf[ImeRequestsHost].caretBounds shouldBe Some(SwingWindow.awtRect(caret.rect))
     }
 
   it should "dispose a presenter that another replaces, and leave the same one attached alone" in
@@ -110,6 +120,98 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
       presenter.rendered.get().fold(fail("the presenter was given no callback"))(_.apply())
       presented.get should be > before
     }
+
+  final private class StepClock:
+    private val now               = new java.util.concurrent.atomic.AtomicLong(0L)
+    def advanceMs(ms: Long): Unit = now.addAndGet(ms * 1_000_000L): Unit
+    def read(): Long              = now.get()
+
+  private def withTimedWindow[A](timings: com.serenity.diagnostics.FrameTimings)(body: SwingWindow => A): A =
+    assume(!GraphicsEnvironment.isHeadless, "A window needs a display")
+    DisplayExclusive:
+      val window = new SwingWindow(
+        new Dimension(640, 480),
+        CellMetrics(8, 16, 13),
+        WindowChromeMode.Custom,
+        CellMetrics(8, 16, 13),
+        frameTimings = timings,
+        env = Map("XDG_SESSION_TYPE" -> "x11")
+      )
+      try
+        window.start()
+        SwingUtilities.invokeAndWait(() => ())
+        body(window)
+      finally
+        window.stop()
+        SwingUtilities.invokeAndWait(() => ())
+
+  it should "end a draw's paint stamp when the presenter says its draw cycle ended, not when its render callback returned" in {
+    val clock   = StepClock()
+    val timings = com.serenity.diagnostics.FrameTimings(() => clock.read(), backend = "skia")
+    withTimedWindow(timings) { window =>
+      val presenter = new FakePresenter(hasBase = true, reportsDrawEnd = true)
+      window.attachLayerPresenter(presenter)
+      SwingUtilities.invokeAndWait(() => ())
+      timings.setEnabled(true)
+      presenter.fire(presenter.drawStarted)
+      clock.advanceMs(1)
+      presenter.fire(presenter.rendered)
+      clock.advanceMs(9)
+      presenter.endDraw(hopNanos = 3_000_000L)
+      val phases = timings.drain().phases
+      phases(com.serenity.diagnostics.FramePhase.Paint).maxMs shouldBe 10.0
+      phases(com.serenity.diagnostics.FramePhase.PaintCycle).maxMs shouldBe 7.0
+      phases(com.serenity.diagnostics.FramePhase.PaintHop).maxMs shouldBe 3.0
+    }
+  }
+
+  it should "still end a draw's paint stamp at the render callback for a presenter that does not say when its draws end" in {
+    val clock   = StepClock()
+    val timings = com.serenity.diagnostics.FrameTimings(() => clock.read(), backend = "skia")
+    withTimedWindow(timings) { window =>
+      val presenter = new FakePresenter(hasBase = true)
+      window.attachLayerPresenter(presenter)
+      SwingUtilities.invokeAndWait(() => ())
+      timings.setEnabled(true)
+      presenter.fire(presenter.drawStarted)
+      clock.advanceMs(1)
+      presenter.fire(presenter.rendered)
+      timings.drain().phases(com.serenity.diagnostics.FramePhase.Paint).maxMs shouldBe 1.0
+    }
+  }
+
+  private def paintCanvas(window: SwingWindow): Unit =
+    val image    = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_RGB)
+    val graphics = image.createGraphics()
+    try SwingUtilities.invokeAndWait(() => window.canvas.paint(graphics))
+    finally graphics.dispose()
+
+  it should "stamp a canvas paint under an attached layer as one that shows no frame" in {
+    val timings = com.serenity.diagnostics.FrameTimings(() => System.nanoTime(), backend = "skia")
+    withTimedWindow(timings) { window =>
+      window.attachLayerPresenter(new FakePresenter(hasBase = true, reportsDrawEnd = true))
+      SwingUtilities.invokeAndWait(() => ())
+      timings.setEnabled(true)
+      paintCanvas(window)
+      val summary = timings.drain()
+      summary.paints.keySet should contain(com.serenity.diagnostics.PaintSource.CanvasUnderLayer)
+      summary.paints.get(com.serenity.diagnostics.PaintSource.Canvas) shouldBe None
+      summary.phases.get(com.serenity.diagnostics.FramePhase.Paint) shouldBe None
+    }
+  }
+
+  it should "stamp a canvas paint as the canvas's own while no layer is attached" in {
+    val timings = com.serenity.diagnostics.FrameTimings(() => System.nanoTime(), backend = "")
+    withTimedWindow(timings) { window =>
+      SwingUtilities.invokeAndWait(() => ())
+      timings.setEnabled(true)
+      paintCanvas(window)
+      val summary = timings.drain()
+      summary.paints.keySet should contain(com.serenity.diagnostics.PaintSource.Canvas)
+      summary.paints.get(com.serenity.diagnostics.PaintSource.CanvasUnderLayer) shouldBe None
+      summary.phases.get(com.serenity.diagnostics.FramePhase.Paint) should not be empty
+    }
+  }
 
   it should "expose the attached presenter" in
     withWindow { window =>

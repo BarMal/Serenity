@@ -18,12 +18,21 @@ enum OverlayTone:
   case Error
   case Accent
 
+  /** A notice level's own colour as text, with no box behind it (the notice strip's label, #2570). */
+  case Level(level: NoticeLevel)
+
 enum OverlayRowLayout:
   case Plain
   case Distributed
   case Split
   case Columns
   case PriorityColumns
+
+/** A segment whose text starts `insetCells` in from its cell's left edge, rather than centred, and has `cells` cells of
+  * room. A painter that can measure text cuts a longer one by pixels, ending it in `ellipsis`, so it never reaches the
+  * cells that follow.
+  */
+final case class SegmentTitleFit(insetCells: Int, cells: Int, ellipsis: String)
 
 final case class OverlaySegment(
     text: String,
@@ -36,7 +45,11 @@ final case class OverlaySegment(
     inlineIconFontFamily: Option[String] = None,
     trailingSeparator: Boolean = false,
     allocatedWidth: Option[Int] = None,
-    italic: Boolean = false
+    titleFit: Option[SegmentTitleFit] = None,
+    italic: Boolean = false,
+    // Painted against the right edge of its cell rather than centred in it: text that is not on a cell grid still ends
+    // where the cells do.
+    rightAligned: Boolean = false
 )
 
 final case class OverlayRow(
@@ -47,7 +60,9 @@ final case class OverlayRow(
     backgroundColor: Option[RenderColor] = None,
     segments: List[OverlaySegment] = Nil,
     layout: OverlayRowLayout = OverlayRowLayout.Plain,
-    leadingPadding: Int = 0
+    leadingPadding: Int = 0,
+    segmentHighlightRadiusPx: Int = 0,
+    segmentInsetPx: Double = 0.0
 )
 
 final case class ResolvedSurfaceContent(
@@ -78,7 +93,8 @@ object SurfaceContentResolver:
     // `CommandPalette` content. Defaults to off so every caller that does not pass it explicitly -- including every
     // pre-existing test -- keeps the pre-Stage-3 single dynamic-footer behaviour unchanged; production call sites
     // pass `AppConfig.surfaceConfig.commandRunnerShowKeyHints` explicitly.
-    showKeyHints: Boolean = false
+    showKeyHints: Boolean = false,
+    noticeDisplay: NoticeContent.NoticeDisplay = NoticeContent.NoticeDisplay.Unfocused
   ): ResolvedSurfaceContent =
     content match
       case SurfaceContent.StartPage(_) =>
@@ -105,6 +121,11 @@ object SurfaceContentResolver:
         )
       case SurfaceContent.StatusLine(text) =>
         ResolvedSurfaceContent(rows = List(OverlayRow(text)))
+      case SurfaceContent.FallbackHeader(message) =>
+        val text = FallbackHeaderText.fit(message, FallbackHeaderText.Hint, rect.width)
+        ResolvedSurfaceContent(rows =
+          List(OverlayRow(text, segments = List(OverlaySegment(text, tone = OverlayTone.Accent))))
+        )
       case SurfaceContent.DirectoryListing(path, entries, selectedPath) =>
         PanelContentResolver.resolveDirectoryListing(
           rect,
@@ -179,7 +200,7 @@ object SurfaceContentResolver:
       case SurfaceContent.MarkdownPreview(_, title) =>
         ResolvedSurfaceContent(title = titleFor(mode, s"Preview: $title"))
       case SurfaceContent.Notice(notice, _) =>
-        NoticeContent.resolve(notice, rect)
+        NoticeContent.resolve(notice, rect, noticeDisplay)
 
   private[layout] def titleFor(mode: SurfaceRenderMode, title: String): Option[String] =
     mode match

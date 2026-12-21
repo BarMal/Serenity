@@ -5,15 +5,15 @@ import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.SkiaFrames
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.{Event, InsertChar}
-import com.serenity.state.manager.{DamageProducer, RenderCaches}
+import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.testkit.{AwtFonts, FrameDiff, TestMeasure}
+import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.{ChromeOn, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -27,26 +27,26 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
 
   private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
-  private val cellMetrics = CellMetrics.fromFont(codeFont)
-  private val uiMetrics   = CellMetrics.fromFont(uiFont)
+  private val cellMetrics = TestMeasure.cellMetrics(codeFont)
+  private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(1500 / cellMetrics.charWidth, 1000 / cellMetrics.lineHeight)
 
   private val fontConfig =
-    AppConfig.conventional.editorConfig.fontConfig.copy(textFontFamily = Font.SERIF, textFontSize = 14f)
-  private val textFont = FontLoader.previewTextFont(fontConfig)
+    ChromeOn.config.editorConfig.fontConfig.copy(textFontFamily = Font.SERIF, textFontSize = 14f)
+  private val textFont = AwtFonts.previewTextFont(fontConfig)
 
   private val columnConfig =
-    AppConfig.conventional
+    ChromeOn.config
       .withFontConfig(fontConfig)
       .withColumnMode(true)
-      .withColumnTargetWidth(40)
+      .withWrapColumn(WrapColumn.Cells(40))
       .withLineNumbers(false)
 
   private val railedConfig = columnConfig.withLineNumbers(true)
 
   final private class PersistingImage:
     private val frame  = SkiaFrames.newFrame(LaptopColdFrames.DeviceWidthPx, LaptopColdFrames.DeviceHeightPx)
-    private val caches = RenderCaches.create()
+    private val caches = TestMeasure.renderCaches()
     private val screen = ScreenIdentity(this)
     caches.frameCounters.setEnabled(true)
 
@@ -67,10 +67,10 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
-        codeFont,
-        textFont,
-        uiFont,
+        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         cellMetrics,
         uiMetrics,
         None,
@@ -82,11 +82,7 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
 
   private def differing(drawn: BufferedImage, state: AppState): Seq[(Int, Int)] =
     val (cold, _) = PersistingImage().render(state, Damage.Everything)
-    for
-      x <- 0 until drawn.getWidth
-      y <- 0 until drawn.getHeight
-      if (drawn.getRGB(x, y) & 0xffffff) != (cold.getRGB(x, y) & 0xffffff)
-    yield (x, y)
+    FrameDiff.differing(drawn, cold)
 
   private def summary(differences: Seq[(Int, Int)]): String =
     val xs = differences.map(_._1).distinct.sorted
@@ -104,8 +100,11 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
 
   "The fixture" should "lay the pane out in more than one column" in {
     val (before, _) = typingTransition()
-    val scene       = RenderCaches.create().authoritativeScene.forState(before, viewport, codeFont, textFont)
-    val paneId      = before.persisted.layout.editorPanes.keys.head
+    val scene = TestMeasure
+      .renderCaches()
+      .authoritativeScene
+      .forState(before, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
+    val paneId = before.persisted.layout.editorPanes.keys.head
 
     scene.columnSnapshotsFor(paneId).size should be > 1
   }

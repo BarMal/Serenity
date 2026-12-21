@@ -1,9 +1,8 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-
 import cats.effect.unsafe.IORuntime
-import com.serenity.config.AppConfig
+import com.serenity.FramePixels
+import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.diagnostics.FrameCounter
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
@@ -27,7 +26,8 @@ private[perf] object EreaderTypingBenchmarks:
     */
   private val ProseTypingLine = 150
 
-  private val config = AppConfig.conventional.withColumnMode(true).withColumnTargetWidth(40).withLineNumbers(true)
+  private val config =
+    AppConfig.conventional.withColumnMode(true).withWrapColumn(WrapColumn.Cells(40)).withLineNumbers(true)
 
   private val singleColumnConfig = AppConfig.conventional
 
@@ -67,23 +67,26 @@ private[perf] object EreaderTypingBenchmarks:
 
   def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
     typingBenchmark(
-      "laptop.render.typing_frame_2x.ereader_railed",
+      "laptop.render.typing_frame_2x.ereader_railed.skia_raster",
       LaptopFrameBenchmarks.proseStateManager(config = config)._1
     ) ::
-      typingBenchmark("laptop.render.typing_frame_2x.ereader_railed_ghosts", ghostedStateManager(config)) ::
-      typingBenchmark("laptop.render.typing_frame_2x.chapter_ghosts", ghostedStateManager(singleColumnConfig)) :: Nil
+      typingBenchmark("laptop.render.typing_frame_2x.ereader_railed_ghosts.skia_raster", ghostedStateManager(config)) ::
+      typingBenchmark(
+        "laptop.render.typing_frame_2x.chapter_ghosts.skia_raster",
+        ghostedStateManager(singleColumnConfig)
+      ) :: Nil
 
-  private[perf] def typingBenchmark(name: String, stateManager: StateManager)(using
+  private[perf] def typingBenchmark(name: String, stateManager: => StateManager)(using
     IORuntime
   ): BenchmarkRunner.Benchmark =
-    val (before, after) = TypingTransition.of(stateManager)
-    val forward         = DamageProducer.forTransition(before, after)
-    val backward        = DamageProducer.forTransition(after, before)
-    val frames          = LaptopFrameBenchmarks.PersistingFrames()
-    val steps           = Iterator.continually(List(after -> forward, before -> backward)).flatten
-    val _               = frames.render(before, Damage.Everything)
+    lazy val (before, after) = TypingTransition.of(stateManager)
+    lazy val forward         = DamageProducer.forTransition(before, after)
+    lazy val backward        = DamageProducer.forTransition(after, before)
+    lazy val frames          = LaptopFrameBenchmarks.PersistingFrames()
+    lazy val steps           = Iterator.continually(List(after -> forward, before -> backward)).flatten
+    lazy val firstFrame      = frames.render(before, Damage.Everything)
 
-    def next(): BufferedImage =
+    def next(): FramePixels =
       val (state, damage) = steps.next()
       frames.render(state, damage)
 
@@ -93,15 +96,17 @@ private[perf] object EreaderTypingBenchmarks:
         frames.lastFrame(FrameCounter.RowsDrawn)
       }
 
-    BenchmarkRunner.Benchmark(
-      name,
-      2,
-      12,
-      () =>
-        assert(forward != Damage.Everything, "typing damaged the whole frame")
-        assert(LaptopFrameBenchmarks.hasPixels(next()), "typing frame drew nothing")
-        val drawn = rowsDrawn()
-        assert(drawn <= MaxRowsDrawn, s"the typing frame redrew $drawn rows, more than the $MaxRowsDrawn allowed")
-      ,
-      () => next()
+    BenchmarkRunner.Benchmark.building((before, after, forward, backward, frames, steps, firstFrame))(
+      BenchmarkRunner.Benchmark(
+        name,
+        2,
+        12,
+        () =>
+          assert(forward != Damage.Everything, "typing damaged the whole frame")
+          assert(LaptopFrameBenchmarks.hasPixels(next()), "typing frame drew nothing")
+          val drawn = rowsDrawn()
+          assert(drawn <= MaxRowsDrawn, s"the typing frame redrew $drawn rows, more than the $MaxRowsDrawn allowed")
+        ,
+        () => next()
+      )
     )

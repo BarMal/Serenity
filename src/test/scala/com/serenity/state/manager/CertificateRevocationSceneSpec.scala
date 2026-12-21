@@ -6,7 +6,7 @@ import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,14 +22,14 @@ class CertificateRevocationSceneSpec extends AnyFlatSpec with Matchers with Opti
 
   private val viewportSize     = ViewportSize(100, 30)
   private val paneId           = PaneId(0)
-  private val frc              = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc              = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val config           = AppConfig.conventional
   private val inline: Executor = _.run()
   private val never: Executor  = _ => ()
 
-  private val codeFont       = FontLoader.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Code)
-  private val textFont       = FontLoader.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Prose)
-  private val certificateKey = NominalAdvances.Key(codeFont, frc)
+  private val codeFont       = AwtFonts.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Code)
+  private val textFont       = AwtFonts.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Prose)
+  private val certificateKey = NominalAdvances.Key(AwtFonts.spec(codeFont))
 
   // Far wider than the pane, so each wraps to several rows, yet a twentieth of that width fits it in one.
   private val lines = Vector.tabulate(120)(line => f"line $line%03d " + "ab -> cd " * 60)
@@ -56,16 +56,16 @@ class CertificateRevocationSceneSpec extends AnyFlatSpec with Matchers with Opti
 
   private def totalRows(cache: WrappedLineCache): Int =
     AuthoritativeUiScene(cache)
-      .forState(state, viewportSize, codeFont, textFont)
+      .forState(state, viewportSize, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
       .paneScrolls
       .getOrElse(paneId, fail("expected a scroll"))
       .extent
       .totalRows
 
-  private val wrapOnly: Int = totalRows(WrappedLineCache.bounded(layoutMemos = LayoutMemos(never)))
+  private val wrapOnly: Int = totalRows(WrappedLineCache.bounded(layoutMemos = TestMeasure.layoutMemos(never)))
 
   "A certificate that undercounts what the layout paints" should "be revoked by the scene that paints the lines" in {
-    val memos = LayoutMemos(inline)
+    val memos = TestMeasure.layoutMemos(inline)
     memos.rowCertificates.of(certificateKey)
     val honest = memos.rowCertificates.of(certificateKey).value
     memos.rowCertificates.plant(certificateKey, honest.scaled(0.05f))
@@ -76,7 +76,7 @@ class CertificateRevocationSceneSpec extends AnyFlatSpec with Matchers with Opti
   }
 
   it should "leave the pane's scroll extent as the wrap counts it, off-screen lines included" in {
-    val memos = LayoutMemos(inline)
+    val memos = TestMeasure.layoutMemos(inline)
     memos.rowCertificates.of(certificateKey)
     memos.rowCertificates.plant(certificateKey, memos.rowCertificates.of(certificateKey).value.scaled(0.05f))
 
@@ -85,7 +85,7 @@ class CertificateRevocationSceneSpec extends AnyFlatSpec with Matchers with Opti
   }
 
   "A certificate that agrees with what the layout paints" should "survive the scene and give the wrap's extent" in {
-    val memos = LayoutMemos(inline)
+    val memos = TestMeasure.layoutMemos(inline)
     memos.rowCertificates.of(certificateKey)
     memos.rowCertificates.of(certificateKey) shouldBe defined
 

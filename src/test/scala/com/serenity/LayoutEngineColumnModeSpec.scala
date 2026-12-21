@@ -1,8 +1,9 @@
 package com.serenity
 
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.ActivePane
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -59,32 +60,44 @@ class LayoutEngineColumnModeSpec extends AnyFlatSpec with Matchers:
   behavior of "LayoutEngine.resolvedColumnCount"
 
   it should "reproduce the width-driven count in Auto mode (columnCount = None)" in {
-    val surfaceConfig = AppConfig.default.withColumnTargetWidth(80).withColumnGap(2).surfaceConfig
-    LayoutEngine.resolvedColumnCount(contentWidthCells = 200, surfaceConfig) shouldBe
+    val surfaceConfig = AppConfig.default.withWrapColumn(WrapColumn.Cells(80)).withColumnGap(2).surfaceConfig
+    LayoutEngine.resolvedColumnCount(contentWidthCells = 200, surfaceConfig, Some(80)) shouldBe
       LayoutEngine.columnCount(contentWidthCells = 200, columnTargetWidthCells = 80, columnGap = 2)
+  }
+
+  it should "fill the pane with one column by default, however wide it is (unlimited line length)" in {
+    val surfaceConfig = AppConfig.default.surfaceConfig
+    LayoutEngine.resolvedColumnCount(contentWidthCells = 200, surfaceConfig, None) shouldBe 1
+    LayoutEngine.resolvedColumnCount(contentWidthCells = 600, surfaceConfig, None) shouldBe 1
+  }
+
+  it should "still lay out several columns once a target width is opted in" in {
+    val surfaceConfig = AppConfig.default.withWrapColumn(WrapColumn.Cells(80)).withColumnGap(2).surfaceConfig
+    LayoutEngine.resolvedColumnCount(contentWidthCells = 200, surfaceConfig, Some(80)) shouldBe 2
+    LayoutEngine.resolvedColumnCount(contentWidthCells = 400, surfaceConfig, Some(80)) shouldBe 4
   }
 
   it should "pin exactly the configured count when set and it fits" in {
     val surfaceConfig = AppConfig.default.withColumnGap(2).withColumnCount(Some(3)).surfaceConfig
-    LayoutEngine.resolvedColumnCount(contentWidthCells = 200, surfaceConfig) shouldBe 3
+    LayoutEngine.resolvedColumnCount(contentWidthCells = 200, surfaceConfig, None) shouldBe 3
   }
 
   it should "clamp an absurd configured count down to what the pane can hold" in {
     val surfaceConfig = AppConfig.default.withColumnGap(2).withColumnCount(Some(1000)).surfaceConfig
-    LayoutEngine.resolvedColumnCount(contentWidthCells = 200, surfaceConfig) shouldBe
+    LayoutEngine.resolvedColumnCount(contentWidthCells = 200, surfaceConfig, None) shouldBe
       LayoutEngine.maxColumnsThatFit(contentWidthCells = 200, gap = 2)
   }
 
   it should "clamp a configured count of zero or less up to one" in {
     val surfaceConfig = AppConfig.default.withColumnGap(2).withColumnCount(Some(0)).surfaceConfig
-    LayoutEngine.resolvedColumnCount(contentWidthCells = 200, surfaceConfig) shouldBe 1
+    LayoutEngine.resolvedColumnCount(contentWidthCells = 200, surfaceConfig, None) shouldBe 1
   }
 
   it should "yield a single column when the pane width is unknown (zero content width)" in {
     val autoConfig  = AppConfig.default.withColumnCount(None).surfaceConfig
     val countConfig = AppConfig.default.withColumnCount(Some(3)).surfaceConfig
-    LayoutEngine.resolvedColumnCount(contentWidthCells = 0, autoConfig) shouldBe 1
-    LayoutEngine.resolvedColumnCount(contentWidthCells = 0, countConfig) shouldBe 1
+    LayoutEngine.resolvedColumnCount(contentWidthCells = 0, autoConfig, None) shouldBe 1
+    LayoutEngine.resolvedColumnCount(contentWidthCells = 0, countConfig, None) shouldBe 1
   }
 
   behavior of "LayoutEngine.columnWidthCellsForCount"
@@ -111,7 +124,7 @@ class LayoutEngineColumnModeSpec extends AnyFlatSpec with Matchers:
       panelRect,
       wordWrapEnabled = true,
       columnModeEnabled = true,
-      columnTargetWidthCells = 80,
+      columnTargetWidthCells = Some(80),
       columnGap = 2
     )
 
@@ -126,7 +139,7 @@ class LayoutEngineColumnModeSpec extends AnyFlatSpec with Matchers:
       panelRect,
       wordWrapEnabled = false,
       columnModeEnabled = true,
-      columnTargetWidthCells = 80,
+      columnTargetWidthCells = Some(80),
       columnGap = 2
     )
 
@@ -141,7 +154,7 @@ class LayoutEngineColumnModeSpec extends AnyFlatSpec with Matchers:
       panelRect,
       wordWrapEnabled = true,
       columnModeEnabled = false,
-      columnTargetWidthCells = 80,
+      columnTargetWidthCells = Some(80),
       columnGap = 2
     )
 
@@ -177,16 +190,16 @@ class LayoutEngineColumnModeSpec extends AnyFlatSpec with Matchers:
           .withLineNumbers(lineNumbers)
           .withWordWrap(true)
           .withColumnMode(true)
-          .withColumnTargetWidth(40)
+          .withWrapColumn(WrapColumn.Cells(40))
           .withColumnGap(2)
       )
     )
 
   it should "reserve no single pane-level line-number rail in column mode -- the per-column rails replace it" in {
-    val layout = LayoutEngine.calculateLayoutWithUI(columnModeState(lineNumbers = true), viewportSize)
-
-    layout.lineNumberRect shouldBe None
-    layout.rightLineNumberRect shouldBe None
+    val state  = columnModeState(lineNumbers = true)
+    val layout = LayoutEngine.calculateLayoutWithUI(state, viewportSize)
+    ActivePane.of(state, layout).lineNumberRect shouldBe None
+    ActivePane.of(state, layout).rightLineNumberRect shouldBe None
   }
 
   it should "give the editor panel the full workspace width in column mode with line numbers on (no pane-level gutter shift)" in {

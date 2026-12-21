@@ -52,14 +52,13 @@ private[config] object ConfigFieldsDisplay:
       _.surfaceConfig.rendererFrameStateCacheCapacity,
       (config, value) => config.withRendererFrameStateCacheCapacity(value)
     ),
-    field("ui.render.layer_cache", "render.layer_cache", "render_layer_cache")(boolean)(
-      _.surfaceConfig.layerCachingEnabled,
-      (config, value) => config.withLayerCaching(value)
-    ),
     field("ui.render.skia_vsync", "render.skia_vsync", "render_skia_vsync")(boolean)(
       _.surfaceConfig.renderSkiaVsync,
       (config, value) => config.withRenderSkiaVsync(value)
     ),
+    named("ui.render.skia_frames", "renderSkiaFrames", "render.skia_frames", "render_skia_frames")(
+      enumerated(SkiaFrames.fromConfigKey, _.configKey, text => SkiaFrames.values.find(_.toString == text))
+    )(_.surfaceConfig.renderSkiaFrames, (config, value) => config.withRenderSkiaFrames(value)),
     field("ui.render.frame_timing", "render.frame_timing", "render_frame_timing")(boolean)(
       _.surfaceConfig.frameTimingEnabled,
       (config, value) => config.withFrameTiming(value)
@@ -92,6 +91,11 @@ private[config] object ConfigFieldsDisplay:
       _.surfaceConfig.tabStrip,
       (config, value) => config.withTabStrip(value)
     ),
+    // Not `filtered`: an out-of-range width is clamped, and `ConfigManager.invalidEntry` reports it.
+    field("editor.tab_max_width")(int.mapped(TabMaxWidth.clamp, width => width))(
+      _.surfaceConfig.tabMaxWidth,
+      (config, value) => config.withTabMaxWidth(value)
+    ),
     named(
       "editor.visual_line_navigation",
       "visualLineCursorNavigation",
@@ -112,8 +116,25 @@ private[config] object ConfigFieldsDisplay:
       _.surfaceConfig.typewriterScrollingEnabled,
       (config, value) => config.withTypewriterScrolling(value)
     ),
+    named("editor.cursor.offscreen_surfaces", "offscreenCursorSurfaces")(
+      enumerated(
+        OffscreenCursorSurfaces.fromConfigKey,
+        _.configKey,
+        text => OffscreenCursorSurfaces.values.find(_.toString == text)
+      )
+    )(_.surfaceConfig.offscreenCursorSurfaces, (config, value) => config.withOffscreenCursorSurfaces(value)),
+    field("notices.placement")(
+      enumerated(NoticePlacement.fromConfigKey, _.configKey, text => NoticePlacement.values.find(_.toString == text))
+    )(_.surfaceConfig.noticePlacement, (config, value) => config.withNoticePlacement(value)),
+    field("notices.tint")(
+      enumerated(NoticeTint.fromConfigKey, _.configKey, text => NoticeTint.values.find(_.toString == text))
+    )(_.surfaceConfig.noticeTint, (config, value) => config.withNoticeTint(value)),
+    field("notices.accent_bar")(boolean)(
+      _.surfaceConfig.noticeAccentBar,
+      (config, value) => config.withNoticeAccentBar(value)
+    ),
     // Column-based document layout (issue #1338, Phase 1): global toggle, only takes effect while word wrap is also
-    // on. `columnTargetWidthCells`/`columnGap` are clamped by `SurfaceConfig.normalized`, not filtered here.
+    // on. `columnGap` is clamped by `SurfaceConfig.normalized`, not filtered here.
     named(
       "editor.column_mode",
       "columnModeEnabled",
@@ -124,15 +145,9 @@ private[config] object ConfigFieldsDisplay:
       _.surfaceConfig.columnModeEnabled,
       (config, value) => config.withColumnMode(value)
     ),
-    named(
-      "editor.column_target_width",
-      "columnTargetWidthCells",
-      "display.column_target_width",
-      "display.column.target.width",
-      "display_column_target_width"
-    )(int)(
-      _.surfaceConfig.columnTargetWidthCells,
-      (config, value) => config.withColumnTargetWidth(value)
+    field("editor.wrap_column")(wrapColumn)(
+      _.surfaceConfig.wrapColumn,
+      (config, value) => config.withWrapColumn(value)
     ),
     named(
       "editor.column_gap",

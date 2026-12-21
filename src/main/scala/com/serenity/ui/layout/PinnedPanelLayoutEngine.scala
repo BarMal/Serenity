@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.InterfaceDensityMetrics
 import com.serenity.state.models.*
 
 /** Geometry for panels pinned to a screen edge or docked into the workspace tree, plus drag-to-resize handling for
@@ -11,6 +10,9 @@ import com.serenity.state.models.*
 object PinnedPanelLayoutEngine:
 
   private val PinnedPanelDragWorkspaceReach = 1
+
+  /** How narrow an editor pane may get when a narrow terminal gives its minimum up to a dock (#2871). */
+  private val NarrowWindowEditorFloor = 20
 
   final private[layout] case class PinnedPanelLayout(
       panelRects: Map[PanelPosition, LayoutRect],
@@ -25,12 +27,20 @@ object PinnedPanelLayoutEngine:
     tree: WorkspaceTree,
     panels: List[UiSurface],
     workspaceRect: LayoutRect,
-    minimumEditorWidth: Int,
+    minimumEditorWidth: PaneId => Int,
     minimumEditorHeight: Int,
-    uiElementGap: Int
+    uiElementGap: Int,
+    cellGridWindowWidth: Option[Int]
   ): PinnedPanelLayout =
     val nodeRects =
-      calculateWorkspaceNodeRects(tree.root, workspaceRect, minimumEditorWidth, minimumEditorHeight, uiElementGap)
+      calculateWorkspaceNodeRects(
+        tree.root,
+        workspaceRect,
+        minimumEditorWidth,
+        minimumEditorHeight,
+        uiElementGap,
+        cellGridWindowWidth
+      )
     val surfaceRects = tree.dockedSurfaceIds.flatMap { surfaceId =>
       tree.nodeIdForSurface(surfaceId).flatMap(nodeRects.get).map(surfaceId -> _)
     }.toMap
@@ -49,9 +59,10 @@ object PinnedPanelLayoutEngine:
   private def calculateWorkspaceNodeRects(
     root: WorkspaceNode,
     workspaceRect: LayoutRect,
-    minimumEditorWidth: Int,
+    minimumEditorWidth: PaneId => Int,
     minimumEditorHeight: Int,
-    uiElementGap: Int
+    uiElementGap: Int,
+    cellGridWindowWidth: Option[Int]
   ): Map[WorkspaceNodeId, LayoutRect] =
     def separatesDockFromEditor(first: WorkspaceNode, second: WorkspaceNode): Boolean =
       (first.paneIds.isEmpty && second.paneIds.nonEmpty) ||
@@ -70,14 +81,14 @@ object PinnedPanelLayoutEngine:
       else if axisCharges && separatesDockFromEditor(split.first, split.second) then inherited + uiElementGap
       else inherited
 
-    def minimumWidth(node: WorkspaceNode, gapDebt: Int): Int =
+    def minimumWidth(node: WorkspaceNode, gapDebt: Int, paneMinimum: PaneId => Int = minimumEditorWidth): Int =
       node match
-        case _: WorkspaceNode.Leaf          => minimumEditorWidth + gapDebt
+        case leaf: WorkspaceNode.Leaf       => paneMinimum(leaf.paneId) + gapDebt
         case _: WorkspaceNode.DockedSurface => 1
         case split: WorkspaceNode.Split =>
           val charges = split.splitAxis == SplitAxis.Horizontal
-          val first   = minimumWidth(split.first, gapDebtFor(split.first, split, gapDebt, charges))
-          val second  = minimumWidth(split.second, gapDebtFor(split.second, split, gapDebt, charges))
+          val first   = minimumWidth(split.first, gapDebtFor(split.first, split, gapDebt, charges), paneMinimum)
+          val second  = minimumWidth(split.second, gapDebtFor(split.second, split, gapDebt, charges), paneMinimum)
           if charges then first + second else first.max(second)
 
     def minimumHeight(node: WorkspaceNode, gapDebt: Int): Int =
@@ -99,6 +110,25 @@ object PinnedPanelLayoutEngine:
           minimumHeight(split.first, gapDebtFor(split.first, split, heightDebt, axisCharges = true)) ->
             minimumHeight(split.second, gapDebtFor(split.second, split, heightDebt, axisCharges = true))
 
+    /** In a terminal, a pane's minimum never claims more of the window than it leaves (#2871): in a window narrower
+      * than twice that minimum the split wins instead, down to [[NarrowWindowEditorFloor]] cells. Each pane is judged
+      * on its own minimum against the whole window -- not the editor side's sum, nor a split already narrowed by a dock
+      * on the other edge -- so a window at least twice any one pane's minimum keeps every pane's full minimum, as
+      * `MinimumPaneWidthSpec` pins. The GUI always keeps the full minimum, as `PinnedPanelLayoutSpec` pins.
+      */
+    def yieldingToDock(split: WorkspaceNode.Split, minimums: (Int, Int), widthDebt: Int): (Int, Int) =
+      def yielded(editorSide: WorkspaceNode, windowWidth: Int): Int =
+        def yieldedPane(paneId: PaneId): Int =
+          val own = minimumEditorWidth(paneId)
+          own.min(NarrowWindowEditorFloor).max(own.min(windowWidth - own))
+        minimumWidth(editorSide, gapDebtFor(editorSide, split, widthDebt, axisCharges = true), yieldedPane)
+      cellGridWindowWidth match
+        case Some(windowWidth)
+            if split.splitAxis == SplitAxis.Horizontal && separatesDockFromEditor(split.first, split.second) =>
+          if split.first.paneIds.nonEmpty then (yielded(split.first, windowWidth), minimums._2)
+          else (minimums._1, yielded(split.second, windowWidth))
+        case _ => minimums
+
     def recurse(
       node: WorkspaceNode,
       rect: LayoutRect,
@@ -111,11 +141,12 @@ object PinnedPanelLayoutEngine:
         case docked: WorkspaceNode.DockedSurface =>
           Map(docked.id -> rect)
         case split: WorkspaceNode.Split =>
-          val horizontal                    = split.splitAxis == SplitAxis.Horizontal
-          val total                         = if horizontal then rect.width else rect.height
-          val requestedExtent               = splitWorkspaceExtent(total, split.ratio)
-          val (minimumFirst, minimumSecond) = childMinimums(split, widthDebt, heightDebt)
-          val extent                        = clampWorkspaceExtent(total, requestedExtent, minimumFirst, minimumSecond)
+          val horizontal      = split.splitAxis == SplitAxis.Horizontal
+          val total           = if horizontal then rect.width else rect.height
+          val requestedExtent = splitWorkspaceExtent(total, split.ratio)
+          val (minimumFirst, minimumSecond) =
+            yieldingToDock(split, childMinimums(split, widthDebt, heightDebt), widthDebt)
+          val extent = clampWorkspaceExtent(total, requestedExtent, minimumFirst, minimumSecond)
           val (firstRect, secondRect) =
             split.splitAxis match
               case SplitAxis.Horizontal =>
@@ -171,7 +202,9 @@ object PinnedPanelLayoutEngine:
     cellY: Int
   ): Option[PinnedPanelDragResize] =
     val layout        = LayoutEngine.calculateLayoutWithUI(state, viewportSize)
-    val contentHeight = calculateContentHeight(state, viewportSize)
+    val frame         = ChromeFrame.of(state, viewportSize)
+    val bounds        = frame.panelBounds
+    val contentHeight = bounds.height + frame.tabBarHeight
     val uiElementGap  = math.ceil(math.max(0.0, state.effectiveUiElementGap)).toInt
     // The panel's already-rendered extent at this edge -- the workspace tree's own ratio (issue #817) is the sole
     // size record for a docked panel, so this reads the geometry that ratio just produced rather than any size still
@@ -187,12 +220,12 @@ object PinnedPanelLayoutEngine:
     resizeFromDragRegion(layout, cellX, cellY).flatMap { position =>
       val requestedSize =
         position match
-          case PanelPosition.Left   => cellX + 1
-          case PanelPosition.Right  => viewportSize.width - cellX
-          case PanelPosition.Top    => cellY + 1
-          case PanelPosition.Bottom => contentHeight - cellY
+          case PanelPosition.Left   => cellX + 1 - bounds.x
+          case PanelPosition.Right  => bounds.right - cellX
+          case PanelPosition.Top    => cellY + 1 - frame.topMargin
+          case PanelPosition.Bottom => bounds.bottom - cellY
 
-      clampedPinnedPanelSize(position, requestedSize, panelSizes, viewportSize.width, contentHeight, uiElementGap)
+      clampedPinnedPanelSize(position, requestedSize, panelSizes, bounds.width, contentHeight, uiElementGap)
         .map(PinnedPanelDragResize(position, _))
     }
 
@@ -221,15 +254,15 @@ object PinnedPanelLayoutEngine:
           if LayoutRect(
             rect.x,
             rect.y,
-            (layout.leftSpacerRect.x - rect.x + PinnedPanelDragWorkspaceReach).max(rect.width),
+            (layout.editorPanelRect.x - rect.x + PinnedPanelDragWorkspaceReach).max(rect.width),
             rect.height
           ).contains(cellX, cellY) =>
         PanelPosition.Left
       case (PanelPosition.Right, rect)
           if LayoutRect(
-            (layout.rightSpacerRect.right - PinnedPanelDragWorkspaceReach).min(rect.x),
+            (layout.editorPanelRect.right - PinnedPanelDragWorkspaceReach).min(rect.x),
             rect.y,
-            (rect.right - (layout.rightSpacerRect.right - PinnedPanelDragWorkspaceReach)).max(rect.width),
+            (rect.right - (layout.editorPanelRect.right - PinnedPanelDragWorkspaceReach)).max(rect.width),
             rect.height
           ).contains(cellX, cellY) =>
         PanelPosition.Right
@@ -296,11 +329,6 @@ object PinnedPanelLayoutEngine:
             uiElementGap
           ).end
         }
-
-  private def calculateContentHeight(state: AppState, viewportSize: ViewportSize): Int =
-    val densityMetrics = InterfaceDensityMetrics.forDensity(state.persisted.config.interfaceDensity)
-    val gutterHeight   = if LayoutEngine.usesBottomGutter(state) then densityMetrics.gutterHeight else 0
-    math.max(1, viewportSize.height - gutterHeight)
 
   private def calculatePinnedAxisSizes(
     startSize: Option[Int],

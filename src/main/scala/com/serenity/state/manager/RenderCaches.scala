@@ -3,14 +3,22 @@ package com.serenity.state.manager
 import com.serenity.diagnostics.{FrameCounters, FramePhaseClock}
 import com.serenity.markdown.MarkdownPreviewCache
 import com.serenity.state.reducers.CompositionRevisions
-import com.serenity.ui.layout.WrappedLineCache
+import com.serenity.ui.layout.{
+  AnchorWrapCache,
+  CellMetrics,
+  LayoutMemos,
+  ScrollRowsReporter,
+  TabBarMeasures,
+  TextMeasurer,
+  WrappedLineCache
+}
 import com.serenity.ui.renderer.{
   BackendCaches,
+  CacheSlots,
+  FontSpec,
   GraphemeSegmentationCache,
-  LabelSprites,
   MeasuredTextAdvances,
   RendererFrameState,
-  ShapedTextCache,
   StyledFontCache,
   SurfaceTextCaches
 }
@@ -23,12 +31,8 @@ import com.serenity.ui.theme.ThemeHighlightCache
   * [[MarkdownPreviewCache]]'s markdown-preview HTML/image/inline-document caches, and [[WrappedLineCache]]'s wrapped
   * lines, which the scene and the state-update path (through the scene it is handed) both read, together with the
   * per-buffer visual-row indexes it keeps for scrolling and jumps, the [[FrameCounters]] the renderer counts what each
-  * frame drew into, and the renderer's text caches: [[ShapedTextCache]]'s shaped glyphs, [[StyledFontCache]]'s derived
-  * fonts, [[LabelSprites]]' rendered labels and [[MeasuredTextAdvances]]' overlay advances.
-  *
-  * The shaped-text cache is the one layout and painting meet in: `wrappedLines` measures through it and the surface
-  * paints through it, so a line is shaped once for both. They must therefore be this one instance, which is why
-  * [[create]] hands the same `shapedText` to each.
+  * frame drew into, and the renderer's text caches: [[StyledFontCache]]'s derived fonts and [[MeasuredTextAdvances]]'
+  * overlay advances.
   *
   * One instance is created per render-owning entity -- today, once per [[StateManager]] (see `StateManager.apply`) --
   * and threaded explicitly: down through [[com.serenity.ui.renderer.RenderContext]] to every render entry point and
@@ -45,17 +49,33 @@ final class RenderCaches private (
     val chapterGhosts: ChapterGhostCache,
     val wrappedLines: WrappedLineCache,
     val frameCounters: FrameCounters,
-    val shapedText: ShapedTextCache,
     val styledFonts: StyledFontCache,
-    val labelSprites: LabelSprites,
     val measuredAdvances: MeasuredTextAdvances,
+    val tabBarMeasures: TabBarMeasures,
     val compositionRevisions: CompositionRevisions,
     val backendCaches: BackendCaches,
-    val framePhases: FramePhaseClock
+    val framePhases: FramePhaseClock,
+    val scrollRows: ScrollRowsReporter,
+    measurerSource: () => Option[TextMeasurer]
 ):
 
-  /** What a Java2D surface drawing for this owner paints text through. */
-  def surfaceText: SurfaceTextCaches = SurfaceTextCaches(labelSprites, styledFonts, shapedText)
+  /** What layout measures with, made from this owner's backend caches the first time it is asked for, by this or by any
+    * of the caches layout measures through: the backend that draws for this owner supplies it, so layout and painting
+    * share faces and shaped stretches. None measures nothing: layout is the cell grid.
+    */
+  def measurer: Option[TextMeasurer] = measurerSource()
+
+  /** The wraps measured while locating a caret, on the measurer this owner draws and lays out with. */
+  def anchorWraps: AnchorWrapCache = AnchorWrapCache()(() => measurer)
+
+  /** The grid of `font` that layout measures on: the owner's measurer's, and the terminal's cell where the owner has
+    * none.
+    */
+  def cellMetricsOf(font: FontSpec): CellMetrics =
+    measurer.fold(CellMetrics.cellUnit)(_.cellMetrics(font))
+
+  /** What a surface drawing for this owner paints text through. */
+  def surfaceText: SurfaceTextCaches = SurfaceTextCaches(styledFonts)
 
 object RenderCaches:
 
@@ -66,10 +86,14 @@ object RenderCaches:
   def create(
     rendererFrameStateCacheCapacity: Int = 64,
     scrollCounting: ScrollCounting = ScrollCounting.Inline,
-    styledFonts: StyledFontCache = StyledFontCache()
+    styledFonts: StyledFontCache = StyledFontCache(),
+    measurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
+    sharedBackendCaches: CacheSlots = new CacheSlots
   ): RenderCaches =
-    val shapedText   = ShapedTextCache()
-    val wrappedLines = WrappedLineCache.sharing(shapedText)
+    val backend        = new BackendCaches(sharedBackendCaches)
+    lazy val measurer  = measurerFor(backend)
+    val measurerSource = () => measurer
+    val wrappedLines   = WrappedLineCache.sharing(LayoutMemos(measurerSource = measurerSource))
     new RenderCaches(
       RendererFrameState(rendererFrameStateCacheCapacity),
       ThemeHighlightCache(),
@@ -79,11 +103,12 @@ object RenderCaches:
       ChapterGhostCache(),
       wrappedLines,
       FrameCounters(),
-      shapedText,
       styledFonts,
-      LabelSprites(LabelSprites.DefaultCapacity),
-      MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, shapedText),
+      MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, wrappedLines.layoutMemos),
+      new TabBarMeasures(measurerSource),
       new CompositionRevisions,
-      new BackendCaches,
-      new FramePhaseClock()
+      backend,
+      new FramePhaseClock(),
+      ScrollRowsReporter.fromSystemProperty(),
+      measurerSource
     )

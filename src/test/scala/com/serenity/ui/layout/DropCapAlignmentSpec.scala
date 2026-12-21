@@ -7,6 +7,7 @@ import java.awt.geom.AffineTransform
 import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -24,7 +25,7 @@ class DropCapAlignmentSpec extends AnyFlatSpec with Matchers:
       "forgotten lore, while I nodded, nearly napping, suddenly there came a tapping, as of some one gently rapping, " +
       "rapping at my chamber door."
 
-  private val base = TextLayoutSnapshot.defaultFontRenderContext()
+  private val base = com.serenity.testkit.TestMeasure.awtFontRenderContext
 
   private val frcs = List(
     "1x" -> base,
@@ -45,7 +46,9 @@ class DropCapAlignmentSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = 40)
       )
-    TextLayoutSnapshot.fromBuffer(buffer, widthPx, serif, frc).visualLines
+    TextLayoutSnapshot
+      .fromBuffer(buffer, widthPx, AwtFonts.spec(serif), wrapCache = TestMeasure.wrapCache())
+      .visualLines
 
   for
     (scale, frc) <- frcs

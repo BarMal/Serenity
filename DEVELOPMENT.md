@@ -29,10 +29,34 @@ Project coding standards live in `docs/coding-standards.md`. Read that document
 before changing core reducers, runtime loops, configuration schema, rendering,
 or state-management code.
 
-Run the Scala checks before opening or updating a PR:
+### Fast local loop
+
+Keep one sbt shell open while you work, so the compiler and the test classes stay warm, and run only the specs you are
+changing. Measured on a 4-core Linux machine (#2557):
+
+| What | Time |
+|---|---:|
+| `testOnly` of one spec in a warm sbt shell | about 4 s |
+| The same from a fresh `sbt` after a one-line edit | about 23 s |
+| A cold compile of main and test | about 12 min |
+| The full `sbt test` | 15–26 min |
+
+```text
+sbt                                          # once; keep it open
+> testOnly com.serenity.rope.RopeBTreeSpec   # one spec
+> testOnly *RopeBTree* -- -z "split"         # tests whose name contains "split"
+> testQuick                                  # specs that failed last time or whose code changed
+> ~testOnly com.serenity.rope.RopeBTreeSpec  # re-run on every save
+```
+
+### Before a PR
+
+Run the Scala checks before opening or updating a PR. The full `sbt test` is left to CI: the merge train runs the whole
+suite on Linux, Windows and macOS for each batch before anything merges, so run the specs you changed (see the fast
+local loop above) rather than the 15–26 minute full run:
 
 ```bash
-sbt -v test assembly architectureCheck
+sbt -v assembly architectureCheck
 ```
 
 Run formatting and Scalafix before committing when changing Scala code:
@@ -41,11 +65,89 @@ Run formatting and Scalafix before committing when changing Scala code:
 sbt -v scalafmtAll "Compile / scalafix" "Test / scalafix"
 ```
 
+### Turning Windows and macOS CI off (Linux only)
+
+The repository variable `CROSS_OS_CI` is the one switch (Settings, Secrets and variables, Actions, Variables). Unset, or any
+value but `off` (in any letter case: `OFF` works too), every job runs as usual. At `off` (#2618) the Windows and macOS jobs are skipped:
+
+- Cross-OS Tests: its four jobs are skipped, so the required checks `Test (windows)` and `Test (macos)` report skipped,
+  which branch protection counts as passing.
+- The merge train gates on `ci.yml` alone (`scripts/merge_train.py`, `required_workflows`) and no longer dispatches or
+  waits for Cross-OS Tests; Auto Squash Merge stops requiring the two Cross-OS checks.
+- Desktop Package Check, Ligature Oracle, Skia Natives Probe and the macOS and Windows Skiko builds run Linux only.
+- Desktop Publish skips the Cross-OS nightly gate, builds the Linux jar and zip, and publishes only those (the release
+  notes name them); Windows and macOS assets already on the nightly release are left as they are, and their lines in
+  `SHA256SUMS` are carried over from the previous nightly file (`scripts/carry_checksums.py`), checked against the
+  digest GitHub recorded for each attached asset, so every attached file stays verifiable. A line that is missing or
+  disagrees is replaced by the recorded digest and the run says so in a warning.
+
+Delete the variable to turn everything back on; no job was removed. A change to a workflow file is merged by hand.
+
+### Build layout
+
+The build has an aggregate `root` project with no sources and an `app` project that holds the whole application (#2502).
+Its sources are still under `src/`; they move into `modules/<name>/` in a later step. Every output keeps its path:
+`target/scala-*/Serenity.jar`, `serenity-perf.jar`, `target/test-reports`, `target/Serenity.cdx.json`.
+
+- Tasks (`test`, `compile`, `clean`, `assembly`, `makeBom`, `architectureCheck`, `moduleGraphCheck`, ...) run from `root`
+  and reach `app` through aggregation.
+- Input tasks do not aggregate, so name the project: `sbt app/run`, `sbt "app/testOnly com.serenity.SomeSpec"`,
+  `sbt "app/Test/runMain ..."`, `sbt "export app/Test/fullClasspath"`. Run unqualified from `root`, they run nothing.
+- A checkout from before the split has one root project; scripts that must handle both (`run-perf-benchmark.sh`,
+  `bench-artifacts.yml`) look for `lazy val app` in `build.sbt`.
+
 ### Licence notices
 
 `sbt generateThirdPartyNotices` rewrites `THIRD-PARTY-NOTICES.md` from the resolved runtime classpath and the registry in
 `third-party/`; `sbt checkThirdPartyNotices` (run in CI) fails if it is stale or a dependency has no registry row. See
 [CONTRIBUTING.md](CONTRIBUTING.md#licensing).
+
+### Dependency vulnerability scan
+
+`.github/workflows/security-scan.yml` runs every Monday (and by hand) to check the runtime dependencies Serenity ships
+against [OSV](https://osv.dev) (#2417). It builds the same CycloneDX SBOM the release carries (`sbt makeBom`, see
+[Releasing](#releasing)) and scans it with a pinned, checksummed OSV-Scanner. `scripts/osv_gate.py` reads the scanner's
+JSON and fails the run on any advisory at CVSS 7.0 or above, or without a score. The findings are uploaded as the
+`security-scan` artifact and written to one open tracking issue, titled `Dependency scan: blocking advisories`, which
+later runs update rather than duplicate.
+
+Three things the SBOM alone would miss are checked too:
+
+- **The forked Skiko runtime.** `io.github.barmal:skiko-awt-runtime-*` never matches an advisory filed against JetBrains'
+  artifact, so `scripts/scan_sbom.py` adds an `org.jetbrains.skiko` twin at `SKIKO_VERSION` from `ci/skiko/pins.env` to
+  the copy that is scanned (`target/scan.cdx.json`). OSV has no Skiko advisories today, so this is a net for later ones.
+- **The Java runtime in the published app images.** A release keeps the runtime it was packaged with, so the workflow
+  downloads the `desktop-latest` app images (and the newest stable release's, once there is one) and
+  `scripts/release_jre.py` lists each image's `JAVA_VERSION` as `pkg:bitnami/jre`, the package OSV files OpenJDK
+  advisories under. The version is cut to three parts (`25.0.5.1` to `25.0.5`): OSV compares it as SemVer, and the
+  four-part form matched 39 advisories that 25.0.5 does not have. These advisories carry no score, so a runtime behind
+  a security release always fails the scan; repackaging the app images on a current JDK clears it.
+- **Skia's age.** No advisory database tracks Skia's own CVEs usefully, so `scripts/skia_age.py` compares the milestone
+  of `SKIA_TAG` in `ci/skiko/pins.env` with the Skia of the newest Skiko release (`dependencies.skia` in Skiko's
+  `skiko/gradle.properties` at that tag), the newest Serenity could move to. More than two milestones behind fails the
+  scan like an advisory and goes to the same tracking issue; upgrading Skiko (see
+  [DNG-free Skiko natives](#dng-free-skiko-natives)) clears it. When it landed Serenity was on m153 against Skiko
+  v0.158.0's m158, so the scan was red from its first run by design (owner decision, #2417).
+
+To skip an advisory that cannot affect Serenity, add it to `ci/osv-scanner.toml` with a `reason` and an
+`effectiveUntil` date no more than 30 days away. `scripts.test_osv_gate` fails on an entry without either, so every
+skip is looked at again within a month. To run the scan locally:
+
+```bash
+sbt makeBom
+python3 scripts/scan_sbom.py target/Serenity.cdx.json ci/skiko/pins.env target/scan.cdx.json
+gh release download desktop-latest --pattern 'Serenity-*.zip' --dir assets/desktop-latest
+python3 scripts/release_jre.py target/jre.cdx.json assets/*/Serenity-*.zip
+osv-scanner scan source --config ci/osv-scanner.toml --lockfile target/scan.cdx.json --lockfile target/jre.cdx.json \
+  --format json > osv.json
+python3 scripts/osv_gate.py osv.json
+git ls-remote --tags --refs https://github.com/JetBrains/skiko > skiko-tags.txt
+tag="$(python3 scripts/skia_age.py newest-release skiko-tags.txt)"
+curl -sSfL "https://raw.githubusercontent.com/JetBrains/skiko/$tag/skiko/gradle.properties" > skiko.properties
+python3 scripts/skia_age.py check ci/skiko/pins.env skiko.properties --release "$tag"
+```
+
+How to report a vulnerability is in [SECURITY.md](SECURITY.md).
 
 ### DNG-free Skiko natives
 
@@ -85,8 +187,8 @@ release workflow publishes the matching section as the release notes and fails i
 a version, or for the unreleased section, to a file (the release workflow publishes that file):
 
 ```bash
-sbt "Test/runMain com.serenity.release.ChangelogNotes CHANGELOG.md 1.2.0 notes.md"
-sbt "Test/runMain com.serenity.release.ChangelogNotes CHANGELOG.md --unreleased notes.md"
+sbt "app/Test/runMain com.serenity.release.ChangelogNotes CHANGELOG.md 1.2.0 notes.md"
+sbt "app/Test/runMain com.serenity.release.ChangelogNotes CHANGELOG.md --unreleased notes.md"
 ```
 
 ## Automated standards
@@ -174,10 +276,9 @@ The first run with a missing or stale archive (a rebuilt jar, a different JDK) s
 as it exits, printing a few `[warning][cds] Skipping ...` lines for classes CDS cannot store; later runs start from it.
 The archive is about 65 MB.
 
-The Windows package passes the same flags through jpackage's `--java-options`, with the archive next to the jar in
-the app image (`$APPDIR/serenity.jsa`). The Windows and Linux runtimes are built with `--generate-cds-archive` because
-a dynamic archive needs the runtime's own base archive. macOS has no archive: writing into a signed `.app` would break
-its signature.
+The Linux and Windows runtimes are built with `--generate-cds-archive`, which gives the JVM its base archive. macOS
+cannot write an archive after install, because writing into a signed `.app` would break its signature. All three
+packages ship the JDK 25 AOT cache described below instead of a dynamic AppCDS archive.
 
 The runtime's base archive is dumped again after `jpackage` by `scripts/regenerate-base-cds-archive.sh`
 (`java -Xshare:dump --enable-native-access=ALL-UNNAMED`). jlink dumps it without that option, but the launcher passes it,
@@ -185,8 +286,21 @@ and the JVM then logs `Mismatched values for property jdk.module.enable.native.a
 start on) and drops its archived module graph. `scripts/smoke-test-app-image.sh` runs the image with `-Xlog:cds` and fails
 on that line.
 
-The **Linux package ships a JDK 25 AOT cache** (`$APPDIR/serenity.aot`, about 92 MB on disk and 22 MB compressed)
-instead of the AppCDS flags. It starts about 12% faster (first painted frame: 1406 ms against 1606 ms on a CI runner,
+The **macOS bundle ships the same cache inside the signed `.app`** (`Contents/app/serenity.aot`). `desktop-publish.yml`
+trains it after `jpackage` and before `scripts/sign-macos-app.sh`, so nothing writes into the bundle once it carries a
+signature, then runs `scripts/check-aot-cache.sh` on the signed bundle and verifies the signature again. The bundled
+runtime has no `bin/java`, which `-XX:AOTCacheOutput` forks to assemble the cache, so `scripts/train-aot-cache.sh` trains a
+bundle in two launcher runs (`-XX:AOTMode=record`, then `-XX:AOTMode=create`). A CI spike on `macos-latest` (#2522,
+comment 6625934280) showed a signed, hardened-runtime bundle opening a cache trained before signing, in place, from
+`/Applications` and from a DMG (a bundle moved to another parent directory keeps a valid cache). That spike used an
+ad-hoc signature and a stand-in app: a Developer ID signature and notarisation are checked on the first release build.
+The scripts do not use `timeout(1)`, which macOS lacks.
+
+The **Linux and Windows packages ship a JDK 25 AOT cache** (`$APPDIR/serenity.aot`, about 92 MB on disk and 22 MB
+compressed on Linux) instead of the AppCDS flags. Windows used to write an AppCDS archive on its first exit, so its first
+run was the slow one (3.38 s against 1.99 s, #2407); the cache is written at build time, so every run is a warm one.
+The scripts take all three layouts (`bin/Serenity` + `lib/app` on Linux, `Serenity.exe` + `app` on Windows, where they
+run under Git Bash, and the macOS bundle above). On Linux it starts about 12% faster (first painted frame: 1406 ms against 1606 ms on a CI runner,
 #2380). `scripts/train-aot-cache.sh` writes it from one `--smoke-test` run of the finished image
 (`-XX:AOTCacheOutput`) and then adds `-XX:AOTCache=$APPDIR/serenity.aot` to `Serenity.cfg`; the cache has to exist
 before the option is added, and the JVM refuses `-XX:AOTCache` together with `-XX:SharedArchiveFile`, so an image gets
@@ -204,7 +318,13 @@ python3 bench/ttfw.py dist/Serenity/bin/Serenity 10 aot
 The packaged app runs with `-XX:+UseG1GC -XX:MaxRAMPercentage=25 -XX:G1PeriodicGCInterval=60000` on every OS. The heap
 is capped at a quarter of physical memory, and G1 (named explicitly, since the JVM picks Serial on small machines) runs
 a collection after 60 s idle so freed heap goes back to the OS. They are set beside the AppCDS flags in
-`.github/workflows/desktop-publish.yml` and `desktop-release.yml`; `sbt run` is unaffected.
+`.github/workflows/desktop-publish.yml` and `desktop-release.yml`; `sbt app/run` is unaffected.
+
+The same launcher passes `-XX:+ExplicitGCInvokesConcurrent`. Skiko's `FrameWatcher` calls `System.gc()` while frames are
+drawn, which G1 otherwise serves with a full stop-the-world collection: 90-152 ms each on the reference laptop, against
+6-8 ms pauses as a concurrent cycle (#2845, measured on JDK 21). `scripts/test_launcher_java_options.py` pins the option.
+A manifest cannot carry it, so `java -jar Serenity.jar` and `sbt app/run` keep the full collections unless the option is
+given on the command line.
 
 What the app actually holds, and what each flag does to it, is measured in [docs/memory-footprint.md](docs/memory-footprint.md);
 `scripts/measure-footprint.sh` reproduces it against an assembled jar.
@@ -251,6 +371,45 @@ with JDK 24 and later, and both packages pass them (`desktop-publish.yml`, `desk
 `scripts/smoke-test-app-image.sh` fails when the packaged app prints either warning. The JetBrains Runtime 25 is not
 supported yet: it fails 194 tests and garbles some text (#2380, #2390).
 
+### SDL3 (the window library behind native Wayland, #2380)
+
+`com.serenity.ui.sdl` binds SDL3 through the JDK's foreign-function API, with no binding library. Nothing selects it yet:
+the Swing window is still the only one the application opens. `libSDL3.so.0` is built from the upstream tag pinned in
+`ci/sdl3/pins.env` (`ci/sdl3/build-sdl3.sh`, in an `ubuntu:22.04` container so it asks no more of glibc than that release
+does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launcher passes
+`-Dserenity.sdl3.library.path=$APPDIR/natives`. Without that property the binding asks the system loader for
+`libSDL3.so.0`.
+
+- `SdlLayouts` holds the byte offsets of the SDL structs the binding reads and the values of the constants it passes.
+  `ci/sdl3/layout.c` prints the same from the pinned SDL headers; its output is checked in as
+  `src/test/resources/sdl3/layout.txt`, `SdlLayoutsSpec` holds the Scala table against it, and the `SDL3 binding` CI job
+  diffs the file against a fresh build of the program. When the pin moves, regenerate the file with
+  `cc -I <SDL>/include -o layout ci/sdl3/layout.c && ./layout > src/test/resources/sdl3/layout.txt` and read the diff.
+- `sbt test` leaves out the specs that load the real library. To run them: build it with
+  `ci/sdl3/build-sdl3.sh work out` (needs the packages listed in the script), then
+  `sbt -Dserenity.sdl3.library.path=$PWD/out sdlNativeTest`. They use SDL's `dummy` and `offscreen` video drivers, so no
+  compositor is needed; the GL specs on `offscreen` need Mesa's EGL (`libegl1 libgl1 libgl1-mesa-dri libgles2`; Skiko's natives link `libGL.so.1`), and run on its
+  software rasteriser when there is no GPU.
+- `SdlGlWindow` is the window host with a GL context (phase 3): window, EGL context, event pump, resize and scale,
+  clear and swap, all on one dedicated thread. Where SDL cannot make a context (the `dummy` driver, a machine without
+  EGL) `SdlGlWindow.open` returns SDL's reason and leaves nothing behind; `PresentPath` turns that into
+  `RasterFallback`, which is Skia's CPU raster into the window surface and a later phase. Nothing selects any of this yet.
+- Skiko's GL entry point, `DirectContext.makeGL`, looks for a GLX context and fails on this EGL one. Phase 4 builds
+  the context with `makeGLWithInterface` instead (`SkiaGlContext`), handing Skia an upcall (`SkiaGlProcs`) that
+  answers each GL function from `SDL_GL_GetProcAddress`, so no native library of ours is involved. Skiko's natives
+  still need `libGL.so.1` and `libX11` installed.
+- `SkiaGlPresenter` (phase 4, in `ui/skia`) draws a GL window's frames straight onto the surface, with nothing selecting
+  it yet. The renderer draws onto a persistent offscreen GPU `Surface` (`SkiaGlTargets`, `SkiaGlFrames`), so it can
+  draw only what changed; a present draws that whole surface onto the window's framebuffer (a swap leaves the back
+  buffer undefined), fills the carets over it, and swaps. Everything runs on the window's SDL thread in the order the
+  calls were made (`SdlGlWindow.post`); drawing is never skipped, and a run of present requests that has not started
+  is one present. A resize or a scale change makes new surfaces, which is the renderer's cue for a cold frame. The
+  scroll move (`copyPixels`) does not yet work on a GPU surface, because `PixelMove` needs CPU pixels.
+- `SkiaGlFrameBenchmarks` times the real renderer on that thread over the GL surface and over Skia's CPU raster surface
+  (typing, idle and cold frames at 2x). It is not part of the perf gate: `sbt 'set app / Test / javaOptions +=
+  "-Dserenity.sdl3.library.path=<directory>"' "app / Test / runMain com.serenity.perf.SkiaGlFrameBenchmarks"`; on the
+  `offscreen` driver the GL is Mesa's software rasteriser, so the numbers are not a GPU's.
+
 ### JetBrains Runtime and native Wayland
 
 On a Wayland desktop, a stock JDK draws through XWayland. The [JetBrains Runtime](https://github.com/JetBrains/JetBrainsRuntime/releases)
@@ -289,60 +448,143 @@ on JBR too, but keep a separate archive per runtime or each switch will rewrite 
 
 ### Renderer selection and Wayland
 
-Serenity paints with Java2D, or with Skia (Skiko) where it can load. Each setting below can be given as a launch flag,
+Serenity paints with Skia (Skiko). Each setting below can be given as a launch flag,
 an environment variable or a config key; the flag wins over the variable, which wins over the file, which wins over the
 default. An unrecognised flag value, or an unrecognised `SERENITY_RENDER_BACKEND`, `SERENITY_WAYLAND_RENDER` or
 `SERENITY_TOOLKIT`, stops the launch with a message naming the variable, the value and the choices. An unrecognised
 config value is reported by the usual config warning (log and start page) with the same choices, and the setting uses
-its default.
+its default. `java2d` is not a choice any more: a config file written before config version 3 that still says
+`java2d` for either setting is read as that setting's default (`auto` for the renderer, `skia-raster` for the Wayland
+render), with a migration note, and anywhere else it is an unrecognised value.
 
 | Config key | Values | Default | Environment variable | Flag |
 | --- | --- | --- | --- | --- |
-| `ui.render.backend` | `auto`, `skia`, `java2d` | `auto` | `SERENITY_RENDER_BACKEND` | `--renderer=<value>` |
-| `ui.render.wayland` | `java2d`, `skia-raster`, `xwayland` | `skia-raster` | `SERENITY_WAYLAND_RENDER` | `--wayland-render=<value>` |
+| `ui.render.backend` | `auto`, `skia`, `skia-raster` | `auto` | `SERENITY_RENDER_BACKEND` | `--renderer=<value>` |
+| `ui.render.wayland` | `skia-raster`, `xwayland` | `skia-raster` | `SERENITY_WAYLAND_RENDER` | `--wayland-render=<value>` |
 | `ui.render.skia_vsync` | `true`, `false` | `false` | `SKIKO_VSYNC_ENABLED` (Skiko's own) | `-Dskiko.vsync.enabled=<value>` (Skiko's own) |
 
 `ui.render.skia_vsync` makes Skia's GPU layer wait for the display's vertical blank before presenting. It is off by default: on
 Hyprland the owner saw no tearing with it off and a frame is 4-8 ms quicker, and compositors on Windows, macOS and most
 Linux desktops do not tear either. Turn it on if you see tearing, for example on X11 without a compositor. Serenity sets
 Skiko's `skiko.vsync.enabled` property from the key at startup, so it needs a restart, and `SKIKO_VSYNC_ENABLED` or
-`-Dskiko.vsync.enabled`, when given, win. The Skia CPU raster and Java2D ignore it.
+`-Dskiko.vsync.enabled`, when given, win. The Skia CPU raster ignores it.
 
 `auto` uses Skia's GPU layer wherever the native library loads: Direct3D on Windows, Metal on macOS, OpenGL on Linux with
 an X11 or XWayland display (Skiko falls back to its own software redrawer where the GPU API cannot start). If the layer
-itself cannot be made at run time (no GL context, a native failure) the window paints with the Skia CPU raster, and with
-Java2D only if that cannot make a surface either. If the native library does not load, Java2D is used and the startup
-log says why. `skia` and `auto` differ only in the reason logged; `java2d` forces Java2D. Terminal and safe-mode launches
-never load Skia. The startup log records the outcome as `[RENDER] backend=<skia|skia-raster|java2d> reason=...`. A
+itself cannot be made at run time (no GL context, a native failure) the window paints with the Skia CPU raster, and if that cannot make a
+surface either (`SkiaRasterUnavailable`) the run ends through the crash path, with a crash report naming the size asked for and why it failed. If the native library does not load before the window opens, a launch
+from a terminal runs the terminal interface instead, with a one-row header on the top edge (Esc or a click dismisses it; it shows again on the next launch) and a `[RENDER]` log line that say why. A
+launch with no terminal (from a desktop launcher), or one that asked for the window (`--gui`, `--smoke-test`,
+`--startup-probe`), stops with an error dialog and a non-zero exit instead. `skia` and `auto` differ only in the reason
+logged; `skia-raster` forces the Skia CPU raster on any display and toolkit (it still needs the native library, and
+takes the same fallback, saying why, if the library does not load). The raster rasterises off the event thread and the event thread only copies the image to
+the window, so it is the way to compare against the GPU layer when that one keeps the event thread busy
+(#2489); `ui.render.wayland` is then ignored. Terminal launches never load Skia; safe mode loads it like any
+window launch, with the default render settings. The startup log records the outcome as
+`[RENDER] backend=<skia|skia-raster|terminal> reason=...`. A
 windowed launch loads the native library to find out, which took about 0.33 s on the machine this was measured on.
+
+The layer is handed each frame as an image by default: the frame is painted on a Skia CPU surface off the event thread,
+which keeps its pixels between frames so a typing frame repaints only the rows it changed, and the layer only draws the
+resulting image. `ui.render.skia_frames = image|picture` sets this in the config file (read at startup, needs a restart); `-Dserenity.skia.layerFrames` beats it. With `picture` it is handed the frame as a recorded Skia `Picture`
+instead, which it replays on the event thread; any other value keeps images. Pictures were the default until a timing
+run on the reference laptop (#2618: key-to-pixels p50 about 32 ms for images against about 133 ms for pictures, the
+event thread at 2% CPU against 20%) said otherwise. It is a property, not a setting.
 
 Skia's window layer needs an X11 display, so on a Linux session where the native Wayland toolkit (`WLToolkit`) would be
 used, or where there is no X11 display, `ui.render.wayland` decides what happens:
 
 | Value | Effect |
 | --- | --- |
-| `skia-raster` (default) | Keep `WLToolkit`; Skia paints on the CPU into an image that Java2D presents. Falls back to Java2D with the reason `skia raster surface unavailable` while no raster surface is registered |
-| `java2d` | Keep `WLToolkit` and use Java2D |
+| `skia-raster` (default) | Keep `WLToolkit`; Skia paints on the CPU into an image that Java2D presents. Falls back to the terminal if the native library does not load |
 | `xwayland` | Switch to the X11 toolkit through XWayland so Skia can use the GPU. An explicit `SERENITY_TOOLKIT` or `-Dawt.toolkit.name` still wins, and the Skia raster is used instead |
 
 The renderer and the toolkit are settled together before any AWT class loads, so a config change needs a restart.
 
+#### Skia on NixOS
+
+Skiko's native library links against system libraries, and NixOS has no global library directory, so the dynamic loader
+cannot find them. The native probe then fails and Serenity runs in the terminal. The header says so, naming the
+missing library, and the log carries the failure:
+`[RENDER] backend=terminal reason=ui.render.backend=skia could not load: LibraryLoadException: Failed to loade library .../libskiko-linux-x64.so`
+(Skiko's own spelling). The log line names only Skiko's file; the library that is actually missing is in the
+`UnsatisfiedLinkError` that Skiko wraps, which the header reads.
+
+The loader reads `LD_LIBRARY_PATH` when the process starts, so it has to be set before the JVM launches; the app cannot
+set it for itself. `ldd` on the extracted native (Skiko unpacks it into `~/.skiko/` on first load) lists what is missing:
+
+```bash
+ldd ~/.skiko/*/libskiko-linux-x64.so | grep 'not found'
+```
+
+On the Intel laptop (NixOS, Hyprland, Wayland session, #2570) it listed `libGL.so.1`, `libX11.so.6`,
+`libfontconfig.so.1` and `libstdc++.so.6`. With these directories on `LD_LIBRARY_PATH` the same jar chose Skia and the
+layer reported `renderApi=OPENGL`:
+
+| Directory | Package (nixpkgs) | Provides |
+| --- | --- | --- |
+| `/run/opengl-driver/lib` | the system graphics driver (`hardware.graphics`) | `libGL.so.1` |
+| `libx11`, `libxext`, `libxrender`, `libxtst`, `libxi` | same names | `libX11.so.6` and the X11 libraries |
+| `libglvnd` | `libglvnd` | the GL dispatch libraries |
+| `fontconfig.lib` | `fontconfig` (`lib` output) | `libfontconfig.so.1` |
+| `stdenv.cc.cc.lib` | the compiler's runtime (`gcc` `lib` output) | `libstdc++.so.6` |
+
+Caution, here be imagine dragons: that set is confirmed to work together, but `ldd` flagged only the four libraries
+above. Which of `libxext`, `libxrender`, `libxtst`, `libxi` and `libglvnd` are needed on their own was not tested.
+
+**A launcher script (recommended; no root).** Put a small script on your `PATH` that builds the library directory from
+nixpkgs each time it starts, then launches the jar. This is what the laptop does, with `SERENITY_JAR` overriding the
+default jar; there, a launch through it logs `backend=skia`, `native probe passed` and `renderApi=OPENGL`, and the cached
+library-path computation costs about 1.4 s per launch. A sketch of the pattern (not run as written; `<nixpkgs>` has to
+resolve on your system, otherwise name your pinned nixpkgs):
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+libs=$(nix-build --no-out-link -E '
+  with import <nixpkgs> {};
+  symlinkJoin {
+    name = "serenity-skia-libs";
+    paths = [ libx11 libxext libxrender libxtst libxi libglvnd fontconfig.lib stdenv.cc.cc.lib ];
+  }')
+export LD_LIBRARY_PATH="/run/opengl-driver/lib:$libs/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec java --enable-native-access=ALL-UNNAMED -XX:+ExplicitGCInvokesConcurrent -jar "${SERENITY_JAR:-target/scala-3.9.0/Serenity.jar}" "$@"
+```
+
+Build the directory at launch rather than writing store paths into the script. A store path is not a garbage-collection
+root, so `nix-collect-garbage` removes it and the script then breaks; rebuilt on demand, the first launch after a
+collection pays the rebuild and later ones hit the cache. To make the result survive collections too, give `nix-build`
+an `--out-link` in place of `--no-out-link`: that symlink is a GC root, at the price of a link to look after.
+
+**Without a script.** The same libraries can be put on the path for one command, which needs no files but holds the same
+store paths only for as long as `nix-shell` keeps them. This line is assembled from the table and has not been run as
+written:
+
+```bash
+nix-shell -p libx11 libxext libxrender libxtst libxi libglvnd fontconfig.lib stdenv.cc.cc.lib \
+  --run 'export LD_LIBRARY_PATH="/run/opengl-driver/lib:$(printf "%s/lib:" $buildInputs)$LD_LIBRARY_PATH"; java -jar target/scala-3.9.0/Serenity.jar'
+```
+
+Skia loaded with these libraries on Java 21.0.12 (the diagnostic, #2570) and on Java 25.0.4.1 (the benchmark runs,
+#2489), both from nixpkgs; the JDK this document expects is Temurin 25 (see "Java version and launch options"). On
+Wayland, the JetBrains Runtime's native toolkit needs its own libraries on the same path (#2479).
+
 #### Comparing the renderers
 
-`serenity --render-benchmark` opens a window of its own for each renderer (Java2D, the Skia layer, then Skia's CPU
-raster, which paints with Skia and presents through Java2D), draws the same built-in document through the same scripted
+`serenity --render-benchmark` opens a window of its own for each renderer (the Skia layer, then Skia's CPU
+raster, which paints with Skia and presents through Swing), draws the same built-in document through the same scripted
 actions on each, prints the tables and saves them as
 `render-benchmark-<timestamp>.md` and `.json` in the working directory, then quits without starting the editor. The
 scenarios are a cold full frame, a warm full frame (the same state redrawn whole with warm caches), typing one
 character, scrolling one line, scrolling five lines, a page down, a caret blink and the first frame after a window resize
 (the window alternates between its size and three quarters of it; the toolkit's own resize is outside the timing). The
 warm frame and the resize are reported but take no part in the verdict. The report also gives the scale the Skia layer
-drew at beside Java2D's. A frame is timed from the moment the renderer is called to the last time the canvas painted (Java2D, raster)
+drew at. A frame is timed from the moment the renderer is called to the last time the canvas painted (raster)
 or the layer drew the frame's published picture (Skia layer). Skiko draws the layer's picture on the GPU afterwards, on
 its own thread, and gives the layer no GPU context to wait on, so the layer's figures cover recording the frame and
 Skiko's frame pacing (with vsync on, which is now opt-in, a draw can wait up to a refresh), not the GPU finishing. Options: `--render-benchmark-size WIDTHxHEIGHT` (default
 `1600x1000`), `--render-benchmark-frames` (timed frames per scenario, default 200) and `--render-benchmark-warmup`
-(untimed frames first, default 30). It needs a display and always runs both renderers whatever `ui.render.backend` says.
+(untimed frames first, default 30). It needs a display and always runs the Skia layer, and the raster beside it, whatever `ui.render.backend` says.
 
 The benchmark settles the toolkit and renderer like an editor launch does, so `SERENITY_TOOLKIT` and `-Dawt.toolkit.name`
 apply to it too (on a runtime without `WLToolkit`, `SERENITY_TOOLKIT=wayland` falls back to the default toolkit). The report
@@ -357,12 +599,39 @@ frame would have waited behind the others' draws. The raster arm does not take p
 
 The report names the render API Skia actually used. If Skiko had to fall back to a software redrawer, or the layer could
 not be made, it prints `GPU NOT USED` or `Skia layer unavailable` instead of a verdict, so a software run is never read as a
-GPU result. On a GPU the verdict is that Skia wins only if its p50 and p95 are no worse than Java2D's in every scenario
-except the cold full frame and its p95 is better when scrolling and on a page down. The verdict is information about this machine: `auto` no longer depends on it.
+GPU result. On a GPU the verdict says the figures were measured; it carries no comparison, and `auto` does not depend on it.
 
 The header also records the CPU model, the CPU frequency governor and whether the machine was on AC or battery (`unknown`
 where the platform does not say: Linux reads `/proc/cpuinfo`, cpufreq and `/sys/class/power_supply`; Windows gives only the CPU
 model, macOS the CPU model), so a shift between days can be told from a code change.
+
+#### The renderer optimizer (`--optimize-renderer`, #2618)
+
+`serenity --optimize-renderer [--thorough] [--apply]` is the user-facing command (docs/user/choosing-a-renderer.md). Its
+parts, each a file under `com.serenity.app` with a spec beside it:
+
+- `RendererCoordinator` runs the trials in the A B B A order of `RendererRunOrder` through a `Spawner`, reads what each
+  child printed (`RendererTrial`), recommends (`RendererChoice`) and keeps the result (`RendererBenchmarkResult`, in
+  `~/.serenity/render-benchmark.json`, schema 3: a file of any other version is read as absent). `RendererTarget`
+  reports each mode against the 16.7 ms typing p95 target at 2x and says "not judged" when the clock resolves more
+  coarsely than a quarter of it. A trial that fails (no usable line, a timeout, a child that cannot start) is run once
+  more straight away; the retry replaces it as the run, is announced as it starts, and is listed in the final report
+  (`Finished.retries`).
+- `ProcessSpawner` runs one child per trial through `ProcessService`: the same java, JVM flags and class path, `--safe-mode`,
+  the mode's `--renderer` and `-Dserenity.skia.layerFrames`, and a generated document (`TrialDocument`) to scroll.
+- The child is the hidden `--renderer-trial=<layer+image|layer+picture|skia-raster>` flag (not in `--help`, refused outside
+  safe mode like `--startup-probe`). At the first painted frame `RendererTrialLaunch` dismisses the safe-mode notice
+  (which would take the page-down keys), then `RendererTrialChild` runs `RendererWorkload` (150 typed letters, 20
+  page-downs, 10 full redraws) against `RendererTrialWindow`, prints one `RENDERER_TRIAL {json}` line and quits. A step
+  is a trigger in the window (`SwingTrialDriver`, over `WindowHost.typeCharacter`, `pressPageDown`, `toggleTheme`,
+  `pressEscape` and `resizeToPreferred`) and a screen region the clock watches.
+- The clock is `PixelClock` over `RobotScreen` (`java.awt.Robot`): it grabs a baseline, triggers, and grabs until the
+  region differs. `clockResolutionMs` is the quickest of 50 grabs of that region, so a verdict is never finer than the
+  clock. Needs a display (X11 or XWayland); Linux only for now.
+
+To run one trial by hand: `serenity --safe-mode --renderer=skia-raster --renderer-trial=skia-raster --open <long file>`
+prints its `RENDERER_TRIAL` line.
+
 
 ## Codex CLI
 

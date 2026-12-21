@@ -4,8 +4,9 @@ import com.serenity.config.AppConfig
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.layout.{CellMetrics, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
+import com.serenity.ui.layout.{ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -49,20 +50,24 @@ class CursorViewportColumnPagingSpec extends AnyFlatSpec with Matchers:
         focus = Focus.EditorPane(paneId),
         config = config
       ),
-      runtime = base.runtime.copy(capabilities = FrontendCapabilities.gui, viewportSize = Some(viewportSize))
+      runtime = base.runtime.copy(
+        capabilities = FrontendCapabilities.gui,
+        viewportSize = Some(viewportSize),
+        anchorWraps = TestMeasure.anchorWraps()
+      )
     )
 
   /** The rows one column draws, computed the way the renderer sizes the pane it paints. */
   private val drawnRows =
-    val codeHeight = CellMetrics.fromFont(FontLoader.previewCodeFont(fontConfig)).lineHeight
-    val textHeight = CellMetrics.fromFont(FontLoader.previewTextFont(fontConfig)).lineHeight
+    val codeHeight = TestMeasure.cellMetrics(AwtFonts.previewCodeFont(fontConfig)).lineHeight
+    val textHeight = TestMeasure.cellMetrics(AwtFonts.previewTextFont(fontConfig)).lineHeight
     math.max(1, gridRows * codeHeight / textHeight)
 
   private def placed(state: AppState, from: Buffer, line: Int): Buffer =
     val cursor = CursorPosition(line, 0)
     from.copy(
       editing = EditingState(List(cursor)),
-      viewport = CursorViewport.adjustForCursorColumnMode(from, state, cursor)
+      viewport = CursorViewport.adjustForCursorColumnMode(from, state, cursor, TestMeasure.wrapCache())
     )
 
   "the test setup" should "draw fewer rows per column than the code grid counts" in {

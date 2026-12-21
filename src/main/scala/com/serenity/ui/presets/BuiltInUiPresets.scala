@@ -1,9 +1,8 @@
 package com.serenity.ui.presets
 
-import java.awt.Font
-
 import com.serenity.config.*
 import com.serenity.ui.fonts.FontLoader.FontConfig
+import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.layout.*
 
 /** The five concrete built-in `UiPreset` definitions and their name-based lookup. */
@@ -25,19 +24,30 @@ private[presets] object BuiltInUiPresets:
         .withAppMode(AppMode.Prose)
         .withLineNumbers(false)
         .withStatusLine(
-          StatusLineConfig(List(StatusSegment.WordCount, StatusSegment.WordGoal), StatusLinePlacement.Floating)
+          StatusLineConfig(
+            List(StatusSegment.WordCount, StatusSegment.WordGoal, StatusSegment.Mode),
+            StatusLinePlacement.Floating
+          )
         )
         .withPaneHeaders(false)
         .withDefaultDocumentMode(DefaultDocumentMode.RichText)
         .withInterfaceDensity(InterfaceDensity.Spacious)
-        .withProseMeasure(Some(ProseMeasure.Default))
         .withSmartPunctuation(true)
         .withSpellCheck(AppConfig.conventional.languageToolsConfig.spellCheck.copy(enabled = true))
         .withTypewriterScrolling(true)
         .withFocusedTextBody(true)
+        .withWrapColumn(WrapColumn.Ch(66))
+        .withTextAreaInsets(
+          TextAreaInsets(
+            left = Gutter.Cells(2),
+            right = Gutter.Cells(2),
+            top = Gutter.Percent(0.04),
+            bottom = Gutter.Percent(0.04)
+          )
+        )
         .withFontConfig(
           AppConfig.conventional.editorConfig.fontConfig.copy(
-            textFontFamily = Font.SERIF,
+            textFontFamily = LogicalFontFamilies.Serif,
             textFontSize = 18.0f,
             uiFontSize = 13.0f
           )
@@ -57,7 +67,7 @@ private[presets] object BuiltInUiPresets:
         .withDefaultDocumentMode(DefaultDocumentMode.Markdown)
         .withFontConfig(
           AppConfig.conventional.editorConfig.fontConfig.copy(
-            textFontFamily = Font.SANS_SERIF,
+            textFontFamily = LogicalFontFamilies.SansSerif,
             textFontSize = 14.0f,
             fontSize = 13.0f
           )

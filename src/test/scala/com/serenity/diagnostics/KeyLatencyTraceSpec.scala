@@ -97,7 +97,17 @@ class KeyLatencyTraceSpec extends AnyFlatSpec with Matchers:
     val stageParts = LatencyStage.values.toList.map(stage => s"${stage.label} p50=1.00 p95=3.00")
     window.summaryLine shouldBe
       ("[LATENCY] summary window=5.0s keys=2 unpainted=1 | when_to_edt p50=2.00 p95=6.00 | " +
-        stageParts.mkString(" | ") + " | total p50=11.00 p95=33.00 ms")
+        stageParts.mkString(" | ") + " | total p50=11.00 p95=33.00 | key_to_screen p50=13.00 p95=39.00 ms")
+  }
+
+  it should "add the OS-to-EDT gap to each keystroke's total before taking percentiles, since the total leaves it out" in {
+    def key(seq: Long, whenToEdtMs: Long, totalMs: Long) =
+      KeyLatency(seq, whenToEdtMs, Vector.fill(LatencyStage.values.length)(0L), totalMs * Ms)
+    val window = LatencyWindow(5000.0, Vector(key(0, 40, 10), key(1, 0, 20)), unpainted = 0)
+
+    // 40 + 10 = 50 and 0 + 20 = 20: the median of the sums is 20, which neither median of the parts (0 and 10) gives.
+    window.summaryLine should include("when_to_edt p50=0.00 p95=40.00")
+    window.summaryLine should include("total p50=10.00 p95=20.00 | key_to_screen p50=20.00 p95=50.00 ms")
   }
 
   it should "say so when no keystroke was painted" in {
@@ -130,6 +140,61 @@ class KeyLatencyTraceSpec extends AnyFlatSpec with Matchers:
     trace.frameEnded()
     trace.paintStarted()
     trace.paintFinished()
+
+  /** One keystroke through every stage up to, but not including, the end of the paint that shows it. */
+  private def paintStartedFor(trace: KeyLatencyTrace, clock: ManualClock): Unit =
+    trace.keyReceived(WallClockMs)
+    trace.keyEnqueued()
+    trace.keysDequeued(1)
+    trace.dispatchStarted()
+    trace.keysApplied(1)
+    trace.damageEmitted()
+    trace.frameWoke()
+    trace.frameDeadlineReached()
+    trace.frameModelRead()
+    clock.advanceMs(1)
+    trace.framePublished()
+    trace.frameEnded()
+    trace.paintStarted()
+
+  "KeyLatencyTrace.firstKeyPainted" should "stay incomplete until the paint showing a keystroke has finished" in {
+    val (trace, clock) = recorder()
+
+    paintStartedFor(trace, clock)
+    trace.firstKeyPainted.isDone shouldBe false
+
+    trace.paintFinished()
+    trace.firstKeyPainted.isDone shouldBe true
+  }
+
+  it should "stay incomplete when a paint shows no keystroke" in {
+    val (trace, _) = recorder()
+
+    trace.paintStarted()
+    trace.paintFinished()
+
+    trace.firstKeyPainted.isDone shouldBe false
+  }
+
+  it should "stay complete after the window is drained" in {
+    val (trace, clock) = recorder()
+    paintStartedFor(trace, clock)
+    trace.paintFinished()
+
+    trace.drain()
+
+    trace.firstKeyPainted.isDone shouldBe true
+  }
+
+  it should "stay incomplete while tracing is off" in {
+    val (trace, clock) = recorder()
+    trace.setEnabled(false)
+
+    paintStartedFor(trace, clock)
+    trace.paintFinished()
+
+    trace.firstKeyPainted.isDone shouldBe false
+  }
 
   "KeyLatencyTrace" should "follow one keystroke from the event thread to the end of the paint showing it" in {
     val (trace, clock) = recorder()
@@ -333,7 +398,7 @@ class KeyLatencyTraceSpec extends AnyFlatSpec with Matchers:
   "LatencyWindow.summaryLine" should "name the backend and where it counts a frame as presented, once the backend is known" in {
     val skia = LatencyWindow(5000.0, Vector.empty, unpainted = 0, backend = "skia")
     skia.summaryLine shouldBe
-      "[LATENCY] summary backend=skia presented=render-callback-end window=5.0s keys=0 unpainted=0 | no keystrokes"
+      "[LATENCY] summary backend=skia presented=draw-cycle-end window=5.0s keys=0 unpainted=0 | no keystrokes"
 
     val java2d = LatencyWindow(5000.0, Vector.empty, unpainted = 0, backend = "java2d")
     java2d.summaryLine shouldBe
@@ -346,5 +411,151 @@ class KeyLatencyTraceSpec extends AnyFlatSpec with Matchers:
     trace.setEnabled(true)
 
     trace.drain().backend shouldBe "skia"
-    trace.drain().summaryLine should include("backend=skia presented=render-callback-end")
+    trace.drain().summaryLine should include("backend=skia presented=draw-cycle-end")
+  }
+
+  "A keystroke's stage split" should "carry the batch's apply stages and the frame's render stages, after the total" in {
+    val key =
+      oneKeystroke.copy(splits = Map(LatencySplit.ApplyDecode -> 1 * Ms, LatencySplit.ApplyTypedCommit -> 3 * Ms))
+    val frame = itsFrame.copy(splits = Map(LatencySplit.RenderLayout -> 4 * Ms, LatencySplit.RenderFlush -> 6 * Ms))
+
+    val latency = KeyLatency.of(key, frame, paintFinishedAt = 53 * Ms)
+
+    latency.splits shouldBe Map(
+      LatencySplit.ApplyDecode      -> 1 * Ms,
+      LatencySplit.ApplyTypedCommit -> 3 * Ms,
+      LatencySplit.RenderLayout     -> 4 * Ms,
+      LatencySplit.RenderFlush      -> 6 * Ms
+    )
+    latency.logLine shouldBe oneKeystrokeLine.stripSuffix(" ms") +
+      " apply_decode=1.00 apply_typed_commit=3.00 render_layout=4.00 render_flush=6.00 ms"
+  }
+
+  it should "add no field to a keystroke that has none" in {
+    KeyLatency.of(oneKeystroke, itsFrame, paintFinishedAt = 53 * Ms).splits shouldBe empty
+  }
+
+  it should "give each stage that any keystroke has a p50 and p95 row after key_to_screen, and no row for the others" in {
+    val with4 = KeyLatency.of(
+      oneKeystroke.copy(splits = Map(LatencySplit.ApplyDecode -> 4 * Ms)),
+      itsFrame,
+      paintFinishedAt = 53 * Ms
+    )
+    val without = KeyLatency.of(oneKeystroke, itsFrame, paintFinishedAt = 53 * Ms)
+    val window  = LatencyWindow(5000.0, Vector(with4, without), unpainted = 0)
+
+    window.summaryLine should include("key_to_screen p50=")
+    window.summaryLine should endWith("| apply_decode p50=0.00 p95=4.00 ms")
+    window.summaryLine should not include "render_draw"
+  }
+
+  it should "attribute the apply stages measured in a dispatch to the keystrokes that dispatch applied, and no later one" in {
+    val (trace, clock) = recorder()
+    trace.keyReceived(System.currentTimeMillis())
+    trace.keyEnqueued()
+    trace.keysDequeued(1)
+    trace.dispatchStarted()
+    trace.applyStageMeasured(LatencySplit.ApplyDecode, 2 * Ms)
+    trace.applyStageMeasured(LatencySplit.ApplyDecode, 1 * Ms)
+    trace.keysApplied(1)
+    trace.keyReceived(System.currentTimeMillis())
+    trace.keyEnqueued()
+    trace.keysDequeued(1)
+    trace.dispatchStarted()
+    trace.applyStageMeasured(LatencySplit.ApplyTypedStep, 5 * Ms)
+    trace.keysApplied(1)
+    trace.damageEmitted()
+    clock.advanceMs(1)
+    trace.frameWoke()
+    trace.frameModelRead()
+    trace.framePublished()
+    trace.frameEnded()
+    trace.paintStarted()
+    trace.paintFinished()
+
+    trace.drain().keys.map(_.splits) shouldBe Vector(
+      Map(LatencySplit.ApplyDecode    -> 3 * Ms),
+      Map(LatencySplit.ApplyTypedStep -> 5 * Ms)
+    )
+  }
+
+  it should "attribute the render stages of a frame to its keystrokes, even when the paint finished before they were known" in {
+    val (trace, clock) = recorder()
+    trace.keyReceived(System.currentTimeMillis())
+    trace.keyEnqueued()
+    trace.keysDequeued(1)
+    trace.dispatchStarted()
+    trace.keysApplied(1)
+    trace.damageEmitted()
+    clock.advanceMs(1)
+    trace.frameWoke()
+    trace.frameModelRead()
+    trace.framePublished()
+    trace.paintStarted()
+    trace.paintFinished()
+    trace.frameStaged(Map(LatencySplit.RenderLayout -> 2 * Ms, LatencySplit.RenderDraw -> 7 * Ms))
+    trace.frameEnded()
+
+    trace.drain().keys.map(_.splits) shouldBe Vector(
+      Map(LatencySplit.RenderLayout -> 2 * Ms, LatencySplit.RenderDraw -> 7 * Ms)
+    )
+  }
+
+  it should "map the frame phases that have a split to it, and no other" in {
+    LatencySplit.ofPhase(FramePhase.ApplyTypedStep) shouldBe Some(LatencySplit.ApplyTypedStep)
+    LatencySplit.ofPhase(FramePhase.RenderFlush) shouldBe Some(LatencySplit.RenderFlush)
+    LatencySplit.ofPhase(FramePhase.ApplyDamage) shouldBe None
+    LatencySplit.ofPhase(FramePhase.Paint) shouldBe None
+  }
+
+  "KeyLatencyTrace" should "say which paint source completed each keystroke" in {
+    val (trace, clock) = recorder()
+
+    trace.keyReceived(WallClockMs)
+    trace.keyEnqueued()
+    trace.keysDequeued(1)
+    trace.dispatchStarted()
+    trace.keysApplied(1)
+    trace.damageEmitted()
+    trace.frameWoke()
+    trace.frameDeadlineReached()
+    trace.frameModelRead()
+    trace.framePublished()
+    trace.frameEnded()
+    clock.advanceMs(1)
+    trace.paintStarted()
+    clock.advanceMs(1)
+    trace.paintFinished(PaintSource.Layer)
+
+    val window = trace.drain()
+    window.keys.map(_.paintedBy) shouldBe Vector(Some(PaintSource.Layer))
+    window.summaryLine should include("keys=1 unpainted=0 painted_by layer=1 |")
+  }
+
+  it should "leave a keystroke to the layer's draw when a canvas paint under the layer came first" in {
+    val (trace, clock) = recorder()
+
+    trace.keyReceived(WallClockMs)
+    trace.keyEnqueued()
+    trace.keysDequeued(1)
+    trace.dispatchStarted()
+    trace.keysApplied(1)
+    trace.damageEmitted()
+    trace.frameWoke()
+    trace.frameDeadlineReached()
+    trace.frameModelRead()
+    trace.framePublished()
+    trace.frameEnded()
+    clock.advanceMs(1)
+    trace.paintStarted(PaintSource.CanvasUnderLayer)
+    clock.advanceMs(1)
+    trace.paintFinished(PaintSource.CanvasUnderLayer)
+    trace.drain().keys shouldBe empty
+
+    trace.paintStarted(PaintSource.Layer)
+    clock.advanceMs(5)
+    trace.paintFinished(PaintSource.Layer)
+    val window = trace.drain()
+    window.keys.map(_.paintedBy) shouldBe Vector(Some(PaintSource.Layer))
+    window.keys.head.stage(Paint) shouldBe 5 * Ms
   }

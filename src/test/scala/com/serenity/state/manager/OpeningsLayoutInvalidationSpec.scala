@@ -49,7 +49,8 @@ class OpeningsLayoutInvalidationSpec extends AnyFlatSpec with Matchers:
     )
 
   private def keyFor(config: AppConfig, overrides: OpeningOverride = OpeningOverride.Empty): MouseTargetLayoutKey =
-    AuthoritativeUiScene().layoutKeyFor(stateOf(config, overrides), viewport)
+    AuthoritativeUiScene(com.serenity.testkit.TestMeasure.wrapCache())
+      .layoutKeyFor(stateOf(config, overrides), viewport)
 
   private def configured(update: OpeningSettings => OpeningSettings): AppConfig =
     AppConfig.default.copy(openingsConfig = update(OpeningSettings.default.copy(enabled = true)))
@@ -78,7 +79,6 @@ class OpeningsLayoutInvalidationSpec extends AnyFlatSpec with Matchers:
 
     List(
       "letter"    -> configured(_.copy(letterMode = LetterMode.Raised)),
-      "raisedRow" -> configured(_.copy(raisedRow = RaisedRowRule.Clamp)),
       "sink"      -> configured(_.copy(hybridSinkLines = 4)),
       "smallCaps" -> configured(_.copy(smallCapsFirstLine = true)),
       "marker"    -> configured(_.copy(epigraphMarker = "motto")),
@@ -98,7 +98,6 @@ class OpeningsLayoutInvalidationSpec extends AnyFlatSpec with Matchers:
 
     List(
       "letter"    -> OpeningOverride(letterMode = Some(LetterMode.Hybrid)),
-      "raisedRow" -> OpeningOverride(raisedRow = Some(RaisedRowRule.Clamp)),
       "sink"      -> OpeningOverride(hybridSinkLines = Some(5)),
       "smallCaps" -> OpeningOverride(smallCapsFirstLine = Some(true)),
       "marker"    -> OpeningOverride(epigraphMarker = Some("motto")),
@@ -116,7 +115,7 @@ class OpeningsLayoutInvalidationSpec extends AnyFlatSpec with Matchers:
   }
 
   "The prepared scene" should "be rebuilt when a document override changes, and reused when nothing did" in {
-    val scene     = AuthoritativeUiScene()
+    val scene     = AuthoritativeUiScene(com.serenity.testkit.TestMeasure.wrapCache())
     val on        = configured(identity)
     val before    = MouseTargetCache.fromState(stateOf(on), viewport, scene).scene
     val unchanged = MouseTargetCache.fromState(stateOf(on), viewport, scene).scene

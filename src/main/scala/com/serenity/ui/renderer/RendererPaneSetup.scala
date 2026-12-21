@@ -1,8 +1,7 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.document.{KeywordHighlight, KeywordHighlights}
+import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
 
@@ -70,7 +69,7 @@ object RendererPaneSetup:
   def renderSpacerColumns(state: AppState, context: RenderContext, contract: EditorLayoutContract): Unit =
     val surface = context.surface
     surface.setBackgroundColor(state.persisted.theme.margin)
-    List(contract.leftSpacerRect, contract.rightSpacerRect)
+    contract.sideSpacerRects
       .filter(rect => rect.width > 0 && rect.height > 0)
       .foreach(rect => surface.fillRect(rect.x, rect.y, rect.width, rect.height, ' '))
 
@@ -213,11 +212,11 @@ object RendererPaneSetup:
     * `snapshot.usesMeasuredLayout` is a font-only judgement (proportional advances, ligatures, ...) computed once when
     * the pane's [[TextLayoutSnapshot]] is built -- including by [[com.serenity.state.manager.AuthoritativeUiScene]],
     * which has no surface to ask and always uses it as a scene-wide, surface-agnostic cache shared with mouse
-    * targeting. `drawRunPx` is a no-op on a surface reporting no `FontRenderContext` (a terminal), so painting must
-    * additionally require the surface's own capability -- #1105.
+    * targeting. `drawRunPx` is a no-op on a surface that measures no text (a terminal), so painting must additionally
+    * require the surface's own capability -- #1105.
     */
   def usesMeasuredDrawing(snapshot: TextLayoutSnapshot, context: RenderContext): Boolean =
-    snapshot.usesMeasuredLayout && context.surface.text.fontRenderContext.nonEmpty
+    snapshot.usesMeasuredLayout && context.surface.text.measuresText
 
   def snapshotForBuffer(
     buffer: Buffer,
@@ -225,16 +224,16 @@ object RendererPaneSetup:
     state: AppState,
     context: RenderContext
   ): TextLayoutSnapshot =
-    // #1105: a surface reporting no FontRenderContext (a terminal) can't draw a measured pixel run at all -- drawRunPx
+    // #1105: a surface that measures no text (a terminal) can't draw a measured pixel run at all -- drawRunPx
     // is a no-op there -- so a buffer that would otherwise pick a proportional text/ui font is forced onto the code
     // font instead, and the resulting snapshot is forced onto the cell path below, regardless of what the font itself
     // would have decided (ligatures, non-monospace advances, ...).
-    val hasFontRenderContext = context.surface.text.fontRenderContext.nonEmpty
-    val bufferFont           = if hasFontRenderContext then context.fontForBuffer(buffer) else context.codeFont
-    val panelWidthPx         = contentRect.width * context.cellMetrics.charWidth
-    val panelHeightPx        = contentRect.height * context.cellMetrics.lineHeight
-    val bufferMetrics        = CellMetrics.fromFont(bufferFont)
-    val surfaceConfig        = state.persisted.config.surfaceConfig
+    val measuresText  = context.surface.text.measuresText
+    val bufferFont    = if measuresText then context.fontForBuffer(buffer) else context.codeFont
+    val panelWidthPx  = contentRect.width * context.cellMetrics.charWidth
+    val panelHeightPx = contentRect.height * context.cellMetrics.lineHeight
+    val bufferMetrics = TextLayoutSnapshot.cellMetricsOf(bufferFont, context.caches.wrappedLines.layoutMemos)
+    val surfaceConfig = state.persisted.config.surfaceConfig
     // Column-based document layout (issue #1338): narrows the viewport (and so `baseViewport.visibleColumns`) to one
     // column's width whenever column mode and word wrap are both on -- otherwise this is exactly the three-argument
     // overload every pane used before, so off-path rendering is unaffected. Slice 4: the column width comes from the
@@ -246,11 +245,10 @@ object RendererPaneSetup:
         contentRect,
         surfaceConfig.wordWrapEnabled,
         columnModeEnabled = surfaceConfig.columnModeEnabled,
-        surfaceConfig
+        surfaceConfig,
+        ProseColumn.wrapCells(state)
       )
     val columnModeActive = surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled
-    val fontRenderContext =
-      context.surface.text.fontRenderContext.getOrElse(TextLayoutSnapshot.defaultFontRenderContext())
     val visibleColumns =
       // Column mode's `baseViewport.visibleColumns` is already the authoritative column width in cells (the same
       // value `CursorViewport.adjustForCursorColumnMode`'s snapping assumes) -- the measured-font overscan estimate
@@ -261,12 +259,19 @@ object RendererPaneSetup:
       else
         visibleColumnsFor(
           bufferFont,
-          fontRenderContext,
-          context.caches.shapedText,
+          context.caches.wrappedLines.layoutMemos,
           panelWidthPx,
           baseViewport.visibleColumns
         )
     val visibleLines = ScrollLimits.rowsThatFit(panelHeightPx, bufferMetrics.lineHeight)
+    context.caches.scrollRows.report(
+      buffer.id,
+      ScrollRowCounts(
+        baseViewport.visibleLines,
+        CursorViewport.rowsThatFit(buffer, state, context.caches.wrappedLines.layoutMemos),
+        visibleLines
+      )
+    )
     val sizedViewport = baseViewport.copy(
       visibleColumns = visibleColumns,
       visibleLines = visibleLines
@@ -283,14 +288,14 @@ object RendererPaneSetup:
     val renderBuffer = buffer.copy(
       viewport = renderedViewport
     )
-    context.surface.text.setFont(FontSpec.fromAwt(bufferFont))
-    val cellMetricsForSnapshot = if hasFontRenderContext then Some(bufferMetrics) else Some(context.cellMetrics)
-    val proseScale             = com.serenity.ui.theme.RichTextStyling.proseZoom(bufferFont.getSize2D)
-    // A surface with a real FontRenderContext keeps deriving cell-based advances from the buffer's own font, same as
+    context.surface.text.setFont(bufferFont)
+    val cellMetricsForSnapshot = if measuresText then Some(bufferMetrics) else Some(context.cellMetrics)
+    val proseScale             = com.serenity.ui.theme.RichTextStyling.proseZoom(bufferFont.sizePt)
+    // A surface that measures text keeps deriving cell-based advances from the buffer's own font, same as
     // always. A surface with none (a terminal, #1105) has no real font metrics to derive from at all -- its own
     // declared `context.cellMetrics` (TUI's CellMetricsOne, 1 pixel == 1 terminal cell) is the only legitimate scale,
     // so this is what must reach the cell-based layout path instead of `TextLayoutSnapshot` re-deriving
-    // `CellMetrics.fromFont(bufferFont)` (a real AWT measurement of a font this surface never actually draws) (#1215).
+    // an AWT measurement of a font this surface never actually draws (#1215).
     val snapshot =
       if columnModeActive then
         // Column-based document layout (issue #1338, Phase 1 rendering): wraps at the (narrower) column's own width
@@ -305,9 +310,8 @@ object RendererPaneSetup:
           renderBuffer,
           columnTextWidthPx,
           bufferFont,
-          fontRenderContext,
           cellMetricsOverride = cellMetricsForSnapshot,
-          forceCellLayout = !hasFontRenderContext,
+          forceCellLayout = !measuresText,
           proseScale = proseScale,
           dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
           wrapCache = context.caches.wrappedLines,
@@ -322,14 +326,13 @@ object RendererPaneSetup:
           renderBuffer,
           panelWidthPx,
           bufferFont,
-          fontRenderContext,
           wordWrapEnabled = surfaceConfig.wordWrapEnabled,
           cellMetricsOverride = cellMetricsForSnapshot,
           // #1215: forces the cell path during construction (not just the flag below) -- otherwise a "monospaced"
           // font whose measured-vs-cell auto-detection trips on this environment's own font-rendering quirks would
           // still bake real (and here, meaningless -- #1105) measured advances into the snapshot, discarding
           // `context.cellMetrics`.
-          forceCellLayout = !hasFontRenderContext,
+          forceCellLayout = !measuresText,
           proseScale = proseScale,
           dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
           wrapCache = context.caches.wrappedLines,
@@ -338,20 +341,14 @@ object RendererPaneSetup:
           headings = state.effectiveHeadingSettings,
           openings = renderBuffer.effectiveOpenings(state.persisted.config.openingsConfig),
           dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
-          fallback = state.persisted.config.editorConfig.fontConfig.fallback
+          fallback = state.persisted.config.editorConfig.fontConfig.fallback,
+          markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
         )
-    if hasFontRenderContext then snapshot else snapshot.copy(usesMeasuredLayout = false)
+    if measuresText then snapshot else snapshot.copy(usesMeasuredLayout = false)
 
-  private def visibleColumnsFor(
-    font: Font,
-    fontRenderContext: java.awt.font.FontRenderContext,
-    shapedText: ShapedTextCache,
-    panelWidthPx: Int,
-    gridVisibleColumns: Int
-  ): Int =
-    val sample = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    val measuredAdvance =
-      TextLayoutSnapshot.caretXsForText(sample, font, shapedText, fontRenderContext).lastOption.getOrElse(0.0f)
+  private def visibleColumnsFor(font: FontSpec, memos: LayoutMemos, panelWidthPx: Int, gridVisibleColumns: Int): Int =
+    val sample          = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    val measuredAdvance = TextLayoutSnapshot.caretXsForText(sample, font, memos).lastOption.getOrElse(0.0f)
     val averageAdvance  = math.max(1.0f, measuredAdvance / sample.length.toFloat)
     val measuredColumns = math.ceil(panelWidthPx.toDouble / averageAdvance.toDouble).toInt + 32
     val gridOverscan    = gridVisibleColumns + 64
@@ -480,13 +477,29 @@ object RendererPaneSetup:
     context: RenderContext,
     snapshot: TextLayoutSnapshot
   ): Vector[PixelRect] =
+    snapshot.visualLines.indices.toVector.map(rowRectIn(contentRect, context, snapshot))
+
+  /** The last of [[paneRowRects]], read without building the rest. */
+  private[renderer] def lastPaneRowRect(
+    contentRect: LayoutRect,
+    context: RenderContext,
+    snapshot: TextLayoutSnapshot
+  ): Option[PixelRect] =
+    Option.when(snapshot.visualLines.nonEmpty)(
+      rowRectIn(contentRect, context, snapshot)(snapshot.visualLines.length - 1)
+    )
+
+  private def rowRectIn(
+    contentRect: LayoutRect,
+    context: RenderContext,
+    snapshot: TextLayoutSnapshot
+  ): Int => PixelRect =
     val rowMetrics    = RendererPaneContent.textRowMetrics(contentRect, context, snapshot)
     val leftPx        = context.cellMetrics.toPixelX(contentRect.x)
     val widthPx       = context.cellMetrics.toPixelX(contentRect.right) - leftPx
     val topLimitPx    = context.cellMetrics.toPixelY(contentRect.y)
     val bottomLimitPx = rowMetrics.contentBottomPx
-    snapshot.visualLines.indices.toVector.map { row =>
+    row =>
       val topPx    = rowMetrics.bandTopPx(row).max(topLimitPx)
       val bottomPx = rowMetrics.bandBottomPx(row).min(bottomLimitPx)
       PixelRect(leftPx, topPx, widthPx.max(0), (bottomPx - topPx).max(0))
-    }

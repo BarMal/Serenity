@@ -6,14 +6,13 @@ import java.io.File
 import java.nio.file.Paths
 import javax.imageio.ImageIO
 
-import com.serenity.ReferenceFrames
-import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
-import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.layout.{Layout, ViewportSize}
 import com.serenity.ui.theme.Theme
+import com.serenity.{ChromeOn, ReferenceFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -35,7 +34,7 @@ class ImePreEditScreenshotSpec extends AnyFlatSpec with Matchers:
       .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
       .deriveFont(Font.PLAIN, 18.0f)
 
-  private val metrics  = CellMetrics.fromFont(codeFont)
+  private val metrics  = TestMeasure.cellMetrics(codeFont)
   private val viewport = ViewportSize(widthPx / metrics.charWidth, heightPx / metrics.lineHeight)
 
   private def stateWith(composition: Option[Composition]): AppState =
@@ -45,7 +44,7 @@ class ImePreEditScreenshotSpec extends AnyFlatSpec with Matchers:
         editing = EditingState(List(CursorPosition(0, 10))),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleLines = 5, visibleColumns = viewport.width)
       )
-    val config = AppConfig.conventional
+    val config = ChromeOn.config
     val base =
       AppState.initial(config.withFontConfig(config.editorConfig.fontConfig.copy(fallbackFamilies = List("IPAGothic"))))
     val state = base.copy(
@@ -74,11 +73,11 @@ class ImePreEditScreenshotSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
       metrics,
       None,
-      RenderCaches.create()
+      TestMeasure.renderCaches()
     )
     surface.flush()
     reference.image

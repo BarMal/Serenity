@@ -1,12 +1,11 @@
 package com.serenity.ui.tui
 
-import java.awt.{Color, Font}
+import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.command.{Command, CommandIntent, CommandRegistry, CommandRunner, FileIntent}
 import com.serenity.config.{AppConfig, StatusLineColors}
 import com.serenity.rope.Balance
-import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{
   AppState,
   Buffer,
@@ -21,14 +20,13 @@ import com.serenity.state.models.{
   SurfacePresentation,
   UiSurface
 }
+import com.serenity.testkit.{AwtFonts, NamedColours, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, Layout, LayoutRect, OverlayRow, OverlaySegment, OverlayTone, ViewportSize}
 import com.serenity.ui.renderer.{
-  FontSpec,
   MeasuredTextAdvances,
   PinnedPanelRenderer,
   RendererEntryPoints,
-  ShapedTextCache,
   TextOverlayRenderer,
   TextOverlayView,
   TextPanelRow,
@@ -43,7 +41,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
 
-  private val advances = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, ShapedTextCache())
+  private val advances = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, TestMeasure.layoutMemos())
 
   given Balance = Balance.default
 
@@ -60,10 +58,10 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
     rs.flush()
     TerminalEmulator.blank(width, height).consume(writer.toString)
 
-  private def sameRgb(cell: Color, expected: RenderColor): Boolean =
-    (cell.getRGB & 0xffffff) == (expected.argb & 0xffffff)
+  private def sameRgb(cell: RenderColor, expected: RenderColor): Boolean =
+    (cell.argb & 0xffffff) == (expected.argb & 0xffffff)
 
-  private def isPanel(color: Color): Boolean = sameRgb(color, transparent.panel.background)
+  private def isPanel(color: RenderColor): Boolean = sameRgb(color, transparent.panel.background)
 
   private def renderOverlay(
     overlay: TextOverlayView,
@@ -71,7 +69,16 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
     config: AppConfig = AppConfig.default
   ): TerminalEmulator =
     val (rs, writer) = surface(20, 9)
-    TextOverlayRenderer.render(rs, overlay, theme, config, cursorVisible = false, font, cellMetrics, advances)
+    TextOverlayRenderer.render(
+      rs,
+      overlay,
+      theme,
+      config,
+      cursorVisible = false,
+      AwtFonts.spec(font),
+      cellMetrics,
+      advances
+    )
     screenOf(rs, writer, 20, 9)
 
   private def rowCells(rect: LayoutRect, y: Int): List[(Int, Int)] = (rect.x until rect.right).toList.map(x => (x, y))
@@ -130,11 +137,11 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
       rows = List(OverlayRow("NORMAL")),
       surfaceId = Some(UiSurface.StatusLineSurfaceId)
     )
-    val config = AppConfig.default.withStatusLineColors(StatusLineColors(background = Some(Color.BLUE)))
+    val config = AppConfig.default.withStatusLineColors(StatusLineColors(background = Some(NamedColours.Blue)))
 
     val screen = renderOverlay(overlay, transparent, config)
 
-    sameRgb(screen.cellAt(15, 1).bg, RenderColor.fromAwt(Color.BLUE)) shouldBe true
+    sameRgb(screen.cellAt(15, 1).bg, NamedColours.Blue) shouldBe true
   }
 
   "a floating overlay in the TUI under an opaque theme" should "keep painting the theme's panel colour" in {
@@ -182,11 +189,11 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         rs,
         viewport,
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
         cellMetrics,
         None,
-        RenderCaches.create()
+        TestMeasure.renderCaches()
       )
 
       val screen        = screenOf(rs, writer, viewport.width, viewport.height)

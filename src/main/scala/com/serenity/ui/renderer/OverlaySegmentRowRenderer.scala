@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
@@ -15,16 +13,17 @@ object OverlaySegmentRowRenderer:
   /** The foreground a tone paints in, or `None` for the surface's own default. */
   def toneForeground(tone: OverlayTone, theme: Theme): Option[RenderColor] =
     tone match
-      case OverlayTone.Normal => None
-      case OverlayTone.Muted  => Some(theme.muted)
-      case OverlayTone.Error  => Some(theme.error.foreground)
-      case OverlayTone.Accent => Some(theme.accent)
+      case OverlayTone.Normal       => None
+      case OverlayTone.Muted        => Some(theme.muted)
+      case OverlayTone.Error        => Some(theme.error.foreground)
+      case OverlayTone.Accent       => Some(theme.accent)
+      case OverlayTone.Level(level) => Some(NoticeTinting.hue(theme, level))
 
   /** The background a tone paints in, or `None` for the surface's own default. */
   def toneBackground(tone: OverlayTone, theme: Theme): Option[RenderColor] =
     tone match
-      case OverlayTone.Error                                           => Some(theme.error.background)
-      case OverlayTone.Normal | OverlayTone.Muted | OverlayTone.Accent => None
+      case OverlayTone.Error => Some(theme.error.background)
+      case OverlayTone.Normal | OverlayTone.Muted | OverlayTone.Accent | OverlayTone.Level(_) => None
 
   def renderDistributedRow(
     surface: RenderSurface,
@@ -35,12 +34,28 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec,
+    cellWidthPx: Int = 0,
+    advances: Option[MeasuredTextAdvances] = None,
+    cellMetrics: Option[CellMetrics] = None
   ): Unit =
     val segments = row.segments
     if segments.isEmpty then CharacterRenderer.renderStringPlain(surface, x, y, row.plainText.take(width))
     else if segments.exists(_.allocatedWidth.nonEmpty) then
-      renderCompactDistributedRow(surface, x, y, width, row, theme, defaultForeground, defaultBackground, font)
+      renderCompactDistributedRow(
+        surface,
+        x,
+        y,
+        width,
+        row,
+        theme,
+        defaultForeground,
+        defaultBackground,
+        font,
+        cellWidthPx,
+        advances,
+        cellMetrics
+      )
     else
       val baseCellWidth = width / segments.length
       val remainder     = width % segments.length
@@ -72,7 +87,10 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec,
+    cellWidthPx: Int = 0,
+    advances: Option[MeasuredTextAdvances] = None,
+    cellMetrics: Option[CellMetrics] = None
   ): Unit =
     val segments = row.segments
     if segments.isEmpty then CharacterRenderer.renderStringPlain(surface, x, y, row.plainText.take(width))
@@ -91,20 +109,50 @@ object OverlaySegmentRowRenderer:
             theme,
             defaultForeground,
             defaultBackground,
-            font
+            font,
+            highlightRadiusPx = if segment.selected then row.segmentHighlightRadiusPx else 0,
+            glyphInsetPx = row.segmentInsetPx,
+            cellWidthPx = cellWidthPx,
+            advances = advances
           )
           val afterCell = cursorX + cellWidth
           val afterSeparator =
             if segment.trailingSeparator && afterCell < x + width then
-              surface.setForegroundColor(defaultForeground)
-              surface.setBackgroundColor(defaultBackground)
-              CharacterRenderer.renderChar(surface, afterCell, y, '│')
+              renderSeparator(surface, afterCell, y, defaultForeground, defaultBackground, cellMetrics)
               afterCell + 1
             else afterCell
           if index < segments.length - 1 && afterSeparator < x + width then afterSeparator + 1
           else afterSeparator
       }
       ()
+
+  /** The separator between two tabs. On a pixel surface it is a bar drawn as pixels, so it is the same on every
+    * renderer: the glyph `│` came out as a missing-glyph box on the former AWT renderer wherever the UI font has no
+    * U+2502, and as a thinner bar on Skia, which falls back to another font. A cell grid has only the glyph.
+    */
+  private def renderSeparator(
+    surface: RenderSurface,
+    x: Int,
+    y: Int,
+    foreground: RenderColor,
+    background: RenderColor,
+    cellMetrics: Option[CellMetrics]
+  ): Unit =
+    surface.setForegroundColor(foreground)
+    surface.setBackgroundColor(background)
+    cellMetrics.filter(_ => surface.addressesPixels) match
+      case Some(metrics) =>
+        surface.fillRect(x, y, 1, 1, ' ')
+        val thicknessPx = math.max(1, metrics.lineHeight / 16)
+        val heightPx    = metrics.lineHeight * 4 / 5
+        surface.pixels.fillPixelRect(
+          metrics.toPixelX(x) + (metrics.charWidth - thicknessPx) / 2,
+          metrics.toPixelY(y) + (metrics.lineHeight - heightPx) / 2,
+          thicknessPx,
+          heightPx,
+          foreground
+        )
+      case None => CharacterRenderer.renderChar(surface, x, y, '│')
 
   def renderSplitRow(
     surface: RenderSurface,
@@ -115,7 +163,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec
   ): Unit =
     row.segments match
       case left :: rightSegments if rightSegments.nonEmpty =>
@@ -182,7 +230,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec
   ): Unit =
     val leftText = left.text.take(width)
     renderSegmentText(
@@ -226,7 +274,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec
   ): Unit =
     val rightEdge = x + width
     val _ = row.segments.foldLeft(x) { (cursorX, segment) =>
@@ -257,26 +305,69 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec,
+    highlightRadiusPx: Int = 0,
+    glyphInsetPx: Double = 0.0,
+    cellWidthPx: Int = 0,
+    advances: Option[MeasuredTextAdvances] = None
   ): Unit =
-    val iconWidth   = segment.inlineIcon.map(_.length).getOrElse(0).min(width)
-    val iconGap     = if iconWidth > 0 && width > iconWidth && segment.text.nonEmpty then 1 else 0
-    val text        = segment.text.take(math.max(0, width - iconWidth - iconGap))
+    val iconWidth = segment.inlineIcon.map(_.length).getOrElse(0).min(width)
+    val iconGap   = if iconWidth > 0 && width > iconWidth && segment.text.nonEmpty then 1 else 0
+    // A title that says where it starts and how much room it has is left-aligned and, where the surface can measure
+    // text, cut by pixels to that room, so what the layout counted in cells can never run into the cells that follow.
+    val text = segment.titleFit match
+      case Some(fit) =>
+        SegmentTextFit.fit(
+          segment.text,
+          fit,
+          font,
+          advances.filter(_ => surface.text.measuresText),
+          cellWidthPx,
+          glyphInsetPx
+        )
+      case None => segment.text.take(math.max(0, width - iconWidth - iconGap))
     val renderWidth = iconWidth + iconGap + text.length
-    val leftPad     = math.max(0, (width - renderWidth) / 2)
-    val renderX     = x + leftPad
-    renderSegmentText(
-      surface,
-      renderX,
-      y,
-      renderWidth,
-      text,
-      segment,
-      theme,
-      defaultForeground,
-      defaultBackground,
-      font
-    )
+    val renderX = segment.titleFit match
+      case Some(fit) => x + fit.insetCells
+      case None      => x + math.max(0, (width - renderWidth) / 2)
+    // Cells count characters and a proportional font does not, so the text is moved right by what the cell has left
+    // over once it is measured. On a cell grid the text fills its cells and there is nothing to move.
+    val rightShiftPx: Double =
+      if !segment.rightAligned || cellWidthPx <= 0 then 0.0
+      else
+        advances
+          .filter(_ => surface.text.measuresText)
+          .fold(0.0)(measured => math.max(0.0, width * cellWidthPx - measured.advanceOf(text, font).toDouble))
+    def paintText(): Unit =
+      def paint(): Unit =
+        renderSegmentText(
+          surface,
+          renderX,
+          y,
+          renderWidth,
+          text,
+          segment,
+          theme,
+          defaultForeground,
+          defaultBackground,
+          font
+        )
+      if rightShiftPx > 0.0 then surface.pixels.withPixelTranslation(rightShiftPx, 0.0)(paint()) else paint()
+    // A selected tab in a rounded strip is a pill over its whole cell, so its fill and its title's own square fill
+    // are cut to the same arcs. The glyph pass is shifted right by the text inset, and the cell is not: the pill is
+    // drawn back at the cell's true edges and only the text is moved in.
+    surface.panelOutlines.filter(_ => highlightRadiusPx > 0) match
+      case Some(outlines) =>
+        val pill = segment.backgroundColor
+          .getOrElse(theme.highlighted.background)
+          .withAlpha(defaultBackground.alpha)
+        surface.pixels.withPixelTranslation(-glyphInsetPx, 0.0) {
+          outlines.withRoundRectClip(x, y, width, 1, RoundedCorners.All, highlightRadiusPx) {
+            val _ = outlines.fillRoundRect(x, y, width, 1, RoundedCorners.All, highlightRadiusPx, pill)
+            surface.pixels.withPixelTranslation(glyphInsetPx, 0.0)(paintText())
+          }
+        }
+      case None => paintText()
 
   def renderSegmentText(
     surface: RenderSurface,
@@ -288,7 +379,7 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: Font
+    font: FontSpec
   ): Unit =
     if width > 0 then
       val segmentBackground =
@@ -309,22 +400,20 @@ object OverlaySegmentRowRenderer:
       surface.setBackgroundColor(segmentBackground)
       val inlineIcon = segment.inlineIcon.filter(_ => width > 0)
       inlineIcon.foreach { icon =>
-        segment.inlineIconFontFamily.foreach(family =>
-          surface.text.setFont(FontSpec.fromAwt(Font(family, font.getStyle, font.getSize).deriveFont(font.getSize2D)))
-        )
+        segment.inlineIconFontFamily.foreach(family => surface.text.setFont(font.inFamily(family)))
         CharacterRenderer.renderStringPlain(surface, x, y, icon.take(width))
-        if segment.inlineIconFontFamily.nonEmpty then surface.text.setFont(FontSpec.fromAwt(font))
+        if segment.inlineIconFontFamily.nonEmpty then surface.text.setFont(font)
       }
       val iconWidth = inlineIcon.map(_.length.min(width)).getOrElse(0)
       val iconGap   = if iconWidth > 0 && width > iconWidth && segmentText.nonEmpty then 1 else 0
       val familyFont =
-        segment.fontFamily.fold(font)(family => Font(family, font.getStyle, font.getSize).deriveFont(font.getSize2D))
-      val textFont = if segment.italic then familyFont.deriveFont(familyFont.getStyle | Font.ITALIC) else familyFont
-      if textFont ne font then surface.text.setFont(FontSpec.fromAwt(textFont))
+        segment.fontFamily.fold(font)(font.inFamily(_))
+      val textFont = if segment.italic then familyFont.italicised else familyFont
+      if textFont ne font then surface.text.setFont(textFont)
       CharacterRenderer.renderStringPlain(
         surface,
         x + iconWidth + iconGap,
         y,
         segmentText.take(math.max(0, width - iconWidth - iconGap))
       )
-      if textFont ne font then surface.text.setFont(FontSpec.fromAwt(font))
+      if textFont ne font then surface.text.setFont(font)

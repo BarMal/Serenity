@@ -149,10 +149,14 @@ class ConfigManagerSurfaceLayoutSpec extends AnyFlatSpec with Matchers with Opti
 
     val config = ConfigManagerTestSupport.loadConfig(Some(configFile.toString))
 
-    config.surfaceConfig.textAreaInsets.left shouldBe 0.125 +- 0.0001
-    config.surfaceConfig.textAreaInsets.right shouldBe 0.20 +- 0.0001
-    config.surfaceConfig.textAreaInsets.top shouldBe 0.075 +- 0.0001
-    config.surfaceConfig.textAreaInsets.bottom shouldBe 0.10 +- 0.0001
+    def share(gutter: Gutter): Double =
+      gutter match
+        case Gutter.Percent(share) => share
+        case other                 => fail(s"expected a percentage, got $other")
+    share(config.surfaceConfig.textAreaInsets.left) shouldBe 0.125 +- 0.0001
+    share(config.surfaceConfig.textAreaInsets.right) shouldBe 0.20 +- 0.0001
+    share(config.surfaceConfig.textAreaInsets.top) shouldBe 0.075 +- 0.0001
+    share(config.surfaceConfig.textAreaInsets.bottom) shouldBe 0.10 +- 0.0001
     ConfigManager.configToString(config) should include("editor.text_area.left = 12.5")
     ConfigManager.configToString(config) should include("editor.text_area.right = 20.0")
     ConfigManager.configToString(config) should include("editor.text_area.top = 7.5")
@@ -171,22 +175,6 @@ class ConfigManagerSurfaceLayoutSpec extends AnyFlatSpec with Matchers with Opti
 
     config.surfaceConfig.rendererFrameStateCacheCapacity shouldBe 128
     ConfigManager.configToString(config) should include("ui.render.cache_capacity = 128")
-  }
-
-  it should "default layer caching to off, then load and write it" in {
-    AppConfig.conventional.surfaceConfig.layerCachingEnabled shouldBe false
-
-    val configFile = TestTemp.file("serenity-render-layer-cache-config", ".conf")
-    Files.writeString(
-      configFile,
-      """ui.render.layer_cache = true
-        |""".stripMargin
-    )
-
-    val config = ConfigManagerTestSupport.loadConfig(Some(configFile.toString))
-
-    config.surfaceConfig.layerCachingEnabled shouldBe true
-    ConfigManager.configToString(config) should include("ui.render.layer_cache = true")
   }
 
   it should "default frame timing to off, then load and write it" in {
@@ -380,37 +368,10 @@ class ConfigManagerSurfaceLayoutSpec extends AnyFlatSpec with Matchers with Opti
     Files.writeString(
       configFile,
       """editor.text_area.left = 60
-        |window.viewport.width_percent = 0
-        |window.viewport.height_max = 0
         |""".stripMargin
     )
 
     val result = ConfigManagerTestSupport.loadConfigResult(Some(configFile.toString))
 
     result.report.invalidEntries.map(_.key) should contain("editor.text_area.left")
-    result.report.invalidEntries.map(_.key) should contain("window.viewport.width_percent")
-    result.report.invalidEntries.map(_.key) should contain("window.viewport.height_max")
-  }
-
-  it should "load and write viewport sizing policy" in {
-    val configFile = TestTemp.file("serenity-viewport-config", ".conf")
-    Files.writeString(
-      configFile,
-      """window.viewport.width_percent = 80
-        |window.viewport.width_max =
-        |window.viewport.height_percent = 100
-        |window.viewport.height_max = 50
-        |""".stripMargin
-    )
-
-    val config = ConfigManagerTestSupport.loadConfig(Some(configFile.toString))
-
-    config.surfaceConfig.viewportSizing.width.percent shouldBe 0.8
-    config.surfaceConfig.viewportSizing.width.maxCells shouldBe None
-    config.surfaceConfig.viewportSizing.height.percent shouldBe 1.0
-    config.surfaceConfig.viewportSizing.height.maxCells shouldBe Some(50)
-    ConfigManager.configToString(config) should include("window.viewport.width_percent = 80.0")
-    ConfigManager.configToString(config) should include("window.viewport.width_max = ")
-    ConfigManager.configToString(config) should include("window.viewport.height_percent = 100.0")
-    ConfigManager.configToString(config) should include("window.viewport.height_max = 50")
   }

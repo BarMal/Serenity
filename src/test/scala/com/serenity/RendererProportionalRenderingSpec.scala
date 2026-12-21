@@ -7,9 +7,9 @@ import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.EditingStateFixtures
-import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
+import com.serenity.ui.layout.{Layout, ViewportSize}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,7 +23,7 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
 
   private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val propFont     = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-  private val monoMetrics  = CellMetrics.fromFont(monoFont)
+  private val monoMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(80, 24)
 
   private def buildState(content: String, language: Option[LanguageId] = None): AppState =
@@ -55,11 +55,11 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls should not be empty
@@ -74,11 +74,11 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls.exists(_.s.contains("val x = 1")) shouldBe true
@@ -89,7 +89,7 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
     val ligatureAttrs = new java.util.HashMap[TextAttribute, Any]()
     ligatureAttrs.put(TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)
     val ligatureFont   = monoFont.deriveFont(ligatureAttrs)
-    val ligatureMetric = CellMetrics.fromFont(ligatureFont)
+    val ligatureMetric = TestMeasure.cellMetrics(ligatureFont)
     val surface        = new MockRenderSurface(viewportSize.width, viewportSize.height)
 
     RendererEntryPoints.render(
@@ -97,11 +97,11 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(ligatureFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(ligatureFont),
+      AwtFonts.spec(propFont),
       ligatureMetric,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls.exists(_.s.contains("->")) shouldBe true
@@ -115,19 +115,19 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val expectedAscent = com.serenity.ui.layout.TextLayoutSnapshot
       .fromBuffer(
         state.persisted.buffers(BufferId(1)),
         panelWidthPx = 400,
-        propFont,
-        surface.fontRenderContext.getOrElse(fail("Expected mock render surface font context"))
+        AwtFonts.spec(propFont),
+        wrapCache = TestMeasure.wrapCache()
       )
       .ascentPx
 
@@ -166,11 +166,11 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(propFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(propFont),
       monoMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.drawRunPxCalls.exists(call =>

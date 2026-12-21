@@ -3,10 +3,10 @@ package com.serenity
 import com.serenity.config.{AppConfig, HeadingsConfig}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
-import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.layout.{CellMetrics, TextRowMetrics, ViewportSize}
+import com.serenity.ui.layout.{TextRowMetrics, ViewportSize}
 import com.serenity.ui.renderer.{EditorPaneRenderPlan, RendererFramePlanner}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,9 +22,9 @@ class GuiPopupAnchorSpec extends AnyFlatSpec with Matchers:
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
   private val fonts    = FontLoader.FontConfig()
-  private val codeFont = FontLoader.previewCodeFont(fonts)
-  private val textFont = FontLoader.previewTextFont(fonts)
-  private val metrics  = CellMetrics.fromFont(codeFont)
+  private val codeFont = AwtFonts.previewCodeFont(fonts)
+  private val textFont = AwtFonts.previewTextFont(fonts)
+  private val metrics  = TestMeasure.cellMetrics(codeFont)
   private val logicalW = 900
   private val logicalH = 600
   private val viewport = ViewportSize(logicalW / metrics.charWidth, logicalH / metrics.lineHeight)
@@ -69,6 +69,7 @@ class GuiPopupAnchorSpec extends AnyFlatSpec with Matchers:
         config = config
       ),
       runtime = initial.runtime.copy(
+        anchorWraps = TestMeasure.anchorWraps(),
         viewportSize = Some(viewport),
         uiSurfaces = List(
           UiSurface(
@@ -81,7 +82,7 @@ class GuiPopupAnchorSpec extends AnyFlatSpec with Matchers:
     )
 
   private def planOf(state: AppState): EditorPaneRenderPlan =
-    val caches = RenderCaches.create()
+    val caches = TestMeasure.renderCaches()
     val image  = SkiaFrames.newFrame(logicalW, logicalH)
     val surface =
       SkiaFrames.surfaceOver(image, metrics, codeFont, logicalW, logicalH, 1.0, persists = false, caches)
@@ -91,10 +92,10 @@ class GuiPopupAnchorSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
-        codeFont,
-        textFont,
-        codeFont,
+        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(codeFont),
         metrics,
         metrics,
         None,

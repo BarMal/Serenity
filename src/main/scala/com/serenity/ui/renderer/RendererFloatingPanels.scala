@@ -6,33 +6,32 @@ import com.serenity.ui.layout.*
 
 /** Paints every surface that floats above or is pinned within the editor workspace: cursor-anchored overlays
   * (completion popups, hovers, ...), the modal backdrop + modal surface, and pinned/expanded panels (outline, markdown
-  * split-preview). Panel-level layer caching is delegated to
-  * [[RendererFramePlanner.paintPanelLayer]]/[[RendererFramePlanner.panelDirtyCheck]], which decide reuse from
-  * frame-wide damage this object never sees.
+  * split-preview). Whether a panel is repainted or left as the frame's pixels hold it is decided by
+  * [[RendererFramePlanner]] from frame-wide damage this object never sees, and passed in as [[FramePanels.kept]].
   *
   * [[renderModalLayer]] and [[pinnedAndExpandedSurfaces]] are public for the reverse direction: the frame planner
-  * schedules the modal layer in its own z-ordered layer stack, and reconciles cached panel buffers against the set of
-  * panels actually on screen, both of which are facts only this object can state.
+  * schedules the modal layer in its own z-ordered layer stack, and drops the records of panels no longer on screen
+  * against the set of panels actually on screen, both of which are facts only this object can state.
   */
 object RendererFloatingPanels:
+
+  /** The window's size in cells, which decides which corners of a flush docked panel touch its edge. */
+  private def windowOf(state: AppState, context: RenderContext): ViewportSize = context.windowSize(state)
 
   def renderFloatingPanels(
     state: AppState,
     context: RenderContext,
-    scene: UiSceneSnapshot,
-    damage: Damage
+    scene: UiSceneSnapshot
   ): Unit =
-    renderFloatingPanels(state, context, damage, FramePanels.of(state, context, scene))
+    renderFloatingPanels(state, context, FramePanels.of(state, context, scene))
 
   private[renderer] def renderFloatingPanels(
     state: AppState,
     context: RenderContext,
-    damage: Damage,
     panels: FramePanels
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
-    val overlays     = panels.overlays
-    val panelIsDirty = RendererFramePlanner.panelDirtyCheck(damage)
+    context.surface.text.setFont(context.uiFont)
+    val overlays = panels.overlays
 
     def paintOverlay(overlay: TextOverlayView): Unit =
       def paint(layerContext: RenderContext): Unit =
@@ -44,17 +43,12 @@ object RendererFloatingPanels:
           layerContext.cursorVisible,
           layerContext.uiFont,
           layerContext.cellMetrics,
-          layerContext.caches.measuredAdvances
+          layerContext.caches.measuredAdvances,
+          windowOf(state, layerContext)
         )
       overlay.surfaceId.flatMap(panels.sites.get) match
         case Some(site) =>
-          PanelLayers.paint(
-            state,
-            context,
-            site,
-            panelIsDirty(site.id),
-            panels.kept.contains(site.id)
-          )(paint)
+          PanelPainting.paint(context, site, panels.kept.contains(site.id))(paint)
         case None => paint(context)
 
     panels.floating.foreach(paintOverlay)
@@ -109,26 +103,25 @@ object RendererFloatingPanels:
         context.cursorVisible,
         context.uiFont,
         context.cellMetrics,
-        context.caches.measuredAdvances
+        context.caches.measuredAdvances,
+        windowOf(state, context)
       )
     }
 
   def renderPinnedPanels(
     state: AppState,
     context: RenderContext,
-    scene: UiSceneSnapshot,
-    damage: Damage
+    scene: UiSceneSnapshot
   ): Unit =
-    renderPinnedPanels(state, context, scene, damage, FramePanels.of(state, context, scene))
+    renderPinnedPanels(state, context, scene, FramePanels.of(state, context, scene))
 
   private[renderer] def renderPinnedPanels(
     state: AppState,
     context: RenderContext,
     scene: UiSceneSnapshot,
-    damage: Damage,
     panels: FramePanels
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+    context.surface.text.setFont(context.uiFont)
     val surfaceNodes = scene.workspace.collect {
       case node @ SceneNode(SceneNodeId.Surface(surfaceId), _, _, _, _, _) => surfaceId -> node
     }.toMap
@@ -147,15 +140,14 @@ object RendererFloatingPanels:
                   .copy(contentRect = Some(node.contentRect)),
                 state.persisted.theme,
                 state.persisted.config,
-                layerContext.cellMetrics
+                layerContext.cellMetrics,
+                windowOf(state, layerContext),
+                Some(PinnedPanelRenderer.PanelTextMeasure(layerContext.uiFont, layerContext.caches.measuredAdvances))
               )
 
-        val isDirty = RendererFramePlanner.panelDirtyCheck(damage)(surface.id)
         panels.sites.get(surface.id) match
           case Some(site) =>
-            PanelLayers.paint(state, context, site, isDirty, panels.kept.contains(site.id))(
-              paintContent
-            )
+            PanelPainting.paint(context, site, panels.kept.contains(site.id))(paintContent)
           case None => paintContent(context)
       }
     }
@@ -188,11 +180,18 @@ object RendererFloatingPanels:
       shell,
       state.persisted.theme,
       state.persisted.config,
-      context.cellMetrics
+      context.cellMetrics,
+      windowOf(state, context),
+      Some(PinnedPanelRenderer.PanelTextMeasure(context.uiFont, context.caches.measuredAdvances))
     )
 
     state.persisted.buffers.get(bufferId).foreach { buffer =>
-      val textRect     = markdownPreviewTextRect(rect, contentRect, context)
+      val textRect = markdownPreviewTextRect(
+        rect,
+        contentRect,
+        context.surface.viewportWidth,
+        onCells = !context.surface.text.measuresText
+      )
       val previewState = readingState(state)
       val lineStart =
         buffer.clearSelections.copy(viewport = MarkdownPreviewScroll.previewViewport(buffer.viewport))
@@ -253,16 +252,20 @@ object RendererFloatingPanels:
       )
     )
 
-  private def markdownPreviewTextRect(
+  /** Where the preview sets its text: out to the panel's own edge where it meets the window's, except on a cell grid,
+    * where the frame's border takes those edge cells.
+    */
+  private[renderer] def markdownPreviewTextRect(
     rect: LayoutRect,
     contentRect: LayoutRect,
-    context: RenderContext
+    viewportWidth: Int,
+    onCells: Boolean
   ): LayoutRect =
     val x =
-      if rect.x <= 0 then rect.x
+      if rect.x <= 0 && !onCells then rect.x
       else contentRect.x
     val right =
-      if rect.right >= context.surface.viewportWidth then rect.right
+      if rect.right >= viewportWidth && !onCells then rect.right
       else contentRect.right
 
     LayoutRect(

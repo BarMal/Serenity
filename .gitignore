@@ -116,3 +116,4 @@ __pycache__/
 # Reports written by `serenity --render-benchmark`
 render-benchmark-*.md
 render-benchmark-*.json
+.sbtopts

@@ -2,9 +2,10 @@ package com.serenity
 
 import com.serenity.command.*
 import com.serenity.config.AppConfigOps.*
-import com.serenity.config.{AppConfig, InterfaceDensity}
+import com.serenity.config.InterfaceDensity
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.ActivePane
 import com.serenity.ui.layout.*
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
@@ -26,7 +27,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
       .copy(editing = EditingState(List(cursor)))
     val pane = EditorPane.withBuffer(paneId, bufferId)
 
-    val initial = AppState.initial(AppConfig.conventional)
+    val initial = AppState.initial(ChromeOn.config)
     initial.copy(
       persisted = initial.persisted.copy(
         buffers = Map(bufferId -> buffer),
@@ -37,7 +38,8 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
           workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
         ),
         focus = Focus.EditorPane(paneId)
-      )
+      ),
+      runtime = initial.runtime.copy(anchorWraps = com.serenity.testkit.TestMeasure.anchorWraps())
     )
 
   "LayoutEngine.calculateLayout" should "place a peek overlay above the anchored cursor when space is available" in {
@@ -61,7 +63,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     layout.belowCursorOverlayRect shouldBe None
 
     val rect          = layout.aboveCursorOverlayRect.get
-    val paneRect      = LayoutEngine.calculatePaneLayouts(state, layout)(paneId)
+    val paneRect      = ActivePane.textColumn(state, layout, paneId)
     val contentRect   = CursorLayout.contentRectForPane(paneRect)
     val contentTopY   = paneRect.y + 1
     val cursorScreenY = contentTopY + 6
@@ -77,7 +79,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val base = baseState(cursor = CursorPosition(0, 5))
     val state = base.copy(
       persisted = base.persisted
-        .copy(config = AppState.initial(AppConfig.conventional).persisted.config.withUiElementGap(Some(0.5))),
+        .copy(config = AppState.initial(ChromeOn.config).persisted.config.withUiElementGap(Some(0.5))),
       runtime = base.runtime.copy(uiSurfaces =
         List(
           UiSurface(
@@ -95,7 +97,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     layout.aboveCursorOverlayRect shouldBe defined
 
     val rect        = layout.aboveCursorOverlayRect.get
-    val paneRect    = LayoutEngine.calculatePaneLayouts(state, layout)(paneId)
+    val paneRect    = ActivePane.textColumn(state, layout, paneId)
     val contentRect = CursorLayout.contentRectForPane(paneRect)
     val contentTopY = paneRect.y + 1
 
@@ -133,10 +135,10 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     layout.belowCursorOverlayRect shouldBe defined
 
     val rect        = layout.belowCursorOverlayRect.get
-    val paneRect    = LayoutEngine.calculatePaneLayouts(state, layout)(paneId)
+    val paneRect    = ActivePane.textColumn(state, layout, paneId)
     val contentRect = CursorLayout.contentRectForPane(paneRect)
 
-    rect.y shouldBe contentRect.y + 8
+    rect.y shouldBe contentRect.y + 7
     // Horizontally centered on screen, not cursor-anchored (bug fix): the palette's width and content bear no
     // relationship to the cursor's column, so its x position is derived from `contentRect`, independent of the
     // cursor's column (18) used to place this surface.
@@ -151,7 +153,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val state = base.copy(
       persisted = base.persisted.copy(config =
         AppState
-          .initial(AppConfig.conventional)
+          .initial(ChromeOn.config)
           .persisted
           .config
           .withInterfaceDensity(com.serenity.config.InterfaceDensity.Compact)
@@ -177,10 +179,10 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
 
     val rect        = layout.belowCursorOverlayRect.getOrElse(fail("Expected command runner overlay"))
-    val paneRect    = LayoutEngine.calculatePaneLayouts(state, layout)(paneId)
+    val paneRect    = ActivePane.textColumn(state, layout, paneId)
     val contentRect = CursorLayout.contentRectForPane(paneRect)
 
-    rect.y shouldBe contentRect.y + 7
+    rect.y shouldBe contentRect.y + 6
   }
 
   it should "use the explicit command runner cursor gap instead of the interface gap" in {
@@ -189,7 +191,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
       persisted = base.persisted
         .copy(config =
           AppState
-            .initial(AppConfig.conventional)
+            .initial(ChromeOn.config)
             .persisted
             .config
             .withUiElementGap(Some(0))
@@ -212,7 +214,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val contentRect = LayoutEngine.calculateEditorWorkspaceLayout(state, layout).activeContentRect(state).get
     val rect        = layout.belowCursorOverlayRect.getOrElse(fail("Expected command runner overlay"))
 
-    rect.y shouldBe contentRect.y + 10
+    rect.y shouldBe contentRect.y + 9
   }
 
   it should "place command runner overlays immediately below a top-row cursor" in {
@@ -240,7 +242,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
 
     val rect        = layout.belowCursorOverlayRect.getOrElse(fail("Expected command runner overlay"))
-    val paneRect    = LayoutEngine.calculatePaneLayouts(state, layout)(paneId)
+    val paneRect    = ActivePane.textColumn(state, layout, paneId)
     val contentRect = CursorLayout.contentRectForPane(paneRect)
 
     rect.y shouldBe contentRect.y + 2
@@ -272,7 +274,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
 
     val rect        = layout.belowCursorOverlayRect.getOrElse(fail("Expected command runner overlay"))
-    val paneRect    = LayoutEngine.calculatePaneLayouts(state, layout)(paneId)
+    val paneRect    = ActivePane.textColumn(state, layout, paneId)
     val contentRect = CursorLayout.contentRectForPane(paneRect)
 
     rect.y shouldBe contentRect.y + 2
@@ -288,7 +290,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
         viewport = Viewport(topLine = 0, topVisualLine = 2, leftColumn = 0, visibleColumns = 80, visibleLines = 20)
       )
     val pane    = EditorPane.withBuffer(paneId, bufferId)
-    val initial = AppState.initial(AppConfig.conventional)
+    val initial = AppState.initial(ChromeOn.config)
     val state = initial.copy(
       persisted = initial.persisted.copy(
         config = initial.persisted.config.withUiElementGap(Some(1)),
@@ -325,7 +327,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
 
     val rect        = layout.belowCursorOverlayRect.getOrElse(fail("Expected command runner overlay"))
-    val paneRect    = LayoutEngine.calculatePaneLayouts(state, layout)(paneId)
+    val paneRect    = ActivePane.textColumn(state, layout, paneId)
     val contentRect = CursorLayout.contentRectForPane(paneRect)
 
     rect.y shouldBe contentRect.y + 2
@@ -346,7 +348,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
         viewport = Viewport(topLine = 8, leftColumn = 0, visibleLines = 30, visibleColumns = 80)
       )
     val pane    = EditorPane.withBuffer(paneId, bufferId)
-    val initial = AppState.initial(AppConfig.conventional)
+    val initial = AppState.initial(ChromeOn.config)
     val state = initial.copy(
       persisted = initial.persisted.copy(
         config = initial.persisted.config.withWordWrap(false).withFontConfig(MeasuredRows.driftingFontConfig),
@@ -390,7 +392,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val base = baseState()
     val state = base.copy(
       persisted = base.persisted
-        .copy(config = AppState.initial(AppConfig.conventional).persisted.config.withCommandRunnerVisibleRows(Some(7))),
+        .copy(config = AppState.initial(ChromeOn.config).persisted.config.withCommandRunnerVisibleRows(Some(7))),
       runtime = base.runtime.copy(uiSurfaces =
         List(
           UiSurface(
@@ -418,13 +420,13 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val commands = List(Command.typed("open", "Open file", CommandIntent.File(FileIntent.OpenFile)))
     val registry = CommandRegistry(commands)
     val runner = CommandRunner.empty
-      .activate(registry, AppConfig.conventional)
+      .activate(registry, ChromeOn.config)
       .updateSearchTerm("op")(using registry)
     val cursor = CursorPosition(1, 2)
     val base   = baseState(cursor = cursor)
     val state = base.copy(
       persisted = base.persisted
-        .copy(config = AppState.initial(AppConfig.conventional).persisted.config.withUiElementGap(Some(2))),
+        .copy(config = AppState.initial(ChromeOn.config).persisted.config.withUiElementGap(Some(2))),
       runtime = base.runtime.copy(uiSurfaces =
         List(
           UiSurface(
@@ -449,18 +451,18 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val toolbarRect = stack.getOrElse(SurfaceId("contextual-toolbar"), fail("Expected toolbar overlay"))
     val runnerRect  = stack.getOrElse(SurfaceId("command-runner"), fail("Expected command runner overlay"))
 
-    toolbarRect.y shouldBe contentRect.y + cursor.line + 3
+    toolbarRect.y shouldBe contentRect.y + cursor.line + 2
     runnerRect.y shouldBe toolbarRect.bottom + 2
   }
 
   it should "preserve fractional cursor and nested-surface gaps as logical-pixel offsets" in {
     val cursor = CursorPosition(1, 2)
-    val runner = CommandRunner.empty.activate(CommandRegistry.default, AppConfig.conventional)
+    val runner = CommandRunner.empty.activate(CommandRegistry.default, ChromeOn.config)
     val base   = baseState(cursor = cursor)
     val state = base.copy(
       persisted = base.persisted.copy(config =
         AppState
-          .initial(AppConfig.conventional)
+          .initial(ChromeOn.config)
           .persisted
           .config
           .withAppMode(com.serenity.config.AppMode.Prose)
@@ -483,10 +485,12 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 24))
+    // Below the cursor now that prose rows are shorter than the grid's leave room under it, and tall enough a window
+    // that the runner's half row is not clamped away at the bottom: the offsets point down, not up.
+    val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 40))
 
-    layout.floatingOverlayOffsetRows(SurfaceId("contextual-toolbar")) shouldBe -0.25
-    layout.floatingOverlayOffsetRows(SurfaceId("command-runner")) shouldBe -0.5
+    layout.floatingOverlayOffsetRows(SurfaceId("contextual-toolbar")) shouldBe 0.25
+    layout.floatingOverlayOffsetRows(SurfaceId("command-runner")) shouldBe 0.5
   }
 
   it should "size a find overlay to fit its header, query row, result, and footer" in {

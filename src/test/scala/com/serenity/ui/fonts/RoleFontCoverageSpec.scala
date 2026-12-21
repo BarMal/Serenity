@@ -2,6 +2,7 @@ package com.serenity.ui.fonts
 
 import java.awt.Font
 
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.text.fallback.FontSlot
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,7 +22,7 @@ class RoleFontCoverageSpec extends AnyFlatSpec with Matchers:
   private def codePoints(text: String): Vector[Int] = text.codePoints().toArray.toVector.filterNot(_ == ' '.toInt)
 
   private def chainCovers(font: Font, codePoint: Int): Boolean =
-    val chain = Java2DGlyphCoverage.of(font, FontConfigFallback)
+    val chain = TestMeasure.measurer.glyphCoverage(AwtFonts.spec(font), FontConfigFallback)
     (0 until chain.slotCount).exists(slot => chain.covers(FontSlot(slot), codePoint))
 
   private val FontConfigFallback = FontLoader.FontConfig().fallback

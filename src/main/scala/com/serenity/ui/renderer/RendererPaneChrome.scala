@@ -20,7 +20,7 @@ private[renderer] object RendererPaneChrome:
     val surface    = context.surface
     val headerRect = contract.paneHeaderRect(pane.id).getOrElse(paneLayout.headerRect)
     if headerRect.height > 0 then
-      context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+      context.surface.text.setFont(context.uiFont)
       val isActive  = state.persisted.layout.activeEditorPaneId.contains(pane.id)
       val titleRect = contract.paneTitleRect(pane.id).getOrElse(paneLayout.titleRect)
 
@@ -48,10 +48,34 @@ private[renderer] object RendererPaneChrome:
         if bufferTitle.length > maxTitleWidth then bufferTitle.take(maxTitleWidth - 3) + "..."
         else bufferTitle
 
-      surface.putString(headerRect.x, headerRect.y, " " * headerRect.width)
+      val window = context.windowSize(state)
+      val corners =
+        CornerRounding.corners(
+          ChromeElement.PaneHeader,
+          headerRect,
+          window,
+          state.persisted.config.dockedCornerStyle,
+          state.persisted.config.paneHeaderCorners
+        )
+      val fillHeader = () => surface.putString(headerRect.x, headerRect.y, " " * headerRect.width)
+      val headerFill =
+        if isActive then state.persisted.theme.highlighted.background else state.persisted.theme.panel.background
+      val roundedFill = surface.panelOutlines.exists(
+        _.fillRoundRect(
+          headerRect.x,
+          headerRect.y,
+          headerRect.width,
+          headerRect.height,
+          corners,
+          state.persisted.config.scaledUiCornerRadiusPx,
+          headerFill,
+          CornerUnderlay.over(headerRect, corners, contract, state.persisted.theme)
+        )
+      )
+      if !roundedFill then fillHeader()
 
-      surface.text.fontRenderContext match
-        case Some(frc) =>
+      context.textMeasurer match
+        case Some(measurer) =>
           val titlePlacement = TextAlignment.placeLine(
             displayTitle,
             TextAreaPx(
@@ -65,7 +89,7 @@ private[renderer] object RendererPaneChrome:
             context.cellMetrics.ascent,
             TextHorizontalAlignment.Center,
             TextVerticalAlignment.Top,
-            frc
+            measurer
           )
           surface.text.drawRunPx(
             titlePlacement.xPx,

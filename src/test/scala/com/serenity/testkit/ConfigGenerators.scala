@@ -1,7 +1,5 @@
 package com.serenity.testkit
 
-import java.awt.Color
-
 import com.serenity.config.*
 import com.serenity.keystroke.Modifier
 import com.serenity.richtext.ParagraphAlignment
@@ -15,7 +13,6 @@ import com.serenity.ui.openings.{
   LetterMode,
   OpeningRules,
   OpeningSettings,
-  RaisedRowRule,
   SceneBreakRule
 }
 import com.serenity.ui.theme.{DropCapColour, HeadingColour, HeadingStyle}
@@ -39,13 +36,13 @@ object ConfigGenerators:
 
   private def oneOfEnum[A](values: Array[A]): Gen[A] = Gen.oneOf(values.toIndexedSeq)
 
-  val genColor: Gen[Color] =
+  val genColor: Gen[RenderColor] =
     for
       red   <- Gen.choose(0, 255)
       green <- Gen.choose(0, 255)
       blue  <- Gen.choose(0, 255)
       alpha <- Gen.choose(0, 255)
-    yield Color(red, green, blue, alpha)
+    yield RenderColor.fromRgba(red, green, blue, alpha)
 
   /** Font families are written as plain strings, so they are where a quoting fault in the writer would show first:
     * spaces, quotes, backslashes and HOCON's own comment and substitution markers all have to survive.
@@ -162,7 +159,7 @@ object ConfigGenerators:
     Gen.oneOf(
       Gen.const(HeadingColour.Text),
       Gen.const(HeadingColour.Heading),
-      genColor.map(color => HeadingColour.Fixed(RenderColor.fromAwt(color)))
+      genColor.map(HeadingColour.Fixed.apply)
     )
 
   private val genHeadingLevelConfig: Gen[HeadingLevelConfig] =
@@ -189,14 +186,13 @@ object ConfigGenerators:
     for
       enabled   <- Gen.oneOf(true, false)
       letter    <- oneOfEnum(LetterMode.values)
-      raisedRow <- oneOfEnum(RaisedRowRule.values)
       sink      <- Gen.choose(OpeningSettings.MinSinkLines, OpeningSettings.MaxSinkLines)
       smallCaps <- Gen.oneOf(true, false)
       marker    <- Gen.alphaNumStr.suchThat(_.nonEmpty)
       epigraph  <- oneOfEnum(EpigraphRule.values)
       scene     <- oneOfEnum(SceneBreakRule.values)
       hand      <- oneOfEnum(HandDropCapRule.values)
-    yield OpeningSettings(enabled, letter, raisedRow, sink, smallCaps, marker, OpeningRules(epigraph, scene, hand))
+    yield OpeningSettings(enabled, letter, sink, smallCaps, marker, OpeningRules(epigraph, scene, hand))
 
   val genStatusLineConfig: Gen[StatusLineConfig] =
     for
@@ -233,11 +229,12 @@ object ConfigGenerators:
       outline   <- Gen.chooseNum(0L, 5000L)
       gap       <- Gen.choose(0, 8).map(quarters => quarters * 0.25f)
       capColour <- genDropCapColour
+      live      <- Gen.oneOf(true, false)
       // "auto" and "default" are how the file spells no author, so they cannot be one.
       author <- Gen.option(
         Gen.alphaNumStr.suchThat(name => name.nonEmpty && !Set("auto", "default").contains(name.toLowerCase))
       )
-    yield DocumentConfig(markdown, default, goal, dropCaps, author, ghosts, analysis, outline, gap, capColour)
+    yield DocumentConfig(markdown, default, goal, dropCaps, author, ghosts, analysis, outline, gap, capColour, live)
 
   val genAutoSaveConfig: Gen[AutoSaveConfig] =
     for
@@ -256,10 +253,13 @@ object ConfigGenerators:
       density    <- oneOfEnum(InterfaceDensity.values)
       gap        <- Gen.option(double(AppConfig.MinUiElementGap, AppConfig.MaxUiElementGap))
       thickness  <- Gen.choose(AppConfig.MinUiOutlineThicknessPx, AppConfig.MaxUiOutlineThicknessPx)
+      radius     <- Gen.choose(AppConfig.MinUiCornerRadiusPx, AppConfig.MaxUiCornerRadiusPx)
+      docked     <- oneOfEnum(DockedCornerStyle.values)
+      header     <- oneOfEnum(PaneHeaderCorners.values)
       menuBar    <- oneOfEnum(MenuBarMode.values)
       fileDialog <- oneOfEnum(FileDialogMode.values)
       layout     <- oneOfEnum(UiLayout.values)
-    yield InterfaceConfig(density, gap, thickness, menuBar, fileDialog, layout)
+    yield InterfaceConfig(density, gap, thickness, radius, docked, header, menuBar, fileDialog, layout)
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =
     val themeName = Gen.oneOf("light", "dark", "paper", "ink", "high-contrast", "solar")
@@ -314,12 +314,21 @@ object ConfigGenerators:
       explorerOpenMode = explorer
     )
 
+  private val genShare: Gen[Gutter] = double(0.0, 0.4).map(Gutter.Percent(_))
+
+  private val genCells: Gen[Gutter] = Gen.choose(0, 30).map(Gutter.Cells(_))
+
+  private val genAlongTheLine: Gen[Gutter] =
+    Gen.frequency(4 -> genShare, 2 -> genCells, 2 -> Gen.choose(0, 20).map(Gutter.Ch(_)), 1 -> Gen.const(Gutter.Auto))
+
+  private val genAcross: Gen[Gutter] = Gen.frequency(4 -> genShare, 2 -> genCells)
+
   val genTextAreaInsets: Gen[TextAreaInsets] =
     for
-      left   <- double(0.0, 0.4)
-      right  <- double(0.0, 0.4)
-      top    <- double(0.0, 0.4)
-      bottom <- double(0.0, 0.4)
+      left   <- genAlongTheLine
+      right  <- genAlongTheLine
+      top    <- genAcross
+      bottom <- genAcross
     yield TextAreaInsets(left, right, top, bottom).normalized
 
   val genLineNumberLayout: Gen[LineNumberLayout] =
@@ -330,12 +339,6 @@ object ConfigGenerators:
       padding     <- Gen.option(Gen.choose(0, LineNumberLayout.MaxCells))
     yield LineNumberLayout(side, marginLeft, marginRight, padding)
 
-  val genViewportAxisSizing: Gen[ViewportAxisSizing] =
-    for
-      percent <- double(ViewportAxisSizing.MinPercent, ViewportAxisSizing.MaxPercent)
-      max     <- Gen.option(Gen.choose(1, 500))
-    yield ViewportAxisSizing(percent, max)
-
   /** Surface settings that are independent of one another, constructed directly. */
   val genSurfaceConfig: Gen[SurfaceConfig] =
     for
@@ -345,6 +348,10 @@ object ConfigGenerators:
       wordWrap            <- Gen.oneOf(true, false)
       visualLineNav       <- Gen.oneOf(true, false)
       typewriterScrolling <- Gen.oneOf(true, false)
+      offscreenSurfaces   <- oneOfEnum(OffscreenCursorSurfaces.values)
+      noticePlacement     <- oneOfEnum(NoticePlacement.values)
+      noticeTint          <- oneOfEnum(NoticeTint.values)
+      noticeAccentBar     <- Gen.oneOf(true, false)
       focusedTextBody     <- Gen.oneOf(true, false)
       toolbar             <- Gen.oneOf(true, false)
       toolbarMode         <- oneOfEnum(ToolbarDisplayMode.values)
@@ -372,30 +379,32 @@ object ConfigGenerators:
       backend          <- oneOfEnum(RenderBackendSetting.values)
       waylandRender    <- oneOfEnum(WaylandRender.values)
       skiaVsync        <- Gen.oneOf(true, false)
+      skiaFrames       <- oneOfEnum(SkiaFrames.values)
       insets           <- genTextAreaInsets
       lineNumberLayout <- genLineNumberLayout
-      width            <- genViewportAxisSizing
-      height           <- genViewportAxisSizing
       frameStateCacheCapacity <- Gen.choose(
         AppConfig.MinRendererFrameStateCacheCapacity,
         AppConfig.MaxRendererFrameStateCacheCapacity
       )
-      layerCaching <- Gen.oneOf(true, false)
       frameTiming  <- Gen.oneOf(true, false)
       latencyTrace <- Gen.oneOf(true, false)
       warmUp       <- Gen.oneOf(true, false)
       scrollbar    <- Gen.oneOf(true, false)
       tabStrip     <- oneOfEnum(TabStripMode.values)
+      tabMaxWidth  <- Gen.choose(TabMaxWidth.Min, TabMaxWidth.Max)
       compaction   <- Gen.oneOf(true, false)
       diagnosticBlendWeight <- double(
         AppConfig.MinDiagnosticHighlightBlendWeight,
         AppConfig.MaxDiagnosticHighlightBlendWeight
       )
-      columnMode        <- Gen.oneOf(true, false)
-      columnTargetWidth <- Gen.choose(1, 400)
-      columnGap         <- Gen.choose(0, 40)
-      columnCount       <- Gen.option(Gen.choose(1, 20))
-      proseMeasure      <- Gen.option(Gen.choose(ProseMeasure.Min, ProseMeasure.Max))
+      columnMode  <- Gen.oneOf(true, false)
+      columnGap   <- Gen.choose(0, 40)
+      columnCount <- Gen.option(Gen.choose(1, 20))
+      wrapColumn <- Gen.oneOf(
+        Gen.const(WrapColumn.Edge),
+        Gen.choose(WrapColumn.MinCells, WrapColumn.MaxCells).map(WrapColumn.Cells(_)),
+        Gen.choose(WrapColumn.MinCh, WrapColumn.MaxCh).map(WrapColumn.Ch(_))
+      )
     yield SurfaceConfig(
       showLineNumbers = lineNumbers,
       showPaneHeaders = paneHeaders,
@@ -403,6 +412,10 @@ object ConfigGenerators:
       wordWrapEnabled = wordWrap,
       visualLineCursorNavigation = visualLineNav,
       typewriterScrollingEnabled = typewriterScrolling,
+      offscreenCursorSurfaces = offscreenSurfaces,
+      noticePlacement = noticePlacement,
+      noticeTint = noticeTint,
+      noticeAccentBar = noticeAccentBar,
       focusedTextBodyEnabled = focusedTextBody,
       contextualToolbarEnabled = toolbar,
       contextualToolbarDisplayMode = toolbarMode,
@@ -419,23 +432,22 @@ object ConfigGenerators:
       renderBackend = backend,
       renderWayland = waylandRender,
       renderSkiaVsync = skiaVsync,
+      renderSkiaFrames = skiaFrames,
       textAreaInsets = insets,
       lineNumberLayout = lineNumberLayout,
-      viewportSizing = ViewportSizing(width, height),
       rendererFrameStateCacheCapacity = frameStateCacheCapacity,
-      layerCachingEnabled = layerCaching,
       frameTimingEnabled = frameTiming,
       latencyTraceEnabled = latencyTrace,
       startupWarmUpEnabled = warmUp,
       scrollbarEnabled = scrollbar,
       tabStrip = tabStrip,
+      tabMaxWidth = tabMaxWidth,
       memoryCompactionEnabled = compaction,
       diagnosticHighlightBlendWeight = diagnosticBlendWeight,
       columnModeEnabled = columnMode,
-      columnTargetWidthCells = columnTargetWidth,
       columnGap = columnGap,
       columnCount = columnCount,
-      proseMeasure = proseMeasure
+      wrapColumn = wrapColumn
     )
 
   val genAppConfig: Gen[AppConfig] =

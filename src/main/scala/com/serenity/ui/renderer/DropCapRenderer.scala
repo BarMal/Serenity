@@ -1,8 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-import java.awt.font.FontRenderContext
-
 import com.serenity.lsp.model.SemanticToken
 import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.state.models.{AppState, Buffer, TextVisualLine}
@@ -103,8 +100,7 @@ object DropCapRenderer:
     dropCap: ParagraphRole.DropCap,
     visualLine: TextVisualLine,
     styledSegments: Option[List[StyledText]],
-    baseFont: Font,
-    frc: FontRenderContext,
+    baseFont: FontSpec,
     proseScale: Float,
     theme: Theme,
     glyphColour: RenderColor,
@@ -116,7 +112,6 @@ object DropCapRenderer:
   ): (TextVisualLine, Option[List[StyledText]]) =
     DropCapGlyph.forParagraph(
       baseFont,
-      frc,
       Some(document),
       visualLine.bufferLine,
       dropCap,
@@ -212,9 +207,9 @@ object DropCapRenderer:
   /** `RendererPaneContent`'s one hook for the ordinary body-text draw call: on a drop cap paragraph's home line, when
     * painting through the measured (GUI) path (`measured`), this also paints the glyph itself (see
     * [[paintMeasuredHomeLine]]) and returns the split visual line/segments to draw instead. Every other case (cell/TUI
-    * path, no drop cap, config toggle off, wrong line, no `FontRenderContext`) returns `(visualLine, styledSegments)`
-    * unchanged -- the cell path's own glyph overlay is the separate, later [[paintCellHomeLineIfNeeded]] hook, since it
-    * paints on top of the ordinary text instead of replacing it.
+    * path, no drop cap, config toggle off, wrong line) returns `(visualLine, styledSegments)` unchanged -- the cell
+    * path's own glyph overlay is the separate, later [[paintCellHomeLineIfNeeded]] hook, since it paints on top of the
+    * ordinary text instead of replacing it.
     */
   def adjustHomeLineDraw(
     snapshot: TextLayoutSnapshot,
@@ -222,8 +217,7 @@ object DropCapRenderer:
     styledSegments: Option[List[StyledText]],
     measured: Boolean,
     surface: RenderSurface,
-    baseFont: Font,
-    frc: Option[FontRenderContext],
+    baseFont: FontSpec,
     theme: Theme,
     glyphColour: RenderColor,
     xOriginPx: Float,
@@ -232,10 +226,9 @@ object DropCapRenderer:
     clipBottomPx: Int = Int.MaxValue
   ): (TextVisualLine, Option[List[StyledText]]) =
     (for
-      _         <- Option.when(measured)(())
-      document  <- snapshot.richTextDocument
-      dropCap   <- homeLineRoleFor(snapshot, visualLine)
-      renderFrc <- frc
+      _        <- Option.when(measured)(())
+      document <- snapshot.richTextDocument
+      dropCap  <- homeLineRoleFor(snapshot, visualLine)
     yield paintMeasuredHomeLine(
       surface,
       document,
@@ -243,7 +236,6 @@ object DropCapRenderer:
       visualLine,
       styledSegments,
       baseFont,
-      renderFrc,
       snapshot.proseScale,
       theme,
       glyphColour,
@@ -278,10 +270,9 @@ object DropCapRenderer:
       snapshot,
       visualLine,
       styledSegments,
-      true,
+      context.surface.text.measuresText,
       context.surface,
       context.fontForBuffer(buffer),
-      context.surface.text.fontRenderContext,
       theme,
       glyphColourOf(state),
       xOriginPx,

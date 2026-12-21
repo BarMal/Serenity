@@ -1,8 +1,9 @@
 package com.serenity
 
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{FontSpec, RendererCursorOverlay, RendererEntryPoints}
+import com.serenity.ui.renderer.{RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -20,7 +21,7 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
   private val bufferId    = BufferId(1)
   private val viewport    = ViewportSize(80, 24)
   private val codeFont    = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
-  private val cellMetrics = com.serenity.ui.layout.CellMetrics.fromFont(codeFont)
+  private val cellMetrics = TestMeasure.cellMetrics(codeFont)
 
   private def editorState: AppState =
     val buffer =
@@ -68,11 +69,11 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
     surface.fillPixelRectCalls shouldBe empty
 
@@ -81,13 +82,13 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
       cellMetrics,
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     rendered shouldBe true
@@ -102,13 +103,13 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
       cellMetrics,
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     rendered shouldBe false
@@ -122,13 +123,13 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
       editorState,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
       cellMetrics,
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     rendered shouldBe true
@@ -143,13 +144,13 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
       startPageState,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
       cellMetrics,
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     rendered shouldBe true

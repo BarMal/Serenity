@@ -5,10 +5,10 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import com.serenity.config.AppConfig
 import com.serenity.rope.{Balance, Leaf}
-import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.layout.{Layout, ViewportSize}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -35,7 +35,7 @@ class ScrollReadBoundSpec extends AnyFlatSpec with Matchers:
       }
 
   private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val cellMetrics  = CellMetrics.fromFont(monoFont)
+  private val cellMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(80, visibleLines + 2)
   private val document     = (1 to lineTotal).map(line => s"line number $line of the long document").mkString("\n")
 
@@ -68,7 +68,7 @@ class ScrollReadBoundSpec extends AnyFlatSpec with Matchers:
         state.persisted.buffers + (bufferId -> buffer.copy(viewport = buffer.viewport.copy(topLine = middle + 1)))
       )
     )
-    val caches  = RenderCaches.create()
+    val caches  = TestMeasure.renderCaches()
     val surface = new MockRenderSurface(viewportSize.width, viewportSize.height)
     def render(frame: AppState): Unit =
       RendererEntryPoints.render(
@@ -76,8 +76,8 @@ class ScrollReadBoundSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         viewportSize,
-        FontSpec.fromAwt(monoFont),
-        FontSpec.fromAwt(monoFont),
+        AwtFonts.spec(monoFont),
+        AwtFonts.spec(monoFont),
         cellMetrics,
         None,
         caches

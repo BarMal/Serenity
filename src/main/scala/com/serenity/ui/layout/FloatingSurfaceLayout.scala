@@ -97,7 +97,7 @@ object FloatingSurfaceLayout:
 
     for
       anchor         <- floatingAnchor(surface, state, buffer)
-      screenPosition <- panes.screenPosition(paneId, anchor)
+      screenPosition <- panes.anchorPosition(paneId, anchor)
       if surface.content match
         case SurfaceContent.ContextualToolbar(_) => contentRect.contains(screenPosition.x, screenPosition.y)
         case _                                   => true
@@ -154,7 +154,7 @@ object FloatingSurfaceLayout:
 
       LayoutRect(
         x = overlayX,
-        y = overlayY,
+        y = math.max(contentRect.y, math.min(overlayY, contentRect.bottom - finalHeight)),
         width = preferredWidth,
         height = finalHeight
       )
@@ -185,7 +185,7 @@ object FloatingSurfaceLayout:
       bufferId       <- pane.bufferId
       buffer         <- state.persisted.buffers.get(bufferId)
       anchor         <- floatingAnchor(surface, state, buffer)
-      screenPosition <- panes.screenPosition(paneId, anchor)
+      screenPosition <- panes.anchorPosition(paneId, anchor)
     yield FloatingAnchorFrame(paneLayout.contentRect, screenPosition)
 
   private def calculateFloatingSurfaceWidth(maxWidth: Int): Int =
@@ -319,7 +319,8 @@ object FloatingSurfaceLayout:
           if fitsBelow then preferredBelowY else if fitsAbove then preferredAboveY else clamped
         case SurfacePlacement.AboveCursor =>
           if fitsAbove then preferredAboveY else if fitsBelow then preferredBelowY else clamped
-        case SurfacePlacement.Corner(_) =>
+        case SurfacePlacement.Corner(_) | SurfacePlacement.Strip | SurfacePlacement.TopEdge |
+            SurfacePlacement.Pinned(_, _) =>
           // Never actually reached: `resolveFrozenCursorPeekStack` is only ever called with the cursor-peek
           // prototype's own AboveCursor/BelowCursor placement (`surfaceConfig.commandRunnerCursorPeekPlacement`).
           // Kept exhaustive, with the same fallback as BelowCursor, rather than partial.

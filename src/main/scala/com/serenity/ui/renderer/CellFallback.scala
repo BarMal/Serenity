@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.text.fallback.FontSlot
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.layout.WrappedLineCache
@@ -10,7 +8,7 @@ import com.serenity.ui.layout.WrappedLineCache
   * the cache that itemises (and remembers) a string's runs, so a frame does not itemise every line again. A terminal
   * has no fonts, so it passes none.
   */
-final private[renderer] case class CellFallback(primary: Font, chain: FontFallback, cache: WrappedLineCache):
+final private[renderer] case class CellFallback(primary: FontSpec, chain: FontFallback, cache: WrappedLineCache):
 
   /** `text` as `(from, until, family)` stretches, `family` being the fallback family that draws the stretch, empty when
     * the primary draws it. Empty when the primary draws all of `text`. Neutrals the primary covers stay on it, as every

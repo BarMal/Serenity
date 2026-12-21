@@ -1,11 +1,10 @@
 package com.serenity.perf
 
-import java.awt.font.FontRenderContext
 import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.{PixelRect, TextLayoutSnapshot}
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{
   Effects,
   FontSpec,
@@ -13,7 +12,6 @@ import com.serenity.ui.renderer.{
   FrameSurfaceRequest,
   PanelOutlineDrawing,
   PixelDrawing,
-  RenderImage,
   RenderSurface,
   ScreenIdentity,
   SurfaceContentIdentity,
@@ -37,8 +35,7 @@ final class NullRenderSurface(
     with PanelOutlineDrawing:
 
   private val contentIdentity = SurfaceContentIdentity(new Object)
-  private val screenIdentity  = ScreenIdentity(new Object)
-  private val renderContext   = Some(TextLayoutSnapshot.defaultFontRenderContext())
+  private val screen          = ScreenIdentity(new Object)
   private val foreground      = new AtomicReference(RenderColor.White)
   private val background      = new AtomicReference(RenderColor.Black)
 
@@ -48,11 +45,11 @@ final class NullRenderSurface(
   override def panelOutlines: Option[PanelOutlineDrawing] = Some(this)
 
   override def persistentContentKey: Option[SurfaceContentIdentity] = Some(contentIdentity)
-  override def layerCacheOwner: ScreenIdentity                      = screenIdentity
+  override def screenIdentity: ScreenIdentity                       = screen
   override def addressesPixels: Boolean                             = true
   override def devicePixelScaleX: Double                            = deviceScale
   override def devicePixelScaleY: Double                            = deviceScale
-  override def fontRenderContext: Option[FontRenderContext]         = renderContext
+  override def measuresText: Boolean                                = true
 
   def setForegroundColor(color: RenderColor): Unit = foreground.set(color)
   def setBackgroundColor(color: RenderColor): Unit = background.set(color)
@@ -99,9 +96,6 @@ final class NullRenderSurface(
   def withLogicalPixelRow(cellRow: Int, pixelY: Int)(render: => Unit): Unit                          = render
 
   def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit = ()
-  def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit             = ()
-  override def compositeFullSurfaceLayer(image: RenderImage): Unit                             = ()
-  override def compositeLayer(image: RenderImage, bounds: PixelRect): Unit                     = ()
   def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit                    = render
 
   def setAlpha(alpha: Float): Unit = ()

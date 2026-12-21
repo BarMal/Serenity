@@ -1,22 +1,15 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
 import java.io.StringWriter
 
 import com.serenity.ChromeOn
 import com.serenity.config.CursorMode
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, NamedColours}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{
-  FontSpec,
-  HardwareCursorShape,
-  HardwareCursorStyle,
-  RenderImage,
-  RendererCursorOverlay,
-  RendererEntryPoints
-}
+import com.serenity.ui.renderer.{HardwareCursorShape, HardwareCursorStyle, RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -39,8 +32,8 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
 
   "putString/fillRect" should "forward to the underlying screen buffer, visible through flush's ANSI diff" in {
     val (rs, writer) = surface()
-    rs.setForegroundColor(RenderColor.fromAwt(Color.RED))
-    rs.setBackgroundColor(RenderColor.fromAwt(Color.BLUE))
+    rs.setForegroundColor(NamedColours.Red)
+    rs.setBackgroundColor(NamedColours.Blue)
     rs.putString(1, 2, "hi")
     rs.flush()
 
@@ -66,8 +59,8 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   // combination end to end through `flush`, rather than leaving it as an untested description-only claim.
   "flush" should "capture damage from multiple distinct paint calls -- chrome, panel, and a clipped modal -- in one frame" in {
     val (rs, writer) = surface(width = 20, height = 6)
-    rs.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
-    rs.setBackgroundColor(RenderColor.fromAwt(Color.BLACK))
+    rs.setForegroundColor(RenderColor.White)
+    rs.setBackgroundColor(RenderColor.Black)
 
     rs.putString(0, 0, "TITLEBAR") // chrome
     rs.fillRect(0, 2, 3, 2, '#')   // panel
@@ -91,14 +84,14 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
 
   "clearViewportExcept" should "blank every cell outside the preserved rectangles and leave the rest untouched" in {
     val (rs, writer) = surface(width = 4, height = 2)
-    rs.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
-    rs.setBackgroundColor(RenderColor.fromAwt(Color.BLACK))
+    rs.setForegroundColor(RenderColor.White)
+    rs.setBackgroundColor(RenderColor.Black)
     rs.putString(0, 0, "ab")
     rs.putString(2, 0, "cd")
     rs.flush()
     writer.getBuffer.setLength(0)
 
-    rs.clearViewportExcept(RenderColor.fromAwt(Color.BLACK), List(PixelRect(0, 0, 2, 1)))
+    rs.clearViewportExcept(RenderColor.Black, List(PixelRect(0, 0, 2, 1)))
     rs.flush()
 
     // "ab" was preserved and never rewritten, so it produces no diff; "cd" was cleared to blanks.
@@ -112,9 +105,9 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     rs.viewportHeight shouldBe 3
   }
 
-  "fontRenderContext" should "always be None" in {
+  "measuresText" should "be false" in {
     val (rs, _) = surface()
-    rs.text.fontRenderContext shouldBe None
+    rs.text.measuresText shouldBe false
   }
 
   "RenderColor" should "reach the terminal cells as the same truecolor SGR, with alpha 0 still the default background" in {
@@ -134,83 +127,28 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     val (rs, _) = surface()
     noException should be thrownBy rs.text.drawRunPx(0f, 0, 1f, 1, 1, "x")
     noException should be thrownBy rs.text.withLogicalPixelRow(0, 0)(())
-    noException should be thrownBy rs.pixels.fillPixelRect(0, 0, 1, 1, RenderColor.fromAwt(Color.RED))
+    noException should be thrownBy rs.pixels.fillPixelRect(0, 0, 1, 1, NamedColours.Red)
     noException should be thrownBy rs.pixels.withPixelTranslation(0.0, 0.0)(())
   }
 
-  // -- pixels.drawImage: a real half-block implementation, not the historical no-op ------------------------------
-
   // fillPixelRect stays the historical no-op deliberately (see its doc comment in TerminalRenderSurface): the caret
   // full-frame paint path calls it with real-font pixel coordinates regardless of surface, and making it real on a
-  // cell surface silently overwrote live buffer text -- confirmed empirically while implementing this feature. Only
-  // drawImage (used by Markdown preview/modal-layer caching, none of which ever call
-  // fillPixelRect) gets a real implementation.
+  // cell surface silently overwrote live buffer text.
   "pixels.fillPixelRect" should "remain the historical no-op, not painting anything" in {
     val (rs, writer) = surface(width = 5, height = 3)
     rs.flush() // baseline frame, so the next flush's diff reflects only what fillPixelRect did (nothing)
     writer.getBuffer.setLength(0)
 
-    rs.pixels.fillPixelRect(1, 1, 2, 1, RenderColor.fromAwt(Color.RED))
+    rs.pixels.fillPixelRect(1, 1, 2, 1, NamedColours.Red)
     rs.flush()
 
     writer.toString shouldBe ""
-  }
-
-  private def solidImage(width: Int, height: Int)(colorAt: (Int, Int) => Color): java.awt.image.BufferedImage =
-    val image = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-    for
-      x <- 0 until width
-      y <- 0 until height
-    do image.setRGB(x, y, colorAt(x, y).getRGB)
-    image
-
-  "pixels.drawImage" should "paint an upper-half-block glyph per cell, with fg/bg matching the source pixels" in {
-    val (rs, writer) = surface(width = 3, height = 3)
-    // 1 column x 2 rows of source pixels maps to exactly one cell: red on top, blue on the bottom.
-    val image = solidImage(1, 2) { case (_, y) => if y == 0 then Color.RED else Color.BLUE }
-
-    rs.pixels.drawImage(RenderImage.fromAwt(image), 0, 0, 1, 1)
-    rs.flush()
-
-    val screen = TerminalEmulator.blank(3, 3).consume(writer.toString)
-    val cell   = screen.cellAt(0, 0)
-    cell.text shouldBe HalfBlockImageRenderer.UpperHalfBlock.toString
-    cell.fg shouldBe Color.RED
-    cell.bg shouldBe Color.BLUE
-  }
-
-  it should "leave a fully transparent source cell unpainted rather than drawing an arbitrary color" in {
-    val (rs, writer) = surface(width = 3, height = 3)
-    rs.setBackgroundColor(RenderColor.fromAwt(Color.GREEN))
-    rs.fillRect(0, 0, 3, 3, ' ') // pre-fill so "unpainted" is observable
-    rs.flush()
-    writer.getBuffer.setLength(0)
-
-    val transparent = solidImage(1, 2)((_, _) => new Color(0, 0, 0, 0))
-    rs.pixels.drawImage(RenderImage.fromAwt(transparent), 0, 0, 1, 1)
-    rs.flush()
-
-    // No cell content changed, so the diff against the previous (green-filled) frame is empty.
-    writer.toString shouldBe ""
-  }
-
-  // Regression guard for #1012's modal-layer caching and Markdown preview images (the renderer package): both call
-  // `surface.pixels.drawImage` unconditionally, previously swallowed by this surface's no-op. A real implementation
-  // must actually reach the screen buffer for those call sites to stop being silently invisible in TUI mode.
-  it should "produce non-empty flushed output for an opaque image, unlike the historical no-op" in {
-    val (rs, writer) = surface(width = 4, height = 4)
-    val image        = solidImage(2, 2)((_, _) => Color.WHITE)
-
-    rs.pixels.drawImage(RenderImage.fromAwt(image), 0, 0, 2, 1)
-    rs.flush()
-
-    writer.toString should not be empty
   }
 
   "withRectClip" should "restrict putString to a rectangular cell region" in {
     val (rs, writer) = surface(width = 4, height = 1)
-    rs.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
-    rs.setBackgroundColor(RenderColor.fromAwt(Color.BLACK))
+    rs.setForegroundColor(RenderColor.White)
+    rs.setBackgroundColor(RenderColor.Black)
     rs.panelOutlines shouldBe defined
     rs.panelOutlines.get.withRectClip(0, 0, 2, 1) {
       rs.putString(0, 0, "abcd") // would overflow the 2-wide clip if it weren't enforced
@@ -246,7 +184,7 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       rs,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val output = writer.toString
@@ -370,13 +308,13 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
         state,
         rs,
         ViewportSize(80, 24),
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
         cellMetrics,
         cellMetrics,
         None,
-        com.serenity.state.manager.RenderCaches.create()
+        com.serenity.testkit.TestMeasure.renderCaches()
       )
 
       val output = writer.toString
@@ -397,13 +335,13 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       state,
       rs,
       ViewportSize(80, 24),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     // The base frame flushes with the caret hidden and the overlay frame presents it, so both escapes appear: what
@@ -486,13 +424,13 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
         state,
         rs,
         ViewportSize(80, 24),
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
-        FontSpec.fromAwt(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
+        AwtFonts.spec(font),
         cellMetrics,
         cellMetrics,
         None,
-        com.serenity.state.manager.RenderCaches.create()
+        com.serenity.testkit.TestMeasure.renderCaches()
       )
 
       val out = writer.toString
@@ -537,13 +475,13 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       state,
       rs,
       ViewportSize(80, 24),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       cellMetrics,
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val out = writer.toString

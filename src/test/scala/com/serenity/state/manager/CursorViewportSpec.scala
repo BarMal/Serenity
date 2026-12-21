@@ -1,12 +1,12 @@
 package com.serenity.state.manager
 
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
-  CellMetrics,
   LayoutEngine,
   TextLayoutSnapshot,
   ViewportSize,
@@ -167,22 +167,25 @@ class CursorViewportSpec extends AnyFlatSpec with Matchers:
       buffer.typographyRole shouldBe TypographyRole.Prose
       state.runtime.capabilities.isCellGrid shouldBe false
 
-      val adjusted = CursorViewport.adjustForCursor(buffer, state, cursorPos)
+      // The wraps a window adjusts on are its owner's, measured.
+      val adjusted = CursorViewport.adjustForCursor(buffer, state, cursorPos, TestMeasure.wrapCache())
 
       // Mirrors RendererPaneSetup.snapshotForBuffer's own row-fit calculation for the pane actually painted.
-      val codeFont            = FontLoader.previewCodeFont(fontConfig)
-      val textFont            = FontLoader.previewTextFont(fontConfig)
-      val panelHeightPx       = buffer.viewport.visibleLines * CellMetrics.fromFont(codeFont).lineHeight
-      val actuallyVisibleRows = math.max(1, panelHeightPx / CellMetrics.fromFont(textFont).lineHeight)
+      val codeFont            = AwtFonts.previewCodeFont(fontConfig)
+      val textFont            = AwtFonts.previewTextFont(fontConfig)
+      val panelHeightPx       = buffer.viewport.visibleLines * TestMeasure.cellMetrics(codeFont).lineHeight
+      val actuallyVisibleRows = math.max(1, panelHeightPx / TestMeasure.cellMetrics(textFont).lineHeight)
 
-      val gridWidthPx = TextLayoutSnapshot.gridWrapWidthPx(buffer.viewport.visibleColumns, fontConfig)
+      val gridWidthPx =
+        TextLayoutSnapshot.gridWrapWidthPx(buffer.viewport.visibleColumns, fontConfig, TestMeasure.layoutMemos())
       def visualRowsFor(lineIndex: Int): Int =
         TextLayoutSnapshot
           .boundedVisualLinesForText(
             buffer.document.content.getLine(lineIndex).getOrElse(""),
             lineIndex,
             gridWidthPx,
-            textFont
+            AwtFonts.spec(textFont),
+            wrapCache = TestMeasure.wrapCache()
           )
           .length
           .max(1)
@@ -192,8 +195,9 @@ class CursorViewportSpec extends AnyFlatSpec with Matchers:
             buffer.document.content.getLine(cursorPos.line).getOrElse(""),
             cursorPos.column,
             gridWidthPx,
-            textFont,
-            wordWrapEnabled = true
+            AwtFonts.spec(textFont),
+            wordWrapEnabled = true,
+            wrapCache = TestMeasure.wrapCache()
           )
       val cursorRowFromTop = topVisualRow - adjusted.topVisualLine
 
@@ -297,7 +301,7 @@ class CursorViewportSpec extends AnyFlatSpec with Matchers:
     val content = (0 until 40).map(i => s"line $i").mkString("\n")
     // A wide window with a small target column width fits several columns per page.
     val viewportSize = ViewportSize(400, 40)
-    val config       = AppConfig.default.withColumnMode(true).withColumnTargetWidth(20).withColumnGap(2)
+    val config       = AppConfig.default.withColumnMode(true).withWrapColumn(WrapColumn.Cells(20)).withColumnGap(2)
     val buffer = Buffer
       .fromString(bufferId, content)
       .copy(

@@ -1,7 +1,5 @@
 package com.serenity.ui.theme
 
-import java.awt.Font
-
 import scala.annotation.tailrec
 
 import com.serenity.markdown.MarkdownInlineSpans.{Run, Style}
@@ -11,6 +9,9 @@ import com.serenity.ui.color.RenderColor
   * path both go through [[textStyle]], so the glyphs painted are the ones whose advances were measured.
   */
 object MarkdownInlineStyling:
+
+  /** The JDK's generic monospaced family, which a code span is set in over proportional text. */
+  private val MonospacedFamily = "Monospaced"
 
   /** Code is set in a monospaced face unless the buffer's font already is one. A heading's text takes its weight,
     * slant, family and size from `headings`, the size being its multiple of the buffer's font, `baseFontSize` points.
@@ -22,14 +23,17 @@ object MarkdownInlineStyling:
       isItalic = style.italic || heading.exists(_.isItalic),
       isUnderlined = heading.exists(_.isUnderlined),
       isStrikethrough = style.strike,
-      fontFamily = Option.when(style.code && !baseIsMonospaced)(Font.MONOSPACED).orElse(heading.flatMap(_.fontFamily)),
+      fontFamily = Option
+        .when(style.code && !baseIsMonospaced)(MonospacedFamily)
+        .orElse(heading.flatMap(_.fontFamily)),
       fontSize = Option.when(style.headingLevel > 0)(baseFontSize * headings.sizeMultiple(style.headingLevel))
     )
 
   /** `segments`, the highlighted pieces of a visual line whose first character is at buffer column `startColumn`, split
     * wherever `runs` change and restyled: content takes its emphasis, code, size or muted style, and a marker is drawn
-    * muted, or in the background colour when `hideMarkers` -- it then has no width, so nothing of it shows. Pieces
-    * outside every run are untouched.
+    * muted, or in the background colour when `hideMarkers` -- it then has no width, so nothing of it shows. A cell grid
+    * gives every painted character a cell, so there a hidden marker is left out instead (`onCells`). Pieces outside
+    * every run are untouched.
     */
   def restyle(
     segments: List[StyledText],
@@ -39,12 +43,13 @@ object MarkdownInlineStyling:
     theme: Theme,
     baseIsMonospaced: Boolean,
     baseFontSize: Float,
-    headings: HeadingSettings
+    headings: HeadingSettings,
+    onCells: Boolean = false
   ): List[StyledText] =
     val (_, result) = segments.foldLeft((startColumn, List.empty[StyledText])) {
       case ((column, acc), segment) =>
-        val pieces = split(segment, column, runs).map {
-          case (piece, run) =>
+        val pieces = split(segment, column, runs).collect {
+          case (piece, run) if !(onCells && hideMarkers && run.exists(_.isMarker)) =>
             run.fold(piece)(restyledPiece(piece, _, hideMarkers, theme, baseIsMonospaced, baseFontSize, headings))
         }
         (column + segment.content.length, acc ++ pieces)

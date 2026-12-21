@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
 import com.serenity.ui.color.RenderColor
+import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
 import com.serenity.ui.layout.*
 
 /** The package's entry point for painting a whole frame: a full frame either on a [[RenderTarget]] or a surface-generic
@@ -44,9 +45,10 @@ object RendererEntryPoints:
       surface,
       viewportSize,
       state.persisted.theme,
-      uiFont.toAwt,
+      uiFont,
       cellMetrics,
-      uiMetrics
+      uiMetrics,
+      Option.when(surface.text.measuresText)(caches.measurer).flatten
     )
     surface.flush()
 
@@ -68,20 +70,19 @@ object RendererEntryPoints:
     repaintOnFlush: Boolean,
     damage: Damage = Damage.Everything,
     caches: RenderCaches = RenderCaches.create(),
-    surfaces: FrameSurfaceFactory = FrameSurfaceFactory.Java2D
+    surfaces: FrameSurfaceFactory
   ): Unit =
     // Set while the frame is drawn, read when it is flushed: None asks for a whole-canvas repaint, Some(rects) for a
     // repaint bounded to the rects this frame actually changed.
     val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
     val output        = Some(FrameOutput(target.geometry.identity, repaintRegion))
     val publishFrame: java.awt.image.BufferedImage => Unit =
-      if repaintOnFlush then
-        image => target.onImageReady(image, repaintRegion.get().map(_.map(RendererFrameState.toAwtRectangle)))
+      if repaintOnFlush then image => target.onImageReady(image, repaintRegion.get())
       else target.onBaseImageReady
     val surface = surfaces.create(
       FrameSurfaceRequest(
         target.metrics,
-        codeFont.toAwt,
+        codeFont,
         target.geometry,
         target.presentationSite,
         publishFrame,
@@ -93,14 +94,14 @@ object RendererEntryPoints:
       )
     )
     val viewportSize = target.viewportSize
-    // A Swing/Java2D surface always has a real FontRenderContext to measure against, so this scene keeps its
+    // A GUI surface (Swing, AWT fonts) always measures text, so this scene keeps its
     // long-standing behaviour of deriving cell metrics from `codeFont` and letting `TextLayoutSnapshot` auto-detect
     // measured vs. cell layout per buffer font -- no override needed (#1215's cellMetrics override is for a surface
     // with no real font rendering at all, i.e. TUI's `TerminalRenderSurface`, reached only through the
     // surface-generic entry points below).
     val _ = withSceneIfNeeded(
       state,
-      caches.authoritativeScene.forState(state, viewportSize, codeFont.toAwt, textFont.toAwt)
+      caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont)
     )(page =>
       renderStartPageFrame(state, page, surface, viewportSize, uiFont, target.metrics, uiMetrics, output, caches)
     ) { scene =>
@@ -110,9 +111,9 @@ object RendererEntryPoints:
         surface,
         viewportSize,
         scene,
-        codeFont.toAwt,
-        textFont.toAwt,
-        uiFont.toAwt,
+        codeFont,
+        textFont,
+        uiFont,
         target.metrics,
         uiMetrics,
         cursorColor,
@@ -158,9 +159,7 @@ object RendererEntryPoints:
     damage: Damage,
     caches: RenderCaches
   ): Unit =
-    val defaultUiFont = java.awt
-      .Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, codeFont.toAwt.getSize)
-      .deriveFont(codeFont.sizePt)
+    val defaultUiFont = codeFont.plainIn(LogicalFontFamilies.SansSerif)
     render(
       state,
       cursorVisible,
@@ -168,9 +167,9 @@ object RendererEntryPoints:
       viewportSize,
       codeFont,
       textFont,
-      FontSpec.fromAwt(defaultUiFont),
+      defaultUiFont,
       cellMetrics,
-      CellMetrics.fromFont(defaultUiFont),
+      caches.cellMetricsOf(defaultUiFont),
       cursorColor,
       damage,
       caches
@@ -255,12 +254,12 @@ object RendererEntryPoints:
     val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
     val output        = Some(FrameOutput(ScreenIdentity(surface), repaintRegion))
     // #1105/#1215: see the surface-generic renderCursorOnly in RendererCursorOverlay for why this is scoped to a
-    // surface with no real FontRenderContext.
-    val cellMetricsOverride = Option.when(surface.text.fontRenderContext.isEmpty)(cellMetrics)
+    // surface that measures no text.
+    val cellMetricsOverride = Option.when(!surface.text.measuresText)(cellMetrics)
     val _ = withSceneIfNeeded(
       state,
       caches.authoritativeScene
-        .forState(state, viewportSize, codeFont.toAwt, textFont.toAwt, cellMetrics = cellMetricsOverride)
+        .forState(state, viewportSize, codeFont, textFont, cellMetrics = cellMetricsOverride)
     )(page => renderStartPageFrame(state, page, surface, viewportSize, uiFont, cellMetrics, uiMetrics, output, caches)) {
       scene =>
         RendererFramePlanner.renderFrame(
@@ -269,9 +268,9 @@ object RendererEntryPoints:
           surface,
           viewportSize,
           scene,
-          codeFont.toAwt,
-          textFont.toAwt,
-          uiFont.toAwt,
+          codeFont,
+          textFont,
+          uiFont,
           cellMetrics,
           uiMetrics,
           cursorColor,
@@ -329,12 +328,12 @@ object RendererEntryPoints:
     caches: RenderCaches = RenderCaches.create()
   ): List[PixelRect] =
     // #1105/#1215: see the surface-generic renderCursorOnly in RendererCursorOverlay for why this is scoped to a
-    // surface with no real FontRenderContext.
-    val cellMetricsOverride = Option.when(surface.text.fontRenderContext.isEmpty)(cellMetrics)
+    // surface that measures no text.
+    val cellMetricsOverride = Option.when(!surface.text.measuresText)(cellMetrics)
     withSceneIfNeeded(
       state,
       caches.authoritativeScene
-        .forState(state, viewportSize, codeFont.toAwt, textFont.toAwt, cellMetrics = cellMetricsOverride)
+        .forState(state, viewportSize, codeFont, textFont, cellMetrics = cellMetricsOverride)
     )(_ => Nil) { scene =>
       val prepared = RendererFramePlanner.prepareScene(
         state,
@@ -343,9 +342,9 @@ object RendererEntryPoints:
         scene,
         cursorVisible = true,
         cursorColor,
-        codeFont.toAwt,
-        textFont.toAwt,
-        uiFont.toAwt,
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         caches
@@ -355,9 +354,9 @@ object RendererEntryPoints:
         prepared.scene.calculatedLayout,
         true,
         cursorColor,
-        codeFont.toAwt,
-        textFont.toAwt,
-        uiFont.toAwt,
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         caches = caches
@@ -393,15 +392,15 @@ object RendererEntryPoints:
     damage: Damage,
     caches: RenderCaches
   ): Unit =
-    val defaultFont = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val defaultFont = FontLoader.logicalSpec(LogicalFontFamilies.Monospaced, 12f)
     render(
       state,
       cursorVisible,
       surface,
       viewportSize,
-      FontSpec.fromAwt(defaultFont),
-      FontSpec.fromAwt(defaultFont),
-      CellMetrics.fromFont(defaultFont),
+      defaultFont,
+      defaultFont,
+      caches.cellMetricsOf(defaultFont),
       cursorColor,
       damage,
       caches

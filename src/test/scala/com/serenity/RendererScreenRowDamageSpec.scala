@@ -3,8 +3,9 @@ package com.serenity
 import com.serenity.config.StatusLinePlacement
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.ui.layout.{CellMetrics, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.layout.{ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,7 +22,7 @@ class RendererScreenRowDamageSpec extends AnyFlatSpec with Matchers:
   private val bufferId = BufferId(1)
   private val viewport = ViewportSize(80, 24)
   private val font     = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
-  private val metrics  = CellMetrics.fromFont(font)
+  private val metrics  = TestMeasure.cellMetrics(font)
 
   private val wrappedParagraph = (0 until 200).map(index => f"w$index%03d").mkString(" ")
 
@@ -85,9 +86,9 @@ class RendererScreenRowDamageSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
       metrics,
       metrics,
       None,
@@ -104,7 +105,7 @@ class RendererScreenRowDamageSpec extends AnyFlatSpec with Matchers:
     val surface = new MockRenderSurface(80, 24, persistentContent = true)
     val before  = stateWith(wrappedParagraph, CursorPosition(0, 0))
     val after   = movedCaret(before, CursorPosition(0, columnOfWord(40)))
-    val caches  = RenderCaches.create()
+    val caches  = TestMeasure.renderCaches()
 
     val _ = render(surface, before, Damage.Everything, caches)
     surface.clear()
@@ -119,7 +120,7 @@ class RendererScreenRowDamageSpec extends AnyFlatSpec with Matchers:
     val surface = new MockRenderSurface(80, 24, persistentContent = true)
     val before  = stateWith(Vector.tabulate(20)(line => s"line $line").mkString("\n"), CursorPosition(3, 0))
     val after   = movedCaret(before, CursorPosition(3, 4))
-    val caches  = RenderCaches.create()
+    val caches  = TestMeasure.renderCaches()
 
     val _      = render(surface, before, Damage.Everything, caches)
     val region = render(surface, after, DamageProducer.forTransition(before, after), caches)
@@ -134,7 +135,7 @@ class RendererScreenRowDamageSpec extends AnyFlatSpec with Matchers:
     val lines   = Vector.tabulate(20)(line => s"line $line").mkString("\n")
     val before  = withStatusLine(stateWith(lines, CursorPosition(3, 0)), StatusLinePlacement.Off)
     val after   = movedCaret(before, CursorPosition(3, 4))
-    val caches  = RenderCaches.create()
+    val caches  = TestMeasure.renderCaches()
 
     val _      = render(surface, before, Damage.Everything, caches)
     val region = render(surface, after, DamageProducer.forTransition(before, after), caches)
@@ -149,7 +150,7 @@ class RendererScreenRowDamageSpec extends AnyFlatSpec with Matchers:
     val lineStart = lines.take(10).map(_.length + 1).sum
     val before    = withStatusLine(stateWith(lines.mkString("\n"), CursorPosition(10, 0)), StatusLinePlacement.Off)
     val after     = inserted(before, lineStart, "x", CursorPosition(10, 1))
-    val caches    = RenderCaches.create()
+    val caches    = TestMeasure.renderCaches()
 
     val _      = render(surface, before, Damage.Everything, caches)
     val region = render(surface, after, DamageProducer.forTransition(before, after), caches)
@@ -165,7 +166,7 @@ class RendererScreenRowDamageSpec extends AnyFlatSpec with Matchers:
     // A newline inserted with the caret left where it was: every row below shifts down a line number, and nothing
     // about the caret or the status row changes to drag the line-number column in by some other route.
     val after  = inserted(before, lines.head.length, "\nnew", CursorPosition(0, 0))
-    val caches = RenderCaches.create()
+    val caches = TestMeasure.renderCaches()
 
     val _ = render(surface, before, Damage.Everything, caches)
     surface.clear()

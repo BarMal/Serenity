@@ -6,14 +6,14 @@ import java.awt.font.TextAttribute
 import scala.util.Random
 
 import com.serenity.state.models.{MeasuredRow, TextVisualLine}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.renderer.FontProbes
 import org.scalatest.Assertions
 
 /** Layouts, prose and edits for checking [[IncrementalWrap]] against the cold wrap. */
 object WrapFixtures extends Assertions:
 
-  val frc = TextLayoutSnapshot.defaultFontRenderContext()
+  val frc = com.serenity.testkit.TestMeasure.awtFontRenderContext
 
   /** How many random cases each property runs; the default keeps `sbt test` quick. */
   val Cases: Int = sys.env.get("INCREMENTAL_WRAP_CASES").flatMap(_.toIntOption).getOrElse(2000)
@@ -24,12 +24,12 @@ object WrapFixtures extends Assertions:
       forceCellLayout: Boolean = false,
       cellMetrics: Option[CellMetrics] = None
   ):
-    def charWidthPx: Int = cellMetrics.getOrElse(CellMetrics.fromFont(font)).charWidth.max(1)
+    def charWidthPx: Int = cellMetrics.getOrElse(TestMeasure.cellMetrics(font)).charWidth.max(1)
 
   private def derived(font: Font, attributes: (TextAttribute, AnyRef)*): Font =
     font.deriveFont(java.util.Map.copyOf(java.util.Map.ofEntries(attributes.map((k, v) => java.util.Map.entry(k, v))*)))
 
-  val defaultProse: Font = FontLoader.previewTextFont(FontLoader.FontConfig())
+  val defaultProse: Font = AwtFonts.previewTextFont(FontLoader.FontConfig())
 
   val layouts: Vector[Layout] = Vector(
     Layout("mono-cells", Font(Font.MONOSPACED, Font.PLAIN, 12), forceCellLayout = true),
@@ -59,13 +59,15 @@ object WrapFixtures extends Assertions:
 
   /** The key the cache wraps `text` under in `layout` at `widthPx`. */
   def keyFor(text: String, layout: Layout, widthPx: Int, baseColumn: Int = 0): WrappedLineKey =
-    val cellMetrics = layout.cellMetrics.getOrElse(CellMetrics.fromFont(layout.font))
-    val measured = !layout.forceCellLayout && TextLayoutSnapshot.shouldUseMeasuredLayout(layout.font, frc, FontProbes())
+    val cellMetrics = layout.cellMetrics.getOrElse(TestMeasure.cellMetrics(layout.font))
+    val measured = !layout.forceCellLayout && TextLayoutSnapshot.shouldUseMeasuredLayout(
+      AwtFonts.spec(layout.font),
+      TestMeasure.layoutMemos()
+    )
     WrappedLineKey(
       text,
       widthPx,
-      TextCaretMeasurement.singleFontResolver(layout.font),
-      frc,
+      TextCaretMeasurement.singleFontResolver(AwtFonts.spec(layout.font)),
       measured,
       cellMetrics,
       baseColumn,
@@ -86,8 +88,7 @@ object WrapFixtures extends Assertions:
       text,
       bufferLine,
       widthPx,
-      layout.font,
-      frc,
+      AwtFonts.spec(layout.font),
       baseColumn = baseColumn,
       maxVisualLines = maxVisualLines,
       cellMetricsOverride = layout.cellMetrics,
@@ -123,7 +124,7 @@ object WrapFixtures extends Assertions:
     bufferLine: Int = 0,
     baseColumn: Int = 0
   ): Unit =
-    val cold = wrap(text, WrappedLineCache.Uncached, layout, widthPx, bufferLine, baseColumn)
+    val cold = wrap(text, TestMeasure.wrapCache(), layout, widthPx, bufferLine, baseColumn)
     if bitwise(actual) != bitwise(cold) then
       val firstDifferent = actual.zip(cold).indexWhere((a, c) => bitwise(Vector(a)) != bitwise(Vector(c)))
       fail(
@@ -136,7 +137,7 @@ object WrapFixtures extends Assertions:
 
   private val lower    = "abcdefghijklmnopqrstuvwxyz"
   private val upper    = lower.toUpperCase
-  private val accented = "éèêëàâäîïôöùûüçñáíóúøåæœ"
+  private val accented = "éèêëàâäîïôöùûüçñáíóúøåæþ"
   private val kernable =
     Vector("AV", "To", "Ty", "fi", "fl", "ffi", "WA", "Yo", "Te", "VA", "LT", "P.", "r,", "ff", "ft")
   private val closers = Vector(",", ".", ";", ":", "!", "?", ")", "]", "\"", "'", "”", "’", "...", "),", ".\"")
@@ -260,7 +261,7 @@ object WrapFixtures extends Assertions:
     @annotation.tailrec
     def attempt(charsPerRow: Double, tries: Int): String =
       val text   = paragraph(rnd, (charsPerRow * rows).toInt.max(1), exotic)
-      val actual = wrap(text, WrappedLineCache.Uncached, layout, widthPx).length
+      val actual = wrap(text, TestMeasure.wrapCache(), layout, widthPx).length
       if actual >= rows || tries == 0 then text
       else attempt(charsPerRow * (rows.toDouble / actual.max(1)).min(3.0) * 1.1, tries - 1)
     attempt((widthPx / layout.charWidthPx.toDouble * 0.9).max(3.0), 4)

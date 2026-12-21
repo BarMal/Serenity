@@ -32,8 +32,20 @@ enum FrameCounter(val label: String):
   /** Logical pixels the frame published to the screen; the cell grid's area when the whole frame went. */
   case PresentAreaPx extends FrameCounter("present-px")
 
+  /** Device pixels the frame's draws covered on a Skia surface, each draw in full: a pixel painted twice counts twice,
+    * and pixels copied from an earlier frame count none. Set beside `present-px` it tells overdraw from damage.
+    */
+  case RasterPx extends FrameCounter("raster-px")
+
   /** Bytes the terminal frontend wrote, UTF-8, escape sequences included. */
   case TuiBytes extends FrameCounter("tui-bytes")
+
+  /** Times a draw near rows the frame keeps worked out which pixels it may touch, so it is clipped off the kept ones.
+    */
+  case ClipSweeps extends FrameCounter("clip-sweeps")
+
+  /** Clipped draws made near kept rows: a draw is made once in each rectangle it may paint in. */
+  case ClipPieces extends FrameCounter("clip-pieces")
 
 /** The counters of one finished frame. */
 final case class FrameCounts(values: Map[FrameCounter, Long]):

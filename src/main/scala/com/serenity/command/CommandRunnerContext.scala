@@ -17,7 +17,8 @@ final case class CommandRunnerContext(
     projectPresence: ProjectPresence = ProjectPresence.Unchecked,
     opensFileOrFolder: Boolean = false,
     // The sizes the last size change replaced, from the config; the undo row is available only while there are some.
-    previousFontSizes: Option[FontSizes] = None
+    previousFontSizes: Option[FontSizes] = None,
+    noticeQuestionOpen: Boolean = false
 )
 
 object CommandRunnerContext:

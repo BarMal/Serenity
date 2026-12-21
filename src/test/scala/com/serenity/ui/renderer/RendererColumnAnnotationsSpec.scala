@@ -2,12 +2,12 @@ package com.serenity.ui.renderer
 
 import java.awt.Font
 
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange}
 import com.serenity.rope.Balance
 import com.serenity.spellcheck.SpellChecker
-import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
 import com.serenity.{MockRenderSurface, TestWorkspaceTrees}
@@ -22,7 +22,7 @@ class RendererColumnAnnotationsSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val cellMetrics  = CellMetrics.fromFont(monoFont)
+  private val cellMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(160, 20)
   private val paneId       = PaneId(0)
   private val bufferId     = BufferId(1)
@@ -32,7 +32,7 @@ class RendererColumnAnnotationsSpec extends AnyFlatSpec with Matchers:
       .withLineNumbers(false)
       .withWordWrap(true)
       .withColumnMode(columnMode)
-      .withColumnTargetWidth(20)
+      .withWrapColumn(WrapColumn.Cells(20))
       .withColumnGap(2)
 
   private def diagnosticOn(line: Int): Diagnostic =
@@ -73,23 +73,22 @@ class RendererColumnAnnotationsSpec extends AnyFlatSpec with Matchers:
     )
 
   private def planFor(state: AppState): (EditorPaneRenderPlan, UiSceneSnapshot) =
-    val caches  = RenderCaches.create()
+    val caches  = TestMeasure.renderCaches()
     val surface = new MockRenderSurface(viewportSize.width, viewportSize.height)
     val context = RenderContext(
       surface = surface,
       layout = CalculatedLayout(
-        editorPanelRect = LayoutRect(0, 0, surface.width, surface.height),
-        leftSpacerRect = LayoutRect(0, 0, 0, 0),
-        rightSpacerRect = LayoutRect(0, 0, 0, 0)
+        editorPanelRect = LayoutRect(0, 0, surface.width, surface.height)
       ),
-      codeFont = monoFont,
-      textFont = monoFont,
-      uiFont = monoFont,
+      codeFont = AwtFonts.spec(monoFont),
+      textFont = AwtFonts.spec(monoFont),
+      uiFont = AwtFonts.spec(monoFont),
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics,
       caches = caches
     )
-    val scene = caches.authoritativeScene.forState(state, viewportSize, monoFont, monoFont)
+    val scene =
+      caches.authoritativeScene.forState(state, viewportSize, AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
     (RendererPaneSetup.prepareEditorPaneRenderPlan(state, context, scene), scene)
 
   private def firstLineOfColumn(scene: UiSceneSnapshot, columnIndex: Int): Int =

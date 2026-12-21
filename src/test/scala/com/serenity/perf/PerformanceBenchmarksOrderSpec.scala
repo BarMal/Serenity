@@ -1,33 +1,34 @@
 package com.serenity.perf
 
-import java.awt.GraphicsEnvironment
-
-import com.serenity.testkit.DisplayExclusive
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The warm-up extension spends one budget in list order (the first rows are extended, the rest are not and still
   * benefit from what the first warmed), so the order of the suite is part of what a run measures: reordering it moves
   * which rows are warmed first, and has to be done on purpose.
+  *
+  * The names come from the suite's declarations, which build no window and no fixture, so this runs headless.
   */
 class PerformanceBenchmarksOrderSpec extends AnyFlatSpec with Matchers:
+
+  private lazy val suiteNames: List[String] = PerformanceBenchmarks.names
 
   private val firstRows = List(
     "rope.large_json.search",
     "rope.large_json.cursor_offset",
     "layout.large_multiline.visible_viewport",
-    "render.full_frame.java2d",
-    "render.long_measured_line.java2d",
-    "render.cursor_only.scene_reuse.java2d_overlay",
-    "render.diagnostics_and_comments.java2d",
-    "render.hidpi_frame.java2d",
+    "render.full_frame.skia_raster",
+    "render.long_measured_line.skia_raster",
+    "render.cursor_only.scene_reuse.overlay",
+    "render.diagnostics_and_comments.skia_raster",
+    "render.hidpi_frame.skia_raster",
     "layout.aligned_prose.cached_snapshot",
     "layout.aligned_prose.moved_lines",
     "layout.heading_prose.uncached_snapshot",
-    "render.cell_grid.frame_ascii",
-    "render.cell_grid.frame_mixed",
-    "render.cell_grid.frame_emoji",
-    "render.cell_grid.frame_emoji_clusters",
+    "render.cell_grid.frame_ascii.skia_raster",
+    "render.cell_grid.frame_mixed.skia_raster",
+    "render.cell_grid.frame_emoji.skia_raster",
+    "render.cell_grid.frame_emoji_clusters.skia_raster",
     "layout.cell_grid.emoji_cluster_lines",
     "layout.cell_grid.ascii_lines",
     "layout.cell_grid.mixed_lines",
@@ -56,13 +57,9 @@ class PerformanceBenchmarksOrderSpec extends AnyFlatSpec with Matchers:
   )
 
   "The performance suite" should "start with the rows the warm-up budget is spent on, in this order" in {
-    assume(!GraphicsEnvironment.isHeadless, "Building the suite needs a window, which needs a display")
-    // The suite is built inside two real windows, which other specs' screen captures and window checks must not see.
-    DisplayExclusive(PerformanceBenchmarks.withSuite(_.map(_.name).take(firstRows.length))) shouldBe firstRows
+    suiteNames.take(firstRows.length) shouldBe firstRows
   }
 
   it should "have no two benchmarks with the same name" in {
-    assume(!GraphicsEnvironment.isHeadless, "Building the suite needs a window, which needs a display")
-    val names = DisplayExclusive(PerformanceBenchmarks.withSuite(_.map(_.name)))
-    names.distinct shouldBe names
+    suiteNames.distinct shouldBe suiteNames
   }

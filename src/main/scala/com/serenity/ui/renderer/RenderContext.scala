@@ -18,15 +18,30 @@ final case class RenderContext(
     layout: CalculatedLayout,
     cursorVisible: Boolean = true,
     cursorColorOverride: Option[RenderColor] = None,
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
-    caches: com.serenity.state.manager.RenderCaches = com.serenity.state.manager.RenderCaches.create()
+    caches: com.serenity.state.manager.RenderCaches = com.serenity.state.manager.RenderCaches.create(),
+    window: Option[ViewportSize] = None
 ):
 
-  def fontForRole(role: TypographyRole): java.awt.Font =
+  /** The whole window in cells, which a layer or bounded surface drawing part of it cannot say: what chrome corners
+    * measure "against the window's edge" from.
+    */
+  def windowSize(state: AppState): ViewportSize =
+    window
+      .orElse(state.runtime.viewportSize)
+      .getOrElse(ViewportSize(surface.viewportWidth, surface.viewportHeight))
+
+  /** What the text a measuring surface draws is measured with: the owner's measurer. None on a surface that measures
+    * nothing (a terminal is on the cell grid), or an owner that has none.
+    */
+  def textMeasurer: Option[com.serenity.ui.layout.TextMeasurer] =
+    if surface.text.measuresText then caches.measurer else None
+
+  def fontForRole(role: TypographyRole): FontSpec =
     role match
       case TypographyRole.Code            => codeFont
       case TypographyRole.Prose           => textFont
@@ -35,5 +50,5 @@ final case class RenderContext(
       case TypographyRole.Ui              => uiFont
       case TypographyRole.Mixed           => textFont
 
-  def fontForBuffer(buffer: Buffer): java.awt.Font =
+  def fontForBuffer(buffer: Buffer): FontSpec =
     fontForRole(buffer.typographyRole)

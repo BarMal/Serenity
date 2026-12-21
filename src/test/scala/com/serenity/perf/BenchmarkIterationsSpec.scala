@@ -41,7 +41,7 @@ class BenchmarkIterationsSpec extends AnyFlatSpec with Matchers:
 
   "the laptop go-to-line scenario" should "use its own warmup and sample counts" in {
     import cats.effect.unsafe.implicits.global
-    val benchmarks = LaptopFrameBenchmarks.goToLineBenchmarks
+    val benchmarks = GoToLineBenchmarks.benchmarks
     benchmarks.map(_.name) shouldBe List("laptop.input.state_manager.go_to_line_3000_paragraphs")
     all(benchmarks.map(_.iterations)) shouldBe BenchmarkIterationCounts.GoToLine
     all(benchmarks.map(_.warmups)) shouldBe BenchmarkIterationCounts.GoToLineWarmups
@@ -63,8 +63,8 @@ class BenchmarkIterationsSpec extends AnyFlatSpec with Matchers:
       "command_runner.palette.keystroke",
       "reducer.multi_cursor_move_down",
       "damage.caret_move.repaint_region.pinned_status",
-      "render.cursor_only.scene_reuse.java2d_overlay",
-      "render.diagnostics_and_comments.java2d",
+      "render.cursor_only.scene_reuse.overlay",
+      "render.diagnostics_and_comments.skia_raster",
       "layout.large_multiline.visible_viewport"
     )
   }
@@ -74,8 +74,8 @@ class BenchmarkIterationsSpec extends AnyFlatSpec with Matchers:
       CommandRunnerBenchmarks.benchmarks() ++ ReducerBenchmarks.benchmarks() ++ DamageBenchmarks.benchmarks()
     val needsDisplay = Set(
       "lsp.framer.large_batch",
-      "render.cursor_only.scene_reuse.java2d_overlay",
-      "render.diagnostics_and_comments.java2d",
+      "render.cursor_only.scene_reuse.overlay",
+      "render.diagnostics_and_comments.skia_raster",
       "layout.large_multiline.visible_viewport"
     )
     (BenchmarkIterationCounts.JitSettled -- needsDisplay -- constructible.map(_.name)) shouldBe empty

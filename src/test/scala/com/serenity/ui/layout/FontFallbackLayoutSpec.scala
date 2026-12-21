@@ -4,8 +4,8 @@ import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 
 import com.serenity.state.models.{MeasuredRow, TextVisualLine}
-import com.serenity.ui.fonts.{FontFallback, FontLoader}
-import com.serenity.ui.renderer.ShapedTextCache
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.fonts.FontFallback
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,7 +16,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
 
-  private val frc = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc = com.serenity.testkit.TestMeasure.awtFontRenderContext
 
   private def registered(resource: String): Font =
     val font = Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(resource).toURI).toFile)
@@ -45,10 +45,10 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
       text,
       0,
       10_000,
-      font,
-      frc,
+      AwtFonts.spec(font),
       forceCellLayout = false,
-      richText = context(chain)
+      richText = context(chain),
+      wrapCache = TestMeasure.wrapCache()
     )
     rows should have size 1
     rows.head
@@ -72,7 +72,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "grow the row to fit the taller fallback glyphs in a proportional font" in {
-    FontLoader.isMonospacedFont(proseFont) shouldBe false
+    AwtFonts.isMonospacedFont(proseFont) shouldBe false
     val plain  = rowOf("ab", proseFont)
     val mixed  = rowOf("a中b", proseFont)
     val tallPx = math.ceil(1.8 * sizePx).toInt
@@ -90,15 +90,13 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   "A line the primary font covers" should "keep a resolver with no fallback runs" in {
     val inputs =
       LineLayout.lineLayoutInputs(
-        codeFont,
-        frc,
+        AwtFonts.spec(codeFont),
         measuredLayout = true,
         context(),
         0,
         5,
         "hello",
-        ShapedTextCache(),
-        LayoutMemos()
+        wrapCache = TestMeasure.wrapCache()
       )
     inputs.resolver.runs shouldBe empty
   }
@@ -112,7 +110,14 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   it should "measure exactly as it did without a fallback chain" in {
     val plain = rowOf("hello world", proseFont, FontFallback.Default)
     plain.row shouldBe TextLayoutSnapshot
-      .boundedVisualLinesForText("hello world", 0, 10_000, proseFont, frc, richText = RichTextContext.plain)
+      .boundedVisualLinesForText(
+        "hello world",
+        0,
+        10_000,
+        AwtFonts.spec(proseFont),
+        richText = RichTextContext.plain,
+        wrapCache = TestMeasure.wrapCache()
+      )
       .head
       .row
   }
@@ -151,7 +156,15 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "lay out a line of fallback symbols on the cell grid when it holds no wide character" in {
     val inputs =
-      LineLayout.lineLayoutInputs(codeFont, frc, true, context(), 0, 3, "a★b", ShapedTextCache(), LayoutMemos())
+      LineLayout.lineLayoutInputs(
+        AwtFonts.spec(codeFont),
+        true,
+        context(),
+        0,
+        3,
+        "a★b",
+        wrapCache = TestMeasure.wrapCache()
+      )
     inputs.resolver.wideCellPx should be > 0.0f
   }
 
@@ -169,7 +182,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a fixed line pitch however tall the fallback glyphs are" in {
-    FontLoader.isMonospacedFont(codeFont) shouldBe true
+    AwtFonts.isMonospacedFont(codeFont) shouldBe true
     val plain = rowOf("ab", codeFont)
     val mixed = rowOf("a中b", codeFont)
     mixed.heightPx shouldBe plain.heightPx
@@ -182,44 +195,38 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
       "中文中文",
       0,
       math.round(5 * cell),
-      codeFont,
-      frc,
-      richText = context()
+      AwtFonts.spec(codeFont),
+      richText = context(),
+      wrapCache = TestMeasure.wrapCache()
     )
     rows.map(_.text) shouldBe Vector("中文", "中文")
   }
 
   "The fallback itemisation on the hot path" should "not be consulted for a line of plain ASCII" in {
-    val cache = WrappedLineCache.bounded()
+    val cache = TestMeasure.wrapCache()
     val _ = LineLayout.lineLayoutInputs(
-      codeFont,
-      frc,
+      AwtFonts.spec(codeFont),
       true,
       context(),
       0,
       12,
       "hello, world",
-      cache.shapedText,
-      cache.layoutMemos,
       wrapCache = cache
     )
     cache.fallbackCoverageLookups shouldBe 0L
   }
 
   it should "be done once for a line that needs it, however often the line is laid out" in {
-    val cache = WrappedLineCache.bounded()
+    val cache = TestMeasure.wrapCache()
     (1 to 5).foreach { _ =>
       val _ =
         LineLayout.lineLayoutInputs(
-          codeFont,
-          frc,
+          AwtFonts.spec(codeFont),
           true,
           context(),
           0,
           3,
           "a中b",
-          cache.shapedText,
-          cache.layoutMemos,
           wrapCache = cache
         )
     }
@@ -227,19 +234,16 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "scan a repeated plain ASCII line once, however often the line is laid out" in {
-    val cache = WrappedLineCache.bounded()
+    val cache = TestMeasure.wrapCache()
     val text  = "hello, world " * 20
     (1 to 5).foreach { _ =>
       val _ = LineLayout.lineLayoutInputs(
-        codeFont,
-        frc,
+        AwtFonts.spec(codeFont),
         true,
         context(),
         0,
         text.length,
         text,
-        cache.shapedText,
-        cache.layoutMemos,
         wrapCache = cache
       )
     }

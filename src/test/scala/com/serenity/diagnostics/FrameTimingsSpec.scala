@@ -91,6 +91,61 @@ class FrameTimingsSpec extends AnyFlatSpec with Matchers:
     summary.phases.get(FramePhase.PaintWait) shouldBe None
   }
 
+  it should "count the paints each source stamped, and put the counts in the log line" in {
+    val (timings, _) = recorder()
+
+    timings.paintFinished(timings.paintStarted(), PaintSource.Canvas)
+    timings.paintFinished(timings.paintStarted(), PaintSource.Canvas)
+    timings.paintFinished(timings.paintStarted(), PaintSource.Layer)
+
+    val summary = timings.drain()
+    summary.paints shouldBe Map(PaintSource.Canvas -> 2, PaintSource.Layer -> 1)
+    summary.logLine should include("paints canvas=2 layer=1")
+    timings.drain().paints shouldBe empty
+  }
+
+  it should "not take a canvas paint under a layer for the paint that shows a frame" in {
+    val (timings, clock) = recorder()
+
+    timings.inputArrived()
+    timings.inputApplyStarted()
+    timings.inputApplyFinished()
+    timings.renderStarted()
+    timings.framePublished()
+    timings.renderFinished(FrameKind.Full)
+    clock.advanceMs(2)
+    val under = timings.paintStarted(PaintSource.CanvasUnderLayer)
+    clock.advanceMs(1)
+    timings.paintFinished(under, PaintSource.CanvasUnderLayer)
+    clock.advanceMs(3)
+    val drawn = timings.paintStarted(PaintSource.Layer)
+    clock.advanceMs(4)
+    timings.paintFinished(drawn, PaintSource.Layer)
+
+    val summary = timings.drain()
+    summary.phases(FramePhase.Paint).count shouldBe 1
+    summary.phases(FramePhase.Paint).p50Ms shouldBe 4.0
+    summary.phases(FramePhase.PaintWait).p50Ms shouldBe 6.0
+    summary.phases(FramePhase.InputToPaint).p50Ms shouldBe 10.0
+    summary.paints shouldBe Map(PaintSource.CanvasUnderLayer -> 1, PaintSource.Layer -> 1)
+    summary.logLine should include("paints layer=1 canvas-under-layer=1")
+  }
+
+  it should "stamp a canvas paint as the canvas's own, or as one under the layer while a layer is attached" in {
+    val (timings, _) = recorder()
+
+    timings.canvasPaintStarted(layerAttached = false).finished()
+    timings.canvasPaintStarted(layerAttached = true).finished()
+
+    timings.drain().paints shouldBe Map(PaintSource.Canvas -> 1, PaintSource.CanvasUnderLayer -> 1)
+  }
+
+  it should "leave the paint counts out of the log line when nothing painted" in {
+    val (timings, _) = recorder()
+
+    timings.drain().logLine should not include "paints"
+  }
+
   it should "time a block of work against a phase" in {
     val (timings, clock) = recorder()
 
@@ -212,9 +267,23 @@ class FrameTimingsSpec extends AnyFlatSpec with Matchers:
     timings.drain().frames shouldBe empty
   }
 
+  "FrameTimingSummary.logLine" should "report the event-thread lag after the phases, when it has samples" in {
+    val timings = FrameTimings()
+    timings.setEnabled(true)
+    timings.renderStarted()
+    timings.framePublished()
+    timings.renderFinished(FrameKind.Full)
+    val summary = timings.drain()
+
+    summary.withEdtLag(PhaseStats(40, 0.5, 38.0, 61.0)).logLine should
+      include(" | edt-lag p50=0.50 p95=38.00 max=61.00 n=40 ms")
+    summary.withEdtLag(PhaseStats(0, 0.0, 0.0, 0.0)).logLine should not include "edt-lag"
+    summary.logLine should not include "edt-lag"
+  }
+
   "FrameTimingSummary.logLine" should "name the backend and where it counts a frame as presented, once the backend is known" in {
     val skia = FrameTimings(() => 0L, backend = "skia")
-    skia.drain().logLine should startWith("[FRAME] backend=skia presented=render-callback-end window=")
+    skia.drain().logLine should startWith("[FRAME] backend=skia presented=draw-cycle-end window=")
 
     val java2d = FrameTimings(() => 0L, backend = "java2d")
     java2d.drain().logLine should startWith("[FRAME] backend=java2d presented=paint-end window=")
@@ -227,8 +296,54 @@ class FrameTimingsSpec extends AnyFlatSpec with Matchers:
     FrameTimings(() => 0L).drain().logLine should startWith("[FRAME] window=")
   }
 
-  "PresentPoint.of" should "call the end of Skiko's render callback the presentation of the Skia layer, and the end of a canvas paint everything else" in {
-    PresentPoint.of("skia") shouldBe "render-callback-end"
+  "PresentPoint.of" should "call the end of Skiko's draw cycle (our callback, the replay on the GPU canvas, the flush and the swap) the presentation of the Skia layer, and the end of a canvas paint everything else" in {
+    PresentPoint.of("skia") shouldBe "draw-cycle-end"
     PresentPoint.of("skia-raster") shouldBe "paint-end"
     PresentPoint.of("java2d") shouldBe "paint-end"
+  }
+
+  it should "keep the time recorded for a stage of the frame and name it in the log line" in {
+    val (timings, _) = recorder()
+
+    timings.recordPhase(FramePhase.RenderDraw, 4 * Ms)
+    timings.recordPhase(FramePhase.RenderDraw, 6 * Ms)
+    timings.recordPhase(FramePhase.ApplyDamage, 1 * Ms)
+
+    val summary = timings.drain()
+    summary.phases(FramePhase.RenderDraw).count shouldBe 2
+    summary.phases(FramePhase.RenderDraw).maxMs shouldBe 6.0
+    summary.phases(FramePhase.ApplyDamage).p50Ms shouldBe 1.0
+    summary.logLine should (include("render-draw p50=") and include("apply-damage p50="))
+  }
+
+  it should "record nothing for a stage while timing is off" in {
+    val timings = FrameTimings()
+
+    timings.recordPhase(FramePhase.RenderFlush, 4 * Ms)
+    timings.setEnabled(true)
+
+    timings.drain().phases.get(FramePhase.RenderFlush) shouldBe None
+  }
+
+  it should "hand the time of an apply stage to the latency trace even while frame timing is off" in {
+    val clock   = ManualClock()
+    val timings = FrameTimings(() => clock.read())
+    timings.keyLatency.setEnabled(true)
+    timings.keyLatency.keyReceived(System.currentTimeMillis())
+    timings.keyLatency.keyEnqueued()
+    timings.keyLatency.keysDequeued(1)
+    timings.keyLatency.dispatchStarted()
+
+    timings.timed(FramePhase.ApplyDecode)(clock.advanceMs(3))
+    timings.keyLatency.keysApplied(1)
+    timings.keyLatency.damageEmitted()
+    timings.keyLatency.frameWoke()
+    timings.keyLatency.frameModelRead()
+    timings.keyLatency.framePublished()
+    timings.keyLatency.frameEnded()
+    timings.keyLatency.paintStarted()
+    timings.keyLatency.paintFinished()
+
+    timings.keyLatency.drain().keys.map(_.splits) shouldBe Vector(Map(LatencySplit.ApplyDecode -> 3 * Ms))
+    timings.drain().phases shouldBe empty
   }

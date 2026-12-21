@@ -13,13 +13,36 @@ import cats.effect.IO
 enum FramePhase(val label: String):
   case InputQueue extends FramePhase("input-queue")
   case InputApply extends FramePhase("input-apply")
-  case RenderWait extends FramePhase("render-wait")
-  case Sync       extends FramePhase("sync")
+
+  /** The stages an input's application splits into, one sample per input or event, not per frame: reading the input as
+    * an event, stepping a typed key, applying any other event (its reducing and committing together), committing a run
+    * of typed keys, and publishing the damage a dispatch leaves.
+    */
+  case ApplyDecode      extends FramePhase("apply-decode")
+  case ApplyTypedStep   extends FramePhase("apply-typed-step")
+  case ApplyEvent       extends FramePhase("apply-event")
+  case ApplyTypedCommit extends FramePhase("apply-typed-commit")
+  case ApplyDamage      extends FramePhase("apply-damage")
+  case RenderWait       extends FramePhase("render-wait")
+  case Sync             extends FramePhase("sync")
 
   /** The whole frame on the render thread, `Sync` included. */
-  case Render       extends FramePhase("render")
+  case Render extends FramePhase("render")
+
+  /** What a frame's render splits into: building the scene (layout), drawing it without the flush, and flushing the
+    * surface. The first two are the time inside each, so they do not add up to `Render`, which also holds the rest.
+    */
+  case RenderLayout extends FramePhase("render-layout")
+  case RenderDraw   extends FramePhase("render-draw")
+  case RenderFlush  extends FramePhase("render-flush")
   case PaintWait    extends FramePhase("paint-wait")
   case Paint        extends FramePhase("paint")
+
+  /** What a layer's `Paint` splits into, when the layer says how its draw ended: Skiko's draw cycle (the replay, the
+    * flush and the swap), and the hop of the cycle's end to the event thread, where the paint is stamped as ended.
+    */
+  case PaintCycle   extends FramePhase("paint-cycle")
+  case PaintHop     extends FramePhase("paint-hop")
   case InputToPaint extends FramePhase("input-to-paint")
 
 enum FrameKind(val label: String):
@@ -27,6 +50,11 @@ enum FrameKind(val label: String):
   case CursorOnly extends FrameKind("cursor")
 
 final case class PhaseStats(count: Int, p50Ms: Double, p95Ms: Double, maxMs: Double)
+
+private[diagnostics] object PaintSplit:
+
+  /** The share of a paint the hop takes: a clock skew or a lost stamp can make it read longer than the paint itself. */
+  def hopWithin(paintNanos: Long, hopNanos: Long): Long = hopNanos.max(0L).min(paintNanos.max(0L))
 
 object PhaseStats:
   private val NanosPerMs = 1_000_000.0
@@ -43,10 +71,14 @@ final case class FrameTimingSummary(
     frames: Map[FrameKind, Int],
     phases: Map[FramePhase, PhaseStats],
     counters: FrameCounterStats = FrameCounterStats.empty,
-    backend: String = ""
+    backend: String = "",
+    edtLag: Option[PhaseStats] = None,
+    paints: Map[PaintSource, Int] = Map.empty
 ):
 
   def withCounters(counted: FrameCounterStats): FrameTimingSummary = copy(counters = counted)
+
+  def withEdtLag(lag: PhaseStats): FrameTimingSummary = copy(edtLag = Option.when(lag.count > 0)(lag))
 
   def logLine: String =
     val seconds = elapsedMs / 1000.0
@@ -69,7 +101,18 @@ final case class FrameTimingSummary(
       }
     }
     val window = String.format(Locale.ROOT, "%.1f", seconds)
-    val parts  = phaseParts ++ counters.logParts
+    val lagPart = edtLag.map { stats =>
+      String.format(
+        Locale.ROOT,
+        "edt-lag p50=%.2f p95=%.2f max=%.2f n=%d ms",
+        stats.p50Ms,
+        stats.p95Ms,
+        stats.maxMs,
+        stats.count
+      )
+    }
+    val paintsPart = Option(PaintSource.describe(paints)).filter(_.nonEmpty).map(described => s"paints $described")
+    val parts      = phaseParts ++ lagPart.toList ++ counters.logParts ++ paintsPart.toList
     s"[FRAME]${PresentPoint.tag(backend)} window=${window}s ${frameRates.mkString(" ")} | ${if parts.isEmpty then "no samples" else parts.mkString(" | ")}"
 
 /** The timings gathered since the last summary, plus the in-flight marks that tie one input to the frame showing it.
@@ -88,7 +131,8 @@ final case class FrameTimingState(
     rendering: Option[Long],
     awaitingPaint: Option[Long],
     publishedAt: Option[Long],
-    painting: Option[Long]
+    painting: Option[Long],
+    paints: Map[PaintSource, Int] = Map.empty
 ):
   import FrameTimingState.MaxSamplesPerPhase
 
@@ -131,25 +175,36 @@ final case class FrameTimingState(
       .fold(this)(start => record(FramePhase.Render, now - start))
       .copy(renderStartedAt = None, frames = frames.updated(kind, frames.getOrElse(kind, 0) + 1))
 
-  def paintStarted(now: Long): FrameTimingState =
-    publishedAt
-      .fold(this)(published => record(FramePhase.PaintWait, now - published))
-      .copy(publishedAt = None, painting = painting.orElse(awaitingPaint), awaitingPaint = None)
+  def paintStarted(now: Long, source: PaintSource): FrameTimingState =
+    if !source.shows then this
+    else
+      publishedAt
+        .fold(this)(published => record(FramePhase.PaintWait, now - published))
+        .copy(publishedAt = None, painting = painting.orElse(awaitingPaint), awaitingPaint = None)
 
-  def paintFinished(startedAt: Long, now: Long): FrameTimingState =
-    val painted = record(FramePhase.Paint, now - startedAt)
-    painting
-      .fold(painted)(arrival => painted.record(FramePhase.InputToPaint, now - arrival))
-      .copy(painting = None)
+  def paintFinished(startedAt: Long, source: PaintSource, now: Long, hopNanos: Option[Long] = None): FrameTimingState =
+    val counted = copy(paints = paints.updated(source, paints.getOrElse(source, 0) + 1))
+    if !source.shows then counted
+    else
+      val paint = now - startedAt
+      val painted = hopNanos.foldLeft(counted.record(FramePhase.Paint, paint)) { (recorded, reported) =>
+        val hop = PaintSplit.hopWithin(paint, reported)
+        recorded.record(FramePhase.PaintCycle, paint - hop).record(FramePhase.PaintHop, hop)
+      }
+      painting
+        .fold(painted)(arrival => painted.record(FramePhase.InputToPaint, now - arrival))
+        .copy(painting = None)
 
   def summary(now: Long): FrameTimingSummary =
     FrameTimingSummary(
       (now - windowStartNanos) / 1_000_000.0,
       frames,
-      samples.collect { case (phase, durations) if durations.nonEmpty => phase -> PhaseStats.of(durations) }
+      samples.collect { case (phase, durations) if durations.nonEmpty => phase -> PhaseStats.of(durations) },
+      paints = paints
     )
 
-  def nextWindow(now: Long): FrameTimingState = copy(windowStartNanos = now, samples = Map.empty, frames = Map.empty)
+  def nextWindow(now: Long): FrameTimingState =
+    copy(windowStartNanos = now, samples = Map.empty, frames = Map.empty, paints = Map.empty)
 
 object FrameTimingState:
   /** Several minutes of samples at 60fps, so a summary interval never truncates in practice. */
@@ -184,6 +239,9 @@ final class FrameTimings(clock: () => Long = () => System.nanoTime(), backend: S
       val now = clock()
       val _   = state.updateAndGet(transition(_, now))
 
+  /** Adds one sample of `nanos` to a stage of the frame, for the stages measured by a clock of their own. */
+  def recordPhase(phase: FramePhase, nanos: Long): Unit = update((current, _) => current.record(phase, nanos))
+
   def inputArrived(): Unit       = update(_.inputArrived(_))
   def inputApplyFinished(): Unit = update(_.inputApplyFinished(_))
   def renderStarted(): Unit      = update(_.renderStarted(_))
@@ -199,30 +257,54 @@ final class FrameTimings(clock: () => Long = () => System.nanoTime(), backend: S
   def renderFinished(kind: FrameKind): Unit = update(_.renderFinished(kind, _))
 
   /** Returns the paint's start, to hand back to [[paintFinished]]. */
-  def paintStarted(): Long =
+  def paintStarted(source: PaintSource = PaintSource.Canvas): Long =
     val now = clock()
     if enabled.get() then
-      val _ = state.updateAndGet(_.paintStarted(now))
-    keyLatency.paintStarted()
+      val _ = state.updateAndGet(_.paintStarted(now, source))
+    keyLatency.paintStarted(source)
     now
 
-  def paintFinished(startedAt: Long): Unit =
-    update(_.paintFinished(startedAt, _))
-    keyLatency.paintFinished()
+  /** A canvas paint counts as one under the layer while a layer is attached: it shows none of the layer's frames. */
+  def canvasPaintStarted(layerAttached: Boolean): CanvasPaint =
+    val source = if layerAttached then PaintSource.CanvasUnderLayer else PaintSource.Canvas
+    CanvasPaint(paintStarted(source), source)
+
+  final case class CanvasPaint(startedAt: Long, source: PaintSource):
+    def finished(): Unit = paintFinished(startedAt, source)
+
+  /** `hopNanos` is how long the end of the paint took to reach this call, when the layer says so; it splits the paint.
+    */
+  def paintFinished(startedAt: Long, source: PaintSource = PaintSource.Canvas, hopNanos: Option[Long] = None): Unit =
+    update(_.paintFinished(startedAt, source, _, hopNanos))
+    keyLatency.paintFinished(source, hopNanos)
 
   def timed[A](phase: FramePhase)(work: => A): A =
-    if enabled.get() then
+    if measuring then
       val start = clock()
       try work
-      finally update((current, end) => current.record(phase, end - start))
+      finally recordMeasured(phase, clock() - start)
     else work
 
   def timedIO[A](phase: FramePhase)(work: IO[A]): IO[A] =
-    IO(enabled.get()).flatMap { on =>
-      if on then
-        IO(clock()).flatMap(start => work.guarantee(IO(update((current, end) => current.record(phase, end - start)))))
+    IO(measuring).flatMap { on =>
+      if on then IO(clock()).flatMap(start => work.guarantee(IO(recordMeasured(phase, clock() - start))))
       else work
     }
+
+  /** Whether a timed stage has anywhere to be recorded: the frame timings, or the latency trace's stage split. */
+  private def measuring: Boolean = enabled.get() || keyLatency.isEnabled
+
+  private def recordMeasured(phase: FramePhase, nanos: Long): Unit =
+    update((current, _) => current.record(phase, nanos))
+    LatencySplit.ofPhase(phase).foreach(keyLatency.applyStageMeasured(_, nanos))
+
+  /** Syncs window state and draws in a single hop onto the paint thread: each hop is a wait the frame pays for. */
+  def timedFrame(kind: FrameKind, paintEc: scala.concurrent.ExecutionContext)(
+    sync: IO[Unit],
+    draw: IO[Unit]
+  ): IO[Unit] =
+    IO(renderStarted()) >>
+      (timedIO(FramePhase.Sync)(sync) >> draw).evalOn(paintEc).guarantee(IO(renderFinished(kind)))
 
   /** The summary of everything since the previous drain, starting a new window. */
   def drain(): FrameTimingSummary =

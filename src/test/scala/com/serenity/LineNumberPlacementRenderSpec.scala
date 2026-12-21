@@ -4,8 +4,9 @@ import java.awt.Font
 
 import com.serenity.config.{LineNumberLayout, LineNumberSide}
 import com.serenity.state.models.*
+import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -46,14 +47,14 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
     val state   = stateWith(LineNumberSide.Left)
     val surface = new MockRenderSurface(80, 24)
     val layout  = LayoutEngine.calculateLayout(state, viewport)
-    val rect    = layout.lineNumberRect.getOrElse(fail("expected a left counter"))
+    val rect    = ActivePane.of(state, layout).lineNumberRect.getOrElse(fail("expected a left counter"))
 
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val dividerColumn = rect.x + rect.width - 1
@@ -67,14 +68,14 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
     val state   = stateWith(LineNumberSide.Right)
     val surface = new MockRenderSurface(80, 24)
     val layout  = LayoutEngine.calculateLayout(state, viewport)
-    val rect    = layout.rightLineNumberRect.getOrElse(fail("expected a right counter"))
+    val rect    = ActivePane.of(state, layout).rightLineNumberRect.getOrElse(fail("expected a right counter"))
 
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val dividerColumn = rect.x
@@ -88,15 +89,15 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
     val state   = stateWith(LineNumberSide.Both)
     val surface = new MockRenderSurface(80, 24)
     val layout  = LayoutEngine.calculateLayout(state, viewport)
-    val left    = layout.lineNumberRect.getOrElse(fail("expected a left counter"))
-    val right   = layout.rightLineNumberRect.getOrElse(fail("expected a right counter"))
+    val left    = ActivePane.of(state, layout).lineNumberRect.getOrElse(fail("expected a left counter"))
+    val right   = ActivePane.of(state, layout).rightLineNumberRect.getOrElse(fail("expected a right counter"))
 
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewport,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.getBg(left.x + left.width - 1, left.y) shouldBe state.persisted.theme.panelBorder
@@ -107,7 +108,7 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
 
   private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val proseFont   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
-  private val cellWidthPx = CellMetrics.fromFont(codeFont).charWidth
+  private val cellWidthPx = TestMeasure.cellMetrics(codeFont).charWidth
   private val subPixelPx  = 0.5f
 
   /** A digit-free prose buffer, so every all-digit measured run is a line number drawn in the prose font. */
@@ -121,11 +122,11 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(proseFont),
-      CellMetrics.fromFont(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(proseFont),
+      TestMeasure.cellMetrics(codeFont),
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
     surface
 
@@ -141,12 +142,19 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
   private def digitSpanPx(call: MockRenderSurface#DrawRunPxCall): (Float, Float) =
     val font      = call.font.getOrElse(fail("expected the line number to be drawn in a measured font"))
     val screenXPx = call.xPx + call.translationXPx.toFloat
-    val startPx   = screenXPx + TextAlignment.measureTextWidth(call.s.takeWhile(_ == ' '), font)
-    (startPx, startPx + TextAlignment.measureTextWidth(call.s.trim, font))
+    val startPx = screenXPx + TextAlignment.measureTextWidth(
+      call.s.takeWhile(_ == ' '),
+      AwtFonts.spec(font),
+      TestMeasure.measurer
+    )
+    (startPx, startPx + TextAlignment.measureTextWidth(call.s.trim, AwtFonts.spec(font), TestMeasure.measurer))
 
   "A left counter on a buffer of 100+ lines" should "draw every three-digit number whole, clear of its divider" in {
-    val state   = proseStateWith(LineNumberSide.Left, lineCount = 150, topLine = 99)
-    val rect    = LayoutEngine.calculateLayout(state, viewport).lineNumberRect.getOrElse(fail("expected a counter"))
+    val state = proseStateWith(LineNumberSide.Left, lineCount = 150, topLine = 99)
+    val rect = ActivePane
+      .of(state, LayoutEngine.calculateLayout(state, viewport))
+      .lineNumberRect
+      .getOrElse(fail("expected a counter"))
     val surface = renderProse(state)
     val runs    = lineNumberRuns(surface, rect)
 
@@ -162,8 +170,11 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
   }
 
   "A right counter on a buffer of 100+ lines" should "draw every three-digit number whole, clear of its divider" in {
-    val state   = proseStateWith(LineNumberSide.Right, lineCount = 150, topLine = 99)
-    val rect    = LayoutEngine.calculateLayout(state, viewport).rightLineNumberRect.getOrElse(fail("no counter"))
+    val state = proseStateWith(LineNumberSide.Right, lineCount = 150, topLine = 99)
+    val rect = ActivePane
+      .of(state, LayoutEngine.calculateLayout(state, viewport))
+      .rightLineNumberRect
+      .getOrElse(fail("no counter"))
     val surface = renderProse(state)
     val runs    = lineNumberRuns(surface, rect)
 
@@ -182,11 +193,16 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
     List(99 -> 3, 100 -> 4, 999 -> 4, 1000 -> 5).foreach {
       case (lineCount, expectedWidth) =>
         val state = proseStateWith(LineNumberSide.Left, lineCount, topLine = 0)
-        LayoutEngine.calculateLayout(state, viewport).lineNumberRect.map(_.width) shouldBe Some(expectedWidth)
+        ActivePane.of(state, LayoutEngine.calculateLayout(state, viewport)).lineNumberRect.map(_.width) shouldBe Some(
+          expectedWidth
+        )
     }
 
-    val state   = proseStateWith(LineNumberSide.Left, lineCount = 1050, topLine = 999)
-    val rect    = LayoutEngine.calculateLayout(state, viewport).lineNumberRect.getOrElse(fail("expected a counter"))
+    val state = proseStateWith(LineNumberSide.Left, lineCount = 1050, topLine = 999)
+    val rect = ActivePane
+      .of(state, LayoutEngine.calculateLayout(state, viewport))
+      .lineNumberRect
+      .getOrElse(fail("expected a counter"))
     val surface = renderProse(state)
     val runs    = lineNumberRuns(surface, rect)
 

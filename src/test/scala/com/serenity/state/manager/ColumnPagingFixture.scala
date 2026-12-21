@@ -5,9 +5,9 @@ import com.serenity.frontend.FrontendCapabilities
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
-  CellMetrics,
   LayoutEngine,
   TextLayoutSnapshot,
   ViewportSize,
@@ -57,7 +57,11 @@ final class ColumnPagingFixture(
         focus = Focus.EditorPane(paneId),
         config = config
       ),
-      runtime = base.runtime.copy(capabilities = FrontendCapabilities.gui, viewportSize = Some(viewportSize))
+      runtime = base.runtime.copy(
+        capabilities = FrontendCapabilities.gui,
+        viewportSize = Some(viewportSize),
+        anchorWraps = TestMeasure.anchorWraps()
+      )
     )
     val synced = LayoutEngine.syncViewportDimensions(unsynced, viewportSize)
     val sized  = synced.persisted.buffers(bufferId)
@@ -69,31 +73,31 @@ final class ColumnPagingFixture(
 
   val buffer: Buffer = state.persisted.buffers(bufferId)
 
-  val font: java.awt.Font = FontLoader.previewFontForRole(fontConfig, buffer.typographyRole)
+  val font: java.awt.Font = AwtFonts.previewFontForRole(fontConfig, buffer.typographyRole)
 
   /** The cells one column wraps its text in, as `CursorViewport` and the painter both derive them. */
   val textColumns: Int = math.max(1, buffer.viewport.visibleColumns - LayoutEngine.perColumnGutterWidth(state))
 
-  val widthPx: Int = TextLayoutSnapshot.gridWrapWidthPx(textColumns, fontConfig)
+  val widthPx: Int = TextLayoutSnapshot.gridWrapWidthPx(textColumns, fontConfig, TestMeasure.layoutMemos())
 
   /** The rows one column draws, sized the way the renderer sizes the pane it paints. */
   val rowsPerColumn: Int =
-    val codeHeight = CellMetrics.fromFont(FontLoader.previewCodeFont(fontConfig)).lineHeight
-    val textHeight = CellMetrics.fromFont(FontLoader.previewTextFont(fontConfig)).lineHeight
+    val codeHeight = TestMeasure.cellMetrics(AwtFonts.previewCodeFont(fontConfig)).lineHeight
+    val textHeight = TestMeasure.cellMetrics(AwtFonts.previewTextFont(fontConfig)).lineHeight
     math.max(1, gridRows * codeHeight / textHeight)
 
   /** The pixels the pane gives one column: its rows of the cell grid the pane is divided into. */
-  val columnHeightPx: Int = rowsPerColumn * CellMetrics.fromFont(FontLoader.previewTextFont(fontConfig)).lineHeight
+  val columnHeightPx: Int = rowsPerColumn * TestMeasure.cellMetrics(AwtFonts.previewTextFont(fontConfig)).lineHeight
 
   /** Kept across layouts as the running editor keeps its own, so a walk over a document measures each line once. */
-  val wrapCache: WrappedLineCache = WrappedLineCache.bounded()
+  val wrapCache: WrappedLineCache = TestMeasure.wrapCache()
 
   /** The columns of the page `viewport` anchors, laid out as the painter lays them out. */
   def columnsAt(viewport: Viewport, count: Int = columnCount, rows: Int = rowsPerColumn): Vector[TextLayoutSnapshot] =
     TextLayoutSnapshot.fromBufferColumns(
       buffer.copy(viewport = viewport.copy(visibleLines = rows)),
       widthPx,
-      font,
+      AwtFonts.spec(font),
       proseScale = RichTextStyling.proseZoom(font.getSize2D),
       columnCount = count,
       wrapCache = wrapCache,
@@ -167,7 +171,14 @@ object ColumnPagingFixture:
       // Every chapter's headings are kept with the paragraph after them, which can leave all of them at a column's top;
       // this one follows the short last column of the document, so a heading with room above it is always drawn.
       paragraph("Coda", ParagraphRole.Heading(2)),
-      paragraph("The end.")
+      paragraph("The end."),
+      // Short sections after it, so some heading has body text above it in its column whatever a row measures.
+      paragraph("Notes", ParagraphRole.Heading(2)),
+      paragraph("One note."),
+      paragraph("More notes", ParagraphRole.Heading(2)),
+      paragraph("Another note."),
+      paragraph("Last notes", ParagraphRole.Heading(2)),
+      paragraph("A final note.")
     )
   )
 

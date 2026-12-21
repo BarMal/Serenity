@@ -2,11 +2,12 @@ package com.serenity
 
 import java.awt.Font
 
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -20,12 +21,12 @@ class RendererMultiColumnGutterRenderSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val cellMetrics  = CellMetrics.fromFont(monoFont)
+  private val cellMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(160, 20)
 
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
-  private val caches   = com.serenity.state.manager.RenderCaches.create()
+  private val caches   = com.serenity.testkit.TestMeasure.renderCaches()
 
   private def stateWith(config: AppConfig): AppState =
     // Short numbered lines so each is one visual row and chunk boundaries land on predictable buffer line numbers.
@@ -51,11 +52,11 @@ class RendererMultiColumnGutterRenderSpec extends AnyFlatSpec with Matchers:
       .withLineNumbers(lineNumbers)
       .withWordWrap(true)
       .withColumnMode(true)
-      .withColumnTargetWidth(20)
+      .withWrapColumn(WrapColumn.Cells(20))
       .withColumnGap(2)
 
   private def scene(state: AppState): UiSceneSnapshot =
-    caches.authoritativeScene.forState(state, viewportSize, monoFont, monoFont)
+    caches.authoritativeScene.forState(state, viewportSize, AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
 
   private def render(state: AppState): MockRenderSurface =
     val surface = new MockRenderSurface(viewportSize.width, viewportSize.height)
@@ -64,8 +65,8 @@ class RendererMultiColumnGutterRenderSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      FontSpec.fromAwt(monoFont),
-      FontSpec.fromAwt(monoFont),
+      AwtFonts.spec(monoFont),
+      AwtFonts.spec(monoFont),
       cellMetrics,
       None,
       caches

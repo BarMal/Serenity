@@ -3,22 +3,14 @@ package com.serenity.state.manager
 import java.awt.Font
 
 import com.serenity.command.{Command, CommandPaletteState, CommandRegistry, CommandRunner, CommandRunnerSurface}
-import com.serenity.config.{AppConfig, InterfaceDensity, StatusLinePlacement, TextAreaInsets}
+import com.serenity.config.{AppConfig, InterfaceDensity, StatusLinePlacement, TextAreaInsets, WrapColumn}
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.EditingStateFixtures
-import com.serenity.ui.layout.{
-  CellMetrics,
-  Layout,
-  LayoutEngine,
-  ViewportSize,
-  WorkspaceNode,
-  WorkspaceNodeId,
-  WorkspaceTree
-}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
+import com.serenity.ui.layout.{Layout, LayoutEngine, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
+import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -28,7 +20,7 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
 
   private val paneId             = PaneId(0)
   private val bufferId           = BufferId(1)
-  private val authoritativeScene = AuthoritativeUiScene()
+  private val authoritativeScene = AuthoritativeUiScene(TestMeasure.wrapCache())
 
   private def stateWith(buffer: Buffer, config: AppConfig = AppConfig.default): AppState =
     AppState.initial.copy(persisted =
@@ -85,7 +77,7 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val state    = stateWith(Buffer.fromString(bufferId, "alpha"), floating)
     val typing   = state.copy(runtime = state.runtime.observeTyping(1L))
     val quiet    = typing.copy(runtime = typing.runtime.copy(typingActivity = TypingActivity.idle))
-    val scene    = AuthoritativeUiScene()
+    val scene    = AuthoritativeUiScene(TestMeasure.wrapCache())
 
     quiet.floatingStatusLineSurface should not be empty
     scene.layoutKeyFor(typing, ViewportSize(80, 24)).derivedStatusLineSurface shouldBe empty
@@ -93,7 +85,7 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "cache full editor pane layouts for mouse hit testing" in {
-    val config = AppConfig.default.withTextAreaInsets(TextAreaInsets(0.15, 0.10))
+    val config = AppConfig.default.withTextAreaInsets(TextAreaInsets.percent(0.15, 0.10))
     val state  = stateWith(Buffer.fromString(bufferId, "alpha\nbeta"), config)
     val size   = ViewportSize(80, 24)
     val cache  = MouseTargetCache.fromState(state, size, authoritativeScene)
@@ -130,7 +122,7 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val size  = ViewportSize(80, 24)
     val mono  = Font(Font.MONOSPACED, Font.PLAIN, 12)
     val text =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val surface = new com.serenity.MockRenderSurface(size.width, size.height)
 
@@ -139,11 +131,11 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       size,
-      FontSpec.fromAwt(mono),
-      FontSpec.fromAwt(text),
-      CellMetrics.fromFont(mono),
+      AwtFonts.spec(mono),
+      AwtFonts.spec(text),
+      TestMeasure.cellMetrics(mono),
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val cache    = MouseTargetCache.fromState(state, size, authoritativeScene)
@@ -160,16 +152,16 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val size  = ViewportSize(80, 24)
     val cache = MouseTargetCache.fromState(state, size, authoritativeScene)
     val codeFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val textFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val snapshot    = cache.scene.textSnapshot(paneId).getOrElse(fail("expected prepared text snapshot"))
     val contentRect = cache.scene.paneLayouts(paneId).contentRect
 
-    CellMetrics.fromFont(textFont).charWidth should not be CellMetrics.fromFont(codeFont).charWidth
-    snapshot.panelWidthPx shouldBe contentRect.width * CellMetrics.fromFont(codeFont).charWidth
+    TestMeasure.cellMetrics(textFont).charWidth should not be TestMeasure.cellMetrics(codeFont).charWidth
+    snapshot.panelWidthPx shouldBe contentRect.width * TestMeasure.cellMetrics(codeFont).charWidth
     all(snapshot.visualLines.map(_.widthPx)) should be <= snapshot.panelWidthPx.toFloat
   }
 
@@ -195,16 +187,16 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val state = stateWith(Buffer.fromString(bufferId, "alpha beta"))
     val size  = ViewportSize(80, 24)
     // Sharing this owner's caches between the render call and both assertions below is the point of the test
-    // (#1677): a throwaway `RenderCaches.create()` passed only to `render` would leave its `authoritativeScene`
+    // (#1677): a throwaway `TestMeasure.renderCaches()` passed only to `render` would leave its `authoritativeScene`
     // disconnected from the one this test checks against, so the assertion would hold regardless of whether
     // rendering actually reused mouse targeting's prepared scene.
-    val caches = com.serenity.state.manager.RenderCaches.create()
+    val caches = com.serenity.testkit.TestMeasure.renderCaches()
     val scene  = MouseTargetCache.fromState(state, size, caches.authoritativeScene).scene
     val codeFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val textFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val surface = new com.serenity.MockRenderSurface(size.width, size.height)
 
@@ -213,9 +205,9 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       size,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      CellMetrics.fromFont(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      TestMeasure.cellMetrics(codeFont),
       None,
       caches
     )
@@ -228,25 +220,25 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val state     = baseState
     val size      = ViewportSize(80, 24)
     val codeFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val textFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val surface = new com.serenity.MockRenderSurface(size.width, size.height)
     // Sharing this owner's caches with the assertions below is the point of the test (#1677): rendering and mouse
     // targeting only ever share a prepared scene when they go through the *same* owner's `RenderCaches`, not because
     // some JVM-wide cache happens to be shared behind the scenes.
-    val caches = com.serenity.state.manager.RenderCaches.create()
+    val caches = com.serenity.testkit.TestMeasure.renderCaches()
 
     RendererEntryPoints.render(
       state,
       cursorVisible = true,
       surface,
       size,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
-      CellMetrics.fromFont(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
+      TestMeasure.cellMetrics(codeFont),
       None,
       caches
     )
@@ -307,7 +299,9 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val size  = ViewportSize(80, 24)
 
     val insetState = state.copy(persisted =
-      state.persisted.copy(config = state.persisted.config.withTextAreaInsets(TextAreaInsets(0.2, 0.1, 0.1, 0.1)))
+      state.persisted.copy(config =
+        state.persisted.config.withTextAreaInsets(TextAreaInsets.percent(0.2, 0.1, 0.1, 0.1))
+      )
     )
 
     authoritativeScene.layoutKeyFor(insetState, size) should not be authoritativeScene.layoutKeyFor(state, size)
@@ -338,18 +332,18 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     // A wide pane with a small column target so the fitted column is genuinely narrower than the full pane -- a
     // paragraph long enough to wrap within a 20-cell column but not within the full pane.
     val columnConfig =
-      AppConfig.default.withWordWrap(true).withColumnMode(true).withColumnTargetWidth(20)
+      AppConfig.default.withWordWrap(true).withColumnMode(true).withWrapColumn(WrapColumn.Cells(20))
     val buffer = Buffer.fromString(bufferId, (1 to 40).map(_ => "word").mkString(" "))
     val state  = stateWith(buffer, columnConfig)
     val size   = ViewportSize(200, 24)
     val cache  = MouseTargetCache.fromState(state, size, authoritativeScene)
     val codeFont =
-      com.serenity.ui.fonts.FontLoader
+      com.serenity.testkit.AwtFonts
         .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val snapshot    = cache.scene.textSnapshot(paneId).getOrElse(fail("expected prepared text snapshot"))
     val contentRect = cache.scene.paneLayouts(paneId).contentRect
 
-    snapshot.panelWidthPx should be < (contentRect.width * CellMetrics.fromFont(codeFont).charWidth)
+    snapshot.panelWidthPx should be < (contentRect.width * TestMeasure.cellMetrics(codeFont).charWidth)
     all(snapshot.visualLines.map(_.widthPx)) should be <= snapshot.panelWidthPx.toFloat
     snapshot.visualLines.size should be > 1
   }
@@ -358,7 +352,7 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
   // with its own x-origin in cells, so the renderer can paint them side by side.
   it should "carry one column-snapshot placement per fitted column with increasing x-offsets when column mode is active" in {
     val columnConfig =
-      AppConfig.default.withWordWrap(true).withColumnMode(true).withColumnTargetWidth(20).withColumnGap(2)
+      AppConfig.default.withWordWrap(true).withColumnMode(true).withWrapColumn(WrapColumn.Cells(20)).withColumnGap(2)
     // Abundant short lines so every fitted column fills regardless of how many rows a column holds -- otherwise a
     // document that runs out mid-page would legitimately yield fewer placements than columns fit, masking the count.
     val buffer = Buffer.fromString(bufferId, (0 until 2000).map(i => s"line-$i").mkString("\n"))
@@ -408,7 +402,7 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     // The same buffer instance in both states, so the only thing that differs between them is `columnModeEnabled` --
     // `RopeIdentity`'s identity equality would otherwise make two separately-constructed "alpha beta" buffers differ
     // for an unrelated reason, masking whether the key actually tracks the column-mode toggle.
-    val base      = AppConfig.default.withWordWrap(true).withColumnTargetWidth(20)
+    val base      = AppConfig.default.withWordWrap(true).withWrapColumn(WrapColumn.Cells(20))
     val buffer    = Buffer.fromString(bufferId, "alpha beta")
     val columnOff = stateWith(buffer, base.withColumnMode(false))
     val columnOn  = stateWith(buffer, base.withColumnMode(true))
@@ -421,10 +415,10 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
   }
 
   // Count-driven columns (issue #1338, Phase 2 / slice 4): `columnCount` feeds `LayoutEngine.resolvedColumnCount`
-  // just as `columnTargetWidthCells`/`columnGap` do, so a live change to it -- with target width and gap unchanged --
+  // just as `wrapColumn`/`columnGap` do, so a live change to it -- with target width and gap unchanged --
   // must also invalidate the cached scene, or the mouse-hit-testing/render scene silently keeps the old column count.
   it should "invalidate the scene key when the explicit column count is changed live" in {
-    val base       = AppConfig.default.withWordWrap(true).withColumnMode(true).withColumnTargetWidth(20)
+    val base       = AppConfig.default.withWordWrap(true).withColumnMode(true).withWrapColumn(WrapColumn.Cells(20))
     val buffer     = Buffer.fromString(bufferId, "alpha beta")
     val autoCount  = stateWith(buffer, base.withColumnCount(None))
     val countThree = stateWith(buffer, base.withColumnCount(Some(3)))
@@ -444,7 +438,7 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
       AppConfig.default
         .withWordWrap(true)
         .withColumnMode(true)
-        .withColumnTargetWidth(20)
+        .withWrapColumn(WrapColumn.Cells(20))
         .withColumnGap(2)
         .withColumnCount(Some(3))
     val buffer = Buffer.fromString(bufferId, (0 until 2000).map(i => s"line-$i").mkString("\n"))

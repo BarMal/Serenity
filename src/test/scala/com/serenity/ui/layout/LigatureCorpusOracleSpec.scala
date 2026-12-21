@@ -6,6 +6,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.{Random, Using}
 
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -19,11 +20,11 @@ import org.scalatest.matchers.should.Matchers
   */
 class LigatureCorpusOracleSpec extends AnyFlatSpec with Matchers with OptionValues:
 
-  private val frc    = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc    = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val config = FontLoader.FontConfig()
 
   private def ligatureFont(sizePt: Float): Font =
-    FontLoader.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = true))
+    AwtFonts.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = true))
 
   private def widthsAround(text: String, font: Font): List[Int] =
     val total = font.createGlyphVector(frc, text).getGlyphPosition(text.length).getX.toFloat
@@ -37,8 +38,8 @@ class LigatureCorpusOracleSpec extends AnyFlatSpec with Matchers with OptionValu
         text,
         0,
         widthPx,
-        font,
-        cellMetricsOverride = Some(CellMetrics.fromFont(font)),
+        AwtFonts.spec(font),
+        cellMetricsOverride = Some(TestMeasure.cellMetrics(font)),
         wrapCache = cache
       )
       .length
@@ -50,8 +51,8 @@ class LigatureCorpusOracleSpec extends AnyFlatSpec with Matchers with OptionValu
     val lines = corpus.distinct
     sizes.flatMap { size =>
       val font  = ligatureFont(size)
-      val table = LigatureCertificate.of(font, frc).value
-      val cache = WrappedLineCache.bounded()
+      val table = LigatureCertificate.of(AwtFonts.spec(font), TestMeasure.measurer).value
+      val cache = TestMeasure.wrapCache()
       lines.iterator
         .flatMap { text =>
           widthsAround(text, font).collect {
@@ -202,7 +203,7 @@ class LigatureCorpusOracleSpec extends AnyFlatSpec with Matchers with OptionValu
 
   it should "call one row a good share of the lines the wrap puts on one row, so the corpus exercises it" in {
     val font  = ligatureFont(12.0f)
-    val table = LigatureCertificate.of(font, frc).value
+    val table = LigatureCertificate.of(AwtFonts.spec(font), TestMeasure.measurer).value
     val lines = languageLines()
     lines.count(table.fitsOneRow(_, 1472)) should be > lines.size / 2
   }

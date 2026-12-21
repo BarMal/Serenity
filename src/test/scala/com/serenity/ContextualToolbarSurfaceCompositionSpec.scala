@@ -107,3 +107,9 @@ class ContextualToolbarSurfaceCompositionSpec extends AnyFlatSpec with Matchers 
       )
     }
   }
+
+  it should "separate a dropdown's item id from its option index with a NUL, as the focus id always has (#1690)" in {
+    ContextualToolbarSurfaceComposition
+      .focusId(ContextualToolbarHit.DropdownOption("font-family", 2))
+      .value shouldBe "contextual-toolbar-dropdown:font-family\u00002"
+  }

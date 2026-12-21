@@ -15,8 +15,8 @@ import com.serenity.testkit.AwaitCondition
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** End-to-end scenario for #1717: Ctrl+S onto a disk that refuses the write paints an error notice in the editor's
-  * bottom-right corner, through the same state pipeline and renderer the app uses, while the editor keeps focus.
+/** End-to-end scenario for #1717: Ctrl+S onto a disk that refuses the write paints an error notice on the strip along
+  * the bottom of the window, through the same state pipeline and renderer the app uses, while the editor keeps focus.
   */
 class SaveFailureNoticeUiScenarioSpec extends AnyFlatSpec with Matchers:
 
@@ -26,7 +26,7 @@ class SaveFailureNoticeUiScenarioSpec extends AnyFlatSpec with Matchers:
     override def saveBuffer(buffer: Buffer, path: Path): IO[Buffer] =
       IO.raiseError(new IOException("No space left on device"))
 
-  "A save that cannot be written" should "show an error notice in the corner while the editor keeps focus" in {
+  "A save that cannot be written" should "show an error notice on the bottom strip while the editor keeps focus" in {
     val directory = TestTemp.directory("save-failure-notice-scenario")
     val path      = Files.writeString(directory.resolve("notes.md"), "draft")
     val manager   = StateManagerTestFacade.stateManagerWithFileManager(new FullDisk).unsafeRunSync()
@@ -47,6 +47,6 @@ class SaveFailureNoticeUiScenarioSpec extends AnyFlatSpec with Matchers:
     frame.evidence.focus shouldBe a[Focus.EditorPane]
     val viewport = driver.environment.viewport
     message.bounds.y should be > viewport.height / 2
-    message.bounds.right should be > viewport.width / 2
+    message.bounds.x should be < viewport.width / 2
     frame.evidence.layoutViolations shouldBe empty
   }

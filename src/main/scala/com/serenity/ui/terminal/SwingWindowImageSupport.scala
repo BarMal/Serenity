@@ -8,6 +8,7 @@ import javax.swing.JComponent
 
 import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.RenderTarget
+import com.serenity.ui.skia.SkiaCaretTiles
 
 /** Frame-buffer pooling and cursor-overlay repaint math for [[SwingWindow]]. Mixed into that class's companion object
   * so callers keep seeing `SwingWindow.ReusableImagePool` etc.; split into its own file to keep `SwingWindow.scala`
@@ -89,7 +90,14 @@ private[terminal] trait SwingWindowImageSupport:
   /** What the canvas still has to repaint for the frames published since it last painted. */
   private[serenity] enum CanvasRepaint:
     case Whole
-    case Rects(rects: scala.List[Rectangle])
+    case Rects(rects: scala.List[PixelRect])
+
+  /** The renderer's logical pixels map one-to-one onto canvas component pixels: the canvas scales the frame image back
+    * to its own logical size when it paints, so a region measured against the frame is already in component
+    * coordinates.
+    */
+  private[terminal] def awtRect(rect: PixelRect): Rectangle =
+    new Rectangle(rect.xPx, rect.yPx, rect.widthPx, rect.heightPx)
 
   /** The repaint for a base frame plus the carets drawn over it.
     *
@@ -101,35 +109,33 @@ private[terminal] trait SwingWindowImageSupport:
     * dropped.
     */
   private[serenity] def cursorRepaint(
-    baseDirtyRects: Option[scala.List[Rectangle]],
-    previousCursorRects: scala.List[Rectangle],
-    currentCursorRects: scala.List[Rectangle]
+    baseDirtyRects: Option[scala.List[PixelRect]],
+    previousCursorRects: scala.List[PixelRect],
+    currentCursorRects: scala.List[PixelRect]
   ): CanvasRepaint =
     baseDirtyRects.fold(CanvasRepaint.Whole) { base =>
-      CanvasRepaint.Rects(coalescedRectangles(base ::: previousCursorRects ::: currentCursorRects))
+      CanvasRepaint.Rects(coalesced(base ::: previousCursorRects ::: currentCursorRects))
     }
 
   /** The bounds of [[cursorRepaint]]'s rects: `None` for the whole canvas, an empty rect when nothing changed. */
   private[serenity] def combinedCursorRepaintRegion(
-    baseDirtyRegion: Option[Rectangle],
-    previousCursorRects: scala.List[Rectangle],
-    currentCursorRects: scala.List[Rectangle]
-  ): Option[Rectangle] =
+    baseDirtyRegion: Option[PixelRect],
+    previousCursorRects: scala.List[PixelRect],
+    currentCursorRects: scala.List[PixelRect]
+  ): Option[PixelRect] =
     cursorRepaint(baseDirtyRegion.map(scala.List(_)), previousCursorRects, currentCursorRects) match
       case CanvasRepaint.Whole        => None
-      case CanvasRepaint.Rects(rects) => Some(rects.reduceOption(_.union(_)).getOrElse(new Rectangle(0, 0, 0, 0)))
+      case CanvasRepaint.Rects(rects) => Some(rects.reduceOption(_.union(_)).getOrElse(PixelRect(0, 0, 0, 0)))
 
   /** A repaint still pending when another frame is published covers both frames' changes. */
   private[serenity] def mergedRepaint(pending: CanvasRepaint, next: CanvasRepaint): CanvasRepaint =
     (pending, next) match
       case (CanvasRepaint.Rects(earlier), CanvasRepaint.Rects(later)) =>
-        CanvasRepaint.Rects(coalescedRectangles(earlier ::: later))
+        CanvasRepaint.Rects(coalesced(earlier ::: later))
       case _ => CanvasRepaint.Whole
 
-  private def coalescedRectangles(rects: scala.List[Rectangle]): scala.List[Rectangle] =
-    PixelRect
-      .coalesced(rects.map(rect => PixelRect(rect.x, rect.y, rect.width, rect.height)), PixelRect.RepaintRectLimit)
-      .map(rect => new Rectangle(rect.xPx, rect.yPx, rect.widthPx, rect.heightPx))
+  private def coalesced(rects: scala.List[PixelRect]): scala.List[PixelRect] =
+    PixelRect.coalesced(rects, PixelRect.RepaintRectLimit)
 
   private[serenity] def publishRenderedBaseFrame(
     image: BufferedImage,
@@ -209,41 +215,54 @@ private[terminal] trait SwingWindowImageSupport:
   private[serenity] def needsBackgroundFill(base: Option[BufferedImage]): Boolean =
     !base.exists(image => image.getWidth > 0 && image.getHeight > 0 && image.getTransparency == Transparency.OPAQUE)
 
-  /** Present a frame into `g`, touching only its clip: Java2D bounds a software image upload by the destination
-    * rectangle, not the clip, so drawing the whole image for a caret-sized repaint copies the whole window.
+  /** A caret's drawing depends only on how it looks, so every window shows its carets from the one set of drawings. */
+  private val presentedCaretTiles = SkiaCaretTiles()
+
+  /** Present a frame into `g`, touching only its clip: AWT bounds a software image upload by the destination rectangle,
+    * not the clip, so drawing the whole image for a caret-sized repaint copies the whole window. Skia draws the carets,
+    * as on the GPU layer; this only lays its drawings over the frame.
     */
   private[serenity] def paintPresentedFrame(
     g: Graphics2D,
     base: Option[BufferedImage],
     carets: scala.List[CaretPaint],
     panelWidth: Int,
-    panelHeight: Int
+    panelHeight: Int,
+    tiles: SkiaCaretTiles = presentedCaretTiles
   ): Unit =
     val clip = Option(g.getClipBounds).getOrElse(new Rectangle(0, 0, panelWidth, panelHeight))
     if needsBackgroundFill(base) then
       val background = g.create().asInstanceOf[Graphics2D]
       try SwingWindow.paintCanvasBackground(background, panelWidth, panelHeight)
       finally background.dispose()
-    base.foreach(image => drawImageRegion(g, image, clip, panelWidth, panelHeight))
-    carets.filter(_.rect.intersects(clip)).foreach { caret =>
-      g.setColor(caret.color)
-      g.fillRect(caret.rect.x, caret.rect.y, caret.rect.width.max(1), caret.rect.height.max(1))
-    }
+    val shown = carets.filter(caret => awtRect(caret.rect).intersects(clip))
+    if base.isDefined || shown.nonEmpty then
+      val device = g.create().asInstanceOf[Graphics2D]
+      try
+        base.foreach(image =>
+          device.scale(panelWidth.toDouble / image.getWidth, panelHeight.toDouble / image.getHeight)
+          drawImageRegion(device, image, clip, panelWidth, panelHeight)
+        )
+        val (scaleX, scaleY) =
+          base.fold((1.0, 1.0))(image => (image.getWidth.toDouble / panelWidth, image.getHeight.toDouble / panelHeight))
+        shown.foreach { caret =>
+          val tile = tiles.tileFor(caret, scaleX, scaleY)
+          val _    = device.drawImage(tile.image, tile.leftPx, tile.topPx, null)
+        }
+      finally device.dispose()
 
-  /** Scaling `g` to image pixels keeps the image-to-panel mapping exact even when the scale is fractional. */
+  /** `device` is scaled to the image's pixels, which keeps the image-to-panel mapping exact even when the scale is
+    * fractional; the carets are laid in the same space.
+    */
   private def drawImageRegion(
-    g: Graphics2D,
+    device: Graphics2D,
     image: BufferedImage,
     clip: Rectangle,
     panelWidth: Int,
     panelHeight: Int
   ): Unit =
     imageSourceRegion(clip, panelWidth, panelHeight, image.getWidth, image.getHeight).foreach { source =>
-      val scaled = g.create().asInstanceOf[Graphics2D]
-      try
-        scaled.scale(panelWidth.toDouble / image.getWidth, panelHeight.toDouble / image.getHeight)
-        val right  = source.x + source.width
-        val bottom = source.y + source.height
-        val _      = scaled.drawImage(image, source.x, source.y, right, bottom, source.x, source.y, right, bottom, null)
-      finally scaled.dispose()
+      val right  = source.x + source.width
+      val bottom = source.y + source.height
+      val _      = device.drawImage(image, source.x, source.y, right, bottom, source.x, source.y, right, bottom, null)
     }

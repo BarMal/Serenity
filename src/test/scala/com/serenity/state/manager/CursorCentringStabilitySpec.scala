@@ -6,7 +6,7 @@ import com.serenity.keystroke.events.{InsertChar, ResizeEvent}
 import com.serenity.rope.Balance
 import com.serenity.state.components.{ComponentResult, EditorPaneComponent}
 import com.serenity.state.models.*
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{
   LayoutEngine,
   ViewportSize,
@@ -73,7 +73,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
         ),
         focus = Focus.EditorPane(paneId)
       ),
-      runtime = base.runtime.copy(viewportSize = Some(ViewportSize(columns + 10, 30)))
+      runtime =
+        base.runtime.copy(viewportSize = Some(ViewportSize(columns + 10, 30)), anchorWraps = TestMeasure.anchorWraps())
     )
 
   private def buffer(state: AppState): Buffer = state.persisted.buffers(bufferId)
@@ -86,28 +87,30 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
   /** The viewport a cache-free (cold) layout of `state` places the cursor with. */
   private def coldViewport(state: AppState): Viewport =
     val b = buffer(state)
-    CursorViewport.adjustForCursor(b, state, b.editing.cursorPositions.head, WrappedLineCache.Uncached)
+    CursorViewport.adjustForCursor(b, state, b.editing.cursorPositions.head, TestMeasure.wrapCache())
 
   /** Screen rows between the viewport top and the cursor's row, both measured cold. */
   private def cursorScreenRow(state: AppState, viewport: Viewport): Int =
     val b      = buffer(state)
     val cursor = b.editing.cursorPositions.head
     val config = state.persisted.config.editorConfig.fontConfig
-    val font   = com.serenity.ui.fonts.FontLoader.previewFontForRole(config, b.typographyRole)
-    val width  = com.serenity.ui.layout.TextLayoutSnapshot.gridWrapWidthPx(viewport.visibleColumns, config)
-    val rows   = VisualRowCounts.forBuffer(b, width, font, None, false, WrappedLineCache.Uncached)
+    val font   = com.serenity.testkit.AwtFonts.previewFontForRole(config, b.typographyRole)
+    val width = com.serenity.ui.layout.TextLayoutSnapshot
+      .gridWrapWidthPx(viewport.visibleColumns, config, TestMeasure.layoutMemos())
+    val rows = VisualRowCounts.forBuffer(b, width, AwtFonts.spec(font), None, false, TestMeasure.wrapCache())
     val cursorRow = com.serenity.ui.layout.TextLayoutSnapshot.visualLineIndexForCursor(
       b.document.content.getLine(cursor.line).getOrElse(""),
       cursor.column,
       width,
-      font,
-      rowAffinity = cursor.rowAffinity
+      AwtFonts.spec(font),
+      rowAffinity = cursor.rowAffinity,
+      wrapCache = TestMeasure.wrapCache()
     )
     rows.rowsBetween(viewport.topLine, cursor.line) + cursorRow - viewport.topVisualLine
 
   private def typeMidParagraph(text: String, line: Int, columns: Int, typewriter: Boolean, keystrokes: Int): Unit =
     val lineLength = text.split("\n", -1)(line).length
-    val cache      = WrappedLineCache.bounded()
+    val cache      = TestMeasure.wrapCache()
     val start      = stateWith(text, CursorPosition(line, lineLength / 2), columns, typewriter)
     val settled = start.copy(persisted =
       start.persisted.copy(buffers =
@@ -126,10 +129,12 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     }
     ()
 
+  // #2570 item 2, changed with the owner's approval: centring the caret is typewriter scrolling's alone (D3), so these
+  // hold it centred with typewriter scrolling on; without it the view keeps a margin and stays put.
   "Typing mid-paragraph in the bench lorem document" should "keep the cursor on its cold-layout centre row" in {
     for
       columns    <- List(60, 80, 100, 120)
-      typewriter <- List(false, true)
+      typewriter <- List(true)
     do typeMidParagraph(loremDocument, line = 150 * 2, columns, typewriter, keystrokes = 120)
   }
 
@@ -142,8 +147,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     val scene = caches.authoritativeScene.forState(
       state,
       size,
-      FontLoader.previewCodeFont(config),
-      FontLoader.previewTextFont(config)
+      AwtFonts.spec(AwtFonts.previewCodeFont(config)),
+      AwtFonts.spec(AwtFonts.previewTextFont(config))
     )
     val b        = buffer(state)
     val snapshot = scene.textSnapshot(paneId).getOrElse(fail("no text snapshot"))
@@ -167,7 +172,7 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     keystrokes: Int
   ): List[(Option[Int], Some[Int])] =
     val lineLength = text.split("\n", -1)(line).length
-    val caches     = RenderCaches.create()
+    val caches     = TestMeasure.renderCaches()
     val cache      = caches.wrappedLines
     val raw        = stateWith(text, CursorPosition(line, (lineLength * fraction).toInt), columns, typewriter)
     val size       = raw.runtime.viewportSize.getOrElse(fail("no viewport size"))
@@ -191,7 +196,7 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
   "The painted cursor row" should "stay on one row while typing mid-paragraph in the bench lorem document" in {
     for
       columns    <- List(50, 64, 80, 100, 117, 140)
-      typewriter <- List(false, true)
+      typewriter <- List(true)
       fraction   <- List(0.0, 0.5, 0.95)
     do
       withClue(s"columns=$columns typewriter=$typewriter fraction=$fraction: ")(
@@ -203,7 +208,7 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     val random    = new Random(7)
     val paragraph = Vector.fill(3_000)(words(random.nextInt(words.length))).mkString(" ")
     val text      = Vector("Heading", paragraph, "Tail").mkString("\n")
-    for typewriter <- List(false, true) do
+    for typewriter <- List(true) do
       val rows = paintedRows(text, columns = 40, typewriter, fraction = 0.5, line = 1, keystrokes = 100)
       withClue(s"typewriter=$typewriter: ")(rows should centred)
   }
@@ -214,8 +219,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
       .forState(
         state,
         state.runtime.viewportSize.getOrElse(fail("no viewport size")),
-        FontLoader.previewCodeFont(config),
-        FontLoader.previewTextFont(config)
+        AwtFonts.spec(AwtFonts.previewCodeFont(config)),
+        AwtFonts.spec(AwtFonts.previewTextFont(config))
       )
       .textSnapshot(paneId)
       .getOrElse(fail("no text snapshot"))
@@ -242,13 +247,13 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
 
   private def resizeThroughSizes(trailingLines: Vector[String]): Unit =
     resizeSizes.foldLeft(placedInLongParagraph(60, trailingLines)) { (before, size) =>
-      val resized = EventPipelineTransitions.resized(ResizeEvent(size), before).state
+      val resized = EventPipelineTransitions.resized(ResizeEvent(size), before, TestMeasure.wrapCache()).state
       withClue(s"resized to $size: ") {
         // The resize commits already placed, so no frame paints the stale offset: against a pane that grew past
         // the document's end that offset paints no rows at all (#1978).
-        paintedSnapshot(resized, RenderCaches.create()).visualLines.length should be > 0
+        paintedSnapshot(resized, TestMeasure.renderCaches()).visualLines.length should be > 0
         // Placement on resize leaves the cursor on the row a cold layout centres it on.
-        paintedCursorRow(resized, RenderCaches.create()) shouldBe coldCentre(resized)
+        paintedCursorRow(resized, TestMeasure.renderCaches()) shouldBe coldCentre(resized)
         buffer(resized).viewport shouldBe coldViewport(resized)
       }
       resized

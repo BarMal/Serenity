@@ -25,7 +25,8 @@ class ScrollbarHitTestingSpec extends AnyFlatSpec with Matchers:
     val buffer  = base.copy(viewport = base.viewport.scrolledTo(topLine, 0, 0))
     val initial = AppState.initial(com.serenity.config.AppConfig.conventional)
     val state = initial.copy(
-      runtime = initial.runtime.copy(viewportSize = Some(viewportSize)),
+      runtime = initial.runtime
+        .copy(viewportSize = Some(viewportSize), anchorWraps = com.serenity.testkit.TestMeasure.anchorWraps()),
       persisted = initial.persisted.copy(
         buffers = Map(bufferId -> buffer),
         bufferOrder = List(bufferId),
@@ -39,7 +40,8 @@ class ScrollbarHitTestingSpec extends AnyFlatSpec with Matchers:
     )
     LayoutEngine.syncViewportDimensions(state, viewportSize)
 
-  private def sceneOf(state: AppState): UiSceneSnapshot = AuthoritativeUiScene().forState(state, viewportSize)
+  private def sceneOf(state: AppState): UiSceneSnapshot =
+    AuthoritativeUiScene(com.serenity.testkit.TestMeasure.wrapCache()).forState(state, viewportSize)
 
   private def run[A](state: AppState)(transition: Transition[A]): (ReducerResult, A) =
     MouseTransition.run(state)(transition)

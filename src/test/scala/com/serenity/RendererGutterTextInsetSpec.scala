@@ -4,8 +4,9 @@ import java.awt.Font
 
 import com.serenity.config.{LineNumberLayout, LineNumberSide}
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints, SurfaceTextInset}
+import com.serenity.ui.renderer.{RendererEntryPoints, SurfaceTextInset}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -64,17 +65,17 @@ class RendererGutterTextInsetSpec extends AnyFlatSpec with Matchers:
 
   private def render(state: AppState, surface: MockRenderSurface): Unit =
     val viewport    = ViewportSize(80, 24)
-    val cellMetrics = CellMetrics.fromFont(codeFont)
+    val cellMetrics = TestMeasure.cellMetrics(codeFont)
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(textFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(textFont),
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
   "a left-placed line-number counter" should "inset its digits a sub-cell amount from the pane edge, toward the divider" in {
@@ -92,7 +93,7 @@ class RendererGutterTextInsetSpec extends AnyFlatSpec with Matchers:
   it should "inset by less than one cell, so the digits stay inside the cell LayoutEngine already reserved" in {
     val state       = stateWithBuffer()
     val surface     = new MockRenderSurface(80, 24)
-    val cellMetrics = CellMetrics.fromFont(codeFont)
+    val cellMetrics = TestMeasure.cellMetrics(codeFont)
     render(state, surface)
 
     SurfaceTextInset.px(state.persisted.config) should be < cellMetrics.charWidth.toDouble

@@ -1,10 +1,11 @@
 package com.serenity.frontend
 
 import com.serenity.keystroke.KeyboardFidelityTier
+import com.serenity.ui.fonts.FontFamilyCatalog
 
 /** Which grid a frontend lays text out on: a real terminal's fixed character cell, or pixels measured from an actual
   * font. Replaces the binary "is this TUI" question everywhere a reducer/model/manager only ever needed this one fact
-  * -- whether to wrap/scroll/hit-test on `CellMetrics.cellUnit` or on `CellMetrics.fromFont` for whatever font a
+  * -- whether to wrap/scroll/hit-test on `CellMetrics.cellUnit` or on the owner's measured cell for whatever font a
   * buffer's typography role resolves to. Every real call site still measures its own `CellMetrics` for the font/role it
   * actually cares about (`EditorGeometryProducer`, `CursorViewport`, `MouseTargetCache`) -- this carries no cell-
   * metrics payload of its own, deliberately: a single "the" measurement here could not represent code/prose/UI font
@@ -33,9 +34,19 @@ final case class FrontendCapabilities(
     // The keyboard wire protocol actually negotiated (issue #1194/#1320) -- `Full` unconditionally in GUI mode, since
     // a focused Swing window decodes AWT key events directly with no protocol to negotiate.
     keyboardFidelityTier: KeyboardFidelityTier,
-    opensFileOrFolder: Boolean = false
+    opensFileOrFolder: Boolean = false,
+    // Whether starting the platform's file manager shows the user anything: a window always has a screen, a
+    // terminal only has one when it runs on a display (over SSH `open`/`xdg-open` would act on the remote machine).
+    opensFolderInFileManager: Boolean = false,
+    // The families this frontend can draw, per font role; the GUI publishes Skia's list at launch, a frontend that
+    // publishes none lists what AWT lists.
+    fontFamilies: FontFamilyCatalog = FontFamilyCatalog.system
 ):
   def isCellGrid: Boolean = grid == MetricGrid.Cells
+
+  /** What a session publishes into state: these, with what only the launch knows. */
+  def published(fileOrFolderOpen: Boolean, fontFamilies: FontFamilyCatalog): FrontendCapabilities =
+    copy(opensFileOrFolder = fileOrFolderOpen, fontFamilies = fontFamilies)
 
 object FrontendCapabilities:
 
@@ -44,15 +55,20 @@ object FrontendCapabilities:
     FrontendCapabilities(
       grid = MetricGrid.Pixels,
       typography = true,
-      keyboardFidelityTier = KeyboardFidelityTier.Full
+      keyboardFidelityTier = KeyboardFidelityTier.Full,
+      opensFolderInFileManager = true
     )
 
   /** Every TUI session's capabilities -- `keyboardFidelityTier` is the one field that actually varies per session,
     * following whatever wire protocol `TerminalShell` negotiated with the real terminal.
     */
-  def tui(keyboardFidelityTier: KeyboardFidelityTier = KeyboardFidelityTier.Full): FrontendCapabilities =
+  def tui(
+    keyboardFidelityTier: KeyboardFidelityTier = KeyboardFidelityTier.Full,
+    hasDisplay: Boolean = false
+  ): FrontendCapabilities =
     FrontendCapabilities(
       grid = MetricGrid.Cells,
       typography = false,
-      keyboardFidelityTier = keyboardFidelityTier
+      keyboardFidelityTier = keyboardFidelityTier,
+      opensFolderInFileManager = hasDisplay
     )

@@ -16,6 +16,7 @@ class ConfigKeySchemaSpec extends AnyFlatSpec with Matchers:
     ConfigKeySchema.isKnownKey("cursor_mode") shouldBe true
     ConfigKeySchema.isKnownKey("editor.markdown_view") shouldBe true
     ConfigKeySchema.isKnownKey("document_markdown_view") shouldBe true
+    ConfigKeySchema.isKnownKey("document.markdown_live_in_terminal") shouldBe true
     ConfigKeySchema.isKnownKey("editor.text_area.top") shouldBe true
     ConfigKeySchema.isKnownKey("text_area_bottom_percent") shouldBe true
     ConfigKeySchema.isKnownKey("unknown.setting") shouldBe false
@@ -41,7 +42,6 @@ class ConfigKeySchemaSpec extends AnyFlatSpec with Matchers:
     ConfigKeySchema.deprecatedReplacement("render.fps") shouldBe Some("ui.render.fps")
     ConfigKeySchema.deprecatedReplacement("app.mode") shouldBe Some("workspace.mode")
     ConfigKeySchema.deprecatedReplacement("document.default_mode") shouldBe Some("editor.default_document_mode")
-    ConfigKeySchema.deprecatedReplacement("viewport.width.max") shouldBe Some("window.viewport.width_max")
   }
 
   it should "know every static key rendered by ConfigManager" in {

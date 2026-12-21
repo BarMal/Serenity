@@ -1,16 +1,15 @@
 package com.serenity.ui.skia
 
 import java.awt.image.BufferedImage
-import java.awt.{Color, Dimension, Font, GraphicsEnvironment, Rectangle}
+import java.awt.{Dimension, Font, GraphicsEnvironment}
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.{JFrame, JPanel, SwingUtilities}
 
 import scala.annotation.tailrec
 
-import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.DisplayExclusive
+import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.FrameSurfaceRequest
 import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skiko.SkiaLayer
@@ -67,10 +66,10 @@ class SkiaLayerRedrawSpec extends AnyFlatSpec with Matchers:
 
     /** A frame with caches of its own, as a cold frame has. */
     def coldFrame(): Unit =
-      val caches = RenderCaches.create()
+      val caches = TestMeasure.renderCaches()
       val request = FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        new Font(Font.MONOSPACED, Font.PLAIN, 12),
+        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
         SwingCanvasGeometry.of(canvas),
         SwingPresentationSite(canvas),
         _ => (),
@@ -135,7 +134,7 @@ class SkiaLayerRedrawSpec extends AnyFlatSpec with Matchers:
     withSession { session =>
       session.coldFrame()
       settled(session.host.renderCount) shouldBe true
-      val caret   = SwingWindow.CaretPaint(new Rectangle(30, 30, 4, 16), Color.WHITE)
+      val caret   = SwingWindow.CaretPaint(PixelRect(30, 30, 4, 16), RenderColor.White)
       val before  = session.host.renderCount
       val painted = session.host.publishCount
       val blinks  = 10

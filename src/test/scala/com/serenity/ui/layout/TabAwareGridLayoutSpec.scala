@@ -3,8 +3,8 @@ package com.serenity.ui.layout
 import java.awt.Font
 
 import com.serenity.state.models.IndentationSettings
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.TextCaretMeasurement.singleFontResolver
-import com.serenity.ui.renderer.ShapedTextCache
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
 class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
 
   private val font = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val frc  = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc  = com.serenity.testkit.TestMeasure.awtFontRenderContext
 
   private val oneCell     = CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)
   private val oneWideCell = CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0, displayWidthAware = true)
@@ -22,7 +22,7 @@ class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
 
   private def caretXs(text: String, tabSize: Int, cells: CellMetrics): List[Float] =
     TextCaretMeasurement
-      .caretXs(text, 0, singleFontResolver(font, tabSize), frc, measuredLayout = false, cells, ShapedTextCache())
+      .caretXs(text, 0, singleFontResolver(AwtFonts.spec(font), tabSize), None, cells)
       .toList
 
   "Grid caret stops" should "advance a tab to the next stop at the configured size" in {
@@ -76,11 +76,11 @@ class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
         line,
         0,
         12,
-        font,
-        frc,
+        AwtFonts.spec(font),
         cellMetricsOverride = Some(oneCell),
         forceCellLayout = true,
-        richText = RichTextContext.plain.copy(tabSize = tabSize)
+        richText = RichTextContext.plain.copy(tabSize = tabSize),
+        wrapCache = TestMeasure.wrapCache()
       )
     List(2, 4, 8).foreach { tabSize =>
       val rows = rowsAt(tabSize)
@@ -95,11 +95,11 @@ class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
       "abcdefgh\tij",
       0,
       10,
-      font,
-      frc,
+      AwtFonts.spec(font),
       cellMetricsOverride = Some(oneCell),
       forceCellLayout = true,
-      richText = RichTextContext.plain.copy(tabSize = 4)
+      richText = RichTextContext.plain.copy(tabSize = 4),
+      wrapCache = TestMeasure.wrapCache()
     )
     rows.map(_.text) shouldBe Vector("abcdefgh", "\tij")
     rows.last.caretStops.map(_.xPx) shouldBe Vector(0f, 4f, 5f, 6f)
@@ -111,12 +111,11 @@ class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
         "\t\t\t\tabcdef",
         10,
         10,
-        font,
-        ShapedTextCache(),
-        frc,
+        AwtFonts.spec(font),
         cellMetricsOverride = Some(oneCell),
         forceCellLayout = true,
-        tabSize = tabSize
+        tabSize = tabSize,
+        wrapCache = TestMeasure.wrapCache()
       )
     leftColumn(2) shouldBe 2
     leftColumn(4) shouldBe 3
@@ -127,11 +126,10 @@ class TabAwareGridLayoutSpec extends AnyFlatSpec with Matchers:
       "abcdefghijkl",
       12,
       10,
-      font,
-      ShapedTextCache(),
-      frc,
+      AwtFonts.spec(font),
       cellMetricsOverride = Some(oneCell),
-      forceCellLayout = true
+      forceCellLayout = true,
+      wrapCache = TestMeasure.wrapCache()
     ) shouldBe 3
   }
 

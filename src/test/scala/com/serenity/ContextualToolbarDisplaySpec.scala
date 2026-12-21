@@ -9,9 +9,10 @@ import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -162,6 +163,7 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       "bold"             -> "",
       "italic"           -> "",
       "underline"        -> "",
+      "shadow"           -> "",
       "font-family"      -> "",
       "font-family-text" -> "",
       "font-size"        -> "",
@@ -199,11 +201,11 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      CellMetrics.fromFont(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      TestMeasure.cellMetrics(font),
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val renderedText = surface.putStringCalls.map(_.s).mkString
@@ -234,7 +236,7 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
     )
 
     resolved.rows.head.segments.filter(_.trailingSeparator).map(_.text) shouldBe List(
-      ContextualToolbar.displayText(toolbarButton(state, "underline"), ToolbarDisplayMode.IconOnly),
+      ContextualToolbar.displayText(toolbarButton(state, "shadow"), ToolbarDisplayMode.IconOnly),
       ContextualToolbar.displayText(toolbarInput(state, "font-size"), ToolbarDisplayMode.IconOnly),
       ContextualToolbar.displayText(toolbarInput(state, "color-hex"), ToolbarDisplayMode.IconOnly),
       ContextualToolbar.displayText(toolbarDropdown(state, "paragraph-role"), ToolbarDisplayMode.IconOnly)
@@ -265,11 +267,11 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      CellMetrics.fromFont(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      TestMeasure.cellMetrics(font),
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val renderedText = surface.putStringCalls.map(_.s).mkString
@@ -291,7 +293,7 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       ContextualToolbar.markdownItems.map(_.icon) ++
         ContextualToolbar.codeItems.map(_.icon) ++
         ContextualToolbar.itemsFor(stateManager.getCurrentState.unsafeRunSync()).map(_.icon)
-    val font = FontLoader.toolbarIconFont(24.0f).getOrElse(fail("Expected bundled Material Icons Round font"))
+    val font = AwtFonts.toolbarIconFont(24.0f).getOrElse(fail("Expected bundled Material Icons Round font"))
 
     glyphs.foreach { glyph =>
       withClue(s"Font '${font.getFontName}' cannot display toolbar glyph '$glyph': ") {
@@ -318,7 +320,7 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
     moveToolbarFocusTo(stateManager, "color-hex")
 
     val state = stateManager.getCurrentState.unsafeRunSync()
-    toolbarContentWidth(state) shouldBe 55
+    toolbarContentWidth(state) shouldBe 59
 
     val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
     val surface = new MockRenderSurface(viewport.width, viewport.height)
@@ -327,11 +329,11 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      CellMetrics.fromFont(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      TestMeasure.cellMetrics(font),
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val row        = surface.getRow(toolbarRowY(state, 0))

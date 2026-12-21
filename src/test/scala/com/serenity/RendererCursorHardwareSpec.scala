@@ -2,8 +2,9 @@ package com.serenity
 
 import com.serenity.config.CursorMode
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{FontSpec, HardwareCursor, HardwareCursorStyle}
+import com.serenity.ui.renderer.{HardwareCursor, HardwareCursorStyle}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,7 +20,7 @@ class RendererCursorHardwareSpec extends AnyFlatSpec with Matchers:
   private val bufferId    = BufferId(1)
   private val viewport    = ViewportSize(80, 24)
   private val codeFont    = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
-  private val cellMetrics = com.serenity.ui.layout.CellMetrics.fromFont(codeFont)
+  private val cellMetrics = TestMeasure.cellMetrics(codeFont)
 
   final private class FakeHardwareCursor extends HardwareCursor:
     private val presentCallsBuffer = scala.collection.mutable.ListBuffer.empty[(Int, Int, HardwareCursorStyle)]
@@ -59,13 +60,13 @@ class RendererCursorHardwareSpec extends AnyFlatSpec with Matchers:
       cursorVisible = cursorVisible,
       surface,
       viewport,
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
-      FontSpec.fromAwt(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
+      AwtFonts.spec(codeFont),
       cellMetrics,
       cellMetrics,
       None,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
   "A surface with a hardware cursor" should "show the terminal cursor on a visible frame" in {

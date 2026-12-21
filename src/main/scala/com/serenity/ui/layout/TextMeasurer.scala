@@ -1,6 +1,8 @@
 package com.serenity.ui.layout
 
 import com.serenity.state.models.IndentationSettings
+import com.serenity.text.fallback.GlyphCoverage
+import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.renderer.FontSpec
 
 /** The text measurement wrapping, caret placement and viewport centring take from a rendering backend. A backend must
@@ -19,7 +21,18 @@ trait TextMeasurer:
   /** Whether text in `font` is laid out from measured glyphs rather than on its uniform cell grid. */
   def measuresProportionally(font: FontSpec): Boolean
 
+  /** Whether `font` gives `i`, `m` and `W` the same advance, which is what lets a column of its text sit on a cell
+    * grid. The font as this measurer draws it, so it can differ from the answer of a toolkit that measures with integer
+    * metrics.
+    */
+  def isMonospaced(font: FontSpec): Boolean
+
   def cellMetrics(font: FontSpec): CellMetrics
+
+  /** Which slots of the chain `fallback` describes at `primary` have a glyph for a codepoint, answered from the fonts
+    * this measurer shapes and paints with, so the runs layout cuts are the runs painted.
+    */
+  def glyphCoverage(primary: FontSpec, fallback: FontFallback): GlyphCoverage
 
   /** `text[from, until)` cut into maximal runs of the one font each column is measured and painted in. */
   def itemise(
@@ -39,6 +52,12 @@ trait TextMeasurer:
 
   def glyphWidthPx(font: FontSpec, text: String): Float
 
+  /** The box the ink of `text` covers, from the baseline origin: `top` is negative above the baseline and `bottom`
+    * positive below it. The glyphs the characters map to, not shaped, which is all a single letter needs. Empty text
+    * has no ink.
+    */
+  def inkBounds(font: FontSpec, text: String): TextMeasurer.InkBounds
+
   /** The glyphs, positions and cluster map of `run`'s characters shaped alone at bidi `level` (odd is right to left).
     * `run` is in the columns of `text`, whose first character is at `startColumn`; each [[TextMeasurer.FontRun]] from
     * [[itemise]] is shaped by one call.
@@ -53,7 +72,18 @@ trait TextMeasurer:
     * stops themselves.
     */
   def exactEdges(text: String, startColumn: Int, fonts: TextMeasurer.LineFonts): IArray[Float] =
-    TextCaretMeasurement.normalizeCollapsedCarets(exactCaretXs(text, startColumn, fonts))
+    TextCaretMeasurement.normalizeCollapsedCarets(exactCaretsAndEdges(text, startColumn, fonts)._2)
+
+  /** [[exactCaretXs]] and, from the same shaping, where each prefix of `text` ends as [[exactEdges]] has it, before
+    * collapsed carets are spread apart.
+    */
+  def exactCaretsAndEdges(
+    text: String,
+    startColumn: Int,
+    fonts: TextMeasurer.LineFonts
+  ): (IArray[Float], IArray[Float]) =
+    val carets = exactCaretXs(text, startColumn, fonts)
+    (carets, carets)
 
   /** Each character's caret plus the trailing edge as wrapping places it: the fixed cell grid when `measuredLayout` is
     * false, otherwise [[rawCaretXs]] with collapsed carets spread apart.
@@ -103,13 +133,17 @@ trait TextMeasurer:
   /** The largest cut at or before `limit` that shaping in `font` does not read across, or 0. */
   def shapingCutAtOrBefore(text: String, limit: Int, font: FontSpec): Int
 
+  /** Whether shaping `text` in `font` reads nothing across `cut`. */
+  def isShapingCut(text: String, cut: Int, font: FontSpec): Boolean =
+    cut > 0 && cut < text.length && shapingCutAtOrAfter(text, cut, font) == cut
+
   /** False when some character of `text` is shaped from its neighbours whatever the font, so [[advances]] cannot stand
     * in for laying the text out.
     */
-  private[layout] def mayMeasureByAdvances(text: String): Boolean
+  private[ui] def mayMeasureByAdvances(text: String): Boolean
 
   /** Advances of `text[from, until)`, indexed from `from`. */
-  private[layout] def advances(
+  private[ui] def advances(
     text: String,
     from: Int,
     until: Int,
@@ -128,6 +162,11 @@ object TextMeasurer:
       fallbackChain: Vector[String] = Vector.empty,
       direction: ParagraphDirection = ParagraphDirection.LeftToRight
   )
+
+  final case class InkBounds(left: Float, top: Float, right: Float, bottom: Float)
+
+  object InkBounds:
+    val Empty: InkBounds = InkBounds(0.0f, 0.0f, 0.0f, 0.0f)
 
   enum ParagraphDirection:
     case LeftToRight, RightToLeft

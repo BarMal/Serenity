@@ -150,7 +150,7 @@ object RendererPaneContent:
   ): Unit =
     val buffer = pane.bufferId.flatMap(state.persisted.buffers.get)
 
-    context.surface.text.setFont(FontSpec.fromAwt(context.uiFont))
+    context.surface.text.setFont(context.uiFont)
     if chrome.headers.includes(pane.id) then
       RendererPaneChrome.renderHeader(pane, buffer, paneLayout, state, context, contract)
     if chrome.spacers then RendererPaneChrome.renderVerticalSpacers(paneLayout, state, context)
@@ -252,7 +252,7 @@ object RendererPaneContent:
     annotations: BufferRenderAnnotations,
     dirtyRows: Option[Set[Int]]
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.fontForBuffer(buffer)))
+    context.surface.text.setFont(context.fontForBuffer(buffer))
     renderPlainBufferContent(buffer, rect, state, context, snapshot, annotations, dirtyRows)
 
   /** Paints `buffer` into `rect` as plain, annotation-free text: what a docked preview shows of the document. */
@@ -263,7 +263,7 @@ object RendererPaneContent:
     context: RenderContext,
     snapshot: TextLayoutSnapshot
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.fontForBuffer(buffer)))
+    context.surface.text.setFont(context.fontForBuffer(buffer))
     val noAnnotations = BufferRenderAnnotations(Map.empty, Map.empty, SemanticTokensAvailability.Pending)
     renderPlainBufferContent(buffer, rect, state, context, snapshot, noAnnotations, dirtyRows = None)
 
@@ -292,7 +292,7 @@ object RendererPaneContent:
 
     // A terminal has no fonts to fall back between; the GUI cell grid draws what the buffer's font lacks in the chain.
     val cellFallback =
-      Option.when(context.surface.text.fontRenderContext.isDefined)(
+      Option.when(context.surface.text.measuresText)(
         CellFallback(
           context.fontForBuffer(buffer),
           state.persisted.config.editorConfig.fontConfig.fallback,
@@ -349,6 +349,44 @@ object RendererPaneContent:
                 lineSemanticTokens,
                 rowsBottomPx
               )
+            else if visualLine.row.placedByStops then
+              val paneCells = snapshot.panelWidthPx / math.max(1, context.cellMetrics.charWidth)
+              val content   = buffer.document.content
+              val view      = snapshot.markdownInline
+              StopPlacedRowRenderer.paint(
+                context.surface,
+                screenX,
+                screenY,
+                visualLine,
+                styledSegments,
+                lineTheme,
+                rect.right
+              )
+              RendererMarkdownTableBox
+                .paintDividers(
+                  context.surface,
+                  view,
+                  content,
+                  visualLine,
+                  lineTheme,
+                  screenX,
+                  screenY,
+                  rect.right,
+                  paneCells
+                )
+              RendererMarkdownTableBox
+                .paintBorders(
+                  context.surface,
+                  view,
+                  content,
+                  visualLine,
+                  lineTheme,
+                  screenX,
+                  screenY,
+                  rect.right,
+                  rect.bottom,
+                  paneCells
+                )
             else
               CharacterRenderer.renderStyledString(
                 context.surface,
@@ -384,7 +422,10 @@ object RendererPaneContent:
               xOriginPx,
               contentRightXPx,
               lineTopPx,
-              rowHeightPxFor(visualLine, snapshot)
+              rowHeightPxFor(visualLine, snapshot),
+              onCells = !snapshot.usesMeasuredLayout,
+              buffer.document.content,
+              snapshot.panelWidthPx / math.max(1, context.cellMetrics.charWidth)
             )
 
             RendererHighlights.renderDocumentCommentHighlights(

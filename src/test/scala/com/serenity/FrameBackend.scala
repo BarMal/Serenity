@@ -1,12 +1,16 @@
 package com.serenity
 
-import java.awt.Font
 import java.awt.image.BufferedImage
+import java.awt.{Font, Rectangle}
+import java.util.concurrent.atomic.AtomicReference
+
+import scala.annotation.unused
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{FontSpec, Java2DRenderSurface, RenderSurface, ScreenIdentity}
-import com.serenity.ui.skia.{SkiaRenderSurface, SkiaTextCaches}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
+import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity}
+import com.serenity.ui.skia.{PaintLog, SkiaRenderSurface, SkiaTextCaches}
 import org.jetbrains.skia.{
   Bitmap,
   BlendMode,
@@ -41,13 +45,24 @@ trait FramePixels:
     */
   def blit(source: FramePixels, x: Int, y: Int, width: Int, height: Int): Unit
 
+  /** The areas the surface painting this frame recorded painting, in device pixels: what a window copies to the screen
+    * beside the planner's rects. A renderer that does not record them reports none.
+    */
+  def recordedPaint: List[Rectangle] = Nil
+
   /** The frame as an image, for the dump a failed comparison writes. */
-  final def toImage: BufferedImage =
+  final def toImage: BufferedImage = FramePixels.image(widthPx, heightPx, rgbPixels)
+
+object FramePixels:
+
+  def image(widthPx: Int, heightPx: Int, pixels: Array[Int]): BufferedImage =
     val image = new BufferedImage(widthPx, heightPx, BufferedImage.TYPE_INT_RGB)
-    image.setRGB(0, 0, widthPx, heightPx, rgbPixels, 0, widthPx)
+    image.setRGB(0, 0, widthPx, heightPx, pixels, 0, widthPx)
     image
 
-/** A renderer the persisted-frame specs can run against: a pooled pixel store and a surface painting into it. */
+/** A renderer the persisted-frame specs can run against: a pooled pixel store and a surface painting into it. A Skia
+  * surface does not report the rects it keeps pixels off, so `onKeptOff` is never called.
+  */
 trait FrameBackend:
   def newFrame(widthPx: Int, heightPx: Int): FramePixels
 
@@ -60,65 +75,9 @@ trait FrameBackend:
     scale: Double,
     persists: Boolean,
     caches: RenderCaches,
-    screen: Option[ScreenIdentity] = None
+    screen: Option[ScreenIdentity] = None,
+    onKeptOff: List[PixelRect] => Unit = _ => ()
   ): RenderSurface
-
-object Java2DFrames extends FrameBackend:
-
-  final private class Java2DFrame(val image: BufferedImage) extends FramePixels:
-    def widthPx: Int                          = image.getWidth
-    def heightPx: Int                         = image.getHeight
-    def rgbAt(x: Int, y: Int): Int            = image.getRGB(x, y)
-    def stamp(x: Int, y: Int, rgb: Int): Unit = image.setRGB(x, y, rgb)
-
-    def rgbPixels: Array[Int] =
-      image.getRGB(0, 0, widthPx, heightPx, new Array[Int](widthPx * heightPx), 0, widthPx)
-
-    def fill(rgb: Int): Unit =
-      val graphics = image.createGraphics()
-      try
-        graphics.setComposite(java.awt.AlphaComposite.Src)
-        graphics.setColor(new java.awt.Color(rgb))
-        graphics.fillRect(0, 0, widthPx, heightPx)
-      finally graphics.dispose()
-
-    def blit(source: FramePixels, x: Int, y: Int, width: Int, height: Int): Unit = source match
-      case from: Java2DFrame =>
-        val graphics = image.createGraphics()
-        try graphics.drawImage(from.image.getSubimage(x, y, width, height), x, y, null)
-        finally graphics.dispose()
-      case other => throw new IllegalArgumentException(s"not a Java2D frame: $other")
-
-  def newFrame(widthPx: Int, heightPx: Int): FramePixels =
-    new Java2DFrame(new BufferedImage(widthPx, heightPx, BufferedImage.TYPE_INT_RGB))
-
-  def surfaceOver(
-    frame: FramePixels,
-    metrics: CellMetrics,
-    font: Font,
-    logicalWidthPx: Int,
-    logicalHeightPx: Int,
-    scale: Double,
-    persists: Boolean,
-    caches: RenderCaches,
-    screen: Option[ScreenIdentity]
-  ): RenderSurface =
-    frame match
-      case java2d: Java2DFrame =>
-        new Java2DRenderSurface(
-          java2d.image,
-          metrics,
-          font,
-          _ => (),
-          logicalWidthPx = logicalWidthPx,
-          logicalHeightPx = logicalHeightPx,
-          deviceScaleX = scale,
-          deviceScaleY = scale,
-          contentPersists = persists,
-          layerCacheOwnerOverride = screen.orElse(Some(ScreenIdentity(java2d.image))),
-          textCaches = caches.surfaceText
-        )
-      case other => throw new IllegalArgumentException(s"not a Java2D frame: $other")
 
 /** The renderer the pixel specs paint with: a frame and a surface painting into it, read back as an image. */
 object ReferenceFrames:
@@ -146,7 +105,7 @@ object ReferenceFrames:
         logicalHeightPx,
         scale,
         persists = false,
-        RenderCaches.create()
+        TestMeasure.renderCaches()
       )
     )
 
@@ -163,8 +122,11 @@ object SkiaPixels:
         ColorSpace.Companion.getSRGB()
       )
     val whole = Bitmap()
-    require(whole.allocPixels(info) && surface.readPixels(whole, 0, 0), "cannot read the surface")
-    val bytes  = whole.readPixels(info, surface.getWidth * 4, 0, 0)
+    val bytes =
+      try
+        require(whole.allocPixels(info) && surface.readPixels(whole, 0, 0), "cannot read the surface")
+        whole.readPixels(info, surface.getWidth * 4, 0, 0)
+      finally whole.close()
     val pixels = new Array[Int](surface.getWidth * surface.getHeight)
     java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(pixels)
     pixels
@@ -173,8 +135,12 @@ object SkiaPixels:
 object SkiaFrames extends FrameBackend:
 
   final private class SkiaFrame(val surface: Surface) extends FramePixels:
+    val log: AtomicReference[Option[PaintLog]] = AtomicReference(None)
+
     def widthPx: Int  = surface.getWidth
     def heightPx: Int = surface.getHeight
+
+    override def recordedPaint: List[Rectangle] = log.get.fold(List.empty[Rectangle])(_.rects)
 
     def rgbAt(x: Int, y: Int): Int =
       val pixel = Bitmap()
@@ -215,27 +181,30 @@ object SkiaFrames extends FrameBackend:
     scale: Double,
     persists: Boolean,
     caches: RenderCaches,
-    screen: Option[ScreenIdentity]
+    screen: Option[ScreenIdentity],
+    @unused onKeptOff: List[PixelRect] => Unit
   ): RenderSurface =
     frame match
       case skia: SkiaFrame =>
         if persists then
-          SkiaRenderSurface.retaining(
+          val (surface, log) = PaintLog.retaining(
             skia.surface,
             metrics,
-            FontSpec.fromAwt(font),
+            AwtFonts.spec(font),
             logicalWidthPx,
             logicalHeightPx,
             scale,
             SkiaTextCaches.of(caches.backendCaches),
             caches.styledFonts,
-            layerCacheOwner = screen.orElse(Some(ScreenIdentity(skia)))
+            screen.getOrElse(ScreenIdentity(skia))
           )
+          skia.log.set(Some(log))
+          surface
         else
           SkiaRenderSurface.onCanvas(
             skia.surface.getCanvas,
             metrics,
-            FontSpec.fromAwt(font),
+            AwtFonts.spec(font),
             logicalWidthPx,
             logicalHeightPx,
             scale,

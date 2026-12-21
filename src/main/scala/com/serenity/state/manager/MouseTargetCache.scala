@@ -1,6 +1,5 @@
 package com.serenity.state.manager
 
-import java.awt.Font
 import java.util.LinkedHashMap
 import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
 
@@ -15,6 +14,7 @@ import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
 import com.serenity.ui.openings.OpeningSettings
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.HeadingSettings
 
 final private[manager] case class RopeIdentity private (value: Rope):
@@ -69,19 +69,20 @@ final private[manager] case class MouseTargetLayoutKey(
     showLineNumbers: Boolean,
     wordWrapEnabled: Boolean,
     // Column-based document layout (issue #1338): these feed `AuthoritativeUiScene.forState`'s column-aware viewport
-    // narrowing and `fromBufferColumn` snapshot, so a live column-mode toggle (or a target-width/gap change) must
+    // narrowing and `fromBufferColumn` snapshot, so a live column-mode toggle (or a wrap-column/gap change) must
     // invalidate the cached scene -- without them a toggle re-uses the full-width scene and has no visible effect.
     columnModeEnabled: Boolean,
-    columnTargetWidthCells: Int,
     columnGap: Int,
     // Count-driven columns (issue #1338, Phase 2 / slice 4): `resolvedColumnCount` reads this too, so a live change
     // to the explicit column count (with target width/gap unchanged) must also invalidate the cached scene.
     columnCount: Option[Int],
     minimumPaneWidth: Int,
     textAreaInsets: TextAreaInsets,
-    proseColumnCells: Option[Int],
+    wrapCells: Option[Int],
     interfaceDensity: InterfaceDensity,
     uiElementGap: Double,
+    // The docked corner style reaches layout only as this margin, which also depends on the surface and the gap.
+    chromeInset: Int,
     showPaneHeaders: Boolean,
     statusLine: StatusLineConfig,
     scrollbarShown: Boolean,
@@ -174,7 +175,8 @@ private[manager] object MouseTargetLayoutKey:
         mode = MarkerMode.of(
           state.persisted.config.inlineMarkdownViewMode,
           buffer.document.language,
-          state.runtime.capabilities.isCellGrid
+          state.runtime.capabilities.isCellGrid,
+          state.persisted.config.documentConfig.markdownLiveInTerminal
         )
         if mode != MarkerMode.Off
       yield (paneId, mode, if mode == MarkerMode.Live then RichTextContext.revealedLines(buffer) else Vector.empty)
@@ -187,14 +189,14 @@ private[manager] object MouseTargetLayoutKey:
       showLineNumbers = state.chrome.lineNumbers,
       wordWrapEnabled = state.persisted.config.surfaceConfig.wordWrapEnabled,
       columnModeEnabled = state.persisted.config.surfaceConfig.columnModeEnabled,
-      columnTargetWidthCells = state.persisted.config.surfaceConfig.columnTargetWidthCells,
       columnGap = state.persisted.config.surfaceConfig.columnGap,
       columnCount = state.persisted.config.surfaceConfig.columnCount,
       minimumPaneWidth = state.persisted.config.editorConfig.minimumPaneWidth,
       textAreaInsets = state.persisted.config.surfaceConfig.textAreaInsets,
-      proseColumnCells = ProseColumn.widthCells(state),
+      wrapCells = ProseColumn.wrapCells(state),
       interfaceDensity = state.persisted.config.interfaceDensity,
       uiElementGap = state.effectiveUiElementGap,
+      chromeInset = ChromeFrame.inset(state),
       showPaneHeaders = state.chrome.paneHeaders,
       statusLine = state.chrome.statusLine,
       scrollbarShown = state.chrome.scrollbar,
@@ -234,7 +236,7 @@ private[manager] object MouseTargetLayoutKey:
         tree.dockedSurfaceIds.flatMap { id =>
           for
             position <- tree.positionForSurface(id)
-            size     <- tree.currentSize(id, state.runtime.viewportSize)
+            size     <- tree.currentSize(id, ChromeFrame.panelViewportSize(state))
           yield (id, position, size)
         }
       },
@@ -332,19 +334,19 @@ final private[serenity] class AuthoritativeUiScene(
   /** `cellMetrics` is the "pixel" unit this scene's cell-based (non-measured) `TextLayoutSnapshot`s are built in --
     * `None` (every caller but the render entry points below) keeps this scene's long-standing behaviour of re-deriving
     * it from `codeFont`/each buffer's own font. A caller with its own notion of what a pixel means here -- `Renderer`,
-    * rendering for a surface with no real `FontRenderContext` to measure against (TUI's `TerminalRenderSurface`, where
-    * a pixel is defined to be exactly one terminal cell) -- passes that explicitly instead, so the snapshot this scene
-    * hands back for painting (and for mouse hit-testing, which shares it) is expressed in the same unit the caller's
-    * cursor-positioning math actually uses. `Some` here also forces `TextLayoutSnapshot`'s cell (non-measured) layout
-    * path unconditionally: such a caller has no font rendering to measure with at all (#1105), so the font's own
-    * measured-vs-cell auto-detection -- which can trip on a "monospaced" font's own rendering-stack quirks, independent
-    * of whether the caller can draw a measured run -- must not override it (#1215).
+    * rendering for a surface that measures no text (TUI's `TerminalRenderSurface`, where a pixel is defined to be
+    * exactly one terminal cell) -- passes that explicitly instead, so the snapshot this scene hands back for painting
+    * (and for mouse hit-testing, which shares it) is expressed in the same unit the caller's cursor-positioning math
+    * actually uses. `Some` here also forces `TextLayoutSnapshot`'s cell (non-measured) layout path unconditionally:
+    * such a caller has no font rendering to measure with at all (#1105), so the font's own measured-vs-cell
+    * auto-detection -- which can trip on a "monospaced" font's own rendering-stack quirks, independent of whether the
+    * caller can draw a measured run -- must not override it (#1215).
     */
   def forState(
     state: AppState,
     viewportSize: ViewportSize,
-    codeFont: Font,
-    textFont: Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
     cellMetrics: Option[CellMetrics] = None
   ): UiSceneSnapshot =
     val paneFonts = state.persisted.layout.orderedPaneIds.flatMap { paneId =>
@@ -354,21 +356,23 @@ final private[serenity] class AuthoritativeUiScene(
         .flatMap(state.persisted.buffers.get)
         .map { buffer =>
           val font = if buffer.usesTextFont then textFont else codeFont
-          paneId -> SceneFontKey(font.getFamily, font.getStyle, font.getSize2D)
+          paneId -> SceneFontKey(font.family, font.bold, font.italic, font.sizePt)
         }
     }
     val key = SceneKey(layoutKeyFor(state, viewportSize), paneFonts, cellMetrics)
     settled(
+      state.persisted.layout.activeEditorPaneId,
       publishedScene(key)
         .map(countedSince(key, _))
         .getOrElse(buildOnce(key, () => buildScene(state, viewportSize, codeFont, textFont, cellMetrics)))
     )
 
   /** Tells the counting what the scene just handed out shows, a cached scene as much as a new one: a bar still waiting
-    * has its count, a counted one ends any count that was waiting on another size.
+    * has its count, a counted one ends any count that was waiting on another size. The focused pane's count is handed
+    * in first, so with more panes than count threads it is the one that starts.
     */
-  private def settled(scene: UiSceneSnapshot): UiSceneSnapshot =
-    scene.scrollKeys.foreach { (paneId, key) =>
+  private def settled(focused: Option[PaneId], scene: UiSceneSnapshot): UiSceneSnapshot =
+    scene.scrollKeys.toList.sortBy((paneId, _) => !focused.contains(paneId)).foreach { (paneId, key) =>
       scene.pendingScrolls.get(paneId) match
         case Some(pending) => counting.count(paneId, pending.rows, key)
         case None          => scene.paneScrolls.get(paneId).foreach(counting.counted(paneId, _, key))
@@ -425,14 +429,14 @@ final private[serenity] class AuthoritativeUiScene(
     forState(
       state,
       viewportSize,
-      FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code),
-      FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose),
+      FontLoader.previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code),
+      FontLoader.previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose),
       cellMetrics = Option.when(state.runtime.capabilities.isCellGrid)(CellMetrics.cellUnit)
     )
 
 private[serenity] object AuthoritativeUiScene:
 
-  final private case class SceneFontKey(family: String, style: Int, size: Float)
+  final private case class SceneFontKey(family: String, bold: Boolean, italic: Boolean, size: Float)
 
   final private case class SceneKey(
       layout: MouseTargetLayoutKey,

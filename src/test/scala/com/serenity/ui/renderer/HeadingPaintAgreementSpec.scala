@@ -5,6 +5,8 @@ import java.awt.Font
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, Viewport}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.layout.{FontLineExtents, TextLayoutSnapshot}
 import com.serenity.ui.theme.{HeadingSettings, HeadingStyle, TextStyle, Theme}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,7 +19,7 @@ class HeadingPaintAgreementSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val font = Font(Font.SERIF, Font.PLAIN, 14)
-  private val frc  = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc  = com.serenity.testkit.TestMeasure.awtFontRenderContext
 
   private val document = RichTextDocument(
     List(
@@ -38,7 +40,13 @@ class HeadingPaintAgreementSpec extends AnyFlatSpec with Matchers:
     HeadingSettings(styles = HeadingStyle.defaults.updated(0, HeadingStyle.default(1).copy(sizeScale = scale)))
 
   private def snapshotWith(headings: HeadingSettings): TextLayoutSnapshot =
-    TextLayoutSnapshot.fromBuffer(buffer, 600, font, headings = headings)
+    TextLayoutSnapshot.fromBuffer(
+      buffer,
+      600,
+      AwtFonts.spec(font),
+      headings = headings,
+      wrapCache = TestMeasure.wrapCache()
+    )
 
   private def paintedTitle(snapshot: TextLayoutSnapshot): TextStyle =
     val row = snapshot.visualLines.headOption.getOrElse(fail("expected a title row"))
@@ -61,8 +69,8 @@ class HeadingPaintAgreementSpec extends AnyFlatSpec with Matchers:
     val row      = snapshot.visualLines.head
 
     painted.fontSize shouldBe Some(3.0f * 12.0f * snapshot.proseScale)
-    val paintedFont = TextStyle.styledFont(font, painted)
-    row.heightPx shouldBe FontLineExtents().of(paintedFont, frc).heightPx
+    val paintedFont = FontDerivation.styled(AwtFonts.spec(font), painted)
+    row.heightPx shouldBe FontLineExtents(TestMeasure.measurer.cellMetrics).of(paintedFont).heightPx
   }
 
   it should "still use today's 22pt at the default settings" in {

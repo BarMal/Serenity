@@ -8,10 +8,10 @@ import com.serenity.config.{AppConfig, HeadingsConfig}
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
-import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, RendererCursorOverlay, RendererEntryPoints}
+import com.serenity.ui.renderer.{RendererCursorOverlay, RendererEntryPoints}
 
 /** A terminal editor state with headings and a prose paragraph, rendered through the real paint path so a spec can
   * compare a popup's geometry with the cell the terminal's hardware cursor was actually placed on.
@@ -85,8 +85,8 @@ object PopupAnchorFixtures:
   def renderWithCaret(state: AppState): TerminalEmulator =
     val writer  = new StringWriter()
     val surface = new TerminalRenderSurface(viewport.width, viewport.height, writer, CellMetrics.cellUnit)
-    val caches  = RenderCaches.create()
-    val spec    = FontSpec.fromAwt(font)
+    val caches  = TestMeasure.renderCaches()
+    val spec    = AwtFonts.spec(font)
     RendererEntryPoints.render(state, true, surface, viewport, spec, spec, CellMetrics.cellUnit, None, caches)
     surface.flush()
     val _ = RendererCursorOverlay.renderCursorOnly(

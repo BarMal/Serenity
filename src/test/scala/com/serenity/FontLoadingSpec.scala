@@ -4,9 +4,9 @@ import java.awt.Font
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
-import com.serenity.ui.layout.CellMetrics
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.Logger
@@ -48,7 +48,7 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
 
   it should "load the configured code font family" in {
     val config = FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, fontSize = 12.0f)
-    val font   = FontLoader.loadCodeFont(config).unsafeRunSync()
+    val font   = AwtFonts.loadCodeFont(config).unsafeRunSync()
 
     font.getName should not be empty
     font.getSize2D shouldBe 12.0f
@@ -56,15 +56,15 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
 
   it should "preview the bundled code font with the same family used at runtime" in {
     val config      = FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, fontSize = 12.0f)
-    val runtimeFont = FontLoader.loadCodeFont(config).unsafeRunSync()
-    val previewFont = FontLoader.previewCodeFont(config)
+    val runtimeFont = AwtFonts.loadCodeFont(config).unsafeRunSync()
+    val previewFont = AwtFonts.previewCodeFont(config)
 
     previewFont.getFontName shouldBe runtimeFont.getFontName
   }
 
   it should "load the configured text font family" in {
     val config = FontConfig(textFontFamily = Font.SANS_SERIF, fontSize = 12.0f)
-    val font   = FontLoader.loadTextFont(config).unsafeRunSync()
+    val font   = AwtFonts.loadTextFont(config).unsafeRunSync()
 
     font.getName should not be empty
     font.getSize2D shouldBe 12.0f
@@ -79,17 +79,17 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
       uiFontSize = 13.0f
     )
 
-    val font = FontLoader.loadUiFont(config).unsafeRunSync()
+    val font = AwtFonts.loadUiFont(config).unsafeRunSync()
 
     font.getFamily shouldBe LogicalFontFamilies.system.resolve(Font.SANS_SERIF)
     font.getSize2D shouldBe 13.0f
   }
 
   it should "keep the UI font stable when only the code font family changes" in {
-    val before = FontLoader.previewUiFont(
+    val before = AwtFonts.previewUiFont(
       FontConfig(codeFontFamily = Font.MONOSPACED, textFontFamily = Font.SERIF, uiFontFamily = Font.SANS_SERIF)
     )
-    val after = FontLoader.previewUiFont(
+    val after = AwtFonts.previewUiFont(
       FontConfig(codeFontFamily = Font.DIALOG_INPUT, textFontFamily = Font.SERIF, uiFontFamily = Font.SANS_SERIF)
     )
 
@@ -98,7 +98,7 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "apply text ligature attributes when enabled" in {
-    val font = FontLoader
+    val font = AwtFonts
       .loadTextFont(FontConfig(textFontFamily = Font.SANS_SERIF, textLigatures = true))
       .unsafeRunSync()
 
@@ -107,7 +107,7 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "apply UI ligature attributes independently when enabled" in {
-    val font = FontLoader
+    val font = AwtFonts
       .loadUiFont(FontConfig(uiFontFamily = Font.SANS_SERIF, uiLigatures = true, textLigatures = false))
       .unsafeRunSync()
 
@@ -130,7 +130,7 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
     FontLoader.availableMonospaceFamilies.foreach { family =>
       if family != FontLoader.BundledCodeFontFamily then
         val font    = Font(family, Font.PLAIN, 12).deriveFont(12.0f)
-        val metrics = CellMetrics.fromFont(font)
+        val metrics = TestMeasure.cellMetrics(font)
         withClue(s"Font family '$family' produces invalid metrics: ") {
           metrics.isValid shouldBe true
         }
@@ -149,7 +149,7 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
   it should "only include text families that produce valid CellMetrics" in
     FontLoader.availableTextFamilies.foreach { family =>
       val font    = Font(family, Font.PLAIN, 12).deriveFont(12.0f)
-      val metrics = CellMetrics.fromFont(font)
+      val metrics = TestMeasure.cellMetrics(font)
       withClue(s"Font family '$family' produces invalid metrics: ") {
         metrics.isValid shouldBe true
       }

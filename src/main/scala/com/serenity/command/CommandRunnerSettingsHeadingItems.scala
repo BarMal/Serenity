@@ -61,17 +61,21 @@ private[command] object CommandRunnerSettingsHeadingItems:
     CommandIntent.Settings(SettingsIntent.Headings(intent))
 
   /** The current choice of every option row, keyed by row id, as an index into that row's options. */
-  def selections(headings: HeadingsConfig): Map[String, Int] =
+  def selections(headings: HeadingsConfig, fontFamilies: FontLoader.FontFamilyCatalog): Map[String, Int] =
     Map("headings-damping" -> (if headings.damping then 0 else 1)) ++
-      levels.zip(headings.levels).flatMap((level, config) => levelSelections(level, config))
+      levels.zip(headings.levels).flatMap((level, config) => levelSelections(level, config, fontFamilies))
 
-  private def levelSelections(level: Int, config: HeadingLevelConfig): Map[String, Int] =
+  private def levelSelections(
+    level: Int,
+    config: HeadingLevelConfig,
+    fontFamilies: FontLoader.FontFamilyCatalog
+  ): Map[String, Int] =
     def flag(value: Option[Boolean]): Int = value.fold(0)(on => if on then 1 else 2)
     Map(
       rowId(level, "size")   -> config.size.fold(0)(sizeIndex),
       rowId(level, "bold")   -> flag(config.bold),
       rowId(level, "italic") -> flag(config.italic),
-      rowId(level, "font")   -> config.family.fold(0)(family => textFamilyIndex(family)),
+      rowId(level, "font")   -> config.family.fold(0)(family => textFamilyIndex(family, fontFamilies)),
       rowId(level, "align")  -> alignments.indexWhere(_._2 == config.align)
     ) ++ spaceRows.map(space => rowId(level, space.row) -> space.current(config).fold(0)(spaceIndex)).toMap
 
@@ -86,8 +90,8 @@ private[command] object CommandRunnerSettingsHeadingItems:
       case -1    => spacePresets.size + 1
       case index => index + 1
 
-  private def textFamilyIndex(family: String): Int =
-    FontLoader.availableTextFamilies.indexOf(family) + 1
+  private def textFamilyIndex(family: String, fontFamilies: FontLoader.FontFamilyCatalog): Int =
+    fontFamilies.text.indexOf(family) + 1
 
   /** The input rows: each level's custom size and spaces, and the damping threshold. */
   def inputItems(headings: HeadingsConfig): List[CommandSurfaceItem.InputItem] =

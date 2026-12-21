@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.FontRenderContext
 import java.util.concurrent.atomic.AtomicLong
 import java.util.{ArrayDeque, HashMap, LinkedHashMap}
 
@@ -12,27 +10,21 @@ import com.serenity.markdown.{LazyBlockIndex, TableColumns}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.rope.{Balance, Rope, RopeDiff}
 import com.serenity.state.models.{BufferId, MeasuredRow}
-import com.serenity.text.fallback.{FallbackItemiser, FallbackRun}
-import com.serenity.ui.fonts.{FallbackCoverages, FallbackItemisations, FontFallback, Java2DGlyphCoverage}
+import com.serenity.text.fallback.{FallbackItemiser, FallbackRun, GlyphCoverage}
+import com.serenity.ui.fonts.{FallbackCoverages, FallbackItemisations, FontFallback}
 import com.serenity.ui.layout.TextCaretMeasurement.LineFontResolver
 import com.serenity.ui.openings.{OpeningLines, OpeningRules, OpeningSettings, VirtualDropCaps}
-import com.serenity.ui.renderer.ShapedTextCache
+import com.serenity.ui.renderer.FontSpec
 
-/** Memoises [[TextLayoutSnapshot]]'s wrap-and-measure of one logical line -- the AWT `TextLayout` work that otherwise
-  * dominates every keystroke on word-wrapped prose, and that the state-update path and the render path each repeat for
-  * the same lines. One instance lives on [[com.serenity.state.manager.RenderCaches]] so both paths share it. Results
-  * are identical with or without a cache.
+/** Memoises [[TextLayoutSnapshot]]'s wrap-and-measure of one logical line -- the shaping work that otherwise dominates
+  * every keystroke on word-wrapped prose, and that the state-update path and the render path each repeat for the same
+  * lines. One instance lives on [[com.serenity.state.manager.RenderCaches]] so both paths share it. Results are
+  * identical with or without a cache.
   *
   * It also owns each buffer's [[VisualLineIndex]] of the row counts those wraps produce, which shares its keys' notion
   * of what a wrap depends on and so belongs with it.
   */
 sealed abstract class WrappedLineCache:
-
-  /** The cache a wrap measures its glyphs through. A wrap shapes the runs it measures so that painting the row finds
-    * them shaped; the painter and this cache must therefore be handed the same instance, which is why it lives here,
-    * with the layout state the renderer's owner already threads to every wrap.
-    */
-  private[serenity] def shapedText: ShapedTextCache
 
   /** The font-keyed measurements wraps and painting share, kept for as long as this cache is. */
   private[serenity] def layoutMemos: LayoutMemos
@@ -77,9 +69,7 @@ sealed abstract class WrappedLineCache:
   /** The column geometry of `content`'s pipe tables at `font`, which `compute` measures; a cache keeps it for as long
     * as the content is the same rope and the font the same.
     */
-  def tableColumns(bufferId: BufferId, content: Rope, font: Font, frc: FontRenderContext)(
-    compute: => TableColumns
-  ): TableColumns
+  def tableColumns(bufferId: BufferId, content: Rope, font: FontSpec)(compute: => TableColumns): TableColumns
 
   /** The openings of `document` that `settings` set as drop caps. Finding them reads the whole document, so a cache
     * keeps the openings of the documents it was last asked about: a layout asks about one document many times over
@@ -96,19 +86,29 @@ sealed abstract class WrappedLineCache:
     * letting spaces and punctuation follow the cluster before them. A cache keeps the answer, and the coverage memo
     * behind it, for the next layout of the same line; without one every call itemises afresh.
     */
-  def fallbackRuns(primary: Font, fallback: FontFallback, text: String, stickyNeutrals: Boolean): Vector[FallbackRun] =
-    FallbackItemiser.itemise(text, 0, text.length, Java2DGlyphCoverage.of(primary, fallback), stickyNeutrals)
+  def fallbackRuns(
+    primary: FontSpec,
+    fallback: FontFallback,
+    text: String,
+    stickyNeutrals: Boolean
+  ): Vector[FallbackRun] =
+    FallbackItemiser.itemise(
+      text,
+      0,
+      text.length,
+      WrappedLineCache.coverageOf(layoutMemos)(primary, fallback),
+      stickyNeutrals
+    )
 
 /** Everything a line's wrap and caret measurement depends on. The rows it yields are position-independent -- no buffer
   * line, alignment or inset -- so a line keeps its entry when lines are inserted or deleted above it. `resolver`
   * carries the base font and the per-column rich-text run fonts (style, size and prose zoom are all baked into those
-  * fonts).
+  * fonts). What measures them is the measurer of the cache's owner, the same for every key the cache holds.
   */
 final private[layout] case class WrappedLineKey(
     text: String,
     panelWidthPx: Int,
     resolver: LineFontResolver,
-    frc: FontRenderContext,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     baseColumn: Int,
@@ -119,13 +119,12 @@ final private[layout] case class WrappedLineKey(
   override lazy val hashCode: Int = scala.util.hashing.MurmurHash3.caseClassHash(this)
 
   def shape: WrapShape =
-    WrapShape(panelWidthPx, resolver, frc, measuredLayout, cellMetrics, baseColumn, paragraphRole, dropCapIndentPx)
+    WrapShape(panelWidthPx, resolver, measuredLayout, cellMetrics, baseColumn, paragraphRole, dropCapIndentPx)
 
 /** [[WrappedLineKey]] without its text: lines that share a shape wrap alike wherever their text agrees. */
 final private[layout] case class WrapShape(
     panelWidthPx: Int,
     resolver: LineFontResolver,
-    frc: FontRenderContext,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     baseColumn: Int,
@@ -158,6 +157,12 @@ final private[layout] case class ScannedOpenings(document: IdentityKey, rules: O
 final case class WrapStats(coldWraps: Long, incrementalWraps: Long, rowsComputed: Long, charsMeasured: Long)
 
 object WrappedLineCache:
+
+  /** The coverage of a chain as the owner of `memos` shapes it: an owner with no measurer is on the cell grid, where
+    * every codepoint is in the primary.
+    */
+  private[layout] def coverageOf(memos: LayoutMemos)(primary: FontSpec, fallback: FontFallback): GlyphCoverage =
+    memos.measurer.fold(GlyphCoverage.PrimaryOnly)(_.glyphCoverage(primary, fallback))
 
   val DefaultMaxLines = 4096
 
@@ -208,9 +213,8 @@ object WrappedLineCache:
     def fenceIndex(bufferId: BufferId, content: Rope, revision: Option[ContentRevision]): BlockIndex =
       LazyBlockIndex.of(content)
 
-    def tableColumns(bufferId: BufferId, content: Rope, font: Font, frc: FontRenderContext)(
-      compute: => TableColumns
-    ): TableColumns = compute
+    def tableColumns(bufferId: BufferId, content: Rope, font: FontSpec)(compute: => TableColumns): TableColumns =
+      compute
 
     def virtualDropCaps(document: RichTextDocument, settings: OpeningSettings): Option[VirtualDropCaps] =
       VirtualDropCaps.of(settings, document)
@@ -220,38 +224,27 @@ object WrappedLineCache:
     */
   object Uncached extends Unremembering:
 
-    private[serenity] def shapedText: ShapedTextCache = ShapedTextCache()
-
     private[serenity] def layoutMemos: LayoutMemos = LayoutMemos()
 
-  /** Measures every wrap afresh over a shaper and font memos that outlive it, as when no wrap is remembered but the
-    * measurements underneath are.
+  /** Measures every wrap afresh over font memos that outlive it, as when no wrap is remembered but the measurements
+    * underneath are.
     */
-  final class Measuring private[WrappedLineCache] (
-      private[serenity] val shapedText: ShapedTextCache,
-      private[serenity] val layoutMemos: LayoutMemos
-  ) extends Unremembering
+  final class Measuring private[WrappedLineCache] (private[serenity] val layoutMemos: LayoutMemos) extends Unremembering
 
-  def measuring(shapedText: ShapedTextCache, layoutMemos: LayoutMemos): Measuring =
-    new Measuring(shapedText, layoutMemos)
+  def measuring(layoutMemos: LayoutMemos): Measuring = new Measuring(layoutMemos)
 
   def bounded(
     maxLines: Int = DefaultMaxLines,
     maxChars: Long = DefaultMaxChars,
     layoutMemos: LayoutMemos = LayoutMemos()
   ): Bounded =
-    new Bounded(math.max(1, maxLines), math.max(1L, maxChars), ShapedTextCache(), layoutMemos)
+    new Bounded(math.max(1, maxLines), math.max(1L, maxChars), layoutMemos)
 
-  /** A default-sized cache whose wraps measure through `shapedText`, which the painter of the same owner must share. */
-  def sharing(shapedText: ShapedTextCache): Bounded =
-    new Bounded(DefaultMaxLines, DefaultMaxChars, shapedText, LayoutMemos())
+  /** A default-sized cache whose wraps measure through `layoutMemos`. */
+  def sharing(layoutMemos: LayoutMemos = LayoutMemos()): Bounded =
+    new Bounded(DefaultMaxLines, DefaultMaxChars, layoutMemos)
 
-  final private case class TableColumnsEntry(
-      content: Rope,
-      font: Font,
-      frc: FontRenderContext,
-      columns: TableColumns
-  )
+  final private case class TableColumnsEntry(content: Rope, font: FontSpec, columns: TableColumns)
 
   final private case class FenceEntry(content: Rope, version: Option[Long], index: LazyBlockIndex)
 
@@ -288,11 +281,8 @@ object WrappedLineCache:
   final class Bounded private[WrappedLineCache] (
       maxLines: Int,
       maxChars: Long,
-      shaper: ShapedTextCache,
       private[serenity] val layoutMemos: LayoutMemos
   ) extends WrappedLineCache:
-    private[serenity] def shapedText: ShapedTextCache = shaper
-
     private val entries          = new LinkedHashMap[WrappedLineKey, Entry](256, 0.75f, true)
     private val recent           = new HashMap[WrapShape, ArrayDeque[(WrappedLineKey, Entry)]]
     private val retainedChar     = new AtomicLong(0L)
@@ -306,7 +296,7 @@ object WrappedLineCache:
     private val fences    = new LinkedHashMap[BufferId, FenceEntry](16, 0.75f, true)
     private val columns   = new LinkedHashMap[BufferId, TableColumnsEntry](16, 0.75f, true)
     private val openings  = new LinkedHashMap[ScannedOpenings, OpeningLines](16, 0.75f, true)
-    private val coverages = FallbackCoverages(FallbackCoverages.DefaultCapacity)
+    private val coverages = FallbackCoverages(FallbackCoverages.DefaultCapacity, coverageOf(layoutMemos))
 
     private val itemisations = FallbackItemisations(coverages, FallbackItemisations.DefaultEntries)
 
@@ -315,7 +305,7 @@ object WrappedLineCache:
     def plainAsciiScans: Long = itemisations.plainAsciiScans
 
     override def fallbackRuns(
-      primary: Font,
+      primary: FontSpec,
       fallback: FontFallback,
       text: String,
       stickyNeutrals: Boolean
@@ -325,13 +315,11 @@ object WrappedLineCache:
     /** How many times a layout has asked this cache for a fallback coverage. */
     def fallbackCoverageLookups: Long = coverages.lookups
 
-    def tableColumns(bufferId: BufferId, content: Rope, font: Font, frc: FontRenderContext)(
-      compute: => TableColumns
-    ): TableColumns =
-      cachedColumns(bufferId, content, font, frc).getOrElse {
+    def tableColumns(bufferId: BufferId, content: Rope, font: FontSpec)(compute: => TableColumns): TableColumns =
+      cachedColumns(bufferId, content, font).getOrElse {
         val found = compute
         synchronized {
-          val _ = columns.put(bufferId, TableColumnsEntry(content, font, frc, found))
+          val _ = columns.put(bufferId, TableColumnsEntry(content, font, found))
           if columns.size() > MaxFenceIndexes then
             val eldest = columns.keySet().iterator()
             val _      = eldest.next()
@@ -340,9 +328,9 @@ object WrappedLineCache:
         found
       }
 
-    private def cachedColumns(bufferId: BufferId, content: Rope, font: Font, frc: FontRenderContext) = synchronized {
+    private def cachedColumns(bufferId: BufferId, content: Rope, font: FontSpec) = synchronized {
       Option(columns.get(bufferId)).collect {
-        case entry if sameRope(entry.content, content) && entry.font == font && entry.frc == frc => entry.columns
+        case entry if sameRope(entry.content, content) && entry.font == font => entry.columns
       }
     }
 

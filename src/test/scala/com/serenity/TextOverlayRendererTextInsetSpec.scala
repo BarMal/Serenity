@@ -3,6 +3,7 @@ package com.serenity
 import java.awt.Font
 
 import com.serenity.config.{AppConfig, InterfaceDensity}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, LayoutRect, OverlayRow}
 import com.serenity.ui.renderer.*
 import com.serenity.ui.theme.Theme
@@ -15,8 +16,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class TextOverlayRendererTextInsetSpec extends AnyFlatSpec with Matchers:
 
-  private val shapedText = ShapedTextCache()
-  private val advances   = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, shapedText)
+  private val advances = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, TestMeasure.layoutMemos())
 
   private def renderOverlay(
     surface: RenderSurface,
@@ -26,7 +26,16 @@ class TextOverlayRendererTextInsetSpec extends AnyFlatSpec with Matchers:
     cursorVisible: Boolean,
     font: Font,
     metrics: CellMetrics
-  ): Unit = TextOverlayRenderer.render(surface, overlay, theme, config, cursorVisible, font, metrics, advances)
+  ): Unit = TextOverlayRenderer.render(
+    surface,
+    overlay,
+    theme,
+    config,
+    cursorVisible,
+    AwtFonts.spec(font),
+    metrics,
+    advances
+  )
 
   private val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val metrics = CellMetrics(charWidth = 8, lineHeight = 20, ascent = 15)

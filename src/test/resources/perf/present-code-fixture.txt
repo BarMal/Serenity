@@ -25,6 +25,7 @@ import java.awt.image.BufferedImage
 import java.awt.{Color, Font}
 import java.util.concurrent.atomic.AtomicReference
 
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 
@@ -3775,15 +3776,15 @@ object OverlaySegmentRowRenderer:
       val inlineIcon = segment.inlineIcon.filter(_ => width > 0)
       inlineIcon.foreach { icon =>
         segment.inlineIconFontFamily.foreach(family =>
-          surface.text.setFont(FontSpec.fromAwt(Font(family, font.getStyle, font.getSize).deriveFont(font.getSize2D)))
+          surface.text.setFont(AwtFonts.spec(Font(family, font.getStyle, font.getSize).deriveFont(font.getSize2D)))
         )
         CharacterRenderer.renderStringPlain(surface, x, y, icon.take(width))
-        if segment.inlineIconFontFamily.nonEmpty then surface.text.setFont(FontSpec.fromAwt(font))
+        if segment.inlineIconFontFamily.nonEmpty then surface.text.setFont(AwtFonts.spec(font))
       }
       val iconWidth = inlineIcon.map(_.length.min(width)).getOrElse(0)
       val iconGap   = if iconWidth > 0 && width > iconWidth && segmentText.nonEmpty then 1 else 0
       segment.fontFamily.foreach(family =>
-        surface.text.setFont(FontSpec.fromAwt(Font(family, font.getStyle, font.getSize).deriveFont(font.getSize2D)))
+        surface.text.setFont(AwtFonts.spec(Font(family, font.getStyle, font.getSize).deriveFont(font.getSize2D)))
       )
       CharacterRenderer.renderStringPlain(
         surface,
@@ -3791,7 +3792,7 @@ object OverlaySegmentRowRenderer:
         y,
         segmentText.take(math.max(0, width - iconWidth - iconGap))
       )
-      if segment.fontFamily.nonEmpty then surface.text.setFont(FontSpec.fromAwt(font))
+      if segment.fontFamily.nonEmpty then surface.text.setFont(AwtFonts.spec(font))
 package com.serenity.ui.renderer
 
 import com.serenity.config.AppConfigOps.*
@@ -5347,7 +5348,7 @@ object RendererChapterGhosts:
     state: AppState,
     context: RenderContext
   ): Unit =
-    context.surface.text.setFont(FontSpec.fromAwt(context.fontForBuffer(buffer)))
+    context.surface.text.setFont(AwtFonts.spec(context.fontForBuffer(buffer)))
     val ghostOfRow = rowGhosts(snapshot, ghosts)
     snapshot.visualLines.zipWithIndex.foreach { (visualLine, index) =>
       val ghost   = ghostOfRow.lift(index).flatten.filter(_ => dirtyRows.forall(_.contains(index)))

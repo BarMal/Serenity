@@ -11,6 +11,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.{Model, RenderCaches, StateEngine}
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.state.undo.UndoState
+import com.serenity.testkit.TestMeasure
 import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.ui.color.RenderColor
 import fs2.concurrent.SignallingRef
@@ -79,7 +80,7 @@ class AppRuntimeRenderLoopSpec extends AnyFlatSpec with Matchers:
       IO.unit,
       (_: AppState, _: Boolean, _: Option[RenderColor], damage: Damage, _: RenderCaches) =>
         IO.monotonic.flatMap(now => rig.fullFrames.update(_ :+ (now -> damage))) >> onFrame,
-      RenderCaches.create(),
+      TestMeasure.renderCaches(),
       lastFrameStart = lastStart
     )
 
@@ -96,7 +97,7 @@ class AppRuntimeRenderLoopSpec extends AnyFlatSpec with Matchers:
         (_: AppState, _: Boolean, _: Option[RenderColor], _: Damage, _: RenderCaches) => rig.cursorFrames.update(_ + 1),
       requestFastRender = rig.emitDamage(Damage.Everything),
       cursorIdleInterval = cursorIdleInterval,
-      renderCaches = RenderCaches.create()
+      renderCaches = TestMeasure.renderCaches()
     )
 
   private def loop(rig: Rig, cursorIdleInterval: AppConfig => Option[FiniteDuration]) =
@@ -118,6 +119,41 @@ class AppRuntimeRenderLoopSpec extends AnyFlatSpec with Matchers:
       pending shouldBe Damage.Nothing
 
     runVirtual(program)
+  }
+
+  it should "tell the frame timings how a frame's time split into layout, drawing and flushing" in {
+    val timings = com.serenity.diagnostics.FrameTimings()
+    timings.setEnabled(true)
+    val program = for
+      r         <- rig
+      lastStart <- Ref.of[IO, Option[FiniteDuration]](None)
+      _         <- r.emitDamage(Damage.Everything)
+      _ <- AppRuntimeRenderLoops
+        .fastRenderPhase(
+          engine,
+          r.signal,
+          r.pendingDamage,
+          r.pendingPaintDamage,
+          IO.pure(Some(state)),
+          IO.unit,
+          (_: AppState, _: Boolean, _: Option[RenderColor], _: Damage, caches: RenderCaches) =>
+            IO {
+              caches.framePhases.layout(())
+              caches.framePhases.draw(caches.framePhases.flush(()))
+            },
+          RenderCaches.create(),
+          lastFrameStart = lastStart,
+          frameTimings = timings
+        )
+        .compile
+        .drain
+    yield timings.drain()
+    val phases = runVirtual(program).phases
+    List(
+      com.serenity.diagnostics.FramePhase.RenderLayout,
+      com.serenity.diagnostics.FramePhase.RenderDraw,
+      com.serenity.diagnostics.FramePhase.RenderFlush
+    ).map(phase => phases.get(phase).map(_.count)) shouldBe List(Some(1), Some(1), Some(1))
   }
 
   it should "stay in fast mode when damage arrives while its frame is being painted" in {
@@ -150,7 +186,7 @@ class AppRuntimeRenderLoopSpec extends AnyFlatSpec with Matchers:
     val program = for
       r      <- rig
       l      <- loop(r, _ => Some(500.millis))
-      _      <- l.interruptAfter(10250.millis).compile.drain
+      _      <- l.interruptAfter(11250.millis).compile.drain
       full   <- r.fullFrames.get
       cursor <- r.cursorFrames.get
     yield

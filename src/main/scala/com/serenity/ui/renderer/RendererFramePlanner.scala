@@ -11,18 +11,18 @@ final case class FramePlan(
     blits: List[PixelBlit],
     preserved: List[PixelRect],
     repaintRegion: Option[List[PixelRect]],
-    keptPanels: Set[SurfaceId] = Set.empty
+    keptPanels: Set[SurfaceId] = Set.empty,
+    keptBands: List[PixelRect] = Nil
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan
-  * ([[planFrame]]/[[dirtyRowsFor]]), the modal/panel layer caching ([[paintModalLayer]]/[[PanelLayers.paint]]), and the
-  * top-level per-frame orchestration ([[renderFrame]]/[[paintFrameLayers]]) that ties them together. The seam between
-  * "what changed" (fed by [[RendererFrameState]]) and "what to paint" (the feature-specific renderers in the rest of
-  * this package).
+  * ([[planFrame]]/[[dirtyRowsFor]]), which panels the frame keeps ([[panelDirtyCheck]]), and the top-level per-frame
+  * orchestration ([[renderFrame]]/[[paintFrameLayers]]) that ties them together. The seam between "what changed" (fed
+  * by [[RendererFrameState]]) and "what to paint" (the feature-specific renderers in the rest of this package).
   *
-  * It owns the layer-buffer reuse policy for the whole package, which is why [[PanelLayers.paint]]/[[panelDirtyCheck]]
-  * are public: [[RendererFloatingPanels]] paints each panel *through* them rather than deciding for itself when a
-  * cached panel image is still valid, since that decision depends on frame-wide damage the panel renderer never sees.
+  * It owns the policy for whether a panel is repainted or left as the frame's pixels hold it, since that decision
+  * depends on frame-wide damage the panel renderer never sees; [[RendererFloatingPanels]] paints each panel through
+  * [[PanelPainting.paint]] with the outcome.
   */
 object RendererFramePlanner:
 
@@ -38,9 +38,9 @@ object RendererFramePlanner:
     surface: RenderSurface,
     viewportSize: ViewportSize,
     scene: UiSceneSnapshot,
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     cursorColor: Option[RenderColor],
@@ -66,7 +66,8 @@ object RendererFramePlanner:
           state.persisted.theme,
           uiFont,
           cellMetrics,
-          uiMetrics
+          uiMetrics,
+          Option.when(surface.text.measuresText)(caches.measurer).flatten
         )
         val floatContext =
           RenderContext(
@@ -82,10 +83,10 @@ object RendererFramePlanner:
             caches = caches
           )
         val panels = FramePanels.of(state, floatContext, scene)
-        RendererFloatingPanels.renderFloatingPanels(state, floatContext, Damage.Everything, panels)
+        RendererFloatingPanels.renderFloatingPanels(state, floatContext, panels)
         // This branch never reaches `paintFrameLayers`, so paint the modal layer here or a blocking modal opened from
         // the startup page (the open-file dialog) would be invisible (#1289).
-        paintModalLayer(state, floatContext, scene, isDirty = true, panels)
+        RendererFloatingPanels.renderModalLayer(state, floatContext, scene, panels)
         None
       case None =>
         val prepared = caches.frameState
@@ -120,7 +121,8 @@ object RendererFramePlanner:
           uiFont,
           cellMetrics,
           uiMetrics,
-          caches
+          caches,
+          Some(viewportSize)
         )
         // The prepared scene is reused while the layout is, which says nothing of the annotations drawn on it.
         val editorRenderPlan = prepared.renderPlan.copy(
@@ -153,16 +155,14 @@ object RendererFramePlanner:
         FrameCounting.planned(caches.frameCounters, framePlan, viewportSize, cellMetrics)
         Some(editorRenderPlan)
 
-    surface.flush()
+    caches.framePhases.flush(surface.flush())
     FrameCounting.flushed(caches.frameCounters, surface)
     editorRenderPlan
 
   /** Paint one frame's editor content as an explicit, z-ordered stack of layers rather than a hard-coded sequence of
-    * calls -- the compositing seam #1100 introduces. Every layer except the modal still paints directly into the shared
-    * `context.surface` (no buffer of its own), so for those, [[LayerCompositor.orderedForComposite]] resolving to
-    * today's existing paint order is the whole of what changes visually: nothing. The modal layer is the first to own a
-    * real per-surface buffer and consume [[LayerCompositor.dirtyLayers]] (#1100 stage 2) -- see [[paintModalLayer]] for
-    * why it, specifically, is safe to cache and skip while the others aren't yet.
+    * calls -- the compositing seam #1100 introduces. Every layer paints directly into the shared `context.surface`
+    * (none has a buffer of its own), so [[LayerCompositor.orderedForComposite]] resolving to the paint order is all
+    * there is to it.
     */
   private def paintFrameLayers(
     state: AppState,
@@ -181,29 +181,21 @@ object RendererFramePlanner:
       Layer(FloatingPanelsLayerId, zOrder = 3, LayerEffect.identity, damage),
       Layer(ModalLayerId, zOrder = 4, LayerEffect.identity, modalDamage)
     )
-    val dirtyLayerIds = LayerCompositor.dirtyLayers(layers).map(_.id).toSet
-    PanelLayers.forgetStale(state, panels, context.surface, context.caches)
-    val chrome = framePlan.map(_.chrome).getOrElse(ChromeRepaint.Whole)
+    PanelPainting.forgetStale(state, panels, context.surface, context.caches)
+    val chrome     = framePlan.map(_.chrome).getOrElse(ChromeRepaint.Whole)
+    val keptOff    = PreservedPixels.of(context, framePlan)
+    val dirtyByRow = keptOff.rowsToPaint(framePlan.map(_.dirtyRowsByPane).getOrElse(Map.empty))
     val paintByLayer: Map[LayerId, () => Unit] = Map(
-      ChromeLayerId -> { () => RendererChromePlan.paint(state, context, editorRenderPlan, chrome) },
+      ChromeLayerId -> { () => keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome)) },
       EditorContentLayerId -> { () =>
-        RendererPaneContent.renderEditorPanes(
-          state,
-          context,
-          editorRenderPlan,
-          framePlan.map(_.dirtyRowsByPane).getOrElse(Map.empty),
-          chrome
-        )
-        RendererChapterGhosts.render(
-          state,
-          context,
-          editorRenderPlan,
-          framePlan.map(_.dirtyRowsByPane).getOrElse(Map.empty)
-        )
+        keptOff {
+          RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome)
+          RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow)
+        }
       },
-      PinnedPanelsLayerId -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, damage, panels) },
-      FloatingPanelsLayerId -> { () => RendererFloatingPanels.renderFloatingPanels(state, context, damage, panels) },
-      ModalLayerId -> { () => paintModalLayer(state, context, scene, dirtyLayerIds.contains(ModalLayerId), panels) }
+      PinnedPanelsLayerId   -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, panels) },
+      FloatingPanelsLayerId -> { () => RendererFloatingPanels.renderFloatingPanels(state, context, panels) },
+      ModalLayerId          -> { () => RendererFloatingPanels.renderModalLayer(state, context, scene, panels) }
     )
     LayerCompositor.orderedForComposite(layers).foreach(layer => paintByLayer(layer.id)())
 
@@ -219,58 +211,8 @@ object RendererFramePlanner:
       .find(_ != Damage.Nothing)
       .getOrElse(Damage.Nothing)
 
-  /** Paint the modal layer, reusing its last-painted buffer instead of repainting when it's safe to: the surface
-    * supports [[LayerBufferSupport]] (GUI/Java2D only -- a `TerminalRenderSurface` reports `layerBuffers = None` and
-    * this falls straight through to `renderModalLayer`, painting directly into the shared surface every frame exactly
-    * as before this stage, since a terminal has no sub-cell buffering concept to give the modal its own buffer with),
-    * the modal is actually present this frame (`scene.modalBackdrop` is defined), the layer is clean (`isDirty` is
-    * false, i.e. `DamageProducer`'s `modalOnlyContentChange` carve-out held for this transition), and the cached image
-    * still matches this frame's viewport size and cursor-blink state.
-    *
-    * Painting `renderModalLayer` into a fresh, fully-transparent [[LayerBufferSupport.newLayerSurface]] instead of
-    * `context.surface` directly, then compositing the result back at full opacity, is pixel-identical to painting
-    * directly -- see [[Java2DRenderSurface.newLayerSurface]]'s doc comment for why, and for the one correctness
-    * precondition (`renderModalLayer` never reads pixels back off the surface it paints onto) that keeps this safe.
-    */
-  private def paintModalLayer(
-    state: AppState,
-    context: RenderContext,
-    scene: UiSceneSnapshot,
-    isDirty: Boolean,
-    panels: FramePanels
-  ): Unit =
-    PanelLayers.supportFor(state, context) match
-      case None => RendererFloatingPanels.renderModalLayer(state, context, scene, panels)
-      case Some(support) =>
-        scene.modalBackdrop match
-          case None =>
-            context.caches.frameState.forgetModalLayerBuffer(context.surface)
-          case Some(_) =>
-            val cached = context.caches.frameState.cachedModalLayerFor(context.surface)
-            val reusable = !isDirty && cached.exists { c =>
-              c.viewportWidth == context.surface.viewportWidth &&
-              c.viewportHeight == context.surface.viewportHeight &&
-              c.cursorVisible == context.cursorVisible
-            }
-            if reusable then cached.foreach(c => context.surface.pixels.compositeFullSurfaceLayer(c.image))
-            else
-              val capture      = LayerCapture()
-              val layerSurface = support.newLayerSurface(capture.onFlush, cached.map(_.image))
-              RendererFloatingPanels.renderModalLayer(state, context.copy(surface = layerSurface), scene, panels)
-              layerSurface.flush()
-              capture.image.foreach { image =>
-                val newlyCached = CachedModalLayer(
-                  image,
-                  context.surface.viewportWidth,
-                  context.surface.viewportHeight,
-                  context.cursorVisible
-                )
-                context.caches.frameState.rememberModalLayerBuffer(context.surface, newlyCached)
-                context.surface.pixels.compositeFullSurfaceLayer(image)
-              }
-
-  /** Whether a pinned/expanded/floating panel identified by `surfaceId` must repaint this frame rather than reuse its
-    * cached buffer -- the panel generalisation of [[paintModalLayer]]'s `isDirty` flag (#1100 stage 3).
+  /** Whether a pinned/expanded/floating panel identified by `surfaceId` must repaint this frame rather than be left as
+    * the frame's pixels hold it.
     *
     * `Damage.narrowToSurface(damage, surfaceId)` is `Damage.Nothing` whenever this frame's damage doesn't name this
     * surface, even if it names something else entirely (editor content elsewhere, chrome, another surface). That is
@@ -301,11 +243,11 @@ object RendererFramePlanner:
     }
     output.foreach { value =>
       caches.frameState.forgetScreenState(value.screenToken)
-      value.repaintRegion.set(None)
+      value.reset()
     }
 
   private def commitFramePlan(framePlan: Option[FramePlan], output: Option[FrameOutput]): Unit =
-    output.foreach(_.repaintRegion.set(framePlan.flatMap(_.repaintRegion)))
+    output.foreach(_.commit(framePlan))
 
   /** Decide which pane rows this frame still has to draw, and which pixel bands it may keep from an earlier frame.
     *
@@ -359,6 +301,7 @@ object RendererFramePlanner:
         val movable =
           RendererScrollReuse.rowsMayMove(state, context, renderPlan, persistenceKey, effectiveDamage, geometryChanged)
         val previousGhosts = context.caches.frameState.previousRowGhostsFor(persistenceKey)
+        val widened        = !PreservedPixels.clipsKeptPixels(context.surface)
         val redraws = panes.map { (paneId, record) =>
           val moving = movable && renderPlan.columnSnapshotsFor(paneId).isEmpty
           val ghostRows = DropCapLayout.closedOverGlyphs(
@@ -369,8 +312,7 @@ object RendererFramePlanner:
             record.snapshot
           )
           val dirty =
-            damageDirtyRows(effectiveDamage, record, persistenceKey, context.caches, scrollIsEveryRow = !moving) ++
-              ghostRows
+            damageDirtyRows(effectiveDamage, record, persistenceKey, context.caches, !moving, widened) ++ ghostRows
           paneId -> RendererScrollReuse.planPane(
             state,
             context,
@@ -394,18 +336,20 @@ object RendererFramePlanner:
           dirtyRowsByPane,
           geometryChanged
         )
-        val preserved = panes.toList.flatMap {
+        val keptRows = panes.toList.flatMap {
           case (paneId, record) =>
             val dirty = dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet)
             record.rowRects.indices
               .filterNot(dirty.contains)
               .map(record.rowRects)
               .map(RendererChromePlan.withBleed(context))
-        } ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
+        }
+        val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
+        val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
 
         val blits = redraws.values.flatMap(_.blits).toList
         val keptPanels =
-          if Damage.isEverything(effectiveDamage) || blits.nonEmpty || !PanelLayers.canKeep(state, context) ||
+          if Damage.isEverything(effectiveDamage) || blits.nonEmpty || !PanelPainting.canKeep(context) ||
               state.runtime.modalStack.nonEmpty
           then Set.empty[SurfaceId]
           else
@@ -415,12 +359,12 @@ object RendererFramePlanner:
                   dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet).toList.flatMap(record.rowRects.lift)
                 }
                 .map(RendererChromePlan.withBleed(context)) ++
-                Option.when(chrome.paintsAny)(RendererChromePlan.regions(context, renderPlan)).toList.flatten
+                Option.when(chrome.paintsAny)(RendererChromePlan.regions(context, renderPlan, panes)).toList.flatten
             val frame =
               PanelReuse.Frame(context.surface.viewportWidth, context.surface.viewportHeight, context.cursorVisible)
             PanelReuse.kept(
               panels,
-              PanelLayers.holds(state, context, persistenceKey, frame),
+              PanelPainting.holds(context, persistenceKey, frame),
               panelDirtyCheck(damage),
               repainted,
               context.caches.frameState.previousFloatingSurfaceRectsFor(persistenceKey)
@@ -442,12 +386,11 @@ object RendererFramePlanner:
         val repaintRegion =
           Option.when(boundedRepaintEligible) {
             RendererRepaintRegion.rects(
-              state,
               context,
               renderPlan,
               panes,
               screenDamageSincePublish,
-              dirtyRowsFor(screenDamageSincePublish, _, _, screenSnapshots, persistenceKey, context.caches),
+              dirtyRowsFor(screenDamageSincePublish, _, _, screenSnapshots, persistenceKey, context.caches, widened),
               RendererScrollbars.strips(context, renderPlan, screenScrollbars) ++ screenVacated
             )
           }
@@ -457,6 +400,7 @@ object RendererFramePlanner:
           chrome = chrome,
           blits = blits,
           preserved = preserved ++ keptPanels.toList.flatMap(panels.sites.get).map(_.painted),
+          keptBands = keptBands,
           repaintRegion = repaintRegion,
           keptPanels = keptPanels
         )
@@ -491,9 +435,10 @@ object RendererFramePlanner:
     record: PaneFrameRecord,
     screenSnapshots: Map[PaneId, TextLayoutSnapshot],
     persistenceKey: SurfaceContentIdentity,
-    caches: com.serenity.state.manager.RenderCaches
+    caches: com.serenity.state.manager.RenderCaches,
+    widened: Boolean
   ): Set[Int] =
-    damageDirtyRows(damage, record, persistenceKey, caches, scrollIsEveryRow = true) ++
+    damageDirtyRows(damage, record, persistenceKey, caches, scrollIsEveryRow = true, widened) ++
       DirtyLineDiff.dirtyRows(screenSnapshots.get(paneId), record.snapshot)
 
   /** The rows `damage` itself marks dirty -- [[dirtyRowsFor]] without the comparison of snapshots. A scroll
@@ -505,7 +450,8 @@ object RendererFramePlanner:
     record: PaneFrameRecord,
     persistenceKey: SurfaceContentIdentity,
     caches: com.serenity.state.manager.RenderCaches,
-    scrollIsEveryRow: Boolean
+    scrollIsEveryRow: Boolean,
+    widened: Boolean
   ): Set[Int] =
     val facts    = Damage.rowFactsFor(record.bufferId, damage)
     val everyRow = facts.everyRow && (scrollIsEveryRow || !facts.scrollOnly)
@@ -516,7 +462,7 @@ object RendererFramePlanner:
       }.toSet
       val dirty = lineRows ++ rowsUnderSpans(record, facts.spans)
       DropCapLayout.closedOverGlyphs(
-        DirtyLineDiff.dilate(dirty, record.rowBufferLines.length) ++
+        (if widened then DirtyLineDiff.dilate(dirty, record.rowBufferLines.length) else dirty) ++
           record.overflowingRows ++
           vacatedFloatingSurfaceRows(damage, record, persistenceKey, caches),
         record.snapshot
@@ -567,9 +513,9 @@ object RendererFramePlanner:
     scene: UiSceneSnapshot,
     cursorVisible: Boolean,
     cursorColor: Option[RenderColor],
-    codeFont: java.awt.Font,
-    textFont: java.awt.Font,
-    uiFont: java.awt.Font,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     caches: com.serenity.state.manager.RenderCaches = com.serenity.state.manager.RenderCaches.create()

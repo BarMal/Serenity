@@ -1,6 +1,6 @@
 package com.serenity.ui.renderer
 
-import com.serenity.config.{AppMode, ProseMeasure}
+import com.serenity.config.{AppMode, WrapColumn}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.{FramePixels, PersistedFrameFixture}
@@ -23,12 +23,24 @@ class SpacerMarginClearSpec extends AnyFlatSpec with Matchers with PersistedFram
   private def proseState(cursorLine: Int): AppState =
     val base = stateOf(proseLines.mkString("\n"), CursorPosition(cursorLine, 0))
     base.copy(persisted =
-      base.persisted.copy(config =
-        base.persisted.config.withAppMode(AppMode.Prose).withProseMeasure(Some(ProseMeasure.Default))
-      )
+      base.persisted.copy(config = base.persisted.config.withAppMode(AppMode.Prose).withWrapColumn(WrapColumn.Ch(66)))
     )
 
   private def stamped(image: FramePixels, x: Int, y: Int): Boolean = (image.rgbAt(x, y) & 0xffffff) == sentinel
+
+  /** The middle of the band the edit redraws, found by drawing the edit once, so the sentinel lands inside a row the
+    * frame draws again whatever height the rows are drawn at.
+    */
+  private def redrawnBandMidY(before: AppState, after: AppState, columnLeftPx: Int): Int =
+    val probe = Session(scale)
+    val _     = probe.settle(before)
+    val _     = probe.draw(after, DamageProducer.forTransition(before, after))
+    val bands = probe.repaintRegion.getOrElse(fail("expected a bounded repaint")).filter { rect =>
+      rect.xPx <= (columnLeftPx - 1) / scale && (columnLeftPx - 1) / scale < rect.xPx + rect.widthPx
+    }
+    val top    = bands.map(_.yPx).minOption.getOrElse(fail("expected a repaint rect over the column's edge"))
+    val bottom = bands.map(rect => rect.yPx + rect.heightPx).max
+    math.round((top + bottom) / 2.0 * scale).toInt
 
   "A row drawn again" should "clear the pixel left of the text column that its glyphs can reach" in {
     val before  = proseState(cursorLine = 1)
@@ -37,11 +49,11 @@ class SpacerMarginClearSpec extends AnyFlatSpec with Matchers with PersistedFram
     val plan    = session.settle(before)
 
     val layout = plan.paneLayouts.getOrElse(paneId, fail("expected the pane's layout"))
-    plan.layoutContract.leftSpacerRect.width should be > 0
+    plan.layoutContract.activePaneLayout.getOrElse(fail("expected an active pane")).leftSpacerRect.width should be > 0
 
     val columnLeftPx = math.round(cellMetrics.toPixelX(layout.contentRect.x) * scale).toInt
     val topPx        = math.round(cellMetrics.toPixelY(layout.contentRect.y) * scale).toInt
-    val editedRowY   = topPx + 40
+    val editedRowY   = redrawnBandMidY(before, after, columnLeftPx)
     val keptRowY     = topPx + 700
     val image        = session.pendingImage
     image.stamp(columnLeftPx - 1, editedRowY, sentinel)

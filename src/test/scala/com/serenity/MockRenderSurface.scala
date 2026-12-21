@@ -1,19 +1,17 @@
 package com.serenity
 
 import java.awt.Font
-import java.awt.font.FontRenderContext
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.{CellMetrics, PixelRect, TextLayoutSnapshot}
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{
   Effects,
   FontSpec,
   HardwareCursor,
   PanelOutlineDrawing,
   PixelDrawing,
-  RenderImage,
   RenderSurface,
   SurfaceContentIdentity,
   TextDrawing
@@ -26,9 +24,8 @@ import com.serenity.ui.theme.TextStyle
   * `persistentContent` models a surface whose pixels survive between frames, which is what lets a test drive the
   * renderer's dirty-region path. It is off by default so that a plain mock behaves like a fresh image every frame.
   *
-  * `fontRenderContextOverride` defaults to `Some(defaultFontRenderContext())` so existing specs keep exercising the
-  * measured pixel-run path unchanged; pass `None` to model a cell-only surface (e.g. a terminal) for #1105's
-  * cell-fallback specs.
+  * `measuresText` defaults to true so existing specs keep exercising the measured pixel-run path unchanged; pass false
+  * to model a cell-only surface (e.g. a terminal) for #1105's cell-fallback specs.
   *
   * Implements every capability trait so renderer tests exercise the full drawing surface rather than silently no-op'ing
   * on operations a real surface supports -- see #1012.
@@ -37,13 +34,16 @@ class MockRenderSurface(
     val width: Int,
     val height: Int,
     persistentContent: Boolean = false,
-    fontRenderContextOverride: Option[FontRenderContext] = Some(TextLayoutSnapshot.defaultFontRenderContext()),
+    override val measuresText: Boolean = true,
     hardwareCursorOverride: Option[HardwareCursor] = None
 ) extends RenderSurface
     with TextDrawing
     with PixelDrawing
     with Effects
     with PanelOutlineDrawing:
+
+  /** A run at column n sits at n advances up to float rounding, which must not tip it into the cell before. */
+  private val AdvanceSlack = 0.001
 
   def text: TextDrawing                                   = this
   def pixels: PixelDrawing                                = this
@@ -71,10 +71,8 @@ class MockRenderSurface(
   private val styleCallsBuffer = scala.collection.mutable.ListBuffer.empty[StyleCall]
 
   override def setFont(font: FontSpec): Unit =
-    currentFont.set(Some(font.toAwt))
-    setFontCallsBuffer += font.toAwt
-
-  override def fontRenderContext: Option[FontRenderContext] = fontRenderContextOverride
+    currentFont.set(Some(AwtFonts.font(font)))
+    setFontCallsBuffer += AwtFonts.font(font)
 
   def setFontCalls: List[Font] = setFontCallsBuffer.toList
 
@@ -84,7 +82,7 @@ class MockRenderSurface(
   override def clearViewportExcept(color: RenderColor, preserved: scala.collection.immutable.List[PixelRect]): Unit =
     if preserved.isEmpty then clearViewport(color)
     else
-      val metrics = CellMetrics.fromFont(new Font(Font.MONOSPACED, Font.PLAIN, 12))
+      val metrics = TestMeasure.cellMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12))
       setBackgroundColor(color)
       for y <- 0 until height; x <- 0 until width do
         val cellLeftPx = x * metrics.charWidth
@@ -183,14 +181,11 @@ class MockRenderSurface(
       currentStyle.get(),
       currentPixelTranslation.get().xPx
     )
-    val metrics =
-      currentFont
-        .get()
-        .map(CellMetrics.fromFont)
-        .getOrElse(CellMetrics.fromFont(new Font(Font.MONOSPACED, Font.PLAIN, 12)))
-    val startX = math.floor(xPx / metrics.charWidth.toDouble).toInt
-    val endX   = math.max(startX + s.length, startX + 1)
-    val row    = math.floor(yPx / metrics.lineHeight.toDouble).toInt
+    val font    = currentFont.get().getOrElse(new Font(Font.MONOSPACED, Font.PLAIN, 12))
+    val metrics = TestMeasure.cellMetrics(font)
+    val startX  = math.floor(xPx / TestMeasure.glyphAdvancePx(font).toDouble + AdvanceSlack).toInt
+    val endX    = math.max(startX + s.length, startX + 1)
+    val row     = math.floor(yPx / metrics.lineHeight.toDouble).toInt
 
     if row >= 0 && row < height then
       (startX until endX).foreach { x => if x >= 0 && x < width then bgs(row)(x) = currentBg.get().argb }
@@ -222,15 +217,13 @@ class MockRenderSurface(
 
   private def pixelYForRow(row: Int): Int =
     pixelRowOverride.get().collect { case (cellRow, pixelY) if cellRow == row => pixelY }.getOrElse {
-      CellMetrics.fromFont(new Font(Font.MONOSPACED, Font.PLAIN, 12)).toPixelY(row)
+      TestMeasure.cellMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12)).toPixelY(row)
     }
 
   final case class StrokeRectCall(x: Int, y: Int, w: Int, h: Int, color: RenderColor, strokeWidth: Float)
   private val strokeRectCallsBuffer = scala.collection.mutable.ListBuffer.empty[StrokeRectCall]
   final case class FillPixelRectCall(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)
-  final case class DrawImageCall(image: BufferedImage, x: Int, y: Int, width: Int, height: Int)
   private val fillPixelRectCallsBuffer = scala.collection.mutable.ListBuffer.empty[FillPixelRectCall]
-  private val drawImageCallsBuffer     = scala.collection.mutable.ListBuffer.empty[DrawImageCall]
   private val alphaCallsBuffer         = scala.collection.mutable.ListBuffer.empty[Float]
 
   override def strokeRect(x: Int, y: Int, width: Int, height: Int, color: RenderColor, strokeWidth: Float): Unit =
@@ -254,12 +247,8 @@ class MockRenderSurface(
   override def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit =
     fillPixelRectCallsBuffer += FillPixelRectCall(xPx, yPx, widthPx, heightPx, color)
 
-  override def drawImage(image: RenderImage, x: Int, y: Int, width: Int, height: Int): Unit =
-    drawImageCallsBuffer += DrawImageCall(image.toAwt, x, y, width, height)
-
   def currentAlphaValue: Float                          = currentAlpha.get()
   def fillPixelRectCalls: List[FillPixelRectCall]       = fillPixelRectCallsBuffer.toList
-  def drawImageCalls: List[DrawImageCall]               = drawImageCallsBuffer.toList
   def alphaCalls: List[Float]                           = alphaCallsBuffer.toList
   def putStringCalls: List[PutStringCall]               = putStringCallsBuffer.toList
   def putStringPixelYCalls: List[PutStringPixelYCall]   = putStringPixelYCallsBuffer.toList
@@ -287,7 +276,7 @@ class MockRenderSurface(
 
   def getBg(x: Int, y: Int): RenderColor =
     if y >= 0 && y < height && x >= 0 && x < width then
-      val metrics = CellMetrics.fromFont(new Font(Font.MONOSPACED, Font.PLAIN, 12))
+      val metrics = TestMeasure.cellMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12))
       fillPixelRectCallsBuffer
         .findLast { call =>
           x * metrics.charWidth >= call.xPx && x * metrics.charWidth < call.xPx + call.widthPx &&
@@ -307,7 +296,6 @@ class MockRenderSurface(
     strokeRectCallsBuffer.clear()
     rectClipCallsBuffer.clear()
     fillPixelRectCallsBuffer.clear()
-    drawImageCallsBuffer.clear()
     alphaCallsBuffer.clear()
     drawRunPxCallsBuffer.clear()
     styleCallsBuffer.clear()

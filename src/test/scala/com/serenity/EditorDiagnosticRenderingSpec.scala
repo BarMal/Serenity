@@ -29,10 +29,10 @@ class EditorDiagnosticRenderingSpec extends AnyFlatSpec with Matchers:
       code = Some("unknown-word")
     )
     AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(com.serenity.ChromeOn.config)
       .copy(
         persisted = AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .persisted
           .copy(
             buffers = Map(bufferId -> buffer),
@@ -43,10 +43,10 @@ class EditorDiagnosticRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.config.AppConfig.conventional.withSyntaxHighlighting(false)
+            config = com.serenity.ChromeOn.config.withSyntaxHighlighting(false)
           ),
         runtime = AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(com.serenity.ChromeOn.config)
           .runtime
           .copy(
             languageService = LanguageServiceState(
@@ -73,7 +73,7 @@ class EditorDiagnosticRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val highlightedRuns = surface.drawRunPxCalls.filter(_.background == diagnosticBackground).map(_.s)
@@ -89,9 +89,9 @@ class EditorDiagnosticRenderingSpec extends AnyFlatSpec with Matchers:
       .copy(editing = EditingState(List(CursorPosition(0, 0))))
     val state = stateWithDiagnostic(bufferId, buffer, paneId)
 
-    // fontRenderContextOverride = None models a terminal surface with no FontRenderContext, forcing the cell-based
+    // measuresText = false models a terminal surface with no FontRenderContext, forcing the cell-based
     // (non-measured) drawing path -- see #1105.
-    val surface = new MockRenderSurface(100, 30, fontRenderContextOverride = None)
+    val surface = new MockRenderSurface(100, 30, measuresText = false)
     val diagnosticBackground =
       RendererHighlights.diagnosticHighlightBackground(state.persisted.theme, Some(DiagnosticSeverity.Hint.code))
 
@@ -100,7 +100,7 @@ class EditorDiagnosticRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     val highlightedCells = for
@@ -129,7 +129,7 @@ class EditorDiagnosticRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       ViewportSize(100, 30),
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     diagnosticBackground should not be state.persisted.theme.highlighted.background

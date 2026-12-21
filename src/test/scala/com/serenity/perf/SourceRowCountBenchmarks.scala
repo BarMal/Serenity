@@ -4,8 +4,9 @@ import java.awt.Font
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.layout.{CellMetrics, LayoutMemos, TextLayoutSnapshot, VisualRowCounts, WrappedLineCache}
+import com.serenity.ui.layout.{LayoutMemos, TextLayoutSnapshot, VisualRowCounts, WrappedLineCache}
 
 /** Counting the visual rows of every line of a 1,200-line source file in the bundled code font, from a fresh cache and
   * at a 1472 px panel (#2447 B2):
@@ -44,14 +45,14 @@ private[perf] object SourceRowCountBenchmarks:
   private val buffer = Buffer.fromString(BufferId(1), lines.mkString("\n"))
 
   private def codeFont(ligatures: Boolean): Font =
-    FontLoader.previewCodeFont(FontLoader.FontConfig(enableLigatures = ligatures))
+    AwtFonts.previewCodeFont(FontLoader.FontConfig(enableLigatures = ligatures))
 
   private def totalRows(font: Font, memos: LayoutMemos): Int =
     val rows = VisualRowCounts.forBuffer(
       buffer,
       widthPx,
-      font,
-      Some(CellMetrics.fromFont(font)),
+      AwtFonts.spec(font),
+      Some(TestMeasure.cellMetrics(font)),
       false,
       WrappedLineCache.bounded(layoutMemos = memos)
     )
@@ -59,15 +60,15 @@ private[perf] object SourceRowCountBenchmarks:
 
   /** What wrapping each line on its own says, which no shortcut takes part in. */
   private def wrappedRows(font: Font): Int =
-    val cache = WrappedLineCache.bounded()
+    val cache = TestMeasure.wrapCache()
     lines.zipWithIndex.map { (text, line) =>
       TextLayoutSnapshot
         .boundedVisualLinesForText(
           text,
           line,
           widthPx,
-          font,
-          cellMetricsOverride = Some(CellMetrics.fromFont(font)),
+          AwtFonts.spec(font),
+          cellMetricsOverride = Some(TestMeasure.cellMetrics(font)),
           wrapCache = cache
         )
         .length
@@ -76,20 +77,24 @@ private[perf] object SourceRowCountBenchmarks:
 
   def benchmarks(): List[BenchmarkRunner.Benchmark] =
     List(("source_ligatures_off", false), ("source_ligatures_on", true)).map { (name, ligatures) =>
-      val font     = codeFont(ligatures)
-      val expected = wrappedRows(font)
+      lazy val font     = codeFont(ligatures)
+      lazy val expected = wrappedRows(font)
       // With ligatures on the certificate is built once, off the render path, so it is ready before any count; with
       // them off it is measured on the spot, and a fresh set of memos charges every count for it.
-      val shared = LayoutMemos(_.run())
-      val memos  = () => if ligatures then shared else LayoutMemos(_.run())
-      if ligatures then totalRows(font, shared)
-      BenchmarkRunner.Benchmark(
-        s"layout.row_count.$name",
-        2,
-        10,
-        () => assert(totalRows(font, memos()) == expected),
-        () => totalRows(font, memos()),
-        settleJit = true
+      lazy val shared = TestMeasure.layoutMemos(_.run())
+      val memos       = () => if ligatures then shared else TestMeasure.layoutMemos(_.run())
+      lazy val certificate: Unit =
+        if ligatures then
+          val _ = totalRows(font, shared)
+      BenchmarkRunner.Benchmark.building((font, expected, shared, certificate))(
+        BenchmarkRunner.Benchmark(
+          s"layout.row_count.$name",
+          2,
+          10,
+          () => assert(totalRows(font, memos()) == expected),
+          () => totalRows(font, memos()),
+          settleJit = true
+        )
       )
     }
 

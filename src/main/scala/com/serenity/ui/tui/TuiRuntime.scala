@@ -1,6 +1,5 @@
 package com.serenity.ui.tui
 
-import java.awt.Font
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 
@@ -10,6 +9,7 @@ import cats.effect.{IO, Resource}
 import cats.syntax.all.*
 import com.serenity.app.{AppRuntime, StartupRecovery}
 import com.serenity.config.AppConfig
+import com.serenity.diagnostics.ShutdownLedger
 import com.serenity.frontend.{FrontendRuntime, MarkdownPreviewWindowAvailability, TuiFrontend}
 import com.serenity.input.{
   ClipboardStrategy,
@@ -25,6 +25,8 @@ import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Buffer, BufferId, Damage, RestartMode}
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync, TuiAccessibilityBridge}
 import com.serenity.ui.color.RenderColor
+import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
+import com.serenity.ui.host.WindowTitle
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{FontSpec, RendererCursorOverlay, RendererEntryPoints}
 import fs2.Stream
@@ -41,12 +43,12 @@ import org.typelevel.log4cats.{Logger, LoggerFactory}
   */
 object TuiRuntime:
 
-  /** A monospaced default font: `TerminalRenderSurface.fontRenderContext` is always `None` (#1105's cell-fallback
-    * trigger), so no glyph is ever measured or drawn from this font's metrics -- it exists only to satisfy the renderer
-    * entry points' signatures, which is also why code/text/UI all share the one instance rather than resolving the
-    * user's configured (and, in TUI mode, inert) font family/size.
+  /** A monospaced default font: `TerminalRenderSurface.measuresText` is always false (#1105's cell-fallback trigger),
+    * so no glyph is ever measured or drawn from this font's metrics -- it exists only to satisfy the renderer entry
+    * points' signatures, which is also why code/text/UI all share the one instance rather than resolving the user's
+    * configured (and, in TUI mode, inert) font family/size.
     */
-  private val CellFont: FontSpec = FontSpec.fromAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12))
+  private val CellFont: FontSpec = FontLoader.logicalSpec(LogicalFontFamilies.Monospaced, 12f)
 
   private val CellMetricsOne: CellMetrics = CellMetrics.cellUnit
 
@@ -62,8 +64,14 @@ object TuiRuntime:
     restarter: Option[RestartMode => IO[Unit]] = None,
     onFirstFrame: IO[Unit] = IO.unit,
     forwardedOpens: Stream[IO, List[Path]] = Stream.empty,
-    escDeadline: FiniteDuration = TerminalInputHandler.EscDisambiguationDeadline
-  )(using logger: Logger[IO], loggerFactory: LoggerFactory[IO], balance: com.serenity.rope.Balance): IO[Unit] =
+    escDeadline: FiniteDuration = TerminalInputHandler.EscDisambiguationDeadline,
+    afterEditorShutdown: IO[Unit] = IO.unit
+  )(using
+    logger: Logger[IO],
+    loggerFactory: LoggerFactory[IO],
+    balance: com.serenity.rope.Balance,
+    ledger: ShutdownLedger
+  ): IO[Unit] =
     // #1213: a real terminal cannot deliver Cmd/Meta as an ordinary keystroke the way AWT does for a focused Swing
     // window, so any hotkey still at its macOS/Cmd-conditioned platform default (Quit, Save, ...) is rewritten here
     // to the Ctrl-based binding every terminal actually forwards, before that config reaches the input translator or
@@ -90,7 +98,8 @@ object TuiRuntime:
           accessibilityBridge = new TuiAccessibilityBridge(writeToTerminal(terminalShell))
           frontend = TuiFrontend(
             keyboardFidelityTier(terminalShell.keyboardProtocolTier),
-            markdownPreviewWindow = previewWindowAvailability
+            markdownPreviewWindow = previewWindowAvailability,
+            hasDisplay = hasDisplay
           )
           frontendRuntime = FrontendRuntime(
             inputHandler = router =>
@@ -163,7 +172,8 @@ object TuiRuntime:
             configNotice = configNotice,
             recovery = recovery,
             onFirstFrame = onFirstFrame,
-            forwardedOpens = forwardedOpens
+            forwardedOpens = forwardedOpens,
+            afterEditorShutdown = afterEditorShutdown
           )
         yield ()
     }
@@ -333,7 +343,7 @@ object TuiRuntime:
       .sync(state)(previous => IO(AccessibilitySnapshot.from(state, size, previous)))
       .flatMap(snapshot =>
         IO {
-          accessibilityBridge.publishTitle(TuiWindowTitle.from(state))
+          accessibilityBridge.publishTitle(WindowTitle.from(state))
           accessibilityBridge.publish(snapshot)
         }
       )

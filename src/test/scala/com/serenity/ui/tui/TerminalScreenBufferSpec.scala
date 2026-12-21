@@ -1,7 +1,7 @@
 package com.serenity.ui.tui
 
-import java.awt.Color
-
+import com.serenity.testkit.NamedColours
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,13 +13,13 @@ class TerminalScreenBufferSpec extends AnyFlatSpec with Matchers:
 
   "putString" should "write each character as a narrow cell with the active colours and style" in {
     val buf = buffer()
-    buf.setForegroundColor(Color.RED)
-    buf.setBackgroundColor(Color.BLUE)
+    buf.setForegroundColor(NamedColours.Red)
+    buf.setBackgroundColor(NamedColours.Blue)
     buf.putString(1, 2, "hi")
 
     val frame = buf.snapshot
-    frame(1, 2) shouldBe TerminalCell('h'.toInt, Color.RED, Color.BLUE, TextStyle.normal, CellSpan.Narrow)
-    frame(2, 2) shouldBe TerminalCell('i'.toInt, Color.RED, Color.BLUE, TextStyle.normal, CellSpan.Narrow)
+    frame(1, 2) shouldBe TerminalCell('h'.toInt, NamedColours.Red, NamedColours.Blue, TextStyle.normal, CellSpan.Narrow)
+    frame(2, 2) shouldBe TerminalCell('i'.toInt, NamedColours.Red, NamedColours.Blue, TextStyle.normal, CellSpan.Narrow)
   }
 
   it should "reserve the following column as a continuation cell for a wide glyph" in {
@@ -97,7 +97,7 @@ class TerminalScreenBufferSpec extends AnyFlatSpec with Matchers:
 
     val frame = buf.snapshot
     frame(0, 0).text shouldBe "a"
-    frame(1, 0) shouldBe TerminalCell.blank(Color.WHITE, Color.BLACK)
+    frame(1, 0) shouldBe TerminalCell.blank(RenderColor.White, RenderColor.Black)
   }
 
   it should "blank the orphaned leader cell when the continuation half is overwritten" in {
@@ -106,7 +106,7 @@ class TerminalScreenBufferSpec extends AnyFlatSpec with Matchers:
     buf.putString(1, 0, "a")
 
     val frame = buf.snapshot
-    frame(0, 0) shouldBe TerminalCell.blank(Color.WHITE, Color.BLACK)
+    frame(0, 0) shouldBe TerminalCell.blank(RenderColor.White, RenderColor.Black)
     frame(1, 0).text shouldBe "a"
   }
 

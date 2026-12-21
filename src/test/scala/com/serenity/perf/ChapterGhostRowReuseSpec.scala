@@ -10,10 +10,11 @@ import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.InsertChar
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
-import com.serenity.state.manager.{DamageProducer, RenderCaches}
+import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.state.reducers.EditorEventReducer
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.testkit.{AwtFonts, FrameDiff, TestMeasure}
+import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -29,8 +30,8 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
   private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val textFont    = Font(Font.SERIF, Font.PLAIN, 14)
   private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
-  private val cellMetrics = CellMetrics.fromFont(codeFont)
-  private val uiMetrics   = CellMetrics.fromFont(uiFont)
+  private val cellMetrics = TestMeasure.cellMetrics(codeFont)
+  private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(1500 / cellMetrics.charWidth, 1000 / cellMetrics.lineHeight)
 
   private val manuscriptId = BufferId(1)
@@ -72,7 +73,7 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
 
   final private class PersistingImage:
     private val frame  = SkiaFrames.newFrame(LaptopColdFrames.DeviceWidthPx, LaptopColdFrames.DeviceHeightPx)
-    private val caches = RenderCaches.create()
+    private val caches = TestMeasure.renderCaches()
     private val screen = ScreenIdentity(this)
     caches.frameCounters.setEnabled(true)
 
@@ -93,10 +94,10 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
-        codeFont,
-        textFont,
-        uiFont,
+        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
+        AwtFonts.spec(codeFont),
+        AwtFonts.spec(textFont),
+        AwtFonts.spec(uiFont),
         cellMetrics,
         uiMetrics,
         None,
@@ -107,12 +108,8 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
       (frame.toImage, caches.frameCounters.lastFrame)
 
   private def differing(drawn: BufferedImage, state: AppState): Seq[(Int, Int)] =
-    val cold = LaptopColdFrames.of(SkiaFrames, state, RenderCaches.create(), cursorVisible = false).toImage
-    for
-      x <- 0 until drawn.getWidth
-      y <- 0 until drawn.getHeight
-      if (drawn.getRGB(x, y) & 0xffffff) != (cold.getRGB(x, y) & 0xffffff)
-    yield (x, y)
+    val cold = LaptopColdFrames.of(SkiaFrames, state, TestMeasure.renderCaches(), cursorVisible = false).toImage
+    FrameDiff.differing(drawn, cold)
 
   private def summary(differences: Seq[(Int, Int)]): String =
     val xs = differences.map(_._1).distinct.sorted
@@ -138,7 +135,10 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
 
   "The fixture" should "show the ghost on the blank lines under the empty chapter" in {
     val (before, _) = typing
-    val scene       = RenderCaches.create().authoritativeScene.forState(before, viewport, codeFont, textFont)
+    val scene = TestMeasure
+      .renderCaches()
+      .authoritativeScene
+      .forState(before, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
 
     scene.textSnapshot(paneId).map(_.visualLines.map(_.bufferLine).take(4)) shouldBe Some(Vector(0, 1, 2, 3))
     before.persisted.buffers(manuscriptId).annotations.notes.keySet shouldBe Set(storm)
@@ -196,8 +196,11 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
 
   "The fixture with spaced headings" should "keep the ghost on the blank lines under the heading, below its space" in {
     val (before, _) = spaced(typing)
-    val scene       = RenderCaches.create().authoritativeScene.forState(before, viewport, codeFont, textFont)
-    val rows        = scene.textSnapshot(paneId).map(_.visualLines).getOrElse(fail("expected a snapshot"))
+    val scene = TestMeasure
+      .renderCaches()
+      .authoritativeScene
+      .forState(before, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
+    val rows = scene.textSnapshot(paneId).map(_.visualLines).getOrElse(fail("expected a snapshot"))
 
     rows.map(_.bufferLine).take(4) shouldBe Vector(0, 1, 2, 3)
     rows.find(_.bufferLine == 4).map(_.spaceBeforePx).getOrElse(0) should be > 0

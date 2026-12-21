@@ -2,8 +2,9 @@ package com.serenity
 
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
-import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
+import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -26,7 +27,7 @@ class RendererRepaintRegionSpec extends AnyFlatSpec with Matchers:
 
   // The logical monospaced font differs by OS (15 px rows on Linux, 17 px on Windows), so a whole-canvas height
   // measured in a fixed 16 px per row would pass or fail depending only on where the spec runs.
-  private val canvasHeightPx = viewport.height * com.serenity.ui.layout.CellMetrics.fromFont(font).lineHeight
+  private val canvasHeightPx = viewport.height * TestMeasure.cellMetrics(font).lineHeight
 
   private def stateWith(content: Vector[String], cursor: CursorPosition = CursorPosition(0, 0)): AppState =
     val buffer0 = Buffer.fromString(bufferId, content.mkString("\n"))
@@ -56,11 +57,11 @@ class RendererRepaintRegionSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      FontSpec.fromAwt(font),
-      com.serenity.ui.layout.CellMetrics.fromFont(font),
-      com.serenity.ui.layout.CellMetrics.fromFont(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      AwtFonts.spec(font),
+      TestMeasure.cellMetrics(font),
+      TestMeasure.cellMetrics(font),
       None,
       damage,
       caches
@@ -73,14 +74,14 @@ class RendererRepaintRegionSpec extends AnyFlatSpec with Matchers:
       surface,
       stateWith(lines),
       Damage.Nothing,
-      com.serenity.state.manager.RenderCaches.create()
+      com.serenity.testkit.TestMeasure.renderCaches()
     ) shouldBe None
   }
 
   it should "be empty when the frame is identical to the one on screen" in {
     val surface = new MockRenderSurface(80, 24, persistentContent = true)
     val state   = stateWith(lines)
-    val caches  = com.serenity.state.manager.RenderCaches.create()
+    val caches  = com.serenity.testkit.TestMeasure.renderCaches()
 
     val _ = repaintRegionFor(surface, state, Damage.Everything, caches)
 
@@ -122,7 +123,7 @@ class RendererRepaintRegionSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    val caches = com.serenity.state.manager.RenderCaches.create()
+    val caches = com.serenity.testkit.TestMeasure.renderCaches()
     val _      = repaintRegionFor(surface, state, Damage.Everything, caches)
     val region = repaintRegionFor(surface, edited, DamageProducer.forTransition(state, edited), caches)
 
@@ -144,7 +145,7 @@ class RendererRepaintRegionSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    val caches = com.serenity.state.manager.RenderCaches.create()
+    val caches = com.serenity.testkit.TestMeasure.renderCaches()
     val _      = repaintRegionFor(surface, before, Damage.Everything, caches)
 
     // The status row shows the cursor's line/column, so a cursor move also reports Chrome damage -- which joins the

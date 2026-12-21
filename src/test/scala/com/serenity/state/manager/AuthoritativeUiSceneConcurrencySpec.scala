@@ -11,7 +11,7 @@ import scala.jdk.CollectionConverters.IterableHasAsScala
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.{Layout, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -60,8 +60,9 @@ class AuthoritativeUiSceneConcurrencySpec extends AnyFlatSpec with Matchers with
     val release = CountDownLatch(1)
 
     def scene: AuthoritativeUiScene =
-      AuthoritativeUiScene(decorateBuild =
-        real =>
+      AuthoritativeUiScene(
+        wrappedLines = com.serenity.testkit.TestMeasure.wrapCache(),
+        decorateBuild = real =>
           (state, size, codeFont, textFont, metrics) =>
             builds.incrementAndGet()
             if state eq gatedState then
@@ -75,9 +76,9 @@ class AuthoritativeUiSceneConcurrencySpec extends AnyFlatSpec with Matchers with
     val gate  = GatedBuilds(state)
     val scene = gate.scene
 
-    val render = Future(scene.forState(state, viewport, code, prose))
+    val render = Future(scene.forState(state, viewport, AwtFonts.spec(code), AwtFonts.spec(prose)))
     gate.entered.await(10, TimeUnit.SECONDS) shouldBe true
-    val hitTest = Future(scene.forState(state, viewport, code, prose))
+    val hitTest = Future(scene.forState(state, viewport, AwtFonts.spec(code), AwtFonts.spec(prose)))
     gate.release.countDown()
 
     val rendered = Await.result(render, 10.seconds)
@@ -88,17 +89,18 @@ class AuthoritativeUiSceneConcurrencySpec extends AnyFlatSpec with Matchers with
   it should "give hit-testing geometry built from its own fonts, not the ones the renderer painted with" in {
     val state     = stateWith("alpha\nbeta")
     val codeFonts = java.util.concurrent.ConcurrentLinkedQueue[Font]()
-    val scene = AuthoritativeUiScene(decorateBuild =
-      real =>
+    val scene = AuthoritativeUiScene(
+      wrappedLines = com.serenity.testkit.TestMeasure.wrapCache(),
+      decorateBuild = real =>
         (st, size, codeFont, textFont, metrics) =>
-          codeFonts.add(codeFont)
+          codeFonts.add(AwtFonts.font(codeFont))
           real(st, size, codeFont, textFont, metrics)
     )
     val displayFont = Font(Font.MONOSPACED, Font.PLAIN, 23)
-    val previewCode = FontLoader.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
+    val previewCode = AwtFonts.previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     assume(previewCode.getSize2D != displayFont.getSize2D)
 
-    val painted = scene.forState(state, viewport, displayFont, displayFont)
+    val painted = scene.forState(state, viewport, AwtFonts.spec(displayFont), AwtFonts.spec(displayFont))
     val hitTest = scene.forState(state, viewport)
 
     hitTest should not be theSameInstanceAs(painted)
@@ -112,7 +114,7 @@ class AuthoritativeUiSceneConcurrencySpec extends AnyFlatSpec with Matchers with
     val gate     = GatedBuilds(painting)
     val scene    = gate.scene
 
-    val render = Future(scene.forState(painting, viewport, code, prose))
+    val render = Future(scene.forState(painting, viewport, AwtFonts.spec(code), AwtFonts.spec(prose)))
     gate.entered.await(10, TimeUnit.SECONDS) shouldBe true
     val hitTest = Future(scene.forState(clicked, viewport))
     val result  = scala.util.Try(Await.result(hitTest, 10.seconds))
@@ -125,13 +127,18 @@ class AuthoritativeUiSceneConcurrencySpec extends AnyFlatSpec with Matchers with
   it should "rebuild after a failed build instead of caching the failure" in {
     val state    = stateWith("alpha")
     val attempts = AtomicInteger(0)
-    val scene = AuthoritativeUiScene(decorateBuild =
-      real =>
+    val scene = AuthoritativeUiScene(
+      wrappedLines = com.serenity.testkit.TestMeasure.wrapCache(),
+      decorateBuild = real =>
         (st, size, codeFont, textFont, metrics) =>
           if attempts.incrementAndGet() == 1 then sys.error("layout failed")
           else real(st, size, codeFont, textFont, metrics)
     )
 
-    scala.util.Try(scene.forState(state, viewport, code, prose)).isFailure shouldBe true
-    scala.util.Try(scene.forState(state, viewport, code, prose)).isSuccess shouldBe true
+    scala.util
+      .Try(scene.forState(state, viewport, AwtFonts.spec(code), AwtFonts.spec(prose)))
+      .isFailure shouldBe true
+    scala.util
+      .Try(scene.forState(state, viewport, AwtFonts.spec(code), AwtFonts.spec(prose)))
+      .isSuccess shouldBe true
   }

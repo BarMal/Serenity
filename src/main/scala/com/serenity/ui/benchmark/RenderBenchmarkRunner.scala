@@ -13,8 +13,8 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{FontSpec, FrameSurfaceFactory, RendererCursorOverlay}
+import com.serenity.ui.layout.{CellMetrics, TextMeasurer}
+import com.serenity.ui.renderer.{BackendCaches, FontSpec, FrameSurfaceFactory, RendererCursorOverlay}
 import com.serenity.ui.skia.{
   FallbackAgreement,
   SkiaLayerHost,
@@ -24,10 +24,11 @@ import com.serenity.ui.skia.{
 }
 import com.serenity.ui.terminal.{LayerDrawStats, SwingCanvasGeometry, SwingWindow}
 
-/** Times the same scripted document on Java2D and on the Skia layer, each in a real window of its own.
+/** Times the same scripted document on the Skia layer, and optionally on the Skia CPU raster, each in a real window of
+  * its own.
   *
-  * A frame is timed from the moment the renderer is called to the last time the canvas painted (Java2D) or the layer
-  * drew (Skia) for it, and the next frame starts only once nothing has been presented for a moment, so what a frame
+  * A frame is timed from the moment the renderer is called to the last time the canvas painted (raster) or the layer
+  * drew (layer) for it, and the next frame starts only once nothing has been presented for a moment, so what a frame
   * spread over several paints or draws costs is all counted, and in the same way on both. A frame nothing ever
   * presented is counted as dropped.
   */
@@ -76,6 +77,7 @@ object RenderBenchmarkRunner:
 
   def run(
     options: RenderBenchmarkOptions,
+    measurerFor: BackendCaches => Option[TextMeasurer],
     skiaFactory: FrameSurfaceFactory = SynchronousSkiaLayerSurfaceFactory,
     skiaProbe: Either[String, Unit] = Right(()),
     startup: String = "",
@@ -84,13 +86,12 @@ object RenderBenchmarkRunner:
     given Balance = Balance.default
     val fonts     = loadFonts()
     val refresh   = RefreshRate.current
-    val java2d    = measure(options, "Java2D", FrameSurfaceFactory.Java2D, fonts, refresh)
-    val skia      = skiaProbe.map(_ => measure(options, "Skia layer", skiaFactory, fonts, refresh))
+    val skia      = skiaProbe.map(_ => measure(options, "Skia layer", skiaFactory, fonts, refresh, measurerFor))
     val raster = rasterFactory.fold("no raster arm was asked for".asLeft[Measured]) { factory =>
       skiaProbe.left
         .map(cause => s"Skia is not available: $cause")
         .flatMap(_ =>
-          Try(measure(options, "Skia raster", factory, fonts, refresh)).toEither.left
+          Try(measure(options, "Skia raster", factory, fonts, refresh, measurerFor)).toEither.left
             .map(failure => s"the raster arm failed: ${Option(failure.getMessage).getOrElse(failure.toString)}")
         )
     }
@@ -98,14 +99,13 @@ object RenderBenchmarkRunner:
       _.renderApi.toRight("the layer could not be made, so the window painted with its fallback surface")
     )
     val measuredSkia = skia.toOption.filter(_ => api.isRight)
-    val arms         = List(Some(java2d), measuredSkia, raster.toOption).flatten
+    val arms         = List(measuredSkia, raster.toOption).flatten
     val notTimed = arms.flatMap(_.notTimed.toList).groupMap(_._1)(_._2).view.mapValues(_.distinct.mkString("; ")).toMap
     val results = Scenario.values.toVector
       .filterNot(notTimed.contains)
       .map(scenario =>
         ScenarioResult(
           scenario,
-          java2d.stats.getOrElse(scenario, FrameStats.of(Vector.empty, dropped = 0, refreshNanos = refresh.nanos)),
           measuredSkia.flatMap(_.stats.get(scenario)),
           raster.toOption.flatMap(_.stats.get(scenario))
         )
@@ -115,7 +115,7 @@ object RenderBenchmarkRunner:
       s"Java ${System.getProperty("java.version", "?")}",
       options.widthPx,
       options.heightPx,
-      java2d.deviceScale,
+      arms.headOption.fold(1.0)(_.deviceScale),
       api,
       toolkit = java.awt.Toolkit.getDefaultToolkit.getClass.getName,
       startup = startup,
@@ -125,42 +125,34 @@ object RenderBenchmarkRunner:
       rasterNote = raster.left.toOption,
       machine = MachineState.current,
       coldPhases = measuredSkia.flatMap(_.coldPhases),
-      java2dColdSplit = java2d.coldSplit,
       skiaColdSplit = measuredSkia.flatMap(_.coldSplit),
-      fallbackAgreement = measuredSkia.map(_ => FallbackAgreement.checkAwt(drawnFonts(fonts))),
-      skiaDeviceScale = measuredSkia.map(_.deviceScale),
+      fallbackAgreement = measuredSkia.map(_ => FallbackAgreement.checkSpecs(drawnFonts(fonts))),
       drawnWindows = arms.map(arm => arm.name -> arm.drawn),
       drawnCanvases = arms.map(arm => arm.name -> arm.drawnCanvas),
       notTimed = notTimed,
       scenesLikeTheApp = true,
-      java2dShapeTraffic = java2d.shapeTraffic,
       skiaShapeTraffic = measuredSkia.fold(Map.empty[Scenario, ShapingTraffic])(_.shapeTraffic)
     )
     BenchmarkReport(environment, results, BenchmarkVerdict.of(results, environment))
 
   /** The fonts the window draws its text with, under the names the report gives them. */
-  private def drawnFonts(fonts: Fonts): Vector[(String, java.awt.Font)] =
-    Vector("code" -> fonts.code, "text" -> fonts.text, "ui" -> fonts.ui).map((name, spec) => name -> spec.toAwt)
+  private def drawnFonts(fonts: Fonts): Vector[(String, FontSpec)] =
+    Vector("code" -> fonts.code, "text" -> fonts.text, "ui" -> fonts.ui)
 
   private def loadFonts(): Fonts =
     val config = FontLoader.FontConfig()
-    val code   = FontLoader.previewCodeFont(config)
-    val text   = FontLoader.previewTextFont(config)
-    val ui     = FontLoader.previewUiFont(config)
-    Fonts(
-      FontSpec.fromAwt(code),
-      FontSpec.fromAwt(text),
-      FontSpec.fromAwt(ui),
-      CellMetrics.fromFont(code),
-      CellMetrics.fromFont(ui)
-    )
+    val spec =
+      (FontLoader.previewCodeSpec(config), FontLoader.previewTextSpec(config), FontLoader.previewUiSpec(config))
+    val grid = SkiaTextCaches.fresh().fonts
+    Fonts(spec._1, spec._2, spec._3, grid.cellMetrics(spec._1), grid.cellMetrics(spec._3))
 
   private def measure(
     options: RenderBenchmarkOptions,
     name: String,
     factory: FrameSurfaceFactory,
     fonts: Fonts,
-    refresh: RefreshRate
+    refresh: RefreshRate,
+    measurerFor: BackendCaches => Option[TextMeasurer]
   )(using Balance): Measured =
     val window = new SwingWindow(
       new Dimension(options.widthPx, options.heightPx),
@@ -178,11 +170,22 @@ object RenderBenchmarkRunner:
       // reports before then can still be the one it was made with.
       val (results, drawn) = Scenario.values.toList match
         case first :: rest =>
-          val firstResult = timeScenario(window, fonts, factory, first, options, viewportLines, asked, refresh)
-          val kept        = currentSize(window)
+          val firstResult =
+            timeScenario(window, fonts, factory, first, options, viewportLines, asked, refresh, measurerFor)
+          val kept = currentSize(window)
           (
             (first -> firstResult) :: rest.map(scenario =>
-              scenario -> timeScenario(window, fonts, factory, scenario, options, viewportLines, kept, refresh)
+              scenario -> timeScenario(
+                window,
+                fonts,
+                factory,
+                scenario,
+                options,
+                viewportLines,
+                kept,
+                refresh,
+                measurerFor
+              )
             ),
             kept
           )
@@ -216,10 +219,11 @@ object RenderBenchmarkRunner:
     options: RenderBenchmarkOptions,
     viewportLines: Int,
     startSize: WindowPx,
-    refresh: RefreshRate
+    refresh: RefreshRate,
+    measurerFor: BackendCaches => Option[TextMeasurer]
   )(using Balance): Either[String, Timed] =
     probeResize(window, scenario, startSize).map(_ =>
-      timeFrames(window, fonts, factory, scenario, options, viewportLines, startSize, refresh)
+      timeFrames(window, fonts, factory, scenario, options, viewportLines, startSize, refresh, measurerFor)
     )
 
   private def canvasPixels(window: SwingWindow): WindowPx =
@@ -250,10 +254,11 @@ object RenderBenchmarkRunner:
     options: RenderBenchmarkOptions,
     viewportLines: Int,
     startSize: WindowPx,
-    refresh: RefreshRate
+    refresh: RefreshRate,
+    measurerFor: BackendCaches => Option[TextMeasurer]
   )(using Balance): Timed =
     val steps  = BenchmarkScript.steps(scenario, options.warmup + options.frames, viewportLines, startSize)
-    val bench  = new BenchmarkCaches()
+    val bench  = new BenchmarkCaches(measurerFor)
     val shared = bench.shared()
     def cachesFor(step: BenchmarkScript.Step) =
       if step.frame == BenchmarkScript.FrameKind.ColdFull then bench.cold(shared) else shared

@@ -18,6 +18,7 @@ object ConfigurableThemeManager:
       panel             <- convertUiToken(ThemeFieldSchema.uiPanelField.select(config.ui))
       error             <- convertUiToken(ThemeFieldSchema.uiErrorField.select(config.ui))
       warning           <- convertUiToken(config.ui.warning.getOrElse(ThemeFieldSchema.warningDefault))
+      info              <- convertUiToken(config.ui.info.getOrElse(ThemeFieldSchema.infoDefault))
       border            <- ColorParser.parseColor(ThemeFieldSchema.uiBorderField.select(config.ui))
       panelBorder       <- parseOptionalColor(config.ui.panelBorder, border)
       margin            <- parseOptionalColor(config.ui.margin, background)
@@ -35,6 +36,7 @@ object ConfigurableThemeManager:
       panel = panel,
       error = error,
       warning = warning,
+      info = info,
       border = border,
       panelBorder = panelBorder,
       margin = margin,

@@ -59,11 +59,12 @@ class MarkdownLensMouseHitTestSpec extends AnyFlatSpec with Matchers:
         config =
           AppConfig.default.withoutStatusLine.withLineNumbers(false).withWordWrap(true).withMarkdownViewMode(mode)
       ),
-      runtime = initial.runtime.copy(viewportSize = Some(viewportSize))
+      runtime = initial.runtime
+        .copy(viewportSize = Some(viewportSize), anchorWraps = com.serenity.testkit.TestMeasure.anchorWraps())
     )
 
   private def cacheOf(state: AppState): MouseTargetCache =
-    MouseTargetCache.fromState(state, viewportSize, AuthoritativeUiScene())
+    MouseTargetCache.fromState(state, viewportSize, AuthoritativeUiScene(com.serenity.testkit.TestMeasure.wrapCache()))
 
   /** Pixel centre of the glyph at buffer position `at`, found only from the painted rows' heights and caret stops. */
   private def pointOn(state: AppState, at: CursorPosition): (Int, Int) =

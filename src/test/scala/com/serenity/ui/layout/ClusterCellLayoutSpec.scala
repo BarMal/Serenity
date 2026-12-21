@@ -2,6 +2,7 @@ package com.serenity.ui.layout
 
 import java.awt.Font
 
+import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -15,12 +16,19 @@ class ClusterCellLayoutSpec extends AnyFlatSpec with Matchers:
   private val heart  = s(0x2764, 0xfe0f)
   private val family = s(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467)
 
-  private val frc    = TextLayoutSnapshot.defaultFontRenderContext()
+  private val frc    = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val font   = Font(Font.MONOSPACED, Font.PLAIN, 14)
-  private val cellPx = CellMetrics.fromFont(font).charWidth
+  private val cellPx = TestMeasure.cellMetrics(font).charWidth
 
   private def rows(text: String, widthPx: Int = 10_000) =
-    TextLayoutSnapshot.boundedVisualLinesForText(text, 0, widthPx, font, frc, forceCellLayout = true)
+    TextLayoutSnapshot.boundedVisualLinesForText(
+      text,
+      0,
+      widthPx,
+      AwtFonts.spec(font),
+      forceCellLayout = true,
+      wrapCache = TestMeasure.wrapCache()
+    )
 
   "The terminal-grid carets" should "put the caret after a variation-selector-16 emoji two cells on" in {
     TextCaretMeasurement.displayWidthCaretXs("a" + heart + "b", 1.0f, 4).toVector shouldBe
