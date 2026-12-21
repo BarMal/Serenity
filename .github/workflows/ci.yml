@@ -181,6 +181,7 @@ jobs:
             scripts.test_merge_train \
             scripts.test_module_graph_baseline_growth \
             scripts.test_osv_gate \
+            scripts.test_perf_compile_once \
             scripts.test_perf_matrix \
             scripts.test_perf_nightly \
             scripts.test_present_abba_summary \
@@ -355,6 +356,75 @@ jobs:
           SBT_OPTS: -Djava.awt.headless=true
         run: sbt -v headlessAwtTest
 
+  perf-compile:
+    # Compiles each side of the benchmark comparison once, on its own runner, for every 1x and 2x shard (#2464 item 3).
+    # The base goes in the same worktree path the shards use, and runner paths are the same from job to job, so the
+    # shards restore the archives and zinc finds nothing to rebuild (the Cross-OS Test Shards pattern). One compile alone
+    # takes about 400 s (#2618); two side by side on one shard's runner took about 11 minutes.
+    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live') || contains(github.event.pull_request.labels.*.name, 'perf')) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/')) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
+    name: Compile for benchmarks (${{ matrix.side }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [base, head]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: sbt
+
+      - name: Set up sbt launcher
+        uses: sbt/setup-sbt@v1
+
+      - name: Check out the base commit
+        if: matrix.side == 'base'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$(python3 scripts/merge_train.py perf-base)"
+          if [ "$base" != "HEAD^1" ]; then git fetch --depth=1 origin "$base"; fi
+          git worktree add --detach "$RUNNER_TEMP/base" "$base"
+
+      # A failed compile is only a warning, as it was when the shards compiled: a shard compiles what is missing and its
+      # benchmark run fails the way it always did, with the raw output shown.
+      - name: Compile
+        shell: bash
+        env:
+          HANG_MINUTES: '40'
+        run: |
+          if [ "${{ matrix.side }}" = base ]; then dir="$RUNNER_TEMP/base"; else dir="."; fi
+          (cd "$dir" && bash "$GITHUB_WORKSPACE/.github/scripts/run-tests-with-hang-dump.sh" sbt -v Test/compile) \
+            || echo "::warning::The ${{ matrix.side }} did not compile; the shards will try again and show why."
+          mkdir -p "$dir/target" "$dir/project/target"
+
+      # One archive instead of thousands of class files, so the upload is a single file and keeps the file times the
+      # analysis was written with.
+      - name: Archive the build output
+        shell: bash
+        run: |
+          if [ "${{ matrix.side }}" = base ]; then
+            tar cf compiled-base.tar -C "$RUNNER_TEMP/base" target project/target
+          else
+            tar cf compiled-head.tar target project/target
+          fi
+
+      - name: Upload the build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-compiled-${{ matrix.side }}
+          path: compiled-${{ matrix.side }}.tar
+          retention-days: 1
+
   perf:
     # The suite runs as two shards (contiguous slices of the suite, each judged on its own rows, see BenchmarkShard).
     # This job is the 1x pair; the 2x HiDPI pair is perf-2x below, which is gated differently.
@@ -367,6 +437,7 @@ jobs:
     # its next push (#2553 item 2).
     if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live') || contains(github.event.pull_request.labels.*.name, 'perf'))
     name: ${{ matrix.label }}
+    needs: perf-compile
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
@@ -422,23 +493,32 @@ jobs:
           if [ "$base" != "HEAD^1" ]; then git fetch --depth=1 origin "$base"; fi
           git worktree add --detach "$RUNNER_TEMP/base" "$base"
 
-      # The first benchmark run on each side compiles the whole project, about 400 s apiece (#2618). Both compiles run
-      # here at once, which costs about one of them; no benchmark starts until both are done, so no measurement shares
-      # the runner with a compile. A failed compile is only logged: the run below fails the way it always did, with the
-      # head's raw output shown.
-      - name: Compile base and head side by side
+      # Both sides were compiled once by perf-compile, at these same paths, so restoring its archives leaves zinc nothing
+      # to rebuild (#2464); the shards no longer compile side by side, which took about 11 minutes of each.
+      - name: Download the compiled base and head
+        uses: actions/download-artifact@v4
+        with:
+          pattern: perf-compiled-*
+
+      - name: Restore the compiled base and head
         shell: bash
         run: |
-          (cd "$RUNNER_TEMP/base" && sbt -v Test/compile) > "$RUNNER_TEMP/compile-base.log" 2>&1 &
-          base_compile=$!
-          sbt -v Test/compile > "$RUNNER_TEMP/compile-head.log" 2>&1 &
-          head_compile=$!
-          wait "$base_compile" || echo "::warning::The base compile failed; its log tail follows."
-          wait "$head_compile" || echo "::warning::The head compile failed; its log tail follows."
+          tar xf perf-compiled-base/compiled-base.tar -C "$RUNNER_TEMP/base"
+          tar xf perf-compiled-head/compiled-head.tar
+          rm -r perf-compiled-base perf-compiled-head
+
+      # Costs a launcher start per side when the restore matched. When it did not, or a side did not compile in
+      # perf-compile, sbt compiles it here, before any benchmark runs, and the warning names it.
+      - name: Check the restored build output
+        shell: bash
+        run: |
           for side in base head; do
-            echo "::group::Compile of the $side, last lines"
-            tail -n 5 "$RUNNER_TEMP/compile-$side.log"
-            echo "::endgroup::"
+            if [ "$side" = base ]; then dir="$RUNNER_TEMP/base"; else dir="."; fi
+            (cd "$dir" && sbt -v Test/compile) > "$RUNNER_TEMP/restore-check-$side.log" 2>&1 \
+              || echo "::warning::The $side did not compile; the benchmark run below shows its output."
+            if grep -q 'compiling [0-9]* Scala source' "$RUNNER_TEMP/restore-check-$side.log"; then
+              echo "::warning::The restored build output of the $side did not match, so it recompiled here."
+            fi
           done
 
       # `PerformanceBenchmarks` (src/test/scala/com/serenity/perf) is a manual `main`-method runner, not a ScalaTest
@@ -531,6 +611,7 @@ jobs:
     # its next push (#2553 item 2).
     if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/')) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
     name: ${{ matrix.label }}
+    needs: perf-compile
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:
@@ -589,23 +670,32 @@ jobs:
           if [ "$base" != "HEAD^1" ]; then git fetch --depth=1 origin "$base"; fi
           git worktree add --detach "$RUNNER_TEMP/base" "$base"
 
-      # The first benchmark run on each side compiles the whole project, about 400 s apiece (#2618). Both compiles run
-      # here at once, which costs about one of them; no benchmark starts until both are done, so no measurement shares
-      # the runner with a compile. A failed compile is only logged: the run below fails the way it always did, with the
-      # head's raw output shown.
-      - name: Compile base and head side by side
+      # Both sides were compiled once by perf-compile, at these same paths, so restoring its archives leaves zinc nothing
+      # to rebuild (#2464); the shards no longer compile side by side, which took about 11 minutes of each.
+      - name: Download the compiled base and head
+        uses: actions/download-artifact@v4
+        with:
+          pattern: perf-compiled-*
+
+      - name: Restore the compiled base and head
         shell: bash
         run: |
-          (cd "$RUNNER_TEMP/base" && sbt -v Test/compile) > "$RUNNER_TEMP/compile-base.log" 2>&1 &
-          base_compile=$!
-          sbt -v Test/compile > "$RUNNER_TEMP/compile-head.log" 2>&1 &
-          head_compile=$!
-          wait "$base_compile" || echo "::warning::The base compile failed; its log tail follows."
-          wait "$head_compile" || echo "::warning::The head compile failed; its log tail follows."
+          tar xf perf-compiled-base/compiled-base.tar -C "$RUNNER_TEMP/base"
+          tar xf perf-compiled-head/compiled-head.tar
+          rm -r perf-compiled-base perf-compiled-head
+
+      # Costs a launcher start per side when the restore matched. When it did not, or a side did not compile in
+      # perf-compile, sbt compiles it here, before any benchmark runs, and the warning names it.
+      - name: Check the restored build output
+        shell: bash
+        run: |
           for side in base head; do
-            echo "::group::Compile of the $side, last lines"
-            tail -n 5 "$RUNNER_TEMP/compile-$side.log"
-            echo "::endgroup::"
+            if [ "$side" = base ]; then dir="$RUNNER_TEMP/base"; else dir="."; fi
+            (cd "$dir" && sbt -v Test/compile) > "$RUNNER_TEMP/restore-check-$side.log" 2>&1 \
+              || echo "::warning::The $side did not compile; the benchmark run below shows its output."
+            if grep -q 'compiling [0-9]* Scala source' "$RUNNER_TEMP/restore-check-$side.log"; then
+              echo "::warning::The restored build output of the $side did not match, so it recompiled here."
+            fi
           done
 
       # `PerformanceBenchmarks` (src/test/scala/com/serenity/perf) is a manual `main`-method runner, not a ScalaTest
@@ -701,7 +791,7 @@ jobs:
   # A pull request's runs raise workflow_run as usual, and merge-train.yml takes a green one as its cue (#2860).
   wake-train:
     name: Wake the merge train
-    needs: [checks, scripts, test, sdl-native, perf, perf-2x]
+    needs: [checks, scripts, test, sdl-native, perf-compile, perf, perf-2x]
     if: always() && startsWith(github.ref, 'refs/heads/train/')
     runs-on: ubuntu-latest
     timeout-minutes: 5
