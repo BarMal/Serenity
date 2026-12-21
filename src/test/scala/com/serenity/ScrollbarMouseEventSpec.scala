@@ -63,7 +63,7 @@ class ScrollbarMouseEventSpec extends AnyFlatSpec with Matchers with StateManage
     rig.send(rig.pressAlongTrack(thumb.offsetPx + 8))
     rig.send(rig.dragAlongTrack(rig.trackPx))
 
-    rig.buffer.viewport.topLine shouldBe extent.lastFirstRow
+    rig.buffer.viewport.topLine shouldBe math.ceil(extent.lastFirstRow.toDouble / extent.rowUnits).toInt
     rig.buffer.editing.cursorPositions shouldBe caret
 
     rig.send(rig.dragAlongTrack(0))
@@ -92,7 +92,7 @@ class ScrollbarMouseEventSpec extends AnyFlatSpec with Matchers with StateManage
     rig.send(rig.pressAlongTrack(below))
     rig.send(rig.clickAlongTrack(below))
 
-    rig.buffer.viewport.topLine shouldBe extent.pageRows
+    rig.buffer.viewport.topLine shouldBe extent.pageRows / extent.rowUnits
     rig.buffer.editing.cursorPositions shouldBe caret
   }
 
