@@ -129,13 +129,21 @@ class RopeWordCountSpec extends AnyFlatSpec with Matchers with ScalaCheckPropert
   }
 
   "Incremental counts over long runs of flags" should "equal a full recount" in {
-    val flags = Gen.listOf(Gen.frequency(8 -> Gen.oneOf("🇺🇸", "🇯🇵", "🇫🇷", "\ud83c\uddfa"), 1 -> Gen.oneOf("a", " ", "-")))
-    forAll(flags.map(_.mkString).flatMap(text => Generators.ropeOfShape(text)), minSuccessful(300))(agreesWithFullRecount)
+    val flags =
+      Gen.listOf(Gen.frequency(8 -> Gen.oneOf("🇺🇸", "🇯🇵", "🇫🇷", "\ud83c\uddfa"), 1 -> Gen.oneOf("a", " ", "-")))
+    forAll(flags.map(_.mkString).flatMap(text => Generators.ropeOfShape(text)), minSuccessful(300))(
+      agreesWithFullRecount
+    )
   }
 
   "Incremental counts over long runs of combining marks" should "equal a full recount" in {
     val marks = Gen.listOf(
-      Gen.frequency(8 -> Gen.oneOf("\u0301", "\u0308", "\u200d", "\ufe0f", "\u00ad"), 1 -> Gen.oneOf("a", "é", " ", "-", "'"))
+      Gen.frequency(
+        8 -> Gen.oneOf("\u0301", "\u0308", "\u200d", "\ufe0f", "\u00ad"),
+        1 -> Gen.oneOf("a", "é", " ", "-", "'")
+      )
     )
-    forAll(marks.map(_.mkString).flatMap(text => Generators.ropeOfShape(text)), minSuccessful(300))(agreesWithFullRecount)
+    forAll(marks.map(_.mkString).flatMap(text => Generators.ropeOfShape(text)), minSuccessful(300))(
+      agreesWithFullRecount
+    )
   }
