@@ -120,19 +120,30 @@ class RopeWordCountSpec extends AnyFlatSpec with Matchers with ScalaCheckPropert
     forAll(rope, minSuccessful(300))(agreesWithFullRecount)
   }
 
-  "Incremental counts over Thai" should "stay within one word per leaf join of a full recount" in {
+  // #2763: a seam is recounted out to where neither side can change the other's segmentation, so text whose rules
+  // reach further than a fixed window -- a dictionary-segmented run, a run of flags, a long run of combining marks --
+  // counts exactly too. Thai was within one word per join before.
+  "Incremental counts over Thai" should "equal a full recount" in {
     val thai = Gen.listOf(Gen.oneOf("สวัสดี", "ครับ", "ภาษาไทย", "ง่าย", " ", "\n")).map(_.mkString)
-    val ropeWithText =
-      for
-        text <- thai
-        rope <- Generators.ropeOfShape(text)
-      yield (rope, text)
+    forAll(thai.flatMap(text => Generators.ropeOfShape(text)), minSuccessful(300))(agreesWithFullRecount)
+  }
 
-    forAll(ropeWithText) { (rope, text) =>
-      val joins = math.max(0, RopeChunks.of(rope).size - 1)
-      val full  = TextCounts.of(text)
+  "Incremental counts over long runs of flags" should "equal a full recount" in {
+    val flags =
+      Gen.listOf(Gen.frequency(8 -> Gen.oneOf("🇺🇸", "🇯🇵", "🇫🇷", "\ud83c\uddfa"), 1 -> Gen.oneOf("a", " ", "-")))
+    forAll(flags.map(_.mkString).flatMap(text => Generators.ropeOfShape(text)), minSuccessful(300))(
+      agreesWithFullRecount
+    )
+  }
 
-      math.abs(rope.textSummary.counts.words - full.words) should be <= joins
-      rope.textSummary.counts.characters shouldBe full.characters
-    }
+  "Incremental counts over long runs of combining marks" should "equal a full recount" in {
+    val marks = Gen.listOf(
+      Gen.frequency(
+        8 -> Gen.oneOf("\u0301", "\u0308", "\u200d", "\ufe0f", "\u00ad"),
+        1 -> Gen.oneOf("a", "é", " ", "-", "'")
+      )
+    )
+    forAll(marks.map(_.mkString).flatMap(text => Generators.ropeOfShape(text)), minSuccessful(300))(
+      agreesWithFullRecount
+    )
   }
