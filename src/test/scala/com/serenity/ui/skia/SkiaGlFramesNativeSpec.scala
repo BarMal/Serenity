@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity, SurfaceContentIdentity}
+import com.serenity.ui.renderer.{BackendCaches, LiftedPixels, RenderSurface, ScreenIdentity, SurfaceContentIdentity}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -123,4 +123,51 @@ class SkiaGlFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindow
       columnAt(targets, frame, 15, 25, 35, 45)
     }
     column shouldBe List(0xffff0000.toInt, 0xffff0000.toInt, 0xff0000ff, 0xff0000ff)
+  }
+
+  private def lifting(surface: RenderSurface) =
+    surface.pixelLifting.getOrElse(fail("a retained GL frame offers no pixel lifting"))
+
+  "Pixels lifted off the GL surface" should "be put back as they were after something is drawn over them" taggedAs SdlNativeTest in {
+    val column = withFrames { (frames, targets, frame) =>
+      val held = new AtomicReference(Option.empty[LiftedPixels])
+      frames.draw(frame)(surface =>
+        band(0, red)(surface); band(20, blue)(surface)
+      ) shouldBe Right(())
+      frames.draw(frame) { surface =>
+        held.set(Some(lifting(surface).lift(PixelRect(0, 10, 96, 20), None)))
+        surface.pixels.fillPixelRect(0, 10, 96, 20, RenderColor.fromArgb(0xff00ff00))
+      } shouldBe Right(())
+      frames.draw(frame)(surface => held.get().foreach(lifting(surface).putBack)) shouldBe Right(())
+      columnAt(targets, frame, 5, 15, 25, 35)
+    }
+    column shouldBe List(0xffff0000.toInt, 0xffff0000.toInt, 0xff0000ff, 0xff0000ff)
+  }
+
+  it should "be lifted again into spare storage, and put back from there" taggedAs SdlNativeTest in {
+    val column = withFrames { (frames, targets, frame) =>
+      val held = new AtomicReference(Option.empty[LiftedPixels])
+      frames.draw(frame)(band(0, red)) shouldBe Right(())
+      frames.draw(frame)(surface => held.set(Some(lifting(surface).lift(PixelRect(0, 0, 96, 20), None)))) shouldBe
+        Right(())
+      frames.draw(frame) { surface =>
+        held.get().foreach(lifting(surface).putBack)
+        band(0, blue)(surface)
+        held.set(Some(lifting(surface).lift(PixelRect(0, 0, 96, 20), held.get())))
+        surface.pixels.fillPixelRect(0, 0, 96, 20, RenderColor.fromArgb(0xff00ff00))
+      } shouldBe Right(())
+      frames.draw(frame)(surface => held.get().foreach(lifting(surface).putBack)) shouldBe Right(())
+      columnAt(targets, frame, 5)
+    }
+    column shouldBe List(0xff0000ff)
+  }
+
+  it should "stay on the GPU, never read back into CPU memory" taggedAs SdlNativeTest in {
+    val lifted = withFrames { (frames, _, frame) =>
+      val held = new AtomicReference(Option.empty[LiftedPixels])
+      frames.draw(frame)(surface => held.set(Some(lifting(surface).lift(PixelRect(0, 0, 20, 20), None)))) shouldBe
+        Right(())
+      held.get()
+    }
+    lifted.collect { case _: SkiaLiftedPixels => "read back into a CPU bitmap" } shouldBe None
   }
