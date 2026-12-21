@@ -344,15 +344,6 @@ final case class Buffer(
     findState: Option[FindState] = None,
     annotations: Annotations = Annotations(),
     richText: RichTextState = RichTextState(),
-    /** Bumped synchronously whenever an edit lands on this buffer while it has a live markdown preview. Compared
-      * against `markdownPreviewCommittedGeneration` to tell the renderer whether an edit burst is still in flight.
-      */
-    markdownPreviewEditGeneration: Long = 0L,
-    /** Set by a debounced, cancelable job ~150ms after the edit burst that produced `markdownPreviewEditGeneration`
-      * settles. While the two differ, the renderer reuses its last markdown preview image instead of re-running the
-      * expensive HTML/CSS layout pass on every keystroke.
-      */
-    markdownPreviewCommittedGeneration: Long = 0L,
     /** A hidden buffer holds text the user authors without being a document of its own -- a chapter note. It lives in
       * `Persisted.buffers` so an editor pane can show and edit it, but is never listed as an open document: it is not
       * in `bufferOrder`, never prompts to be saved, and is not searched with the project's files.

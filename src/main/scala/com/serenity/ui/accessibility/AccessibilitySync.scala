@@ -56,8 +56,6 @@ object AccessibilitySync:
 
   private def withoutUnreadFields(buffer: Buffer): Buffer =
     buffer.copy(
-      markdownPreviewEditGeneration = 0L,
-      markdownPreviewCommittedGeneration = 0L,
       viewport = buffer.viewport.copy(placement = ViewportPlacement.Placed)
     )
 
