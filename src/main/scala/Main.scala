@@ -377,7 +377,7 @@ object Main extends IOApp:
         restarter = Some(startup.requestRestart),
         onFirstFrame = startup.markStarted,
         forwardedOpens = session.forwardedOpens,
-        afterEditorShutdown = watchdog.armHalt()
+        onQuitPersisted = watchdog.armHalt()
       )
 
   /** The GUI launch path: unchanged from before #1112 beyond being extracted into its own method. Constructs a
@@ -538,7 +538,7 @@ object Main extends IOApp:
               appConfig = actualAppConfig,
               configNotice = configNotice,
               recovery = startup.plan,
-              afterEditorShutdown = watchdog.armHalt(),
+              onQuitPersisted = watchdog.armHalt(),
               onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame,
               makeStateManager = Some((logger, scrollCounting) =>
                 com.serenity.state.manager.StateManager.apply(
