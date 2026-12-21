@@ -1,6 +1,7 @@
 package com.serenity.ui.renderer
 
 import com.serenity.state.models.PaneId
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{DirtyLineDiff, PixelRect}
 
 /** Keeps a frame's painting off the pixels it holds correct (#2481). A redrawn row's antialiased ink reaches a little
@@ -28,7 +29,32 @@ final class PreservedPixels private (context: RenderContext, kept: List[PixelRec
         paneId -> rowInk.get(paneId).fold(DirtyLineDiff.dilate(dirty, Int.MaxValue))(_.rowsToPaint(dirty))
       }
 
+  /** Clears `strip`, a strip of a kept band, to `background` and runs `paint` into it alone, kept off every other pixel
+    * the frame keeps: what [[SpillRepair]] repaints. A surface that cannot clip paints the rows whole instead, so it
+    * has nothing to repair.
+    */
+  def repairing(strip: PixelRect, background: RenderColor)(paint: => Unit): Unit =
+    clipping.foreach { drawing =>
+      drawing.withoutPixels(kept.flatMap(PreservedPixels.outside(_, strip))) {
+        drawing.withPixelClip(strip.xPx, strip.yPx, strip.widthPx, strip.heightPx) {
+          context.surface.pixels.fillPixelRect(strip.xPx, strip.yPx, strip.widthPx, strip.heightPx, background)
+          paint
+        }
+      }
+    }
+
 object PreservedPixels:
+
+  /** The parts of `rect` outside `hole`: above, below and either side of it. */
+  private[renderer] def outside(rect: PixelRect, hole: PixelRect): List[PixelRect] =
+    rect.intersection(hole).fold(List(rect)) { cut =>
+      List(
+        PixelRect(rect.xPx, rect.yPx, rect.widthPx, cut.yPx - rect.yPx),
+        PixelRect(rect.xPx, cut.bottomPx, rect.widthPx, rect.bottomPx - cut.bottomPx),
+        PixelRect(rect.xPx, cut.yPx, cut.xPx - rect.xPx, cut.heightPx),
+        PixelRect(cut.rightPx, cut.yPx, rect.rightPx - cut.rightPx, cut.heightPx)
+      ).filter(piece => piece.widthPx > 0 && piece.heightPx > 0)
+    }
 
   private def clipper(surface: RenderSurface): Option[PanelOutlineDrawing] =
     surface.panelOutlines.filter(_.keepsOffPixels).filter(_ => surface.addressesPixels)

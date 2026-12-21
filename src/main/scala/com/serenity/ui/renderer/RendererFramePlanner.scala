@@ -194,13 +194,49 @@ object RendererFramePlanner:
           RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome, spills.map(_._2))
           RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow)
         }
-        spills.foreach((owner, painted) => rememberRowSpills(context, owner, editorRenderPlan, painted))
+        spills.foreach { (owner, painted) =>
+          framePlan.foreach(plan => repairSpills(state, context, editorRenderPlan, plan, keptOff, painted))
+          rememberRowSpills(context, owner, editorRenderPlan, painted)
+        }
       },
       PinnedPanelsLayerId   -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, panels) },
       FloatingPanelsLayerId -> { () => RendererFloatingPanels.renderFloatingPanels(state, context, panels) },
       ModalLayerId          -> { () => RendererFloatingPanels.renderModalLayer(state, context, scene, panels) }
     )
     LayerCompositor.orderedForComposite(layers).foreach(layer => paintByLayer(layer.id)())
+
+  /** Puts back the strips of kept rows where a redrawn row's ink was before or is now ([[SpillRepair]], #2882): the
+    * frame kept its painting off those rows, so they still show the ink the redrawn row had. Each strip is cleared and
+    * painted again from the rows whose ink lands in it, and their ghosts, as a frame drawn from scratch paints them.
+    */
+  private def repairSpills(
+    state: AppState,
+    context: RenderContext,
+    renderPlan: EditorPaneRenderPlan,
+    plan: FramePlan,
+    keptOff: PreservedPixels,
+    painted: PaintedRowSpills
+  ): Unit =
+    val nothing = plan.rowInk.keys.map(_ -> Set.empty[Int]).toMap
+    plan.rowInk.foreach { (paneId, ink) =>
+      for
+        redrawn  <- plan.dirtyRowsByPane.get(paneId)
+        snapshot <- renderPlan.snapshots.get(paneId)
+        if renderPlan.columnSnapshotsFor(paneId).isEmpty
+      do
+        val measured = painted.byPane.getOrElse(paneId, Map.empty)
+        def paintedSpill(row: Int): Option[RowSpill] =
+          snapshot.visualLines
+            .lift(row)
+            .fold(Some(RowSpill.Inside))(line => measured.getOrElse(RowKey.of(line), Some(RowSpill.Inside)))
+        SpillRepair.of(ink, redrawn, paintedSpill).foreach { repair =>
+          val rows = nothing.updated(paneId, repair.rows)
+          keptOff.repairing(repair.strip, state.persisted.theme.background) {
+            RendererPaneContent.renderEditorPanes(state, context, renderPlan, rows, ChromeRepaint.Nothing)
+            RendererChapterGhosts.render(state, context, renderPlan, rows)
+          }
+        }
+    }
 
   /** The pixels whose rows' spills are worth recording: those of a surface that keeps them from frame to frame and can
     * keep a frame's painting off them, which is what lets a later frame leave a row that spills nothing unpainted.

@@ -142,3 +142,83 @@ final class PaintedRowSpills:
     ): Unit
 
   def byPane: Map[PaneId, Map[RowKey, Option[RowSpill]]] = painted.get
+
+/** A strip of a kept row's band where a redrawn row's ink was before this frame or is now, and the rows whose ink lands
+  * in it. The frame clipped the redraw off the kept band, so the strip still shows the old ink: it is cleared and the
+  * rows painted again into it, in their order, as a frame drawn from scratch paints them (#2882).
+  */
+final case class SpillRepair(strip: PixelRect, rows: Set[Int])
+
+object SpillRepair:
+
+  /** The strips the rows `redrawn` leave to repair, top to bottom. `painted` is the spill each painted row showed this
+    * frame, `ink` what each row was last painted with; a redrawn row whose ink cannot be placed, then or now, may have
+    * reached anywhere in the rows beside it.
+    */
+  def of(ink: PaneRowInk, redrawn: Set[Int], painted: Int => Option[RowSpill]): List[SpillRepair] =
+    val bands                   = ink.bands
+    def kept(row: Int): Boolean = bands.isDefinedAt(row) && !redrawn.contains(row)
+    // How far past its band a row's ink reaches now: a redrawn row's as painted, a kept row's as last painted.
+    def nowReach(row: Int): Option[RowSpill] = if redrawn.contains(row) then painted(row) else ink.spillOf(row)
+
+    val strips = redrawn.toList.flatMap { row =>
+      val band = bands(row)
+      val (above, below) = (ink.spillOf(row), painted(row)) match
+        case (Some(before), Some(now)) =>
+          (Some(before.abovePx.max(now.abovePx)), Some(before.belowPx.max(now.belowPx)))
+        case _ => (None, None)
+      val upward   = keptWithin(bands, kept, row, -1, above.map(px => band.yPx - px))
+      val downward = keptWithin(bands, kept, row, +1, below.map(px => band.bottomPx + px))
+      upward ++ downward
+    }
+    strips
+      .groupMapReduce(_._1)(_._2)((a, b) => covering(a, b))
+      .toList
+      .sortBy(_._2.yPx)
+      .map { (row, strip) =>
+        val inking = bands.indices.filter { other =>
+          other == row || {
+            val band = bands(other)
+            nowReach(other) match
+              case Some(spill) => band.yPx - spill.abovePx < strip.bottomPx && band.bottomPx + spill.belowPx > strip.yPx
+              case None        => math.abs(other - row) == 1
+          }
+        }
+        SpillRepair(strip, inking.toSet)
+      }
+
+  /** The kept rows from `row` towards `step` and the strip of each that ink reaching to `limitPx` covers: the whole of
+    * the next row when the reach is unknown.
+    */
+  private def keptWithin(
+    bands: Vector[PixelRect],
+    kept: Int => Boolean,
+    row: Int,
+    step: Int,
+    limitPx: Option[Double]
+  ): List[(Int, PixelRect)] =
+    limitPx match
+      case None =>
+        val next = row + step
+        Option.when(kept(next))(next -> bands(next)).toList
+      case Some(limit) =>
+        Iterator
+          .iterate(row + step)(_ + step)
+          .takeWhile(other => bands.isDefinedAt(other))
+          .takeWhile(other => if step < 0 then bands(other).bottomPx > limit else bands(other).yPx < limit)
+          .filter(kept)
+          .map { other =>
+            val band = bands(other)
+            val top =
+              if step < 0 then band.yPx.max(math.floor(limit).toInt) else band.yPx
+            val bottom =
+              if step < 0 then band.bottomPx else band.bottomPx.min(math.ceil(limit).toInt)
+            other -> band.copy(yPx = top, heightPx = bottom - top)
+          }
+          .filter(_._2.heightPx > 0)
+          .toList
+
+  private def covering(a: PixelRect, b: PixelRect): PixelRect =
+    val top    = a.yPx.min(b.yPx)
+    val bottom = a.bottomPx.max(b.bottomPx)
+    a.copy(yPx = top, heightPx = bottom - top)
