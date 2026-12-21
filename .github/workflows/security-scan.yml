@@ -49,18 +49,22 @@ jobs:
       - name: Map the forked Skiko runtime onto upstream
         run: python3 scripts/scan_sbom.py target/Serenity.cdx.json ci/skiko/pins.env target/scan.cdx.json
 
-      # A release keeps the Java runtime it was packaged with, so the published app images are what users run. The newest
-      # stable release is checked as well once one exists; `releases/latest` skips pre-releases such as desktop-latest.
+      # A release keeps the Java runtime it was packaged with, so the published app images are what users run: the
+      # desktop-latest nightly, and the newest stable release once one exists. The releases are listed over REST for this
+      # repository by name, and the images fetched from their public URLs. gh's release porcelain guessed the repository
+      # from git remotes and failed the first run with a bare "release not found" (#2417); scripts/release_images.py
+      # instead says which releases it could see.
       - name: Read the runtimes bundled in the published app images
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release download desktop-latest --pattern 'Serenity-*.zip' --dir assets/desktop-latest
-          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
-          if [ -n "$latest" ] && [ "$latest" != desktop-latest ]; then
-            gh release download "$latest" --pattern 'Serenity-*.zip' --dir "assets/$latest"
-          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json
+          python3 scripts/release_images.py releases.json > images.tsv
+          while IFS=$'\t' read -r tag name url; do
+            mkdir -p "assets/$tag"
+            curl -sSfL --retry 3 -o "assets/$tag/$name" "$url"
+          done < images.tsv
           python3 scripts/release_jre.py target/jre.cdx.json --markdown jre.md assets/*/Serenity-*.zip
 
       # The checksum is the one google/osv-scanner publishes in osv-scanner_SHA256SUMS for this release.
@@ -155,7 +159,9 @@ jobs:
   report:
     name: Open or update the tracking issue
     needs: scan
-    if: always() && needs.scan.outputs.blocking == 'true'
+    # A scan that errors out or times out has checked nothing, and a red scheduled run alone reaches almost nobody, so it
+    # files an issue too: its own, since the fix is to repair the scan, not to upgrade a dependency.
+    if: always() && (needs.scan.outputs.blocking == 'true' || needs.scan.result == 'failure' || needs.scan.result == 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -163,30 +169,43 @@ jobs:
 
     steps:
       - name: Download the scan results
+        if: needs.scan.outputs.blocking == 'true'
         uses: actions/download-artifact@v4
         with:
           name: security-scan
 
-      # One issue, found by its exact title: a still-open issue gets the new findings and a comment, so it is not lost
-      # under a pile of weekly duplicates.
+      # One issue per kind, found by its exact title: a still-open issue gets the new body and a comment, so it is not
+      # lost under a pile of weekly duplicates.
       - name: Open or update the tracking issue
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TITLE: 'Dependency scan: blocking advisories'
+          BLOCKING: ${{ needs.scan.outputs.blocking }}
+          SCAN_RESULT: ${{ needs.scan.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          {
-            echo "The weekly dependency scan found advisories at CVSS 7.0 or above, or with no score, in the runtime"
-            echo "dependencies Serenity ships, or found its Skia more than two milestones behind the newest Skiko"
-            echo "release's. Latest run: $RUN_URL"
-            echo
-            cat findings.md
-            echo
-            echo "Fix by upgrading the dependency. An advisory that cannot affect Serenity can be skipped in"
-            echo "\`ci/osv-scanner.toml\` with a reason and an \`effectiveUntil\` no more than 30 days away."
-          } > body.md
+          if [ "$BLOCKING" = true ]; then
+            TITLE='Dependency scan: blocking advisories'
+            {
+              echo "The weekly dependency scan found advisories at CVSS 7.0 or above, or with no score, in the runtime"
+              echo "dependencies Serenity ships, or found its Skia more than two milestones behind the newest Skiko"
+              echo "release's. Latest run: $RUN_URL"
+              echo
+              cat findings.md
+              echo
+              echo "Fix by upgrading the dependency. An advisory that cannot affect Serenity can be skipped in"
+              echo "\`ci/osv-scanner.toml\` with a reason and an \`effectiveUntil\` no more than 30 days away."
+            } > body.md
+          else
+            TITLE='Dependency scan: the scan did not complete'
+            {
+              echo "The weekly dependency scan ended as \`$SCAN_RESULT\` before it could judge the dependencies, so"
+              echo "this week's are unchecked. The failed step in $RUN_URL says why. Fix the scan, then run"
+              echo "Security Scan by hand to confirm it completes."
+            } > body.md
+          fi
+          export TITLE
           number="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
             --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')"
           if [ -n "$number" ]; then
