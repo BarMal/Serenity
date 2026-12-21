@@ -204,17 +204,19 @@ object TextSummary:
   /** Where `text`'s head ends: the first cut at least `SeamWidth` in, or `MaxEdgeWidth` in when there is none before.
     */
   private def headEnd(text: String, from: Int = SeamWidth): Option[Int] =
-    (math.max(from, SeamWidth) until math.min(text.length, MaxEdgeWidth + 1))
-      .find(isCut(text, _))
-      .orElse(
-        Option.when(text.length > MaxEdgeWidth)(MaxEdgeWidth)
-      )
+    val until = math.min(text.length, MaxEdgeWidth + 1)
+    @tailrec def scan(offset: Int): Int =
+      if offset >= until then -1 else if isCut(text, offset) then offset else scan(offset + 1)
+    val found = scan(math.max(from, SeamWidth))
+    if found >= 0 then Some(found) else Option.when(text.length > MaxEdgeWidth)(MaxEdgeWidth)
 
   /** Where `text`'s tail starts: the last cut at least `SeamWidth` from its end, or `MaxEdgeWidth` from it. */
   private def tailStart(text: String): Option[Int] =
-    val last  = text.length - SeamWidth
     val first = math.max(1, text.length - MaxEdgeWidth)
-    (last to first by -1).find(isCut(text, _)).orElse(Option.when(text.length > MaxEdgeWidth)(first))
+    @tailrec def scan(offset: Int): Int =
+      if offset < first then -1 else if isCut(text, offset) then offset else scan(offset - 1)
+    val found = scan(text.length - SeamWidth)
+    if found >= 0 then Some(found) else Option.when(text.length > MaxEdgeWidth)(first)
 
   def of(text: String): TextSummary =
     val counts             = TextCounts.of(text)
