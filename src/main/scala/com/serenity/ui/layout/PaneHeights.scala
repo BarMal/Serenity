@@ -23,7 +23,7 @@ final class PaneHeights private (val linePx: VisualRowCounts, bands: PaneRowBand
   /** From the top of `line`'s first band to the top of the text box of each of its rows. */
   private def textTops(line: Int): Vector[Int] =
     val rows = rowsIn(line)
-    rows.indices.toVector.map(row => rows.iterator.take(row).map(bands.stacking.bandPx).sum + rows(row).spaceBeforePx)
+    rows.scanLeft(0)(_ + bands.stacking.bandPx(_)).zip(rows).map((bandTop, row) => bandTop + row.spaceBeforePx)
 
   /** The pixels from the top of `line`'s first band to the top of row `row`'s text box. */
   def textTopWithin(line: Int, row: Int): Int = textTops(line).lift(row).getOrElse(0)
