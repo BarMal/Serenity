@@ -197,7 +197,9 @@ jobs:
   build-macos:
     name: Build macos
     needs: plan
-    if: needs.plan.outputs.macos == 'true' && vars.CROSS_OS_CI != 'off'
+    # A run started by hand builds what it was asked for: publishing needs every group, so CROSS_OS_CI, which keeps
+    # cross-OS jobs off pull requests and the merge train, does not apply to it.
+    if: needs.plan.outputs.macos == 'true' && (github.event_name == 'workflow_dispatch' || vars.CROSS_OS_CI != 'off')
     runs-on: macos-15
     timeout-minutes: 360
     steps:
@@ -249,7 +251,9 @@ jobs:
   build-windows:
     name: Build windows
     needs: plan
-    if: needs.plan.outputs.windows == 'true' && vars.CROSS_OS_CI != 'off'
+    # A run started by hand builds what it was asked for: publishing needs every group, so CROSS_OS_CI, which keeps
+    # cross-OS jobs off pull requests and the merge train, does not apply to it.
+    if: needs.plan.outputs.windows == 'true' && (github.event_name == 'workflow_dispatch' || vars.CROSS_OS_CI != 'off')
     runs-on: windows-2022
     timeout-minutes: 360
     defaults:
