@@ -13,7 +13,8 @@ final case class FramePlan(
     repaintRegion: Option[List[PixelRect]],
     keptPanels: Set[SurfaceId] = Set.empty,
     keptBands: List[PixelRect] = Nil,
-    rowInk: Map[PaneId, PaneRowInk] = Map.empty
+    rowInk: Map[PaneId, PaneRowInk] = Map.empty,
+    repaintedChrome: List[PixelRect] = Nil
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan
@@ -189,14 +190,14 @@ object RendererFramePlanner:
     val paintByLayer: Map[LayerId, () => Unit] = Map(
       ChromeLayerId -> { () => keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome)) },
       EditorContentLayerId -> { () =>
-        val spills = rowSpillOwner(context, framePlan).map(_ -> PaintedRowSpills())
+        val spills = RowSpillPass.owner(context, framePlan).map(_ -> PaintedRowSpills())
         keptOff {
           RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome, spills.map(_._2))
           RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow)
         }
         spills.foreach { (owner, painted) =>
-          framePlan.foreach(plan => repairSpills(state, context, editorRenderPlan, plan, keptOff, painted))
-          rememberRowSpills(context, owner, editorRenderPlan, painted)
+          framePlan.foreach(plan => RowSpillPass.repair(state, context, editorRenderPlan, plan, keptOff, painted))
+          RowSpillPass.remember(context, owner, editorRenderPlan, painted)
         }
       },
       PinnedPanelsLayerId   -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, panels) },
@@ -204,69 +205,6 @@ object RendererFramePlanner:
       ModalLayerId          -> { () => RendererFloatingPanels.renderModalLayer(state, context, scene, panels) }
     )
     LayerCompositor.orderedForComposite(layers).foreach(layer => paintByLayer(layer.id)())
-
-  /** Puts back the strips of kept rows where a redrawn row's ink was before or is now ([[SpillRepair]], #2882): the
-    * frame kept its painting off those rows, so they still show the ink the redrawn row had. Each strip is cleared and
-    * painted again from the rows whose ink lands in it, and their ghosts, as a frame drawn from scratch paints them.
-    */
-  private def repairSpills(
-    state: AppState,
-    context: RenderContext,
-    renderPlan: EditorPaneRenderPlan,
-    plan: FramePlan,
-    keptOff: PreservedPixels,
-    painted: PaintedRowSpills
-  ): Unit =
-    val nothing = plan.rowInk.keys.map(_ -> Set.empty[Int]).toMap
-    plan.rowInk.foreach { (paneId, ink) =>
-      for
-        redrawn  <- plan.dirtyRowsByPane.get(paneId)
-        snapshot <- renderPlan.snapshots.get(paneId)
-        if renderPlan.columnSnapshotsFor(paneId).isEmpty
-      do
-        val measured = painted.byPane.getOrElse(paneId, Map.empty)
-        def paintedSpill(row: Int): Option[RowSpill] =
-          snapshot.visualLines
-            .lift(row)
-            .fold(Some(RowSpill.Inside))(line => measured.getOrElse(RowKey.of(line), Some(RowSpill.Inside)))
-        SpillRepair.of(ink, redrawn, paintedSpill).foreach { repair =>
-          val rows = nothing.updated(paneId, repair.rows)
-          keptOff.repairing(repair.strip, state.persisted.theme.background) {
-            RendererPaneContent.renderEditorPanes(state, context, renderPlan, rows, ChromeRepaint.Nothing)
-            RendererChapterGhosts.render(state, context, renderPlan, rows)
-          }
-        }
-    }
-
-  /** The pixels whose rows' spills are worth recording: those of a surface that keeps them from frame to frame and can
-    * keep a frame's painting off them, which is what lets a later frame leave a row that spills nothing unpainted.
-    */
-  private def rowSpillOwner(context: RenderContext, framePlan: Option[FramePlan]): Option[SurfaceContentIdentity] =
-    framePlan
-      .flatMap(_ => context.surface.persistentContentKey)
-      .filter(_ => PreservedPixels.clipsKeptPixels(context.surface))
-
-  /** Each pane's spills from now on ([[RowSpillMemory.next]]), for the rows it shows. A pane laid out in columns
-    * records none, and keeps none.
-    */
-  private def rememberRowSpills(
-    context: RenderContext,
-    owner: SurfaceContentIdentity,
-    renderPlan: EditorPaneRenderPlan,
-    painted: PaintedRowSpills
-  ): Unit =
-    val previous = context.caches.frameState.rowSpillsFor(owner)
-    val measured = painted.byPane
-    val next = renderPlan.snapshots.collect {
-      case (paneId, snapshot) if renderPlan.columnSnapshotsFor(paneId).isEmpty =>
-        paneId -> RowSpillMemory.next(
-          previous.getOrElse(paneId, PaneSpills.Empty),
-          snapshot.visualLines.map(RowKey.of),
-          snapshot.visualLines.length,
-          measured.getOrElse(paneId, Map.empty)
-        )
-    }
-    context.caches.frameState.rememberRowSpills(owner, next)
 
   /** Whether the modal layer needs repainting this frame -- `Damage.Nothing` means it doesn't, matching
     * `renderModalLayer`'s own `scene.modalBackdrop.foreach` no-op. `runtime.modalStack` (#814) can hold more than one
@@ -413,21 +351,11 @@ object RendererFramePlanner:
               .map(record.rowRects)
               .map(RendererChromePlan.withBleed(context))
         }
-        val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
+        val preserved       = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
+        val repaintedChrome = RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
         val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
 
-        val rememberedSpills = context.caches.frameState.rowSpillsFor(persistenceKey)
-        val rowInk = panes.map { (paneId, record) =>
-          // A chapter ghost is painted by a pass of its own, which does not record where its ink went.
-          val spills =
-            rememberedSpills.get(paneId).filterNot(_ => ghostPaneIds.contains(paneId)).getOrElse(PaneSpills.Empty)
-          val lines = record.snapshot.visualLines
-          paneId -> PaneRowInk(
-            record.rowRects,
-            row => lines.lift(row).flatMap(line => spills.spillOf(RowKey.of(line))),
-            spills.reachPx
-          )
-        }
+        val rowInk = RowSpillPass.inkOf(context, persistenceKey, panes, ghostPaneIds)
 
         val blits = redraws.values.flatMap(_.blits).toList
         val keptPanels =
@@ -485,7 +413,8 @@ object RendererFramePlanner:
           keptBands = keptBands,
           repaintRegion = repaintRegion,
           keptPanels = keptPanels,
-          rowInk = rowInk
+          rowInk = rowInk,
+          repaintedChrome = repaintedChrome
         )
       }
 

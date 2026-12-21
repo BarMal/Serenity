@@ -8,25 +8,32 @@ import com.serenity.ui.layout.{DirtyLineDiff, PixelRect}
   * past its band; where the row beside it is kept or copied, that ink would land on pixels that already carry it, and a
   * partly covered edge composited twice is not what a frame drawn from scratch shows.
   */
-final class PreservedPixels private (context: RenderContext, kept: List[PixelRect], rowInk: Map[PaneId, PaneRowInk]):
+final class PreservedPixels private (
+    context: RenderContext,
+    kept: List[PixelRect],
+    rowInk: Map[PaneId, PaneRowInk],
+    repaintedChrome: List[PixelRect]
+):
 
   private def clipping: Option[PanelOutlineDrawing] =
     PreservedPixels.clipper(context.surface).filter(_ => kept.nonEmpty)
 
   def apply(paint: => Unit): Unit = clipping.fold(paint)(_.withoutPixels(kept)(paint))
 
-  /** The rows to paint for `dirtyRows`. Where the surface can clip, a kept row whose ink reaches a redrawn row is
-    * painted too, under the clip, whether or not the frame copies rows: a redrawn band is cleared, so it has lost the
-    * ink its kept neighbour put there (a glyph's tail a pixel past its row), and the clip keeps that repaint off the
-    * pixels that are kept. Which kept rows reach a redrawn one is [[PaneRowInk.rowsToPaint]]'s; a pane the plan has no
-    * rows for has each redrawn row's neighbours painted. A surface that cannot clip paints `dirtyRows`, as those rows
-    * would be painted over pixels that are kept.
+  /** The rows to paint for `dirtyRows`. Where the surface can clip, a kept row whose ink reaches a redrawn row or
+    * chrome the frame paints again is painted too, under the clip, whether or not the frame copies rows: a redrawn band
+    * is cleared, so it has lost the ink its kept neighbour put there (a glyph's tail a pixel past its row), and the
+    * clip keeps that repaint off the pixels that are kept. Which kept rows reach a redrawn one is
+    * [[PaneRowInk.rowsToPaint]]'s; a pane the plan has no rows for has each redrawn row's neighbours painted. A surface
+    * that cannot clip paints `dirtyRows`, as those rows would be painted over pixels that are kept.
     */
   def rowsToPaint(dirtyRows: Map[PaneId, Set[Int]]): Map[PaneId, Set[Int]] =
     if clipping.isEmpty then dirtyRows
     else
       dirtyRows.map { (paneId, dirty) =>
-        paneId -> rowInk.get(paneId).fold(DirtyLineDiff.dilate(dirty, Int.MaxValue))(_.rowsToPaint(dirty))
+        paneId -> rowInk
+          .get(paneId)
+          .fold(DirtyLineDiff.dilate(dirty, Int.MaxValue))(_.rowsToPaint(dirty, repaintedChrome))
       }
 
   /** Clears `strip`, a strip of a kept band, to `background` and runs `paint` into it alone, kept off every other pixel
@@ -69,7 +76,8 @@ object PreservedPixels:
     new PreservedPixels(
       context,
       joinedRows(framePlan.fold(List.empty[PixelRect])(_.keptBands)),
-      framePlan.fold(Map.empty[PaneId, PaneRowInk])(_.rowInk)
+      framePlan.fold(Map.empty[PaneId, PaneRowInk])(_.rowInk),
+      framePlan.fold(List.empty[PixelRect])(_.repaintedChrome)
     )
 
   /** Kept rows are one rect each and mostly adjacent, so a clip of them all is the same few rects, not one per row. */

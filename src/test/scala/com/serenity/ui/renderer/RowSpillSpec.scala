@@ -118,6 +118,21 @@ class RowSpillSpec extends AnyFlatSpec with Matchers:
     ) shouldBe PaneSpills(Map(RowKey(1, 0) -> RowSpill(0.0, 1.0)), 1.0)
   }
 
+  "A kept row whose ink reaches a repainted region beside the rows" should "be painted, as beside a redrawn row" in {
+    val header = PixelRect(0, -12, 100, 12)
+    inkOf(quiet(10).withSpill(0, RowSpill(0.5, 0.0))).rowsToPaint(Set.empty, List(header)) shouldBe Set(0)
+    inkOf(quiet(10)).rowsToPaint(Set.empty, List(header)) shouldBe Set.empty
+  }
+
+  "A kept row with no record of its ink" should "be painted beside a repainted region, as any row might spill" in {
+    inkOf(Vector.fill(10)(None)).rowsToPaint(Set.empty, List(PixelRect(0, -12, 100, 12))) shouldBe Set(0)
+  }
+
+  "A repainted region beside other columns" should "not reach the rows it does not share pixels with across" in {
+    inkOf(quiet(10).withSpill(0, RowSpill(0.5, 0.0))).rowsToPaint(Set.empty, List(PixelRect(200, -12, 50, 12))) shouldBe
+      Set.empty
+  }
+
   "A frame that redraws every row" should "paint just those" in {
     inkOf(Vector.fill(4)(None)).rowsToPaint(Set(0, 1, 2, 3)) shouldBe Set(0, 1, 2, 3)
   }

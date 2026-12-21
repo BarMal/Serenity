@@ -59,24 +59,31 @@ object RowKey:
   */
 final case class PaneRowInk(bands: Vector[PixelRect], spillOf: Int => Option[RowSpill], reachPx: Double):
 
-  /** `dirty`, and the kept rows whose ink reaches the band of one of them: those have ink in a band the frame clears. A
-    * kept row with no recorded spill might reach either neighbour, so it is painted beside any dirty row. Only rows
-    * within `reachPx` of a dirty one are looked at.
+  /** `dirty`, and the kept rows whose ink reaches a region the frame paints again: the band of a dirty row, or one of
+    * `repainted`, the rects beside the rows that the frame clears and paints again (a pane header, a spacer). Those
+    * regions have lost the ink their kept neighbours put there, which is painted back under the clip that keeps it off
+    * the kept pixels. A kept row with no recorded spill might reach a region beside it, so it is painted beside any.
+    * Only rows within `reachPx` of a region are looked at.
     */
-  def rowsToPaint(dirty: Set[Int]): Set[Int] =
-    if dirty.isEmpty || dirty.size >= bands.length then dirty
+  def rowsToPaint(dirty: Set[Int], repainted: List[PixelRect] = Nil): Set[Int] =
+    if dirty.size >= bands.length || (dirty.isEmpty && repainted.isEmpty) then dirty
     else
-      val redrawn = dirty.toList.flatMap(row => bands.lift(row))
-      def reachesRedrawn(fromPx: Double, untilPx: Double): Boolean =
-        untilPx > fromPx && redrawn.exists(band => band.yPx < untilPx && band.bottomPx > fromPx)
+      val regions = dirty.toList.flatMap(row => bands.lift(row)) ++ repainted
+      def overlaps(band: PixelRect, fromPx: Double, untilPx: Double): Boolean =
+        untilPx > fromPx && regions.exists(region =>
+          region.yPx < untilPx && region.bottomPx > fromPx && region.xPx < band.rightPx && region.rightPx > band.xPx
+        )
       def reaches(row: Int): Boolean =
+        val band = bands(row)
         spillOf(row) match
           case Some(spill) =>
-            val band = bands(row)
-            reachesRedrawn(band.bottomPx, band.bottomPx + spill.belowPx) ||
-            reachesRedrawn(band.yPx - spill.abovePx, band.yPx)
-          case None => dirty.contains(row - 1) || dirty.contains(row + 1)
-      dirty ++ dirty.flatMap(near).diff(dirty).filter(reaches)
+            overlaps(band, band.bottomPx, band.bottomPx + spill.belowPx) ||
+            overlaps(band, band.yPx - spill.abovePx, band.yPx)
+          case None =>
+            overlaps(band, band.bottomPx, band.bottomPx + band.heightPx) ||
+            overlaps(band, band.yPx - band.heightPx, band.yPx)
+      val candidates = dirty.flatMap(near) ++ repainted.flatMap(beside)
+      dirty ++ candidates.diff(dirty).filter(reaches)
 
   /** The rows beside `row` and those further away whose band is within [[reachPx]] of it. */
   private def near(row: Int): Iterable[Int] =
@@ -87,6 +94,15 @@ final case class PaneRowInk(bands: Vector[PixelRect], spillOf: Int => Option[Row
         (row + 1 until bands.length).takeWhile(other => other == row + 1 || bands(other).yPx - reachPx < band.bottomPx)
       above ++ below
     }
+
+  /** The rows whose ink could reach `region`: within [[reachPx]] of it, or the row next to it. */
+  private def beside(region: PixelRect): Iterable[Int] =
+    val above = bands.lastIndexWhere(_.bottomPx <= region.yPx)
+    val below = bands.indexWhere(_.yPx >= region.bottomPx)
+    bands.indices.filter(row =>
+      row == above || row == below ||
+        (bands(row).yPx - reachPx < region.bottomPx && bands(row).bottomPx + reachPx > region.yPx)
+    )
 
 /** What a pane's rows spilled when they were last painted, by row, and as far as any of them reaches. */
 final case class PaneSpills(byRow: Map[RowKey, RowSpill], reachPx: Double):
