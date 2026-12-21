@@ -28,6 +28,19 @@ class AllocationProbeSpec extends AnyFlatSpec with Matchers:
     AllocationProbe.allocatedBytes(work()).foreach(_ should be < 1024L)
   }
 
-  it should "report what the work allocates every time it runs" in {
+  it should "report what the work allocates every time it runs" in
     AllocationProbe.allocatedBytes(sink.set(new Array[Long](1000))).foreach(_ should be >= 8000L)
+
+  it should "give up waiting for work that never settles, with the least it saw" in {
+    val startedAt = System.nanoTime()
+    def shrinking(): Unit =
+      val elapsedMicros = (System.nanoTime() - startedAt) / 1000
+      sink.set(new Array[Byte]((10_000_000 / (elapsedMicros + 1)).toInt + 16))
+
+    val began    = System.nanoTime()
+    val reported = AllocationProbe.allocatedBytes(settleFor = 200.millis, giveUpAfter = 1.second)(shrinking())
+    val took     = (System.nanoTime() - began).nanos
+
+    took should be < 3.seconds
+    reported.foreach(_ should be > 0L)
   }
