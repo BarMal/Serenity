@@ -4,7 +4,16 @@ import com.serenity.richtext.{InlineMark, ParagraphRole, RichTextDocument, RichT
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.layout.{LayoutEngine, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
+import com.serenity.ui.fonts.FontLoader
+import com.serenity.ui.layout.{
+  LayoutEngine,
+  PaneTextLayout,
+  TextRowMetrics,
+  ViewportSize,
+  WorkspaceNode,
+  WorkspaceNodeId,
+  WorkspaceTree
+}
 
 /** A single word-wrapped pane over a rich document whose rows are not all one line tall -- large runs, a serif run,
   * drop caps and headings in turn -- placed and painted as the editor places and paints it.
@@ -103,8 +112,26 @@ object RichScrollFixture:
       row  <- 0 until counts.rowsIn(line)
     yield (line, row)).toVector
 
-  /** The earliest top from which the document's last row is painted: the last screen, filled to the pane's bottom. */
-  def lastScreen(state: AppState): Option[(Int, Int)] =
-    tops(state, math.max(0, lastLine - 20), lastLine).find((line, row) =>
-      paintedRow(withTop(state, line, row), documentEnd)._1.isDefined
+  /** Whether the pane, as it is painted, shows the document's last row whole: its text box ends inside the pane. */
+  def showsLastRowWhole(state: AppState): Boolean =
+    val layout     = LayoutEngine.calculateLayoutWithUI(state, sizeOf(state))
+    val rect       = LayoutEngine.calculateEditorPaneLayouts(state, layout)(paneId).contentRect
+    val fontConfig = state.persisted.config.editorConfig.fontConfig
+    val text = PaneTextLayout.build(
+      state,
+      buffer(state),
+      rect,
+      FontLoader.previewSpecForRole(fontConfig, TypographyRole.Code),
+      FontLoader.previewSpecForRole(fontConfig, TypographyRole.Prose),
+      None,
+      TestMeasure.wrapCache()
     )
+    val snapshot = text.snapshot
+    val metrics  = TextRowMetrics.forSnapshot(rect, text.gridMetrics, snapshot, snapshot.usesMeasuredLayout)
+    val last     = snapshot.visualLines.lastIndexWhere(_.bufferLine == lastLine)
+    last >= 0 && snapshot.visualLines(last).endColumn == lines(lastLine).length &&
+    metrics.lineTopPx(last) + metrics.rowHeightPx(last) <= metrics.contentBottomPx
+
+  /** The last screen: the earliest top from which the document's last row is painted whole. */
+  def lastScreen(state: AppState): Option[(Int, Int)] =
+    tops(state, math.max(0, lastLine - 20), lastLine).find((line, row) => showsLastRowWhole(withTop(state, line, row)))
