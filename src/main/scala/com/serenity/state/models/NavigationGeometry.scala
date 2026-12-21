@@ -229,7 +229,15 @@ object TextVisualLine:
   * reducer. `charWidthPx` and `panelWidthColumns` back the monospace fallbacks used when the measured layout has no
   * caret stop for a cursor or when word wrap is off.
   */
-final case class EditorGeometry(navigation: NavigationGeometry, charWidthPx: Int, panelWidthColumns: Int)
+/** `paging` is how tall a page of the pane is and how its rows stack into it, so a page move goes one screen's height;
+  * without it (column mode, or a geometry built by hand) a page is `viewport.visibleLines` rows.
+  */
+final case class EditorGeometry(
+    navigation: NavigationGeometry,
+    charWidthPx: Int,
+    panelWidthColumns: Int,
+    paging: Option[RowPaging] = None
+)
 
 final case class NavigationGeometry(
     visualLines: Vector[TextVisualLine],

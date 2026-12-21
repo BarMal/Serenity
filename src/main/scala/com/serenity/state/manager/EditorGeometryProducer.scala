@@ -67,12 +67,19 @@ object EditorGeometryProducer:
       case EditorEventReducer.GeometryRequirement.NotNeeded => None
       case EditorEventReducer.GeometryRequirement.Default   => forPane(state, paneId, wrapCache = wrapCache)
       case EditorEventReducer.GeometryRequirement.PageSized =>
+        // A page is a screen's height, which holds more rows than the code grid's count when the buffer's rows are
+        // shorter than the grid's.
         val visibleRows =
           state.persisted.layout.editorPanes
             .get(paneId)
             .flatMap(_.bufferId)
             .flatMap(state.persisted.buffers.get)
-            .map(buffer => math.max(1, buffer.viewport.visibleLines))
+            .map(buffer =>
+              math.max(
+                math.max(1, buffer.viewport.visibleLines),
+                CursorViewport.rowsThatFit(buffer, state, wrapCache.layoutMemos)
+              )
+            )
             .getOrElse(1)
         forPane(state, paneId, rowsAbove = visibleRows, wrapCache = wrapCache)
 
@@ -252,7 +259,19 @@ object EditorGeometryProducer:
         fallback = fontFallback,
         markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
       )
-    EditorGeometry(snapshot.navigationGeometry, metrics.charWidth, panelWidthColumns)
+    // With word wrap a page is a screen's height of the rows as they paint (#1917); without it, a screen of lines.
+    val paging = Option.when(wordWrapEnabled)(
+      RowPaging(
+        CursorViewport.paneHeightPxFor(
+          buffer.viewport,
+          state.persisted.config.editorConfig.fontConfig,
+          isTui,
+          wrapCache.layoutMemos
+        ),
+        RowStacking(snapshot.lineHeightPx, snapshot.usesMeasuredLayout)
+      )
+    )
+    EditorGeometry(snapshot.navigationGeometry, metrics.charWidth, panelWidthColumns, paging)
 
   /** The width in cells the wrapped navigation geometry is built at. Multi-column e-reader layout (issue #1338, Phase 2
     * / slice 3): vertical navigation steps through the visual-line stream this geometry exposes, so in column mode it

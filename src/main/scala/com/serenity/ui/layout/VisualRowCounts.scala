@@ -79,8 +79,19 @@ private[layout] object VisualRowKey:
   def seeds(narrower: VisualRowKey, wider: VisualRowKey): Boolean =
     narrower.panelWidthPx < wider.panelWidthPx && narrower.copy(panelWidthPx = wider.panelWidthPx) == wider
 
-/** What the pixels a line's rows stack to depend on besides [[VisualRowKey]]: the prose zoom scales every run. */
-final private[layout] case class BandHeightKey(rows: VisualRowKey, proseScale: Float)
+/** What the pixels a line's rows stack to depend on besides [[VisualRowKey]]: the prose zoom scales every run, and the
+  * rule they stack by -- a column never counts a row shorter than a base line, a row-mode pane stacks each row's own
+  * height. `unmeasuredPx` is what a line nobody has measured counts as: one base line.
+  */
+final private[layout] case class BandHeightKey(
+    rows: VisualRowKey,
+    proseScale: Float,
+    stacking: BandStacking,
+    unmeasuredPx: Int
+)
+
+private[layout] enum BandStacking:
+  case Columns, Rows
 
 object VisualRowCounts:
 
