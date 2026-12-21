@@ -24,12 +24,9 @@ class AsciiAdvanceTableReadSpec extends AnyFlatSpec with Matchers:
       Array.fill(Span * Span)(0f)
     )
 
+  /** The table once the font's read has finished, waiting on that read and nothing else. */
   private def landed(memos: ShapingMemos): Option[AsciiAdvanceTable] =
-    val deadline = System.nanoTime + TimeUnit.SECONDS.toNanos(5)
-    Iterator
-      .continually(Option(memos.asciiTables.get(font)))
-      .takeWhile(found => found.isEmpty && System.nanoTime < deadline && { Thread.sleep(5); true })
-      .foreach(_ => ())
+    Option(memos.asciiReads.get(font)).map(_.get(5, TimeUnit.SECONDS)): Unit
     Option(memos.asciiTables.get(font))
 
   "Crossing a font's threshold" should "not wait for its table to be read" in {
@@ -94,8 +91,7 @@ class AsciiAdvanceTableReadSpec extends AnyFlatSpec with Matchers:
       reads.incrementAndGet(): Unit
       table
     } shouldBe None
-    Thread.sleep(50)
 
+    memos.asciiReads.get(font) shouldBe null
     reads.get shouldBe 0
-    memos.asciiTables.get(font) shouldBe null
   }

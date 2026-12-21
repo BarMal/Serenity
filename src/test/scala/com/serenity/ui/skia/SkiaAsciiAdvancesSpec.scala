@@ -34,15 +34,9 @@ class SkiaAsciiAdvancesSpec extends AnyFlatSpec with Matchers:
       memos
     )
 
-  /** A font's table is read on a thread of its own once the font has measured enough ASCII. */
+  /** A font's table is read on a thread of its own once the font has measured enough ASCII; this waits for it. */
   private def awaitTableRead(memos: ShapingMemos): Unit =
-    val deadline = System.nanoTime + 10_000_000_000L
-    @annotation.tailrec
-    def poll(): Unit =
-      if memos.asciiTables.isEmpty && System.nanoTime < deadline then
-        Thread.sleep(5)
-        poll()
-    poll()
+    memos.asciiReads.values.forEach(_.get(10, java.util.concurrent.TimeUnit.SECONDS): Unit)
 
   Families.foreach { family =>
     s"A paragraph of printable ASCII in $family" should "be measured without shaping it, once the font has measured a document" in {

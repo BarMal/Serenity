@@ -1,7 +1,7 @@
 package com.serenity.ui.skia
 
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.{CompletableFuture, Executors}
 
 import scala.util.Try
 
@@ -80,15 +80,25 @@ private[skia] object AsciiAdvanceTable:
 
   /** The font's table once it has been read. Once the font has measured enough ASCII for reading it to pay, the read
     * starts on its own thread, once per font, and until it lands the caller measures as it would without one. A read
-    * that fails leaves the font measured that way.
+    * that fails leaves the font measured that way. The read's future in `memos.asciiReads` completes once the table is
+    * in `memos.asciiTables`.
     */
   def measuredBy(memos: ShapingMemos, font: ShapingMemos.FontKey, length: Int)(
     read: => AsciiAdvanceTable
   ): Option[AsciiAdvanceTable] =
     Option(memos.asciiTables.get(font)).orElse {
       val seen = memos.asciiChars.computeIfAbsent(font, _ => new AtomicLong(0L))
-      if seen.addAndGet(length.toLong) >= WorthReadingAfter && memos.asciiReads.add(font) then
-        reads.execute(() => Try(read).foreach(table => memos.asciiTables.putIfAbsent(font, table): Unit))
+      if seen.addAndGet(length.toLong) >= WorthReadingAfter then
+        val reading = new CompletableFuture[AsciiAdvanceTable]()
+        if Option(memos.asciiReads.putIfAbsent(font, reading)).isEmpty then
+          reads.execute(() =>
+            Try(read).fold(
+              failure => reading.completeExceptionally(failure): Unit,
+              table =>
+                memos.asciiTables.putIfAbsent(font, table): Unit
+                reading.complete(table): Unit
+            )
+          )
       None
     }
 

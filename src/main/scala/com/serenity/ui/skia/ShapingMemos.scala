@@ -1,7 +1,7 @@
 package com.serenity.ui.skia
 
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
 
 import com.serenity.ui.layout.GlyphAdvances
 import com.serenity.ui.layout.TextMeasurer.FontRun
@@ -24,7 +24,7 @@ final private[skia] class ShapingMemos:
   val substitutes = new ConcurrentHashMap[ShapingMemos.FontKey, java.lang.Boolean]()
   val asciiTables = new ConcurrentHashMap[ShapingMemos.FontKey, AsciiAdvanceTable]()
   val asciiChars  = new ConcurrentHashMap[ShapingMemos.FontKey, AtomicLong]()
-  val asciiReads  = ConcurrentHashMap.newKeySet[ShapingMemos.FontKey]()
+  val asciiReads  = new ConcurrentHashMap[ShapingMemos.FontKey, CompletableFuture[AsciiAdvanceTable]]()
   val advances    = new WeakMemo[ShapingMemos.AdvancesKey, GlyphAdvances]()
 
   def rememberDrawn(key: ShapingMemos.ShapedKey, origins: (Array[Float], Float), maxEntries: Int): Unit =
