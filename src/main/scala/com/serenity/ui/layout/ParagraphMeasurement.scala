@@ -60,7 +60,7 @@ final private[layout] class ParagraphMeasurement private (
       advances match
         case Some(measured) if from + limit <= end && measured.isMeasurable(from - start, from - start + limit) =>
           val raw   = measured.caretsFrom(from - start, limit)
-          val edges = measured.trailingEdgesFrom(from - start, limit)
+          val edges = measured.trailingEdges(raw, from - start)
           val last  = raw(limit)
           if math.abs(last - width) < DecisionGuardPx then None
           else if limit >= remaining || edges.exists(_ > width) then

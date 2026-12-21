@@ -33,14 +33,18 @@ final private[ui] class GlyphAdvances private (
       System.arraycopy(inserted, 0, merged, keep, middle.length)
       System.arraycopy(whole, tailFrom, merged, tailAt, tailLength)
       merged
+    @annotation.tailrec
+    def shifted(from: Array[Int], fromAt: Int, into: Array[Int], intoAt: Int, by: Int, remaining: Int): Unit =
+      if remaining > 0 then
+        into(intoAt) = by + from(fromAt)
+        shifted(from, fromAt + 1, into, intoAt + 1, by, remaining - 1)
     def joinCounts(counts: Array[Int], inserted: Array[Int]): Array[Int] =
       val merged    = new Array[Int](tailAt + tailLength + 1)
       val kept      = counts(keep)
       val middleEnd = kept + inserted(middle.length)
       System.arraycopy(counts, 0, merged, 0, keep + 1)
-      (1 to middle.length).foreach(index => merged(keep + index) = kept + inserted(index))
-      val tailShift = middleEnd - counts(tailFrom)
-      (1 to tailLength).foreach(index => merged(tailAt + index) = tailShift + counts(tailFrom + index))
+      shifted(inserted, 1, merged, keep + 1, kept, middle.length)
+      shifted(counts, tailFrom + 1, merged, tailAt + 1, middleEnd - counts(tailFrom), tailLength)
       merged
     new GlyphAdvances(
       join(advances, middle.advances, new Array[Float](_)),
@@ -78,14 +82,20 @@ final private[ui] class GlyphAdvances private (
     sum(0, 0.0f)
     IArray.unsafeFromArray(carets)
 
-  /** Where each of `count` characters from `from` ends were the row to stop there: the carets without the kerning each
-    * character's successor pulls, which a row that ends at the character does not feel.
+  /** Where each character of a row ends were the row to stop there, from the row's `carets` ([[caretsFrom]] at `from`):
+    * the carets without the kerning each character's successor pulls, which a row that ends at the character does not
+    * feel.
     */
-  def trailingEdgesFrom(from: Int, count: Int): IArray[Float] =
-    val carets = caretsFrom(from, count)
-    IArray.tabulate(count + 1)(index =>
-      if index > 0 && index < count then carets(index) - kernAfter(from + index - 1) else carets(index)
-    )
+  def trailingEdges(carets: IArray[Float], from: Int): IArray[Float] =
+    val count = carets.length - 1
+    val edges = new Array[Float](count + 1)
+    @annotation.tailrec
+    def fill(index: Int): Unit =
+      if index <= count then
+        edges(index) = if index > 0 && index < count then carets(index) - kernAfter(from + index - 1) else carets(index)
+        fill(index + 1)
+    fill(0)
+    IArray.unsafeFromArray(edges)
 
 private[ui] object GlyphAdvances:
 
