@@ -168,26 +168,38 @@ object TextSummary:
     * dictionary segments by reading their whole run -- and the character after it attaches to nothing before it.
     */
   private[text] def isCut(text: String, offset: Int): Boolean =
-    offset > 0 && offset < text.length &&
-      !(Character.isHighSurrogate(text.charAt(offset - 1)) && Character.isLowSurrogate(text.charAt(offset))) && {
-        val before = text.codePointBefore(offset)
-        val after  = text.codePointAt(offset)
-        // A surrogate with no partner here may have one in the text either side of this string.
-        val unpaired = Character.isSurrogate(before.toChar) && before < 0x10000 ||
-          Character.isSurrogate(after.toChar) && after < 0x10000
-        val beforeBreak = UCharacter.getIntPropertyValue(before, UProperty.WORD_BREAK)
-        val standsAlone =
-          (freeStandingWordBreaks.contains(beforeBreak) ||
-            (beforeBreak == UCharacter.WordBreak.CR && after != '\n')) &&
-            !hyphens.contains(before) &&
-            UCharacter.getIntPropertyValue(before, UProperty.LINE_BREAK) != UCharacter.LineBreak.COMPLEX_CONTEXT &&
-            !dictionaryScripts.contains(UScript.getScript(before)) &&
-            UCharacter.getIntPropertyValue(before, UProperty.GRAPHEME_CLUSTER_BREAK) !=
-            UCharacter.GraphemeClusterBreak.PREPEND
-        !unpaired && standsAlone &&
-        !joiningWordBreaks.contains(UCharacter.getIntPropertyValue(after, UProperty.WORD_BREAK)) &&
-        !joiningGraphemeBreaks.contains(UCharacter.getIntPropertyValue(after, UProperty.GRAPHEME_CLUSTER_BREAK))
-      }
+    offset > 0 && offset < text.length && {
+      val beforeUnit = text.charAt(offset - 1)
+      val afterUnit  = text.charAt(offset)
+      if beforeUnit < 0x80 && afterUnit < 0x80 then
+        if beforeUnit == '\r' then afterUnit != '\n' else asciiCuts(beforeUnit)
+      else
+        !(Character.isHighSurrogate(beforeUnit) && Character.isLowSurrogate(afterUnit)) &&
+        cutBetween(text.codePointBefore(offset), text.codePointAt(offset))
+    }
+
+  /** Whether `before` stands alone under every rule and `after` attaches to nothing before it (see [[isCut]]). A
+    * surrogate with no partner here may have one in the text either side of the string it was read from.
+    */
+  private[text] def cutBetween(before: Int, after: Int): Boolean =
+    val unpaired = before < 0x10000 && Character.isSurrogate(before.toChar) ||
+      after < 0x10000 && Character.isSurrogate(after.toChar)
+    val beforeBreak = UCharacter.getIntPropertyValue(before, UProperty.WORD_BREAK)
+    val standsAlone =
+      (freeStandingWordBreaks.contains(beforeBreak) ||
+        (beforeBreak == UCharacter.WordBreak.CR && after != '\n')) &&
+        !hyphens.contains(before) &&
+        UCharacter.getIntPropertyValue(before, UProperty.LINE_BREAK) != UCharacter.LineBreak.COMPLEX_CONTEXT &&
+        !dictionaryScripts.contains(UScript.getScript(before)) &&
+        UCharacter.getIntPropertyValue(before, UProperty.GRAPHEME_CLUSTER_BREAK) !=
+        UCharacter.GraphemeClusterBreak.PREPEND
+    !unpaired && standsAlone &&
+    !joiningWordBreaks.contains(UCharacter.getIntPropertyValue(after, UProperty.WORD_BREAK)) &&
+    !joiningGraphemeBreaks.contains(UCharacter.getIntPropertyValue(after, UProperty.GRAPHEME_CLUSTER_BREAK))
+
+  // Ordinary text is ASCII almost everywhere, so its cuts are read from a table of the same rule: no ASCII character
+  // attaches backwards, so whether a cut falls after one depends on that character alone, bar CR before LF.
+  private val asciiCuts: IArray[Boolean] = IArray.tabulate(0x80)(unit => cutBetween(unit, 'a'))
 
   /** Where `text`'s head ends: the first cut at least `SeamWidth` in, or `MaxEdgeWidth` in when there is none before.
     */
