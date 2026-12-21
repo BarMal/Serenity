@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, CornerRounding, PixelRect, RoundedCorners}
-import com.serenity.ui.renderer.{CornerUnderlay, PanelOutlineDrawing}
+import com.serenity.ui.renderer.{CornerUnderlay, PanelOutlineDrawing, VerticalInk}
 import org.jetbrains.skia.{BlendMode, Canvas, ClipMode, Paint, PaintMode, PaintStrokeCap, PaintStrokeJoin, RRect, Rect}
 
 /** [[PanelOutlineDrawing]] for [[SkiaRenderSurface]]: the square outline and clip come from the surface itself, the
@@ -44,6 +44,8 @@ final private[skia] class SkiaRoundedOutlines(
   override def withoutPixels(kept: List[PixelRect])(render: => Unit): Unit = flat.withoutPixels(kept)(render)
 
   override def keepsOffPixels: Boolean = flat.keepsOffPixels
+
+  override def inkOf(render: => Unit): VerticalInk = flat.inkOf(render)
 
   /** Skia's per-corner radii run top-left, top-right, bottom-right, bottom-left. */
   private def roundedRect(

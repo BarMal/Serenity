@@ -13,7 +13,8 @@ import org.jetbrains.skia.{Data, Font, FontEdging, FontHinting, FontMgr, FontSty
 /** What painting with one AWT font needs from Skia: the Skia font, and the strikethrough the AWT font asks for, which
   * Skia draws as a rule rather than a font attribute.
   */
-final case class SkiaFace(font: Font, underline: TextRule, strikethrough: Option[TextRule])
+final case class SkiaFace(font: Font, underline: TextRule, strikethrough: Option[TextRule]):
+  lazy val characterInk: CharacterInk = CharacterInk(font)
 
 /** The Skia font that stands in for each font spec layout measures with.
   *

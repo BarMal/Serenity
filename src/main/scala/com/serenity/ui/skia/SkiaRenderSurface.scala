@@ -60,6 +60,7 @@ final class SkiaRenderSurface(
     with PixelDrawing
     with Effects
     with SkiaExcludedPixels
+    with SkiaInkReach
     with PixelCopying:
   import SkiaRenderSurface.*
   import caches.{fonts, inks, shapedText}
@@ -162,6 +163,7 @@ final class SkiaRenderSurface(
   private def recordPaint(xPx: Double, yPx: Double, widthPx: Double, heightPx: Double, growPx: Double = 0.0): Unit =
     countRaster(widthPx, heightPx)
     recordChange(xPx, yPx, widthPx, heightPx, growPx)
+    inked(yPx - growPx, yPx + heightPx + growPx)
 
   private def countRaster(widthPx: Double, heightPx: Double): Unit =
     activity.rasterised(math.round(widthPx.max(0.0) * deviceScaleX * heightPx.max(0.0) * deviceScaleY))
@@ -247,6 +249,7 @@ final class SkiaRenderSurface(
     paintRun(xPx, yPx, bgWidthPx, lineHeightPx, ascentPx, from < until, clipGlyphToRun) {
       val shaped =
         activity.counting(shapedText)(shapedText.stretchOf(stretch, fonts.faceFor(currentFontRef.get()).font))
+      inkedGlyphs(shaped.glyphInk, (yPx + ascentPx).toFloat)
       shaped.draw(canvas, from, until, xPx, (yPx + ascentPx).toFloat, glyphPaint())
     }
 
@@ -264,8 +267,11 @@ final class SkiaRenderSurface(
     val face = fonts.faceFor(currentFontRef.get())
     val ink  = glyphPaint()
     if SkiaShapedTextCache.worthShaping(currentFontRef.get(), s) then
-      activity.counting(shapedText)(shapedText.stretchOf(s, face.font)).draw(canvas, from, until, x, baseline, ink)
+      val shaped = activity.counting(shapedText)(shapedText.stretchOf(s, face.font))
+      inkedGlyphs(shaped.glyphInk, baseline)
+      shaped.draw(canvas, from, until, x, baseline, ink)
     else
+      inkedGlyphs(face.characterInk.of(s, from, until), baseline)
       val _ = canvas.drawString(s.substring(from, until), x, baseline, face.font, ink)
 
   /** The colour goes in as a shader, which keeps the paint's own alpha at full: see [[SkiaInkCache]]. */

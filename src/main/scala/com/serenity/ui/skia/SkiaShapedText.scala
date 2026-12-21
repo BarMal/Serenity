@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 import cats.syntax.all.*
-import com.serenity.ui.renderer.{FontSpec, ShapeTraffic}
+import com.serenity.ui.renderer.{FontSpec, ShapeTraffic, VerticalInk}
 import org.jetbrains.skia.shaper.{BidiRun, FontRun, LanguageRun, RunHandler, RunInfo, ScriptRun, Shaper}
 import org.jetbrains.skia.{Canvas, Font, Paint, Point, TextBlob, TextBlobBuilder, TextLine}
 
@@ -26,6 +26,9 @@ sealed trait SkiaShapedStretch:
 
   /** Frees the native glyphs of a stretch nothing will draw again, rather than leaving them to the heap's collector. */
   private[skia] def release(): Unit
+
+  /** Where its glyphs' ink lies above and below the baseline, unknown when its glyphs are not. */
+  def glyphInk: VerticalInk
 
 /** Latin-script text, shaped by HarfBuzz with caller-supplied runs: the glyphs and their positions stay on the JVM, so
   * a range is a blob built from a slice of them. `TextLine.make` and `Shaper.shape(text, font)` build ICU and font
@@ -56,6 +59,13 @@ final private class GlyphStretch(
       ranges
         .computeIfAbsent((from.toLong << 32) | (until.toLong & 0xffffffffL), _ => rangeOf(from, until))
         .foreach(canvas.drawTextBlob(_, x, baseline, paint))
+
+  lazy val glyphInk: VerticalInk =
+    glyphs.indices
+      .groupBy(glyph => fontOfChar(clusters(glyph)))
+      .foldLeft(VerticalInk.Blank: VerticalInk)((ink, byFont) =>
+        ink ++ GlyphInk.of(byFont._1, byFont._2.map(glyphs(_)).toArray)
+      )
 
   private[skia] def release(): Unit =
     whole.foreach(_.close())
@@ -116,6 +126,9 @@ final private class LineStretch(line: TextLine, textLength: Int) extends SkiaSha
       val _ = canvas.drawTextLine(line, x - start, baseline, paint)
     }
 
+  /** Skia's own shaper chose the glyphs, which the line does not hand out. */
+  def glyphInk: VerticalInk = VerticalInk.Unknown
+
   private[skia] def release(): Unit = line.close()
 
 /** A range of a line that cannot be sliced is the whole line drawn so the range starts at `x`, clipped to the range. */
@@ -135,8 +148,16 @@ private[skia] object RangeClip:
   * line placed so the range starts at `x`, clipped to the range. The glyphs, positions and fonts are the ones
   * `TextLine` gives for the same text, which `FallbackRunsSpec` checks for every code point it is used for.
   */
-final private class RunsStretch(blob: Option[TextBlob], xs: Array[Float], width: Float, ascent: Float)
-    extends SkiaShapedStretch:
+final private class RunsStretch(
+    blob: Option[TextBlob],
+    xs: Array[Float],
+    width: Float,
+    ascent: Float,
+    glyphsByFont: List[(Font, Array[Short])]
+) extends SkiaShapedStretch:
+
+  lazy val glyphInk: VerticalInk =
+    glyphsByFont.foldLeft(VerticalInk.Blank: VerticalInk)((ink, byFont) => ink ++ GlyphInk.of(byFont._1, byFont._2))
 
   def leftEdgeOf(charIndex: Int): Option[Float] =
     Option.when(charIndex >= 0 && charIndex <= xs.length)(edgeAt(charIndex))
@@ -181,10 +202,12 @@ private object RunsStretch:
         val fonts = runs.flatMap((count, font) => Vector.fill(count)(font))
         fonts.distinct.traverse(ascentOf).map(_.minOption.getOrElse(0f)).map { ascent =>
           val builder = new TextBlobBuilder()
-          groupsOf(fonts).foreach { (font, from, until) =>
+          val groups  = groupsOf(fonts)
+          groups.foreach { (font, from, until) =>
             val _ = appendRun(builder, font, collector.glyphs.slice(from, until), collector.xs.slice(from, until))
           }
-          new RunsStretch(Option(builder.build()), collector.xs, collector.width, ascent)
+          val glyphsByFont = groups.toList.map((font, from, until) => font -> collector.glyphs.slice(from, until))
+          new RunsStretch(Option(builder.build()), collector.xs, collector.width, ascent, glyphsByFont)
         }
       }
       .flatten
