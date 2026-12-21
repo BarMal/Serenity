@@ -133,10 +133,12 @@ class OtherOsJobsTests(unittest.TestCase):
     def test_the_skia_natives_probe_and_the_non_linux_skiko_builds_are_skipped_when_off(self) -> None:
         self.assertIn(f"    if: {_OFF}\n", _job(_workflow("skia-natives-probe.yml"), "windows") + "\n")
         skiko = _workflow("skiko-natives.yml")
+        # A dispatch builds every group it asks for, since publishing needs all four (#2879); otherwise the switch holds.
         for name, group in (("build-macos", "macos"), ("build-windows", "windows")):
             with self.subTest(job=name):
                 self.assertIn(
-                    f"    if: needs.plan.outputs.{group} == 'true' && {_OFF}\n", _job(skiko, name) + "\n"
+                    f"    if: needs.plan.outputs.{group} == 'true' && (github.event_name == 'workflow_dispatch' || {_OFF})\n",
+                    _job(skiko, name) + "\n",
                 )
 
     def test_the_linux_skiko_builds_are_untouched(self) -> None:
