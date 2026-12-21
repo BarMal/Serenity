@@ -66,7 +66,8 @@ class LayerSurfaceFactory private[ui] (
         kept.fold(surface.close())(_.release())
         host.publishImage(image)
       ,
-      screen = Some(geometry.identity)
+      screen = Some(geometry.identity),
+      keepsContent = kept.isDefined
     )
 
   private def record(request: FrameSurfaceRequest, host: LayerHost): RenderSurface =

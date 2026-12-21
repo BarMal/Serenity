@@ -54,7 +54,8 @@ final class SkiaRenderSurface(
     caches: SkiaTextCaches,
     styledFonts: StyledFontCache,
     override val activity: SurfaceActivity = SurfaceActivity(),
-    changes: Option[ChangeRecorder] = None
+    changes: Option[ChangeRecorder] = None,
+    keepsContent: Boolean = true
 ) extends RenderSurface
     with TextDrawing
     with PixelDrawing
@@ -94,7 +95,7 @@ final class SkiaRenderSurface(
   override def screenIdentity: ScreenIdentity = screenIdentityOverride.getOrElse(super.screenIdentity)
 
   override def persistentContentKey: Option[SurfaceContentIdentity] =
-    retainedSurface.map(SurfaceContentIdentity(_))
+    retainedSurface.filter(_ => keepsContent).map(SurfaceContentIdentity(_))
 
   private val effectiveWidthPx  = logicalWidthPx.max(1)
   private val effectiveHeightPx = logicalHeightPx.max(1)
@@ -545,7 +546,9 @@ object SkiaRenderSurface:
 
   /** A surface over a raster `Surface` the caller keeps between frames, as a retained image is: the last flushed
     * frame's pixels are still there, so a renderer may skip unchanged rows and copy scrolled ones. Hand out the same
-    * `Surface` for frames that should share pixels, and another (or [[onCanvas]]) for those that should not.
+    * `Surface` for frames that should share pixels, and another (or [[onCanvas]]) for those that should not. A frame
+    * whose `Surface` is closed once it is shown passes `keepsContent = false`: it holds no pixels for a later frame, so
+    * it offers no [[persistentContentKey]] for the frame state to be kept under (#2881).
     */
   def retaining(
     surface: Surface,
@@ -558,7 +561,8 @@ object SkiaRenderSurface:
     styledFonts: StyledFontCache,
     onFlush: () => Unit = () => (),
     screen: Option[ScreenIdentity] = None,
-    changes: Option[ChangeRecorder] = None
+    changes: Option[ChangeRecorder] = None,
+    keepsContent: Boolean = true
   ): SkiaRenderSurface =
     new SkiaRenderSurface(
       surface.getCanvas,
@@ -573,7 +577,8 @@ object SkiaRenderSurface:
       screenIdentityOverride = screen,
       caches = caches,
       styledFonts = styledFonts,
-      changes = changes
+      changes = changes,
+      keepsContent = keepsContent
     )
 
   /** The device size of a surface holding `logicalPx` at `deviceScale`, as the frame image is sized. */
