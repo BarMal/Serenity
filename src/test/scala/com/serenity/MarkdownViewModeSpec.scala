@@ -249,16 +249,8 @@ class MarkdownViewModeSpec extends AnyFlatSpec with Matchers with StateManagerTe
   }
 
   it should "show an edit at once, even mid-burst, with no stale picture to wait out" in {
-    val bufferId = BufferId(1)
     val settled  = markdownPreviewPanelState("# First settled render", CursorPosition(0, 0))
-    val midBurst = markdownPreviewPanelState("# Totally different content mid-burst", CursorPosition(0, 0))
-    val bursting = midBurst.copy(persisted =
-      midBurst.persisted.copy(buffers =
-        midBurst.persisted.buffers.updatedWith(bufferId)(
-          _.map(_.copy(markdownPreviewEditGeneration = 1L, markdownPreviewCommittedGeneration = 0L))
-        )
-      )
-    )
+    val bursting = markdownPreviewPanelState("# Totally different content mid-burst", CursorPosition(0, 0))
 
     // The heading is set larger than the panel's text, so its words wrap onto rows of their own.
     shownInPanel(settled).mkString(" ") should (include("First") and include("settled") and include("render"))

@@ -124,93 +124,6 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
     runVirtual(program) shouldBe (Some(Modal.Find(TextField.of("noodle"), Vector.empty, 0)), None)
   }
 
-  private val previewA = BufferId(1)
-  private val previewB = BufferId(2)
-
-  private def previewState(editGeneration: Long): AppState =
-    def editedBuffer(id: BufferId) =
-      Buffer.fromString(id, "# notes").copy(markdownPreviewEditGeneration = editGeneration)
-    AppState.initial.copy(
-      persisted = AppState.initial.persisted.copy(buffers =
-        AppState.initial.persisted.buffers ++ Map(
-          previewA -> editedBuffer(previewA),
-          previewB -> editedBuffer(previewB)
-        )
-      ),
-      runtime = AppState.initial.runtime.copy(nextBufferId = BufferId(3))
-    )
-
-  private def committedGenerations(state: AppState): (Long, Long) =
-    (
-      state.persisted.buffers(previewA).markdownPreviewCommittedGeneration,
-      state.persisted.buffers(previewB).markdownPreviewCommittedGeneration
-    )
-
-  "Markdown preview commits" should "supersede per buffer while different buffers proceed independently" in {
-    val program =
-      for
-        (stateRef, operations) <- boundaryOver(previewState(editGeneration = 1L))
-        _                      <- operations.scheduleMarkdownPreviewCommit(previewA, 1L)
-        _                      <- IO.sleep(50.millis)
-        _                      <- operations.scheduleMarkdownPreviewCommit(previewB, 1L)
-        _                      <- IO.sleep(50.millis)
-        _                      <- operations.scheduleMarkdownPreviewCommit(previewA, 1L)
-        _                      <- IO.sleep(60.millis)
-        afterFirstWouldFire    <- stateRef.get.map(committedGenerations)
-        _                      <- IO.sleep(50.millis)
-        afterOtherBufferFires  <- stateRef.get.map(committedGenerations)
-        _                      <- IO.sleep(50.millis)
-        afterLatestFires       <- stateRef.get.map(committedGenerations)
-      yield (afterFirstWouldFire, afterOtherBufferFires, afterLatestFires)
-
-    runVirtual(program) shouldBe ((0L, 0L), (0L, 1L), (1L, 1L))
-  }
-
-  it should "not be cancelled by other switch-latest work on the same buffer" in {
-    val program =
-      for
-        (stateRef, operations) <- boundaryOver(previewState(editGeneration = 1L))
-        _                      <- operations.scheduleMarkdownPreviewCommit(previewA, 1L)
-        _                      <- IO.sleep(50.millis)
-        _     <- operations.effectLanes.submit(Lane.Keyed(LaneKey.Buffer(previewA), LanePolicy.SwitchLatest), IO.never)
-        _     <- IO.sleep(1.second)
-        after <- stateRef.get
-      yield committedGenerations(after)
-
-    runVirtual(program) shouldBe (1L, 0L)
-  }
-
-  it should "drop a commit whose generation an edit has since moved past" in {
-    val program =
-      for
-        (stateRef, operations) <- boundaryOver(previewState(editGeneration = 1L))
-        _                      <- operations.scheduleMarkdownPreviewCommit(previewA, 1L)
-        _                      <- IO.sleep(50.millis)
-        _ <- stateRef.update(state =>
-          state.copy(persisted =
-            state.persisted.copy(buffers =
-              state.persisted.buffers.updatedWith(previewA)(
-                _.map(_.copy(markdownPreviewEditGeneration = 2L))
-              )
-            )
-          )
-        )
-        _     <- IO.sleep(1.second)
-        after <- stateRef.get
-      yield committedGenerations(after)
-
-    runVirtual(program) shouldBe (0L, 0L)
-  }
-
-  "A settled markdown preview result" should "commit only the generation the buffer is still at" in {
-    val state = previewState(editGeneration = 3L)
-
-    committedGenerations(EffectResult.applyIfCurrent(state, EffectResult.MarkdownPreviewSettled(previewA, 3L))) shouldBe
-      (3L, 0L)
-    EffectResult.applyIfCurrent(state, EffectResult.MarkdownPreviewSettled(previewA, 2L)) shouldBe state
-    EffectResult.applyIfCurrent(state, EffectResult.MarkdownPreviewSettled(BufferId(9), 3L)) shouldBe state
-  }
-
   private val misspelling = "qzxvbnw"
 
   private def spellCheckedState(content: String): AppState =
@@ -279,10 +192,9 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
         search <- operations
           .scheduleFindSearch(FindSearchRequest(findSurfaceId, editorBufferId, "needle", Rope("needle")))
           .attempt
-        commit <- operations.scheduleMarkdownPreviewCommit(previewA, 1L).attempt
-      yield (wasCanceled, search, commit)
+      yield (wasCanceled, search)
 
-    runVirtual(program) shouldBe (Some(()), Right(()), Right(()))
+    runVirtual(program) shouldBe (Some(()), Right(()))
   }
 
   "A failed lane job" should "be reported to the manager's logger" in {

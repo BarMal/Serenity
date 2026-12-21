@@ -10,9 +10,6 @@ enum LaneKey:
   /** Callers pass canonical paths, so two buffers on one file share a lane. */
   case File(path: Path)
   case Buffer(id: BufferId)
-
-  /** Separate from [[Buffer]] so other switch-latest work on the buffer cannot cancel a pending preview commit. */
-  case MarkdownPreview(id: BufferId)
   case Lsp(language: LanguageId)
 
   /** The wait before a document's semantic tokens are requested: a newer edit or scroll of that document restarts it.

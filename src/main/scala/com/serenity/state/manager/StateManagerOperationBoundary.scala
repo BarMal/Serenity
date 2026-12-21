@@ -280,17 +280,6 @@ final private[manager] class StateManagerOperationBoundary private (
         .flatMap(matches => postResult(EffectResult.FindSearchCompleted(request, matches)))
     )
 
-  /** Supersedes any pending markdown-preview commit for `bufferId` with one that, after its debounce, records
-    * `generation` as this buffer's committed markdown-preview generation -- if no edit has moved past it by then. The
-    * renderer compares this against `Buffer.markdownPreviewEditGeneration` to decide whether an edit burst is still in
-    * flight -- see `MarkdownDocumentPreview.renderOrReuseCommitted`.
-    */
-  def scheduleMarkdownPreviewCommit(bufferId: BufferId, generation: Long): IO[Unit] =
-    submitAfter(
-      DebouncedEffects.markdownPreviewCommit(bufferId),
-      postResult(EffectResult.MarkdownPreviewSettled(bufferId, generation))
-    )
-
   /** Re-parses the outline of `bufferId` once edits to it pause: large documents take several milliseconds to parse,
     * too long to repeat on every keystroke. The result is dropped if the buffer changed again before it landed.
     */

@@ -32,9 +32,6 @@ private[manager] object DebouncedEffects:
   val DocumentAnalysis: DebouncedEffect = documentAnalysis(150.millis)
   val FindSearch: DebouncedEffect       = DebouncedEffect(switchLatest(LaneKey.Search), 50.millis)
 
-  def markdownPreviewCommit(bufferId: BufferId): DebouncedEffect =
-    DebouncedEffect(switchLatest(LaneKey.MarkdownPreview(bufferId)), 150.millis)
-
   def editIdleSessionSave(idle: FiniteDuration): DebouncedEffect =
     DebouncedEffect(switchLatest(LaneKey.EditIdleSessionSave), idle)
 
