@@ -24,6 +24,7 @@ final private[skia] class ShapingMemos:
   val substitutes = new ConcurrentHashMap[ShapingMemos.FontKey, java.lang.Boolean]()
   val asciiTables = new ConcurrentHashMap[ShapingMemos.FontKey, AsciiAdvanceTable]()
   val asciiChars  = new ConcurrentHashMap[ShapingMemos.FontKey, AtomicLong]()
+  val asciiReads  = ConcurrentHashMap.newKeySet[ShapingMemos.FontKey]()
   val advances    = new WeakMemo[ShapingMemos.AdvancesKey, GlyphAdvances]()
 
   def rememberDrawn(key: ShapingMemos.ShapedKey, origins: (Array[Float], Float), maxEntries: Int): Unit =

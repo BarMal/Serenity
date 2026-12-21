@@ -1,5 +1,10 @@
 package com.serenity.ui.skia
 
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+
+import scala.util.Try
+
 import org.jetbrains.skia.Font
 
 /** What a font's shaping makes of printable ASCII, read off it once: each character's advance, and for each pair of
@@ -8,7 +13,7 @@ import org.jetbrains.skia.Font
   * the table is read off the very shaping and pair measures a stretch is measured by, over every pair of characters.
   * Text with a character or a pair the font does not set that way is left to the stretch's own measure.
   */
-final private[skia] class AsciiAdvanceTable private (
+final private[skia] class AsciiAdvanceTable private[skia] (
     advance: Array[Float],
     alone: Array[Boolean],
     pairMeasurable: Array[Boolean],
@@ -59,23 +64,32 @@ private[skia] object AsciiAdvanceTable:
   /** Below this a stretch is measured as it is: shaping a short text costs less than reading anything for it. */
   val SmallestStretch = 24
 
-  /** The characters of ASCII a font measures before its table is read: a table costs a few milliseconds, which a
+  /** The characters of ASCII a font measures before its table is read: a table costs tens of milliseconds, which a
     * document of a few dozen paragraphs repays and a text laid out once does not.
     */
   val WorthReadingAfter = 16384L
 
-  /** The font's table, once the font has measured enough ASCII for reading it to pay: a text laid out once in a font
-    * costs less to measure as it is than to read the table of its font for.
+  /** Tables are read here, one at a time: the measure that first takes a font past [[WorthReadingAfter]] is usually a
+    * keystroke's layout, which would otherwise wait the whole read (#2489).
+    */
+  private lazy val reads = Executors.newSingleThreadExecutor { runnable =>
+    val thread = new Thread(runnable, "serenity-ascii-tables")
+    thread.setDaemon(true)
+    thread
+  }
+
+  /** The font's table once it has been read. Once the font has measured enough ASCII for reading it to pay, the read
+    * starts on its own thread, once per font, and until it lands the caller measures as it would without one. A read
+    * that fails leaves the font measured that way.
     */
   def measuredBy(memos: ShapingMemos, font: ShapingMemos.FontKey, length: Int)(
     read: => AsciiAdvanceTable
   ): Option[AsciiAdvanceTable] =
     Option(memos.asciiTables.get(font)).orElse {
-      val seen = memos.asciiChars.computeIfAbsent(font, _ => new java.util.concurrent.atomic.AtomicLong(0L))
-      Option.when(seen.addAndGet(length.toLong) >= WorthReadingAfter) {
-        val table = read
-        Option(memos.asciiTables.putIfAbsent(font, table)).getOrElse(table)
-      }
+      val seen = memos.asciiChars.computeIfAbsent(font, _ => new AtomicLong(0L))
+      if seen.addAndGet(length.toLong) >= WorthReadingAfter && memos.asciiReads.add(font) then
+        reads.execute(() => Try(read).foreach(table => memos.asciiTables.putIfAbsent(font, table): Unit))
+      None
     }
 
   def isPrintableAscii(chars: String): Boolean =
