@@ -130,7 +130,11 @@ private[ui] object GlyphAdvances:
     ComplexText.requiresLayout(chars, from, until)
 
   def hasContextFreeCharacters(text: String): Boolean =
-    !ComplexText.requiresLayout(text.toCharArray, 0, text.length) && text.forall(isContextFreeCharacter)
+    // A loop rather than `forall`, which boxes each character: every line of a cold count asks (#2445).
+    @annotation.tailrec
+    def contextFreeFrom(index: Int): Boolean =
+      index >= text.length || isContextFreeCharacter(text.charAt(index)) && contextFreeFrom(index + 1)
+    !ComplexText.requiresLayout(text.toCharArray, 0, text.length) && contextFreeFrom(0)
 
   /** A format character (zero-width space, joiner) is shaped with its neighbours, not on its own. */
   private[ui] def isContextFreeCharacter(char: Char): Boolean =
@@ -166,10 +170,13 @@ private[ui] object GlyphAdvances:
         val run = measurer.advances(text, from + start, from + end, 0, LineFonts(span.font, Vector.empty))
         System.arraycopy(run.advances, 0, advances, start, end - start)
         System.arraycopy(run.kernAfter, 0, kernAfter, start, end - start)
-        (0 until end - start).foreach { index =>
-          contextFree(start + index) = run.isContextFree(index, index + 1)
-          measurable(start + index) = run.isMeasurable(index, index + 1)
-        }
+        @annotation.tailrec
+        def flag(index: Int): Unit =
+          if index < end - start then
+            contextFree(start + index) = run.isContextFree(index, index + 1)
+            measurable(start + index) = run.isMeasurable(index, index + 1)
+            flag(index + 1)
+        flag(0)
     }
     WideCells.snapAdvances(chars, advances, resolver.wideCellPx, index => resolver.isFallbackAt(origin + index))
     resolver.extraAdvances.foreach {
