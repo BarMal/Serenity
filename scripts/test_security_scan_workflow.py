@@ -116,6 +116,24 @@ class ScanJobTests(unittest.TestCase):
         self.assertIn('[ "$SKIA_TOO_OLD" = true ]', step)
         self.assertIn("cat skia.md", step)
 
+    def test_counts_the_skia_fixes_shipped_since_our_snapshot_without_ever_failing(self) -> None:
+        step = _step(_job("scan"), "Count the Skia fixes shipped since our snapshot")
+        self.assertIn("continue-on-error: true", step)
+        self.assertIn('git -C "$RUNNER_TEMP/skia" fetch -q --depth=1 --filter=blob:none https://github.com/JetBrains/skia', step)
+        self.assertIn('git -C "$RUNNER_TEMP/skia" log -1 --format=%cI FETCH_HEAD', step)
+        self.assertIn(
+            'python3 scripts/skia_exposure.py ci/skiko/pins.env --snapshot-date "$date" --markdown skia-exposure.md', step
+        )
+
+    def test_the_findings_carry_the_exposure_even_when_its_step_did_not_run(self) -> None:
+        step = _step(_job("scan"), "Gate on high, critical and unscored advisories")
+        self.assertIn("cat skia-exposure.md 2>/dev/null || echo 'Skia exposure: unknown, since its step did not run.'", step)
+
+    def test_the_exposure_never_decides_the_verdict(self) -> None:
+        step = _step(_job("scan"), "Gate on high, critical and unscored advisories")
+        self.assertNotIn("EXPOSURE", step)
+        self.assertNotIn("steps.exposure", step)
+
     def test_the_findings_say_which_runtime_each_app_image_carries(self) -> None:
         step = _step(_job("scan"), "Gate on high, critical and unscored advisories")
         self.assertIn("cat jre.md", step)
@@ -139,7 +157,15 @@ class ScanJobTests(unittest.TestCase):
     def test_the_results_are_kept_even_when_the_run_fails(self) -> None:
         step = _step(_job("scan"), "Upload the scan results")
         self.assertIn("if: always()", step)
-        for path in ("osv.json", "findings.md", "jre.md", "skia.md", "target/scan.cdx.json", "target/jre.cdx.json"):
+        for path in (
+            "osv.json",
+            "findings.md",
+            "jre.md",
+            "skia.md",
+            "skia-exposure.md",
+            "target/scan.cdx.json",
+            "target/jre.cdx.json",
+        ):
             with self.subTest(path=path):
                 self.assertIn(path, step)
 

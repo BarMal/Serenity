@@ -131,6 +131,13 @@ Three things the SBOM alone would miss are checked too:
   [DNG-free Skiko natives](#dng-free-skiko-natives)) clears it. When it landed Serenity was on m153 against Skiko
   v0.158.0's m158, so the scan was red from its first run by design (owner decision, #2417).
 
+  The milestone gate cannot see fixes a milestone missed: JetBrains snapshots each milestone around its first stable
+  release and has rarely re-cut one after Chrome's security updates (v0.158.0 shipped on a snapshot that predates 18 of
+  Chrome 158's 19 Skia fixes). So `scripts/skia_exposure.py` adds a line to the findings, for information and never as
+  a gate: the "... in Skia" fixes listed in Chrome's desktop stable posts on the Chrome Releases blog dated after the
+  commit date of `SKIA_TAG`, by severity. A gate on it could never pass, since every snapshot has some. If the tag's
+  date or the blog's feed cannot be read, the line says the exposure is unknown and why; the step cannot fail the scan.
+
 To skip an advisory that cannot affect Serenity, add it to `ci/osv-scanner.toml` with a `reason` and an
 `effectiveUntil` date no more than 30 days away. `scripts.test_osv_gate` fails on an entry without either, so every
 skip is looked at again within a month. To run the scan locally:
