@@ -25,6 +25,11 @@ laptop.render.typing_frame_2x
 # flag history, timed on a shared runner, judged by the nightly ABBA. "skia" covers every "skia.<...>" row.
 skia
 
+# Whole terminal frames and a terminal keystroke (#2575 C1): new rows with no flag history. Delete the lines to gate
+# them, once the nightly ABBA has at least a week of their noise.
+tui.frame
+tui.input
+
 # ---- #2478 scaling rows: record-only until the owner has read the numbers (#2478), NOT covered by the nightly ABBA ----
 # A new row has no baseline, so it is measured and printed here and gated only once the owner has read its numbers.
 # Delete a line to start gating that row. `scrollbar.four_panes.all_bars` and

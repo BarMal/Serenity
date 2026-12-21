@@ -72,6 +72,12 @@ Scenarios cover:
   runs) judges them. Run them alone with `xvfb-run -a sbt "app/Test/runMain com.serenity.perf.PerformanceBenchmarks skia."`,
   or the same rows without the rest of the suite via `app/Test/runMain com.serenity.perf.SkiaFrameBenchmarks`.
 
+- `tui.frame.{typing,scroll_3,page_down}.200x60` and `tui.input.typing_keystroke.200x60` (#2575): a whole frame of
+  300-paragraph prose in a 200x60 terminal, from the renderer's plan to the bytes flushed (`tui.flush.*` times the
+  terminal's diff and flush alone), and a whole keystroke, applying it included. Before timing, each frame row checks
+  that the terminal shows what painting that state from scratch would. Report-only: the nightly ABBA collects their
+  noise first.
+
 Pass name prefixes to run only some scenarios, e.g. `sbt "app/Test/runMain com.serenity.perf.PerformanceBenchmarks laptop."`.
 
 ## Memory metrics: footprint and allocation
