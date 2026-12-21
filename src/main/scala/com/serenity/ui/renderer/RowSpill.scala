@@ -64,7 +64,7 @@ final case class PaneRowInk(bands: Vector[PixelRect], spillOf: Int => Option[Row
     * within `reachPx` of a dirty one are looked at.
     */
   def rowsToPaint(dirty: Set[Int]): Set[Int] =
-    if dirty.isEmpty then dirty
+    if dirty.isEmpty || dirty.size >= bands.length then dirty
     else
       val redrawn = dirty.toList.flatMap(row => bands.lift(row))
       def reachesRedrawn(fromPx: Double, untilPx: Double): Boolean =
@@ -117,6 +117,9 @@ object RowSpillMemory:
     painted: Map[RowKey, Option[RowSpill]]
   ): PaneSpills =
     if painted.isEmpty then previous
+    else if painted.size >= currentCount then
+      val byRow = painted.collect { case (key, Some(spill)) => key -> spill }
+      PaneSpills(byRow, PaneSpills.reachOf(byRow.values))
     else
       val byRow = painted.foldLeft(previous.byRow) {
         case (spills, (key, spill)) =>

@@ -108,6 +108,20 @@ class RowSpillSpec extends AnyFlatSpec with Matchers:
       PaneSpills(Map(shown -> RowSpill(0.0, 1.0)), 1.0)
   }
 
+  they should "be only what a frame measured once it has painted every row" in {
+    val previous = PaneSpills(Map(RowKey(1, 0) -> RowSpill(0.0, 9.0), RowKey(2, 0) -> RowSpill.Inside), 9.0)
+    RowSpillMemory.next(
+      previous,
+      List(RowKey(1, 0), RowKey(2, 0)),
+      2,
+      Map(RowKey(1, 0) -> Some(RowSpill(0.0, 1.0)), RowKey(2, 0) -> None)
+    ) shouldBe PaneSpills(Map(RowKey(1, 0) -> RowSpill(0.0, 1.0)), 1.0)
+  }
+
+  "A frame that redraws every row" should "paint just those" in {
+    inkOf(Vector.fill(4)(None)).rowsToPaint(Set(0, 1, 2, 3)) shouldBe Set(0, 1, 2, 3)
+  }
+
   "A kept row far from every redrawn row" should "not be looked at when no recorded spill reaches that far" in {
     val looked = AtomicReference(Set.empty[Int])
     val ink = PaneRowInk(
