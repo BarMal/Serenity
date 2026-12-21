@@ -27,11 +27,21 @@ enum NoticeTopic:
   /** A language server stopping and being restarted or given up on: the later word replaces the earlier. */
   case ServerStatus(server: String)
 
-/** Identifies the question a [[NoticePrompt]] asks, so its answer finds its way back to whoever asked. */
-final case class NoticePromptId(value: Long)
+/** Who asked a [[NoticePrompt]], and so who hears the answer. */
+enum PromptAsker:
+  /** A language server's `window/showMessageRequest`, waiting for the answer. */
+  case LanguageServer
 
-/** The actions a notice offers (a language server's `window/showMessageRequest`). `highlighted` starts empty so that an
-  * Enter typed into the editor when the prompt appears never chooses for the user.
+  /** The app itself: the chosen action runs the command the app keeps for it (#2628). */
+  case App
+
+/** Identifies the question a [[NoticePrompt]] asks, so its answer finds its way back to whoever asked. Each asker
+  * numbers its own questions, so the asker is part of the identity.
+  */
+final case class NoticePromptId(value: Long, asker: PromptAsker = PromptAsker.LanguageServer)
+
+/** The actions a notice offers. `highlighted` starts empty so that an Enter typed into the editor when the prompt
+  * appears never chooses for the user.
   */
 final case class NoticePrompt(id: NoticePromptId, actions: List[String], highlighted: Option[Int] = None)
 

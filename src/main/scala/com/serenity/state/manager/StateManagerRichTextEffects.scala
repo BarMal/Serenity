@@ -26,7 +26,7 @@ final private[manager] class StateManagerRichTextEffects(
           val result = RichTextReducer.reduce(intent, current)
           updateModelValidated(withResult(result)) >>
             result.effects.filterNot(ModelCommit.isModelEffect).traverse_(interpretEffect) >>
-            reportReformat(intent, current)
+            reportReformat(intent, current, result.state)
         case RichTextRoute.AskToConvert(prompt) =>
           val asked = ModalStateReducer.show(Modal.Confirm(prompt), current).state
           updateModelValidated(model => Some(model.copy(app = asked)))
@@ -34,12 +34,14 @@ final private[manager] class StateManagerRichTextEffects(
           showNotice(PeekContent.QuickInfo(reason), current.activeCursorPosition.getOrElse(CursorPosition(0, 0)))
     }
 
-  private def reportReformat(intent: RichTextIntent, before: AppState): IO[Unit] =
-    if intent != RichTextIntent.ReformatHeadings then IO.unit
-    else
-      val report  = RichTextReducer.headingReformatReport(before)
-      val message = if report.isEmpty then "No heading has formatting of its own to remove." else reformatted(report)
-      showNotice(PeekContent.QuickInfo(message), before.activeCursorPosition.getOrElse(CursorPosition(0, 0)))
+  /** Says what a reformatting of headings did, at the caret of the document it reformatted. */
+  private def reportReformat(intent: RichTextIntent, before: AppState, after: AppState): IO[Unit] =
+    intent match
+      case RichTextIntent.ReformatHeadings | RichTextIntent.ReformatHeadingsIn(_) =>
+        val report  = RichTextReducer.headingReformatReport(intent, before)
+        val message = if report.isEmpty then "No heading has formatting of its own to remove." else reformatted(report)
+        showNotice(PeekContent.QuickInfo(message), after.activeCursorPosition.getOrElse(CursorPosition(0, 0)))
+      case _ => IO.unit
 
   private def reformatted(report: HeadingReformat.Report): String =
     val noun = if report.headings == 1 then "heading" else "headings"
