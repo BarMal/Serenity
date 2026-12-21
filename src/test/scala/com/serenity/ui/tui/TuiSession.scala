@@ -110,6 +110,21 @@ final class TuiSession private (
       updated <- screenRef.get
     yield TuiScreen(updated, emitted)
 
+  /** What a terminal with nothing on it shows once the current state is painted into a fresh surface of the same size,
+    * that is, a full redraw with no previous frame to diff against. The oracle for an incremental frame: what the
+    * session's terminal shows should equal this, cell for cell.
+    */
+  def fullRepaintScreen: IO[TuiScreen] =
+    for
+      size    <- shell.viewportSize
+      current <- state
+      writer = new java.io.StringWriter
+      fresh  = new TerminalRenderSurface(size.width, size.height, writer, com.serenity.ui.layout.CellMetrics.cellUnit)
+      _ <- IO(TuiRuntime.paintFrame(current, fresh, size, true, None, Damage.Everything, stateManager.renderCaches))
+    yield
+      val emitted = writer.toString
+      TuiScreen(TerminalEmulator.blank(size.width, size.height).consume(emitted), emitted)
+
   /** One frame of the *idle* render phase: the cursor-only paint `AppRuntimeRenderLoops.runIdleRenderStep` makes on
     * each tick of the cursor's own cadence, with the visibility and colour
     * `AppRuntimeRenderLoops.computeIdleCursorFrame` computes for that tick. Successive calls advance the same blink
