@@ -75,6 +75,10 @@ class PanelRegistrySpec extends AnyFlatSpec with Matchers:
     PanelPosition.values.map(preview.defaultSize).distinct shouldBe Array(40)
   }
 
+  it should "offer the Markdown preview in the terminal too, which docks it in its cells" in {
+    PanelRegistry.registrationFor(PanelId.MarkdownPreview).frontend shouldBe com.serenity.command.FrontendSupport.Both
+  }
+
   it should "label each panel for the settings and command surfaces" in {
     PanelRegistry.registrationFor(PanelId.MarkdownPreview).label shouldBe "Markdown Preview"
     PanelId.values.map(id => PanelRegistry.registrationFor(id).label).forall(_.nonEmpty) shouldBe true

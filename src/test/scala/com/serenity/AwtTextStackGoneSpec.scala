@@ -69,12 +69,9 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Nil
   }
 
-  it should "fill no shape with Java2D: Skia draws carets; only the chrome buttons and Markdown preview set hints" in {
+  it should "fill no shape with Java2D: Skia draws carets; only the chrome buttons set hints" in {
     filesMentioning("""\bPath2D\b""") shouldBe Nil
-    filesMentioning("""\bRenderingHints\b""") shouldBe List(
-      "com/serenity/markdown/MarkdownPreviewImageResources.scala",
-      "com/serenity/ui/terminal/ChromeControls.scala"
-    )
+    filesMentioning("""\bRenderingHints\b""") shouldBe List("com/serenity/ui/terminal/ChromeControls.scala")
   }
 
   it should "keep java.awt.Font out of the files that only held or defaulted a font: they name families and specs" in {
@@ -99,9 +96,7 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
     filesMentioning("""FontLoader\.available(Monospace|Text|Ui)Families""").filterNot(allowed.contains) shouldBe Nil
   }
 
-  it should "confine java.awt.Font to the font loader, the Markdown preview and the Swing chrome" in {
-    val allowed         = Set("com/serenity/ui/fonts/FontLoader.scala")
-    val allowedPrefixes = List("com/serenity/markdown/", "com/serenity/ui/terminal/")
-    filesMentioning("""import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b""")
-      .filterNot(file => allowed.contains(file) || allowedPrefixes.exists(file.startsWith)) shouldBe Nil
+  it should "confine java.awt.Font to the font loader, whose AWT family lists the terminal UI keeps" in {
+    filesMentioning("""import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b""") shouldBe
+      List("com/serenity/ui/fonts/FontLoader.scala")
   }

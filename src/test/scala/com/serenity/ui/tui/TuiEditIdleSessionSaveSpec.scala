@@ -7,7 +7,6 @@ import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
 import com.serenity.app.AppStartup
 import com.serenity.config.AppConfig
-import com.serenity.frontend.MarkdownPreviewWindowAvailability
 import com.serenity.keystroke.events.{Enter, InsertChar}
 import com.serenity.session.SessionManager
 import com.serenity.testkit.AwaitCondition
@@ -27,8 +26,7 @@ class TuiEditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateMan
       makeEditor = TuiRuntime.makeStateManager(
         AppConfig.conventional,
         sessionRootOverride = Some(sessionRoot),
-        configPersistencePath = None,
-        previewWindowAvailability = MarkdownPreviewWindowAvailability.Unavailable
+        configPersistencePath = None
       )
       editor <- makeEditor(testLogger("TuiEditIdleSessionSaveSpec"))
       _ <- AppStartup.initializeState(

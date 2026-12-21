@@ -61,7 +61,6 @@ in `third-party/`. Do not edit it by hand: `sbt checkThirdPartyNotices` fails wh
 | org.typelevel:literally_3 | 1.2.0 | Apache-2.0 | Typelevel and literally contributors | <https://github.com/typelevel/literally> | Apache-2.0 |
 | org.typelevel:log4cats-core_3 | 2.8.0 | Apache-2.0 | Typelevel and log4cats contributors | <https://typelevel.org/log4cats> | Apache-2.0 |
 | org.typelevel:log4cats-slf4j_3 | 2.8.0 | Apache-2.0 | Typelevel and log4cats contributors | <https://typelevel.org/log4cats> | Apache-2.0 |
-| org.xhtmlrenderer:flying-saucer-core | 10.5.0 | LGPL-2.1-or-later | Patrick Wright and Flying Saucer contributors | <https://github.com/flyingsaucerproject/flyingsaucer> | LGPL-2.1 |
 
 ## Bundled assets
 

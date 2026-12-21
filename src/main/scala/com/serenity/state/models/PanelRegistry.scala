@@ -116,11 +116,9 @@ object PanelRegistry:
       case PanelId.Diagnostics =>
         docked(id, "Diagnostics", "Language-server and spelling issues in the active document.", PanelPosition.Bottom)
           .copy(family = CommandFamily.Code)
-      // Docked only in the GUI: a cell surface can't draw the rendered preview, so the terminal opens it in a window
-      // of its own instead (`ViewIntent.OpenMarkdownPreview`).
       case PanelId.MarkdownPreview =>
         docked(id, "Markdown Preview", "A rendered preview of the active Markdown document.", PanelPosition.Right)
-          .copy(defaultSize = _ => 40, frontend = FrontendSupport.GuiOnly)
+          .copy(defaultSize = _ => 40)
       case PanelId.ProjectOutput =>
         docked(id, "Project Output", "Output from the latest build, test or run task.", PanelPosition.Bottom)
           .copy(defaultSize = _ => 14, family = CommandFamily.Code)

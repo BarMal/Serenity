@@ -123,7 +123,6 @@ final private[manager] class StateManagerEffectHandlers(
   private val panelEffects = new StateManagerPanelEffects(
     currentState,
     logger,
-    markdownPreviewWindow,
     updateModelValidated,
     enqueueEvent,
     showPeek,

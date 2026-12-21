@@ -48,10 +48,10 @@ object FrontendRuntime:
   * `cursorIdleInterval`. This is that ownership transfer.
   *
   * Deliberately its own type rather than three more members on [[Frontend]] itself: `GuiFrontend`'s `capabilities`/
-  * `logRouting`/`cursorIdleInterval`/`markdownPreviewWindow` are cheap, stateless facts read throughout the test suite
-  * (`FrontendSpec`, `AppRuntimeCursorCadenceSpec`, `AppRuntimeFocusIdleSpec`, `AppRuntimeIdleCursorRenderSpec`) via the
-  * bare `GuiFrontend` singleton, with no session ever constructed -- that is exactly why `GuiFrontend` is a `case
-  * object` and `TuiFrontend`'s own extra field (`keyboardFidelityTier`) is cheap session-negotiated *data*, not a live
+  * `logRouting`/`cursorIdleInterval` are cheap, stateless facts read throughout the test suite (`FrontendSpec`,
+  * `AppRuntimeCursorCadenceSpec`, `AppRuntimeFocusIdleSpec`, `AppRuntimeIdleCursorRenderSpec`) via the bare
+  * `GuiFrontend` singleton, with no session ever constructed -- that is exactly why `GuiFrontend` is a `case object`
+  * and `TuiFrontend`'s own extra field (`keyboardFidelityTier`) is cheap session-negotiated *data*, not a live
   * resource. A real render/input session instead closes over a genuinely live `SwingWindow` or `TerminalShell` that
   * only exists once `Main.runGui`/`TuiRuntime.run` have acquired it inside their own `Resource.use` block, so putting
   * these three members directly on `Frontend` would force `GuiFrontend` to stop being a reusable stateless singleton --
