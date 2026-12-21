@@ -14,7 +14,7 @@ object FontLoader:
 
   /** The prose and UI face the application ships (#2788), drawn from the bundle even where the machine has its own. */
   val BundledProseFontFamily = "Noto Sans"
-  val ToolbarIconFontFamily = "Material Icons Round"
+  val ToolbarIconFontFamily  = "Material Icons Round"
 
   enum TextScaleMode(val configKey: String):
     case Auto   extends TextScaleMode("auto")

@@ -26,7 +26,9 @@ object SkiaFontCatalogue:
     FontLoader.BundledCodeFontFamily :: installed.filter(_.fixedPitch).map(_.name)
 
   private def text: List[String] =
-    (FontLoader.BundledProseFontFamily :: LogicalFontFamilies.SansSerif :: installed.filterNot(_.fixedPitch).map(_.name))
+    (FontLoader.BundledProseFontFamily :: LogicalFontFamilies.SansSerif :: installed
+      .filterNot(_.fixedPitch)
+      .map(_.name))
       .distinctBy(_.toLowerCase)
 
   private lazy val installed: List[Installed] =
