@@ -87,8 +87,8 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
       surface.pixels.fillPixelRect(x, y, w, h, color)
       surface.flush()
 
-    def contentKey(): Option[SurfaceContentIdentity] =
-      factory.create(request(caches)).persistentContentKey
+    def contentKey(contentPersists: Boolean = true): Option[SurfaceContentIdentity] =
+      factory.create(request(caches, contentPersists)).persistentContentKey
 
     /** The same frames drawn by the raster arm, which is what a layer's image frames must look like. */
     def rasterPixels(frames: List[((Int, Int, Int, Int), RenderColor)]): Array[Int] =
@@ -268,6 +268,12 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val first   = harness.contentKey()
     first should not be empty
     harness.contentKey() shouldBe first
+  }
+
+  it should "offer no content key when the content does not persist, as the surface is closed once shown (#2881)" in {
+    val host    = new FakeHost
+    val harness = new Harness(_ => host, frames = LayerFrames.Image)
+    harness.contentKey(contentPersists = false) shouldBe None
   }
 
   it should "paint every frame on a surface of its own when the content does not persist" in {

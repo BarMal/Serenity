@@ -52,7 +52,8 @@ class SkiaRasterSurfaceFactorySpec extends AnyFlatSpec with Matchers:
         () => changed.get()
       )
 
-    def surface(): RenderSurface = SkiaRasterSurfaceFactory.create(request)
+    def surface(contentPersists: Boolean = true): RenderSurface =
+      SkiaRasterSurfaceFactory.create(request.copy(contentPersists = contentPersists))
 
     def copiedPixels: Option[Long] = SkiaRasterSurfaceFactory.lastCopiedPixels(caches.backendCaches)
 
@@ -96,6 +97,12 @@ class SkiaRasterSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val image  = paint(window, model, List(first -> red), None)
     image.getType shouldBe BufferedImage.TYPE_INT_RGB
     pixelsOf(image) shouldBe model.snapshot
+  }
+
+  it should "offer no content key when the content does not persist, as the surface is closed once shown (#2881)" in {
+    val window = Window(120, 100)
+    window.surface(contentPersists = false).persistentContentKey shouldBe None
+    window.surface().persistentContentKey should not be empty
   }
 
   it should "keep every presented frame equal to a whole-frame copy across a changing sequence" in {
