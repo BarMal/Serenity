@@ -59,10 +59,23 @@ final private class GlyphStretch(
     else
       if ranges.size >= MaxRanges then ranges.clear()
       ranges
-        .computeIfAbsent((from.toLong << 32) | (until.toLong & 0xffffffffL), _ => rangeOf(from, until))
+        .computeIfAbsent(rangeKey(from, until), _ => rangeOf(from, until))
         .foreach(canvas.drawTextBlob(_, x, baseline, paint))
 
+  /** Kept per range as its blob is: a stretch is a whole paragraph and a row draws a few ranges of it, so measuring a
+    * range afresh would walk every glyph of the paragraph for each.
+    */
   def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit =
+    if inkRanges.size >= MaxRanges then inkRanges.clear()
+    val span = inkRanges.computeIfAbsent(rangeKey(from, until), _ => inkSpanOf(from, until, inkOf))
+    onto.glyph(span(0), span(1))
+
+  private val inkRanges = new ConcurrentHashMap[Long, Array[Float]]()
+
+  private def rangeKey(from: Int, until: Int): Long = (from.toLong << 32) | (until.toLong & 0xffffffffL)
+
+  private def inkSpanOf(from: Int, until: Int, inkOf: Font => InkTable): Array[Float] =
+    val tally = GlyphTally.standalone()
     @annotation.tailrec
     def walk(glyph: Int, tableFont: Font, table: InkTable): Unit =
       if glyph < glyphs.length then
@@ -70,10 +83,11 @@ final private class GlyphStretch(
         if char >= from && char < until then
           val glyphFont = fontOfChar(char)
           val inks      = if glyphFont eq tableFont then table else inkOf(glyphFont)
-          inks.addTo(onto, glyphs(glyph) & 0xffff)
+          inks.addTo(tally, glyphs(glyph) & 0xffff)
           walk(glyph + 1, glyphFont, inks)
         else walk(glyph + 1, tableFont, table)
     walk(0, font, inkOf(font))
+    tally.span.fold(Array(Float.PositiveInfinity, Float.NegativeInfinity))((top, bottom) => Array(top, bottom))
 
   private[skia] def release(): Unit =
     whole.foreach(_.close())
