@@ -21,7 +21,8 @@ object RendererPaneContent:
     renderPlan: EditorPaneRenderPlan,
     dirtyRowsByPane: Map[PaneId, Set[Int]],
     chrome: ChromeRepaint,
-    spills: Option[PaintedRowSpills] = None
+    spills: Option[PaintedRowSpills] = None,
+    countsRows: Boolean = true
   ): Unit =
     val activePaneId = state.persisted.layout.activeEditorPaneId
     val orderedPanes =
@@ -45,7 +46,8 @@ object RendererPaneContent:
               pane.bufferId.flatMap(renderPlan.annotations.get),
               dirtyRowsByPane.get(paneId),
               chrome,
-              spills.map(painted => painted.record(paneId, _, _))
+              spills.map(painted => painted.record(paneId, _, _)),
+              countsRows
             )
           }
         case None => ()
@@ -149,7 +151,8 @@ object RendererPaneContent:
     annotations: Option[BufferRenderAnnotations],
     dirtyRows: Option[Set[Int]],
     chrome: ChromeRepaint,
-    spills: Option[(RowKey, Option[RowSpill]) => Unit]
+    spills: Option[(RowKey, Option[RowSpill]) => Unit],
+    countsRows: Boolean
   ): Unit =
     val buffer = pane.bufferId.flatMap(state.persisted.buffers.get)
 
@@ -188,7 +191,9 @@ object RendererPaneContent:
                 context,
                 placement.snapshot,
                 bufferAnnotations,
-                columnDirtyRows
+                columnDirtyRows,
+                spills = None,
+                countsRows
               )
           }
         case Some(buf) =>
@@ -201,7 +206,8 @@ object RendererPaneContent:
               snap,
               annotations.getOrElse(BufferRenderAnnotations(Map.empty, Map.empty, SemanticTokensAvailability.Pending)),
               dirtyRows,
-              spills
+              spills,
+              countsRows
             )
           }
         case None =>
@@ -255,10 +261,11 @@ object RendererPaneContent:
     snapshot: TextLayoutSnapshot,
     annotations: BufferRenderAnnotations,
     dirtyRows: Option[Set[Int]],
-    spills: Option[(RowKey, Option[RowSpill]) => Unit] = None
+    spills: Option[(RowKey, Option[RowSpill]) => Unit],
+    countsRows: Boolean
   ): Unit =
     context.surface.text.setFont(context.fontForBuffer(buffer))
-    renderPlainBufferContent(buffer, rect, state, context, snapshot, annotations, dirtyRows, spills)
+    renderPlainBufferContent(buffer, rect, state, context, snapshot, annotations, dirtyRows, spills, countsRows)
 
   /** Paints `buffer` into `rect` as plain, annotation-free text: what a docked preview shows of the document. */
   private[renderer] def renderReadOnlyText(
@@ -285,7 +292,8 @@ object RendererPaneContent:
     snapshot: TextLayoutSnapshot,
     annotations: BufferRenderAnnotations,
     dirtyRows: Option[Set[Int]],
-    spills: Option[(RowKey, Option[RowSpill]) => Unit] = None
+    spills: Option[(RowKey, Option[RowSpill]) => Unit] = None,
+    countsRows: Boolean = true
   ): Unit =
     val visualLines       = snapshot.visualLines
     val xOriginPx         = context.cellMetrics.toPixelX(rect.x).toFloat
@@ -294,7 +302,7 @@ object RendererPaneContent:
     val rowMetrics        = textRowMetrics(rect, context, snapshot)
     val rowsBottomPx      = rowMetrics.lineTopPx(visualLines.size).min(rowMetrics.contentBottomPx)
     val findMatchesByLine = RendererHighlights.findMatchesOnDrawnRows(buffer, state, visualLines, dirtyRows)
-    FrameCounting.rowsPainted(context.caches.frameCounters, visualLines.size, dirtyRows)
+    if countsRows then FrameCounting.rowsPainted(context.caches.frameCounters, visualLines.size, dirtyRows)
 
     // A terminal has no fonts to fall back between; the GUI cell grid draws what the buffer's font lacks in the chain.
     val cellFallback =

@@ -42,6 +42,17 @@ final case class ChromeRepaint(
 object ChromeRepaint:
   val Whole: ChromeRepaint = ChromeRepaint(spacers = true, statusRow = true, Repaint.all, Map.empty)
 
+  /** No chrome at all: for a pass that paints only rows. */
+  val Nothing: ChromeRepaint =
+    ChromeRepaint(
+      spacers = false,
+      statusRow = false,
+      Repaint.only(Set.empty),
+      Map.empty,
+      Map.empty,
+      Repaint.only(Set.empty)
+    )
+
 /** The rects chrome is painted into. Chrome kept from an earlier frame is only valid while they hold still.
   *
   * A moved pane rect also repaints every pane row: the tab strip appearing or going away shifts them with no damage a

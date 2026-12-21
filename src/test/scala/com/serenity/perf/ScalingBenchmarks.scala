@@ -8,7 +8,6 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.ScrollCountExecutor
 import com.serenity.state.models.{AppState, BufferId}
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.layout.LayoutEngine
 
 /** Rows for how performance scales with many open buffers and with split panes (#2478), each with a hypothesis it can
   * refute. They only record: the #2478 section of `scripts/perf-gate-excluded-rows.txt` keeps the gate off them until
@@ -100,11 +99,7 @@ private[perf] object ScalingBenchmarks:
       )
     )
 
-  /** A damaged frame must match a cold one pixel for pixel. Where two panes share an edge, the five device columns
-    * [edge - 3, edge + 1] are let through (#2481): a one-line scroll leaves differences there that a cold frame draws
-    * differently, and none have been seen elsewhere. Any other pixel fails, so does a wider band. The fix for #2481
-    * removes this allowance.
-    */
+  /** A damaged frame must match a cold one pixel for pixel, at an edge two panes share as everywhere else (#2481). */
   private def verifySplitFrames(
     name: String,
     transition: LaptopFrameBenchmarks.AlternatingTransition,
@@ -112,31 +107,14 @@ private[perf] object ScalingBenchmarks:
     after: AppState
   ): Unit =
     List(after, before).foreach { expected =>
-      val drawn   = transition.nextFrame()
-      val cold    = LaptopFrameBenchmarks.rasterColdFrame(expected)
-      val outside = outsideEdgeColumns(LaptopFrameBenchmarks.differingPixels(drawn, cold), sharedEdges(expected))
+      val drawn     = transition.nextFrame()
+      val differing = LaptopFrameBenchmarks.differingPixels(drawn, LaptopFrameBenchmarks.rasterColdFrame(expected))
       assert(
-        outside.isEmpty,
-        s"$name: the damaged frame differs from a full frame in ${outside.size} pixels outside the pane-edge columns: " +
-          outside.take(8).mkString(" ")
+        differing.isEmpty,
+        s"$name: the damaged frame differs from a full frame in ${differing.size} pixels: " +
+          differing.take(8).mkString(" ")
       )
     }
-
-  private[perf] def edgeColumns(edge: Int): Range = (edge - 3) to (edge + 1)
-
-  private[perf] def outsideEdgeColumns(
-    differing: IndexedSeq[(Int, Int)],
-    edges: List[Int]
-  ): IndexedSeq[(Int, Int)] =
-    differing.filterNot((x, _) => edges.exists(edge => edgeColumns(edge).contains(x)))
-
-  /** Device columns of the edges that two panes share. */
-  private def sharedEdges(state: AppState): List[Int] =
-    val layout = LayoutEngine.calculateLayout(state, LaptopFrameBenchmarks.viewport)
-    val panes  = LayoutEngine.calculatePaneLayouts(state, layout).values.toList
-    val cell   = LaptopFrameBenchmarks.cellMetrics.charWidth * LaptopFrameBenchmarks.DeviceScale.toInt
-    val lefts  = panes.map(_.x).toSet
-    panes.map(_.right).filter(lefts.contains).distinct.map(_ * cell)
 
   private def lateBars: BenchmarkRunner.Benchmark =
     lazy val state = ScrollbarTiming.withScrollbar(

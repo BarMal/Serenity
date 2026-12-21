@@ -52,7 +52,8 @@ final private[manager] class StateManagerOperationBoundary private (
     forgetClosedBuffers: (AppState, AppState) => IO[Unit],
     announceModeChange: (AppState, AppState) => IO[Unit],
     autoSave: Ref[IO, BufferId => IO[Unit]],
-    runnerOpened: Ref[IO, (SurfaceId, AppState) => IO[Unit]]
+    runnerOpened: Ref[IO, (SurfaceId, AppState) => IO[Unit]],
+    wrapAhead: WrapAhead
 ):
 
   private val AutoSaveLane: Lane.Keyed = Lane.Keyed(LaneKey.AutoSave, LanePolicy.Sequential)
@@ -89,6 +90,7 @@ final private[manager] class StateManagerOperationBoundary private (
         .openedBy(fallbackState, committedState)
         .traverse_(surfaceId => runnerOpened.get.flatMap(_(surfaceId, fallbackState))) >>
       announceClosedDocuments(fallbackState, committedState) >> forgetClosedBuffers(fallbackState, committedState) >>
+      IO(wrapAhead.after(committedState)) >>
       commitsUnobserved.get.ifM(IO.unit, commitObserver.get.flatMap(_(fallbackState, committedState)))
 
   /** A preview that `prepareCommit` put back because the runner went away leaves the font loader on the previewed
@@ -278,17 +280,6 @@ final private[manager] class StateManagerOperationBoundary private (
       DebouncedEffects.FindSearch,
       IO.delay(FindSearch.search(request.content, request.query, request.options, request.anchor))
         .flatMap(matches => postResult(EffectResult.FindSearchCompleted(request, matches)))
-    )
-
-  /** Supersedes any pending markdown-preview commit for `bufferId` with one that, after its debounce, records
-    * `generation` as this buffer's committed markdown-preview generation -- if no edit has moved past it by then. The
-    * renderer compares this against `Buffer.markdownPreviewEditGeneration` to decide whether an edit burst is still in
-    * flight -- see `MarkdownDocumentPreview.renderOrReuseCommitted`.
-    */
-  def scheduleMarkdownPreviewCommit(bufferId: BufferId, generation: Long): IO[Unit] =
-    submitAfter(
-      DebouncedEffects.markdownPreviewCommit(bufferId),
-      postResult(EffectResult.MarkdownPreviewSettled(bufferId, generation))
     )
 
   /** Re-parses the outline of `bufferId` once edits to it pause: large documents take several milliseconds to parse,
@@ -530,6 +521,7 @@ private[manager] object StateManagerOperationBoundary:
     // for the caches that live outside it.
     forgetClosedBuffers: (AppState, AppState) => IO[Unit] = (_, _) => IO.unit,
     announceModeChange: (AppState, AppState) => IO[Unit] = (_, _) => IO.unit,
+    wrapAhead: WrapAhead = WrapAhead.none,
     // Owned by this boundary unless the caller shares one on purpose (#1677: never a JVM-wide default): a harness that
     // builds many managers in one process hands them the same cache so the dictionary is parsed once between them.
     dictionaryCache: DictionaryCache = DictionaryCache(),
@@ -582,5 +574,6 @@ private[manager] object StateManagerOperationBoundary:
       forgetClosedBuffers,
       announceModeChange,
       autoSave,
-      runnerOpened
+      runnerOpened,
+      wrapAhead
     )

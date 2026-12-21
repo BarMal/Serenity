@@ -142,10 +142,10 @@ CFG
     return 1
   fi
 
-  # Find the named Serenity window — search by name to avoid XWayland root/internal Java windows
+  # The editor's window, not one of the JVM's internal ones (see app_window)
   local win_id=""
   for i in $(seq 1 30); do
-    win_id=$(xdotool search --pid "$serenity_pid" --name "Serenity" 2>/dev/null | head -1 || true)
+    win_id=$(app_window "$serenity_pid" || true)
     [[ -n "$win_id" ]] && break
     sleep 0.5
   done

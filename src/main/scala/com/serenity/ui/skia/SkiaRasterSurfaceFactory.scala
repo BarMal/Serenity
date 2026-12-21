@@ -73,7 +73,8 @@ object SkiaRasterSurfaceFactory extends FrameSurfaceFactory:
         request.onFlush(image)
       ,
       screen = Some(geometry.identity),
-      changes = changes
+      changes = changes,
+      keepsContent = request.contentPersists
     )
 
   /** How many device pixels the last frame `owner` presented had to copy, if it has presented one. */

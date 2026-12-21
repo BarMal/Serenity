@@ -14,7 +14,6 @@ test/scala/com/serenity/LineWrappingSpec.scala	file length	751
 test/scala/com/serenity/RendererTextLayoutSpec.scala	file length	722
 test/scala/com/serenity/ReplaceWorkflowStateManagerSpec.scala	file length	713
 test/scala/com/serenity/SpellCheckerDictionaryIoSpec.scala	file length	646
-test/scala/com/serenity/state/manager/StateManagerCapabilitySpec.scala	file length	619
 # paydown: purity ratchet (#1677). The mutability check is now declaration-level and word-boundary, with new tokens
 # (ConcurrentHashMap, AtomicLong/Boolean, ThreadLocal, java.util collections) and an object-held-stateful-instance rule.
 # The 10 method-local entries it used to record are gone; the entries below are real object-held caches and counters

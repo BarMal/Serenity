@@ -240,8 +240,7 @@ final private[manager] class StateManagerEventPipeline(
     handleEvent >>
       Trace.timed(s"$eventLabel.enqueueChangedLspDocuments")(
         lspDocumentSync.enqueueChangedLspDocuments(prevState)
-      ) >>
-      Trace.timed(s"$eventLabel.scheduleMarkdownPreviewCommits")(scheduleMarkdownPreviewCommits(prevState))
+      )
 
   /** The model a character typed, an edit or a one-character caret step in an editor pane commits, before centring,
     * when its only effect is undo bookkeeping; `None` for any other event, which takes the general dispatch. Every such
@@ -296,8 +295,7 @@ final private[manager] class StateManagerEventPipeline(
         )
       )
     modelCommit.commitValidated(start.app)(_ => centred) >>
-      lspDocumentSync.enqueueChangedLspDocuments(start.app) >>
-      scheduleMarkdownPreviewCommits(start.app)
+      lspDocumentSync.enqueueChangedLspDocuments(start.app)
 
   /** Escape and a mouse event on the header's row are the header's, ahead of the modal gate and any peek. */
   private def takenByFallbackHeader(event: Event): Boolean =
@@ -467,46 +465,6 @@ final private[manager] class StateManagerEventPipeline(
     */
   private[manager] def requestRunnerLoads(surfaceId: SurfaceId, before: AppState): cats.effect.IO[Unit] =
     commandRunnerLoads.request(surfaceId, before)
-
-  /** Bumps `markdownPreviewEditGeneration` synchronously for any buffer this event's dispatch changed the content of,
-    * provided that buffer currently has a live markdown preview -- and schedules a debounced commit of that generation
-    * via the operation boundary (cancel-and-restart, mirroring `scheduleFindSearch`). While a buffer's edit generation
-    * and committed generation differ, the renderer reuses its last preview image instead of paying for a fresh
-    * flying-saucer layout pass on every keystroke. See `MarkdownDocumentPreview.renderOrReuseCommitted`.
-    */
-  private[manager] def scheduleMarkdownPreviewCommits(previousState: AppState): cats.effect.IO[Unit] =
-    modelCommit.currentState.flatMap { currentState =>
-      val edited =
-        StateManagerEventPipeline.candidateLspBufferIds(previousState, currentState).toList.filter { bufferId =>
-          hasLiveMarkdownPreview(currentState, bufferId) &&
-          currentState.persisted.buffers
-            .get(bufferId)
-            .exists(buffer =>
-              previousState.persisted.buffers
-                .get(bufferId)
-                .exists(before => buffer.document.textDiffersFrom(before.document))
-            )
-        }
-      if edited.isEmpty then cats.effect.IO.unit
-      else
-        modelCommit.updateValidated(model =>
-          Some(model.copy(app = EventPipelineTransitions.withMarkdownPreviewEditsBumped(model.app, edited)))
-        ) >> modelCommit.currentState.flatMap { committed =>
-          edited.traverse_ { bufferId =>
-            val bumped = committed.persisted.buffers
-              .get(bufferId)
-              .map(_.markdownPreviewEditGeneration)
-              .filterNot(currentState.persisted.buffers.get(bufferId).map(_.markdownPreviewEditGeneration).contains)
-            bumped.fold(cats.effect.IO.unit)(operations.scheduleMarkdownPreviewCommit(bufferId, _))
-          }
-        }
-    }
-
-  private[manager] def hasLiveMarkdownPreview(state: AppState, bufferId: BufferId): Boolean =
-    state.runtime.uiSurfaces.exists {
-      case UiSurface(_, SurfaceContent.MarkdownPreview(id, _), _, _) => id == bufferId
-      case _                                                         => false
-    }
 
   private[manager] def scheduleDocumentAnalysis(): cats.effect.IO[Unit] =
     operations.scheduleDocumentAnalysis()

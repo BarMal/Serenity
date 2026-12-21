@@ -97,6 +97,22 @@ window_px_of_geometry() {
   awk '/Geometry:/ { print $2; exit }' <<<"$1"
 }
 
+# Reads "<id> <WIDTH>x<HEIGHT>" lines and prints the id of the largest window; fails when none has a size.
+largest_window() {
+  awk '$2 ~ /^[0-9]+x[0-9]+$/ { split($2, size, "x"); area = size[1] * size[2]; if (area > best) { best = area; id = $1 } }
+       END { if (id == "") exit 1; print id }'
+}
+
+# app_window <pid>: the editor's window, the largest X window <pid> owns. `xdotool search --pid P --name N` matches
+# either criterion, not both, and the JVM owns small internal windows too, so the first match can be a 10x10 window
+# that clicks, keys and wheel steps never reach.
+app_window() {
+  local window
+  for window in $(xdotool search --pid "$1" 2>/dev/null); do
+    echo "$window $(window_px_of_geometry "$(xdotool getwindowgeometry "$window" 2>/dev/null)")"
+  done | largest_window
+}
+
 # Whether two WIDTHxHEIGHT sizes agree to within a pixel each way, the allowance the SDL3 benchmark's own size check
 # and bench/key_to_screen_summary.py use.
 same_window_px() {

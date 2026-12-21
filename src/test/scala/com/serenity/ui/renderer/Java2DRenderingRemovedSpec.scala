@@ -11,8 +11,9 @@ import org.scalatest.matchers.should.Matchers
 /** Nothing paints through Java2D any more: the window's frames are Skia's, on the GPU layer or the CPU raster, and the
   * terminal UI previews Markdown in a docked panel of its own cells, not through flying-saucer's renderer. A name from
   * the rendering family that comes back in the main sources (code or a comment describing code that is gone) fails
-  * here, so a stray reference cannot return. Swing's own use of Java2D for its window, and AWT fonts, are not that
-  * family.
+  * here, so a stray reference cannot return. That family includes the preview's edit and commit generations, which
+  * existed only to spare flying-saucer a layout on every keystroke. Swing's own use of Java2D for its window, and AWT
+  * fonts, are not that family.
   */
 class Java2DRenderingRemovedSpec extends AnyFlatSpec with Matchers:
 
@@ -25,7 +26,14 @@ class Java2DRenderingRemovedSpec extends AnyFlatSpec with Matchers:
     "FrameSurfaceFactory.Java2D",
     "RasterThenJava2D",
     "LayerSurfaces",
-    "org.xhtmlrenderer"
+    "org.xhtmlrenderer",
+    "flying-saucer",
+    "renderOrReuseCommitted",
+    "markdownPreviewEditGeneration",
+    "markdownPreviewCommittedGeneration",
+    "MarkdownPreviewSettled",
+    "scheduleMarkdownPreviewCommit",
+    "LaneKey.MarkdownPreview"
   )
 
   /** Where the word legitimately stays: the migration that retires the `java2d` config values. */

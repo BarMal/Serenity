@@ -6,16 +6,24 @@ import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.theme.TextStyle
 
-/** Identity of the pixels a [[RenderSurface]] accumulates into. A newtype over the backing object's own reference
-  * identity (typically the image it draws into) rather than a bare `AnyRef`, so the render path's cache keys carry an
-  * asserted domain meaning instead of an untyped object reference. Erases to the wrapped value at runtime, so equality,
-  * hashing and weak-reference behaviour are exactly the backing object's own -- what a `WeakHashMap[AnyRef, _]` needs
-  * to track it correctly.
+/** Identity of the pixels a [[RenderSurface]] accumulates into: the backing object (typically the image it draws into)
+  * by reference, whatever that object's own `equals` says. A Skia `Surface` compares and hashes by its native handle,
+  * which closing it sets to zero, so a key that was the object itself changed its hash inside every map that held it
+  * (#2881); this one keeps the hash it was made with for as long as anything holds it.
   */
-opaque type SurfaceContentIdentity = AnyRef
+final class SurfaceContentIdentity private (private val owner: AnyRef):
+
+  override def equals(other: Any): Boolean =
+    other match
+      case that: SurfaceContentIdentity => owner eq that.owner
+      case _                            => false
+
+  override def hashCode: Int = System.identityHashCode(owner)
+
+  override def toString: String = s"SurfaceContentIdentity(${owner.getClass.getSimpleName}@${hashCode.toHexString})"
 
 object SurfaceContentIdentity:
-  def apply(value: AnyRef): SurfaceContentIdentity = value
+  def apply(owner: AnyRef): SurfaceContentIdentity = new SurfaceContentIdentity(owner)
 
 trait RenderSurface:
 
