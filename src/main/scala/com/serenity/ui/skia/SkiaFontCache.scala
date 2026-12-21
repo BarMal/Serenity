@@ -14,7 +14,8 @@ import org.jetbrains.skia.{Data, Font, FontEdging, FontHinting, FontMgr, FontSty
   * Skia draws as a rule rather than a font attribute.
   */
 final case class SkiaFace(font: Font, underline: TextRule, strikethrough: Option[TextRule]):
-  lazy val characterInk: CharacterInk = CharacterInk(font)
+  lazy val glyphInk: InkTable     = InkTable.glyphs(font)
+  lazy val characterInk: InkTable = InkTable.characters(font, glyphInk)
 
 /** The Skia font that stands in for each font spec layout measures with.
   *
@@ -38,6 +39,11 @@ final class SkiaFontCache(
   private val keys      = new ConcurrentHashMap[Font, ShapingMemos.FontKey]()
   private val typefaces = new ConcurrentHashMap[SkiaTypefaces.TypefaceKey, Typeface]()
   private val lock      = new Object
+
+  private val glyphInks = new java.util.concurrent.ConcurrentHashMap[Font, InkTable]()
+
+  /** The ink of each glyph of `font`, which a fallback font in a shaped stretch is measured with. */
+  def glyphInkOf(font: Font): InkTable = glyphInks.computeIfAbsent(font, InkTable.glyphs(_))
 
   def faceFor(font: FontSpec): SkiaFace =
     Option(faces.get(font)).getOrElse {

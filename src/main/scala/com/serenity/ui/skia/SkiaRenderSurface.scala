@@ -23,7 +23,7 @@ import com.serenity.ui.renderer.{
   TextDrawing
 }
 import com.serenity.ui.theme.TextStyle
-import org.jetbrains.skia.{BlendMode, Canvas, Paint, PaintMode, PaintStrokeCap, PaintStrokeJoin, Rect, Surface}
+import org.jetbrains.skia.{BlendMode, Canvas, Font, Paint, PaintMode, PaintStrokeCap, PaintStrokeJoin, Rect, Surface}
 
 /** A [[RenderSurface]] that draws with Skia onto a `Canvas`.
   *
@@ -247,9 +247,10 @@ final class SkiaRenderSurface(
     clipGlyphToRun: Boolean = false
   ): Unit =
     paintRun(xPx, yPx, bgWidthPx, lineHeightPx, ascentPx, from < until, clipGlyphToRun) {
+      val face = fonts.faceFor(currentFontRef.get())
       val shaped =
-        activity.counting(shapedText)(shapedText.stretchOf(stretch, fonts.faceFor(currentFontRef.get()).font))
-      inkedGlyphs(shaped.glyphInk, (yPx + ascentPx).toFloat)
+        activity.counting(shapedText)(shapedText.stretchOf(stretch, face.font))
+      glyphsOn((yPx + ascentPx).toFloat).foreach(shaped.addInk(from, until, glyphInkOf(face), _))
       shaped.draw(canvas, from, until, xPx, (yPx + ascentPx).toFloat, glyphPaint())
     }
 
@@ -268,11 +269,15 @@ final class SkiaRenderSurface(
     val ink  = glyphPaint()
     if SkiaShapedTextCache.worthShaping(currentFontRef.get(), s) then
       val shaped = activity.counting(shapedText)(shapedText.stretchOf(s, face.font))
-      inkedGlyphs(shaped.glyphInk, baseline)
+      glyphsOn(baseline).foreach(shaped.addInk(from, until, glyphInkOf(face), _))
       shaped.draw(canvas, from, until, x, baseline, ink)
     else
-      inkedGlyphs(face.characterInk.of(s, from, until), baseline)
+      glyphsOn(baseline).foreach(onto => face.characterInk.addAll(onto, s, from, until))
       val _ = canvas.drawString(s.substring(from, until), x, baseline, face.font, ink)
+
+  /** The ink table of each font a stretch drawn in `face` uses: the face's own, or the cache's for a fallback. */
+  private def glyphInkOf(face: SkiaFace)(font: Font): InkTable =
+    if font eq face.font then face.glyphInk else fonts.glyphInkOf(font)
 
   /** The colour goes in as a shader, which keeps the paint's own alpha at full: see [[SkiaInkCache]]. */
   private def glyphPaint(): Paint =

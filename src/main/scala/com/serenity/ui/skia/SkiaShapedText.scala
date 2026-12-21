@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 import cats.syntax.all.*
-import com.serenity.ui.renderer.{FontSpec, ShapeTraffic, VerticalInk}
+import com.serenity.ui.renderer.{FontSpec, ShapeTraffic}
 import org.jetbrains.skia.shaper.{BidiRun, FontRun, LanguageRun, RunHandler, RunInfo, ScriptRun, Shaper}
 import org.jetbrains.skia.{Canvas, Font, Paint, Point, TextBlob, TextBlobBuilder, TextLine}
 
@@ -27,8 +27,10 @@ sealed trait SkiaShapedStretch:
   /** Frees the native glyphs of a stretch nothing will draw again, rather than leaving them to the heap's collector. */
   private[skia] def release(): Unit
 
-  /** Where its glyphs' ink lies above and below the baseline, unknown when its glyphs are not. */
-  def glyphInk: VerticalInk
+  /** Adds the ink of the glyphs `[from, until)` draws to `onto`, each measured in its font's table from `inkOf`; text
+    * whose glyphs are not known adds ink that cannot be placed.
+    */
+  def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit
 
 /** Latin-script text, shaped by HarfBuzz with caller-supplied runs: the glyphs and their positions stay on the JVM, so
   * a range is a blob built from a slice of them. `TextLine.make` and `Shaper.shape(text, font)` build ICU and font
@@ -60,12 +62,18 @@ final private class GlyphStretch(
         .computeIfAbsent((from.toLong << 32) | (until.toLong & 0xffffffffL), _ => rangeOf(from, until))
         .foreach(canvas.drawTextBlob(_, x, baseline, paint))
 
-  lazy val glyphInk: VerticalInk =
-    glyphs.indices
-      .groupBy(glyph => fontOfChar(clusters(glyph)))
-      .foldLeft(VerticalInk.Blank: VerticalInk)((ink, byFont) =>
-        ink ++ GlyphInk.of(byFont._1, byFont._2.map(glyphs(_)).toArray)
-      )
+  def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit =
+    @annotation.tailrec
+    def walk(glyph: Int, tableFont: Font, table: InkTable): Unit =
+      if glyph < glyphs.length then
+        val char = clusters(glyph)
+        if char >= from && char < until then
+          val glyphFont = fontOfChar(char)
+          val inks      = if glyphFont eq tableFont then table else inkOf(glyphFont)
+          inks.addTo(onto, glyphs(glyph) & 0xffff)
+          walk(glyph + 1, glyphFont, inks)
+        else walk(glyph + 1, tableFont, table)
+    walk(0, font, inkOf(font))
 
   private[skia] def release(): Unit =
     whole.foreach(_.close())
@@ -127,7 +135,7 @@ final private class LineStretch(line: TextLine, textLength: Int) extends SkiaSha
     }
 
   /** Skia's own shaper chose the glyphs, which the line does not hand out. */
-  def glyphInk: VerticalInk = VerticalInk.Unknown
+  def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit = onto.unknown()
 
   private[skia] def release(): Unit = line.close()
 
@@ -153,11 +161,18 @@ final private class RunsStretch(
     xs: Array[Float],
     width: Float,
     ascent: Float,
-    glyphsByFont: List[(Font, Array[Short])]
+    glyphsByFont: List[(Font, Int, Array[Short])]
 ) extends SkiaShapedStretch:
 
-  lazy val glyphInk: VerticalInk =
-    glyphsByFont.foldLeft(VerticalInk.Blank: VerticalInk)((ink, byFont) => ink ++ GlyphInk.of(byFont._1, byFont._2))
+  /** One glyph to each character, so a character's index is its glyph's. */
+  def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit =
+    glyphsByFont.foreach { (font, start, ids) =>
+      val first = (from - start).max(0)
+      val last  = (until - start).min(ids.length)
+      if first < last then
+        val inks = inkOf(font)
+        (first until last).foreach(index => inks.addTo(onto, ids(index) & 0xffff))
+    }
 
   def leftEdgeOf(charIndex: Int): Option[Float] =
     Option.when(charIndex >= 0 && charIndex <= xs.length)(edgeAt(charIndex))
@@ -206,7 +221,7 @@ private object RunsStretch:
           groups.foreach { (font, from, until) =>
             val _ = appendRun(builder, font, collector.glyphs.slice(from, until), collector.xs.slice(from, until))
           }
-          val glyphsByFont = groups.toList.map((font, from, until) => font -> collector.glyphs.slice(from, until))
+          val glyphsByFont = groups.toList.map((font, from, until) => (font, from, collector.glyphs.slice(from, until)))
           new RunsStretch(Option(builder.build()), collector.xs, collector.width, ascent, glyphsByFont)
         }
       }
