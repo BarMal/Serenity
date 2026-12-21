@@ -544,6 +544,7 @@ object Main extends IOApp:
                 com.serenity.state.manager.StateManager.apply(
                   logger,
                   policy = SessionManager.SessionPolicy.interactive,
+                  wrapAhead = com.serenity.state.manager.WrapAhead.into,
                   sessionRootOverride = session.rootOverride,
                   endInputMethodComposition = IO(host.control.endInputMethodComposition()),
                   onFontConfigChanged = config =>

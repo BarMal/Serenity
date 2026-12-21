@@ -66,15 +66,18 @@ object EditorGeometryProducer:
     EditorEventReducer.geometryRequirement(event, state) match
       case EditorEventReducer.GeometryRequirement.NotNeeded => None
       case EditorEventReducer.GeometryRequirement.Default   => forPane(state, paneId, wrapCache = wrapCache)
-      case EditorEventReducer.GeometryRequirement.PageSized =>
-        val visibleRows =
-          state.persisted.layout.editorPanes
-            .get(paneId)
-            .flatMap(_.bufferId)
-            .flatMap(state.persisted.buffers.get)
-            .map(buffer => math.max(1, buffer.viewport.visibleLines))
-            .getOrElse(1)
-        forPane(state, paneId, rowsAbove = visibleRows, wrapCache = wrapCache)
+      case EditorEventReducer.GeometryRequirement.PageSized => pageSized(state, paneId, wrapCache)
+
+  /** The window a page move in `paneId` lays out before it moves the caret: a screen above it and the rows below. */
+  def pageSized(state: AppState, paneId: PaneId, wrapCache: WrappedLineCache): Option[EditorGeometry] =
+    val visibleRows =
+      state.persisted.layout.editorPanes
+        .get(paneId)
+        .flatMap(_.bufferId)
+        .flatMap(state.persisted.buffers.get)
+        .map(buffer => math.max(1, buffer.viewport.visibleLines))
+        .getOrElse(1)
+    forPane(state, paneId, rowsAbove = visibleRows, wrapCache = wrapCache)
 
   private def forBuffer(
     state: AppState,
