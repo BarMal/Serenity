@@ -109,7 +109,9 @@ against [OSV](https://osv.dev) (#2417). It builds the same CycloneDX SBOM the re
 [Releasing](#releasing)) and scans it with a pinned, checksummed OSV-Scanner. `scripts/osv_gate.py` reads the scanner's
 JSON and fails the run on any advisory at CVSS 7.0 or above, or without a score. The findings are uploaded as the
 `security-scan` artifact and written to one open tracking issue, titled `Dependency scan: blocking advisories`, which
-later runs update rather than duplicate.
+later runs update rather than duplicate. A run that errors out or is cancelled before it can judge anything files its
+own issue, `Dependency scan: the scan did not complete`, since a red scheduled run alone reaches almost nobody and the
+fix is to repair the scan rather than upgrade a dependency.
 
 Three things the SBOM alone would miss are checked too:
 
@@ -136,7 +138,10 @@ skip is looked at again within a month. To run the scan locally:
 ```bash
 sbt makeBom
 python3 scripts/scan_sbom.py target/Serenity.cdx.json ci/skiko/pins.env target/scan.cdx.json
-gh release download desktop-latest --pattern 'Serenity-*.zip' --dir assets/desktop-latest
+gh api repos/BarMal/Serenity/releases > releases.json
+python3 scripts/release_images.py releases.json | while IFS=$'\t' read -r tag name url; do
+  mkdir -p "assets/$tag" && curl -sSfL -o "assets/$tag/$name" "$url"
+done
 python3 scripts/release_jre.py target/jre.cdx.json assets/*/Serenity-*.zip
 osv-scanner scan source --config ci/osv-scanner.toml --lockfile target/scan.cdx.json --lockfile target/jre.cdx.json \
   --format json > osv.json
