@@ -125,6 +125,23 @@ class JavaVersionTests(unittest.TestCase):
 GEOMETRY = "Window 4194311\n  Position: 10,64 (screen: 0)\n  Geometry: 1480x1852\n"
 
 
+class AppWindowTests(unittest.TestCase):
+    """The run clicks, types and scrolls into the app's own window. Without a window manager, xdotool also finds the
+    JVM's small internal windows, so the first one named Serenity can be a 10x10 one the input never reaches."""
+
+    def test_picks_the_largest_window(self):
+        windows = "4194305 10x10\n2097159 1024x768\n2097160 200x40\n"
+        self.assertEqual(lib(f"printf '{windows}' | largest_window").stdout.strip(), "2097159")
+
+    def test_picks_nothing_when_there_is_no_window(self):
+        result = lib("printf '' | largest_window")
+        self.assertEqual(result.stdout.strip(), "")
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_skips_a_window_without_a_size(self):
+        self.assertEqual(lib("printf '7 \\n8 30x30\\n' | largest_window").stdout.strip(), "8")
+
+
 class WindowSizeTests(unittest.TestCase):
     """The Swing arm says what window it ran at, in a line bench/key_to_screen_summary.py reads (#2380)."""
 
