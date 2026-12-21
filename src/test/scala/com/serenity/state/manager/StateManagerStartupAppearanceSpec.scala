@@ -3,10 +3,11 @@ package com.serenity.state.manager
 import scala.concurrent.duration.*
 
 import cats.effect.unsafe.implicits.global
-import cats.effect.{IO, Ref}
+import cats.effect.{Deferred, IO, Ref}
 import com.serenity.TestTemp
 import com.serenity.config.{AppConfig, ThemeFollowConfig}
 import com.serenity.rope.Balance
+import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.theme.appearance.{OsAppearance, OsAppearanceDetector}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -47,6 +48,20 @@ class StateManagerStartupAppearanceSpec extends AnyFlatSpec with Matchers:
         manager <- managerWith(followSystem = true, OsAppearanceDetector.fixed(OsAppearance.Light))
         _       <- manager.followSystemAppearanceWithin(1.second)
         theme   <- themeName(manager)
+      yield theme
+
+    program.unsafeRunSync() shouldBe "light"
+  }
+
+  it should "not wait for unrelated work still running on other lanes" in {
+    val program =
+      for
+        manager <- managerWith(followSystem = true, OsAppearanceDetector.fixed(OsAppearance.Light))
+        never   <- Deferred[IO, Unit]
+        _ <- manager.operations
+          .submitEffect(Lane.Keyed(LaneKey.ProjectFiles, LanePolicy.Sequential), never.get)
+        _     <- manager.followSystemAppearanceWithin(1.second).timeout(5.seconds)
+        theme <- themeName(manager)
       yield theme
 
     program.unsafeRunSync() shouldBe "light"

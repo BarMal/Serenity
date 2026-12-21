@@ -65,6 +65,7 @@ final private[manager] class StateManagerEffectHandlers(
     appearanceDetector,
     currentState,
     themeName => interpretEffect(AppEffect.Theme(ThemeEffect.SwitchTheme(themeName))),
+    themeName => surfacePopupEffects.switchThemeNow(themeName),
     logger
   )
 

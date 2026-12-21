@@ -185,6 +185,9 @@ trait StateManager extends StateEngine:
     */
   private[manager] def composition: StateManagerComposition
 
+  /** The effect lanes and dispatcher, package-private like [[composition]], so specs can occupy a lane. */
+  private[manager] def operations: StateManagerOperationBoundary
+
   /** Runs a `Command` directly, bypassing the palette's UI wiring -- a test-harness concern (#1724), not a production
     * capability: nothing outside `state.manager` calls this, so it stays package-private rather than a record field
     * (`CommandExecutor`, deleted in #1724) on the public façade. `StateManagerTestFacade.executeCommand` reaches it for
@@ -350,7 +353,10 @@ object StateManager:
       case p: Product => p.productPrefix
       case other      => other.getClass.getSimpleName
 
-  private class StateManagerImpl(runtime: StateManagerRuntime, operations: StateManagerOperationBoundary)(using Balance)
+  private class StateManagerImpl(
+      runtime: StateManagerRuntime,
+      private[manager] val operations: StateManagerOperationBoundary
+  )(using Balance)
       extends StateManager:
 
     private[manager] val composition = new StateManagerComposition(
