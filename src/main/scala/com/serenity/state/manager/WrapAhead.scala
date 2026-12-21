@@ -1,7 +1,7 @@
 package com.serenity.state.manager
 
+import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.{Executor, Executors}
 
 import scala.concurrent.duration.*
 import scala.util.Try
@@ -13,6 +13,11 @@ import com.serenity.ui.layout.WrappedLineCache
   * screens around the caret before it moves it, and wrapping text for the first time there was the slowest work of a
   * PageDown into unseen text (#2489); laid out ahead into the wrap cache the move reads, the move finds it all wrapped.
   * Nothing is shown from it: the geometry is dropped and only the cache keeps what it wrapped.
+  *
+  * It runs on [[ScrollCountExecutor]]'s threads, which already measure rows off the input path, and like them takes the
+  * wrap cache's and row index's monitors only to read and store an entry, never while it wraps. A newer commit (an
+  * edit, a resize, a font change) replaces a pending run; one already running finishes for its own state, under its own
+  * keys.
   */
 trait WrapAhead:
   /** `state` was just committed. */
@@ -31,7 +36,7 @@ object WrapAhead:
   def prefetching(
     prepare: AppState => Unit,
     timer: QuietTimer = QuietTimer.shared,
-    executor: Executor = sharedExecutor,
+    executor: Executor = ScrollCountExecutor.shared,
     quiet: FiniteDuration = QuietPeriod
   ): WrapAhead =
     val pending = new AtomicReference[() => Unit](() => ())
@@ -47,9 +52,3 @@ object WrapAhead:
     state.persisted.focus match
       case Focus.EditorPane(paneId) => EditorGeometryProducer.pageSized(state, paneId, wrapCache): Unit
       case _                        => ()
-
-  private lazy val sharedExecutor: Executor = Executors.newSingleThreadExecutor { runnable =>
-    val thread = new Thread(runnable, "serenity-wrap-ahead")
-    thread.setDaemon(true)
-    thread
-  }

@@ -91,6 +91,22 @@ class WrapAheadSpec extends AnyFlatSpec with Matchers:
     prepared.get.map(_ eq latest) shouldBe List(true)
   }
 
+  it should "drop a pending run for the old width when the pane is resized" in {
+    val timer    = new HeldTimer
+    val prepared = new AtomicReference[List[AppState]](Nil)
+    val ahead    = WrapAhead.prefetching(state => prepared.updateAndGet(state :: _): Unit, timer, direct)
+    val narrow   = prose
+    val wide = narrow.copy(runtime =
+      narrow.runtime.copy(viewportSize = narrow.runtime.viewportSize.map(size => size.copy(width = size.width + 40)))
+    )
+
+    ahead.after(narrow)
+    ahead.after(wide)
+    timer.fire()
+
+    prepared.get.map(_.runtime.viewportSize) shouldBe List(wide.runtime.viewportSize)
+  }
+
   it should "lay out nothing when no editor pane has the focus" in {
     val cache = TestMeasure.wrapCache()
     val unfocused =
