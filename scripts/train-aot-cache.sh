@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Writes the JDK 25 AOT cache of a Linux or Windows app image or a macOS bundle and points its launcher at it: scripts/train-aot-cache.sh
-# dist/Serenity [timeout-seconds]. A --smoke-test run records what start-up loads and links, and the cache is created as
-# that run exits (-XX:AOTCacheOutput). A macOS bundle's runtime has no bin/java for that option to fork, so the bundle is
-# recorded and then assembled in two launcher runs. The launcher option is added only afterwards because the JVM refuses
-# -XX:AOTCache for a file that does not exist yet. Train a bundle before signing it. Run under xvfb-run on a headless Linux
+# dist/Serenity [timeout-seconds]. A --smoke-test run opening a code document records what start-up and the editor
+# load and link, and a second launcher run assembles the cache from that recording. The launcher option is added only
+# afterwards because the JVM refuses -XX:AOTCache for a file that does not exist yet. Train a bundle before signing it. Run under xvfb-run on a headless Linux
 # box; scripts/check-aot-cache.sh then verifies the result.
 set -euo pipefail
 
@@ -32,10 +31,39 @@ fi
 work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir" "$recording"' EXIT
 
+# Training opens a code document, so what the editor draws is in the cache and not only the start page (#2422). It is
+# written here and the run is in safe mode, so nothing outside this directory is read or changed.
+document="$work_dir/Training.scala"
+printf 'package training\n\nimport scala.concurrent.duration.{DurationInt, FiniteDuration}\n\n' >"$document"
+for n in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  cat >>"$document" <<SCALA
+/** A sample of the shapes code takes, number $n of several: a case class, its companion, a match, a for-comprehension
+  * and a line long enough to wrap, so the editor lays out, measures and draws what it would for a real source file.
+  */
+final case class Sample$n(name: String, weight: Int, tags: List[String] = Nil):
+  def heavier(other: Sample$n): Boolean = weight >= other.weight && name != other.name
+  def label: String = s"\$name (\$weight)" // => a label, <= its parts, -> nothing else
+  def describe: String = tags.map(_.trim).filter(_.nonEmpty).mkString("[", ", ", "]") + " weighs " + weight.toString + " units, which is more than enough for a line this long to wrap"
+
+object Sample$n:
+  val all: List[Sample$n] = List(Sample$n("left", 1), Sample$n("right", 2, List("a", "b")))
+  def heaviest: Option[Sample$n] = all.sortBy(-_.weight).headOption
+  def named(name: String): Either[String, Sample$n] =
+    all.find(_.name == name).toRight(s"no sample named \$name")
+  def classify(sample: Sample$n): String = sample match
+    case s if s.weight > 1 => "heavy"
+    case s if s.tags.isEmpty => "plain"
+    case _ => "light"
+  def total: Int = (for s <- all if s.weight != 0 yield s.weight).sum
+  val timeout: FiniteDuration = 250.millis
+
+SCALA
+done
+
 # Runs the launcher once with the given JVM options; reports how it ended, and fails when it did not exit cleanly.
 training_run() {
   local name="$1" options="$2" status=0
-  (cd "$work_dir" && export JAVA_TOOL_OPTIONS="$options" && run_limited "$limit" "$launcher" --smoke-test --safe-mode) \
+  (cd "$work_dir" && export JAVA_TOOL_OPTIONS="$options" && run_limited "$limit" "$launcher" --smoke-test --safe-mode "$document") \
     >"$work_dir/$name.log" 2>&1 || status=$?
   if (( status == 124 )); then
     cat "$work_dir/$name.log" >&2
@@ -49,12 +77,11 @@ training_run() {
   fi
 }
 
-if (( assemble_in_two_steps )); then
-  training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording"
-  training_run create "-XX:AOTMode=create -XX:AOTConfiguration=$recording -XX:AOTCache=$cache"
-else
-  training_run record "-XX:AOTCacheOutput=$cache"
-fi
+# Two runs, record then create. -XX:AOTCacheOutput would assemble the cache inside the trained app's exit, where it
+# counts against the editor's bounded quit: the larger cache an editor adds held that exit past the bound, and the
+# watchdog halted it. A macOS bundle's runtime has no bin/java for that option to fork anyway (#2522 comment 6625934280).
+training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording"
+training_run create "-XX:AOTMode=create -XX:AOTConfiguration=$recording -XX:AOTCache=$cache"
 
 if [[ ! -s "$cache" ]]; then
   cat "$work_dir"/*.log >&2
