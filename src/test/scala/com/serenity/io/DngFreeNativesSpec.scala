@@ -19,16 +19,27 @@ class DngFreeNativesSpec extends AnyFlatSpec with Matchers:
     try source.getLines().toList.filter(_.nonEmpty)
     finally source.close()
 
-  "The runtime classpath" should "carry the project's own Skiko runtime natives" in {
-    runtimeModules.filter(_.startsWith("io.github.barmal:skiko-awt-runtime-")) should have size 1
-  }
+  /** Skiko's runtime families since 0.158.0: the core library (Skia itself), and the ganesh and platform libraries that
+    * link against it (#2879).
+    */
+  private val runtimeFamilies = List("skiko-awt-runtime", "skiko-ganesh-awt-runtime", "skiko-platform-awt-runtime")
 
-  it should "not carry JetBrains' stock Skiko runtime natives, which contain the DNG SDK" in {
-    runtimeModules.filter(_.startsWith("org.jetbrains.skiko:skiko-awt-runtime-")) shouldBe empty
-  }
+  "The runtime classpath" should "carry the project's own build of every Skiko runtime family" in
+    runtimeFamilies.foreach { family =>
+      withClue(s"$family: ")(runtimeModules.filter(_.startsWith(s"io.github.barmal:$family-")) should have size 1)
+    }
+
+  it should "not carry JetBrains' stock Skiko runtime natives, which contain the DNG SDK" in
+    runtimeFamilies.foreach { family =>
+      withClue(s"$family: ")(runtimeModules.filter(_.startsWith(s"org.jetbrains.skiko:$family-")) shouldBe empty)
+    }
 
   it should "still take the Skiko API classes from Maven Central" in {
-    runtimeModules should contain("org.jetbrains.skiko:skiko-awt")
+    runtimeModules should contain allOf (
+      "org.jetbrains.skiko:skiko-awt",
+      "org.jetbrains.skiko:skiko-ganesh-awt",
+      "org.jetbrains.skiko:skiko-platform-awt"
+    )
   }
 
   "The shipped notices" should "carry neither the Adobe DNG SDK's licence nor an entry for it or for PIEX" in {
@@ -43,8 +54,10 @@ class DngFreeNativesSpec extends AnyFlatSpec with Matchers:
   they should "list the project's own Skiko natives with their licence" in {
     val notices = LicenceNotices.notices.unsafeRunSync()
 
-    notices should include("| io.github.barmal:skiko-awt-runtime-")
-    notices should not include "| org.jetbrains.skiko:skiko-awt-runtime-"
+    runtimeFamilies.foreach { family =>
+      notices should include(s"| io.github.barmal:$family-")
+      notices should not include s"| org.jetbrains.skiko:$family-"
+    }
   }
 
   "The third-party texts" should "hold no Adobe DNG SDK licence" in {

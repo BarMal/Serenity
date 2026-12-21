@@ -221,10 +221,16 @@ lazy val appDependencies: Seq[Setting[?]] = Seq(
   ),
   libraryDependencies += ("org.w3c" % "epubcheck" % "5.4.0" % Test).exclude("xerces", "xercesImpl"),
   externalResolvers += "Serenity Skiko natives" at skikoNativesRepository,
-  libraryDependencies ++= Seq(
-    "org.jetbrains.skiko" % "skiko-awt"                       % skikoVersion,
-    ("io.github.barmal"   % s"skiko-awt-runtime-$skikoTarget" % skikoNativesVersion).intransitive()
-  ),
+  // Since Skiko 0.158.0 its natives come in three families (#2879): the core library, and the ganesh (GPU) and platform
+  // (SkiaLayer) libraries that link against it. Each API jar is JetBrains', declared here, so none needs another Skiko
+  // module through its POM, and those POMs pull in JetBrains' stock runtimes for every target; each runtime is the
+  // project's own build, for this target.
+  libraryDependencies ++= Seq("skiko-awt", "skiko-ganesh-awt", "skiko-platform-awt").flatMap { family =>
+    Seq(
+      ("org.jetbrains.skiko" % family % skikoVersion).excludeAll(ExclusionRule("org.jetbrains.skiko")),
+      ("io.github.barmal"   % s"$family-runtime-$skikoTarget" % skikoNativesVersion).intransitive()
+    )
+  },
   libraryDependencies ++= Seq(
     "org.jline" % "jline-terminal"     % jlineVersion,
     "org.jline" % "jline-terminal-jni" % jlineVersion
@@ -251,13 +257,13 @@ val commonMarkVersion = "0.30.0"
 // target: detected from the build host, or forced with -Dserenity.skiko.target / SERENITY_SKIKO_TARGET so CI can
 // assemble any target from any host. The Skiko API jar and its Kotlin dependencies are not loaded on the TUI and
 // headless paths; that is enforced at runtime, not here.
-val skikoVersion = "0.153.0"
+val skikoVersion = "0.158.0"
 
 // The runtime natives are not JetBrains' jars: those carry the Adobe DNG SDK, whose licence conflicts with this project's
 // GPL. CI rebuilds them without it from the pinned upstream sources (.github/workflows/skiko-natives.yml, ci/skiko) and
 // publishes them as a Maven repository, which is why the version here is its own. Another repository, such as a local
 // mirror, can stand in with -Dserenity.skiko.natives.repo or SERENITY_SKIKO_NATIVES_REPO.
-val skikoNativesVersion = "0.153.0-dngfree.2"
+val skikoNativesVersion = "0.158.0-dngfree.1"
 
 val skikoNativesRepository: String = sys.props
   .get("serenity.skiko.natives.repo")

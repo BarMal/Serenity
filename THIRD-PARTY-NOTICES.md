@@ -27,7 +27,9 @@ in `third-party/`. Do not edit it by hand: `sbt checkThirdPartyNotices` fails wh
 | io.circe:circe-jawn_3 | 0.14.16 | Apache-2.0 | circe contributors | <https://github.com/circe/circe> | Apache-2.0, NOTICE-circe |
 | io.circe:circe-numbers_3 | 0.14.16 | Apache-2.0 | circe contributors | <https://github.com/circe/circe> | Apache-2.0, NOTICE-circe |
 | io.circe:circe-parser_3 | 0.14.16 | Apache-2.0 | circe contributors | <https://github.com/circe/circe> | Apache-2.0, NOTICE-circe |
-| io.github.barmal:skiko-awt-runtime-linux-x64 | 0.153.0-dngfree.2 | Apache-2.0 | JetBrains s.r.o. and Skiko contributors; rebuilt by the Serenity project without the Adobe DNG SDK; the embedded native libraries are listed under Bundled assets | <https://github.com/JetBrains/skiko> | Apache-2.0, NOTICE-skiko |
+| io.github.barmal:skiko-awt-runtime-linux-x64 | 0.158.0-dngfree.1 | Apache-2.0 | JetBrains s.r.o. and Skiko contributors; rebuilt by the Serenity project without the Adobe DNG SDK; the embedded native libraries are listed under Bundled assets | <https://github.com/JetBrains/skiko> | Apache-2.0, NOTICE-skiko |
+| io.github.barmal:skiko-ganesh-awt-runtime-linux-x64 | 0.158.0-dngfree.1 | Apache-2.0 | JetBrains s.r.o. and Skiko contributors; rebuilt by the Serenity project from the same Skia build as skiko-awt-runtime; the embedded native libraries are listed under Bundled assets | <https://github.com/JetBrains/skiko> | Apache-2.0, NOTICE-skiko |
+| io.github.barmal:skiko-platform-awt-runtime-linux-x64 | 0.158.0-dngfree.1 | Apache-2.0 | JetBrains s.r.o. and Skiko contributors; rebuilt by the Serenity project from the same Skia build as skiko-awt-runtime; the embedded native libraries are listed under Bundled assets | <https://github.com/JetBrains/skiko> | Apache-2.0, NOTICE-skiko |
 | net.java.dev.jna:jna | 5.19.1 | Apache-2.0 (used under this option of Apache-2.0 OR LGPL-2.1-or-later) | Timothy Wall, Matthias Bläsing and JNA contributors | <https://github.com/java-native-access/jna> | Apache-2.0 |
 | net.java.dev.jna:jna-platform | 5.19.1 | Apache-2.0 (used under this option of Apache-2.0 OR LGPL-2.1-or-later) | Timothy Wall, Matthias Bläsing and JNA contributors | <https://github.com/java-native-access/jna> | Apache-2.0 |
 | org.apache.pdfbox:fontbox | 3.0.8 | Apache-2.0 | The Apache Software Foundation | <https://pdfbox.apache.org/> | Apache-2.0, NOTICE-pdfbox |
@@ -36,10 +38,12 @@ in `third-party/`. Do not edit it by hand: `sbt checkThirdPartyNotices` fails wh
 | org.commonmark:commonmark | 0.30.0 | BSD-2-Clause | Atlassian Pty Ltd | <https://github.com/commonmark/commonmark-java> | BSD-2-Clause-commonmark |
 | org.commonmark:commonmark-ext-gfm-tables | 0.30.0 | BSD-2-Clause | Atlassian Pty Ltd | <https://github.com/commonmark/commonmark-java> | BSD-2-Clause-commonmark |
 | org.commonmark:commonmark-ext-task-list-items | 0.30.0 | BSD-2-Clause | Atlassian Pty Ltd | <https://github.com/commonmark/commonmark-java> | BSD-2-Clause-commonmark |
-| org.jetbrains.kotlin:kotlin-stdlib | 2.3.20 | Apache-2.0 | JetBrains s.r.o. and Kotlin contributors | <https://kotlinlang.org/> | Apache-2.0 |
+| org.jetbrains.kotlin:kotlin-stdlib | 2.4.20 | Apache-2.0 | JetBrains s.r.o. and Kotlin contributors | <https://kotlinlang.org/> | Apache-2.0 |
 | org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm | 1.8.0 | Apache-2.0 | JetBrains s.r.o. and Kotlin contributors | <https://github.com/Kotlin/kotlinx.coroutines> | Apache-2.0 |
 | org.jetbrains.runtime:jbr-api | 1.5.0 | Apache-2.0 | JetBrains s.r.o. | <https://github.com/JetBrains/JetBrainsRuntimeApi> | Apache-2.0 |
-| org.jetbrains.skiko:skiko-awt | 0.153.0 | Apache-2.0 | JetBrains s.r.o. and Skiko contributors | <https://github.com/JetBrains/skiko> | Apache-2.0, NOTICE-skiko |
+| org.jetbrains.skiko:skiko-awt | 0.158.0 | Apache-2.0 | JetBrains s.r.o. and Skiko contributors | <https://github.com/JetBrains/skiko> | Apache-2.0, NOTICE-skiko |
+| org.jetbrains.skiko:skiko-ganesh-awt | 0.158.0 | Apache-2.0 | JetBrains s.r.o. and Skiko contributors | <https://github.com/JetBrains/skiko> | Apache-2.0, NOTICE-skiko |
+| org.jetbrains.skiko:skiko-platform-awt | 0.158.0 | Apache-2.0 | JetBrains s.r.o. and Skiko contributors | <https://github.com/JetBrains/skiko> | Apache-2.0, NOTICE-skiko |
 | org.jetbrains:annotations | 23.0.0 | Apache-2.0 | JetBrains s.r.o. | <https://github.com/JetBrains/java-annotations> | Apache-2.0 |
 | org.jline:jline-native | 3.30.16 | BSD-3-Clause | the original JLine authors | <https://github.com/jline/jline3> | BSD-3-Clause-jline |
 | org.jline:jline-terminal | 3.30.16 | BSD-3-Clause | the original JLine authors | <https://github.com/jline/jline3> | BSD-3-Clause-jline |
@@ -71,7 +75,7 @@ in `third-party/`. Do not edit it by hand: `sbt checkThirdPartyNotices` fails wh
 | British English dictionary (en_GB) | 4.0.1 | LGPL-3.0-or-later (phonetic rules in the .aff: LGPL-2.1) | Kevin Atkinson (Aspell word list); David Bartlett, Brian Kelk, Andrew Brown and Marco A.G.Pinto (en_GB); Björn Jacke (phonetic rules) | <https://github.com/LibreOffice/dictionaries/tree/master/en> | README_en_GB, LGPL-3.0, LGPL-2.1 |
 | Courier Prime | 3.018 | OFL-1.1 | Copyright 2015 The Courier Prime Project Authors (https://github.com/quoteunquoteapps/CourierPrime); full notice in the licence file. Regular, Italic, Bold and Bold Italic TTFs from commit 7fd585a2dd4c1612c79b3308e300923d1c13df93 (fonts/ttf) | <https://github.com/quoteunquoteapps/CourierPrime> | COURIER_PRIME_OFL |
 | Noto Emoji (monochrome) | - | OFL-1.1 | Copyright 2013 Google LLC; full notice in the licence file. MODIFIED: NotoEmoji-Regular.ttf and NotoEmoji-Bold.ttf are static instances (wght=400 and wght=700) cut from NotoEmoji[wght].ttf (SHA-256 de6c18832938afc99caf132b39d6a30a19bac7f2e812e28db2535b4608d27551) with fontTools varLib.instancer --update-name-table; reproduce with scripts/make-noto-emoji-instances.sh | <https://github.com/google/fonts/tree/main/ofl/notoemoji> | NOTO_EMOJI_OFL |
-| Skia (with skcms) | m153-e63f5d6129 | BSD-3-Clause | Copyright (c) 2011 Google Inc. All rights reserved. | <https://github.com/JetBrains/skia> | BSD-3-Clause-skia |
+| Skia (with skcms) | m158-d136e95b7c | BSD-3-Clause | Copyright (c) 2011 Google Inc. All rights reserved. | <https://github.com/JetBrains/skia> | BSD-3-Clause-skia |
 | HarfBuzz | 9cb1fee51069 | MIT | Google, Inc.; Ebrahim Byagowi; and other HarfBuzz authors named in the licence file | <https://github.com/harfbuzz/harfbuzz> | MIT-harfbuzz |
 | FreeType (Linux native library) | 264b5fbf5b91 | FTL (FTL OR GPL-2.0-or-later; the FreeType License is the one used) | Portions of this software are copyright (c) The FreeType Project (www.freetype.org). All rights reserved. | <https://freetype.org/> | FTL |
 | Expat | 6154446fccef | MIT | Expat maintainers and contributors named in the licence file | <https://github.com/libexpat/libexpat> | MIT-expat |
@@ -80,7 +84,7 @@ in `third-party/`. Do not edit it by hand: `sbt checkThirdPartyNotices` fails wh
 | libwebp | 845d5476a866 | BSD-3-Clause | Google Inc. | <https://github.com/webmproject/libwebp> | BSD-3-Clause-libwebp |
 | zlib | 646b7f569718 | Zlib | Jean-loup Gailly and Mark Adler | <https://zlib.net/> | Zlib |
 | Wuffs | e3f919ccfe3e | Apache-2.0 (Apache-2.0 OR MIT; Apache-2.0 is the one used) | The Wuffs Authors | <https://github.com/google/wuffs> | Apache-2.0 |
-| ICU4C (including embedded ICU data) | d578f2e8b793 | Unicode-3.0 | Unicode, Inc. and others named in the licence file | <https://icu.unicode.org/> | Unicode-3.0-icu4c |
+| ICU4C (including embedded ICU data) | d578f2e8b7bd | Unicode-3.0 | Unicode, Inc. and others named in the licence file | <https://icu.unicode.org/> | Unicode-3.0-icu4c |
 | ETC1 (Android PKM decoder) | a17429660467 | Apache-2.0 | The Android Open Source Project | <https://android.googlesource.com/platform/frameworks/native/+/master/opengl/> | Apache-2.0 |
 | D3D12 Memory Allocator (Windows native library) | 169895d529df | MIT | Advanced Micro Devices, Inc. | <https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator> | MIT-d3d12-memory-allocator |
 | PartitionAlloc (Windows native library) | 03cc513177b4 | BSD-3-Clause | The Chromium Authors | <https://chromium.googlesource.com/chromium/src/base/allocator/partition_allocator.git> | BSD-3-Clause-chromium |
