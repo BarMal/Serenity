@@ -188,6 +188,7 @@ object TuiRuntime:
       StateManager.apply(
         logger,
         policy = com.serenity.session.SessionManager.SessionPolicy.interactive,
+        wrapAhead = com.serenity.state.manager.WrapAhead.into,
         initialConfig = terminalConfig,
         sessionRootOverride = sessionRootOverride,
         configPersistencePath = configPersistencePath,

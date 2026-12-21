@@ -16,7 +16,7 @@ import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.layout.TextMeasurer
+import com.serenity.ui.layout.{TextMeasurer, WrappedLineCache}
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.renderer.{BackendCaches, CacheSlots}
 import com.serenity.ui.theme.appearance.OsAppearanceDetector
@@ -228,7 +228,8 @@ object StateManager:
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     scrollCounting: ScrollCounting = ScrollCounting.Inline,
     layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
-    sharedBackendCaches: CacheSlots = new CacheSlots
+    sharedBackendCaches: CacheSlots = new CacheSlots,
+    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none
   )(using Balance, LoggerFactory[IO]): IO[StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -283,13 +284,15 @@ object StateManager:
         dictionaryCache = dictionaryCache,
         appearanceDetector = appearanceDetector
       )
-      stateManager <- fromRuntime(runtime)
+      stateManager <- fromRuntime(runtime, wrapAhead(runtime.renderCaches.wrappedLines))
     yield stateManager
 
   /** Assembles a state manager over an already-built runtime -- the seam specs use to substitute infrastructure such as
     * a gated `FileManager`.
     */
-  private[manager] def fromRuntime(runtime: StateManagerRuntime)(using Balance): IO[StateManager] =
+  private[manager] def fromRuntime(runtime: StateManagerRuntime, wrapAhead: WrapAhead = WrapAhead.none)(using
+    Balance
+  ): IO[StateManager] =
     StateManagerOperationBoundary
       .create(
         runtime.modelRef,
@@ -302,7 +305,8 @@ object StateManager:
         announceClosedDocuments = LspDocumentSync.announceClosed(runtime.lspQueue),
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
         announceModeChange = ModeTransition.announceLsp(runtime.lspQueue),
-        dictionaryCache = runtime.dictionaryCache
+        dictionaryCache = runtime.dictionaryCache,
+        wrapAhead = wrapAhead
       )
       .flatMap { operations =>
         val manager = new StateManagerImpl(runtime, operations)
