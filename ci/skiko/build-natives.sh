@@ -8,7 +8,8 @@
 #   fetch-skia         clone Skia at SKIA_TAG and patch it (skipped when the cached Skia archives are restored)
 #   skia-linux-inside  run inside ubuntu:20.04, as upstream's Skia workflow does: toolchain, build, archive
 #   skia               macOS and Windows, on the runner: build and archive
-#   skiko              build the Skiko runtime jars from the Skia archives (Linux: inside Skiko's own build image)
+#   skiko              build the Skiko runtime jars (core, ganesh and platform) from the Skia archives (Linux: inside
+#                      Skiko's own build image)
 #   skiko-api          build the patched Kotlin API jar (skiko-awt); the same for every platform, so one group builds it
 #   collect            copy the Maven tree to the output directory
 #   all                every phase but skia-linux-inside, in order (the API jar only for linux-x64; Linux needs the container,
@@ -59,9 +60,35 @@ skia_flags() {
   if [ "$os" != linux ]; then flags+=(--enable-graphite-dawn); fi
 }
 
+# Replaces the one line of `file` that is exactly `old` (ignoring its indentation) with `new` at the same indentation, and
+# fails unless there was exactly one such line. Used for the two single-line edits to Skiko, which a patch's context lines
+# would tie to one Skiko release (#2879).
+edit_line() {
+  python3 - "$1" "$2" "$3" <<'PY'
+import sys
+path, old, new = sys.argv[1:]
+lines = open(path, encoding="utf-8").read().split("\n")
+hits = [i for i, line in enumerate(lines) if line.strip() == old]
+if len(hits) != 1:
+    sys.exit(f"{path}: expected exactly one line '{old}', found {len(hits)}")
+line = lines[hits[0]]
+indent = line[: len(line) - len(line.lstrip())]
+lines[hits[0]] = indent + new if new else None
+open(path, "w", encoding="utf-8").write("\n".join(l for l in lines if l is not None))
+print(f"{path}: '{old}' -> '{new or '(removed)'}'")
+PY
+}
+
 fetch_skiko() {
   git clone --quiet --depth 1 --branch "$SKIKO_TAG" https://github.com/JetBrains/skiko "$skiko"
-  git -C "$skiko" apply --verbose "$here/skiko-no-dng.patch" "$here/skiko-coordinates.patch" "$here/skiko-read-pixels-into.patch"
+  git -C "$skiko" apply --verbose "$here/skiko-read-pixels-into.patch"
+  # The DNG SDK: the JVM macOS build links it into the core natives by name (the "native" block's mention is Kotlin/Native,
+  # which is not built here); the Skia build flags in skia-no-dng.patch stop it being built at all.
+  edit_line "$skiko/skiko/build.gradle.kts" 'staticSkiaLibs("piex", "dng_sdk")' ''
+  # These are not JetBrains' binaries, so they do not carry JetBrains' coordinates: every runtime and API publication, and
+  # the dependencies between them in their POMs, take the group from this one constant.
+  edit_line "$skiko/skiko/buildSrc/src/main/kotlin/org/jetbrains/skiko/build/utils/properties.kt" \
+    'const val DEFAULT_GROUP_ID = "org.jetbrains.skiko"' 'const val DEFAULT_GROUP_ID = "io.github.barmal"'
 }
 
 fetch_skia() {
@@ -126,14 +153,19 @@ build_skiko() {
   unpack_skia
   for machine in "${machines[@]}"; do
     titled_machine="$(tr '[:lower:]' '[:upper:]' <<<"${machine:0:1}")${machine:1}"
-    echo "::group::Build the Skiko runtime jar for $os-$machine"
+    target="${titled_os}${titled_machine}"
+    echo "::group::Build the Skiko runtime jars for $os-$machine"
+    # Core, ganesh and platform in one build from one Skia: ganesh and platform link against the core library's C++
+    # symbols, so they must come from the same build. Windows' separate ANGLE runtime is not built, as at 0.153.0.
     (cd "$skiko" && ./gradlew --no-daemon --stacktrace \
       -Pskia.dir="$skia_dir" \
       -Pskiko.awt.enabled=true \
       -Pskiko.arch="$machine" \
       -Pdeploy.release=true \
       -Pdeploy.version="$NATIVES_VERSION" \
-      ":skiko:publishSkikoJvmRuntime${titled_os}${titled_machine}PublicationToBuildRepoRepository")
+      ":skiko:runtime-publications:publishSkikoJvmRuntime${target}PublicationToBuildRepoRepository" \
+      ":skiko:runtime-publications:publishSkikoGaneshJvmRuntime${target}PublicationToBuildRepoRepository" \
+      ":skiko:runtime-publications:publishSkikoPlatformJvmRuntime${target}PublicationToBuildRepoRepository")
     echo "::endgroup::"
   done
 }
