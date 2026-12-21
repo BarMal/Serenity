@@ -33,6 +33,12 @@ object ShutdownBoundChild extends IOApp:
 
   private val ready: IO[Unit] = IO(System.out.println("READY"))
 
+  /** A shutdown hook that never returns, as a native or toolkit hook can: the JVM waits for every hook, so this alone
+    * keeps it alive after the program itself has finished cancelling.
+    */
+  private val stuckHook: Thread =
+    new Thread(() => new java.util.concurrent.CountDownLatch(1).await(), "stuck shutdown hook")
+
   private val hookInstalled: IO[Unit] =
     IO(IoAppReadiness.hookInstalled(IoAppReadiness.currentMainFrames())).flatMap(installed =>
       if installed then IO.unit else IO.sleep(5.millis) >> hookInstalled
@@ -43,6 +49,25 @@ object ShutdownBoundChild extends IOApp:
       case Some("signal") =>
         IO(watchdog.installSignalDump(seconds("child.dumpAfterSeconds").getOrElse(8.seconds), report)) >>
           stuckRelease.use(_ => hookInstalled >> ready >> IO.never)
+      case Some("signal-stuck-hook") =>
+        IO(
+          watchdog.installSignalDump(
+            seconds("child.dumpAfterSeconds").getOrElse(8.seconds),
+            report,
+            seconds("child.signalHaltSeconds").getOrElse(ShutdownWatchdog.SignalHaltAfter)
+          )
+        ) >>
+          IO(Runtime.getRuntime.addShutdownHook(stuckHook)) >> hookInstalled >> ready >> IO.never
+      case Some("quit-persisted-stuck") =>
+        // The editor's own quit: persisted, then the window is released and never finishes, so the editor never
+        // reaches "shutdown complete".
+        com.serenity.app.AppRuntime
+          .afterQuitConfirmed(
+            IO.unit,
+            watchdog.armHalt(2.seconds, ShutdownWatchdog.HaltExitCode, report),
+            ready >> ShutdownTrace.step("stuck window")(IO.never)
+          )
+          .as(ExitCode.Success)
       case Some("quit-stuck") =>
         watchdog.armHalt(2.seconds, ShutdownWatchdog.HaltExitCode, report) >>
           stuckRelease.use(_ => ready).as(ExitCode.Success)

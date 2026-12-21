@@ -1,7 +1,7 @@
 package com.serenity.diagnostics
 
 import cats.effect.{IO, Outcome}
-import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.{Logger, SelfAwareLogger}
 
 /** Times an `IO` action and logs the elapsed duration at `.debug`, so tracing stays silent in normal runs (per
   * docs/coding-standards.md) and is enabled simply by raising the logger's level -- no dedicated config toggle.
@@ -14,10 +14,19 @@ import org.typelevel.log4cats.Logger
   * `Trace.timed(s"event.${event.getClass.getSimpleName}")` would otherwise build that string, reflective class-name
   * lookup included, on every single event regardless of log level. Keeping the parameter by-name pushes that cost
   * behind the same level check as the message itself.
+  *
+  * A logger that can say debug is off gets the bare action: the two clock reads and the `guaranteeCase` cost a few
+  * hundred nanoseconds a call on a path taken about ten times a keystroke (#2485).
   */
 object Trace:
 
   def timed[A](label: => String)(action: IO[A])(using logger: Logger[IO]): IO[A] =
+    logger match
+      case aware: SelfAwareLogger[IO @unchecked] =>
+        aware.isDebugEnabled.flatMap(on => if on then timedAndLogged(label, action) else action)
+      case _ => timedAndLogged(label, action)
+
+  private def timedAndLogged[A](label: => String, action: IO[A])(using logger: Logger[IO]): IO[A] =
     IO.realTime.flatMap { start =>
       action.guaranteeCase { outcome =>
         IO.realTime.flatMap { end =>

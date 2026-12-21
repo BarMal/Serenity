@@ -132,7 +132,8 @@ class TestSuiteStyleSpec extends AnyFlatSpec with Matchers:
       "app/SkiaLazinessChild.scala",
       "app/ToolkitSelectionChild.scala",
       "diagnostics/ShutdownBoundChild.scala",
-      "ui/fonts/LogicalFamiliesChild.scala"
+      "ui/fonts/LogicalFamiliesChild.scala",
+      "ui/skia/RasterCopyPlanAllocationChild.scala"
     )
 
   private val DebugSuitePattern         = (raw"\bclass\s+" + "Deb" + "ug" + raw"\w*Sp" + "ec" + raw"\b").r

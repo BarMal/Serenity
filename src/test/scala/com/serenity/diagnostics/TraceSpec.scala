@@ -4,7 +4,7 @@ import cats.effect.unsafe.implicits.global
 import cats.effect.{IO, Ref}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.{Logger, SelfAwareLogger}
 
 class TraceSpec extends AnyFlatSpec with Matchers:
 
@@ -20,6 +20,16 @@ class TraceSpec extends AnyFlatSpec with Matchers:
     def info(t: Throwable)(message: => String): IO[Unit]  = IO.unit
     def trace(message: => String): IO[Unit]               = IO.unit
     def trace(t: Throwable)(message: => String): IO[Unit] = IO.unit
+
+  /** A logger that can say whether debug is on, as the production slf4j loggers can; records every `.debug` call. */
+  private class LevelAwareLogger(debugOn: Boolean, ref: Ref[IO, List[String]])
+      extends RecordingLogger(ref)
+      with SelfAwareLogger[IO]:
+    def isDebugEnabled: IO[Boolean] = IO.pure(debugOn)
+    def isTraceEnabled: IO[Boolean] = IO.pure(debugOn)
+    def isInfoEnabled: IO[Boolean]  = IO.pure(true)
+    def isWarnEnabled: IO[Boolean]  = IO.pure(true)
+    def isErrorEnabled: IO[Boolean] = IO.pure(true)
 
   "Trace.timed" should "return the wrapped action's result unchanged" in {
     val logged       = Ref.unsafe[IO, List[String]](Nil)
@@ -61,4 +71,32 @@ class TraceSpec extends AnyFlatSpec with Matchers:
     Trace.timed("tick")(IO.unit).unsafeRunSync()
 
     logged.get.unsafeRunSync().size shouldBe 2
+  }
+
+  it should "not call the logger at all when the logger says debug is off" in {
+    val logged       = Ref.unsafe[IO, List[String]](Nil)
+    given Logger[IO] = LevelAwareLogger(debugOn = false, logged)
+
+    Trace.timed("render.full")(IO.pure(7)).unsafeRunSync() shouldBe 7
+    logged.get.unsafeRunSync() shouldBe Nil
+  }
+
+  it should "propagate the action's error untouched when debug is off" in {
+    val logged       = Ref.unsafe[IO, List[String]](Nil)
+    given Logger[IO] = LevelAwareLogger(debugOn = false, logged)
+    val boom         = new RuntimeException("boom")
+
+    Trace.timed("event.dispatch")(IO.raiseError[Unit](boom)).attempt.unsafeRunSync() shouldBe Left(boom)
+    logged.get.unsafeRunSync() shouldBe Nil
+  }
+
+  it should "log one timed line when the logger says debug is on" in {
+    val logged       = Ref.unsafe[IO, List[String]](Nil)
+    given Logger[IO] = LevelAwareLogger(debugOn = true, logged)
+
+    Trace.timed("render.full")(IO.unit).unsafeRunSync()
+    val messages = logged.get.unsafeRunSync()
+
+    messages.size shouldBe 1
+    messages.head should include("render.full")
   }

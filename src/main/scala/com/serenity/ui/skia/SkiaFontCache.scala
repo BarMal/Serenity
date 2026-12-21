@@ -223,9 +223,16 @@ private[skia] object SkiaTypefaces:
   private def closest(set: FontStyleSet, bold: Boolean, italic: Boolean): Option[Typeface] =
     val candidates = (0 until set.count()).iterator
       .flatMap(index => Option(set.getTypeface(index)))
-      .map(face => FaceChoice.Candidate(face, SkiaFontWeight.of(face), face.isItalic, face.getFamilyName))
+      .map(face =>
+        FaceChoice.Candidate(face, SkiaFontWeight.of(face), face.isItalic, face.getFamilyName, mapsBasicLatin(face))
+      )
       .toVector
     FaceChoice.choose(candidates, bold, italic)
+
+  private def mapsBasicLatin(face: Typeface): Boolean =
+    face.getUTF32Glyphs(BasicLatin).exists(_ != 0)
+
+  private val BasicLatin: Array[Int] = (0x21 to 0x7e).toArray
 
   private def bundledTypeface(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
     val sameFamily = Bundled.faces.filter(_.getFamilyName.equalsIgnoreCase(family))

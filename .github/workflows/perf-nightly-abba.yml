@@ -78,7 +78,7 @@ jobs:
 
       - name: Install Xvfb
         if: steps.previous.outputs.skip != 'true'
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+        run: ci/apt/ensure-xvfb.sh
 
       # perf-assembly.sbt is copied in, not committed, exactly as bench-artifacts.yml does, so any commit builds. A ref
       # from before the module split (#2502) has one root project that holds the sources; a later one has an `app`

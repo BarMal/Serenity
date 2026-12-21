@@ -27,6 +27,11 @@ else appdir="$here/../app"; fi
 appdir="$(cd "$appdir" && pwd)"
 cache="$appdir/serenity.aot"
 options="${JAVA_TOOL_OPTIONS:-}"
+if [[ -n "${FAKE_RUN_LOG:-}" ]]; then
+  documents=""
+  for arg in "$@"; do [[ -f "$arg" ]] && documents="$documents ${arg##*.}"; done
+  echo "options=$options args=$* documents=$documents" >> "$FAKE_RUN_LOG"
+fi
 [[ "${FAKE_HANGS:-}" == 1 ]] && sleep 30
 if [[ "$options" =~ -XX:AOTCacheOutput=([^[:space:]]+) ]]; then
   if [[ "${FAKE_NO_JAVA_BINARY:-}" == 1 ]]; then
@@ -151,6 +156,32 @@ class TrainAotCacheTest(unittest.TestCase):
             result = _run("train-aot-cache.sh", image)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("already", result.stderr)
+
+
+class TrainingRunTest(unittest.TestCase):
+    """Training puts what the editor draws into the cache, not only the start page (#2422), and assembles the cache in
+    a run of its own: assembled while the trained app exits, a larger cache held the exit past the editor's bounded
+    quit, which halted it."""
+
+    def _runs(self, **fake: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as directory:
+            image = _make_image(directory)
+            log = Path(directory) / "runs.log"
+            result = _run("train-aot-cache.sh", image, FAKE_RUN_LOG=str(log), **fake)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return log.read_text().splitlines()
+
+    def test_trains_a_linux_image_in_two_steps(self) -> None:
+        runs = self._runs()
+        self.assertEqual(len(runs), 2)
+        self.assertIn("-XX:AOTMode=record", runs[0])
+        self.assertIn("-XX:AOTMode=create", runs[1])
+        self.assertNotIn("AOTCacheOutput", "".join(runs))
+
+    def test_the_recording_run_opens_a_code_document_in_safe_mode(self) -> None:
+        record = self._runs()[0]
+        self.assertIn("--safe-mode", record)
+        self.assertIn("documents= scala", record)
 
 
 class WindowsLayoutTest(unittest.TestCase):

@@ -1,7 +1,8 @@
 package com.serenity.command
 
 import com.serenity.config.AppMode
-import com.serenity.state.models.{EditingContext, Focus, PaneId, Shell}
+import com.serenity.lsp.config.LanguageId
+import com.serenity.state.models.{BufferId, BufferKind, EditingContext, Focus, PaneId, Shell}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -160,4 +161,19 @@ class CommandScopeSpec extends AnyFlatSpec with Matchers:
       yield c.name
 
     everywhere.toSet shouldBe registry.getAllCommands.map(_.name).toSet
+  }
+
+  "Reformatting a named document's headings" should "run from any buffer, as the document it names is the one judged" in {
+    val inCode = EditingContext(
+      AppMode.Code,
+      buffer = Some(BufferKind.Code(LanguageId.Scala)),
+      shell = Shell.Tui,
+      focus = Focus.EditorPane(PaneId(0))
+    )
+
+    CommandScope
+      .of(CommandIntent.RichText(RichTextIntent.ReformatHeadingsIn(BufferId(1))))
+      .unavailableReason(inCode) shouldBe None
+    CommandScope.of(CommandIntent.RichText(RichTextIntent.ReformatHeadings)).unavailableReason(inCode) shouldBe
+      Some("Only available in prose documents.")
   }
