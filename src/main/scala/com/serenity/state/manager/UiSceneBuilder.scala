@@ -57,6 +57,7 @@ private[serenity] object UiSceneBuilder:
                 laidOut.font,
                 laidOut.fontMetrics,
                 laidOut.forceCellLayout,
+                paneLayout.contentRect.height * laidOut.gridMetrics.lineHeight,
                 wrappedLines,
                 counting
               )
@@ -80,7 +81,8 @@ private[serenity] object UiSceneBuilder:
 
   /** Counted as the wrap that laid the pane's rows out, so the bar's rows and the viewport's agree. The lines the
     * snapshot has just drawn whole are counted from it rather than wrapped a second time, which keeps an edit's cost to
-    * the bar at the edit's own line.
+    * the bar at the edit's own line. With word wrap the bar measures the pixels those rows paint to (#1917), so a
+    * screen of headings is as long on the bar as on screen.
     */
   private def paneScroll(
     state: AppState,
@@ -91,36 +93,80 @@ private[serenity] object UiSceneBuilder:
     font: FontSpec,
     fontMetrics: CellMetrics,
     forceCellLayout: Boolean,
+    paneHeightPx: Int,
     wrappedLines: WrappedLineCache,
     counting: ScrollCounting
   ): Either[PendingScroll, PaneScroll] =
-    val surfaceConfig = state.persisted.config.surfaceConfig
-    val rows =
-      if !surfaceConfig.wordWrapEnabled then VisualRowCounts.oneRowPerLine(buffer.document.content.lineCount)
+    val config        = state.persisted.config
+    val surfaceConfig = config.surfaceConfig
+    val pending =
+      if !surfaceConfig.wordWrapEnabled then
+        PendingScroll(
+          VisualRowCounts.oneRowPerLine(buffer.document.content.lineCount),
+          viewport.topLine,
+          viewport.topVisualLine,
+          viewport.visibleLines
+        )
       else
         val wholeLines = wholeLinesDrawn(drawn)
-        VisualRowCounts.forBuffer(
+        val tabSize    = buffer.effectiveIndentation(config.indentation).tabSize
+        val headings   = state.effectiveHeadingSettings
+        val openings   = buffer.effectiveOpenings(config.openingsConfig)
+        val fallback   = config.editorConfig.fontConfig.fallback
+        val rows = VisualRowCounts.forBuffer(
           buffer,
           widthPx,
           font,
           Some(fontMetrics),
           forceCellLayout,
           wrappedLines,
-          state.persisted.config.documentConfig.dropCapsEnabled,
-          state.persisted.config.inlineMarkdownViewMode,
-          buffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
+          config.documentConfig.dropCapsEnabled,
+          config.inlineMarkdownViewMode,
+          tabSize,
           known = wholeLines.get,
           painted = wholeLines,
-          headings = state.effectiveHeadingSettings,
-          openings = buffer.effectiveOpenings(state.persisted.config.openingsConfig),
-          dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
-          fallback = state.persisted.config.editorConfig.fontConfig.fallback,
-          markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
+          headings = headings,
+          openings = openings,
+          dropCapGapEm = config.documentConfig.dropCapGapEm,
+          fallback = fallback,
+          markdownLiveOnCells = config.documentConfig.markdownLiveInTerminal
         )
-    if counting.isDeferred then
-      val pending = PendingScroll(rows, viewport.topLine, viewport.topVisualLine, viewport.visibleLines)
-      pending.counted.toRight(pending)
-    else Right(PaneScroll.of(rows, viewport.topLine, viewport.topVisualLine, viewport.visibleLines))
+        val richText = RichTextContext.forBuffer(
+          buffer,
+          font,
+          config.documentConfig.dropCapsEnabled,
+          config.inlineMarkdownViewMode,
+          forceCellLayout,
+          wrappedLines,
+          tabSize,
+          headings,
+          openings,
+          config.documentConfig.dropCapGapEm,
+          fallback,
+          config.documentConfig.markdownLiveInTerminal
+        )
+        val heights =
+          PaneHeights.forBuffer(buffer, widthPx, font, Some(fontMetrics), forceCellLayout, richText, wrappedLines, rows)
+        PendingScroll(
+          heights.linePx,
+          viewport.topLine,
+          viewport.topVisualLine,
+          paneHeightPx,
+          heights.placement,
+          Some(viewport.visibleLines)
+        )
+    if counting.isDeferred then pending.counted.toRight(pending)
+    else
+      Right(
+        PaneScroll.of(
+          pending.rows,
+          pending.topLine,
+          pending.topVisualLine,
+          pending.visibleRows,
+          pending.placement,
+          pending.shownLines
+        )
+      )
 
   /** The rows of each line `snapshot` draws from its first row to its last: not the first when the view starts part-way
     * through it, nor the last, which the snapshot may have cut short.

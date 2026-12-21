@@ -8,9 +8,11 @@ import com.serenity.ui.layout.{
   ColumnPaging,
   LayoutEngine,
   LayoutMemos,
+  PaneHeights,
   PaneRowBands,
   ProseColumn,
   RichTextContext,
+  ScrollLimit,
   ScrollLimits,
   TextLayoutSnapshot,
   TextLayoutSnapshotColumnMode,
@@ -202,11 +204,9 @@ object CursorViewport:
       if typewriterScrollingEnabled || lineCount <= 0 || placedTop.line < lineCount - effectiveVisibleLines then
         (placedTop.line, placedTop.row)
       else
-        val (line, row) = ScrollLimits
-          .last(visualRowsFor(buffer, currentState, wrapCache), effectiveVisibleLines)
-          .clamp(placedTop.line, placedTop.row)
-        // Rows counted at the buffer font's height can call a top the last screen that leaves the caret below the
-        // pane when its rows paint taller; the caret stays shown.
+        val (line, row) = lastScreen(buffer, currentState, wrapCache).clamp(placedTop.line, placedTop.row)
+        // Without word wrap the last screen is counted in rows, which can paint taller than the pane; the caret stays
+        // shown.
         val earliest = bands.topWithin(walk, caret, paneHeightPx - caretBoxPx)
         if ordering.lt(PaneRowBands.Row(line, row), earliest) then (earliest.line, earliest.row)
         else (line, row)
@@ -244,7 +244,7 @@ object CursorViewport:
   /** The pane's height in the units its rows' bands are measured in: cells in the terminal, pixels of the code grid the
     * pane is laid out on in the window.
     */
-  private def paneHeightPxFor(
+  private[manager] def paneHeightPxFor(
     viewport: Viewport,
     fontConfig: FontLoader.FontConfig,
     isTui: Boolean,
@@ -272,8 +272,7 @@ object CursorViewport:
     else
       VisualRowCounts.forBuffer(
         buffer,
-        if isTui then viewport.visibleColumns * CellMetrics.cellUnit.charWidth
-        else TextLayoutSnapshot.gridWrapWidthPx(viewport.visibleColumns, fontConfig, wrapCache.layoutMemos),
+        wrapWidthPxFor(viewport, fontConfig, isTui, wrapCache.layoutMemos),
         previewFontForBuffer(buffer, fontConfig),
         if isTui then Some(CellMetrics.cellUnit) else None,
         isTui,
@@ -287,6 +286,66 @@ object CursorViewport:
         fallback = fontConfig.fallback,
         markdownLiveOnCells = config.documentConfig.markdownLiveInTerminal
       )
+
+  /** How tall `buffer`'s lines paint in its word-wrapped pane, as `visualRowsFor` counts their rows. */
+  private[manager] def paneHeightsFor(
+    buffer: Buffer,
+    currentState: AppState,
+    wrapCache: WrappedLineCache
+  ): PaneHeights =
+    val config     = currentState.persisted.config
+    val isTui      = currentState.runtime.capabilities.isCellGrid
+    val fontConfig = config.editorConfig.fontConfig
+    val font       = previewFontForBuffer(buffer, fontConfig)
+    val richText = RichTextContext.forBuffer(
+      buffer,
+      font,
+      config.documentConfig.dropCapsEnabled,
+      config.inlineMarkdownViewMode,
+      isTui,
+      wrapCache,
+      buffer.effectiveIndentation(config.indentation).tabSize,
+      currentState.effectiveHeadingSettings,
+      buffer.effectiveOpenings(config.openingsConfig),
+      config.documentConfig.dropCapGapEm,
+      fontConfig.fallback,
+      config.documentConfig.markdownLiveInTerminal
+    )
+    PaneHeights.forBuffer(
+      buffer,
+      wrapWidthPxFor(buffer.viewport, fontConfig, isTui, wrapCache.layoutMemos),
+      font,
+      if isTui then Some(CellMetrics.cellUnit) else None,
+      isTui,
+      richText,
+      wrapCache,
+      visualRowsFor(buffer, currentState, wrapCache)
+    )
+
+  /** The last place `buffer`'s pane can rest: the earliest top that paints the document's last row whole. Without word
+    * wrap every line is one row, and the last screen is counted in rows.
+    */
+  private[manager] def lastScreen(buffer: Buffer, currentState: AppState, wrapCache: WrappedLineCache): ScrollLimit =
+    val fontConfig = currentState.persisted.config.editorConfig.fontConfig
+    val isTui      = currentState.runtime.capabilities.isCellGrid
+    if currentState.persisted.config.surfaceConfig.wordWrapEnabled then
+      paneHeightsFor(buffer, currentState, wrapCache)
+        .lastScreen(paneHeightPxFor(buffer.viewport, fontConfig, isTui, wrapCache.layoutMemos))
+    else
+      ScrollLimits.last(
+        visualRowsFor(buffer, currentState, wrapCache),
+        rowsThatFit(buffer, currentState, wrapCache.layoutMemos)
+      )
+
+  /** The width a pane wraps at: the terminal's cells, or the code grid's pixels in a window. */
+  private def wrapWidthPxFor(
+    viewport: Viewport,
+    fontConfig: FontLoader.FontConfig,
+    isTui: Boolean,
+    memos: LayoutMemos
+  ) =
+    if isTui then viewport.visibleColumns * CellMetrics.cellUnit.charWidth
+    else TextLayoutSnapshot.gridWrapWidthPx(viewport.visibleColumns, fontConfig, memos)
 
   /** The rows of the pane's own font that fit `buffer`'s pane. */
   private[serenity] def rowsThatFit(buffer: Buffer, currentState: AppState, memos: LayoutMemos): Int =

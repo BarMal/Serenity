@@ -97,6 +97,8 @@ def markdown(all_findings: list[Finding]) -> str:
         f"{'unscored' if f.score is None else f'{f.score:.1f}'} | {', '.join(f.fixed) or 'none listed'} |"
         for f in blocking(all_findings)
     ]
+    if not rows:
+        return f"No advisories at CVSS {THRESHOLD} or above, or unscored.\n"
     header = "| Advisory | Package | Version | CVSS | Fixed in |\n|---|---|---|---|---|"
     return "\n".join([header, *rows]) + "\n"
 

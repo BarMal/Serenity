@@ -47,8 +47,8 @@ class UiSceneScrollSpec extends AnyFlatSpec with Matchers:
   "A pane's scroll" should "count a row per line while the lines do not wrap" in {
     val scroll = sceneOf(stateOf(shortLines, topLine = 40)).paneScrolls.getOrElse(paneId, fail("expected a scroll"))
 
-    scroll.extent.totalRows shouldBe 300
-    scroll.extent.firstRow shouldBe 40
+    scroll.extent.totalRows shouldBe 300 * scroll.extent.rowUnits
+    scroll.extent.firstRow shouldBe 40 * scroll.extent.rowUnits
     scroll.extent.visibleRows should be > 10
   }
 

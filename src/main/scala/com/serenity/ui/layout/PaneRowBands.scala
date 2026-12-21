@@ -2,7 +2,7 @@ package com.serenity.ui.layout
 
 import scala.annotation.tailrec
 
-import com.serenity.state.models.{Buffer, TextVisualLine}
+import com.serenity.state.models.{Buffer, RowStacking, TextVisualLine}
 import com.serenity.ui.renderer.FontSpec
 
 /** The room each visual row of a row-mode pane takes as the painter stacks it (`TextRowMetrics`): the space a heading
@@ -93,11 +93,12 @@ final class PaneRowBands private (
     val rows = rowsOf(caret.line)
     walk(caret.line, rows, caret.row, spaceAfter(rows.lift(caret.row)))
 
-  private def textBox(row: Option[TextVisualLine]): Int =
-    row.fold(lineHeightPx) { line =>
-      if measuredLayout then (if line.heightPx > 0 then line.heightPx else lineHeightPx) + line.reservedBelowPx
-      else lineHeightPx
-    }
+  /** The placed rows of `line`, as the painter wraps them. */
+  private[layout] def rowsIn(line: Int): Vector[TextVisualLine] = rowsOf(line)
+
+  val stacking: RowStacking = RowStacking(lineHeightPx, measuredLayout)
+
+  private def textBox(row: Option[TextVisualLine]): Int = row.fold(lineHeightPx)(stacking.textBoxPx)
 
   private def spaceBefore(row: Option[TextVisualLine]): Int = row.fold(0)(_.spaceBeforePx)
 

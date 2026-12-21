@@ -164,6 +164,7 @@ state/models/PanelRegistry.scala	command
 state/models/PointerGesture.scala	base
 state/models/ProjectTasks.scala	base
 state/models/RestartMode.scala	base
+state/models/RowStacking.scala	base
 state/models/SemanticTokensState.scala	base
 state/models/SpellCheckAnalysis.scala	base
 state/models/SpellIgnores.scala	base

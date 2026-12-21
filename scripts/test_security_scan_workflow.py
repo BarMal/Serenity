@@ -80,9 +80,15 @@ class ScanJobTests(unittest.TestCase):
     def test_reads_the_runtime_bundled_in_each_published_app_image(self) -> None:
         step = _step(_job("scan"), "Read the runtimes bundled in the published app images")
         self.assertIn("GH_TOKEN: ${{ github.token }}", step)
-        self.assertIn("gh release download desktop-latest --pattern 'Serenity-*.zip' --dir assets/desktop-latest", step)
-        self.assertIn('releases/latest" --jq .tag_name', step)
+        self.assertIn('gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json', step)
+        self.assertIn("python3 scripts/release_images.py releases.json > images.tsv", step)
+        self.assertIn('curl -sSfL --retry 3 -o "assets/$tag/$name" "$url"', step)
         self.assertIn("python3 scripts/release_jre.py target/jre.cdx.json --markdown jre.md assets/*/Serenity-*.zip", step)
+
+    def test_does_not_rely_on_gh_porcelain_to_find_releases(self) -> None:
+        # `gh release download` guesses the repository from git remotes and reported only "release not found" on the
+        # first run of this step; the REST listing names the repository and the selector says what it could see.
+        self.assertNotIn("gh release download", _job("scan"))
 
     def test_scans_both_sboms_with_the_ignore_list(self) -> None:
         step = _step(_job("scan"), "Scan the SBOM")
@@ -139,10 +145,26 @@ class ScanJobTests(unittest.TestCase):
 
 
 class ReportJobTests(unittest.TestCase):
-    def test_runs_after_the_scan_and_only_on_blocking_advisories(self) -> None:
+    def test_runs_on_blocking_advisories_and_whenever_the_scan_did_not_finish(self) -> None:
         job = _job("report")
         self.assertIn("    needs: scan\n", job)
-        self.assertIn("    if: always() && needs.scan.outputs.blocking == 'true'\n", job)
+        self.assertIn(
+            "    if: always() && (needs.scan.outputs.blocking == 'true' || needs.scan.result == 'failure'"
+            " || needs.scan.result == 'cancelled')\n",
+            job,
+        )
+
+    def test_only_fetches_the_findings_when_there_are_findings(self) -> None:
+        step = _step(_job("report"), "Download the scan results")
+        self.assertIn("if: needs.scan.outputs.blocking == 'true'", step)
+
+    def test_a_scan_that_did_not_finish_gets_its_own_issue(self) -> None:
+        step = _step(_job("report"), "Open or update the tracking issue")
+        self.assertIn("BLOCKING: ${{ needs.scan.outputs.blocking }}", step)
+        self.assertIn("SCAN_RESULT: ${{ needs.scan.result }}", step)
+        self.assertIn("TITLE='Dependency scan: blocking advisories'", step)
+        self.assertIn("TITLE='Dependency scan: the scan did not complete'", step)
+        self.assertIn("export TITLE", step)
 
     def test_updates_the_one_open_tracking_issue_or_opens_it(self) -> None:
         step = _step(_job("report"), "Open or update the tracking issue")

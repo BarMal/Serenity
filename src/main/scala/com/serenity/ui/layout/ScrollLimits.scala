@@ -9,8 +9,8 @@ final case class ScrollLimit(line: Int, row: Int):
   def clamp(line: Int, row: Int): (Int, Int) =
     if line > this.line || (line == this.line && row > this.row) then (this.line, this.row) else (line, row)
 
-/** How far a pane scrolls, counted in the rows the pane's own font draws. The wheel, cursor following, the cursor's
-  * bottom clamp and the scrollbar all ask here, so a document ends on the same row for each of them.
+/** How far a pane scrolls, in any unit its lines are counted in: rows of the pane's own font, or the pixels a
+  * word-wrapped pane's rows paint to, whose last screen [[PaneHeights.lastScreen]] reads to the row.
   */
 object ScrollLimits:
 

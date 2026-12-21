@@ -49,7 +49,7 @@ sealed abstract class WrappedLineCache:
   private[layout] def dropVisualRowCounts(key: VisualRowKey): Unit
 
   /** How many pixels the rows of each logical line stack to, in the same edit-following index as [[visualRowCounts]]:
-    * what column paging fills a column by.
+    * what column paging fills a column by, and what a row-mode pane's last screen, scrollbar and pages measure.
     */
   private[layout] def bandHeights(
     key: BandHeightKey,
@@ -292,7 +292,8 @@ object WrappedLineCache:
     private val measuredCount    = new AtomicLong(0L)
     private val visualRows =
       new VisualLineIndexStore[VisualRowKey](VisualLineIndexStore.DefaultMaxEntries, VisualRowKey.seeds)
-    private val bandRows  = new VisualLineIndexStore[BandHeightKey](VisualLineIndexStore.DefaultMaxEntries)
+    private val bandRows =
+      new VisualLineIndexStore[BandHeightKey](VisualLineIndexStore.DefaultMaxEntries, unmeasuredUnits = _.unmeasuredPx)
     private val fences    = new LinkedHashMap[BufferId, FenceEntry](16, 0.75f, true)
     private val columns   = new LinkedHashMap[BufferId, TableColumnsEntry](16, 0.75f, true)
     private val openings  = new LinkedHashMap[ScannedOpenings, OpeningLines](16, 0.75f, true)

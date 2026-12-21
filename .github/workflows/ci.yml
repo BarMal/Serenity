@@ -185,6 +185,7 @@ jobs:
             scripts.test_present_abba_summary \
             scripts.test_pull_nightly \
             scripts.test_regenerate_base_cds_archive \
+            scripts.test_release_images \
             scripts.test_release_jre \
             scripts.test_run_perf_benchmark \
             scripts.test_sample_os_memory \

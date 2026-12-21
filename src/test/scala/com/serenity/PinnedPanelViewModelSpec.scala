@@ -84,10 +84,10 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
     presentation = SurfacePresentation.Docked
   )
 
-  "PinnedPanelViewModel.resolve" should "shape directory trees for wide panel geometry" in {
+  "PinnedPanelViewModel.resolve" should "shape directory trees for wide panel geometry, with no panel title (#2511 item 3)" in {
     val view = PinnedPanelViewModel.resolve(panel, LayoutRect(0, 0, 60, 10))
 
-    view.title shouldBe "repo"
+    view.title shouldBe empty
     view.rows.map(_.plainText) shouldBe List(
       "▾ repo",
       "  ▾ src",
@@ -104,7 +104,7 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
   it should "shape directory trees for tall panel geometry" in {
     val view = PinnedPanelViewModel.resolve(panel, LayoutRect(0, 0, 18, 40))
 
-    view.title shouldBe "repo"
+    view.title shouldBe empty
     view.rows.map(_.plainText) shouldBe List(
       "▾ repo",
       "  ▾ src",
@@ -119,7 +119,7 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
   it should "shape directory trees for square panel geometry" in {
     val view = PinnedPanelViewModel.resolve(panel, LayoutRect(0, 0, 24, 20))
 
-    view.title shouldBe "repo"
+    view.title shouldBe empty
     view.rows.map(_.plainText) shouldBe List(
       "▾ repo",
       "  ▾ src",
@@ -134,7 +134,7 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
   it should "shape directory trees for compact panel geometry" in {
     val view = PinnedPanelViewModel.resolve(panel, LayoutRect(0, 0, 14, 4))
 
-    view.title shouldBe "repo"
+    view.title shouldBe empty
     view.rows.map(_.plainText) shouldBe List("▾ repo", "  ▾ src")
   }
 
