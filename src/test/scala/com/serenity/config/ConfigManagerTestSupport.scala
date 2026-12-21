@@ -27,11 +27,11 @@ object ConfigManagerTestSupport:
     * Linux's hotkey defaults.
     */
   val linuxPlan: ConfigMigrations.Plan =
-    ConfigMigrations.Plan(List(ConfigMigrations.droppingDefaultHotkeys("linux")), ConfigVersion.Current, "linux")
+    ConfigMigrations.Plan(ConfigMigrations.stepsFor("linux"), ConfigVersion.Current, "linux")
 
   /** The plan of a build running on macOS, whatever the machine really is. */
   val macPlan: ConfigMigrations.Plan =
-    ConfigMigrations.Plan(List(ConfigMigrations.droppingDefaultHotkeys("Mac OS X")), ConfigVersion.Current, "Mac OS X")
+    ConfigMigrations.Plan(ConfigMigrations.stepsFor("Mac OS X"), ConfigVersion.Current, "Mac OS X")
 
   /** Load configuration from file with migration/deprecation report or return defaults. */
   def loadConfigResult(
