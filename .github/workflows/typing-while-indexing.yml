@@ -42,7 +42,7 @@ jobs:
         uses: sbt/setup-sbt@v1
 
       - name: Install Xvfb
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+        run: ci/apt/ensure-xvfb.sh
 
       - name: Measure
         run: |
