@@ -195,6 +195,7 @@ jobs:
             scripts.test_scan_sbom \
             scripts.test_security_scan_workflow \
             scripts.test_skia_age \
+            scripts.test_skia_exposure \
             scripts.test_smoke_test_app_image \
             scripts.test_startup_rows \
             scripts.test_startup_spread \

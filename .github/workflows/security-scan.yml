@@ -113,6 +113,21 @@ jobs:
             echo "too_old=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # Information for the findings, never a gate: the Skia fixes Chrome has shipped since our Skia snapshot, which the
+      # milestone gate above cannot see (JetBrains rarely re-cuts a milestone after Chrome's security updates). Any
+      # failure here leaves an "unknown" line, and the step cannot fail the scan.
+      - name: Count the Skia fixes shipped since our snapshot
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          tag="$(sed -n 's/^SKIA_TAG=//p' ci/skiko/pins.env)"
+          date=""
+          git init -q "$RUNNER_TEMP/skia"
+          if git -C "$RUNNER_TEMP/skia" fetch -q --depth=1 --filter=blob:none https://github.com/JetBrains/skia "refs/tags/$tag"; then
+            date="$(git -C "$RUNNER_TEMP/skia" log -1 --format=%cI FETCH_HEAD)"
+          fi
+          python3 scripts/skia_exposure.py ci/skiko/pins.env --snapshot-date "$date" --markdown skia-exposure.md
+
       # The verdict is exported before the run is failed, so the report job sees it.
       - name: Gate on high, critical and unscored advisories
         id: gate
@@ -125,7 +140,11 @@ jobs:
           if [ "$rc" -gt 1 ]; then
             exit "$rc"
           fi
-          { echo; echo "Java runtime in each published app image:"; echo; cat jre.md; echo; cat skia.md; } >> findings.md
+          {
+            echo; echo "Java runtime in each published app image:"; echo; cat jre.md
+            echo; cat skia.md
+            echo; cat skia-exposure.md 2>/dev/null || echo 'Skia exposure: unknown, since its step did not run.'
+          } >> findings.md
           if [ "$SKIA_TOO_OLD" = true ]; then
             rc=1
           fi
@@ -145,6 +164,7 @@ jobs:
             findings.md
             jre.md
             skia.md
+            skia-exposure.md
             target/scan.cdx.json
             target/jre.cdx.json
           if-no-files-found: ignore
