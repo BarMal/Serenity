@@ -54,43 +54,79 @@ final case class RowKey(bufferLine: Int, startColumn: Int)
 object RowKey:
   def of(line: TextVisualLine): RowKey = RowKey(line.bufferLine, line.startColumn)
 
-/** A pane's row bands this frame and the spill recorded for each row when its pixels were painted, `None` where none
-  * was.
+/** A pane's row bands this frame and the spill recorded for each row when its pixels were painted (`None` where none
+  * was), with no recorded spill reaching further than `reachPx`.
   */
-final case class PaneRowInk(bands: Vector[PixelRect], spills: Vector[Option[RowSpill]]):
+final case class PaneRowInk(bands: Vector[PixelRect], spillOf: Int => Option[RowSpill], reachPx: Double):
 
   /** `dirty`, and the kept rows whose ink reaches the band of one of them: those have ink in a band the frame clears. A
-    * kept row with no recorded spill might reach either neighbour, so it is painted beside any dirty row.
+    * kept row with no recorded spill might reach either neighbour, so it is painted beside any dirty row. Only rows
+    * within `reachPx` of a dirty one are looked at.
     */
   def rowsToPaint(dirty: Set[Int]): Set[Int] =
     if dirty.isEmpty then dirty
     else
       val redrawn = dirty.toList.flatMap(row => bands.lift(row))
       def reachesRedrawn(fromPx: Double, untilPx: Double): Boolean =
-        untilPx > fromPx && redrawn.exists(band => band.yPx < untilPx && band.yPx + band.heightPx > fromPx)
-      dirty ++ bands.indices.filterNot(dirty.contains).filter { row =>
-        spills.lift(row).flatten match
+        untilPx > fromPx && redrawn.exists(band => band.yPx < untilPx && band.bottomPx > fromPx)
+      def reaches(row: Int): Boolean =
+        spillOf(row) match
           case Some(spill) =>
-            val band   = bands(row)
-            val bottom = band.yPx + band.heightPx
-            reachesRedrawn(bottom, bottom + spill.belowPx) || reachesRedrawn(band.yPx - spill.abovePx, band.yPx)
+            val band = bands(row)
+            reachesRedrawn(band.bottomPx, band.bottomPx + spill.belowPx) ||
+            reachesRedrawn(band.yPx - spill.abovePx, band.yPx)
           case None => dirty.contains(row - 1) || dirty.contains(row + 1)
-      }
+      dirty ++ dirty.flatMap(near).diff(dirty).filter(reaches)
+
+  /** The rows beside `row` and those further away whose band is within [[reachPx]] of it. */
+  private def near(row: Int): Iterable[Int] =
+    bands.lift(row).fold(Iterable.empty[Int]) { band =>
+      val above =
+        (row - 1 to 0 by -1).takeWhile(other => other == row - 1 || bands(other).bottomPx + reachPx > band.yPx)
+      val below =
+        (row + 1 until bands.length).takeWhile(other => other == row + 1 || bands(other).yPx - reachPx < band.bottomPx)
+      above ++ below
+    }
+
+/** What a pane's rows spilled when they were last painted, by row, and as far as any of them reaches. */
+final case class PaneSpills(byRow: Map[RowKey, RowSpill], reachPx: Double):
+  def spillOf(key: RowKey): Option[RowSpill] = byRow.get(key)
+
+object PaneSpills:
+  val Empty: PaneSpills = PaneSpills(Map.empty, 0.0)
+
+  private[renderer] def reachOf(spills: Iterable[RowSpill]): Double =
+    spills.foldLeft(0.0)((reach, spill) => reach.max(spill.abovePx).max(spill.belowPx))
 
 /** The spills a surface's rows were last painted with, carried from frame to frame: a kept row's pixels are those of
   * its last paint, so its spill is that paint's.
   */
 object RowSpillMemory:
 
-  /** The spills for the `current` rows: what `painted` measured this frame, where it could, and otherwise what was
-    * remembered. A row painted with ink that could not be placed is forgotten.
+  /** Rows a pane may have remembered, beyond those it shows, before the ones it no longer shows are dropped. */
+  private val Slack = 64
+
+  /** The spills after a frame: what `painted` measured, where it could, and otherwise what was remembered. A row
+    * painted with ink that could not be placed is forgotten. Rows that are not `current` are dropped once there are
+    * more than a few of them, so a frame that paints nothing new costs nothing.
     */
   def next(
-    previous: Map[RowKey, RowSpill],
-    current: Iterable[RowKey],
+    previous: PaneSpills,
+    current: => Iterable[RowKey],
+    currentCount: Int,
     painted: Map[RowKey, Option[RowSpill]]
-  ): Map[RowKey, RowSpill] =
-    current.iterator.flatMap(key => painted.get(key).getOrElse(previous.get(key)).map(key -> _)).toMap
+  ): PaneSpills =
+    if painted.isEmpty then previous
+    else
+      val byRow = painted.foldLeft(previous.byRow) {
+        case (spills, (key, spill)) =>
+          spill.fold(spills - key)(spills.updated(key, _))
+      }
+      val reach = previous.reachPx.max(PaneSpills.reachOf(painted.values.flatten))
+      if byRow.size <= currentCount + Slack then PaneSpills(byRow, reach)
+      else
+        val kept = current.iterator.flatMap(key => byRow.get(key).map(key -> _)).toMap
+        PaneSpills(kept, PaneSpills.reachOf(kept.values))
 
 /** The spill each row a frame painted showed, by pane, as [[RendererPaneContent]] measured it. */
 final class PaintedRowSpills:

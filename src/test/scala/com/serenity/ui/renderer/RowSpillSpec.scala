@@ -1,5 +1,7 @@
 package com.serenity.ui.renderer
 
+import java.util.concurrent.atomic.AtomicReference
+
 import com.serenity.ui.layout.PixelRect
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -12,8 +14,10 @@ class RowSpillSpec extends AnyFlatSpec with Matchers:
   private def bands(count: Int, heightPx: Int = 18): Vector[PixelRect] =
     Vector.tabulate(count)(row => PixelRect(0, row * heightPx, 100, heightPx))
 
-  private def quiet(count: Int): PaneRowInk =
-    PaneRowInk(bands(count), Vector.fill(count)(Some(RowSpill.Inside)))
+  private def inkOf(spills: Vector[Option[RowSpill]]): PaneRowInk =
+    PaneRowInk(bands(spills.length), spills.lift(_).flatten, PaneSpills.reachOf(spills.flatten))
+
+  private def quiet(count: Int): Vector[Option[RowSpill]] = Vector.fill(count)(Some(RowSpill.Inside))
 
   "Ink inside its band" should "spill nothing" in {
     RowSpill.of(VerticalInk.Spanning(0.07, 17.24), 0, 18, 2.0) shouldBe Some(RowSpill.Inside)
@@ -44,53 +48,79 @@ class RowSpillSpec extends AnyFlatSpec with Matchers:
   }
 
   "Kept rows whose ink stays in their bands" should "not be painted beside a redrawn row" in {
-    quiet(52).rowsToPaint(Set(0, 49, 50, 51)) shouldBe Set(0, 49, 50, 51)
+    inkOf(quiet(52)).rowsToPaint(Set(0, 49, 50, 51)) shouldBe Set(0, 49, 50, 51)
   }
 
   "A kept row whose ink reaches into the redrawn row below" should "be painted, and the one below it should not" in {
     val ink = quiet(10).withSpill(3, RowSpill(0.0, 0.5)).withSpill(5, RowSpill(0.0, 0.5))
-    ink.rowsToPaint(Set(4)) shouldBe Set(3, 4)
+    inkOf(ink).rowsToPaint(Set(4)) shouldBe Set(3, 4)
   }
 
   "A kept row whose ink reaches into the redrawn row above" should "be painted" in {
-    quiet(10).withSpill(5, RowSpill(0.5, 0.0)).rowsToPaint(Set(4)) shouldBe Set(4, 5)
+    inkOf(quiet(10).withSpill(5, RowSpill(0.5, 0.0))).rowsToPaint(Set(4)) shouldBe Set(4, 5)
   }
 
   "A kept row whose ink reaches past the row beside it" should "be painted for a redrawn row two away" in {
-    quiet(10).withSpill(2, RowSpill(0.0, 18.0)).rowsToPaint(Set(4)) shouldBe Set(4)
-    quiet(10).withSpill(2, RowSpill(0.0, 18.0)).rowsToPaint(Set(3, 4)) shouldBe Set(2, 3, 4)
-    quiet(10).withSpill(2, RowSpill(0.0, 19.0)).rowsToPaint(Set(4)) shouldBe Set(2, 4)
-    quiet(10).withSpill(6, RowSpill(19.0, 0.0)).rowsToPaint(Set(4)) shouldBe Set(4, 6)
+    inkOf(quiet(10).withSpill(2, RowSpill(0.0, 18.0))).rowsToPaint(Set(4)) shouldBe Set(4)
+    inkOf(quiet(10).withSpill(2, RowSpill(0.0, 18.0))).rowsToPaint(Set(3, 4)) shouldBe Set(2, 3, 4)
+    inkOf(quiet(10).withSpill(2, RowSpill(0.0, 19.0))).rowsToPaint(Set(4)) shouldBe Set(2, 4)
+    inkOf(quiet(10).withSpill(6, RowSpill(19.0, 0.0))).rowsToPaint(Set(4)) shouldBe Set(4, 6)
   }
 
   "A kept row with no record of its ink" should "be painted beside a redrawn row, as any row might spill" in {
-    PaneRowInk(bands(10), Vector.fill(10)(None)).rowsToPaint(Set(4)) shouldBe Set(3, 4, 5)
+    inkOf(Vector.fill(10)(None)).rowsToPaint(Set(4)) shouldBe Set(3, 4, 5)
   }
 
   "The rows beside the redrawn ones" should "stay within the pane's rows" in {
-    val unknown = PaneRowInk(bands(52), Vector.fill(52)(None))
+    val unknown = inkOf(Vector.fill(52)(None))
     unknown.rowsToPaint(Set(0, 49, 50, 51)) shouldBe Set(0, 1, 48, 49, 50, 51)
   }
 
-  "The remembered spills" should "keep a kept row's, take a painted row's and drop a row that has gone" in {
+  "The remembered spills" should "take a painted row's, keep a kept row's and forget one painted with unknown ink" in {
     val kept    = RowKey(3, 0)
     val painted = RowKey(4, 0)
     val unknown = RowKey(5, 0)
-    val gone    = RowKey(1, 0)
     val previous =
-      Map(
-        kept    -> RowSpill(0.0, 1.0),
-        painted -> RowSpill(0.0, 2.0),
-        unknown -> RowSpill.Inside,
-        gone    -> RowSpill.Inside
-      )
+      PaneSpills(Map(kept -> RowSpill(0.0, 1.0), painted -> RowSpill(0.0, 2.0), unknown -> RowSpill.Inside), 2.0)
     RowSpillMemory.next(
       previous,
-      current = List(kept, painted, unknown),
-      painted = Map(painted -> Some(RowSpill.Inside), unknown -> None)
-    ) shouldBe Map(kept -> RowSpill(0.0, 1.0), painted -> RowSpill.Inside)
+      List(kept, painted, unknown),
+      3,
+      Map(painted -> Some(RowSpill(0.5, 0.0)), unknown -> None)
+    ) shouldBe PaneSpills(Map(kept -> RowSpill(0.0, 1.0), painted -> RowSpill(0.5, 0.0)), 2.0)
   }
 
-  extension (ink: PaneRowInk)
-    private def withSpill(row: Int, spill: RowSpill): PaneRowInk =
-      ink.copy(spills = ink.spills.updated(row, Some(spill)))
+  they should "stay as they are after a frame that painted nothing" in {
+    val previous = PaneSpills(Map(RowKey(1, 0) -> RowSpill.Inside), 0.0)
+    RowSpillMemory.next(
+      previous,
+      fail("a frame that painted nothing reads no rows"),
+      1,
+      Map.empty
+    ) should be theSameInstanceAs previous
+  }
+
+  they should "drop the rows a pane no longer shows once there are many of them" in {
+    val gone     = (100 until 300).map(line => RowKey(line, 0) -> RowSpill(0.0, 40.0)).toMap
+    val shown    = RowKey(1, 0)
+    val previous = PaneSpills(gone, 40.0)
+    RowSpillMemory.next(previous, List(shown), 1, Map(shown -> Some(RowSpill(0.0, 1.0)))) shouldBe
+      PaneSpills(Map(shown -> RowSpill(0.0, 1.0)), 1.0)
+  }
+
+  "A kept row far from every redrawn row" should "not be looked at when no recorded spill reaches that far" in {
+    val looked = AtomicReference(Set.empty[Int])
+    val ink = PaneRowInk(
+      bands(52),
+      row =>
+        looked.getAndUpdate(_ + row)
+        Some(RowSpill.Inside)
+      ,
+      1.0
+    )
+    ink.rowsToPaint(Set(20)) shouldBe Set(20)
+    looked.get shouldBe Set(19, 21)
+  }
+
+  extension (spills: Vector[Option[RowSpill]])
+    private def withSpill(row: Int, spill: RowSpill): Vector[Option[RowSpill]] = spills.updated(row, Some(spill))

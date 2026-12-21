@@ -211,12 +211,12 @@ final class RendererFrameState(initialCapacity: Int):
 
   /** How far each row a surface holds spilled past its band when those pixels were painted ([[RowSpillMemory]]). */
   private val rowSpills =
-    new BoundedRefCache[SurfaceContentIdentity, Map[PaneId, Map[RowKey, RowSpill]]](cacheCapacity)
+    new BoundedRefCache[SurfaceContentIdentity, Map[PaneId, PaneSpills]](cacheCapacity)
 
-  def rowSpillsFor(key: SurfaceContentIdentity): Map[PaneId, Map[RowKey, RowSpill]] =
+  def rowSpillsFor(key: SurfaceContentIdentity): Map[PaneId, PaneSpills] =
     rowSpills.get(key).getOrElse(Map.empty)
 
-  def rememberRowSpills(key: SurfaceContentIdentity, spills: Map[PaneId, Map[RowKey, RowSpill]]): Unit =
+  def rememberRowSpills(key: SurfaceContentIdentity, spills: Map[PaneId, PaneSpills]): Unit =
     rowSpills.put(key, spills)
 
   /** The scrollbars each pixel buffer still holds, as `key` last drew them, and what the screen last showed of each

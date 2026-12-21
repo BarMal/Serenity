@@ -24,7 +24,7 @@ final private[skia] class InkTable private (measure: Int => Option[(Float, Float
   def addTo(tally: GlyphTally, id: Int): Unit =
     val page  = pageOf(id)
     val index = 2 * (id & (PageSize - 1))
-    if page(index).isNaN then
+    if java.lang.Float.isNaN(page(index)) then
       val (top, bottom) = measure(id).getOrElse((Float.PositiveInfinity, Float.NegativeInfinity))
       page(index + 1) = bottom
       page(index) = top
@@ -132,10 +132,12 @@ private[skia] trait SkiaInkReach extends PanelOutlineDrawing:
 
   /** A draw whose ink lies between `topPx` and `bottomPx` of the canvas. */
   protected def inked(topPx: Double, bottomPx: Double): Unit =
-    probe.get.foreach { tally =>
-      val shiftY = translationPx._2
-      tally.add(topPx + shiftY, bottomPx + shiftY)
-    }
+    // Matched rather than `foreach`ed: every fill of every frame comes here, and a closure would be allocated for each.
+    probe.get match
+      case Some(tally) =>
+        val shiftY = translationPx._2
+        tally.add(topPx + shiftY, bottomPx + shiftY)
+      case None => ()
 
   /** What glyphs drawn on `baseline` of the canvas tell, while a probe listens. */
   protected def glyphsOn(baseline: Float): Option[GlyphTally] =

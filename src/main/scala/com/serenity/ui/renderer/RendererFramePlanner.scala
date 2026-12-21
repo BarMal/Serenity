@@ -224,8 +224,9 @@ object RendererFramePlanner:
     val next = renderPlan.snapshots.collect {
       case (paneId, snapshot) if renderPlan.columnSnapshotsFor(paneId).isEmpty =>
         paneId -> RowSpillMemory.next(
-          previous.getOrElse(paneId, Map.empty),
+          previous.getOrElse(paneId, PaneSpills.Empty),
           snapshot.visualLines.map(RowKey.of),
+          snapshot.visualLines.length,
           measured.getOrElse(paneId, Map.empty)
         )
     }
@@ -382,8 +383,14 @@ object RendererFramePlanner:
         val rememberedSpills = context.caches.frameState.rowSpillsFor(persistenceKey)
         val rowInk = panes.map { (paneId, record) =>
           // A chapter ghost is painted by a pass of its own, which does not record where its ink went.
-          val spills = rememberedSpills.get(paneId).filterNot(_ => ghostPaneIds.contains(paneId)).getOrElse(Map.empty)
-          paneId -> PaneRowInk(record.rowRects, record.snapshot.visualLines.map(line => spills.get(RowKey.of(line))))
+          val spills =
+            rememberedSpills.get(paneId).filterNot(_ => ghostPaneIds.contains(paneId)).getOrElse(PaneSpills.Empty)
+          val lines = record.snapshot.visualLines
+          paneId -> PaneRowInk(
+            record.rowRects,
+            row => lines.lift(row).flatMap(line => spills.spillOf(RowKey.of(line))),
+            spills.reachPx
+          )
         }
 
         val blits = redraws.values.flatMap(_.blits).toList
