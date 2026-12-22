@@ -54,6 +54,17 @@ class SwingWindowHostSpec extends AnyFlatSpec with Matchers:
       host.target.viewportSize.width should be > 0
     }
 
+  // X11 decides as the canvas takes focus whether it draws pre-edit itself, and the window is shown before the input
+  // handler exists, so an answer that only came with the handler left the first focus without inline pre-edit (#2349).
+  it should "answer the input method from the moment the window is shown, before any input handler" in {
+    assume(!GraphicsEnvironment.isHeadless, "A Swing window needs a display")
+    DisplayExclusive:
+      SwingWindow
+        .resource(title = "input method spec")
+        .use(window => IO(Option(window.canvas.getInputMethodRequests) should not be empty))
+        .unsafeRunSync()
+  }
+
   it should "offer no menu bar when the mode is hidden" in
     withHost(host => host.menus(MenuBarMode.Hidden) shouldBe empty)
 
