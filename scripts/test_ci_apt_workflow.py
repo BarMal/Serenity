@@ -36,13 +36,13 @@ class CiAptWorkflowTest(unittest.TestCase):
 
     def test_the_downloaded_packages_are_cached_before_the_install_step(self) -> None:
         job = _sdl_native_job()
-        cache = job.index("actions/cache@v4")
+        cache = job.index("actions/cache@v6")
         install = job.index("run: ci/apt/install-packages.sh")
         self.assertLess(cache, install)
 
     def test_the_cache_key_names_the_runner_image_and_the_package_list(self) -> None:
         job = _sdl_native_job()
-        cache = job[job.index("actions/cache@v4") :]
+        cache = job[job.index("actions/cache@v6") :]
         key = re.search(r"key:\s*(.+)", cache)
         self.assertIsNotNone(key)
         self.assertRegex(key.group(1), r"ImageVersion|image")
@@ -50,7 +50,7 @@ class CiAptWorkflowTest(unittest.TestCase):
 
     def test_the_cache_and_the_script_agree_on_the_archive_directory(self) -> None:
         job = _sdl_native_job()
-        path = re.search(r"path:\s*~/(\S+?)/\*\.deb", job[job.index("actions/cache@v4") :])
+        path = re.search(r"path:\s*~/(\S+?)/\*\.deb", job[job.index("actions/cache@v6") :])
         self.assertIsNotNone(path)
         self.assertIn(f'"$HOME/{path.group(1)}"', job[job.index("run: ci/apt/install-packages.sh") :])
 

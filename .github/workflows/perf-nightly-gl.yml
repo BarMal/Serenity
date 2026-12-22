@@ -26,10 +26,10 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -53,7 +53,7 @@ jobs:
 
       - name: Cache the Mesa EGL packages
         id: mesa-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/apt-archives/*.deb
           key: mesa-egl-${{ steps.mesa.outputs.image }}-${{ steps.mesa.outputs.packages-hash }}
@@ -76,7 +76,7 @@ jobs:
 
       - name: Archive the results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: perf-nightly-gl
           path: gl-runs/

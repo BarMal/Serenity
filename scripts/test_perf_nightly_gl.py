@@ -144,7 +144,7 @@ class WorkflowShapeTests(unittest.TestCase):
         self.assertRegex(self.text, r"bash bench/gl-nightly\.sh ")
 
     def test_the_csvs_are_kept_even_when_a_launch_failed(self) -> None:
-        self.assertRegex(self.text, r"if: always\(\)\n\s+uses: actions/upload-artifact@v4")
+        self.assertRegex(self.text, r"if: always\(\)\n\s+uses: actions/upload-artifact@v7")
         self.assertIn("retention-days: 90", self.text)
 
     def test_it_is_not_part_of_the_abba_whose_last_success_is_the_next_baseline(self) -> None:

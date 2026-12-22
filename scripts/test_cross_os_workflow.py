@@ -204,7 +204,7 @@ class CompileOnceTests(unittest.TestCase):
         self.assertIn("runs-on: ${{ inputs.os }}", job)
         self.assertIn("sbt -v Test/compile", job)
         self.assertNotIn("clean", job)
-        self.assertIn("uses: actions/upload-artifact@v4", job)
+        self.assertIn("uses: actions/upload-artifact@v7", job)
         self.assertIn("name: compiled-${{ inputs.label }}", job)
 
     def test_the_compile_job_has_its_own_hang_guard_inside_its_job_limit(self) -> None:
@@ -217,7 +217,7 @@ class CompileOnceTests(unittest.TestCase):
     def test_the_shards_wait_for_the_compile_job_and_restore_its_classes_before_testing(self) -> None:
         job = _job(_SHARDS, "test-shard")
         self.assertIn("needs: compile", job)
-        restore = job.index("actions/download-artifact@v4")
+        restore = job.index("actions/download-artifact@v8")
         self.assertIn("name: compiled-${{ inputs.label }}", job[restore:])
         self.assertLess(restore, job.index("Run tests"))
 
