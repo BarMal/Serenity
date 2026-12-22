@@ -6,6 +6,7 @@
 
 - Automatic text scale now stays automatic. Saving any setting on a high-resolution screen, or applying a UI preset, could fix the text at that screen's scale (or the preset's), so it was the wrong size on another screen. `typography.scale.mode` set to `auto` or `off` is now taken at its word, and the screen's own scale is no longer written to the config file. If an earlier version already changed yours to `manual`, choose Auto again in the settings.
 - Release and nightly downloads now carry signed build provenance: `gh attestation verify <file> --repo BarMal/Serenity` confirms which workflow run and commit built a file (#2417).
+- Text you are composing with an input method now shows underlined inside the command palette, Find, settings and dialog fields, as it does in the document, and the input method's candidate window is told to open at that field (#2349).
 
 ### 2026-12-18
 
