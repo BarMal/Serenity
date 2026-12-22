@@ -8,7 +8,7 @@ import com.serenity.lsp.config.{LspServerOverride, LspUserConfig}
 import com.serenity.richtext.*
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.{FontConfig, TextScaleMode}
-import com.serenity.ui.fonts.{FontSizes, LogicalFontFamilies}
+import com.serenity.ui.fonts.FontSizes
 import com.serenity.ui.theme.{ColorFormat, DropCapColour}
 import io.circe.*
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
@@ -56,7 +56,7 @@ given Decoder[FontConfig] = Decoder.instance { cursor =>
   for
     codeFontFamily   <- cursor.getOrElse[String]("codeFontFamily")(FontConfig().codeFontFamily)
     textFontFamily   <- cursor.getOrElse[String]("textFontFamily")(FontConfig().textFontFamily)
-    uiFontFamily     <- cursor.getOrElse[String]("uiFontFamily")(LogicalFontFamilies.SansSerif)
+    uiFontFamily     <- cursor.getOrElse[String]("uiFontFamily")(FontConfig().uiFontFamily)
     legacyFontSize   <- cursor.getOrElse[Float]("fontSize")(FontConfig().fontSize)
     codeFontSize     <- cursor.getOrElse[Float]("codeFontSize")(legacyFontSize)
     textFontSize     <- cursor.getOrElse[Float]("textFontSize")(legacyFontSize)

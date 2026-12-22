@@ -2,7 +2,7 @@ package com.serenity.ui.presets
 
 import com.serenity.config.*
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.fonts.LogicalFontFamilies
+import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
 import com.serenity.ui.layout.*
 
 /** The five concrete built-in `UiPreset` definitions and their name-based lookup. */
@@ -67,7 +67,7 @@ private[presets] object BuiltInUiPresets:
         .withDefaultDocumentMode(DefaultDocumentMode.Markdown)
         .withFontConfig(
           AppConfig.conventional.editorConfig.fontConfig.copy(
-            textFontFamily = LogicalFontFamilies.SansSerif,
+            textFontFamily = FontLoader.BundledProseFontFamily,
             textFontSize = 14.0f,
             fontSize = 13.0f
           )

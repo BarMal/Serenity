@@ -49,9 +49,9 @@ class SessionRecentFoldersCodecSpec extends AnyFlatSpec with Matchers:
       Nil
   }
 
-  it should "be written at schema version 6, which an older build refuses rather than dropping the folders" in {
-    SessionState.CurrentSchemaVersion.value shouldBe 6
-    sessionWithFolders.asJson.hcursor.get[Int]("schemaVersion") shouldBe Right(6)
+  it should "be written at schema version 7, which an older build refuses rather than dropping the folders" in {
+    SessionState.CurrentSchemaVersion.value shouldBe 7
+    sessionWithFolders.asJson.hcursor.get[Int]("schemaVersion") shouldBe Right(7)
   }
 
   it should "still load a session saved at schema version 5" in {
