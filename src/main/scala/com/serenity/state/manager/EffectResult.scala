@@ -175,7 +175,7 @@ private[manager] object EffectResult:
       case FileSaveFailed(_, _)         => state
       case FileLoadFailed(_, _)         => state
       case NoticesExpired(nowNanos)     => NoticeReducer.expired(state, nowNanos)
-      case ConfigReloaded(base, loaded) => StateManagerConfigEffects.reloaded(state, base, loaded)
+      case ConfigReloaded(base, loaded) => ConfigTransitions.reloaded(state, base, loaded)
 
       case UiPresetFeedback(previews, context) =>
         UiPresetTransitions.withFeedback(state, previews, context)

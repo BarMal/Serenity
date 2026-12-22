@@ -166,7 +166,7 @@ final private[manager] class StateManagerEffectHandlers(
     onFontConfigChanged,
     sessionPersistence,
     configEffects.persistConfigFile,
-    StateManagerConfigEffects.withUpdatedRunnerConfig,
+    ConfigTransitions.withUpdatedRunnerConfig,
     panelEffects.openMarkdownPreview,
     commitAppValidated,
     editor
