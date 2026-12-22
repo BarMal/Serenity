@@ -52,11 +52,11 @@ tui_wheel_scroll_frame.runs	0
 tui_wheel_scroll_frame.shapings	0
 tui_wheel_scroll_frame.present-px	10746
 tui_wheel_scroll_frame.chrome-painted	2
-tui_wheel_scroll_frame.tui-bytes	15390
+tui_wheel_scroll_frame.tui-bytes	1261
 tui_page_down_frame.rows-drawn	54
 tui_page_down_frame.rows-preserved	54
 tui_page_down_frame.runs	0
 tui_page_down_frame.shapings	0
 tui_page_down_frame.present-px	11000
 tui_page_down_frame.chrome-painted	2
-tui_page_down_frame.tui-bytes	15677
+tui_page_down_frame.tui-bytes	4806
