@@ -283,6 +283,23 @@ class WorkflowShapeTests(unittest.TestCase):
         self.assertIn("modules/app/target/scala-*/serenity-perf.jar", self.text)
         self.assertIn("target/scala-*/serenity-perf.jar", self.text)
 
+    def test_finding_the_jar_under_only_one_of_its_two_places_does_not_end_the_step(self) -> None:
+        # The step runs under `bash -e -o pipefail`: `ls` of the place that has no jar exits 2, and an assignment such
+        # as the A/A run's `a_jar="$(perf_jar .)"` would end the step there with no data (run 51089687103).
+        definition = next(line.strip() for line in self.text.splitlines() if line.strip().startswith("perf_jar()"))
+        with tempfile.TemporaryDirectory() as root:
+            jar = Path(root) / "target" / "scala-3.9.0" / "serenity-perf.jar"
+            jar.parent.mkdir(parents=True)
+            jar.write_bytes(b"")
+            result = subprocess.run(
+                ["bash", "-e", "-o", "pipefail", "-c", f'{definition}\na_jar="$(perf_jar "$1")"\necho "$a_jar"', "-", root],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(str(jar), result.stdout.strip())
+
 
 class AbbaScriptTests(unittest.TestCase):
     """A setup failure must not read as a blocking change: abba.sh exits 1 for blocking and 2 for no data."""

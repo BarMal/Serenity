@@ -130,7 +130,8 @@ jobs:
         run: |
           set -uo pipefail
           mapfile -t prefixes < <(python3 scripts/perf_nightly.py prefixes scripts/perf-gate-excluded-rows.txt)
-          perf_jar() { ls "$1"/modules/app/target/scala-*/serenity-perf.jar "$1"/target/scala-*/serenity-perf.jar 2>/dev/null | head -n 1; }
+          # `ls` exits 2 for whichever place has no jar; under -e and pipefail that would end the step at an assignment.
+          perf_jar() { ls "$1"/modules/app/target/scala-*/serenity-perf.jar "$1"/target/scala-*/serenity-perf.jar 2>/dev/null | head -n 1 || true; }
           status=0
           if [ "$SAME" = "true" ]; then a_jar="$(perf_jar .)"; else a_jar="$(perf_jar "$RUNNER_TEMP/previous")"; fi
           bash bench/abba.sh "$a_jar" "$(perf_jar .)" abba-runs "${prefixes[@]}" || status=$?
