@@ -21,6 +21,8 @@ object BenchmarkRunner:
       "text.boundary.",
       "text.counts.",
       "index.walk.",
+      "tui.frame.",
+      "tui.input.",
       "skia."
     )
 

@@ -29,6 +29,11 @@ skia
 # nightly ABBA has at least a week of its noise.
 laptop.input.state_manager.first_page_down_cold
 
+# Whole terminal frames and a terminal keystroke (#2575 C1): new rows with no flag history. Delete the lines to gate
+# them, once the nightly ABBA has at least a week of their noise.
+tui.frame
+tui.input
+
 # ---- #2478 scaling rows: record-only until the owner has read the numbers (#2478), NOT covered by the nightly ABBA ----
 # A new row has no baseline, so it is measured and printed here and gated only once the owner has read its numbers.
 # Delete a line to start gating that row. `scrollbar.four_panes.all_bars` and
