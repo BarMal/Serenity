@@ -54,8 +54,8 @@ class SwingWindowFirstFrameScreenSpec extends AnyFlatSpec with Matchers:
             IO.blocking {
               val width  = window.canvas.getWidth.max(1)
               val height = window.canvas.getHeight.max(1)
-              val frame  = window.acquireBaseImage(width, height, BufferedImage.TYPE_INT_RGB)
-              val g      = frame.createGraphics()
+              val frame  = window.acquireBaseImage(width, height, opaque = true)
+              val g      = SwingWindow.awtImage(frame).createGraphics()
               try
                 g.setColor(new Color(FrameColor))
                 g.fillRect(0, 0, width, height)

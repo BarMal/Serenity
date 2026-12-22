@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.image.BufferedImage
 import java.awt.{Component, GraphicsEnvironment, Image}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.{JPanel, RepaintManager, SwingUtilities}
@@ -56,7 +55,7 @@ class SwingWindowBufferingSpec extends AnyFlatSpec with Matchers:
               canvas.isShowing shouldBe true
 
               val frame =
-                window.acquireBaseImage(canvas.getWidth.max(1), canvas.getHeight.max(1), BufferedImage.TYPE_INT_RGB)
+                window.acquireBaseImage(canvas.getWidth.max(1), canvas.getHeight.max(1), opaque = true)
               counting.buffersRequested.set(0)
               onEventThread {
                 window.onBaseImageReady(frame)

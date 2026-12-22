@@ -11,7 +11,7 @@ import java.nio.file.{
 }
 
 import com.serenity.config.{AppConfig, HotkeyAction}
-import com.serenity.io.{DocumentStorageError, FileManagerError}
+import com.serenity.io.{AtomicFileWriteException, DocumentStorageError, FileManagerError}
 import com.serenity.richtext.LossyRichTextOverwriteException
 
 /** The notices a failed save, open or reload shows (#1717): the file by name, and the cause in words a user can act on.
@@ -55,6 +55,13 @@ object FileFailureNotice:
   def dialogFailed(error: Throwable): Notice =
     Notice(NoticeLevel.Error, s"Couldn't show the file dialog: ${cause(error)}.", hint = Some(Dismiss))
 
+  def exportFailed(target: Path, error: Throwable): Notice =
+    Notice(NoticeLevel.Error, s"Couldn't export ${fileName(target)}: ${cause(error)}.", hint = Some(Dismiss))
+
+  /** Only the terminal has no save dialog to ask with. */
+  val exportUnavailable: Notice =
+    Notice(NoticeLevel.Warning, "Export isn't available in the terminal.", hint = Some(Dismiss))
+
   def reloadFailed(path: Path, error: Throwable): Notice =
     Notice(NoticeLevel.Error, s"Couldn't reload ${fileName(path)}: ${cause(error)}.", hint = Some(Dismiss))
 
@@ -93,6 +100,7 @@ object FileFailureNotice:
       case FileManagerError.BinaryContent(_)             => "it isn't a text file"
       case FileManagerError.NoFilePath()                 => "it has no file yet"
       case _: LossyRichTextOverwriteException            => "saving there would lose its formatting"
+      case failed: AtomicFileWriteException              => Option(failed.getCause).fold(ownMessage(failed))(cause)
       case _: AccessDeniedException                      => "permission denied"
       case _: NoSuchFileException                        => "it no longer exists"
       case _: NotDirectoryException                      => "part of its path is not a folder"

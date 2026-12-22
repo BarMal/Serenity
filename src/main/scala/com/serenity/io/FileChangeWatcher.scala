@@ -61,6 +61,9 @@ object FileChangeWatcher:
 
   val MaxSettleRounds: Int = 5
 
+  /** A watcher over `backend`, for specs that drive the settling on a clock and filesystem of their own. */
+  private[io] def over(backend: Backend): FileChangeWatcher = new FileChangeWatcher(backend)
+
   final private[io] case class Backend(
       sync: Set[Path] => IO[Unit],
       poll: FiniteDuration => IO[WatchedChanges],

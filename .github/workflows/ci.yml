@@ -193,6 +193,7 @@ jobs:
             scripts.test_retry_on_fetch_failure \
             scripts.test_run_perf_benchmark \
             scripts.test_sample_os_memory \
+            scripts.test_scalafmt_core_cached \
             scripts.test_scan_sbom \
             scripts.test_security_scan_workflow \
             scripts.test_skia_age \

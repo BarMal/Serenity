@@ -9,7 +9,8 @@ import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.Damage
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
+import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
+import com.serenity.ui.terminal.SwingWindow
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -26,8 +27,8 @@ class NullRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     val (prose, _) = LaptopFrameBenchmarks.proseStateManager(grid = grid)
     PresentBenchmarks.ProseStates(prose)
 
-  private def pixelsOf(image: java.awt.image.BufferedImage): Array[Int] =
-    image.getRGB(0, 0, image.getWidth, image.getHeight, null, 0, image.getWidth)
+  private def pixelsOf(image: FrameImage): Array[Int] =
+    SwingWindow.awtImage(image).getRGB(0, 0, image.widthPx, image.heightPx, null, 0, image.widthPx)
 
   private def recording(delegate: FrameSurfaceFactory, created: AtomicReference[Vector[RenderSurface]]) =
     new FrameSurfaceFactory:
@@ -41,14 +42,14 @@ class NullRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     val window = PresentBenchmarks.Window(NullSurfaceFactory(), widthPx, heightPx, 1.0, grid)
     val image  = window.render(states.beforeTyping, Damage.Everything)
     window.lastFrame(FrameCounter.RowsDrawn) should be > 0L
-    (image.getWidth, image.getHeight) shouldBe (widthPx, heightPx)
+    (image.widthPx, image.heightPx) shouldBe (widthPx, heightPx)
   }
 
   it should "publish the device-pixel size on a scaled window" in {
     val states = proseStates()
     val window = PresentBenchmarks.Window(NullSurfaceFactory(), widthPx, heightPx, 2.0, grid)
     val image  = window.render(states.beforeTyping, Damage.Everything)
-    (image.getWidth, image.getHeight) shouldBe (widthPx * 2, heightPx * 2)
+    (image.widthPx, image.heightPx) shouldBe (widthPx * 2, heightPx * 2)
   }
 
   it should "paint nothing" in {

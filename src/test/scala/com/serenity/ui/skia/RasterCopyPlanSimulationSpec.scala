@@ -1,9 +1,8 @@
 package com.serenity.ui.skia
 
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong, AtomicReference}
 
-import com.serenity.ui.renderer.DeviceArea
+import com.serenity.ui.renderer.{DeviceArea, FrameImage}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -38,18 +37,18 @@ class RasterCopyPlanSimulationSpec extends AnyFlatSpec with Matchers:
         x <- area.left.max(0) until (area.left + area.width).min(width)
       do pixels(y * width + x) = colour
 
-  private def imageOf(): BufferedImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+  private def imageOf(): FrameImage = FrameImage(width, height, opaque = true)
 
-  private def pixelsOf(image: BufferedImage): Array[Int] =
-    image.getRGB(0, 0, width, height, null, 0, width).map(_ & 0xffffff)
+  private def pixelsOf(image: FrameImage): Array[Int] =
+    image.argb.map(_ & 0xffffff)
 
-  private def copy(surface: Surface, image: BufferedImage, area: DeviceArea): Unit =
+  private def copy(surface: Surface, image: FrameImage, area: DeviceArea): Unit =
     DeviceAreas.intersect(area, whole) shouldBe area
     for y <- area.top until area.top + area.height; x <- area.left until area.left + area.width do
-      image.setRGB(x, y, surface.pixels(y * width + x))
+      image.argb(y * width + x) = surface.pixels(y * width + x)
 
   /** One frame as the renderer reports it, and the plan's result on the image it is shown in. */
-  final private class Window(images: Vector[BufferedImage], choose: Int => Int):
+  final private class Window(images: Vector[FrameImage], choose: Int => Int):
     val surface            = new Surface
     private val last       = new AtomicReference[Option[RasterCopyPlan.Filled]](None)
     private val beforeLast = new AtomicReference[Option[RasterCopyPlan.Filled]](None)

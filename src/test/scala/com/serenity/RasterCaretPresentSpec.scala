@@ -1,12 +1,11 @@
 package com.serenity
 
-import java.awt.Transparency
 import java.awt.image.BufferedImage
 
 import com.serenity.state.models.CaretStyle
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.CaretPaint
+import com.serenity.ui.renderer.{CaretPaint, FrameImage}
 import com.serenity.ui.skia.{SkiaCaretInk, SkiaCaretTiles}
 import com.serenity.ui.terminal.SwingWindow
 import org.jetbrains.skia.{Bitmap, Surface}
@@ -37,7 +36,7 @@ class RasterCaretPresentSpec extends AnyFlatSpec with Matchers:
   /** What the window shows: a black frame of the device size, presented on a panel of `panelPx` logical pixels. */
   private def presented(shown: List[CaretPaint], scale: Int, tiles: SkiaCaretTiles = SkiaCaretTiles()): Array[Int] =
     val devicePx = panelPx * scale
-    val base     = new BufferedImage(devicePx, devicePx, BufferedImage.TYPE_INT_RGB)
+    val base     = FrameImage(devicePx, devicePx, opaque = true)
     val screen   = new BufferedImage(devicePx, devicePx, BufferedImage.TYPE_INT_RGB)
     val g        = screen.createGraphics()
     try
@@ -102,14 +101,13 @@ class RasterCaretPresentSpec extends AnyFlatSpec with Matchers:
 
   it should "keep a caret Skia fills edge to edge opaque, so laying it over the frame is a copy, not a blend" in {
     val tiles = SkiaCaretTiles()
-    tiles.tileFor(CaretPaint(body, RenderColor.White), 1, 1).image.getTransparency shouldBe Transparency.OPAQUE
-    tiles.tileFor(CaretPaint(body, RenderColor.White), 2, 2).image.getTransparency shouldBe Transparency.OPAQUE
-    tiles.tileFor(CaretPaint(body, RenderColor.fromRgba(255, 255, 255, 128)), 1, 1).image.getTransparency should not be
-      Transparency.OPAQUE
+    tiles.tileFor(CaretPaint(body, RenderColor.White), 1, 1).image.opaque shouldBe true
+    tiles.tileFor(CaretPaint(body, RenderColor.White), 2, 2).image.opaque shouldBe true
+    tiles.tileFor(CaretPaint(body, RenderColor.fromRgba(255, 255, 255, 128)), 1, 1).image.opaque shouldBe false
     tiles
       .tileFor(CaretPaint.styled(body, RenderColor.White, CaretStyle(italic = true)), 1, 1)
       .image
-      .getTransparency should not be Transparency.OPAQUE
+      .opaque shouldBe false
   }
 
 end RasterCaretPresentSpec

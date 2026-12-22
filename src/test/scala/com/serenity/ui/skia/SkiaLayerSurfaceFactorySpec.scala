@@ -1,7 +1,6 @@
 package com.serenity.ui.skia
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.JPanel
 
@@ -10,7 +9,7 @@ import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{FrameSurfaceFactory, FrameSurfaceRequest, SurfaceContentIdentity}
+import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, SurfaceContentIdentity}
 import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skia.{Bitmap, Image, Picture}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -49,7 +48,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val canvas = new JPanel
     canvas.setSize(100, 60)
     val caches   = TestMeasure.renderCaches()
-    val shown    = new AtomicReference(List.empty[BufferedImage])
+    val shown    = new AtomicReference(List.empty[FrameImage])
     val attached = new AtomicReference(List.empty[LayerPresenter])
     val factory  = new LayerSurfaceFactory(buildHost, fallback, frames)
 
@@ -62,7 +61,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
         image =>
           val _ = shown.updateAndGet(image :: _)
         ,
-        (w, h, t) => new BufferedImage(w, h, t),
+        FrameImage(_, _, _),
         caches.surfaceText,
         caches.backendCaches,
         () => None,
@@ -93,7 +92,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     /** The same frames drawn by the raster arm, which is what a layer's image frames must look like. */
     def rasterPixels(frames: List[((Int, Int, Int, Int), RenderColor)]): Array[Int] =
       val rasterCaches = TestMeasure.renderCaches()
-      val image        = new BufferedImage(100, 60, BufferedImage.TYPE_INT_RGB)
+      val image        = FrameImage(100, 60, opaque = true)
       frames.foreach {
         case ((x, y, w, h), color) =>
           val surface = SkiaRasterSurfaceFactory.create(
@@ -112,7 +111,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
           surface.pixels.fillPixelRect(x, y, w, h, color)
           surface.flush()
       }
-      image.getRGB(0, 0, 100, 60, null, 0, 100).map(_ & 0xffffff)
+      SwingWindow.awtImage(image).getRGB(0, 0, 100, 60, null, 0, 100).map(_ & 0xffffff)
 
     def frame(): Unit = frameWith(caches)
 
