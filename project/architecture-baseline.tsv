@@ -29,3 +29,6 @@ main/scala/com/serenity/project/ProjectTask.scala	process ownership: `ProcessBui
 main/scala/com/serenity/ui/benchmark/MachineState.scala	process ownership: `sys.process` outside the process service (#2508)	1
 main/scala/com/serenity/ui/fonts/LogicalFontFamilies.scala	process ownership: `ProcessBuilder` outside the process service (#2508)	1
 main/scala/com/serenity/ui/theme/appearance/OsAppearanceDetector.scala	process ownership: `ProcessBuilder` outside the process service (#2508)	2
+# paydown: Main.scala was at exactly 600 lines on master; ending the editor launch through libc _exit (#2507) adds
+# its import and the ProcessEnding.natively wrapper around launchUntilSettled, three lines once formatted.
+main/scala/Main.scala	file length	603

@@ -24,6 +24,7 @@ import com.serenity.diagnostics.{
   LogLocation,
   LogMigration,
   PreviousRun,
+  ProcessEnding,
   RuntimeIdentity,
   ShutdownLedger,
   ShutdownTrace,
@@ -107,7 +108,9 @@ object Main extends IOApp:
               IO(new ShutdownWatchdog(ShutdownLedger.recording()))
                 .flatMap { watchdog =>
                   IO(watchdog.installSignalDump()) >>
-                    launchUntilSettled(options, graphics, MacDesktopIntegration())(using watchdog)
+                    ProcessEnding.natively(
+                      launchUntilSettled(options, graphics, MacDesktopIntegration())(using watchdog)
+                    )
                 }
                 .handleErrorWith(reportStartupFailure(graphics.windowed, console))
         }

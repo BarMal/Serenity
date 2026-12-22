@@ -39,7 +39,7 @@ final class ShutdownWatchdog(val ledger: ShutdownLedger):
     after: FiniteDuration = HookTimeout - DumpBeforeTimeout,
     report: String => Unit = defaultReport,
     haltAfter: FiniteDuration = SignalHaltAfter,
-    halt: Int => Unit = code => Runtime.getRuntime.halt(code)
+    halt: Int => Unit = NativeExit.now
   ): Unit =
     val starter = new Thread(
       () =>
@@ -75,7 +75,7 @@ final class ShutdownWatchdog(val ledger: ShutdownLedger):
     bound: FiniteDuration = HookTimeout,
     exitCode: Int = HaltExitCode,
     report: String => Unit = defaultReport,
-    halt: Int => Unit = code => Runtime.getRuntime.halt(code),
+    halt: Int => Unit = NativeExit.now,
     awtState: () => AwtStateProbe.State = () => AwtStateProbe.current(),
     snapshotGap: FiniteDuration = DumpBeforeTimeout
   ): IO[Unit] = IO {
