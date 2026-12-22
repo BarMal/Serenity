@@ -18,6 +18,11 @@ is rebuilt from `master` every night (04:43 UTC) and marked as a pre-release; us
 
 The app images carry their own Java runtime.
 
+On Linux, copy and paste reach other apps through a clipboard tool: `wl-clipboard` in a Wayland session, `xclip` or
+`xsel` in X11. Most desktops have one; if yours has none, install it from your distribution's packages (for example
+`sudo apt install wl-clipboard xclip`). Without one, copy and paste still work inside Serenity, and a notice says what to
+install.
+
 ### From source
 
 Install JDK 25 and [sbt](https://www.scala-sbt.org/), then from a checkout:
