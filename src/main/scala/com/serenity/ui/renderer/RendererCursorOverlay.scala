@@ -385,6 +385,7 @@ object RendererCursorOverlay:
       // itself -- only onCursorOverlayReady does. The editor branch below reaches it naturally via its cursor
       // composite step; the startup page has no cursor to draw, but still needs this call to actually get painted.
       // A start page also has no persisted content to reason about, so this always forces a full repaint.
+      target.onFieldCaret(caches.frameState.fieldCaret)
       target.onCursorOverlayReady(None)(Nil)
     } { scene =>
       caches.framePhases
@@ -410,6 +411,7 @@ object RendererCursorOverlay:
         // No plan means the start page was drawn under a blocking prompt: no caret and nothing to reuse, but the
         // window must still repaint it, or the frame stays unseen until something else does.
         .fold(target.onCursorOverlayReady(None)(Nil)) { renderPlan =>
+          target.onFieldCaret(caches.frameState.fieldCaret)
           target.onCursorOverlayReady(repaintRegion.get()) {
             val cursorSurface =
               CaretRecordingSurface.forGeometry(target.caretCanvases, target.metrics, codeFont, target.geometry)

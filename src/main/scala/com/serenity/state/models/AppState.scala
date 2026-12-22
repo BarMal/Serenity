@@ -385,6 +385,17 @@ final case class AppState(
   def modalSurface: Option[UiSurface] =
     runtime.uiSurfaces.reverse.find(isModalWorkflow)
 
+  /** The surface or blocking dialog that has the keyboard, if the document does not. */
+  def focusedSurfaceId: Option[SurfaceId] =
+    persisted.focus match
+      case Focus.Surface(surfaceId) => Some(surfaceId)
+      case Focus.Modal              => topModal.map(_.id)
+      case _                        => None
+
+  /** The text being composed over the focused surface. One composed over a surface that has lost focus is not shown. */
+  def focusedFieldPreedit: Option[FieldPreedit] =
+    runtime.fieldPreedit.filter(preedit => focusedSurfaceId.contains(preedit.surfaceId))
+
   def hasBlockingModal: Boolean =
     runtime.modalStack.nonEmpty
 
