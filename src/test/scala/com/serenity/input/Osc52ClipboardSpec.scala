@@ -20,7 +20,7 @@ class Osc52ClipboardSpec extends AnyFlatSpec with Matchers:
     clipboard.writeText("hello").unsafeRunSync()
 
     written.get.unsafeRunSync() shouldBe List(Osc52.encode("hello").toOption.get)
-    fallback.readText.unsafeRunSync() shouldBe Some("hello")
+    fallback.readText.unsafeRunSync() shouldBe Right(Some("hello"))
   }
 
   it should "fall back to the given clipboard, without writing, when the payload is oversized" in {
@@ -31,7 +31,7 @@ class Osc52ClipboardSpec extends AnyFlatSpec with Matchers:
     clipboard.writeText("hello").unsafeRunSync()
 
     written.get.unsafeRunSync() shouldBe Nil
-    fallback.readText.unsafeRunSync() shouldBe Some("hello")
+    fallback.readText.unsafeRunSync() shouldBe Right(Some("hello"))
   }
 
   "Osc52Clipboard.readText" should "always delegate to the fallback clipboard" in {
@@ -39,5 +39,5 @@ class Osc52ClipboardSpec extends AnyFlatSpec with Matchers:
     fallback.writeText("already there").unsafeRunSync()
     val clipboard = Osc52Clipboard[IO](_ => IO.unit, fallback)
 
-    clipboard.readText.unsafeRunSync() shouldBe Some("already there")
+    clipboard.readText.unsafeRunSync() shouldBe Right(Some("already there"))
   }
