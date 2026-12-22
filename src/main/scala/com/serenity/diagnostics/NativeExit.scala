@@ -4,10 +4,10 @@ import java.lang.foreign.{FunctionDescriptor, Linker, ValueLayout}
 import java.lang.invoke.MethodHandle
 import java.lang.management.ManagementFactory
 
-import com.sun.management.HotSpotDiagnosticMXBean
-
 import scala.jdk.OptionConverters.*
 import scala.util.Try
+
+import com.sun.management.HotSpotDiagnosticMXBean
 
 /** Ends the process through libc's `_exit`, which skips the exit handlers and library destructors that `exit()` runs.
   * Every other way out of the JVM, `Runtime.halt` included, ends in `exit()`, and one of those handlers can wait for
