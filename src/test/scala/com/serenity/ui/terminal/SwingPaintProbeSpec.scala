@@ -1,10 +1,10 @@
 package com.serenity.ui.terminal
 
-import java.awt.image.BufferedImage
 import java.awt.{Color, GraphicsEnvironment}
 import javax.swing.SwingUtilities
 
 import com.serenity.testkit.DisplayExclusive
+import com.serenity.ui.renderer.FrameImage
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -64,11 +64,11 @@ class SwingPaintProbeSpec extends AnyFlatSpec with Matchers:
       )
       try
         window.start()
-        val frame = new BufferedImage(window.canvas.getWidth.max(1), window.canvas.getHeight.max(1), 1)
-        val g     = frame.createGraphics()
+        val frame = FrameImage(window.canvas.getWidth.max(1), window.canvas.getHeight.max(1), opaque = true)
+        val g     = SwingWindow.awtImage(frame).createGraphics()
         try
           g.setColor(Color.BLUE)
-          g.fillRect(0, 0, frame.getWidth, frame.getHeight)
+          g.fillRect(0, 0, frame.widthPx, frame.heightPx)
         finally g.dispose()
         window.onImageReady(frame)
         SwingUtilities.invokeAndWait(() => ())

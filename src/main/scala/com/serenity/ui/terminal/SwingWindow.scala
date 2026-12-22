@@ -2,7 +2,6 @@ package com.serenity.ui.terminal
 
 import java.awt.*
 import java.awt.event.*
-import java.awt.image.BufferedImage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 import javax.imageio.ImageIO
@@ -18,7 +17,7 @@ import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.{AccessibilityPublishGate, AccessibilitySnapshot, SwingAccessibilityBridge}
 import com.serenity.ui.display.DisplayScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{CaretCanvases, CaretPaint, PresentationSite, RenderTarget, SurfaceGeometry}
+import com.serenity.ui.renderer.{CaretCanvases, CaretPaint, FrameImage, PresentationSite, RenderTarget, SurfaceGeometry}
 import com.serenity.ui.theme.Theme
 import org.typelevel.log4cats.Logger
 
@@ -65,7 +64,7 @@ class SwingWindow(
   private val menuBarPaletteRef        = new AtomicReference[Option[MenuBarPalette]](None)
   private val attachedBarRef           = new AtomicReference[Option[SwingWindow.AttachedBar]](None)
   private val pendingResize            = new AtomicReference[Option[ViewportSize]](None)
-  private val baseImageRef             = new AtomicReference[Option[BufferedImage]](None)
+  private val baseImageRef             = new AtomicReference[Option[FrameImage]](None)
   private val publishedCaretsRef       = new AtomicReference[scala.List[CaretPaint]](Nil)
   // Kept through the caret's blink-off phases, so the input method's candidate window has somewhere to be.
   private val lastCaretRef           = new AtomicReference[Option[Rectangle]](None)
@@ -150,13 +149,13 @@ class SwingWindow(
 
   def updatePointerShape(shape: PointerShape): Unit = pointerCursorSync.sync(shape)
 
-  def onImageReady(image: BufferedImage): Unit =
+  def onImageReady(image: FrameImage): Unit =
     onImageReady(image, None)
 
   /** Publish a finished base frame, repainting only `dirtyRects` when the rest of the frame is known to be identical to
     * what is already on screen -- plus any carets this frame drops, whose pixels would otherwise survive.
     */
-  def onImageReady(image: BufferedImage, dirtyRects: Option[scala.List[PixelRect]]): Unit =
+  def onImageReady(image: FrameImage, dirtyRects: Option[scala.List[PixelRect]]): Unit =
     val displayedCarets = publishedCaretsRef.getAndSet(Nil)
     baseImagePool.publish(image)
     baseImageRef.set(Some(image))
@@ -180,7 +179,7 @@ class SwingWindow(
       case SwingWindow.CanvasRepaint.Rects(rects) => rects.map(SwingWindow.awtRect).foreach(canvas.paintImmediately)
     }
 
-  def onBaseImageReady(image: BufferedImage): Unit =
+  def onBaseImageReady(image: FrameImage): Unit =
     publishedCaretsRef.set(Nil)
     baseImagePool.publish(image)
     baseImageRef.set(Some(image))
@@ -240,8 +239,8 @@ class SwingWindow(
     */
   private[serenity] def setOnFramePresented(callback: () => Unit): Unit = framePresentedRef.set(Some(callback))
 
-  def acquireBaseImage(width: Int, height: Int, imageType: Int): BufferedImage =
-    baseImagePool.acquire(width, height, imageType)
+  def acquireBaseImage(width: Int, height: Int, opaque: Boolean): FrameImage =
+    baseImagePool.acquire(width, height, opaque)
 
   private def toggleMaximize(): Unit =
     if maximizedRef.get() then

@@ -7,6 +7,7 @@ import javax.swing.{JPanel, JRootPane}
 
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
+import com.serenity.ui.renderer.FrameImage
 import com.serenity.ui.terminal.SwingWindow
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -43,7 +44,7 @@ class SwingWindowPresentSpec extends AnyFlatSpec with Matchers:
   }
 
   "SwingWindow.paintPresentedFrame" should "copy only the clipped part of the base image" in {
-    val base   = filled(20, 20, Color.RED)
+    val base   = frameOf(20, 20, Color.RED)
     val target = filled(20, 20, Color.BLUE)
     paintInto(target, new Rectangle(5, 5, 4, 4))(g => SwingWindow.paintPresentedFrame(g, Some(base), Nil, 20, 20))
 
@@ -53,8 +54,8 @@ class SwingWindowPresentSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "map a 2x base image onto the panel's logical pixels" in {
-    val base = new BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB)
-    val bg   = base.createGraphics()
+    val base = FrameImage(40, 40, opaque = false)
+    val bg   = SwingWindow.awtImage(base).createGraphics()
     try
       bg.setColor(Color.GREEN)
       bg.fillRect(20, 20, 20, 20)
@@ -67,7 +68,7 @@ class SwingWindowPresentSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fill carets over the base image, blending translucent caret colours" in {
-    val base   = filled(20, 20, Color.BLACK)
+    val base   = frameOf(20, 20, Color.BLACK)
     val target = filled(20, 20, Color.BLUE)
     val carets = List(
       SwingWindow.CaretPaint(PixelRect(2, 2, 2, 6), RenderColor.White),
@@ -91,7 +92,7 @@ class SwingWindowPresentSpec extends AnyFlatSpec with Matchers:
 
   it should "present a frame with a fully transparent background as opaque black" in {
     val target = filled(20, 20, Color.RED)
-    val base   = filled(20, 20, new Color(0, 0, 0, 0))
+    val base   = frameOf(20, 20, new Color(0, 0, 0, 0))
     paintInto(target, new Rectangle(0, 0, 20, 20))(g => SwingWindow.paintPresentedFrame(g, Some(base), Nil, 20, 20))
 
     new Color(target.getRGB(10, 10), true) shouldBe Color.BLACK
@@ -99,18 +100,18 @@ class SwingWindowPresentSpec extends AnyFlatSpec with Matchers:
 
   it should "keep an opaque base image exact when the target held other pixels" in {
     val target = filled(20, 20, Color.RED)
-    val base   = new BufferedImage(20, 20, BufferedImage.TYPE_INT_RGB)
+    val base   = FrameImage(20, 20, opaque = true)
     paintInto(target, new Rectangle(0, 0, 20, 20))(g => SwingWindow.paintPresentedFrame(g, Some(base), Nil, 20, 20))
 
     new Color(target.getRGB(10, 10), true) shouldBe Color.BLACK
   }
 
   "SwingWindow.needsBackgroundFill" should "be false for an opaque base frame, which overwrites every pixel it covers" in {
-    SwingWindow.needsBackgroundFill(Some(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB))) shouldBe false
+    SwingWindow.needsBackgroundFill(Some(FrameImage(8, 8, opaque = true))) shouldBe false
   }
 
   it should "be true for a base frame with alpha, whose transparent pixels would show what was painted before" in {
-    SwingWindow.needsBackgroundFill(Some(new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB))) shouldBe true
+    SwingWindow.needsBackgroundFill(Some(FrameImage(8, 8, opaque = false))) shouldBe true
   }
 
   it should "be true when there is no base frame yet" in {
@@ -134,24 +135,24 @@ class SwingWindowPresentSpec extends AnyFlatSpec with Matchers:
 
   "SwingWindow.ReusableImagePool" should "not hand back an image the EDT is still painting" in {
     val pool    = new SwingWindow.ReusableImagePool
-    val initial = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val initial = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(initial)
     pool.leasePublished() shouldBe Some(initial)
 
-    val next = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val next = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(next)
 
-    pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB) should not be theSameInstanceAs(
+    pool.acquire(width = 64, height = 48, opaque = false) should not be theSameInstanceAs(
       initial
     )
   }
 
   it should "wait for a paint in progress and reuse its image rather than allocate a third" in {
     val pool    = new SwingWindow.ReusableImagePool(maxLeaseWaitNanos = 60_000_000_000L)
-    val initial = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val initial = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(initial)
     pool.leasePublished() shouldBe Some(initial)
-    pool.publish(pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB))
+    pool.publish(pool.acquire(width = 64, height = 48, opaque = false))
 
     val acquiring = Thread.currentThread()
     val acquired  = new AtomicBoolean(false)
@@ -161,7 +162,7 @@ class SwingWindowPresentSpec extends AnyFlatSpec with Matchers:
     )
     paint.start()
 
-    val reused = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val reused = pool.acquire(width = 64, height = 48, opaque = false)
     acquired.set(true)
     paint.join()
     reused should be theSameInstanceAs initial
@@ -169,27 +170,27 @@ class SwingWindowPresentSpec extends AnyFlatSpec with Matchers:
 
   it should "not wait forever on a paint that never finishes" in {
     val pool    = new SwingWindow.ReusableImagePool
-    val initial = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val initial = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(initial)
     val _ = pool.leasePublished()
-    pool.publish(pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB))
+    pool.publish(pool.acquire(width = 64, height = 48, opaque = false))
 
-    pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB) should not be theSameInstanceAs(
+    pool.acquire(width = 64, height = 48, opaque = false) should not be theSameInstanceAs(
       initial
     )
   }
 
   it should "reuse a painted image again once the paint has finished" in {
     val pool    = new SwingWindow.ReusableImagePool
-    val initial = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val initial = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(initial)
     pool.leasePublished() shouldBe Some(initial)
     pool.releaseLease()
 
-    val next = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val next = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(next)
 
-    pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB) should be theSameInstanceAs initial
+    pool.acquire(width = 64, height = 48, opaque = false) should be theSameInstanceAs initial
   }
 
   it should "lease nothing before a frame has been published" in {
@@ -201,6 +202,14 @@ class SwingWindowPresentSpec extends AnyFlatSpec with Matchers:
     if !gaveUp.get() && thread.getState != Thread.State.TIMED_WAITING then
       Thread.onSpinWait()
       awaitParked(thread, gaveUp)
+
+  private def frameOf(width: Int, height: Int, color: Color): FrameImage =
+    val frame = FrameImage(width, height, opaque = false)
+    paintInto(SwingWindow.awtImage(frame), new Rectangle(0, 0, width, height)) { g =>
+      g.setColor(color)
+      g.fillRect(0, 0, width, height)
+    }
+    frame
 
   private def filled(width: Int, height: Int, color: Color): BufferedImage =
     val image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)

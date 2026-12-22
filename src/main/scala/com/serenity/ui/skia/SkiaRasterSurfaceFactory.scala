@@ -1,7 +1,5 @@
 package com.serenity.ui.skia
 
-import java.awt.image.BufferedImage
-
 import scala.util.{Failure, Success, Try}
 
 import com.serenity.ui.renderer.{
@@ -14,8 +12,8 @@ import com.serenity.ui.renderer.{
 }
 import org.jetbrains.skia.Surface
 
-/** Paints a window's frames with Skia's CPU rasteriser and hands the Swing canvas an ordinary image to present, so the
-  * window keeps its Swing canvas for input, input methods and accessibility.
+/** Paints a window's frames with Skia's CPU rasteriser and hands the Swing canvas an image to present, so the window
+  * keeps its Swing canvas for input, input methods and accessibility.
   *
   * The owner's [[BackendCaches]] hold the raster surface, which is how a frame starts from the pixels the last one
   * left.
@@ -45,7 +43,7 @@ object SkiaRasterSurfaceFactory extends FrameSurfaceFactory:
     val scale         = geometry.deviceScale
     val widthPx       = geometry.deviceWidthPx
     val heightPx      = geometry.deviceHeightPx
-    val image         = request.acquireImage(widthPx, heightPx, BufferedImage.TYPE_INT_RGB)
+    val image         = request.acquireImage(widthPx, heightPx, true)
     val frames        = request.backendCaches.getOrCreate(FramesKey)(new RasterFrames)
     val surface =
       if request.contentPersists then frames.surfaceFor(widthPx, heightPx, scale.x)

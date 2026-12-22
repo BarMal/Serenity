@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.image.BufferedImage
-
 import com.serenity.PersistedFrameFixture
 import com.serenity.state.models.{AppState, CursorPosition}
 import com.serenity.testkit.{AwtFonts, TestMeasure}
@@ -40,8 +38,8 @@ class RenderTargetRenderSpec extends AnyFlatSpec with Matchers with PersistedFra
 
     target.published should have size 1
     val image = target.published.head.image
-    (image.getWidth, image.getHeight) shouldBe (deviceSize(logicalW, 2.0), deviceSize(logicalH, 2.0))
-    image.getType shouldBe BufferedImage.TYPE_INT_RGB
+    (image.widthPx, image.heightPx) shouldBe (deviceSize(logicalW, 2.0), deviceSize(logicalH, 2.0))
+    image.opaque shouldBe true
   }
 
   it should "size the frame for a fractional scale by rounding up" in {
@@ -49,7 +47,7 @@ class RenderTargetRenderSpec extends AnyFlatSpec with Matchers with PersistedFra
     renderFull(target, cursorVisible = false)
 
     val image = target.published.head.image
-    (image.getWidth, image.getHeight) shouldBe (deviceSize(logicalW, 1.5), deviceSize(logicalH, 1.5))
+    (image.widthPx, image.heightPx) shouldBe (deviceSize(logicalW, 1.5), deviceSize(logicalH, 1.5))
   }
 
   it should "draw into the image the target handed out" in {
@@ -58,7 +56,7 @@ class RenderTargetRenderSpec extends AnyFlatSpec with Matchers with PersistedFra
 
     target.acquisitions should have size 1
     target.published.head.image should be theSameInstanceAs target.acquisitions.head.image
-    target.acquisitions.head.imageType shouldBe BufferedImage.TYPE_INT_RGB
+    target.acquisitions.head.opaque shouldBe true
   }
 
   "RendererCursorOverlay.renderWithCursorOverlay" should "publish the base frame and then the carets over it" in {

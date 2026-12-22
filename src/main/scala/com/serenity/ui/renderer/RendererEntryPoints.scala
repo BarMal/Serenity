@@ -76,7 +76,7 @@ object RendererEntryPoints:
     // repaint bounded to the rects this frame actually changed.
     val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
     val output        = Some(FrameOutput(target.geometry.identity, repaintRegion))
-    val publishFrame: java.awt.image.BufferedImage => Unit =
+    val publishFrame: FrameImage => Unit =
       if repaintOnFlush then image => target.onImageReady(image, repaintRegion.get())
       else target.onBaseImageReady
     val surface = surfaces.create(
