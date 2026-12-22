@@ -172,7 +172,7 @@ object CommandRunnerSettingsItems:
         List(option("Start Page", LaunchBehaviour.StartPage), option("Last Session", LaunchBehaviour.LastSession)),
       selectedIndex = optionSelections.getOrElse("on-launch", 0),
       category = CommandCategory.Settings,
-      hint = Some("What Serenity opens to when it starts without a file")
+      hint = Some("What Serenity shows on startup when no document is given")
     )
 
   private[command] def autoSaveModeOptionItem(optionSelections: Map[String, Int]): CommandSurfaceItem.OptionItem =
