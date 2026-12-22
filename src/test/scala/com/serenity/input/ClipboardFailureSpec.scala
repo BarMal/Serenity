@@ -35,3 +35,8 @@ class ClipboardFailureSpec extends AnyFlatSpec with Matchers:
       "Pasted what was last copied in Serenity: no clipboard tool was found. Install wl-clipboard, xclip or xsel " +
       "to paste from other apps."
   }
+
+  "A copy too large for the terminal" should "say so" in {
+    ClipboardFailure.copyNotice(ClipboardFailure.TooLargeForTerminal).message shouldBe
+      "Copied inside Serenity only: the text is too large to send to your terminal's clipboard."
+  }
