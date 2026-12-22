@@ -4,6 +4,7 @@
 
 ### 2026-12-22
 
+- Automatic text scale no longer makes text and the interface twice too big on a high-resolution screen (scale 2 or more). The screen's scale was applied twice, once by the renderer and once to the font sizes, so a menu could fill the window. Text now follows the screen's scale once, as it already did with `typography.scale.mode = off` (#2389).
 - Automatic text scale now stays automatic. Saving any setting on a high-resolution screen, or applying a UI preset, could fix the text at that screen's scale (or the preset's), so it was the wrong size on another screen. `typography.scale.mode` set to `auto` or `off` is now taken at its word, and the screen's own scale is no longer written to the config file. If an earlier version already changed yours to `manual`, choose Auto again in the settings.
 - Release and nightly downloads now carry signed build provenance: `gh attestation verify <file> --repo BarMal/Serenity` confirms which workflow run and commit built a file (#2417).
 
