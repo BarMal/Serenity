@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.image.BufferedImage
-
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.terminal.LayerPresenter
 
@@ -17,8 +15,8 @@ final case class FrameSurfaceRequest(
     font: FontSpec,
     geometry: SurfaceGeometry,
     site: PresentationSite,
-    onFlush: BufferedImage => Unit,
-    acquireImage: (Int, Int, Int) => BufferedImage,
+    onFlush: FrameImage => Unit,
+    acquireImage: (Int, Int, Boolean) => FrameImage,
     textCaches: SurfaceTextCaches,
     backendCaches: BackendCaches,
     changedRegion: () => Option[List[PixelRect]],

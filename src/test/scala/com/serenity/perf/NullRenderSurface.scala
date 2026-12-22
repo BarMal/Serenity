@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.ui.color.RenderColor
@@ -119,7 +118,7 @@ final class NullSurfaceFactory extends FrameSurfaceFactory:
     val widthPx       = geometry.deviceWidthPx
     val heightPx      = geometry.deviceHeightPx
     publish.set { () =>
-      val image = request.acquireImage(widthPx, heightPx, BufferedImage.TYPE_INT_RGB)
+      val image = request.acquireImage(widthPx, heightPx, true)
       request.onFlush(image)
     }
     surface.get.getOrElse {

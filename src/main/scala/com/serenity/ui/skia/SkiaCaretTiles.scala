@@ -1,10 +1,9 @@
 package com.serenity.ui.skia
 
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.CaretPaint
+import com.serenity.ui.renderer.{CaretPaint, FrameImage}
 import org.jetbrains.skia.Surface
 
 /** The carets of a window that presents its frames as images. Skia draws each caret with [[SkiaCaretInk]], as the GPU
@@ -14,7 +13,7 @@ import org.jetbrains.skia.Surface
 final class SkiaCaretTiles:
   import SkiaCaretTiles.*
 
-  private val tiles = new AtomicReference(Map.empty[Look, BufferedImage])
+  private val tiles = new AtomicReference(Map.empty[Look, FrameImage])
   private val draws = new AtomicInteger(0)
 
   /** `caret`, in logical pixels, drawn for a frame of `scaleX` x `scaleY` device pixels to each. */
@@ -24,7 +23,7 @@ final class SkiaCaretTiles:
     val look = Look(atOrigin(caret), scaleX, scaleY, caret.rect.xPx * scaleX - leftPx, caret.rect.yPx * scaleY - topPx)
     Tile(leftPx, topPx, tiles.get().getOrElse(look, remember(look)))
 
-  private def remember(look: Look): BufferedImage =
+  private def remember(look: Look): FrameImage =
     val drawn = draw(look)
     val _     = draws.incrementAndGet()
     val _     = tiles.updateAndGet(kept => (if kept.size >= Kept then Map.empty else kept).updated(look, drawn))
@@ -45,7 +44,7 @@ object SkiaCaretTiles:
   def apply(): SkiaCaretTiles = new SkiaCaretTiles
 
   /** A drawn caret and where its top-left device pixel goes on the frame. */
-  final case class Tile(leftPx: Int, topPx: Int, image: BufferedImage)
+  final case class Tile(leftPx: Int, topPx: Int, image: FrameImage)
 
   /** What decides a caret's pixels: its shape at the origin, the scale, and where it falls within a device pixel. */
   final private case class Look(caret: CaretPaint, scaleX: Double, scaleY: Double, offsetX: Double, offsetY: Double)
@@ -58,7 +57,7 @@ object SkiaCaretTiles:
       )
     )
 
-  private def draw(look: Look): BufferedImage =
+  private def draw(look: Look): FrameImage =
     val widthPx  = math.ceil(look.offsetX + look.caret.rect.widthPx * look.scaleX).toInt.max(1)
     val heightPx = math.ceil(look.offsetY + look.caret.rect.heightPx * look.scaleY).toInt.max(1)
     val surface  = Surface.Companion.makeRaster(RasterFrames.frameInfo(widthPx, heightPx))
@@ -67,7 +66,7 @@ object SkiaCaretTiles:
       val _      = canvas.clear(0).translate(look.offsetX.toFloat, look.offsetY.toFloat)
       val _      = canvas.scale(look.scaleX.toFloat, look.scaleY.toFloat)
       SkiaCaretInk.draw(canvas, List(look.caret), 1f)
-      val image = new BufferedImage(widthPx, heightPx, BufferedImage.TYPE_INT_ARGB_PRE)
+      val image = FrameImage(widthPx, heightPx, opaque = false)
       RasterFrames.copyWhole(surface, image)
       opaqueIfFilled(image)
     finally surface.close()
@@ -75,11 +74,5 @@ object SkiaCaretTiles:
   /** A tile Skia filled edge to edge (a plain caret in an opaque colour) is copied over the frame rather than blended,
     * which is what a blink of the commonest caret costs.
     */
-  private def opaqueIfFilled(image: BufferedImage): BufferedImage =
-    val (width, height) = (image.getWidth, image.getHeight)
-    val pixels          = image.getRGB(0, 0, width, height, new Array[Int](width * height), 0, width)
-    if pixels.forall(_ >>> 24 == 0xff) then
-      val opaque = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
-      opaque.setRGB(0, 0, width, height, pixels, 0, width)
-      opaque
-    else image
+  private def opaqueIfFilled(image: FrameImage): FrameImage =
+    if image.argb.forall(_ >>> 24 == 0xff) then image.asOpaque else image
