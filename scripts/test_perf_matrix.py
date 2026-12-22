@@ -67,12 +67,14 @@ class PerfMatrixTests(unittest.TestCase):
             count = counts.pop()
             self.assertEqual(list(range(1, count + 1)), sorted(index for index, _ in shards), f"scale {scale}")
 
-    def test_the_one_x_suite_is_sharded_like_the_two_x_suite(self) -> None:
+    def test_the_one_x_suite_runs_in_three_shards_and_the_two_x_suite_in_two(self) -> None:
+        # The 1x shards set every merge train's wall clock, so they got a third runner (#2464, owner decision); the 2x
+        # shards run nightly and on labelled pull requests, where a third runner buys no throughput.
         counts = {
             entry["scale"]: int(entry["shard"].split("/")[1])
             for entry in self.entries
         }
-        self.assertEqual({"1": 2, "2": 2}, counts)
+        self.assertEqual({"1": 3, "2": 2}, counts)
 
     def test_labels_and_artifacts_are_unique(self) -> None:
         labels = [entry["label"] for entry in self.entries]
