@@ -3,7 +3,7 @@ package com.serenity.app
 import java.nio.file.{Files, Path}
 
 import cats.effect.IO
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, LaunchBehaviour}
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.session.UnreadableSession
 import com.serenity.state.manager.*
@@ -148,7 +148,11 @@ object AppStartup:
   ): IO[AppState] =
     for
       unreadable <- sessionStartupInfo.setAsideUnreadableSession
-      startPageNotice = Option((configNotice.toList ++ unreadable.map(_.summary)).mkString(" ")).filter(_.nonEmpty)
+      launch <-
+        if openPath.isDefined || unreadable.isDefined then IO.pure(LaunchPlan.ShowStartPage(None))
+        else launchPlan(appConfig.launchBehaviour, sessionStartupInfo.lastSession)
+      startPageNotice = Option((configNotice.toList ++ unreadable.map(_.summary) ++ launch.notice).mkString(" "))
+        .filter(_.nonEmpty)
       _ <- openPath.fold(
         startPageState(
           stateManager.sessionService,
@@ -158,12 +162,34 @@ object AppStartup:
           appConfig,
           capabilities,
           startPageNotice
-        ).flatMap(startState => stateManager.updateStateValidated(_ => startState))
+        ).flatMap(startState => stateManager.updateStateValidated(_ => startState)) >>
+          IO.whenA(launch == LaunchPlan.RestoreLastSession)(sessionStartupInfo.openLastSession)
       )(openStraightInto(stateManager, _, theme, initialViewportSize, appConfig, capabilities))
       unseenNotice = configNotice.filter(_ => openPath.isDefined)
       _     <- stateManager.updateStateValidated(withStartupPrompts(_, unreadable, unseenNotice))
       state <- stateManager.getCurrentState
     yield state
+
+  /** What a launch without a file opens to. The start page is always put up first, so the window is never empty; the
+    * last session replaces it only when it loads and has documents open, and otherwise the start page says why.
+    */
+  private enum LaunchPlan(val notice: Option[String]):
+    case ShowStartPage(reason: Option[String]) extends LaunchPlan(reason)
+    case RestoreLastSession                    extends LaunchPlan(None)
+
+  private def launchPlan(behaviour: LaunchBehaviour, lastSession: IO[Option[AppState]]): IO[LaunchPlan] =
+    behaviour match
+      case LaunchBehaviour.StartPage => IO.pure(LaunchPlan.ShowStartPage(None))
+      case LaunchBehaviour.LastSession =>
+        lastSession.attempt.map {
+          case Right(Some(session)) if session.persisted.bufferOrder.nonEmpty => LaunchPlan.RestoreLastSession
+          case Right(Some(_)) => LaunchPlan.ShowStartPage(Some("The last session had no open documents."))
+          // No session: the start page already says "No previous session found".
+          case Right(None) => LaunchPlan.ShowStartPage(None)
+          case Left(error) =>
+            val reason = Option(error.getMessage).filter(_.nonEmpty).getOrElse(error.getClass.getSimpleName)
+            LaunchPlan.ShowStartPage(Some(s"Couldn't open the last session: $reason"))
+        }
 
   private def openStraightInto(
     stateManager: StateManager,

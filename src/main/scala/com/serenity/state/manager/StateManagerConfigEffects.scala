@@ -453,6 +453,8 @@ final private[manager] class StateManagerConfigEffects(
         updateAppearanceConfig(_.withCommandRunnerCursorGapRows(rows)).void
       case GeneralSettingsIntent.SetAutoSaveMode(mode) =>
         applyConfigUpdate(_.withAutoSaveMode(mode)).void
+      case GeneralSettingsIntent.SetLaunchBehaviour(behaviour) =>
+        applyConfigUpdate(_.withLaunchBehaviour(behaviour)).void
       case GeneralSettingsIntent.SetAutoSaveDelayMillis(millis) =>
         applyConfigUpdate(_.withAutoSaveDelayMillis(millis)).void
 

@@ -109,10 +109,12 @@ class LaunchBehaviourStartupSpec extends AnyFlatSpec with Matchers with StateMan
 
   it should "show the start page, saying so, when the last session had no documents open" in {
     val stateManager = stateManagerOver(TestTemp.directory("launch-empty-session"))
-    val empty = (manager: StateManager) =>
-      manager.sessionStartupInfo.copy(sessionExists = IO.pure(true), lastSession = IO.pure(Some(AppState.initial)))
+    val noDocuments =
+      AppState.initial.copy(persisted = AppState.initial.persisted.copy(buffers = Map.empty, bufferOrder = Nil))
+    val nothingOpen = (manager: StateManager) =>
+      manager.sessionStartupInfo.copy(sessionExists = IO.pure(true), lastSession = IO.pure(Some(noDocuments)))
 
-    val state = launched(stateManager, LaunchBehaviour.LastSession, empty)
+    val state = launched(stateManager, LaunchBehaviour.LastSession, nothingOpen)
 
     startPage(state).statusMessage shouldBe Some("The last session had no open documents.")
     state.persisted.buffers shouldBe empty

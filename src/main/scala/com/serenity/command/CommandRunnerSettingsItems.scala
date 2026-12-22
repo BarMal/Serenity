@@ -159,6 +159,22 @@ object CommandRunnerSettingsItems:
       hint = "Switch theme with the OS light, dark or high-contrast setting; picking a theme turns it off"
     )
 
+  private[command] def launchBehaviourOptionItem(optionSelections: Map[String, Int]): CommandSurfaceItem.OptionItem =
+    def option(label: String, behaviour: LaunchBehaviour): CommandOption =
+      CommandOption(
+        label,
+        CommandIntent.Settings(SettingsIntent.General(GeneralSettingsIntent.SetLaunchBehaviour(behaviour)))
+      )
+    CommandSurfaceItem.OptionItem(
+      id = "on-launch",
+      label = "On Launch",
+      options =
+        List(option("Start Page", LaunchBehaviour.StartPage), option("Last Session", LaunchBehaviour.LastSession)),
+      selectedIndex = optionSelections.getOrElse("on-launch", 0),
+      category = CommandCategory.Settings,
+      hint = Some("What Serenity opens to when it starts without a file")
+    )
+
   private[command] def autoSaveModeOptionItem(optionSelections: Map[String, Int]): CommandSurfaceItem.OptionItem =
     def option(label: String, mode: AutoSaveMode): CommandOption =
       CommandOption(
