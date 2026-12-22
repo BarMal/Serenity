@@ -3,6 +3,7 @@ package com.serenity
 import java.awt.Color
 
 import com.serenity.ui.color.RenderColor
+import com.serenity.ui.terminal.AwtColours
 import com.serenity.ui.theme.ColorFormat
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -33,7 +34,7 @@ class ColorFormatSpec extends AnyFlatSpec with Matchers:
   it should "round-trip through java.awt.Color parsing" in {
     val color = RenderColor.fromRgba(0x1a, 0x2b, 0x3c)
     val hex   = ColorFormat.toHex(color, withAlpha = false)
-    RenderColor.fromAwt(Color.decode(hex)) shouldBe color
+    AwtColours.fromAwt(Color.decode(hex)) shouldBe color
   }
 
   "RenderColor's withAlpha" should "replace only the alpha channel, keeping RGB intact" in {

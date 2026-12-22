@@ -8,5 +8,5 @@ object InProcessClipboard:
 
   def apply[F[_] : Sync]: F[SystemClipboard[F]] =
     Ref.of[F, Option[String]](None).map { ref =>
-      SystemClipboard(readText = ref.get, writeText = text => ref.set(Some(text)))
+      SystemClipboard.infallible(read = ref.get, write = text => ref.set(Some(text)))
     }

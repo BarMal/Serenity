@@ -10,14 +10,7 @@ import com.serenity.app.{AppRuntime, StartupRecovery}
 import com.serenity.config.AppConfig
 import com.serenity.diagnostics.ShutdownLedger
 import com.serenity.frontend.{FrontendRuntime, TuiFrontend}
-import com.serenity.input.{
-  ClipboardStrategy,
-  ExternalClipboardTool,
-  ExternalToolClipboard,
-  InProcessClipboard,
-  Osc52Clipboard,
-  SystemClipboard
-}
+import com.serenity.input.{SystemClipboard, SystemClipboards}
 import com.serenity.keystroke.KeyboardFidelityTier
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage, RestartMode}
@@ -86,7 +79,7 @@ object TuiRuntime:
             "(Ctrl+Backspace word-delete needs Kitty/ModifyOtherKeys/Win32Input; Legacy collapses it to plain Backspace)"
         )
         surfaceHolder = new SurfaceHolder(terminalShell)
-        systemClipboard <- buildClipboard(terminalShell, hasDisplay)
+        systemClipboard <- buildClipboard(terminalShell)
         // TerminalInputHandler decodes terminal focus reporting (CSI I/CSI O, #1171) and is only constructed once
         // `makeInputHandler` runs -- which `AppRuntime.run` sequences before its own `registerFocusCallback` call --
         // so this holder is always populated by the time that callback registration reaches into it.
@@ -367,24 +360,6 @@ object TuiRuntime:
         _ <- syncAccessibility(state, size, accessibilitySync, accessibilityBridge)
       yield ()
 
-  /** Resolve which [[SystemClipboard]] to use per #1111's `ClipboardStrategy.select`: AWT reuse when a display is
-    * reachable, OSC 52 through the terminal's own writer otherwise, an external CLI tool next, and an in-process
-    * clipboard as the last resort. The in-process clipboard is always built (cheap, a bare `Ref`) since OSC 52 also
-    * uses it as its read-side fallback.
-    */
-  private def buildClipboard(shell: TerminalShell, hasDisplay: Boolean)(using
-    Logger[IO]
-  ): IO[SystemClipboard[IO]] =
-    for
-      inProcess    <- InProcessClipboard[IO]
-      externalTool <- IO.blocking(ExternalClipboardTool.detect())
-      strategy = ClipboardStrategy.select(hasDisplay, hasTerminalWriter = true, externalTool)
-    yield strategy match
-      case ClipboardStrategy.Awt => SystemClipboard.awt[IO]
-      case ClipboardStrategy.Osc52 =>
-        Osc52Clipboard[IO](
-          write = text => IO.blocking { shell.writer.write(text); shell.writer.flush() },
-          fallback = inProcess
-        )
-      case ClipboardStrategy.ExternalTool(tool) => ExternalToolClipboard(tool)
-      case ClipboardStrategy.InProcess          => inProcess
+  /** The clipboard [[ClipboardStrategy.forHost]] picks for a terminal, sending OSC 52 copies through its own writer. */
+  private def buildClipboard(shell: TerminalShell)(using Logger[IO]): IO[SystemClipboard[IO]] =
+    SystemClipboards.forTerminal(text => IO.blocking { shell.writer.write(text); shell.writer.flush() })

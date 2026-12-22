@@ -76,7 +76,7 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers:
         def updateState(update: AppState => AppState): IO[Unit]          = IO.unit
         def updateStateValidated(update: AppState => AppState): IO[Unit] = IO.unit
         def applyEvent(event: Event): IO[Unit]                           = IO.unit
-      clipboard = SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit)
+      clipboard = SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit)
       _ <- AppRuntimeRenderLoops
         .inputEventPhase(
           stateManager,
@@ -118,7 +118,7 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers:
         def updateState(update: AppState => AppState): IO[Unit]          = IO.unit
         def updateStateValidated(update: AppState => AppState): IO[Unit] = IO.unit
         def applyEvent(event: Event): IO[Unit]                           = IO.unit
-      clipboard = SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit)
+      clipboard = SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit)
       _ <- AppRuntimeRenderLoops
         .inputEventPhase(
           stateManager,
@@ -159,7 +159,7 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers:
         def updateState(update: AppState => AppState): IO[Unit]          = IO.unit
         def updateStateValidated(update: AppState => AppState): IO[Unit] = IO.unit
         def applyEvent(event: Event): IO[Unit]                           = IO.unit
-      clipboard = SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit)
+      clipboard = SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit)
       _ <- AppRuntimeRenderLoops
         .inputEventPhase(
           stateManager,
@@ -198,7 +198,7 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers:
         def updateState(update: AppState => AppState): IO[Unit]          = IO.unit
         def updateStateValidated(update: AppState => AppState): IO[Unit] = IO.unit
         def applyEvent(event: Event): IO[Unit]                           = IO.unit
-      clipboard = SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit)
+      clipboard = SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit)
       _ <- AppRuntimeRenderLoops
         .inputEventPhase(
           stateManager,
@@ -343,7 +343,7 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers:
         def updateState(update: AppState => AppState): IO[Unit]          = IO.unit
         def updateStateValidated(update: AppState => AppState): IO[Unit] = IO.unit
         def applyEvent(event: Event): IO[Unit]                           = IO.unit
-      clipboard = SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit)
+      clipboard = SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit)
       _ <- AppRuntimeRenderLoops
         .inputEventPhase(stateManager, router, clipboard, IO.unit, cursorVisible, (_: Damage) => IO.unit)(
           Stream.emit(OpenFind)

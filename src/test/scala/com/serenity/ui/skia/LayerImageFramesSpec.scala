@@ -1,0 +1,140 @@
+package com.serenity.ui.skia
+
+import com.serenity.ui.renderer.DeviceArea
+import org.jetbrains.skia.{Bitmap, Paint, Rect, Surface}
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+/** The two surfaces a window's image frames are painted on in turn (#2489): a frame never paints the surface whose
+  * snapshot is still published, which would make Skia copy all of it first.
+  */
+class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
+
+  private val Red  = 0xffc81e1e
+  private val Blue = 0xff1e1ec8
+
+  private def fill(surface: Surface, area: DeviceArea, argb: Int): Unit =
+    val paint = Paint()
+    paint.setColor(argb)
+    surface.getCanvas.drawRect(
+      Rect.Companion.makeXYWH(area.left.toFloat, area.top.toFloat, area.width.toFloat, area.height.toFloat),
+      paint
+    )
+
+  private def colorAt(surface: Surface, x: Int, y: Int): Int =
+    val image = surface.makeImageSnapshot()
+    try Bitmap.Companion.makeFromImage(image).getColor(x, y)
+    finally image.close()
+
+  private val left  = DeviceArea(0, 0, 20, 20)
+  private val right = DeviceArea(40, 0, 20, 20)
+
+  "LayerImageFrames" should "paint consecutive frames on two surfaces in turn" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    val second = frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(right)))
+    val third = frames.surfaceFor(100, 60, 1.0)
+    second should not be theSameInstanceAs(first)
+    third shouldBe theSameInstanceAs(first)
+  }
+
+  it should "bring the surface it hands out up to what the last frame painted on the other one" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
+    frames.presented(Some(List(left)))
+    val second = frames.surfaceFor(100, 60, 1.0)
+    colorAt(second, 5, 5) shouldBe Red
+    fill(second, right, Blue)
+    frames.presented(Some(List(right)))
+    val third = frames.surfaceFor(100, 60, 1.0)
+    colorAt(third, 5, 5) shouldBe Red
+    colorAt(third, 45, 5) shouldBe Blue
+  }
+
+  it should "copy only what the last frame changed once both surfaces have started" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(right)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe 400L
+  }
+
+  it should "copy the last frame's changes as one area per run of rows they overlap in, however many there are" in {
+    // A frame records hundreds of painted rectangles; an exact copy plan over them cost more than the copy (#2489).
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
+    val tiles = (0 until 500).toList.map(i => DeviceArea(i % 50, 40 + i % 5, 1, 1))
+    frames.presented(Some(DeviceArea(0, 0, 10, 10) :: DeviceArea(50, 5, 10, 10) :: tiles))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe (60L * 15) + (50L * 5)
+  }
+
+  it should "copy the whole surface when the last frame's changes are not known" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(None)
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe 6000L
+  }
+
+  it should "start the second surface from all of the first one" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe 6000L
+  }
+
+  it should "hand out the same surface again, unchanged, after a frame that was never presented" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
+    val abandoned = frames.surfaceFor(100, 60, 1.0)
+    abandoned shouldBe theSameInstanceAs(first)
+    colorAt(abandoned, 5, 5) shouldBe Red
+  }
+
+  it should "start both surfaces blank when the size or the scale changes" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
+    frames.presented(Some(List(left)))
+    val resized = frames.surfaceFor(120, 60, 1.0)
+    resized.getWidth shouldBe 120
+    colorAt(resized, 5, 5) shouldBe 0
+    frames.presented(Some(Nil))
+    val rescaled = frames.surfaceFor(120, 60, 2.0)
+    colorAt(rescaled, 5, 5) shouldBe 0
+    frames.presented(Some(Nil))
+    colorAt(frames.surfaceFor(120, 60, 2.0), 5, 5) shouldBe 0
+  }
+
+  it should "name one content for both surfaces, so the renderer plans each frame from the last one shown" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    val content = frames.content
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.content shouldBe theSameInstanceAs(content)
+    frames.presented(Some(List(right)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.content shouldBe theSameInstanceAs(content)
+  }
+
+  it should "name a new content when both surfaces start blank" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    val content = frames.content
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(120, 60, 1.0)
+    frames.content should not be theSameInstanceAs(content)
+  }

@@ -1,8 +1,6 @@
-package com.serenity.diagnostics
+package com.serenity.ui.terminal
 
 import java.awt.{Toolkit, Window}
-
-import scala.util.Try
 
 /** What AWT still holds after a quit, for the watchdog's report (#2507). The JVM stays up while AWT's auto-shutdown
   * sees a displayable window or a busy toolkit, and a thread dump shows neither. Read from the watchdog thread: it
@@ -36,9 +34,3 @@ object AwtStateProbe:
       state.windows.map(window =>
         s"[SHUTDOWN]   ${window.description} displayable=${window.displayable} showing=${window.showing}"
       )
-
-  def describeRead(moment: String, read: () => State): List[String] =
-    Try(read()).fold(
-      failure => List(s"[SHUTDOWN] awt state unavailable: ${failure.getMessage}"),
-      describe(moment, _)
-    )

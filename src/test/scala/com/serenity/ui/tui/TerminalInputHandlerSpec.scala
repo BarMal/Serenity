@@ -170,7 +170,7 @@ class TerminalInputHandlerSpec extends AnyFlatSpec with Matchers:
 
     val (events, pasted) = runVirtual(program)
     events shouldBe List(com.serenity.keystroke.events.Paste)
-    pasted shouldBe Some(pasteText)
+    pasted shouldBe Right(Some(pasteText))
   }
 
   "a code point outside the BMP" should "reach the pipeline as one InsertText, in order with the keys around it" in {

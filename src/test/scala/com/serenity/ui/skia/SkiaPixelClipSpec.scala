@@ -7,6 +7,7 @@ import com.serenity.testkit.AwtFonts
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.StyledFontCache
+import com.serenity.ui.terminal.AwtColours
 import org.jetbrains.skia.Surface
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -30,9 +31,9 @@ class SkiaPixelClipSpec extends AnyFlatSpec with Matchers:
     )
     renderSurface.clearViewport(RenderColor.Black)
     renderSurface.panelOutlines.getOrElse(fail("expected rect clipping")).withPixelClip(13, 5, 20, 10) {
-      renderSurface.pixels.fillPixelRect(0, 0, width, height, RenderColor.fromAwt(Color.RED))
+      renderSurface.pixels.fillPixelRect(0, 0, width, height, AwtColours.fromAwt(Color.RED))
     }
-    renderSurface.pixels.fillPixelRect(100, 100, 4, 4, RenderColor.fromAwt(Color.BLUE))
+    renderSurface.pixels.fillPixelRect(100, 100, 4, 4, AwtColours.fromAwt(Color.BLUE))
     renderSurface.flush()
     val pixels                  = SkiaPixels.read(surface)
     def at(x: Int, y: Int): Int = pixels(y * width + x)

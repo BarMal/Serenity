@@ -8,6 +8,7 @@ import com.serenity.testkit.AwtFonts
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{StyledFontCache, SurfaceActivity}
+import com.serenity.ui.terminal.AwtColours
 import com.serenity.ui.theme.TextStyle
 import org.jetbrains.skia.Surface
 import org.scalatest.flatspec.AnyFlatSpec
@@ -49,7 +50,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       scale
     )
 
-  private def colour(awt: Color): RenderColor = RenderColor.fromAwt(awt)
+  private def colour(awt: Color): RenderColor = AwtColours.fromAwt(awt)
 
   private def inkBox(canvas: Canvas, background: Int): Option[(Int, Int, Int, Int)] =
     val pixels = canvas.pixels

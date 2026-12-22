@@ -114,6 +114,7 @@ state/manager/StateManager.scala	render
 state/manager/StateManagerAutoSave.scala	model
 state/manager/StateManagerCapabilityPorts.scala	render
 state/manager/StateManagerComposition.scala	render
+state/manager/ConfigTransitions.scala	render
 state/manager/StateManagerConfigEffects.scala	render
 state/manager/StateManagerDispatcher.scala	base
 state/manager/StateManagerEditorCapability.scala	render

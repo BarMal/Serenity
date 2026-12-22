@@ -55,7 +55,8 @@ final class SkiaRenderSurface(
     styledFonts: StyledFontCache,
     override val activity: SurfaceActivity = SurfaceActivity(),
     changes: Option[ChangeRecorder] = None,
-    keepsContent: Boolean = true
+    keepsContent: Boolean = true,
+    contentOwner: Option[AnyRef] = None
 ) extends RenderSurface
     with TextDrawing
     with PixelDrawing
@@ -95,7 +96,7 @@ final class SkiaRenderSurface(
   override def screenIdentity: ScreenIdentity = screenIdentityOverride.getOrElse(super.screenIdentity)
 
   override def persistentContentKey: Option[SurfaceContentIdentity] =
-    retainedSurface.filter(_ => keepsContent).map(SurfaceContentIdentity(_))
+    retainedSurface.filter(_ => keepsContent).map(surface => SurfaceContentIdentity(contentOwner.getOrElse(surface)))
 
   private val effectiveWidthPx  = logicalWidthPx.max(1)
   private val effectiveHeightPx = logicalHeightPx.max(1)
@@ -548,7 +549,8 @@ object SkiaRenderSurface:
     * frame's pixels are still there, so a renderer may skip unchanged rows and copy scrolled ones. Hand out the same
     * `Surface` for frames that should share pixels, and another (or [[onCanvas]]) for those that should not. A frame
     * whose `Surface` is closed once it is shown passes `keepsContent = false`: it holds no pixels for a later frame, so
-    * it offers no [[persistentContentKey]] for the frame state to be kept under (#2881).
+    * it offers no [[persistentContentKey]] for the frame state to be kept under (#2881). Frames painted on several
+    * surfaces that are kept equal pass the same `contentOwner`, which names the pixels instead of the `Surface`.
     */
   def retaining(
     surface: Surface,
@@ -562,7 +564,8 @@ object SkiaRenderSurface:
     onFlush: () => Unit = () => (),
     screen: Option[ScreenIdentity] = None,
     changes: Option[ChangeRecorder] = None,
-    keepsContent: Boolean = true
+    keepsContent: Boolean = true,
+    contentOwner: Option[AnyRef] = None
   ): SkiaRenderSurface =
     new SkiaRenderSurface(
       surface.getCanvas,
@@ -578,7 +581,8 @@ object SkiaRenderSurface:
       caches = caches,
       styledFonts = styledFonts,
       changes = changes,
-      keepsContent = keepsContent
+      keepsContent = keepsContent,
+      contentOwner = contentOwner
     )
 
   /** The device size of a surface holding `logicalPx` at `deviceScale`, as the frame image is sized. */

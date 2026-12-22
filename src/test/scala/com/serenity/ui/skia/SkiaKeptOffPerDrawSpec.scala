@@ -3,9 +3,9 @@ package com.serenity.ui.skia
 import java.awt.{Color, Font}
 
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.RenderSurface
+import com.serenity.ui.terminal.AwtColours
 import com.serenity.{FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,9 +21,9 @@ class SkiaKeptOffPerDrawSpec extends AnyFlatSpec with Matchers:
   private val font     = new Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val width    = 120
   private val height   = 80
-  private val page     = RenderColor.fromAwt(Color.WHITE)
-  private val sentinel = RenderColor.fromAwt(new Color(0x12, 0x34, 0x56))
-  private val ink      = RenderColor.fromAwt(new Color(0xc0, 0x20, 0x20))
+  private val page     = AwtColours.fromAwt(Color.WHITE)
+  private val sentinel = AwtColours.fromAwt(new Color(0x12, 0x34, 0x56))
+  private val ink      = AwtColours.fromAwt(new Color(0xc0, 0x20, 0x20))
   private val kept     = PixelRect(40, 28, 40, 14)
 
   private val sentinelRgb = 0x123456

@@ -719,6 +719,17 @@ publishes without one rather than stall. The SBOM is listed in `SHA256SUMS` like
 To verify a download, put it beside `SHA256SUMS` and run `sha256sum --check --ignore-missing SHA256SUMS`
 (`shasum -a 256 -c` on macOS).
 
+Each file a release or nightly build publishes from its own run (the jars, the app-image zips, `Serenity.cdx.json` and
+`SHA256SUMS` itself) also carries signed SLSA build provenance from `actions/attest-build-provenance`, made before
+anything is published (#2417). It ties the file to the workflow run, commit and repository that built it:
+
+```bash
+gh attestation verify Serenity-linux-x64.zip --repo BarMal/Serenity
+```
+
+Assets carried over on the nightly release from an earlier build (the Windows and macOS files while `CROSS_OS_CI` is
+off) are attested by the run that built them, if it attested at all.
+
 A scheduled run at 04:43 UTC every night also republishes the `desktop-latest` pre-release, titled "Nightly desktop
 build", from the tip of `master`; the "Desktop Publish" workflow can also be run by hand from the Actions tab to publish
 sooner. A push to `master` does not publish. It is a rolling channel, not a version: it is replaced in place and carries

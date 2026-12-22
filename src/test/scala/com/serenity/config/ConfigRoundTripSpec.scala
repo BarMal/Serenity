@@ -5,7 +5,7 @@ import java.nio.file.{Files, Path}
 import cats.effect.unsafe.implicits.global
 import com.serenity.TestTemp
 import com.serenity.config.AppConfigOps.*
-import com.serenity.config.{StatusLineColors, StatusLinePlacement, StatusSegment, ThemeFollowConfig}
+import com.serenity.config.{LaunchBehaviour, StatusLineColors, StatusLinePlacement, StatusSegment, ThemeFollowConfig}
 import com.serenity.keystroke.{InputKey, Modifier}
 import com.serenity.richtext.ParagraphAlignment
 import com.serenity.state.models.{IndentationSettings, LargeFilePolicy, SurfacePlacement}
@@ -136,6 +136,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withDropCapColour(DropCapColour.Fixed(RenderColor.fromRgba(0x12, 0x34, 0x56)))
     .withAutoSaveMode(AutoSaveMode.OnFocusChange)
     .withAutoSaveDelayMillis(2500L)
+    .withLaunchBehaviour(LaunchBehaviour.LastSession)
     .withAppMode(AppMode.Prose)
     .withShowAllSettingsRegardlessOfMode(true)
     .withInterfaceDensity(InterfaceDensity.Compact)

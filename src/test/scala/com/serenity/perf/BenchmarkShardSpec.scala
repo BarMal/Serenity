@@ -20,10 +20,22 @@ class BenchmarkShardSpec extends AnyFlatSpec with Matchers:
       withClue(text)(BenchmarkShard.parse(text).isLeft shouldBe true)
     )
 
-  it should "take a contiguous slice and, together, the shards take every row once in order" in {
-    val shards = List(BenchmarkShard(1, 3), BenchmarkShard(2, 3), BenchmarkShard(3, 3))
-    shards.flatMap(_.select(rows)) shouldBe rows
+  it should "take a contiguous slice and, together, the shards take every row once in order" in
+    List(2, 3, 4).foreach { count =>
+      val shards = (1 to count).toList.map(BenchmarkShard(_, count))
+      withClue(s"$count shards: ")(shards.flatMap(_.select(rows)) shouldBe rows)
+    }
+
+  it should "split a count with no measured weighting into equal slices" in {
+    val shards = (1 to 4).toList.map(BenchmarkShard(_, 4))
     shards.map(_.select(rows).size).max - shards.map(_.select(rows).size).min should be <= 1
+  }
+
+  it should "give the first of three shards the first 25% of the rows and the second up to 58%, by measured cost" in {
+    val hundred = (1 to 100).toList
+    BenchmarkShard(1, 3).select(hundred) shouldBe hundred.take(25)
+    BenchmarkShard(2, 3).select(hundred) shouldBe hundred.slice(25, 58)
+    BenchmarkShard(3, 3).select(hundred) shouldBe hundred.drop(58)
   }
 
   it should "give the first of two shards the first 40% of the rows, where the heavy rows are" in {

@@ -10,15 +10,15 @@ import com.serenity.config.AppConfig
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Config, session, theme and terminal colours are `RenderColor`s, so the classes compiled from those packages name no
-  * `java.awt.Color`. The compiled bytecode is read rather than the source, so a fully-qualified name, an import in
-  * braces or a type the compiler inferred is caught as well.
+/** Config, session, theme and terminal colours, and the colour type itself, are `RenderColor`s, so the classes compiled
+  * from those packages name no `java.awt.Color`. The compiled bytecode is read rather than the source, so a
+  * fully-qualified name, an import in braces or a type the compiler inferred is caught as well.
   */
 class ColourValuesWithoutAwtSpec extends AnyFlatSpec with Matchers:
 
   private val AwtColour = "java/awt/Color".getBytes(StandardCharsets.US_ASCII)
 
-  private val Packages = List("config", "session", "ui/theme", "ui/tui")
+  private val Packages = List("config", "session", "ui/color", "ui/theme", "ui/tui")
 
   private lazy val compiledMain: Path =
     Paths.get(classOf[AppConfig].getProtectionDomain.getCodeSource.getLocation.toURI)

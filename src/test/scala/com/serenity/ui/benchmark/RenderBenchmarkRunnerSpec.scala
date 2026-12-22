@@ -42,9 +42,25 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
   private def withDisplay(): Unit =
     assume(!GraphicsEnvironment.isHeadless, "The benchmark opens real windows, which needs a display")
 
+  /** The default run, made once for the tests that only read what it reports: each run opens real windows for every
+    * scenario, about 35 s apiece, and eleven tests ran it again, about 7 of this spec's 10 minutes (#2464). Read only
+    * after `withDisplay()`. The repeat-run test below runs it afresh, so a run that leaves state behind is still
+    * caught.
+    */
+  private lazy val defaultRun: BenchmarkReport = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+
+  private def shapeOf(report: BenchmarkReport) =
+    (
+      report.results.map(result =>
+        (result.scenario, result.skia.map(_.count), result.skia.map(_.dropped), result.raster.isDefined)
+      ),
+      (report.environment.widthPx, report.environment.heightPx, report.environment.toolkit),
+      report.environment.skiaRenderApi.isRight
+    )
+
   "RenderBenchmarkRunner.run" should "time every scenario on the Skia layer, with exactly the frames asked for" in {
     withDisplay()
-    val report = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+    val report = defaultRun
     report.results.map(_.scenario) shouldBe Scenario.values.toVector
     report.results.foreach { result =>
       withClue(result.scenario.label) {
@@ -58,7 +74,7 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
 
   it should "record the size each window was drawn at, and time the resize when the window can be resized" in {
     withDisplay()
-    val report = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+    val report = defaultRun
     report.environment.drawnWindows.map(_._1) shouldBe List("Skia layer")
     report.environment.drawnWindows.foreach { (arm, size) =>
       withClue(arm)((size.width, size.height) should not be (0, 0))
@@ -69,13 +85,13 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
 
   it should "record the scale the Skia layer drew at" in {
     withDisplay()
-    val report = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+    val report = defaultRun
     report.environment.deviceScale should be > 0.0
   }
 
   it should "count the shapings of every scenario's frames on the Skia layer, and the cold frame's" in {
     withDisplay()
-    val environment = runExclusively(small, SynchronousSkiaLayerSurfaceFactory).environment
+    val environment = defaultRun.environment
     Scenario.values.foreach { scenario =>
       withClue(scenario.label) {
         environment.skiaShapeTraffic.get(scenario).map(_.frames) shouldBe Some(3)
@@ -86,7 +102,7 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
 
   it should "build its scenes as the app does" in {
     withDisplay()
-    val report = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+    val report = defaultRun
     report.environment.scenesLikeTheApp shouldBe true
   }
 
@@ -94,7 +110,7 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
   // the app makes them once. The test used to require a face built in every cold frame.
   it should "measure what the Skia caches did in each cold frame: no face built, a shaper made, text shaped" in {
     withDisplay()
-    val report = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+    val report = defaultRun
     val phases = report.environment.coldPhases.getOrElse(fail("no cold-frame phases"))
     phases.frames shouldBe 3
     phases.facesPerFrame shouldBe 0.0
@@ -105,7 +121,7 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
 
   it should "split the Skia layer's cold frame into layout and drawing, whose sum is within the render call" in {
     withDisplay()
-    val report = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+    val report = defaultRun
     val splits = List("Skia layer" -> report.environment.skiaColdSplit)
     splits.foreach { (arm, split) =>
       withClue(arm) {
@@ -122,7 +138,7 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
 
   it should "check the fallback runs against TextLine on the fonts it draws with, and find them identical" in {
     withDisplay()
-    val report    = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+    val report    = defaultRun
     val agreement = report.environment.fallbackAgreement.getOrElse(fail("no fallback agreement"))
     agreement.checked should be > 0
     agreement.identical shouldBe agreement.checked
@@ -130,7 +146,7 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
 
   it should "round every scenario's time up to the display's refresh intervals" in {
     withDisplay()
-    val report = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+    val report = defaultRun
     report.environment.refresh.hz should be > 0.0
     report.results.foreach { result =>
       withClue(result.scenario.label) {
@@ -154,7 +170,7 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
 
   it should "name the render API and refuse a verdict when Skiko drew in software" in {
     withDisplay()
-    val report = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+    val report = defaultRun
     report.environment.skiaRenderApi.isRight shouldBe true
     if !report.environment.gpuUsed then
       report.verdict match
@@ -199,7 +215,7 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
 
   it should "leave the raster arm out, and say so, when none was asked for" in {
     withDisplay()
-    val report = runExclusively(small, SynchronousSkiaLayerSurfaceFactory)
+    val report = defaultRun
     report.results.foreach(result => result.raster shouldBe None)
     report.environment.rasterNote shouldBe Some("no raster arm was asked for")
   }
@@ -215,6 +231,11 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
     }
     report.environment.rasterNote.getOrElse("") should include("no raster surface")
     open shouldBe empty
+  }
+
+  it should "report the same shape when the default run is repeated in the same JVM" in {
+    withDisplay()
+    shapeOf(runExclusively(small, SynchronousSkiaLayerSurfaceFactory)) shouldBe shapeOf(defaultRun)
   }
 
   it should "leave no window open" in {

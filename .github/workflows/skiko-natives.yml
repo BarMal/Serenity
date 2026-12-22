@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Free up space on the runner
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -87,7 +87,7 @@ jobs:
         run: ci/skiko/build-natives.sh linux-x64 "$GITHUB_WORKSPACE/work" "$GITHUB_WORKSPACE/repo" fetch-skiko
       - name: Restore the cached Skia archives
         id: skia-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: work/skia-zips
           key: skia-zips-linux-x64-${{ hashFiles('ci/skiko/pins.env', 'ci/skiko/skia-no-dng.patch') }}
@@ -101,7 +101,7 @@ jobs:
         run: docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$GITHUB_WORKSPACE:/w" -w /w ubuntu:20.04 bash ci/skiko/build-natives.sh linux-x64 /w/work /w/repo skia-linux-inside
       - name: Save the Skia archives
         if: steps.skia-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: work/skia-zips
           key: skia-zips-linux-x64-${{ hashFiles('ci/skiko/pins.env', 'ci/skiko/skia-no-dng.patch') }}
@@ -128,7 +128,7 @@ jobs:
       - name: Scan
         timeout-minutes: 20
         run: ci/skiko/scan-natives.sh linux-x64 "$GITHUB_WORKSPACE/repo"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: maven-linux-x64
           path: repo
@@ -141,7 +141,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Free up space on the runner
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -151,7 +151,7 @@ jobs:
         run: ci/skiko/build-natives.sh linux-arm64 "$GITHUB_WORKSPACE/work" "$GITHUB_WORKSPACE/repo" fetch-skiko
       - name: Restore the cached Skia archives
         id: skia-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: work/skia-zips
           key: skia-zips-linux-arm64-${{ hashFiles('ci/skiko/pins.env', 'ci/skiko/skia-no-dng.patch') }}
@@ -165,7 +165,7 @@ jobs:
         run: docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$GITHUB_WORKSPACE:/w" -w /w ubuntu:20.04 bash ci/skiko/build-natives.sh linux-arm64 /w/work /w/repo skia-linux-inside
       - name: Save the Skia archives
         if: steps.skia-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: work/skia-zips
           key: skia-zips-linux-arm64-${{ hashFiles('ci/skiko/pins.env', 'ci/skiko/skia-no-dng.patch') }}
@@ -189,7 +189,7 @@ jobs:
       - name: Scan
         timeout-minutes: 20
         run: ci/skiko/scan-natives.sh linux-arm64 "$GITHUB_WORKSPACE/repo"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: maven-linux-arm64
           path: repo
@@ -204,8 +204,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: corretto
           java-version: '25'
@@ -216,7 +216,7 @@ jobs:
         run: ci/skiko/build-natives.sh macos "$GITHUB_WORKSPACE/work" "$GITHUB_WORKSPACE/repo" fetch-skiko
       - name: Restore the cached Skia archives
         id: skia-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: work/skia-zips
           key: skia-zips-macos-${{ hashFiles('ci/skiko/pins.env', 'ci/skiko/skia-no-dng.patch') }}
@@ -230,7 +230,7 @@ jobs:
         run: ci/skiko/build-natives.sh macos "$GITHUB_WORKSPACE/work" "$GITHUB_WORKSPACE/repo" skia
       - name: Save the Skia archives
         if: steps.skia-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: work/skia-zips
           key: skia-zips-macos-${{ hashFiles('ci/skiko/pins.env', 'ci/skiko/skia-no-dng.patch') }}
@@ -243,7 +243,7 @@ jobs:
       - name: Scan
         timeout-minutes: 20
         run: ci/skiko/scan-natives.sh macos "$GITHUB_WORKSPACE/repo"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: maven-macos
           path: repo
@@ -264,11 +264,11 @@ jobs:
       SKIKO_VSBT_PATH: C:\Program Files\Microsoft Visual Studio\2022\Enterprise
     steps:
       - run: git config --global core.autocrlf input
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.9'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: corretto
           java-version: '25'
@@ -288,7 +288,7 @@ jobs:
       - name: Tell the build where MSYS2 is
         run: echo "MSYS2_LOCATION=${{ steps.msys2.outputs.msys2-location }}" >> "$GITHUB_ENV"
       - name: Cache the Vulkan SDK installer
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}\VulkanSDK-1.4.357.0.exe
           key: vulkan-sdk-installer-${{ runner.os }}-${{ runner.arch }}-1.4.357.0
@@ -308,7 +308,7 @@ jobs:
         run: ci/skiko/build-natives.sh windows "$GITHUB_WORKSPACE/work" "$GITHUB_WORKSPACE/repo" fetch-skiko
       - name: Restore the cached Skia archives
         id: skia-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: work/skia-zips
           key: skia-zips-windows-${{ hashFiles('ci/skiko/pins.env', 'ci/skiko/skia-no-dng.patch') }}
@@ -322,7 +322,7 @@ jobs:
         run: ci/skiko/build-natives.sh windows "$GITHUB_WORKSPACE/work" "$GITHUB_WORKSPACE/repo" skia
       - name: Save the Skia archives
         if: steps.skia-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: work/skia-zips
           key: skia-zips-windows-${{ hashFiles('ci/skiko/pins.env', 'ci/skiko/skia-no-dng.patch') }}
@@ -335,7 +335,7 @@ jobs:
       - name: Scan
         timeout-minutes: 20
         run: ci/skiko/scan-natives.sh windows "$GITHUB_WORKSPACE/repo"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: maven-windows
           path: repo
@@ -349,8 +349,8 @@ jobs:
     # p90 0.2 min over 8 successful runs (40097443006, 40032433638); the 10 min floor applies.
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: maven-*
           path: incoming
@@ -371,7 +371,7 @@ jobs:
           # The API jar is the one that carries the Serenity patch to Skiko's Kotlin classes.
           unzip -p "${api}" org/jetbrains/skia/Bitmap.class | grep -aq readPixelsInto
           python3 scripts/check_no_dng.py ${jars} ${api}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: maven-merged
           path: repo
@@ -389,12 +389,12 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: maven-merged
           path: repo
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'repo/**/*.jar'
       - name: Add the tree to the skiko-maven branch

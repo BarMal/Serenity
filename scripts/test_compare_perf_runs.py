@@ -86,7 +86,7 @@ class PairedGateTests(unittest.TestCase):
         self.assertEqual(self._new_gate([5.0, 5.4, 4.8], [5.2, 4.9, 5.3]), 0)
 
     def test_a_modest_slowdown_below_the_threshold_passes(self) -> None:
-        self.assertEqual(self._new_gate([10.0, 10.0, 10.0], [13.0, 13.0, 13.0]), 0)
+        self.assertEqual(self._new_gate([10.0, 10.0, 10.0], [12.0, 12.0, 12.0]), 0)
 
     def test_a_ratio_past_the_threshold_with_a_tiny_delta_passes(self) -> None:
         self.assertEqual(self._new_gate([0.010, 0.010, 0.010], [0.025, 0.025, 0.025]), 0)
@@ -114,8 +114,13 @@ class PairedGateTests(unittest.TestCase):
     # The verdict compares each side's fastest p50 (issue #2443): a benchmark's slow runs are a JIT or runner state that
     # one side can land in and the other not, and the fastest run is the one least affected by it.
 
-    def test_the_default_threshold_is_one_and_a_half(self) -> None:
-        self.assertEqual(compare_perf_runs.DEFAULT_THRESHOLD, 1.5)
+    def test_the_default_threshold_is_one_point_three(self) -> None:
+        # The owner's call on #2928's study: the false-flag rate held at 1.3x, and it caught about twice the injected
+        # slowdowns that 1.5x did.
+        self.assertEqual(compare_perf_runs.DEFAULT_THRESHOLD, 1.3)
+
+    def test_a_slowdown_between_one_point_three_and_one_and_a_half_is_now_caught(self) -> None:
+        self.assertEqual(self._new_gate([10.0, 10.0, 10.0], [14.0, 14.0, 14.0]), 1)
 
     def test_a_slowdown_past_one_and_a_half_on_every_run_is_caught(self) -> None:
         self.assertEqual(self._new_gate([10.0, 10.0, 10.0], [16.0, 16.0, 16.0]), 1)

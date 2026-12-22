@@ -68,6 +68,7 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
     group("settings-workspace").label shouldBe "Workspace"
     group("settings-workspace").children.map(_.id) shouldBe List(
       "app-mode",
+      "on-launch",
       "settings-show-all",
       "settings-workspace-layout"
     )

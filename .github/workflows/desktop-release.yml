@@ -42,12 +42,12 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -177,6 +177,16 @@ jobs:
           fi
           xvfb-run -a -s "-screen 0 1280x800x24" scripts/smoke-test-app-image.sh dist/Serenity/bin/Serenity 120
 
+      # The terminal interface has to start where no X11, Wayland, GL or font library is installed, such as a bare server
+      # (#2413). The runner has them all, so this runs in a container that has none.
+      - name: Smoke-test Linux terminal interface in a bare container
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD/dist/Serenity:/app:ro" -v "$PWD/scripts:/scripts:ro" ubuntu:24.04 \
+            /scripts/smoke-test-tui.sh /app/bin/Serenity 60
+
       # The cache is written from a run of the finished image, so it follows the smoke test that proves the image
       # starts. The check then proves a missing or stale cache (jar changed after training) still starts the app.
       - name: Train and check Linux AOT cache
@@ -285,7 +295,7 @@ jobs:
           grep -q '^SKIKO_PROBE_OK ' probe.log
 
       - name: Upload runnable JAR artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Serenity-jar-${{ matrix.artifact_suffix }}
           path: dist/Serenity-${{ matrix.artifact_suffix }}.jar
@@ -293,7 +303,7 @@ jobs:
           retention-days: 1
 
       - name: Upload app image artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Serenity-${{ matrix.artifact_suffix }}
           path: dist/Serenity-${{ matrix.artifact_suffix }}.zip

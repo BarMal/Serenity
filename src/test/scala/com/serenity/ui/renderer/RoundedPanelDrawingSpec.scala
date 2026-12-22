@@ -3,8 +3,8 @@ package com.serenity.ui.renderer
 import java.awt.{Color, Font}
 
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, RoundedCorners}
+import com.serenity.ui.terminal.AwtColours
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -46,9 +46,9 @@ abstract class RoundedPanelDrawingBehaviour extends AnyFlatSpec with Matchers:
     val surface =
       frames.surfaceOver(image, metrics, font, width, height, 1.0, persists = false, TestMeasure.renderCaches())
     val outlines = surface.panelOutlines.getOrElse(fail("expected panel outlines"))
-    surface.clearViewport(RenderColor.fromAwt(page))
-    surface.setForegroundColor(RenderColor.fromAwt(border))
-    surface.setBackgroundColor(RenderColor.fromAwt(panel))
+    surface.clearViewport(AwtColours.fromAwt(page))
+    surface.setForegroundColor(AwtColours.fromAwt(border))
+    surface.setBackgroundColor(AwtColours.fromAwt(panel))
     outlines.withRoundRectClip(cellX, cellY, cellsWide, cellsHigh, corners, radiusPx) {
       (cellY until cellY + cellsHigh).foreach(row => surface.putString(cellX, row, " " * cellsWide))
     }
@@ -59,7 +59,7 @@ abstract class RoundedPanelDrawingBehaviour extends AnyFlatSpec with Matchers:
       cellsHigh,
       corners,
       radiusPx,
-      RenderColor.fromAwt(border),
+      AwtColours.fromAwt(border),
       strokeSize
     )
     image
@@ -131,9 +131,9 @@ abstract class RoundedPanelDrawingBehaviour extends AnyFlatSpec with Matchers:
     val surface =
       frames.surfaceOver(image, metrics, font, width, height, 1.0, persists = false, TestMeasure.renderCaches())
     val outlines = surface.panelOutlines.getOrElse(fail("expected panel outlines"))
-    surface.clearViewport(RenderColor.fromAwt(page))
+    surface.clearViewport(AwtColours.fromAwt(page))
     val drew =
-      outlines.fillRoundRect(cellX, cellY, cellsWide, cellsHigh, corners, radiusPx, RenderColor.fromAwt(panel))
+      outlines.fillRoundRect(cellX, cellY, cellsWide, cellsHigh, corners, radiusPx, AwtColours.fromAwt(panel))
     (image, drew)
 
   "A rounded fill" should "paint the interior and leave the four corner pixels as the page" in {
@@ -174,8 +174,8 @@ abstract class RoundedPanelDrawingBehaviour extends AnyFlatSpec with Matchers:
     val surface =
       frames.surfaceOver(image, metrics, font, width, height, 1.0, persists = false, TestMeasure.renderCaches())
     val outlines = surface.panelOutlines.getOrElse(fail("expected panel outlines"))
-    surface.clearViewport(RenderColor.fromAwt(page))
-    outlines.fillRoundRect(cellX, cellY, cellsWide, cellsHigh, RoundedCorners.All, radius, RenderColor.fromAwt(panel))
+    surface.clearViewport(AwtColours.fromAwt(page))
+    outlines.fillRoundRect(cellX, cellY, cellsWide, cellsHigh, RoundedCorners.All, radius, AwtColours.fromAwt(panel))
     outlines.strokeRoundRect(
       cellX,
       cellY,
@@ -183,7 +183,7 @@ abstract class RoundedPanelDrawingBehaviour extends AnyFlatSpec with Matchers:
       cellsHigh,
       RoundedCorners.All,
       radius,
-      RenderColor.fromAwt(border),
+      AwtColours.fromAwt(border),
       strokeSize
     )
     val half = strokeSize.toInt / 2
@@ -197,8 +197,8 @@ abstract class RoundedPanelDrawingBehaviour extends AnyFlatSpec with Matchers:
     val surface =
       frames.surfaceOver(image, metrics, font, width, height, 1.0, persists = false, TestMeasure.renderCaches())
     val outlines = surface.panelOutlines.getOrElse(fail("expected panel outlines"))
-    surface.clearViewport(RenderColor.fromAwt(page))
-    surface.setBackgroundColor(RenderColor.fromAwt(panel))
+    surface.clearViewport(AwtColours.fromAwt(page))
+    surface.setBackgroundColor(AwtColours.fromAwt(panel))
     outlines.withRoundRectClip(cellX, cellY, cellsWide, cellsHigh, RoundedCorners.All, radius)(())
     surface.putString(cellX, cellY, " " * cellsWide)
 

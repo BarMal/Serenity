@@ -56,11 +56,19 @@ object AwtFonts:
 
   def previewTextFont(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): Font =
     val size = config.scaledTextFontSize
-    withLigatures(Font(resolve(config.textFontFamily), Font.PLAIN, size.toInt).deriveFont(size), config.textLigatures)
+    withLigatures(roleFont(config.textFontFamily, size, resolve), config.textLigatures)
 
   def previewUiFont(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): Font =
     val size = config.scaledUiFontSize
-    withLigatures(Font(resolve(config.uiFontFamily), Font.PLAIN, size.toInt).deriveFont(size), config.uiLigatures)
+    withLigatures(roleFont(config.uiFontFamily, size, resolve), config.uiLigatures)
+
+  /** A prose or UI family the application bundles is read from its file, as the bundled code font is: AWT does not know
+    * it, and a font it does not know answers to `Dialog`, so a spec read from it would name a face nothing draws.
+    */
+  private def roleFont(family: String, size: Float, resolve: String => String): Font =
+    if family.equalsIgnoreCase(FontLoader.BundledProseFontFamily) then
+      bundledProseBase.map(_.deriveFont(size)).getOrElse(Font(resolve(family), Font.PLAIN, size.toInt).deriveFont(size))
+    else Font(resolve(family), Font.PLAIN, size.toInt).deriveFont(size)
 
   def previewFontForRole(config: FontConfig, role: TypographyRole): Font =
     role match
@@ -102,6 +110,8 @@ object AwtFonts:
     readBundled("/fonts/MonaspaceNeonVarVF[wght,wdth,slnt].ttf")
       .orElse(readBundled("/fonts/MonaspaceNeon-Regular.otf"))
       .orElse(readBundled("/fonts/MonaspaceNeon-Bold.otf"))
+
+  private lazy val bundledProseBase: Option[Font] = readBundled("/fonts/NotoSans-Regular.ttf")
 
   private def readBundled(resource: String): Option[Font] =
     Option(getClass.getResourceAsStream(resource)).flatMap { stream =>

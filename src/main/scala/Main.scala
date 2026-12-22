@@ -24,6 +24,7 @@ import com.serenity.diagnostics.{
   LogLocation,
   LogMigration,
   PreviousRun,
+  ProcessEnding,
   RuntimeIdentity,
   ShutdownLedger,
   ShutdownTrace,
@@ -32,7 +33,7 @@ import com.serenity.diagnostics.{
   TuiConsoleLogFilter
 }
 import com.serenity.frontend.{Frontend, FrontendRuntime, GuiFrontend}
-import com.serenity.input.{FileDropHandler, ImeDiagnostics}
+import com.serenity.input.{FileDropHandler, ImeDiagnostics, SystemClipboards}
 import com.serenity.io.FileDialogSelection
 import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
@@ -40,7 +41,6 @@ import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
 import com.serenity.ui.benchmark.RenderBenchmark
-import com.serenity.ui.display.DisplayScale
 import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
@@ -107,7 +107,9 @@ object Main extends IOApp:
               IO(new ShutdownWatchdog(ShutdownLedger.recording()))
                 .flatMap { watchdog =>
                   IO(watchdog.installSignalDump()) >>
-                    launchUntilSettled(options, graphics, MacDesktopIntegration())(using watchdog)
+                    ProcessEnding.natively(
+                      launchUntilSettled(options, graphics, MacDesktopIntegration())(using watchdog)
+                    )
                 }
                 .handleErrorWith(reportStartupFailure(graphics.windowed, console))
         }
@@ -298,7 +300,7 @@ object Main extends IOApp:
       }.sequence_
       opens <- LaunchOpens.resolve(launchOptions.openPaths)
       _     <- opens.notice.traverse_(logger.warn(_))
-      appConfig = resolveAppConfig(loaded.config, launchOptions)
+      appConfig = LaunchConfig.resolved(loaded.config, launchOptions, display)
       _                         <- MemoryCompaction.apply(appConfig.surfaceConfig.memoryCompactionEnabled)
       (askedPlan, reviewNotice) <- LayoutOverrideReview.planned(plan, configLoaded = configResult.isRight, appConfig)
       startup = Startup(
@@ -419,18 +421,17 @@ object Main extends IOApp:
       ).tupled
         .use { (host, paintEc, drops) =>
           val actualAppConfig =
-            resolveAutoTextScale(appConfig, host.control.detectedDeviceTextScale)
+            LaunchConfig.withTextScale(appConfig, host.control.detectedDeviceTextScale)
           val fileDialogSelection = FileDialogSelection.forThisProcess(actualAppConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
           val painter             = TargetFramePainter(host.target)
-          val initialScaleSync =
-            if actualAppConfig.editorConfig.fontConfig != appConfig.editorConfig.fontConfig then
-              displayState.update(actualAppConfig.editorConfig.fontConfig) >>
-                IO.blocking {
-                  val display = displayState.snapshot
-                  host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
-                }
-            else IO.unit
+          val showFonts = (fonts: com.serenity.ui.fonts.FontLoader.FontConfig) =>
+            displayState.update(fonts) >> IO.blocking {
+              val display = displayState.snapshot
+              host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
+            }
+          val fonts              = actualAppConfig.editorConfig.fontConfig
+          val initialScaleSync   = IO.whenA(fonts != appConfig.editorConfig.fontConfig)(showFonts(fonts))
           val installFileDrop    = IO(host.control.installFileDrop(FileDropHandler(drops.dropped, drops.offered)))
           val initialWindowSetup = initialScaleSync >> installFileDrop
 
@@ -528,73 +529,60 @@ object Main extends IOApp:
                   () => displayState.snapshot
                 )
               ),
-              applyPointerShape = shape => IO(host.control.updatePointerShape(shape))
+              applyPointerShape = shape => IO(host.control.updatePointerShape(shape)),
+              eventThread = Some(host.eventThread)
             )
 
-            initialWindowSetup >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> AppRuntime.run(
-              initialViewportSize = host.view.viewportSize,
-              checkResize = IO(host.control.doResizeIfNecessary()),
-              runtime = frontendRuntime,
-              appConfig = actualAppConfig,
-              configNotice = configNotice,
-              recovery = startup.plan,
-              onQuitPersisted = watchdog.armHalt(),
-              onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame,
-              makeStateManager = Some((logger, scrollCounting) =>
-                com.serenity.state.manager.StateManager.apply(
-                  logger,
-                  policy = SessionManager.SessionPolicy.interactive,
-                  wrapAhead = com.serenity.state.manager.WrapAhead.into,
-                  sessionRootOverride = session.rootOverride,
-                  endInputMethodComposition = IO(host.control.endInputMethodComposition()),
-                  onFontConfigChanged = config =>
-                    displayState.update(config) >>
-                      IO.blocking {
-                        val display = displayState.snapshot
-                        host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
-                      },
-                  deviceTextScaleProvider = IO.blocking(host.control.detectedDeviceTextScale),
-                  configPersistencePath = startup.plan.configPersistencePath(ConfigManager.defaultConfigPath),
-                  projectTasksEnabled = !startup.plan.safeMode,
-                  restarter = Some(startup.requestRestart),
-                  uiPresetStore = startup.plan.uiPresetStore(session.rootOverride),
-                  windowSizeProvider = IO.blocking(Some(host.control.currentPreferredWindowSize)),
-                  onPreferredWindowSizeChanged = size => IO.blocking(host.control.resizeToPreferred(size)),
-                  fileDialog = Some(fileDialog),
-                  scrollCounting = scrollCounting,
-                  layoutMeasurerFor = SkiaTextMeasurer.forLayout,
-                  sharedBackendCaches = sharedSlots
+            initialWindowSetup >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> SystemClipboards
+              .forWindow(using logger)
+              .flatMap(windowClipboard =>
+                AppRuntime.run(
+                  systemClipboard = windowClipboard,
+                  initialViewportSize = host.view.viewportSize,
+                  checkResize = IO(host.control.doResizeIfNecessary()),
+                  runtime = frontendRuntime,
+                  appConfig = actualAppConfig,
+                  configNotice = configNotice,
+                  recovery = startup.plan,
+                  onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
+                  onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame,
+                  makeStateManager = Some((logger, scrollCounting) =>
+                    com.serenity.state.manager.StateManager.apply(
+                      logger,
+                      policy = SessionManager.SessionPolicy.interactive,
+                      wrapAhead = com.serenity.state.manager.WrapAhead.into,
+                      sessionRootOverride = session.rootOverride,
+                      endInputMethodComposition = IO(host.control.endInputMethodComposition()),
+                      onFontConfigChanged = showFonts,
+                      deviceTextScaleProvider = IO.blocking(host.control.detectedDeviceTextScale),
+                      configPersistencePath = startup.plan.configPersistencePath(ConfigManager.defaultConfigPath),
+                      projectTasksEnabled = !startup.plan.safeMode,
+                      restarter = Some(startup.requestRestart),
+                      uiPresetStore = startup.plan.uiPresetStore(session.rootOverride),
+                      windowSizeProvider = IO.blocking(Some(host.control.currentPreferredWindowSize)),
+                      onPreferredWindowSizeChanged = size => IO.blocking(host.control.resizeToPreferred(size)),
+                      fileDialog = Some(fileDialog),
+                      scrollCounting = scrollCounting,
+                      layoutMeasurerFor = SkiaTextMeasurer.forLayout,
+                      sharedBackendCaches = sharedSlots
+                    )
+                  ),
+                  awaitExternalQuit =
+                    if launchOptions.endsItself then IO.race(host.control.awaitClose, smokeReady.get).void
+                    else host.control.awaitClose,
+                  hideWindow = IO(host.control.hide()),
+                  registerResizeCallback = cb => host.control.setOnResize(cb),
+                  registerFocusCallback = cb => host.control.setOnFocusChange(cb),
+                  registerCloseCallback = cb => if !launchOptions.endsItself then host.control.setOnCloseRequested(cb),
+                  openPath = launchOptions.openPath,
+                  frontend = GuiFrontend,
+                  forwardedOpens =
+                    session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
+                  quitRequests = session.quitRequests,
+                  fileOrFolderOpen = fileDialog.supportsFileOrFolder,
+                  fontFamilies = SkiaFontCatalogue.catalogue
                 )
-              ),
-              awaitExternalQuit =
-                if launchOptions.endsItself then IO.race(host.control.awaitClose, smokeReady.get).void
-                else host.control.awaitClose,
-              hideWindow = IO(host.control.hide()),
-              registerResizeCallback = cb => host.control.setOnResize(cb),
-              registerFocusCallback = cb => host.control.setOnFocusChange(cb),
-              registerCloseCallback = cb => if !launchOptions.endsItself then host.control.setOnCloseRequested(cb),
-              openPath = launchOptions.openPath,
-              frontend = GuiFrontend,
-              forwardedOpens = session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
-              quitRequests = session.quitRequests,
-              fileOrFolderOpen = fileDialog.supportsFileOrFolder,
-              fontFamilies = SkiaFontCatalogue.catalogue
-            )
+              )
           }
         }
     yield ()
-
-  private def resolveAutoTextScale(config: AppConfig, detectedTextScale: Double): AppConfig =
-    config.withFontConfig(config.editorConfig.fontConfig.resolveAutoTextScale(detectedTextScale))
-
-  /** Applies the eco overlay (if requested via `--eco` or `SERENITY_ECO=1`) and the alpha overlay (if requested via
-    * `--alpha`) before the auto text-scale resolution that follows every config load, so their changes are visible to
-    * that step just like any other loaded setting. Eco touches only the low-power settings `EcoMode` lists; alpha
-    * touches only the currently-gated experimental prototype flags (command-runner cursor-peek today) -- the two
-    * overlays don't share any field, so application order between them doesn't matter.
-    */
-  private def resolveAppConfig(loadedConfig: AppConfig, launchOptions: LaunchOptions): AppConfig =
-    resolveAutoTextScale(
-      AlphaMode.applyIfRequested(EcoMode.applyIfRequested(loadedConfig, launchOptions), launchOptions),
-      DisplayScale.defaultDeviceScale.textScale
-    )

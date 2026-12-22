@@ -33,6 +33,19 @@ private[manager] object FocusScopes:
         if keepsKeys then None else state.persisted.layout.activeEditorPaneId
       case _ => None
 
+  /** Text that arrives whole rather than as keys: an input method's commit, or a terminal's decoded text. */
+  def wholeText(event: Event): Option[String] =
+    event match
+      case InsertText(text) => Some(text)
+      case ImeCommit(text)  => Some(text)
+      case _                => None
+
+  /** A composition begun in the document is over once its commit or cancel arrives, whatever has focus by then. */
+  def withCompositionEnded(event: Event, state: AppState): AppState =
+    event match
+      case ImeCommit(_) | ImeCancelled => state.copy(runtime = state.runtime.compositionEnded)
+      case _                           => state
+
   /** A focused surface's translator spells keys in its own vocabulary; this restates one as the editor reads it. */
   def asEditorEvent(event: Event): Option[EditorEvent] =
     event match

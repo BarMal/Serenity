@@ -89,6 +89,46 @@ class TestStepTests(unittest.TestCase):
                 self.assertIn("if: github.ref != 'refs/heads/master'", step)
 
 
+class ProvenanceTests(unittest.TestCase):
+    """Every file a release or nightly publishes from this run is attested before it is published (#2417)."""
+
+    def _publish_step_names(self) -> list[str]:
+        return [step.splitlines()[0] for step in _steps(_job(_WORKFLOW, "publish"))]
+
+    def test_only_the_publish_job_can_mint_an_attestation(self) -> None:
+        publish = _job(_WORKFLOW, "publish")
+        self.assertIn(
+            "    permissions:\n      contents: write\n      actions: read\n      id-token: write\n      attestations: write\n",
+            publish + "\n",
+        )
+        self.assertEqual(1, _WORKFLOW.count("id-token: write"))
+        self.assertEqual(1, _WORKFLOW.count("attestations: write"))
+        self.assertNotIn("id-token", _WORKFLOW.split("\njobs:")[0])
+
+    def test_the_subjects_are_the_files_this_run_built_not_the_carried_ones(self) -> None:
+        step = _step(_job(_WORKFLOW, "publish"), "Write SHA256SUMS")
+        fresh = step.index("cp SHA256SUMS ../attest-subjects.sha256")
+        self.assertLess(step.index('sha256sum "${ASSETS[@]}" > SHA256SUMS'), fresh)
+        self.assertLess(fresh, step.index("carry_checksums.py"))
+
+    def test_the_final_checksums_file_is_attested_too(self) -> None:
+        step = _step(_job(_WORKFLOW, "publish"), "Write SHA256SUMS")
+        self.assertLess(step.index("carry_checksums.py"), step.index("sha256sum SHA256SUMS >> ../attest-subjects.sha256"))
+
+    def test_attests_with_the_pinned_action_from_the_subjects_file(self) -> None:
+        step = _step(_job(_WORKFLOW, "publish"), "Attest build provenance")
+        self.assertIn("uses: actions/attest-build-provenance@v4", step)
+        self.assertIn("subject-checksums: attest-subjects.sha256", step)
+        self.assertIn("if: github.ref_type == 'tag' || github.ref == 'refs/heads/master'", step)
+
+    def test_nothing_is_published_before_it_is_attested(self) -> None:
+        names = self._publish_step_names()
+        attest = names.index("Attest build provenance")
+        self.assertLess(names.index("Write SHA256SUMS"), attest)
+        self.assertLess(attest, names.index("Publish versioned release"))
+        self.assertLess(attest, names.index("Publish nightly desktop build"))
+
+
 class CiWiringTests(unittest.TestCase):
     def test_ci_runs_the_new_script_tests(self) -> None:
         for module in ("scripts.test_cross_os_nightly_gate", "scripts.test_desktop_publish_workflow"):

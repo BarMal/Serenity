@@ -51,7 +51,7 @@ object TypingBurst:
     yield AppRuntimeRenderLoops.InputBatchContext(
       stateManager,
       router,
-      SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit),
+      SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit),
       IO.unit,
       cursorVisible,
       _ => slices.update(_ + 1),

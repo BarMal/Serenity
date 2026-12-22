@@ -1,5 +1,7 @@
 package com.serenity.ui.terminal
 
+import javax.swing.SwingUtilities
+
 import cats.effect.{Deferred, IO, Resource}
 import cats.syntax.all.*
 import com.serenity.command.CommandId
@@ -58,6 +60,10 @@ final class SwingWindowHost private (val window: SwingWindow, menuInput: Deferre
 
   def fileDialog(selection: FileDialogSelection.Decision): FileDialog =
     SwingFileDialog(window.canvas, selection)
+
+  def eventThread(task: Runnable): Unit = SwingUtilities.invokeLater(task)
+
+  def shutdownState(moment: String): List[String] = AwtStateProbe.describe(moment, AwtStateProbe.current())
 
 object SwingWindowHost:
 

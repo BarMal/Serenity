@@ -63,6 +63,7 @@ private[perf] object SdlKeyToSwapBenchmark:
 
   private val ClockReadings = 50
   private val PaintGrace    = 10.seconds
+  private val TypingGivenUp = 10.seconds
 
   private val RenderSplits = List(LatencySplit.RenderLayout, LatencySplit.RenderDraw, LatencySplit.RenderFlush)
 
@@ -151,7 +152,8 @@ private[perf] object SdlKeyToSwapBenchmark:
       keys: Vector[KeySwapStamps],
       frames: Vector[FrameStamps],
       stages: List[(String, PhaseStats)],
-      unpainted: Int
+      unpainted: Int,
+      keysLost: Int = 0
   ):
 
     def lines: List[String] =
@@ -160,7 +162,10 @@ private[perf] object SdlKeyToSwapBenchmark:
       val summary =
         s"[sdl3-key] $context keys sent=$sent shown=${keys.size} unpainted=$unpainted frames=${frames.size} " +
           s"render_fps_target=$renderFpsTarget"
-      summary :: KeySwapRows.of(keys).lines(context) ++
+      val lost = Option.when(keysLost > 0)(
+        s"[sdl3-key] $context keys_lost: $keysLost typed key(s) never arrived; these rows are not a full run"
+      )
+      summary :: lost.toList ++ KeySwapRows.of(keys).lines(context) ++
         List(
           KeySwapRows.line(context, "draw", drawn.draw.count, drawn.draw.p50Ms, drawn.draw.p95Ms, drawn.draw.maxMs)
         ) ++
@@ -241,7 +246,7 @@ private[perf] object SdlKeyToSwapBenchmark:
       context = AppRuntimeRenderLoops.InputBatchContext(
         stateManager,
         router,
-        SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit),
+        SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit),
         IO.unit,
         cursorVisible,
         emitDamage,
@@ -271,15 +276,18 @@ private[perf] object SdlKeyToSwapBenchmark:
         AppRuntimeRenderLoops.inputBatchPhase(context)
       )
       renderLoop = AppRuntimeRenderLoops.renderLoop(idlePhase, fastPhase)
+      typed <- Ref.of[IO, Int](0)
       latency <- (
         Resource.make(inputLoop.compile.drain.start)(_.cancel),
         Resource.make(renderLoop.compile.drain.start)(_.cancel)
       ).tupled
         .use { _ =>
           inject(window, total, options) >> awaitArrivals(arrivals, total, options) >>
+            arrivals.get.flatMap(all => typed.set(all.size)) >>
             collectPainted(IO(frameTimings.keyLatency.drain()), total + 1, PaintGrace, 10.millis, flush(window))
         }
       seen      <- arrivals.get
+      arrived   <- typed.get
       allFrames <- IO(frames.takeStamps())
     yield
       val painted = latency.keys.sortBy(_.seq)
@@ -296,7 +304,8 @@ private[perf] object SdlKeyToSwapBenchmark:
         keys = measuredKeys(stamps, options.warmupKeys, options.keys),
         frames = allFrames.filter(frame => lastWarmup.forall(frame.requested > _)),
         stages = latency.copy(keys = measured).stats ++ renderOther(measured),
-        unpainted = latency.unpainted
+        unpainted = latency.unpainted,
+        keysLost = (total - arrived).max(0)
       )
 
   /** `System.nanoTime` minus SDL's clock, from the closest pair of reads: a delay between the two reads only widens the
@@ -367,13 +376,36 @@ private[perf] object SdlKeyToSwapBenchmark:
   private def flush(window: SdlGlWindow): IO[Unit] =
     window.onSdlThread(_.pushText("x")).flatMap(orRaise)
 
+  /** Until `count` reaches `expected`, `within` has passed, or, once the first has arrived, none has for `quiet`: a key
+    * the compositor dropped would otherwise be waited for until `within`.
+    */
+  private[perf] def awaitCount(
+    count: IO[Int],
+    expected: Int,
+    within: FiniteDuration,
+    quiet: Option[FiniteDuration]
+  ): IO[Unit] =
+    def poll(seen: Int, since: FiniteDuration): IO[Unit] =
+      count.product(IO.monotonic).flatMap { (now, at) =>
+        val changedAt = if now == seen then since else at
+        val gaveUp    = now > 0 && quiet.exists(at - changedAt >= _)
+        if now >= expected || gaveUp then IO.unit else IO.sleep(10.millis) >> poll(now, changedAt)
+      }
+    IO.monotonic.flatMap(poll(0, _)).timeoutTo(within, IO.unit)
+
+  /** Why the rows are for no one size, when the window was resized while they were taken. */
+  private[perf] def sizeChange(before: (Int, Int), after: (Int, Int)): Option[String] =
+    Option.when(before != after)(
+      s"size_changed: window was ${before._1}x${before._2}px when the run began and is ${after._1}x${after._2}px now; " +
+        "the rows are for neither"
+    )
+
   /** Until `expected` keys have arrived, or `options` says to stop waiting. */
   private def awaitArrivals(arrivals: Ref[IO, Vector[KeyArrival]], expected: Int, options: Options): IO[Unit] =
-    val within = options.injector match
-      case Injector.InProcess  => 30.seconds + options.spacing * expected.toLong
-      case Injector.Compositor => 5.minutes
-    def poll: IO[Unit] = arrivals.get.map(_.size >= expected).ifM(IO.unit, IO.sleep(10.millis) >> poll)
-    poll.timeoutTo(within, IO.unit)
+    val (within, quiet) = options.injector match
+      case Injector.InProcess  => (30.seconds + options.spacing * expected.toLong, None)
+      case Injector.Compositor => (5.minutes, Some(TypingGivenUp))
+    awaitCount(arrivals.get.map(_.size), expected, within, quiet)
 
   /** Runs `flush` once, then drains the key-latency trace until `expected` keys are accounted for, each painted or
     * counted unpainted, or `within` has passed, and reports what it has. A key a frame has taken is no longer pending
@@ -444,6 +476,7 @@ private[perf] object SdlKeyToSwapBenchmark:
         "last key of a run can be that key"
     )
 
+  /** The rows. The header is printed before the first key, so that a run at the wrong size can be stopped untyped. */
   private def report(window: SdlGlWindow, driver: String, request: WindowRequest, options: Options)(using
     IORuntime
   ): IO[List[String]] =
@@ -462,10 +495,13 @@ private[perf] object SdlKeyToSwapBenchmark:
           .sizeNote(expected.logical, pixels, size._3, expected.fix)
           .toList
           .map(note => s"[sdl3-key] $note")
+      _ <- header.traverse_(IO.println)
       rows <- options.swapIntervals.flatTraverse { interval =>
-        trial(window, geometry, interval, options).attempt.map {
-          case Right(outcome) => outcome.lines
-          case Left(failure)  => List(s"[sdl3-key] swap_interval=$interval failed: ${failure.getMessage}")
-        }
+        trial(window, geometry, interval, options).attempt
+          .map {
+            case Right(outcome) => outcome.lines
+            case Left(failure)  => List(s"[sdl3-key] swap_interval=$interval failed: ${failure.getMessage}")
+          }
+          .flatMap(lines => window.pixelSize.map(now => lines ++ sizeChange(pixels, now).map("[sdl3-key] " + _)))
       }
-    yield header ++ rows
+    yield rows

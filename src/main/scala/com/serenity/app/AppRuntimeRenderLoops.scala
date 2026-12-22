@@ -242,7 +242,12 @@ private[serenity] object AppRuntimeRenderLoops:
       _     <- IO(traceAppliedKeys(context.frameTimings.keyLatency, inputs, batch.remaining))
       _     <- batch.applied.traverse_(context.logEvent(_, batch.after.app.persisted.focus))
       _     <- context.observeBatch(batch.before.app, batch.after.app)
-      _     <- ClipboardEventSync.exportIfCopied(batch.before.app, batch.after.app, context.systemClipboard)
+      _ <- ClipboardEventSync.exportIfCopied(
+        batch.before.app,
+        batch.after.app,
+        context.systemClipboard,
+        context.stateManager
+      )
       _ <- IO.whenA(batch.applied.nonEmpty)(
         context.frameTimings.timedIO(FramePhase.ApplyDamage)(
           context.emitDamage(DamageProducer.forTransition(batch.before.app, batch.after.app)) >>

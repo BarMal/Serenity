@@ -75,6 +75,9 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.documentConfig.outlineDebounceMillis,
       (config, value) => config.withOutlineDebounceMillis(value)
     ),
+    field("startup.on_launch")(
+      enumerated(LaunchBehaviour.fromConfigKey, _.configKey, text => LaunchBehaviour.values.find(_.toString == text))
+    )(_.launchBehaviour, (config, value) => config.withLaunchBehaviour(value)),
     field("files.auto_save")(
       enumerated(AutoSaveMode.fromConfigKey, _.configKey, text => AutoSaveMode.values.find(_.toString == text))
     )(_.autoSaveConfig.mode, (config, value) => config.withAutoSaveMode(value)),

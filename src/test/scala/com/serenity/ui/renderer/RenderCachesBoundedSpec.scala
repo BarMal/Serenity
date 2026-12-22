@@ -1,10 +1,8 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.state.models.{Focus, PaneId}
 import com.serenity.state.undo.{HistoryEntry, UndoState}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.layout.{TextLayoutSnapshot, WrappedLineCache}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -31,7 +29,7 @@ class RenderCachesBoundedSpec extends AnyFlatSpec with Matchers:
 
   "The wrapped-line cache" should "hold at most 4096 lines and its character cap under many distinct lines" in {
     val cache = TestMeasure.wrapCache()
-    val font  = AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 13))
+    val font  = TestFonts.sansSerif(13)
     (0 until distinctLines).foreach { index =>
       val _ = TextLayoutSnapshot.boundedVisualLinesForText(lineOf(index), 0, 180, font, wrapCache = cache)
       cache.size should be <= WrappedLineCache.DefaultMaxLines
