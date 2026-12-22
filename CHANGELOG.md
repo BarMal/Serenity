@@ -5,6 +5,7 @@
 ### 2026-12-22
 
 - Automatic text scale now stays automatic. Saving any setting on a high-resolution screen, or applying a UI preset, could fix the text at that screen's scale (or the preset's), so it was the wrong size on another screen. `typography.scale.mode` set to `auto` or `off` is now taken at its word, and the screen's own scale is no longer written to the config file. If an earlier version already changed yours to `manual`, choose Auto again in the settings.
+- Fixed a slow memory leak while text is drawn: each newly shaped piece of text left about 100 bytes behind that were never freed.
 
 ### 2026-12-18
 
