@@ -9,8 +9,8 @@ import scala.jdk.CollectionConverters.*
 
 import cats.effect.std.Queue
 import cats.effect.testkit.TestControl
-import cats.effect.{IO, Ref}
 import cats.effect.unsafe.implicits.global
+import cats.effect.{IO, Ref}
 import cats.syntax.all.*
 import com.serenity.TestTemp
 import org.scalatest.flatspec.AnyFlatSpec
