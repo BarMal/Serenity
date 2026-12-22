@@ -23,6 +23,12 @@ class FileChangeWatcherSpec extends AnyFlatSpec with Matchers:
 
   private val PollWindow = 3.seconds
 
+  /** The writer's thread held up mid-burst for twice the settle window, as a loaded runner did on #2931's CI
+    * (#2559): no time the writer chose, so the burst must still arrive as one report.
+    */
+  private def stalledAfter(write: Int): IO[Unit] =
+    if write == 3 then IO.blocking(Thread.sleep(600)) else IO.unit
+
   "pollChangedFiles" should "report a file written into a synced directory" in {
     val directory = TestTemp.directory("file-change-watcher")
     val file      = directory.resolve("watched.txt")
@@ -94,7 +100,9 @@ class FileChangeWatcherSpec extends AnyFlatSpec with Matchers:
     Files.writeString(file, "initial")
 
     val writeBurst =
-      (1 to 5).toList.traverse_(n => IO.blocking(Files.writeString(file, s"write $n")) >> IO.sleep(20.millis))
+      (1 to 5).toList.traverse_(n =>
+        IO.blocking(Files.writeString(file, s"write $n")) >> IO.sleep(20.millis) >> stalledAfter(n)
+      )
 
     FileChangeWatcher.create
       .use { watcher =>
@@ -141,7 +149,9 @@ class FileChangeWatcherSpec extends AnyFlatSpec with Matchers:
     Files.writeString(file, "initial")
 
     val writeBurst =
-      (1 to 5).toList.traverse_(n => IO.blocking(Files.writeString(file, s"write $n")) >> IO.sleep(20.millis))
+      (1 to 5).toList.traverse_(n =>
+        IO.blocking(Files.writeString(file, s"write $n")) >> IO.sleep(20.millis) >> stalledAfter(n)
+      )
 
     FileChangeWatcher
       .polling(100.millis)
