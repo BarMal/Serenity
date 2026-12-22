@@ -55,6 +55,9 @@ object FileFailureNotice:
   def dialogFailed(error: Throwable): Notice =
     Notice(NoticeLevel.Error, s"Couldn't show the file dialog: ${cause(error)}.", hint = Some(Dismiss))
 
+  def themeSaveFailed(themeName: String, error: Throwable): Notice =
+    Notice(NoticeLevel.Error, s"Couldn't save the theme $themeName: ${cause(error)}.", hint = Some(Dismiss))
+
   def exportFailed(target: Path, error: Throwable): Notice =
     Notice(NoticeLevel.Error, s"Couldn't export ${fileName(target)}: ${cause(error)}.", hint = Some(Dismiss))
 
