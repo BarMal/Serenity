@@ -6,5 +6,5 @@ package com.serenity.diagnostics
 object AotRecordingChild:
 
   def main(args: Array[String]): Unit =
-    println(List("recorded", "classes").mkString(" "))
-    NativeExit.now(0)
+    val loaded = List("recorded", "classes").mkString(" ")
+    NativeExit.now(if loaded.isEmpty then 1 else 0)
