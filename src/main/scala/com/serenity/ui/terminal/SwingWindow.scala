@@ -2,7 +2,6 @@ package com.serenity.ui.terminal
 
 import java.awt.*
 import java.awt.event.*
-import java.awt.im.InputMethodRequests
 import java.awt.image.BufferedImage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
@@ -14,7 +13,7 @@ import scala.jdk.CollectionConverters.*
 import cats.effect.{IO, Resource}
 import com.serenity.config.{PreferredWindowSize, WindowChromeMode}
 import com.serenity.diagnostics.FrameTimings
-import com.serenity.input.{FileDropHandler, ImeRequestsHost}
+import com.serenity.input.FileDropHandler
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.{AccessibilityPublishGate, AccessibilitySnapshot, SwingAccessibilityBridge}
 import com.serenity.ui.display.DisplayScale
@@ -102,12 +101,8 @@ class SwingWindow(
 
   private val paintProbe = new PaintProbe()
 
-  val canvas: JPanel = new JPanel with ImeRequestsHost:
-    private val inputMethodRequestsRef = new AtomicReference[Option[InputMethodRequests]](None)
-    override def installInputMethodRequests(requests: InputMethodRequests): Unit =
-      inputMethodRequestsRef.set(Some(requests))
-    override def getInputMethodRequests: InputMethodRequests = inputMethodRequestsRef.get().orNull
-    override def caretBounds: Option[Rectangle]              = lastCaretRef.get()
+  val canvas: JPanel = new ImeCanvas:
+    override def caretBounds: Option[Rectangle] = lastCaretRef.get()
     setBackground(Color.BLACK)
     setPreferredSize(initialCanvasPixelSize)
     setFocusable(true)
