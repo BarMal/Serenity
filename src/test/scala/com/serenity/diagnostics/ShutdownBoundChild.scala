@@ -77,4 +77,15 @@ object ShutdownBoundChild extends IOApp:
       case Some("disarmed") =>
         watchdog.armHalt(1.second, ShutdownWatchdog.HaltExitCode, report) >> watchdog.disarm >>
           ready >> IO.sleep(3.seconds).as(ExitCode.Success)
+      case Some("native-finished") =>
+        // `print` without a newline stays in System.out's buffer, so it reaches the spec only if the ending flushes.
+        IO(StuckNativeExit.install()) >>
+          ProcessEnding.natively(ready >> IO(System.out.print("LAST WORDS")).as(ExitCode.Success))
+      case Some("native-signal") =>
+        IO(StuckNativeExit.install()) >> ProcessEnding.natively(hookInstalled >> ready >> IO.never)
+      case Some("native-quit-stuck") =>
+        IO(StuckNativeExit.install()) >> watchdog.armHalt(2.seconds, ShutdownWatchdog.HaltExitCode, report) >>
+          stuckRelease.use(_ => ready).as(ExitCode.Success)
+      case Some("native-recording") =>
+        ProcessEnding.natively(ready.as(ExitCode.Success))
       case other => IO.raiseError(new IllegalArgumentException(s"unknown mode $other"))
