@@ -470,6 +470,7 @@ object ConfigGenerators:
       headings         <- genHeadingsConfig
       openings         <- genOpeningSettings
       autoSave         <- genAutoSaveConfig
+      launch           <- oneOfEnum(LaunchBehaviour.values)
     yield AppConfig(
       editorConfig = editor,
       inputConfig = input,
@@ -490,5 +491,6 @@ object ConfigGenerators:
       exportTypographyConfig = exportTypography,
       headingsConfig = headings,
       openingsConfig = openings,
-      autoSaveConfig = autoSave
+      autoSaveConfig = autoSave,
+      launchBehaviour = launch
     )
