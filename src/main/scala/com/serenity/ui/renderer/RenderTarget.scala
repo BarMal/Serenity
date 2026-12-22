@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.image.BufferedImage
-
 import com.serenity.state.models.CaretStyle
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
@@ -50,13 +48,13 @@ trait RenderTarget extends SurfaceView:
   /** The surfaces the cursor path records carets against, made by the backend that paints this target's frames. */
   def caretCanvases: CaretCanvases
 
-  def acquireBaseImage(width: Int, height: Int, imageType: Int): BufferedImage
+  def acquireBaseImage(width: Int, height: Int, opaque: Boolean): FrameImage
 
   /** Publish a finished base frame, repainting only `dirtyRects` when the rest is known to match what is shown. */
-  def onImageReady(image: BufferedImage, dirtyRects: Option[List[PixelRect]]): Unit
+  def onImageReady(image: FrameImage, dirtyRects: Option[List[PixelRect]]): Unit
 
   /** Publish a base frame whose repaint is left to the carets that follow it. */
-  def onBaseImageReady(image: BufferedImage): Unit
+  def onBaseImageReady(image: FrameImage): Unit
 
   /** Publish the carets to fill over the current base frame; false when there is no base frame to fill them over. */
   def onCursorOverlayReady(baseDirtyRects: Option[List[PixelRect]])(paintCarets: => List[CaretPaint]): Boolean

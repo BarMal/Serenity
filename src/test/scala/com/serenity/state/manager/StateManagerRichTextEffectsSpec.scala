@@ -291,6 +291,99 @@ class StateManagerRichTextEffectsSpec extends AnyFlatSpec with Matchers:
       .richTextDocument shouldBe importedHeading().richText.richTextDocument
   }
 
+  private val otherId = BufferId(2)
+
+  /** `buffers` open, the active pane showing `shown`. */
+  private def harnessShowing(shown: BufferId, buffers: Buffer*): Harness =
+    val state = AppState.initial.copy(
+      persisted = AppState.initial.persisted.copy(
+        buffers = buffers.map(buffer => buffer.id -> buffer).toMap,
+        bufferOrder = buffers.map(_.id).toList,
+        layout = com.serenity.ui.layout.Layout(
+          editorPanes = Map(paneId -> EditorPane.withBuffer(paneId, shown)),
+          activeEditorPaneId = Some(paneId),
+          workspaceTree = Some(WorkspaceTree(WorkspaceNode.Leaf(WorkspaceNodeId(s"editor-${paneId.value}"), paneId)))
+        )
+      ),
+      runtime = AppState.initial.runtime.copy(nextBufferId = BufferId(buffers.map(_.id.value).max + 1))
+    )
+    val modelRef = Ref.of[IO, Model](Model(state, UndoState())).unsafeRunSync()
+    val notices  = Ref.of[IO, List[PeekContent]](Nil).unsafeRunSync()
+    new Harness(modelRef, notices, effectsOver(modelRef, notices))
+
+  private val codeBuffer: Buffer =
+    val plain = Buffer.fromString(otherId, "val answer = 42")
+    plain.copy(document = plain.document.copy(language = Some(LanguageId.Scala)))
+
+  private def importedHeadings(titles: String*): Buffer =
+    val document = RichTextDocument(
+      titles.toList.map(title =>
+        RichTextParagraph(List(RichTextRun(title, boldStyle)), role = ParagraphRole.Heading(1))
+      )
+    )
+    val plain = Buffer.fromString(bufferId, document.plainText)
+    plain.copy(richText = plain.richText.withSyncedDocument(Some(document), plain.document.contentVersion))
+
+  "Reformatting a named document's headings" should
+    "reformat that document from another tab, show it, say so, and undo in one step" in {
+      val fixture = harnessShowing(otherId, importedHeading(), codeBuffer)
+
+      fixture.richText.interpret(RichTextIntent.ReformatHeadingsIn(bufferId)).unsafeRunSync()
+
+      fixture.currentBuffer.richText.richTextDocument.flatMap(_.paragraphAt(0)).map(_.runs) shouldBe
+        Some(List(RichTextRun("Title")))
+      fixture.state.focusedBufferId shouldBe Some(bufferId)
+      fixture.state.persisted.buffers(otherId) shouldBe codeBuffer
+      fixture.notices.get.unsafeRunSync() shouldBe List(
+        PeekContent.QuickInfo("Reformatted 1 heading to the current styles.")
+      )
+      val undone =
+        UndoRecording.undone(fixture.modelRef.get.unsafeRunSync()).getOrElse(fail("expected an undo step"))
+      undone.app.persisted
+        .buffers(bufferId)
+        .richText
+        .richTextDocument shouldBe importedHeading().richText.richTextDocument
+    }
+
+  it should "reformat every heading of the document, whatever is selected in it" in {
+    val selected = importedHeadings("One", "Two").copy(editing =
+      EditingStateFixtures(
+        cursors = List(CursorPosition(0, 3)),
+        selection = Some(selection(0, 0, 0, 3))
+      )
+    )
+    val fixture = harnessShowing(bufferId, selected)
+
+    fixture.richText.interpret(RichTextIntent.ReformatHeadingsIn(bufferId)).unsafeRunSync()
+
+    val document = fixture.currentBuffer.richText.richTextDocument.getOrElse(fail("expected a rich-text document"))
+    List(0, 1).map(document.paragraphAt(_).map(_.runs)) shouldBe
+      List(Some(List(RichTextRun("One"))), Some(List(RichTextRun("Two"))))
+    fixture.notices.get.unsafeRunSync() shouldBe List(
+      PeekContent.QuickInfo("Reformatted 2 headings to the current styles.")
+    )
+  }
+
+  it should "say so, and change nothing, when the document is no longer open" in {
+    val fixture = harnessShowing(otherId, codeBuffer)
+    val before  = fixture.state
+
+    fixture.richText.interpret(RichTextIntent.ReformatHeadingsIn(bufferId)).unsafeRunSync()
+
+    fixture.state shouldBe before
+    fixture.notices.get.unsafeRunSync() shouldBe List(PeekContent.QuickInfo("That document is no longer open."))
+  }
+
+  it should "refuse a document that has no headings to reformat" in {
+    val plainId = BufferId(3)
+    val fixture = harnessShowing(otherId, codeBuffer, Buffer.fromString(plainId, "just text"))
+
+    fixture.richText.interpret(RichTextIntent.ReformatHeadingsIn(plainId)).unsafeRunSync()
+
+    fixture.state.focusedBufferId shouldBe Some(otherId)
+    fixture.notices.get.unsafeRunSync() shouldBe List(PeekContent.QuickInfo("Plain-text files have no headings."))
+  }
+
   it should "say so when no heading has formatting of its own to remove" in {
     val fixture = harness(importedHeading(RichTextStyle.empty))
 

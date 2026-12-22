@@ -11,6 +11,26 @@ class TerminalScreenBufferSpec extends AnyFlatSpec with Matchers:
   private def buffer(width: Int = 10, height: Int = 5): TerminalScreenBuffer =
     new TerminalScreenBuffer(width, height)
 
+  "fillRect" should "clear to the same cells whatever foreground the pen last held" in {
+    def cleared(pen: RenderColor): TerminalFrame =
+      val buf = buffer()
+      buf.setBackgroundColor(NamedColours.Blue)
+      buf.setForegroundColor(pen)
+      buf.fillRect(0, 1, 10, 2, ' ')
+      buf.snapshot
+
+    cleared(NamedColours.Red) shouldBe cleared(NamedColours.Green)
+  }
+
+  it should "keep the pen's foreground on blanks it draws underlined, where the colour shows" in {
+    val buf = buffer()
+    buf.setForegroundColor(NamedColours.Red)
+    buf.enableStyle(TextStyle(isUnderlined = true))
+    buf.fillRect(0, 0, 3, 1, ' ')
+
+    buf.snapshot(1, 0).fg shouldBe NamedColours.Red
+  }
+
   "putString" should "write each character as a narrow cell with the active colours and style" in {
     val buf = buffer()
     buf.setForegroundColor(NamedColours.Red)

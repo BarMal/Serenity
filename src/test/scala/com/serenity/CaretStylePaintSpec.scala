@@ -8,7 +8,7 @@ import com.serenity.state.models.CaretStyle
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.{CaretGeometry, CaretPaint, CaretRecordingSurface}
+import com.serenity.ui.renderer.{CaretGeometry, CaretPaint, CaretRecordingSurface, FrameImage}
 import com.serenity.ui.skia.{SkiaCaretCanvases, SkiaCaretInk}
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingWindow}
 import org.jetbrains.skia.{Bitmap, Surface}
@@ -40,7 +40,7 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
   private val metrics = TestMeasure.cellMetrics(font)
 
   private def presented(carets: List[CaretPaint]): Int => Int => Int =
-    val base   = new BufferedImage(edgePx, edgePx, BufferedImage.TYPE_INT_RGB)
+    val base   = FrameImage(edgePx, edgePx, opaque = true)
     val target = new BufferedImage(edgePx, edgePx, BufferedImage.TYPE_INT_RGB)
     val g      = target.createGraphics()
     try

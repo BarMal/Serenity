@@ -2,6 +2,7 @@ package com.serenity.state.reducers
 
 import scala.concurrent.duration.*
 
+import com.serenity.command.{Command, CommandIntent, RichTextIntent}
 import com.serenity.lsp.LspEffect
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
@@ -136,4 +137,62 @@ class NoticePromptReducerSpec extends AnyFlatSpec with Matchers:
 
     NoticeReducer.visible(NoticeReducer.withdrawn(shown, promptId)) shouldBe List(error(1))
     NoticeReducer.withdrawn(shown, NoticePromptId(99)) should be theSameInstanceAs shown
+  }
+
+  private val reformat =
+    Command.typed("reformat-headings", "Reformat headings", CommandIntent.RichText(RichTextIntent.ReformatHeadings))
+
+  private def appAsked(state: AppState = AppState.initial): AppState =
+    NoticeReducer.asked(
+      state,
+      NoticeLevel.Info,
+      "Headings keep their imported formatting.",
+      List("Reformat Headings" -> Some(reformat), "Keep Formatting" -> None),
+      start
+    )
+
+  private def appPromptId(state: AppState): NoticePromptId =
+    NoticeReducer.visible(state).flatMap(_.prompt).lastOption.map(_.id).getOrElse(fail("no question was asked"))
+
+  "A question the app asks" should "show its actions and wait, like any question" in {
+    val state = appAsked()
+
+    NoticeReducer.visible(state).flatMap(_.prompt).map(_.actions) shouldBe List(
+      List("Reformat Headings", "Keep Formatting")
+    )
+    NoticeReducer.expired(state, start + 1.day.toNanos) should be theSameInstanceAs state
+  }
+
+  it should "run the chosen action's command and close" in {
+    val state  = appAsked()
+    val result = NoticeReducer.answered(state, appPromptId(state), Some(0))
+
+    result.effects shouldBe List(AppEffect.ExecuteCommand(reformat))
+    NoticeReducer.visible(result.state) shouldBe empty
+  }
+
+  it should "run nothing for an action without a command, or when dismissed" in {
+    val state = appAsked()
+
+    NoticeReducer.answered(state, appPromptId(state), Some(1)).effects shouldBe empty
+    NoticeReducer.answered(state, appPromptId(state), None).effects shouldBe empty
+    NoticeReducer.visible(NoticeReducer.answered(state, appPromptId(state), None).state) shouldBe empty
+  }
+
+  it should "be told apart from a language server's question with the same number" in {
+    val appFirst = appAsked()
+    val number   = appPromptId(appFirst).value
+    val both     = NoticeReducer.shown(appFirst, question(NoticePromptId(number)), start)
+
+    val serverAnswered = NoticeReducer.answered(both, NoticePromptId(number), Some(0))
+    serverAnswered.effects shouldBe List(
+      AppEffect.LspQueue(LspQueueEffect.Enqueue(LspEffect.MessageRequestAnswered(NoticePromptId(number), Some(0))))
+    )
+    NoticeReducer.visible(serverAnswered.state).flatMap(_.prompt).map(_.id) shouldBe List(appPromptId(appFirst))
+  }
+
+  it should "get a number of its own for each question" in {
+    val twice = appAsked(appAsked())
+
+    NoticeReducer.visible(twice).flatMap(_.prompt).map(_.id).distinct should have size 2
   }

@@ -1,7 +1,7 @@
 package com.serenity.perf
 
 import java.awt.geom.AffineTransform
-import java.awt.image.{BufferedImage, ColorModel}
+import java.awt.image.ColorModel
 import java.awt.{Font, GraphicsConfiguration, GraphicsDevice, GraphicsEnvironment, Rectangle}
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicReference
@@ -19,6 +19,7 @@ import com.serenity.state.models.{AppState, Damage}
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{
+  FrameImage,
   FrameOutput,
   FrameSurfaceFactory,
   FrameSurfaceRequest,
@@ -47,9 +48,11 @@ private[perf] object PresentBenchmarks:
   private val metrics   = TestMeasure.cellMetrics(codeFont)
   private val uiMetrics = TestMeasure.cellMetrics(uiFont)
 
-  /** A canvas that reports a device scale without being on screen. */
+  /** A canvas that reports a device scale without being on screen. The screen's own configuration is read only if
+    * something asks for more than the scale, so a frame renders without a display.
+    */
   final private class ScaledConfiguration(scale: Double) extends GraphicsConfiguration:
-    private val underlying =
+    private lazy val underlying =
       GraphicsEnvironment.getLocalGraphicsEnvironment.getDefaultScreenDevice.getDefaultConfiguration
     def getDevice: GraphicsDevice                = underlying.getDevice
     def getColorModel: ColorModel                = underlying.getColorModel
@@ -83,7 +86,7 @@ private[perf] object PresentBenchmarks:
     private val caches = TestMeasure.renderCaches()
     caches.frameCounters.setEnabled(true)
     private val screen    = ScreenIdentity(canvas)
-    private val published = new AtomicReference[BufferedImage]()
+    private val published = new AtomicReference[FrameImage]()
 
     def backendCaches: com.serenity.ui.renderer.BackendCaches = caches.backendCaches
 
@@ -102,10 +105,10 @@ private[perf] object PresentBenchmarks:
     /** Whether the frame just drawn drew anything: from the image it handed back, or, on the layer's image frames,
       * which hand back none, from the frame the layer was given.
       */
-    def drew(image: BufferedImage): Boolean =
+    def drew(image: FrameImage): Boolean =
       if factory eq DiscardingImageLayer.factory then DiscardingImageLayer.latestHasInk else hasPixels(image)
 
-    def render(state: AppState, damage: Damage): BufferedImage =
+    def render(state: AppState, damage: Damage): FrameImage =
       val repaintRegion = new AtomicReference[Option[List[com.serenity.ui.layout.PixelRect]]](None)
       val surface = factory.create(
         FrameSurfaceRequest(
@@ -142,11 +145,11 @@ private[perf] object PresentBenchmarks:
       Option(published.get).getOrElse(NoReadback)
 
   /** What a frame's window hands back where the frame leaves no image to read: the layer's image frames. */
-  private val NoReadback = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)
+  private val NoReadback = FrameImage(1, 1, opaque = true)
 
-  private def hasPixels(image: BufferedImage): Boolean =
-    val row = image.getHeight / 2
-    (0 until image.getWidth).exists(x => image.getRGB(x, row) != image.getRGB(0, row))
+  private def hasPixels(image: FrameImage): Boolean =
+    val row = image.heightPx / 2 * image.widthPx
+    (0 until image.widthPx).exists(x => image.argb(row + x) != image.argb(row))
 
   /** Shows `states` in turn, forever, each frame damaged by the transition from the state before it. */
   final private[perf] class Cycling(window: Window, states: Vector[AppState]):
@@ -164,11 +167,11 @@ private[perf] object PresentBenchmarks:
     def lastFrameCounts: String                = window.lastFrameCounts
     def drainPhases(): Map[PresentPhase, Long] = window.drainPhases()
 
-    def next(): BufferedImage =
+    def next(): FrameImage =
       val (state, damage) = steps.next()
       window.render(state, damage)
 
-    def drew(image: BufferedImage): Boolean = window.drew(image)
+    def drew(image: FrameImage): Boolean = window.drew(image)
 
   /** The prose window's states a benchmark shows: the typing pair, and the same document scrolled three lines at a
     * time. The scroll states are three, not two, because the window's pool hands out two images in turn: two states
@@ -238,7 +241,7 @@ private[perf] object PresentBenchmarks:
     val longShown         = new AtomicReference(long.getCurrentState.unsafeRunSync())
     val _____             = longWindow.render(longShown.get, Damage.Everything)
 
-    def scrollDown(): BufferedImage =
+    def scrollDown(): FrameImage =
       val before = longShown.get
       long.applyEvent(ScrollDown(3)).unsafeRunSync()
       val after = long.getCurrentState.unsafeRunSync()

@@ -1,6 +1,7 @@
 package com.serenity.perf
 
 import java.lang.management.ManagementFactory
+import java.util.concurrent.atomic.AtomicReference
 
 /** Measurement machinery, separated from the benchmark definitions so that how a number is produced can be reviewed
   * apart from what is being measured.
@@ -20,7 +21,10 @@ object BenchmarkRunner:
       "text.boundary.",
       "text.counts.",
       "index.walk.",
-      "skia."
+      "tui.frame.",
+      "tui.input.",
+      "skia.",
+      "skia_gl."
     )
 
   private[perf] def tracksAllocation(name: String): Boolean =
@@ -89,8 +93,12 @@ object BenchmarkRunner:
       fixedSampleCount: Boolean = false,
       prepare: () => Unit = () => (),
       strict: Option[() => Body] = None,
-      allThreads: Boolean = false
+      allThreads: Boolean = false,
+      freshFixture: Option[() => Unit] = None
   ):
+
+    /** Builds the next call's own fixture, for a benchmark made by [[Benchmark.fresh]]; nothing for any other. */
+    def prepareCall(): Unit = freshFixture.foreach(_())
 
     /** Also reports what every thread allocated while the benchmark ran, for one whose work runs off the benchmark's
       * own thread, where `allocation_p50_bytes` sees only the caller.
@@ -145,6 +153,26 @@ object BenchmarkRunner:
           val _ = built
         ,
         strict = Some(() => built)
+      )
+
+    /** A benchmark of what happens once per fixture: every call, `verify`'s included, gets one that no call has used.
+      * Building it is neither timed nor counted as allocation. A sample is one call, and there are exactly `iterations`
+      * of them, as each costs a whole fixture.
+      */
+    def fresh[A](name: String, warmups: Int, iterations: Int)(
+      fixture: => A
+    )(verify: A => Unit, run: A => Any): Benchmark =
+      val next = new AtomicReference[Option[A]](None)
+      def take(): A =
+        next.getAndSet(None).getOrElse(sys.error(s"$name was called without a fixture of its own"))
+      Benchmark(
+        name,
+        warmups,
+        iterations,
+        () => verify(take()),
+        () => run(take()),
+        fixedSampleCount = true,
+        freshFixture = Some(() => next.set(Some(fixture)))
       )
 
   final private[perf] case class BenchmarkResult(
@@ -231,9 +259,11 @@ object BenchmarkRunner:
     (0 until times).foldLeft(0L)((acc, _) => acc + System.identityHashCode(run()))
 
   @annotation.tailrec
-  private def warmUp(run: () => Any, deadline: Long, done: Int, minimum: Int, acc: Long): (Int, Long) =
-    if done >= MaxWarmupInvocations || (done >= minimum && System.nanoTime() >= deadline) then (done, acc)
-    else warmUp(run, deadline, done + 1, minimum, acc + System.identityHashCode(run()))
+  private def warmUp(benchmark: Benchmark, deadline: Long, done: Int, acc: Long): (Int, Long) =
+    if done >= MaxWarmupInvocations || (done >= benchmark.warmups && System.nanoTime() >= deadline) then (done, acc)
+    else
+      benchmark.prepareCall()
+      warmUp(benchmark, deadline, done + 1, acc + System.identityHashCode(benchmark.run()))
 
   @annotation.tailrec
   private def settle(run: () => Any, deadline: Long, recent: Vector[Double], acc: Long): Long =
@@ -270,13 +300,15 @@ object BenchmarkRunner:
   ): Boolean =
     collected >= MaxSamples || (collected >= minimum && (!extendToWindow || elapsedNanos >= MinSamplingWindowNanos))
 
-  private def sample(run: () => Any, batch: Int, minimum: Int, extendToWindow: Boolean): Vector[Double] =
+  private def sample(benchmark: Benchmark, batch: Int): Vector[Double] =
     @annotation.tailrec
     def loop(collected: Vector[Double], elapsedNanos: Long, observed: Long): (Vector[Double], Long) =
-      if enoughSamples(collected.length, minimum, elapsedNanos, extendToWindow) then (collected, observed)
+      if enoughSamples(collected.length, benchmark.iterations, elapsedNanos, !benchmark.fixedSampleCount) then
+        (collected, observed)
       else
+        benchmark.prepareCall()
         val started = System.nanoTime()
-        val seen    = repeat(batch, run)
+        val seen    = repeat(batch, benchmark.run)
         val elapsed = System.nanoTime() - started
         loop(collected :+ elapsed.toDouble / 1_000_000.0 / batch, elapsedNanos + elapsed, observed + seen)
 
@@ -324,15 +356,15 @@ object BenchmarkRunner:
     declared.prepare()
     val built = declared.strict.fold(declared)(strict => declared.copy(verify = strict().verify, run = strict().run))
     val benchmark = built.copy(run = slowed(built.run))
+    benchmark.prepareCall()
     benchmark.verify()
-    val (warmupInvocations, warmupAcc) =
-      warmUp(benchmark.run, System.nanoTime() + WarmupBudgetNanos, 0, benchmark.warmups, 0L)
+    val (warmupInvocations, warmupAcc) = warmUp(benchmark, System.nanoTime() + WarmupBudgetNanos, 0, 0L)
     sink.addAndGet(warmupAcc)
     sink.addAndGet(warmup.extend(benchmark.run, warmupInvocations, growsState = benchmark.fixedSampleCount))
     if benchmark.settleJit || BenchmarkIterationCounts.JitSettled.contains(benchmark.name) then
       sink.addAndGet(settle(benchmark.run, System.nanoTime() + MaxSettleNanos, Vector.empty, 0L))
-    val batch   = calibrate(benchmark.run, 1).max(benchmark.minBatch)
-    val samples = sample(benchmark.run, batch, benchmark.iterations, !benchmark.fixedSampleCount)
+    val batch   = if benchmark.freshFixture.isDefined then 1 else calibrate(benchmark.run, 1).max(benchmark.minBatch)
+    val samples = sample(benchmark, batch)
     val tracked = tracksAllocation(benchmark.name)
     val allocationPasses =
       if tracked then
@@ -340,6 +372,7 @@ object BenchmarkRunner:
           .map { bean =>
             val threadId = Thread.currentThread().threadId()
             (0 until benchmark.iterations).map { _ =>
+              benchmark.prepareCall()
               val allBefore = if benchmark.allThreads then allThreadsAllocation(bean) else Map.empty[Long, Long]
               val started   = bean.getThreadAllocatedBytes(threadId)
               val observed  = repeat(batch, benchmark.run)
@@ -391,15 +424,22 @@ object BenchmarkRunner:
       "allocation_p50_bytes,allocation_p95_bytes,retained_bytes," +
       "allocation_all_threads_p50_bytes,allocation_all_threads_p95_bytes"
 
-  private[perf] def printContext(): Unit =
-    println("Serenity performance benchmarks")
-    println(s"context,java_runtime,${System.getProperty("java.runtime.version", "unknown")}")
-    println(s"context,java_vendor,${System.getProperty("java.vendor", "unknown")}")
-    println(s"context,os,${System.getProperty("os.name", "unknown")} ${System.getProperty("os.version", "unknown")}")
-    println(s"context,available_processors,${Runtime.getRuntime.availableProcessors()}")
+  /** What the machine is, and then what a run adds about itself, such as the GL it drew with. */
+  private[perf] def contextLines(added: List[(String, String)]): List[String] =
+    val machine = List(
+      "java_runtime" -> System.getProperty("java.runtime.version", "unknown"),
+      "java_vendor"  -> System.getProperty("java.vendor", "unknown"),
+      "os"           -> s"${System.getProperty("os.name", "unknown")} ${System.getProperty("os.version", "unknown")}",
+      "available_processors" -> Runtime.getRuntime.availableProcessors().toString
+    )
+    (machine ++ added).map((key, value) => s"context,$key,$value")
 
-  private[perf] def printResults(results: List[BenchmarkResult]): Unit =
-    printContext()
+  private[perf] def printContext(added: List[(String, String)] = Nil): Unit =
+    println("Serenity performance benchmarks")
+    contextLines(added).foreach(println)
+
+  private[perf] def printResults(results: List[BenchmarkResult], context: List[(String, String)] = Nil): Unit =
+    printContext(context)
     println(csvHeader)
     results.foreach(result => println(csvRow(result)))
 

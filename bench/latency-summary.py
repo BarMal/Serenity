@@ -8,7 +8,8 @@ holding the unexplained time stands out. `when_to_edt` is wall-clock millisecond
 event thread; `total` is monotonic from the event thread to the end of the paint, so the two add up to the
 keystroke's in-app latency. The `apply_*`, `render_*` and `paint_*` fields, when present, split `apply`, `render` and
 `paint` into the parts its batch, its frame and the layer's draw spent; they are listed under the stages, indented, and
-left out of the shares.
+left out of the shares. A keystroke without a split's field spent nothing in it, so each split is read over every
+keystroke, as its stage is.
 """
 
 import re
@@ -35,7 +36,7 @@ def nearest_rank(sorted_values, percentile):
 
 
 def main(paths):
-    stages = {}
+    keystrokes = []
     order = []
     for path in paths:
         with open(path, encoding="utf-8", errors="replace") as log:
@@ -43,11 +44,17 @@ def main(paths):
                 match = LINE.search(line.rstrip())
                 if not match:
                     continue
-                for name, value in FIELD.findall(match.group(1)):
-                    if name not in stages:
-                        stages[name] = []
-                        order.append(name)
-                    stages[name].append(float(value))
+                fields = {name: float(value) for name, value in FIELD.findall(match.group(1))}
+                order.extend(name for name in fields if name not in order)
+                keystrokes.append(fields)
+    # A keystroke carries a split only when its batch or frame spent time in it: typed keys apply through the typed
+    # step, so only a batch with another event carries apply_event. Read as zero for the rest, every split shares its
+    # stage's population of keystrokes, and no split's percentile can exceed its stage's (#2794).
+    stages = {
+        name: [fields.get(name, 0.0) for fields in keystrokes] if name in SPLITS
+        else [fields[name] for fields in keystrokes if name in fields]
+        for name in order
+    }
 
     if not order:
         print("No [LATENCY] keystroke lines found. Is ui.render.latency_trace = true?")

@@ -1,5 +1,6 @@
 package com.serenity.state.reducers
 
+import com.serenity.command.Command
 import com.serenity.lsp.LspEffect
 import com.serenity.state.models.*
 
@@ -114,21 +115,48 @@ object NoticeReducer:
     val withHighlight = if prompt.highlighted.isDefined then state else highlighted(state, prompt.id, 1)
     moveFocus(withHighlight)
 
-  /** Closes question `id` with the user's `choice` -- an action's index, or `None` for a dismissal -- and tells the
-    * language server side, which holds the request waiting. A question already withdrawn changes nothing.
+  /** Closes question `id` with the user's `choice` -- an action's index, or `None` for a dismissal. A language server's
+    * question tells the server, which holds the request waiting; a question the app asked runs the command the chosen
+    * action carries, if any. A question already closed changes nothing.
     */
   def answered(state: AppState, id: NoticePromptId, choice: Option[Int]): ReducerResult =
     promptSurface(state, id).fold(ReducerResult.noEffects(state)) { (_, _, prompt) =>
-      val valid = choice.filter(prompt.actions.indices.contains)
-      ReducerResult(
-        withoutPrompt(state, id),
-        List(AppEffect.LspQueue(LspQueueEffect.Enqueue(LspEffect.MessageRequestAnswered(id, valid))))
-      )
+      val valid  = choice.filter(prompt.actions.indices.contains)
+      val closed = withoutPrompt(state, id)
+      id.asker match
+        case PromptAsker.LanguageServer =>
+          ReducerResult(
+            closed,
+            List(AppEffect.LspQueue(LspQueueEffect.Enqueue(LspEffect.MessageRequestAnswered(id, valid))))
+          )
+        case PromptAsker.App =>
+          val questions = state.runtime.appQuestions
+          ReducerResult(
+            closed.copy(runtime = closed.runtime.copy(appQuestions = questions.closed(id))),
+            valid.flatMap(questions.commandFor(id, _)).map(AppEffect.ExecuteCommand(_)).toList
+          )
     }
+
+  /** Asks the user a question of the app's own: `message`, with `choices` as its actions, each running its command if
+    * it has one. Like any question it waits for its answer and does not take focus.
+    */
+  def asked(
+    state: AppState,
+    level: NoticeLevel,
+    message: String,
+    choices: List[(String, Option[Command])],
+    nowNanos: Long
+  ): AppState =
+    val (questions, id) = state.runtime.appQuestions.asked(choices.map(_._2))
+    val recorded        = state.copy(runtime = state.runtime.copy(appQuestions = questions))
+    shown(recorded, Notice(level, message, prompt = Some(NoticePrompt(id, choices.map(_._1)))), nowNanos)
 
   /** Closes question `id` because its asker stopped waiting, so there is nobody left to tell. */
   def withdrawn(state: AppState, id: NoticePromptId): AppState =
-    if promptSurface(state, id).isDefined then withoutPrompt(state, id) else state
+    if promptSurface(state, id).isDefined then
+      val closed = withoutPrompt(state, id)
+      closed.copy(runtime = closed.runtime.copy(appQuestions = closed.runtime.appQuestions.closed(id)))
+    else state
 
   /** The notices on screen, oldest first. */
   def visible(state: AppState): List[Notice] =

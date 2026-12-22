@@ -19,6 +19,7 @@ final case class Runtime(
     previewTab: Option[PreviewTab] = None,
     nextPaneId: PaneId = PaneId(0),
     nextSurfaceId: SurfaceIdSupply = SurfaceIdSupply.initial,
+    appQuestions: AppQuestions = AppQuestions(),
     clipboard: Option[String] = None,
     // Never persisted: recent copies for Paste from History. Its newest entry also says whether `clipboard` still holds
     // a whole-line copy, which pastes above the caret line (#1962).

@@ -66,6 +66,11 @@ enum RichTextIntent:
   /** Removes the direct formatting headings carry as a whole, so the heading styles show (#2628). */
   case ReformatHeadings
 
+  /** [[ReformatHeadings]] on every heading of `bufferId`, which it shows first: aimed at a document by its buffer, so
+    * it still finds the document after the user has moved to another (#2628).
+    */
+  case ReformatHeadingsIn(bufferId: BufferId)
+
 enum CommentsIntent:
   case ToggleCommentLens
   case AddDocumentComment(text: String)

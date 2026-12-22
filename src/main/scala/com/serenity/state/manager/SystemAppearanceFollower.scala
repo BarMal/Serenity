@@ -17,13 +17,14 @@ final private[manager] class SystemAppearanceFollower(
     detector: OsAppearanceDetector,
     currentState: IO[AppState],
     switchTheme: String => IO[Unit],
+    switchThemeNow: String => IO[Unit],
     logger: Logger[IO]
 ):
 
-  def follow: IO[Unit] = followUsing(detector.detect)
+  def follow: IO[Unit] = followUsing(detector.detect, switchTheme)
 
   /** For before the first frame, where a slow detector must not hold startup: an OS that has not answered within
-    * `bound` is treated as not having said, so the configured theme stays.
+    * `bound` is treated as not having said, so the configured theme stays. A switch is applied before this returns.
     */
   def followWithin(bound: FiniteDuration): IO[Unit] =
     followUsing(
@@ -32,10 +33,11 @@ final private[manager] class SystemAppearanceFollower(
         logger
           .warn(s"[THEME] The OS appearance was not detected within ${bound.toMillis} ms; keeping the theme")
           .as(OsAppearance.Unknown)
-      )
+      ),
+      switchThemeNow
     )
 
-  private def followUsing(detect: IO[OsAppearance]): IO[Unit] =
+  private def followUsing(detect: IO[OsAppearance], switchTheme: String => IO[Unit]): IO[Unit] =
     currentState
       .flatMap { state =>
         val config = state.persisted.config.themeFollowConfig

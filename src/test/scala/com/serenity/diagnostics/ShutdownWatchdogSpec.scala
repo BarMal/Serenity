@@ -26,6 +26,10 @@ class ShutdownWatchdogSpec extends AnyFlatSpec with Matchers:
     (ShutdownWatchdog.HookTimeout - ShutdownWatchdog.DumpBeforeTimeout) shouldBe 8.seconds
   }
 
+  it should "halt a signalled JVM 2 s after cats-effect's hook bound, so another hook cannot keep it alive" in {
+    ShutdownWatchdog.SignalHaltAfter shouldBe 12.seconds
+  }
+
   "ShutdownWatchdog.describe" should "name the open shutdown steps and give every thread's state and full stack" in {
     val text = ShutdownWatchdog.describe(
       "the hook has run for 8 s",

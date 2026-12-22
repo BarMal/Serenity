@@ -1,10 +1,10 @@
 package com.serenity.ui.skia
 
-import java.awt.image.BufferedImage
 import java.lang.management.ManagementFactory
 
 import com.serenity.SkiaPixels
-import com.serenity.ui.renderer.DeviceArea
+import com.serenity.ui.renderer.{DeviceArea, FrameImage}
+import com.serenity.ui.terminal.SwingWindow
 import org.jetbrains.skia.{ColorAlphaType, ColorSpace, ColorType, ImageInfo, Paint, Pixmap, Rect, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -33,10 +33,9 @@ class RasterFramesSpec extends AnyFlatSpec with Matchers:
     }
     surface
 
-  private def untouched(): BufferedImage =
-    val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
-    val data  = image.getRaster.getDataBuffer.asInstanceOf[java.awt.image.DataBufferInt].getData
-    java.util.Arrays.fill(data, 0x123456)
+  private def untouched(): FrameImage =
+    val image = FrameImage(width, height, opaque = true)
+    java.util.Arrays.fill(image.argb, 0x123456)
     image
 
   private def inside(area: DeviceArea, x: Int, y: Int): Boolean =
@@ -58,8 +57,9 @@ class RasterFramesSpec extends AnyFlatSpec with Matchers:
       val expected = SkiaPixels.read(surface)
       val image    = untouched()
       RasterFrames.copyInto(surface, image, area)
+      val presented = SwingWindow.awtImage(image)
       for y <- 0 until height; x <- 0 until width do
-        val shown = image.getRGB(x, y) & 0xffffff
+        val shown = presented.getRGB(x, y) & 0xffffff
         val want  = if inside(area, x, y) then expected(y * width + x) & 0xffffff else 0x123456
         withClue(s"pixel $x,$y: ")(shown shouldBe want)
     }
@@ -71,7 +71,8 @@ class RasterFramesSpec extends AnyFlatSpec with Matchers:
       surface.getCanvas.clear(0xff1e3c5a)
       val image = untouched()
       RasterFrames.copyInto(surface, image, DeviceArea(0, 0, width, height))
-      val shown = for y <- 0 until height; x <- 0 until width yield image.getRGB(x, y) & 0xffffff
+      val presented = SwingWindow.awtImage(image)
+      val shown     = for y <- 0 until height; x <- 0 until width yield presented.getRGB(x, y) & 0xffffff
       shown.distinct shouldBe Vector(0x1e3c5a)
     }
 

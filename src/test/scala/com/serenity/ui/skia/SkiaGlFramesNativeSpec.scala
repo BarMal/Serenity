@@ -4,8 +4,15 @@ import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{BackendCaches, LiftedPixels, RenderSurface, ScreenIdentity, SurfaceContentIdentity}
+import com.serenity.ui.layout.{CellMetrics, PixelRect, RoundedCorners}
+import com.serenity.ui.renderer.{
+  BackendCaches,
+  CornerUnderlay,
+  LiftedPixels,
+  RenderSurface,
+  ScreenIdentity,
+  SurfaceContentIdentity
+}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -170,4 +177,43 @@ class SkiaGlFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindow
       held.get()
     }
     lifted.collect { case _: SkiaLiftedPixels => "read back into a CPU bitmap" } shouldBe None
+  }
+
+  private val chromeRow   = RenderColor.fromArgb(0xff111821)
+  private val clearColour = RenderColor.fromArgb(0xff0b0f14)
+  private val header      = RenderColor.fromArgb(0xff24556d)
+
+  /** A pane header as the window draws one at 2x: 11x15 cells, the second row, top corners rounded (radius 12, capped
+    * to half the row), over a first row of another colour that later frames keep rather than redraw. Answers the pixels
+    * of that first row after the header has been redrawn `times` times.
+    */
+  private def keptRowAfterHeaders(times: Int): Vector[Int] =
+    withFrames { (frames, targets, frame) =>
+      val atTwo = frame.copy(metrics = CellMetrics(charWidth = 11, lineHeight = 15, ascent = 12), deviceScale = 2.0)
+      frames.draw(atTwo) { surface =>
+        surface.pixels.fillPixelRect(0, 0, 96, 64, clearColour)
+        surface.pixels.fillPixelRect(0, 0, 96, 15, chromeRow)
+      } shouldBe Right(())
+      (1 to times).foreach { _ =>
+        frames.draw(atTwo)(surface =>
+          surface.panelOutlines
+            .getOrElse(fail("a GL frame offers no panel outlines"))
+            .fillRoundRect(
+              0,
+              1,
+              8,
+              1,
+              RoundedCorners.Top,
+              12,
+              header,
+              CornerUnderlay(Some(clearColour), Some(clearColour), None, None)
+            )
+        ) shouldBe Right(())
+      }
+      val made = targets.ensure(192, 128, 2.0).fold(reason => fail(reason), identity)
+      allPixels(made.offscreen).take(192 * 30)
+    }
+
+  "A rounded pane header on the GL surface" should "leave the kept row above it as it was, however often it is redrawn" taggedAs SdlNativeTest in {
+    keptRowAfterHeaders(20).distinct shouldBe Vector(chromeRow.argb)
   }
