@@ -540,8 +540,8 @@ final private class GlyphCollector extends RunHandler:
     freeFontCopy(info)
 
   /** Skiko copies the run's font for each callback and only forgets the pointer afterwards, so the copy, and the
-    * reference it holds to its typeface, would never be freed (`RunInfo::toJava`). The pointer is
-    * cleared so that nothing can reach the freed font.
+    * reference it holds to its typeface, would never be freed (`RunInfo::toJava`). The pointer is cleared so that
+    * nothing can reach the freed font.
     */
   private def freeFontCopy(info: RunInfo): Unit =
     val copy = info.get_fontPtr()
