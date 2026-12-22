@@ -171,6 +171,10 @@ object SpellChecker:
     * `DictionaryLoader.loadSnapshot`, both `IO.blocking`) and passed in -- this method never reads the filesystem, so
     * it is safe to call from inside `Ref.update` when comparing against a state commit's expected fingerprints.
     */
+  /** Whether any buffer would be checked, so an analysis needs a dictionary at all. */
+  def needsDictionary(state: AppState): Boolean =
+    state.persisted.buffers.values.exists(buffer => shouldCheck(buffer, state.persisted.config))
+
   def analysisFingerprints(
     state: AppState,
     dictionaryFingerprints: List[SpellCheckDictionaryFingerprint]

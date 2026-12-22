@@ -7,6 +7,7 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.state.models.*
 import com.serenity.ui.layout.TextRowMetrics
 import com.serenity.ui.renderer.EditorPaneRenderPlan
+import com.serenity.ui.terminal.AwtColours.toAwt
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

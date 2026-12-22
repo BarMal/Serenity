@@ -93,7 +93,9 @@ object TextLayoutSnapshotColumnMode:
         dropCapsEnabled,
         fallback
       ),
-      proseScale
+      proseScale,
+      BandStacking.Columns,
+      lineHeightPx
     )
     val revision = ContentRevision(buffer.document.contentVersion, buffer.document.changesSince)
     ColumnPager(

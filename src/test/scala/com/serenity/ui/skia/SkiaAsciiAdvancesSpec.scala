@@ -23,20 +23,27 @@ class SkiaAsciiAdvancesSpec extends AnyFlatSpec with Matchers:
     val marked = words.map(word => if random.nextInt(9) == 0 then word.capitalize + "," else word)
     marked.mkString(" ").capitalize + "."
 
-  private def measurerOver(ligatures: Boolean): (SkiaTextMeasurer, String => LineFonts) =
+  private def measurerOver(ligatures: Boolean): (SkiaTextMeasurer, String => LineFonts, ShapingMemos) =
     val faces     = TestBundledTypefaces.cacheWithInter()
     val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
-    val measurer  = new SkiaTextMeasurer(faces, stretches, memos = new ShapingMemos())
+    val memos     = new ShapingMemos()
+    val measurer  = new SkiaTextMeasurer(faces, stretches, memos = memos)
     (
       measurer,
-      family => LineFonts(AwtFonts.spec(Font(family, Font.PLAIN, 14)).copy(ligatures = ligatures), Vector.empty)
+      family => LineFonts(AwtFonts.spec(Font(family, Font.PLAIN, 14)).copy(ligatures = ligatures), Vector.empty),
+      memos
     )
+
+  /** A font's table is read on a thread of its own once the font has measured enough ASCII; this waits for it. */
+  private def awaitTableRead(memos: ShapingMemos): Unit =
+    memos.asciiReads.values.forEach(_.get(10, java.util.concurrent.TimeUnit.SECONDS): Unit)
 
   Families.foreach { family =>
     s"A paragraph of printable ASCII in $family" should "be measured without shaping it, once the font has measured a document" in {
-      val (measurer, fontsOf) = measurerOver(ligatures = false)
-      val fonts               = fontsOf(family)
+      val (measurer, fontsOf, memos) = measurerOver(ligatures = false)
+      val fonts                      = fontsOf(family)
       (1000L to 1060L).foreach(seed => measurer.advances(paragraph(seed), 0, paragraph(seed).length, 0, fonts))
+      awaitTableRead(memos)
       val before = measurer.shaperRuns
 
       (1L to Paragraphs).foreach(seed => measurer.advances(paragraph(seed), 0, paragraph(seed).length, 0, fonts))
@@ -45,8 +52,8 @@ class SkiaAsciiAdvancesSpec extends AnyFlatSpec with Matchers:
     }
 
     it should "be measured to the carets shaping it gives" in {
-      val (measurer, fontsOf) = measurerOver(ligatures = false)
-      val fonts               = fontsOf(family)
+      val (measurer, fontsOf, _) = measurerOver(ligatures = false)
+      val fonts                  = fontsOf(family)
 
       (1L to 40L).foreach { seed =>
         val text     = paragraph(seed)

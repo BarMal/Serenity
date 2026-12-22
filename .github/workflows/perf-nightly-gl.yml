@@ -1,0 +1,84 @@
+name: Perf Nightly GL
+
+# Records how long the GL frame rows (SkiaGlFrameBenchmarks) take on a runner, several JVM launches of one build a night
+# (#2575 C5). Report-only: it collects the noise a gate would have to live with, and fails only when a launch did not
+# measure its rows. It is not a job of perf-nightly-abba.yml because that workflow's last success is the ABBA's next
+# baseline, which a failure here must not hold back.
+on:
+  schedule:
+    # Off the Cross-OS (03:17) and ABBA (05:29) nightlies, so they do not compete for the shared runners.
+    - cron: '41 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-nightly-gl
+  cancel-in-progress: false
+
+jobs:
+  gl:
+    name: GL frame rows
+    runs-on: ubuntu-latest
+    # One sbt assembly build plus ten launches of seven rows.
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: sbt
+
+      - name: Set up sbt launcher
+        uses: sbt/setup-sbt@v1
+
+      - name: Build libSDL3
+        id: sdl3
+        uses: ./.github/actions/build-sdl3
+
+      # The same packages, cache key and install script as ci.yml's SDL3 job, less its compositor.
+      - name: Name the Mesa EGL packages and the runner image
+        id: mesa
+        run: |
+          packages="libegl1 libgl1 libgl1-mesa-dri libgles2"
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+          echo "packages-hash=$(printf '%s' "$packages" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Mesa EGL packages
+        id: mesa-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/apt-archives/*.deb
+          key: mesa-egl-${{ steps.mesa.outputs.image }}-${{ steps.mesa.outputs.packages-hash }}
+
+      - name: Install Mesa EGL
+        run: ci/apt/install-packages.sh "$HOME/apt-archives" "${{ steps.mesa-cache.outputs.cache-hit }}" ${{ steps.mesa.outputs.packages }}
+
+      # perf-assembly.sbt is copied in, not committed, exactly as bench-artifacts.yml does.
+      - name: Build serenity-perf.jar
+        run: |
+          cp bench/ci/perf-assembly-app.sbt perf-assembly.sbt
+          sbt -v "app/Test / assembly"
+
+      - name: Time the GL frame rows
+        env:
+          SDL3_DIRECTORY: ${{ steps.sdl3.outputs.directory }}
+        run: |
+          jar="$(ls modules/app/target/scala-*/serenity-perf.jar target/scala-*/serenity-perf.jar 2>/dev/null | head -n 1)"
+          bash bench/gl-nightly.sh "$jar" "$SDL3_DIRECTORY" gl-runs
+
+      - name: Archive the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-nightly-gl
+          path: gl-runs/
+          if-no-files-found: ignore
+          retention-days: 90

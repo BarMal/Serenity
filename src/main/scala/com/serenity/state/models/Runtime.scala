@@ -19,6 +19,7 @@ final case class Runtime(
     previewTab: Option[PreviewTab] = None,
     nextPaneId: PaneId = PaneId(0),
     nextSurfaceId: SurfaceIdSupply = SurfaceIdSupply.initial,
+    appQuestions: AppQuestions = AppQuestions(),
     clipboard: Option[String] = None,
     // Never persisted: recent copies for Paste from History. Its newest entry also says whether `clipboard` still holds
     // a whole-line copy, which pastes above the caret line (#1962).
@@ -45,10 +46,6 @@ final case class Runtime(
     // negotiated keyboard tier (issue #1194) -- all without threading a `Frontend` instance itself, or `AppConfig`,
     // into the pure core.
     capabilities: FrontendCapabilities = FrontendCapabilities.gui,
-    // The buffer whose Markdown preview is showing in the TUI's spawned Swing window (issue #1113), or `None` when
-    // that window is closed. Unused in GUI mode, where the in-app pinned panel (`PanelId.MarkdownPreview`) is the
-    // preview surface instead.
-    markdownPreviewWindowBuffer: Option[BufferId] = None,
     // Pointer/gesture state (issue #1693): the editor position under the mouse, the in-progress tab-drag gesture, and
     // the experimental cursor-peek prototype's timing/anchor fields are grouped into their own sub-record since
     // `TabDragSession`'s doc comment already named all five as "every other transient mouse-interaction state" before
@@ -98,6 +95,8 @@ final case class Runtime(
     // events are ignored until it commits or cancels.
     compositionRefused: Boolean = false
 ):
+
+  def compositionEnded: Runtime = copy(composition = None, compositionRefused = false)
 
   /** A typed character restarts the quiet window for cursor-adjacent surfaces. */
   def observeTyping(nowNanos: Long): Runtime =

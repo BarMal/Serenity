@@ -107,16 +107,19 @@ class BufferCountScalingSpec extends AnyFlatSpec with Matchers:
   "AccessibilitySync" should "judge an edit's relevance with no more allocation per edit with 200 open buffers than 1" in
     assertFlat("AccessibilitySync.accessiblyEqual")((before, after) => AccessibilitySync.accessiblyEqual(before, after))
 
-  it should "treat a preview-generation bump on one of many buffers as irrelevant but a text change as relevant" in {
+  it should "treat a viewport-placement change on one of many buffers as irrelevant but a text change as relevant" in {
     val many   = stateWith(200, "text")
     val buffer = many.persisted.buffers(BufferId(77))
-    val bumped = many.copy(persisted =
+    val following = many.copy(persisted =
       many.persisted.copy(buffers =
-        many.persisted.buffers.updated(BufferId(77), buffer.copy(markdownPreviewEditGeneration = 5L))
+        many.persisted.buffers.updated(
+          BufferId(77),
+          buffer.copy(viewport = buffer.viewport.copy(placement = ViewportPlacement.FollowCaret))
+        )
       )
     )
 
-    AccessibilitySync.accessiblyEqual(many, bumped) shouldBe true
+    AccessibilitySync.accessiblyEqual(many, following) shouldBe true
     AccessibilitySync.accessiblyEqual(many, edited(many)) shouldBe false
   }
 

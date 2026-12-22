@@ -263,3 +263,11 @@ trait PanelOutlineDrawing:
   /** Whether [[withoutPixels]] really keeps drawing off `kept`. A frame paints the rows beside redrawn ones only then.
     */
   def keepsOffPixels: Boolean = false
+
+  /** Runs `render` and says how far up and down the ink it drew reaches: what a painted row can spill into the rows
+    * beside it (#2662). The answer may be larger than the ink, never smaller. A surface that cannot place its ink says
+    * [[VerticalInk.Unknown]].
+    */
+  def inkOf(render: => Unit): VerticalInk =
+    render
+    VerticalInk.Unknown

@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
 import cats.effect.unsafe.IORuntime
+import com.serenity.keystroke.events.ScrollDown
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.{AppState, Damage}
@@ -16,10 +17,11 @@ import com.serenity.ui.skia.{GlFrameSettings, SkiaGlContext, SkiaGlFrames, SkiaG
 import com.serenity.{FramePixels, SkiaFrames}
 
 /** What drawing straight onto a GL window's surface costs the thread that does it (#2380): the same typing frame, an
-  * idle frame (same state, nothing damaged, so almost all planning and no drawing) and a cold frame, run by the real
-  * renderer on the SDL thread over the GL surface, and over Skia's CPU raster surface for comparison.
+  * idle frame (same state, nothing damaged, so almost all planning and no drawing), a scroll frame on the GL arm (three
+  * lines, the kept rows moved rather than drawn again) and a cold frame, run by the real renderer on the SDL thread
+  * over the GL surface, and over Skia's CPU raster surface for comparison.
   *
-  * Not part of the perf gate. Run it with
+  * Not part of the perf gate: `.github/workflows/perf-nightly-gl.yml` records these rows every night. Run it with
   * `sbt -Dserenity.sdl3.library.path=<directory holding libSDL3.so.0> "Test / runMain com.serenity.perf.SkiaGlFrameBenchmarks"`
   * (optionally followed by benchmark name prefixes); `-Dserenity.sdl3.driver=wayland` runs it on a compositor, and the
   * default is SDL's `offscreen` driver, where GL is Mesa's software rasteriser. The GL numbers then say what the
@@ -117,16 +119,38 @@ private[perf] object SkiaGlFrameBenchmarks:
     )
     Renderer(metrics, grid, draw => draw(surface), caches)
 
+  /** Frames alternating between `before` and `after`, each with the damage of the step that reaches it. */
+  private def alternating(before: AppState, after: AppState): Iterator[(AppState, Damage)] =
+    val forward  = DamageProducer.forTransition(before, after)
+    val backward = DamageProducer.forTransition(after, before)
+    Iterator.continually(List(after -> forward, before -> backward)).flatten
+
   private def benchmarksFor(
     label: String,
     frames: Frames,
     before: AppState,
-    after: AppState
+    after: AppState,
+    scrolled: Option[AppState]
   ): List[BenchmarkRunner.Benchmark] =
-    val forward  = DamageProducer.forTransition(before, after)
-    val backward = DamageProducer.forTransition(after, before)
-    val steps    = Iterator.continually(List(after -> forward, before -> backward)).flatten
+    val forward = DamageProducer.forTransition(before, after)
+    val steps   = alternating(before, after)
     frames.render(before, Damage.Everything)
+    val scrollRow = scrolled.map { scrolledState =>
+      val scrolls = alternating(after, scrolledState)
+      BenchmarkRunner.Benchmark(
+        s"skia_gl.$label.scroll_frame_2x",
+        2,
+        12,
+        () =>
+          assert(
+            DamageProducer.forTransition(after, scrolledState) != Damage.Everything,
+            "the scroll damaged the whole frame"
+          ),
+        () =>
+          val (state, damage) = scrolls.next()
+          frames.render(state, damage)
+      )
+    }
     List(
       BenchmarkRunner.Benchmark(
         s"skia_gl.$label.typing_frame_2x",
@@ -151,15 +175,19 @@ private[perf] object SkiaGlFrameBenchmarks:
         () => (),
         () => frames.render(after, Damage.Everything)
       )
-    )
+    ) ++ scrollRow
 
   private def benchmarks(context: SkiaGlContext)(using IORuntime): List[BenchmarkRunner.Benchmark] =
     val metrics           = TestMeasure.cellMetrics(codeFont)
     val grid              = ViewportSize(LogicalWidthPx / metrics.charWidth, LogicalHeightPx / metrics.lineHeight)
     val (stateManager, _) = LaptopFrameBenchmarks.proseStateManager(grid = grid)
     val (before, after)   = TypingTransition.of(stateManager)
-    benchmarksFor("cpu_raster", cpuFrames(metrics, grid), before, after) ++
-      benchmarksFor("gl", glFrames(context, metrics, grid), before, after)
+    stateManager.applyEvent(ScrollDown(3)).unsafeRunSync()
+    val scrolled = stateManager.getCurrentState.unsafeRunSync()
+    // No scroll row on the CPU arm: its test surface keeps one change log for the whole run, which a long run of
+    // moves grows without bound. PresentBenchmarks' scroll_frame row times the CPU scroll.
+    benchmarksFor("cpu_raster", cpuFrames(metrics, grid), before, after, None) ++
+      benchmarksFor("gl", glFrames(context, metrics, grid), before, after, Some(scrolled))
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
@@ -168,18 +196,18 @@ private[perf] object SkiaGlFrameBenchmarks:
         case Right(loaded) => loaded
         case Left(error)   => sys.error(s"libSDL3 did not load: ${error.describe}")
       val driver = sys.props.getOrElse("serenity.sdl3.driver", "offscreen")
-      val results = SdlGlWindow
+      val (renderer, results) = SdlGlWindow
         .open(sdl, SdlGlWindow.Settings("skia gl frame benchmarks", 96, 64, Some(driver)))
         .use {
           case Right(window) =>
-            window.onSdlThread { owner =>
+            window.renderer.product(window.onSdlThread { owner =>
               SkiaGlContext.open(owner) match
                 case Right(context) =>
                   try BenchmarkRunner.runMatching(args.toList, benchmarks(context))
                   finally context.close()
                 case Left(error) => sys.error(s"no Skia GL context: ${error.describe}")
-            }
+            })
           case Left(error) => IO.raiseError(new IllegalStateException(s"no GL window: ${error.describe}"))
         }
         .unsafeRunSync()
-      BenchmarkRunner.printResults(results)
+      BenchmarkRunner.printResults(results, List("gl_renderer" -> renderer))

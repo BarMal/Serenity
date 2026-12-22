@@ -80,9 +80,15 @@ class ScanJobTests(unittest.TestCase):
     def test_reads_the_runtime_bundled_in_each_published_app_image(self) -> None:
         step = _step(_job("scan"), "Read the runtimes bundled in the published app images")
         self.assertIn("GH_TOKEN: ${{ github.token }}", step)
-        self.assertIn("gh release download desktop-latest --pattern 'Serenity-*.zip' --dir assets/desktop-latest", step)
-        self.assertIn('releases/latest" --jq .tag_name', step)
+        self.assertIn('gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json', step)
+        self.assertIn("python3 scripts/release_images.py releases.json > images.tsv", step)
+        self.assertIn('curl -sSfL --retry 3 -o "assets/$tag/$name" "$url"', step)
         self.assertIn("python3 scripts/release_jre.py target/jre.cdx.json --markdown jre.md assets/*/Serenity-*.zip", step)
+
+    def test_does_not_rely_on_gh_porcelain_to_find_releases(self) -> None:
+        # `gh release download` guesses the repository from git remotes and reported only "release not found" on the
+        # first run of this step; the REST listing names the repository and the selector says what it could see.
+        self.assertNotIn("gh release download", _job("scan"))
 
     def test_scans_both_sboms_with_the_ignore_list(self) -> None:
         step = _step(_job("scan"), "Scan the SBOM")
@@ -110,6 +116,24 @@ class ScanJobTests(unittest.TestCase):
         self.assertIn('[ "$SKIA_TOO_OLD" = true ]', step)
         self.assertIn("cat skia.md", step)
 
+    def test_counts_the_skia_fixes_shipped_since_our_snapshot_without_ever_failing(self) -> None:
+        step = _step(_job("scan"), "Count the Skia fixes shipped since our snapshot")
+        self.assertIn("continue-on-error: true", step)
+        self.assertIn('git -C "$RUNNER_TEMP/skia" fetch -q --depth=1 --filter=blob:none https://github.com/JetBrains/skia', step)
+        self.assertIn('git -C "$RUNNER_TEMP/skia" log -1 --format=%cI FETCH_HEAD', step)
+        self.assertIn(
+            'python3 scripts/skia_exposure.py ci/skiko/pins.env --snapshot-date "$date" --markdown skia-exposure.md', step
+        )
+
+    def test_the_findings_carry_the_exposure_even_when_its_step_did_not_run(self) -> None:
+        step = _step(_job("scan"), "Gate on high, critical and unscored advisories")
+        self.assertIn("cat skia-exposure.md 2>/dev/null || echo 'Skia exposure: unknown, since its step did not run.'", step)
+
+    def test_the_exposure_never_decides_the_verdict(self) -> None:
+        step = _step(_job("scan"), "Gate on high, critical and unscored advisories")
+        self.assertNotIn("EXPOSURE", step)
+        self.assertNotIn("steps.exposure", step)
+
     def test_the_findings_say_which_runtime_each_app_image_carries(self) -> None:
         step = _step(_job("scan"), "Gate on high, critical and unscored advisories")
         self.assertIn("cat jre.md", step)
@@ -133,16 +157,40 @@ class ScanJobTests(unittest.TestCase):
     def test_the_results_are_kept_even_when_the_run_fails(self) -> None:
         step = _step(_job("scan"), "Upload the scan results")
         self.assertIn("if: always()", step)
-        for path in ("osv.json", "findings.md", "jre.md", "skia.md", "target/scan.cdx.json", "target/jre.cdx.json"):
+        for path in (
+            "osv.json",
+            "findings.md",
+            "jre.md",
+            "skia.md",
+            "skia-exposure.md",
+            "target/scan.cdx.json",
+            "target/jre.cdx.json",
+        ):
             with self.subTest(path=path):
                 self.assertIn(path, step)
 
 
 class ReportJobTests(unittest.TestCase):
-    def test_runs_after_the_scan_and_only_on_blocking_advisories(self) -> None:
+    def test_runs_on_blocking_advisories_and_whenever_the_scan_did_not_finish(self) -> None:
         job = _job("report")
         self.assertIn("    needs: scan\n", job)
-        self.assertIn("    if: always() && needs.scan.outputs.blocking == 'true'\n", job)
+        self.assertIn(
+            "    if: always() && (needs.scan.outputs.blocking == 'true' || needs.scan.result == 'failure'"
+            " || needs.scan.result == 'cancelled')\n",
+            job,
+        )
+
+    def test_only_fetches_the_findings_when_there_are_findings(self) -> None:
+        step = _step(_job("report"), "Download the scan results")
+        self.assertIn("if: needs.scan.outputs.blocking == 'true'", step)
+
+    def test_a_scan_that_did_not_finish_gets_its_own_issue(self) -> None:
+        step = _step(_job("report"), "Open or update the tracking issue")
+        self.assertIn("BLOCKING: ${{ needs.scan.outputs.blocking }}", step)
+        self.assertIn("SCAN_RESULT: ${{ needs.scan.result }}", step)
+        self.assertIn("TITLE='Dependency scan: blocking advisories'", step)
+        self.assertIn("TITLE='Dependency scan: the scan did not complete'", step)
+        self.assertIn("export TITLE", step)
 
     def test_updates_the_one_open_tracking_issue_or_opens_it(self) -> None:
         step = _step(_job("report"), "Open or update the tracking issue")

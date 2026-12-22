@@ -71,9 +71,9 @@ class AppStateEqualitySpec extends AnyFlatSpec with Matchers:
     (base == changed) shouldBe false
   }
 
-  it should "detect a difference confined to its new last declared field (markdownPreviewCommittedGeneration)" in {
+  it should "detect a difference confined to its last declared field (hidden)" in {
     val base    = Buffer.fromString(BufferId(1), "hello")
-    val changed = base.copy(markdownPreviewCommittedGeneration = 1L)
+    val changed = base.copy(hidden = true)
 
     (base == changed) shouldBe false
   }

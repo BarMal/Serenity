@@ -3,13 +3,19 @@ package com.serenity.state.manager
 import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.command.{CommandIntent, PresetSettingsEdit, UiPresetsIntent}
-import com.serenity.config.{AppConfig, MarkdownViewMode}
+import com.serenity.config.{AppConfig, MarkdownViewMode, PreferredWindowSize}
 import com.serenity.session.{SessionPersistence, SessionSaveTrigger}
 import com.serenity.state.models.*
 import com.serenity.ui.fonts.{FontFamilyCatalog, FontLoader}
 import com.serenity.ui.presets.{UiPreset, UiPresetDiff}
 import com.serenity.ui.theme.Theme
 import com.serenity.ui.theme.config.AppThemeManager
+
+/** What a preset needs to know of the window and the screen it is on. */
+final private[manager] case class PresetScreen(
+    windowSize: IO[Option[PreferredWindowSize]],
+    deviceTextScale: IO[Double]
+)
 
 /** Saves, applies, and manages named UI presets (workspace layout + theme + config snapshots).
   *
@@ -20,7 +26,7 @@ final private[manager] class StateManagerUiPresetEffects(
     currentState: IO[AppState],
     logger: org.typelevel.log4cats.Logger[IO],
     uiPresetStore: com.serenity.ui.presets.UiPresetStore,
-    windowSizeProvider: IO[Option[com.serenity.config.PreferredWindowSize]],
+    screen: PresetScreen,
     themeManager: AppThemeManager,
     onFontConfigChanged: com.serenity.ui.fonts.FontLoader.FontConfig => IO[Unit],
     sessionPersistence: SessionPersistence,
@@ -116,7 +122,7 @@ final private[manager] class StateManagerUiPresetEffects(
         }
 
   private def capturedPreset(presetName: String, snapshot: AppState): IO[UiPreset] =
-    windowSizeProvider
+    screen.windowSize
       .handleErrorWith(error => logger.error(error)("[PRESET] Window size capture failed").as(None))
       .map(UiPreset.capture(presetName, snapshot, _))
 
@@ -165,7 +171,10 @@ final private[manager] class StateManagerUiPresetEffects(
             case None =>
               logger.warn(s"[PRESET] UI preset not found: $presetName")
             case Some((preset, _)) =>
-              lanes.dispatchEffectResult(EffectResult.UiPresetReviewReady(preset), _ => IO.unit)
+              screen.deviceTextScale.flatMap { scale =>
+                val shown = preset.copy(config = StateManagerUiPresetEffects.atScreenScale(preset.config, scale))
+                lanes.dispatchEffectResult(EffectResult.UiPresetReviewReady(shown), _ => IO.unit)
+              }
           }
         }
 
@@ -223,16 +232,18 @@ final private[manager] class StateManagerUiPresetEffects(
               .warn(s"[PRESET] Cannot preview UI preset '$presetName': $reason")
               .as(UiPresetApplyResolution.Reject(presetName, s"Cannot preview $presetName: $reason"))
           case Right(theme) =>
-            IO.pure(
-              UiPresetApplyResolution.Apply(
-                preset,
-                UiPresetTransitions.restored(
-                  preset,
-                  restoreWith(preset, isBuiltInWorkflow, theme),
-                  withUpdatedRunnerConfig
+            screen.deviceTextScale.map { scale =>
+              val restore = restoreWith(preset, isBuiltInWorkflow, theme).andThen(state =>
+                state.copy(persisted =
+                  state.persisted
+                    .copy(config = StateManagerUiPresetEffects.atScreenScale(state.persisted.config, scale))
                 )
               )
-            )
+              UiPresetApplyResolution.Apply(
+                preset,
+                UiPresetTransitions.restored(preset, restore, withUpdatedRunnerConfig)
+              )
+            }
         }
     }
 
@@ -434,3 +445,9 @@ final private[manager] class StateManagerUiPresetEffects(
 
   private def updateCommandRunnerPresetContext(presetName: Option[String], statusMessage: String): IO[Unit] =
     commitValidated(UiPresetTransitions.withPresetContext(_, presetName, statusMessage))
+
+private[manager] object StateManagerUiPresetEffects:
+
+  /** A preset keeps the scale of the screen it was made on; automatic text takes the one it is applied on. */
+  def atScreenScale(config: AppConfig, deviceTextScale: Double): AppConfig =
+    config.withFontConfig(config.editorConfig.fontConfig.resolveAutoTextScale(deviceTextScale))

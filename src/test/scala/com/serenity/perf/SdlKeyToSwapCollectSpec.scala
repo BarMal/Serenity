@@ -5,6 +5,7 @@ import scala.concurrent.duration.*
 import cats.effect.unsafe.implicits.global
 import cats.effect.{IO, Ref}
 import com.serenity.diagnostics.{KeyLatency, LatencyWindow}
+import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -31,6 +32,29 @@ class SdlKeyToSwapCollectSpec extends AnyFlatSpec with Matchers:
     drainOf(windows)
       .flatMap(SdlKeyToSwapBenchmark.collectPainted(_, expected, within, 1.milli, flush = IO.unit))
       .unsafeRunSync()
+
+  /** How long a wait for 240 keys takes when `arrived` of them have come after `at` each. */
+  private def waitFor(arrived: FiniteDuration => Int): FiniteDuration =
+    runVirtual(
+      SdlKeyToSwapBenchmark
+        .awaitCount(IO.monotonic.map(arrived), expected = 240, within = 5.minutes, quiet = Some(10.seconds))
+        .timed
+        .map(_._1)
+    )
+
+  private def typing(keys: Int)(at: FiniteDuration): Int = ((at - 20.seconds).toMillis / 100L).toInt.max(0).min(keys)
+
+  "Waiting for typed keys" should "end soon after the typing does when one never arrives" in {
+    waitFor(typing(239)) should (be > 53.seconds and be < 55.seconds)
+  }
+
+  it should "end as the last key arrives when all of them do" in {
+    waitFor(typing(240)) should be < 45.seconds
+  }
+
+  it should "not give up before the first key, which a person may take a while to type" in {
+    waitFor(_ => 0) shouldBe 5.minutes
+  }
 
   "collectPainted" should "keep draining until every expected key is painted" in {
     val collected = collect(List(window(1L to 19L), window(Nil), window(List(20L))), expected = 20)

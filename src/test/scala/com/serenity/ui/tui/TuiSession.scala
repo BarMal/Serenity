@@ -11,7 +11,6 @@ import cats.effect.{FiberIO, IO, Ref, Resource}
 import cats.syntax.all.*
 import com.serenity.TestTemp
 import com.serenity.app.{AppRuntimeRenderLoops, AppStartup}
-import com.serenity.frontend.MarkdownPreviewWindowAvailability
 import com.serenity.input.{FocusedInputTranslator, InProcessClipboard, InputRouter, Osc52Clipboard, SystemClipboard}
 import com.serenity.keystroke.events.{Event, MousePress}
 import com.serenity.keystroke.translators.TextEntryTranslator
@@ -110,6 +109,21 @@ final class TuiSession private (
       emitted <- drainOutput
       updated <- screenRef.get
     yield TuiScreen(updated, emitted)
+
+  /** What a terminal with nothing on it shows once the current state is painted into a fresh surface of the same size,
+    * that is, a full redraw with no previous frame to diff against. The oracle for an incremental frame: what the
+    * session's terminal shows should equal this, cell for cell.
+    */
+  def fullRepaintScreen: IO[TuiScreen] =
+    for
+      size    <- shell.viewportSize
+      current <- state
+      writer = new java.io.StringWriter
+      fresh  = new TerminalRenderSurface(size.width, size.height, writer, com.serenity.ui.layout.CellMetrics.cellUnit)
+      _ <- IO(TuiRuntime.paintFrame(current, fresh, size, true, None, Damage.Everything, stateManager.renderCaches))
+    yield
+      val emitted = writer.toString
+      TuiScreen(TerminalEmulator.blank(size.width, size.height).consume(emitted), emitted)
 
   /** One frame of the *idle* render phase: the cursor-only paint `AppRuntimeRenderLoops.runIdleRenderStep` makes on
     * each tick of the cursor's own cadence, with the visibility and colour
@@ -311,7 +325,6 @@ object TuiSession:
         terminalConfig,
         sessionRootOverride = Some(workspace.resolve("session")),
         configPersistencePath = None,
-        previewWindowAvailability = MarkdownPreviewWindowAvailability.Unavailable,
         dictionaryCache = com.serenity.testkit.SharedDictionary.cacheFor(terminalConfig)
       )(logger)
       theme    <- AppStartup.startupTheme(stateManager.sessionStartupInfo, AppThemeManager.create)

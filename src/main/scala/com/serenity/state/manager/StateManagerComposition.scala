@@ -38,7 +38,6 @@ private[manager] class StateManagerComposition(
     val uiPresetStore: UiPresetStore,
     val windowSizeProvider: IO[Option[PreferredWindowSize]],
     val fileDialog: Option[com.serenity.io.FileDialog],
-    val markdownPreviewWindow: com.serenity.frontend.MarkdownPreviewWindowAvailability,
     val runProjectTask: ProjectTaskLauncher,
     val fileManager: FileManager,
     val sessionManager: SessionManager,
@@ -67,7 +66,6 @@ private[manager] class StateManagerComposition(
   private val runtimeUiPresetStore             = uiPresetStore
   private val runtimeWindowSizeProvider        = windowSizeProvider
   private val runtimeFileDialog                = fileDialog
-  private val runtimeMarkdownPreviewWindow     = markdownPreviewWindow
   private val runtimeFileManager               = fileManager
   private val runtimeSessionPersistence        = sessionPersistence
   private val runtimeRenderCaches              = renderCaches
@@ -119,7 +117,6 @@ private[manager] class StateManagerComposition(
     override val configOnDisk              = runtimeConfigOnDisk
     val uiPresetStore                      = runtimeUiPresetStore
     val windowSizeProvider                 = runtimeWindowSizeProvider
-    val markdownPreviewWindow              = runtimeMarkdownPreviewWindow
     val renderCaches                       = runtimeRenderCaches
 
   private val effectEditorPort: EffectEditorPort = new EffectEditorPort:
@@ -401,8 +398,9 @@ private[manager] class StateManagerComposition(
 
   def followSystemAppearance: IO[Unit] = settled(effects.followSystemAppearance)
 
+  /** Not `settled`: the first frame waits for this, and draining every lane would hold it behind all startup work. */
   def followSystemAppearanceWithin(bound: scala.concurrent.duration.FiniteDuration): IO[Unit] =
-    settled(effects.followSystemAppearanceWithin(bound))
+    effects.followSystemAppearanceWithin(bound) >> drainPendingOperations
 
   val sessionService: SessionService = SessionService(loadSession = loadSession)
 

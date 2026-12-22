@@ -3,6 +3,8 @@ package com.serenity.ui.terminal
 import java.awt.GraphicsEnvironment
 import java.awt.event.MouseEvent
 import java.util.Locale
+import java.util.concurrent.{CompletableFuture, TimeUnit}
+import javax.swing.SwingUtilities
 
 import scala.concurrent.duration.*
 
@@ -52,6 +54,33 @@ class SwingWindowHostSpec extends AnyFlatSpec with Matchers:
     withHost { host =>
       host.target.metrics shouldBe SwingWindow.DefaultMetrics
       host.target.viewportSize.width should be > 0
+    }
+
+  // X11 decides as the canvas takes focus whether it draws pre-edit itself, and the window is shown before the input
+  // handler exists, so an answer that only came with the handler left the first focus without inline pre-edit (#2349).
+  it should "answer the input method from the moment the window is shown, before any input handler" in {
+    assume(!GraphicsEnvironment.isHeadless, "A Swing window needs a display")
+    DisplayExclusive:
+      SwingWindow
+        .resource(title = "input method spec")
+        .use(window => IO(Option(window.canvas.getInputMethodRequests) should not be empty))
+        .unsafeRunSync()
+  }
+
+  it should "run a task on the event thread it names" in
+    withHost { host =>
+      val ranOn = new CompletableFuture[Boolean]()
+      host.eventThread(() =>
+        val _ = ranOn.complete(SwingUtilities.isEventDispatchThread)
+      )
+      ranOn.get(10, TimeUnit.SECONDS) shouldBe true
+    }
+
+  it should "say which windows AWT still holds, for a quit that does not finish" in
+    withHost { host =>
+      val lines = host.shutdownState("after 8 s")
+      lines.head should startWith("[SHUTDOWN] awt after 8 s: ")
+      lines.exists(line => line.contains("JFrame") && line.contains("displayable=true")) shouldBe true
     }
 
   it should "offer no menu bar when the mode is hidden" in

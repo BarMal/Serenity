@@ -48,16 +48,19 @@ object FrontendRuntime:
   * `cursorIdleInterval`. This is that ownership transfer.
   *
   * Deliberately its own type rather than three more members on [[Frontend]] itself: `GuiFrontend`'s `capabilities`/
-  * `logRouting`/`cursorIdleInterval`/`markdownPreviewWindow` are cheap, stateless facts read throughout the test suite
-  * (`FrontendSpec`, `AppRuntimeCursorCadenceSpec`, `AppRuntimeFocusIdleSpec`, `AppRuntimeIdleCursorRenderSpec`) via the
-  * bare `GuiFrontend` singleton, with no session ever constructed -- that is exactly why `GuiFrontend` is a `case
-  * object` and `TuiFrontend`'s own extra field (`keyboardFidelityTier`) is cheap session-negotiated *data*, not a live
+  * `logRouting`/`cursorIdleInterval` are cheap, stateless facts read throughout the test suite (`FrontendSpec`,
+  * `AppRuntimeCursorCadenceSpec`, `AppRuntimeFocusIdleSpec`, `AppRuntimeIdleCursorRenderSpec`) via the bare
+  * `GuiFrontend` singleton, with no session ever constructed -- that is exactly why `GuiFrontend` is a `case object`
+  * and `TuiFrontend`'s own extra field (`keyboardFidelityTier`) is cheap session-negotiated *data*, not a live
   * resource. A real render/input session instead closes over a genuinely live `SwingWindow` or `TerminalShell` that
   * only exists once `Main.runGui`/`TuiRuntime.run` have acquired it inside their own `Resource.use` block, so putting
   * these three members directly on `Frontend` would force `GuiFrontend` to stop being a reusable stateless singleton --
   * turning every one of those call sites into either a real Swing window construction or a `Frontend` instance carrying
   * closures nobody uses. Bundling them separately keeps `Frontend` cheap and keeps this bundle exactly as effectful and
   * exactly as session-scoped as the resources it closes over.
+  *
+  * `eventThread` runs a task on the window's event thread, and is `None` when there is none to be late. The
+  * frame-timing report posts a no-op through it to measure how long that thread keeps what it is sent waiting (#2489).
   */
 final case class FrontendRuntime(
     inputHandler: InputRouter[IO, Event] => IO[InputHandler[IO]],
@@ -66,7 +69,8 @@ final case class FrontendRuntime(
     frameTimings: FrameTimings = FrameTimings(),
     offscreenFrames: Option[Resource[IO, FrontendRuntime.OffscreenFrames]] = None,
     menus: Option[FrontendRuntime.MenuHost => Resource[IO, Unit]] = None,
-    applyPointerShape: PointerShape => IO[Unit] = _ => IO.unit
+    applyPointerShape: PointerShape => IO[Unit] = _ => IO.unit,
+    eventThread: Option[Runnable => Unit] = None
 ):
 
   def menuResource(readModel: IO[Model], runAsync: IO[Unit] => Unit): Resource[IO, Unit] =

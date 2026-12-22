@@ -25,19 +25,21 @@ class ShutdownBoundSpec extends AnyFlatSpec with Matchers:
     finally stream.close()
 
   /** Starts the child, waits for its READY line, then lets `afterReady` act on the process, and waits for it to end. */
-  private def runChild(mode: String, afterReady: Process => Unit): ChildRun =
+  private def runChild(mode: String, afterReady: Process => Unit, jvmOptions: List[String] = Nil): ChildRun =
     val javaBin = java.nio.file.Paths.get(System.getProperty("java.home"), "bin", "java").toString
     val process = new ProcessBuilder(
-      List(
+      (List(
         javaBin,
         "-Djava.awt.headless=true",
         "-Dchild.hookTimeoutSeconds=3",
         "-Dchild.dumpAfterSeconds=1",
+        "-Dchild.signalHaltSeconds=4"
+      ) ++ jvmOptions ++ List(
         "-cp",
         testClasspath,
         "com.serenity.diagnostics.ShutdownBoundChild",
         mode
-      ).asJava
+      )).asJava
     ).redirectErrorStream(true).start()
     val lines = new java.util.concurrent.CopyOnWriteArrayList[String]()
     val ready = new CountDownLatch(1)
@@ -81,6 +83,29 @@ class ShutdownBoundSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  "A JVM told to terminate while another shutdown hook hangs" should
+    "dump the threads and halt with the watchdog's exit code once the bound has passed" in {
+      assume(posix, "Process.destroy ends a Windows process without running its shutdown hooks")
+      val run = runChild("signal-stuck-hook", _.toHandle.destroy())
+
+      withClue(describe(run)) {
+        run.exitCode shouldBe Some(ShutdownWatchdog.HaltExitCode)
+        run.output.exists(_.startsWith("\"stuck shutdown hook\" (")) shouldBe true
+        run.output.exists(_.contains("[SHUTDOWN] halting:")) shouldBe true
+      }
+    }
+
+  "A persisted quit whose window release hangs before the editor finishes" should
+    "dump the threads and halt with the watchdog's exit code" in {
+      val run = runChild("quit-persisted-stuck", _ => ())
+
+      withClue(describe(run)) {
+        run.exitCode shouldBe Some(ShutdownWatchdog.HaltExitCode)
+        run.output.exists(_.contains("steps that started releasing and have not finished: stuck window")) shouldBe true
+        run.output.exists(_.startsWith("\"main\" (")) shouldBe true
+      }
+    }
+
   "A quit whose release hangs" should "dump the threads and halt with the watchdog's exit code" in {
     val run = runChild("quit-stuck", _ => ())
 
@@ -107,3 +132,46 @@ class ShutdownBoundSpec extends AnyFlatSpec with Matchers:
       run.output.exists(_.contains("[SHUTDOWN]")) shouldBe false
     }
   }
+
+  "A finished run whose native exit handlers hang" should
+    "still end, with the run's own exit code and everything it printed" in {
+      assume(posix, "the stuck handler is registered through libc's __cxa_atexit")
+      val run = runChild("native-finished", _ => ())
+
+      withClue(describe(run)) {
+        run.exitCode shouldBe Some(0)
+        run.output.exists(_.contains("LAST WORDS")) shouldBe true
+      }
+    }
+
+  "A signalled run whose native exit handlers hang" should "still end, with the exit code a SIGTERM gives" in {
+    assume(posix, "Process.destroy ends a Windows process without running its shutdown hooks")
+    val run = runChild("native-signal", _.toHandle.destroy())
+
+    withClue(describe(run)) {
+      run.exitCode shouldBe Some(ProcessEnding.SignalledExitCode)
+    }
+  }
+
+  "A quit whose release hangs while the native exit handlers hang too" should
+    "still be halted by the watchdog, with its exit code" in {
+      assume(posix, "the stuck handler is registered through libc's __cxa_atexit")
+      val run = runChild("native-quit-stuck", _ => ())
+
+      withClue(describe(run)) {
+        run.exitCode shouldBe Some(ShutdownWatchdog.HaltExitCode)
+        run.output.exists(_.contains("[SHUTDOWN] quit not finished")) shouldBe true
+      }
+    }
+
+  "A run that ends natively while a flight recording is running" should "still write the recording's file" in
+    com.serenity.TestTemp.within("shutdown-bound") { folder =>
+      val recording = folder.resolve("run.jfr")
+      val run       = runChild("native-recording", _ => (), List(s"-XX:StartFlightRecording:filename=$recording"))
+
+      withClue(describe(run)) {
+        run.exitCode shouldBe Some(0)
+        java.nio.file.Files.exists(recording) shouldBe true
+        java.nio.file.Files.size(recording) should be > 0L
+      }
+    }

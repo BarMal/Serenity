@@ -8,8 +8,7 @@ import cats.syntax.all.*
 import com.serenity.TestTemp
 import com.serenity.command.{Command, CommandCategory, CommandIntent, EditIntent}
 import com.serenity.config.PreferredWindowSize
-import com.serenity.lsp.config.LanguageId
-import com.serenity.rope.{Balance, Rope}
+import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.components.ComponentResult
 import com.serenity.state.manager.StateManagerTestFacade.*
@@ -154,37 +153,6 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers:
     after.persisted.buffers(bufferId).document.filePath shouldBe None
   }
 
-  private def withGenerations(edit: Long, committed: Long): AppState => AppState = state =>
-    val buffer = state.persisted.buffers(bufferId)
-    state.copy(persisted =
-      state.persisted.copy(buffers =
-        state.persisted.buffers.updated(
-          bufferId,
-          buffer.copy(markdownPreviewEditGeneration = edit, markdownPreviewCommittedGeneration = committed)
-        )
-      )
-    )
-
-  "A settled markdown-preview commit" should "keep the previous state when the result is invalid" in {
-    val program =
-      for
-        modelRef <- ModelViews.modelOf(
-          withStaleBufferOrder(withGenerations(edit = 1, committed = 0)(AppState.initial))
-        )
-        stateRef = ModelViews.appRef(modelRef)
-        seeded     <- stateRef.get
-        operations <- StateManagerOperationBoundary.create(modelRef, quietLogger)
-        _          <- operations.scheduleMarkdownPreviewCommit(bufferId, 1)
-        _          <- operations.awaitEffects
-        after      <- stateRef.get
-      yield (seeded, after)
-
-    val (seeded, after) = program.unsafeRunSync()
-
-    after shouldBe seeded
-    after.persisted.buffers(bufferId).markdownPreviewCommittedGeneration shouldBe 0
-  }
-
   // ---- Event pipeline writes, driven on a pipeline built over the model directly. ----
 
   final private case class PipelineRig(
@@ -304,65 +272,4 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers:
     dismissed.persisted.focus shouldBe Focus.EditorPane(panes.keys.head)
     panes.values.head.bufferId.flatMap(dismissed.persisted.buffers.get) should not be empty
     isInvalid(dismissed) shouldBe false
-  }
-
-  private val markdownWithPreviewPanel: AppState =
-    val initial = AppState.initial
-    val buffer  = initial.persisted.buffers(bufferId)
-    initial.copy(
-      runtime = initial.runtime.copy(uiSurfaces =
-        List(
-          UiSurface(
-            SurfaceId("markdown-preview"),
-            SurfaceContent.MarkdownPreview(bufferId, "notes.md"),
-            SurfacePresentation.Floating(None, SurfacePlacement.BelowCursor)
-          )
-        )
-      ),
-      persisted = initial.persisted.copy(buffers =
-        initial.persisted.buffers.updated(
-          bufferId,
-          buffer.copy(document = buffer.document.copy(language = Some(LanguageId.Markdown), content = Rope("edited")))
-        )
-      )
-    )
-
-  "The markdown-preview edit-generation bump" should "keep the previous state when the result is invalid" in {
-    val previous = markdownWithPreviewPanel.copy(persisted =
-      markdownWithPreviewPanel.persisted.copy(buffers =
-        markdownWithPreviewPanel.persisted.buffers.updatedWith(bufferId)(
-          _.map(buffer => buffer.copy(document = buffer.document.copy(content = Rope("original"))))
-        )
-      )
-    )
-    val program =
-      for
-        rig    <- pipelineOver(withStaleBufferOrder(markdownWithPreviewPanel))
-        seeded <- rig.stateRef.get
-        _      <- rig.pipeline.scheduleMarkdownPreviewCommits(previous)
-        after  <- rig.stateRef.get
-      yield (seeded, after)
-
-    val (seeded, after) = program.unsafeRunSync()
-
-    after shouldBe seeded
-    after.persisted.buffers(bufferId).markdownPreviewEditGeneration shouldBe 0
-  }
-
-  it should "bump the generation of an edited buffer with a live preview" in {
-    val previous = markdownWithPreviewPanel.copy(persisted =
-      markdownWithPreviewPanel.persisted.copy(buffers =
-        markdownWithPreviewPanel.persisted.buffers.updatedWith(bufferId)(
-          _.map(buffer => buffer.copy(document = buffer.document.copy(content = Rope("original"))))
-        )
-      )
-    )
-    val program =
-      for
-        rig   <- pipelineOver(markdownWithPreviewPanel)
-        _     <- rig.pipeline.scheduleMarkdownPreviewCommits(previous)
-        after <- rig.stateRef.get
-      yield after
-
-    program.unsafeRunSync().persisted.buffers(bufferId).markdownPreviewEditGeneration shouldBe 1
   }

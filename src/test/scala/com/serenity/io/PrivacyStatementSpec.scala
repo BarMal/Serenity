@@ -48,9 +48,6 @@ class PrivacyStatementSpec extends AnyFlatSpec with Matchers:
 
   "Application sources" should "use java.net only where the privacy statement has been checked" in {
     val allowlist = Set(
-      "com/serenity/markdown/MarkdownPreviewXhtml.scala",
-      "com/serenity/markdown/MarkdownDocumentPreview.scala",
-      "com/serenity/markdown/MarkdownPreviewImageResources.scala",
       "com/serenity/lsp/LspManager.scala",
       // Reads a watcher's `file:` base URI into a path; java.net.URI is only a parser here and nothing connects.
       "com/serenity/lsp/client/LspWatch.scala",

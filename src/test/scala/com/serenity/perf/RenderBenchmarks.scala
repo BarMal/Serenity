@@ -5,7 +5,6 @@ import java.awt.Font
 import com.serenity.config.{AppConfig, MarkdownViewMode}
 import com.serenity.lsp.client.DocumentUri
 import com.serenity.lsp.config.LanguageId
-import com.serenity.markdown.{MarkdownDocumentPreview, MarkdownPreviewCache}
 import com.serenity.perf.BenchmarkFixtures.{
   editorState,
   editorStateForRichDocument,
@@ -187,11 +186,9 @@ private[perf] object RenderBenchmarks:
       )
 
   def markdownBenchmarks(): List[BenchmarkRunner.Benchmark] =
-    lazy val markdownLines  = largeMarkdownDocument(sections = 800)
-    lazy val markdownSource = markdownLines.mkString("\n")
-    // Shared across every markdown benchmark below, matching a real render's cache reuse across calls (#1677).
-    lazy val markdownPreviewCache = MarkdownPreviewCache()
-    lazy val markdownStateBase    = editorState(markdownSource, Some(LanguageId.Markdown))
+    lazy val markdownLines     = largeMarkdownDocument(sections = 800)
+    lazy val markdownSource    = markdownLines.mkString("\n")
+    lazy val markdownStateBase = editorState(markdownSource, Some(LanguageId.Markdown))
     lazy val markdownState = markdownStateBase.copy(persisted =
       markdownStateBase.persisted.copy(config =
         AppConfig.conventional
@@ -201,30 +198,18 @@ private[perf] object RenderBenchmarks:
           .withMarkdownViewMode(MarkdownViewMode.LivePreview)
       )
     )
-    lazy val markdownHtmlFragment =
-      MarkdownDocumentPreview.renderHtmlFragment(markdownSource.take(60_000), "benchmark", markdownPreviewCache)
     lazy val markdownLiveFrame = renderedFrame(markdownState, deviceScale = 1.0, renderCaches)
 
     BenchmarkRunner.Benchmark.sharing(
       (
         markdownLines,
         markdownSource,
-        markdownPreviewCache,
         markdownStateBase,
         markdownState,
-        markdownHtmlFragment,
         markdownLiveFrame
       )
     )(
       List(
-        BenchmarkRunner.Benchmark(
-          "markdown.preview.html_fragment",
-          2,
-          8,
-          () => assert(markdownHtmlFragment.contains("<h2>")),
-          () =>
-            MarkdownDocumentPreview.renderHtmlFragment(markdownSource.take(60_000), "benchmark", markdownPreviewCache)
-        ),
         BenchmarkRunner.Benchmark(
           "render.markdown.live_preview.skia_raster",
           2,

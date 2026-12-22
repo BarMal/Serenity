@@ -8,10 +8,12 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Nothing paints through Java2D any more: the window's frames are Skia's, on the GPU layer or the CPU raster. A name
-  * from the rendering family that comes back in the main sources (code or a comment describing code that is gone) fails
-  * here, so a stray reference cannot return. Swing's own use of Java2D for its window, and AWT fonts, are not that
-  * family.
+/** Nothing paints through Java2D any more: the window's frames are Skia's, on the GPU layer or the CPU raster, and the
+  * terminal UI previews Markdown in a docked panel of its own cells, not through flying-saucer's renderer. A name from
+  * the rendering family that comes back in the main sources (code or a comment describing code that is gone) fails
+  * here, so a stray reference cannot return. That family includes the preview's edit and commit generations, which
+  * existed only to spare flying-saucer a layout on every keystroke. Swing's own use of Java2D for its window, and AWT
+  * fonts, are not that family.
   */
 class Java2DRenderingRemovedSpec extends AnyFlatSpec with Matchers:
 
@@ -23,14 +25,20 @@ class Java2DRenderingRemovedSpec extends AnyFlatSpec with Matchers:
     "Java2DKeptOff",
     "FrameSurfaceFactory.Java2D",
     "RasterThenJava2D",
-    "LayerSurfaces"
+    "LayerSurfaces",
+    "org.xhtmlrenderer",
+    "flying-saucer",
+    "renderOrReuseCommitted",
+    "markdownPreviewEditGeneration",
+    "markdownPreviewCommittedGeneration",
+    "MarkdownPreviewSettled",
+    "scheduleMarkdownPreviewCommit",
+    "LaneKey.MarkdownPreview"
   )
 
-  /** Where the word legitimately stays: the migration that retires the `java2d` config values, and flying-saucer's own
-    * `Java2DRenderer`, which the markdown preview still renders through (epic #2660 item 3).
-    */
+  /** Where the word legitimately stays: the migration that retires the `java2d` config values. */
   private val MayNameJava2D =
-    Set("ConfigMigration.scala", "RenderBackendMigration.scala", "MarkdownDocumentPreview.scala")
+    Set("ConfigMigration.scala", "RenderBackendMigration.scala")
 
   private def mainSources: List[Path] =
     Using.resource(Files.walk(mainRoot)) { stream =>
@@ -51,7 +59,7 @@ class Java2DRenderingRemovedSpec extends AnyFlatSpec with Matchers:
     offenders shouldBe Nil
   }
 
-  it should "not call anything Java2D outside the migration and the markdown preview, in code or in comments" in {
+  it should "not call anything Java2D outside the migration, in code or in comments" in {
     val offenders = for
       path           <- mainSources.filterNot(path => MayNameJava2D.contains(path.getFileName.toString))
       (line, number) <- Files.readAllLines(path).asScala.zipWithIndex

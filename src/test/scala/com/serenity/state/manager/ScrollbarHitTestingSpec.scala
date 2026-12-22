@@ -175,7 +175,7 @@ class ScrollbarHitTestingSpec extends AnyFlatSpec with Matchers:
     val (result, claimed) = run(state)(ScrollbarHitTesting.press(pressAt(state, scene, thumb.endPx + 30), state, scene))
 
     claimed shouldBe true
-    viewportOf(result.state).topLine shouldBe extent.pageRows
+    viewportOf(result.state).topLine shouldBe extent.pageRows / extent.rowUnits
     viewportOf(result.state).topVisualLine shouldBe 0
     result.state.runtime.pointerGesture.scrollbarGrab shouldBe None
   }
@@ -188,7 +188,7 @@ class ScrollbarHitTestingSpec extends AnyFlatSpec with Matchers:
     val (result, claimed) = run(state)(ScrollbarHitTesting.press(pressAt(state, scene, alongTrackPx = 2), state, scene))
 
     claimed shouldBe true
-    viewportOf(result.state).topLine shouldBe 100 - extent.pageRows
+    viewportOf(result.state).topLine shouldBe (100 * extent.rowUnits - extent.pageRows) / extent.rowUnits
   }
 
   it should "stop at the top of the document" in {
@@ -214,8 +214,8 @@ class ScrollbarHitTestingSpec extends AnyFlatSpec with Matchers:
     val (toStart, _) = run(toEnd.state)(ScrollbarHitTesting.drag(dragTo(toEnd.state, scene, 0), toEnd.state, scene))
 
     claimedEnd shouldBe true
-    viewportOf(toEnd.state).topLine shouldBe extent.lastFirstRow
-    viewportOf(toMiddle.state).topLine shouldBe (extent.lastFirstRow / 2 +- 1)
+    viewportOf(toEnd.state).topLine shouldBe math.ceil(extent.lastFirstRow.toDouble / extent.rowUnits).toInt
+    viewportOf(toMiddle.state).topLine shouldBe (extent.lastFirstRow / 2 / extent.rowUnits +- 1)
     viewportOf(toStart.state).topLine shouldBe 0
   }
 

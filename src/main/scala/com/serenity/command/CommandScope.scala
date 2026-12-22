@@ -71,14 +71,17 @@ object CommandScope:
 
   def bufferRequirementOf(intent: CommandIntent): BufferRequirement =
     intent match
-      case CommandIntent.RichText(_)                             => BufferRequirement.RichText
-      case CommandIntent.View(ViewIntent.OpenMarkdownPreview)    => BufferRequirement.Markdown
-      case CommandIntent.View(ViewIntent.ToggleMarkdownReadMode) => BufferRequirement.Markdown
-      case _                                                     => BufferRequirement.AnyBuffer
+      case CommandIntent.RichText(RichTextIntent.ReformatHeadingsIn(_)) => BufferRequirement.AnyBuffer
+      case CommandIntent.RichText(_)                                    => BufferRequirement.RichText
+      case CommandIntent.View(ViewIntent.OpenMarkdownPreview)           => BufferRequirement.Markdown
+      case CommandIntent.View(ViewIntent.ToggleMarkdownReadMode)        => BufferRequirement.Markdown
+      case _                                                            => BufferRequirement.AnyBuffer
 
   private def familyOf(intent: CommandIntent): CommandFamily =
     intent match
       case CommandIntent.Lsp(_) | CommandIntent.Project(_) => CommandFamily.Code
+      // Aimed at a document of its own, so judged by that document where it runs, not by the one in focus.
+      case CommandIntent.RichText(RichTextIntent.ReformatHeadingsIn(_)) => CommandFamily.Core
       case CommandIntent.RichText(_) | CommandIntent.Darlings(_) | CommandIntent.Placeholders(_) =>
         CommandFamily.Prose
       case CommandIntent.Edit(edit) => editFamily(edit)

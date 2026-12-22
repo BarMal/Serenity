@@ -59,12 +59,14 @@ final private[manager] class StateManagerEffectHandlers(
   private val reopenEffects      = new ReopenWithEncodingEffects(currentState, commitState, editor, fileManager)
   private val lineEndingEffects  = new LineEndingEffects(currentState, commitState, updateModelValidated)
   private val indentationEffects = new IndentationEffects(currentState, commitState)
-  private val manuscriptExport   = new ManuscriptExportEffects(logger, fileDialog, editor, currentState, commitState)
+  private val manuscriptExport =
+    new ManuscriptExportEffects(logger, fileDialog, editor, currentState, commitState, showNotice = showNotice)
 
   private val appearanceFollower = new SystemAppearanceFollower(
     appearanceDetector,
     currentState,
     themeName => interpretEffect(AppEffect.Theme(ThemeEffect.SwitchTheme(themeName))),
+    themeName => surfacePopupEffects.switchThemeNow(themeName),
     logger
   )
 
@@ -123,7 +125,6 @@ final private[manager] class StateManagerEffectHandlers(
   private val panelEffects = new StateManagerPanelEffects(
     currentState,
     logger,
-    markdownPreviewWindow,
     updateModelValidated,
     enqueueEvent,
     showPeek,
@@ -160,7 +161,7 @@ final private[manager] class StateManagerEffectHandlers(
     currentState,
     logger,
     uiPresetStore,
-    windowSizeProvider,
+    PresetScreen(windowSizeProvider, deviceTextScaleProvider),
     themeManager,
     onFontConfigChanged,
     sessionPersistence,
@@ -181,7 +182,8 @@ final private[manager] class StateManagerEffectHandlers(
     editor,
     interpretEffect,
     configEffects.updateConfig,
-    followSystemAppearance
+    followSystemAppearance,
+    showNotice
   )
 
   private[manager] val behavior = new CommandEffectInterpreter(

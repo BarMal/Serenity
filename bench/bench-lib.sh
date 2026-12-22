@@ -97,6 +97,22 @@ window_px_of_geometry() {
   awk '/Geometry:/ { print $2; exit }' <<<"$1"
 }
 
+# Reads "<id> <WIDTH>x<HEIGHT>" lines and prints the id of the largest window; fails when none has a size.
+largest_window() {
+  awk '$2 ~ /^[0-9]+x[0-9]+$/ { split($2, size, "x"); area = size[1] * size[2]; if (area > best) { best = area; id = $1 } }
+       END { if (id == "") exit 1; print id }'
+}
+
+# app_window <pid>: the editor's window, the largest X window <pid> owns. `xdotool search --pid P --name N` matches
+# either criterion, not both, and the JVM owns small internal windows too, so the first match can be a 10x10 window
+# that clicks, keys and wheel steps never reach.
+app_window() {
+  local window
+  for window in $(xdotool search --pid "$1" 2>/dev/null); do
+    echo "$window $(window_px_of_geometry "$(xdotool getwindowgeometry "$window" 2>/dev/null)")"
+  done | largest_window
+}
+
 # Whether two WIDTHxHEIGHT sizes agree to within a pixel each way, the allowance the SDL3 benchmark's own size check
 # and bench/key_to_screen_summary.py use.
 same_window_px() {
@@ -155,10 +171,20 @@ from statistics import median
 
 results_dir, label = sys.argv[1], sys.argv[2]
 phases = [
-    "input-to-paint", "render", "input-queue", "input-apply", "render-wait", "paint",
+    "input-to-paint", "render", "render-cursor", "input-queue", "input-apply", "render-wait", "paint",
     "apply-decode", "apply-typed-step", "apply-event", "apply-typed-commit", "apply-damage",
     "render-layout", "render-draw", "render-flush", "paint-cycle", "paint-hop",
 ]
+# What each phase's percentiles are over (FrameTimingState). A sub-stage compares with its parent only over the same
+# population, so the table says which; a cursor-only frame is its own phase and not a `render` sample (#2794).
+sampled_per = {
+    "input-to-paint": "per input", "input-queue": "per dispatch", "input-apply": "per dispatch",
+    "render-wait": "per frame after input", "render": "per full frame", "render-cursor": "per cursor frame",
+    "render-layout": "per full frame", "render-draw": "per full frame", "render-flush": "per full frame",
+    "apply-decode": "per input or event", "apply-typed-step": "per input or event", "apply-event": "per input or event",
+    "apply-typed-commit": "per input or event", "apply-damage": "per dispatch",
+    "paint": "per paint", "paint-cycle": "per paint", "paint-hop": "per paint",
+}
 
 all_runs = {}
 for n in (1, 2, 3):
@@ -193,13 +219,13 @@ out_path = os.path.join(results_dir, f"{label}-summary.txt")
 with open(out_path, "w") as f:
     def w(s): print(s); f.write(s + "\n")
     w(f"\n=== Benchmark summary: {label} ({len(all_runs)} runs) ===")
-    w(f"{'Phase':<20} {'p50 median':>12} {'p95 median':>12}  (ms, median of runs)")
-    w("-" * 48)
+    w(f"{'Phase':<20} {'p50 median':>12} {'p95 median':>12}  {'sampled':<22} (ms, median of runs)")
+    w("-" * 72)
     for phase in phases:
         p50s = [median(all_runs[r][phase]["p50"]) for r in all_runs if phase in all_runs[r]]
         p95s = [median(all_runs[r][phase]["p95"]) for r in all_runs if phase in all_runs[r]]
         if p50s:
-            w(f"{phase:<20} {median(p50s):>12.2f} {median(p95s):>12.2f}")
+            w(f"{phase:<20} {median(p50s):>12.2f} {median(p95s):>12.2f}  {sampled_per[phase]}")
     w("")
     fps_fulls = [median(all_runs[r]["fps_full"]) for r in all_runs if "fps_full" in all_runs[r]]
     fps_cursors = [median(all_runs[r]["fps_cursor"]) for r in all_runs if "fps_cursor" in all_runs[r]]
@@ -207,4 +233,35 @@ with open(out_path, "w") as f:
     if fps_cursors: w(f"cursor-only fps (median): {median(fps_cursors):.1f}")
     w(f"\nFull results: {out_path}")
 PYEOF
+}
+
+# The keys both arms of the SDL3 comparison are typed (#2380): STEADY_WARMUP unreported ones, then STEADY_KEYS.
+STEADY_WARMUP=40
+STEADY_KEYS=200
+STEADY_SPACING_MS=100
+steady_text() {
+  python3 -c "print(('the quick brown fox jumps over the lazy dog ' * 6)[:$((STEADY_WARMUP + STEADY_KEYS))])"
+}
+
+# type_steadily <text>: through the compositor. The pause lets the application see wtype's keyboard before its first key,
+# which is lost otherwise.
+type_steadily() {
+  wtype -s 1000 -d "$STEADY_SPACING_MS" -- "$1"
+}
+
+# The title of the window the compositor would send keys to, from Hyprland or sway; fails when neither answers.
+focused_title() {
+  if command -v hyprctl &>/dev/null; then
+    hyprctl activewindow -j 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin).get("title", ""))' 2>/dev/null
+  elif command -v swaymsg &>/dev/null; then
+    swaymsg -t get_tree 2>/dev/null | python3 -c '
+import json, sys
+def focused(node):
+    if node.get("focused"):
+        return node.get("name") or ""
+    return next((title for child in node.get("nodes", []) + node.get("floating_nodes", []) for title in [focused(child)] if title is not None), None)
+print(focused(json.load(sys.stdin)) or "")' 2>/dev/null
+  else
+    return 1
+  fi
 }

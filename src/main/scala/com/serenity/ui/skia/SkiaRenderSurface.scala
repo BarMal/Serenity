@@ -23,7 +23,7 @@ import com.serenity.ui.renderer.{
   TextDrawing
 }
 import com.serenity.ui.theme.TextStyle
-import org.jetbrains.skia.{BlendMode, Canvas, Paint, PaintMode, PaintStrokeCap, PaintStrokeJoin, Rect, Surface}
+import org.jetbrains.skia.{BlendMode, Canvas, Font, Paint, PaintMode, PaintStrokeCap, PaintStrokeJoin, Rect, Surface}
 
 /** A [[RenderSurface]] that draws with Skia onto a `Canvas`.
   *
@@ -54,12 +54,15 @@ final class SkiaRenderSurface(
     caches: SkiaTextCaches,
     styledFonts: StyledFontCache,
     override val activity: SurfaceActivity = SurfaceActivity(),
-    changes: Option[ChangeRecorder] = None
+    changes: Option[ChangeRecorder] = None,
+    keepsContent: Boolean = true,
+    contentOwner: Option[AnyRef] = None
 ) extends RenderSurface
     with TextDrawing
     with PixelDrawing
     with Effects
     with SkiaExcludedPixels
+    with SkiaInkReach
     with PixelCopying:
   import SkiaRenderSurface.*
   import caches.{fonts, inks, shapedText}
@@ -93,7 +96,7 @@ final class SkiaRenderSurface(
   override def screenIdentity: ScreenIdentity = screenIdentityOverride.getOrElse(super.screenIdentity)
 
   override def persistentContentKey: Option[SurfaceContentIdentity] =
-    retainedSurface.map(SurfaceContentIdentity(_))
+    retainedSurface.filter(_ => keepsContent).map(surface => SurfaceContentIdentity(contentOwner.getOrElse(surface)))
 
   private val effectiveWidthPx  = logicalWidthPx.max(1)
   private val effectiveHeightPx = logicalHeightPx.max(1)
@@ -162,6 +165,7 @@ final class SkiaRenderSurface(
   private def recordPaint(xPx: Double, yPx: Double, widthPx: Double, heightPx: Double, growPx: Double = 0.0): Unit =
     countRaster(widthPx, heightPx)
     recordChange(xPx, yPx, widthPx, heightPx, growPx)
+    inked(yPx - growPx, yPx + heightPx + growPx)
 
   private def countRaster(widthPx: Double, heightPx: Double): Unit =
     activity.rasterised(math.round(widthPx.max(0.0) * deviceScaleX * heightPx.max(0.0) * deviceScaleY))
@@ -245,8 +249,10 @@ final class SkiaRenderSurface(
     clipGlyphToRun: Boolean = false
   ): Unit =
     paintRun(xPx, yPx, bgWidthPx, lineHeightPx, ascentPx, from < until, clipGlyphToRun) {
+      val face = fonts.faceFor(currentFontRef.get())
       val shaped =
-        activity.counting(shapedText)(shapedText.stretchOf(stretch, fonts.faceFor(currentFontRef.get()).font))
+        activity.counting(shapedText)(shapedText.stretchOf(stretch, face.font))
+      glyphsOn((yPx + ascentPx).toFloat).foreach(shaped.addInk(from, until, glyphInkOf(face), _))
       shaped.draw(canvas, from, until, xPx, (yPx + ascentPx).toFloat, glyphPaint())
     }
 
@@ -264,9 +270,16 @@ final class SkiaRenderSurface(
     val face = fonts.faceFor(currentFontRef.get())
     val ink  = glyphPaint()
     if SkiaShapedTextCache.worthShaping(currentFontRef.get(), s) then
-      activity.counting(shapedText)(shapedText.stretchOf(s, face.font)).draw(canvas, from, until, x, baseline, ink)
+      val shaped = activity.counting(shapedText)(shapedText.stretchOf(s, face.font))
+      glyphsOn(baseline).foreach(shaped.addInk(from, until, glyphInkOf(face), _))
+      shaped.draw(canvas, from, until, x, baseline, ink)
     else
+      glyphsOn(baseline).foreach(onto => face.characterInk.addAll(onto, s, from, until))
       val _ = canvas.drawString(s.substring(from, until), x, baseline, face.font, ink)
+
+  /** The ink table of each font a stretch drawn in `face` uses: the face's own, or the cache's for a fallback. */
+  private def glyphInkOf(face: SkiaFace)(font: Font): InkTable =
+    if font eq face.font then face.glyphInk else fonts.glyphInkOf(font)
 
   /** The colour goes in as a shader, which keeps the paint's own alpha at full: see [[SkiaInkCache]]. */
   private def glyphPaint(): Paint =
@@ -534,7 +547,10 @@ object SkiaRenderSurface:
 
   /** A surface over a raster `Surface` the caller keeps between frames, as a retained image is: the last flushed
     * frame's pixels are still there, so a renderer may skip unchanged rows and copy scrolled ones. Hand out the same
-    * `Surface` for frames that should share pixels, and another (or [[onCanvas]]) for those that should not.
+    * `Surface` for frames that should share pixels, and another (or [[onCanvas]]) for those that should not. A frame
+    * whose `Surface` is closed once it is shown passes `keepsContent = false`: it holds no pixels for a later frame, so
+    * it offers no [[persistentContentKey]] for the frame state to be kept under (#2881). Frames painted on several
+    * surfaces that are kept equal pass the same `contentOwner`, which names the pixels instead of the `Surface`.
     */
   def retaining(
     surface: Surface,
@@ -547,7 +563,9 @@ object SkiaRenderSurface:
     styledFonts: StyledFontCache,
     onFlush: () => Unit = () => (),
     screen: Option[ScreenIdentity] = None,
-    changes: Option[ChangeRecorder] = None
+    changes: Option[ChangeRecorder] = None,
+    keepsContent: Boolean = true,
+    contentOwner: Option[AnyRef] = None
   ): SkiaRenderSurface =
     new SkiaRenderSurface(
       surface.getCanvas,
@@ -562,7 +580,9 @@ object SkiaRenderSurface:
       screenIdentityOverride = screen,
       caches = caches,
       styledFonts = styledFonts,
-      changes = changes
+      changes = changes,
+      keepsContent = keepsContent,
+      contentOwner = contentOwner
     )
 
   /** The device size of a surface holding `logicalPx` at `deviceScale`, as the frame image is sized. */

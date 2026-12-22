@@ -7,8 +7,10 @@ import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
-import cats.effect.IO
+import cats.effect.std.Queue
+import cats.effect.testkit.TestControl
 import cats.effect.unsafe.implicits.global
+import cats.effect.{IO, Ref}
 import cats.syntax.all.*
 import com.serenity.TestTemp
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,6 +24,24 @@ import org.scalatest.matchers.should.Matchers
 class FileChangeWatcherSpec extends AnyFlatSpec with Matchers:
 
   private val PollWindow = 3.seconds
+
+  /** The writer's thread held up mid-burst for twice the settle window, as a loaded runner did on #2931's CI (#2559):
+    * no time the writer chose, so the burst must still arrive as one report. The burst specs run on `TestControl`'s
+    * clock, which a thread held up in real time does not move.
+    */
+  private def stalledAfter(write: Int): IO[Unit] =
+    if write == 3 then IO.blocking(Thread.sleep(600)) else IO.unit
+
+  /** A watcher backend that reports what is offered to `reported`, as the platform's queue of watch events does. */
+  private def reportingBackend(reported: Queue[IO, Path]): FileChangeWatcher.Backend =
+    val drained = reported.tryTakeN(None).map(paths => WatchedChanges.files(paths.toSet))
+    val next    = (reported.take, drained).mapN((first, rest) => WatchedChanges.files(Set(first)) ++ rest)
+    FileChangeWatcher.Backend(
+      sync = _ => IO.unit,
+      poll = timeout => next.timeoutTo(timeout, IO.pure(WatchedChanges.none)),
+      await = next,
+      ready = drained
+    )
 
   "pollChangedFiles" should "report a file written into a synced directory" in {
     val directory = TestTemp.directory("file-change-watcher")
@@ -89,23 +109,21 @@ class FileChangeWatcherSpec extends AnyFlatSpec with Matchers:
   }
 
   "awaitChangedFiles" should "report a burst of writes within the settle window as one change (#1885)" in {
-    val directory = TestTemp.directory("file-change-watcher-burst")
-    val file      = directory.resolve("watched.txt")
-    Files.writeString(file, "initial")
+    val file = Path.of("project", "watched.txt")
 
-    val writeBurst =
-      (1 to 5).toList.traverse_(n => IO.blocking(Files.writeString(file, s"write $n")) >> IO.sleep(20.millis))
+    val program = Queue.unbounded[IO, Path].flatMap { reported =>
+      val watcher    = FileChangeWatcher.over(reportingBackend(reported))
+      val writeBurst = (1 to 5).toList.traverse_(n => reported.offer(file) >> IO.sleep(20.millis) >> stalledAfter(n))
+      for
+        _       <- watcher.sync(Set(file.getParent))
+        _       <- writeBurst.start
+        changed <- watcher.awaitChangedFiles(300.millis)
+        after   <- watcher.pollChangedFiles(500.millis)
+      yield (changed, after)
+    }
 
-    FileChangeWatcher.create
-      .use { watcher =>
-        for
-          _       <- watcher.sync(Set(directory))
-          _       <- writeBurst.start
-          changed <- watcher.awaitChangedFiles(300.millis)
-          after   <- watcher.pollChangedFiles(500.millis)
-        yield (changed, after)
-      }
-      .unsafeRunTimed(10.seconds) shouldBe Some((WatchedChanges.files(Set(file)), WatchedChanges.none))
+    TestControl.executeEmbed(program).unsafeRunTimed(10.seconds) shouldBe
+      Some((WatchedChanges.files(Set(file)), WatchedChanges.none))
   }
 
   "The polling fallback" should "report a file written into a synced directory" in {
@@ -136,24 +154,25 @@ class FileChangeWatcherSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "report a burst of writes within the settle window as one change (#1885)" in {
-    val directory = TestTemp.directory("file-change-watcher-polling-burst")
-    val file      = directory.resolve("watched.txt")
-    Files.writeString(file, "initial")
+    val file = Path.of("project", "watched.txt")
 
-    val writeBurst =
-      (1 to 5).toList.traverse_(n => IO.blocking(Files.writeString(file, s"write $n")) >> IO.sleep(20.millis))
+    val program = Ref.of[IO, Map[Path, (Long, Long)]](Map(file -> (7L, 0L))).flatMap { entries =>
+      def write(n: Int): IO[Unit] = entries.update(_.updated(file, (7L + n, n.toLong)))
+      val writeBurst              = (1 to 5).toList.traverse_(n => write(n) >> IO.sleep(20.millis) >> stalledAfter(n))
+      FileChangeWatcher
+        .pollingListings(100.millis, directory => entries.get.map(_.filter((path, _) => path.getParent == directory)))
+        .use { watcher =>
+          for
+            _       <- watcher.sync(Set(file.getParent))
+            _       <- writeBurst.start
+            changed <- watcher.awaitChangedFiles(300.millis)
+            after   <- watcher.pollChangedFiles(500.millis)
+          yield (changed, after)
+        }
+    }
 
-    FileChangeWatcher
-      .polling(100.millis)
-      .use { watcher =>
-        for
-          _       <- watcher.sync(Set(directory))
-          _       <- writeBurst.start
-          changed <- watcher.awaitChangedFiles(300.millis)
-          after   <- watcher.pollChangedFiles(500.millis)
-        yield (changed, after)
-      }
-      .unsafeRunTimed(10.seconds) shouldBe Some((WatchedChanges.files(Set(file)), WatchedChanges.none))
+    TestControl.executeEmbed(program).unsafeRunTimed(10.seconds) shouldBe
+      Some((WatchedChanges.files(Set(file)), WatchedChanges.none))
   }
 
   it should "account for every file of a burst too large for the platform's event queue" in {

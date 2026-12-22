@@ -55,6 +55,12 @@ class BenchmarkRunnerSamplingSpec extends AnyFlatSpec with Matchers:
     BenchmarkRunner.csvRow(result(p50Ms = 1.0)).split(",", -1)(10) shouldBe ""
   }
 
+  "contextLines" should "put what a run adds after the machine's own context, one line each" in {
+    val lines = BenchmarkRunner.contextLines(List("gl_renderer" -> "llvmpipe (LLVM 20.1.2, 256 bits)"))
+    lines.last shouldBe "context,gl_renderer,llvmpipe (LLVM 20.1.2, 256 bits)"
+    lines.init shouldBe BenchmarkRunner.contextLines(Nil)
+  }
+
   "tracksAllocation" should "cover every laptop, render and command runner benchmark by prefix" in
     List(
       "laptop.render.new_frame",
@@ -71,6 +77,10 @@ class BenchmarkRunnerSamplingSpec extends AnyFlatSpec with Matchers:
       "skia.compare.skia_raster.system_monospace.typing_frame_2x",
       "skia.compare.skia_raster.system_monospace.typing_new_letter_2x"
     ).foreach(name => withClue(name)(BenchmarkRunner.tracksAllocation(name) shouldBe true))
+
+  it should "cover the GL rows, which the nightly records" in {
+    BenchmarkRunner.tracksAllocation("skia_gl.gl.typing_frame_2x") shouldBe true
+  }
 
   it should "track every skia row the suite declares" in {
     val skia = PerformanceBenchmarks.names.filter(_.startsWith("skia."))

@@ -105,6 +105,10 @@ trait TuiScriptSyntax:
   /** One frame as the runtime's own fast phase would paint it -- always the full-repaint path. */
   val runtimeScreen: TuiScript[TuiScreen] = step(_.runtimeScreen)
 
+  /** A full redraw of the current state on a terminal with nothing on it: the oracle an incremental frame must equal.
+    */
+  val fullRepaintScreen: TuiScript[TuiScreen] = step(_.fullRepaintScreen)
+
   /** One tick of the idle cursor phase -- see [[TuiSession.idleCursorScreen]]. */
   val idleCursorScreen: TuiScript[TuiScreen] = step(_.idleCursorScreen)
 

@@ -12,7 +12,9 @@ final case class FramePlan(
     preserved: List[PixelRect],
     repaintRegion: Option[List[PixelRect]],
     keptPanels: Set[SurfaceId] = Set.empty,
-    keptBands: List[PixelRect] = Nil
+    keptBands: List[PixelRect] = Nil,
+    rowInk: Map[PaneId, PaneRowInk] = Map.empty,
+    repaintedChrome: List[PixelRect] = Nil
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan
@@ -188,9 +190,14 @@ object RendererFramePlanner:
     val paintByLayer: Map[LayerId, () => Unit] = Map(
       ChromeLayerId -> { () => keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome)) },
       EditorContentLayerId -> { () =>
+        val spills = RowSpillPass.owner(context, framePlan).map(_ -> PaintedRowSpills())
         keptOff {
-          RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome)
+          RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome, spills.map(_._2))
           RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow)
+        }
+        spills.foreach { (owner, painted) =>
+          framePlan.foreach(plan => RowSpillPass.repair(state, context, editorRenderPlan, plan, keptOff, painted))
+          RowSpillPass.remember(context, owner, editorRenderPlan, painted)
         }
       },
       PinnedPanelsLayerId   -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, panels) },
@@ -344,8 +351,11 @@ object RendererFramePlanner:
               .map(record.rowRects)
               .map(RendererChromePlan.withBleed(context))
         }
-        val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
+        val preserved       = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
+        val repaintedChrome = RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
         val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
+
+        val rowInk = RowSpillPass.inkOf(context, persistenceKey, panes, ghostPaneIds)
 
         val blits = redraws.values.flatMap(_.blits).toList
         val keptPanels =
@@ -402,7 +412,9 @@ object RendererFramePlanner:
           preserved = preserved ++ keptPanels.toList.flatMap(panels.sites.get).map(_.painted),
           keptBands = keptBands,
           repaintRegion = repaintRegion,
-          keptPanels = keptPanels
+          keptPanels = keptPanels,
+          rowInk = rowInk,
+          repaintedChrome = repaintedChrome
         )
       }
 

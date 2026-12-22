@@ -20,7 +20,9 @@ object RendererPaneContent:
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     dirtyRowsByPane: Map[PaneId, Set[Int]],
-    chrome: ChromeRepaint
+    chrome: ChromeRepaint,
+    spills: Option[PaintedRowSpills] = None,
+    countsRows: Boolean = true
   ): Unit =
     val activePaneId = state.persisted.layout.activeEditorPaneId
     val orderedPanes =
@@ -43,7 +45,9 @@ object RendererPaneContent:
               renderPlan.layoutContract,
               pane.bufferId.flatMap(renderPlan.annotations.get),
               dirtyRowsByPane.get(paneId),
-              chrome
+              chrome,
+              spills.map(painted => painted.record(paneId, _, _)),
+              countsRows
             )
           }
         case None => ()
@@ -146,7 +150,9 @@ object RendererPaneContent:
     contract: EditorLayoutContract,
     annotations: Option[BufferRenderAnnotations],
     dirtyRows: Option[Set[Int]],
-    chrome: ChromeRepaint
+    chrome: ChromeRepaint,
+    spills: Option[(RowKey, Option[RowSpill]) => Unit],
+    countsRows: Boolean
   ): Unit =
     val buffer = pane.bufferId.flatMap(state.persisted.buffers.get)
 
@@ -185,7 +191,9 @@ object RendererPaneContent:
                 context,
                 placement.snapshot,
                 bufferAnnotations,
-                columnDirtyRows
+                columnDirtyRows,
+                spills = None,
+                countsRows
               )
           }
         case Some(buf) =>
@@ -197,7 +205,9 @@ object RendererPaneContent:
               context,
               snap,
               annotations.getOrElse(BufferRenderAnnotations(Map.empty, Map.empty, SemanticTokensAvailability.Pending)),
-              dirtyRows
+              dirtyRows,
+              spills,
+              countsRows
             )
           }
         case None =>
@@ -250,10 +260,12 @@ object RendererPaneContent:
     context: RenderContext,
     snapshot: TextLayoutSnapshot,
     annotations: BufferRenderAnnotations,
-    dirtyRows: Option[Set[Int]]
+    dirtyRows: Option[Set[Int]],
+    spills: Option[(RowKey, Option[RowSpill]) => Unit],
+    countsRows: Boolean
   ): Unit =
     context.surface.text.setFont(context.fontForBuffer(buffer))
-    renderPlainBufferContent(buffer, rect, state, context, snapshot, annotations, dirtyRows)
+    renderPlainBufferContent(buffer, rect, state, context, snapshot, annotations, dirtyRows, spills, countsRows)
 
   /** Paints `buffer` into `rect` as plain, annotation-free text: what a docked preview shows of the document. */
   private[renderer] def renderReadOnlyText(
@@ -279,7 +291,9 @@ object RendererPaneContent:
     context: RenderContext,
     snapshot: TextLayoutSnapshot,
     annotations: BufferRenderAnnotations,
-    dirtyRows: Option[Set[Int]]
+    dirtyRows: Option[Set[Int]],
+    spills: Option[(RowKey, Option[RowSpill]) => Unit] = None,
+    countsRows: Boolean = true
   ): Unit =
     val visualLines       = snapshot.visualLines
     val xOriginPx         = context.cellMetrics.toPixelX(rect.x).toFloat
@@ -288,7 +302,7 @@ object RendererPaneContent:
     val rowMetrics        = textRowMetrics(rect, context, snapshot)
     val rowsBottomPx      = rowMetrics.lineTopPx(visualLines.size).min(rowMetrics.contentBottomPx)
     val findMatchesByLine = RendererHighlights.findMatchesOnDrawnRows(buffer, state, visualLines, dirtyRows)
-    FrameCounting.rowsPainted(context.caches.frameCounters, visualLines.size, dirtyRows)
+    if countsRows then FrameCounting.rowsPainted(context.caches.frameCounters, visualLines.size, dirtyRows)
 
     // A terminal has no fonts to fall back between; the GUI cell grid draws what the buffer's font lacks in the chain.
     val cellFallback =
@@ -300,206 +314,229 @@ object RendererPaneContent:
         )
       )
 
+    // Each row painted is measured for the ink it puts beside its band, which a later frame keeping it reads.
+    val probe = spills.flatMap(log =>
+      context.surface.panelOutlines.map(outlines =>
+        (log, outlines, RendererPaneSetup.rowRectIn(rect, context, snapshot))
+      )
+    )
+    def recordingSpill(visualLine: TextVisualLine, row: Int)(paint: => Unit): Unit =
+      probe match
+        case Some((log, outlines, bandOf)) =>
+          val ink  = outlines.inkOf(paint)
+          val band = bandOf(row)
+          log(RowKey.of(visualLine), RowSpill.of(ink, band.yPx, band.bottomPx, context.surface.devicePixelScaleY))
+        case None => paint
+
     visualLines.zipWithIndex.foreach {
       case (visualLine, screenLineIndex) =>
         if dirtyRows.forall(_.contains(screenLineIndex)) && rowMetrics.lineFits(screenLineIndex) then
-          val screenY   = rowMetrics.screenRow(screenLineIndex)
-          val lineTopPx = rowMetrics.lineTopPx(screenLineIndex)
-          val screenX   = rect.x + visualLineCellOffset(visualLine, context)
+          recordingSpill(visualLine, screenLineIndex) {
+            val screenY   = rowMetrics.screenRow(screenLineIndex)
+            val lineTopPx = rowMetrics.lineTopPx(screenLineIndex)
+            val screenX   = rect.x + visualLineCellOffset(visualLine, context)
 
-          context.surface.setForegroundColor(state.persisted.theme.foreground)
+            context.surface.setForegroundColor(state.persisted.theme.foreground)
 
-          if rowMetrics.lineVisible(screenLineIndex, context.surface.viewportHeight) &&
-              screenY >= 0 &&
-              screenX < context.surface.viewportWidth &&
-              screenX >= 0 &&
-              screenX < rect.right
-          then
-            val lineTheme = state.persisted.theme
-            // `Pending` renders as `Some(Nil)`, not `None` -- a request still in flight (or one not yet sent) must
-            // not flash the muted "unavailable" style a confirmed `Unavailable` gets; it renders exactly like a
-            // connected document whose visible lines just don't have tokens yet.
-            val lineSemanticTokens = annotations.semanticTokensAvailability match
-              case SemanticTokensAvailability.Available(byLine) => Some(byLine.getOrElse(visualLine.bufferLine, Nil))
-              case SemanticTokensAvailability.Pending           => Some(Nil)
-              case SemanticTokensAvailability.Unavailable       => None
-            val styledSegments = RendererLineSegments.forLine(
-              visualLine,
-              lineTheme,
-              snapshot,
-              activeBodyLines,
-              buffer,
-              state,
-              context,
-              lineSemanticTokens
-            )
-            if RendererPaneSetup.usesMeasuredDrawing(snapshot, context) then
-              DropCapRenderer.renderMeasuredHomeAware(
-                snapshot,
-                state,
+            if rowMetrics.lineVisible(screenLineIndex, context.surface.viewportHeight) &&
+                screenY >= 0 &&
+                screenX < context.surface.viewportWidth &&
+                screenX >= 0 &&
+                screenX < rect.right
+            then
+              val lineTheme = state.persisted.theme
+              // `Pending` renders as `Some(Nil)`, not `None` -- a request still in flight (or one not yet sent) must
+              // not flash the muted "unavailable" style a confirmed `Unavailable` gets; it renders exactly like a
+              // connected document whose visible lines just don't have tokens yet.
+              val lineSemanticTokens = annotations.semanticTokensAvailability match
+                case SemanticTokensAvailability.Available(byLine) => Some(byLine.getOrElse(visualLine.bufferLine, Nil))
+                case SemanticTokensAvailability.Pending           => Some(Nil)
+                case SemanticTokensAvailability.Unavailable       => None
+              val styledSegments = RendererLineSegments.forLine(
                 visualLine,
-                styledSegments,
-                context,
+                lineTheme,
+                snapshot,
+                activeBodyLines,
                 buffer,
+                state,
+                context,
+                lineSemanticTokens
+              )
+              if RendererPaneSetup.usesMeasuredDrawing(snapshot, context) then
+                DropCapRenderer.renderMeasuredHomeAware(
+                  snapshot,
+                  state,
+                  visualLine,
+                  styledSegments,
+                  context,
+                  buffer,
+                  xOriginPx,
+                  lineTopPx,
+                  rowHeightPxFor(visualLine, snapshot),
+                  rowAscentPxFor(visualLine, snapshot),
+                  contentRightXPx,
+                  lineSemanticTokens,
+                  rowsBottomPx
+                )
+              else if visualLine.row.placedByStops then
+                val paneCells = snapshot.panelWidthPx / math.max(1, context.cellMetrics.charWidth)
+                val content   = buffer.document.content
+                val view      = snapshot.markdownInline
+                StopPlacedRowRenderer.paint(
+                  context.surface,
+                  screenX,
+                  screenY,
+                  visualLine,
+                  styledSegments,
+                  lineTheme,
+                  rect.right
+                )
+                RendererMarkdownTableBox
+                  .paintDividers(
+                    context.surface,
+                    view,
+                    content,
+                    visualLine,
+                    lineTheme,
+                    screenX,
+                    screenY,
+                    rect.right,
+                    paneCells
+                  )
+                RendererMarkdownTableBox
+                  .paintBorders(
+                    context.surface,
+                    view,
+                    content,
+                    visualLine,
+                    lineTheme,
+                    screenX,
+                    screenY,
+                    rect.right,
+                    rect.bottom,
+                    paneCells
+                  )
+              else
+                CharacterRenderer.renderStyledString(
+                  context.surface,
+                  screenX,
+                  screenY,
+                  visualLine.text,
+                  lineTheme,
+                  state.syntaxHighlightingEnabled,
+                  buffer.document.language,
+                  styledSegments = styledSegments,
+                  semanticTokens = lineSemanticTokens,
+                  maxColumn = Some(rect.right),
+                  highlightCache = context.caches.themeHighlightCache,
+                  tabWidth = buffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
+                  fallback = cellFallback
+                )
+                DropCapRenderer.paintCellHomeLineIfNeeded(
+                  snapshot,
+                  state,
+                  visualLine,
+                  context.surface,
+                  screenX,
+                  screenY
+                )
+                RendererHeadingRules.paintCells(
+                  context.surface,
+                  snapshot,
+                  visualLine,
+                  lineTheme,
+                  rect,
+                  screenY,
+                  dimmed = !activeBodyLines(visualLine.bufferLine)
+                )
+
+              RendererMarkdownRules.paint(
+                context.surface,
+                snapshot.markdownInline,
+                visualLine,
+                lineTheme,
                 xOriginPx,
+                contentRightXPx,
                 lineTopPx,
                 rowHeightPxFor(visualLine, snapshot),
-                rowAscentPxFor(visualLine, snapshot),
-                contentRightXPx,
-                lineSemanticTokens,
-                rowsBottomPx
+                onCells = !snapshot.usesMeasuredLayout,
+                buffer.document.content,
+                snapshot.panelWidthPx / math.max(1, context.cellMetrics.charWidth)
               )
-            else if visualLine.row.placedByStops then
-              val paneCells = snapshot.panelWidthPx / math.max(1, context.cellMetrics.charWidth)
-              val content   = buffer.document.content
-              val view      = snapshot.markdownInline
-              StopPlacedRowRenderer.paint(
+
+              RendererHighlights.renderDocumentCommentHighlights(
                 context.surface,
-                screenX,
-                screenY,
+                annotations.commentsByLine.getOrElse(visualLine.bufferLine, Nil),
                 visualLine,
-                styledSegments,
-                lineTheme,
-                rect.right
-              )
-              RendererMarkdownTableBox
-                .paintDividers(
-                  context.surface,
-                  view,
-                  content,
-                  visualLine,
-                  lineTheme,
-                  screenX,
-                  screenY,
-                  rect.right,
-                  paneCells
-                )
-              RendererMarkdownTableBox
-                .paintBorders(
-                  context.surface,
-                  view,
-                  content,
-                  visualLine,
-                  lineTheme,
-                  screenX,
-                  screenY,
-                  rect.right,
-                  rect.bottom,
-                  paneCells
-                )
-            else
-              CharacterRenderer.renderStyledString(
-                context.surface,
-                screenX,
-                screenY,
-                visualLine.text,
-                lineTheme,
-                state.syntaxHighlightingEnabled,
-                buffer.document.language,
-                styledSegments = styledSegments,
-                semanticTokens = lineSemanticTokens,
-                maxColumn = Some(rect.right),
-                highlightCache = context.caches.themeHighlightCache,
-                tabWidth = buffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
-                fallback = cellFallback
-              )
-              DropCapRenderer.paintCellHomeLineIfNeeded(snapshot, state, visualLine, context.surface, screenX, screenY)
-              RendererHeadingRules.paintCells(
-                context.surface,
-                snapshot,
-                visualLine,
-                lineTheme,
                 rect,
                 screenY,
-                dimmed = !activeBodyLines(visualLine.bufferLine)
+                lineTopPx,
+                state.persisted.theme,
+                context,
+                snapshot,
+                styledSegments,
+                fallback = cellFallback
               )
 
-            RendererMarkdownRules.paint(
-              context.surface,
-              snapshot.markdownInline,
-              visualLine,
-              lineTheme,
-              xOriginPx,
-              contentRightXPx,
-              lineTopPx,
-              rowHeightPxFor(visualLine, snapshot),
-              onCells = !snapshot.usesMeasuredLayout,
-              buffer.document.content,
-              snapshot.panelWidthPx / math.max(1, context.cellMetrics.charWidth)
-            )
+              RendererHighlights.renderDiagnosticHighlights(
+                context.surface,
+                annotations.diagnosticsByLine.getOrElse(visualLine.bufferLine, Nil),
+                visualLine,
+                rect,
+                screenY,
+                lineTopPx,
+                state.persisted.theme,
+                context,
+                snapshot,
+                styledSegments,
+                dimmed = !activeBodyLines(visualLine.bufferLine),
+                blendWeight = state.persisted.config.surfaceConfig.diagnosticHighlightBlendWeight,
+                clipBottomPx = rowsBottomPx,
+                fallback = cellFallback
+              )
 
-            RendererHighlights.renderDocumentCommentHighlights(
-              context.surface,
-              annotations.commentsByLine.getOrElse(visualLine.bufferLine, Nil),
-              visualLine,
-              rect,
-              screenY,
-              lineTopPx,
-              state.persisted.theme,
-              context,
-              snapshot,
-              styledSegments,
-              fallback = cellFallback
-            )
+              RendererHighlights.renderKeywordHighlights(
+                context.surface,
+                annotations.keywordsByLine.getOrElse(visualLine.bufferLine, Nil),
+                visualLine,
+                rect,
+                screenY,
+                lineTopPx,
+                state.persisted.theme,
+                context,
+                snapshot,
+                styledSegments,
+                fallback = cellFallback
+              )
 
-            RendererHighlights.renderDiagnosticHighlights(
-              context.surface,
-              annotations.diagnosticsByLine.getOrElse(visualLine.bufferLine, Nil),
-              visualLine,
-              rect,
-              screenY,
-              lineTopPx,
-              state.persisted.theme,
-              context,
-              snapshot,
-              styledSegments,
-              dimmed = !activeBodyLines(visualLine.bufferLine),
-              blendWeight = state.persisted.config.surfaceConfig.diagnosticHighlightBlendWeight,
-              clipBottomPx = rowsBottomPx,
-              fallback = cellFallback
-            )
+              RendererHighlights.renderFindMatchHighlights(
+                context.surface,
+                findMatchesByLine.getOrElse(visualLine.bufferLine, Nil),
+                visualLine,
+                rect,
+                screenY,
+                lineTopPx,
+                state.persisted.theme,
+                context,
+                snapshot,
+                styledSegments,
+                fallback = cellFallback
+              )
 
-            RendererHighlights.renderKeywordHighlights(
-              context.surface,
-              annotations.keywordsByLine.getOrElse(visualLine.bufferLine, Nil),
-              visualLine,
-              rect,
-              screenY,
-              lineTopPx,
-              state.persisted.theme,
-              context,
-              snapshot,
-              styledSegments,
-              fallback = cellFallback
-            )
-
-            RendererHighlights.renderFindMatchHighlights(
-              context.surface,
-              findMatchesByLine.getOrElse(visualLine.bufferLine, Nil),
-              visualLine,
-              rect,
-              screenY,
-              lineTopPx,
-              state.persisted.theme,
-              context,
-              snapshot,
-              styledSegments,
-              fallback = cellFallback
-            )
-
-            RendererHighlights.renderSelectionHighlights(
-              context.surface,
-              buffer,
-              visualLine,
-              rect,
-              screenY,
-              lineTopPx,
-              state.persisted.theme,
-              context,
-              snapshot,
-              styledSegments,
-              fallback = cellFallback
-            )
+              RendererHighlights.renderSelectionHighlights(
+                context.surface,
+                buffer,
+                visualLine,
+                rect,
+                screenY,
+                lineTopPx,
+                state.persisted.theme,
+                context,
+                snapshot,
+                styledSegments,
+                fallback = cellFallback
+              )
+          }
     }
 
   def visualLineFits(

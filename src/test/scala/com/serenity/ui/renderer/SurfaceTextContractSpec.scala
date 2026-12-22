@@ -6,6 +6,7 @@ import com.serenity.testkit.TestMeasure
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.terminal.AwtColours
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,8 +24,8 @@ abstract class SurfaceTextContractBehaviour extends AnyFlatSpec with Matchers:
   private val font    = new Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val width   = 210
   private val height  = 130
-  private val black   = RenderColor.fromAwt(Color.BLACK)
-  private val white   = RenderColor.fromAwt(Color.WHITE)
+  private val black   = AwtColours.fromAwt(Color.BLACK)
+  private val white   = AwtColours.fromAwt(Color.WHITE)
 
   private def blank(base: Font = font): (FramePixels, RenderSurface) =
     val image = frames.newFrame(width, height)
@@ -109,7 +110,7 @@ abstract class SurfaceTextContractBehaviour extends AnyFlatSpec with Matchers:
   }
 
   "A string with a wide character" should "have its background cover every cell it takes, and no more" in {
-    val blue             = RenderColor.fromAwt(new Color(0, 0, 200))
+    val blue             = AwtColours.fromAwt(new Color(0, 0, 200))
     val (image, surface) = blank()
     surface.setBackgroundColor(blue)
     surface.setForegroundColor(RenderColor.fromRgba(0, 0, 0, 0))

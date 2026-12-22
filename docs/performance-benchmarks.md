@@ -58,6 +58,10 @@ Scenarios cover:
 - `laptop.input.state_manager.typing_random_letters`: seeded-random letters (about one in six a space) typed at the
   prose cursor, so nearly every keystroke misses the wrap cache that `continuous_typing`'s cyclic a..z and
   `type_and_delete`'s re-typed text hit.
+- `laptop.input.state_manager.first_page_down_cold` (#2575): the first PageDown of a session over the
+  300-paragraph prose, once the page it needs has been wrapped ahead (#2489). Every sample pages a new `StateManager`, built off the
+  clock (`BenchmarkRunner.Benchmark.fresh`), so it sees what `page_down_up`'s already wrapped pages cannot. It fails,
+  rather than slows down, if the page was not wrapped ahead. Report-only: the nightly ABBA collects its noise first.
 - `laptop.input.state_manager.typing_long_paragraph`: the same typing into one 4000-character paragraph with no
   newlines, to show per-keystroke cost against paragraph length.
 
@@ -71,6 +75,17 @@ Scenarios cover:
   fails on them; the nightly ABBA (#2572, `.github/workflows/perf-nightly-abba.yml`, which turns that file into the prefixes it
   runs) judges them. Run them alone with `xvfb-run -a sbt "app/Test/runMain com.serenity.perf.PerformanceBenchmarks skia."`,
   or the same rows without the rest of the suite via `app/Test/runMain com.serenity.perf.SkiaFrameBenchmarks`.
+
+- `skia_gl.{gl,cpu_raster}.*` (#2575 C5): the typing, idle and cold frames, and on GL the 3-line scroll, drawn onto a GL
+  window's surface by Mesa's software rasteriser, with the same frames on Skia's CPU raster beside them. They are not in
+  the suite: `.github/workflows/perf-nightly-gl.yml` launches them eight times a night on one build of master
+  (`bench/gl-nightly.sh`) and keeps each launch's CSV for 90 days in the `perf-nightly-gl` artifact, to show how much
+  they vary with no code change. Nothing judges them; a GPU's frame times still come only from the laptop.
+- `tui.frame.{typing,scroll_3,page_down}.200x60` and `tui.input.typing_keystroke.200x60` (#2575): a whole frame of
+  300-paragraph prose in a 200x60 terminal, from the renderer's plan to the bytes flushed (`tui.flush.*` times the
+  terminal's diff and flush alone), and a whole keystroke, applying it included. Before timing, each frame row checks
+  that the terminal shows what painting that state from scratch would. Report-only: the nightly ABBA collects their
+  noise first.
 
 Pass name prefixes to run only some scenarios, e.g. `sbt "app/Test/runMain com.serenity.perf.PerformanceBenchmarks laptop."`.
 
@@ -220,7 +235,7 @@ Use it for any change that moves a cache, a lock or an allocation off the hot pa
 bench/abba.sh <A serenity-perf.jar> <B serenity-perf.jar> <out-dir> [name-prefix...]
 ```
 
-The script runs `PerformanceBenchmarks` eight times in the order **A B B A A B B A** (so drift falls on both builds alike), writes `a-1..4.csv` and `b-1..4.csv`, then runs the same eight again with `-XX:-DoEscapeAnalysis` added, writing `alloc-a-1..4.csv` and `alloc-b-1..4.csv`, and runs `scripts/abba_compare.py` over both passes. Pass the prefixes of the rows the change touches plus `footprint.`; with none the whole suite runs, which takes much longer (twice as long now). `ABBA_JAVA_OPTS` adds JVM flags to every launch (for example `-Dsun.java2d.uiScale=2`); `ABBA_ALLOCATION_PASS=0` leaves the second pass out, and allocation is then judged on the first pass, which is not reliable (below). Keep the machine otherwise idle.
+The script runs `PerformanceBenchmarks` eight times in the order **A B B A A B B A** (so drift falls on both builds alike), writes `a-1..4.csv` and `b-1..4.csv`, then runs the same eight again with `-XX:-DoEscapeAnalysis` added, writing `alloc-a-1..4.csv` and `alloc-b-1..4.csv`, and runs `scripts/abba_compare.py` over both passes. Pass the prefixes of the rows the change touches plus `footprint.`; with none the whole suite runs, which takes much longer (twice as long now). `ABBA_RUNS` sets the time pass's launches a side (an even number of at least 4, default 4; six run A B B A A B B A A B B A); the allocation pass stays at four. The nightly runs six: at four, noise alone set one row's ranges apart on 3 of 12 nights (to 21 Dec 2026, none repeated the next night), close to the 1/C(8,4) = 1.4% a row over 35 rows that four a side allows; six a side make it 1/C(12,6) = 0.11% a row (#2575). A `same_commit` dispatch runs master against itself to measure that rate; it is named "(A/A)" and is never taken as a baseline. `ABBA_JAVA_OPTS` adds JVM flags to every launch (for example `-Dsun.java2d.uiScale=2`); `ABBA_ALLOCATION_PASS=0` leaves the second pass out, and allocation is then judged on the first pass, which is not reliable (below). Keep the machine otherwise idle.
 
 **Why allocation has a pass of its own.** With escape analysis, C2 removes part of a frame's allocation, and how much depends on when it compiled what during the warm-up. One jar, launched 40 times, gave `skia.compare.skia_raster.system_monospace.typing_frame_2x` 980 to 995 KB in 32 launches and 857 to 949 KB in the other 8 (down to -13%); with `-XX:-DoEscapeAnalysis` (and with C1 only, `-XX:TieredStopAtLevel=1`) 20 launches each gave 1,329 KB every time, spread 0.1%. A median of four launches therefore moved by up to 8% between two builds of identical code, and the nightly's allocation rows failed on that (the bisect of the failures found no commit; run-to-run level differences of the same size appear between runs of unrelated commits). The second pass measures the allocation the code asks for, exactly, so the 5% threshold means what it says; it is not the allocation the default JVM ends up making after C2, which is the smaller and noisier number. Time and footprint stay on the first pass, since they are the effect of what C2 does. Local measurements, one 4-core container, jar of master at the time.
 
@@ -664,6 +679,27 @@ I do not know why they differ: the suite has grown, and these runs are all from 
   that survives it (11% here) is the number to watch. The remaining false positives come from benchmarks whose run-to-run
   state differs, which a better warm-up in the runner (investigated in #2443, not changed) would address at the source.
 - Cost: six benchmark runs instead of four, about 50% more perf-job time; unchanged by #2443.
+
+### On CI runners -- issue #2575
+
+The table above is from one container. `study_perf_gate.py --trains` scores the same rules on the `perf` job's own
+artifacts. Each train is one trial on its own runner, because runners differ by a median 2.14x. A train's head is not
+its base, so these are upper bounds on false positives, and they are first-pass rates (the artifacts hold no fresh pairs
+to confirm on). The data is 24 shard artifacts of the 12 trains to 22 Dec 2026, runs 50830952469 to 50946224055.
+
+Fastest head p50 over fastest base p50, over 862 gated row-trains at or above 0.05 ms: p50 1.001, p90 1.051, p99 1.221,
+max 1.695. The container's same-jar spreads reach 1.9x.
+
+| rule | trains that flag, no slowdown | rows caught per train, 1.5x injected | rows caught per train, 2x injected |
+| --- | ---: | ---: | ---: |
+| fastest-1.2 | 20.8% | 30.2 | 35.6 |
+| fastest-1.3 | 12.5% | 29.9 | 35.6 |
+| **fastest-1.5 (now)** | 12.5% | 15.9 | 35.3 |
+| fastest-1.75 | 0% | 0.4 | 34.5 |
+
+About 36 gated rows per shard clear the delta floor when doubled. On CI, 1.3 flags no more trains than 1.5, and it
+catches about twice as many rows slowed by 1.5x. Whether to change the threshold is the owner's decision; this section
+records the evidence.
 
 ## Scaling with many open buffers and split panes -- issue #2478
 

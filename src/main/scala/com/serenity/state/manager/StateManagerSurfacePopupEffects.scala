@@ -32,8 +32,11 @@ final private[manager] class StateManagerSurfacePopupEffects(
     lanes: EffectLanePort,
     interpretEffect: AppEffect => IO[Unit],
     updateConfig: (AppConfig => AppConfig) => IO[AppConfig],
-    followSystemAppearance: IO[Unit]
+    followSystemAppearance: IO[Unit],
+    showNotice: Notice => IO[Unit] = _ => IO.unit
 ):
+
+  private val fileExport = new FileExport(fileDialog, logger, showNotice)
 
   private val ThemeLoadLane: Lane.Keyed = Lane.Keyed(LaneKey.Theme, LanePolicy.SwitchLatest)
 
@@ -98,20 +101,30 @@ final private[manager] class StateManagerSurfacePopupEffects(
   /** Records `themeName` as the latest request before loading it, so a slower load of an earlier request is dropped. */
   private def requestTheme(themeName: String, loaded: Theme => EffectResult, failure: => String): IO[Unit] =
     commitCurrent(ThemeStateReducer.withRequestedTheme(themeName, _)) >>
-      lanes.submitEffect(
-        ThemeLoadLane,
-        themeManager
-          .loadTheme(themeName)
-          .flatMap(theme => lanes.dispatchEffectResult(loaded(theme), _ => IO.unit))
-          .handleErrorWith(ex => logger.error(ex)(failure))
-      )
+      lanes.submitEffect(ThemeLoadLane, loadAndApply(themeName, loaded, failure))
+
+  /** The same switch, returning once the theme is applied rather than handing the load to its lane: before the first
+    * frame, so the frame is drawn in it without waiting for every other lane to drain (#2422).
+    */
+  private[manager] def switchThemeNow(themeName: String): IO[Unit] =
+    commitCurrent(ThemeStateReducer.withRequestedTheme(themeName, _)) >>
+      loadAndApply(themeName, EffectResult.ThemeLoaded(themeName, _), s"[THEME] Failed to switch theme to $themeName")
+
+  private def loadAndApply(themeName: String, loaded: Theme => EffectResult, failure: => String): IO[Unit] =
+    themeManager
+      .loadTheme(themeName)
+      .flatMap(theme => lanes.dispatchEffectResult(loaded(theme), _ => IO.unit))
+      .handleErrorWith(ex => logger.error(ex)(failure))
 
   private def saveUserTheme(config: ThemeConfig): IO[Unit] =
     themeManager
       .writeUserTheme(config)
       .flatTap(path => logger.info(s"[THEMES] Saved user theme '${config.name}' to $path"))
       .flatMap(_ => listThemeNames)
-      .handleErrorWith(ex => logger.error(ex)(s"[THEMES] Failed to save user theme '${config.name}'"))
+      .handleErrorWith(ex =>
+        logger.error(ex)(s"[THEMES] Failed to save user theme '${config.name}'") >>
+          showNotice(FileFailureNotice.themeSaveFailed(config.name, ex))
+      )
 
   /** Re-list the themes on disk into both the picker's ref and `runtime.themeDiscovery.availableThemeNames` (the
     * settings picker).
@@ -136,24 +149,12 @@ final private[manager] class StateManagerSurfacePopupEffects(
   private def exportCurrentThemeEffect(state: AppState): IO[Unit] =
     val config            = ThemeConfigWriter.themeToConfig(state.persisted.theme)
     val suggestedFileName = s"${ThemeConfigWriter.fileNameFor(config.name)}.conf"
-    fileDialog match
-      case Some(dialog) =>
-        lanes.submitEffect(
-          ThemeFileLane,
-          FileUtils.getCurrentDirectory
-            .flatMap(currentDirectory => dialog.chooseSaveFile(Some(currentDirectory), Some(suggestedFileName)))
-            .flatMap {
-              case Some(path) =>
-                ThemeConfigWriter
-                  .write(config, path)
-                  .flatTap(_ => logger.info(s"[THEMES] Exported current theme '${config.name}' to $path"))
-              case None =>
-                IO.unit
-            }
-            .handleErrorWith(ex => logger.error(ex)(s"[THEMES] Failed to export current theme '${config.name}'"))
-        )
-      case None =>
-        IO.unit
+    fileExport.run(
+      s"[THEMES] Export of theme '${config.name}'",
+      lanes.submitEffect(ThemeFileLane, _),
+      FileUtils.getCurrentDirectory,
+      suggestedFileName
+    )(ThemeConfigWriter.write(config, _))
 
   private[manager] def openFileSearchEffect(state: AppState): IO[Unit] =
     commitState(ModalStateReducer.show(Modal.ListPicker(BufferTextSearch.picker), state).state, state)

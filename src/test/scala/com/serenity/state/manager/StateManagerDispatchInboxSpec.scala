@@ -21,6 +21,7 @@ import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.theme.config.AppThemeManager
+import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.Logger
@@ -94,30 +95,53 @@ class StateManagerDispatchInboxSpec extends AnyFlatSpec with Matchers:
       )
     yield PipelineHarness(sharedStateRef, operations, pipeline)
 
-  private def previewEditedTo(generation: Long): AppState =
-    AppState.initial.copy(persisted =
-      AppState.initial.persisted.copy(buffers =
-        AppState.initial.persisted.buffers
-          .updatedWith(bufferId)(_.map(_.copy(markdownPreviewEditGeneration = generation)))
+  private val findSurfaceId = SurfaceId("find")
+
+  /** A find panel over a buffer holding "needle", its query already typed and its matches not yet found. */
+  private val needleFindState: AppState =
+    val buffer = Buffer.fromString(bufferId, "needle")
+    AppState.initial.copy(
+      persisted =
+        AppState.initial.persisted.copy(buffers = AppState.initial.persisted.buffers.updated(bufferId, buffer)),
+      runtime = AppState.initial.runtime.copy(uiSurfaces =
+        List(
+          UiSurface(
+            findSurfaceId,
+            SurfaceContent.ModalWorkflow(Modal.Find(TextField.of("needle"), Vector.empty, 0)),
+            SurfacePresentation.Floating(None, SurfacePlacement.BelowCursor)
+          )
+        )
       )
     )
+
+  private def findMatches(state: AppState): Option[Vector[FindResult]] =
+    state.surfaceById(findSurfaceId).map(_.content).collect {
+      case SurfaceContent.ModalWorkflow(find: Modal.Find) => find.results
+    }
 
   "The state dispatcher" should "apply a background result offered mid-dispatch after that dispatch instead of losing it" in {
     val program =
       for
         gate     <- newGate
-        harness  <- snapshotCommittingPipeline(previewEditedTo(7L), gate)
+        harness  <- snapshotCommittingPipeline(needleFindState, gate)
         dispatch <- harness.pipeline.applyEvent(FileSearch).start
         _        <- gate.entered.get
-        _        <- harness.operations.scheduleMarkdownPreviewCommit(bufferId, 7L)
-        _        <- IO.sleep(1.second)
-        _        <- gate.release.complete(())
-        _        <- dispatch.joinWithNever
-        _        <- IO.sleep(1.second)
-        after    <- harness.stateRef.get
-      yield after.persisted.buffers.get(bufferId).map(_.markdownPreviewCommittedGeneration)
+        _ <- harness.operations.scheduleFindSearch(
+          FindSearchRequest(
+            findSurfaceId,
+            bufferId,
+            "needle",
+            needleFindState.persisted.buffers(bufferId).document.content
+          )
+        )
+        _     <- IO.sleep(1.second)
+        _     <- gate.release.complete(())
+        _     <- dispatch.joinWithNever
+        _     <- IO.sleep(1.second)
+        after <- harness.stateRef.get
+      yield findMatches(after)
 
-    runVirtual(program) shouldBe Some(7L)
+    runVirtual(program) shouldBe Some(Vector(FindResult(0, 0)))
   }
 
   /** Saves the buffer to disk for real, then holds the save open -- after the disk write, before the state records the

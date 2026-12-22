@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, CornerRounding, PixelRect, RoundedCorners}
-import com.serenity.ui.renderer.{CornerUnderlay, PanelOutlineDrawing}
+import com.serenity.ui.renderer.{CornerUnderlay, PanelOutlineDrawing, VerticalInk}
 import org.jetbrains.skia.{BlendMode, Canvas, ClipMode, Paint, PaintMode, PaintStrokeCap, PaintStrokeJoin, RRect, Rect}
 
 /** [[PanelOutlineDrawing]] for [[SkiaRenderSurface]]: the square outline and clip come from the surface itself, the
@@ -32,6 +32,28 @@ final private[skia] class SkiaRoundedOutlines(
   private val underlayFill = Paint()
   underlayFill.setAntiAlias(false)
 
+  /** In logical pixels: a 512th of a device pixel at 2x, far from any pixel centre at any scale a window uses. */
+  private val ClipInsetPx = 1f / 1024f
+
+  /** Runs `draw` clipped to the box `px, py, pw, ph`, so an anti-aliased rounded shape cannot leave coverage outside
+    * it. Skia's GPU rounded-rect drawing covers a few percent of the pixel row beside a straight edge where a corner
+    * meets it, and over pixels a frame keeps that coverage builds up frame after frame (#2908). A clip that is not
+    * anti-aliased does not stop it, on the box or a hair inside it: it lands on whole pixels, the box's own. An
+    * anti-aliased clip a hair inside the box covers nothing outside it and all but a 512th of each pixel within, the
+    * same in every frame.
+    */
+  private def withinBox(px: Int, py: Int, pw: Int, ph: Int)(draw: => Unit): Unit =
+    val saved = canvas.save()
+    try
+      val _ = canvas.clipRect(
+        Rect.Companion.makeLTRB(px + ClipInsetPx, py + ClipInsetPx, px + pw - ClipInsetPx, py + ph - ClipInsetPx),
+        ClipMode.INTERSECT,
+        true
+      )
+      draw
+    finally
+      val _ = canvas.restoreToCount(saved)
+
   def strokeRect(x: Int, y: Int, width: Int, height: Int, color: RenderColor, strokeWidth: Float): Unit =
     flat.strokeRect(x, y, width, height, color, strokeWidth)
 
@@ -44,6 +66,8 @@ final private[skia] class SkiaRoundedOutlines(
   override def withoutPixels(kept: List[PixelRect])(render: => Unit): Unit = flat.withoutPixels(kept)(render)
 
   override def keepsOffPixels: Boolean = flat.keepsOffPixels
+
+  override def inkOf(render: => Unit): VerticalInk = flat.inkOf(render)
 
   /** Skia's per-corner radii run top-left, top-right, bottom-right, bottom-left. */
   private def roundedRect(
@@ -85,10 +109,11 @@ final private[skia] class SkiaRoundedOutlines(
         restoreUnderlay(px, py, pw, ph, radius, corners, underlay)
         roundedFill.setBlendMode(BlendMode.SRC_OVER)
         roundedFill.setColor(argbOf(color))
-        val _ = canvas.drawRRect(
-          roundedRect(px.toFloat, py.toFloat, pw.toFloat, ph.toFloat, radius.toFloat, corners),
-          roundedFill
-        )
+        withinBox(px, py, pw, ph):
+          val _ = canvas.drawRRect(
+            roundedRect(px.toFloat, py.toFloat, pw.toFloat, ph.toFloat, radius.toFloat, corners),
+            roundedFill
+          )
     rounds
 
   /** Each rounded corner's square, painted with what a cold frame has there, before the fill's fringe goes over it. */
@@ -136,17 +161,18 @@ final private[skia] class SkiaRoundedOutlines(
       roundedStroke.setColor(argbOf(color))
       roundedStroke.setStrokeWidth(strokeWidth)
       flat.awayFromKept(px.toFloat, py.toFloat, (px + pw).toFloat, (py + ph).toFloat):
-        val _ = canvas.drawRRect(
-          roundedRect(
-            (px + inset).toFloat,
-            (py + inset).toFloat,
-            (pw - 2 * inset).toFloat,
-            (ph - 2 * inset).toFloat,
-            (radius - inset).max(0).toFloat,
-            corners
-          ),
-          roundedStroke
-        )
+        withinBox(px, py, pw, ph):
+          val _ = canvas.drawRRect(
+            roundedRect(
+              (px + inset).toFloat,
+              (py + inset).toFloat,
+              (pw - 2 * inset).toFloat,
+              (ph - 2 * inset).toFloat,
+              (radius - inset).max(0).toFloat,
+              corners
+            ),
+            roundedStroke
+          )
 
   override def withRoundRectClip(x: Int, y: Int, width: Int, height: Int, corners: RoundedCorners, radiusPx: Int)(
     render: => Unit

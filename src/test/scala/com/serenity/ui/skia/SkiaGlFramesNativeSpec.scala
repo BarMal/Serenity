@@ -4,8 +4,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity, SurfaceContentIdentity}
+import com.serenity.ui.layout.{CellMetrics, PixelRect, RoundedCorners}
+import com.serenity.ui.renderer.{BackendCaches, CornerUnderlay, RenderSurface, ScreenIdentity, SurfaceContentIdentity}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -51,6 +51,15 @@ class SkiaGlFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindow
   private def fill(x: Int, y: Int, color: RenderColor)(surface: RenderSurface): Unit =
     surface.pixels.fillPixelRect(x, y, 20, 20, color)
 
+  private def band(y: Int, color: RenderColor)(surface: RenderSurface): Unit =
+    surface.pixels.fillPixelRect(0, y, 96, 20, color)
+
+  private def scroll(from: PixelRect, dyPx: Int)(surface: RenderSurface): Unit =
+    surface.pixelCopying.getOrElse(fail("a retained GL frame offers no pixel copy")).copyPixels(from, dyPx)
+
+  private def columnAt(targets: SkiaGlTargets, settings: GlFrameSettings, ys: Int*): List[Int] =
+    ys.toList.map(pixel(targets, settings, 5, _))
+
   "A direct-drawn frame" should "land on the persistent offscreen surface" taggedAs SdlNativeTest in {
     val drawn = withFrames { (frames, targets, frame) =>
       frames.draw(frame)(fill(0, 0, red)) shouldBe Right(())
@@ -94,4 +103,63 @@ class SkiaGlFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindow
     }
     failure.left.map(_.contains("boom")) shouldBe Left(true)
     drawn shouldBe 0xffff0000.toInt
+  }
+
+  "A scroll on the GL surface" should "move the rows up, as the CPU surface does" taggedAs SdlNativeTest in {
+    val column = withFrames { (frames, targets, frame) =>
+      frames.draw(frame)(band(20, red)) shouldBe Right(())
+      frames.draw(frame)(scroll(PixelRect(0, 20, 96, 20), -20)) shouldBe Right(())
+      columnAt(targets, frame, 5)
+    }
+    column shouldBe List(0xffff0000.toInt)
+  }
+
+  it should "read every source row as it was before the move, when moving down over itself" taggedAs SdlNativeTest in {
+    val column = withFrames { (frames, targets, frame) =>
+      frames.draw(frame)(surface =>
+        band(0, red)(surface); band(20, blue)(surface)
+      ) shouldBe Right(())
+      frames.draw(frame)(scroll(PixelRect(0, 0, 96, 40), 10)) shouldBe Right(())
+      columnAt(targets, frame, 15, 25, 35, 45)
+    }
+    column shouldBe List(0xffff0000.toInt, 0xffff0000.toInt, 0xff0000ff, 0xff0000ff)
+  }
+
+  private val chromeRow   = RenderColor.fromArgb(0xff111821)
+  private val clearColour = RenderColor.fromArgb(0xff0b0f14)
+  private val header      = RenderColor.fromArgb(0xff24556d)
+
+  /** A pane header as the window draws one at 2x: 11x15 cells, the second row, top corners rounded (radius 12, capped
+    * to half the row), over a first row of another colour that later frames keep rather than redraw. Answers the pixels
+    * of that first row after the header has been redrawn `times` times.
+    */
+  private def keptRowAfterHeaders(times: Int): Vector[Int] =
+    withFrames { (frames, targets, frame) =>
+      val atTwo = frame.copy(metrics = CellMetrics(charWidth = 11, lineHeight = 15, ascent = 12), deviceScale = 2.0)
+      frames.draw(atTwo) { surface =>
+        surface.pixels.fillPixelRect(0, 0, 96, 64, clearColour)
+        surface.pixels.fillPixelRect(0, 0, 96, 15, chromeRow)
+      } shouldBe Right(())
+      (1 to times).foreach { _ =>
+        frames.draw(atTwo)(surface =>
+          surface.panelOutlines
+            .getOrElse(fail("a GL frame offers no panel outlines"))
+            .fillRoundRect(
+              0,
+              1,
+              8,
+              1,
+              RoundedCorners.Top,
+              12,
+              header,
+              CornerUnderlay(Some(clearColour), Some(clearColour), None, None)
+            )
+        ) shouldBe Right(())
+      }
+      val made = targets.ensure(192, 128, 2.0).fold(reason => fail(reason), identity)
+      allPixels(made.offscreen).take(192 * 30)
+    }
+
+  "A rounded pane header on the GL surface" should "leave the kept row above it as it was, however often it is redrawn" taggedAs SdlNativeTest in {
+    keptRowAfterHeaders(20).distinct shouldBe Vector(chromeRow.argb)
   }

@@ -13,7 +13,9 @@ import org.jetbrains.skia.{Data, Font, FontEdging, FontHinting, FontMgr, FontSty
 /** What painting with one AWT font needs from Skia: the Skia font, and the strikethrough the AWT font asks for, which
   * Skia draws as a rule rather than a font attribute.
   */
-final case class SkiaFace(font: Font, underline: TextRule, strikethrough: Option[TextRule])
+final case class SkiaFace(font: Font, underline: TextRule, strikethrough: Option[TextRule]):
+  lazy val glyphInk: InkTable     = InkTable.glyphs(font)
+  lazy val characterInk: InkTable = InkTable.characters(font, glyphInk)
 
 /** The Skia font that stands in for each font spec layout measures with.
   *
@@ -37,6 +39,11 @@ final class SkiaFontCache(
   private val keys      = new ConcurrentHashMap[Font, ShapingMemos.FontKey]()
   private val typefaces = new ConcurrentHashMap[SkiaTypefaces.TypefaceKey, Typeface]()
   private val lock      = new Object
+
+  private val glyphInks = new java.util.concurrent.ConcurrentHashMap[Font, InkTable]()
+
+  /** The ink of each glyph of `font`, which a fallback font in a shaped stretch is measured with. */
+  def glyphInkOf(font: Font): InkTable = glyphInks.computeIfAbsent(font, InkTable.glyphs(_))
 
   def faceFor(font: FontSpec): SkiaFace =
     Option(faces.get(font)).getOrElse {
@@ -223,9 +230,16 @@ private[skia] object SkiaTypefaces:
   private def closest(set: FontStyleSet, bold: Boolean, italic: Boolean): Option[Typeface] =
     val candidates = (0 until set.count()).iterator
       .flatMap(index => Option(set.getTypeface(index)))
-      .map(face => FaceChoice.Candidate(face, SkiaFontWeight.of(face), face.isItalic, face.getFamilyName))
+      .map(face =>
+        FaceChoice.Candidate(face, SkiaFontWeight.of(face), face.isItalic, face.getFamilyName, mapsBasicLatin(face))
+      )
       .toVector
     FaceChoice.choose(candidates, bold, italic)
+
+  private def mapsBasicLatin(face: Typeface): Boolean =
+    face.getUTF32Glyphs(BasicLatin).exists(_ != 0)
+
+  private val BasicLatin: Array[Int] = (0x21 to 0x7e).toArray
 
   private def bundledTypeface(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
     val sameFamily = Bundled.faces.filter(_.getFamilyName.equalsIgnoreCase(family))

@@ -65,5 +65,82 @@ class StudyTests(unittest.TestCase):
         self.assertLessEqual(confirmed["fastest-1.5"][0], first["fastest-1.5"][0])
 
 
+
+def _csv(path: Path, **p50s: float) -> None:
+    rows = "\n".join(f"{name},0,0,1,{p50},{p50},{p50},{p50},,,,," for name, p50 in p50s.items())
+    path.write_text(
+        "Serenity performance benchmarks\n"
+        "name,iterations,warmup_invocations,batch,min_ms,p50_ms,p95_ms,max_ms,allocation_p50_bytes,"
+        "allocation_p95_bytes,retained_bytes,allocation_all_threads_p50_bytes,allocation_all_threads_p95_bytes\n"
+        f"{rows}\n"
+    )
+
+
+def _train(root: Path, label: str, base: dict[str, float], head: dict[str, float]) -> Path:
+    directory = root / label
+    directory.mkdir()
+    for n in (1, 2, 3):
+        _csv(directory / f"base-{n}.csv", **base)
+        _csv(directory / f"head-{n}.csv", **head)
+    return directory
+
+
+class TrainStudyTests(unittest.TestCase):
+    """Each CI train is judged on its own runner's base and head runs (#2575): runners differ by about 2x, so runs
+    from different trains are never compared."""
+
+    def setUp(self) -> None:
+        import tempfile
+
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, self.root, True)
+
+    def test_a_train_is_its_own_three_base_and_three_head_runs_and_not_its_confirmation(self) -> None:
+        train = _train(self.root, "t", {"a": 1.0}, {"a": 1.0})
+        _csv(train / "confirm-head-1.csv", a=9.0)
+        base, head = study_perf_gate.load_train(str(train))
+        self.assertEqual((3, 3), (len(base), len(head)))
+        self.assertTrue(all(run["a"].p50_ms == 1.0 for run in head))
+
+    def test_each_rule_is_scored_on_the_trains_as_recorded(self) -> None:
+        trains = [
+            study_perf_gate.load_train(str(_train(self.root, "quiet", {"a": 1.0, "b": 2.0}, {"a": 1.0, "b": 2.0}))),
+            study_perf_gate.load_train(str(_train(self.root, "slow", {"a": 1.0, "b": 2.0}, {"a": 1.4, "b": 2.0}))),
+        ]
+        result = study_perf_gate.train_study(trains, thresholds=[1.3, 1.5], inject=1.0, excluded=[])
+        self.assertEqual((0.5, 0.5), result["fastest-1.3"])
+        self.assertEqual((0.0, 0.0), result["fastest-1.5"])
+
+    def test_excluded_rows_never_count(self) -> None:
+        trains = [study_perf_gate.load_train(str(_train(self.root, "t", {"a": 1.0, "x.y": 1.0}, {"a": 1.0, "x.y": 3.0})))]
+        result = study_perf_gate.train_study(trains, thresholds=[1.5], inject=1.0, excluded=["x"])
+        self.assertEqual((0.0, 0.0), result["fastest-1.5"])
+
+    def test_an_injected_slowdown_is_applied_to_the_head_runs(self) -> None:
+        trains = [study_perf_gate.load_train(str(_train(self.root, "t", {"a": 1.0, "b": 2.0}, {"a": 1.0, "b": 2.0})))]
+        result = study_perf_gate.train_study(trains, thresholds=[1.5], inject=2.0, excluded=[])
+        self.assertEqual((1.0, 2.0), result["fastest-1.5"])
+
+    def test_the_ratio_quantiles_are_over_gated_rows_above_the_delta_floor(self) -> None:
+        base = {f"r{i}": 1.0 for i in range(10)} | {"tiny": 0.01, "x.y": 1.0}
+        head = {f"r{i}": 1.0 + i / 100 for i in range(10)} | {"tiny": 0.05, "x.y": 5.0}
+        trains = [study_perf_gate.load_train(str(_train(self.root, "t", base, head)))]
+        quantiles = study_perf_gate.ratio_quantiles(trains, excluded=["x"])
+        self.assertEqual(10, quantiles["n"])
+        self.assertAlmostEqual(1.09, quantiles["max"])
+        self.assertAlmostEqual(1.05, quantiles["p50"])
+
+    def test_the_command_line_takes_train_directories_instead_of_plain_runs(self) -> None:
+        import contextlib
+        import io
+
+        dirs = [str(_train(self.root, f"t{n}", {"a": 1.0}, {"a": 1.0})) for n in range(2)]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = study_perf_gate.main_with_args(["--trains", *dirs, "--exclude-file", "/dev/null"])
+        self.assertEqual(0, status, out.getvalue())
+        self.assertIn("2 trains", out.getvalue())
+        self.assertIn("fastest-1.5", out.getvalue())
+
 if __name__ == "__main__":
     unittest.main()

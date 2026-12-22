@@ -44,7 +44,6 @@ import com.serenity.ui.theme.Theme
   */
 private[manager] enum EffectResult:
   case FindSearchCompleted(request: FindSearchRequest, matches: FindMatches)
-  case MarkdownPreviewSettled(bufferId: BufferId, generation: Long)
 
   /** The outline of `bufferId` as of `contentVersion`, for docked outline panels. */
   case OutlineRefreshed(bufferId: BufferId, contentVersion: Long, symbols: List[Symbol])
@@ -163,15 +162,6 @@ private[manager] object EffectResult:
         CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
       case OutlineRefreshed(bufferId, contentVersion, symbols) =>
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols)
-      case MarkdownPreviewSettled(bufferId, generation) =>
-        state.persisted.buffers.get(bufferId).filter(_.markdownPreviewEditGeneration == generation).fold(state) {
-          buffer =>
-            state.copy(persisted =
-              state.persisted.copy(buffers =
-                state.persisted.buffers.updated(bufferId, buffer.copy(markdownPreviewCommittedGeneration = generation))
-              )
-            )
-        }
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
 

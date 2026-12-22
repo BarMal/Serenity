@@ -3,8 +3,8 @@ package com.serenity.ui.renderer
 import java.awt.{Color, Font}
 
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, RoundedCorners}
+import com.serenity.ui.terminal.AwtColours
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -29,15 +29,15 @@ abstract class RoundedFillRepaintBehaviour extends AnyFlatSpec with Matchers:
   private def height  = 10 * metrics.lineHeight
   private def radius  = 12 * scale
 
-  private val underlay = CornerUnderlay.all(RenderColor.fromAwt(margin))
+  private val underlay = CornerUnderlay.all(AwtColours.fromAwt(margin))
 
   private def painted(times: Int, withUnderlay: Boolean): FramePixels =
     val image = frames.newFrame(width, height)
     val surface =
       frames.surfaceOver(image, metrics, font, width, height, 1.0, persists = true, TestMeasure.renderCaches())
     val outlines = surface.panelOutlines.getOrElse(fail("expected panel outlines"))
-    surface.clearViewport(RenderColor.fromAwt(window))
-    surface.setBackgroundColor(RenderColor.fromAwt(margin))
+    surface.clearViewport(AwtColours.fromAwt(window))
+    surface.setBackgroundColor(AwtColours.fromAwt(margin))
     surface.fillRect(1, 1, 12, 8, ' ')
     (1 to times).foreach { _ =>
       val rounded = outlines.fillRoundRect(
@@ -47,7 +47,7 @@ abstract class RoundedFillRepaintBehaviour extends AnyFlatSpec with Matchers:
         6,
         RoundedCorners.All,
         radius,
-        RenderColor.fromAwt(panel),
+        AwtColours.fromAwt(panel),
         if withUnderlay then underlay else CornerUnderlay.absent
       )
       rounded shouldBe true

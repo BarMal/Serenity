@@ -132,7 +132,8 @@ class TestSuiteStyleSpec extends AnyFlatSpec with Matchers:
       "app/SkiaLazinessChild.scala",
       "app/ToolkitSelectionChild.scala",
       "diagnostics/ShutdownBoundChild.scala",
-      "ui/fonts/LogicalFamiliesChild.scala"
+      "ui/fonts/LogicalFamiliesChild.scala",
+      "ui/skia/RasterCopyPlanAllocationChild.scala"
     )
 
   private val DebugSuitePattern         = (raw"\bclass\s+" + "Deb" + "ug" + raw"\w*Sp" + "ec" + raw"\b").r
@@ -146,6 +147,8 @@ class TestSuiteStyleSpec extends AnyFlatSpec with Matchers:
   private val ThreadSleepAllowlist = Map(
     "app/instance/InstanceLockSpec.scala" -> "child JVM parks forever so the lock stays held",
     "diagnostics/ShutdownWatchdogSpec.scala" -> "waits past a bound to see that a disarmed or replaced halt never fires",
+    "io/FileChangeWatcherSpec.scala" ->
+      "holds the writer's thread up in real time, the stall under test, which TestControl's clock must not see",
     "spellcheck/DictionaryCacheSharingSpec.scala" -> "simulates a slow dictionary build the sharing must not repeat",
     "testkit/StallSampler.scala"                  -> "production default for the injected sleep",
     "testkit/StallSamplerSpec.scala"              -> "yields the sampler thread once its scripted delays run out",

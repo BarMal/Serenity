@@ -6,7 +6,8 @@
 # reduced per backend by bench/key_to_screen_summary.py. "Presented" is the end of the canvas paint for the raster and
 # the end of Skiko's draw cycle (replay, flush, swap) for the Skia layer, not GPU completion or display scan-out.
 #
-# BENCH_SDL3_LOGS, a space-separated list of SdlKeyToSwapBenchmark logs, puts the SDL3 arm beside these in the summary,
+# BENCH_SDL3_LOGS, a space-separated list of SdlKeyToSwapBenchmark logs (and of BENCH_STEADY run files, the Swing arm
+# typed as the SDL3 one is), puts the SDL3 arm beside these in the summary,
 # which compares them only when every window has one size (bench/README.md, "Both arms at one window size"). BENCH_JAVA
 # and BENCH_WINDOW_PX go to bench-laptop.sh as they are.
 #

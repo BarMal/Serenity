@@ -29,10 +29,10 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download the Linux app image
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: Serenity-linux-x64
           run-id: ${{ inputs.image_run_id }}
@@ -43,7 +43,7 @@ jobs:
         run: unzip -q image/Serenity-linux-x64.zip -d image
 
       - name: Install Xvfb
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+        run: ci/apt/ensure-xvfb.sh
 
       - name: Measure warm and cold start-up
         run: |
@@ -61,7 +61,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the raw rounds
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: startup-variance
           path: startup-variance/

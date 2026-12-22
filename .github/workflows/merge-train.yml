@@ -51,7 +51,7 @@ jobs:
     steps:
       # Full history, file contents fetched on demand: squash-applying a pull request needs its merge base.
       - name: Check out master
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: master
           fetch-depth: 0

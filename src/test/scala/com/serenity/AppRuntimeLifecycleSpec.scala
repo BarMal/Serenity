@@ -144,7 +144,7 @@ class AppRuntimeLifecycleSpec extends AnyFlatSpec with Matchers:
     val program = for
       quit   <- Deferred[IO, Unit]
       hidden <- Ref.of[IO, Int](0)
-      fiber  <- AppRuntime.afterQuitConfirmed(quit.get, hidden.update(_ + 1)).start
+      fiber  <- AppRuntime.afterQuitConfirmed(quit.get, IO.unit, hidden.update(_ + 1)).start
       before <- hidden.get
       _      <- quit.complete(())
       _      <- fiber.joinWithNever
@@ -157,19 +157,38 @@ class AppRuntimeLifecycleSpec extends AnyFlatSpec with Matchers:
   it should "not hide the window while quit is still waiting on a prompt" in {
     val program = for
       hidden <- Ref.of[IO, Int](0)
-      _      <- AppRuntime.afterQuitConfirmed(IO.never, hidden.update(_ + 1)).timeoutTo(50.millis, IO.unit)
+      _      <- AppRuntime.afterQuitConfirmed(IO.never, IO.unit, hidden.update(_ + 1)).timeoutTo(50.millis, IO.unit)
       count  <- hidden.get
     yield count
 
     HangBound.unsafeRunTimed(program) shouldBe Some(0)
   }
 
-  it should "hide the window before the editor's shutdown finishes" in {
+  it should "run what follows a persisted quit before hiding the window or releasing anything" in {
+    val program = for
+      steps <- Ref.of[IO, List[String]](Nil)
+      _     <- AppRuntime.afterQuitConfirmed(IO.unit, steps.update(_ :+ "persisted"), steps.update(_ :+ "hidden"))
+      seen  <- steps.get
+    yield seen
+
+    HangBound.unsafeRunTimed(program) shouldBe Some(List("persisted", "hidden"))
+  }
+
+  it should "not run what follows a persisted quit while quit is still waiting on a prompt" in {
+    val program = for
+      persisted <- Ref.of[IO, Boolean](false)
+      _         <- AppRuntime.afterQuitConfirmed(IO.never, persisted.set(true), IO.unit).timeoutTo(50.millis, IO.unit)
+      seen      <- persisted.get
+    yield seen
+
+    HangBound.unsafeRunTimed(program) shouldBe Some(false)
+  }
+
+  it should "arm the quit's clock once it is persisted, then hide the window, before the editor's shutdown finishes" in {
     given org.typelevel.log4cats.Logger[IO] =
       LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeHideWindowSpec"))
 
-    val hiddenWhenShutdownFinished = Ref.of[IO, Option[Boolean]](None).unsafeRunSync()
-    val hidden                     = Ref.of[IO, Boolean](false).unsafeRunSync()
+    val steps = Ref.of[IO, List[String]](Nil).unsafeRunSync()
 
     val program = AppRuntime.run(
       initialViewportSize = ViewportSize(120, 40),
@@ -194,12 +213,13 @@ class AppRuntimeLifecycleSpec extends AnyFlatSpec with Matchers:
       appConfig = AppConfig.default,
       awaitExternalQuit = IO.unit,
       registerResizeCallback = _ => (),
-      hideWindow = hidden.set(true),
-      afterEditorShutdown = hidden.get.flatMap(h => hiddenWhenShutdownFinished.set(Some(h)))
+      hideWindow = steps.update(_ :+ "hidden"),
+      onQuitPersisted = steps.update(_ :+ "persisted")
     )
 
+    // `run` returns only once the editor's shutdown has finished, so a step seen by then ran before it finished.
     HangBound.unsafeRunTimed(program) shouldBe defined
-    hiddenWhenShutdownFinished.get.unsafeRunSync() shouldBe Some(true)
+    steps.get.unsafeRunSync() shouldBe List("persisted", "hidden")
   }
 
   it should "terminate after external close even when app-close session persistence fails" in {

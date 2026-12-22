@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.image.BufferedImage
 import java.awt.{Color, GraphicsEnvironment, Rectangle, Robot, Toolkit}
 import javax.swing.{JComponent, JPanel, SwingUtilities}
 
@@ -98,8 +97,8 @@ class SwingWindowProxyPaintSpec extends AnyFlatSpec with Matchers:
 
               val width  = canvas.getWidth
               val height = canvas.getHeight
-              val frame  = window.acquireBaseImage(width, height, BufferedImage.TYPE_INT_RGB)
-              val g      = frame.createGraphics()
+              val frame  = window.acquireBaseImage(width, height, opaque = true)
+              val g      = SwingWindow.awtImage(frame).createGraphics()
               try
                 g.setColor(new Color(0x202020))
                 g.fillRect(0, 0, width, height)
@@ -140,12 +139,13 @@ class SwingWindowProxyPaintSpec extends AnyFlatSpec with Matchers:
                 def onScreen(x: Int, y: Int): Int =
                   if x < 0 || y < 0 || x >= screen.getWidth || y >= screen.getHeight then -1
                   else screen.getRGB(x, y) & 0xffffff
+                val presented = SwingWindow.awtImage(frame)
                 def mismatchesAt(corner: (Int, Int)): Int =
                   (for
                     y <- 0 until region.height
                     x <- 0 until region.width
                     if onScreen(corner._1 + region.x + x, corner._2 + region.y + y) !=
-                      (frame.getRGB(region.x + x, region.y + y) & 0xffffff)
+                      (presented.getRGB(region.x + x, region.y + y) & 0xffffff)
                   yield 1).size
                 val (best, corner) = ScreenLocation.bestAlignment(
                   ScreenLocation.candidateCorners((reported.x, reported.y), found, slack = 2)

@@ -27,6 +27,11 @@ sealed trait SkiaShapedStretch:
   /** Frees the native glyphs of a stretch nothing will draw again, rather than leaving them to the heap's collector. */
   private[skia] def release(): Unit
 
+  /** Adds the ink of the glyphs `[from, until)` draws to `onto`, each measured in its font's table from `inkOf`; text
+    * whose glyphs are not known adds ink that cannot be placed.
+    */
+  def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit
+
 /** Latin-script text, shaped by HarfBuzz with caller-supplied runs: the glyphs and their positions stay on the JVM, so
   * a range is a blob built from a slice of them. `TextLine.make` and `Shaper.shape(text, font)` build ICU and font
   * fallback iterators on every call, about 3.7 ms each however short the text (#1812 spike), which these runs skip.
@@ -54,8 +59,35 @@ final private class GlyphStretch(
     else
       if ranges.size >= MaxRanges then ranges.clear()
       ranges
-        .computeIfAbsent((from.toLong << 32) | (until.toLong & 0xffffffffL), _ => rangeOf(from, until))
+        .computeIfAbsent(rangeKey(from, until), _ => rangeOf(from, until))
         .foreach(canvas.drawTextBlob(_, x, baseline, paint))
+
+  /** Kept per range as its blob is: a stretch is a whole paragraph and a row draws a few ranges of it, so measuring a
+    * range afresh would walk every glyph of the paragraph for each.
+    */
+  def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit =
+    if inkRanges.size >= MaxRanges then inkRanges.clear()
+    val span = inkRanges.computeIfAbsent(rangeKey(from, until), _ => inkSpanOf(from, until, inkOf))
+    onto.glyph(span(0), span(1))
+
+  private val inkRanges = new ConcurrentHashMap[Long, Array[Float]]()
+
+  private def rangeKey(from: Int, until: Int): Long = (from.toLong << 32) | (until.toLong & 0xffffffffL)
+
+  private def inkSpanOf(from: Int, until: Int, inkOf: Font => InkTable): Array[Float] =
+    val tally = GlyphTally.standalone()
+    @annotation.tailrec
+    def walk(glyph: Int, tableFont: Font, table: InkTable): Unit =
+      if glyph < glyphs.length then
+        val char = clusters(glyph)
+        if char >= from && char < until then
+          val glyphFont = fontOfChar(char)
+          val inks      = if glyphFont eq tableFont then table else inkOf(glyphFont)
+          inks.addTo(tally, glyphs(glyph) & 0xffff)
+          walk(glyph + 1, glyphFont, inks)
+        else walk(glyph + 1, tableFont, table)
+    walk(0, font, inkOf(font))
+    tally.span.fold(Array(Float.PositiveInfinity, Float.NegativeInfinity))((top, bottom) => Array(top, bottom))
 
   private[skia] def release(): Unit =
     whole.foreach(_.close())
@@ -116,6 +148,9 @@ final private class LineStretch(line: TextLine, textLength: Int) extends SkiaSha
       val _ = canvas.drawTextLine(line, x - start, baseline, paint)
     }
 
+  /** Skia's own shaper chose the glyphs, which the line does not hand out. */
+  def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit = onto.unknown()
+
   private[skia] def release(): Unit = line.close()
 
 /** A range of a line that cannot be sliced is the whole line drawn so the range starts at `x`, clipped to the range. */
@@ -135,8 +170,23 @@ private[skia] object RangeClip:
   * line placed so the range starts at `x`, clipped to the range. The glyphs, positions and fonts are the ones
   * `TextLine` gives for the same text, which `FallbackRunsSpec` checks for every code point it is used for.
   */
-final private class RunsStretch(blob: Option[TextBlob], xs: Array[Float], width: Float, ascent: Float)
-    extends SkiaShapedStretch:
+final private class RunsStretch(
+    blob: Option[TextBlob],
+    xs: Array[Float],
+    width: Float,
+    ascent: Float,
+    glyphsByFont: List[(Font, Int, Array[Short])]
+) extends SkiaShapedStretch:
+
+  /** One glyph to each character, so a character's index is its glyph's. */
+  def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit =
+    glyphsByFont.foreach { (font, start, ids) =>
+      val first = (from - start).max(0)
+      val last  = (until - start).min(ids.length)
+      if first < last then
+        val inks = inkOf(font)
+        (first until last).foreach(index => inks.addTo(onto, ids(index) & 0xffff))
+    }
 
   def leftEdgeOf(charIndex: Int): Option[Float] =
     Option.when(charIndex >= 0 && charIndex <= xs.length)(edgeAt(charIndex))
@@ -181,10 +231,12 @@ private object RunsStretch:
         val fonts = runs.flatMap((count, font) => Vector.fill(count)(font))
         fonts.distinct.traverse(ascentOf).map(_.minOption.getOrElse(0f)).map { ascent =>
           val builder = new TextBlobBuilder()
-          groupsOf(fonts).foreach { (font, from, until) =>
+          val groups  = groupsOf(fonts)
+          groups.foreach { (font, from, until) =>
             val _ = appendRun(builder, font, collector.glyphs.slice(from, until), collector.xs.slice(from, until))
           }
-          new RunsStretch(Option(builder.build()), collector.xs, collector.width, ascent)
+          val glyphsByFont = groups.toList.map((font, from, until) => (font, from, collector.glyphs.slice(from, until)))
+          new RunsStretch(Option(builder.build()), collector.xs, collector.width, ascent, glyphsByFont)
         }
       }
       .flatten

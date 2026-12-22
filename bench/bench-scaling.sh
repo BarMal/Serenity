@@ -106,7 +106,7 @@ CFG
 
   local win_id=""
   for _ in $(seq 1 30); do
-    win_id=$(xdotool search --pid "$pid" --name "Serenity" 2>/dev/null | head -1 || true)
+    win_id=$(app_window "$pid" || true)
     [[ -n "$win_id" ]] && break
     sleep 0.5
   done

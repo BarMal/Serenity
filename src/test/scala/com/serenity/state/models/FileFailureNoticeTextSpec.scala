@@ -4,7 +4,7 @@ import java.io.IOException
 import java.nio.file.{AccessDeniedException, Path}
 
 import com.serenity.config.{AppConfig, HotkeyAction}
-import com.serenity.io.{DocumentStorageError, FileManagerError, StorageLocation}
+import com.serenity.io.{AtomicFileWriteException, DocumentStorageError, FileManagerError, StorageLocation}
 import com.serenity.rope.Balance
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -125,4 +125,11 @@ class FileFailureNoticeTextSpec extends AnyFlatSpec with Matchers:
 
     notice.level shouldBe NoticeLevel.Error
     notice.message shouldBe "Couldn't reload notes.md: it no longer exists."
+  }
+
+  "A cause" should "be the one inside the atomic writer's failure, not the path it was writing" in {
+    val wrapped = AtomicFileWriteException(target, AccessDeniedException(target.toString))
+
+    FileFailureNotice.cause(wrapped) shouldBe "permission denied"
+    FileFailureNotice.sessionSaveFailed(wrapped).message shouldBe "Couldn't save the session: permission denied."
   }

@@ -489,7 +489,7 @@ object RendererPaneSetup:
       rowRectIn(contentRect, context, snapshot)(snapshot.visualLines.length - 1)
     )
 
-  private def rowRectIn(
+  private[renderer] def rowRectIn(
     contentRect: LayoutRect,
     context: RenderContext,
     snapshot: TextLayoutSnapshot

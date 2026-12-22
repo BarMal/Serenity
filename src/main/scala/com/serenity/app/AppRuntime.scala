@@ -41,7 +41,6 @@ object AppRuntime:
 
   export AppRuntimeExternalChanges.{externalChangeWatchLoop, watchInputsChanged}
   export AppRuntimeSettingFollowers.{followFrameTimingSetting, followLatencyTraceSetting}
-  export AppRuntimeCallbacks.{closeMarkdownPreviewWindowInState, markdownPreviewCloseCallbackBridge}
   export AppRuntimeDiagnostics.describeStateForDiagnostics
 
   /** Issue #1669's remaining scope moved this onto [[FrontendRuntime]], the frontend-owned render/input bundle; kept as
@@ -172,7 +171,6 @@ object AppRuntime:
     registerResizeCallback: (() => Unit) => Unit = _ => (),
     registerFocusCallback: (Boolean => Unit) => Unit = _ => (),
     registerCloseCallback: (() => Unit) => Unit = _ => (),
-    registerMarkdownPreviewCloseCallback: (() => Unit) => Unit = _ => (),
     openPath: Option[Path] = None,
     systemClipboard: SystemClipboard[IO] = SystemClipboard.awt[IO],
     frontend: Frontend = com.serenity.frontend.GuiFrontend,
@@ -183,7 +181,7 @@ object AppRuntime:
     quitRequests: Stream[IO, QuitResponse] = Stream.empty,
     fileOrFolderOpen: Boolean = false,
     fontFamilies: FontFamilyCatalog = FontFamilyCatalog.system,
-    afterEditorShutdown: IO[Unit] = IO.unit,
+    onQuitPersisted: IO[Unit] = IO.unit,
     hideWindow: IO[Unit] = IO.unit,
     scrollCountExecutor: Executor = ScrollCountExecutor.shared
   )(using
@@ -208,7 +206,8 @@ object AppRuntime:
             logger,
             initialConfig = appConfig,
             dictionaryCache = dictionaryCache,
-            scrollCounting = counting
+            scrollCounting = counting,
+            wrapAhead = WrapAhead.into
           )
         )(logger, scrollCounting)
         startupTheme <- AppStartup.startupTheme(stateManager.sessionStartupInfo, themeManager)
@@ -278,11 +277,6 @@ object AppRuntime:
               stateManager.fileService.autoSaveOnWindowFocusLost,
               markUserInput
             )
-          )
-        )
-        _ <- IO(
-          registerMarkdownPreviewCloseCallback(
-            markdownPreviewCloseCallbackBridge(stateManager, resizeCallbackDispatcher)
           )
         )
         lastFastFrameStart <- Ref.of[IO, Option[FiniteDuration]](None)
@@ -369,12 +363,13 @@ object AppRuntime:
                         renderLoop,
                         watcher,
                         awaitExternalQuit,
+                        onQuitPersisted,
                         hideWindow,
                         appConfig,
                         runtime.frameTimings,
                         frameTimingEnabled,
                         latencyTraceEnabled,
-                        frontend.eventThread,
+                        runtime.eventThread,
                         watchInputs.discrete.as(()),
                         windowFocused,
                         forwardedOpens,
@@ -385,7 +380,6 @@ object AppRuntime:
                 }
           }
         _ <- logger.info("Serenity editor shutdown complete")
-        _ <- afterEditorShutdown
       yield ()
     }
 
@@ -396,6 +390,7 @@ object AppRuntime:
     renderLoop: Stream[IO, Unit],
     fileChangeWatcher: com.serenity.io.FileChangeWatcher,
     awaitExternalQuit: IO[Unit],
+    onQuitPersisted: IO[Unit],
     hideWindow: IO[Unit],
     appConfig: AppConfig,
     frameTimings: FrameTimings,
@@ -422,7 +417,7 @@ object AppRuntime:
         coordinateExternalQuit(awaitExternalQuit, lifecycle.forceQuit, lifecycle.awaitQuit)
       ),
       AppRuntimeRenderLoops.superviseLoop("quit shutdown", lifecycle.forceQuit, recordCrash)(
-        afterQuitConfirmed(lifecycle.awaitQuit, hideWindow >> inputHandler.shutdown)
+        afterQuitConfirmed(lifecycle.awaitQuit, onQuitPersisted, hideWindow >> inputHandler.shutdown)
       ),
       AppRuntimeRenderLoops.superviseLoop("LSP loop", lifecycle.forceQuit, recordCrash)(
         ProjectTrustService.load(ProjectTrustStore.defaultPath).flatMap { loaded =>
@@ -558,8 +553,12 @@ object AppRuntime:
   ): IO[Unit] =
     IO.race(awaitExternalQuit >> forceQuit, awaitQuit).void
 
-  private[serenity] def afterQuitConfirmed(awaitQuit: IO[Unit], whenQuit: IO[Unit]): IO[Unit] =
-    awaitQuit >> whenQuit
+  /** A confirmed quit has already saved the session and every document it was asked to (#2507), so `whenPersisted` runs
+    * first: what follows, `whenQuit` and the release of everything the editor holds, can be bounded without risking
+    * data.
+    */
+  private[serenity] def afterQuitConfirmed(awaitQuit: IO[Unit], whenPersisted: IO[Unit], whenQuit: IO[Unit]): IO[Unit] =
+    awaitQuit >> whenPersisted >> whenQuit
 
   private[serenity] def resizeCallbackBridge(
     signalResize: IO[Unit],

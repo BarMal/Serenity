@@ -8,9 +8,9 @@ import javax.swing.JPanel
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FrameSurfaceRequest, RenderSurface}
+import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest, RenderSurface}
 import com.serenity.ui.terminal.SwingWindow.ReusableImagePool
-import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite}
+import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -29,10 +29,10 @@ class SkiaRasterSurfaceFactorySpec extends AnyFlatSpec with Matchers:
   final private class Window(widthPx: Int, heightPx: Int):
     val canvas = new JPanel
     canvas.setSize(widthPx, heightPx)
-    val pool                                          = new ReusableImagePool()
-    val caches                                        = TestMeasure.renderCaches()
-    val changed                                       = new AtomicReference[Option[List[PixelRect]]](None)
-    val shown: AtomicReference[Option[BufferedImage]] = new AtomicReference(None)
+    val pool                                       = new ReusableImagePool()
+    val caches                                     = TestMeasure.renderCaches()
+    val changed                                    = new AtomicReference[Option[List[PixelRect]]](None)
+    val shown: AtomicReference[Option[FrameImage]] = new AtomicReference(None)
 
     def resize(widthPx: Int, heightPx: Int): Unit = canvas.setSize(widthPx, heightPx)
 
@@ -52,15 +52,19 @@ class SkiaRasterSurfaceFactorySpec extends AnyFlatSpec with Matchers:
         () => changed.get()
       )
 
-    def surface(): RenderSurface = SkiaRasterSurfaceFactory.create(request)
+    def surface(contentPersists: Boolean = true): RenderSurface =
+      SkiaRasterSurfaceFactory.create(request.copy(contentPersists = contentPersists))
 
     def copiedPixels: Option[Long] = SkiaRasterSurfaceFactory.lastCopiedPixels(caches.backendCaches)
 
   /** What a fill records as painted: its rectangle and the pixel a fractional edge could spill into. */
   private def paintedArea(rect: PixelRect): Int = (rect.widthPx + 1) * (rect.heightPx + 1)
 
-  private def pixelsOf(image: BufferedImage): Array[Int] =
-    image.getRGB(0, 0, image.getWidth, image.getHeight, null, 0, image.getWidth).map(_ & 0xffffff)
+  private def pixelsOf(image: FrameImage): Array[Int] =
+    SwingWindow
+      .awtImage(image)
+      .getRGB(0, 0, image.widthPx, image.heightPx, null, 0, image.widthPx)
+      .map(_ & 0xffffff)
 
   /** What the window should show: every fill so far, applied to a black canvas. */
   final private class Model(widthPx: Int, heightPx: Int):
@@ -79,7 +83,7 @@ class SkiaRasterSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     model: Model,
     fills: List[(PixelRect, RenderColor)],
     damage: Option[List[PixelRect]]
-  ): BufferedImage =
+  ): FrameImage =
     window.changed.set(damage)
     val surface = window.surface()
     fills.foreach {
@@ -94,8 +98,14 @@ class SkiaRasterSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val window = new Window(100, 100)
     val model  = new Model(100, 100)
     val image  = paint(window, model, List(first -> red), None)
-    image.getType shouldBe BufferedImage.TYPE_INT_RGB
+    SwingWindow.awtImage(image).getType shouldBe BufferedImage.TYPE_INT_RGB
     pixelsOf(image) shouldBe model.snapshot
+  }
+
+  it should "offer no content key when the content does not persist, as the surface is closed once shown (#2881)" in {
+    val window = Window(120, 100)
+    window.surface(contentPersists = false).persistentContentKey shouldBe None
+    window.surface().persistentContentKey should not be empty
   }
 
   it should "keep every presented frame equal to a whole-frame copy across a changing sequence" in {

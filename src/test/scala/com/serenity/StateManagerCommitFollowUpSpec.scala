@@ -1,7 +1,10 @@
 package com.serenity
 
+import scala.concurrent.duration.*
+
 import cats.effect.unsafe.implicits.global
 import cats.effect.{IO, Ref}
+import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.{CursorPeekOtherKeyPressed, InsertChar}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
@@ -23,12 +26,18 @@ class StateManagerCommitFollowUpSpec extends AnyFlatSpec with Matchers:
 
   private val logger = LoggerFactory[IO].getLogger(using LoggerName("StateManagerCommitFollowUpSpec"))
 
+  // Document analysis commits its result as a dispatch of its own, 150 ms after an edit by default; one landing while
+  // a test watches made it count two commits on a slow runner (#2913). With a debounce no test outlasts, every commit
+  // a test sees is the one its own work made.
+  private val noAnalysisDuringATest = AppConfig.default.withAnalysisDebounceMillis(1.hour.toMillis)
+
   private def editorWithEmptyBuffer: IO[StateManager] =
     for
       stateManager <- StateManager(
         logger,
         dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
+        initialConfig = noAnalysisDuringATest
       )
       bufferId <- stateManager.createNewEmptyBuffer
       state    <- stateManager.getCurrentState

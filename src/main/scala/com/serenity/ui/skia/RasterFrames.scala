@@ -1,10 +1,9 @@
 package com.serenity.ui.skia
 
-import java.awt.image.{BufferedImage, DataBufferInt}
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicReference
 
-import com.serenity.ui.renderer.DeviceArea
+import com.serenity.ui.renderer.{DeviceArea, FrameImage}
 import org.jetbrains.skia.impl.BufferUtil
 import org.jetbrains.skia.{ColorType, ImageInfo, Pixmap, Surface}
 
@@ -44,13 +43,13 @@ final private[ui] class RasterFrames:
     */
   def present(
     surface: Surface,
-    image: BufferedImage,
+    image: FrameImage,
     damage: Option[List[DeviceArea]],
     moves: List[RasterCopyPlan.Move] = Nil,
     writes: Option[List[DeviceArea]] = None
   ): Unit =
     val current = state.get()
-    val whole   = DeviceArea(0, 0, image.getWidth, image.getHeight)
+    val whole   = DeviceArea(0, 0, image.widthPx, image.heightPx)
     val now     = RasterCopyPlan.Filled(image, damage, moves, writes)
     val plan = phases.timed(PresentPhase.Plan)(RasterCopyPlan.plan(image, current.last, current.beforeLast, now, whole))
     if plan.shifts.nonEmpty then
@@ -98,8 +97,8 @@ object RasterFrames:
     ImageInfo.Companion.makeN32Premul(widthPx, heightPx).withColorType(ColorType.BGRA_8888)
 
   /** A frame that keeps nothing: the whole surface goes into `image`. */
-  def copyWhole(surface: Surface, image: BufferedImage): Unit =
-    copyInto(surface, image, DeviceArea(0, 0, image.getWidth, image.getHeight))
+  def copyWhole(surface: Surface, image: FrameImage): Unit =
+    copyInto(surface, image, DeviceArea(0, 0, image.widthPx, image.heightPx))
 
   /** A surface of any other 32-bit order than BGRA holds its pixels as ABGR ints. */
   @annotation.tailrec
@@ -113,7 +112,7 @@ object RasterFrames:
     * allocates nothing the size of what it copies: no array a read of Skia's `Data` fills, and none to put it in the
     * image from.
     */
-  private[skia] def copyInto(surface: Surface, image: BufferedImage, area: DeviceArea): Unit =
+  private[skia] def copyInto(surface: Surface, image: FrameImage, area: DeviceArea): Unit =
     val pixmap = Pixmap()
     try
       if surface.peekPixels(pixmap) then
@@ -123,18 +122,9 @@ object RasterFrames:
           .order(ByteOrder.LITTLE_ENDIAN)
           .asIntBuffer()
         val rgba = pixmap.getInfo.getColorType == ColorType.RGBA_8888
-        image.getRaster.getDataBuffer match
-          case target: DataBufferInt =>
-            (area.top until area.top + area.height).foreach { y =>
-              val start = y * image.getWidth + area.left
-              view.get(y * (rowBytes / 4) + area.left, target.getData, start, area.width)
-              if rgba then swapRedBlue(target.getData, start, start + area.width)
-            }
-          case _ =>
-            val line = new Array[Int](area.width)
-            (area.top until area.top + area.height).foreach { y =>
-              view.get(y * (rowBytes / 4) + area.left, line, 0, area.width)
-              if rgba then swapRedBlue(line, 0, area.width)
-              image.setRGB(area.left, y, area.width, 1, line, 0, area.width)
-            }
+        (area.top until area.top + area.height).foreach { y =>
+          val start = y * image.widthPx + area.left
+          view.get(y * (rowBytes / 4) + area.left, image.argb, start, area.width)
+          if rgba then swapRedBlue(image.argb, start, start + area.width)
+        }
     finally pixmap.close()

@@ -109,7 +109,9 @@ against [OSV](https://osv.dev) (#2417). It builds the same CycloneDX SBOM the re
 [Releasing](#releasing)) and scans it with a pinned, checksummed OSV-Scanner. `scripts/osv_gate.py` reads the scanner's
 JSON and fails the run on any advisory at CVSS 7.0 or above, or without a score. The findings are uploaded as the
 `security-scan` artifact and written to one open tracking issue, titled `Dependency scan: blocking advisories`, which
-later runs update rather than duplicate.
+later runs update rather than duplicate. A run that errors out or is cancelled before it can judge anything files its
+own issue, `Dependency scan: the scan did not complete`, since a red scheduled run alone reaches almost nobody and the
+fix is to repair the scan rather than upgrade a dependency.
 
 Three things the SBOM alone would miss are checked too:
 
@@ -129,6 +131,13 @@ Three things the SBOM alone would miss are checked too:
   [DNG-free Skiko natives](#dng-free-skiko-natives)) clears it. When it landed Serenity was on m153 against Skiko
   v0.158.0's m158, so the scan was red from its first run by design (owner decision, #2417).
 
+  The milestone gate cannot see fixes a milestone missed: JetBrains snapshots each milestone around its first stable
+  release and has rarely re-cut one after Chrome's security updates (v0.158.0 shipped on a snapshot that predates 18 of
+  Chrome 158's 19 Skia fixes). So `scripts/skia_exposure.py` adds a line to the findings, for information and never as
+  a gate: the "... in Skia" fixes listed in Chrome's desktop stable posts on the Chrome Releases blog dated after the
+  commit date of `SKIA_TAG`, by severity. A gate on it could never pass, since every snapshot has some. If the tag's
+  date or the blog's feed cannot be read, the line says the exposure is unknown and why; the step cannot fail the scan.
+
 To skip an advisory that cannot affect Serenity, add it to `ci/osv-scanner.toml` with a `reason` and an
 `effectiveUntil` date no more than 30 days away. `scripts.test_osv_gate` fails on an entry without either, so every
 skip is looked at again within a month. To run the scan locally:
@@ -136,7 +145,10 @@ skip is looked at again within a month. To run the scan locally:
 ```bash
 sbt makeBom
 python3 scripts/scan_sbom.py target/Serenity.cdx.json ci/skiko/pins.env target/scan.cdx.json
-gh release download desktop-latest --pattern 'Serenity-*.zip' --dir assets/desktop-latest
+gh api repos/BarMal/Serenity/releases > releases.json
+python3 scripts/release_images.py releases.json | while IFS=$'\t' read -r tag name url; do
+  mkdir -p "assets/$tag" && curl -sSfL -o "assets/$tag/$name" "$url"
+done
 python3 scripts/release_jre.py target/jre.cdx.json assets/*/Serenity-*.zip
 osv-scanner scan source --config ci/osv-scanner.toml --lockfile target/scan.cdx.json --lockfile target/jre.cdx.json \
   --format json > osv.json
@@ -403,12 +415,14 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   draw only what changed; a present draws that whole surface onto the window's framebuffer (a swap leaves the back
   buffer undefined), fills the carets over it, and swaps. Everything runs on the window's SDL thread in the order the
   calls were made (`SdlGlWindow.post`); drawing is never skipped, and a run of present requests that has not started
-  is one present. A resize or a scale change makes new surfaces, which is the renderer's cue for a cold frame. The
-  scroll move (`copyPixels`) does not yet work on a GPU surface, because `PixelMove` needs CPU pixels.
+  is one present. A resize or a scale change makes new surfaces, which is the renderer's cue for a cold frame. A GPU
+  surface has no CPU pixels to move in place, so the scroll move (`copyPixels`) draws a snapshot of the rows at their
+  new offset instead (`SkiaPixelMover`).
 - `SkiaGlFrameBenchmarks` times the real renderer on that thread over the GL surface and over Skia's CPU raster surface
-  (typing, idle and cold frames at 2x). It is not part of the perf gate: `sbt 'set app / Test / javaOptions +=
-  "-Dserenity.sdl3.library.path=<directory>"' "app / Test / runMain com.serenity.perf.SkiaGlFrameBenchmarks"`; on the
-  `offscreen` driver the GL is Mesa's software rasteriser, so the numbers are not a GPU's.
+  (typing, idle and cold frames at 2x, and a three-line scroll on the GL surface). It is not part of the perf gate:
+  `sbt 'set app / Test / javaOptions += "-Dserenity.sdl3.library.path=<directory>"'
+  "app / Test / runMain com.serenity.perf.SkiaGlFrameBenchmarks"`; on the `offscreen` driver the GL is Mesa's software
+  rasteriser, so the numbers are not a GPU's.
 
 ### JetBrains Runtime and native Wayland
 
@@ -566,8 +580,21 @@ nix-shell -p libx11 libxext libxrender libxtst libxi libglvnd fontconfig.lib std
 ```
 
 Skia loaded with these libraries on Java 21.0.12 (the diagnostic, #2570) and on Java 25.0.4.1 (the benchmark runs,
-#2489), both from nixpkgs; the JDK this document expects is Temurin 25 (see "Java version and launch options"). On
-Wayland, the JetBrains Runtime's native toolkit needs its own libraries on the same path (#2479).
+#2489), both from nixpkgs; the JDK this document expects is Temurin 25 (see "Java version and launch options").
+
+**Native Wayland on NixOS.** The JetBrains Runtime's native toolkit (`WLToolkit`) loads two more libraries the same way,
+and on the laptop it would not start without them (#2479):
+
+| Library | Package (nixpkgs) |
+| --- | --- |
+| `libwayland-client.so.0` | `wayland` |
+| `libxkbcommon.so` | `libxkbcommon` |
+
+Add both packages to the `paths` list of the launcher script above, or to the `nix-shell -p` line, when running under
+`SERENITY_TOOLKIT=wayland` or on a Wayland session where the JetBrains Runtime picks the native toolkit itself.
+
+Caution, here be imagine dragons: the library names are from the laptop's failed launches; the package names are the
+nixpkgs packages that ship those libraries, and this combination has not been run as written.
 
 #### Comparing the renderers
 

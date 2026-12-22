@@ -16,7 +16,7 @@ import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.layout.TextMeasurer
+import com.serenity.ui.layout.{TextMeasurer, WrappedLineCache}
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.renderer.{BackendCaches, CacheSlots}
 import com.serenity.ui.theme.appearance.OsAppearanceDetector
@@ -185,6 +185,9 @@ trait StateManager extends StateEngine:
     */
   private[manager] def composition: StateManagerComposition
 
+  /** The effect lanes and dispatcher, package-private like [[composition]], so specs can occupy a lane. */
+  private[manager] def operations: StateManagerOperationBoundary
+
   /** Runs a `Command` directly, bypassing the palette's UI wiring -- a test-harness concern (#1724), not a production
     * capability: nothing outside `state.manager` calls this, so it stays package-private rather than a record field
     * (`CommandExecutor`, deleted in #1724) on the public façade. `StateManagerTestFacade.executeCommand` reaches it for
@@ -222,15 +225,14 @@ object StateManager:
     windowSizeProvider: IO[Option[PreferredWindowSize]] = IO.pure(None),
     onPreferredWindowSizeChanged: PreferredWindowSize => IO[Unit] = _ => IO.unit,
     fileDialog: Option[FileDialog] = None,
-    markdownPreviewWindow: com.serenity.frontend.MarkdownPreviewWindowAvailability =
-      com.serenity.frontend.MarkdownPreviewWindowAvailability.Unavailable,
     projectTasksEnabled: Boolean = true,
     restarter: Option[RestartMode => IO[Unit]] = None,
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     scrollCounting: ScrollCounting = ScrollCounting.Inline,
     layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
-    sharedBackendCaches: CacheSlots = new CacheSlots
+    sharedBackendCaches: CacheSlots = new CacheSlots,
+    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none
   )(using Balance, LoggerFactory[IO]): IO[StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -279,20 +281,21 @@ object StateManager:
         windowSizeProvider = windowSizeProvider,
         onPreferredWindowSizeChanged = onPreferredWindowSizeChanged,
         fileDialog = fileDialog,
-        markdownPreviewWindow = markdownPreviewWindow,
         renderCaches = renderCaches,
         projectTasksEnabled = projectTasksEnabled,
         restarter = restarter,
         dictionaryCache = dictionaryCache,
         appearanceDetector = appearanceDetector
       )
-      stateManager <- fromRuntime(runtime)
+      stateManager <- fromRuntime(runtime, wrapAhead(runtime.renderCaches.wrappedLines))
     yield stateManager
 
   /** Assembles a state manager over an already-built runtime -- the seam specs use to substitute infrastructure such as
     * a gated `FileManager`.
     */
-  private[manager] def fromRuntime(runtime: StateManagerRuntime)(using Balance): IO[StateManager] =
+  private[manager] def fromRuntime(runtime: StateManagerRuntime, wrapAhead: WrapAhead = WrapAhead.none)(using
+    Balance
+  ): IO[StateManager] =
     StateManagerOperationBoundary
       .create(
         runtime.modelRef,
@@ -305,7 +308,8 @@ object StateManager:
         announceClosedDocuments = LspDocumentSync.announceClosed(runtime.lspQueue),
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
         announceModeChange = ModeTransition.announceLsp(runtime.lspQueue),
-        dictionaryCache = runtime.dictionaryCache
+        dictionaryCache = runtime.dictionaryCache,
+        wrapAhead = wrapAhead
       )
       .flatMap { operations =>
         val manager = new StateManagerImpl(runtime, operations)
@@ -349,7 +353,10 @@ object StateManager:
       case p: Product => p.productPrefix
       case other      => other.getClass.getSimpleName
 
-  private class StateManagerImpl(runtime: StateManagerRuntime, operations: StateManagerOperationBoundary)(using Balance)
+  private class StateManagerImpl(
+      runtime: StateManagerRuntime,
+      private[manager] val operations: StateManagerOperationBoundary
+  )(using Balance)
       extends StateManager:
 
     private[manager] val composition = new StateManagerComposition(
@@ -367,7 +374,6 @@ object StateManager:
       runtime.uiPresetStore,
       runtime.windowSizeProvider,
       runtime.fileDialog,
-      runtime.markdownPreviewWindow,
       runtime.runProjectTask,
       runtime.fileManager,
       runtime.sessionManager,

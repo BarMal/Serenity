@@ -1,9 +1,9 @@
 package com.serenity.ui.layout
 
-/** Where a view sits in its document, counted in visual rows: the first row shown, how many rows fit, and how many
-  * there are.
+/** Where a view sits in its document: the first unit shown, how many fit, and how many there are, all in one unit --
+  * visual rows, or the pixels a word-wrapped pane's rows paint to -- with `rowUnits` the size of one row in it.
   */
-final case class ScrollExtent(firstRow: Int, visibleRows: Int, totalRows: Int):
+final case class ScrollExtent(firstRow: Int, visibleRows: Int, totalRows: Int, rowUnits: Int = 1):
 
   /** The first row of the last full screen: scrolling further would only show blank space. */
   def lastFirstRow: Int = (totalRows - visibleRows).max(0)
@@ -12,8 +12,8 @@ final case class ScrollExtent(firstRow: Int, visibleRows: Int, totalRows: Int):
 
   def clamped(row: Int): Int = row.max(0).min(lastFirstRow)
 
-  /** Rows a click in the track moves by: a screen, less one row so the eye keeps a line of context. */
-  def pageRows: Int = (visibleRows - 1).max(1)
+  /** What a click in the track moves by: a screen, less one row so the eye keeps a line of context. */
+  def pageRows: Int = (visibleRows - rowUnits).max(rowUnits.max(1))
 
 /** The thumb's place along a track, in pixels from the track's start. */
 final case class ScrollThumb(offsetPx: Int, lengthPx: Int):

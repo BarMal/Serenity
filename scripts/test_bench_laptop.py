@@ -125,6 +125,23 @@ class JavaVersionTests(unittest.TestCase):
 GEOMETRY = "Window 4194311\n  Position: 10,64 (screen: 0)\n  Geometry: 1480x1852\n"
 
 
+class AppWindowTests(unittest.TestCase):
+    """The run clicks, types and scrolls into the app's own window. Without a window manager, xdotool also finds the
+    JVM's small internal windows, so the first one named Serenity can be a 10x10 one the input never reaches."""
+
+    def test_picks_the_largest_window(self):
+        windows = "4194305 10x10\n2097159 1024x768\n2097160 200x40\n"
+        self.assertEqual(lib(f"printf '{windows}' | largest_window").stdout.strip(), "2097159")
+
+    def test_picks_nothing_when_there_is_no_window(self):
+        result = lib("printf '' | largest_window")
+        self.assertEqual(result.stdout.strip(), "")
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_skips_a_window_without_a_size(self):
+        self.assertEqual(lib("printf '7 \\n8 30x30\\n' | largest_window").stdout.strip(), "8")
+
+
 class WindowSizeTests(unittest.TestCase):
     """The Swing arm says what window it ran at, in a line bench/key_to_screen_summary.py reads (#2380)."""
 
@@ -340,6 +357,24 @@ class StatsTests(unittest.TestCase):
                 self.assertIn(phase, result.stdout)
 
 
+    def test_stats_say_what_each_phase_is_sampled_over_and_keep_cursor_frames_apart(self):
+        # A phase's percentile is over its own samples: per full frame, per cursor frame, per paint, per dispatch,
+        # per input or event. A sub-stage is comparable with its parent only over the same population (#2794).
+        stages = " | ".join(
+            f"{phase} p50=1.50 p95=3.00 max=4.00 n=9 ms"
+            for phase in ("render-cursor", "render-draw", "apply-event", "paint-hop", "input-apply")
+        )
+        with tempfile.TemporaryDirectory() as results:
+            write(os.path.join(results, "x-run1.txt"), f"=== [FRAME] lines ===\n{FRAME} | {stages}\n")
+            result = lib(f'compute_stats "{results}" x')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            rows = {line.split()[0]: line for line in result.stdout.splitlines() if line.strip()}
+            self.assertTrue(rows["render-cursor"].rstrip().endswith("per cursor frame"), rows["render-cursor"])
+            self.assertTrue(rows["render-draw"].rstrip().endswith("per full frame"), rows["render-draw"])
+            self.assertTrue(rows["apply-event"].rstrip().endswith("per input or event"), rows["apply-event"])
+            self.assertTrue(rows["paint-hop"].rstrip().endswith("per paint"), rows["paint-hop"])
+            self.assertTrue(rows["input-apply"].rstrip().endswith("per dispatch"), rows["input-apply"])
+
     def test_stats_report_the_two_parts_of_the_layers_paint(self):
         stages = " | ".join(f"{phase} p50=1.50 p95=3.00 max=4.00 n=9 ms" for phase in ("paint-cycle", "paint-hop"))
         with tempfile.TemporaryDirectory() as results:
@@ -462,6 +497,11 @@ class DrivenRunTests(unittest.TestCase):
         'echo "Initial render completed, starting main loop" > "$home/.local/state/serenity/serenity.log"\n'
         'echo "[FRAME] window=5.0s full=10 (2.0/s) cursor=0 (0.0/s) | render p50=2.00 p95=3.00 max=4.00 n=10 ms | '
         'input-to-paint p50=1.00 p95=2.00 max=3.00 n=10 ms" >> "$home/.local/state/serenity/serenity.log"\n'
+        # Each key wtype types is painted and traced, less any FAKE_LOST_KEYS.
+        'while [[ ! -e "$WORK/typed" ]]; do /bin/sleep 0.02; done\n'
+        'for ((i = 0; i < $(cat "$WORK/typed") - ${FAKE_LOST_KEYS:-0}; i++)); do echo "[LATENCY] seq=$i when_to_edt=0 total=9.00 ms"; '
+        'done >> "$home/.local/state/serenity/serenity.log"\n'
+        'rm "$WORK/typed"\n'
         "exec /bin/sleep 600\n"
     )
 
@@ -482,7 +522,20 @@ class DrivenRunTests(unittest.TestCase):
             '  windowsize) if [[ -n "${FAKE_XDOTOOL_RESIZES:-}" ]]; then echo "$3x$4" > "$state"; fi ;;\n'
             "esac\n"
         )
-        for name, body in (("xdotool", xdotool), ("wmctrl", "#!/usr/bin/env bash\n"), ("sleep", "#!/usr/bin/env bash\nexec /bin/sleep 0.01\n")):
+        wtype = (
+            "#!/usr/bin/env bash\n"
+            f'echo "$*" >> "{work}/wtype.calls"\n'
+            f'text="${{@: -1}}"; echo "${{#text}}" > "{work}/typed.new"; mv "{work}/typed.new" "{work}/typed"\n'
+            "/bin/sleep 0.5\n"
+        )
+        hyprctl = '#!/usr/bin/env bash\necho "{\\"title\\": \\"${FAKE_FOCUSED:-Serenity}\\"}"\n'
+        for name, body in (
+            ("xdotool", xdotool),
+            ("wtype", wtype),
+            ("hyprctl", hyprctl),
+            ("wmctrl", "#!/usr/bin/env bash\n"),
+            ("sleep", "#!/usr/bin/env bash\nexec /bin/sleep 0.01\n"),
+        ):
             path = os.path.join(fake_bin, name)
             write(path, body)
             os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
@@ -495,7 +548,7 @@ class DrivenRunTests(unittest.TestCase):
                 write(os.path.join(bench, name), source.read())
         write(os.path.join(bench, "lorem-bench.txt"), "lorem\n")
         merged = dict(
-            os.environ, PATH=fake_bin + os.pathsep + os.environ["PATH"], BENCH_RUN_PAUSE="0", BENCH_QUIT_GRACE="5", BENCH_JCMD="/nonexistent/jcmd"
+            os.environ, WORK=work, PATH=fake_bin + os.pathsep + os.environ["PATH"], BENCH_RUN_PAUSE="0", BENCH_QUIT_GRACE="5", BENCH_JCMD="/nonexistent/jcmd"
         )
         merged.update(env or {})
         result = subprocess.run(
@@ -536,6 +589,58 @@ class DrivenRunTests(unittest.TestCase):
             run = self.read(os.path.join(results, "t-run1.txt"))
             self.assertIn("[WINDOW] arm=swing backend=skia window=1480x1852px", run)
             self.assertIn("size_mismatch: window is 1480x1852px, 3000x2000px was asked for", run)
+
+    def test_a_strict_size_stops_everything_at_the_first_wrong_window_before_any_key(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_WINDOW_PX": "3000x1946", "BENCH_WINDOW_STRICT": "1"})
+            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+            self.assertIn("size_mismatch: window is 1480x1852px, 3000x1946px was asked for", result.stdout)
+            self.assertFalse(os.path.exists(os.path.join(results, "t-run2.txt")))
+            calls = self.read(os.path.join(work, "xdotool.calls"))
+            self.assertNotIn("type ", calls)
+            self.assertNotIn("click", calls)
+
+    def test_a_size_only_run_reports_the_window_of_one_launch_and_types_nothing(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_SIZE_ONLY": "1"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("[WINDOW] arm=swing backend=skia window=1480x1852px", self.read(os.path.join(results, "t-run1.txt")))
+            self.assertFalse(os.path.exists(os.path.join(results, "t-run2.txt")))
+            self.assertNotIn("type ", self.read(os.path.join(work, "xdotool.calls")))
+
+    def test_bench_runs_sets_how_many_launches_there_are(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_RUNS": "1"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue(os.path.exists(os.path.join(results, "t-run1.txt")))
+            self.assertFalse(os.path.exists(os.path.join(results, "t-run2.txt")))
+
+    def test_a_steady_run_types_the_sdl3_arms_keys_the_same_way_and_nothing_else(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_STEADY": "1", "BENCH_RUNS": "1"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            typed = self.read(os.path.join(work, "wtype.calls"))
+            self.assertRegex(typed, r"^-s 1000 -d 100 -- the quick brown fox [a-z ]*\n$")
+            self.assertEqual(len(typed.split(" -- ")[1].rstrip("\n")), 241)
+            calls = self.read(os.path.join(work, "xdotool.calls"))
+            self.assertNotIn("type ", calls)
+            self.assertNotIn("key ", calls)
+            run = self.read(os.path.join(results, "t-run1.txt"))
+            self.assertIn("[STEADY] backend=skia keys=200 warmup=40 flush=1 spacing_ms=100 driver=wtype", run)
+            self.assertEqual(run.count("[LATENCY] seq="), 241)
+
+    def test_a_steady_run_that_lost_a_key_fails_and_says_so(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, _ = self.run_script(work, {"BENCH_STEADY": "1", "BENCH_RUNS": "1", "FAKE_LOST_KEYS": "1"})
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("240 of 241", result.stdout)
+
+    def test_a_steady_run_types_nothing_into_another_window(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, _ = self.run_script(work, {"BENCH_STEADY": "1", "BENCH_RUNS": "1", "FAKE_FOCUSED": "a terminal"})
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("a terminal", result.stdout)
+            self.assertFalse(os.path.exists(os.path.join(work, "wtype.calls")))
 
     def test_a_window_size_it_cannot_read_stops_the_script_before_any_launch(self):
         with tempfile.TemporaryDirectory() as work:
