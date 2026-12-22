@@ -21,10 +21,10 @@ import com.serenity.keystroke.events.{
 import com.serenity.rope.Balance
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
-import com.serenity.state.manager.{CursorViewport, DamageProducer, RenderCaches, StateManager}
+import com.serenity.state.manager.{CursorViewport, DamageProducer, RenderCaches, StateManager, WrapAhead}
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize}
+import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
 import com.serenity.ui.renderer.{FrameOutput, RendererEntryPoints, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.{
@@ -161,7 +161,8 @@ private[perf] object LaptopFrameBenchmarks:
     config: AppConfig = ChromeOn.config,
     cursorLine: Int = 150,
     dictionaryCache: Option[DictionaryCache] = None,
-    grid: ViewportSize = viewport
+    grid: ViewportSize = viewport,
+    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none
   )(using IORuntime): (StateManager, BufferId) =
     stateManagerHolding(
       BenchmarkFixtures.loremIpsumProse(paragraphs),
@@ -169,7 +170,8 @@ private[perf] object LaptopFrameBenchmarks:
       cursorLine,
       cursorColumn = 40,
       dictionaryCache,
-      grid
+      grid,
+      wrapAhead
     )
 
   /** [[proseStateManager]] over any `text`, with the cursor placed at `cursorLine`, `cursorColumn`. */
@@ -179,7 +181,8 @@ private[perf] object LaptopFrameBenchmarks:
     cursorLine: Int = 0,
     cursorColumn: Int = 0,
     dictionaryCache: Option[DictionaryCache] = None,
-    grid: ViewportSize = viewport
+    grid: ViewportSize = viewport,
+    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none
   )(using IORuntime): (StateManager, BufferId) =
     given LoggerFactory[IO] = NoOpFactory[IO]
     val sessionRoot         = TestTemp.directory("serenity-laptop-benchmarks")
@@ -188,7 +191,8 @@ private[perf] object LaptopFrameBenchmarks:
         NoOpLogger[IO],
         sessionRootOverride = Some(sessionRoot),
         dictionaryCache = dictionaryCache.getOrElse(WarmDictionary.cacheFor(config)),
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
+        wrapAhead = wrapAhead
       )
       .unsafeRunSync()
     val proseBufferId = (for
@@ -289,7 +293,7 @@ private[perf] object LaptopFrameBenchmarks:
           () => roundTrip(PageDown, PageUp)
         )
       )
-    ) ++ typewriterBenchmarks ++ GoToLineBenchmarks.benchmarks
+    ) ++ typewriterBenchmarks ++ GoToLineBenchmarks.benchmarks ++ FirstPageDownBenchmarks.benchmarks
 
   /** Typing seeded-random letters, so almost every keystroke edits text the wrap cache has not seen: the cyclic a..z of
     * `continuous_typing` and the re-typed text of `type_and_delete` repeat wraps and flatter the typing path. Paragraph

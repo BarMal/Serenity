@@ -25,6 +25,10 @@ laptop.render.typing_frame_2x
 # flag history, timed on a shared runner, judged by the nightly ABBA. "skia" covers every "skia.<...>" row.
 skia
 
+# The first PageDown of a session (#2575 C4): a new row with no flag history. Delete the line to gate it, once the
+# nightly ABBA has at least a week of its noise.
+laptop.input.state_manager.first_page_down_cold
+
 # Whole terminal frames and a terminal keystroke (#2575 C1): new rows with no flag history. Delete the lines to gate
 # them, once the nightly ABBA has at least a week of their noise.
 tui.frame

@@ -18,15 +18,24 @@ object TuiFrameCountScenario extends TuiScriptSyntax:
   /** The typed frame and the frame after it: a terminal writes the caret after its content, and the bytes of that write
     * are charged to the next frame, so the two together hold the whole cost of the keystroke.
     */
-  def typingFrame: IO[FrameCounts] =
+  def typingFrame: IO[FrameCounts] = countedFrame(lineEnd, typeText("d"))
+
+  /** A page down from the top of the document, and the frame after it. */
+  def pageDownFrame: IO[FrameCounts] = countedFrame(unit, pageDown)
+
+  /** One wheel notch down over the editor, and the frame after it. */
+  def wheelScrollFrame: IO[FrameCounts] = countedFrame(unit, press(TuiKeys.wheelDown(10, 5)))
+
+  /** The frame `action` causes and the one after it, counted once the screen has settled after `setUp`. */
+  private def countedFrame(setUp: TuiScript[Unit], action: TuiScript[Unit]): IO[FrameCounts] =
     val script =
       for
         counters <- session.map(_.stateManager.renderCaches.frameCounters)
         _        <- settledScreen
-        _        <- lineEnd
+        _        <- setUp
         _        <- settledScreen
         _        <- liftIO(IO(counters.setEnabled(true)))
-        _        <- typeText("d")
+        _        <- action
         _        <- screen
         _        <- screen
       yield counters.drain()
@@ -36,5 +45,7 @@ object TuiFrameCountScenario extends TuiScriptSyntax:
       .flatMap { window =>
         if window.frames == 2 then IO.pure(FrameCounts(window.totals))
         else
-          IO.raiseError(new IllegalStateException(s"expected the typed frame and the next, counted ${window.frames}"))
+          IO.raiseError(
+            new IllegalStateException(s"expected the action's frame and the next, counted ${window.frames}")
+          )
       }
