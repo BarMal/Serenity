@@ -551,7 +551,7 @@ jobs:
             done
           done
 
-      # A benchmark whose fastest head p50 is past 1.5x the fastest base p50 (and more than 50 us above it) is only flagged here:
+      # A benchmark whose fastest head p50 is past 1.3x the fastest base p50 (and more than 50 us above it) is only flagged here:
       # the same runner re-measures just those benchmarks in three fresh pairs (confirm-*), and the build fails only if
       # they are still past the threshold on those. A retained-heap regression fails at once. See
       # scripts/compare_perf_runs.py, and docs/performance-benchmarks.md ("Paired-ratio gate", #1731).
@@ -728,7 +728,7 @@ jobs:
             done
           done
 
-      # A benchmark whose fastest head p50 is past 1.5x the fastest base p50 (and more than 50 us above it) is only flagged here:
+      # A benchmark whose fastest head p50 is past 1.3x the fastest base p50 (and more than 50 us above it) is only flagged here:
       # the same runner re-measures just those benchmarks in three fresh pairs (confirm-*), and the build fails only if
       # they are still past the threshold on those. A retained-heap regression fails at once. See
       # scripts/compare_perf_runs.py, and docs/performance-benchmarks.md ("Paired-ratio gate", #1731).

@@ -577,6 +577,7 @@ jobs:
             fi
             echo "- Serenity.cdx.json: CycloneDX software bill of materials for the runtime dependencies"
             echo "- SHA256SUMS: SHA-256 checksums of the files above"
+            echo "- Build provenance: \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`"
             echo
             if [ -f CHANGELOG.md ]; then
               echo "### Unreleased changes"
@@ -614,6 +615,13 @@ jobs:
     runs-on: ubuntu-latest
     # p90 0.7 min over 10 successful runs (39757060632, 40180584764); the 10 min floor applies.
     timeout-minutes: 10
+    # Job permissions replace the workflow's, so its two are repeated. Only this job may mint the OIDC token the
+    # provenance attestation is signed with (#2417).
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
 
     steps:
       - name: Check out repository
@@ -655,6 +663,8 @@ jobs:
             echo "::warning::No SBOM for this nightly build; publishing without Serenity.cdx.json."
           fi
           sha256sum "${ASSETS[@]}" > SHA256SUMS
+          # The attestation covers what this run built, taken before carried-over checksums of earlier builds join in.
+          cp SHA256SUMS ../attest-subjects.sha256
           # The Windows and macOS assets of an earlier build stay attached to the nightly release while they are off, so
           # their checksums are carried over and every attached file stays verifiable (#2618). A tag build attaches
           # only Linux files to a new release, so it has nothing to carry.
@@ -667,7 +677,17 @@ jobs:
             python3 "$GITHUB_WORKSPACE/scripts/carry_checksums.py" \
               --fresh SHA256SUMS --previous ../carry/SHA256SUMS --release-json ../carry/release.json
           fi
+          # The final checksums file is this run's own output, carried lines and all, so it is attested as well.
+          sha256sum SHA256SUMS >> ../attest-subjects.sha256
           cat SHA256SUMS
+
+      # Signed SLSA build provenance for each file in attest-subjects.sha256, before anything is published, so a release
+      # never goes out unattested. Verify a download with `gh attestation verify <file> --repo BarMal/Serenity`.
+      - name: Attest build provenance
+        if: github.ref_type == 'tag' || github.ref == 'refs/heads/master'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: attest-subjects.sha256
 
       - name: Publish versioned release
         if: github.ref_type == 'tag'
