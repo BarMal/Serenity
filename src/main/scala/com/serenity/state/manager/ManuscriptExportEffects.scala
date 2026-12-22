@@ -8,11 +8,11 @@ import com.serenity.io.{FileDialog, FileUtils}
 import com.serenity.manuscript.{ManuscriptFileFormat, SourceDocument}
 import com.serenity.publish.{ExportOrigin, ManuscriptExport}
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
-import com.serenity.state.models.{AppState, Buffer}
+import com.serenity.state.models.{AppState, Buffer, Notice}
 import org.typelevel.log4cats.Logger
 
 /** "Export Manuscript...": snapshots the focused buffer, asks where to save through the native save dialog, then
-  * compiles and writes off the dispatcher. Failures go to the log, the same path a failed save or theme export takes.
+  * compiles and writes off the dispatcher.
   */
 final private[manager] class ManuscriptExportEffects(
     logger: Logger[IO],
@@ -22,8 +22,11 @@ final private[manager] class ManuscriptExportEffects(
     commitState: (AppState, AppState) => IO[Unit],
     writeDocx: (ExportOrigin, Path) => IO[Unit] = ManuscriptExport.writeDocx,
     writeEpub: (ExportOrigin, Path) => IO[Unit] = ManuscriptExport.writeEpub,
-    writePdf: (ExportOrigin, Path) => IO[Unit] = ManuscriptExport.writePdf
+    writePdf: (ExportOrigin, Path) => IO[Unit] = ManuscriptExport.writePdf,
+    showNotice: Notice => IO[Unit] = _ => IO.unit
 ):
+
+  private val fileExport = new FileExport(fileDialog, logger, showNotice)
 
   def run(request: ManuscriptExportRequest, state: AppState): IO[Unit] =
     request match
@@ -37,34 +40,21 @@ final private[manager] class ManuscriptExportEffects(
     state.focusedBufferId.flatMap(state.persisted.buffers.get) match
       case None => logger.debug("[EXPORT] Export Manuscript requested without a focused buffer")
       case Some(buffer) =>
-        fileDialog match
-          case None =>
-            logger.warn("[EXPORT] Export Manuscript needs a native save dialog, and none is available")
-          case Some(dialog) =>
-            lanes.submitEffect(
-              ManuscriptExportEffects.DialogLane,
-              chooseAndWrite(dialog, ManuscriptExportEffects.originOf(buffer), format)
-            )
+        val origin = ManuscriptExportEffects.originOf(buffer)
+        fileExport.run(
+          "[EXPORT] Export Manuscript",
+          lanes.submitEffect(ManuscriptExportEffects.DialogLane, _),
+          origin.path
+            .flatMap(path => Option(path.toAbsolutePath.getParent))
+            .fold(FileUtils.getCurrentDirectory)(IO.pure),
+          ManuscriptExport.suggestedFileName(origin.path, format)
+        )(target => writer(format)(origin, target))
 
   private def writer(format: ManuscriptFileFormat): (ExportOrigin, Path) => IO[Unit] =
     format match
       case ManuscriptFileFormat.Docx => writeDocx
       case ManuscriptFileFormat.Epub => writeEpub
       case ManuscriptFileFormat.Pdf  => writePdf
-
-  private def chooseAndWrite(dialog: FileDialog, origin: ExportOrigin, format: ManuscriptFileFormat): IO[Unit] =
-    origin.path
-      .flatMap(path => Option(path.toAbsolutePath.getParent))
-      .fold(FileUtils.getCurrentDirectory)(IO.pure)
-      .flatMap(directory =>
-        dialog.chooseSaveFile(Some(directory), Some(ManuscriptExport.suggestedFileName(origin.path, format)))
-      )
-      .flatMap {
-        case Some(target) =>
-          writer(format)(origin, target) >> logger.info(s"[EXPORT] Exported manuscript to $target")
-        case None => IO.unit
-      }
-      .handleErrorWith(error => logger.error(error)(s"[EXPORT] Manuscript export failed: ${error.getMessage}"))
 
 private[manager] object ManuscriptExportEffects:
 
