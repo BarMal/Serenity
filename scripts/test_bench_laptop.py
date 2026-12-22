@@ -572,6 +572,24 @@ class DrivenRunTests(unittest.TestCase):
             self.assertIn("[WINDOW] arm=swing backend=skia window=1480x1852px", run)
             self.assertIn("size_mismatch: window is 1480x1852px, 3000x2000px was asked for", run)
 
+    def test_a_strict_size_stops_everything_at_the_first_wrong_window_before_any_key(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_WINDOW_PX": "3000x1946", "BENCH_WINDOW_STRICT": "1"})
+            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+            self.assertIn("size_mismatch: window is 1480x1852px, 3000x1946px was asked for", result.stdout)
+            self.assertFalse(os.path.exists(os.path.join(results, "t-run2.txt")))
+            calls = self.read(os.path.join(work, "xdotool.calls"))
+            self.assertNotIn("type ", calls)
+            self.assertNotIn("click", calls)
+
+    def test_a_size_only_run_reports_the_window_of_one_launch_and_types_nothing(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_SIZE_ONLY": "1"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("[WINDOW] arm=swing backend=skia window=1480x1852px", self.read(os.path.join(results, "t-run1.txt")))
+            self.assertFalse(os.path.exists(os.path.join(results, "t-run2.txt")))
+            self.assertNotIn("type ", self.read(os.path.join(work, "xdotool.calls")))
+
     def test_a_window_size_it_cannot_read_stops_the_script_before_any_launch(self):
         with tempfile.TemporaryDirectory() as work:
             result, results = self.run_script(work, {"BENCH_WINDOW_PX": "big"})

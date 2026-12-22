@@ -53,6 +53,8 @@ private[perf] object SkiaGlPresentBenchmarks:
   private val SettlePauseMs      = 20L
   private val SettleSteady       = 10
   private val FullscreenAttempts = 250
+  private val GrantedSteady      = 50
+  private val GrantedAttempts    = 250
   private val SwapIntervals      = List(1, 0)
   private val FinishSettings     = List(false, true)
 
@@ -144,7 +146,9 @@ private[perf] object SkiaGlPresentBenchmarks:
       case WindowRequest.Fullscreen => fullscreen(window)
       case WindowRequest.Granted =>
         for
-          pixels <- SdlPresentWindow.settledPixels(window, SettleSteady, SettleAttempts, SettlePauseMs.millis)
+          // A compositor may size the window only once its first frame shows it.
+          _      <- window.clearAndSwap(0.0f, 0.0f, 0.0f)
+          pixels <- SdlPresentWindow.settledPixels(window, GrantedSteady, GrantedAttempts, SettlePauseMs.millis)
           scale  <- window.deviceScale
         yield grantedExpectation(pixels, scale)
 

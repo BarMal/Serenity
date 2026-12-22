@@ -15,7 +15,8 @@
 # stops before the first launch when it is not. BENCH_WINDOW_PX=WIDTHxHEIGHT asks the window manager for that window
 # size in pixels before the input starts. Either way each run file gets a `[WINDOW] arm=swing ...` line with the size
 # the window really had, which bench/key_to_screen_summary.py matches against the SDL3 arm's, and a `size_mismatch`
-# line when it is not the size asked for.
+# line when it is not the size asked for. BENCH_WINDOW_STRICT=1 then stops the script, with status 3, before any input.
+# BENCH_SIZE_ONLY=1 launches once, writes that line, types nothing and stops the app.
 #
 # Runs Serenity from <jar> with an isolated config, drives deterministic input,
 # collects [FRAME] timing lines, and reports p50/p95 per phase.
@@ -60,6 +61,7 @@ fi
 BENCH_JAVA="${BENCH_JAVA:-java}"
 require_java "$BENCH_JAVA" 25 || exit 1
 
+WRONG_SIZE=3
 WINDOW_PX="${BENCH_WINDOW_PX:-}"
 if [[ -n "$WINDOW_PX" && ! "$WINDOW_PX" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]]; then
   echo "ERROR: BENCH_WINDOW_PX must be WIDTHxHEIGHT in pixels (for instance 1480x1852), not: $WINDOW_PX" >&2
@@ -170,7 +172,17 @@ CFG
     sleep 1
     geom=$(xdotool getwindowgeometry "$win_id" 2>/dev/null || true)
   fi
-  window_report "$BACKEND" "$(window_px_of_geometry "$geom")" "$WINDOW_PX" | tee -a "$out"
+  local window_px
+  window_px="$(window_px_of_geometry "$geom")"
+  window_report "$BACKEND" "$window_px" "$WINDOW_PX" | tee -a "$out"
+  if [[ -n "${BENCH_SIZE_ONLY:-}" ]]; then
+    stop_app "$serenity_pid" "$RESULTS_DIR" "$LABEL" "$run_n"
+    return 0
+  fi
+  if [[ -n "${BENCH_WINDOW_STRICT:-}" && -n "$WINDOW_PX" ]] && ! same_window_px "$window_px" "$WINDOW_PX"; then
+    stop_app "$serenity_pid" "$RESULTS_DIR" "$LABEL" "$run_n"
+    return "$WRONG_SIZE"
+  fi
   wx=$(echo "$geom" | awk '/Position/{split($2,a,","); print a[1]+0}')
   wy=$(echo "$geom" | awk '/Position/{split($2,a,","); print a[2]+0}')
   ww=$(echo "$geom" | awk '/Geometry/{split($2,a,"x"); print a[1]+0}')
@@ -259,7 +271,14 @@ record_conditions
 for run in 1 2 3; do
   echo ""
   echo "=== Starting run $run/3 ==="
-  run_once "$run" || echo "Run $run failed, continuing..."
+  status=0
+  run_once "$run" || status=$?
+  if (( status == WRONG_SIZE )); then
+    echo "Stopping: the window is not the size asked for (BENCH_WINDOW_STRICT)." >&2
+    exit "$WRONG_SIZE"
+  fi
+  if (( status != 0 )); then echo "Run $run failed, continuing..."; fi
+  if [[ -n "${BENCH_SIZE_ONLY:-}" ]]; then exit "$status"; fi
   # Brief pause between runs to let system settle
   sleep "${BENCH_RUN_PAUSE:-5}"
 done

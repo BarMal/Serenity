@@ -9,7 +9,8 @@ bench-laptop.sh keeps, takes the median of each run's windows, then the median o
 A file with a `[sdl3-key] header` line is a log of `SdlKeyToSwapBenchmark` (the SDL3 arm). Every arm says what window
 it drew: the Swing harness in a `[WINDOW]` line, the SDL3 one in its header. The arms are put side by side, with
 `render` split into layout, draw and flush, only when every window is the same size; otherwise the output says
-`size_mismatch` (or `size_unknown`) and the exit status is 2. No pass bar is applied here.
+`size_mismatch` (or `size_unknown`) and the exit status is 2, as it is for an SDL3 log that says keys were lost, the
+window changed size or a run failed. No pass bar is applied here.
 """
 
 import re
@@ -28,6 +29,7 @@ STAGE = re.compile(r"(\w+) p50=([\d.]+) p95=([\d.]+)")
 WINDOW = re.compile(r"\[WINDOW\] arm=swing backend=(\S+) window=(\d+)x(\d+)px")
 SDL_HEADER = re.compile(r"\[sdl3-key\] header .*?\bwindow=(\d+)x(\d+)px scale=([\d.]+) injector=(\S+)")
 SDL_ROW = re.compile(r"\[sdl3-key\] swap_interval=(\d+) (\w+) p50=([\d.]+) p95=([\d.]+)")
+SDL_UNUSABLE = re.compile(r"\[sdl3-key\] (?:swap_interval=\d+ )?(?:keys_lost|size_changed|failed):.*")
 SDL_KEYS = re.compile(r"\[sdl3-key\] swap_interval=(\d+) keys sent=(\d+) shown=(\d+) unpainted=(\d+)")
 FRAME = re.compile(r"\[FRAME\] backend=(\S+) .*?\binput-to-paint p50=([\d.]+) p95=([\d.]+)")
 
@@ -281,6 +283,16 @@ def sdl_arms(runs: Dict[str, List[str]]) -> List[Arm]:
     return arms
 
 
+def unusable(runs: Dict[str, List[str]]) -> List[str]:
+    """Each line by which an SDL3 log says its own rows are not a full run at one size, with the file it is in."""
+    return [
+        f"unusable: {name}: {match.group(0)}"
+        for name, lines in runs.items()
+        for match in (SDL_UNUSABLE.search(line) for line in lines)
+        if match
+    ]
+
+
 def arms(runs: Dict[str, List[str]]) -> List[Arm]:
     """Every arm the files hold, Swing backends first."""
     return swing_arms(runs) + sdl_arms(runs)
@@ -365,6 +377,10 @@ def main(paths: List[str]) -> int:
     if result:
         print(table(result))
         print()
+    faults = unusable(runs)
+    if faults:
+        print("\n".join(faults + ["the arms are not compared"]))
+        return 2
     swing_only_without_sizes = all(arm.name.startswith("swing ") and not arm.windows for arm in found)
     if swing_only_without_sizes:
         print("window: not recorded (run files from before bench-laptop.sh printed a [WINDOW] line)")

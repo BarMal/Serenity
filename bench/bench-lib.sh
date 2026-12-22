@@ -234,3 +234,20 @@ with open(out_path, "w") as f:
     w(f"\nFull results: {out_path}")
 PYEOF
 }
+
+# The title of the window the compositor would send keys to, from Hyprland or sway; fails when neither answers.
+focused_title() {
+  if command -v hyprctl &>/dev/null; then
+    hyprctl activewindow -j 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin).get("title", ""))' 2>/dev/null
+  elif command -v swaymsg &>/dev/null; then
+    swaymsg -t get_tree 2>/dev/null | python3 -c '
+import json, sys
+def focused(node):
+    if node.get("focused"):
+        return node.get("name") or ""
+    return next((title for child in node.get("nodes", []) + node.get("floating_nodes", []) for title in [focused(child)] if title is not None), None)
+print(focused(json.load(sys.stdin)) or "")' 2>/dev/null
+  else
+    return 1
+  fi
+}

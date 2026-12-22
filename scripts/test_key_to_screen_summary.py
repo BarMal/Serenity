@@ -370,6 +370,21 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("size_unknown", done.stdout)
         self.assertNotIn("render_layout", done.stdout)
 
+    def test_refuses_an_sdl3_log_whose_rows_are_not_a_full_run_at_one_size(self):
+        faults = [
+            "[sdl3-key] swap_interval=1 keys_lost: 1 typed key(s) never arrived; these rows are not a full run",
+            "[sdl3-key] size_changed: window was 3000x2000px when the run began and is 3000x1946px now; the rows are for neither",
+            "[sdl3-key] swap_interval=0 failed: no presenter",
+        ]
+        for fault in faults:
+            with self.subTest(fault=fault):
+                result = self.run_summary(
+                    {"x-skia-1-run1.txt": [window_line("skia", 1480, 1852), LAYER_PAINTED_BY], "sdl.log": sdl_log() + [fault]}
+                )
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertIn(fault, result.stdout)
+                self.assertNotIn("Arms side by side", result.stdout)
+
     def test_reads_sdl3_logs_alone(self):
         done = self.run_summary({"typed-swap1.log": sdl_log(), "typed-swap0.log": sdl_log()})
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
