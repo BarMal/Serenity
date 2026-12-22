@@ -10,7 +10,9 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.layout.ViewportSize
+import com.serenity.ui.renderer.FrameImage
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
+import com.serenity.ui.terminal.SwingWindow
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -57,7 +59,7 @@ class SkiaScrollAwareFramesSpec extends AnyFlatSpec with Matchers:
       val window            = PresentBenchmarks.Window(SkiaRasterSurfaceFactory, width, height, scale, grid, fonts)
       def state: AppState   = stateManager.getCurrentState.unsafeRunSync()
       val first             = window.render(state, Damage.Everything)
-      sameAs(pixelsOf(window, first), surfacePixels(window), first.getWidth)
+      sameAs(pixelsOf(window, first), surfacePixels(window), first.widthPx)
       script.zipWithIndex.foreach {
         case ((label, event), step) =>
           val before = state
@@ -65,7 +67,7 @@ class SkiaScrollAwareFramesSpec extends AnyFlatSpec with Matchers:
           val after = state
           val shown = window.render(after, DamageProducer.forTransition(before, after))
           withClue(s"step ${step + 1} ($label): ")(
-            sameAs(pixelsOf(window, shown), surfacePixels(window), shown.getWidth)
+            sameAs(pixelsOf(window, shown), surfacePixels(window), shown.widthPx)
           )
       }
     }
@@ -74,8 +76,8 @@ class SkiaScrollAwareFramesSpec extends AnyFlatSpec with Matchers:
     val surface = SkiaRasterSurfaceFactory.retainedSurface(window.backendCaches).getOrElse(fail("no surface"))
     SkiaPixels.read(surface).map(_ & 0xffffff)
 
-  private def pixelsOf(window: PresentBenchmarks.Window, image: java.awt.image.BufferedImage): Array[Int] =
-    image.getRGB(0, 0, image.getWidth, image.getHeight, null, 0, image.getWidth).map(_ & 0xffffff)
+  private def pixelsOf(window: PresentBenchmarks.Window, image: FrameImage): Array[Int] =
+    SwingWindow.awtImage(image).getRGB(0, 0, image.widthPx, image.heightPx, null, 0, image.widthPx).map(_ & 0xffffff)
 
   /** Equal, or a failure that says where the two differ rather than printing both images. */
   private def sameAs(shown: Array[Int], surface: Array[Int], widthPx: Int): Unit =

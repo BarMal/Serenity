@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.image.BufferedImage
 import java.awt.{Color, Dimension}
 import javax.accessibility.AccessibleContext
 import javax.swing.JComponent
@@ -8,6 +7,7 @@ import javax.swing.JComponent
 import com.serenity.config.WindowChromeMode
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.renderer.RenderTarget
 import com.serenity.ui.terminal.{SwingWindow, WindowsNativeChrome}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
@@ -43,42 +43,42 @@ class SwingWindowChromeMetricsSpec extends AnyFlatSpec with Matchers:
 
   "SwingWindow.ReusableImagePool" should "reuse an unpublished image and alternate after publication" in {
     val pool    = new SwingWindow.ReusableImagePool
-    val initial = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val initial = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(initial)
 
-    val next = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val next = pool.acquire(width = 64, height = 48, opaque = false)
     next should not be theSameInstanceAs(initial)
     pool.publish(next)
 
-    val reused = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val reused = pool.acquire(width = 64, height = 48, opaque = false)
     reused should be theSameInstanceAs initial
   }
 
   it should "reallocate only when dimensions or image type change" in {
     val pool    = new SwingWindow.ReusableImagePool
-    val initial = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val initial = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(initial)
-    val spare = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val spare = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(spare)
 
-    pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB) should be theSameInstanceAs initial
-    pool.acquire(width = 80, height = 48, imageType = BufferedImage.TYPE_INT_ARGB) should not be theSameInstanceAs(
+    pool.acquire(width = 64, height = 48, opaque = false) should be theSameInstanceAs initial
+    pool.acquire(width = 80, height = 48, opaque = false) should not be theSameInstanceAs(
       initial
     )
-    pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_RGB) should not be theSameInstanceAs(
+    pool.acquire(width = 64, height = 48, opaque = true) should not be theSameInstanceAs(
       initial
     )
   }
 
   it should "never hand out the same spare image to two acquisitions before it is republished" in {
     val pool    = new SwingWindow.ReusableImagePool
-    val initial = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val initial = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(initial)
-    val spare = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val spare = pool.acquire(width = 64, height = 48, opaque = false)
     pool.publish(spare)
 
-    val first  = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
-    val second = pool.acquire(width = 64, height = 48, imageType = BufferedImage.TYPE_INT_ARGB)
+    val first  = pool.acquire(width = 64, height = 48, opaque = false)
+    val second = pool.acquire(width = 64, height = 48, opaque = false)
 
     second should not be theSameInstanceAs(first)
   }
@@ -274,9 +274,9 @@ class SwingWindowChromeMetricsSpec extends AnyFlatSpec with Matchers:
       )
       .shouldBe(SwingWindow.TitleBarDragDecision(restoreFirst = true, moveDelta = None))
 
-  "SwingWindow.BaseFramePublish" should "defer repaint when a visible cursor overlay will be published next" in {
-    SwingWindow.shouldRepaintBaseFrameBeforeCursorOverlay(cursorVisible = true).shouldBe(false)
-    SwingWindow.shouldRepaintBaseFrameBeforeCursorOverlay(cursorVisible = false).shouldBe(true)
+  "RenderTarget" should "defer the base frame's repaint when a visible cursor overlay will be published next" in {
+    RenderTarget.shouldRepaintBaseFrameBeforeCursorOverlay(cursorVisible = true).shouldBe(false)
+    RenderTarget.shouldRepaintBaseFrameBeforeCursorOverlay(cursorVisible = false).shouldBe(true)
   }
 
   "SwingWindow.ChromeControlLayout" should "place macOS controls on the left in platform order" in

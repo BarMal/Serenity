@@ -1,11 +1,10 @@
 package com.serenity.ui.skia
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 
 import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{DeviceArea, StyledFontCache}
+import com.serenity.ui.renderer.{DeviceArea, FrameImage, StyledFontCache}
 import org.jetbrains.skia.Surface
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -52,7 +51,7 @@ class PresentPhasesSpec extends AnyFlatSpec with Matchers:
     phases.drain()(PresentPhase.Plan) should be >= 2_000_000L
   }
 
-  private def image() = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+  private def image() = FrameImage(width, height, opaque = true)
 
   "A raster frame's present" should "time its plan and its copy-out" in {
     val frames  = new RasterFrames

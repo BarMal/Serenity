@@ -1,7 +1,7 @@
 package com.serenity.ui.skia
 
-import java.awt.image.BufferedImage
-
+import com.serenity.ui.renderer.FrameImage
+import com.serenity.ui.terminal.SwingWindow
 import org.jetbrains.skia.{Bitmap, ColorAlphaType, ColorType, ImageInfo, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -31,7 +31,7 @@ class SkiaPixelOrderSpec extends AnyFlatSpec with Matchers:
     Orders.foreach { order =>
       val surface = surfaceOf(order)
       surface.getCanvas.clear(Red)
-      val image = new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB)
+      val image = FrameImage(4, 4, opaque = false)
       RasterFrames.copyWhole(surface, image)
-      withClue(s"$order: ")(image.getRGB(0, 0) shouldBe Red)
+      withClue(s"$order: ")(SwingWindow.awtImage(image).getRGB(0, 0) shouldBe Red)
     }
