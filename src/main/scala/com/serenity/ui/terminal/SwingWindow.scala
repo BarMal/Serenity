@@ -497,9 +497,6 @@ class SwingWindow(
   def paintDiagnostics: PaintDiagnostics =
     paintProbe.diagnostics(canvas.isShowing, canvas.getWidth, canvas.getHeight)
 
-  def detectedDeviceTextScale: Double =
-    DisplayScale.forComponent(canvas).textScale
-
   def geometry: SurfaceGeometry                   = SwingCanvasGeometry.of(canvas)
   override def presentationSite: PresentationSite = SwingPresentationSite(canvas)
   override lazy val caretCanvases: CaretCanvases  = new com.serenity.ui.skia.SkiaCaretCanvases

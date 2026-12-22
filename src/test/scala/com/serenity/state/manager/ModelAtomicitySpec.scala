@@ -90,7 +90,6 @@ class ModelAtomicitySpec extends AnyFlatSpec with Matchers:
         lspQueue = lspQueue,
         mouseTargetCacheRef = mouseTargetCacheRef,
         onFontConfigChanged = (_: FontConfig) => IO.unit,
-        deviceTextScaleProvider = IO.pure(1.0),
         configPersistencePath = None,
         uiPresetStore = uiPresetStore.getOrElse(UiPresetStore(directory.resolve("presets.json"))),
         windowSizeProvider = IO.pure(None),

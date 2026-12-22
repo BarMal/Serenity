@@ -33,7 +33,6 @@ trait ConfigEffectsHarness:
   protected def harness(
     initialState: AppState = AppState.initial,
     persistConfig: Boolean = true,
-    deviceTextScale: Double = 1.0,
     configOnDisk: Option[AppConfig] = None,
     loadConfig: Path => IO[Either[ConfigError, ConfigLoadResult]] = ConfigFileSync.defaultLoad
   ): Harness =
@@ -77,7 +76,6 @@ trait ConfigEffectsHarness:
         NoOpLogger.impl[IO],
         configPath,
         fontConfig => fonts.update(_ :+ fontConfig),
-        IO.pure(deviceTextScale),
         editor,
         com.serenity.testkit.TestMeasure.renderCaches(),
         showNotice = notice => notices.update(_ :+ notice),

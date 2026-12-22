@@ -70,7 +70,7 @@ object ConfigFileFormat:
 
   private def lines(running: AppConfig, osName: String): List[Either[String, (String, HoconValue)]] =
     // An automatic text scale is the current screen's, so it is not the file's to keep.
-    val config = running.withFontConfig(running.editorConfig.fontConfig.resolveAutoTextScale(1.0))
+    val config = running.withFontConfig(running.editorConfig.fontConfig.resolvedTextScale)
     layout.flatMap {
       case Entry.Comment(text)   => List(Left(s"# $text"))
       case Entry.Blank           => List(Left(""))

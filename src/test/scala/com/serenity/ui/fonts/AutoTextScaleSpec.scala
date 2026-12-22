@@ -9,19 +9,20 @@ import org.scalatest.matchers.should.Matchers
   */
 class AutoTextScaleSpec extends AnyFlatSpec with Matchers:
 
-  private val fonts = FontConfig(fontSize = 13f, textFontSize = 14f, uiFontSize = 12f, textScaleMode = TextScaleMode.Auto)
+  private val fonts =
+    FontConfig(fontSize = 13f, textFontSize = 14f, uiFontSize = 12f, textScaleMode = TextScaleMode.Auto)
 
-  "Auto text scale" should "leave sizes at their scale-1 values on a scaled display, which the renderer scales" in {
-    List(1.0, 1.5, 2.0, 3.0).foreach { deviceScale =>
-      val resolved = fonts.resolveAutoTextScale(deviceScale)
-      withClue(s"device scale $deviceScale: ") {
-        (resolved.scaledCodeFontSize, resolved.scaledTextFontSize, resolved.scaledUiFontSize) shouldBe (13f, 14f, 12f)
-        resolved.uiChromeScale shouldBe fonts.resolveAutoTextScale(1.0).uiChromeScale
-      }
-    }
+  "Auto text scale" should "leave sizes at their unscaled values, which the renderer scales to the display" in {
+    val resolved = fonts.resolvedTextScale
+    (resolved.scaledCodeFontSize, resolved.scaledTextFontSize, resolved.scaledUiFontSize) shouldBe (13f, 14f, 12f)
+    resolved.uiChromeScale shouldBe 1.0
   }
 
-  "Manual text scale" should "still multiply sizes by its own factor, whatever the display's scale" in {
+  it should "drop a display scale an earlier build saved into the multiplier" in {
+    fonts.copy(textScaleMultiplier = 2.0).resolvedTextScale.scaledTextFontSize shouldBe 14f
+  }
+
+  "Manual text scale" should "still multiply sizes by its own factor" in {
     val manual = fonts.copy(textScaleMode = TextScaleMode.Manual, textScaleMultiplier = 1.5)
-    manual.resolveAutoTextScale(2.0).scaledTextFontSize shouldBe 21f
+    manual.resolvedTextScale.scaledTextFontSize shouldBe 21f
   }

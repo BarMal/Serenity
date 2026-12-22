@@ -68,9 +68,8 @@ object ConfigGenerators:
       textSize   <- double(8.0, 48.0).map(_.toFloat)
       uiSize     <- double(8.0, 48.0).map(_.toFloat)
       scaleMode  <- oneOfEnum(FontLoader.TextScaleMode.values)
-      // The multiplier only means anything in manual mode: `FontConfig.resolveAutoTextScale` derives it from the
-      // display under `Auto` and pins it to 1.0 under `Off`, so any other pairing describes a config the application
-      // never holds.
+      // The multiplier only means anything in manual mode: `FontConfig.resolvedTextScale` pins it to 1.0 under `Auto`
+      // and `Off`, so any other pairing describes a config the application never holds.
       chosenMultiplier <- double(0.5, 3.0)
       multiplier = if scaleMode == FontLoader.TextScaleMode.Manual then chosenMultiplier else 1.0
       codeLigs         <- Gen.oneOf(true, false)

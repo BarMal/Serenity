@@ -355,7 +355,6 @@ object UiScenarioDriver:
       manager <- StateManager(
         logger,
         onFontConfigChanged = (_: FontConfig) => IO.unit,
-        deviceTextScaleProvider = IO.pure(environment.deviceScale),
         sessionRootOverride = Some(configuredSessionRoot),
         initialConfig = configuredInitialConfig,
         uiPresetStore = uiPresetStore.getOrElse(UiPresetStore.default),

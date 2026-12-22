@@ -33,7 +33,6 @@ private[manager] class StateManagerComposition(
     val mouseTargetCacheRef: Ref[IO, Option[MouseTargetCache]],
     val onFontConfigChanged: FontConfig => IO[Unit],
     val endInputMethodComposition: IO[Unit],
-    val deviceTextScaleProvider: IO[Double],
     val configPersistencePath: Option[Path],
     val uiPresetStore: UiPresetStore,
     val windowSizeProvider: IO[Option[PreferredWindowSize]],
@@ -60,7 +59,6 @@ private[manager] class StateManagerComposition(
   private val runtimeMouseTargetCacheRef       = mouseTargetCacheRef
   private val runtimeOnFontConfigChanged       = onFontConfigChanged
   private val runtimeEndInputMethodComposition = endInputMethodComposition
-  private val runtimeDeviceTextScaleProvider   = deviceTextScaleProvider
   private val runtimeConfigPersistencePath     = configPersistencePath
   private val runtimeConfigOnDisk              = configOnDisk
   private val runtimeUiPresetStore             = uiPresetStore
@@ -112,7 +110,6 @@ private[manager] class StateManagerComposition(
     val runProjectTask                     = runtimeRunProjectTask
     val onFontConfigChanged                = runtimeOnFontConfigChanged
     override val endInputMethodComposition = runtimeEndInputMethodComposition
-    val deviceTextScaleProvider            = runtimeDeviceTextScaleProvider
     val configPersistencePath              = runtimeConfigPersistencePath
     override val configOnDisk              = runtimeConfigOnDisk
     val uiPresetStore                      = runtimeUiPresetStore
@@ -293,7 +290,7 @@ private[manager] class StateManagerComposition(
     )
 
   private[manager] val viewport =
-    new StateManagerViewportCapability(modelCommit, logger, deviceTextScaleProvider, effects)
+    new StateManagerViewportCapability(modelCommit, logger)
 
   private val files = new StateManagerFileCapability(
     modelCommit.currentState,
