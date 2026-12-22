@@ -18,7 +18,7 @@ object WindowsClipboard:
   private val CfUnicodeText = 13
   private val GmemMoveable  = 0x0002
 
-  val OpenAttempts: Int                    = 10
+  val OpenAttempts: Int                      = 10
   private val OpenRetryDelay: FiniteDuration = 40.millis
 
   def apply(): SystemClipboard[IO] =
@@ -31,9 +31,9 @@ object WindowsClipboard:
   private[input] def whenOpen[A](attempt: IO[Option[A]]): IO[Either[ClipboardFailure, A]] =
     def go(remaining: Int): IO[Either[ClipboardFailure, A]] =
       attempt.flatMap {
-        case Some(result)        => IO.pure(Right(result))
+        case Some(result)          => IO.pure(Right(result))
         case None if remaining > 1 => IO.sleep(OpenRetryDelay) >> go(remaining - 1)
-        case None                => IO.pure(Left(ClipboardFailure.SystemUnavailable("another app is using it")))
+        case None                  => IO.pure(Left(ClipboardFailure.SystemUnavailable("another app is using it")))
       }
     go(OpenAttempts)
 
@@ -54,14 +54,15 @@ object WindowsClipboard:
     private def function(library: SymbolLookup, name: String, descriptor: FunctionDescriptor): MethodHandle =
       linker.downcallHandle(library.findOrThrow(name), descriptor)
 
-    private lazy val openClipboard   = function(user32, "OpenClipboard", FunctionDescriptor.of(JAVA_INT, ADDRESS))
-    private lazy val closeClipboard  = function(user32, "CloseClipboard", FunctionDescriptor.of(JAVA_INT))
-    private lazy val emptyClipboard  = function(user32, "EmptyClipboard", FunctionDescriptor.of(JAVA_INT))
+    private lazy val openClipboard  = function(user32, "OpenClipboard", FunctionDescriptor.of(JAVA_INT, ADDRESS))
+    private lazy val closeClipboard = function(user32, "CloseClipboard", FunctionDescriptor.of(JAVA_INT))
+    private lazy val emptyClipboard = function(user32, "EmptyClipboard", FunctionDescriptor.of(JAVA_INT))
     private lazy val formatAvailable =
       function(user32, "IsClipboardFormatAvailable", FunctionDescriptor.of(JAVA_INT, JAVA_INT))
     private lazy val getData = function(user32, "GetClipboardData", FunctionDescriptor.of(ADDRESS, JAVA_INT))
     private lazy val setData = function(user32, "SetClipboardData", FunctionDescriptor.of(ADDRESS, JAVA_INT, ADDRESS))
-    private lazy val globalAlloc  = function(kernel32, "GlobalAlloc", FunctionDescriptor.of(ADDRESS, JAVA_INT, JAVA_LONG))
+    private lazy val globalAlloc =
+      function(kernel32, "GlobalAlloc", FunctionDescriptor.of(ADDRESS, JAVA_INT, JAVA_LONG))
     private lazy val globalLock   = function(kernel32, "GlobalLock", FunctionDescriptor.of(ADDRESS, ADDRESS))
     private lazy val globalUnlock = function(kernel32, "GlobalUnlock", FunctionDescriptor.of(JAVA_INT, ADDRESS))
     private lazy val globalSize   = function(kernel32, "GlobalSize", FunctionDescriptor.of(JAVA_LONG, ADDRESS))
@@ -69,11 +70,14 @@ object WindowsClipboard:
 
     private def isNull(segment: MemorySegment): Boolean = segment.address() == 0L
 
+    /** A cleanup call's result is not needed: by then the outcome is already decided. */
+    private def ignore[A](result: A): Unit = ()
+
     private def opened[A](body: => Either[ClipboardFailure, A]): Option[Either[ClipboardFailure, A]] =
       if (openClipboard.invokeExact(MemorySegment.NULL): Int) == 0 then None
       else
         try Some(body)
-        finally closeClipboard.invokeExact(): Int
+        finally ignore(closeClipboard.invokeExact(): Int)
 
     private def failed(step: String): ClipboardFailure =
       ClipboardFailure.SystemUnavailable(s"$step failed")
@@ -91,7 +95,7 @@ object WindowsClipboard:
               try
                 val size = globalSize.invokeExact(handle): Long
                 Right(Some(decode(pointer.reinterpret(size).toArray(JAVA_BYTE))))
-              finally globalUnlock.invokeExact(handle): Int
+              finally ignore(globalUnlock.invokeExact(handle): Int)
       }
 
     def write(bytes: Array[Byte]): Option[Either[ClipboardFailure, Unit]] =
@@ -103,14 +107,20 @@ object WindowsClipboard:
           else
             val pointer = globalLock.invokeExact(handle): MemorySegment
             if isNull(pointer) then
-              globalFree.invokeExact(handle): MemorySegment
+              ignore(globalFree.invokeExact(handle): MemorySegment)
               Left(failed("GlobalLock"))
             else
-              MemorySegment.copy(MemorySegment.ofArray(bytes), 0L, pointer.reinterpret(bytes.length.toLong), 0L, bytes.length.toLong)
-              globalUnlock.invokeExact(handle): Int
+              MemorySegment.copy(
+                MemorySegment.ofArray(bytes),
+                0L,
+                pointer.reinterpret(bytes.length.toLong),
+                0L,
+                bytes.length.toLong
+              )
+              ignore(globalUnlock.invokeExact(handle): Int)
               // Once set, the memory is the clipboard's; it is freed here only when setting failed.
               if isNull(setData.invokeExact(CfUnicodeText, handle): MemorySegment) then
-                globalFree.invokeExact(handle): MemorySegment
+                ignore(globalFree.invokeExact(handle): MemorySegment)
                 Left(failed("SetClipboardData"))
               else Right(())
       }
