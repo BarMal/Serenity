@@ -248,9 +248,10 @@ jobs:
       - name: Install Xvfb
         run: ci/apt/ensure-xvfb.sh
 
-      # The clipboard round-trip specs (ExternalToolClipboardRoundTripSpec) drive the real X11 tools on that display.
-      - name: Install clipboard tools
-        run: ci/apt/install-packages.sh "$HOME/apt-archives-clipboard" false xclip xsel
+      # The clipboard round-trip specs (ExternalToolClipboardRoundTripSpec) drive the real X11 tools on that display, and
+      # ExternalBrowserSpec the real xdg-open.
+      - name: Install clipboard and browser tools
+        run: ci/apt/install-packages.sh "$HOME/apt-archives-clipboard" false xclip xsel xdg-utils
 
       - name: Run tests
         # Fails with a thread dump after 40 minutes instead of holding the runner for 6 hours on a hang.

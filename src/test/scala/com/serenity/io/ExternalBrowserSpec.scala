@@ -29,9 +29,10 @@ class ExternalBrowserSpec extends AnyFlatSpec with Matchers:
 
   "ExternalBrowser.open" should "fail when the opener cannot be started, so the caller can show the URL instead" in {
     val failure = (for
-      logger  <- RecordingLogger.create
-      service <- ProcessService.create(FakeLauncher(Nil, failToStart = Some(new IOException("no xdg-open"))))(using logger)
-      result  <- ExternalBrowser.open(service, Platform.Other)(page).attempt
+      logger <- RecordingLogger.create
+      service <- ProcessService
+        .create(FakeLauncher(Nil, failToStart = Some(new IOException("no xdg-open"))))(using logger)
+      result <- ExternalBrowser.open(service, Platform.Other)(page).attempt
     yield result).unsafeRunSync()
 
     failure.left.map(_.getMessage) shouldBe Left("no xdg-open")
@@ -57,7 +58,10 @@ class ExternalBrowserSpec extends AnyFlatSpec with Matchers:
 object ExternalBrowserSpec:
 
   def onPath(command: String): Boolean =
-    sys.env.getOrElse("PATH", "").split(java.io.File.pathSeparator).exists(dir => Files.isExecutable(Path.of(dir, command)))
+    sys.env
+      .getOrElse("PATH", "")
+      .split(java.io.File.pathSeparator)
+      .exists(dir => Files.isExecutable(Path.of(dir, command)))
 
   def waitFor(file: Path, within: FiniteDuration): IO[Option[String]] =
     IO.blocking(Option.when(Files.exists(file))(Files.readString(file)).filter(_.nonEmpty)).flatMap {

@@ -15,6 +15,11 @@ class WindowsShellSpec extends AnyFlatSpec with Matchers:
 
   "WindowsShell.open" should "reach ShellExecuteW, which reports a missing file as error 2" in {
     assume(System.getProperty("os.name", "").toLowerCase.contains("windows"), "ShellExecuteW exists on Windows only")
-    WindowsShell.open("C:\\serenity-spec\\definitely-missing.serenity-spec").attempt.unsafeRunSync().left.map(_.getMessage) shouldBe
+    WindowsShell
+      .open("C:\\serenity-spec\\definitely-missing.serenity-spec")
+      .attempt
+      .unsafeRunSync()
+      .left
+      .map(_.getMessage) shouldBe
       Left("ShellExecuteW returned 2")
   }
