@@ -117,16 +117,6 @@ private[terminal] trait SwingWindowImageSupport:
       CanvasRepaint.Rects(coalesced(base ::: previousCursorRects ::: currentCursorRects))
     }
 
-  /** The bounds of [[cursorRepaint]]'s rects: `None` for the whole canvas, an empty rect when nothing changed. */
-  private[serenity] def combinedCursorRepaintRegion(
-    baseDirtyRegion: Option[PixelRect],
-    previousCursorRects: scala.List[PixelRect],
-    currentCursorRects: scala.List[PixelRect]
-  ): Option[PixelRect] =
-    cursorRepaint(baseDirtyRegion.map(scala.List(_)), previousCursorRects, currentCursorRects) match
-      case CanvasRepaint.Whole        => None
-      case CanvasRepaint.Rects(rects) => Some(rects.reduceOption(_.union(_)).getOrElse(PixelRect(0, 0, 0, 0)))
-
   /** A repaint still pending when another frame is published covers both frames' changes. */
   private[serenity] def mergedRepaint(pending: CanvasRepaint, next: CanvasRepaint): CanvasRepaint =
     (pending, next) match
@@ -136,23 +126,6 @@ private[terminal] trait SwingWindowImageSupport:
 
   private def coalesced(rects: scala.List[PixelRect]): scala.List[PixelRect] =
     PixelRect.coalesced(rects, PixelRect.RepaintRectLimit)
-
-  private[serenity] def publishRenderedBaseFrame(
-    image: BufferedImage,
-    replaceRenderedImage: Boolean,
-    setRenderedImage: Option[BufferedImage] => Unit,
-    repaint: () => Unit
-  ): Unit =
-    if replaceRenderedImage then
-      setRenderedImage(Some(image))
-      repaint()
-
-  def copyImage(source: BufferedImage): BufferedImage =
-    val copy = new BufferedImage(source.getWidth, source.getHeight, source.getType)
-    val g    = copy.createGraphics()
-    try g.drawImage(source, 0, 0, null)
-    finally g.dispose()
-    copy
 
   /** The image pixels `clip` covers when `image` is stretched over a `panelWidth` x `panelHeight` panel, rounded
     * outwards and clamped to the image -- a HiDPI image is larger than the logical panel it fills.
