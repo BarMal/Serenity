@@ -51,12 +51,25 @@ class ExternalBrowserSpec extends AnyFlatSpec with Matchers:
     (for
       logger  <- RecordingLogger.create
       service <- ProcessService.create(ProcessLauncher.system)(using logger)
-      _       <- ExternalBrowser.open(service, Platform.Other, Map("BROWSER" -> browser.toString))(page)
+      _       <- ExternalBrowser.open(service, Platform.Other, ExternalBrowserSpec.onlyBrowser(browser, dir))(page)
       opened  <- ExternalBrowserSpec.waitFor(received, 10.seconds)
     yield opened).unsafeRunSync() shouldBe Some(page.toString)
   }
 
 object ExternalBrowserSpec:
+
+  /** `$BROWSER` alone: xdg-open prefers a desktop's registered `https` handler, as a CI runner with a browser installed
+    * has, so the spec gives it empty XDG folders and no desktop to find one in.
+    */
+  def onlyBrowser(browser: Path, emptyFolder: Path): Map[String, String] =
+    Map(
+      "BROWSER"             -> browser.toString,
+      "XDG_CURRENT_DESKTOP" -> "",
+      "XDG_DATA_HOME"       -> emptyFolder.toString,
+      "XDG_DATA_DIRS"       -> emptyFolder.toString,
+      "XDG_CONFIG_HOME"     -> emptyFolder.toString,
+      "XDG_CONFIG_DIRS"     -> emptyFolder.toString
+    )
 
   def onPath(command: String): Boolean =
     sys.env
