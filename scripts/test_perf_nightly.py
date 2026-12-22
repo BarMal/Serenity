@@ -33,8 +33,10 @@ def _run(
     status: str = "completed",
     branch: str = "master",
     event: str = "schedule",
+    title: str = "Perf Nightly ABBA",
 ) -> dict:
     return {
+        "display_title": title,
         "head_sha": sha,
         "created_at": created,
         "conclusion": conclusion,
@@ -99,6 +101,22 @@ class PreviousNightlyTests(unittest.TestCase):
     def test_when_the_check_accepts_nothing_the_answer_is_empty(self) -> None:
         runs = {"workflow_runs": [_run("a", "2026-11-01T03:00:00Z")]}
         self.assertEqual("", perf_nightly.previous_nightly_sha(runs, is_ancestor=lambda sha: False))
+
+
+class SameCommitRunTests(unittest.TestCase):
+    def test_a_master_against_master_run_is_not_a_baseline(self) -> None:
+        # It compared nothing new, so taking its commit as the baseline would skip every commit since the last real night.
+        runs = {
+            "workflow_runs": [
+                _run("real", "2026-11-01T03:00:00Z"),
+                _run("aa", "2026-11-02T03:00:00Z", event="workflow_dispatch", title="Perf Nightly ABBA (A/A)"),
+            ]
+        }
+        self.assertEqual("real", perf_nightly.previous_nightly_sha(runs))
+
+    def test_the_workflow_names_its_same_commit_runs_with_the_marker_the_script_skips(self) -> None:
+        self.assertIn(f"'Perf Nightly ABBA {perf_nightly.SAME_COMMIT_MARK}'", _WORKFLOW.read_text())
+        self.assertRegex(_WORKFLOW.read_text(), r"(?m)^run-name: \$\{\{ inputs\.same_commit && ")
 
 
 class AncestryTests(unittest.TestCase):
@@ -252,6 +270,15 @@ class WorkflowShapeTests(unittest.TestCase):
         self.assertIn("perf-assembly.sbt", self.text)
         self.assertIn('sbt -v "Test / assembly"', self.text)
 
+    def test_the_time_pass_runs_six_launches_a_side(self) -> None:
+        # Four a side gave about one night in four blocked on noise; six a side cuts the chance of a non-overlap (#2575).
+        self.assertRegex(self.text, r"ABBA_RUNS: '6'")
+
+    def test_a_dispatch_can_compare_master_with_itself(self) -> None:
+        # The A/A night that measures the false-block rate: one build, both sides the same jar.
+        self.assertRegex(self.text, r"(?m)^      same_commit:")
+        self.assertIn("inputs.same_commit", self.text)
+
     def test_it_looks_for_the_jar_under_the_app_project_as_well_as_the_root(self) -> None:
         self.assertIn("modules/app/target/scala-*/serenity-perf.jar", self.text)
         self.assertIn("target/scala-*/serenity-perf.jar", self.text)
@@ -353,6 +380,32 @@ echo "x,0,0,0,1.0,1.0,1.0,1.0,${alloc},${alloc},"
         _, launches, _ = self._abba(default_b=1_000_000, noea_b=1_329_000, ABBA_JAVA_OPTS="-Dsun.java2d.uiScale=2")
         self.assertTrue(all("-Dsun.java2d.uiScale=2" in line for line in launches))
         self.assertTrue(all("-XX:-DoEscapeAnalysis" in line and "-Dsun.java2d.uiScale=2" in line for line in launches[8:]))
+
+    def _sides(self, launches: list[str]) -> str:
+        return "".join(Path(line.split("-cp ")[1].split()[0]).stem for line in launches)
+
+    def test_the_default_is_four_launches_a_side_in_abba_order(self) -> None:
+        _, launches, _ = self._abba(default_b=1_000_000, noea_b=1_329_000, ABBA_ALLOCATION_PASS="0")
+        self.assertEqual("ABBAABBA", self._sides(launches))
+
+    def test_six_launches_a_side_keep_the_abba_order(self) -> None:
+        result, launches, out = self._abba(default_b=1_000_000, noea_b=1_329_000, ABBA_RUNS="6", ABBA_ALLOCATION_PASS="0")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual("ABBAABBAABBA", self._sides(launches))
+        self.assertEqual(sorted(f"{side}-{n}.csv" for side in "ab" for n in range(1, 7)), sorted(p.name for p in out.glob("*.csv")))
+
+    def test_six_time_launches_leave_the_allocation_pass_at_four(self) -> None:
+        _, launches, out = self._abba(default_b=1_000_000, noea_b=1_329_000, ABBA_RUNS="6")
+        self.assertEqual("ABBAABBAABBA" + "ABBAABBA", self._sides(launches))
+        self.assertTrue(all("-XX:-DoEscapeAnalysis" in line for line in launches[12:]))
+        self.assertEqual(8, len(list(out.glob("alloc-*.csv"))))
+
+    def test_an_odd_or_too_small_run_count_is_a_setup_failure(self) -> None:
+        for runs in ("5", "2", "x"):
+            with self.subTest(runs=runs):
+                result, launches, _ = self._abba(default_b=1_000_000, noea_b=1_329_000, ABBA_RUNS=runs)
+                self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+                self.assertEqual([], launches)
 
     def test_the_second_pass_can_be_left_out(self) -> None:
         result, launches, _ = self._abba(default_b=1_090_000, noea_b=1_329_000, ABBA_ALLOCATION_PASS="0")
