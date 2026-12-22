@@ -80,7 +80,7 @@ private[reducers] object ImeReducer:
       state.copy(persisted = state.persisted.copy(buffers = state.persisted.buffers + (buffer.id -> moved)))
 
   private def ended(state: AppState): AppState =
-    state.copy(runtime = state.runtime.copy(composition = None, compositionRefused = false))
+    state.copy(runtime = state.runtime.compositionEnded)
 
   private def withComposition(state: AppState, composition: Option[Composition]): AppState =
     state.copy(runtime = state.runtime.copy(composition = composition))
