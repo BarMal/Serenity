@@ -94,7 +94,7 @@ private[perf] object ScalingBenchmarks:
         name,
         Warmups,
         Iterations,
-        () => verifySplitFrames(name, transition, changed._1, changed._2),
+        () => verifySplitFrames(name, transition),
         () => transition.nextFrame()
       )
     )
@@ -102,12 +102,10 @@ private[perf] object ScalingBenchmarks:
   /** A damaged frame must match a cold one pixel for pixel, at an edge two panes share as everywhere else (#2481). */
   private def verifySplitFrames(
     name: String,
-    transition: LaptopFrameBenchmarks.AlternatingTransition,
-    before: AppState,
-    after: AppState
+    transition: LaptopFrameBenchmarks.AlternatingTransition
   ): Unit =
-    List(after, before).foreach { expected =>
-      val drawn     = transition.nextFrame()
+    List.fill(2)(()).foreach { _ =>
+      val (expected, drawn) = transition.drawNext()
       val differing = LaptopFrameBenchmarks.differingPixels(drawn, LaptopFrameBenchmarks.rasterColdFrame(expected))
       assert(
         differing.isEmpty,

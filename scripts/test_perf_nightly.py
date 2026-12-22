@@ -257,7 +257,7 @@ class WorkflowShapeTests(unittest.TestCase):
 
     def test_the_decision_is_made_by_the_script_and_the_csvs_are_uploaded_even_on_failure(self) -> None:
         self.assertIn("perf_nightly.py verdict", self.text)
-        self.assertRegex(self.text, r"if: always\(\)\n\s+uses: actions/upload-artifact@v4")
+        self.assertRegex(self.text, r"if: always\(\)\n\s+uses: actions/upload-artifact@v7")
 
 
     def test_it_builds_the_app_project_for_a_ref_that_has_one(self) -> None:

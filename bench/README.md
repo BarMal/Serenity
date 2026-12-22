@@ -26,7 +26,7 @@ cd bench-<sha> && cat MANIFEST.txt
 
 ## Running the laptop benchmark
 
-It launches the jar with an isolated `-Duser.home`, so your real `~/.serenity` is never touched, then drives a fixed xdotool input script against a 300-paragraph lorem document. Segments: settle 10s, 400 characters at 10/s, a 200-character burst, 20x PageDown and PageUp, 30 wheel steps, 50x Down and Up. It collects the `[FRAME]` timing lines (`ui.render.frame_timing`) and reports the median p50 and p95 per phase over 3 runs.
+It launches the jar with an isolated `-Duser.home`, so your real `~/.serenity` is never touched, then drives a fixed xdotool input script against a 300-paragraph lorem document. Segments: settle 10s, 400 characters at about 20/s (`xdotool type --delay 100` leaves 50 ms between them), a 200-character burst, 20x PageDown and PageUp, 30 wheel steps, 50x Down and Up. It collects the `[FRAME]` timing lines (`ui.render.frame_timing`) and reports the median p50 and p95 per phase over 3 runs.
 
 ```bash
 python3 bench/gen-lorem.py > bench/lorem-bench.txt
@@ -143,6 +143,27 @@ BENCH_JAVA=/path/to/jdk-25/bin/java nix-shell -p xdotool wmctrl python3 xorg.xwi
 
 `nix-shell` keeps the environment it is started from, so the variable reaches the script; the conditions file records the path and its `-version`. On NixOS the JVM also needs the libraries of `DEVELOPMENT.md` ("Skia on NixOS") on `LD_LIBRARY_PATH`, set the same way.
 
+### The SDL3 comparison in one command (Stage A3, #2380)
+
+`bench/stage-a3.sh` runs the SDL3 arm (keys typed by the compositor, vsync on and then off) and the Swing arm at one window size, and prints both side by side. From the unpacked `bench-<sha>` directory, with `LD_LIBRARY_PATH` set as in `DEVELOPMENT.md` ("Skia on NixOS"):
+
+```bash
+SDL3_LIB_DIR=/directory/holding/libSDL3.so.0 BENCH_JAVA=/path/to/jdk-25/bin/java \
+  nix-shell -p wtype xdotool wmctrl python3 xorg.xwininfo \
+  --run "bash bench/stage-a3.sh $PWD/Serenity.jar $PWD/serenity-perf.jar <label>"
+```
+
+It leaves 15 seconds (`BENCH_START_DELAY`) to go to an empty workspace. It prints `STOPPED:` and the reason, and exits non-zero, when the arms' windows differ (checked before any key is typed), the benchmark does not have the focus, a typed key never arrives, or a window changes size. It applies no pass bar. The sections below say how its parts work.
+
+It prints two comparisons:
+
+- **Steady typing only** is the like-for-like one. Every arm is typed the same 240 keys (40 of them warm-up) by `wtype`, one every 100 ms, with one more key to flush the last. Each arm runs three times, in alternating order. Each run is one pool of 200 keys, and an arm is the median of its runs. The lines under the table say how far each SDL3 arm is from each Swing one. The nearest ends to compare are `swing skia` (the end of Skiko's draw cycle) and SDL3 (the swap returning): on OpenGL both come after the buffer swap. `swing skia-raster` ends with the canvas paint, which leaves out whatever puts that paint on the screen.
+- **Arms side by side** sets the same SDL3 runs against the older mixed script (typing at about 20/s, a burst, paging, wheel and arrows; the median of 5-second windows). It is kept so that runs can be compared with earlier ones, not to compare the arms.
+
+Three differences remain in the steady runs. The SDL3 arm draws no caret. It has its own generated prose with the cursor in the middle, where the Swing arm has `lorem-bench.txt` with the cursor where the click landed. And Swing does not wait for vsync unless `ui.render.skia_vsync` is on, so its nearest partner is SDL3 at swap interval 0.
+
+`BENCH_STEADY=1` is how `bench-laptop.sh` does the Swing side, and `BENCH_RUNS` (1 to 3, default 3) sets its launches. A run that did not paint every key it was typed fails.
+
 ### Both arms at one window size
 
 Each run file has a line saying what window the run really had, the X window's pixels as `xdotool getwindowgeometry` gives them:
@@ -151,7 +172,7 @@ Each run file has a line saying what window the run really had, the X window's p
 [WINDOW] arm=swing backend=skia window=1480x1852px source=xdotool
 ```
 
-`BENCH_WINDOW_PX=WIDTHxHEIGHT` asks the window manager for that size (`xdotool windowsize`) before the input starts. A tiling manager keeps the tile's size whatever is asked, and the run file then also says `size_mismatch: window is ...px, ...px was asked for`. The run goes on either way; it is the summary that refuses to compare.
+`BENCH_WINDOW_PX=WIDTHxHEIGHT` asks the window manager for that size (`xdotool windowsize`) before the input starts. A tiling manager keeps the tile's size whatever is asked, and the run file then also says `size_mismatch: window is ...px, ...px was asked for`. The run goes on either way, unless `BENCH_WINDOW_STRICT=1` is set, which stops the script (status 3) before any input; otherwise it is the summary that refuses to compare. `BENCH_SIZE_ONLY=1` launches once, records the size and types nothing.
 
 The SDL3 arm (`com.serenity.perf.SdlKeyToSwapBenchmark`) prints its window in its header (`[sdl3-key] header ... window=1480x1852px scale=2.0 ...`). With `-Dserenity.sdl3.window=granted` it asks for no size and keeps the one the compositor gives, so on a tiling compositor the way to one size for both is: run the SDL3 arm `granted` first, read `window=` from its header, and run the Swing arm with `BENCH_WINDOW_PX` set to it and the workspace arranged the same (the same tiles), so that its window gets the same tile. On a compositor that honours sizes, give both the same one (`-Dserenity.sdl3.window=WIDTHxHEIGHT` is in logical pixels, `BENCH_WINDOW_PX` in device pixels).
 
@@ -161,7 +182,7 @@ Give the SDL3 logs to the summary with the run files, or through `BENCH_SDL3_LOG
 python3 -I bench/key_to_screen_summary.py bench/bench-results/<label>-*-run*.txt typed-swap1.log typed-swap0.log
 ```
 
-When every window is the same size to within a pixel each way, it prints one row per arm (each Swing backend, each SDL3 swap interval) with the key latency and `render` split into `render_layout`, `render_draw` (without its flush), `render_flush` and `render_other` (the rest of `render`, which only the SDL3 harness prints). Otherwise it prints `size_mismatch: <arm> <size>; ...; the arms are not compared`, or `size_unknown` when a run file has no `[WINDOW]` line, and exits with status 2. It applies no pass bar.
+When every window is the same size to within a pixel each way, it prints one row per arm (each Swing backend, each SDL3 swap interval) with the key latency and `render` split into `render_layout`, `render_draw` (without its flush), `render_flush` and `render_other` (the rest of `render`, which only the SDL3 harness prints). Otherwise it prints `size_mismatch: <arm> <size>; ...; the arms are not compared`, or `size_unknown` when a run file has no `[WINDOW]` line, and exits with status 2. It does the same, printing `unusable:`, for an SDL3 log that says keys were lost, the window changed size or a run failed. It applies no pass bar.
 
 The two arms' key latencies are not the same interval: Swing's `key_to_screen` runs from the OS event time to the end of the paint or of Skiko's draw cycle, SDL3's `key_to_swap` from SDL's event timestamp to the swap returning. Under XWayland the X window's pixels are the JVM's drawing size only when the compositor does not scale X clients itself (Hyprland's `xwayland:force_zero_scaling` option); where it does, the Swing window is reported at its smaller, unscaled size and the summary reports the mismatch.
 

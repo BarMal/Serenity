@@ -76,6 +76,11 @@ Scenarios cover:
   runs) judges them. Run them alone with `xvfb-run -a sbt "app/Test/runMain com.serenity.perf.PerformanceBenchmarks skia."`,
   or the same rows without the rest of the suite via `app/Test/runMain com.serenity.perf.SkiaFrameBenchmarks`.
 
+- `skia_gl.{gl,cpu_raster}.*` (#2575 C5): the typing, idle and cold frames, and on GL the 3-line scroll, drawn onto a GL
+  window's surface by Mesa's software rasteriser, with the same frames on Skia's CPU raster beside them. They are not in
+  the suite: `.github/workflows/perf-nightly-gl.yml` launches them eight times a night on one build of master
+  (`bench/gl-nightly.sh`) and keeps each launch's CSV for 90 days in the `perf-nightly-gl` artifact, to show how much
+  they vary with no code change. Nothing judges them; a GPU's frame times still come only from the laptop.
 - `tui.frame.{typing,scroll_3,page_down}.200x60` and `tui.input.typing_keystroke.200x60` (#2575): a whole frame of
   300-paragraph prose in a 200x60 terminal, from the renderer's plan to the bytes flushed (`tui.flush.*` times the
   terminal's diff and flush alone), and a whole keystroke, applying it included. Before timing, each frame row checks
@@ -674,6 +679,27 @@ I do not know why they differ: the suite has grown, and these runs are all from 
   that survives it (11% here) is the number to watch. The remaining false positives come from benchmarks whose run-to-run
   state differs, which a better warm-up in the runner (investigated in #2443, not changed) would address at the source.
 - Cost: six benchmark runs instead of four, about 50% more perf-job time; unchanged by #2443.
+
+### On CI runners -- issue #2575
+
+The table above is from one container. `study_perf_gate.py --trains` scores the same rules on the `perf` job's own
+artifacts. Each train is one trial on its own runner, because runners differ by a median 2.14x. A train's head is not
+its base, so these are upper bounds on false positives, and they are first-pass rates (the artifacts hold no fresh pairs
+to confirm on). The data is 24 shard artifacts of the 12 trains to 22 Dec 2026, runs 50830952469 to 50946224055.
+
+Fastest head p50 over fastest base p50, over 862 gated row-trains at or above 0.05 ms: p50 1.001, p90 1.051, p99 1.221,
+max 1.695. The container's same-jar spreads reach 1.9x.
+
+| rule | trains that flag, no slowdown | rows caught per train, 1.5x injected | rows caught per train, 2x injected |
+| --- | ---: | ---: | ---: |
+| fastest-1.2 | 20.8% | 30.2 | 35.6 |
+| fastest-1.3 | 12.5% | 29.9 | 35.6 |
+| **fastest-1.5 (now)** | 12.5% | 15.9 | 35.3 |
+| fastest-1.75 | 0% | 0.4 | 34.5 |
+
+About 36 gated rows per shard clear the delta floor when doubled. On CI, 1.3 flags no more trains than 1.5, and it
+catches about twice as many rows slowed by 1.5x. Whether to change the threshold is the owner's decision; this section
+records the evidence.
 
 ## Scaling with many open buffers and split panes -- issue #2478
 

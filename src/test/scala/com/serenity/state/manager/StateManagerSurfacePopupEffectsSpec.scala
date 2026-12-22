@@ -1,6 +1,6 @@
 package com.serenity.state.manager
 
-import java.nio.file.{Files, Path}
+import java.nio.file.{AccessDeniedException, Files, Path}
 
 import scala.concurrent.duration.*
 
@@ -9,7 +9,7 @@ import cats.effect.{Deferred, IO, Ref}
 import com.serenity.TestTemp
 import com.serenity.command.{ThemeCommands, ThemeIntent}
 import com.serenity.config.AppConfig
-import com.serenity.io.FileDialog
+import com.serenity.io.{AtomicFileWriteException, FileDialog}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{AppEffect, SurfaceEffect, ThemeEffect}
@@ -63,7 +63,8 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
     themeNamesRef: Ref[IO, List[String]],
     lanes: EffectLanePort,
     themeManager: AppThemeManager,
-    fileDialog: Option[FileDialog] = None
+    fileDialog: Option[FileDialog] = None,
+    showNotice: Notice => IO[Unit] = _ => IO.unit
   ): StateManagerSurfacePopupEffects =
     def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
       committed.update(_ :+ newState) >> stateRef.set(newState)
@@ -83,7 +84,8 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
         case _                                                 => IO.unit
       },
       update => IO.pure(update(AppConfig.default)),
-      IO.unit
+      IO.unit,
+      showNotice
     )
     popups
 
@@ -240,4 +242,33 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
       yield result
 
     runVirtual(program) shouldBe (Nil, savedNames, savedNames)
+  }
+
+  it should "say so when a theme from the creator cannot be saved" in {
+    val config  = ThemeConfigWriter.themeToConfig(AppState.initial.persisted.theme).copy(name = "my-theme")
+    val target  = Path.of("my-theme.conf")
+    val refused = AtomicFileWriteException(target, AccessDeniedException(target.toString))
+    val refusing = new AppThemeManager:
+      override def writeUserTheme(config: ThemeConfig): IO[Path] = IO.raiseError(refused)
+
+    val program =
+      for
+        stateRef      <- Ref.of[IO, AppState](AppState.initial)
+        committed     <- Ref.of[IO, List[AppState]](Nil)
+        themeNamesRef <- Ref.of[IO, List[String]](Nil)
+        notices       <- Ref.of[IO, List[Notice]](Nil)
+        popups = popupsOver(
+          stateRef,
+          committed,
+          themeNamesRef,
+          EffectLanePortFixtures.immediate(stateRef),
+          refusing,
+          showNotice = notice => notices.update(_ :+ notice)
+        )
+        _     <- popups.interpretThemeEffect(ThemeEffect.SaveThemeConfig(config))
+        shown <- notices.get
+      yield shown.map(notice => (notice.level, notice.message))
+
+    program.unsafeRunSync() shouldBe
+      List((NoticeLevel.Error, "Couldn't save the theme my-theme: permission denied."))
   }

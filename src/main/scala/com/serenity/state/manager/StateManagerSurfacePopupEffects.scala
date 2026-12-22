@@ -32,8 +32,11 @@ final private[manager] class StateManagerSurfacePopupEffects(
     lanes: EffectLanePort,
     interpretEffect: AppEffect => IO[Unit],
     updateConfig: (AppConfig => AppConfig) => IO[AppConfig],
-    followSystemAppearance: IO[Unit]
+    followSystemAppearance: IO[Unit],
+    showNotice: Notice => IO[Unit] = _ => IO.unit
 ):
+
+  private val fileExport = new FileExport(fileDialog, logger, showNotice)
 
   private val ThemeLoadLane: Lane.Keyed = Lane.Keyed(LaneKey.Theme, LanePolicy.SwitchLatest)
 
@@ -118,7 +121,10 @@ final private[manager] class StateManagerSurfacePopupEffects(
       .writeUserTheme(config)
       .flatTap(path => logger.info(s"[THEMES] Saved user theme '${config.name}' to $path"))
       .flatMap(_ => listThemeNames)
-      .handleErrorWith(ex => logger.error(ex)(s"[THEMES] Failed to save user theme '${config.name}'"))
+      .handleErrorWith(ex =>
+        logger.error(ex)(s"[THEMES] Failed to save user theme '${config.name}'") >>
+          showNotice(FileFailureNotice.themeSaveFailed(config.name, ex))
+      )
 
   /** Re-list the themes on disk into both the picker's ref and `runtime.themeDiscovery.availableThemeNames` (the
     * settings picker).
@@ -143,24 +149,12 @@ final private[manager] class StateManagerSurfacePopupEffects(
   private def exportCurrentThemeEffect(state: AppState): IO[Unit] =
     val config            = ThemeConfigWriter.themeToConfig(state.persisted.theme)
     val suggestedFileName = s"${ThemeConfigWriter.fileNameFor(config.name)}.conf"
-    fileDialog match
-      case Some(dialog) =>
-        lanes.submitEffect(
-          ThemeFileLane,
-          FileUtils.getCurrentDirectory
-            .flatMap(currentDirectory => dialog.chooseSaveFile(Some(currentDirectory), Some(suggestedFileName)))
-            .flatMap {
-              case Some(path) =>
-                ThemeConfigWriter
-                  .write(config, path)
-                  .flatTap(_ => logger.info(s"[THEMES] Exported current theme '${config.name}' to $path"))
-              case None =>
-                IO.unit
-            }
-            .handleErrorWith(ex => logger.error(ex)(s"[THEMES] Failed to export current theme '${config.name}'"))
-        )
-      case None =>
-        IO.unit
+    fileExport.run(
+      s"[THEMES] Export of theme '${config.name}'",
+      lanes.submitEffect(ThemeFileLane, _),
+      FileUtils.getCurrentDirectory,
+      suggestedFileName
+    )(ThemeConfigWriter.write(config, _))
 
   private[manager] def openFileSearchEffect(state: AppState): IO[Unit] =
     commitState(ModalStateReducer.show(Modal.ListPicker(BufferTextSearch.picker), state).state, state)

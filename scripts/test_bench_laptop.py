@@ -497,6 +497,11 @@ class DrivenRunTests(unittest.TestCase):
         'echo "Initial render completed, starting main loop" > "$home/.local/state/serenity/serenity.log"\n'
         'echo "[FRAME] window=5.0s full=10 (2.0/s) cursor=0 (0.0/s) | render p50=2.00 p95=3.00 max=4.00 n=10 ms | '
         'input-to-paint p50=1.00 p95=2.00 max=3.00 n=10 ms" >> "$home/.local/state/serenity/serenity.log"\n'
+        # Each key wtype types is painted and traced, less any FAKE_LOST_KEYS.
+        'while [[ ! -e "$WORK/typed" ]]; do /bin/sleep 0.02; done\n'
+        'for ((i = 0; i < $(cat "$WORK/typed") - ${FAKE_LOST_KEYS:-0}; i++)); do echo "[LATENCY] seq=$i when_to_edt=0 total=9.00 ms"; '
+        'done >> "$home/.local/state/serenity/serenity.log"\n'
+        'rm "$WORK/typed"\n'
         "exec /bin/sleep 600\n"
     )
 
@@ -517,7 +522,20 @@ class DrivenRunTests(unittest.TestCase):
             '  windowsize) if [[ -n "${FAKE_XDOTOOL_RESIZES:-}" ]]; then echo "$3x$4" > "$state"; fi ;;\n'
             "esac\n"
         )
-        for name, body in (("xdotool", xdotool), ("wmctrl", "#!/usr/bin/env bash\n"), ("sleep", "#!/usr/bin/env bash\nexec /bin/sleep 0.01\n")):
+        wtype = (
+            "#!/usr/bin/env bash\n"
+            f'echo "$*" >> "{work}/wtype.calls"\n'
+            f'text="${{@: -1}}"; echo "${{#text}}" > "{work}/typed.new"; mv "{work}/typed.new" "{work}/typed"\n'
+            "/bin/sleep 0.5\n"
+        )
+        hyprctl = '#!/usr/bin/env bash\necho "{\\"title\\": \\"${FAKE_FOCUSED:-Serenity}\\"}"\n'
+        for name, body in (
+            ("xdotool", xdotool),
+            ("wtype", wtype),
+            ("hyprctl", hyprctl),
+            ("wmctrl", "#!/usr/bin/env bash\n"),
+            ("sleep", "#!/usr/bin/env bash\nexec /bin/sleep 0.01\n"),
+        ):
             path = os.path.join(fake_bin, name)
             write(path, body)
             os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
@@ -530,7 +548,7 @@ class DrivenRunTests(unittest.TestCase):
                 write(os.path.join(bench, name), source.read())
         write(os.path.join(bench, "lorem-bench.txt"), "lorem\n")
         merged = dict(
-            os.environ, PATH=fake_bin + os.pathsep + os.environ["PATH"], BENCH_RUN_PAUSE="0", BENCH_QUIT_GRACE="5", BENCH_JCMD="/nonexistent/jcmd"
+            os.environ, WORK=work, PATH=fake_bin + os.pathsep + os.environ["PATH"], BENCH_RUN_PAUSE="0", BENCH_QUIT_GRACE="5", BENCH_JCMD="/nonexistent/jcmd"
         )
         merged.update(env or {})
         result = subprocess.run(
@@ -571,6 +589,58 @@ class DrivenRunTests(unittest.TestCase):
             run = self.read(os.path.join(results, "t-run1.txt"))
             self.assertIn("[WINDOW] arm=swing backend=skia window=1480x1852px", run)
             self.assertIn("size_mismatch: window is 1480x1852px, 3000x2000px was asked for", run)
+
+    def test_a_strict_size_stops_everything_at_the_first_wrong_window_before_any_key(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_WINDOW_PX": "3000x1946", "BENCH_WINDOW_STRICT": "1"})
+            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+            self.assertIn("size_mismatch: window is 1480x1852px, 3000x1946px was asked for", result.stdout)
+            self.assertFalse(os.path.exists(os.path.join(results, "t-run2.txt")))
+            calls = self.read(os.path.join(work, "xdotool.calls"))
+            self.assertNotIn("type ", calls)
+            self.assertNotIn("click", calls)
+
+    def test_a_size_only_run_reports_the_window_of_one_launch_and_types_nothing(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_SIZE_ONLY": "1"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("[WINDOW] arm=swing backend=skia window=1480x1852px", self.read(os.path.join(results, "t-run1.txt")))
+            self.assertFalse(os.path.exists(os.path.join(results, "t-run2.txt")))
+            self.assertNotIn("type ", self.read(os.path.join(work, "xdotool.calls")))
+
+    def test_bench_runs_sets_how_many_launches_there_are(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_RUNS": "1"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue(os.path.exists(os.path.join(results, "t-run1.txt")))
+            self.assertFalse(os.path.exists(os.path.join(results, "t-run2.txt")))
+
+    def test_a_steady_run_types_the_sdl3_arms_keys_the_same_way_and_nothing_else(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_script(work, {"BENCH_STEADY": "1", "BENCH_RUNS": "1"})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            typed = self.read(os.path.join(work, "wtype.calls"))
+            self.assertRegex(typed, r"^-s 1000 -d 100 -- the quick brown fox [a-z ]*\n$")
+            self.assertEqual(len(typed.split(" -- ")[1].rstrip("\n")), 241)
+            calls = self.read(os.path.join(work, "xdotool.calls"))
+            self.assertNotIn("type ", calls)
+            self.assertNotIn("key ", calls)
+            run = self.read(os.path.join(results, "t-run1.txt"))
+            self.assertIn("[STEADY] backend=skia keys=200 warmup=40 flush=1 spacing_ms=100 driver=wtype", run)
+            self.assertEqual(run.count("[LATENCY] seq="), 241)
+
+    def test_a_steady_run_that_lost_a_key_fails_and_says_so(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, _ = self.run_script(work, {"BENCH_STEADY": "1", "BENCH_RUNS": "1", "FAKE_LOST_KEYS": "1"})
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("240 of 241", result.stdout)
+
+    def test_a_steady_run_types_nothing_into_another_window(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, _ = self.run_script(work, {"BENCH_STEADY": "1", "BENCH_RUNS": "1", "FAKE_FOCUSED": "a terminal"})
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("a terminal", result.stdout)
+            self.assertFalse(os.path.exists(os.path.join(work, "wtype.calls")))
 
     def test_a_window_size_it_cannot_read_stops_the_script_before_any_launch(self):
         with tempfile.TemporaryDirectory() as work:

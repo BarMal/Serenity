@@ -11,88 +11,78 @@ import org.scalatest.matchers.should.Matchers
   */
 class SwingWindowCursorRepaintSpec extends AnyFlatSpec with Matchers:
 
-  "combinedCursorRepaintRegion" should "fall back to a full repaint when the base frame itself is unbounded" in {
-    SwingWindow.combinedCursorRepaintRegion(
-      baseDirtyRegion = None,
+  "cursorRepaint" should "fall back to a full repaint when the base frame itself is unbounded" in {
+    SwingWindow.cursorRepaint(
+      baseDirtyRects = None,
       previousCursorRects = List(PixelRect(10, 10, 5, 16)),
       currentCursorRects = List(PixelRect(20, 10, 5, 16))
-    ) shouldBe None
+    ) shouldBe SwingWindow.CanvasRepaint.Whole
   }
 
-  it should "report an empty region when nothing changed" in {
-    SwingWindow.combinedCursorRepaintRegion(
-      baseDirtyRegion = Some(PixelRect(0, 0, 0, 0)),
+  it should "repaint nothing when nothing changed" in {
+    SwingWindow.cursorRepaint(
+      baseDirtyRects = Some(List(PixelRect(0, 0, 0, 0))),
       previousCursorRects = Nil,
       currentCursorRects = Nil
-    ) shouldBe Some(PixelRect(0, 0, 0, 0))
+    ) shouldBe SwingWindow.CanvasRepaint.Rects(Nil)
   }
 
   it should "cover both the old and new caret position when only the cursor moved" in {
     val previous = PixelRect(10, 10, 5, 16)
     val current  = PixelRect(40, 10, 5, 16)
 
-    val region = SwingWindow.combinedCursorRepaintRegion(
-      baseDirtyRegion = Some(PixelRect(0, 0, 0, 0)),
+    SwingWindow.cursorRepaint(
+      baseDirtyRects = Some(List(PixelRect(0, 0, 0, 0))),
       previousCursorRects = List(previous),
       currentCursorRects = List(current)
-    )
-
-    region shouldBe Some(previous.union(current))
+    ) shouldBe SwingWindow.CanvasRepaint.Rects(List(previous, current))
   }
 
-  it should "union the base frame's dirty region with the caret's old and new positions" in {
+  it should "cover the base frame's dirty region and the caret's old and new positions" in {
     val baseRegion = PixelRect(0, 32, 400, 16)
     val previous   = PixelRect(10, 200, 5, 16)
     val current    = PixelRect(10, 216, 5, 16)
 
-    val region = SwingWindow.combinedCursorRepaintRegion(
-      baseDirtyRegion = Some(baseRegion),
+    SwingWindow.cursorRepaint(
+      baseDirtyRects = Some(List(baseRegion)),
       previousCursorRects = List(previous),
       currentCursorRects = List(current)
-    )
-
-    region shouldBe Some(baseRegion.union(previous).union(current))
+    ) shouldBe SwingWindow.CanvasRepaint.Rects(List(baseRegion, previous.union(current)))
   }
 
   it should "still repaint the caret's old position when the cursor becomes invisible" in {
     val previous = PixelRect(10, 10, 5, 16)
 
-    val region = SwingWindow.combinedCursorRepaintRegion(
-      baseDirtyRegion = Some(PixelRect(0, 0, 0, 0)),
+    SwingWindow.cursorRepaint(
+      baseDirtyRects = Some(List(PixelRect(0, 0, 0, 0))),
       previousCursorRects = List(previous),
       currentCursorRects = Nil
-    )
-
-    region shouldBe Some(previous)
+    ) shouldBe SwingWindow.CanvasRepaint.Rects(List(previous))
   }
 
-  it should "union every cursor in a multi-cursor edit" in {
+  it should "cover every cursor in a multi-cursor edit" in {
     val a = PixelRect(10, 10, 5, 16)
     val b = PixelRect(10, 42, 5, 16)
     val c = PixelRect(10, 74, 5, 16)
 
-    val region = SwingWindow.combinedCursorRepaintRegion(
-      baseDirtyRegion = Some(PixelRect(0, 0, 0, 0)),
+    SwingWindow.cursorRepaint(
+      baseDirtyRects = Some(List(PixelRect(0, 0, 0, 0))),
       previousCursorRects = List(a),
       currentCursorRects = List(a, b, c)
-    )
-
-    region shouldBe Some(a.union(b).union(c))
+    ) shouldBe SwingWindow.CanvasRepaint.Rects(List(a, b, c))
   }
 
-  it should "not let a zero-size sentinel rectangle drag the union back to the origin" in {
+  it should "not let a zero-size sentinel rectangle drag the repaint back to the origin" in {
     val current = PixelRect(200, 300, 5, 16)
 
-    val region = SwingWindow.combinedCursorRepaintRegion(
-      baseDirtyRegion = Some(PixelRect(0, 0, 0, 0)),
+    SwingWindow.cursorRepaint(
+      baseDirtyRects = Some(List(PixelRect(0, 0, 0, 0))),
       previousCursorRects = Nil,
       currentCursorRects = List(current)
-    )
-
-    region shouldBe Some(current)
+    ) shouldBe SwingWindow.CanvasRepaint.Rects(List(current))
   }
 
-  "cursorRepaint" should "keep a caret far from the base frame's rects as a rect of its own" in {
+  it should "keep a caret far from the base frame's rects as a rect of its own" in {
     val caretRow  = PixelRect(0, 48, 400, 16)
     val statusRow = PixelRect(0, 624, 960, 16)
     val caret     = PixelRect(10, 48, 2, 16)
