@@ -45,13 +45,16 @@ Fill in one column per platform. Record the JDK version and vendor.
 
 | Question | macOS | Windows | Linux IBus | Linux Fcitx |
 | --- | --- | --- | --- | --- |
-| Does `KEY_TYPED` carry committed text? | | | | |
-| Which XIM style does the JDK pick? (X11 only) | n/a | n/a | | |
-| Does `endComposition` commit or discard? | | | | |
-| Does the platform stop drawing its own pre-edit once `InputMethodRequests` is non-null? | | | | |
-| Which `REQ` methods are called, and how often? | | | | |
-| Is the committed astral character delivered as one event or as two surrogate halves? | | | | |
-| Does a commit after a cursor move arrive with a fresh `INPUT_METHOD_TEXT_CHANGED`? | | | | |
+| Does `KEY_TYPED` carry committed text? | | | No: one input-method event per commit, inserted once | |
+| Which XIM style does the JDK pick? (X11 only) | n/a | n/a | On-the-spot (pre-edit callbacks) | |
+| Does `endComposition` commit or discard? | | | Discards. Focus loss does too, but the event that says so only arrives with the next key | |
+| Does the platform stop drawing its own pre-edit once `InputMethodRequests` is non-null? | | | Yes, if it is non-null when the canvas takes focus | |
+| Which `REQ` methods are called, and how often? | | | None, so the candidate window sits at the window's bottom left | |
+| Is the committed astral character delivered as one event or as two surrogate halves? | | | One event | |
+| Does a commit after a cursor move arrive with a fresh `INPUT_METHOD_TEXT_CHANGED`? | | | Yes; the text goes where the composition began | |
+
+The Linux IBus column was run on 2026-12-22: IBus 1.5.29 under Xvfb and openbox, OpenJDK 25.0.5.1 (Ubuntu), engines
+`kkc` (Japanese) and `libpinyin`, scale 1. HiDPI and tiling compositors are not covered.
 
 ## Open questions
 
@@ -69,3 +72,7 @@ Fill in one column per platform. Record the JDK version and vendor.
 
 IBus: `GTK_IM_MODULE=ibus XMODIFIERS=@im=ibus`, daemon started with `ibus-daemon -drx`. Fcitx: `XMODIFIERS=@im=fcitx`.
 The issue's acceptance run is IBus on the X11 toolkit (`SERENITY_TOOLKIT`).
+
+With IBus 1.5.29's default settings, `libpinyin` text that has been committed stays drawn as pre-edit until the next
+composition starts. IBus's X11 bridge never says the pre-edit is over, and a plain Xlib client sees the same. Starting the
+daemon with `IBUS_ENABLE_SYNC_MODE=2` avoids it; `kkc` is not affected.

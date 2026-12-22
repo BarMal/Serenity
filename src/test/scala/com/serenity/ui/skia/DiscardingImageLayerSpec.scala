@@ -1,14 +1,13 @@
 package com.serenity.ui.skia
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 import javax.swing.JPanel
 
 import com.serenity.state.manager.RenderCaches
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.FrameSurfaceRequest
+import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest}
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,7 +22,7 @@ class DiscardingImageLayerSpec extends AnyFlatSpec with Matchers:
       SwingCanvasGeometry.of(canvas),
       SwingPresentationSite(canvas),
       _ => (),
-      (w, h, t) => new BufferedImage(w, h, t),
+      FrameImage(_, _, _),
       caches.surfaceText,
       caches.backendCaches,
       () => None,

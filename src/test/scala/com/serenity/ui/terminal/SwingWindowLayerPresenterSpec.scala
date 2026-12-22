@@ -228,7 +228,7 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
     withWindow { window =>
       def paint(): Unit = SwingUtilities.invokeAndWait(() => window.canvas.paintImmediately(window.canvas.getBounds))
       def publish(): Unit =
-        window.onBaseImageReady(window.acquireBaseImage(64, 48, java.awt.image.BufferedImage.TYPE_INT_RGB))
+        window.onBaseImageReady(window.acquireBaseImage(64, 48, opaque = true))
       (window.publishedFrames, window.shownFrames) shouldBe (0, 0)
       publish()
       window.publishedFrames shouldBe 1

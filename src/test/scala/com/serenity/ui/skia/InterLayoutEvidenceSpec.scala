@@ -14,6 +14,7 @@ import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{TextLayoutSnapshot, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.{FakeRenderTarget, RendererEntryPoints}
+import com.serenity.ui.terminal.SwingWindow
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -97,7 +98,9 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
       caches = owner,
       surfaces = SkiaRasterSurfaceFactory
     )
-    target.published.lastOption.map(_.image).getOrElse(fail("the raster surface published no frame"))
+    target.published.lastOption
+      .map(frame => SwingWindow.awtImage(frame.image))
+      .getOrElse(fail("the raster surface published no frame"))
 
   private def stateOf(viewport: ViewportSize): AppState =
     val paneId  = PaneId(0)

@@ -312,8 +312,9 @@ final private[manager] class StateManagerEventPipeline(
 
   private def allowedWhileBlockingModal(event: Event): Boolean =
     event match
-      case _: SystemEvent | _: MouseInputEvent => true
-      case _                                   => ModalInputEvent.fromEvent(event).nonEmpty
+      case _: SystemEvent | _: MouseInputEvent         => true
+      case _: InsertText | _: ImeCommit | ImeCancelled => true
+      case _                                           => ModalInputEvent.fromEvent(event).nonEmpty
 
   private def dispatchEvent(event: Event, prevState: AppState): cats.effect.IO[Unit] =
     event match
@@ -383,6 +384,9 @@ final private[manager] class StateManagerEventPipeline(
   private def dispatchToFocusedHandler(event: Event, base: AppState, prevState: AppState): cats.effect.IO[Unit] =
     base.persisted.focus match
       case Focus.EditorPane(paneId) => dispatchToEditorPane(event, paneId, base, prevState)
+      case focus if FocusScopes.wholeText(event).exists(keepsTyping(focus, _, base)) =>
+        modelCommit.commitState(FocusScopes.withCompositionEnded(event, base), prevState) >>
+          FocusScopes.wholeText(event).toList.flatten.traverse_(char => applyEventOnDispatcher(InsertChar(char)))
       case focus =>
         val logCommandRunnerEvent =
           focusedCommandRunner(base) match
@@ -397,8 +401,17 @@ final private[manager] class StateManagerEventPipeline(
           applyComponentResult(result, base).flatMap { handled =>
             FocusScopes.bubbleTarget(focus, result, base).zip(FocusScopes.asEditorEvent(event)) match
               case Some((paneId, editorEvent)) => dispatchToEditorPane(editorEvent, paneId, handled, prevState)
-              case None                        => modelCommit.commitState(handled, prevState)
+              case None => modelCommit.commitState(FocusScopes.withCompositionEnded(event, handled), prevState)
           }
+
+  /** Whether typing `text` would stay with the focused surface. Its fields read typed characters only, so whole text is
+    * replayed to it as those; text it would pass on to the editor stays whole, and so one edit.
+    */
+  private def keepsTyping(focus: Focus, text: String, state: AppState): Boolean =
+    text.headOption.exists { char =>
+      val typed = getLocalHandlerForFocus(focus, state).processEvent(InsertChar(char), state)
+      FocusScopes.bubbleTarget(focus, typed, state).isEmpty
+    }
 
   private def dispatchToEditorPane(
     event: Event,

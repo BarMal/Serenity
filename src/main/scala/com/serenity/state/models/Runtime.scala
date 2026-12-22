@@ -96,6 +96,8 @@ final case class Runtime(
     compositionRefused: Boolean = false
 ):
 
+  def compositionEnded: Runtime = copy(composition = None, compositionRefused = false)
+
   /** A typed character restarts the quiet window for cursor-adjacent surfaces. */
   def observeTyping(nowNanos: Long): Runtime =
     copy(typingActivity = typingActivity.observed(nowNanos))

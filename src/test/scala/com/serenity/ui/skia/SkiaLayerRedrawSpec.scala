@@ -1,6 +1,5 @@
 package com.serenity.ui.skia
 
-import java.awt.image.BufferedImage
 import java.awt.{Dimension, Font, GraphicsEnvironment}
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.{JFrame, JPanel, SwingUtilities}
@@ -10,7 +9,7 @@ import scala.annotation.tailrec
 import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.FrameSurfaceRequest
+import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest}
 import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skiko.SkiaLayer
 import org.scalatest.flatspec.AnyFlatSpec
@@ -73,7 +72,7 @@ class SkiaLayerRedrawSpec extends AnyFlatSpec with Matchers:
         SwingCanvasGeometry.of(canvas),
         SwingPresentationSite(canvas),
         _ => (),
-        (w, h, t) => new BufferedImage(w, h, t),
+        FrameImage(_, _, _),
         caches.surfaceText,
         caches.backendCaches,
         () => None,

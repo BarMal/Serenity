@@ -2,12 +2,12 @@ package com.serenity.ui.terminal
 
 import java.awt.*
 import java.awt.event.{ContainerAdapter, ContainerEvent}
-import java.awt.image.BufferedImage
+import java.awt.image.{BufferedImage, DataBufferInt, Raster, SinglePixelPackedSampleModel}
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.RenderTarget
+import com.serenity.ui.renderer.FrameImage
 import com.serenity.ui.skia.SkiaCaretTiles
 
 /** Frame-buffer pooling and cursor-overlay repaint math for [[SwingWindow]]. Mixed into that class's companion object
@@ -30,9 +30,9 @@ private[terminal] trait SwingWindowImageSupport:
   final private[serenity] class ReusableImagePool(maxLeaseWaitNanos: Long = MaxLeaseWaitNanos):
 
     final private case class Slots(
-        published: Option[BufferedImage],
-        spare: Option[BufferedImage],
-        leased: Option[BufferedImage]
+        published: Option[FrameImage],
+        spare: Option[FrameImage],
+        leased: Option[FrameImage]
     ):
       def spareIsLeased: Boolean = spare.exists(image => leased.exists(_ eq image))
 
@@ -57,22 +57,22 @@ private[terminal] trait SwingWindowImageSupport:
           }
         if !interrupted then awaitSpareRelease(deadlineNanos)
 
-    def acquire(width: Int, height: Int, imageType: Int): BufferedImage =
+    def acquire(width: Int, height: Int, opaque: Boolean): FrameImage =
       awaitSpareRelease(System.nanoTime() + maxLeaseWaitNanos)
       val before = slots.getAndUpdate(current => if current.spareIsLeased then current else current.copy(spare = None))
       before.spare
         .filterNot(_ => before.spareIsLeased)
-        .filter(image => image.getWidth == width && image.getHeight == height && image.getType == imageType)
-        .getOrElse(new BufferedImage(width, height, imageType))
+        .filter(image => image.widthPx == width && image.heightPx == height && image.opaque == opaque)
+        .getOrElse(FrameImage(width, height, opaque))
 
-    def publish(image: BufferedImage): Unit =
+    def publish(image: FrameImage): Unit =
       val _ = slots.getAndUpdate { current =>
         current.published match
           case Some(previous) if !(previous eq image) => current.copy(published = Some(image), spare = Some(previous))
           case _                                      => current.copy(published = Some(image))
       }
 
-    def leasePublished(): Option[BufferedImage] =
+    def leasePublished(): Option[FrameImage] =
       slots.updateAndGet(current => current.copy(leased = current.published)).leased
 
     def releaseLease(): Unit =
@@ -83,9 +83,6 @@ private[terminal] trait SwingWindowImageSupport:
     * A pool takes its own wait so a test can make it long enough to be immune to scheduling pauses.
     */
   private val MaxLeaseWaitNanos = 50_000_000L
-
-  def shouldRepaintBaseFrameBeforeCursorOverlay(cursorVisible: Boolean): Boolean =
-    RenderTarget.shouldRepaintBaseFrameBeforeCursorOverlay(cursorVisible)
 
   /** What the canvas still has to repaint for the frames published since it last painted. */
   private[serenity] enum CanvasRepaint:
@@ -126,6 +123,36 @@ private[terminal] trait SwingWindowImageSupport:
 
   private def coalesced(rects: scala.List[PixelRect]): scala.List[PixelRect] =
     PixelRect.coalesced(rects, PixelRect.RepaintRectLimit)
+
+  /** `frame` as AWT blits it. It shares the frame's pixels, so making one for each paint costs no copy. */
+  private[serenity] def awtImage(frame: FrameImage): BufferedImage =
+    val format = if frame.opaque then OpaqueFormat else TranslucentFormat
+    val layout = format.getSampleModel match
+      case packed: SinglePixelPackedSampleModel => packed.getBitMasks
+      case other => sys.error(s"${other.getClass.getName} does not pack a pixel in an int")
+    val raster = Raster.createPackedRaster(
+      new DataBufferInt(frame.argb, frame.argb.length),
+      frame.widthPx,
+      frame.heightPx,
+      frame.widthPx,
+      layout,
+      null
+    )
+    new BufferedImage(format.getColorModel, raster, format.isAlphaPremultiplied, null)
+
+  private def awtCopy(frame: FrameImage): BufferedImage =
+    val copy =
+      new BufferedImage(
+        frame.widthPx,
+        frame.heightPx,
+        if frame.opaque then OpaqueFormat.getType else TranslucentFormat.getType
+      )
+    copy.getRaster.setDataElements(0, 0, frame.widthPx, frame.heightPx, frame.argb)
+    copy
+
+  // The colour models AWT gives these types, so an image made with one is recognised as that type and blitted as one.
+  private val OpaqueFormat      = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)
+  private val TranslucentFormat = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB_PRE)
 
   /** The image pixels `clip` covers when `image` is stretched over a `panelWidth` x `panelHeight` panel, rounded
     * outwards and clamped to the image -- a HiDPI image is larger than the logical panel it fills.
@@ -185,11 +212,27 @@ private[terminal] trait SwingWindowImageSupport:
   /** An opaque frame is stretched over the whole panel and overwrites every pixel of the clip, so filling black first
     * is a second full-clip write; only a missing or alpha-carrying frame leaves pixels to define.
     */
-  private[serenity] def needsBackgroundFill(base: Option[BufferedImage]): Boolean =
-    !base.exists(image => image.getWidth > 0 && image.getHeight > 0 && image.getTransparency == Transparency.OPAQUE)
+  private[serenity] def needsBackgroundFill(base: Option[FrameImage]): Boolean =
+    !base.exists(image => image.widthPx > 0 && image.heightPx > 0 && image.opaque)
 
   /** A caret's drawing depends only on how it looks, so every window shows its carets from the one set of drawings. */
-  private val presentedCaretTiles = SkiaCaretTiles()
+  private val presentedCaretTiles  = SkiaCaretTiles()
+  private val presentedCaretImages = new AtomicReference(Map.empty[FrameImage, BufferedImage])
+
+  /** AWT's own copy of a caret's drawing. AWT can keep an image it owns on the display's side between paints, as it
+    * never can one that shares its pixels: worth a copy for a caret, which is small and shown again at every blink.
+    */
+  private def caretImage(tile: FrameImage): BufferedImage =
+    presentedCaretImages
+      .get()
+      .getOrElse(
+        tile, {
+          val image = awtCopy(tile)
+          val _ = presentedCaretImages
+            .updateAndGet(kept => (if kept.size >= SkiaCaretTiles.Kept then Map.empty else kept).updated(tile, image))
+          image
+        }
+      )
 
   /** Present a frame into `g`, touching only its clip: AWT bounds a software image upload by the destination rectangle,
     * not the clip, so drawing the whole image for a caret-sized repaint copies the whole window. Skia draws the carets,
@@ -197,7 +240,7 @@ private[terminal] trait SwingWindowImageSupport:
     */
   private[serenity] def paintPresentedFrame(
     g: Graphics2D,
-    base: Option[BufferedImage],
+    base: Option[FrameImage],
     carets: scala.List[CaretPaint],
     panelWidth: Int,
     panelHeight: Int,
@@ -213,14 +256,14 @@ private[terminal] trait SwingWindowImageSupport:
       val device = g.create().asInstanceOf[Graphics2D]
       try
         base.foreach(image =>
-          device.scale(panelWidth.toDouble / image.getWidth, panelHeight.toDouble / image.getHeight)
-          drawImageRegion(device, image, clip, panelWidth, panelHeight)
+          device.scale(panelWidth.toDouble / image.widthPx, panelHeight.toDouble / image.heightPx)
+          drawImageRegion(device, awtImage(image), clip, panelWidth, panelHeight)
         )
         val (scaleX, scaleY) =
-          base.fold((1.0, 1.0))(image => (image.getWidth.toDouble / panelWidth, image.getHeight.toDouble / panelHeight))
+          base.fold((1.0, 1.0))(image => (image.widthPx.toDouble / panelWidth, image.heightPx.toDouble / panelHeight))
         shown.foreach { caret =>
           val tile = tiles.tileFor(caret, scaleX, scaleY)
-          val _    = device.drawImage(tile.image, tile.leftPx, tile.topPx, null)
+          val _    = device.drawImage(caretImage(tile.image), tile.leftPx, tile.topPx, null)
         }
       finally device.dispose()
 
