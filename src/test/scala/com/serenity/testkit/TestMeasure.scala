@@ -5,7 +5,7 @@ import java.util.concurrent.Executor
 
 import com.serenity.state.manager.{RenderCaches, ScrollCountExecutor, ScrollCounting}
 import com.serenity.ui.layout.{AnchorWrapCache, CellMetrics, LayoutMemos, TextMeasurer, WrappedLineCache}
-import com.serenity.ui.renderer.{BackendCaches, CacheSlots, StyledFontCache}
+import com.serenity.ui.renderer.{BackendCaches, CacheSlots, FontSpec, StyledFontCache}
 import com.serenity.ui.skia.{SkiaTextMeasurer, TestBundledTypefaces}
 
 /** What a spec measures a font with: the Skia measurer layout measures with in the app (#2660 item 2, step D2), over
@@ -23,7 +23,9 @@ object TestMeasure:
 
   lazy val measurer: TextMeasurer = new SkiaTextMeasurer(faces)
 
-  def cellMetrics(font: Font): CellMetrics = measurer.cellMetrics(AwtFonts.spec(font))
+  def cellMetrics(font: FontSpec): CellMetrics = measurer.cellMetrics(font)
+
+  def cellMetrics(font: Font): CellMetrics = cellMetrics(AwtFonts.spec(font))
 
   /** The AWT context the specs that keep an AWT measurement as an oracle measure with: unscaled, anti-aliased,
     * fractional metrics.
@@ -34,8 +36,10 @@ object TestMeasure:
   /** The ink Skia itself gives `text` in `font`, independent of the measurer under test: the oracle for where a glyph
     * stands, in place of AWT's glyph vector.
     */
-  def skiaInk(font: Font, text: String): org.jetbrains.skia.Rect =
-    faces.faceFor(AwtFonts.spec(font)).font.measureText(text, null)
+  def skiaInk(font: FontSpec, text: String): org.jetbrains.skia.Rect =
+    faces.faceFor(font).font.measureText(text, null)
+
+  def skiaInk(font: Font, text: String): org.jetbrains.skia.Rect = skiaInk(AwtFonts.spec(font), text)
 
   /** The ascent (negative above the baseline), descent and leading Skia itself gives `font`. */
   def skiaMetrics(font: Font): (Float, Float, Float) = com.serenity.ui.skia.SkiaTestMetrics.of(font)
@@ -43,7 +47,9 @@ object TestMeasure:
   /** How far the font really advances one character, which a run laid out by the measurer is spaced by, not the whole
     * pixels of its grid cell.
     */
-  def glyphAdvancePx(font: Font): Float = measurer.glyphWidthPx(AwtFonts.spec(font), "M")
+  def glyphAdvancePx(font: FontSpec): Float = measurer.glyphWidthPx(font, "M")
+
+  def glyphAdvancePx(font: Font): Float = glyphAdvancePx(AwtFonts.spec(font))
 
   /** Memos that measure the way a GUI owner's do. */
   def layoutMemos(certificateBuilder: Executor = ScrollCountExecutor.shared): LayoutMemos =
