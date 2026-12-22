@@ -605,7 +605,7 @@ slowdown slowed.
 
 **Gate now.** The base and head commits run in three back-to-back pairs that alternate which side goes first (B H, H B,
 B H). For each benchmark the verdict compares each side's **fastest p50** over its runs: it fails when the fastest head
-p50 exceeds the fastest base p50 by more than **1.5x** and by more than 50 us (the existing delta floor). Retained-heap
+p50 exceeds the fastest base p50 by more than **1.3x** (1.5x until 22 Dec 2026, #2928) and by more than 50 us (the existing delta floor). Retained-heap
 and allocation checks run on the per-benchmark medians as before. `scripts/compare_perf_runs.py` is the gate;
 `scripts/study_perf_gate.py` scores it against recorded runs.
 
@@ -656,7 +656,7 @@ the runs are resampled, so the trials are not independent.
 | old (fastest head vs slowest base, 2.0x, 2 runs; it had no confirmation) | 32.7% | n/a | 17.7% | n/a | n/a |
 | median of paired ratios, 1.75x (the gate before #2443) | 76.6% | 17.6% | 80.2% | 61.2% | 4.1% |
 | median of paired ratios, 1.5x | 90.3% | 29.6% | 91.7% | 80.3% | 23.7% |
-| **fastest vs fastest, 1.5x (now)** | 78.5% | **11.3%** | 94.7% | **89.2%** | 23.9% |
+| **fastest vs fastest, 1.5x (the gate to 22 Dec 2026)** | 78.5% | **11.3%** | 94.7% | **89.2%** | 23.9% |
 | fastest vs fastest, 1.75x | 69.8% | 9.0% | 85.3% | 72.4% | 2.1% |
 | fastest vs fastest, 2.0x | 65.0% | 8.8% | 50.6% | 24.8% | 0.4% |
 
@@ -693,13 +693,13 @@ max 1.695. The container's same-jar spreads reach 1.9x.
 | rule | trains that flag, no slowdown | rows caught per train, 1.5x injected | rows caught per train, 2x injected |
 | --- | ---: | ---: | ---: |
 | fastest-1.2 | 20.8% | 30.2 | 35.6 |
-| fastest-1.3 | 12.5% | 29.9 | 35.6 |
-| **fastest-1.5 (now)** | 12.5% | 15.9 | 35.3 |
+| **fastest-1.3 (now)** | 12.5% | 29.9 | 35.6 |
+| fastest-1.5 (the gate to 22 Dec 2026) | 12.5% | 15.9 | 35.3 |
 | fastest-1.75 | 0% | 0.4 | 34.5 |
 
 About 36 gated rows per shard clear the delta floor when doubled. On CI, 1.3 flags no more trains than 1.5, and it
-catches about twice as many rows slowed by 1.5x. Whether to change the threshold is the owner's decision; this section
-records the evidence.
+catches about twice as many rows slowed by 1.5x. On that evidence the owner moved the gate to 1.3x on 22 Dec 2026
+(#2928).
 
 ## Scaling with many open buffers and split panes -- issue #2478
 

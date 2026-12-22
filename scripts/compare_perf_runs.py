@@ -18,7 +18,9 @@ fastest against base's slowest":
     slower; the fastest run is the one least affected by it. The median of three paired ratios turns two runs in
     different modes into a verdict. On 12 runs of one commit in a container, the fastest-run ratio at 1.5x failed 11%
     of master-against-master builds after the confirmation (the median at 1.75x: 18%) and caught an injected 2x on a
-    given benchmark 89% of the time (61%); see `docs/performance-benchmarks.md`, "Paired-ratio gate".
+    given benchmark 89% of the time (61%); see `docs/performance-benchmarks.md`, "Paired-ratio gate". The gate runs at
+    1.3x since #2928's study of CI train artifacts: no more false flags than at 1.5x, and about twice the injected
+    slowdowns caught.
   * The cost is a regression hidden by one lucky-fast head run; `test_the_fastest_head_run_decides_...` states it.
   * `scripts/study_perf_gate.py` reports the false-positive and false-negative rates of the rules on recorded runs.
 
@@ -26,7 +28,7 @@ A benchmark whose base runs themselves disagree by more than `--unstable-spread`
 silently trusted either way.
 
 Usage:
-    compare_perf_runs.py --base b1.csv b2.csv b3.csv --head h1.csv h2.csv h3.csv [--threshold 1.5]
+    compare_perf_runs.py --base b1.csv b2.csv b3.csv --head h1.csv h2.csv h3.csv [--threshold 1.3]
 
 Confirming before failing (issue #1731): a benchmark that clears the threshold on three pairs may have met a slow spell
 on the runner, as `render.markdown.live_preview` did on CI (1.93x, then 1.35x on a re-run of the same commit). So the
@@ -54,7 +56,7 @@ from pathlib import Path
 
 from check_perf_regression import Row, build_parser, check_memory, parse_csv
 
-DEFAULT_THRESHOLD = 1.5
+DEFAULT_THRESHOLD = 1.3
 DEFAULT_MIN_DELTA_MS = 0.05
 DEFAULT_MIN_PAIRS = 2
 DEFAULT_UNSTABLE_SPREAD = 2.0
