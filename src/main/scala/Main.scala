@@ -41,7 +41,6 @@ import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
 import com.serenity.ui.benchmark.RenderBenchmark
-import com.serenity.ui.display.DisplayScale
 import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
@@ -301,7 +300,7 @@ object Main extends IOApp:
       }.sequence_
       opens <- LaunchOpens.resolve(launchOptions.openPaths)
       _     <- opens.notice.traverse_(logger.warn(_))
-      appConfig = resolveAppConfig(loaded.config, launchOptions)
+      appConfig = LaunchConfig.resolved(loaded.config, launchOptions, display)
       _                         <- MemoryCompaction.apply(appConfig.surfaceConfig.memoryCompactionEnabled)
       (askedPlan, reviewNotice) <- LayoutOverrideReview.planned(plan, configLoaded = configResult.isRight, appConfig)
       startup = Startup(
@@ -422,7 +421,7 @@ object Main extends IOApp:
       ).tupled
         .use { (host, paintEc, drops) =>
           val actualAppConfig =
-            resolveAutoTextScale(appConfig, host.control.detectedDeviceTextScale)
+            LaunchConfig.withTextScale(appConfig, host.control.detectedDeviceTextScale)
           val fileDialogSelection = FileDialogSelection.forThisProcess(actualAppConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
           val painter             = TargetFramePainter(host.target)
@@ -586,18 +585,3 @@ object Main extends IOApp:
           }
         }
     yield ()
-
-  private def resolveAutoTextScale(config: AppConfig, detectedTextScale: Double): AppConfig =
-    config.withFontConfig(config.editorConfig.fontConfig.resolveAutoTextScale(detectedTextScale))
-
-  /** Applies the eco overlay (if requested via `--eco` or `SERENITY_ECO=1`) and the alpha overlay (if requested via
-    * `--alpha`) before the auto text-scale resolution that follows every config load, so their changes are visible to
-    * that step just like any other loaded setting. Eco touches only the low-power settings `EcoMode` lists; alpha
-    * touches only the currently-gated experimental prototype flags (command-runner cursor-peek today) -- the two
-    * overlays don't share any field, so application order between them doesn't matter.
-    */
-  private def resolveAppConfig(loadedConfig: AppConfig, launchOptions: LaunchOptions): AppConfig =
-    resolveAutoTextScale(
-      AlphaMode.applyIfRequested(EcoMode.applyIfRequested(loadedConfig, launchOptions), launchOptions),
-      DisplayScale.defaultDeviceScale.textScale
-    )
