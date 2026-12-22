@@ -8,11 +8,10 @@ class ClipboardStrategyForHostSpec extends AnyFlatSpec with Matchers:
   private val nothingOnPath: String => Boolean = _ => false
   private val noDisplay                        = Map.empty[String, String]
 
-  "ClipboardStrategy.forHost" should "give the window the system clipboard on every OS" in {
+  "ClipboardStrategy.forHost" should "give the window the system clipboard on every OS" in
     List("Linux", "Mac OS X", "Windows 11").foreach { os =>
       ClipboardStrategy.forHost(ClipboardHost.Window, os, noDisplay, nothingOnPath) shouldBe ClipboardStrategy.Awt
     }
-  }
 
   it should "give a terminal the system clipboard when an X11 or Wayland display is reachable" in {
     ClipboardStrategy.forHost(ClipboardHost.Terminal, "Linux", Map("DISPLAY" -> ":0"), nothingOnPath) shouldBe

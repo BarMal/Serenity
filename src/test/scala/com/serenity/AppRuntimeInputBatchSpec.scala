@@ -58,7 +58,7 @@ class AppRuntimeInputBatchSpec extends AnyFlatSpec with Matchers:
     stateManager: StateManager,
     batches: List[List[PendingInput]],
     emitDamage: Damage => IO[Unit] = _ => IO.unit,
-    clipboard: SystemClipboard[IO] = SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit),
+    clipboard: SystemClipboard[IO] = SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit),
     logEvent: (Event, Focus) => IO[Unit] = (_, _) => IO.unit,
     frameTimings: FrameTimings = FrameTimings(),
     markUserInput: IO[Unit] = IO.unit
@@ -155,7 +155,7 @@ class AppRuntimeInputBatchSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "apply a clipboard event on its own, with its clipboard hooks, between the inputs around it" in {
-    val clipboard = SystemClipboard[IO](readText = IO.pure(Some("X")), writeText = _ => IO.unit)
+    val clipboard = SystemClipboard.infallible[IO](read = IO.pure(Some("X")), write = _ => IO.unit)
     val program = for
       stateManager <- editorWithEmptyBuffer()
       _ <- runBatches(stateManager, List(List(key('a'), PendingInput.Ready(Paste), key('b'))), clipboard = clipboard)
@@ -203,7 +203,7 @@ class AppRuntimeInputBatchSpec extends AnyFlatSpec with Matchers:
       context = AppRuntimeRenderLoops.InputBatchContext(
         stateManager,
         router,
-        SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit),
+        SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit),
         IO.unit,
         cursorVisible,
         _ => timeline.update(_ :+ "damage"),
@@ -238,7 +238,7 @@ class AppRuntimeInputBatchSpec extends AnyFlatSpec with Matchers:
     timings.keyLatency.keysDequeued(keys)
 
   it should "stamp every keystroke a batch applies, and its damage, onto the latency trace" in {
-    val clipboard = SystemClipboard[IO](readText = IO.pure(Some("X")), writeText = _ => IO.unit)
+    val clipboard = SystemClipboard.infallible[IO](read = IO.pure(Some("X")), write = _ => IO.unit)
     val timings   = FrameTimings()
     timings.keyLatency.setEnabled(true)
     traceArrivals(timings, keys = 3)

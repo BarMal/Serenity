@@ -4,7 +4,8 @@ import cats.effect.IO
 import com.serenity.keystroke.events.*
 import com.serenity.rope.LineEndings
 import com.serenity.state.manager.{StateReader, StateUpdater}
-import com.serenity.state.models.AppState
+import com.serenity.state.models.{AppState, Notice}
+import com.serenity.state.reducers.NoticeReducer
 
 object ClipboardEventSync:
 
@@ -17,10 +18,16 @@ object ClipboardEventSync:
       case _     => false
 
   /** Writes the text a batch copied or cut to the system clipboard, once per Copy or Cut. */
-  def exportIfCopied(before: AppState, after: AppState, systemClipboard: SystemClipboard[IO]): IO[Unit] =
+  def exportIfCopied(
+    before: AppState,
+    after: AppState,
+    systemClipboard: SystemClipboard[IO],
+    stateManager: StateUpdater
+  ): IO[Unit] =
     if after.runtime.clipboardExports == before.runtime.clipboardExports then IO.unit
-    else after.runtime.clipboard.fold(IO.unit)(systemClipboard.writeText)
+    else after.runtime.clipboard.fold(IO.unit)(text => exportText(text, stateManager, systemClipboard))
 
+  /** A paste the system clipboard cannot serve pastes Serenity's own clipboard, which is left as it was. */
   def beforeEvent(
     event: Event,
     stateManager: StateUpdater,
@@ -29,7 +36,7 @@ object ClipboardEventSync:
     event match
       case Paste =>
         systemClipboard.readText.flatMap {
-          case Some(text) =>
+          case Right(Some(text)) =>
             val normalised = LineEndings.normalized(text)
             stateManager.updateStateValidated(state =>
               state.copy(runtime =
@@ -39,22 +46,32 @@ object ClipboardEventSync:
                 )
               )
             )
-          case None => IO.unit
+          case Right(None)   => IO.unit
+          case Left(failure) => show(ClipboardFailure.pasteNotice(failure), stateManager)
         }
       case _ =>
         IO.unit
 
   def afterEvent(
     event: Event,
-    stateManager: StateReader,
+    stateManager: StateReader & StateUpdater,
     systemClipboard: SystemClipboard[IO]
   ): IO[Unit] =
     event match
       case Copy | Cut =>
         stateManager.getCurrentState.flatMap { state =>
           state.runtime.clipboard match
-            case Some(text) => systemClipboard.writeText(text)
+            case Some(text) => exportText(text, stateManager, systemClipboard)
             case None       => IO.unit
         }
       case _ =>
         IO.unit
+
+  private def exportText(text: String, stateManager: StateUpdater, systemClipboard: SystemClipboard[IO]): IO[Unit] =
+    systemClipboard.writeText(text).flatMap {
+      case Right(())     => IO.unit
+      case Left(failure) => show(ClipboardFailure.copyNotice(failure), stateManager)
+    }
+
+  private def show(notice: Notice, stateManager: StateUpdater): IO[Unit] =
+    IO.monotonic.flatMap(now => stateManager.updateStateValidated(NoticeReducer.shown(_, notice, now.toNanos)))

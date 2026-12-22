@@ -233,7 +233,7 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers:
               context = AppRuntimeRenderLoops.InputBatchContext(
                 sm,
                 router,
-                SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit),
+                SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit),
                 IO.unit,
                 cursorVisible,
                 _ => IO.unit,
