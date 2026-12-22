@@ -1,7 +1,7 @@
 package com.serenity.state.manager
 
 import com.serenity.config.AppConfig
-import com.serenity.state.models.{AppState, Model, SurfaceContent, UiSurface}
+import com.serenity.state.models.{AppState, SurfaceContent, UiSurface}
 import com.serenity.state.reducers.SettingsPreviewReducer
 
 /** The pure state changes a config update makes; `StateManagerConfigEffects` commits them and persists the file. */
