@@ -1,14 +1,9 @@
 package com.serenity.perf
 
-import java.util.concurrent.atomic.AtomicReference
-
-import scala.concurrent.duration.*
-
-import cats.effect.IO
 import cats.effect.unsafe.IORuntime
 import com.serenity.keystroke.events.PageDown
 import com.serenity.state.manager.{StateManager, WrapAhead}
-import com.serenity.state.models.{AppState, BufferId}
+import com.serenity.state.models.BufferId
 import com.serenity.ui.layout.WrappedLineCache
 
 /** The first PageDown of a session (#2489): every call pages a session nobody has paged yet, once its quiet period has
@@ -72,22 +67,3 @@ private[perf] object FirstPageDownBenchmarks:
     val session = sessionWith(ahead.into)
     ahead.awaitLatest.unsafeRunSync()
     session
-
-  /** The editor's own wrap-ahead, on its own timer and threads, that can be waited for. */
-  final private class ObservedWrapAhead:
-    private val committed = new AtomicReference[Option[AppState]](None)
-    private val prepared  = new AtomicReference[Option[AppState]](None)
-
-    def into(wrapCache: WrappedLineCache): WrapAhead =
-      val ahead = WrapAhead.prefetching { state =>
-        WrapAhead.prepare(state, wrapCache)
-        prepared.set(Some(state))
-      }
-      state =>
-        committed.set(Some(state))
-        ahead.after(state)
-
-    def awaitLatest: IO[Unit] =
-      IO(committed.get.zip(prepared.get).exists(_ eq _))
-        .flatMap(done => IO.unlessA(done)(IO.sleep(1.milli) >> awaitLatest))
-        .timeoutTo(10.seconds, IO.raiseError(new IllegalStateException("the next page was never wrapped ahead")))

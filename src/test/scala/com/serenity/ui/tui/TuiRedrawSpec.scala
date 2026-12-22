@@ -127,4 +127,26 @@ class TuiRedrawSpec extends TuiSpec:
         after.changedRows(before) shouldBe Set(after.height - 1)
         after.emitted.length should be < DiffBudgetBytes
     }
+  "a wheel notch" should "shift the kept rows with a scroll region and leave what a full repaint would" in
+    runTui(TuiEnvironment.withLines(200)) {
+      for
+        _        <- settledScreen
+        _        <- press(TuiKeys.wheelDown(10, 5))
+        scrolled <- screen
+        shown    <- settledScreen
+        redrawn  <- fullRepaintScreen
+      yield
+        scrolled.emitted should include regex s"$Esc\\[\\d+;\\d+r$Esc\\[3S"
+        scrolled.emitted.length should be < DiffBudgetBytes
+        shown.changedCellsExactly(redrawn) shouldBe empty
+    }
+  "a page down" should "leave what a full repaint would" in
+    runTui(TuiEnvironment.withLines(200)) {
+      for
+        _       <- settledScreen
+        _       <- pageDown
+        shown   <- settledScreen
+        redrawn <- fullRepaintScreen
+      yield shown.changedCellsExactly(redrawn) shouldBe empty
+    }
 end TuiRedrawSpec
