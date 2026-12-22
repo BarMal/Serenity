@@ -43,3 +43,20 @@ class ChangeRecorderSpec extends AnyFlatSpec with Matchers:
     areas.foreach(changes.painted)
     pixelsOf(changes.paintRecords) shouldBe pixelsOf(areas)
   }
+
+  it should "keep what it painted as row bands as it goes, the bands a plan over every record would give" in {
+    val random  = new scala.util.Random(2489L)
+    val changes = recorder
+    val areas =
+      List.fill(500)(DeviceArea(random.nextInt(900), random.nextInt(900), 1 + random.nextInt(6), 1 + random.nextInt(6)))
+    areas.foreach(changes.painted)
+    changes.paintBands shouldBe RowBands.of(changes.paintRecords).areas
+  }
+
+  it should "band the paint that a move carries along with the paint it was recorded as" in {
+    val changes = recorder
+    changes.painted(DeviceArea(0, 10, 4, 4))
+    changes.moved(DeviceArea(0, 0, 50, 100), 200)
+    changes.paintBands shouldBe RowBands.of(changes.paintRecords).areas
+    changes.paintBands should contain(DeviceArea(0, 210, 4, 4))
+  }

@@ -5,7 +5,7 @@ import javax.swing.JPanel
 
 import scala.util.{Failure, Success, Try}
 
-import com.serenity.ui.renderer.{BackendCacheKey, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
+import com.serenity.ui.renderer.{BackendCacheKey, DeviceArea, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
 import com.serenity.ui.terminal.SwingPresentationSite
 import org.jetbrains.skia.{PictureRecorder, Surface}
 import org.slf4j.LoggerFactory
@@ -36,11 +36,11 @@ class LayerSurfaceFactory private[ui] (
           )
       case _ => fallback.create(request)
 
-  /** Paints the frame on the window's raster surface and publishes a snapshot of it. A frame whose content persists
-    * starts from the pixels the last one left, so the renderer paints only what changed, as the raster arm does; the
-    * snapshot keeps the pixels it was taken of (the surface copies them before the next frame paints over them), so the
-    * event thread can draw frame N while frame N+1 is being painted. Any other frame gets a surface of its own, closed
-    * once the snapshot is taken.
+  /** Paints the frame on one of the window's two raster surfaces and publishes a snapshot of it. A frame whose content
+    * persists starts from the pixels the last one left, so the renderer paints only what changed, as the raster arm
+    * does; it paints the surface whose snapshot is not the one published, so the event thread can draw frame N while
+    * frame N+1 is painted without Skia copying the whole surface first ([[LayerImageFrames]]). Any other frame gets a
+    * surface of its own, closed once the snapshot is taken.
     */
   private def paint(request: FrameSurfaceRequest, host: LayerHost): RenderSurface =
     val geometry = request.geometry
@@ -48,10 +48,12 @@ class LayerSurfaceFactory private[ui] (
     val kept = Option.when(request.contentPersists)(
       request.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames)
     )
+    val (widthPx, heightPx) = (geometry.deviceWidthPx, geometry.deviceHeightPx)
     val surface =
-      kept.fold(Surface.Companion.makeRaster(RasterFrames.frameInfo(geometry.deviceWidthPx, geometry.deviceHeightPx)))(
-        _.surfaceFor(geometry.deviceWidthPx, geometry.deviceHeightPx, scale.x)
+      kept.fold(Surface.Companion.makeRaster(RasterFrames.frameInfo(widthPx, heightPx)))(
+        _.surfaceFor(widthPx, heightPx, scale.x)
       )
+    val changes = kept.map(frames => ChangeRecorder(scale.x, scale.y, widthPx, heightPx, frames.phases))
     SkiaRenderSurface.retaining(
       surface,
       request.metrics,
@@ -63,12 +65,30 @@ class LayerSurfaceFactory private[ui] (
       request.textCaches.styledFonts,
       onFlush = () =>
         val image = surface.makeImageSnapshot()
-        kept.fold(surface.close())(_.release())
+        kept.fold(surface.close())(_.presented(changedAreas(request, changes, widthPx, heightPx)))
         host.publishImage(image)
       ,
       screen = Some(geometry.identity),
-      keepsContent = kept.isDefined
+      changes = changes,
+      keepsContent = kept.isDefined,
+      contentOwner = kept.map(_.content)
     )
+
+  /** Every device area the frame changed: what the renderer reported, everything the surface recorded painting, and the
+    * rows it moved, where they came from and where they went. `None` when the renderer could not say.
+    */
+  private def changedAreas(
+    request: FrameSurfaceRequest,
+    changes: Option[ChangeRecorder],
+    widthPx: Int,
+    heightPx: Int
+  ): Option[List[DeviceArea]] =
+    val scale = request.geometry.deviceScale
+    request.changedRegion().map { reported =>
+      val moves = changes.fold(Nil)(_.moves).flatMap(move => List(move.area, DeviceAreas.shifted(move.area, move.dyPx)))
+      reported.map(DeviceArea.around(_, scale.x, scale.y, widthPx, heightPx)) ++
+        changes.fold(Nil)(_.paintBands) ++ moves
+    }
 
   private def record(request: FrameSurfaceRequest, host: LayerHost): RenderSurface =
     val geometry      = request.geometry

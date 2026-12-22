@@ -22,12 +22,14 @@ final private[skia] class ChangeRecorder(
 
   def moved(area: DeviceArea, dyPx: Int): Unit =
     val move = RasterCopyPlan.Move(area, dyPx)
-    val _ = recorded.updateAndGet(frame =>
+    val _ = recorded.updateAndGet { frame =>
+      val carried = RasterCopyPlan.carried(frame.paint.toList, List(move))
       frame.copy(
         moves = frame.moves :+ move,
-        paint = frame.paint ++ RasterCopyPlan.carried(frame.paint.toList, List(move))
+        paint = frame.paint ++ carried,
+        bands = carried.foldLeft(frame.bands)(_.add(_))
       )
-    )
+    }
 
   /** A rect of logical pixels, with `growPx` logical pixels more on every side. */
   def painted(xPx: Double, yPx: Double, widthPx: Double, heightPx: Double, growPx: Double = 0.0): Unit =
@@ -50,11 +52,12 @@ final private[skia] class ChangeRecorder(
     * instead of being a record of its own, so a frame that paints a thousand cells records a handful of areas.
     */
   def painted(area: DeviceArea): Unit =
-    val _ = recorded.updateAndGet(frame =>
-      frame.paint.lastOption.flatMap(joinedWith(_, area)) match
-        case Some(joined) => frame.copy(paint = frame.paint.dropRight(1) :+ joined)
-        case None         => frame.copy(paint = frame.paint :+ area)
-    )
+    val _ = recorded.updateAndGet { frame =>
+      val paint = frame.paint.lastOption.flatMap(joinedWith(_, area)) match
+        case Some(joined) => frame.paint.dropRight(1) :+ joined
+        case None         => frame.paint :+ area
+      frame.copy(paint = paint, bands = frame.bands.add(area))
+    }
 
   def moves: List[RasterCopyPlan.Move] = recorded.get().moves.toList
 
@@ -63,6 +66,11 @@ final private[skia] class ChangeRecorder(
 
   /** Every area painted, as it was recorded: overlapping, and the caller's to merge with whatever else it has. */
   def paintRecords: List[DeviceArea] = recorded.get().paint.toList
+
+  /** Everything painted as row bands, kept as it is recorded so a frame that paints thousands of areas costs nothing
+    * more to plan a copy from.
+    */
+  def paintBands: List[DeviceArea] = recorded.get().bands.areas
 
 object ChangeRecorder:
 
@@ -75,7 +83,7 @@ object ChangeRecorder:
       Some(last.copy(width = (last.left + last.width).max(next.left + next.width) - last.left))
     else None
 
-  final private case class Recorded(moves: Vector[RasterCopyPlan.Move], paint: Vector[DeviceArea])
+  final private case class Recorded(moves: Vector[RasterCopyPlan.Move], paint: Vector[DeviceArea], bands: RowBands)
 
   private object Recorded:
-    val Empty: Recorded = Recorded(Vector.empty, Vector.empty)
+    val Empty: Recorded = Recorded(Vector.empty, Vector.empty, RowBands.empty)
