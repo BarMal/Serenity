@@ -6,15 +6,14 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The SDL window as the application controls it, without the native library: what it asks of SDL, and what SDL's events
-  * make it tell the application.
+/** The SDL window as the application controls it, without the native library: what it asks of SDL, and what SDL's
+  * events make it tell the application.
   */
 class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
 
@@ -25,15 +24,16 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     case Raise, Hide, EndComposition
 
   final private class Recording extends SdlWindowCommands:
-    private val seen                                        = new AtomicReference(Vector.empty[Asked])
-    private def add(asked: Asked): Unit                     = { val _ = seen.updateAndGet(_ :+ asked) }
-    def asked: Vector[Asked]                                = seen.get
-    def setTitle(title: String): Unit                       = add(Asked.Title(title))
-    def setSize(width: Int, height: Int): Unit              = add(Asked.Size(width, height))
-    def setCursor(cursor: SdlLayouts.SystemCursor): Unit    = add(Asked.Cursor(cursor))
-    def raise(): Unit                                       = add(Asked.Raise)
-    def hide(): Unit                                        = add(Asked.Hide)
-    def endComposition(): Unit                              = add(Asked.EndComposition)
+    private val seen = new AtomicReference(Vector.empty[Asked])
+    private def add(asked: Asked): Unit =
+      val _ = seen.updateAndGet(_ :+ asked)
+    def asked: Vector[Asked]                             = seen.get
+    def setTitle(title: String): Unit                    = add(Asked.Title(title))
+    def setSize(width: Int, height: Int): Unit           = add(Asked.Size(width, height))
+    def setCursor(cursor: SdlLayouts.SystemCursor): Unit = add(Asked.Cursor(cursor))
+    def raise(): Unit                                    = add(Asked.Raise)
+    def hide(): Unit                                     = add(Asked.Hide)
+    def endComposition(): Unit                           = add(Asked.EndComposition)
 
   final private class Harness(val commands: Recording, val hub: SdlEventHub, val control: SdlWindowControl):
     def report(event: SdlEvent, scale: Double = 0.0): IO[Unit] = hub.publish(SdlEvent.Stamped(event, 1L), scale)

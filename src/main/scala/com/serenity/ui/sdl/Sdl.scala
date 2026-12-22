@@ -68,6 +68,9 @@ final class Sdl private (
   def showWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(ShowWindow)(handle(ShowWindow).invokeExact(window.handle): Boolean)
 
+  def hideWindow(window: SdlWindow): Either[SdlError, Unit] =
+    checked(HideWindow)(handle(HideWindow).invokeExact(window.handle): Boolean)
+
   def raiseWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(RaiseWindow)(handle(RaiseWindow).invokeExact(window.handle): Boolean)
 
@@ -265,6 +268,10 @@ final class Sdl private (
 
   def stopTextInput(window: SdlWindow): Either[SdlError, Unit] =
     checked(StopTextInput)(handle(StopTextInput).invokeExact(window.handle): Boolean)
+
+  /** Drops what the input method is composing and leaves text input on. */
+  def clearComposition(window: SdlWindow): Either[SdlError, Unit] =
+    checked(ClearComposition)(handle(ClearComposition).invokeExact(window.handle): Boolean)
 
   /** Tells the input method where the text being edited is, so it can put its candidate window beside it. */
   def setTextInputArea(window: SdlWindow, area: SdlRect, cursorOffset: Int): Either[SdlError, Unit] =
