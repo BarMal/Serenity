@@ -59,7 +59,8 @@ final private[manager] class StateManagerEffectHandlers(
   private val reopenEffects      = new ReopenWithEncodingEffects(currentState, commitState, editor, fileManager)
   private val lineEndingEffects  = new LineEndingEffects(currentState, commitState, updateModelValidated)
   private val indentationEffects = new IndentationEffects(currentState, commitState)
-  private val manuscriptExport   = new ManuscriptExportEffects(logger, fileDialog, editor, currentState, commitState)
+  private val manuscriptExport =
+    new ManuscriptExportEffects(logger, fileDialog, editor, currentState, commitState, showNotice = showNotice)
 
   private val appearanceFollower = new SystemAppearanceFollower(
     appearanceDetector,
@@ -181,7 +182,8 @@ final private[manager] class StateManagerEffectHandlers(
     editor,
     interpretEffect,
     configEffects.updateConfig,
-    followSystemAppearance
+    followSystemAppearance,
+    showNotice
   )
 
   private[manager] val behavior = new CommandEffectInterpreter(

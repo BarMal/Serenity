@@ -82,7 +82,7 @@ enum CompileError(val message: String):
   case InvalidConfiguration(detail: String) extends CompileError(s"manuscript.conf is not valid: $detail")
   case InvalidReplacement(pattern: String, detail: String)
       extends CompileError(s"Replacement pattern '$pattern' is not a valid regular expression: $detail")
-  case NothingToCompile extends CompileError("There is no text to export")
+  case NothingToCompile extends CompileError("there is no text to export")
 
 /** Everything that decides what a compiled manuscript contains and how it is laid out. */
 final case class CompileSpec(
