@@ -76,6 +76,11 @@ Scenarios cover:
   runs) judges them. Run them alone with `xvfb-run -a sbt "app/Test/runMain com.serenity.perf.PerformanceBenchmarks skia."`,
   or the same rows without the rest of the suite via `app/Test/runMain com.serenity.perf.SkiaFrameBenchmarks`.
 
+- `skia_gl.{gl,cpu_raster}.*` (#2575 C5): the typing, idle and cold frames, and on GL the 3-line scroll, drawn onto a GL
+  window's surface by Mesa's software rasteriser, with the same frames on Skia's CPU raster beside them. They are not in
+  the suite: `.github/workflows/perf-nightly-gl.yml` launches them eight times a night on one build of master
+  (`bench/gl-nightly.sh`) and keeps each launch's CSV for 90 days in the `perf-nightly-gl` artifact, to show how much
+  they vary with no code change. Nothing judges them; a GPU's frame times still come only from the laptop.
 - `tui.frame.{typing,scroll_3,page_down}.200x60` and `tui.input.typing_keystroke.200x60` (#2575): a whole frame of
   300-paragraph prose in a 200x60 terminal, from the renderer's plan to the bytes flushed (`tui.flush.*` times the
   terminal's diff and flush alone), and a whole keystroke, applying it included. Before timing, each frame row checks

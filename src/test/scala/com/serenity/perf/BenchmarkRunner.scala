@@ -23,7 +23,8 @@ object BenchmarkRunner:
       "index.walk.",
       "tui.frame.",
       "tui.input.",
-      "skia."
+      "skia.",
+      "skia_gl."
     )
 
   private[perf] def tracksAllocation(name: String): Boolean =
@@ -423,15 +424,22 @@ object BenchmarkRunner:
       "allocation_p50_bytes,allocation_p95_bytes,retained_bytes," +
       "allocation_all_threads_p50_bytes,allocation_all_threads_p95_bytes"
 
-  private[perf] def printContext(): Unit =
-    println("Serenity performance benchmarks")
-    println(s"context,java_runtime,${System.getProperty("java.runtime.version", "unknown")}")
-    println(s"context,java_vendor,${System.getProperty("java.vendor", "unknown")}")
-    println(s"context,os,${System.getProperty("os.name", "unknown")} ${System.getProperty("os.version", "unknown")}")
-    println(s"context,available_processors,${Runtime.getRuntime.availableProcessors()}")
+  /** What the machine is, and then what a run adds about itself, such as the GL it drew with. */
+  private[perf] def contextLines(added: List[(String, String)]): List[String] =
+    val machine = List(
+      "java_runtime" -> System.getProperty("java.runtime.version", "unknown"),
+      "java_vendor"  -> System.getProperty("java.vendor", "unknown"),
+      "os"           -> s"${System.getProperty("os.name", "unknown")} ${System.getProperty("os.version", "unknown")}",
+      "available_processors" -> Runtime.getRuntime.availableProcessors().toString
+    )
+    (machine ++ added).map((key, value) => s"context,$key,$value")
 
-  private[perf] def printResults(results: List[BenchmarkResult]): Unit =
-    printContext()
+  private[perf] def printContext(added: List[(String, String)] = Nil): Unit =
+    println("Serenity performance benchmarks")
+    contextLines(added).foreach(println)
+
+  private[perf] def printResults(results: List[BenchmarkResult], context: List[(String, String)] = Nil): Unit =
+    printContext(context)
     println(csvHeader)
     results.foreach(result => println(csvRow(result)))
 
