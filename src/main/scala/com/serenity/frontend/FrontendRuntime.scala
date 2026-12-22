@@ -58,6 +58,9 @@ object FrontendRuntime:
   * turning every one of those call sites into either a real Swing window construction or a `Frontend` instance carrying
   * closures nobody uses. Bundling them separately keeps `Frontend` cheap and keeps this bundle exactly as effectful and
   * exactly as session-scoped as the resources it closes over.
+  *
+  * `eventThread` runs a task on the window's event thread, and is `None` when there is none to be late. The
+  * frame-timing report posts a no-op through it to measure how long that thread keeps what it is sent waiting (#2489).
   */
 final case class FrontendRuntime(
     inputHandler: InputRouter[IO, Event] => IO[InputHandler[IO]],
@@ -66,7 +69,8 @@ final case class FrontendRuntime(
     frameTimings: FrameTimings = FrameTimings(),
     offscreenFrames: Option[Resource[IO, FrontendRuntime.OffscreenFrames]] = None,
     menus: Option[FrontendRuntime.MenuHost => Resource[IO, Unit]] = None,
-    applyPointerShape: PointerShape => IO[Unit] = _ => IO.unit
+    applyPointerShape: PointerShape => IO[Unit] = _ => IO.unit,
+    eventThread: Option[Runnable => Unit] = None
 ):
 
   def menuResource(readModel: IO[Model], runAsync: IO[Unit] => Unit): Resource[IO, Unit] =

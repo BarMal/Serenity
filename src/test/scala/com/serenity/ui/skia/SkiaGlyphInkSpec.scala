@@ -4,9 +4,9 @@ import java.awt.{Color, Font}
 
 import com.serenity.SkiaPixels
 import com.serenity.testkit.AwtFonts
-import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.StyledFontCache
+import com.serenity.ui.terminal.AwtColours
 import org.jetbrains.skia.{Paint, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -37,9 +37,9 @@ class SkiaGlyphInkSpec extends AnyFlatSpec with Matchers:
         caches,
         StyledFontCache()
       )
-    render.setBackgroundColor(RenderColor.fromAwt(background))
-    render.setForegroundColor(RenderColor.fromAwt(ink))
-    render.clearViewport(RenderColor.fromAwt(background))
+    render.setBackgroundColor(AwtColours.fromAwt(background))
+    render.setForegroundColor(AwtColours.fromAwt(ink))
+    render.clearViewport(AwtColours.fromAwt(background))
     render.text.drawRunPx(5f, 10, 320f, metrics.lineHeight, metrics.ascent, text)
     render.flush()
     SkiaPixels.read(surface)

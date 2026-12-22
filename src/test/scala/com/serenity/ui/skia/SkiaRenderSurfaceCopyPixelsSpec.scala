@@ -4,9 +4,9 @@ import java.awt.{Color, Font}
 
 import com.serenity.SkiaPixels
 import com.serenity.testkit.AwtFonts
-import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.StyledFontCache
+import com.serenity.ui.terminal.AwtColours
 import org.jetbrains.skia.Surface
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -35,7 +35,7 @@ class SkiaRenderSurfaceCopyPixelsSpec extends AnyFlatSpec with Matchers:
     def at(x: Int, y: Int): Int = SkiaPixels.read(surface)(y * width + x)
 
     def fill(x: Int, y: Int, w: Int, h: Int, colour: Color): Unit =
-      renderSurface.pixels.fillPixelRect(x, y, w, h, RenderColor.fromAwt(colour))
+      renderSurface.pixels.fillPixelRect(x, y, w, h, AwtColours.fromAwt(colour))
 
     def copy(from: PixelRect, dyPx: Int): Unit =
       renderSurface.pixelCopying.getOrElse(fail("expected pixel copying")).copyPixels(from, dyPx)

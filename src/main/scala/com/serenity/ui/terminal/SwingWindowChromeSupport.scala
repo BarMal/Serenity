@@ -6,6 +6,7 @@ import javax.swing.JComponent
 
 import com.serenity.config.WindowChromeMode
 import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.terminal.AwtColours.toAwt
 import com.serenity.ui.theme.Theme
 
 /** Pure geometry, palette, and control-layout logic for the custom window chrome (title bar, control buttons). Mixed

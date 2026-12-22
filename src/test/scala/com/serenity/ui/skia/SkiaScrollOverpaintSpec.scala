@@ -10,7 +10,7 @@ import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest, RenderSurface}
 import com.serenity.ui.terminal.SwingWindow.ReusableImagePool
-import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
+import com.serenity.ui.terminal.{AwtColours, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -104,11 +104,11 @@ class SkiaScrollOverpaintSpec extends AnyFlatSpec with Matchers:
       val stroke = PixelRect(84, 20, 42, 26)
       frame(window, List(wholeWindow -> (if step % 2 == 0 then 10 else -10)), List(text, stroke)) { surface =>
         surface.setBackgroundColor(colour(step))
-        surface.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
+        surface.setForegroundColor(AwtColours.fromAwt(Color.WHITE))
         surface.text.drawRunPx(10f, 40, 60f, metrics.lineHeight, metrics.ascent, "scroll")
         surface.panelOutlines
           .getOrElse(fail("expected outlines"))
-          .strokeRect(12, 2, 6, 2, RenderColor.fromAwt(Color.ORANGE), 2f)
+          .strokeRect(12, 2, 6, 2, AwtColours.fromAwt(Color.ORANGE), 2f)
       }
     }
   }

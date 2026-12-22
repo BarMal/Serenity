@@ -4,6 +4,7 @@ import java.awt.Component
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.{JCheckBoxMenuItem, JMenu, JMenuBar, JMenuItem, JPopupMenu, SwingUtilities}
 
+import com.serenity.ui.terminal.AwtColours.toAwt
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

@@ -61,3 +61,11 @@ trait WindowHost:
   def menus(mode: MenuBarMode): Option[FrontendRuntime.MenuHost => Resource[IO, Unit]]
 
   def fileDialog(selection: FileDialogSelection.Decision): FileDialog
+
+  /** Runs a task on the thread the window system delivers its events on. */
+  def eventThread(task: Runnable): Unit
+
+  /** What the window system still holds at `moment`, as log lines for a quit that has not finished (#2507). It is read
+    * from the watchdog's thread and must not wait for the event thread.
+    */
+  def shutdownState(moment: String): List[String]

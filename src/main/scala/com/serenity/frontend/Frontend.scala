@@ -36,11 +36,6 @@ sealed trait Frontend:
     */
   def cursorIdleInterval(config: AppConfig): Option[FiniteDuration]
 
-  /** Runs a task on this frontend's event thread, or `None` when it has none to be late. The frame-timing report posts
-    * a no-op through it to measure how long that thread keeps what it is sent waiting (#2489).
-    */
-  def eventThread: Option[Runnable => Unit]
-
 object Frontend:
   val BlinkInterval: FiniteDuration = 500.millis
 
@@ -64,8 +59,6 @@ case object GuiFrontend extends Frontend:
   val capabilities: FrontendCapabilities = FrontendCapabilities.gui
   val logRouting: LogRouting             = Frontend.guiLogRouting
 
-  val eventThread: Option[Runnable => Unit] = Some(task => javax.swing.SwingUtilities.invokeLater(task))
-
   def cursorIdleInterval(config: AppConfig): Option[FiniteDuration] =
     config.cursorMode match
       case CursorMode.Blink  => Some(Frontend.BlinkInterval)
@@ -81,9 +74,8 @@ final case class TuiFrontend(
     keyboardFidelityTier: KeyboardFidelityTier,
     hasDisplay: Boolean = false
 ) extends Frontend:
-  val capabilities: FrontendCapabilities    = FrontendCapabilities.tui(keyboardFidelityTier, hasDisplay)
-  val logRouting: LogRouting                = Frontend.tuiLogRouting
-  val eventThread: Option[Runnable => Unit] = None
+  val capabilities: FrontendCapabilities = FrontendCapabilities.tui(keyboardFidelityTier, hasDisplay)
+  val logRouting: LogRouting             = Frontend.tuiLogRouting
 
   /** Issue #1170: the caret is delegated to the terminal's own hardware cursor
     * (`RendererCursorOverlay.presentHardwareCursor`), which owns blink timing entirely, so there is no idle work left

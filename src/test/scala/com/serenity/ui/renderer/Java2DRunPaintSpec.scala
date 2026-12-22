@@ -3,8 +3,8 @@ package com.serenity.ui.renderer
 import java.awt.{Color, Font}
 
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
+import com.serenity.ui.terminal.AwtColours
 import com.serenity.ui.theme.TextStyle
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -35,7 +35,7 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
     frames.surfaceOver(image, metrics, font, width, height, 1.0, persists = false, TestMeasure.renderCaches())
 
   private def drawBlankRun(surface: RenderSurface, background: Color): Unit =
-    surface.setBackgroundColor(RenderColor.fromAwt(background))
+    surface.setBackgroundColor(AwtColours.fromAwt(background))
     surface.text.drawRunPx(runLeftPx.toFloat, runTopPx, runWidthPx.toFloat, metrics.lineHeight, metrics.ascent, "")
 
   private val insideRun = (runLeftPx + 20, runTopPx + 5)
@@ -47,7 +47,7 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
   "A run whose background is the colour the viewport was just cleared to" should "not paint that background again" in {
     val image   = freshImage()
     val surface = surfaceOver(image)
-    surface.clearViewport(RenderColor.fromAwt(navy))
+    surface.clearViewport(AwtColours.fromAwt(navy))
     markInsideRun(image)
 
     drawBlankRun(surface, navy)
@@ -58,7 +58,7 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
   it should "not paint again after the viewport was cleared around preserved rectangles that miss the run" in {
     val image   = freshImage()
     val surface = surfaceOver(image)
-    surface.clearViewportExcept(RenderColor.fromAwt(navy), List(PixelRect(150, 0, 40, 40)))
+    surface.clearViewportExcept(AwtColours.fromAwt(navy), List(PixelRect(150, 0, 40, 40)))
     markInsideRun(image)
 
     drawBlankRun(surface, navy)
@@ -69,7 +69,7 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
   it should "not paint again inside a pixel translation" in {
     val image   = freshImage()
     val surface = surfaceOver(image)
-    surface.clearViewport(RenderColor.fromAwt(navy))
+    surface.clearViewport(AwtColours.fromAwt(navy))
     markInsideRun(image)
 
     surface.pixels.withPixelTranslation(0.0, 0.0)(drawBlankRun(surface, navy))
@@ -80,7 +80,7 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
   "A run whose background differs from the cleared colour" should "still paint its background" in {
     val image   = freshImage()
     val surface = surfaceOver(image)
-    surface.clearViewport(RenderColor.fromAwt(navy))
+    surface.clearViewport(AwtColours.fromAwt(navy))
     markInsideRun(image)
 
     drawBlankRun(surface, Color.RED)
@@ -101,8 +101,8 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
   "A run over pixels another draw touched since the clear" should "paint its background" in {
     val image   = freshImage()
     val surface = surfaceOver(image)
-    surface.clearViewport(RenderColor.fromAwt(navy))
-    surface.pixels.fillPixelRect(runLeftPx, runTopPx, 6, metrics.lineHeight, RenderColor.fromAwt(Color.RED))
+    surface.clearViewport(AwtColours.fromAwt(navy))
+    surface.pixels.fillPixelRect(runLeftPx, runTopPx, 6, metrics.lineHeight, AwtColours.fromAwt(Color.RED))
     markInsideRun(image)
 
     drawBlankRun(surface, navy)
@@ -115,7 +115,7 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
     val image   = freshImage()
     val surface = surfaceOver(image)
     surface.clearViewportExcept(
-      RenderColor.fromAwt(navy),
+      AwtColours.fromAwt(navy),
       List(PixelRect(runLeftPx - 4, runTopPx - 4, runWidthPx + 8, metrics.lineHeight + 8))
     )
     markInsideRun(image)
@@ -129,7 +129,7 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
     val translucent = new Color(10, 20, 60, 120)
     val image       = freshImage()
     val surface     = surfaceOver(image)
-    surface.clearViewport(RenderColor.fromAwt(translucent))
+    surface.clearViewport(AwtColours.fromAwt(translucent))
     markInsideRun(image)
 
     drawBlankRun(surface, translucent)
@@ -140,7 +140,7 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
   "A run painted while a translucency scale is active" should "paint its background" in {
     val image   = freshImage()
     val surface = surfaceOver(image)
-    surface.clearViewport(RenderColor.fromAwt(navy))
+    surface.clearViewport(AwtColours.fromAwt(navy))
     markInsideRun(image)
 
     surface.effects.getOrElse(fail("expected alpha compositing")).setAlpha(0.5f)
@@ -159,12 +159,12 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
     def paint(forceEveryFill: Boolean): FramePixels =
       val image   = freshImage()
       val surface = surfaceOver(image)
-      surface.clearViewport(RenderColor.fromAwt(navy))
-      if forceEveryFill then surface.pixels.fillPixelRect(0, 0, width, height, RenderColor.fromAwt(navy))
+      surface.clearViewport(AwtColours.fromAwt(navy))
+      if forceEveryFill then surface.pixels.fillPixelRect(0, 0, width, height, AwtColours.fromAwt(navy))
       List(26, 52).foreach { top =>
         runs.foreach { (x, runWidth, text, background, foreground) =>
-          surface.setBackgroundColor(RenderColor.fromAwt(background))
-          surface.setForegroundColor(RenderColor.fromAwt(foreground))
+          surface.setBackgroundColor(AwtColours.fromAwt(background))
+          surface.setForegroundColor(AwtColours.fromAwt(foreground))
           surface.text.drawRunPx(x, top, runWidth, metrics.lineHeight, metrics.ascent, text, clipGlyphToRun = true)
         }
       }
@@ -183,9 +183,9 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
   "A glyph run" should "stay inside the clip in force and leave that clip in force afterwards" in {
     val image   = freshImage()
     val surface = surfaceOver(image)
-    surface.clearViewport(RenderColor.fromAwt(Color.BLACK))
-    surface.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
-    surface.setBackgroundColor(RenderColor.fromAwt(Color.BLACK))
+    surface.clearViewport(AwtColours.fromAwt(Color.BLACK))
+    surface.setForegroundColor(AwtColours.fromAwt(Color.WHITE))
+    surface.setBackgroundColor(AwtColours.fromAwt(Color.BLACK))
 
     surface.panelOutlines.getOrElse(fail("expected rect clipping")).withRectClip(1, 2, 2, 1) {
       surface.text.drawRunPx(0f, 26, 140f, metrics.lineHeight, metrics.ascent, "MMMMMMMMMMMMMMMMMMMM")
@@ -204,9 +204,9 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
   "An underlined run" should "draw a rule under its text across the run" in {
     val image   = freshImage()
     val surface = surfaceOver(image)
-    surface.clearViewport(RenderColor.fromAwt(Color.BLACK))
-    surface.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
-    surface.setBackgroundColor(RenderColor.fromAwt(Color.BLACK))
+    surface.clearViewport(AwtColours.fromAwt(Color.BLACK))
+    surface.setForegroundColor(AwtColours.fromAwt(Color.WHITE))
+    surface.setBackgroundColor(AwtColours.fromAwt(Color.BLACK))
 
     surface.enableStyle(TextStyle.underlined)
     surface.text.drawRunPx(14f, 26, 56f, metrics.lineHeight, metrics.ascent, "MMMMMMMM")
@@ -224,9 +224,9 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
 
   private def shadowSurface(image: FramePixels): RenderSurface =
     val surface = surfaceOver(image)
-    surface.clearViewport(RenderColor.fromAwt(Color.BLACK))
-    surface.setForegroundColor(RenderColor.fromAwt(shadowInk))
-    surface.setBackgroundColor(RenderColor.fromAwt(Color.BLACK))
+    surface.clearViewport(AwtColours.fromAwt(Color.BLACK))
+    surface.setForegroundColor(AwtColours.fromAwt(shadowInk))
+    surface.setBackgroundColor(AwtColours.fromAwt(Color.BLACK))
     surface
 
   private def shadowRendered(

@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.*
+import scala.util.Try
 
 import cats.effect.IO
 import cats.effect.unsafe.IORuntimeConfig
@@ -70,22 +71,23 @@ final class ShutdownWatchdog(val ledger: ShutdownLedger):
 
   /** Starts the clock on a quit: if the JVM is still alive after `bound`, it reports and halts with `exitCode`. A halt
     * skips the shutdown hooks, which is the point: they are what has not finished. Arming again replaces the clock.
+    * `windowState` is asked twice, at the moment it is given, for what the window system still holds.
     */
   def armHalt(
     bound: FiniteDuration = HookTimeout,
     exitCode: Int = HaltExitCode,
     report: String => Unit = defaultReport,
     halt: Int => Unit = NativeExit.now,
-    awtState: () => AwtStateProbe.State = () => AwtStateProbe.current(),
+    windowState: String => List[String] = _ => Nil,
     snapshotGap: FiniteDuration = DumpBeforeTimeout
   ): IO[Unit] = IO {
     val watchdog = daemon("serenity-quit-watchdog") {
       try
         val gap = snapshotGap.min(bound)
         TimeUnit.MILLISECONDS.sleep((bound - gap).toMillis)
-        val before = AwtStateProbe.describeRead(s"${(bound - gap).toMillis} ms after the quit", awtState)
+        val before = read(windowState, s"${(bound - gap).toMillis} ms after the quit")
         TimeUnit.MILLISECONDS.sleep(gap.toMillis)
-        val after = AwtStateProbe.describeRead(s"${bound.toMillis} ms after the quit", awtState)
+        val after = read(windowState, s"${bound.toMillis} ms after the quit")
         if claimed(Thread.currentThread()) then
           report(
             describe(
@@ -151,7 +153,7 @@ object ShutdownWatchdog:
     reason: String,
     unfinished: List[String],
     threads: List[ThreadSnapshot],
-    awt: List[String] = Nil
+    windows: List[String] = Nil
   ): String =
     val steps =
       if unfinished.isEmpty then "no step is releasing, so the shutdown is not waiting inside a traced release"
@@ -160,7 +162,7 @@ object ShutdownWatchdog:
       val flags = if thread.daemon then s"${thread.state}, daemon" else thread.state
       s"\"${thread.name}\" ($flags)" :: thread.stack.map(frame => s"\tat $frame")
     }
-    (s"[SHUTDOWN] $reason" :: s"[SHUTDOWN] $steps" :: awt ++ ("[SHUTDOWN] threads:" :: blocks)).mkString("\n")
+    (s"[SHUTDOWN] $reason" :: s"[SHUTDOWN] $steps" :: windows ++ ("[SHUTDOWN] threads:" :: blocks)).mkString("\n")
 
   /** Logs the dump, and also prints it: the log may already be closing, and a terminal launch silences stderr, which
     * costs nothing.
@@ -168,6 +170,12 @@ object ShutdownWatchdog:
   val defaultReport: String => Unit = text =>
     LoggerFactory.getLogger("ShutdownWatchdog").warn(text)
     System.err.println(text)
+
+  private def read(windowState: String => List[String], moment: String): List[String] =
+    Try(windowState(moment)).fold(
+      failure => List(s"[SHUTDOWN] window state unavailable: ${failure.getMessage}"),
+      identity
+    )
 
   private def daemon(name: String)(body: => Unit): Thread =
     val thread = new Thread(() => body, name)

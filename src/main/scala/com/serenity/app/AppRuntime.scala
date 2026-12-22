@@ -369,7 +369,7 @@ object AppRuntime:
                         runtime.frameTimings,
                         frameTimingEnabled,
                         latencyTraceEnabled,
-                        frontend.eventThread,
+                        runtime.eventThread,
                         watchInputs.discrete.as(()),
                         windowFocused,
                         forwardedOpens,

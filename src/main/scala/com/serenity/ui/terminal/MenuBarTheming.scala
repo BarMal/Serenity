@@ -4,6 +4,8 @@ import java.awt.{Color, Component}
 import javax.swing.plaf.basic.{BasicCheckBoxMenuItemUI, BasicMenuItemUI, BasicMenuUI}
 import javax.swing.{BorderFactory, JCheckBoxMenuItem, JComponent, JMenu, JMenuBar, JMenuItem, JPopupMenu, JSeparator}
 
+import com.serenity.ui.terminal.AwtColours.toAwt
+
 /** Applies a [[MenuBarPalette]] to a menu bar and everything under it, component by component. `UIManager` is left
   * alone on purpose: its defaults would also restyle the file chooser. Everything here runs on the event-dispatch
   * thread, and applying is idempotent, so a theme change is just another call with the new palette.
