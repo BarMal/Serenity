@@ -121,7 +121,10 @@ final private[manager] class StateManagerSurfacePopupEffects(
       .writeUserTheme(config)
       .flatTap(path => logger.info(s"[THEMES] Saved user theme '${config.name}' to $path"))
       .flatMap(_ => listThemeNames)
-      .handleErrorWith(ex => logger.error(ex)(s"[THEMES] Failed to save user theme '${config.name}'"))
+      .handleErrorWith(ex =>
+        logger.error(ex)(s"[THEMES] Failed to save user theme '${config.name}'") >>
+          showNotice(FileFailureNotice.themeSaveFailed(config.name, ex))
+      )
 
   /** Re-list the themes on disk into both the picker's ref and `runtime.themeDiscovery.availableThemeNames` (the
     * settings picker).
