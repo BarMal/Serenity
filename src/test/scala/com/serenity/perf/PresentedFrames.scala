@@ -9,8 +9,9 @@ import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingWindow}
 /** Frames for the present benchmarks, shaped like the renderer's: device-size and opaque, taken from the window's own
   * two-image pool, and changed before every present.
   *
-  * The change is what matters. Java2D keeps an image that is drawn unchanged as a cached X pixmap, so presenting the
-  * same untouched frame again skips the upload every real frame pays and leaves only a server-side copy to time.
+  * The change makes each present upload what a real frame's does. Java2D can keep an image drawn unchanged as a cached
+  * X pixmap, but never one that shares its pixels with a frame, so a caret blinking over an unchanged frame is timed
+  * without that cache, as in the app.
   */
 final private[perf] class PresentedFrames(
     acquire: (Int, Int, Boolean) => FrameImage,

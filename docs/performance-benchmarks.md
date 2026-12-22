@@ -680,6 +680,27 @@ I do not know why they differ: the suite has grown, and these runs are all from 
   state differs, which a better warm-up in the runner (investigated in #2443, not changed) would address at the source.
 - Cost: six benchmark runs instead of four, about 50% more perf-job time; unchanged by #2443.
 
+### On CI runners -- issue #2575
+
+The table above is from one container. `study_perf_gate.py --trains` scores the same rules on the `perf` job's own
+artifacts. Each train is one trial on its own runner, because runners differ by a median 2.14x. A train's head is not
+its base, so these are upper bounds on false positives, and they are first-pass rates (the artifacts hold no fresh pairs
+to confirm on). The data is 24 shard artifacts of the 12 trains to 22 Dec 2026, runs 50830952469 to 50946224055.
+
+Fastest head p50 over fastest base p50, over 862 gated row-trains at or above 0.05 ms: p50 1.001, p90 1.051, p99 1.221,
+max 1.695. The container's same-jar spreads reach 1.9x.
+
+| rule | trains that flag, no slowdown | rows caught per train, 1.5x injected | rows caught per train, 2x injected |
+| --- | ---: | ---: | ---: |
+| fastest-1.2 | 20.8% | 30.2 | 35.6 |
+| fastest-1.3 | 12.5% | 29.9 | 35.6 |
+| **fastest-1.5 (now)** | 12.5% | 15.9 | 35.3 |
+| fastest-1.75 | 0% | 0.4 | 34.5 |
+
+About 36 gated rows per shard clear the delta floor when doubled. On CI, 1.3 flags no more trains than 1.5, and it
+catches about twice as many rows slowed by 1.5x. Whether to change the threshold is the owner's decision; this section
+records the evidence.
+
 ## Scaling with many open buffers and split panes -- issue #2478
 
 All figures are **container figures** (4 vCPU Firecracker VM, xvfb, uiScale 1, three runs of the in-suite rows, p50 per run).

@@ -439,9 +439,14 @@ private[perf] object LaptopFrameBenchmarks:
 
     def forwardDamage: Damage = forward
 
-    def nextFrame(): FramePixels =
+    def nextFrame(): FramePixels = drawNext()._2
+
+    /** The next frame with the state it shows. A check pairs each frame with this state rather than with its position,
+      * so it holds after any number of timed frames, odd or even.
+      */
+    def drawNext(): (AppState, FramePixels) =
       val (state, damage) = steps.next()
-      frames.render(state, damage)
+      state -> frames.render(state, damage)
 
     /** Both damaged frames must match a frame drawn from scratch for the same state, pixel for pixel: a line number
       * repaints only with its own row (#1839), so no ink of it is left over a row that was kept. They must also redraw
@@ -449,8 +454,8 @@ private[perf] object LaptopFrameBenchmarks:
       * than showing up only as milliseconds.
       */
     def verify(name: String, maxRowsDrawn: Long): Unit =
-      List(after, before).foreach { expected =>
-        val (drawn, counts) = frames.counting((nextFrame(), frames.lastFrame))
+      List.fill(2)(()).foreach { _ =>
+        val ((expected, drawn), counts) = frames.counting((drawNext(), frames.lastFrame))
         val diff =
           differingPixels(
             drawn,
