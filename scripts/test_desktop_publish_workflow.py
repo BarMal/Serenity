@@ -89,6 +89,18 @@ class TestStepTests(unittest.TestCase):
                 self.assertIn("if: github.ref != 'refs/heads/master'", step)
 
 
+_RELEASE = (_ROOT / ".github" / "workflows" / "desktop-release.yml").read_text()
+
+
+class ArchivableLambdasTests(unittest.TestCase):
+    """Packaging builds with archivable lambdas unless its environment turns them off (#2422)."""
+
+    def test_the_rewrite_is_on_unless_the_packaging_environment_turns_it_off(self) -> None:
+        for name, text in (("desktop-publish", _WORKFLOW), ("desktop-release", _RELEASE)):
+            with self.subTest(workflow=name):
+                self.assertIn("      SERENITY_ARCHIVABLE_LAMBDAS: 'on'\n", _job(text, "build"))
+
+
 class CiWiringTests(unittest.TestCase):
     def test_ci_runs_the_new_script_tests(self) -> None:
         for module in ("scripts.test_cross_os_nightly_gate", "scripts.test_desktop_publish_workflow"):

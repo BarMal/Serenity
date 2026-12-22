@@ -13,16 +13,16 @@ in `third-party/`. Do not edit it by hand: `sbt checkThirdPartyNotices` fails wh
 | --- | --- | --- | --- | --- | --- |
 | ch.qos.logback:logback-classic | 1.5.38 | LGPL-2.1-only (used under this option of EPL-2.0 OR LGPL-2.1-only) | QOS.ch Sarl (Switzerland) | <http://logback.qos.ch> | LGPL-2.1 |
 | ch.qos.logback:logback-core | 1.5.38 | LGPL-2.1-only (used under this option of EPL-2.0 OR LGPL-2.1-only) | QOS.ch Sarl (Switzerland) | <http://logback.qos.ch> | LGPL-2.1 |
-| co.fs2:fs2-core_3 | 3.13.0 | MIT | Paul Chiusano, and respective contributors | <https://typelevel.org/fs2> | MIT-fs2 |
-| co.fs2:fs2-io_3 | 3.13.0 | MIT | Paul Chiusano, and respective contributors | <https://typelevel.org/fs2> | MIT-fs2 |
-| com.comcast:ip4s-core_3 | 3.8.0 | Apache-2.0 | Comcast Cable Communications Management, LLC | <https://github.com/Comcast/ip4s> | Apache-2.0, NOTICE-ip4s |
+| co.fs2:fs2-core_3 | 3.13.0 | MIT | Paul Chiusano, and respective contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://typelevel.org/fs2> | MIT-fs2 |
+| co.fs2:fs2-io_3 | 3.13.0 | MIT | Paul Chiusano, and respective contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://typelevel.org/fs2> | MIT-fs2 |
+| com.comcast:ip4s-core_3 | 3.8.0 | Apache-2.0 | Comcast Cable Communications Management, LLC. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://github.com/Comcast/ip4s> | Apache-2.0, NOTICE-ip4s |
 | com.github.pureconfig:pureconfig-core_3 | 0.17.10 | MPL-2.0 | pureconfig contributors | <https://github.com/pureconfig/pureconfig> | MPL-2.0 |
 | com.ibm.icu:icu4j | 78.3 | Unicode-3.0 | Unicode, Inc. and others | <https://icu.unicode.org/> | Unicode-3.0-icu4j |
-| com.monovore:decline-effect_3 | 2.6.2 | Apache-2.0 | Ben Kirwin and decline contributors | <http://monovore.com/decline> | Apache-2.0 |
-| com.monovore:decline_3 | 2.6.2 | Apache-2.0 | Ben Kirwin and decline contributors | <http://monovore.com/decline> | Apache-2.0 |
+| com.monovore:decline-effect_3 | 2.6.2 | Apache-2.0 | Ben Kirwin and decline contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <http://monovore.com/decline> | Apache-2.0 |
+| com.monovore:decline_3 | 2.6.2 | Apache-2.0 | Ben Kirwin and decline contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <http://monovore.com/decline> | Apache-2.0 |
 | com.typesafe:config | 1.4.5 | Apache-2.0 | Lightbend, Inc. | <https://github.com/lightbend/config> | Apache-2.0 |
 | commons-logging:commons-logging | 1.4.0 | Apache-2.0 | The Apache Software Foundation | <https://commons.apache.org/proper/commons-logging/> | Apache-2.0, NOTICE-commons-logging |
-| io.circe:circe-core_3 | 0.14.16 | Apache-2.0 | circe contributors | <https://github.com/circe/circe> | Apache-2.0, NOTICE-circe |
+| io.circe:circe-core_3 | 0.14.16 | Apache-2.0 | circe contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://github.com/circe/circe> | Apache-2.0, NOTICE-circe |
 | io.circe:circe-generic_3 | 0.14.16 | Apache-2.0 | circe contributors | <https://github.com/circe/circe> | Apache-2.0, NOTICE-circe |
 | io.circe:circe-jawn_3 | 0.14.16 | Apache-2.0 | circe contributors | <https://github.com/circe/circe> | Apache-2.0, NOTICE-circe |
 | io.circe:circe-numbers_3 | 0.14.16 | Apache-2.0 | circe contributors | <https://github.com/circe/circe> | Apache-2.0, NOTICE-circe |
@@ -44,23 +44,23 @@ in `third-party/`. Do not edit it by hand: `sbt checkThirdPartyNotices` fails wh
 | org.jline:jline-native | 3.30.16 | BSD-3-Clause | the original JLine authors | <https://github.com/jline/jline3> | BSD-3-Clause-jline |
 | org.jline:jline-terminal | 3.30.16 | BSD-3-Clause | the original JLine authors | <https://github.com/jline/jline3> | BSD-3-Clause-jline |
 | org.jline:jline-terminal-jni | 3.30.16 | BSD-3-Clause | the original JLine authors | <https://github.com/jline/jline3> | BSD-3-Clause-jline |
-| org.scala-lang:scala-library | 3.9.0 | Apache-2.0 | EPFL and Lightbend, Inc. | <https://www.scala-lang.org/> | Apache-2.0 |
+| org.scala-lang:scala-library | 3.9.0 | Apache-2.0 | EPFL and Lightbend, Inc.. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://www.scala-lang.org/> | Apache-2.0 |
 | org.scala-lang:scala3-library_3 | 3.9.0 | Apache-2.0 | EPFL and Lightbend, Inc. | <https://www.scala-lang.org/> | Apache-2.0 |
-| org.scodec:scodec-bits_3 | 1.2.4 | BSD-3-Clause | Michael Pilquist and Paul Chiusano | <https://github.com/scodec/scodec-bits> | BSD-3-Clause-scodec-bits |
+| org.scodec:scodec-bits_3 | 1.2.4 | BSD-3-Clause | Michael Pilquist and Paul Chiusano. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://github.com/scodec/scodec-bits> | BSD-3-Clause-scodec-bits |
 | org.slf4j:slf4j-api | 2.0.17 | MIT | QOS.ch Sarl (Switzerland) | <http://www.slf4j.org> | MIT-slf4j |
-| org.typelevel:algebra_3 | 2.13.0 | MIT | Cats Contributors | <https://typelevel.org/cats> | MIT-cats |
-| org.typelevel:cats-collections-core_3 | 0.9.10 | MIT AND BSD-3-Clause | Michael (stew) O'Connor; portions derived from Scalaz (see text) | <https://typelevel.org/cats-collections> | MIT-cats-collections |
-| org.typelevel:cats-core_3 | 2.13.0 | MIT | Cats Contributors | <https://typelevel.org/cats> | MIT-cats |
-| org.typelevel:cats-effect-kernel_3 | 3.7.1 | Apache-2.0 | Typelevel and cats-effect contributors | <https://github.com/typelevel/cats-effect> | Apache-2.0 |
-| org.typelevel:cats-effect-std_3 | 3.7.1 | Apache-2.0 | Typelevel and cats-effect contributors | <https://github.com/typelevel/cats-effect> | Apache-2.0 |
-| org.typelevel:cats-effect_3 | 3.7.1 | Apache-2.0 | Typelevel and cats-effect contributors | <https://github.com/typelevel/cats-effect> | Apache-2.0 |
-| org.typelevel:cats-kernel_3 | 2.13.0 | MIT | Cats Contributors | <https://typelevel.org/cats> | MIT-cats |
-| org.typelevel:cats-mtl_3 | 1.6.0 | Apache-2.0 | Typelevel and cats-mtl contributors | <https://typelevel.org/cats-mtl> | Apache-2.0 |
-| org.typelevel:idna4s-core_3 | 0.1.0 | MIT | Ross A. Baker | <https://github.com/typelevel/idna4s> | MIT-idna4s |
-| org.typelevel:jawn-parser_3 | 1.7.0 | MIT | Erik Osheim and jawn contributors | <https://github.com/typelevel/jawn> | MIT-jawn |
+| org.typelevel:algebra_3 | 2.13.0 | MIT | Cats Contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://typelevel.org/cats> | MIT-cats |
+| org.typelevel:cats-collections-core_3 | 0.9.10 | MIT AND BSD-3-Clause | Michael (stew) O'Connor; portions derived from Scalaz (see text). MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://typelevel.org/cats-collections> | MIT-cats-collections |
+| org.typelevel:cats-core_3 | 2.13.0 | MIT | Cats Contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://typelevel.org/cats> | MIT-cats |
+| org.typelevel:cats-effect-kernel_3 | 3.7.1 | Apache-2.0 | Typelevel and cats-effect contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://github.com/typelevel/cats-effect> | Apache-2.0 |
+| org.typelevel:cats-effect-std_3 | 3.7.1 | Apache-2.0 | Typelevel and cats-effect contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://github.com/typelevel/cats-effect> | Apache-2.0 |
+| org.typelevel:cats-effect_3 | 3.7.1 | Apache-2.0 | Typelevel and cats-effect contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://github.com/typelevel/cats-effect> | Apache-2.0 |
+| org.typelevel:cats-kernel_3 | 2.13.0 | MIT | Cats Contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://typelevel.org/cats> | MIT-cats |
+| org.typelevel:cats-mtl_3 | 1.6.0 | Apache-2.0 | Typelevel and cats-mtl contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://typelevel.org/cats-mtl> | Apache-2.0 |
+| org.typelevel:idna4s-core_3 | 0.1.0 | MIT | Ross A. Baker. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://github.com/typelevel/idna4s> | MIT-idna4s |
+| org.typelevel:jawn-parser_3 | 1.7.0 | MIT | Erik Osheim and jawn contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://github.com/typelevel/jawn> | MIT-jawn |
 | org.typelevel:literally_3 | 1.2.0 | Apache-2.0 | Typelevel and literally contributors | <https://github.com/typelevel/literally> | Apache-2.0 |
-| org.typelevel:log4cats-core_3 | 2.8.0 | Apache-2.0 | Typelevel and log4cats contributors | <https://typelevel.org/log4cats> | Apache-2.0 |
-| org.typelevel:log4cats-slf4j_3 | 2.8.0 | Apache-2.0 | Typelevel and log4cats contributors | <https://typelevel.org/log4cats> | Apache-2.0 |
+| org.typelevel:log4cats-core_3 | 2.8.0 | Apache-2.0 | Typelevel and log4cats contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://typelevel.org/log4cats> | Apache-2.0 |
+| org.typelevel:log4cats-slf4j_3 | 2.8.0 | Apache-2.0 | Typelevel and log4cats contributors. MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see project/ArchivableLambdas.scala | <https://typelevel.org/log4cats> | Apache-2.0 |
 
 ## Bundled assets
 

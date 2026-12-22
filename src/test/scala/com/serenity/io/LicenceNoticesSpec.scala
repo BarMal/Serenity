@@ -38,6 +38,16 @@ class LicenceNoticesSpec extends AnyFlatSpec with Matchers:
     runtimeModules.filterNot(module => notices.contains(s"| $module |")) shouldBe empty
   }
 
+  they should "say of exactly the modules shipped rewritten that their class files were modified (#2422)" in {
+    val rewritten = resourceLines("/licences/rewritten-modules.txt").filter(_.nonEmpty)
+    val notices   = resourceLines("/META-INF/serenity/THIRD-PARTY-NOTICES.md")
+    val modified  = notices.filter(_.contains("MODIFIED: class files rewritten at build time"))
+
+    rewritten should not be empty
+    modified.flatMap(row => rewritten.find(module => row.startsWith(s"| $module |"))).sorted shouldBe rewritten.sorted
+    modified should have size rewritten.size.toLong
+  }
+
   they should "carry the licence text of the Monaspace fonts and Material Icons" in {
     val notices = LicenceNotices.notices.unsafeRunSync()
 
