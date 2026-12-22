@@ -21,7 +21,7 @@ import com.serenity.{FramePixels, SkiaFrames}
   * lines, the kept rows moved rather than drawn again) and a cold frame, run by the real renderer on the SDL thread
   * over the GL surface, and over Skia's CPU raster surface for comparison.
   *
-  * Not part of the perf gate. Run it with
+  * Not part of the perf gate: `.github/workflows/perf-nightly-gl.yml` records these rows every night. Run it with
   * `sbt -Dserenity.sdl3.library.path=<directory holding libSDL3.so.0> "Test / runMain com.serenity.perf.SkiaGlFrameBenchmarks"`
   * (optionally followed by benchmark name prefixes); `-Dserenity.sdl3.driver=wayland` runs it on a compositor, and the
   * default is SDL's `offscreen` driver, where GL is Mesa's software rasteriser. The GL numbers then say what the
@@ -196,18 +196,18 @@ private[perf] object SkiaGlFrameBenchmarks:
         case Right(loaded) => loaded
         case Left(error)   => sys.error(s"libSDL3 did not load: ${error.describe}")
       val driver = sys.props.getOrElse("serenity.sdl3.driver", "offscreen")
-      val results = SdlGlWindow
+      val (renderer, results) = SdlGlWindow
         .open(sdl, SdlGlWindow.Settings("skia gl frame benchmarks", 96, 64, Some(driver)))
         .use {
           case Right(window) =>
-            window.onSdlThread { owner =>
+            window.renderer.product(window.onSdlThread { owner =>
               SkiaGlContext.open(owner) match
                 case Right(context) =>
                   try BenchmarkRunner.runMatching(args.toList, benchmarks(context))
                   finally context.close()
                 case Left(error) => sys.error(s"no Skia GL context: ${error.describe}")
-            }
+            })
           case Left(error) => IO.raiseError(new IllegalStateException(s"no GL window: ${error.describe}"))
         }
         .unsafeRunSync()
-      BenchmarkRunner.printResults(results)
+      BenchmarkRunner.printResults(results, List("gl_renderer" -> renderer))

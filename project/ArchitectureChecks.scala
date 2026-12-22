@@ -101,9 +101,17 @@ object ArchitectureChecks {
     // a Swing component is the Swing window's own business, so a second window system (SDL3) can plug in beside it.
     ImportRule(
       "com/serenity/ui/renderer",
-      Seq("javax.swing", "java.awt.Color", "java.awt.Rectangle", "java.awt.geom"),
+      Seq("javax.swing", "java.awt"),
       "the renderer paints into a RenderTarget and reads its size and scale from it (#2380): a Swing component " +
-        "belongs to the Swing window in ui.terminal, and its colours and rects are RenderColor and PixelRect (#2660)",
+        "belongs to the Swing window in ui.terminal, and its frames, colours and rects are FrameImage, RenderColor " +
+        "and PixelRect (#2660)",
+      mainOnly = true
+    ),
+    // #2660: Skia paints into a FrameImage; only the Swing window that shows one makes an AWT image of it.
+    ImportRule(
+      "com/serenity/ui/skia",
+      Seq("java.awt.image", "javax.imageio"),
+      "Skia's frames are FrameImage values (#2660): the Swing window in ui.terminal wraps one to show it",
       mainOnly = true
     ),
     // R3 (#2522): the server host runs in a process of its own, with no editor in it. Its pure core reads and writes
@@ -667,6 +675,36 @@ object ArchitectureChecks {
       ),
       expectCaught = true,
       path = "main/scala/com/serenity/ui/renderer/Sample.scala"
+    )
+
+    check(
+      "an AWT image as the renderer's frame",
+      Vector(
+        "package com.serenity.ui.renderer",
+        "import java.awt.image.BufferedImage"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/renderer/Sample.scala"
+    )
+
+    check(
+      "an AWT image as the frame Skia paints into",
+      Vector(
+        "package com.serenity.ui.skia",
+        "import java.awt.image.{BufferedImage, DataBufferInt}"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/skia/Sample.scala"
+    )
+
+    check(
+      "the AWT component Skia's layer is hosted in",
+      Vector(
+        "package com.serenity.ui.skia",
+        "import java.awt.{Cursor, Rectangle}"
+      ),
+      expectCaught = false,
+      path = "main/scala/com/serenity/ui/skia/SkiaLayerHost.scala"
     )
 
     check(

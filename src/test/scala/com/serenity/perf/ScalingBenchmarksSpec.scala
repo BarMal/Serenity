@@ -37,3 +37,12 @@ class ScalingBenchmarksSpec extends AnyFlatSpec with Matchers:
         row.run()
       }
     }
+
+  it should "verify the split frames again after an odd number of timed frames" in
+    rows.filter(_.name.startsWith("panes.")).foreach { row =>
+      withClue(row.name) {
+        row.verify()
+        row.run()
+        row.verify()
+      }
+    }

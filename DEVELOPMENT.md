@@ -131,6 +131,13 @@ Three things the SBOM alone would miss are checked too:
   [DNG-free Skiko natives](#dng-free-skiko-natives)) clears it. When it landed Serenity was on m153 against Skiko
   v0.158.0's m158, so the scan was red from its first run by design (owner decision, #2417).
 
+  The milestone gate cannot see fixes a milestone missed: JetBrains snapshots each milestone around its first stable
+  release and has rarely re-cut one after Chrome's security updates (v0.158.0 shipped on a snapshot that predates 18 of
+  Chrome 158's 19 Skia fixes). So `scripts/skia_exposure.py` adds a line to the findings, for information and never as
+  a gate: the "... in Skia" fixes listed in Chrome's desktop stable posts on the Chrome Releases blog dated after the
+  commit date of `SKIA_TAG`, by severity. A gate on it could never pass, since every snapshot has some. If the tag's
+  date or the blog's feed cannot be read, the line says the exposure is unknown and why; the step cannot fail the scan.
+
 To skip an advisory that cannot affect Serenity, add it to `ci/osv-scanner.toml` with a `reason` and an
 `effectiveUntil` date no more than 30 days away. `scripts.test_osv_gate` fails on an entry without either, so every
 skip is looked at again within a month. To run the scan locally:
@@ -587,8 +594,21 @@ nix-shell -p libx11 libxext libxrender libxtst libxi libglvnd fontconfig.lib std
 ```
 
 Skia loaded with these libraries on Java 21.0.12 (the diagnostic, #2570) and on Java 25.0.4.1 (the benchmark runs,
-#2489), both from nixpkgs; the JDK this document expects is Temurin 25 (see "Java version and launch options"). On
-Wayland, the JetBrains Runtime's native toolkit needs its own libraries on the same path (#2479).
+#2489), both from nixpkgs; the JDK this document expects is Temurin 25 (see "Java version and launch options").
+
+**Native Wayland on NixOS.** The JetBrains Runtime's native toolkit (`WLToolkit`) loads two more libraries the same way,
+and on the laptop it would not start without them (#2479):
+
+| Library | Package (nixpkgs) |
+| --- | --- |
+| `libwayland-client.so.0` | `wayland` |
+| `libxkbcommon.so` | `libxkbcommon` |
+
+Add both packages to the `paths` list of the launcher script above, or to the `nix-shell -p` line, when running under
+`SERENITY_TOOLKIT=wayland` or on a Wayland session where the JetBrains Runtime picks the native toolkit itself.
+
+Caution, here be imagine dragons: the library names are from the laptop's failed launches; the package names are the
+nixpkgs packages that ship those libraries, and this combination has not been run as written.
 
 #### Comparing the renderers
 

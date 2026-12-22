@@ -10,7 +10,16 @@ import scala.jdk.CollectionConverters.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import org.scalatest.events.{Event, Ordinal, SuiteCompleted, TestCanceled, TestFailed, TestStarting, TestSucceeded}
+import org.scalatest.events.{
+  Event,
+  Ordinal,
+  SuiteAborted,
+  SuiteCompleted,
+  TestCanceled,
+  TestFailed,
+  TestStarting,
+  TestSucceeded
+}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.{Args, DoNotDiscover, Reporter}
@@ -85,6 +94,9 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
 
     def completes(suite: String = "SomeSpec"): Unit =
       reporter(SuiteCompleted(Ordinal(0), suite, suite, Some(s"com.serenity.$suite")))
+
+    def aborts(suite: String = "SomeSpec"): Unit =
+      reporter(SuiteAborted(Ordinal(0), "aborted", suite, suite, Some(s"com.serenity.$suite")))
 
     def interruptsAtTheBound(): Unit =
       advance(bound + 1.second)
@@ -251,6 +263,59 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
     rig.overdue.size shouldBe 1
   }
 
+  // The test's thread may end, or leave its suite, before ScalaTest's dispatcher has passed its result on: the result
+  // is still on the queue when a check sees the thread gone (#2559, 2026-12-15).
+  it should "no longer be overdue when its failure arrives after its thread was seen to leave the suite" in {
+    val rig = Rig()
+    rig.starts("fails at the interrupt, reported late")
+    rig.interruptsAtTheBound()
+    rig.leavesItsSuite()
+    rig.reporter.check()
+    rig.overdue.size shouldBe 1
+
+    rig.fails("fails at the interrupt, reported late")
+
+    rig.overdue shouldBe empty
+    rig.aborted shouldBe empty
+  }
+
+  it should "no longer be overdue when its suite's abort arrives after its thread was seen to leave the suite" in {
+    val rig = Rig()
+    rig.starts("aborts its suite, reported late")
+    rig.interruptsAtTheBound()
+    rig.leavesItsSuite()
+    rig.reporter.check()
+
+    rig.aborts()
+
+    rig.overdue shouldBe empty
+  }
+
+  it should "stay overdue when what arrives after its thread left the suite is not a failure" in {
+    val rig = Rig()
+    rig.starts("passes, reported late")
+    rig.interruptsAtTheBound()
+    rig.leavesItsSuite()
+    rig.reporter.check()
+
+    rig.succeeds("passes, reported late")
+    rig.completes()
+
+    rig.overdue.size shouldBe 1
+  }
+
+  it should "not let a late failure of one test clear another's overdue entry" in {
+    val rig = Rig()
+    rig.starts("overruns and passes")
+    rig.interruptsAtTheBound()
+    rig.leavesItsSuite()
+    rig.reporter.check()
+
+    rig.fails("some other test")
+
+    rig.overdue.size shouldBe 1
+  }
+
   it should "be taken to have ended when its thread starts the suite's next test, which is watched in its turn" in {
     val rig = Rig()
     rig.starts("first, overruns")
@@ -357,7 +422,8 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   private def runWatched(
     suite: org.scalatest.Suite,
     watchedBound: FiniteDuration,
-    watchedGrace: FiniteDuration = 30.seconds
+    watchedGrace: FiniteDuration = 30.seconds,
+    resultsAfterTheThreadEnds: Boolean = false
   ): Watched =
     val events  = ConcurrentLinkedQueue[Event]()
     val emitted = ConcurrentLinkedQueue[String]()
@@ -381,8 +447,19 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
       Some(50.millis)
     )
     val queue = LinkedBlockingQueue[Option[Event]]()
+    val done  = CountDownLatch(1)
+    // With `resultsAfterTheThreadEnds`, a result waits until the suite's thread has ended and the reporter has stopped
+    // watching the test, so it arrives after the thread is seen to be gone.
+    def heldBack(event: Event): Unit =
+      event match
+        case _: TestFailed | _: TestSucceeded | _: TestCanceled | _: SuiteCompleted | _: SuiteAborted =>
+          done.await(30, TimeUnit.SECONDS)
+          AwaitCondition.awaitValue(IO(watcher.isWatching), 10.seconds)(!_).attempt.unsafeRunSync()
+          ()
+        case _ => ()
     val dispatch: Runnable = () =>
       Iterator.continually(queue.take()).takeWhile(_.isDefined).flatten.foreach { event =>
+        if resultsAfterTheThreadEnds then heldBack(event)
         events.add(event)
         watcher(event)
       }
@@ -392,7 +469,6 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
     val recorder: Reporter = event =>
       try queue.put(Some(event))
       catch case _: InterruptedException => ()
-    val done = CountDownLatch(1)
     val body: Runnable = () =>
       try suite.run(None, Args(recorder))
       finally done.countDown()
@@ -413,6 +489,14 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
     failed.map(_.testName) shouldBe List("A hanging suite should wait on an IO that never completes")
     elapsed should be < 20.seconds
     watched.emitted.mkString("\n") should include("wait on an IO that never completes")
+    watched.emitted.mkString("\n") should not include "ABORT"
+    watched.overdue shouldBe empty
+  }
+
+  it should "fail and not be overdue when its failure is reported only after its thread has ended" in {
+    val watched = runWatched(HangingSuite(), 500.millis, resultsAfterTheThreadEnds = true)
+    val failed  = watched.events.collect { case failure: TestFailed => failure }
+    failed.map(_.testName) shouldBe List("A hanging suite should wait on an IO that never completes")
     watched.emitted.mkString("\n") should not include "ABORT"
     watched.overdue shouldBe empty
   }

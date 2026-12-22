@@ -2,6 +2,7 @@ package com.serenity.state.reducers
 
 import com.serenity.command.RichTextIntent
 import com.serenity.richtext.*
+import com.serenity.state.core.EditorState
 import com.serenity.state.models.*
 import com.serenity.state.undo.{BufferSnapshot, EditGrouping, HistoryEntry}
 
@@ -24,29 +25,40 @@ object RichTextReducer:
     * would drop it. A plain-text file can't store formatting, so converting one is asked first.
     */
   def route(intent: RichTextIntent, state: AppState): RichTextRoute =
-    activeEditorBuffer(state).fold(RichTextRoute.Apply) { buffer =>
-      EditingContext.bufferKind(buffer) match
-        case BufferKind.Code(_) => RichTextRoute.Refuse("Formatting isn't available in code files.")
-        case BufferKind.PlainText if intent == RichTextIntent.ReformatHeadings =>
-          RichTextRoute.Refuse("Plain-text files have no headings.")
-        case BufferKind.PlainText =>
-          (intent, buffer.document.filePath) match
-            case (RichTextIntent.ConvertToRichText(_), _) | (_, None) => RichTextRoute.Apply
-            case (_, Some(path)) =>
-              val label = Option(path.getFileName).fold(path.toString)(_.toString)
-              RichTextRoute.AskToConvert(ConfirmPrompt.convertToRichText(label, intent))
-        case BufferKind.Markdown =>
-          MarkdownFormattingReducer.syntaxFor(intent).fold(RichTextRoute.Refuse(_), _ => RichTextRoute.Apply)
-        case BufferKind.RichText => RichTextRoute.Apply
-    }
+    intent match
+      case RichTextIntent.ReformatHeadingsIn(bufferId) =>
+        state.persisted.buffers
+          .get(bufferId)
+          .fold(RichTextRoute.Refuse("That document is no longer open."))(routeFor(RichTextIntent.ReformatHeadings, _))
+      case _ => activeEditorBuffer(state).fold(RichTextRoute.Apply)(routeFor(intent, _))
+
+  private def routeFor(intent: RichTextIntent, buffer: Buffer): RichTextRoute =
+    EditingContext.bufferKind(buffer) match
+      case BufferKind.Code(_) => RichTextRoute.Refuse("Formatting isn't available in code files.")
+      case BufferKind.PlainText if intent == RichTextIntent.ReformatHeadings =>
+        RichTextRoute.Refuse("Plain-text files have no headings.")
+      case BufferKind.PlainText =>
+        (intent, buffer.document.filePath) match
+          case (RichTextIntent.ConvertToRichText(_), _) | (_, None) => RichTextRoute.Apply
+          case (_, Some(path)) =>
+            val label = Option(path.getFileName).fold(path.toString)(_.toString)
+            RichTextRoute.AskToConvert(ConfirmPrompt.convertToRichText(label, intent))
+      case BufferKind.Markdown =>
+        MarkdownFormattingReducer.syntaxFor(intent).fold(RichTextRoute.Refuse(_), _ => RichTextRoute.Apply)
+      case BufferKind.RichText => RichTextRoute.Apply
 
   /** A Markdown file is formatted by editing its source (see [[MarkdownFormattingReducer]]); every other buffer through
     * its rich-text document.
     */
   def reduce(intent: RichTextIntent, state: AppState): ReducerResult =
-    activeMarkdownBuffer(state) match
-      case Some((paneId, buffer)) => MarkdownFormattingReducer.reduce(intent, state, paneId, buffer)
-      case None                   => withUndoBoundary(state, reduceRichText(intent, state))
+    intent match
+      case RichTextIntent.ReformatHeadingsIn(bufferId) =>
+        val shown = EditorState.switchToBuffer(state, bufferId)
+        withUndoBoundary(shown, reformatHeadings(shown, wholeDocument = true))
+      case _ =>
+        activeMarkdownBuffer(state) match
+          case Some((paneId, buffer)) => MarkdownFormattingReducer.reduce(intent, state, paneId, buffer)
+          case None                   => withUndoBoundary(state, reduceRichText(intent, state))
 
   /** Drops the buffer's rich-text document, so it goes back to plain text and what is on screen is what a plain-text
     * save writes.
@@ -108,12 +120,16 @@ object RichTextReducer:
       case RichTextIntent.SetRichTextParagraphAlignment(alignment) =>
         updateParagraphs(state)((document, range) => document.setParagraphAlignment(range, alignment))
       case RichTextIntent.ReformatHeadings =>
-        reformatHeadings(state)
+        reformatHeadings(state, wholeDocument = false)
+      case RichTextIntent.ReformatHeadingsIn(_) =>
+        reformatHeadings(state, wholeDocument = true)
 
-  /** The headings of the selection, or of the whole document when nothing is selected. */
-  private def reformatHeadings(state: AppState): AppState =
+  /** The headings of the active buffer: those of the selection, or of the whole document when nothing is selected or
+    * `wholeDocument` says so.
+    */
+  private def reformatHeadings(state: AppState, wholeDocument: Boolean): AppState =
     activeEditorBuffer(state).fold(state) { buffer =>
-      val result = reformattedHeadings(buffer)
+      val result = reformattedHeadings(buffer, wholeDocument)
       if result.report.isEmpty then state
       else
         withEditedBuffer(
@@ -123,13 +139,18 @@ object RichTextReducer:
         )
     }
 
-  /** What reformatting the active buffer's headings does to them, so a caller can say so before it applies. */
-  def headingReformatReport(state: AppState): HeadingReformat.Report =
-    activeEditorBuffer(state).fold(HeadingReformat.Report.none)(reformattedHeadings(_).report)
+  /** What `intent`, a reformatting of headings, does to them, so a caller can say so before it applies. */
+  def headingReformatReport(intent: RichTextIntent, state: AppState): HeadingReformat.Report =
+    val target = intent match
+      case RichTextIntent.ReformatHeadingsIn(bufferId) => state.persisted.buffers.get(bufferId).map(_ -> true)
+      case _                                           => activeEditorBuffer(state).map(_ -> false)
+    target.fold(HeadingReformat.Report.none)((buffer, wholeDocument) =>
+      reformattedHeadings(buffer, wholeDocument).report
+    )
 
-  private def reformattedHeadings(buffer: Buffer): HeadingReformat.Result =
+  private def reformattedHeadings(buffer: Buffer, wholeDocument: Boolean): HeadingReformat.Result =
     val start = HeadingReformat.Result(currentDocument(buffer), HeadingReformat.Report.none)
-    selectionRanges(buffer) match
+    (if wholeDocument then Nil else selectionRanges(buffer)) match
       case Nil => start.document.reformatHeadings()
       case ranges =>
         ranges.foldLeft(start) { (result, range) =>

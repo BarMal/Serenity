@@ -120,6 +120,17 @@ final class TerminalScreenBuffer(val width: Int, val height: Int):
 
   private def blankStyleId: Int = styles.intern(fgColorRef.get(), bgColorRef.get(), TextStyle.normal)
 
+  /** A cleared cell's foreground cannot be seen, so a clear takes one fixed foreground rather than whatever the pen
+    * last held: otherwise the same empty cell differs from frame to frame, the diff rewrites it, and no moved row
+    * matches where it came from, so a scroll can never be handed to the terminal (#2911). An underline or
+    * strike-through does show the foreground on a space, so those fills keep the pen's.
+    */
+  private def fillStyleId(glyph: Int): Int =
+    val active = activeStyleRef.get()
+    if glyph == CellGrid.Blank && !active.isUnderlined && !active.isStrikethrough then
+      styles.intern(RenderColor.White, bgColorRef.get(), TextStyle.normal)
+    else penStyleId.get()
+
   private def inBounds(x: Int, y: Int): Boolean = x >= 0 && x < width && y >= 0 && y < height
 
   /** Writes the grapheme cluster at `index`: the cluster's first codepoint is the glyph of its cell (two cells when
@@ -171,7 +182,7 @@ final class TerminalScreenBuffer(val width: Int, val height: Int):
   private def fillSpan(row: Int, from: Int, to: Int, glyph: Int): Unit =
     val firstWasContinuation = grid.spanAt(from, row) == CellSpan.Continuation
     val lastWasWide          = grid.spanAt(to - 1, row) == CellSpan.Wide
-    if grid.fillSpan(row, from, to, glyph, penStyleId.get()) then dirtyRows.set(row)
+    if grid.fillSpan(row, from, to, glyph, fillStyleId(glyph)) then dirtyRows.set(row)
     if firstWasContinuation then blankIfWideLeader(from - 1, row)
     if lastWasWide then blankIfContinuation(to, row)
 

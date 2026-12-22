@@ -9,10 +9,9 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The renderer hands colours and rects across its seam as `RenderColor` and `PixelRect`, so a window system that is
-  * not AWT (the SDL3 host, #2380) plugs in without one. The compiled bytecode is read rather than the source, so a
-  * fully-qualified name, an import in braces or a type the compiler inferred is caught as well. A `BufferedImage` still
-  * crosses the seam for the raster present path and is not checked here.
+/** The renderer hands frames, colours and rects across its seam as `FrameImage`, `RenderColor` and `PixelRect`, so a
+  * window system that is not AWT (the SDL3 host, #2380) plugs in without one. The compiled bytecode is read rather than
+  * the source, so a fully-qualified name, an import in braces or a type the compiler inferred is caught as well.
   */
 class RendererValuesWithoutAwtSpec extends AnyFlatSpec with Matchers:
 
@@ -32,12 +31,12 @@ class RendererValuesWithoutAwtSpec extends AnyFlatSpec with Matchers:
       }
       .map(file => compiledMain.relativize(file).toString)
 
-  "The classes compiled from ui/renderer" should "name no AWT colour, rect or geometry" in {
+  "The classes compiled from ui/renderer" should "name nothing of AWT" in {
     classFilesUnder("ui/renderer") should not be empty
-    naming("ui/renderer", List("java/awt/Color", "java/awt/Rectangle", "java/awt/geom/")) shouldBe Nil
+    naming("ui/renderer", List("java/awt/")) shouldBe Nil
   }
 
-  "The classes compiled from ui/skia" should "name no AWT colour" in {
+  "The classes compiled from ui/skia" should "name no AWT colour or image" in {
     classFilesUnder("ui/skia") should not be empty
-    naming("ui/skia", List("java/awt/Color")) shouldBe Nil
+    naming("ui/skia", List("java/awt/Color", "java/awt/image/")) shouldBe Nil
   }

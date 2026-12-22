@@ -28,7 +28,7 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
     AllThreadsRows.unknownIn(PerformanceBenchmarks.names) shouldBe empty
   }
 
-  it should "flag the fifteen rows the board listed" in {
+  it should "flag the fifteen rows the board listed, the first PageDown and the terminal keystroke" in {
     val inSuite = PerformanceBenchmarks.names.filter(name => AllThreadsRows(List(declared(name))).head.allThreads)
     inSuite should contain allElementsOf List(
       "laptop.input.state_manager.move_down_up",
@@ -39,15 +39,17 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
       "laptop.input.state_manager.typing_long_paragraph",
       "laptop.input.state_manager.typewriter_keystroke",
       "laptop.input.state_manager.go_to_line_3000_paragraphs",
+      "laptop.input.state_manager.first_page_down_cold",
       "laptop.input.state_manager.two_runtimes.same_text",
       "laptop.input.state_manager.two_runtimes.different_text",
       "laptop.present.swing_fresh_frame_synced_1500x1000",
       "laptop.present.swing_paint_caret_1500x1000",
       "laptop.render.typing_frame_2x.ligature_font.skia_raster",
       "index.walk.cold.100k",
-      "index.walk.warm.100k"
+      "index.walk.warm.100k",
+      "tui.input.typing_keystroke.200x60"
     )
-    inSuite should have size 15
+    inSuite should have size 17
   }
 
   "a benchmark declared without the flag" should "measure only its own thread" in {

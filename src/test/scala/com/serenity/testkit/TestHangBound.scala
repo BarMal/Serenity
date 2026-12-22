@@ -166,11 +166,17 @@ final class TestHangBoundReporter(
     def returnedFrom(threadName: String): Boolean = thread == threadName && interrupted.exists(_.threadInSuite)
 
   private val running = AtomicReference(Map.empty[Key, Running])
-  private val ticking = AtomicBoolean(false)
+
+  /** Interrupted tests a check took to have ended because their thread was gone. Their result can still be on its way:
+    * ScalaTest passes events on from a queue, so the thread can end before its test's failure reaches a reporter, and
+    * that failure must still take the test off the overdue list (#2559).
+    */
+  private val endedUnreported = AtomicReference(Map.empty[Key, Running])
+  private val ticking         = AtomicBoolean(false)
 
   override def apply(event: Event): Unit = event match
     case started: TestStarting =>
-      stopWatching((_, test) => test.returnedFrom(started.threadName), Ending.WithoutFailing)
+      val _ = stopWatching((_, test) => test.returnedFrom(started.threadName), Ending.WithoutFailing)
       running.updateAndGet(
         _.updated(
           Key(started.suiteId, started.testName),
@@ -186,12 +192,12 @@ final class TestHangBoundReporter(
         )
       )
       startTicking()
-    case done: TestSucceeded  => stopWatching(is(done.suiteId, done.testName), Ending.WithoutFailing)
-    case done: TestCanceled   => stopWatching(is(done.suiteId, done.testName), Ending.WithoutFailing)
-    case done: TestPending    => stopWatching(is(done.suiteId, done.testName), Ending.WithoutFailing)
-    case done: TestFailed     => stopWatching(is(done.suiteId, done.testName), Ending.Failed)
-    case done: SuiteCompleted => stopWatching((key, _) => key.suiteId == done.suiteId, Ending.WithoutFailing)
-    case done: SuiteAborted   => stopWatching((key, _) => key.suiteId == done.suiteId, Ending.Failed)
+    case done: TestSucceeded  => ended(is(done.suiteId, done.testName), Ending.WithoutFailing)
+    case done: TestCanceled   => ended(is(done.suiteId, done.testName), Ending.WithoutFailing)
+    case done: TestPending    => ended(is(done.suiteId, done.testName), Ending.WithoutFailing)
+    case done: TestFailed     => ended(is(done.suiteId, done.testName), Ending.Failed)
+    case done: SuiteCompleted => ended((key, _) => key.suiteId == done.suiteId, Ending.WithoutFailing)
+    case done: SuiteAborted   => ended((key, _) => key.suiteId == done.suiteId, Ending.Failed)
     case _                    => ()
 
   def isWatching: Boolean = running.get.nonEmpty
@@ -202,11 +208,20 @@ final class TestHangBoundReporter(
   private def is(suiteId: String, testName: String): (Key, Running) => Boolean =
     (key, _) => key == Key(suiteId, testName)
 
-  private def stopWatching(ended: (Key, Running) => Boolean, ending: Ending): Unit =
-    val before = running.getAndUpdate(_.filterNot(ended(_, _)))
-    val now    = nanoTime()
+  /** A result reported for the tests `which` picks: those still watched stop being watched, and a failure takes one a
+    * check already took to have ended off the overdue list too.
+    */
+  private def ended(which: (Key, Running) => Boolean, ending: Ending): Unit =
+    stopWatching(which, ending)
+    val before = endedUnreported.getAndUpdate(_.filterNot(which(_, _)))
+    if ending == Ending.Failed then before.filter(which(_, _)).values.foreach(test => overdue.failed(test.pastBound))
+
+  private def stopWatching(ended: (Key, Running) => Boolean, ending: Ending): Map[Key, Running] =
+    val before  = running.getAndUpdate(_.filterNot(ended(_, _)))
+    val stopped = before.filter(ended(_, _))
+    val now     = nanoTime()
     for
-      test  <- before.filter(ended(_, _)).values
+      test  <- stopped.values
       since <- test.interrupted
     do
       ending match
@@ -216,6 +231,7 @@ final class TestHangBoundReporter(
             s"[TEST-HANG] ${test.pastBound} and ended within ${(now - since.atNanos).nanos.toSeconds} s of its " +
               "interrupt without failing; the run fails for it when it ends"
           )
+    stopped
 
   private def startTicking(): Unit =
     period.foreach { every =>
@@ -243,9 +259,11 @@ final class TestHangBoundReporter(
     running.get.foreach { (key, test) =>
       val unpaused = (now - test.startedNanos).nanos - (pausedNow - test.pausedAtStartMillis).millis
       test.interrupted match
-        case None if unpaused >= boundFor(test.suiteClassName) => interruptOverdue(key, test, unpaused, now)
+        case None if unpaused >= boundFor(test.suiteClassName)         => interruptOverdue(key, test, unpaused, now)
         case Some(since) if since.threadInSuite && !alive(test.thread) =>
-          stopWatching((watched, _) => watched == key, Ending.WithoutFailing)
+          // Recorded before it stops being watched, so a failure arriving in between finds it in one place or both.
+          endedUnreported.updateAndGet(_.updated(key, test))
+          val _ = stopWatching((watched, _) => watched == key, Ending.WithoutFailing)
         case Some(since) if (now - since.atNanos).nanos >= grace => abortStuck(test)
         case _                                                   => ()
     }
