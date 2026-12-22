@@ -66,8 +66,15 @@ object SessionState:
     *
     * Schema version 6 adds the recent folders (`recentFolders`, beside `recentFiles`). A session without them restores
     * with none; the bump is so an older build refuses a newer session rather than dropping its folders when it saves.
+    *
+    * Schema version 7 marks a session saved since the prose and UI default became the bundled Noto Sans (#2788): an
+    * older one spells the old default, `SansSerif`, out and is restored with it moved to the new one, while a newer
+    * one's `SansSerif` is a choice.
     */
-  val CurrentSchemaVersion: SchemaVersion = SchemaVersion(6)
+  val CurrentSchemaVersion: SchemaVersion = SchemaVersion(7)
+
+  /** The first schema version whose `SansSerif` prose or UI family is a choice rather than the old default. */
+  val BundledProseFontSchema: SchemaVersion = SchemaVersion(7)
 
   def fromAppState(appState: AppState, persistUnsaved: Boolean = true): SessionState =
     assemble(appState, orderedBuffers(appState).map(SessionBuffer.fromBuffer(_, persistUnsaved)))

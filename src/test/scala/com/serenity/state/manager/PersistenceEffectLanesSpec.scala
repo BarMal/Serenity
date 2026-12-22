@@ -163,7 +163,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         _ => IO.unit,
         new RecordingSessionPersistence(triggers, root),
         config => persisted.update(_ :+ config),
-        StateManagerConfigEffects.withUpdatedRunnerConfig,
+        ConfigTransitions.withUpdatedRunnerConfig,
         IO.unit,
         rig.commit,
         rig.editor

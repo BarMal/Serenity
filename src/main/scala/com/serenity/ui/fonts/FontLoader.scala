@@ -11,7 +11,10 @@ import com.serenity.ui.theme.HeadingScale
 object FontLoader:
 
   val BundledCodeFontFamily = "Monaspace Neon (Bundled)"
-  val ToolbarIconFontFamily = "Material Icons Round"
+
+  /** The prose and UI face the application ships (#2788), drawn from the bundle even where the machine has its own. */
+  val BundledProseFontFamily = "Noto Sans"
+  val ToolbarIconFontFamily  = "Material Icons Round"
 
   enum TextScaleMode(val configKey: String):
     case Auto   extends TextScaleMode("auto")
@@ -20,8 +23,8 @@ object FontLoader:
 
   final case class FontConfig(
       codeFontFamily: String = BundledCodeFontFamily,
-      textFontFamily: String = Font.SANS_SERIF,
-      uiFontFamily: String = Font.SANS_SERIF,
+      textFontFamily: String = BundledProseFontFamily,
+      uiFontFamily: String = BundledProseFontFamily,
       fontSize: Float = 12.0f,
       textFontSize: Float = 12.0f,
       uiFontSize: Float = 12.0f,
@@ -102,7 +105,9 @@ object FontLoader:
     )).distinct
 
   lazy val availableTextFamilies: List[String] =
-    (Font.SANS_SERIF :: availableSystemFontFamilies).filterNot(isMonospacedFamily).filter(canRenderBasicText).distinct
+    (BundledProseFontFamily :: (Font.SANS_SERIF :: availableSystemFontFamilies)
+      .filterNot(isMonospacedFamily)
+      .filter(canRenderBasicText)).distinct
 
   lazy val availableUiFamilies: List[String] =
     availableTextFamilies

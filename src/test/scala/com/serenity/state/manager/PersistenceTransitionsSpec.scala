@@ -43,7 +43,7 @@ class PersistenceTransitionsSpec extends AnyFlatSpec with Matchers:
     AppStateValidation.validated(state).isRight shouldBe true
 
   "A config update" should "land the new config and refresh the live command runner in one validated state" in {
-    val updated = StateManagerConfigEffects.configUpdated(paletteState(), _.withWheelScrollLines(11))
+    val updated = ConfigTransitions.configUpdated(paletteState(), _.withWheelScrollLines(11))
 
     updated.persisted.config.inputConfig.wheelScrollLines shouldBe 11
     shouldValidate(updated)
