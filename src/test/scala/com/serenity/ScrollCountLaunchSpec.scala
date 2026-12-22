@@ -23,6 +23,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
+import com.serenity.input.SystemClipboard
 
 /** A pane's rows are counted late only if the launch that makes the app's state manager says so (#2445): the first
   * version of the change handed late counting to the state manager `AppRuntime` makes for itself, and the one `Main`
@@ -100,6 +101,7 @@ class ScrollCountLaunchSpec extends AnyFlatSpec with Matchers:
           done <- HangBound
             .within(
               AppRuntime.run(
+                systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
                 initialViewportSize = viewport,
                 checkResize = IO.pure(None),
                 runtime = runtime,

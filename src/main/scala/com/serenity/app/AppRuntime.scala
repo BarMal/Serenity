@@ -172,7 +172,7 @@ object AppRuntime:
     registerFocusCallback: (Boolean => Unit) => Unit = _ => (),
     registerCloseCallback: (() => Unit) => Unit = _ => (),
     openPath: Option[Path] = None,
-    systemClipboard: SystemClipboard[IO] = SystemClipboard.awt[IO],
+    systemClipboard: SystemClipboard[IO],
     frontend: Frontend = com.serenity.frontend.GuiFrontend,
     configNotice: Option[String] = None,
     recovery: StartupRecovery.Plan = StartupRecovery.Plan.normal,

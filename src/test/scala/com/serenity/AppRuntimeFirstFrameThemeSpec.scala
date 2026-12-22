@@ -23,6 +23,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 import org.typelevel.log4cats.{Logger, LoggerFactory}
+import com.serenity.input.SystemClipboard
 
 /** With `theme.follow_system` on, the first frame is drawn in the theme the OS asks for: the saved theme is never on
   * screen for a frame first.
@@ -65,6 +66,7 @@ class AppRuntimeFirstFrameThemeSpec extends AnyFlatSpec with Matchers:
             )
           }
         AppRuntime.run(
+          systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
           initialViewportSize = ViewportSize(100, 30),
           checkResize = IO.pure(None),
           runtime = FrontendRuntime(

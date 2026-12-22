@@ -21,6 +21,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 import org.typelevel.log4cats.{Logger, LoggerFactory}
+import com.serenity.input.SystemClipboard
 
 /** Where the startup warm-up sits in the runtime: after the first frame, behind its config switch. */
 class AppRuntimeStartupWarmUpSpec extends AnyFlatSpec with Matchers:
@@ -49,6 +50,7 @@ class AppRuntimeStartupWarmUpSpec extends AnyFlatSpec with Matchers:
         cursorOnly = (_, _) => IO.unit
       )
       AppRuntime.run(
+        systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
         initialViewportSize = ViewportSize(100, 30),
         checkResize = IO.pure(None),
         runtime = FrontendRuntime(

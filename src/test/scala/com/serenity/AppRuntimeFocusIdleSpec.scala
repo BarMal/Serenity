@@ -23,6 +23,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{Logger, LoggerFactory, LoggerName}
+import com.serenity.input.SystemClipboard
 
 class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
 
@@ -349,6 +350,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       closeRequested  <- Deferred[IO, Unit]
       fiber <- AppRuntime
         .run(
+          systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
           initialViewportSize = ViewportSize(120, 40),
           checkResize = IO.pure(None),
           runtime = FrontendRuntime(
@@ -402,6 +404,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       result <- IO.race(
         AppRuntime
           .run(
+            systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
             initialViewportSize = ViewportSize(120, 40),
             checkResize = IO.pure(None),
             runtime = FrontendRuntime(

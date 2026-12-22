@@ -25,6 +25,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{Logger, LoggerFactory, LoggerName}
+import com.serenity.input.SystemClipboard
 
 class AppRuntimeLifecycleSpec extends AnyFlatSpec with Matchers:
 
@@ -73,6 +74,7 @@ class AppRuntimeLifecycleSpec extends AnyFlatSpec with Matchers:
       LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeSpec"))
 
     val program = AppRuntime.run(
+      systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
       initialViewportSize = ViewportSize(120, 40),
       checkResize = IO.pure(None),
       runtime = FrontendRuntime(
@@ -112,6 +114,7 @@ class AppRuntimeLifecycleSpec extends AnyFlatSpec with Matchers:
       override def shutdown: IO[Unit]                             = shutdownObserved.set(true)
 
     val program = AppRuntime.run(
+      systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
       initialViewportSize = ViewportSize(120, 40),
       checkResize = IO.pure(None),
       runtime = FrontendRuntime(
@@ -191,6 +194,7 @@ class AppRuntimeLifecycleSpec extends AnyFlatSpec with Matchers:
     val steps = Ref.of[IO, List[String]](Nil).unsafeRunSync()
 
     val program = AppRuntime.run(
+      systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
       initialViewportSize = ViewportSize(120, 40),
       checkResize = IO.pure(None),
       runtime = FrontendRuntime(
@@ -227,6 +231,7 @@ class AppRuntimeLifecycleSpec extends AnyFlatSpec with Matchers:
       LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeExternalClosePersistenceSpec"))
 
     val program = AppRuntime.run(
+      systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
       initialViewportSize = ViewportSize(120, 40),
       checkResize = IO.pure(None),
       runtime = FrontendRuntime(
@@ -272,6 +277,7 @@ class AppRuntimeLifecycleSpec extends AnyFlatSpec with Matchers:
     val sessionRoot = TestTemp.directory("serenity-runtime-fiber-failure")
 
     val program = AppRuntime.run(
+      systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
       initialViewportSize = ViewportSize(120, 40),
       checkResize = IO.raiseError(new RuntimeException("resize check failed")),
       runtime = FrontendRuntime(
