@@ -27,6 +27,7 @@ class FieldPreeditPaintingSpec extends AnyFlatSpec with Matchers:
       SurfacePaintKind.TextInput,
       rect,
       text = Some(row.plainText),
+      selected = row.selected,
       cursorOffset = row.cursorColumn,
       segments = row.segments,
       layout = layout
@@ -74,7 +75,7 @@ class FieldPreeditPaintingSpec extends AnyFlatSpec with Matchers:
     val long = "a" * 30
     val surface =
       painted(OverlayRow(long, cursorColumn = Some(30)), preedit("xy"), SurfacePaintLayout.Plain, width = 10)
-    underlined(surface).map((text, x, _) => (text, x)) shouldBe List(("xy", widthOf("a" * 7)))
+    underlined(surface).map((text, x, _) => (text, x)) shouldBe List(("xy", widthOf("a" * 8)))
   }
 
   "A pre-edit in a labelled field" should "be underlined after the label" in {
@@ -83,6 +84,30 @@ class FieldPreeditPaintingSpec extends AnyFlatSpec with Matchers:
     val surface = painted(row, preedit("xy"), SurfacePaintLayout.Split)
     underlined(surface).map((text, x, _) => (text, x)) shouldBe
       List(("xy", metrics.toPixelX(5).toFloat + widthOf("ab")))
+  }
+
+  it should "keep the weight of a highlighted row, so it covers the text it is drawn over" in {
+    val row = OverlayRow(
+      "Find ab",
+      selected = true,
+      cursorColumn = Some(7),
+      segments = List(OverlaySegment("Find"), OverlaySegment("ab"))
+    )
+    val shown = painted(row, preedit("xy"), SurfacePaintLayout.Split).drawRunPxCalls.filter(_.activeStyle.isUnderlined)
+    shown.map(_.activeStyle) shouldBe List(theme.focusStyle.copy(isUnderlined = true))
+  }
+
+  it should "be drawn once, with what follows it, where the caret is measured to be" in {
+    val segments = List(OverlaySegment("Find"), OverlaySegment("ab"))
+    val surface =
+      painted(
+        OverlayRow("Find ab", cursorColumn = Some(6), segments = segments),
+        preedit("かな"),
+        SurfacePaintLayout.Split
+      )
+    surface.putStringCalls.exists(_.s.exists("かな".contains(_))) shouldBe false
+    surface.drawRunPxCalls.map(call => (call.s, call.xPx)).takeRight(2) shouldBe
+      List("かな" -> (metrics.toPixelX(5) + widthOf("a")), "b" -> (metrics.toPixelX(5) + widthOf("aかな")))
   }
 
   "A pre-edit in a setting's value" should "be underlined in the value's own column" in {

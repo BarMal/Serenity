@@ -93,10 +93,12 @@ final case class Runtime(
     composition: Option[Composition] = None,
     // The input method started a composition where the editor takes no text, and was told to end it: its composing
     // events are ignored until it commits or cancels.
-    compositionRefused: Boolean = false
+    compositionRefused: Boolean = false,
+    // Never persisted: the same for a focused field. See `AppState.focusedFieldPreedit`.
+    fieldPreedit: Option[FieldPreedit] = None
 ):
 
-  def compositionEnded: Runtime = copy(composition = None, compositionRefused = false)
+  def compositionEnded: Runtime = copy(composition = None, compositionRefused = false, fieldPreedit = None)
 
   /** A typed character restarts the quiet window for cursor-adjacent surfaces. */
   def observeTyping(nowNanos: Long): Runtime =

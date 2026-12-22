@@ -31,7 +31,7 @@ class FieldPreeditSpec extends AnyFlatSpec with Matchers:
     val shown   = PreeditInFields.shownIn(composition(field("abcd", 2)), preedit("かな", clauses)).paintBoxes.head
     shown.text shouldBe Some("abかなcd")
     shown.cursorOffset shouldBe Some(4)
-    shown.preedit shouldBe Some(ShownPreedit(2, 4, clauses))
+    shown.preedit shouldBe Some(ShownPreedit(2, 4, clauses, after = "cd", segment = None))
   }
 
   it should "put the caret where the input method has it" in {
@@ -83,6 +83,6 @@ class FieldPreeditSpec extends AnyFlatSpec with Matchers:
       PreeditInFields.shownIn(composition(header), preedit("か"), hiddenFilter = true).paintBoxes.head
     shown.text shouldBe Some("Settings > Fonts search: か")
     shown.segments.map(_.text) shouldBe List("Settings >", "Fonts search:", "か")
-    shown.preedit shouldBe Some(ShownPreedit(25, 26, Nil))
+    shown.preedit shouldBe Some(ShownPreedit(25, 26, Nil, after = "", segment = Some(2)))
     shown.cursorOffset shouldBe Some(26)
   }

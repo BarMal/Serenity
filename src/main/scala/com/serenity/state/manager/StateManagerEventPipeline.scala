@@ -384,6 +384,11 @@ final private[manager] class StateManagerEventPipeline(
   private def dispatchToFocusedHandler(event: Event, base: AppState, prevState: AppState): cats.effect.IO[Unit] =
     base.persisted.focus match
       case Focus.EditorPane(paneId) => dispatchToEditorPane(event, paneId, base, prevState)
+      case focus if FocusScopes.composing(event).isDefined && keepsTyping(focus, "a", base) =>
+        modelCommit.commitState(
+          FocusScopes.composing(event).fold(base)(FocusScopes.withFieldComposing(_, base)),
+          prevState
+        )
       case focus if FocusScopes.wholeText(event).exists(keepsTyping(focus, _, base)) =>
         modelCommit.commitState(FocusScopes.withCompositionEnded(event, base), prevState) >>
           FocusScopes.wholeText(event).toList.flatten.traverse_(char => applyEventOnDispatcher(InsertChar(char)))

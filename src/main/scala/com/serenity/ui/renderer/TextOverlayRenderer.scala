@@ -26,6 +26,36 @@ object TextOverlayRenderer:
       renderAtLogicalPixelOrigin(surface, overlay, theme, config, cursorVisible, font, cellMetrics, advances, window)
     }
 
+  /** Where the overlay's caret is on the window, in logical pixels: the last one, as typing goes to the innermost field
+    * ([[PreeditInFields]]).
+    */
+  def caretOf(
+    overlay: TextOverlayView,
+    config: AppConfig,
+    font: FontSpec,
+    cellMetrics: CellMetrics,
+    advances: MeasuredTextAdvances
+  ): Option[PixelRect] =
+    val textInsetPx = SurfaceTextInset.px(config)
+    val offsetPx    = FloatingSurfaceGeometry.signedRowOffsetPixels(overlay.verticalOffsetRows, cellMetrics)
+    for
+      composition <- overlay.composition
+      box         <- composition.paintBoxes.findLast(_.cursorOffset.isDefined)
+      text        <- box.text
+      caret <- OverlayRowPainter.caretOf(
+        overlayRowFor(box, text, highlightRadiusPx = 0, textInsetPx),
+        math.round(box.rect.x).toInt,
+        math.round(box.rect.y * cellMetrics.lineHeight).toInt,
+        math.round(box.rect.width).toInt,
+        font,
+        cellMetrics,
+        advances
+      )
+    yield caret.copy(
+      xPx = caret.xPx + math.round(textInsetPx).toInt,
+      yPx = caret.yPx + math.round(offsetPx).toInt
+    )
+
   private def renderAtLogicalPixelOrigin(
     surface: RenderSurface,
     overlay: TextOverlayView,
@@ -260,6 +290,7 @@ object TextOverlayRenderer:
       segmentInsetPx = textInsetPx,
       selected = box.selected,
       cursorColumn = box.cursorOffset,
+      preedit = box.preedit,
       segments =
         if tonedWhole then List(OverlaySegment(text, selected = box.selected, tone = box.tone)) else box.segments,
       layout =
