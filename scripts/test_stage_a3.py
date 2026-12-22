@@ -7,6 +7,7 @@ tools and the compositor:
 
 from __future__ import annotations
 
+import functools
 import os
 import shutil
 import subprocess
@@ -76,7 +77,14 @@ _HYPRCTL = (
 
 
 class StageA3Test(unittest.TestCase):
-    def _run(self, **environment: str) -> tuple[subprocess.CompletedProcess[str], str]:
+    @classmethod
+    @functools.cache
+    def _good_run(cls) -> tuple[subprocess.CompletedProcess[str], str]:
+        """The whole script with nothing wrong, which takes long enough to be run only once."""
+        return cls._run()
+
+    @classmethod
+    def _run(cls, **environment: str) -> tuple[subprocess.CompletedProcess[str], str]:
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             shutil.copytree(_BENCH, work / "bench")
@@ -109,6 +117,7 @@ class StageA3Test(unittest.TestCase):
                 "SDL_PX": "3000x1946",
                 "SWING_PX": "3000x1946",
                 "BENCH_RUN_PAUSE": "0",
+                "BENCH_RUNS": "1",
                 "BENCH_QUIT_GRACE": "5",
                 "BENCH_JCMD": "/nonexistent/jcmd",
                 **environment,
@@ -130,7 +139,7 @@ class StageA3Test(unittest.TestCase):
         self.assertNotIn("Arms side by side", output)
 
     def test_runs_both_arms_at_one_size_and_compares_them(self) -> None:
-        result, calls = self._run()
+        result, _ = self._good_run()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("window: 3000x1946px on every arm", result.stdout)
         self.assertIn("Arms side by side", result.stdout)
@@ -141,7 +150,7 @@ class StageA3Test(unittest.TestCase):
             self.assertIn(f"sdl3 compositor swap=0 against {arm}", result.stdout)
 
     def test_types_every_steady_run_the_same_way_and_as_often(self) -> None:
-        _, calls = self._run()
+        _, calls = self._good_run()
         typed = [line for line in calls.splitlines() if line.startswith("wtype ")]
         texts = [line.split(" -- ")[1] for line in typed]
         self.assertEqual({line.split(" -- ")[0] for line in typed}, {"wtype -s 1000 -d 100"})
