@@ -183,6 +183,9 @@ The patch `ci/skiko/skiko-read-pixels-into.patch` adds `Bitmap.readPixelsInto` (
 classes, which let the Skia raster path read a frame into an array it reuses instead of allocating one per chunk. Those classes
 are the same on every platform, so the linux-x64 group builds the `skiko-awt` jar once.
 
+The patch `ci/skiko/skiko-free-shaping-fonts.patch` frees the copy of the run's font that Skiko makes for each shaping callback.
+Upstream never frees it, which leaks three native fonts for every run of text shaped.
+
 A pull request builds all four runner groups and merges and scans the 18 native jars and the API jar; nothing is published. Skia is cached by pin and
 patch, so a warm run takes about ten minutes. A cold run builds Skia for every target: roughly 20 minutes on Linux, 50 on macOS
 and Windows.

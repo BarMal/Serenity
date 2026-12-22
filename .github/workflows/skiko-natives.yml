@@ -1,8 +1,9 @@
 name: Skiko Natives
 
 # Builds the Skiko natives Serenity ships without the Adobe DNG SDK (#2028): Skia and Skiko from the pinned upstream tags in
-# ci/skiko/pins.env, with the reviewed patches beside it (the DNG removal, the Maven coordinates, and one addition to Skiko's
-# Bitmap, `readPixelsInto`, which reads pixels into an array the caller keeps; its API jar is published beside the natives). Each build is scanned for DNG, and the scan itself is proved on a
+# ci/skiko/pins.env, with the reviewed patches beside it (the DNG removal, the Maven coordinates, the shaping callbacks' font
+# copies freed, and one addition to Skiko's Bitmap, `readPixelsInto`, which reads pixels into an array the caller keeps; its
+# API jar is published beside the natives). Each build is scanned for DNG, and the scan itself is proved on a
 # stock library first. Publishing adds attested jars to the Maven repository on the `skiko-maven` branch, which GitHub Pages
 # serves; see DEVELOPMENT.md for the rebuild-on-bump procedure.
 #

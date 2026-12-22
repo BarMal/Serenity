@@ -81,7 +81,7 @@ PY
 
 fetch_skiko() {
   git clone --quiet --depth 1 --branch "$SKIKO_TAG" https://github.com/JetBrains/skiko "$skiko"
-  git -C "$skiko" apply --verbose "$here/skiko-read-pixels-into.patch"
+  git -C "$skiko" apply --verbose "$here/skiko-read-pixels-into.patch" "$here/skiko-free-shaping-fonts.patch"
   # The DNG SDK: the JVM macOS build links it into the core natives by name (the "native" block's mention is Kotlin/Native,
   # which is not built here); the Skia build flags in skia-no-dng.patch stop it being built at all.
   edit_line "$skiko/skiko/build.gradle.kts" 'staticSkiaLibs("piex", "dng_sdk")' ''
