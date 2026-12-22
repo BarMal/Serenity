@@ -34,25 +34,25 @@ jobs:
       # The workflow's own checkout supplies the injected sbt settings in bench/ci, so any `ref` -- including commits
       # older than this workflow -- can be built the same way.
       - name: Check out workflow sources
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: workflow-src
 
       - name: Check out ref
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           path: serenity
 
       - name: Check out spike ref
         if: inputs.spike_ref != ''
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.spike_ref }}
           path: spike-src
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -152,7 +152,7 @@ jobs:
           echo "name=bench-$SHORT_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Upload benchmark artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.bundle.outputs.name }}
           path: bundle/

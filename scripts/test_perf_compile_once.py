@@ -43,7 +43,7 @@ class PerfCompileJobTests(unittest.TestCase):
 
     def test_each_side_is_uploaded_as_one_archive(self) -> None:
         job = _job("perf-compile")
-        self.assertIn("uses: actions/upload-artifact@v4", job)
+        self.assertIn("uses: actions/upload-artifact@v7", job)
         self.assertIn("name: perf-compiled-${{ matrix.side }}", job)
 
 
