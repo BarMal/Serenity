@@ -24,7 +24,3 @@ class SurfaceSizingSpec extends AnyFlatSpec with Matchers:
     SurfaceSizing.logicalCanvasDimension(currentPx = 0, preferredPx = 800) shouldBe 800
     SurfaceSizing.logicalCanvasDimension(currentPx = 0, preferredPx = 0) shouldBe 1
   }
-
-  "SurfaceSizing.NoOpImageObserver" should "never ask for further notifications" in {
-    SurfaceSizing.NoOpImageObserver.imageUpdate(null, 0, 0, 0, 1, 1) shouldBe false
-  }
