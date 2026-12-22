@@ -247,6 +247,10 @@ jobs:
       - name: Install Xvfb
         run: ci/apt/ensure-xvfb.sh
 
+      # The clipboard round-trip specs (ExternalToolClipboardRoundTripSpec) drive the real X11 tools on that display.
+      - name: Install clipboard tools
+        run: ci/apt/install-packages.sh "$HOME/apt-archives-clipboard" false xclip xsel
+
       - name: Run tests
         # Fails with a thread dump after 40 minutes instead of holding the runner for 6 hours on a hang.
         run: xvfb-run -a -s "-screen 0 1920x1200x24" bash .github/scripts/run-tests-with-hang-dump.sh sbt -v clean test

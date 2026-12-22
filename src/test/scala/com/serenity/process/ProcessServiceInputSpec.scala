@@ -2,7 +2,6 @@ package com.serenity.process
 
 import scala.concurrent.duration.*
 
-import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.testkit.RecordingLogger
 import org.scalatest.flatspec.AnyFlatSpec
@@ -31,7 +30,9 @@ class ProcessServiceInputSpec extends AnyFlatSpec with Matchers:
 
   it should "add the environment it names" in {
     assume(posix, "POSIX shell commands")
-    run(ProcessSpec(List("sh", "-c", "printf %s \"$LC_CTYPE\""), owner, environment = Map("LC_CTYPE" -> "UTF-8"))) shouldBe
+    run(
+      ProcessSpec(List("sh", "-c", "printf %s \"$LC_CTYPE\""), owner, environment = Map("LC_CTYPE" -> "UTF-8"))
+    ) shouldBe
       Some(ProcessResult(0, "UTF-8"))
   }
 

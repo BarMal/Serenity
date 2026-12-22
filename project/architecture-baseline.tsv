@@ -4,28 +4,16 @@
 # Growth must be justified: CI fails a PR that grows this file's entry count or total measured
 # lines/hits unless the same diff adds a '# paydown: <why, issue link>' comment line (see #1413).
 # Columns: path <TAB> detail <TAB> measured
-# paydown: StateManagerEffectHandlers.scala was at exactly 600 lines on master; safe mode (#2021) adds the one
-# `LifecycleIntent.Restart` case to its lifecycle interpreter, the same one-line-per-intent shape as QuitApp/ResolveClose.
-# The same regeneration also corrects Rope, PerformanceBenchmarks and StateManagerCapabilitySpec, whose recorded sizes
-# had drifted above what the tree measures.
-test/scala/com/serenity/GutterAndLineNumbersSpec.scala	file length	693
-test/scala/com/serenity/LayoutEngineSpec.scala	file length	669
-test/scala/com/serenity/LineWrappingSpec.scala	file length	751
-test/scala/com/serenity/RendererTextLayoutSpec.scala	file length	722
-test/scala/com/serenity/ReplaceWorkflowStateManagerSpec.scala	file length	713
-test/scala/com/serenity/SpellCheckerDictionaryIoSpec.scala	file length	646
-# paydown: purity ratchet (#1677). The mutability check is now declaration-level and word-boundary, with new tokens
-# (ConcurrentHashMap, AtomicLong/Boolean, ThreadLocal, java.util collections) and an object-held-stateful-instance rule.
-# The 10 method-local entries it used to record are gone; the entries below are real object-held caches and counters
-# that later PRs move into runtime-owned state. Items that can never move are in ArchitectureChecks.PurityAllowlist.
-main/scala/com/serenity/text/TextCounts.scala	mutable declaration `TextCounts.threadLocalSegmentations` holds ThreadLocal: a top-level object may not own mutable state -- scope it to an owning instance instead (#1677)	1
-# paydown: process ownership (#2508). Seven sites still start their own external process; each migration PR (steps 2-8
-# of the plan on #2508) moves one onto the process service and deletes its entry here, until the rule has no exception
-# but the service's own launcher.
 main/scala/com/serenity/diagnostics/LogFolder.scala	process ownership: `ProcessBuilder` outside the process service (#2508)	2
-main/scala/com/serenity/input/ExternalToolClipboard.scala	process ownership: `ProcessBuilder` outside the process service (#2508)	1
 main/scala/com/serenity/lsp/client/LspConnection.scala	process ownership: `ProcessBuilder` outside the process service (#2508)	1
 main/scala/com/serenity/project/ProjectTask.scala	process ownership: `ProcessBuilder` outside the process service (#2508)	1
 main/scala/com/serenity/ui/benchmark/MachineState.scala	process ownership: `sys.process` outside the process service (#2508)	1
 main/scala/com/serenity/ui/fonts/LogicalFontFamilies.scala	process ownership: `ProcessBuilder` outside the process service (#2508)	1
 main/scala/com/serenity/ui/theme/appearance/OsAppearanceDetector.scala	process ownership: `ProcessBuilder` outside the process service (#2508)	2
+test/scala/com/serenity/GutterAndLineNumbersSpec.scala	file length	693
+test/scala/com/serenity/LayoutEngineSpec.scala	file length	666
+test/scala/com/serenity/LineWrappingSpec.scala	file length	748
+test/scala/com/serenity/RendererTextLayoutSpec.scala	file length	722
+test/scala/com/serenity/ReplaceWorkflowStateManagerSpec.scala	file length	698
+test/scala/com/serenity/SpellCheckerDictionaryIoSpec.scala	file length	646
+main/scala/com/serenity/text/TextCounts.scala	mutable declaration `TextCounts.threadLocalSegmentations` holds ThreadLocal: a top-level object may not own mutable state -- scope it to an owning instance instead (#1677)	1
