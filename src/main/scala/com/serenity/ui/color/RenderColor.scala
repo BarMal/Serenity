@@ -3,9 +3,6 @@ package com.serenity.ui.color
 /** The colour the theme holds and a `RenderSurface` paints with: one packed `0xAARRGGBB` sRGB value, alpha included, so
   * neither the theme nor a surface backend has to construct a `java.awt.Color` (#1812). It lives outside `ui.renderer`
   * so the theme can hold it without depending on the render seam.
-  *
-  * The `Awt` conversions are for the boundaries that genuinely speak AWT: the Swing present path and Swing window
-  * chrome.
   */
 opaque type RenderColor = Int
 
@@ -13,11 +10,9 @@ object RenderColor:
 
   def fromArgb(argb: Int): RenderColor = argb
 
-  /** Channels outside `0..255` are clamped, where `java.awt.Color` would throw. */
+  /** Channels outside `0..255` are clamped. */
   def fromRgba(red: Int, green: Int, blue: Int, alpha: Int = 255): RenderColor =
     (channel(alpha) << 24) | (channel(red) << 16) | (channel(green) << 8) | channel(blue)
-
-  def fromAwt(color: java.awt.Color): RenderColor = color.getRGB
 
   val Black: RenderColor = fromArgb(0xff000000)
   val White: RenderColor = fromArgb(0xffffffff)
@@ -49,5 +44,3 @@ object RenderColor:
       val w                                     = weight.max(0.0).min(1.0)
       def component(top: Int, bottom: Int): Int = math.round(top * w + bottom * (1.0 - w)).toInt
       fromRgba(component(red, background.red), component(green, background.green), component(blue, background.blue))
-
-    def toAwt: java.awt.Color = new java.awt.Color(color, true)

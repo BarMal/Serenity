@@ -31,6 +31,7 @@ import com.serenity.state.manager.Model
 import com.serenity.state.models.{AppState, Buffer, BufferId, PaneId, Shell}
 import com.serenity.state.undo.{BufferSnapshot, HistoryEntry, UndoState}
 import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.terminal.AwtColours.toAwt
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

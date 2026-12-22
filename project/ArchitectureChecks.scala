@@ -156,6 +156,19 @@ object ArchitectureChecks {
         "ui.terminal",
       mainOnly = true
     ),
+    ImportRule(
+      "com/serenity/frontend",
+      Seq("java.awt", "javax.swing"),
+      "a frontend is described without its window system (#2660): what needs the window comes through " +
+        "ui.host.WindowHost",
+      mainOnly = true
+    ),
+    ImportRule(
+      "com/serenity/diagnostics",
+      Seq("java.awt", "javax.swing"),
+      "diagnostics also run in a terminal launch (#2660): the window host supplies what only its window system can say",
+      mainOnly = true
+    ),
     // #2660 PR 5: Markdown is previewed in a docked panel of the editor's own cells, in the GUI and the terminal alike.
     ImportRule(
       "com/serenity/markdown",
@@ -164,21 +177,23 @@ object ArchitectureChecks {
       mainOnly = true
     )
   ) ++ RenderColorOnlyPackages.map(pkg =>
-    // #2660: a colour outside the Swing window is a RenderColor; convert with `toAwt` at a Swing or Java2D call.
+    // #2660: a colour outside the Swing window is a RenderColor; `ui.terminal.AwtColours` converts at a Swing call.
     ImportRule(
       pkg,
       Seq("java.awt.Color"),
-      "colours here are RenderColor values (#2660): convert with RenderColor#toAwt only where a Swing or Java2D API " +
-        "needs one",
+      "colours here are RenderColor values (#2660): ui.terminal.AwtColours converts one where a Swing API needs it",
       mainOnly = true
     )
   )
 
-  /** `ui/tui` also holds `MarkdownPreviewWindow`, a Swing window, but it names no `java.awt.Color`, so the rule does
-    * not reach it.
-    */
   private lazy val RenderColorOnlyPackages: Seq[String] =
-    Seq("com/serenity/config", "com/serenity/session", "com/serenity/ui/theme", "com/serenity/ui/tui")
+    Seq(
+      "com/serenity/config",
+      "com/serenity/session",
+      "com/serenity/ui/color",
+      "com/serenity/ui/theme",
+      "com/serenity/ui/tui"
+    )
 
   /** #1911: the files that decide an event on the state dispatcher do no I/O. Disk work goes to a lane job in a file of
     * its own and comes back as an `EffectResult`, so a key never waits behind a read or a write.
@@ -738,7 +753,7 @@ object ArchitectureChecks {
     )
 
     check(
-      "the Markdown preview window's Swing imports in ui.tui",
+      "AWT names other than Color in ui.tui, which the colour rule does not reach",
       Vector(
         "package com.serenity.ui.tui",
         "import java.awt.event.{WindowAdapter, WindowEvent}",
@@ -746,7 +761,37 @@ object ArchitectureChecks {
         "import java.awt.{BorderLayout, Dimension, Graphics}"
       ),
       expectCaught = false,
-      path = "main/scala/com/serenity/ui/tui/MarkdownPreviewWindow.scala"
+      path = "main/scala/com/serenity/ui/tui/Sample.scala"
+    )
+
+    check(
+      "an AWT conversion on the neutral colour type itself",
+      Vector(
+        "package com.serenity.ui.color",
+        "  def fromAwt(color: java.awt.Color): RenderColor = color.getRGB"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/color/Sample.scala"
+    )
+
+    check(
+      "the Swing event thread named from the frontend descriptor",
+      Vector(
+        "package com.serenity.frontend",
+        "  val eventThread = Some(task => javax.swing.SwingUtilities.invokeLater(task))"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/frontend/Sample.scala"
+    )
+
+    check(
+      "AWT windows read from the shared diagnostics",
+      Vector(
+        "package com.serenity.diagnostics",
+        "import java.awt.{Toolkit, Window}"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/diagnostics/Sample.scala"
     )
 
     check(

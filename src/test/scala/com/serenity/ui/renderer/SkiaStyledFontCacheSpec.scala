@@ -5,8 +5,8 @@ import java.awt.{Color, Font}
 import com.serenity.SkiaFrames
 import com.serenity.state.manager.RenderCaches
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.terminal.AwtColours
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -39,8 +39,8 @@ class SkiaStyledFontCacheSpec extends AnyFlatSpec with Matchers:
 
     def paintFrame(): Unit =
       val surface = surfaceOver(caches)
-      surface.clearViewport(RenderColor.fromAwt(Color.BLACK))
-      surface.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
+      surface.clearViewport(AwtColours.fromAwt(Color.BLACK))
+      surface.setForegroundColor(AwtColours.fromAwt(Color.WHITE))
       runStyles.zipWithIndex.foreach { (style, row) =>
         surface.enableStyle(style)
         surface.text.drawRunPx(0f, row * 13, 70f, 13, 10, "styled")

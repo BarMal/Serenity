@@ -3,6 +3,8 @@ package com.serenity.ui.terminal
 import java.awt.GraphicsEnvironment
 import java.awt.event.MouseEvent
 import java.util.Locale
+import java.util.concurrent.{CompletableFuture, TimeUnit}
+import javax.swing.SwingUtilities
 
 import scala.concurrent.duration.*
 
@@ -64,6 +66,22 @@ class SwingWindowHostSpec extends AnyFlatSpec with Matchers:
         .use(window => IO(Option(window.canvas.getInputMethodRequests) should not be empty))
         .unsafeRunSync()
   }
+
+  it should "run a task on the event thread it names" in
+    withHost { host =>
+      val ranOn = new CompletableFuture[Boolean]()
+      host.eventThread(() =>
+        val _ = ranOn.complete(SwingUtilities.isEventDispatchThread)
+      )
+      ranOn.get(10, TimeUnit.SECONDS) shouldBe true
+    }
+
+  it should "say which windows AWT still holds, for a quit that does not finish" in
+    withHost { host =>
+      val lines = host.shutdownState("after 8 s")
+      lines.head should startWith("[SHUTDOWN] awt after 8 s: ")
+      lines.exists(line => line.contains("JFrame") && line.contains("displayable=true")) shouldBe true
+    }
 
   it should "offer no menu bar when the mode is hidden" in
     withHost(host => host.menus(MenuBarMode.Hidden) shouldBe empty)

@@ -8,6 +8,7 @@ import com.serenity.config.WindowChromeMode
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.RenderTarget
+import com.serenity.ui.terminal.AwtColours.toAwt
 import com.serenity.ui.terminal.{SwingWindow, WindowsNativeChrome}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec

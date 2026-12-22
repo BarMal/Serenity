@@ -3,8 +3,8 @@ package com.serenity.ui.skia
 import java.awt.{Color, Font, Rectangle}
 
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.terminal.AwtColours
 import com.serenity.{FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -28,9 +28,9 @@ class PaintLogSpec extends AnyFlatSpec with Matchers:
       persists = true,
       TestMeasure.renderCaches()
     )
-    surface.clearViewport(RenderColor.fromAwt(Color.BLACK))
-    surface.setForegroundColor(RenderColor.fromAwt(Color.WHITE))
-    surface.setBackgroundColor(RenderColor.fromAwt(Color.BLACK))
+    surface.clearViewport(AwtColours.fromAwt(Color.BLACK))
+    surface.setForegroundColor(AwtColours.fromAwt(Color.WHITE))
+    surface.setBackgroundColor(AwtColours.fromAwt(Color.BLACK))
     surface.text.drawShapedRunPx(14f, 26, 14f, metrics.lineHeight, metrics.ascent, "MMMMMMMMMM", 0, 10)
     frame
 

@@ -3,7 +3,7 @@ package com.serenity.diagnostics
 import java.lang.management.{ThreadInfo, ThreadMXBean}
 import java.lang.reflect.Proxy
 import java.nio.file.{Files, Paths}
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 import scala.concurrent.duration.*
@@ -155,10 +155,91 @@ class ShutdownWatchdogSpec extends AnyFlatSpec with Matchers:
     halted.get shouldBe None
   }
 
+  it should "report the window system twice, the second after the first, before it halts" in {
+    val snapshots = new AtomicInteger(0)
+    val reported  = new AtomicReference[String]("")
+    val haltedIn  = new CountDownLatch(1)
+    val source    = (moment: String) => List(s"Window${snapshots.incrementAndGet()} $moment")
+
+    watchdog()
+      .armHalt(
+        bound = 300.millis,
+        exitCode = 70,
+        report = reported.set,
+        halt = _ => haltedIn.countDown(),
+        windowState = source,
+        snapshotGap = 100.millis
+      )
+      .unsafeRunSync()
+
+    haltedIn.await(5, TimeUnit.SECONDS) shouldBe true
+    snapshots.get shouldBe 2
+    val text = reported.get
+    text.indexOf("Window1") should (be >= 0 and be < text.indexOf("Window2"))
+  }
+
+  it should "still report and halt when the window system cannot be read" in {
+    val reported = new AtomicReference[String]("")
+    val haltedIn = new CountDownLatch(1)
+
+    watchdog()
+      .armHalt(
+        bound = 200.millis,
+        exitCode = 70,
+        report = reported.set,
+        halt = _ => haltedIn.countDown(),
+        windowState = _ => throw new IllegalStateException("no toolkit"),
+        snapshotGap = 50.millis
+      )
+      .unsafeRunSync()
+
+    haltedIn.await(5, TimeUnit.SECONDS) shouldBe true
+    reported.get should include("window state unavailable: no toolkit")
+  }
+
+  it should "not halt when disarmed while the window system is being read, even if that read swallows the interrupt" in {
+    val halted   = new AtomicReference[Option[Int]](None)
+    val reading  = new CountDownLatch(1)
+    val disarmed = new CountDownLatch(1)
+    val finished = new CountDownLatch(1)
+    val reported = new AtomicInteger(0)
+    val dog      = watchdog()
+    val swallowsInterrupt = (_: String) =>
+      reading.countDown()
+      try disarmed.await()
+      catch case _: InterruptedException => ()
+      Nil
+
+    dog
+      .armHalt(
+        bound = 50.millis,
+        exitCode = 70,
+        report = _ =>
+          reported.incrementAndGet()
+          finished.countDown()
+        ,
+        halt = code =>
+          halted.set(Some(code))
+          finished.countDown()
+        ,
+        windowState = swallowsInterrupt,
+        snapshotGap = 50.millis
+      )
+      .unsafeRunSync()
+    reading.await(5, TimeUnit.SECONDS) shouldBe true
+    dog.disarm.unsafeRunSync()
+    disarmed.countDown()
+
+    finished.await(1, TimeUnit.SECONDS) shouldBe false
+    halted.get shouldBe None
+    reported.get shouldBe 0
+  }
+
   "Main" should "bound the shutdown hook, dump before it runs out, and halt a quit that does not finish" in {
     mainSource should include("ShutdownWatchdog.withHookTimeout(")
     mainSource should include("watchdog.installSignalDump()")
     mainSource should include("watchdog.armHalt(")
+    mainSource should include("watchdog.armHalt(windowState = host.shutdownState)")
   }
 
   it should "disarm the halt before a restart, since the next editor runs in the same JVM" in {

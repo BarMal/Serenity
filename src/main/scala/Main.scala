@@ -426,14 +426,13 @@ object Main extends IOApp:
           val fileDialogSelection = FileDialogSelection.forThisProcess(actualAppConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
           val painter             = TargetFramePainter(host.target)
-          val initialScaleSync =
-            if actualAppConfig.editorConfig.fontConfig != appConfig.editorConfig.fontConfig then
-              displayState.update(actualAppConfig.editorConfig.fontConfig) >>
-                IO.blocking {
-                  val display = displayState.snapshot
-                  host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
-                }
-            else IO.unit
+          val showFonts = (fonts: com.serenity.ui.fonts.FontLoader.FontConfig) =>
+            displayState.update(fonts) >> IO.blocking {
+              val display = displayState.snapshot
+              host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
+            }
+          val fonts              = actualAppConfig.editorConfig.fontConfig
+          val initialScaleSync   = IO.whenA(fonts != appConfig.editorConfig.fontConfig)(showFonts(fonts))
           val installFileDrop    = IO(host.control.installFileDrop(FileDropHandler(drops.dropped, drops.offered)))
           val initialWindowSetup = initialScaleSync >> installFileDrop
 
@@ -531,7 +530,8 @@ object Main extends IOApp:
                   () => displayState.snapshot
                 )
               ),
-              applyPointerShape = shape => IO(host.control.updatePointerShape(shape))
+              applyPointerShape = shape => IO(host.control.updatePointerShape(shape)),
+              eventThread = Some(host.eventThread)
             )
 
             initialWindowSetup >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> AppRuntime.run(
@@ -541,7 +541,7 @@ object Main extends IOApp:
               appConfig = actualAppConfig,
               configNotice = configNotice,
               recovery = startup.plan,
-              onQuitPersisted = watchdog.armHalt(),
+              onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
               onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame,
               makeStateManager = Some((logger, scrollCounting) =>
                 com.serenity.state.manager.StateManager.apply(
@@ -550,12 +550,7 @@ object Main extends IOApp:
                   wrapAhead = com.serenity.state.manager.WrapAhead.into,
                   sessionRootOverride = session.rootOverride,
                   endInputMethodComposition = IO(host.control.endInputMethodComposition()),
-                  onFontConfigChanged = config =>
-                    displayState.update(config) >>
-                      IO.blocking {
-                        val display = displayState.snapshot
-                        host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
-                      },
+                  onFontConfigChanged = showFonts,
                   deviceTextScaleProvider = IO.blocking(host.control.detectedDeviceTextScale),
                   configPersistencePath = startup.plan.configPersistencePath(ConfigManager.defaultConfigPath),
                   projectTasksEnabled = !startup.plan.safeMode,
