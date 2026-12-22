@@ -164,17 +164,14 @@ class ShutdownBoundSpec extends AnyFlatSpec with Matchers:
       }
     }
 
-  "A run that ends natively while a flight recording is running" should "still write the recording's file" in {
-    val recording = java.nio.file.Files.createTempFile("shutdown-bound", ".jfr")
-    java.nio.file.Files.delete(recording)
-    try
-      val run = runChild("native-recording", _ => (), List(s"-XX:StartFlightRecording:filename=$recording"))
+  "A run that ends natively while a flight recording is running" should "still write the recording's file" in
+    com.serenity.TestTemp.within("shutdown-bound") { folder =>
+      val recording = folder.resolve("run.jfr")
+      val run       = runChild("native-recording", _ => (), List(s"-XX:StartFlightRecording:filename=$recording"))
 
       withClue(describe(run)) {
         run.exitCode shouldBe Some(0)
         java.nio.file.Files.exists(recording) shouldBe true
         java.nio.file.Files.size(recording) should be > 0L
       }
-    finally
-      val _ = java.nio.file.Files.deleteIfExists(recording)
-  }
+    }
