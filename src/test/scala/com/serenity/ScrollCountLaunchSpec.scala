@@ -9,7 +9,7 @@ import cats.effect.{Deferred, IO}
 import com.serenity.app.AppRuntime
 import com.serenity.config.*
 import com.serenity.frontend.{Frontend, FrontendRuntime, GuiFrontend, TuiFrontend}
-import com.serenity.input.InputHandler
+import com.serenity.input.{InputHandler, SystemClipboard}
 import com.serenity.keystroke.events.*
 import com.serenity.keystroke.{KeyStrokeInfo, KeyboardFidelityTier}
 import com.serenity.rope.Balance
@@ -23,7 +23,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
-import com.serenity.input.SystemClipboard
 
 /** A pane's rows are counted late only if the launch that makes the app's state manager says so (#2445): the first
   * version of the change handed late counting to the state manager `AppRuntime` makes for itself, and the one `Main`

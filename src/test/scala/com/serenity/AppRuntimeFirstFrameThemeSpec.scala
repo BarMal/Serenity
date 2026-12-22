@@ -8,7 +8,7 @@ import cats.syntax.all.*
 import com.serenity.app.AppRuntime
 import com.serenity.config.{AppConfig, ThemeFollowConfig}
 import com.serenity.frontend.FrontendRuntime
-import com.serenity.input.InputHandler
+import com.serenity.input.{InputHandler, SystemClipboard}
 import com.serenity.keystroke.KeyStrokeInfo
 import com.serenity.keystroke.events.Event
 import com.serenity.rope.Balance
@@ -23,7 +23,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 import org.typelevel.log4cats.{Logger, LoggerFactory}
-import com.serenity.input.SystemClipboard
 
 /** With `theme.follow_system` on, the first frame is drawn in the theme the OS asks for: the saved theme is never on
   * screen for a frame first.
