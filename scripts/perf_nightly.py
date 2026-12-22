@@ -37,6 +37,10 @@ def git_ancestor_of(rev: str, repo: str = ".") -> Callable[[str], bool]:
     return check
 
 
+# The run name of a dispatch that runs master against itself; such a run compared nothing new, so it is no baseline.
+SAME_COMMIT_MARK = "(A/A)"
+
+
 def previous_nightly_sha(
     runs_json: dict, branch: str = "master", is_ancestor: Callable[[str], bool] | None = None
 ) -> str:
@@ -52,6 +56,7 @@ def previous_nightly_sha(
         and run.get("conclusion") == "success"
         and run.get("head_sha")
         and run.get("head_branch") == branch
+        and SAME_COMMIT_MARK not in run.get("display_title", "")
     ]
     for run in sorted(successes, key=lambda run: run.get("created_at", ""), reverse=True):
         if is_ancestor is None or is_ancestor(run["head_sha"]):
