@@ -51,6 +51,12 @@ class PersistingFramesBackendSpec extends AnyFlatSpec with Matchers:
       transition(backend, afterTyping, afterScroll)(DamageProducer.forTransition)
         .verify("scroll", MaxScrollRowsDrawn)
 
+    s"A typing frame over $label, after an odd number of timed frames," should "still equal a frame drawn from scratch" in {
+      val typing = transition(backend, beforeTyping, afterTyping)(DamageProducer.forTransition)
+      (1 to 101).foreach(_ => typing.nextFrame())
+      typing.verify("typing", MaxTypingRowsDrawn)
+    }
+
     s"The check over $label" should "fail when a damaged row is skipped" in {
       skippingTheTypedRow should not be DamageProducer.forTransition(beforeTyping, afterTyping)
       val failure = the[AssertionError] thrownBy
