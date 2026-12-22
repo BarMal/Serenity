@@ -184,6 +184,7 @@ jobs:
             scripts.test_perf_compile_once \
             scripts.test_perf_matrix \
             scripts.test_perf_nightly \
+            scripts.test_perf_nightly_gl \
             scripts.test_present_abba_summary \
             scripts.test_pull_nightly \
             scripts.test_regenerate_base_cds_archive \
