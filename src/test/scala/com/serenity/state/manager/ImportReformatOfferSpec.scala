@@ -66,11 +66,10 @@ class ImportReformatOfferSpec extends AnyFlatSpec with Matchers:
       "1 heading in notes.rtf keeps the formatting it was imported with, so heading styles don't change it."
   }
 
-  "Opening an RTF or ODT" should "offer too" in {
+  "Opening an RTF or ODT" should "offer too" in
     List(Path.of("a.rtf"), Path.of("b.odt")).foreach { path =>
       withClue(s"$path: ")(question(offered(AppState.initial, opened(path, heading("Title")), path)))
     }
-  }
 
   "Opening a document" should "offer nothing when no heading keeps formatting of its own" in {
     val path    = Path.of("clean.docx")
@@ -79,12 +78,11 @@ class ImportReformatOfferSpec extends AnyFlatSpec with Matchers:
     offered(AppState.initial, current, path) should be theSameInstanceAs current
   }
 
-  it should "offer nothing for a file that is not an imported rich-text format" in {
+  it should "offer nothing for a file that is not an imported rich-text format" in
     List(Path.of("notes.md"), Path.of("notes.txt")).foreach { path =>
       val current = opened(path, heading("Title"))
       withClue(s"$path: ")(offered(AppState.initial, current, path) should be theSameInstanceAs current)
     }
-  }
 
   it should "offer nothing when the document was already open, so only an opening from disk asks" in {
     val path    = Path.of("report.docx")
