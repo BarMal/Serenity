@@ -11,8 +11,12 @@ it drew: the Swing harness in a `[WINDOW]` line, the SDL3 one in its header. The
 `render` split into layout, draw and flush, only when every window is the same size; otherwise the output says
 `size_mismatch` (or `size_unknown`) and the exit status is 2, as it is for an SDL3 log that says keys were lost, the
 window changed size or a run failed. No pass bar is applied here.
+
+A run file with a `[STEADY]` line (BENCH_STEADY) holds the Swing arm typed as the SDL3 one is. Its keys are pooled one by
+one, as the SDL3 benchmark pools its own, in a table of their own; the windowed figures leave the file out.
 """
 
+import math
 import re
 import sys
 from collections import defaultdict
@@ -27,6 +31,9 @@ LATENCY = re.compile(
 )
 STAGE = re.compile(r"(\w+) p50=([\d.]+) p95=([\d.]+)")
 WINDOW = re.compile(r"\[WINDOW\] arm=swing backend=(\S+) window=(\d+)x(\d+)px")
+KEY = re.compile(r"\[LATENCY\] seq=(\d+) (.*)")
+KEY_VALUE = re.compile(r"(\w+)=(-?[\d.]+)")
+STEADY = re.compile(r"\[STEADY\] backend=(\S+) keys=(\d+) warmup=(\d+) flush=(\d+)")
 SDL_HEADER = re.compile(r"\[sdl3-key\] header .*?\bwindow=(\d+)x(\d+)px scale=([\d.]+) injector=(\S+)")
 SDL_ROW = re.compile(r"\[sdl3-key\] swap_interval=(\d+) (\w+) p50=([\d.]+) p95=([\d.]+)")
 SDL_UNUSABLE = re.compile(r"\[sdl3-key\] (?:swap_interval=\d+ )?(?:keys_lost|size_changed|failed):.*")
@@ -47,6 +54,14 @@ COMPARISON_NOTE = (
     "render_draw leaves out the flush inside it. render_other, the rest of render (on SDL3 the hand-over to the SDL "
     "thread and the waits around the draw), is taken per keystroke, so only a harness that prints it has it. "
     "No verdict is given here: the Stage A pass bar (#2380) is applied by the owner."
+)
+
+STEADY_NOTE = (
+    "Every arm here is typed the same keys by the same tool at the same spacing; the warm-up and the flush key are left "
+    "out, each run is one pool of keys with nearest-rank percentiles, and an arm is the median of its runs. The nearest "
+    "ends to compare are swing skia's and SDL3's: on OpenGL both are after the buffer swap has returned. swing "
+    "skia-raster ends with the canvas paint, so whatever puts that paint on the screen is not in its figure. "
+    "Swing swaps without waiting for vsync unless ui.render.skia_vsync is on, as SDL3 does at swap=0."
 )
 
 PRESENTED_NOTE = (
@@ -110,6 +125,18 @@ class Arm:
     unsized_runs: int
     key_metric: str
     rows: Dict[str, Tuple[float, float]]
+    steady: bool = False
+
+
+@dataclass(frozen=True)
+class SteadyRun:
+    """One Swing run of steady typing: the measured keys' figures, and how many keys were painted of those typed."""
+
+    backend: str
+    window: Optional[Tuple[int, int]]
+    painted: int
+    typed: int
+    keys: List[Dict[str, float]]
 
 
 @dataclass(frozen=True)
@@ -165,6 +192,43 @@ def parse_sdl_log(lines: List[str]) -> Optional[SdlRun]:
     return SdlRun((int(width), int(height)), float(scale), injector, dict(rows), keys)
 
 
+def parse_key(line: str) -> Optional[Tuple[int, Dict[str, float]]]:
+    match = KEY.search(line)
+    if not match:
+        return None
+    values = {name: float(value) for name, value in KEY_VALUE.findall(match.group(2))}
+    figures = {name: values[name] for name in RENDER_ROWS if name in values}
+    figures["key"] = values["total"] + values["when_to_edt"]
+    splits = [values[name] for name in ("render_layout", "render_draw", "render_flush") if name in values]
+    if "render" in values and splits:
+        figures["render_other"] = max(values["render"] - sum(splits), 0.0)
+    return int(match.group(1)), figures
+
+
+def parse_steady(lines: List[str]) -> Optional[SteadyRun]:
+    marker = next((match for match in (STEADY.search(line) for line in lines) if match), None)
+    if not marker:
+        return None
+    measured, warmup, flush = (int(count) for count in marker.groups()[1:])
+    keys = [figures for _, figures in sorted((key for key in map(parse_key, lines) if key), key=lambda key: key[0])]
+    return SteadyRun(
+        backend=marker.group(1),
+        window=next((sized[1] for sized in map(parse_window, lines) if sized), None),
+        painted=len(keys),
+        typed=warmup + measured + flush,
+        keys=keys[warmup : warmup + measured],
+    )
+
+
+def nearest_rank(values: List[float], percentile: int) -> float:
+    """The app's own percentile (`PhaseStats.of`), so that both arms' pools are read alike."""
+    return sorted(values)[max(math.ceil(percentile * len(values) / 100), 1) - 1]
+
+
+def mixed_script(runs: Dict[str, List[str]]) -> Dict[str, List[str]]:
+    return {name: lines for name, lines in runs.items() if not any(STEADY.search(line) for line in lines)}
+
+
 def parse_frame(line: str) -> Optional[FrameWindow]:
     match = FRAME.search(line)
     if not match:
@@ -186,7 +250,7 @@ def run_median(per_run: Dict[str, List[LatencyWindow]], value) -> Optional[float
 def summarise(runs: Dict[str, List[str]]) -> Dict[str, BackendResult]:
     latency: Dict[str, Dict[str, List[LatencyWindow]]] = defaultdict(lambda: defaultdict(list))
     frames: Dict[str, Dict[str, List[FrameWindow]]] = defaultdict(lambda: defaultdict(list))
-    for name, lines in runs.items():
+    for name, lines in mixed_script(runs).items():
         for line in lines:
             window = parse_latency(line)
             if window:
@@ -224,7 +288,7 @@ def median_pair(pairs: List[Tuple[float, float]]) -> Tuple[float, float]:
 def swing_arms(runs: Dict[str, List[str]]) -> List[Arm]:
     latency: Dict[str, Dict[str, List[LatencyWindow]]] = defaultdict(lambda: defaultdict(list))
     windows: Dict[str, Dict[str, Tuple[int, int]]] = defaultdict(dict)
-    for name, lines in runs.items():
+    for name, lines in mixed_script(runs).items():
         for line in lines:
             window = parse_latency(line)
             if window:
@@ -257,6 +321,33 @@ def swing_arms(runs: Dict[str, List[str]]) -> List[Arm]:
     return arms
 
 
+def steady_arms(runs: Dict[str, List[str]]) -> List[Arm]:
+    grouped: Dict[str, List[SteadyRun]] = defaultdict(list)
+    for run in (parse_steady(lines) for lines in runs.values()):
+        if run and run.keys:
+            grouped[run.backend].append(run)
+
+    def pooled(run: SteadyRun, name: str) -> Optional[Tuple[float, float]]:
+        values = [key[name] for key in run.keys if name in key]
+        return (nearest_rank(values, 50), nearest_rank(values, 95)) if values else None
+
+    def reduced(of_backend: List[SteadyRun], name: str) -> Optional[Tuple[float, float]]:
+        pairs = [pair for pair in (pooled(run, name) for run in of_backend) if pair]
+        return median_pair(pairs) if pairs else None
+
+    return [
+        Arm(
+            name=f"swing {backend} steady",
+            windows={run.window for run in of_backend if run.window},
+            unsized_runs=sum(1 for run in of_backend if not run.window),
+            key_metric="key_to_screen",
+            rows={name: pair for name in ("key",) + RENDER_ROWS for pair in [reduced(of_backend, name)] if pair},
+            steady=True,
+        )
+        for backend, of_backend in sorted(grouped.items())
+    ]
+
+
 def sdl_arms(runs: Dict[str, List[str]]) -> List[Arm]:
     grouped: Dict[Tuple[str, int], List[SdlRun]] = defaultdict(list)
     for lines in runs.values():
@@ -284,8 +375,13 @@ def sdl_arms(runs: Dict[str, List[str]]) -> List[Arm]:
 
 
 def unusable(runs: Dict[str, List[str]]) -> List[str]:
-    """Each line by which an SDL3 log says its own rows are not a full run at one size, with the file it is in."""
-    return [
+    """Why a file's rows are not a full run at one size: an SDL3 log says so itself, a steady run by its key count."""
+    short = [
+        f"unusable: {name}: {run.painted} of {run.typed} typed keys were painted"
+        for name, run in ((name, parse_steady(lines)) for name, lines in runs.items())
+        if run and run.painted != run.typed
+    ]
+    return short + [
         f"unusable: {name}: {match.group(0)}"
         for name, lines in runs.items()
         for match in (SDL_UNUSABLE.search(line) for line in lines)
@@ -295,7 +391,7 @@ def unusable(runs: Dict[str, List[str]]) -> List[str]:
 
 def arms(runs: Dict[str, List[str]]) -> List[Arm]:
     """Every arm the files hold, Swing backends first."""
-    return swing_arms(runs) + sdl_arms(runs)
+    return swing_arms(runs) + steady_arms(runs) + sdl_arms(runs)
 
 
 def same_size(one: Tuple[int, int], other: Tuple[int, int]) -> bool:
@@ -325,22 +421,39 @@ def size_check(found: List[Arm]) -> SizeCheck:
     return SizeCheck(False, [f"size_mismatch: {named}; the arms are not compared"])
 
 
-def comparison(found: List[Arm]) -> str:
+def arm_rows(found: List[Arm]) -> List[str]:
     def cell(pair: Optional[Tuple[float, float]]) -> str:
         return f"{'-':>7} {'-':>7}" if pair is None else f"{pair[0]:>7.2f} {pair[1]:>7.2f}"
 
     width = max([len("arm")] + [len(arm.name) for arm in found])
     columns = ("key",) + RENDER_ROWS
     lines = [
-        "Arms side by side (ms, p50 then p95 of each)",
         f"{'arm':<{width}} {'key is':<13} " + " ".join(f"{column:>15}" for column in columns),
     ]
     for arm in found:
         lines.append(
             f"{arm.name:<{width}} {arm.key_metric:<13} " + " ".join(cell(arm.rows.get(column)) for column in columns)
         )
-    lines.append(COMPARISON_NOTE)
-    return "\n".join(lines)
+    return lines
+
+
+def comparison(found: List[Arm]) -> str:
+    return "\n".join(["Arms side by side (ms, p50 then p95 of each)", *arm_rows(found), COMPARISON_NOTE])
+
+
+def steady_comparison(found: List[Arm]) -> str:
+    """The Swing arms typed as the SDL3 ones are, and how far each SDL3 arm's key latency is from each of them."""
+    swing = [arm for arm in found if arm.steady]
+    sdl = [arm for arm in found if arm.key_metric == "key_to_swap"]
+
+    def change(arm: Arm, base: Arm) -> str:
+        p50, p95 = (100 * (now / then - 1) for now, then in zip(arm.rows["key"], base.rows["key"]))
+        return f"{arm.name} against {base.name}: p50 {p50:+.1f}%, p95 {p95:+.1f}%"
+
+    changes = [change(arm, base) for base in swing for arm in sdl if "key" in arm.rows]
+    return "\n".join(
+        ["Steady typing only, the same in every arm (ms, p50 then p95 of each)", *arm_rows(swing + sdl), *changes, STEADY_NOTE]
+    )
 
 
 def table(result: Dict[str, BackendResult]) -> str:
@@ -389,8 +502,14 @@ def main(paths: List[str]) -> int:
     print("\n".join(check.lines))
     if not check.matched:
         return 2
-    print()
-    print(comparison(found))
+    steady = any(arm.steady for arm in found)
+    mixed = [arm for arm in found if not arm.steady]
+    if not steady or any(arm.name.startswith("swing ") for arm in mixed):
+        print()
+        print(comparison(mixed))
+    if steady:
+        print()
+        print(steady_comparison(found))
     return 0
 
 

@@ -26,7 +26,7 @@ cd bench-<sha> && cat MANIFEST.txt
 
 ## Running the laptop benchmark
 
-It launches the jar with an isolated `-Duser.home`, so your real `~/.serenity` is never touched, then drives a fixed xdotool input script against a 300-paragraph lorem document. Segments: settle 10s, 400 characters at 10/s, a 200-character burst, 20x PageDown and PageUp, 30 wheel steps, 50x Down and Up. It collects the `[FRAME]` timing lines (`ui.render.frame_timing`) and reports the median p50 and p95 per phase over 3 runs.
+It launches the jar with an isolated `-Duser.home`, so your real `~/.serenity` is never touched, then drives a fixed xdotool input script against a 300-paragraph lorem document. Segments: settle 10s, 400 characters at about 20/s (`xdotool type --delay 100` leaves 50 ms between them), a 200-character burst, 20x PageDown and PageUp, 30 wheel steps, 50x Down and Up. It collects the `[FRAME]` timing lines (`ui.render.frame_timing`) and reports the median p50 and p95 per phase over 3 runs.
 
 ```bash
 python3 bench/gen-lorem.py > bench/lorem-bench.txt
@@ -154,6 +154,15 @@ SDL3_LIB_DIR=/directory/holding/libSDL3.so.0 BENCH_JAVA=/path/to/jdk-25/bin/java
 ```
 
 It leaves 15 seconds (`BENCH_START_DELAY`) to go to an empty workspace. It prints `STOPPED:` and the reason, and exits non-zero, when the arms' windows differ (checked before any key is typed), the benchmark does not have the focus, a typed key never arrives, or a window changes size. It applies no pass bar. The sections below say how its parts work.
+
+It prints two comparisons:
+
+- **Steady typing only** is the like-for-like one. Every arm is typed the same 240 keys (40 of them warm-up) by `wtype`, one every 100 ms, with one more key to flush the last. Each arm runs three times, in alternating order. Each run is one pool of 200 keys, and an arm is the median of its runs. The lines under the table say how far each SDL3 arm is from each Swing one. The nearest ends to compare are `swing skia` (the end of Skiko's draw cycle) and SDL3 (the swap returning): on OpenGL both come after the buffer swap. `swing skia-raster` ends with the canvas paint, which leaves out whatever puts that paint on the screen.
+- **Arms side by side** sets the same SDL3 runs against the older mixed script (typing at about 20/s, a burst, paging, wheel and arrows; the median of 5-second windows). It is kept so that runs can be compared with earlier ones, not to compare the arms.
+
+Three differences remain in the steady runs. The SDL3 arm draws no caret. It has its own generated prose with the cursor in the middle, where the Swing arm has `lorem-bench.txt` with the cursor where the click landed. And Swing does not wait for vsync unless `ui.render.skia_vsync` is on, so its nearest partner is SDL3 at swap interval 0.
+
+`BENCH_STEADY=1` is how `bench-laptop.sh` does the Swing side, and `BENCH_RUNS` (1 to 3, default 3) sets its launches. A run that did not paint every key it was typed fails.
 
 ### Both arms at one window size
 

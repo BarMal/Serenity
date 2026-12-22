@@ -29,6 +29,7 @@ echo "java $*" >> "$WORK/calls"
 if [[ " $* " == *" -cp "* ]]; then
   swap="$(grep -oE 'sdl3.swap=[01]' <<<"$*" | cut -d= -f2)"
   echo "[sdl3-key] header driver=wayland renderer=x window=${SDL_PX}px scale=2.0 injector=compositor keys=200 warmup=40"
+  echo "Serenity render benchmark" > "$WORK/focused"
   echo "[sdl3-key] waiting for 240 typed characters in the window (warm-up included)"
   until [[ -e "$WORK/typed" ]]; do /bin/sleep 0.02; done
   rm "$WORK/typed"
@@ -44,6 +45,11 @@ mkdir -p "$home/.local/state/serenity"
   echo "[FRAME] backend=$backend window=5.0s | render p50=2.00 p95=3.00 max=4.00 n=10 ms | input-to-paint p50=1.00 p95=2.00 max=3.00 n=10 ms"
   printf '%s\\n' "$LATENCY" | sed "s/%s/$backend/"
 } > "$home/.local/state/serenity/serenity.log"
+until [[ -e "$WORK/typed" ]]; do /bin/sleep 0.02; done
+for ((i = 0; i < $(cat "$WORK/typed") - ${SWING_LOST:-0}; i++)); do
+  echo "[LATENCY] seq=$i when_to_edt=0 render=9.00 total=20.00 ms"
+done >> "$home/.local/state/serenity/serenity.log"
+rm "$WORK/typed"
 exec /bin/sleep 600
 """
 _XDOTOOL = """\
@@ -51,14 +57,21 @@ _XDOTOOL = """\
 echo "xdotool $*" >> "$WORK/calls"
 case "$1" in
   search) echo 4194311 ;;
-  getwindowname) echo Serenity ;;
+  getwindowname) echo Serenity; echo Serenity > "$WORK/focused" ;;
   getwindowgeometry) echo "Window 4194311"; echo "  Position: 0,27 (screen: 0)"; echo "  Geometry: $SWING_PX" ;;
 esac
 """
-_WTYPE = '#!/usr/bin/env bash\necho "wtype $*" >> "$WORK/calls"\ntouch "$WORK/typed"\n'
+_WTYPE = """\
+#!/usr/bin/env bash
+echo "wtype $*" >> "$WORK/calls"
+text="${@: -1}"
+echo "${#text}" > "$WORK/typed.new"
+mv "$WORK/typed.new" "$WORK/typed"
+/bin/sleep 0.5
+"""
 _HYPRCTL = (
     "#!/usr/bin/env bash\n"
-    'if [[ "$*" == "activewindow -j" ]]; then echo "{\\"title\\": \\"${FOCUSED:-Serenity render benchmark}\\"}"; fi\n'
+    'if [[ "$*" == "activewindow -j" ]]; then echo "{\\"title\\": \\"${FOCUSED:-$(cat "$WORK/focused")}\\"}"; fi\n'
 )
 
 
@@ -123,7 +136,23 @@ class StageA3Test(unittest.TestCase):
         self.assertIn("Arms side by side", result.stdout)
         for arm in ("swing skia ", "swing skia-raster", "sdl3 compositor swap=1", "sdl3 compositor swap=0"):
             self.assertIn(arm, result.stdout)
-        self.assertEqual(calls.count("wtype "), 2)
+        self.assertIn("Steady typing only", result.stdout)
+        for arm in ("swing skia steady", "swing skia-raster steady"):
+            self.assertIn(f"sdl3 compositor swap=0 against {arm}", result.stdout)
+
+    def test_types_every_steady_run_the_same_way_and_as_often(self) -> None:
+        _, calls = self._run()
+        typed = [line for line in calls.splitlines() if line.startswith("wtype ")]
+        texts = [line.split(" -- ")[1] for line in typed]
+        self.assertEqual({line.split(" -- ")[0] for line in typed}, {"wtype -s 1000 -d 100"})
+        sdl, swing = [t for t in texts if len(t) == 240], [t for t in texts if len(t) == 241]
+        self.assertEqual((len(sdl), len(swing), len(texts)), (6, 6, 12))
+        self.assertEqual({text[:240] for text in texts}, {sdl[0]})
+
+    def test_stops_when_a_steady_swing_run_lost_a_key(self) -> None:
+        result, calls = self._run(SWING_LOST="1")
+        self._assert_stopped(result, "240 of 241")
+        self.assertNotIn("xdotool type", calls)
 
     def test_stops_before_any_key_is_typed_when_the_windows_differ(self) -> None:
         result, calls = self._run(SDL_PX="3000x2000")

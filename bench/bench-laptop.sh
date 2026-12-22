@@ -18,9 +18,13 @@
 # line when it is not the size asked for. BENCH_WINDOW_STRICT=1 then stops the script, with status 3, before any input.
 # BENCH_SIZE_ONLY=1 launches once, writes that line, types nothing and stops the app.
 #
+# BENCH_STEADY=1 replaces the input script with the SDL3 benchmark's (#2380): the same keys, typed by wtype at the same
+# spacing, and one more to flush the last. The run file then holds every key's [LATENCY] line under a [STEADY] one, and
+# the run fails unless every key was painted. BENCH_RUNS is the number of launches (3).
+#
 # Runs Serenity from <jar> with an isolated config, drives deterministic input,
 # collects [FRAME] timing lines, and reports p50/p95 per phase.
-# Runs 3 times; reports median across runs.
+# Runs BENCH_RUNS times (3); reports median across runs.
 #
 # Usage:
 #   ./bench-laptop.sh /path/to/Serenity.jar A
@@ -61,6 +65,12 @@ fi
 BENCH_JAVA="${BENCH_JAVA:-java}"
 require_java "$BENCH_JAVA" 25 || exit 1
 
+RUNS="${BENCH_RUNS:-3}"
+if [[ ! "$RUNS" =~ ^[1-3]$ ]]; then echo "ERROR: BENCH_RUNS must be 1, 2 or 3, not: $RUNS" >&2; exit 1; fi
+if [[ -n "${BENCH_STEADY:-}" ]] && ! command -v wtype >/dev/null; then
+  echo "ERROR: BENCH_STEADY types with wtype, which is not on PATH" >&2; exit 1
+fi
+
 WRONG_SIZE=3
 WINDOW_PX="${BENCH_WINDOW_PX:-}"
 if [[ -n "$WINDOW_PX" && ! "$WINDOW_PX" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]]; then
@@ -89,6 +99,48 @@ record_conditions() {
   display_conditions >> "$out"
   cat "$out"
   echo ""
+}
+
+# collect_timings <app log> <run file>: copies the windowed timing lines.
+collect_timings() {
+  local log_file="$1" out="$2"
+  echo "" >> "$out"
+  echo "=== [FRAME] lines ===" >> "$out"
+  grep "\[FRAME\]" "$log_file" >> "$out" 2>/dev/null || echo "(none)" >> "$out"
+
+  echo "" >> "$out"
+  echo "=== [LATENCY] summaries ===" >> "$out"
+  grep "\[LATENCY\] summary" "$log_file" >> "$out" 2>/dev/null || echo "(none)" >> "$out"
+  grep "\[RENDER\]" "$log_file" >> "$out" 2>/dev/null || true
+}
+
+# steady_segment <app pid> <window id> <app log> <run file>: types the SDL3 arm's keys and keeps what each cost.
+steady_segment() {
+  local pid="$1" win_id="$2" log_file="$3" out="$4" title focused painted=0 i
+  local typed=$((STEADY_WARMUP + STEADY_KEYS + 1))
+  title="$(xdotool getwindowname "$win_id" 2>/dev/null || true)"
+  focused="$(focused_title || true)"
+  if [[ -z "$focused" || "$focused" != "$title" ]]; then
+    echo "ERROR: the focused window is '$focused', not '$title'; nothing was typed" | tee -a "$out"
+    return 1
+  fi
+  echo "[$(date +%T)] Steady typing: $typed chars, one every ${STEADY_SPACING_MS}ms" | tee -a "$out"
+  # The last key of a run may wait for a later event to be drawn (#2818), so one more follows it, as in the SDL3 arm.
+  type_steadily "$(steady_text)x"
+  # The app writes its [LATENCY] lines every 5 seconds.
+  for ((i = 0; i < 30; i++)); do
+    painted="$(grep -c '\[LATENCY\] seq=' "$log_file" || true)"
+    if ((painted >= typed)) || ! app_alive "$pid"; then break; fi
+    sleep 0.5
+  done
+  if ((painted != typed)); then
+    echo "ERROR: $painted of $typed typed keys were painted; the run is not usable" | tee -a "$out"
+    return 1
+  fi
+  {
+    echo "[STEADY] backend=${BACKEND:-default} keys=$STEADY_KEYS warmup=$STEADY_WARMUP flush=1 spacing_ms=$STEADY_SPACING_MS driver=wtype"
+    grep '\[LATENCY\] seq=' "$log_file"
+  } >> "$out"
 }
 
 # ---------- single run ----------
@@ -199,8 +251,16 @@ CFG
   echo "Settling 10s..." | tee -a "$out"
   sleep 10
 
-  # (a) 400 chars at ~10 chars/sec — type to active window, no --window flag
-  echo "[$(date +%T)] Segment a: 400 chars at 10/s" | tee -a "$out"
+  if [[ -n "${BENCH_STEADY:-}" ]]; then
+    local steady=0
+    steady_segment "$serenity_pid" "$win_id" "$log_file" "$out" || steady=1
+    stop_app "$serenity_pid" "$RESULTS_DIR" "$LABEL" "$run_n"
+    if (( steady == 0 )); then collect_timings "$log_file" "$out"; fi
+    return "$steady"
+  fi
+
+  # (a) 400 chars; `xdotool type --delay 100` spaces them 50ms apart, so about 20 a second. Kept: history compares by it.
+  echo "[$(date +%T)] Segment a: 400 chars at about 20/s" | tee -a "$out"
   local typed400="Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua Ut enim ad minim veniam quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur Excepteur sint occaecat cupidatat non proident sunt in culpa qui officia deserunt mollit anim id est"
   xdotool type --clearmodifiers --delay 100 "$typed400"
 
@@ -246,15 +306,7 @@ CFG
       tee -a "$out"
   fi
 
-  # Collect FRAME lines
-  echo "" >> "$out"
-  echo "=== [FRAME] lines ===" >> "$out"
-  grep "\[FRAME\]" "$log_file" >> "$out" 2>/dev/null || echo "(none)" >> "$out"
-
-  echo "" >> "$out"
-  echo "=== [LATENCY] summaries ===" >> "$out"
-  grep "\[LATENCY\] summary" "$log_file" >> "$out" 2>/dev/null || echo "(none)" >> "$out"
-  grep "\[RENDER\]" "$log_file" >> "$out" 2>/dev/null || true
+  collect_timings "$log_file" "$out"
 
   echo "" >> "$out"
   echo "=== Startup log ===" >> "$out"
@@ -268,9 +320,9 @@ echo "=== bench-laptop.sh: label=$LABEL jar=$JAR ==="
 echo ""
 record_conditions
 
-for run in 1 2 3; do
+for ((run = 1; run <= RUNS; run++)); do
   echo ""
-  echo "=== Starting run $run/3 ==="
+  echo "=== Starting run $run/$RUNS ==="
   status=0
   run_once "$run" || status=$?
   if (( status == WRONG_SIZE )); then

@@ -235,6 +235,20 @@ with open(out_path, "w") as f:
 PYEOF
 }
 
+# The keys both arms of the SDL3 comparison are typed (#2380): STEADY_WARMUP unreported ones, then STEADY_KEYS.
+STEADY_WARMUP=40
+STEADY_KEYS=200
+STEADY_SPACING_MS=100
+steady_text() {
+  python3 -c "print(('the quick brown fox jumps over the lazy dog ' * 6)[:$((STEADY_WARMUP + STEADY_KEYS))])"
+}
+
+# type_steadily <text>: through the compositor. The pause lets the application see wtype's keyboard before its first key,
+# which is lost otherwise.
+type_steadily() {
+  wtype -s 1000 -d "$STEADY_SPACING_MS" -- "$1"
+}
+
 # The title of the window the compositor would send keys to, from Hyprland or sway; fails when neither answers.
 focused_title() {
   if command -v hyprctl &>/dev/null; then
