@@ -98,6 +98,20 @@ class SdlKeyToSwapRowsSpec extends AnyFlatSpec with Matchers:
       "[sdl3-key] swap_interval=1 keys sent=1 shown=1 unpainted=0 frames=0 render_fps_target=60"
   }
 
+  it should "say when typed keys never arrived, since the flush key then stands in for one of them" in {
+    outcome("frame_wait").copy(keysLost = 1).lines should contain(
+      "[sdl3-key] swap_interval=1 keys_lost: 1 typed key(s) never arrived; these rows are not a full run"
+    )
+    outcome("frame_wait").lines.exists(_.contains("keys_lost")) shouldBe false
+  }
+
+  "A window's size" should "be reported when it is not the one the rows were laid out for" in {
+    SdlKeyToSwapBenchmark.sizeChange((3000, 2000), (3000, 1946)) shouldBe Some(
+      "size_changed: window was 3000x2000px when the run began and is 3000x1946px now; the rows are for neither"
+    )
+    SdlKeyToSwapBenchmark.sizeChange((3000, 1946), (3000, 1946)) shouldBe None
+  }
+
   "The header notes" should "say the flush key is left out of the rows and what it does to the last key, for either injector" in
     SdlKeyToSwapBenchmark.Injector.values.toList.foreach { injector =>
       val options = SdlKeyToSwapBenchmark.Options.default.copy(injector = injector)

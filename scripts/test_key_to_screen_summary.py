@@ -305,6 +305,71 @@ class ArmTests(unittest.TestCase):
         self.assertNotIn("fail:", text)
 
 
+def key_line(seq, total, when_to_edt=0, render=10.0):
+    return (
+        f"2026-12-22 12:16:28.000 [io-compute-1] INFO  Main - [LATENCY] seq={seq} when_to_edt={when_to_edt} "
+        f"edt_to_enqueue=0.06 queue=0.75 render={render:.2f} publish_to_paint=0.91 paint=2.00 total={total:.2f} "
+        f"render_layout=1.00 render_draw=6.00 render_flush=0.50 ms"
+    )
+
+
+def steady_run(totals, warmup=2, backend="skia", width=1480, height=1852):
+    """A steady-typing run file: `warmup` slow keys, the measured `totals`, and one slow flush key."""
+    keys = [900.0] * warmup + list(totals) + [900.0]
+    return [
+        window_line(backend, width, height),
+        f"[STEADY] backend={backend} keys={len(totals)} warmup={warmup} flush=1 spacing_ms=100 driver=wtype",
+        *[key_line(seq, total) for seq, total in enumerate(keys)],
+        latency_line(backend, len(keys), 500.0, 900.0, key_to_screen=(500.0, 900.0)),
+    ]
+
+
+class SteadyTypingTests(unittest.TestCase):
+    """The Swing arm's steady-typing runs, reduced over one pool of keys as the SDL3 benchmark reduces its own."""
+
+    def steady(self, runs):
+        return [arm for arm in summary.arms(runs) if arm.steady]
+
+    def test_pools_the_measured_keys_and_leaves_out_the_warm_up_and_the_flush(self):
+        [arm] = self.steady({"a": steady_run([float(n) for n in range(1, 201)])})
+        self.assertEqual(arm.name, "swing skia steady")
+        self.assertEqual(arm.key_metric, "key_to_screen")
+        self.assertEqual(arm.windows, {(1480, 1852)})
+        self.assertEqual(arm.rows["key"], (100.0, 190.0))
+
+    def test_takes_the_nearest_rank_as_the_apps_own_percentiles_do(self):
+        [arm] = self.steady({"a": steady_run([30.0, 10.0, 20.0])})
+        self.assertEqual(arm.rows["key"], (20.0, 30.0))
+
+    def test_a_keys_latency_includes_its_way_to_the_event_thread(self):
+        lines = steady_run([10.0])
+        lines[4] = key_line(2, 10.0, when_to_edt=3)
+        [arm] = self.steady({"a": lines})
+        self.assertEqual(arm.rows["key"], (13.0, 13.0))
+
+    def test_takes_what_render_spent_elsewhere_per_key(self):
+        [arm] = self.steady({"a": steady_run([20.0])})
+        self.assertEqual(arm.rows["render"], (10.0, 10.0))
+        self.assertEqual(arm.rows["render_other"], (2.5, 2.5))
+
+    def test_reduces_several_runs_by_their_median(self):
+        [arm] = self.steady({name: steady_run([total]) for name, total in (("a", 10.0), ("b", 30.0), ("c", 11.0))})
+        self.assertEqual(arm.rows["key"], (11.0, 11.0))
+
+    def test_keeps_a_steady_run_out_of_the_mixed_script_figures(self):
+        mixed = {"m": [window_line("skia", 1480, 1852), latency_line("skia", 48, 17.0, 58.0, key_to_screen=(18.0, 60.0))]}
+        both = {**mixed, "s": steady_run([10.0])}
+        self.assertEqual(summary.summarise(both), summary.summarise(mixed))
+        self.assertEqual([arm for arm in summary.arms(both) if not arm.steady], summary.arms(mixed))
+
+    def test_a_run_that_did_not_paint_every_key_is_unusable(self):
+        short = steady_run([10.0, 11.0])
+        del short[3]
+        [fault] = summary.unusable({"s": short})
+        self.assertIn("4 of 5", fault)
+        self.assertEqual(summary.unusable({"s": steady_run([10.0, 11.0])}), [])
+
+
 class CommandLineTests(unittest.TestCase):
     def test_prints_the_table_for_run_files(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -369,6 +434,46 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
         self.assertIn("size_unknown", done.stdout)
         self.assertNotIn("render_layout", done.stdout)
+
+    def test_refuses_an_sdl3_log_whose_rows_are_not_a_full_run_at_one_size(self):
+        faults = [
+            "[sdl3-key] swap_interval=1 keys_lost: 1 typed key(s) never arrived; these rows are not a full run",
+            "[sdl3-key] size_changed: window was 3000x2000px when the run began and is 3000x1946px now; the rows are for neither",
+            "[sdl3-key] swap_interval=0 failed: no presenter",
+        ]
+        for fault in faults:
+            with self.subTest(fault=fault):
+                result = self.run_summary(
+                    {"x-skia-1-run1.txt": [window_line("skia", 1480, 1852), LAYER_PAINTED_BY], "sdl.log": sdl_log() + [fault]}
+                )
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertIn(fault, result.stdout)
+                self.assertNotIn("Arms side by side", result.stdout)
+
+    def test_compares_steady_typing_with_steady_typing_apart_from_the_mixed_script(self):
+        done = self.run_summary(
+            {
+                "x-skia-1-run1.txt": [window_line("skia", 1480, 1852), LAYER_PAINTED_BY],
+                "x-steady-skia-1-run1.txt": steady_run([50.0, 40.0]),
+                "typed-swap1.log": sdl_log(),
+            }
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        mixed, steady = done.stdout.split("Steady typing only")
+        self.assertNotIn("swing skia steady", mixed.split("Arms side by side")[1])
+        self.assertIn("swing skia steady", steady)
+        self.assertIn("sdl3 compositor swap=1", steady)
+        # 33.63 against 40, and 49.26 against 50.
+        self.assertIn("sdl3 compositor swap=1 against swing skia steady: p50 -15.9%, p95 -1.5%", steady)
+        self.assertNotIn("PASS", steady.upper().replace("PASS BAR", ""))
+
+    def test_refuses_a_steady_run_that_lost_keys(self):
+        short = steady_run([10.0, 11.0])
+        del short[3]
+        done = self.run_summary({"x-steady-skia-1-run1.txt": short, "typed-swap1.log": sdl_log()})
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("unusable: ", done.stdout)
+        self.assertNotIn("Steady typing only", done.stdout)
 
     def test_reads_sdl3_logs_alone(self):
         done = self.run_summary({"typed-swap1.log": sdl_log(), "typed-swap0.log": sdl_log()})
