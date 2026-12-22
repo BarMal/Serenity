@@ -583,8 +583,8 @@ object ConfigManager:
       .orElse(bind("keymap.peek.", PeekKeyAction.values, KeymapGroup.Peek))
 
   /** A config that carries a text scale but never says which mode it is in means manual scaling -- that is what the
-    * multiplier was for before `font.scale.mode` existed. A config that does say is taken at its word, including when
-    * it says the scaling is off.
+    * multiplier was for before there was a mode. A config that does say is taken at its word, including when it says
+    * the scaling is off.
     */
   private def inferTextScaleMode(config: AppConfig, entries: List[HoconEntry]): AppConfig =
     val statesMode = entries.exists(entry => textScaleModeKeys.contains(entry.key))
@@ -594,4 +594,5 @@ object ConfigManager:
       else fontConfig.copy(textScaleMode = TextScaleMode.Manual)
     config.withFontConfig(withMode.resolveAutoTextScale(1.0))
 
-  private val textScaleModeKeys: Set[String] = Set("font.scale.mode", "font_scale_mode")
+  private val textScaleModeKeys: Set[String] =
+    ConfigRegistry.find("typography.scale.mode").fold(Set.empty[String])(_.spellings)

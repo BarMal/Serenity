@@ -68,7 +68,9 @@ object ConfigFileFormat:
   def unknownInLayout: List[String] =
     layout.collect { case Entry.Field(key) if ConfigRegistry.find(key).isEmpty => key }
 
-  private def lines(config: AppConfig, osName: String): List[Either[String, (String, HoconValue)]] =
+  private def lines(running: AppConfig, osName: String): List[Either[String, (String, HoconValue)]] =
+    // An automatic text scale is the current screen's, so it is not the file's to keep.
+    val config = running.withFontConfig(running.editorConfig.fontConfig.resolveAutoTextScale(1.0))
     layout.flatMap {
       case Entry.Comment(text)   => List(Left(s"# $text"))
       case Entry.Blank           => List(Left(""))

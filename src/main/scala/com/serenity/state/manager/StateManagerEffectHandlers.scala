@@ -161,7 +161,7 @@ final private[manager] class StateManagerEffectHandlers(
     currentState,
     logger,
     uiPresetStore,
-    windowSizeProvider,
+    PresetScreen(windowSizeProvider, deviceTextScaleProvider),
     themeManager,
     onFontConfigChanged,
     sessionPersistence,

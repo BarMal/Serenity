@@ -158,7 +158,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         rig.stateRef.get,
         quietLogger,
         store,
-        IO.pure(None),
+        PresetScreen(IO.pure(None), IO.pure(1.0)),
         AppThemeManager.create,
         _ => IO.unit,
         new RecordingSessionPersistence(triggers, root),
