@@ -8,6 +8,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import com.serenity.TestTemp
 import com.serenity.diagnostics.Platform
 import com.serenity.process.{FakeLauncher, ProcessLauncher, ProcessService}
 import com.serenity.testkit.RecordingLogger
@@ -41,7 +42,7 @@ class ExternalBrowserSpec extends AnyFlatSpec with Matchers:
   it should "hand the URL, whole, to the browser xdg-open picks" in {
     val linux = !System.getProperty("os.name", "").toLowerCase.matches(".*(windows|mac).*")
     assume(linux && ExternalBrowserSpec.onPath("xdg-open"), "needs xdg-open")
-    val dir      = Files.createTempDirectory("browser-spec")
+    val dir      = TestTemp.directory("browser-spec")
     val received = dir.resolve("opened.txt")
     val browser  = dir.resolve("browser.sh")
     Files.writeString(browser, s"#!/bin/sh\nprintf %s \"$$1\" > '$received'\n")
