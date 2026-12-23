@@ -16,17 +16,46 @@ object PerformanceBenchmarks:
 
   given Balance = Balance.default
 
+  /** [experiment] Arm 2b of #2464: names a row drawn through Skia, which this arm runs in a JVM of its own. */
+  private def isRender(name: String): Boolean =
+    name.contains("skia") || name.startsWith("render.") || name.startsWith("laptop.render")
+
+  private val RenderGroupFlag = "--experiment-render-group"
+
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      val (shard, names) = BenchmarkShard.fromArgs(args.toList).fold(error => sys.error(error), identity)
+      val renderGroup    = args.contains(RenderGroupFlag)
+      val passed         = args.toList.filterNot(_ == RenderGroupFlag)
+      val (shard, names) = BenchmarkShard.fromArgs(passed).fold(error => sys.error(error), identity)
       val session        = WarmupExtension.Session.standard()
+      val keep: String => Boolean =
+        if renderGroup then isRender else name => !isRender(name)
+      val forked = if renderGroup then Nil else renderGroupRows(passed)
       val results = withSuiteOnce { (rows, size) =>
-        val selected = shard.fold(rows)(_.selectOnce(rows, size))
+        val selected = shard.fold(rows)(_.selectOnce(rows, size)).filter(row => keep(row.name))
         val timed    = BenchmarkRunner.runMatchingOnce(names, selected, session)
         // The retained-heap rows belong to the first shard only, so they are measured once.
-        if shard.forall(_.index == 1) then timed ++ FootprintBenchmarks.runMatching(names) else timed
+        if !renderGroup && shard.forall(_.index == 1) then timed ++ FootprintBenchmarks.runMatching(names) else timed
       }
       BenchmarkRunner.printResults(results)
+      forked.foreach(println)
+
+  /** [experiment] Runs this shard's Skia rows first, in a child JVM started as this one was, and returns its CSV rows.
+    */
+  private def renderGroupRows(passed: List[String]): List[String] =
+    import scala.jdk.CollectionConverters.*
+    val javaBin = java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString
+    val jvmArgs = java.lang.management.ManagementFactory.getRuntimeMXBean.getInputArguments.asScala.toList
+    val command = (javaBin :: jvmArgs) ++ List(
+      "-cp",
+      System.getProperty("java.class.path"),
+      "com.serenity.perf.PerformanceBenchmarks"
+    ) ++ passed :+ RenderGroupFlag
+    val process = new ProcessBuilder(command.asJava).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+    val output  = scala.io.Source.fromInputStream(process.getInputStream).getLines().toList
+    val exit    = process.waitFor()
+    if exit != 0 then sys.error(s"the render-group JVM exited with $exit")
+    output.dropWhile(_ != BenchmarkRunner.csvHeader).drop(1).filter(line => line.count(_ == ',') >= 10)
 
   /** The suite's names, in the order it runs. Declaring a benchmark builds no window and no fixture, so this needs
     * neither.
