@@ -24,7 +24,6 @@ private[manager] trait EffectRuntimePort:
   def lspQueue: LspEffectQueue
   def runProjectTask: ProjectTaskLauncher
   def onFontConfigChanged: FontConfig => IO[Unit]
-  def deviceTextScaleProvider: IO[Double]
   def configPersistencePath: Option[Path]
 
   /** Ends the input method's composition on the platform's side. Only a windowed session has one; the default is the

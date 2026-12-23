@@ -83,3 +83,26 @@ class KeyLatencyReportSpec extends AnyFlatSpec with Matchers:
     offAfter shouldBe false
     afterOff shouldBe whileOn
   }
+
+  // The report starts once the first frame is painted, by when the start-up probe has typed its key.
+  it should "not lose a key the start-up probe is waiting for, whatever the setting says" in
+    List(false, true).foreach { setting =>
+      val trace = KeyLatencyTrace()
+      val program = for
+        _       <- IO { trace.keepOn(); trace.keyReceived(System.currentTimeMillis()) }
+        enabled <- SignallingRef.of[IO, Boolean](setting)
+        fiber   <- KeyLatencyReport.stream(trace, enabled.discrete, _ => IO.unit).compile.drain.start
+        _       <- IO.sleep(1.second)
+        waiting <- IO(trace.pendingKeys.size)
+        _       <- enabled.set(!setting)
+        _       <- IO.sleep(1.second)
+        _       <- enabled.set(false)
+        _       <- IO.sleep(1.second)
+        still   <- IO((trace.isEnabled, trace.pendingKeys.size))
+        _       <- fiber.cancel
+      yield (waiting, still)
+
+      withClue(s"ui.render.latency_trace = $setting: ") {
+        runVirtual(program) shouldBe ((1, (true, 1)))
+      }
+    }

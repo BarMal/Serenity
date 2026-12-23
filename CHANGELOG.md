@@ -2,8 +2,16 @@
 
 ## [Unreleased]
 
+### 2026-12-23
+
+- Committing text from an input method over a selection in the document now replaces the selection, as typing does. The selected text used to stay (#2349).
+- The terminal interface no longer uses Java's font system to list fonts. On Linux the lists come from fontconfig. On macOS and Windows a terminal session lists only the fonts Serenity ships and the generic families; the window still lists every installed font. The font settings only affect the window (#2660).
+- Applying a UI preset is no longer refused for a missing font where the terminal interface cannot tell which fonts are installed.
+
 ### 2026-12-22
 
+- Automatic text scale no longer makes text and the interface twice too big on a high-resolution screen (scale 2 or more). The screen's scale was applied twice, once by the renderer and once to the font sizes, so a menu could fill the window. Text now follows the screen's scale once, as it already did with `typography.scale.mode = off` (#2389).
+- Copy and paste no longer fail silently. When the system clipboard refuses a copy, the text stays in Serenity's own clipboard and a notice says why; a paste it refuses pastes what was last copied in Serenity, with the same notice. On Linux, Serenity now reaches the clipboard through `wl-clipboard` (Wayland) or `xclip`/`xsel` (X11), and with none installed the notice names them; on macOS it uses `pbcopy`/`pbpaste`, so text beyond ASCII survives. Copying through `xclip` in the terminal UI no longer hangs until another app takes the clipboard.
 - Automatic text scale now stays automatic. Saving any setting on a high-resolution screen, or applying a UI preset, could fix the text at that screen's scale (or the preset's), so it was the wrong size on another screen. `typography.scale.mode` set to `auto` or `off` is now taken at its word, and the screen's own scale is no longer written to the config file. If an earlier version already changed yours to `manual`, choose Auto again in the settings.
 - Fixed a slow memory leak while text is drawn: each newly shaped piece of text left about 100 bytes behind that were never freed.
 - Release and nightly downloads now carry signed build provenance: `gh attestation verify <file> --repo BarMal/Serenity` confirms which workflow run and commit built a file (#2417).

@@ -1,6 +1,6 @@
 package com.serenity.ui.sdl
 
-import scala.concurrent.duration.FiniteDuration
+import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.std.Queue
 import cats.effect.{Deferred, IO, Ref}
@@ -21,6 +21,13 @@ final private[sdl] class SdlEventHub private (
     queue: Queue[IO, SdlEvent.Stamped]
 ):
 
+  private val watcher = new AtomicReference[SdlEvent => IO[Unit]](_ => IO.unit)
+
+  /** Gives each later event to `follow` before it is published. There is one watcher, the window's control; one that
+    * fails is reported and does not stop the pump.
+    */
+  def watch(follow: SdlEvent => IO[Unit]): Unit = watcher.set(follow)
+
   def state: IO[GlWindowState] = current.get
 
   /** The pixel size to lay out for after a resize or a scale change, once, until the next one. */
@@ -35,8 +42,11 @@ final private[sdl] class SdlEventHub private (
   def publish(stamped: SdlEvent.Stamped, scale: Double): IO[Unit] =
     current
       .updateAndGet(_.after(stamped.event, scale))
-      .flatMap(now => closed.complete(()).void.whenA(now.closeRequested))
+      .flatTap(now => closed.complete(()).void.whenA(now.closeRequested))
+      .productR(IO.defer(watcher.get()(stamped.event)).handleErrorWith(reported))
       .productR(queue.offer(stamped))
+
+  private def reported(failure: Throwable): IO[Unit] = IO.executionContext.map(_.reportFailure(failure))
 
 private[sdl] object SdlEventHub:
 
@@ -46,9 +56,6 @@ private[sdl] object SdlEventHub:
     (Ref.of[IO, GlWindowState](start), Deferred[IO, Unit], Queue.circularBuffer[IO, SdlEvent.Stamped](Backlog))
       .mapN(new SdlEventHub(_, _, _))
 
-  /** Polls for events, publishes what it gets, and sleeps `interval`, until it is cancelled. */
-  def pump(poll: IO[(List[SdlEvent.Stamped], Double)], hub: SdlEventHub, interval: FiniteDuration): IO[Nothing] =
-    poll
-      .flatMap((events, scale) => events.traverse_(hub.publish(_, scale)))
-      .productR(IO.sleep(interval))
-      .foreverM
+  /** Publishes each batch `next` gives, which waits until there is one, until it is cancelled. */
+  def pump(next: IO[SdlEventLoop.Batch], hub: SdlEventHub): IO[Nothing] =
+    next.flatMap(batch => batch.events.traverse_(hub.publish(_, batch.scale))).foreverM

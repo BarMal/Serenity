@@ -1,7 +1,5 @@
 package com.serenity.input
 
-import com.serenity.app.LaunchOptions
-
 /** Which kind of front end the clipboard serves. */
 enum ClipboardHost:
   case Window
@@ -16,21 +14,26 @@ enum ClipboardStrategy:
 
 object ClipboardStrategy:
 
-  /** The one place a clipboard is chosen, for the window, the terminal and every copy either makes. */
+  /** The one place a clipboard is chosen, for the window, the terminal and every copy either makes. Each OS's own
+    * clipboard comes first: pbcopy/pbpaste on macOS, the system clipboard on Windows, and on Linux the tool for the
+    * desktop session. Without one, a terminal still has OSC 52; a window keeps copies inside Serenity.
+    */
   def forHost(
     host: ClipboardHost,
     osName: String,
     env: Map[String, String],
     isOnPath: String => Boolean
   ): ClipboardStrategy =
-    host match
-      case ClipboardHost.Window => Awt
-      case ClipboardHost.Terminal =>
-        select(
-          LaunchOptions.isDisplayReachable(env, osName),
-          hasTerminalWriter = true,
-          ExternalClipboardTool.detect(isOnPath)
-        )
+    val os = osName.toLowerCase
+    val native =
+      if os.contains("mac") || os.contains("darwin") then Some(ExternalTool(ExternalClipboardTool.Pbcopy))
+      else if os.contains("win") then Some(Awt)
+      else ExternalClipboardTool.forSession(env, isOnPath).map(ExternalTool(_))
+    native.getOrElse(
+      host match
+        case ClipboardHost.Window   => InProcess
+        case ClipboardHost.Terminal => Osc52
+    )
 
   /** Prefer a clipboard shared with the rest of the system over anything terminal-local: AWT reuse when a display is
     * reachable, OSC 52 when the terminal shell exposes a writer, an external CLI tool next, and an in-process clipboard

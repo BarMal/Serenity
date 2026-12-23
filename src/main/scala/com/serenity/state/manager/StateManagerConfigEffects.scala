@@ -40,7 +40,6 @@ final private[manager] class StateManagerConfigEffects(
     logger: org.typelevel.log4cats.Logger[IO],
     configPersistencePath: Option[java.nio.file.Path],
     onFontConfigChanged: com.serenity.ui.fonts.FontLoader.FontConfig => IO[Unit],
-    deviceTextScaleProvider: IO[Double],
     editor: EffectEditorPort,
     renderCaches: RenderCaches,
     saveConfig: (AppConfig, java.nio.file.Path) => IO[Either[ConfigError, Unit]] = ConfigManager.saveConfigIO,
@@ -106,12 +105,8 @@ final private[manager] class StateManagerConfigEffects(
   private[manager] def updateFontConfig(
     update: com.serenity.ui.fonts.FontLoader.FontConfig => com.serenity.ui.fonts.FontLoader.FontConfig
   ): IO[Unit] =
-    deviceTextScaleProvider.flatMap { deviceTextScale =>
-      applyConfigUpdate(config =>
-        config.withFontConfig(update(config.editorConfig.fontConfig).resolveAutoTextScale(deviceTextScale))
-      )
-        .flatMap(config => onFontConfigChanged(config.editorConfig.fontConfig))
-    }
+    applyConfigUpdate(config => config.withFontConfig(update(config.editorConfig.fontConfig).resolvedTextScale))
+      .flatMap(config => onFontConfigChanged(config.editorConfig.fontConfig))
 
   private def updateSpellCheckConfig(
     update: com.serenity.config.SpellCheckConfig => com.serenity.config.SpellCheckConfig
@@ -412,15 +407,10 @@ final private[manager] class StateManagerConfigEffects(
     }
 
   private def restoreDefaultSettings: IO[Unit] =
-    deviceTextScaleProvider.flatMap { deviceTextScale =>
-      val defaults = AppConfig.default
-      applyConfigUpdate(current =>
-        HotkeyOverrides.likeRunning(
-          current,
-          defaults.withFontConfig(defaults.editorConfig.fontConfig.resolveAutoTextScale(deviceTextScale))
-        )
-      ).flatMap(config => onFontConfigChanged(config.editorConfig.fontConfig))
-    }
+    val defaults = AppConfig.default
+    applyConfigUpdate(current =>
+      HotkeyOverrides.likeRunning(current, defaults.withFontConfig(defaults.editorConfig.fontConfig.resolvedTextScale))
+    ).flatMap(config => onFontConfigChanged(config.editorConfig.fontConfig))
 
   private def commitRunnerChange(change: AppState => AppState): IO[Unit] =
     currentState.flatMap(current => editor.commitState(change(current), current))
@@ -492,10 +482,10 @@ final private[manager] class StateManagerConfigEffects(
       case ConfigFileChange.Unreadable(error, stamp) =>
         file.noteSeen(stamp) >> showConfigNotice(List(ConfigNotice.unparseableOnReload(file.path, error)))
       case ConfigFileChange.Edited(loaded, stamp) =>
-        (deviceTextScaleProvider, file.onDisk, currentState.map(_.persisted.config)).flatMapN { (scale, disk, live) =>
+        (file.onDisk, currentState.map(_.persisted.config)).flatMapN { (disk, live) =>
           val config = HotkeyOverrides.likeRunning(
             live,
-            loaded.config.withFontConfig(loaded.config.editorConfig.fontConfig.resolveAutoTextScale(scale))
+            loaded.config.withFontConfig(loaded.config.editorConfig.fontConfig.resolvedTextScale)
           )
           val unseen   = !disk.flatMap(_.stamp).contains(stamp)
           val problems = Option.when(unseen)(ConfigNotice.forLoad(file.path, loaded.report)).flatten.toList

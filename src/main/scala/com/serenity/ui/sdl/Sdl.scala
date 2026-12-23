@@ -68,6 +68,9 @@ final class Sdl private (
   def showWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(ShowWindow)(handle(ShowWindow).invokeExact(window.handle): Boolean)
 
+  def hideWindow(window: SdlWindow): Either[SdlError, Unit] =
+    checked(HideWindow)(handle(HideWindow).invokeExact(window.handle): Boolean)
+
   def raiseWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(RaiseWindow)(handle(RaiseWindow).invokeExact(window.handle): Boolean)
 
@@ -217,6 +220,19 @@ final class Sdl private (
     val any = handle(WaitEventTimeout).invokeExact(eventBuffer, timeoutMillis): Boolean
     Right(Option.when(any)(SdlEvent.decode(eventBuffer)))
 
+  /** As [[waitEvent]], with the time SDL gave the event. */
+  def waitStamped(timeoutMillis: Int): Either[SdlError, Option[SdlEvent.Stamped]] =
+    val any = handle(WaitEventTimeout).invokeExact(eventBuffer, timeoutMillis): Boolean
+    Right(Option.when(any)(SdlEvent.decodeStamped(eventBuffer)))
+
+  /** Queues an event that means nothing, which ends a wait for events. Any thread may do so. */
+  def pushWake(): Either[SdlError, Unit] =
+    scratch { area =>
+      val event = area.allocate(SdlLayouts.EventSize, 8)
+      event.set(ValueLayout.JAVA_INT, SdlLayouts.offset("SDL_CommonEvent.type"), SdlLayouts.eventType("SDL_EVENT_USER"))
+      checked(PushEvent)(handle(PushEvent).invokeExact(event): Boolean)
+    }
+
   /** Queues a quit event, as a window manager's close request would. */
   def pushQuit(): Either[SdlError, Unit] =
     scratch { area =>
@@ -265,6 +281,10 @@ final class Sdl private (
 
   def stopTextInput(window: SdlWindow): Either[SdlError, Unit] =
     checked(StopTextInput)(handle(StopTextInput).invokeExact(window.handle): Boolean)
+
+  /** Drops what the input method is composing and leaves text input on. */
+  def clearComposition(window: SdlWindow): Either[SdlError, Unit] =
+    checked(ClearComposition)(handle(ClearComposition).invokeExact(window.handle): Boolean)
 
   /** Tells the input method where the text being edited is, so it can put its candidate window beside it. */
   def setTextInputArea(window: SdlWindow, area: SdlRect, cursorOffset: Int): Either[SdlError, Unit] =

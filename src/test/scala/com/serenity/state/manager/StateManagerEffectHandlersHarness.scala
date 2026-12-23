@@ -79,11 +79,10 @@ private[manager] trait StateManagerEffectHandlersHarness:
       val runProjectTask: ProjectTaskLauncher = (_, _) => IO.never
       val onFontConfigChanged =
         (config: com.serenity.ui.fonts.FontLoader.FontConfig) => fontConfigsVar.update(_ :+ config)
-      val deviceTextScaleProvider = IO.pure(1.0)
-      val configPersistencePath   = None
-      val uiPresetStore           = UiPresetStore(sessionRoot.resolve("ui-presets.json"))
-      val windowSizeProvider      = IO.pure(None)
-      val renderCaches            = TestMeasure.renderCaches()
+      val configPersistencePath = None
+      val uiPresetStore         = UiPresetStore(sessionRoot.resolve("ui-presets.json"))
+      val windowSizeProvider    = IO.pure(None)
+      val renderCaches          = TestMeasure.renderCaches()
 
     val editor = new EffectEditorPort:
       def enqueueEvent(event: Event): IO[Unit] = eventsVar.update(_ :+ event)

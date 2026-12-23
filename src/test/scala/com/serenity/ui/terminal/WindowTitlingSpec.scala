@@ -36,7 +36,6 @@ class WindowTitlingSpec extends AnyFlatSpec with Matchers:
     def updatePointerShape(shape: PointerShape): Unit                         = ()
     def updateAccessibility(snapshot: AccessibilitySnapshot): Unit            = ()
     def endInputMethodComposition(): Unit                                     = ()
-    def detectedDeviceTextScale: Double                                       = 1.0
 
   "A titled window" should "apply a title once however often it is offered, and again when it changes" in {
     val window = new Probe

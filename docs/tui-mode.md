@@ -28,7 +28,6 @@ Serenity runs as either a Swing GUI application or a real terminal application, 
 | `fileDialog` | `SwingFileDialog` (native chooser) | `None` -- falls back to the in-app save-as/open form (#1110) |
 | clipboard | `SystemClipboard.awt` | `ClipboardStrategy.select` (#1111): AWT reuse when a display is reachable, OSC 52 through the terminal writer otherwise, an external CLI tool (`wl-copy`/`xclip`/`xsel`) next, an in-process clipboard as the last resort |
 | `awaitExternalQuit` | `swingWin.awaitClose` (window close) | `TerminalShell.awaitExternalQuit` (`SIGINT`, i.e. Ctrl+C at the raw terminal) |
-| device-scale provider | `swingWin.detectedDeviceTextScale` | inert stub, `IO.pure(1.0)` -- no device pixel ratio in a cell grid |
 | preferred-window-size provider | `swingWin.currentPreferredWindowSize` | inert stub, `IO.pure(None)` -- no window to resize |
 | `onFontConfigChanged` | resyncs Swing metrics | inert stub -- typography is inert in cell space |
 

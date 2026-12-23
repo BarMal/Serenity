@@ -13,7 +13,11 @@ class ExternalToolClipboardSpec extends AnyFlatSpec with Matchers:
       failing: Set[List[String]] = Set.empty
   ) extends ExternalToolClipboard.ProcessRunner:
 
-    override def run(command: List[String], stdin: Option[String]): IO[ExternalToolClipboard.ProcessOutput] =
+    override def run(
+      command: List[String],
+      environment: Map[String, String],
+      stdin: Option[String]
+    ): IO[ExternalToolClipboard.ProcessOutput] =
       calls.update(_ :+ (command -> stdin)) >>
         (if failing.contains(command) then IO.raiseError(new RuntimeException(s"$command failed"))
          else IO.pure(ExternalToolClipboard.ProcessOutput(0, responses.getOrElse(command, ""))))
