@@ -10,8 +10,9 @@ the step on the first attempt.
 
 Maven Central also refuses a burst of downloads with HTTP 429, and coursier then fails the resolution (#2970's Test
 shard 2, job 158193758091: "download error: Caught java.io.IOException (Server returned HTTP response code: 429 for URL:
-https://repo1.maven.org/..."). That is retried too, after a pause that doubles each time, so a second burst does not
-land inside the same rate-limit window. Every sbt run in ci.yml goes through the script, since any of them can be the
+https://repo1.maven.org/..."). That is retried too, after a pause that doubles each time (60, 120, 240 s), so a later
+attempt lands outside the rate-limit window. Pauses of 30 and 60 s were not enough: a perf shard of run 51219266881 was
+refused on all three of its attempts. Every sbt run in ci.yml goes through the script, since any of them can be the
 first to resolve on a runner.
 """
 
@@ -106,10 +107,10 @@ class RetryOnFetchFailureTest(unittest.TestCase):
         self.assertEqual(2, len(self._calls()))
         self.assertIn("failed to download", result.stdout)
 
-    def test_a_download_that_keeps_failing_fails_after_three_attempts(self) -> None:
+    def test_a_download_that_keeps_failing_fails_after_four_attempts(self) -> None:
         result = self._run(FAKE_FETCH_FAILS="99")
         self.assertNotEqual(0, result.returncode)
-        self.assertEqual(3, len(self._calls()))
+        self.assertEqual(4, len(self._calls()))
 
     def test_a_resolution_refused_with_429_runs_the_command_again(self) -> None:
         result = self._run(FAKE_429_FAILS="1")
@@ -117,10 +118,10 @@ class RetryOnFetchFailureTest(unittest.TestCase):
         self.assertEqual(2, len(self._calls()))
         self.assertIn("Server returned HTTP response code: 429", result.stdout)
 
-    def test_a_429_that_keeps_coming_fails_after_three_attempts(self) -> None:
+    def test_a_429_that_keeps_coming_fails_after_four_attempts(self) -> None:
         result = self._run(FAKE_429_FAILS="99")
         self.assertNotEqual(0, result.returncode)
-        self.assertEqual(3, len(self._calls()))
+        self.assertEqual(4, len(self._calls()))
 
     def test_a_missing_artifact_is_not_a_429_and_fails_at_once(self) -> None:
         result = self._run(
@@ -132,12 +133,12 @@ class RetryOnFetchFailureTest(unittest.TestCase):
 
     def test_each_pause_is_twice_the_one_before(self) -> None:
         self._run(FAKE_429_FAILS="99", FETCH_RETRY_SLEEP="5")
-        self.assertEqual(["5", "10"], self.pauses.read_text().splitlines())
+        self.assertEqual(["5", "10", "20"], self.pauses.read_text().splitlines())
 
-    def test_the_first_pause_is_thirty_seconds_by_default(self) -> None:
+    def test_the_first_pause_is_a_minute_by_default(self) -> None:
         result = self._run(FAKE_FETCH_FAILS="1", FETCH_RETRY_SLEEP="")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertEqual(["30"], self.pauses.read_text().splitlines())
+        self.assertEqual(["60"], self.pauses.read_text().splitlines())
 
     def test_any_other_failure_fails_at_once(self) -> None:
         result = self._run(FAKE_OTHER_FAILURE="[error] (Compile / scalafix) 2 errors found")
