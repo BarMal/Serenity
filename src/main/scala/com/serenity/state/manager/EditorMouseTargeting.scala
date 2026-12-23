@@ -102,7 +102,7 @@ private[manager] object EditorMouseTargeting:
     contentRect: LayoutRect,
     buffer: Buffer
   ): Option[CursorPosition] =
-    val metrics = MouseHitTestGeometry.sceneCellMetrics(state)
+    val metrics = cache.cellMetrics
     val pixelX  = click.pixelX.getOrElse(metrics.toPixelX(click.col))
     val pixelY  = click.pixelY.getOrElse(metrics.toPixelY(click.row))
     TextGeometry
