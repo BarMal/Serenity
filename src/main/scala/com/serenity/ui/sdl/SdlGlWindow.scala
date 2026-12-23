@@ -1,6 +1,7 @@
 package com.serenity.ui.sdl
 
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.ExecutionContext
 import scala.concurrent.duration.*
@@ -21,13 +22,13 @@ final class SdlGlWindow private (
     sdl: Sdl,
     val handle: SdlWindow,
     calls: GlCalls,
-    executor: ExecutionContext,
+    thread: SdlGlWindow.SdlThread,
     private[sdl] val hub: SdlEventHub,
     val vsync: Boolean
 ):
 
   /** Runs `use` on the SDL thread, the only thread that may call SDL or GL for this window. */
-  def onSdlThread[A](use: Sdl => A): IO[A] = IO(use(sdl)).evalOn(executor)
+  def onSdlThread[A](use: Sdl => A): IO[A] = IO(use(sdl)).evalOn(thread.executor)
 
   /** Queues `use` for the SDL thread and returns at once. Tasks run in the order they were posted, whichever thread
     * posts them, which an `IO` started from another thread does not promise. A task that throws is reported to the
@@ -35,10 +36,13 @@ final class SdlGlWindow private (
     * the one that initialised it.
     */
   def post(use: Sdl => Unit): Unit =
-    executor.execute { () =>
+    thread.executor.execute { () =>
       try use(sdl)
-      catch case failure: Exception => executor.reportFailure(failure)
+      catch case failure: Exception => thread.executor.reportFailure(failure)
     }
+
+  /** What the SDL thread is doing now, read without waiting for it. */
+  def threadState: String = thread.describe
 
   /** Completes once the window has been asked to close. */
   def awaitClose: IO[Unit] = hub.awaitClose
@@ -80,29 +84,42 @@ object SdlGlWindow:
   )
 
   private val PumpInterval = 4.millis
+  private val ThreadName   = "serenity-sdl"
+
+  final private class SdlThread(val executor: ExecutionContext, running: AtomicReference[Option[Thread]]):
+
+    def describe: String =
+      running.get.fold(s"$ThreadName not started") { thread =>
+        val at = thread.getStackTrace.headOption.fold("")(frame => s" at $frame")
+        s"$ThreadName ${thread.getState}$at"
+      }
 
   /** Opens the window, or says why SDL could not give it a GL context. Releasing destroys the context and the window
     * and shuts SDL down.
     */
   def open(sdl: Sdl, settings: Settings): Resource[IO, Either[SdlError, SdlGlWindow]] =
     for
-      executor <- sdlThread
+      thread <- sdlThread
+      executor = thread.executor
       opened <- Resource.make(openNativeOn(sdl, settings, executor))(
         _.fold(_ => IO.unit, native => IO(close(sdl, native)).evalOn(executor))
       )
-      assembled <- Resource.eval(opened.traverse(assemble(sdl, executor, _)))
+      assembled <- Resource.eval(opened.traverse(assemble(sdl, thread, _)))
       _         <- assembled.fold(_ => Resource.unit[IO], pump(sdl, executor, _))
     yield assembled
 
-  private def sdlThread: Resource[IO, ExecutionContext] =
-    Resource
-      .make(IO(Executors.newSingleThreadExecutor { runnable =>
-        // Daemon so a window that was never released cannot keep the JVM alive.
-        val thread = new Thread(runnable, "serenity-sdl")
-        thread.setDaemon(true)
-        thread
-      }))(executor => IO(executor.shutdown()))
-      .map(ExecutionContext.fromExecutorService)
+  private def sdlThread: Resource[IO, SdlThread] =
+    Resource.eval(IO(new AtomicReference(Option.empty[Thread]))).flatMap { running =>
+      Resource
+        .make(IO(Executors.newSingleThreadExecutor { runnable =>
+          // Daemon so a window that was never released cannot keep the JVM alive.
+          val thread = new Thread(runnable, ThreadName)
+          thread.setDaemon(true)
+          running.set(Some(thread))
+          thread
+        }))(executor => IO(executor.shutdown()))
+        .map(executor => new SdlThread(ExecutionContext.fromExecutorService(executor), running))
+    }
 
   private def openNativeOn(sdl: Sdl, settings: Settings, executor: ExecutionContext): IO[Either[SdlError, Native]] =
     IO(openNative(sdl, settings)).evalOn(executor)
@@ -155,9 +172,9 @@ object SdlGlWindow:
     sdl.destroyWindow(native.window)
     sdl.quit()
 
-  private def assemble(sdl: Sdl, executor: ExecutionContext, native: Native): IO[SdlGlWindow] =
+  private def assemble(sdl: Sdl, thread: SdlThread, native: Native): IO[SdlGlWindow] =
     SdlEventHub.create(native.start).map { hub =>
-      new SdlGlWindow(sdl, native.window, native.calls, executor, hub, native.vsync)
+      new SdlGlWindow(sdl, native.window, native.calls, thread, hub, native.vsync)
     }
 
   /** Feeds SDL's events to the window's state until the resource is released. */

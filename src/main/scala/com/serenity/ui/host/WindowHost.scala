@@ -10,7 +10,7 @@ import com.serenity.input.{ImeDiagnostics, InputHandler, InputRouter}
 import com.serenity.io.{FileDialog, FileDialogSelection}
 import com.serenity.keystroke.events.Event
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{RenderTarget, SurfaceView}
+import com.serenity.ui.renderer.SurfaceView
 
 /** What an input handler is built over, apart from the router it feeds. */
 final case class InputSettings(
@@ -21,16 +21,15 @@ final case class InputSettings(
     imeDiagnostics: Option[ImeDiagnostics.Sink]
 )
 
-/** The window the GUI runs in, by capability: where frames are painted, how the window is controlled, and the input,
-  * menus and dialogs that belong to the window system it lives in. The application is written against this; a window
-  * system provides it.
+/** The window the GUI runs in, by capability: what its surface is, how the window is controlled, and the input, menus
+  * and dialogs that belong to the window system it lives in. The application is written against this; a window system
+  * provides it, along with a painter for its frames.
   */
 trait WindowHost:
-  def target: RenderTarget
   def control: WindowControl
 
-  /** What the application reads of the window's surface. A window with no [[RenderTarget]] overrides this. */
-  def view: SurfaceView = target
+  /** What the application reads of the window's surface. */
+  def view: SurfaceView
 
   /** The handler for the window's keyboard, mouse and input-method events, feeding `router`. */
   def inputHandler(router: InputRouter[IO, Event], settings: InputSettings): IO[InputHandler[IO]]
@@ -60,7 +59,10 @@ trait WindowHost:
   /** The menu bar for `mode`, or `None` when this window system shows none. */
   def menus(mode: MenuBarMode): Option[FrontendRuntime.MenuHost => Resource[IO, Unit]]
 
-  def fileDialog(selection: FileDialogSelection.Decision): FileDialog
+  /** The dialogs for choosing files, or `None` for a window system without them: the application then shows its own
+    * forms.
+    */
+  def fileDialog(selection: FileDialogSelection.Decision): Option[FileDialog]
 
   /** Runs a task on the thread the window system delivers its events on. */
   def eventThread(task: Runnable): Unit

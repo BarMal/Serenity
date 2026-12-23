@@ -533,7 +533,9 @@ object Main extends IOApp:
               eventThread = Some(host.eventThread)
             )
 
-            initialWindowSetup >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> SystemClipboards
+            initialWindowSetup >> logger.info(
+              s"[FILE_DIALOG] ${fileDialog.fold("in-app forms")(_ => fileDialogSelection.description)}"
+            ) >> SystemClipboards
               .forWindow(using logger)
               .flatMap(windowClipboard =>
                 AppRuntime.run(
@@ -561,7 +563,7 @@ object Main extends IOApp:
                       uiPresetStore = startup.plan.uiPresetStore(session.rootOverride),
                       windowSizeProvider = IO.blocking(Some(host.control.currentPreferredWindowSize)),
                       onPreferredWindowSizeChanged = size => IO.blocking(host.control.resizeToPreferred(size)),
-                      fileDialog = Some(fileDialog),
+                      fileDialog = fileDialog,
                       scrollCounting = scrollCounting,
                       layoutMeasurerFor = SkiaTextMeasurer.forLayout,
                       sharedBackendCaches = sharedSlots
@@ -579,7 +581,7 @@ object Main extends IOApp:
                   forwardedOpens =
                     session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
                   quitRequests = session.quitRequests,
-                  fileOrFolderOpen = fileDialog.supportsFileOrFolder,
+                  fileOrFolderOpen = fileDialog.exists(_.supportsFileOrFolder),
                   fontFamilies = SkiaFontCatalogue.catalogue
                 )
               )

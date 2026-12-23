@@ -1,0 +1,45 @@
+package com.serenity.ui.sdl
+
+import cats.effect.{IO, Resource}
+import cats.syntax.all.*
+import com.serenity.config.MenuBarMode
+import com.serenity.frontend.FrontendRuntime
+import com.serenity.input.{InputHandler, InputRouter}
+import com.serenity.io.{FileDialog, FileDialogSelection}
+import com.serenity.keystroke.events.Event
+import com.serenity.ui.host.{InputSettings, WindowHost}
+import com.serenity.ui.renderer.SurfaceView
+
+/** An SDL window as a [[WindowHost]] (#2380). SDL has no menu bar and no file dialogs of its own that the application
+  * uses, so it shows its own forms.
+  */
+final class SdlWindowHost(window: SdlGlWindow, val control: SdlWindowControl) extends WindowHost:
+
+  def view: SurfaceView = control.surface
+
+  def inputHandler(router: InputRouter[IO, Event], settings: InputSettings): IO[InputHandler[IO]] =
+    SdlInputHandler(
+      window.events,
+      router,
+      SdlInputTranslation.Settings(settings.metrics, settings.uiMetrics, settings.wheelScrollLines)
+    ).widen
+
+  override def typeCharacter(char: Char): IO[Unit] = queued(_.pushText(char.toString))
+  override def pressPageDown: IO[Unit]             = pressed("SDLK_PAGEDOWN")
+  override def pressEscape: IO[Unit]               = pressed("SDLK_ESCAPE")
+
+  def menus(mode: MenuBarMode): Option[FrontendRuntime.MenuHost => Resource[IO, Unit]] = None
+
+  def fileDialog(selection: FileDialogSelection.Decision): Option[FileDialog] = None
+
+  def eventThread(task: Runnable): Unit = window.post(_ => task.run())
+
+  def shutdownState(moment: String): List[String] = List(s"[SHUTDOWN] sdl $moment: ${window.threadState}")
+
+  private def pressed(key: String): IO[Unit] =
+    val code = SdlLayouts.keycode(key)
+    queued(sdl => sdl.pushKey(down = true, code, 0).flatMap(_ => sdl.pushKey(down = false, code, 0)))
+
+  /** Puts an event on SDL's own queue, so it comes back the way a real one does. */
+  private def queued(push: Sdl => Either[SdlError, Unit]): IO[Unit] =
+    window.onSdlThread(push).flatMap(_.leftMap(error => new IllegalStateException(error.describe)).liftTo[IO])

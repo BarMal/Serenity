@@ -37,12 +37,7 @@ class SwingTrialDriverSpec extends AnyFlatSpec with Matchers:
           FrameTimings(),
           "driver spec"
         )
-        .use { host =>
-          host match
-            case swing: SwingWindowHost =>
-              settled(swing.window) *> IO(use(swing.window, SwingTrialDriver(swing)))
-            case other => IO.raiseError(new IllegalStateException(s"expected a Swing host, got $other"))
-        }
+        .use(host => settled(host.window) *> IO(use(host.window, SwingTrialDriver(host))))
         .unsafeRunSync()
 
   /** A window that has just been shown is still being laid out; its geometry is only worth measuring once two reads a

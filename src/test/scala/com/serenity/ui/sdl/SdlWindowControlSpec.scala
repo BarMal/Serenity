@@ -10,6 +10,7 @@ import com.serenity.config.PreferredWindowSize
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.renderer.ScreenIdentity
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -232,13 +233,15 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
         height <- 300 to 320
       yield (width, height, Math.round(width * scale).toInt, Math.round(height * scale).toInt)
     val wrong = sizes.filterNot { (width, height, pixelWidth, pixelHeight) =>
-      val geometry = SdlWindowControl.Extent(width, height, pixelWidth, pixelHeight, scale = 1.0).geometry
+      val geometry = SdlWindowControl
+        .Extent(width, height, pixelWidth, pixelHeight, scale = 1.0)
+        .geometry(ScreenIdentity(new Object))
       (geometry.deviceWidthPx, geometry.deviceHeightPx) == (pixelWidth, pixelHeight)
     }
     wrong shouldBe empty
   }
 
   it should "keep a whole scale whole, so rows can be scrolled by copying them" in {
-    SdlWindowControl.Extent(801, 601, 1602, 1202, scale = 2.0).geometry.deviceScale shouldBe DeviceScale(2.0, 2.0)
-    SdlWindowControl.Extent(801, 601, 1202, 902, scale = 1.5).geometry.deviceScale shouldBe DeviceScale(1.5, 1.5)
+    SdlWindowControl.Extent(801, 601, 1602, 1202, scale = 2.0).deviceScale shouldBe 2.0
+    SdlWindowControl.Extent(801, 601, 1202, 902, scale = 1.5).deviceScale shouldBe 1.5
   }

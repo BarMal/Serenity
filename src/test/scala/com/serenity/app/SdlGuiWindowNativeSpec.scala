@@ -30,6 +30,9 @@ import org.scalatest.matchers.should.Matchers
 @DoNotDiscover
 class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFrameFixture:
 
+  // Read apart from `assume`, which would print the whole environment into the log of a run without one.
+  private val onWayland = sys.env.contains("WAYLAND_DISPLAY")
+
   private lazy val sdl: Sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)) match
     case Right(loaded) => loaded
     case Left(error)   => fail(s"libSDL3 did not load: ${error.describe}")
@@ -157,7 +160,7 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
   }
 
   "The SDL window on a Wayland compositor" should "paint and take keys" taggedAs SdlNativeTest in {
-    assume(sys.env.contains("WAYLAND_DISPLAY"), "no Wayland compositor to open a window on")
+    assume(onWayland, "no Wayland compositor to open a window on")
     val (events, reported) = withWindow("wayland") { window =>
       paint(window) *> eventsFrom(window, window.host.typeCharacter('a'), 1) <* paint(window)
     }

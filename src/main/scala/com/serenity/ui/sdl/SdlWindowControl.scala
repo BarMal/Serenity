@@ -7,8 +7,10 @@ import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.AccessibilitySnapshot
+import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.host.WindowControl
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.renderer.{ScreenIdentity, SurfaceGeometry, SurfaceSizing, SurfaceView}
 import com.serenity.ui.theme.Theme
 
 /** The SDL window as the application controls it. What it asks of SDL is queued for the SDL thread by `commands`; what
@@ -19,21 +21,23 @@ import com.serenity.ui.theme.Theme
   */
 final class SdlWindowControl private[sdl] (
     commands: SdlWindowCommands,
-    logicalWidth: Int,
-    logicalHeight: Int,
-    scale: Double
+    initialMetrics: CellMetrics,
+    initialExtent: SdlWindowControl.Extent
 ) extends WindowControl:
   import SdlWindowControl.*
 
   private val closed           = Deferred.unsafe[IO, Unit]
-  private val view             = new AtomicReference(View(logicalWidth, logicalHeight, scale))
-  private val metrics          = new AtomicReference(CellMetrics.cellUnit)
+  private val shown            = new AtomicReference(Shown(initialMetrics, initialExtent))
+  private val identity         = ScreenIdentity(new Object)
   private val pendingResize    = new AtomicReference[Option[ViewportSize]](None)
   private val lastTitle        = new AtomicReference[Option[String]](None)
   private val lastCursor       = new AtomicReference[Option[SdlLayouts.SystemCursor]](None)
   private val onCloseRequested = new AtomicReference[Option[() => Unit]](None)
   private val onResize         = new AtomicReference[Option[() => Unit]](None)
   private val onFocusChange    = new AtomicReference[Option[Boolean => Unit]](None)
+
+  /** The window's surface as it is now: a value, so what is read of it does not change with the window. */
+  def surface: SurfaceView = shown.get.surface(identity)
 
   def awaitClose: IO[Unit] = closed.get
 
@@ -51,29 +55,34 @@ final class SdlWindowControl private[sdl] (
   def endInputMethodComposition(): Unit = commands.endComposition()
 
   def currentPreferredWindowSize: PreferredWindowSize =
-    val now = view.get
+    val now = shown.get.extent
     PreferredWindowSize(now.width, now.height).normalized
 
   def resizeToPreferred(size: PreferredWindowSize): Unit =
     val wanted = size.normalized
     commands.setSize(wanted.width, wanted.height)
 
-  def updateMetrics(codeMetrics: CellMetrics, uiMetrics: CellMetrics): Unit = metrics.set(codeMetrics)
-  def updateChromeTheme(theme: Theme): Unit                                 = ()
-  def updateAccessibility(snapshot: AccessibilitySnapshot): Unit            = ()
+  def updateMetrics(codeMetrics: CellMetrics, uiMetrics: CellMetrics): Unit =
+    publishResize(shown.updateAndGet(_.copy(metrics = codeMetrics)))
+
+  def updateChromeTheme(theme: Theme): Unit                      = ()
+  def updateAccessibility(snapshot: AccessibilitySnapshot): Unit = ()
 
   def updatePointerShape(shape: PointerShape): Unit =
     val cursor = cursorFor(shape)
     if !lastCursor.getAndSet(Some(cursor)).contains(cursor) then commands.setCursor(cursor)
 
-  def detectedDeviceTextScale: Double = view.get.scale.max(1.0)
+  def detectedDeviceTextScale: Double = shown.get.extent.scale.max(1.0)
 
   /** Takes one event and the window's state after it. */
   private[sdl] def follow(event: SdlEvent, state: GlWindowState): IO[Unit] = event match
-    case SdlEvent.Quit                                                  => closeRequested
-    case SdlEvent.Window(SdlEvent.WindowKind.CloseRequested, _, _)      => closeRequested
-    case SdlEvent.Window(SdlEvent.WindowKind.Resized, width, height)    => IO(resized(width, height))
-    case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) => IO(rescaled(state.scale))
+    case SdlEvent.Quit                                             => closeRequested
+    case SdlEvent.Window(SdlEvent.WindowKind.CloseRequested, _, _) => closeRequested
+    case SdlEvent.Window(SdlEvent.WindowKind.Resized, width, height) =>
+      IO(changed(_.copy(width = width, height = height)))
+    case SdlEvent.Window(SdlEvent.WindowKind.PixelSizeChanged, width, height) =>
+      IO(changed(_.copy(pixelWidth = width, pixelHeight = height)))
+    case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) => IO(changed(_.copy(scale = state.scale)))
     case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)         => focusChanged(true)
     case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)           => focusChanged(false)
     case _                                                              => IO.unit
@@ -83,36 +92,73 @@ final class SdlWindowControl private[sdl] (
 
   private def focusChanged(focused: Boolean): IO[Unit] = IO(onFocusChange.get.foreach(_.apply(focused)))
 
-  private def resized(width: Int, height: Int): Unit =
-    val before = view.getAndUpdate(_.copy(width = width, height = height))
-    val cells  = metrics.get
-    val now    = cells.viewportSize(width, height)
-    if now != cells.viewportSize(before.width, before.height) then publishResize(now)
+  /** Every change is reported, even one that leaves as many cells: the frame has to cover the window's own pixels. */
+  private def changed(change: Extent => Extent): Unit =
+    val before = shown.getAndUpdate(now => now.copy(extent = change(now.extent)))
+    val now    = shown.get
+    if now.extent != before.extent then publishResize(now)
 
-  private def rescaled(scale: Double): Unit =
-    val now = view.updateAndGet(_.copy(scale = scale))
-    publishResize(metrics.get.viewportSize(now.width, now.height))
-
-  private def publishResize(viewport: ViewportSize): Unit =
-    pendingResize.set(Some(viewport))
+  private def publishResize(now: Shown): Unit =
+    pendingResize.set(Some(now.viewportSize))
     onResize.get.foreach(_.apply())
 
 object SdlWindowControl:
 
-  /** The window's size in logical pixels and the scale its display asks for. */
-  final private case class View(width: Int, height: Int, scale: Double)
+  /** The window's size in logical pixels and in the pixels of its framebuffer, and the scale its display asks for. That
+    * scale is for text: on a desktop that scales only text, the framebuffer has a pixel for each logical one.
+    */
+  final private[sdl] case class Extent(width: Int, height: Int, pixelWidth: Int, pixelHeight: Int, scale: Double):
+
+    /** The framebuffer's pixels for each logical one, chosen so a frame drawn at it is as large as the framebuffer. SDL
+      * rounds a size to the nearest pixel and the renderer rounds it up, so the scale the display states does not
+      * always do. The height comes first where no scale fits both: GL counts rows from the bottom, so a frame of
+      * another height is shown shifted.
+      */
+    def deviceScale: Double =
+      val across  = pixelWidth.toDouble / width.max(1)
+      val down    = pixelHeight.toDouble / height.max(1)
+      val stated  = Math.round(down * ScaleSteps) / ScaleSteps
+      val choices = List(stated, Math.nextDown(across.min(down)), Math.nextDown(down))
+      choices
+        .find(scale => rows(scale) == pixelHeight && columns(scale) == pixelWidth)
+        .orElse(choices.find(rows(_) == pixelHeight))
+        .getOrElse(stated)
+
+    def geometry(identity: ScreenIdentity): SurfaceGeometry =
+      SurfaceGeometry(width, height, DeviceScale(deviceScale, deviceScale), identity)
+
+    private def columns(scale: Double): Int = SurfaceSizing.deviceImageDimension(width, scale)
+    private def rows(scale: Double): Int    = SurfaceSizing.deviceImageDimension(height, scale)
+
+  /** Wayland states a fractional scale in 120ths. */
+  private val ScaleSteps = 120.0
+
+  final private case class Shown(metrics: CellMetrics, extent: Extent):
+
+    def viewportSize: ViewportSize = metrics.viewportSize(extent.width, extent.height)
+
+    def surface(identity: ScreenIdentity): SurfaceView =
+      Surface(metrics, viewportSize, extent.geometry(identity))
+
+  final private case class Surface(metrics: CellMetrics, viewportSize: ViewportSize, geometry: SurfaceGeometry)
+      extends SurfaceView
 
   private val Smallest = PreferredWindowSize(0, 0).normalized
 
   /** The control for an open window. `report` is told when SDL refuses something the application asked for. */
-  def of(window: SdlGlWindow, report: SdlError => Unit): IO[Either[SdlError, SdlWindowControl]] =
+  def of(
+    window: SdlGlWindow,
+    metrics: CellMetrics,
+    report: SdlError => Unit
+  ): IO[Either[SdlError, SdlWindowControl]] =
     window.onSdlThread { sdl =>
       for
-        _    <- sdl.setWindowMinimumSize(window.handle, Smallest.width, Smallest.height)
-        size <- sdl.windowSize(window.handle)
+        _      <- sdl.setWindowMinimumSize(window.handle, Smallest.width, Smallest.height)
+        size   <- sdl.windowSize(window.handle)
+        pixels <- sdl.windowSizeInPixels(window.handle)
       yield
-        val scale   = sdl.displayScale(window.handle).toDouble
-        val control = new SdlWindowControl(new SdlWindowCommands.Queued(window, report), size._1, size._2, scale)
+        val extent  = Extent(size._1, size._2, pixels._1, pixels._2, sdl.displayScale(window.handle).toDouble)
+        val control = new SdlWindowControl(new SdlWindowCommands.Queued(window, report), metrics, extent)
         window.hub.watch(control.follow)
         control
     }

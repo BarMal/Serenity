@@ -21,6 +21,9 @@ import org.scalatest.matchers.should.Matchers
 @DoNotDiscover
 class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
 
+  // Read apart from `assume`, which would print the whole environment into the log of a run without one.
+  private val onWayland = sys.env.contains("WAYLAND_DISPLAY")
+
   private lazy val sdl: Sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)) match
     case Right(loaded) => loaded
     case Left(error)   => fail(s"libSDL3 did not load: ${error.describe}")
@@ -84,7 +87,7 @@ class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
   }
 
   "The control of a window on a Wayland compositor" should "have everything it asks for accepted" taggedAs SdlNativeTest in {
-    assume(sys.env.contains("WAYLAND_DISPLAY"), "no Wayland compositor to open a window on")
+    assume(onWayland, "no Wayland compositor to open a window on")
     val (_, refused) = controlling("wayland") { (_, control) =>
       IO {
         control.setTitle("notes")
@@ -95,4 +98,21 @@ class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
       }
     }
     refused shouldBe empty
+  }
+
+  it should "have a surface of exactly the framebuffer's pixels, whatever scale the compositor asks for" taggedAs SdlNativeTest in {
+    assume(onWayland, "no Wayland compositor to open a window on")
+    val (sizes, _) = controlling("wayland") { (window, control) =>
+      List((641, 483), (802, 605), (1003, 607)).traverse { (width, height) =>
+        for
+          _      <- IO(control.resizeToPreferred(PreferredWindowSize(width, height)))
+          _      <- window.clearAndSwap(0f, 0f, 0f)
+          _      <- IO.sleep(300.millis)
+          _      <- window.clearAndSwap(0f, 0f, 0f)
+          pixels <- window.onSdlThread(_.windowSizeInPixels(window.handle))
+          geometry = control.surface.geometry
+        yield (Right((geometry.deviceWidthPx, geometry.deviceHeightPx)), pixels)
+      }
+    }
+    sizes.foreach((surface, pixels) => surface shouldBe pixels)
   }
