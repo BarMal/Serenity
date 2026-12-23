@@ -349,10 +349,23 @@ object BenchmarkRunner:
   ): List[BenchmarkResult] =
     benchmarks.filter(b => prefixes.isEmpty || prefixes.exists(b.name.startsWith)).map(runBenchmark(_, warmup))
 
+  /** [experiment] Arm 1 of the #2464 row-isolation experiment: a full collection before every row, waited for, so no
+    * row inherits the heap the rows before it left. Not for merge.
+    */
+  private def resetHeapBeforeRow(): Unit =
+    val beans       = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans
+    def collections = scala.jdk.CollectionConverters.ListHasAsScala(beans).asScala.map(_.getCollectionCount).sum
+    val before      = collections
+    System.gc()
+    val deadline = System.nanoTime() + 2_000_000_000L
+    while collections == before && System.nanoTime() < deadline do Thread.sleep(10)
+    Thread.sleep(100)
+
   private[perf] def runBenchmark(
     declared: Benchmark,
     warmup: WarmupExtension.Session = WarmupExtension.Session.off
   ): BenchmarkResult =
+    resetHeapBeforeRow()
     declared.prepare()
     val built = declared.strict.fold(declared)(strict => declared.copy(verify = strict().verify, run = strict().run))
     val benchmark = built.copy(run = slowed(built.run))
