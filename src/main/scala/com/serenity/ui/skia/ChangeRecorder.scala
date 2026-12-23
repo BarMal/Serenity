@@ -74,6 +74,9 @@ final private[skia] class ChangeRecorder(
 
 object ChangeRecorder:
 
+  /** How many of the latest records an area is checked against before it is kept. */
+  val RecentRecords = 32
+
   private def joinedWith(last: DeviceArea, next: DeviceArea): Option[DeviceArea] =
     val sameColumn = last.left == next.left && last.width == next.width
     val sameRow    = last.top == next.top && last.height == next.height
