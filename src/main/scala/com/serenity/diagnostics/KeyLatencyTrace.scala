@@ -315,9 +315,10 @@ final class KeyLatencyTrace(
     backend: String = ""
 ):
   private val enabled = new AtomicBoolean(false)
+  private val kept    = new AtomicBoolean(false)
   private val state   = new AtomicReference(KeyLatencyState.start(clock()))
 
-  def isEnabled: Boolean = enabled.get()
+  def isEnabled: Boolean = kept.get() || enabled.get()
 
   /** Completes when a paint that shows a traced keystroke has finished, and stays complete (the start-up probe, #2420,
     * waits on it). It is decided from the state that paint produced, so draining the window cannot lose it.
@@ -326,8 +327,15 @@ final class KeyLatencyTrace(
 
   /** Starts from an empty trace either way, so nothing half-recorded before a toggle is reported after it. */
   def setEnabled(on: Boolean): Unit =
-    state.set(KeyLatencyState.start(clock()))
+    if !kept.get() then state.set(KeyLatencyState.start(clock()))
     enabled.set(on)
+
+  /** Traces from here on whatever [[setEnabled]] says, for the start-up probe: the setting is first applied after the
+    * first frame, by when the probe has typed the key it waits for.
+    */
+  def keepOn(): Unit =
+    state.set(KeyLatencyState.start(clock()))
+    kept.set(true)
 
   private def update(transition: (KeyLatencyState, Long) => KeyLatencyState): Unit =
     val now = clock()
@@ -335,38 +343,38 @@ final class KeyLatencyTrace(
 
   /** `whenMillis` is the event's `KeyEvent.getWhen`. */
   def keyReceived(whenMillis: Long): Unit =
-    if enabled.get() then
+    if isEnabled then
       val whenToEdt = wallClock() - whenMillis
       update(_.keyReceived(whenToEdt, _))
 
   /** A key its window system stamped on a clock comparable with this one, `agoNanos` before this call. */
   def keySent(agoNanos: Long): Unit =
-    if enabled.get() then update((current, now) => current.keyReceived(0L, now - agoNanos.max(0L)))
+    if isEnabled then update((current, now) => current.keyReceived(0L, now - agoNanos.max(0L)))
 
-  def keyEnqueued(): Unit            = if enabled.get() then update(_.keyEnqueued(_))
-  def keysDequeued(count: Int): Unit = if enabled.get() then update(_.keysDequeued(count, _))
-  def dispatchStarted(): Unit        = if enabled.get() then update(_.dispatchStarted(_))
-  def keysApplied(count: Int): Unit  = if enabled.get() then update(_.keysApplied(count, _))
+  def keyEnqueued(): Unit            = if isEnabled then update(_.keyEnqueued(_))
+  def keysDequeued(count: Int): Unit = if isEnabled then update(_.keysDequeued(count, _))
+  def dispatchStarted(): Unit        = if isEnabled then update(_.dispatchStarted(_))
+  def keysApplied(count: Int): Unit  = if isEnabled then update(_.keysApplied(count, _))
 
   /** Adds `nanos` to a stage of the dispatch under way, for the keystrokes it goes on to apply. */
   def applyStageMeasured(split: LatencySplit, nanos: Long): Unit =
-    if enabled.get() then update((current, _) => current.applyStageMeasured(split, nanos))
+    if isEnabled then update((current, _) => current.applyStageMeasured(split, nanos))
 
   /** The render stages of the frame under way, for the keystrokes it shows. */
   def frameStaged(splits: Map[LatencySplit, Long]): Unit =
-    if enabled.get() then update((current, _) => current.frameStaged(splits))
+    if isEnabled then update((current, _) => current.frameStaged(splits))
 
-  def damageEmitted(): Unit        = if enabled.get() then update(_.damageEmitted(_))
-  def frameWoke(): Unit            = if enabled.get() then update(_.frameWoke(_))
-  def frameDeadlineReached(): Unit = if enabled.get() then update(_.frameDeadlineReached(_))
-  def frameModelRead(): Unit       = if enabled.get() then update(_.frameModelRead(_))
-  def framePublished(): Unit       = if enabled.get() then update(_.framePublished(_))
-  def frameEnded(): Unit           = if enabled.get() then update((current, _) => current.frameEnded)
+  def damageEmitted(): Unit        = if isEnabled then update(_.damageEmitted(_))
+  def frameWoke(): Unit            = if isEnabled then update(_.frameWoke(_))
+  def frameDeadlineReached(): Unit = if isEnabled then update(_.frameDeadlineReached(_))
+  def frameModelRead(): Unit       = if isEnabled then update(_.frameModelRead(_))
+  def framePublished(): Unit       = if isEnabled then update(_.framePublished(_))
+  def frameEnded(): Unit           = if isEnabled then update((current, _) => current.frameEnded)
   def paintStarted(source: PaintSource = PaintSource.Canvas): Unit =
-    if enabled.get() && source.shows then update(_.paintStarted(_))
+    if isEnabled && source.shows then update(_.paintStarted(_))
 
   def paintFinished(source: PaintSource = PaintSource.Canvas, hopNanos: Option[Long] = None): Unit =
-    if enabled.get() && source.shows then
+    if isEnabled && source.shows then
       val now = clock()
       if state.updateAndGet(_.paintFinished(now, source, hopNanos)).completed.nonEmpty then
         firstKeyPainted.complete(()): Unit

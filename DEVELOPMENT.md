@@ -59,6 +59,17 @@ local loop above) rather than the 15–26 minute full run:
 sbt -v assembly architectureCheck
 ```
 
+If you do need the full suite on a machine with 16 GB of memory, note that a plain `sbt test` there peaks at 11–13 GB and
+has been killed for running out. Either of these stays under 10 GB:
+
+```bash
+# With jemalloc (Debian and Ubuntu package libjemalloc2; the path is for x86-64): about 8 GB
+LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2 sbt test
+
+# Or in CI's two halves, one after the other: 9–10 GB each
+SERENITY_TEST_SHARD=1/2 sbt test && SERENITY_TEST_SHARD=2/2 sbt test
+```
+
 Run formatting and Scalafix before committing when changing Scala code:
 
 ```bash
