@@ -62,14 +62,19 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
     private val identity     = ScreenIdentity(new Object)
     private val failures     = new AtomicReference(Vector.empty[String])
 
-    private val view = new SurfaceView:
+    private val resizing = new AtomicReference(Option.empty[SurfaceView])
+
+    private def viewOf(widthPx: Int, heightPx: Int): SurfaceView = new SurfaceView:
       def metrics: CellMetrics       = cellMetrics
-      def viewportSize: ViewportSize = viewport
-      def geometry: SurfaceGeometry  = SurfaceGeometry(logicalW, logicalH, DeviceScale(1.0, 1.0), identity)
+      def viewportSize: ViewportSize = cellMetrics.viewportSize(widthPx, heightPx)
+      def geometry: SurfaceGeometry  = SurfaceGeometry(widthPx, heightPx, DeviceScale(1.0, 1.0), identity)
+
+    private val open    = viewOf(logicalW, logicalH)
+    private val current = new AtomicReference(open)
 
     private val painter = new SdlFramePainter(
       presenter,
-      view,
+      () => resizing.getAndSet(None).fold(current.get)(current.getAndSet),
       reason =>
         val _ = failures.updateAndGet(_ :+ reason)
     )
@@ -79,6 +84,9 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
 
     def cursor(state: AppState, cursorVisible: Boolean): Unit =
       painter.paintCursor(state, cursorVisible, None, display, Damage.Nothing, caches, SkiaRasterSurfaceFactory)
+
+    /** The window becomes this size as soon as the next paint has looked at it. */
+    def resizeDuringNextPaint(widthPx: Int, heightPx: Int): Unit = resizing.set(Some(viewOf(widthPx, heightPx)))
 
     def reported: Vector[String] = failures.get
 
@@ -134,6 +142,13 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       val List(old, current) = window.shown.last: @unchecked
       old should not be rgba(caret)
       current shouldBe rgba(next)
+    }
+
+  it should "draw the whole frame for the size the window had when it began" taggedAs SdlNativeTest in
+    painting(List(middleOf(caret.rect))) { window =>
+      window.resizeDuringNextPaint(widthPx = 40, heightPx = 40)
+      window.full(state, cursorVisible = true)
+      window.shown shouldBe Vector(List(rgba(caret)))
     }
 
   "Painting the cursor alone" should "show the frame again with or without it, and draw nothing" taggedAs SdlNativeTest in
