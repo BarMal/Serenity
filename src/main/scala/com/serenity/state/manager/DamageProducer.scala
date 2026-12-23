@@ -3,7 +3,6 @@ package com.serenity.state.manager
 import cats.syntax.all.*
 import com.serenity.config.{AppConfig, RenderDamageGranularity}
 import com.serenity.document.KeywordHighlights
-import com.serenity.lsp.model.Diagnostic
 import com.serenity.rope.{Balance, RopeDiff}
 import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.models.*
@@ -288,11 +287,7 @@ object DamageProducer:
         afterDiagnostics,
         after.runtime.languageService.diagnosticsState.lastMoves.get(afterUri)
       )
-      .getOrElse(diagnosticLines(beforeDiagnostics) ++ diagnosticLines(afterDiagnostics))
     if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
-
-  private def diagnosticLines(diagnostics: List[Diagnostic]): Set[Int] =
-    diagnostics.iterator.flatMap(diagnostic => diagnostic.range.start.line to diagnostic.range.end.line).toSet
 
   /** A language reclassification changes every row's syntax highlighting, not just the rows an edit touched, so this
     * reports every row rather than trying to reason about which rows actually recolor.
