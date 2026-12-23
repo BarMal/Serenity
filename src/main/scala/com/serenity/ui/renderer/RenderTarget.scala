@@ -3,7 +3,7 @@ package com.serenity.ui.renderer
 import com.serenity.state.models.CaretStyle
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
-import com.serenity.ui.layout.PixelRect
+import com.serenity.ui.layout.{FrameGeometry, PixelRect}
 import com.serenity.ui.terminal.LayerPresenter
 
 /** A caret to fill over a presented frame. `rect` is what a repaint of the caret has to cover; for a styled caret that
@@ -60,6 +60,9 @@ trait RenderTarget extends SurfaceView:
     * candidates there.
     */
   def onFieldCaret(caret: Option[PixelRect]): Unit = ()
+
+  /** Where the frame being shown painted its text (#2971): what the input method and a screen reader ask. */
+  def onFrameGeometry(geometry: FrameGeometry): Unit = ()
 
   /** Publish the carets to fill over the current base frame; false when there is no base frame to fill them over. */
   def onCursorOverlayReady(baseDirtyRects: Option[List[PixelRect]])(paintCarets: => List[CaretPaint]): Boolean
