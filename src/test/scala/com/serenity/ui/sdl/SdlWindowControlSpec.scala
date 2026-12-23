@@ -9,7 +9,7 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.config.PreferredWindowSize
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.display.DisplayScale.DeviceScale
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.ScreenIdentity
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,6 +23,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     case Title(title: String)
     case Size(width: Int, height: Int)
     case Cursor(cursor: SdlLayouts.SystemCursor)
+    case TextInputAt(area: SdlRect)
     case Raise, Hide, EndComposition
 
   final private class Recording extends SdlWindowCommands:
@@ -36,6 +37,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     def raise(): Unit                                    = add(Asked.Raise)
     def hide(): Unit                                     = add(Asked.Hide)
     def endComposition(): Unit                           = add(Asked.EndComposition)
+    def setTextInputArea(area: SdlRect): Unit            = add(Asked.TextInputAt(area))
 
   final private class Harness(val commands: Recording, val hub: SdlEventHub, val control: SdlWindowControl):
     def report(event: SdlEvent, scale: Double = 0.0): IO[Unit] = hub.publish(SdlEvent.Stamped(event, 1L), scale)
@@ -190,6 +192,14 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     window.control.endInputMethodComposition()
     window.control.hide()
     window.commands.asked shouldBe Vector(Asked.Raise, Asked.EndComposition, Asked.Hide)
+  }
+
+  it should "say where the text being typed is, once for each place, so candidates open beside it" in {
+    val window = harness
+    List(PixelRect(10, 20, 2, 16), PixelRect(10, 20, 2, 16), PixelRect(18, 20, 2, 16))
+      .foreach(window.control.textInputAt)
+    window.commands.asked shouldBe
+      Vector(Asked.TextInputAt(SdlRect(10, 20, 2, 16)), Asked.TextInputAt(SdlRect(18, 20, 2, 16)))
   }
 
   it should "still publish an event, and follow the next, when a callback throws" in {

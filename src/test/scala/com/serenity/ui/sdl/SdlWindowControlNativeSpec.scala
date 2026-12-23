@@ -10,7 +10,7 @@ import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.state.models.PointerShape
 import com.serenity.testkit.SdlNativeTest
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -92,6 +92,7 @@ class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
       IO {
         control.setTitle("notes")
         PointerShape.values.foreach(control.updatePointerShape)
+        control.textInputAt(PixelRect(10, 20, 2, 16))
         control.endInputMethodComposition()
         control.bringToFront()
         control.hide()

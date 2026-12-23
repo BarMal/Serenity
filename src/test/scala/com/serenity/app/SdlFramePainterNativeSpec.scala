@@ -66,6 +66,7 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
     val caches: RenderCaches = TestMeasure.renderCaches()
     private val identity     = ScreenIdentity(new Object)
     private val failures     = new AtomicReference(Vector.empty[String])
+    private val places       = new AtomicReference(Vector.empty[PixelRect])
 
     private val resizing = new AtomicReference(Option.empty[SurfaceView])
 
@@ -83,7 +84,9 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       reason =>
         val _ = failures.updateAndGet(_ :+ reason)
       ,
-      timings
+      timings,
+      place =>
+        val _ = places.updateAndGet(_ :+ place)
     )
 
     def full(state: AppState, cursorVisible: Boolean, damage: Damage = Damage.Everything): Unit =
@@ -94,6 +97,9 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
 
     /** The window becomes this size as soon as the next paint has looked at it. */
     def resizeDuringNextPaint(widthPx: Int, heightPx: Int): Unit = resizing.set(Some(viewOf(widthPx, heightPx)))
+
+    /** Where the painter said text is being typed, once for each paint. */
+    def typedAt: Vector[PixelRect] = places.get
 
     def reported: Vector[String] = failures.get
 
@@ -157,6 +163,22 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       window.resizeDuringNextPaint(widthPx = 40, heightPx = 40)
       window.full(state, cursorVisible = true)
       window.shown shouldBe Vector(List(rgba(caret)))
+    }
+
+  it should "say where the caret is, hidden or not, for the input method's candidates" taggedAs SdlNativeTest in
+    painting(Nil) { window =>
+      window.full(state, cursorVisible = true)
+      window.cursor(state, cursorVisible = false)
+      window.full(moved, cursorVisible = true)
+      window.typedAt shouldBe Vector(caret.rect, caret.rect, next.rect)
+    }
+
+  it should "say where the caret of a focused field is, ahead of the document's" taggedAs SdlNativeTest in
+    painting(Nil) { window =>
+      window.full(state, cursorVisible = true)
+      window.caches.frameState.rememberFieldCaret(Some(PixelRect(50, 60, 1, 14)))
+      window.cursor(state, cursorVisible = true)
+      window.typedAt.last shouldBe PixelRect(50, 60, 1, 14)
     }
 
   "Painting the cursor alone" should "show the frame again with or without it, and draw nothing" taggedAs SdlNativeTest in

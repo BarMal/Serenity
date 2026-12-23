@@ -7,9 +7,10 @@ import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.input.{InputRouter, PendingInput}
-import com.serenity.keystroke.events.{Event, InsertChar}
+import com.serenity.keystroke.events.{Event, ImeCancelled, ImeComposing, InsertChar}
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
+import com.serenity.state.models.CompositionClause
 import com.serenity.ui.layout.CellMetrics
 import fs2.{Chunk, Stream}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -90,6 +91,15 @@ class SdlInputHandlerSpec extends AnyFlatSpec with Matchers:
 
     subject.keyStrokeInfoStream.compile.toList.unsafeRunTimed(Observed) shouldBe
       Some(List(character('h'), character('i')))
+  }
+
+  it should "settle what an input method left open at the end of each batch" in {
+    val composing = stamped(SdlEvent.TextEditing("ka", 2, 0))
+    val dropped   = stamped(SdlEvent.TextEditing("", 0, 0))
+    val subject   = handler(batches(List(composing), List(dropped)))
+
+    subject.eventStream.compile.toList.unsafeRunTimed(Observed) shouldBe
+      Some(List(ImeComposing("ka", List(CompositionClause(0, 2, false)), Some(2)), ImeCancelled))
   }
 
   it should "time each key from SDL's own stamp, and only the keys" in {
