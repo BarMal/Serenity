@@ -107,15 +107,12 @@ final class SkiaRenderSurface(
   private val baseSaveCount = canvas.save()
   val _                     = canvas.scale(deviceScaleX.toFloat, deviceScaleY.toFloat)
 
-  private val fill       = Paint()
-  private val glyphs     = Paint()
-  private val stroke     = Paint()
-  private val stripPaint = Paint()
+  private val fill   = Paint()
+  private val glyphs = Paint()
+  private val stroke = Paint()
   fill.setAntiAlias(false)
   glyphs.setAntiAlias(true)
   stroke.setAntiAlias(false)
-  stripPaint.setAntiAlias(false)
-  stripPaint.setBlendMode(BlendMode.SRC_OVER)
   stroke.setMode(PaintMode.STROKE)
   stroke.setStrokeCap(PaintStrokeCap.SQUARE)
   stroke.setStrokeJoin(PaintStrokeJoin.MITER)
@@ -478,30 +475,9 @@ final class SkiaRenderSurface(
 
   /** One path of all the rects and one draw into Skia, not a native call each. The frame's record still gets each. */
   override def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
-    if rects.length >= 4 then
-      (0 until rects.length by 4).foreach { i =>
-        val widthPx  = rects(i + 2).max(1)
-        val heightPx = rects(i + 3).max(1)
-        painted.touched(rects(i), rects(i + 1), widthPx, heightPx)
-        recordPaint(rects(i).toDouble, rects(i + 1).toDouble, widthPx.toDouble, heightPx.toDouble)
-      }
-      val (left, top, right, bottom) =
-        (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
-          case ((l, t, r, b), i) =>
-            (
-              l.min(rects(i)),
-              t.min(rects(i + 1)),
-              r.max(rects(i) + rects(i + 2).max(1)),
-              b.max(rects(i + 1) + rects(i + 3).max(1))
-            )
-        }
-      awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
-        RectPath.fill(canvas, rects, filled(color))
-      )
+    if rects.length >= 4 then drawRecorded(rects)((_, _) => RectPath.fill(canvas, rects, filled(color)))
 
-  /** One image draw from the squiggle's painted strip, instead of a path of its segments (#2489). The bookkeeping is
-    * the segments' own, as [[fillPixelRects]] keeps it for them.
-    */
+  /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the segments. */
   override def fillSquiggle(
     startXPx: Int,
     widthPx: Int,
@@ -512,31 +488,21 @@ final class SkiaRenderSurface(
   ): Unit =
     val rects = RendererHighlights.squiggleRects(startXPx, widthPx, topPx, amplitude, clipBottomPx)
     if rects.nonEmpty then
-      (0 until rects.length by 4).foreach { i =>
-        painted.touched(rects(i), rects(i + 1), rects(i + 2), rects(i + 3))
-        recordPaint(rects(i).toDouble, rects(i + 1).toDouble, rects(i + 2).toDouble, rects(i + 3).toDouble)
-      }
-      val (left, top, right, bottom) =
-        (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
-          case ((l, t, r, b), i) =>
-            (l.min(rects(i)), t.min(rects(i + 1)), r.max(rects(i) + rects(i + 2)), b.max(rects(i + 1) + rects(i + 3)))
-        }
-      val strip   = caches.squiggles.stripFor(amplitude, blended(color.argb))
-      val rows    = (bottom - topPx).toFloat
-      val drawnPx = right - startXPx
-      awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
-        (0 until drawnPx by SkiaSquiggleTiles.StripWidthPx).foreach { chunkStartPx =>
-          val chunkPx = math.min(SkiaSquiggleTiles.StripWidthPx, drawnPx - chunkStartPx).toFloat
-          val _ = canvas.drawImageRect(
-            strip,
-            Rect.Companion.makeXYWH(0f, 0f, chunkPx, rows),
-            Rect.Companion.makeXYWH((startXPx + chunkStartPx).toFloat, topPx.toFloat, chunkPx, rows),
-            SkiaSquiggleTiles.Nearest,
-            stripPaint,
-            true
-          )
-        }
+      drawRecorded(rects)((right, bottom) =>
+        caches.squiggles.draw(canvas, amplitude, blended(color.argb), startXPx, topPx, right, bottom)
       )
+
+  /** Records `rects` as painted, one-pixel minimum, then runs `draw` with their right and bottom, off kept pixels. */
+  private def drawRecorded(rects: IArray[Int])(draw: (Int, Int) => Unit): Unit =
+    val (left, top, right, bottom) =
+      (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
+        case ((l, t, r, b), i) =>
+          val (x, y, w, h) = (rects(i), rects(i + 1), rects(i + 2).max(1), rects(i + 3).max(1))
+          painted.touched(x, y, w, h)
+          recordPaint(x.toDouble, y.toDouble, w.toDouble, h.toDouble)
+          (l.min(x), t.min(y), r.max(x + w), b.max(y + h))
+      }
+    awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(draw(right, bottom))
 
   override def copyPixels(from: PixelRect, dyPx: Int): Unit =
     painted.forgetClear()

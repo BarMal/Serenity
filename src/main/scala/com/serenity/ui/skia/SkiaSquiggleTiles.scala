@@ -3,7 +3,18 @@ package com.serenity.ui.skia
 import java.util.concurrent.ConcurrentHashMap
 
 import com.serenity.ui.renderer.RendererHighlights
-import org.jetbrains.skia.{BlendMode, FilterMipmap, FilterMode, Image, MipmapMode, Paint, Rect, SamplingMode, Surface}
+import org.jetbrains.skia.{
+  BlendMode,
+  Canvas,
+  FilterMipmap,
+  FilterMode,
+  Image,
+  MipmapMode,
+  Paint,
+  Rect,
+  SamplingMode,
+  Surface
+}
 
 /** A misspelling's zig-zag already painted, one strip per amplitude and colour (#2489): a squiggle is then one image
   * draw, where it was a path of one-pixel segments whose scan conversion was most of its cost.
@@ -20,8 +31,31 @@ final class SkiaSquiggleTiles:
 
   def size: Int = strips.size
 
+  private val stripPaint = Paint()
+  stripPaint.setAntiAlias(false)
+  stripPaint.setBlendMode(BlendMode.SRC_OVER)
+
   def stripFor(amplitude: Int, argb: Int): Image =
     strips.computeIfAbsent(Key(amplitude, argb), key => paintedStrip(key.amplitude, key.argb))
+
+  /** Draws the squiggle starting at `startXPx`, `topPx` whose segments reach `rightPx` and `bottomPx`, one strip-width
+    * at a time from the strip's own start, so it stays in phase.
+    */
+  def draw(canvas: Canvas, amplitude: Int, argb: Int, startXPx: Int, topPx: Int, rightPx: Int, bottomPx: Int): Unit =
+    val strip   = stripFor(amplitude, argb)
+    val rows    = (bottomPx - topPx).toFloat
+    val drawnPx = rightPx - startXPx
+    (0 until drawnPx by SkiaSquiggleTiles.StripWidthPx).foreach { chunkStartPx =>
+      val chunkPx = math.min(SkiaSquiggleTiles.StripWidthPx, drawnPx - chunkStartPx).toFloat
+      val _ = canvas.drawImageRect(
+        strip,
+        Rect.Companion.makeXYWH(0f, 0f, chunkPx, rows),
+        Rect.Companion.makeXYWH((startXPx + chunkStartPx).toFloat, topPx.toFloat, chunkPx, rows),
+        SkiaSquiggleTiles.Nearest,
+        stripPaint,
+        true
+      )
+    }
 
   private def paintedStrip(amplitude: Int, argb: Int): Image =
     val surface = Surface.Companion.makeRasterN32Premul(SkiaSquiggleTiles.StripWidthPx, amplitude + 1)
