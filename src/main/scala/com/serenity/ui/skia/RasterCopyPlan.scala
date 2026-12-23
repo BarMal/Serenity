@@ -159,8 +159,7 @@ private[ui] object RasterCopyPlan:
         previous <- last
         current  <- changedBesidesMoves(now, whole)
         plan <-
-          if previous.image eq acquired then
-            Option.when(now.moves.nonEmpty)(Plan(now.moves, within(disjoint(current), whole)))
+          if previous.image eq acquired then missedOne(now, whole)
           else if beforeLast.exists(_.image eq acquired) && (now.moves.nonEmpty || previous.moves.nonEmpty) then
             changedBesidesMoves(previous, whole).map { earlier =>
               Plan(
@@ -171,6 +170,15 @@ private[ui] object RasterCopyPlan:
           else None
       yield plan
     planned.getOrElse(fallback)
+
+  /** What brings pixels that are one frame behind up to `frame`, when it moved rows: those moves, then what it changed
+    * besides them. `None` for a frame that moved nothing, or whose damage or paint after the move is not known.
+    */
+  def missedOne(frame: Filled, whole: DeviceArea): Option[Plan] =
+    for
+      current <- changedBesidesMoves(frame, whole)
+      plan    <- Option.when(frame.moves.nonEmpty)(Plan(frame.moves, within(disjoint(current), whole)))
+    yield plan
 
   private def within(areas: List[DeviceArea], whole: DeviceArea): List[DeviceArea] =
     DeviceAreas.within(areas, whole)
