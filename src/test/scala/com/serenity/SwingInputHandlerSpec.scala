@@ -9,7 +9,8 @@ import scala.jdk.CollectionConverters.*
 import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO}
 import cats.syntax.parallel.*
-import com.serenity.input.{InputRouter, PendingInput, SwingInputHandler}
+import com.serenity.input.{InputRouter, PendingInput}
+import com.serenity.ui.terminal.SwingInputHandler
 import com.serenity.keystroke.events.{
   Event,
   InsertChar,

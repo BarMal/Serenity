@@ -1,4 +1,4 @@
-package com.serenity.input
+package com.serenity.ui.terminal
 
 import java.awt.event.*
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
@@ -8,6 +8,18 @@ import javax.swing.KeyStroke
 import cats.effect.Sync
 import com.serenity.config.InputConfig
 import com.serenity.diagnostics.FrameTimings
+import com.serenity.input.{
+  ImeDiagnostics,
+  InputHandler,
+  InputRouter,
+  ModifierTapDetector,
+  ModifierTapState,
+  PendingInput,
+  SummonChordTracker,
+  WheelAxis,
+  WheelScrollAccumulator,
+  WheelScrollState
+}
 import com.serenity.keystroke.events.*
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.ui.layout.CellMetrics

@@ -1,4 +1,6 @@
-package com.serenity.input
+package com.serenity.ui.terminal
+
+import com.serenity.input.SummonChordTracker
 
 /** Settles a summon release no auto-repeat press followed. Restarting it replaces the pending lapse. */
 trait SummonReleaseTimer:

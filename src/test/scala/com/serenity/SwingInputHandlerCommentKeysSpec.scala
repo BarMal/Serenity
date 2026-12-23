@@ -8,7 +8,8 @@ import scala.concurrent.duration.*
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, HotkeyConfig}
-import com.serenity.input.{FocusedInputTranslator, InputRouter, SwingInputHandler}
+import com.serenity.input.{FocusedInputTranslator, InputRouter}
+import com.serenity.ui.terminal.SwingInputHandler
 import com.serenity.keystroke.events.{Event, RunCommand}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, BufferId, EditorPane, Focus, PaneId}

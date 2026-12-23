@@ -1,4 +1,4 @@
-package com.serenity.input
+package com.serenity.ui.terminal
 
 import java.awt.event.{InputEvent, KeyEvent}
 import javax.swing.{JPanel, KeyStroke}
@@ -8,6 +8,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import com.serenity.input.{InputRouter, PendingInput}
 import com.serenity.keystroke.events.{Event, Paste, Undo}
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.ui.layout.CellMetrics

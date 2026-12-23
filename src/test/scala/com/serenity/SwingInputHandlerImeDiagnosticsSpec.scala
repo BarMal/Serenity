@@ -10,7 +10,8 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.input.{ImeRequestsHost, InputRouter, SwingInputHandler}
+import com.serenity.input.InputRouter
+import com.serenity.ui.terminal.{ImeRequestsHost, SwingInputHandler}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.ui.layout.CellMetrics

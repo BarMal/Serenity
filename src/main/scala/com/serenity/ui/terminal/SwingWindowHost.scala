@@ -9,7 +9,7 @@ import com.serenity.command.menu.MenuDispatch
 import com.serenity.config.{MenuBarMode, PreferredWindowSize, WindowChromeMode}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.frontend.FrontendRuntime
-import com.serenity.input.{InputHandler, InputRouter, SwingInputHandler}
+import com.serenity.input.{InputHandler, InputRouter}
 import com.serenity.io.{FileDialog, FileDialogSelection, SwingFileDialog}
 import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}

@@ -9,7 +9,8 @@ import scala.concurrent.duration.*
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{ChromeElement, SummonConfig}
-import com.serenity.input.{InputRouter, SummonReleaseTimer, SwingInputHandler}
+import com.serenity.input.InputRouter
+import com.serenity.ui.terminal.{SummonReleaseTimer, SwingInputHandler}
 import com.serenity.keystroke.Modifier
 import com.serenity.keystroke.events.*
 import com.serenity.keystroke.translators.TextEntryTranslator

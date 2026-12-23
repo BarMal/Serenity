@@ -9,7 +9,7 @@ import javax.swing.SwingUtilities
 import scala.annotation.tailrec
 
 import com.serenity.config.WindowChromeMode
-import com.serenity.input.ImeRequestsHost
+import com.serenity.ui.terminal.ImeRequestsHost
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}

@@ -7,7 +7,8 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.input.{InputRouter, SwingInputHandler}
+import com.serenity.input.InputRouter
+import com.serenity.ui.terminal.SwingInputHandler
 import com.serenity.keystroke.events.{
   CursorPeekModifierPressed,
   CursorPeekModifierReleased,
