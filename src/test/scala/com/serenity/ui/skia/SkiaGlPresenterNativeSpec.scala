@@ -9,10 +9,11 @@ import scala.jdk.CollectionConverters.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import com.serenity.state.models.CaretStyle
 import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity}
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
+import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity}
 import com.serenity.ui.sdl.{GlProbe, Sdl, SdlGlWindow}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
@@ -93,12 +94,25 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
   it should "fill carets over the frame without putting them in the persistent frame" taggedAs SdlNativeTest in {
     val (swaps, persistent) = withPresenter(List((5, 5), (41, 2))) { (_, presenter, shown) =>
       await(presenter.draw(settings)(fill(0, 0, red))) shouldBe Right(())
-      presenter.showCarets(List(GlCaret(40, 0, 4, 10, blue)))
+      presenter.showCarets(List(CaretPaint(PixelRect(40, 0, 4, 10), blue)))
       await(presenter.drained())
       (shown.swaps, await(presenter.withTargets(_.map(made => pixelAt(made.offscreen, 41, 2)))))
     }
     swaps shouldBe List(List(Red, Blue))
     persistent should not be Some(0xff0000ff)
+  }
+
+  it should "draw a styled caret with its style, as the Swing window does" taggedAs SdlNativeTest in {
+    val underlined = CaretPaint.styled(PixelRect(40, 0, 2, 10), blue, CaretStyle(underline = true))
+    val rule       = (underlined.rect.xPx, underlined.rect.yPx + underlined.rect.heightPx - 1)
+    val swaps = withPresenter(List(rule)) { (_, presenter, shown) =>
+      await(presenter.draw(settings)(fill(0, 0, red))) shouldBe Right(())
+      presenter.showCarets(List(underlined))
+      await(presenter.drained())
+      shown.swaps
+    }
+    underlined.rect.widthPx should be > 2
+    swaps shouldBe List(List(Blue))
   }
 
   it should "show the whole persistent frame at every swap, since the back buffer is undefined" taggedAs SdlNativeTest in {
@@ -225,7 +239,7 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
         (presenter, made) = kept
         refused <- IO.fromFuture(IO(presenter.draw(settings)(fill(0, 0, blue))))
         _       <- IO(presenter.requestPresent())
-        _       <- IO(presenter.showCarets(List(GlCaret(0, 0, 4, 4, blue))))
+        _       <- IO(presenter.showCarets(List(CaretPaint(PixelRect(0, 0, 4, 4), blue))))
         _       <- window.onSdlThread(_ => ())
       yield (made, refused, presenter.presentedFrames)
     }

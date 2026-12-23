@@ -1,0 +1,183 @@
+package com.serenity.app
+
+import java.util.concurrent.atomic.AtomicReference
+
+import scala.concurrent.Await
+import scala.concurrent.duration.*
+
+import cats.effect.IO
+import com.serenity.PersistedFrameFixture
+import com.serenity.state.manager.RenderCaches
+import com.serenity.state.models.{AppState, CursorPosition, Damage}
+import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
+import com.serenity.ui.display.DisplayScale.DeviceScale
+import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
+import com.serenity.ui.renderer.{CaretPaint, FakeRenderTarget, ScreenIdentity, SurfaceGeometry, SurfaceView}
+import com.serenity.ui.sdl.{GlProbe, Sdl}
+import com.serenity.ui.skia.{SkiaGlPresenter, SkiaGlWindowFixture, SkiaRasterSurfaceFactory}
+import org.scalatest.DoNotDiscover
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+/** The application's frames painted into a GL window (#2380), on SDL's `offscreen` driver through `sbt sdlNativeTest`.
+  * What a frame leaves on the GL surface is `GlFrameCountNativeSpec`'s; this is what the painter asks for, and where
+  * the carets land. The framebuffer is read just before each swap.
+  */
+@DoNotDiscover
+class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with PersistedFrameFixture with SkiaGlWindowFixture:
+
+  override protected lazy val logicalW: Int = 400
+  override protected lazy val logicalH: Int = 300
+
+  private val spec = AwtFonts.spec(codeFont)
+
+  private val display =
+    RuntimeDisplayState.Snapshot(
+      spec,
+      AwtFonts.spec(textFont),
+      AwtFonts.spec(uiFont),
+      cellMetrics,
+      cellMetrics,
+      cellMetrics
+    )
+
+  private def stateAt(column: Int): AppState = stateOf("hello\nworld", CursorPosition(0, column), dirty = false)
+
+  /** The carets the Swing window is given for `state`, which are the ones the GL window has to show. */
+  private def caretsOf(state: AppState): List[CaretPaint] =
+    val fake = new FakeRenderTarget(cellMetrics, viewport, logicalW, logicalH, DeviceScale(1.0, 1.0))
+    TargetFramePainter(fake).paintFull(
+      state,
+      cursorVisible = true,
+      None,
+      display,
+      Damage.Everything,
+      TestMeasure.renderCaches(),
+      SkiaRasterSurfaceFactory
+    )
+    fake.overlayCarets.last
+
+  final private class Painting(val presenter: SkiaGlPresenter, swaps: () => Vector[List[Vector[Int]]]):
+    val caches: RenderCaches = TestMeasure.renderCaches()
+    private val identity     = ScreenIdentity(new Object)
+    private val failures     = new AtomicReference(Vector.empty[String])
+
+    private val resizing = new AtomicReference(Option.empty[SurfaceView])
+
+    private def viewOf(widthPx: Int, heightPx: Int): SurfaceView = new SurfaceView:
+      def metrics: CellMetrics       = cellMetrics
+      def viewportSize: ViewportSize = cellMetrics.viewportSize(widthPx, heightPx)
+      def geometry: SurfaceGeometry  = SurfaceGeometry(widthPx, heightPx, DeviceScale(1.0, 1.0), identity)
+
+    private val open    = viewOf(logicalW, logicalH)
+    private val current = new AtomicReference(open)
+
+    private val painter = new SdlFramePainter(
+      presenter,
+      () => resizing.getAndSet(None).fold(current.get)(current.getAndSet),
+      reason =>
+        val _ = failures.updateAndGet(_ :+ reason)
+    )
+
+    def full(state: AppState, cursorVisible: Boolean, damage: Damage = Damage.Everything): Unit =
+      painter.paintFull(state, cursorVisible, None, display, damage, caches, SkiaRasterSurfaceFactory)
+
+    def cursor(state: AppState, cursorVisible: Boolean): Unit =
+      painter.paintCursor(state, cursorVisible, None, display, Damage.Nothing, caches, SkiaRasterSurfaceFactory)
+
+    /** The window becomes this size as soon as the next paint has looked at it. */
+    def resizeDuringNextPaint(widthPx: Int, heightPx: Int): Unit = resizing.set(Some(viewOf(widthPx, heightPx)))
+
+    def reported: Vector[String] = failures.get
+
+    /** What each swap so far showed at the points, once everything asked for has been shown. */
+    def shown: Vector[List[Vector[Int]]] =
+      Await.result(presenter.drained(), 10.seconds)
+      swaps()
+
+  private def painting[A](points: List[(Int, Int)])(use: Painting => A): A =
+    val seen = new AtomicReference(Vector.empty[List[Vector[Int]]])
+    def read(sdl: Sdl): Unit =
+      val probe = new GlProbe(sdl)
+      val _     = seen.updateAndGet(_ :+ points.map((x, y) => probe.pixel(x, logicalH - 1 - y)))
+    onWindowOf(logicalW, logicalH) { window =>
+      SkiaGlPresenter.open(window, read).use {
+        case Right(presenter) => IO.blocking(use(new Painting(presenter, () => seen.get)))
+        case Left(error)      => IO.raiseError(new AssertionError(s"no presenter: ${error.describe}"))
+      }
+    }
+
+  private def middleOf(rect: PixelRect): (Int, Int) = (rect.xPx + rect.widthPx / 2, rect.yPx + rect.heightPx / 2)
+
+  private def rgba(caret: CaretPaint): Vector[Int] =
+    Vector(caret.color.argb >> 16 & 0xff, caret.color.argb >> 8 & 0xff, caret.color.argb & 0xff, 255)
+
+  private val state = stateAt(2)
+  private val caret = caretsOf(state).head
+  private val moved = stateAt(4)
+  private val next  = caretsOf(moved).head
+
+  "Painting a frame into a GL window" should "show it once, with its carets where the Swing window has them" taggedAs SdlNativeTest in
+    painting(List(middleOf(caret.rect))) { window =>
+      window.full(state, cursorVisible = true)
+      window.shown shouldBe Vector(List(rgba(caret)))
+      window.presenter.drawnFrames shouldBe 1
+      window.reported shouldBe empty
+    }
+
+  it should "show no caret while the cursor is hidden" taggedAs SdlNativeTest in
+    painting(List(middleOf(caret.rect))) { window =>
+      window.full(state, cursorVisible = true)
+      val _ = window.shown
+      window.full(state, cursorVisible = false)
+      window.shown should have size 2
+      window.shown.last should not be List(rgba(caret))
+    }
+
+  it should "move the caret with the frame that moves it" taggedAs SdlNativeTest in
+    painting(List(middleOf(caret.rect), middleOf(next.rect))) { window =>
+      window.full(state, cursorVisible = true)
+      val _ = window.shown
+      window.full(moved, cursorVisible = true)
+      val List(old, current) = window.shown.last: @unchecked
+      old should not be rgba(caret)
+      current shouldBe rgba(next)
+    }
+
+  it should "draw the whole frame for the size the window had when it began" taggedAs SdlNativeTest in
+    painting(List(middleOf(caret.rect))) { window =>
+      window.resizeDuringNextPaint(widthPx = 40, heightPx = 40)
+      window.full(state, cursorVisible = true)
+      window.shown shouldBe Vector(List(rgba(caret)))
+    }
+
+  "Painting the cursor alone" should "show the frame again with or without it, and draw nothing" taggedAs SdlNativeTest in
+    painting(List(middleOf(caret.rect))) { window =>
+      window.full(state, cursorVisible = true)
+      val _ = window.shown
+      window.cursor(state, cursorVisible = false)
+      val _ = window.shown
+      window.cursor(state, cursorVisible = true)
+      val List(before, off, on) = window.shown.toList: @unchecked
+      before shouldBe on
+      off should not be on
+      window.presenter.drawnFrames shouldBe 1
+    }
+
+  it should "paint a whole frame when there is none to show it over" taggedAs SdlNativeTest in
+    painting(List(middleOf(caret.rect))) { window =>
+      window.cursor(state, cursorVisible = true)
+      window.shown shouldBe Vector(List(rgba(caret)))
+      window.presenter.drawnFrames shouldBe 1
+    }
+
+  "A frame that cannot be drawn" should "be reported, and the window left as it was" taggedAs SdlNativeTest in {
+    val closed = painting(Nil) { window =>
+      window.full(state, cursorVisible = true)
+      val _ = window.shown
+      window
+    }
+    closed.full(moved, cursorVisible = true)
+    closed.reported should have size 1
+    closed.presenter.presentedFrames shouldBe 1
+  }
