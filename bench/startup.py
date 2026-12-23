@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the startup.cold.first_frame and startup.warm.first_frame rows for a packaged Serenity image (#2420).
 
-    bench/startup.py <launcher> <runs> [--discard N] [--interactive] [--normal] [--csv PATH]
+    bench/startup.py <launcher> <runs> [--discard N] [--interactive] [--normal] [--session] [--csv PATH]
 
 The rows use the PerformanceBenchmarks CSV layout, so check_perf_regression.py, compare_perf_runs.py and abba_compare.py
 read them like any other benchmark. "Warm" starts the image with its JDK 25 AOT cache, "cold" with the cache moved
@@ -15,6 +15,9 @@ startup.*.interactive. Exits non-zero, writing nothing, when a mode has no launc
 session and theme are read as they would be. Each normal launch gets a home of its own, made for it and removed after
 it ($HOME, and user.home through JAVA_TOOL_OPTIONS), with the XDG directories left to default under it and the probe's
 isolation marker in it, so it never reads or writes a real profile. A fresh home holds no session or config of the user's; it times the path, not their contents.
+--session adds startup.returning.*: a normal launch into a home of its own whose session an earlier, untimed launch saved
+after opening the fixture files written there (a Markdown note and a Scala source), which is what a returning user
+starts from.
 """
 import argparse
 import math
@@ -46,13 +49,13 @@ ISOLATED_HOME_MARKER = ".serenity-startup-probe-home"
 XDG_DIRECTORIES = ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME")
 
 
-def modes_for(normal):
-    return ("warm", "cold", "normal") if normal else ("warm", "cold")
+def modes_for(normal, session=False):
+    return ("warm", "cold") + (("normal",) if normal else ()) + (("returning",) if session else ())
 
 
-def measure(launcher, cache, hidden, runs, discard, interactive, normal=False):
+def measure(launcher, cache, hidden, runs, discard, interactive, normal=False, session=False):
     metrics = ("first_frame", "interactive") if interactive else ("first_frame",)
-    modes = modes_for(normal)
+    modes = modes_for(normal, session)
     samples = {mode: {metric: [] for metric in metrics} for mode in modes}
     discarded = {mode: {metric: [] for metric in metrics} for mode in modes}
     for index in range(runs + discard):
@@ -60,7 +63,12 @@ def measure(launcher, cache, hidden, runs, discard, interactive, normal=False):
             if mode == "cold":
                 os.replace(cache, hidden)
             try:
-                times = normal_launch_times(launcher, interactive) if mode == "normal" else launch_times(launcher, interactive)
+                if mode == "normal":
+                    times = normal_launch_times(launcher, interactive)
+                elif mode == "returning":
+                    times = normal_launch_times(launcher, interactive, primed=True)
+                else:
+                    times = launch_times(launcher, interactive)
             finally:
                 if mode == "cold":
                     os.replace(hidden, cache)
@@ -81,8 +89,9 @@ def launch_times(launcher, interactive, args=None, env=None):
     return {names[marker]: value for marker, value in seen.items()}
 
 
-def normal_launch_times(launcher, interactive):
-    """A launch without --safe-mode, in a home made for it and removed after it."""
+def normal_launch_times(launcher, interactive, primed=False):
+    """A launch without --safe-mode, in a home made for it and removed after it. A primed home first has the fixture
+    files opened by an untimed launch, whose session the timed one then starts from."""
     home = tempfile.mkdtemp(prefix="serenity-startup-home-")
     try:
         open(os.path.join(home, ISOLATED_HOME_MARKER), "w").close()
@@ -91,10 +100,29 @@ def normal_launch_times(launcher, interactive):
         env["USERPROFILE"] = home
         # Java takes user.home from the password database, not $HOME, and Serenity's config and session follow it.
         env["JAVA_TOOL_OPTIONS"] = " ".join(filter(None, (os.environ.get("JAVA_TOOL_OPTIONS"), "-Duser.home=" + home)))
+        if primed and not launch_times(launcher, False, ("--smoke-test", *fixture_files(home)), env):
+            return {}
         args = ("--startup-probe",) if interactive else ("--smoke-test",)
         return launch_times(launcher, interactive, args, env)
     finally:
         shutil.rmtree(home, ignore_errors=True)
+
+
+def fixture_files(home):
+    """Writes the files a returning user had open into `home`, the same every time, and returns their paths."""
+    work = os.path.join(home, "work")
+    os.makedirs(work)
+    notes = os.path.join(work, "Notes.md")
+    with open(notes, "w") as handle:
+        handle.write("# Notes\n\n" + "\n\n".join(
+            "Paragraph %d: prose long enough to wrap across the line in a typical window, as notes do." % i
+            for i in range(200)) + "\n")
+    source = os.path.join(work, "Sample.scala")
+    with open(source, "w") as handle:
+        handle.write("package sample\n\n" + "".join(
+            "final case class Item%d(name: String, weight: Int):\n"
+            "  def heavier(other: Item%d): Boolean = weight > other.weight\n\n" % (i, i) for i in range(150)))
+    return notes, source
 
 
 def main(argv):
@@ -104,6 +132,7 @@ def main(argv):
     parser.add_argument("--discard", type=int, default=1)
     parser.add_argument("--interactive", action="store_true")
     parser.add_argument("--normal", action="store_true")
+    parser.add_argument("--session", action="store_true")
     parser.add_argument("--csv")
     args = parser.parse_args(argv[1:])
 
@@ -113,9 +142,9 @@ def main(argv):
         print("No AOT cache at %s; train the image first (scripts/train-aot-cache.sh)." % cache, file=sys.stderr)
         return 1
 
-    modes = modes_for(args.normal)
+    modes = modes_for(args.normal, args.session)
     samples, discarded = measure(
-        launcher, cache, cache + ".hidden", args.runs, args.discard, args.interactive, args.normal
+        launcher, cache, cache + ".hidden", args.runs, args.discard, args.interactive, args.normal, args.session
     )
     empty = ["%s launch reached its %s" % (mode, metric) for mode in modes for metric, values in samples[mode].items() if not values]
     if empty:
