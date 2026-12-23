@@ -6,6 +6,7 @@ import java.util.concurrent.{
   CountDownLatch,
   LinkedBlockingQueue,
   RejectedExecutionException,
+  Semaphore,
   TimeUnit
 }
 
@@ -24,14 +25,14 @@ class SdlEventLoopSpec extends AnyFlatSpec with Matchers:
 
   final private class Scripted extends SdlEventLoop.Source:
     private val arriving = new LinkedBlockingQueue[Option[SdlEvent.Stamped]]()
-    val waits            = new AtomicInteger(0)
+    val waiting          = new Semaphore(0)
     val wakes            = new AtomicInteger(0)
 
     def arrive(event: SdlEvent.Stamped): Unit = arriving.put(Some(event))
 
     def next(mayWait: Boolean): SdlEventLoop.Batch =
       if mayWait then
-        val _ = waits.incrementAndGet()
+        waiting.release()
         SdlEventLoop.Batch(arriving.take().toList, scale = 2.0)
       else SdlEventLoop.Batch(Option(arriving.poll()).flatten.toList, scale = 2.0)
 
@@ -92,22 +93,22 @@ class SdlEventLoopSpec extends AnyFlatSpec with Matchers:
       order.asScala.map(_._2).toSet shouldBe Set("event loop spec")
     }
 
-  it should "wait once while nothing happens, instead of looking again and again" in
+  it should "stay in its wait while nothing happens, instead of looking again and again" in
     withLoop { (loop, source) =>
-      ran(loop) shouldBe true
-      Thread.sleep(50)
-      val settled = source.waits.get
-      Thread.sleep(300)
-      source.waits.get shouldBe settled
+      source.waiting.tryAcquire(5, TimeUnit.SECONDS) shouldBe true
+      // The wake for the task that attached the source can land after that task has run, and ends one wait more.
+      source.waiting.tryAcquire(2, 300, TimeUnit.MILLISECONDS) shouldBe false
     }
 
   it should "wake the wait once for a run of tasks that find it waiting" in
     withLoop { (loop, source) =>
-      val gate = new CountDownLatch(1)
+      val gate    = new CountDownLatch(1)
+      val started = new CountDownLatch(1)
       loop.execute(() =>
+        started.countDown()
         val _ = gate.await(5, TimeUnit.SECONDS)
       )
-      Thread.sleep(50)
+      started.await(5, TimeUnit.SECONDS) shouldBe true
       val before = source.wakes.get
       (1 to 50).foreach(_ => loop.execute(() => ()))
       source.wakes.get - before should be <= 1
