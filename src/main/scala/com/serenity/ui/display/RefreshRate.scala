@@ -1,8 +1,4 @@
-package com.serenity.ui.benchmark
-
-import java.awt.GraphicsEnvironment
-
-import scala.util.Try
+package com.serenity.ui.display
 
 /** How often the display refreshes, which is the unit a frame's latency is counted in. `assumed` is set where the
   * display reported no rate, as virtual and headless screens do, and 60 Hz stands in.
@@ -17,9 +13,3 @@ object RefreshRate:
 
   def of(reportedHz: Int): RefreshRate =
     if reportedHz > 0 then RefreshRate(reportedHz.toDouble, assumed = false) else Assumed60
-
-  def current: RefreshRate =
-    if GraphicsEnvironment.isHeadless then Assumed60
-    else
-      Try(GraphicsEnvironment.getLocalGraphicsEnvironment.getDefaultScreenDevice.getDisplayMode.getRefreshRate)
-        .fold(_ => Assumed60, of)
