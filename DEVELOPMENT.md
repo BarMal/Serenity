@@ -414,7 +414,8 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   compositor is needed; the GL specs on `offscreen` need Mesa's EGL (`libegl1 libgl1 libgl1-mesa-dri libgles2`; Skiko's natives link `libGL.so.1`), and run on its
   software rasteriser when there is no GPU.
 - `SdlGlWindow` is the window host with a GL context (phase 3): window, EGL context, event pump, resize and scale,
-  clear and swap, all on one dedicated thread. Where SDL cannot make a context (the `dummy` driver, a machine without
+  clear and swap, all on one dedicated thread. `SdlEventLoop` is that thread: it waits inside SDL, so a key is seen as
+  it arrives, and a task posted from another thread wakes the wait with an event of its own. Where SDL cannot make a context (the `dummy` driver, a machine without
   EGL) `SdlGlWindow.open` returns SDL's reason and leaves nothing behind; `PresentPath` turns that into
   `RasterFallback`, which is Skia's CPU raster into the window surface and a later phase. Nothing selects any of this yet.
 - Skiko's GL entry point, `DirectContext.makeGL`, looks for a GLX context and fails on this EGL one. Phase 4 builds
