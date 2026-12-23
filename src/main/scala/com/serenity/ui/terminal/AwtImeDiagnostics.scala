@@ -1,18 +1,15 @@
 package com.serenity.ui.terminal
 
-import java.awt.Component
 import java.awt.event.{InputMethodEvent, KeyEvent}
 import java.awt.font.{TextAttribute, TextHitInfo}
-import java.awt.im.{InputMethodHighlight, InputMethodRequests}
+import java.awt.im.InputMethodHighlight
 import java.text.{Annotation, AttributedCharacterIterator}
 
 import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 
-import com.serenity.input.ImeDiagnostics.Sink
-
-/** What the IME evidence log ([[ImeDiagnostics]]) records of AWT's input-method and key events, and the minimal
-  * `InputMethodRequests` it can install. Text is logged as code points, never as characters.
+/** What the IME evidence log ([[com.serenity.input.ImeDiagnostics]]) records of AWT's input-method and key events. Text
+  * is logged as code points, never as characters.
   */
 object AwtImeDiagnostics:
 
@@ -29,9 +26,6 @@ object AwtImeDiagnostics:
     val name = if event.getID == KeyEvent.KEY_TYPED then "KEY_TYPED" else s"KEY_${event.getID}"
     s"t=$nowMillis $name char=${event.getKeyChar.toInt.toHexString.toUpperCase} " +
       s"keyCode=${event.getKeyCode} modifiers=${event.getModifiersEx}"
-
-  def requests(component: Component, sink: Sink): InputMethodRequests =
-    ImeRequests.forComponent(component, () => None, sink)
 
   private def idName(id: Int): String = id match
     case InputMethodEvent.INPUT_METHOD_TEXT_CHANGED => "INPUT_METHOD_TEXT_CHANGED"

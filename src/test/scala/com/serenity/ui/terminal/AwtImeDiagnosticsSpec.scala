@@ -9,9 +9,7 @@ import javax.swing.JPanel
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The opt-in IME evidence log (issue #2008): what it records for each AWT event, and the minimal `InputMethodRequests`
-  * it installs.
-  */
+/** The opt-in IME evidence log (issue #2008): what it records for each AWT event. */
 class AwtImeDiagnosticsSpec extends AnyFlatSpec with Matchers:
 
   private val Source = new JPanel
@@ -73,23 +71,4 @@ class AwtImeDiagnosticsSpec extends AnyFlatSpec with Matchers:
     line should include("t=99")
     line should include("KEY_TYPED")
     line should include("char=3042")
-  }
-
-  "AwtImeDiagnostics.requests" should "answer with an empty document and no committed text to cancel" in {
-    val requests = AwtImeDiagnostics.requests(new JPanel, _ => ())
-    requests.getCommittedTextLength shouldBe 0
-    requests.getInsertPositionOffset shouldBe 0
-    requests.cancelLatestCommittedText(null) shouldBe null
-    requests.getSelectedText(null).getEndIndex shouldBe 0
-    requests.getCommittedText(0, 0, null).getEndIndex shouldBe 0
-  }
-
-  it should "give a text location even when the component is not on screen" in {
-    AwtImeDiagnostics.requests(new JPanel, _ => ()).getTextLocation(null) should not be null
-  }
-
-  it should "log each request it answers" in {
-    val seen = scala.collection.mutable.ListBuffer.empty[String]
-    AwtImeDiagnostics.requests(new JPanel, seen += _).getTextLocation(null)
-    seen.toList.exists(_.contains("getTextLocation")) shouldBe true
   }
