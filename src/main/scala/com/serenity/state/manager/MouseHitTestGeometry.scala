@@ -17,6 +17,12 @@ private[manager] object MouseHitTestGeometry:
       state.runtime.anchorWraps.lines.layoutMemos
     )
 
+  /** The grid the shared scene is laid out on (`AuthoritativeUiScene.forState`): a terminal's cell, else the code
+    * font's.
+    */
+  def sceneCellMetrics(state: AppState): CellMetrics =
+    if state.runtime.capabilities.isCellGrid then CellMetrics.cellUnit else floatingCellMetrics(state)
+
   /** `visibleFloatingSurfaces`, not `floatingSurfaces`: the cursor info bar is derived per frame rather than stored,
     * and it floats over the document right where the caret is -- so reading the stored list alone let every click on
     * the bar fall through to the hidden text it was covering (#1292).
