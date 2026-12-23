@@ -44,6 +44,6 @@ object ImeEventTranslation:
         text.setIndex(index)
         val limit = text.getRunLimit.max(index + 1).min(text.getEndIndex)
         val selected =
-          Option(text.getAttribute(TextAttribute.INPUT_METHOD_HIGHLIGHT)).flatMap(ImeDiagnostics.highlightOf)
+          Option(text.getAttribute(TextAttribute.INPUT_METHOD_HIGHLIGHT)).flatMap(AwtImeDiagnostics.highlightOf)
         loop(limit, CompositionClause(index - from, limit - from, selected.exists(_.isSelected)) :: acc)
     loop(from, Nil)

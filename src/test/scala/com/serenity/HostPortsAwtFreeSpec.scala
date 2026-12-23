@@ -23,7 +23,8 @@ final class HostPortsAwtFreeSpec extends AnyFlatSpec with Matchers:
       List("FileDropHandler", "UriList", "ImeDiagnostics").map(name => Main.resolve(s"input/$name.scala"))
 
   private def awtUsers(files: List[Path]): List[String] =
-    files.filter(path => """\b(java\.awt|javax\.swing)\b""".r.findFirstIn(Files.readString(path)).isDefined)
+    files
+      .filter(path => """\b(java\.awt|javax\.swing)\b""".r.findFirstIn(Files.readString(path)).isDefined)
       .map(path => Main.relativize(path).toString)
 
   "The window-host ports" should "name no AWT or Swing type" in {

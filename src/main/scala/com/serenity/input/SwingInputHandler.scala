@@ -167,7 +167,7 @@ class SwingInputHandler[F[_] : Sync, E <: Event](
 
   component.addKeyListener(new KeyAdapter:
     override def keyTyped(e: KeyEvent): Unit =
-      imeDiagnostics.foreach(_(ImeDiagnostics.describe(e, System.currentTimeMillis())))
+      imeDiagnostics.foreach(_(AwtImeDiagnostics.describe(e, System.currentTimeMillis())))
       if !swallowedForSummon() then translateTyped(e).foreach(enqueueKey(_, e.getWhen))
     override def keyPressed(e: KeyEvent): Unit =
       lastKeyPress.set(Some((KeyStroke.getKeyStrokeForEvent(e), System.currentTimeMillis)))
@@ -193,11 +193,11 @@ class SwingInputHandler[F[_] : Sync, E <: Event](
   component.addInputMethodListener(
     new InputMethodListener:
       override def inputMethodTextChanged(e: InputMethodEvent): Unit =
-        imeDiagnostics.foreach(_(ImeDiagnostics.describe(e, System.currentTimeMillis())))
+        imeDiagnostics.foreach(_(AwtImeDiagnostics.describe(e, System.currentTimeMillis())))
         submitInputMethodEvent(e)
         e.consume()
       override def caretPositionChanged(e: InputMethodEvent): Unit =
-        imeDiagnostics.foreach(_(ImeDiagnostics.describe(e, System.currentTimeMillis())))
+        imeDiagnostics.foreach(_(AwtImeDiagnostics.describe(e, System.currentTimeMillis())))
         e.consume()
   )
   component match

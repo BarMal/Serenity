@@ -9,8 +9,8 @@ import javax.swing.JPanel
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The opt-in IME evidence log (issue #2008): what it records for each AWT event, and the minimal
-  * `InputMethodRequests` it installs.
+/** The opt-in IME evidence log (issue #2008): what it records for each AWT event, and the minimal `InputMethodRequests`
+  * it installs.
   */
 class AwtImeDiagnosticsSpec extends AnyFlatSpec with Matchers:
 
