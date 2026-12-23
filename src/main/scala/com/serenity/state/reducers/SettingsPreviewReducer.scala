@@ -83,7 +83,8 @@ object SettingsPreviewReducer:
       case GeneralSettingsIntent.OpenSettings | GeneralSettingsIntent.OpenSettingsAt(_, _, _) |
           GeneralSettingsIntent.SaveConfig | GeneralSettingsIntent.ResetSettings |
           GeneralSettingsIntent.SetRenderBackend(_) | GeneralSettingsIntent.SetRenderWayland(_) |
-          GeneralSettingsIntent.SetAutoSaveMode(_) | GeneralSettingsIntent.SetAutoSaveDelayMillis(_) =>
+          GeneralSettingsIntent.SetAutoSaveMode(_) | GeneralSettingsIntent.SetAutoSaveDelayMillis(_) |
+          GeneralSettingsIntent.SetLaunchBehaviour(_) =>
         false
 
   /** Shows `command`'s value without committing it. The first preview of a `scope` records the committed config and

@@ -227,6 +227,7 @@ object CommandRunnerSettingsGroups:
       "Code or prose mode and panels",
       List(
         CommandRunnerSettingsItems.appModeOptionItem(optionSelections),
+        CommandRunnerSettingsItems.launchBehaviourOptionItem(optionSelections),
         CommandRunnerSettingsItems.showAllSettingsOptionItem(optionSelections),
         workspaceLayoutGroup
       )

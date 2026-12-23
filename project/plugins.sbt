@@ -19,3 +19,7 @@ libraryDependencies += {
     .getOrElse(sys.error(".scalafmt.conf names no scalafmt version"))
   "org.scalameta" % "scalafmt-core_2.12" % version % ScalafmtCore
 }
+
+// ArchivableLambdas rewrites the assembled jar's lambda call sites (#2422). Pinned rather than taken from sbt-assembly's
+// own ASM, so a plugin bump cannot change which class files the rewrite can read.
+libraryDependencies += "org.ow2.asm" % "asm" % "9.8"

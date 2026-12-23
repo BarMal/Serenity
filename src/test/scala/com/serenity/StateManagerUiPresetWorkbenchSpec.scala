@@ -108,7 +108,7 @@ class StateManagerUiPresetWorkbenchSpec extends AnyFlatSpec with Matchers:
       CommandIntent.UiPresets(UiPresetsIntent.ApplyUiPreset("Drafting"))
     )
     presetPicker.options.find(_.label == "Drafting").flatMap(_.hint) shouldBe Some(
-      "plain text default; dark; compact density; SansSerif 12pt prose; Right outline 34"
+      "plain text default; dark; compact density; Noto Sans 12pt prose; Right outline 34"
     )
   }
 

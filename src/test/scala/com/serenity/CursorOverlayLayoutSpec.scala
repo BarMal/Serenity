@@ -18,6 +18,13 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
 
+  /** The gap Comfortable density leaves between the caret's row and a surface below it. */
+  private val ComfortableOverlayGapRows = 1
+
+  /** The cell row the caret is painted in: a prose row can be taller than a cell, so its line number is not its row. */
+  private def caretRowOf(state: AppState, layout: CalculatedLayout, cursor: CursorPosition): Int =
+    MeasuredRows.caretRow(state, layout, paneId, cursor).getOrElse(fail(s"Expected $cursor to be painted"))
+
   private def baseState(cursor: CursorPosition = CursorPosition(6, 18)): AppState =
     val buffer = Buffer
       .fromString(
@@ -138,7 +145,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     val paneRect    = ActivePane.textColumn(state, layout, paneId)
     val contentRect = CursorLayout.contentRectForPane(paneRect)
 
-    rect.y shouldBe contentRect.y + 7
+    rect.y shouldBe caretRowOf(state, layout, CursorPosition(6, 18)) + 1 + ComfortableOverlayGapRows
     // Horizontally centered on screen, not cursor-anchored (bug fix): the palette's width and content bear no
     // relationship to the cursor's column, so its x position is derived from `contentRect`, independent of the
     // cursor's column (18) used to place this surface.
@@ -178,11 +185,9 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
 
     val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
 
-    val rect        = layout.belowCursorOverlayRect.getOrElse(fail("Expected command runner overlay"))
-    val paneRect    = ActivePane.textColumn(state, layout, paneId)
-    val contentRect = CursorLayout.contentRectForPane(paneRect)
+    val rect = layout.belowCursorOverlayRect.getOrElse(fail("Expected command runner overlay"))
 
-    rect.y shouldBe contentRect.y + 6
+    rect.y shouldBe caretRowOf(state, layout, CursorPosition(6, 18)) + 1
   }
 
   it should "use the explicit command runner cursor gap instead of the interface gap" in {
@@ -210,11 +215,10 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    val layout      = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
-    val contentRect = LayoutEngine.calculateEditorWorkspaceLayout(state, layout).activeContentRect(state).get
-    val rect        = layout.belowCursorOverlayRect.getOrElse(fail("Expected command runner overlay"))
+    val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
+    val rect   = layout.belowCursorOverlayRect.getOrElse(fail("Expected command runner overlay"))
 
-    rect.y shouldBe contentRect.y + 9
+    rect.y shouldBe caretRowOf(state, layout, CursorPosition(6, 18)) + 1 + 3
   }
 
   it should "place command runner overlays immediately below a top-row cursor" in {
@@ -443,15 +447,13 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    val layout      = LayoutEngine.calculateLayout(state, ViewportSize(100, 40))
-    val paneLayout  = LayoutEngine.calculateEditorPaneLayouts(state, layout)(paneId)
-    val contentRect = paneLayout.contentRect
-    val stack       = layout.belowCursorOverlayStack.toMap
+    val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 40))
+    val stack  = layout.belowCursorOverlayStack.toMap
 
     val toolbarRect = stack.getOrElse(SurfaceId("contextual-toolbar"), fail("Expected toolbar overlay"))
     val runnerRect  = stack.getOrElse(SurfaceId("command-runner"), fail("Expected command runner overlay"))
 
-    toolbarRect.y shouldBe contentRect.y + cursor.line + 2
+    toolbarRect.y shouldBe caretRowOf(state, layout, cursor) + 1 + 2
     runnerRect.y shouldBe toolbarRect.bottom + 2
   }
 

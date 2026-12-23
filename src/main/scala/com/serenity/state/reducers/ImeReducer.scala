@@ -83,4 +83,4 @@ private[reducers] object ImeReducer:
     state.copy(runtime = state.runtime.compositionEnded)
 
   private def withComposition(state: AppState, composition: Option[Composition]): AppState =
-    state.copy(runtime = state.runtime.copy(composition = composition))
+    state.copy(runtime = state.runtime.copy(composition = composition, fieldPreedit = None))
