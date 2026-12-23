@@ -69,3 +69,46 @@ class BoundedRefCacheSpec extends AnyFlatSpec with Matchers:
 
     comparisons.get should be < (capacity * 4).toLong
   }
+
+  // Rewriting a key used to leave a VectorMap tombstone behind, so a cache that never filled up grew by one slot per
+  // write for as long as the renderer drew frames.
+  it should "hold no more recency bookkeeping than entries, however often they are rewritten" in {
+    val held = cache(16)
+    (0 until 10).foreach(id => held.put(Key(id), id))
+    (0 until 100_000).foreach(round => held.put(Key(round % 9), round))
+
+    held.recencySize shouldBe held.snapshot.size
+    held.snapshot.size shouldBe 10
+  }
+
+  it should "hold no more recency bookkeeping than entries after removals and bulk rewrites" in {
+    val held = cache(16)
+    (0 until 1_000).foreach { round =>
+      held.put(Key(round % 12), round)
+      held.remove(Key((round + 5) % 12))
+      held.replaceAll(entries => entries - Key((round + 7) % 12) + (Key(round % 5) -> round))
+    }
+
+    held.recencySize shouldBe held.snapshot.size
+  }
+
+  it should "hand whole-map readers its entries oldest write first" in {
+    val held = cache(8)
+    List(3, 1, 4, 5, 2).foreach(id => held.put(Key(id), id))
+    held.put(Key(1), 10)
+
+    held.snapshot.keys.map(_.id).toList shouldBe List(3, 4, 5, 2, 1)
+    held.modify(entries => (entries, entries.keys.map(_.id).toList)) shouldBe List(3, 4, 5, 2, 1)
+  }
+
+  it should "stay bounded when entries are removed after a bulk rewrite" in {
+    val held = cache(16)
+    (0 until 10).foreach(id => held.put(Key(id), id))
+    held.replaceAll(identity)
+    (0 until 10_000).foreach { round =>
+      held.remove(Key(round % 9))
+      held.put(Key(round % 9), round)
+    }
+
+    held.recencySize shouldBe held.snapshot.size
+  }

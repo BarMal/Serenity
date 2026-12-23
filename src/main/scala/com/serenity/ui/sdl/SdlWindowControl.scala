@@ -3,7 +3,6 @@ package com.serenity.ui.sdl
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.{Deferred, IO}
-import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.AccessibilitySnapshot
@@ -87,17 +86,15 @@ final class SdlWindowControl private[sdl] (
     val cursor = cursorFor(shape)
     if !lastCursor.getAndSet(Some(cursor)).contains(cursor) then commands.setCursor(cursor)
 
-  def detectedDeviceTextScale: Double = shown.get.extent.scale.max(1.0)
-
-  /** Takes one event and the window's state after it. */
-  private[sdl] def follow(event: SdlEvent, state: GlWindowState): IO[Unit] = event match
+  /** Takes one event, in the order they happened. */
+  private[sdl] def follow(event: SdlEvent): IO[Unit] = event match
     case SdlEvent.Quit                                             => closeRequested
     case SdlEvent.Window(SdlEvent.WindowKind.CloseRequested, _, _) => closeRequested
     case SdlEvent.Window(SdlEvent.WindowKind.Resized, width, height) =>
       IO(changed(_.copy(width = width, height = height)))
     case SdlEvent.Window(SdlEvent.WindowKind.PixelSizeChanged, width, height) =>
       IO(changed(_.copy(pixelWidth = width, pixelHeight = height)))
-    case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) => IO(changed(_.copy(scale = state.scale)))
+    case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) => IO(publishResize(shown.get))
     case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)         => focusChanged(true)
     case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)           => focusChanged(false)
     case _                                                              => IO.unit
@@ -119,10 +116,10 @@ final class SdlWindowControl private[sdl] (
 
 object SdlWindowControl:
 
-  /** The window's size in logical pixels and in the pixels of its framebuffer, and the scale its display asks for. That
-    * scale is for text: on a desktop that scales only text, the framebuffer has a pixel for each logical one.
+  /** The window's size in logical pixels and in the pixels of its framebuffer. The scale its display states is not
+    * kept: on a desktop that scales only text, the framebuffer has a pixel for each logical one.
     */
-  final private[sdl] case class Extent(width: Int, height: Int, pixelWidth: Int, pixelHeight: Int, scale: Double):
+  final private[sdl] case class Extent(width: Int, height: Int, pixelWidth: Int, pixelHeight: Int):
 
     /** The framebuffer's pixels for each logical one, chosen so a frame drawn at it is as large as the framebuffer. SDL
       * rounds a size to the nearest pixel and the renderer rounds it up, so the scale the display states does not
@@ -175,7 +172,7 @@ object SdlWindowControl:
         val driver    = sdl.currentVideoDriver.getOrElse("unknown")
         val interval  = if window.vsync then 1 else 0
         val drawnWith = s"swap_interval=$interval driver=$driver renderer=${window.rendererName}"
-        val extent    = Extent(size._1, size._2, pixels._1, pixels._2, sdl.displayScale(window.handle).toDouble)
+        val extent    = Extent(size._1, size._2, pixels._1, pixels._2)
         val control   = new SdlWindowControl(new SdlWindowCommands.Queued(window, report), metrics, extent, drawnWith)
         window.hub.watch(control.follow)
         control

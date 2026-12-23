@@ -8,8 +8,8 @@ import com.serenity.ui.fonts.FontLoader.{FontConfig, TextScaleMode}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Automatic text scale follows the screen, so the scale one screen had must neither reach the config file nor turn the
-  * mode into a fixed one the next time the file is read.
+/** Automatic text scale is the screen's, which the renderer applies (#2389), so no screen's scale may reach the config
+  * file or turn the mode into a fixed one the next time the file is read.
   */
 class AutoTextScaleRoundTripSpec extends AnyFlatSpec with Matchers:
 
@@ -29,12 +29,12 @@ class AutoTextScaleRoundTripSpec extends AnyFlatSpec with Matchers:
       .unsafeRunSync()
       .fold(error => fail(error.message), _.config)
 
-  private def onScreen(config: AppConfig, scale: Double): AppConfig =
-    config.withFontConfig(config.editorConfig.fontConfig.resolveAutoTextScale(scale))
+  private def resolved(config: AppConfig): AppConfig =
+    config.withFontConfig(config.editorConfig.fontConfig.resolvedTextScale)
 
-  /** A launch on a screen of `scale` that changes one unrelated setting and saves. */
-  private def saveSomethingElse(file: Path, scale: Double): Unit =
-    val running = onScreen(loadedFrom(file), scale)
+  /** A launch that changes one unrelated setting and saves. */
+  private def saveSomethingElse(file: Path): Unit =
+    val running = resolved(loadedFrom(file))
     val changed = running.withSurfaceConfig(
       running.surfaceConfig.copy(showLineNumbers = !running.surfaceConfig.showLineNumbers)
     )
@@ -50,13 +50,12 @@ class AutoTextScaleRoundTripSpec extends AnyFlatSpec with Matchers:
       fontsLoadedFrom(file).textScaleMode shouldBe TextScaleMode.Auto
     }
 
-    it should "stay automatic after a save on a 2x screen, and draw 12 pt text at 12 pt on a 1x one" in {
-      val file = configFile(Some(s"$spelling = auto\n"))
-      saveSomethingElse(file, scale = 2.0)
+    it should "stay automatic after a save, and draw 12 pt text at 12 pt" in {
+      val file = configFile(Some(s"$spelling = auto\ntypography.scale.factor = 2.0\n"))
+      saveSomethingElse(file)
 
       fontsLoadedFrom(file).textScaleMode shouldBe TextScaleMode.Auto
-      onScreen(loadedFrom(file), 1.0).editorConfig.fontConfig.scaledUiFontSize shouldBe 12.0f
-      onScreen(loadedFrom(file), 2.0).editorConfig.fontConfig.scaledUiFontSize shouldBe 24.0f
+      resolved(loadedFrom(file)).editorConfig.fontConfig.scaledUiFontSize shouldBe 12.0f
     }
 
     it should "be taken at its word when it says off" in {
@@ -68,18 +67,21 @@ class AutoTextScaleRoundTripSpec extends AnyFlatSpec with Matchers:
 
   List(None -> "no file", Some("editor.word_wrap = true\n") -> "a file that says nothing of the scale").foreach {
     case (content, name) =>
-      s"A first save on a 2x screen with $name" should "leave the scale automatic" in {
+      s"A first save with $name" should "leave the scale automatic" in {
         val file = configFile(content)
-        saveSomethingElse(file, scale = 2.0)
+        saveSomethingElse(file)
 
         fontsLoadedFrom(file).textScaleMode shouldBe TextScaleMode.Auto
-        onScreen(loadedFrom(file), 1.0).editorConfig.fontConfig.scaledUiFontSize shouldBe 12.0f
+        resolved(loadedFrom(file)).editorConfig.fontConfig.scaledUiFontSize shouldBe 12.0f
       }
   }
 
-  "The scale of the screen" should "not be written while the mode is automatic" in {
-    val at = (scale: Double) => ConfigManager.configToString(onScreen(AppConfig.default, scale))
-    at(2.0) shouldBe at(1.0)
+  "A screen's scale an earlier build kept in the multiplier" should "not be written while the mode is automatic" in {
+    val savedOnA2xScreen = AppConfig.default.withFontConfig(
+      AppConfig.default.editorConfig.fontConfig.copy(textScaleMode = TextScaleMode.Auto, textScaleMultiplier = 2.0)
+    )
+    ConfigManager.configToString(resolved(savedOnA2xScreen)) shouldBe
+      ConfigManager.configToString(resolved(AppConfig.default))
   }
 
   "A scale the user chose" should "be written and read back as it is" in {

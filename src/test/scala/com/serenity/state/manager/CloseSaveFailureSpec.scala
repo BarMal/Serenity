@@ -72,7 +72,6 @@ class CloseSaveFailureSpec extends AnyFlatSpec with Matchers:
             lspQueue = lspQueue,
             mouseTargetCacheRef = mouseTargetCacheRef,
             onFontConfigChanged = (_: FontConfig) => IO.unit,
-            deviceTextScaleProvider = IO.pure(1.0),
             configPersistencePath = None,
             uiPresetStore = UiPresetStore(directory.resolve("presets.json")),
             windowSizeProvider = IO.pure(None),
