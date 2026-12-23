@@ -1,0 +1,33 @@
+package com.serenity.ui.layout
+
+import com.serenity.state.models.{AppState, CursorPosition, Focus, PaneId}
+
+/** Where a frame painted its text (#2971): the scene it was painted from, and the focused pane's primary cursor. Built
+  * from what the frame already holds and asked only on demand, so publishing one with every frame costs no layout, and
+  * an accessibility thread can query it while the next frame is painted.
+  */
+final case class FrameGeometry(
+    scene: UiSceneSnapshot,
+    cellMetrics: CellMetrics,
+    measuresText: Boolean,
+    focusedCaret: Option[(PaneId, CursorPosition)]
+):
+
+  /** Where the focused pane's primary caret is painted: what the input method's candidate window hangs off. */
+  def caret: Option[PixelRect] =
+    focusedCaret.flatMap((paneId, position) =>
+      TextGeometry.caretRect(scene, paneId, position, cellMetrics, measuresText)
+    )
+
+object FrameGeometry:
+
+  def of(state: AppState, scene: UiSceneSnapshot, cellMetrics: CellMetrics, measuresText: Boolean): FrameGeometry =
+    val focusedCaret = state.persisted.focus match
+      case Focus.EditorPane(paneId) =>
+        state.persisted.layout.editorPanes
+          .get(paneId)
+          .flatMap(_.bufferId)
+          .flatMap(state.persisted.buffers.get)
+          .map(buffer => paneId -> buffer.editing.cursors.head.position)
+      case _ => None
+    FrameGeometry(scene, cellMetrics, measuresText, focusedCaret)

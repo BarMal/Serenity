@@ -190,6 +190,8 @@ object RendererCursorOverlay:
       state,
       caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont)
     )(_ => false) { authoritativeScene =>
+      // A GUI surface measures text, as above.
+      target.onFrameGeometry(FrameGeometry.of(state, authoritativeScene, target.metrics, measuresText = true))
       // No base content is redrawn by this call, so the base frame contributes nothing to the repaint bound --
       // only the cursor's own old and new pixel rects can have changed on screen.
       target.onCursorOverlayReady(Some(Nil)) {
@@ -411,6 +413,7 @@ object RendererCursorOverlay:
         // No plan means the start page was drawn under a blocking prompt: no caret and nothing to reuse, but the
         // window must still repaint it, or the frame stays unseen until something else does.
         .fold(target.onCursorOverlayReady(None)(Nil)) { renderPlan =>
+          target.onFrameGeometry(FrameGeometry.of(state, scene, target.metrics, surface.text.measuresText))
           target.onFieldCaret(caches.frameState.fieldCaret)
           target.onCursorOverlayReady(repaintRegion.get()) {
             val cursorSurface =

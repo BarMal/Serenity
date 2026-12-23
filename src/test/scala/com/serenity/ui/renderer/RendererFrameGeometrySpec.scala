@@ -8,8 +8,8 @@ import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Each frame tells its target where its text is painted (#2971), so the input method and a screen reader ask the
-  * frame that is on screen, and get the caret the renderer painted.
+/** Each frame tells its target where its text is painted (#2971), so the input method and a screen reader ask the frame
+  * that is on screen, and get the caret the renderer painted.
   */
 class RendererFrameGeometrySpec extends AnyFlatSpec with Matchers with PersistedFrameFixture:
 

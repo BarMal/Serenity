@@ -15,7 +15,7 @@ import com.serenity.diagnostics.FrameTimings
 import com.serenity.input.FileDropHandler
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.{AccessibilityPublishGate, AccessibilitySnapshot, SwingAccessibilityBridge}
-import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
+import com.serenity.ui.layout.{CellMetrics, FrameGeometry, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{CaretCanvases, CaretPaint, FrameImage, PresentationSite, RenderTarget, SurfaceGeometry}
 import com.serenity.ui.theme.Theme
 import org.typelevel.log4cats.Logger
@@ -68,6 +68,7 @@ class SwingWindow(
   // Kept through the caret's blink-off phases, so the input method's candidate window has somewhere to be.
   private val lastCaretRef           = new AtomicReference[Option[Rectangle]](None)
   private val fieldCaretRef          = new AtomicReference[Option[PixelRect]](None)
+  private val frameGeometryRef       = new AtomicReference[Option[FrameGeometry]](None)
   private val previousCursorRectsRef = new AtomicReference[scala.List[PixelRect]](Nil)
   private val pendingRepaintRef      = new AtomicReference[Option[SwingWindow.CanvasRepaint]](None)
   private val baseImagePool          = new SwingWindow.ReusableImagePool
@@ -102,7 +103,11 @@ class SwingWindow(
 
   val canvas: JPanel = new ImeCanvas:
     override def caretBounds: Option[Rectangle] =
-      fieldCaretRef.get().map(SwingWindow.awtRect).orElse(lastCaretRef.get())
+      fieldCaretRef
+        .get()
+        .orElse(frameGeometryRef.get().flatMap(_.caret))
+        .map(SwingWindow.awtRect)
+        .orElse(lastCaretRef.get())
     setBackground(Color.BLACK)
     setPreferredSize(initialCanvasPixelSize)
     setFocusable(true)
@@ -187,6 +192,8 @@ class SwingWindow(
     val _ = baseImagesPublished.incrementAndGet()
 
   override def onFieldCaret(caret: Option[PixelRect]): Unit = fieldCaretRef.set(caret)
+
+  override def onFrameGeometry(geometry: FrameGeometry): Unit = frameGeometryRef.set(Some(geometry))
 
   /** Publish the carets to fill over the current base frame and repaint just the pixels they changed.
     *
