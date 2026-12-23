@@ -129,6 +129,9 @@ class MouseTargetingPaintedGeometrySpec extends AnyFlatSpec with Matchers:
   it should "land where the painted layout says, in an empty document" in
     landsWherePainted(gui(Buffer.fromString(bufferId, ""), base.withLineNumbers(true)))
 
+  it should "land where the painted layout says, below a short wrapped document" in
+    landsWherePainted(gui(Buffer.fromString(bufferId, "x" * 150 + "\nend"), base.withWordWrap(true)))
+
   it should "land where the painted layout says, scrolled down" in {
     val scrolled = plain.copy(viewport = plain.viewport.copy(topLine = 15, topVisualLine = 15))
     landsWherePainted(gui(scrolled, base.withLineNumbers(true).withWordWrap(false)))
@@ -152,3 +155,6 @@ class MouseTargetingPaintedGeometrySpec extends AnyFlatSpec with Matchers:
 
   it should "land where the painted layout says, across columns with a line-number rail each" in
     landsWherePainted(tui(plain, columns.withLineNumbers(true), ViewportSize(140, 30)))
+
+  it should "land where the painted layout says, below a short wrapped document" in
+    landsWherePainted(tui(Buffer.fromString(bufferId, "x" * 150 + "\nend"), base.withWordWrap(true)))
