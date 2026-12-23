@@ -387,7 +387,7 @@ class StateManagerConfigEffectsSpec extends AnyFlatSpec with Matchers with Confi
     val fixture = harness()
 
     fixture.config.updateConfig(_.withWheelScrollLines(7)).unsafeRunSync()
-    fixture.stateRef.update(StateManagerConfigEffects.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
+    fixture.stateRef.update(ConfigTransitions.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
     reload(fixture)
 
     fixture.currentConfig.inputConfig.wheelScrollLines shouldBe 9
@@ -397,7 +397,7 @@ class StateManagerConfigEffectsSpec extends AnyFlatSpec with Matchers with Confi
   it should "keep a setting changed here over an outside edit made at the same time, and say so" in {
     val fixture = harness(configOnDisk = Some(AppConfig.default))
 
-    fixture.stateRef.update(StateManagerConfigEffects.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
+    fixture.stateRef.update(ConfigTransitions.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
     editExternally(fixture, textOf(AppConfig.default.withWheelScrollLines(7)))
     reload(fixture)
 
@@ -408,7 +408,7 @@ class StateManagerConfigEffectsSpec extends AnyFlatSpec with Matchers with Confi
   it should "take the file over settings that could not be written, since nothing here is worth protecting" in {
     val fixture = harness()
 
-    fixture.stateRef.update(StateManagerConfigEffects.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
+    fixture.stateRef.update(ConfigTransitions.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
     editExternally(fixture, textOf(AppConfig.default.withWheelScrollLines(7)))
     reload(fixture)
 

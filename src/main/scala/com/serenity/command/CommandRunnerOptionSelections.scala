@@ -45,6 +45,7 @@ object CommandRunnerOptionSelections:
       "drop-caps-enabled"          -> enabledIndex(documentConfig.dropCapsEnabled),
       "markdown-live-in-terminal"  -> enabledIndex(documentConfig.markdownLiveInTerminal),
       "auto-save-mode"             -> autoSaveModeIndex(config.autoSaveConfig.mode),
+      "on-launch"                  -> LaunchBehaviour.values.indexOf(config.launchBehaviour),
       "follow-system-theme"        -> enabledIndex(config.themeFollowConfig.followSystem),
       "spellcheck-enabled"         -> enabledIndex(languageToolsConfig.spellCheck.enabled),
       "app-mode"                   -> appModeIndex(config.appMode),

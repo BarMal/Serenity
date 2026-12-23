@@ -100,7 +100,7 @@ class ClipboardEventSyncSpec extends AnyFlatSpec with Matchers:
     def snapshot: Option[String] =
       current.get()
 
-    val instance: SystemClipboard[IO] = SystemClipboard(
-      readText = IO(current.get()),
-      writeText = text => IO(current.set(Some(text)))
+    val instance: SystemClipboard[IO] = SystemClipboard.infallible(
+      read = IO(current.get()),
+      write = text => IO(current.set(Some(text)))
     )

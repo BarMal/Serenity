@@ -33,7 +33,7 @@ import com.serenity.diagnostics.{
   TuiConsoleLogFilter
 }
 import com.serenity.frontend.{Frontend, FrontendRuntime, GuiFrontend}
-import com.serenity.input.{FileDropHandler, ImeDiagnostics}
+import com.serenity.input.{FileDropHandler, ImeDiagnostics, SystemClipboards}
 import com.serenity.io.FileDialogSelection
 import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
@@ -531,49 +531,55 @@ object Main extends IOApp:
               eventThread = Some(host.eventThread)
             )
 
-            initialWindowSetup >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> AppRuntime.run(
-              initialViewportSize = host.view.viewportSize,
-              checkResize = IO(host.control.doResizeIfNecessary()),
-              runtime = frontendRuntime,
-              appConfig = appConfig,
-              configNotice = configNotice,
-              recovery = startup.plan,
-              onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
-              onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame,
-              makeStateManager = Some((logger, scrollCounting) =>
-                com.serenity.state.manager.StateManager.apply(
-                  logger,
-                  policy = SessionManager.SessionPolicy.interactive,
-                  wrapAhead = com.serenity.state.manager.WrapAhead.into,
-                  sessionRootOverride = session.rootOverride,
-                  endInputMethodComposition = IO(host.control.endInputMethodComposition()),
-                  onFontConfigChanged = showFonts,
-                  configPersistencePath = startup.plan.configPersistencePath(ConfigManager.defaultConfigPath),
-                  projectTasksEnabled = !startup.plan.safeMode,
-                  restarter = Some(startup.requestRestart),
-                  uiPresetStore = startup.plan.uiPresetStore(session.rootOverride),
-                  windowSizeProvider = IO.blocking(Some(host.control.currentPreferredWindowSize)),
-                  onPreferredWindowSizeChanged = size => IO.blocking(host.control.resizeToPreferred(size)),
-                  fileDialog = Some(fileDialog),
-                  scrollCounting = scrollCounting,
-                  layoutMeasurerFor = SkiaTextMeasurer.forLayout,
-                  sharedBackendCaches = sharedSlots
+            initialWindowSetup >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> SystemClipboards
+              .forWindow(using logger)
+              .flatMap(windowClipboard =>
+                AppRuntime.run(
+                  systemClipboard = windowClipboard,
+                  initialViewportSize = host.view.viewportSize,
+                  checkResize = IO(host.control.doResizeIfNecessary()),
+                  runtime = frontendRuntime,
+                  appConfig = appConfig,
+                  configNotice = configNotice,
+                  recovery = startup.plan,
+                  onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
+                  onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame,
+                  makeStateManager = Some((logger, scrollCounting) =>
+                    com.serenity.state.manager.StateManager.apply(
+                      logger,
+                      policy = SessionManager.SessionPolicy.interactive,
+                      wrapAhead = com.serenity.state.manager.WrapAhead.into,
+                      sessionRootOverride = session.rootOverride,
+                      endInputMethodComposition = IO(host.control.endInputMethodComposition()),
+                      onFontConfigChanged = showFonts,
+                      configPersistencePath = startup.plan.configPersistencePath(ConfigManager.defaultConfigPath),
+                      projectTasksEnabled = !startup.plan.safeMode,
+                      restarter = Some(startup.requestRestart),
+                      uiPresetStore = startup.plan.uiPresetStore(session.rootOverride),
+                      windowSizeProvider = IO.blocking(Some(host.control.currentPreferredWindowSize)),
+                      onPreferredWindowSizeChanged = size => IO.blocking(host.control.resizeToPreferred(size)),
+                      fileDialog = Some(fileDialog),
+                      scrollCounting = scrollCounting,
+                      layoutMeasurerFor = SkiaTextMeasurer.forLayout,
+                      sharedBackendCaches = sharedSlots
+                    )
+                  ),
+                  awaitExternalQuit =
+                    if launchOptions.endsItself then IO.race(host.control.awaitClose, smokeReady.get).void
+                    else host.control.awaitClose,
+                  hideWindow = IO(host.control.hide()),
+                  registerResizeCallback = cb => host.control.setOnResize(cb),
+                  registerFocusCallback = cb => host.control.setOnFocusChange(cb),
+                  registerCloseCallback = cb => if !launchOptions.endsItself then host.control.setOnCloseRequested(cb),
+                  openPath = launchOptions.openPath,
+                  frontend = GuiFrontend,
+                  forwardedOpens =
+                    session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
+                  quitRequests = session.quitRequests,
+                  fileOrFolderOpen = fileDialog.supportsFileOrFolder,
+                  fontFamilies = SkiaFontCatalogue.catalogue
                 )
-              ),
-              awaitExternalQuit =
-                if launchOptions.endsItself then IO.race(host.control.awaitClose, smokeReady.get).void
-                else host.control.awaitClose,
-              hideWindow = IO(host.control.hide()),
-              registerResizeCallback = cb => host.control.setOnResize(cb),
-              registerFocusCallback = cb => host.control.setOnFocusChange(cb),
-              registerCloseCallback = cb => if !launchOptions.endsItself then host.control.setOnCloseRequested(cb),
-              openPath = launchOptions.openPath,
-              frontend = GuiFrontend,
-              forwardedOpens = session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
-              quitRequests = session.quitRequests,
-              fileOrFolderOpen = fileDialog.supportsFileOrFolder,
-              fontFamilies = SkiaFontCatalogue.catalogue
-            )
+              )
           }
         }
     yield ()

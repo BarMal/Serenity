@@ -46,3 +46,13 @@ class ProcessEndingSpec extends AnyFlatSpec with Matchers:
     val main = Files.readString(Paths.get("src", "main", "scala", "Main.scala"))
     main should include("ProcessEnding.natively(")
   }
+
+  "The native exit" should "leave the JVM's own exit to write what a training or archiving run asked of it" in {
+    def options(set: (String, String)*): String => Option[String] = set.toMap.get
+    NativeExit.writesAtExit(options("AOTMode" -> "record")) shouldBe true
+    NativeExit.writesAtExit(options("AOTMode" -> "auto", "AOTCacheOutput" -> "app.aot")) shouldBe true
+    NativeExit.writesAtExit(options("ArchiveClassesAtExit" -> "app.jsa")) shouldBe true
+    NativeExit.writesAtExit(options("AOTMode" -> "auto", "AOTCacheOutput" -> "", "ArchiveClassesAtExit" -> "")) shouldBe
+      false
+    NativeExit.writesAtExit(options()) shouldBe false
+  }

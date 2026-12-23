@@ -9,7 +9,7 @@ import org.typelevel.log4cats.Logger
   * Read support for OSC 52 is rare and often disabled by terminal configuration, so `readText` delegates to `fallback`
   * rather than blocking on a response that may never arrive -- `fallback` should normally be [[InProcessClipboard]], so
   * pasting back what Serenity itself just copied still works even when the terminal never answers. A payload over
-  * `maxEncodedBytes` is never truncated to fit: it is logged and the write goes to `fallback` instead.
+  * `maxEncodedBytes` is never truncated to fit: it goes to `fallback` instead, and is reported as too large.
   */
 object Osc52Clipboard:
 
@@ -26,5 +26,5 @@ object Osc52Clipboard:
           case Left(Osc52.PayloadTooLarge(encodedBytes, maxBytes)) =>
             Logger[F].warn(
               s"[CLIPBOARD] OSC 52 payload too large ($encodedBytes > $maxBytes encoded bytes); falling back"
-            ) >> fallback.writeText(text)
+            ) >> fallback.writeText(text).as(Left(ClipboardFailure.TooLargeForTerminal))
     )

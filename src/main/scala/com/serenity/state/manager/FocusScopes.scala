@@ -46,6 +46,18 @@ private[manager] object FocusScopes:
       case ImeCommit(_) | ImeCancelled => state.copy(runtime = state.runtime.compositionEnded)
       case _                           => state
 
+  def composing(event: Event): Option[ImeComposing] =
+    event match
+      case composing: ImeComposing => Some(composing)
+      case _                       => None
+
+  /** `state` with `composing` held beside the focused surface, and no longer in the document if it began there. */
+  def withFieldComposing(composing: ImeComposing, state: AppState): AppState =
+    val preedit = state.focusedSurfaceId
+      .filter(_ => composing.text.nonEmpty)
+      .map(FieldPreedit(_, composing.text, composing.clauses, composing.caret))
+    state.copy(runtime = state.runtime.compositionEnded.copy(fieldPreedit = preedit))
+
   /** A focused surface's translator spells keys in its own vocabulary; this restates one as the editor reads it. */
   def asEditorEvent(event: Event): Option[EditorEvent] =
     event match

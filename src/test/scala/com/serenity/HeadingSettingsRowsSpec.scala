@@ -147,7 +147,7 @@ class HeadingSettingsRowsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "pick a font from the same families the prose font picker offers, with auto first" in {
-    val families = FontLoader.availableTextFamilies
+    val families = FontLoader.FontFamilyCatalog.system.text
     val font     = group(treeOf(AppConfig.default), "heading-h2-font")
 
     font.hint shouldBe Some("Auto")
@@ -176,7 +176,7 @@ class HeadingSettingsRowsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "show the configured value on each row" in {
-    val family = FontLoader.availableTextFamilies.lastOption.getOrElse(fail("no text families installed"))
+    val family = FontLoader.FontFamilyCatalog.system.text.lastOption.getOrElse(fail("no text families installed"))
     val tree = treeOf(
       configured(
         _.withLevel(2)(

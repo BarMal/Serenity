@@ -13,10 +13,14 @@ class ExternalToolClipboardSpec extends AnyFlatSpec with Matchers:
       failing: Set[List[String]] = Set.empty
   ) extends ExternalToolClipboard.ProcessRunner:
 
-    override def run(command: List[String], stdin: Option[String]): IO[String] =
+    override def run(
+      command: List[String],
+      environment: Map[String, String],
+      stdin: Option[String]
+    ): IO[ExternalToolClipboard.ProcessOutput] =
       calls.update(_ :+ (command -> stdin)) >>
         (if failing.contains(command) then IO.raiseError(new RuntimeException(s"$command failed"))
-         else IO.pure(responses.getOrElse(command, "")))
+         else IO.pure(ExternalToolClipboard.ProcessOutput(0, responses.getOrElse(command, ""))))
 
   "ExternalToolClipboard.writeText" should "pipe the text as stdin to the tool's write command" in {
     val calls     = Ref.unsafe[IO, List[(List[String], Option[String])]](Nil)
@@ -38,16 +42,17 @@ class ExternalToolClipboardSpec extends AnyFlatSpec with Matchers:
     )
     val clipboard = ExternalToolClipboard(ExternalClipboardTool.Xsel, runner)
 
-    clipboard.readText.unsafeRunSync() shouldBe Some("pasted text")
+    clipboard.readText.unsafeRunSync() shouldBe Right(Some("pasted text"))
     calls.get.unsafeRunSync() shouldBe List(ExternalClipboardTool.Xsel.readCommand -> None)
   }
 
-  it should "report no text rather than raising when the tool fails" in {
+  it should "report the tool's failure rather than raising" in {
     val calls     = Ref.unsafe[IO, List[(List[String], Option[String])]](Nil)
     val runner    = StubRunner(calls, failing = Set(ExternalClipboardTool.WlClipboard.readCommand))
     val clipboard = ExternalToolClipboard(ExternalClipboardTool.WlClipboard, runner)
 
-    clipboard.readText.unsafeRunSync() shouldBe None
+    clipboard.readText.unsafeRunSync() shouldBe
+      Left(ClipboardFailure.ToolFailed("wl-paste", "List(wl-paste, -n) failed"))
   }
 
   "ExternalToolClipboard.writeText" should "not raise when the tool fails" in {
@@ -55,6 +60,7 @@ class ExternalToolClipboardSpec extends AnyFlatSpec with Matchers:
     val runner    = StubRunner(calls, failing = Set(ExternalClipboardTool.WlClipboard.writeCommand))
     val clipboard = ExternalToolClipboard(ExternalClipboardTool.WlClipboard, runner)
 
-    clipboard.writeText("text").attempt.unsafeRunSync() shouldBe Right(())
+    clipboard.writeText("text").attempt.unsafeRunSync() shouldBe
+      Right(Left(ClipboardFailure.ToolFailed("wl-copy", "List(wl-copy) failed")))
     calls.get.unsafeRunSync() shouldBe List(ExternalClipboardTool.WlClipboard.writeCommand -> Some("text"))
   }

@@ -384,6 +384,7 @@ enum GeneralSettingsIntent:
   case SetCommandRunnerItemGapRows(rows: Option[Double])
   case SetCommandRunnerCursorGapRows(rows: Option[Double])
   case SetAutoSaveMode(mode: AutoSaveMode)
+  case SetLaunchBehaviour(behaviour: LaunchBehaviour)
   case SetAutoSaveDelayMillis(millis: Long)
 
 /** The `Settings` family of [[CommandIntent]], split one level deeper than the other groups because it is by far the

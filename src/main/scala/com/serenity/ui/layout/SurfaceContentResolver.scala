@@ -52,6 +52,18 @@ final case class OverlaySegment(
     rightAligned: Boolean = false
 )
 
+/** Where a row's text holds a pre-edit: `start` to `end` in the row's text, the clauses relative to `start`, and the
+  * text after it in the field. `segment` is the segment it is in, for a row painted in segments.
+  */
+final case class ShownPreedit(
+    start: Int,
+    end: Int,
+    clauses: List[CompositionClause],
+    after: String,
+    segment: Option[Int]
+):
+  def shifted(by: Int): ShownPreedit = copy(start = start + by, end = end + by)
+
 final case class OverlayRow(
     plainText: String,
     selected: Boolean = false,
@@ -62,7 +74,8 @@ final case class OverlayRow(
     layout: OverlayRowLayout = OverlayRowLayout.Plain,
     leadingPadding: Int = 0,
     segmentHighlightRadiusPx: Int = 0,
-    segmentInsetPx: Double = 0.0
+    segmentInsetPx: Double = 0.0,
+    preedit: Option[ShownPreedit] = None
 )
 
 final case class ResolvedSurfaceContent(

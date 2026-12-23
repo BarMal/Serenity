@@ -128,7 +128,12 @@ trait TuiScriptSyntax:
 
   val allBytesWritten: TuiScript[String] = step(_.allBytesWritten)
 
-  val clipboardText: TuiScript[Option[String]] = step(_.clipboard.readText)
+  val clipboardText: TuiScript[Option[String]] = step(
+    _.clipboard.readText.flatMap {
+      case Right(text)   => IO.pure(text)
+      case Left(failure) => IO.raiseError(new AssertionError(s"The session's clipboard failed: $failure"))
+    }
+  )
 
   /** The on-disk content of a file in the session's own workspace -- how a save is verified. */
   def fileContent(name: String = TuiEnvironment.DefaultFileName): TuiScript[String] =

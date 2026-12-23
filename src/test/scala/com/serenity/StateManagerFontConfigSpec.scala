@@ -88,7 +88,7 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
     stateManager.applyEvent(Enter).unsafeRunSync()
 
     observed.get() should not be empty
-    observed.get().last.uiFontFamily shouldBe FontLoader.availableUiFamilies.head
+    observed.get().last.uiFontFamily shouldBe FontLoader.FontFamilyCatalog.system.ui.head
   }
 
   it should "leave text unscaled when switching to auto text scale at runtime" in {
@@ -144,9 +144,10 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
   }
 
   it should "persist font family changes made through UI font settings, and keep them after a restart and resume" in {
-    val sessionRoot  = TestTemp.directory("font-config-persistence")
-    val configFile   = sessionRoot.resolve("config.conf")
-    val expectedFont = FontLoader.availableUiFamilies.lift(1).getOrElse(FontLoader.availableUiFamilies.head)
+    val sessionRoot = TestTemp.directory("font-config-persistence")
+    val configFile  = sessionRoot.resolve("config.conf")
+    val expectedFont =
+      FontLoader.FontFamilyCatalog.system.ui.lift(1).getOrElse(FontLoader.FontFamilyCatalog.system.ui.head)
     val stateManager =
       StateManager
         .apply(
@@ -159,7 +160,7 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
 
     openSettingsSubmenu(stateManager, UiFontSettingsGroupId)
     stateManager.applyEvent(Enter).unsafeRunSync()
-    if FontLoader.availableUiFamilies.size > 1 then stateManager.applyEvent(MoveDown).unsafeRunSync()
+    if FontLoader.FontFamilyCatalog.system.ui.size > 1 then stateManager.applyEvent(MoveDown).unsafeRunSync()
     stateManager.applyEvent(Enter).unsafeRunSync()
     stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
     stateManager.saveSession.unsafeRunSync()
@@ -215,8 +216,9 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
   }
 
   it should "persist font family changes made through UI font settings to the config file" in {
-    val configFile   = TestTemp.directory("font-family-config-file").resolve("config.conf")
-    val expectedFont = FontLoader.availableUiFamilies.lift(1).getOrElse(FontLoader.availableUiFamilies.head)
+    val configFile = TestTemp.directory("font-family-config-file").resolve("config.conf")
+    val expectedFont =
+      FontLoader.FontFamilyCatalog.system.ui.lift(1).getOrElse(FontLoader.FontFamilyCatalog.system.ui.head)
     val stateManager =
       StateManager
         .apply(
@@ -228,7 +230,7 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
 
     openSettingsSubmenu(stateManager, UiFontSettingsGroupId)
     stateManager.applyEvent(Enter).unsafeRunSync()
-    if FontLoader.availableUiFamilies.size > 1 then stateManager.applyEvent(MoveDown).unsafeRunSync()
+    if FontLoader.FontFamilyCatalog.system.ui.size > 1 then stateManager.applyEvent(MoveDown).unsafeRunSync()
     stateManager.applyEvent(Enter).unsafeRunSync()
 
     // The config file is written on the Config lane after the dispatch returns (#1697).

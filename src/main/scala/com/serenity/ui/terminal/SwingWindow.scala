@@ -68,6 +68,7 @@ class SwingWindow(
   private val publishedCaretsRef       = new AtomicReference[scala.List[CaretPaint]](Nil)
   // Kept through the caret's blink-off phases, so the input method's candidate window has somewhere to be.
   private val lastCaretRef           = new AtomicReference[Option[Rectangle]](None)
+  private val fieldCaretRef          = new AtomicReference[Option[PixelRect]](None)
   private val previousCursorRectsRef = new AtomicReference[scala.List[PixelRect]](Nil)
   private val pendingRepaintRef      = new AtomicReference[Option[SwingWindow.CanvasRepaint]](None)
   private val baseImagePool          = new SwingWindow.ReusableImagePool
@@ -101,7 +102,8 @@ class SwingWindow(
   private val paintProbe = new PaintProbe()
 
   val canvas: JPanel = new ImeCanvas:
-    override def caretBounds: Option[Rectangle] = lastCaretRef.get()
+    override def caretBounds: Option[Rectangle] =
+      fieldCaretRef.get().map(SwingWindow.awtRect).orElse(lastCaretRef.get())
     setBackground(Color.BLACK)
     setPreferredSize(initialCanvasPixelSize)
     setFocusable(true)
@@ -184,6 +186,8 @@ class SwingWindow(
     baseImagePool.publish(image)
     baseImageRef.set(Some(image))
     val _ = baseImagesPublished.incrementAndGet()
+
+  override def onFieldCaret(caret: Option[PixelRect]): Unit = fieldCaretRef.set(caret)
 
   /** Publish the carets to fill over the current base frame and repaint just the pixels they changed.
     *

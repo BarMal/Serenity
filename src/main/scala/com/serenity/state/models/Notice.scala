@@ -27,6 +27,9 @@ enum NoticeTopic:
   /** A language server stopping and being restarted or given up on: the later word replaces the earlier. */
   case ServerStatus(server: String)
 
+  /** The system clipboard refusing a copy or paste, so a run of them shows once. */
+  case Clipboard
+
 /** Who asked a [[NoticePrompt]], and so who hears the answer. */
 enum PromptAsker:
   /** A language server's `window/showMessageRequest`, waiting for the answer. */
