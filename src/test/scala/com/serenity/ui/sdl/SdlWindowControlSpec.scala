@@ -8,6 +8,7 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.PreferredWindowSize
 import com.serenity.state.models.PointerShape
+import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -45,9 +46,8 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   private def harness: Harness =
     val commands = new Recording
     val hub      = SdlEventHub.create(GlWindowState(1600, 1200, 2.0)).unsafeRunSync()
-    val control  = new SdlWindowControl(commands, logicalWidth = 800, logicalHeight = 600, scale = 2.0)
+    val control  = new SdlWindowControl(commands, cells, SdlWindowControl.Extent(800, 600, 1600, 1200, scale = 2.0))
     hub.watch(control.follow)
-    control.updateMetrics(cells, cells)
     new Harness(commands, hub, control)
 
   private def run[A](io: IO[A]): A = io.timeout(10.seconds).unsafeRunSync()
@@ -87,12 +87,41 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     window.control.doResizeIfNecessary() shouldBe None
   }
 
-  it should "report nothing for a resize that leaves the cells as they were" in {
+  it should "report a resize that leaves the cells as they were, since the frame has to cover the new pixels" in {
     val window  = harness
     val resized = counting(window.control.setOnResize)
     run(window.report(SdlEvent.WindowKind.Resized, 805, 610))
+    resized() shouldBe 1
+    window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(80, 30))
+  }
+
+  it should "report the window's new pixels, which SDL gives after its new size" in {
+    val window  = harness
+    val resized = counting(window.control.setOnResize)
+    run(window.report(SdlEvent.WindowKind.PixelSizeChanged, 1200, 900))
+    resized() shouldBe 1
+    window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(80, 30))
+  }
+
+  it should "report nothing for a size it already has" in {
+    val window  = harness
+    val resized = counting(window.control.setOnResize)
+    run(
+      window.report(SdlEvent.WindowKind.Resized, 800, 600) *>
+        window.report(SdlEvent.WindowKind.PixelSizeChanged, 1600, 1200)
+    )
     resized() shouldBe 0
     window.control.doResizeIfNecessary() shouldBe None
+  }
+
+  it should "report the cells the window holds when the font changes" in {
+    val window  = harness
+    val resized = counting(window.control.setOnResize)
+    val larger  = CellMetrics(charWidth = 20, lineHeight = 40, ascent = 30)
+    window.control.updateMetrics(larger, larger)
+    resized() shouldBe 1
+    window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(40, 15))
+    window.control.surface.metrics shouldBe larger
   }
 
   it should "report a resize when the display scale changes, since the frame has to be drawn again at it" in {
@@ -164,4 +193,52 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     run(window.report(SdlEvent.WindowKind.FocusGained, 0, 0) *> window.report(SdlEvent.Quit))
     asked() shouldBe 1
     run(window.hub.events.take(2).compile.toList).map(_.event) should have length 2
+  }
+
+  "The surface of an SDL window" should "be laid out in the current cells over the window's logical size" in {
+    val window  = harness
+    val surface = window.control.surface
+    surface.metrics shouldBe cells
+    surface.viewportSize shouldBe ViewportSize(80, 30)
+    (surface.geometry.logicalWidthPx, surface.geometry.logicalHeightPx) shouldBe (800, 600)
+    surface.geometry.deviceScale shouldBe DeviceScale(2.0, 2.0)
+  }
+
+  it should "stay as it was read while the window goes on changing" in {
+    val window = harness
+    val before = window.control.surface
+    run(window.report(SdlEvent.WindowKind.Resized, 1000, 400))
+    before.viewportSize shouldBe ViewportSize(80, 30)
+    window.control.surface.viewportSize shouldBe ViewportSize(100, 20)
+    window.control.surface.geometry.identity shouldBe before.geometry.identity
+  }
+
+  it should "follow the window's pixels, not the scale asked for text" in {
+    val window = harness
+    run(
+      window.report(SdlEvent.WindowKind.PixelSizeChanged, 800, 600) *>
+        window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 1.5)
+    )
+    window.control.surface.geometry.deviceScale shouldBe DeviceScale(1.0, 1.0)
+    window.control.detectedDeviceTextScale shouldBe 1.5
+  }
+
+  // A frame even one row taller or shorter than the framebuffer is shown shifted: GL counts its rows from the bottom.
+  it should "cover exactly the window's pixels at every fractional scale" in {
+    val sizes =
+      for
+        scale  <- List(1.0, 1.25, 1.5, 1.75, 2.0, 2.5)
+        width  <- 400 to 420
+        height <- 300 to 320
+      yield (width, height, Math.round(width * scale).toInt, Math.round(height * scale).toInt)
+    val wrong = sizes.filterNot { (width, height, pixelWidth, pixelHeight) =>
+      val geometry = SdlWindowControl.Extent(width, height, pixelWidth, pixelHeight, scale = 1.0).geometry
+      (geometry.deviceWidthPx, geometry.deviceHeightPx) == (pixelWidth, pixelHeight)
+    }
+    wrong shouldBe empty
+  }
+
+  it should "keep a whole scale whole, so rows can be scrolled by copying them" in {
+    SdlWindowControl.Extent(801, 601, 1602, 1202, scale = 2.0).geometry.deviceScale shouldBe DeviceScale(2.0, 2.0)
+    SdlWindowControl.Extent(801, 601, 1202, 902, scale = 1.5).geometry.deviceScale shouldBe DeviceScale(1.5, 1.5)
   }

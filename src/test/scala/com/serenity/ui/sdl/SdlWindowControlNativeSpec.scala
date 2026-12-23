@@ -37,11 +37,11 @@ class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
         for
           made <- SdlWindowControl.of(
             window,
+            cells,
             error =>
               val _ = refused.updateAndGet(error :: _)
           )
           control <- IO.fromEither(made.leftMap(error => new AssertionError(error.describe)))
-          _       <- IO(control.updateMetrics(cells, cells))
           answer  <- use(window, control)
           _       <- window.onSdlThread(_ => ())
         yield (answer, refused.get)
