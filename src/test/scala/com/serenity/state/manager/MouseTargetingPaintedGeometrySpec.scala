@@ -123,6 +123,9 @@ class MouseTargetingPaintedGeometrySpec extends AnyFlatSpec with Matchers:
   it should "land where the painted layout says, across a page's columns" in
     landsWherePainted(gui(plain, columns, ViewportSize(140, 30)))
 
+  it should "land where the painted layout says, across columns with a line-number rail each" in
+    landsWherePainted(gui(plain, columns.withLineNumbers(true), ViewportSize(140, 30)))
+
   it should "land where the painted layout says, in an empty document" in
     landsWherePainted(gui(Buffer.fromString(bufferId, ""), base.withLineNumbers(true)))
 
@@ -146,3 +149,6 @@ class MouseTargetingPaintedGeometrySpec extends AnyFlatSpec with Matchers:
 
   it should "land where the painted layout says, across a page's columns" in
     landsWherePainted(tui(plain, columns, ViewportSize(140, 30)))
+
+  it should "land where the painted layout says, across columns with a line-number rail each" in
+    landsWherePainted(tui(plain, columns.withLineNumbers(true), ViewportSize(140, 30)))
