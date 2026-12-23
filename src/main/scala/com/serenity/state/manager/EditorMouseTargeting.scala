@@ -109,7 +109,7 @@ private[manager] object EditorMouseTargeting:
     // single-column path below unchanged.
     val placements         = cache.scene.columnSnapshotsFor(paneId)
     val columnXCells       = (click.col - contentRect.x).max(0)
-    val placement          = MouseHitTestGeometry.columnPlacementForX(placements, columnXCells)
+    val placement          = TextGeometry.columnPlacementForX(placements, columnXCells)
     val snapshot           = placement.map(_.snapshot).getOrElse(activeSnapshot)
     val columnXOriginCells = placement.map(_.xOffsetCells).getOrElse(0)
     // Slice 2 reserves a line-number rail on each column's left, so the text starts `gutterWidthCells`

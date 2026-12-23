@@ -2,7 +2,6 @@ package com.serenity.ui.layout
 
 import com.serenity.state.models.*
 import com.serenity.ui.fonts.FontLoader
-import com.serenity.ui.renderer.{RendererCursorGlyphs, RendererPaneContent}
 
 /** The editor panes of one layout pass, with the text each lays out to built on demand and at most once. A floating
   * surface hangs off [[screenPosition]], which answers with the cell the caret is painted on -- the same snapshot,
@@ -48,11 +47,11 @@ final class LaidOutPanes(
       (snapshot, rect) <-
         if text.columns.isEmpty then Some(text.snapshot -> contentRect)
         else
-          RendererCursorGlyphs
+          TextGeometry
             .owningColumn(text.columns, position)
-            .map(placement => placement.snapshot -> RendererPaneContent.columnRect(contentRect, placement))
+            .map(placement => placement.snapshot -> TextGeometry.columnRect(contentRect, placement))
       rowMetrics = TextRowMetrics.forSnapshot(rect, text.gridMetrics, snapshot, snapshot.usesMeasuredLayout)
-      (visualRow, caret) <- RendererCursorGlyphs.caretPlacement(position, rect, text.gridMetrics, snapshot, rowMetrics)
+      (visualRow, caret) <- TextGeometry.caretPlacement(position, rect, text.gridMetrics, snapshot, rowMetrics)
       if rowMetrics.lineFits(visualRow)
     yield ScreenPosition(text.gridMetrics.toCol(caret.xPx), text.gridMetrics.toRow(caret.yPx))
 
@@ -78,7 +77,7 @@ final class LaidOutPanes(
       text        <- textLayouts.get(paneId).flatMap(_.value)
       (snapshot, rect) <-
         if text.columns.isEmpty then Some(text.snapshot -> contentRect)
-        else text.columns.headOption.map(first => first.snapshot -> RendererPaneContent.columnRect(contentRect, first))
+        else text.columns.headOption.map(first => first.snapshot -> TextGeometry.columnRect(contentRect, first))
       rowMetrics = TextRowMetrics.forSnapshot(rect, text.gridMetrics, snapshot, snapshot.usesMeasuredLayout)
       row <- snapshot.visualLines.lift(
         math.min(rowMetrics.visualRowAtScreenRow(screenRow), math.max(0, snapshot.visualLines.length - 1))

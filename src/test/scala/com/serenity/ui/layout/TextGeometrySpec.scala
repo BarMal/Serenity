@@ -98,7 +98,14 @@ class TextGeometrySpec extends AnyFlatSpec with Matchers:
     val content = (0 until 200).map(i => s"line $i").mkString("\n")
     val scene   = sceneOf(stateWith(content, plain))
     TextGeometry.rangeRects(scene, paneId, CursorPosition(1, 2), CursorPosition(1, 2), cellMetrics, false) shouldBe Nil
-    TextGeometry.rangeRects(scene, paneId, CursorPosition(150, 0), CursorPosition(151, 0), cellMetrics, false) shouldBe Nil
+    TextGeometry.rangeRects(
+      scene,
+      paneId,
+      CursorPosition(150, 0),
+      CursorPosition(151, 0),
+      cellMetrics,
+      false
+    ) shouldBe Nil
   }
 
   "TextGeometry.positionAt" should "find the position whose caret a point lands on" in {
