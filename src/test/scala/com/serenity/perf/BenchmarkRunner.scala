@@ -342,16 +342,6 @@ object BenchmarkRunner:
     ids.zip(bean.getThreadAllocatedBytes(ids)).filter(_._2 >= 0L).toMap
 
   /** Runs the benchmarks whose names start with any of `prefixes`, or all of them when there are none. */
-  /** [experiment] [[runMatching]] over rows read once: nothing holds a row once it has run, so the fixtures it built
-    * can be collected before the next row. Not for merge.
-    */
-  private[perf] def runMatchingOnce(
-    prefixes: List[String],
-    benchmarks: Iterator[Benchmark],
-    warmup: WarmupExtension.Session
-  ): List[BenchmarkResult] =
-    benchmarks.filter(b => prefixes.isEmpty || prefixes.exists(b.name.startsWith)).map(runBenchmark(_, warmup)).toList
-
   private[perf] def runMatching(
     prefixes: List[String],
     benchmarks: List[Benchmark],
@@ -359,27 +349,10 @@ object BenchmarkRunner:
   ): List[BenchmarkResult] =
     benchmarks.filter(b => prefixes.isEmpty || prefixes.exists(b.name.startsWith)).map(runBenchmark(_, warmup))
 
-  /** [experiment] Arm 1 of the #2464 row-isolation experiment: a full collection before every row, waited for, so no
-    * row inherits the heap the rows before it left. Not for merge.
-    */
-  private def resetHeapBeforeRow(): Unit =
-    val beans       = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans
-    def collections = scala.jdk.CollectionConverters.ListHasAsScala(beans).asScala.map(_.getCollectionCount).sum
-    val before      = collections
-    @annotation.tailrec
-    def awaitCollection(deadline: Long): Unit =
-      if collections == before && System.nanoTime() < deadline then
-        Thread.sleep(10)
-        awaitCollection(deadline)
-    System.gc()
-    awaitCollection(System.nanoTime() + 2_000_000_000L)
-    Thread.sleep(100)
-
   private[perf] def runBenchmark(
     declared: Benchmark,
     warmup: WarmupExtension.Session = WarmupExtension.Session.off
   ): BenchmarkResult =
-    resetHeapBeforeRow()
     declared.prepare()
     val built = declared.strict.fold(declared)(strict => declared.copy(verify = strict().verify, run = strict().run))
     val benchmark = built.copy(run = slowed(built.run))

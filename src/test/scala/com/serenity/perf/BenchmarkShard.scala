@@ -21,10 +21,6 @@ final private[perf] case class BenchmarkShard(index: Int, count: Int):
   def select[A](rows: List[A]): List[A] =
     rows.slice(boundary(index - 1, rows.size), boundary(index, rows.size))
 
-  /** [experiment] [[select]] over rows read once, so a row already run is not kept reachable. Not for merge. */
-  def selectOnce[A](rows: Iterator[A], size: Int): Iterator[A] =
-    rows.slice(boundary(index - 1, size), boundary(index, size))
-
   private def boundary(slice: Int, size: Int): Int =
     (count, slice) match
       case (2, 1) => size * BenchmarkShard.FirstOfTwoPercent / 100
