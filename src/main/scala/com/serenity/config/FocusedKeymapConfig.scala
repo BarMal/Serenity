@@ -11,13 +11,28 @@ trait KeymapEventAction[+E <: Event]:
   /** Set only when a group's on-disk key genuinely diverges from its mechanical snake_case derivation. */
   def configKeyOverride: Option[String] = None
 
-  final def configKey: String = configKeyOverride.getOrElse(KeymapEventAction.deriveConfigKey(toString))
+  /** Derived once per action: decoding a keymap asks for it for every action, and start-up decodes every keymap. */
+  final lazy val configKey: String = configKeyOverride.getOrElse(KeymapEventAction.deriveConfigKey(toString))
 
   def event: E
 
 object KeymapEventAction:
-  private def deriveConfigKey(caseName: String): String =
-    caseName.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase
+
+  /** `caseName` in snake_case: an underscore before each capital that follows a lower-case letter or a digit, then all
+    * of it in lower case. A scan, where a regex compiled on every call cost start-up (#2422).
+    */
+  private[config] def deriveConfigKey(caseName: String): String =
+    caseName.indices
+      .map(index =>
+        val char = caseName(index)
+        if index > 0 && isAsciiUpper(char) && isAsciiLowerOrDigit(caseName(index - 1)) then s"_$char" else char.toString
+      )
+      .mkString
+      .toLowerCase
+
+  private def isAsciiUpper(char: Char): Boolean = char >= 'A' && char <= 'Z'
+
+  private def isAsciiLowerOrDigit(char: Char): Boolean = (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9')
 
 /** The full set of actions and their default bindings for one keymap group's action enum. */
 trait KeymapActionCodec[A]:
