@@ -81,6 +81,11 @@ final private[skia] class LayerImageFrames:
 
 object LayerImageFrames:
 
+  /** How many changed areas a frame's copy is planned over exactly before it falls back to row bands. A typing frame
+    * names a few dozen once covered paint is left out; an exact plan over hundreds cost more than its copy (#2947).
+    */
+  private[skia] val ExactPlanAreas = 128
+
   final private case class Held(surface: Surface, widthPx: Int, heightPx: Int, scale: Double):
     def fits(width: Int, height: Int, at: Double): Boolean = widthPx == width && heightPx == height && scale == at
 
@@ -136,14 +141,18 @@ object LayerImageFrames:
   /** Copies `areas` of `from` into the same place on `to` (all of it for `None`), row by row through both surfaces' own
     * memory. `to` is told first, so Skia copies it out from under a snapshot that may still be drawn; reading `from`
     * changes nothing, so its published snapshot is never copied.
+    *
+    * Up to [[ExactPlanAreas]] areas are merged exactly. Row bands, one area per run of rows the areas reach, are what a
+    * plan over hundreds of them could afford (#2947), but a typing frame's clear leaves columns as tall as the window,
+    * and the band they make is the whole surface (#2489).
     */
   private def copyAreas(from: Surface, to: Surface, areas: Option[List[DeviceArea]]): Long =
     val whole = DeviceArea(0, 0, to.getWidth, to.getHeight)
-    copyListed(
-      from,
-      to,
-      areas.fold(List(whole))(listed => RowBands.of(listed.map(DeviceAreas.intersect(_, whole))).areas)
-    )
+    val planned = areas.fold(List(whole)) { listed =>
+      val inside = listed.map(DeviceAreas.intersect(_, whole))
+      if inside.size <= ExactPlanAreas then RasterCopyPlan.disjoint(inside) else RowBands.of(inside).areas
+    }
+    copyListed(from, to, planned)
 
   /** Copies `within`, areas that share no pixel and lie inside `to`, as [[copyAreas]] does. */
   private def copyListed(from: Surface, to: Surface, within: List[DeviceArea]): Long =
