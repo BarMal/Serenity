@@ -15,6 +15,7 @@ import com.serenity.ui.renderer.{
   PixelDrawing,
   PixelLifting,
   RenderSurface,
+  RendererHighlights,
   ScreenIdentity,
   StyledFontCache,
   SurfaceActivity,
@@ -106,12 +107,15 @@ final class SkiaRenderSurface(
   private val baseSaveCount = canvas.save()
   val _                     = canvas.scale(deviceScaleX.toFloat, deviceScaleY.toFloat)
 
-  private val fill   = Paint()
-  private val glyphs = Paint()
-  private val stroke = Paint()
+  private val fill       = Paint()
+  private val glyphs     = Paint()
+  private val stroke     = Paint()
+  private val stripPaint = Paint()
   fill.setAntiAlias(false)
   glyphs.setAntiAlias(true)
   stroke.setAntiAlias(false)
+  stripPaint.setAntiAlias(false)
+  stripPaint.setBlendMode(BlendMode.SRC_OVER)
   stroke.setMode(PaintMode.STROKE)
   stroke.setStrokeCap(PaintStrokeCap.SQUARE)
   stroke.setStrokeJoin(PaintStrokeJoin.MITER)
@@ -493,6 +497,45 @@ final class SkiaRenderSurface(
         }
       awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
         RectPath.fill(canvas, rects, filled(color))
+      )
+
+  /** One image draw from the squiggle's painted strip, instead of a path of its segments (#2489). The bookkeeping is
+    * the segments' own, as [[fillPixelRects]] keeps it for them.
+    */
+  override def fillSquiggle(
+    startXPx: Int,
+    widthPx: Int,
+    topPx: Int,
+    amplitude: Int,
+    clipBottomPx: Int,
+    color: RenderColor
+  ): Unit =
+    val rects = RendererHighlights.squiggleRects(startXPx, widthPx, topPx, amplitude, clipBottomPx)
+    if rects.nonEmpty then
+      (0 until rects.length by 4).foreach { i =>
+        painted.touched(rects(i), rects(i + 1), rects(i + 2), rects(i + 3))
+        recordPaint(rects(i).toDouble, rects(i + 1).toDouble, rects(i + 2).toDouble, rects(i + 3).toDouble)
+      }
+      val (left, top, right, bottom) =
+        (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
+          case ((l, t, r, b), i) =>
+            (l.min(rects(i)), t.min(rects(i + 1)), r.max(rects(i) + rects(i + 2)), b.max(rects(i + 1) + rects(i + 3)))
+        }
+      val strip   = caches.squiggles.stripFor(amplitude, blended(color.argb))
+      val rows    = (bottom - topPx).toFloat
+      val drawnPx = right - startXPx
+      awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
+        (0 until drawnPx by SkiaSquiggleTiles.StripWidthPx).foreach { chunkStartPx =>
+          val chunkPx = math.min(SkiaSquiggleTiles.StripWidthPx, drawnPx - chunkStartPx).toFloat
+          val _ = canvas.drawImageRect(
+            strip,
+            Rect.Companion.makeXYWH(0f, 0f, chunkPx, rows),
+            Rect.Companion.makeXYWH((startXPx + chunkStartPx).toFloat, topPx.toFloat, chunkPx, rows),
+            SkiaSquiggleTiles.Nearest,
+            stripPaint,
+            true
+          )
+        }
       )
 
   override def copyPixels(from: PixelRect, dyPx: Int): Unit =

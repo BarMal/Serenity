@@ -73,7 +73,7 @@ class SkiaSquiggleSpec extends AnyFlatSpec with Matchers:
         differingPixels(expected, actual) shouldBe 0
       }
 
-  "A squiggle in a translated frame" should "paint the pixels its segments paint there" in {
+  "A squiggle in a translated frame" should "paint the pixels its segments paint there" in
     Seq(1.0, 1.25, 2.0).foreach { scale =>
       val caches = SkiaTextCaches.fresh()
       def translated(draw: SkiaRenderSurface => Unit)(surface: SkiaRenderSurface): Unit =
@@ -82,7 +82,6 @@ class SkiaSquiggleSpec extends AnyFlatSpec with Matchers:
       val actual   = drawn(scale, caches)(translated(asSquiggles(_, _ => Int.MaxValue, 2, opaque)))
       withClue(s"at ${scale}x: ")(differingPixels(expected, actual) shouldBe 0)
     }
-  }
 
   "A squiggle beside kept pixels" should "leave them as its segments leave them" in {
     val kept = List(PixelRect(10, 40, 30, 60), PixelRect(0, 150, 80, 6))
