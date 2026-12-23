@@ -531,17 +531,21 @@ final private[manager] class StateManagerEffectHandlers(
   protected def requestOpenFileDialog: IO[Unit] =
     fileDialog match
       case Some(dialog) =>
-        openFromDialog(dialog)
+        openFromDialog(dialog, unavailable = inAppForm(FileWorkflowMode.Open))
       case None =>
         // No native dialog to show at all -- fall back to the in-app form, same as the save-as path.
-        currentState.flatMap(state => openFileWorkflowModal(FileWorkflowMode.Open, state))
+        inAppForm(FileWorkflowMode.Open)
+
+  private def inAppForm(mode: FileWorkflowMode): IO[Unit] =
+    currentState.flatMap(state => openFileWorkflowModal(mode, state))
 
   // Where the platform's dialog takes a file or a folder in one go (macOS) that is the open the hotkey and the start
   // page run; anywhere else, and in the terminal, it is the file dialog, as before.
   protected def requestOpenFileOrFolderDialog: IO[Unit] =
     fileDialog.filter(_.supportsFileOrFolder) match
-      case Some(dialog) => openFileOrFolderFromDialog(dialog, openFolderAsProjectRoot)
-      case None         => requestOpenFileDialog
+      case Some(dialog) =>
+        openFileOrFolderFromDialog(dialog, openFolderAsProjectRoot, unavailable = inAppForm(FileWorkflowMode.Open))
+      case None => requestOpenFileDialog
 
   /** The one route a chosen folder takes, whether it came from a native dialog, the in-app form's "Open as root", the
     * command line, a later launch or Open Recent Folder: leave the start page, pin the Explorer on it, and remember it.
@@ -564,9 +568,9 @@ final private[manager] class StateManagerEffectHandlers(
   protected def requestOpenFolderDialog: IO[Unit] =
     fileDialog match
       case Some(dialog) =>
-        openFolderFromDialog(dialog, openFolderAsProjectRoot)
+        openFolderFromDialog(dialog, openFolderAsProjectRoot, unavailable = inAppForm(FileWorkflowMode.OpenFolder))
       case None =>
-        currentState.flatMap(state => openFileWorkflowModal(FileWorkflowMode.OpenFolder, state))
+        inAppForm(FileWorkflowMode.OpenFolder)
 
   private[manager] def saveBufferAsEffect(bufferId: BufferId, path: Path): IO[Unit] =
     currentState.flatMap { state =>

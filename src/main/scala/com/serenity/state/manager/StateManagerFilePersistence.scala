@@ -4,7 +4,7 @@ import java.nio.file.{Files, Path}
 
 import cats.effect.{Deferred, IO}
 import cats.syntax.all.*
-import com.serenity.io.{FileDialog, FileManager, FileManagerError, FileUtils}
+import com.serenity.io.{FileDialog, FileDialogUnavailable, FileManager, FileManagerError, FileUtils}
 import com.serenity.lsp.LspEffect
 import com.serenity.richtext.LossyRichTextOverwriteException
 import com.serenity.session.SessionPersistence
@@ -167,46 +167,55 @@ final private[manager] class StateManagerFilePersistence(
       _.fold(IO.unit)(result => lanes.dispatchUpdate(commitLoad(result)))
     )
 
-  /** Shows `dialog` off the dispatcher and opens what it returns. A second request while it is up is dropped. */
-  def openFromDialog(dialog: FileDialog): IO[Unit] =
+  /** Shows `dialog` off the dispatcher and opens what it returns. A second request while it is up is dropped; a dialog
+    * that cannot be shown at all runs `unavailable` instead.
+    */
+  def openFromDialog(dialog: FileDialog, unavailable: IO[Unit]): IO[Unit] =
     submitIgnoringShutdown(
       DialogLane,
       FileUtils.getCurrentDirectory
         .flatMap(directory => dialog.chooseOpenFile(Some(directory)))
         .flatMap(_.fold(IO.unit)(loadFile))
-        .handleErrorWith(dialogFailed("open-file"))
+        .handleErrorWith(dialogFailed("open-file", unavailable))
     )
 
   /** Shows the folder picker off the dispatcher and hands what it returns to `openFolder` there, so the folder opens
     * through the same route whoever chose it. A second request while a dialog is up is dropped.
     */
-  def openFolderFromDialog(dialog: FileDialog, openFolder: Path => IO[Unit]): IO[Unit] =
+  def openFolderFromDialog(dialog: FileDialog, openFolder: Path => IO[Unit], unavailable: IO[Unit]): IO[Unit] =
     submitIgnoringShutdown(
       DialogLane,
       FileUtils.getCurrentDirectory
         .flatMap(directory => dialog.chooseFolder(Some(directory)))
         .flatMap(_.fold(IO.unit)(folder => lanes.post(openFolder(folder))))
-        .handleErrorWith(dialogFailed("open-folder"))
+        .handleErrorWith(dialogFailed("open-folder", unavailable))
     )
 
   /** Shows the combined picker off the dispatcher: a folder goes to `openFolder`, as the folder picker's choice does,
     * and a file opens like the file picker's. A second request while a dialog is up is dropped.
     */
-  def openFileOrFolderFromDialog(dialog: FileDialog, openFolder: Path => IO[Unit]): IO[Unit] =
+  def openFileOrFolderFromDialog(dialog: FileDialog, openFolder: Path => IO[Unit], unavailable: IO[Unit]): IO[Unit] =
     submitIgnoringShutdown(
       DialogLane,
       FileUtils.getCurrentDirectory
         .flatMap(directory => dialog.chooseFileOrFolder(Some(directory)))
         .flatMap(_.fold(IO.unit)(chosen => openChosen(chosen, openFolder)))
-        .handleErrorWith(dialogFailed("open"))
+        .handleErrorWith(dialogFailed("open", unavailable))
     )
 
   private def openChosen(chosen: Path, openFolder: Path => IO[Unit]): IO[Unit] =
     IO.blocking(Files.isDirectory(chosen))
       .flatMap(isFolder => if isFolder then lanes.post(openFolder(chosen)) else loadFile(chosen))
 
-  private def dialogFailed(what: String)(error: Throwable): IO[Unit] =
-    logger.error(error)(s"[FILE] Native $what dialog failed") >> showNotice(FileFailureNotice.dialogFailed(error))
+  /** The in-app form is how a window with no system dialog asks; it is offered here too when the dialog cannot be shown
+    * at all, posted back to the dispatcher like the dialog's own answer.
+    */
+  private def dialogFailed(what: String, unavailable: IO[Unit])(error: Throwable): IO[Unit] =
+    error match
+      case FileDialogUnavailable(reason) =>
+        logger.warn(s"[FILE] No native $what dialog ($reason); showing the in-app form") >> lanes.post(unavailable)
+      case other =>
+        logger.error(other)(s"[FILE] Native $what dialog failed") >> showNotice(FileFailureNotice.dialogFailed(other))
 
   private def request(bufferId: BufferId, kind: SaveKind, saveAsPath: Option[Path]): IO[Option[FileSave]] =
     currentState.flatMap { state =>
