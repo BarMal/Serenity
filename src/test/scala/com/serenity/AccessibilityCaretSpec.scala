@@ -25,6 +25,7 @@ class AccessibilityCaretSpec extends AnyFlatSpec with Matchers:
   private val viewport = ViewportSize(100, 30)
 
   final private class CountingLeaf(text: String, val collected: AtomicInteger) extends Leaf(text):
+
     override def collect(): String =
       val _ = collected.incrementAndGet()
       super.collect()
@@ -47,8 +48,9 @@ class AccessibilityCaretSpec extends AnyFlatSpec with Matchers:
     AccessibilitySnapshot
       .from(state, viewport)
       .nodes
-      .collectFirst { case AccessibleNode(_, AccessibilityRole.Document, _, Some(text: AccessibleValue.DocumentText), _, _, _) =>
-        text
+      .collectFirst {
+        case AccessibleNode(_, AccessibilityRole.Document, _, Some(text: AccessibleValue.DocumentText), _, _, _) =>
+          text
       }
       .getOrElse(fail("no document node"))
 
@@ -139,7 +141,8 @@ class AccessibilityCaretSpec extends AnyFlatSpec with Matchers:
     val canvas = new JPanel
     val bridge = new SwingAccessibilityBridge(canvas)
     val rich   = Rope(s"a${InlineAtom.OpaqueCharacter}bc")
-    val text = AccessibleValue.DocumentText(rich, inlineAtomsAsText = true, selection = AccessibleValue.TextSelection(3, 3))
+    val text =
+      AccessibleValue.DocumentText(rich, inlineAtomsAsText = true, selection = AccessibleValue.TextSelection(3, 3))
 
     bridge.publish(documentNode(text))
     val reader = accessibleText(canvas)
