@@ -61,8 +61,9 @@ object GuiWindowSelection:
       .flatMap(dispatcher =>
         SdlGuiWindow.open(
           library,
-          SdlGlWindow.Settings(opening.title, size.width, size.height, videoDriver = None),
+          SdlGlWindow.Settings(opening.title, size.width, size.height, None, SdlSwapInterval.of(sys.props.toMap)),
           opening.codeMetrics,
-          reason => dispatcher.unsafeRunAndForget(opening.report(reason))
+          reason => dispatcher.unsafeRunAndForget(opening.report(reason)),
+          opening.frameTimings
         )
       )

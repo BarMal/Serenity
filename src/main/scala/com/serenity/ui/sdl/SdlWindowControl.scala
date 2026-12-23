@@ -12,6 +12,7 @@ import com.serenity.ui.host.WindowControl
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{ScreenIdentity, SurfaceGeometry, SurfaceSizing, SurfaceView}
 import com.serenity.ui.theme.Theme
+import org.typelevel.log4cats.Logger
 
 /** The SDL window as the application controls it. What it asks of SDL is queued for the SDL thread by `commands`; what
   * SDL reports reaches it through [[follow]], in the order it happened.
@@ -22,7 +23,8 @@ import com.serenity.ui.theme.Theme
 final class SdlWindowControl private[sdl] (
     commands: SdlWindowCommands,
     initialMetrics: CellMetrics,
-    initialExtent: SdlWindowControl.Extent
+    initialExtent: SdlWindowControl.Extent,
+    drawnWith: String
 ) extends WindowControl:
   import SdlWindowControl.*
 
@@ -38,6 +40,13 @@ final class SdlWindowControl private[sdl] (
 
   /** The window's surface as it is now: a value, so what is read of it does not change with the window. */
   def surface: SurfaceView = shown.get.surface(identity)
+
+  override def reportFirstPaints(logger: Logger[IO]): IO[Unit] =
+    IO(shown.get.extent).flatMap(now =>
+      logger.info(
+        s"[WINDOW] host=sdl3 window=${now.pixelWidth}x${now.pixelHeight}px scale=${now.deviceScale} $drawnWith"
+      )
+    )
 
   def awaitClose: IO[Unit] = closed.get
 
@@ -157,8 +166,11 @@ object SdlWindowControl:
         size   <- sdl.windowSize(window.handle)
         pixels <- sdl.windowSizeInPixels(window.handle)
       yield
-        val extent  = Extent(size._1, size._2, pixels._1, pixels._2, sdl.displayScale(window.handle).toDouble)
-        val control = new SdlWindowControl(new SdlWindowCommands.Queued(window, report), metrics, extent)
+        val driver    = sdl.currentVideoDriver.getOrElse("unknown")
+        val interval  = if window.vsync then 1 else 0
+        val drawnWith = s"swap_interval=$interval driver=$driver renderer=${window.rendererName}"
+        val extent    = Extent(size._1, size._2, pixels._1, pixels._2, sdl.displayScale(window.handle).toDouble)
+        val control   = new SdlWindowControl(new SdlWindowCommands.Queued(window, report), metrics, extent, drawnWith)
         window.hub.watch(control.follow)
         control
     }

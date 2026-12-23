@@ -15,7 +15,7 @@ import com.serenity.io.FileDialogSelection
 import com.serenity.keystroke.events.{Escape, Event, InsertChar, PageDown}
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.state.models.{CursorPosition, Damage}
-import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
+import com.serenity.testkit.{AwtFonts, RecordingLogger, SdlNativeTest, TestMeasure}
 import com.serenity.ui.host.InputSettings
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
@@ -57,6 +57,8 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
         cellMetrics,
         reason =>
           val _ = reported.updateAndGet(_ :+ reason)
+        ,
+        FrameTimings()
       )
       .evalMap(opened => IO.fromEither(opened.leftMap(error => new AssertionError(error.describe))))
       .use(use)
@@ -154,9 +156,21 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
 
   it should "say why it cannot be opened, and leave nothing behind" taggedAs SdlNativeTest in {
     val settings = SdlGlWindow.Settings("host spec", 640, 480, Some("no such driver"))
-    val refused  = SdlGuiWindow.open(sdl, settings, cellMetrics, _ => ()).use(IO.pure).unsafeRunSync()
+    val refused  = SdlGuiWindow.open(sdl, settings, cellMetrics, _ => (), FrameTimings()).use(IO.pure).unsafeRunSync()
     refused.left.map(_.describe).left.getOrElse("opened") should include("SDL_Init")
     withWindow()(window => IO(window.host.view.viewportSize))._1 shouldBe a[ViewportSize]
+  }
+
+  it should "say in the log what it is drawn with, once it shows a frame" taggedAs SdlNativeTest in {
+    val (lines, _) = withWindow() { window =>
+      RecordingLogger.create.flatMap(logger =>
+        paint(window) *> window.host.control.reportFirstPaints(logger) *> logger.messages
+      )
+    }
+    lines should have size 1
+    lines.head should startWith(
+      "info [WINDOW] host=sdl3 window=640x480px scale=1.0 swap_interval=1 driver=offscreen renderer="
+    )
   }
 
   "The SDL window on a Wayland compositor" should "paint and take keys" taggedAs SdlNativeTest in {

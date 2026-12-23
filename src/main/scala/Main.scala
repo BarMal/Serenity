@@ -403,7 +403,7 @@ object Main extends IOApp:
       sharedSlots = new CacheSlots
       displayState <- RuntimeDisplayState.createSharing(appConfig.editorConfig.fontConfig, sharedSlots)
       initialDisplay = displayState.snapshot
-      frameTimings   = FrameTimings(backend = startup.backend)
+      frameTimings   = FrameTimings(backend = launchOptions.windowHost.timedAs(startup.backend))
       _ <- (
         ShutdownTrace.traced("window")(
           GuiWindowSelection.open(

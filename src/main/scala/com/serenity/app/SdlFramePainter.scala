@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.concurrent.Await
 import scala.concurrent.duration.Duration
 
+import com.serenity.diagnostics.FrameTimings
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.color.RenderColor
@@ -20,8 +21,12 @@ import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter
   * before. The window can be resized while a frame is drawn, so `currentView` is asked once for each, and what it gives
   * must not change afterwards.
   */
-final class SdlFramePainter(presenter: SkiaGlPresenter, currentView: () => SurfaceView, report: String => Unit)
-    extends FramePainter:
+final class SdlFramePainter(
+    presenter: SkiaGlPresenter,
+    currentView: () => SurfaceView,
+    report: String => Unit,
+    timings: FrameTimings
+) extends FramePainter:
 
   private val caretCanvases = new SkiaCaretCanvases
 
@@ -55,7 +60,7 @@ final class SdlFramePainter(presenter: SkiaGlPresenter, currentView: () => Surfa
     }
     Await
       .result(drawing, Duration.Inf)
-      .fold(report, _ => presenter.showCarets(if cursorVisible then carets.get else Nil))
+      .fold(report, _ => show(if cursorVisible then carets.get else Nil))
 
   def paintCursor(
     state: AppState,
@@ -81,8 +86,12 @@ final class SdlFramePainter(presenter: SkiaGlPresenter, currentView: () => Surfa
           caches
         )
     over.fold(paintFull(state, cursorVisible, cursorColor, display, damage, caches, surfaces))(carets =>
-      presenter.showCarets(if cursorVisible then carets else Nil)
+      show(if cursorVisible then carets else Nil)
     )
+
+  private def show(carets: List[CaretPaint]): Unit =
+    timings.framePublished()
+    presenter.showCarets(carets)
 
   private def settings(
     view: SurfaceView,

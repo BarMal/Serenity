@@ -21,7 +21,8 @@ final class SdlWindowHost(window: SdlGlWindow, val control: SdlWindowControl) ex
     SdlInputHandler(
       window.events,
       router,
-      SdlInputTranslation.Settings(settings.metrics, settings.uiMetrics, settings.wheelScrollLines)
+      SdlInputTranslation.Settings(settings.metrics, settings.uiMetrics, settings.wheelScrollLines),
+      SdlInputTimings(settings.frameTimings, () => window.clockNanos)
     ).widen
 
   override def typeCharacter(char: Char): IO[Unit] = queued(_.pushText(char.toString))

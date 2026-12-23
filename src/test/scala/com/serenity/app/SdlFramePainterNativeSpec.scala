@@ -7,6 +7,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import com.serenity.PersistedFrameFixture
+import com.serenity.diagnostics.{FramePhase, FrameTimings, PaintSource}
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, CursorPosition, Damage}
 import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
@@ -57,7 +58,11 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
     )
     fake.overlayCarets.last
 
-  final private class Painting(val presenter: SkiaGlPresenter, swaps: () => Vector[List[Vector[Int]]]):
+  final private class Painting(
+      val presenter: SkiaGlPresenter,
+      val timings: FrameTimings,
+      swaps: () => Vector[List[Vector[Int]]]
+  ):
     val caches: RenderCaches = TestMeasure.renderCaches()
     private val identity     = ScreenIdentity(new Object)
     private val failures     = new AtomicReference(Vector.empty[String])
@@ -77,6 +82,8 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       () => resizing.getAndSet(None).fold(current.get)(current.getAndSet),
       reason =>
         val _ = failures.updateAndGet(_ :+ reason)
+      ,
+      timings
     )
 
     def full(state: AppState, cursorVisible: Boolean, damage: Damage = Damage.Everything): Unit =
@@ -100,9 +107,10 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
     def read(sdl: Sdl): Unit =
       val probe = new GlProbe(sdl)
       val _     = seen.updateAndGet(_ :+ points.map((x, y) => probe.pixel(x, logicalH - 1 - y)))
+    val timings = FrameTimings()
     onWindowOf(logicalW, logicalH) { window =>
-      SkiaGlPresenter.open(window, read).use {
-        case Right(presenter) => IO.blocking(use(new Painting(presenter, () => seen.get)))
+      SkiaGlPresenter.open(window, read, timings).use {
+        case Right(presenter) => IO.blocking(use(new Painting(presenter, timings, () => seen.get)))
         case Left(error)      => IO.raiseError(new AssertionError(s"no presenter: ${error.describe}"))
       }
     }
@@ -169,6 +177,19 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       window.cursor(state, cursorVisible = true)
       window.shown shouldBe Vector(List(rgba(caret)))
       window.presenter.drawnFrames shouldBe 1
+    }
+
+  it should "be timed like a frame, from its publishing to the swap" taggedAs SdlNativeTest in
+    painting(List(middleOf(caret.rect))) { window =>
+      window.timings.setEnabled(true)
+      window.full(state, cursorVisible = true)
+      val _ = window.shown
+      window.cursor(state, cursorVisible = false)
+      val _       = window.shown
+      val summary = window.timings.drain()
+      summary.paints shouldBe Map(PaintSource.Swap -> 2)
+      summary.phases(FramePhase.PaintWait).count shouldBe 2
+      summary.phases(FramePhase.Paint).count shouldBe 2
     }
 
   "A frame that cannot be drawn" should "be reported, and the window left as it was" taggedAs SdlNativeTest in {

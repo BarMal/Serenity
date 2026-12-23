@@ -125,14 +125,15 @@ same_window_px() {
 
 # window_report <backend> <actual WIDTHxHEIGHT or empty> <asked WIDTHxHEIGHT or empty>: the [WINDOW] line
 # bench/key_to_screen_summary.py matches the arms' sizes by, and a size_mismatch line when a size was asked for and
-# the window has another.
+# the window has another. The SDL3 window is not an X window, so its size comes from the compositor.
 window_report() {
-  local backend="${1:-default}" actual="$2" asked="$3"
+  local backend="${1:-default}" actual="$2" asked="$3" arm=swing source=xdotool
+  if [[ "$backend" == sdl3 ]]; then arm=app source=compositor; fi
   if [[ -z "$actual" ]]; then
-    echo "[WINDOW] arm=swing backend=$backend window=unknown source=xdotool"
+    echo "[WINDOW] arm=$arm backend=$backend window=unknown source=$source"
     return 0
   fi
-  echo "[WINDOW] arm=swing backend=$backend window=${actual}px source=xdotool"
+  echo "[WINDOW] arm=$arm backend=$backend window=${actual}px source=$source"
   if [[ -n "$asked" ]] && ! same_window_px "$actual" "$asked"; then
     echo "size_mismatch: window is ${actual}px, ${asked}px was asked for; the window manager kept its own size (on a tiling one, float the window or ask for the size its tile has)"
   fi
@@ -261,6 +262,31 @@ def focused(node):
         return node.get("name") or ""
     return next((title for child in node.get("nodes", []) + node.get("floating_nodes", []) for title in [focused(child)] if title is not None), None)
 print(focused(json.load(sys.stdin)) or "")' 2>/dev/null
+  else
+    return 1
+  fi
+}
+
+# The size in device pixels of the window the compositor would send keys to, from Hyprland or sway: its logical size
+# times its monitor's scale, each side rounded to the nearest pixel as the Wayland protocol says. Fails when neither
+# answers.
+focused_window_px() {
+  if command -v hyprctl &>/dev/null; then
+    python3 -c '
+import json, sys
+window, monitors = json.loads(sys.argv[1]), json.loads(sys.argv[2])
+scale = next(monitor["scale"] for monitor in monitors if monitor["id"] == window["monitor"])
+print("x".join(str(int(side * scale + 0.5)) for side in window["size"]))' \
+      "$(hyprctl activewindow -j 2>/dev/null)" "$(hyprctl monitors -j 2>/dev/null)" 2>/dev/null
+  elif command -v swaymsg &>/dev/null; then
+    swaymsg -t get_tree 2>/dev/null | python3 -c '
+import json, sys
+def focused(node, scale):
+    scale = node.get("scale") or scale if node.get("type") == "output" else scale
+    if node.get("focused") and node.get("window_rect", {}).get("width"):
+        return [node["window_rect"][side] * scale for side in ("width", "height")]
+    return next((size for child in node.get("nodes", []) + node.get("floating_nodes", []) for size in [focused(child, scale)] if size), None)
+print("x".join(str(int(side + 0.5)) for side in focused(json.load(sys.stdin), 1)))' 2>/dev/null
   else
     return 1
   fi

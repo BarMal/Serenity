@@ -30,9 +30,11 @@ LATENCY = re.compile(
     r"\btotal p50=([\d.]+) p95=([\d.]+)(?: \| key_to_screen p50=([\d.]+) p95=([\d.]+))?"
 )
 STAGE = re.compile(r"(\w+) p50=([\d.]+) p95=([\d.]+)")
-WINDOW = re.compile(r"\[WINDOW\] arm=swing backend=(\S+) window=(\d+)x(\d+)px")
+WINDOW = re.compile(r"\[WINDOW\] arm=(?:swing|app) backend=(\S+) window=(\d+)x(\d+)px")
 KEY = re.compile(r"\[LATENCY\] seq=(\d+) (.*)")
 KEY_VALUE = re.compile(r"(\w+)=(-?[\d.]+)")
+# The application run with --window-host=sdl3, as against the SDL3 benchmark.
+SDL_WINDOW = "app in the SDL3 window"
 STEADY = re.compile(r"\[STEADY\] backend=(\S+) keys=(\d+) warmup=(\d+) flush=(\d+)")
 SDL_HEADER = re.compile(r"\[sdl3-key\] header .*?\bwindow=(\d+)x(\d+)px scale=([\d.]+) injector=(\S+)")
 SDL_ROW = re.compile(r"\[sdl3-key\] swap_interval=(\d+) (\w+) p50=([\d.]+) p95=([\d.]+)")
@@ -337,7 +339,7 @@ def steady_arms(runs: Dict[str, List[str]]) -> List[Arm]:
 
     return [
         Arm(
-            name=f"swing {backend} steady",
+            name=SDL_WINDOW if backend == "sdl3" else f"swing {backend} steady",
             windows={run.window for run in of_backend if run.window},
             unsized_runs=sum(1 for run in of_backend if not run.window),
             key_metric="key_to_screen",
@@ -443,8 +445,8 @@ def comparison(found: List[Arm]) -> str:
 
 def steady_comparison(found: List[Arm]) -> str:
     """The Swing arms typed as the SDL3 ones are, and how far each SDL3 arm's key latency is from each of them."""
-    swing = [arm for arm in found if arm.steady]
-    sdl = [arm for arm in found if arm.key_metric == "key_to_swap"]
+    swing = [arm for arm in found if arm.steady and arm.name != SDL_WINDOW]
+    sdl = [arm for arm in found if arm.key_metric == "key_to_swap" or arm.name == SDL_WINDOW]
 
     def change(arm: Arm, base: Arm) -> str:
         p50, p95 = (100 * (now / then - 1) for now, then in zip(arm.rows["key"], base.rows["key"]))

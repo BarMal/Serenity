@@ -41,6 +41,9 @@ final class SdlGlWindow private (
       catch case failure: Exception => thread.executor.reportFailure(failure)
     }
 
+  /** SDL's clock, the one its events are stamped on; any thread may read it. */
+  def clockNanos: Long = sdl.ticksNanos
+
   /** What the SDL thread is doing now, read without waiting for it. */
   def threadState: String = thread.describe
 
@@ -61,7 +64,10 @@ final class SdlGlWindow private (
   def events: Stream[IO, SdlEvent.Stamped] = hub.events
 
   /** What GL says it is drawing with: a GPU, or Mesa's llvmpipe. */
-  def renderer: IO[String] = onSdlThread(_ => calls.renderer)
+  def renderer: IO[String] = onSdlThread(_ => rendererName)
+
+  /** [[renderer]] for a caller already on the SDL thread. */
+  private[sdl] def rendererName: String = calls.renderer
 
   def clear(red: Float, green: Float, blue: Float): IO[Unit] =
     onSdlThread(_ => calls.clear(red, green, blue, 1.0f))
@@ -73,7 +79,8 @@ final class SdlGlWindow private (
 
 object SdlGlWindow:
 
-  final case class Settings(title: String, width: Int, height: Int, videoDriver: Option[String])
+  /** `swapInterval` 1 makes a swap wait for the display, 0 does not. */
+  final case class Settings(title: String, width: Int, height: Int, videoDriver: Option[String], swapInterval: Int = 1)
 
   final private case class Native(
       window: SdlWindow,
@@ -148,7 +155,7 @@ object SdlGlWindow:
           sdl.destroyWindow(window)
           failure
         }
-        ready <- makeCurrent(sdl, window, context).leftMap { failure =>
+        ready <- makeCurrent(sdl, window, context, settings.swapInterval).leftMap { failure =>
           sdl.glDestroyContext(context)
           sdl.destroyWindow(window)
           failure
@@ -158,13 +165,18 @@ object SdlGlWindow:
       created
     }
 
-  private def makeCurrent(sdl: Sdl, window: SdlWindow, context: SdlGlContext): Either[SdlError, Native] =
+  private def makeCurrent(
+    sdl: Sdl,
+    window: SdlWindow,
+    context: SdlGlContext,
+    swapInterval: Int
+  ): Either[SdlError, Native] =
     for
       _      <- sdl.glMakeCurrent(window, context)
       _      <- sdl.startTextInput(window)
       calls  <- GlCalls.load(sdl)
       pixels <- sdl.windowSizeInPixels(window)
-      vsync = sdl.glSetSwapInterval(1).isRight
+      vsync = sdl.glSetSwapInterval(swapInterval).isRight && swapInterval != 0
     yield Native(window, context, calls, vsync, GlWindowState(pixels._1, pixels._2, sdl.displayScale(window).toDouble))
 
   private def close(sdl: Sdl, native: Native): Unit =

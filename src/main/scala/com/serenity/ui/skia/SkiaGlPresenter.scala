@@ -6,6 +6,7 @@ import scala.concurrent.{Future, Promise}
 import scala.util.Try
 
 import cats.effect.{IO, Resource}
+import com.serenity.diagnostics.{FrameTimings, PaintSource}
 import com.serenity.ui.renderer.{CaretPaint, RenderSurface}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow}
 import org.jetbrains.skia.{BlendMode, Paint}
@@ -24,7 +25,8 @@ final class SkiaGlPresenter private (
     context: SkiaGlContext,
     targets: SkiaGlTargets,
     frames: SkiaGlFrames,
-    beforeSwap: Sdl => Unit
+    beforeSwap: Sdl => Unit,
+    timings: FrameTimings
 ):
 
   private val carets         = new AtomicReference(List.empty[CaretPaint])
@@ -85,8 +87,9 @@ final class SkiaGlPresenter private (
 
   private def present(sdl: Sdl): Unit =
     drawn.get.foreach { (settings, made) =>
-      val canvas = made.window.getCanvas
-      val copy   = new Paint()
+      val started = timings.paintStarted(PaintSource.Swap)
+      val canvas  = made.window.getCanvas
+      val copy    = new Paint()
       copy.setBlendMode(BlendMode.SRC)
       made.offscreen.draw(canvas, 0, 0, copy)
       copy.close()
@@ -94,6 +97,7 @@ final class SkiaGlPresenter private (
       context.direct.flushAndSubmit(made.window, false)
       beforeSwap(sdl)
       val _ = sdl.glSwapWindow(window.handle)
+      timings.paintFinished(started, PaintSource.Swap)
       val _ = presented.incrementAndGet()
       listener.get.foreach(_())
     }
@@ -112,12 +116,16 @@ object SkiaGlPresenter:
     * Releasing it closes its surfaces and context on the SDL thread. `beforeSwap` runs on the SDL thread just before
     * each swap, which is the last moment the framebuffer holds the frame; it is for a spec to read it.
     */
-  def open(window: SdlGlWindow, beforeSwap: Sdl => Unit = _ => ()): Resource[IO, Either[SdlError, SkiaGlPresenter]] =
+  def open(
+    window: SdlGlWindow,
+    beforeSwap: Sdl => Unit = _ => (),
+    timings: FrameTimings = FrameTimings()
+  ): Resource[IO, Either[SdlError, SkiaGlPresenter]] =
     Resource.make(
       window.onSdlThread { sdl =>
         SkiaGlContext.open(sdl).map { context =>
           val targets = SkiaGlTargets(context)
-          new SkiaGlPresenter(window, context, targets, SkiaGlFrames(context, targets), beforeSwap)
+          new SkiaGlPresenter(window, context, targets, SkiaGlFrames(context, targets), beforeSwap, timings)
         }
       }
     )(_.fold(_ => IO.unit, presenter => window.onSdlThread(_ => presenter.shutDown())))

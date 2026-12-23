@@ -47,7 +47,12 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   private def harness: Harness =
     val commands = new Recording
     val hub      = SdlEventHub.create(GlWindowState(1600, 1200, 2.0)).unsafeRunSync()
-    val control  = new SdlWindowControl(commands, cells, SdlWindowControl.Extent(800, 600, 1600, 1200, scale = 2.0))
+    val control = new SdlWindowControl(
+      commands,
+      cells,
+      SdlWindowControl.Extent(800, 600, 1600, 1200, scale = 2.0),
+      drawnWith = "driver=none"
+    )
     hub.watch(control.follow)
     new Harness(commands, hub, control)
 

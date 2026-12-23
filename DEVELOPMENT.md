@@ -420,8 +420,11 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   new offset instead (`SkiaPixelMover`).
 - `GuiWindowSelection` opens the chosen window with its painter (`GuiWindow`). `SdlGuiWindow` puts the SDL one together:
   `SdlWindowHost` (input, and no menu bar or file dialogs, so the application shows its own forms), `SdlWindowControl`
-  and `SdlFramePainter`. Not there yet: composing text with an input method, the renderer trial, and key-to-paint
-  timings, which `--startup-probe` waits for.
+  and `SdlFramePainter`. Not there yet: composing text with an input method, and the renderer trial.
+- The SDL window's `[FRAME]` and `[LATENCY]` lines say `backend=sdl3 presented=swap-end`. A key is timed from the stamp
+  SDL gave its event (`edt_to_enqueue` is its way to the input loop) until the swap that shows it returns. The swap waits
+  for the display when `ui.render.skia_vsync` is on, or as `-Dserenity.sdl3.swap=0|1` says. `bench/sdl-app-abba.sh`
+  compares the application's two windows (`bench/README.md`).
 - To try it without a Wayland desktop, run the application under `ci/sdl3/with-sway.sh` and type with `wtype -s 1000 ...`:
   the compositor needs the second to give the new keyboard to the window, and drops keys sent before it has.
 - `SkiaGlFrameBenchmarks` times the real renderer on that thread over the GL surface and over Skia's CPU raster surface
