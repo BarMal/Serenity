@@ -19,6 +19,17 @@ final case class FrameGeometry(
       TextGeometry.caretRect(scene, paneId, position, cellMetrics, measuresText)
     )
 
+  def caretAt(paneId: PaneId, position: CursorPosition): Option[PixelRect] =
+    TextGeometry.caretRect(scene, paneId, position, cellMetrics, measuresText)
+
+  /** One rect per painted row of the text from `from` up to `to`; nothing for text scrolled out of sight. */
+  def textRects(paneId: PaneId, from: CursorPosition, to: CursorPosition): List[PixelRect] =
+    TextGeometry.rangeRects(scene, paneId, from, to, cellMetrics, measuresText)
+
+  /** The caret position nearest a canvas pixel in pane `paneId`. */
+  def positionAt(paneId: PaneId, pixelX: Int, pixelY: Int): Option[CursorPosition] =
+    TextGeometry.positionAt(scene, paneId, pixelX, pixelY, cellMetrics, measuresText)
+
 object FrameGeometry:
 
   def of(state: AppState, scene: UiSceneSnapshot, cellMetrics: CellMetrics, measuresText: Boolean): FrameGeometry =

@@ -54,3 +54,16 @@ class FrameGeometrySpec extends AnyFlatSpec with Matchers:
   it should "be nothing while the keyboard is outside the document" in {
     geometryOf(stateWith(CursorPosition(1, 3), Focus.Modal)).caret shouldBe None
   }
+
+  "FrameGeometry's text queries" should "answer from the frame's painted layout, for any pane in it" in {
+    val geometry = geometryOf(stateWith(CursorPosition(0, 0), Focus.Modal))
+    val from     = CursorPosition(1, 2)
+    val to       = CursorPosition(1, 3)
+
+    geometry.textRects(paneId, from, to) shouldBe
+      TextGeometry.rangeRects(geometry.scene, paneId, from, to, cellMetrics, false)
+    geometry.caretAt(paneId, from) shouldBe TextGeometry.caretRect(geometry.scene, paneId, from, cellMetrics, false)
+    geometry
+      .positionAt(paneId, 40, 20) shouldBe TextGeometry.positionAt(geometry.scene, paneId, 40, 20, cellMetrics, false)
+    geometry.textRects(paneId, from, to) should not be empty
+  }

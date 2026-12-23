@@ -68,7 +68,7 @@ object TextGeometry:
             .when(inRange && start < end) {
               val startPx = (leftPx + math.round(line.xForColumn(start).getOrElse(line.widthPx))).max(leftPx)
               val endPx   = (leftPx + math.round(line.xForColumn(end).getOrElse(line.widthPx))).min(rightPx)
-              PixelRect(startPx, region.rows.cursorTopPx(row), endPx - startPx, region.rows.rowHeightPx(row))
+              PixelRect(startPx, region.rows.lineTopPx(row), endPx - startPx, region.rows.rowHeightPx(row))
             }
             .filter(_.widthPx > 0)
         }
@@ -113,7 +113,7 @@ object TextGeometry:
             line.bufferLine,
             line.startColumn,
             line.endColumn,
-            PixelRect(startPx, region.rows.cursorTopPx(row), endPx - startPx, region.rows.rowHeightPx(row)),
+            PixelRect(startPx, region.rows.lineTopPx(row), endPx - startPx, region.rows.rowHeightPx(row)),
             xs
           )
       }

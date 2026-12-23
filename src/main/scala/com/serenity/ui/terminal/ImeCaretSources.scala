@@ -20,6 +20,7 @@ final private[terminal] class ImeCaretSources:
 
   def onPaintedCaret(caret: PixelRect): Unit = paintedCaret.set(Some(SwingWindow.awtRect(caret)))
 
+  /** Also where the accessibility bridge finds where text is painted. */
   def latestGeometry: Option[FrameGeometry] = frameGeometry.get()
 
   def bounds: Option[Rectangle] =

@@ -125,7 +125,7 @@ class SwingWindow(
         baseImagesShown.set(shownAtPaint)
         framePresentedRef.get().foreach(_.apply())
 
-  private val accessibilityBridge      = new SwingAccessibilityBridge(canvas)
+  private val accessibilityBridge      = new SwingAccessibilityBridge(canvas, () => imeCarets.latestGeometry)
   private val accessibilityPublishGate = new AccessibilityPublishGate
 
   /** Publish the semantic projection of the custom-painted canvas to Swing accessibility clients. */
