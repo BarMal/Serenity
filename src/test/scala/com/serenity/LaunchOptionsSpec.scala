@@ -2,7 +2,7 @@ package com.serenity
 
 import java.nio.file.Path
 
-import com.serenity.app.LaunchOptions
+import com.serenity.app.{LaunchOptions, WindowHostChoice}
 import com.serenity.app.RendererChoice.Candidate
 import com.serenity.config.{RenderBackendSetting, WaylandRender}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -103,6 +103,31 @@ class LaunchOptionsSpec extends AnyFlatSpec with Matchers:
 
   it should "keep --startup-probe out of --help, as it is a benchmark hook and not a feature" in {
     LaunchOptions.command.showHelp.toString should not include "startup-probe"
+  }
+
+  it should "open the Swing window unless --window-host names another" in {
+    parsed(List("notes.md")).windowHost shouldBe WindowHostChoice.Swing
+    parsed(List("--window-host=swing")).windowHost shouldBe WindowHostChoice.Swing
+    parsed(List("--window-host=sdl3", "notes.md")).windowHost shouldBe WindowHostChoice.Sdl3
+  }
+
+  it should "refuse a window host it does not know, naming the ones it does" in
+    LaunchOptions
+      .parse(List("--window-host=gtk"))
+      .left
+      .map(_.toString)
+      .fold(
+        _ should (include("'gtk'") and include("swing, sdl3")),
+        _ => fail("--window-host=gtk should be refused")
+      )
+
+  it should "use a window when a window host is named, even where the terminal would be chosen" in {
+    val options = parsed(List("--window-host=sdl3", "--tui"))
+    LaunchOptions.resolveTuiMode(options, env = Map.empty, stdoutIsTty = true, osName = "Linux") shouldBe false
+  }
+
+  it should "keep --window-host out of --help while the SDL window is on trial" in {
+    LaunchOptions.command.showHelp.toString should not include "window-host"
   }
 
   it should "recognise --optimize-renderer, with --thorough and --apply, and leave them off by default" in {
