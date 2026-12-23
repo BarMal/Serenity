@@ -34,6 +34,10 @@ jobs:
     # Each OS image and jar carries only its own Skiko natives (#2028); build.sbt reads this to pick the runtime jar.
     env:
       SERENITY_SKIKO_TARGET: ${{ matrix.artifact_suffix }}
+      # `assembly` builds the jar from dependencies whose Scala lambdas are made plain, where their licence allows, so the
+      # AOT cache can keep them (#2422). "off" assembles from the jars as published, to back a bad rewrite out without
+      # a revert.
+      SERENITY_ARCHIVABLE_LAMBDAS: 'on'
     strategy:
       fail-fast: false
       matrix:

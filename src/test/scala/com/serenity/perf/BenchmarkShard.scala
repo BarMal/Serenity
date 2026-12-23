@@ -11,6 +11,10 @@ package com.serenity.perf
   * 40, not 45, since CI run 41996744074 (#2618): at 45 the 1x first shard's base+head pair cost about 644 s against
   * about 457 s for the second, and its job ran 47.8 min against 38.3. The 2x gap was smaller (42.2 against 37.5 min),
   * so one constant cannot balance both scales; 40 sits between what each wanted.
+  *
+  * The 1x suite runs as three shards (#2464). In the two-shard runs on trains 50887092737 and 50895295485 the first 40%
+  * of the rows took 53% of the passes' time (32.7 against 29.2 min, 30.6 against 26.3); spreading that evenly over each
+  * side gives a third of the time at 25% of the rows and two thirds at 58%. The 2x suite stays at two shards.
   */
 final private[perf] case class BenchmarkShard(index: Int, count: Int):
 
@@ -18,12 +22,17 @@ final private[perf] case class BenchmarkShard(index: Int, count: Int):
     rows.slice(boundary(index - 1, rows.size), boundary(index, rows.size))
 
   private def boundary(slice: Int, size: Int): Int =
-    if count == 2 && slice == 1 then size * BenchmarkShard.FirstOfTwoPercent / 100
-    else size * slice / count
+    (count, slice) match
+      case (2, 1) => size * BenchmarkShard.FirstOfTwoPercent / 100
+      case (3, 1) => size * BenchmarkShard.FirstOfThreePercent / 100
+      case (3, 2) => size * BenchmarkShard.FirstTwoOfThreePercent / 100
+      case _      => size * slice / count
 
 private[perf] object BenchmarkShard:
 
-  val FirstOfTwoPercent: Int = 40
+  val FirstOfTwoPercent: Int      = 40
+  val FirstOfThreePercent: Int    = 25
+  val FirstTwoOfThreePercent: Int = 58
 
   private val Option = "--shard="
 

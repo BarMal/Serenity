@@ -26,7 +26,8 @@ final case class AppConfig(
     exportTypographyConfig: ExportTypographyConfig = ExportTypographyConfig(),
     autoSaveConfig: AutoSaveConfig = AutoSaveConfig(),
     headingsConfig: HeadingsConfig = HeadingsConfig(),
-    openingsConfig: OpeningSettings = OpeningSettings.default
+    openingsConfig: OpeningSettings = OpeningSettings.default,
+    launchBehaviour: LaunchBehaviour = LaunchBehaviour.StartPage
 ):
 
   /** Resolved once per config: the logical body is the prose size before any device scale, so a hi-DPI display never
@@ -405,6 +406,9 @@ final case class AppConfig(
 
   def withAutoSaveConfig(config: AutoSaveConfig): AppConfig =
     copy(autoSaveConfig = config)
+
+  def withLaunchBehaviour(behaviour: LaunchBehaviour): AppConfig =
+    copy(launchBehaviour = behaviour)
 
   def withAutoSaveMode(mode: AutoSaveMode): AppConfig =
     withAutoSaveConfig(autoSaveConfig.copy(mode = mode))

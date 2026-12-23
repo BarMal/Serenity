@@ -65,8 +65,10 @@ class ConfigManagerHoconParsingSpec extends AnyFlatSpec with Matchers with Optio
     val configFile = TestTemp.file("serenity-hocon-slash-comment", ".conf")
     Files.writeString(
       configFile,
-      """typography.prose.family = SansSerif // use the platform sans-serif font
-        |typography.ui.family = ${typography.prose.family}
+      // Written since SansSerif stopped being the default, so it reads as a choice rather than moving (#2788).
+      s"""config.version = ${ConfigVersion.Current.value}
+        |typography.prose.family = SansSerif // use the platform sans-serif font
+        |typography.ui.family = $${typography.prose.family}
         |""".stripMargin
     )
 

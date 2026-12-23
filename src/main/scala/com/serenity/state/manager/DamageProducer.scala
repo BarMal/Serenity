@@ -62,15 +62,17 @@ object DamageProducer:
       case grabbed        => damage |+| grabbed
 
   /** The pre-edit is drawn into the text, so the buffer shows differently when one begins, changes or ends (#2008) -
-    * though none of its own state does. Whole-buffer, since a pre-edit can reflow the rows below it.
+    * though none of its own state does. Whole-buffer, since a pre-edit can reflow the rows below it. One composed over
+    * a field is drawn into that field's surface (#2349).
     */
   private def compositionDamage(before: AppState, after: AppState): Damage =
-    if before.runtime.composition == after.runtime.composition then Damage.Nothing
-    else
-      List(before, after)
-        .flatMap(_.runtime.composition)
-        .map(composition => Damage.BufferAll(composition.bufferId): Damage)
-        .combineAll
+    val inDocument =
+      if before.runtime.composition == after.runtime.composition then Nil
+      else List(before, after).flatMap(_.runtime.composition).map(shown => Damage.BufferAll(shown.bufferId): Damage)
+    val inField =
+      if before.runtime.fieldPreedit == after.runtime.fieldPreedit then Nil
+      else List(before, after).flatMap(_.runtime.fieldPreedit).map(shown => Damage.Surface(shown.surfaceId): Damage)
+    (inDocument ++ inField).combineAll
 
   /** Everything about one buffer's own state that can dirty its visible rows without necessarily touching its rope
     * content -- cursor and selection movement, comment/diagnostic annotation changes, and a language reclassification

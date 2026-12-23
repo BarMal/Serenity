@@ -255,7 +255,7 @@ class UiPresetSpec extends AnyFlatSpec with Matchers:
     )
 
     UiPreset.Preview.fromPreset(preset).hint shouldBe
-      "plain text default; dark; comfortable density; SansSerif 12pt prose; 2 editor panes"
+      "plain text default; dark; comfortable density; Noto Sans 12pt prose; 2 editor panes"
   }
 
   it should "name every pinnable panel content kind in its preview summary" in {

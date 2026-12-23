@@ -35,6 +35,9 @@ final case class TextOverlayView private (
   def contentRowSlots: List[SurfaceContentRowSlot] =
     composition.fold(List.empty[SurfaceContentRowSlot])(RowsSurfaceComposition.contentRowSlots)
 
+  private[renderer] def showing(preedit: FieldPreedit, hiddenFilter: Boolean): TextOverlayView =
+    copy(composition = composition.map(PreeditInFields.shownIn(_, preedit, hiddenFilter)))
+
 object TextOverlayView:
 
   /** `composition`, when given, wins outright -- there is no dual-path precedence rule to apply, only a choice of which
@@ -92,7 +95,9 @@ final case class OverlayViews(
     cornerStack: List[TextOverlayView] = Nil,
     modal: List[TextOverlayView] = Nil,
     tabBar: Option[TextOverlayView] = None
-)
+):
+  def all: List[TextOverlayView] =
+    modal ++ aboveCursorStack ++ belowCursorStack ++ belowCursor ++ cornerStack ++ tabBar
 
 object OverlayViewModel:
   private val InactiveFloatingPanelAlphaMultiplier = 0.68f
@@ -161,52 +166,65 @@ object OverlayViewModel:
   ): Option[TextOverlayView] =
     surface.content match
       case content =>
-        layoutRect.flatMap { rect =>
-          contentView(content, state, rect, collapsed, state.persisted.focus == Focus.Surface(surface.id)).map {
-            resolved =>
-              TextOverlayView(
-                rect = rect,
-                contentRect = Some(com.serenity.ui.layout.SurfaceFrameLayout.forContent(rect, content).contentRect),
-                borderCells = com.serenity.ui.layout.SurfaceFrameLayout.borderCellsFor(content),
-                alphaMultiplier = alphaMultiplierFor(surface, state),
-                title = resolved.title,
-                header = resolved.header,
-                rows = resolved.rows,
-                footer = resolved.footer,
-                keyHintRow = resolved.keyHintRow,
-                itemGapRows = itemGapRowsFor(content, state),
-                itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
-                verticalOffsetRows = verticalOffsetRows,
-                surfaceId = Some(surface.id),
-                noticeLevel = noticeLevelOf(content),
-                // A collapsed (stacked-behind) surface renders `resolved`'s one-line summary (`collapsedContentView`),
-                // never the full composition -- composition painting always wins over `rows` when present, so it must
-                // not be set here while collapsed.
-                composition = if collapsed then None else compositionFor(content, rect, state, tabBarMeasures)
-              )
+        layoutRect
+          .flatMap { rect =>
+            contentView(content, state, rect, collapsed, state.persisted.focus == Focus.Surface(surface.id)).map {
+              resolved =>
+                TextOverlayView(
+                  rect = rect,
+                  contentRect = Some(com.serenity.ui.layout.SurfaceFrameLayout.forContent(rect, content).contentRect),
+                  borderCells = com.serenity.ui.layout.SurfaceFrameLayout.borderCellsFor(content),
+                  alphaMultiplier = alphaMultiplierFor(surface, state),
+                  title = resolved.title,
+                  header = resolved.header,
+                  rows = resolved.rows,
+                  footer = resolved.footer,
+                  keyHintRow = resolved.keyHintRow,
+                  itemGapRows = itemGapRowsFor(content, state),
+                  itemTargetRows =
+                    SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+                  verticalOffsetRows = verticalOffsetRows,
+                  surfaceId = Some(surface.id),
+                  noticeLevel = noticeLevelOf(content),
+                  // A collapsed (stacked-behind) surface renders `resolved`'s one-line summary (`collapsedContentView`),
+                  // never the full composition -- composition painting always wins over `rows` when present, so it must
+                  // not be set here while collapsed.
+                  composition = if collapsed then None else compositionFor(content, rect, state, tabBarMeasures)
+                )
+            }
           }
-        }
+          .map(view => if collapsed then view else withPreedit(view, content, state))
 
   private def buildModalView(dialog: ModalDialog, state: AppState, rect: LayoutRect): Option[TextOverlayView] =
     val content = SurfaceContent.ModalWorkflow(dialog.modal)
-    contentView(content, state, rect).map { resolved =>
-      TextOverlayView(
-        rect = rect,
-        contentRect = Some(com.serenity.ui.layout.SurfaceFrameLayout.forContent(rect, content).contentRect),
-        borderCells = com.serenity.ui.layout.SurfaceFrameLayout.borderCellsFor(content),
-        alphaMultiplier = 1.0f,
-        title = resolved.title,
-        header = resolved.header,
-        rows = resolved.rows,
-        footer = resolved.footer,
-        keyHintRow = resolved.keyHintRow,
-        itemGapRows = itemGapRowsFor(content, state),
-        itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
-        verticalOffsetRows = 0.0,
-        surfaceId = Some(dialog.id),
-        composition = compositionFor(content, rect, state)
-      )
-    }
+    contentView(content, state, rect)
+      .map { resolved =>
+        TextOverlayView(
+          rect = rect,
+          contentRect = Some(com.serenity.ui.layout.SurfaceFrameLayout.forContent(rect, content).contentRect),
+          borderCells = com.serenity.ui.layout.SurfaceFrameLayout.borderCellsFor(content),
+          alphaMultiplier = 1.0f,
+          title = resolved.title,
+          header = resolved.header,
+          rows = resolved.rows,
+          footer = resolved.footer,
+          keyHintRow = resolved.keyHintRow,
+          itemGapRows = itemGapRowsFor(content, state),
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+          verticalOffsetRows = 0.0,
+          surfaceId = Some(dialog.id),
+          composition = compositionFor(content, rect, state)
+        )
+      }
+      .map(withPreedit(_, content, state))
+
+  private def withPreedit(view: TextOverlayView, content: SurfaceContent, state: AppState): TextOverlayView =
+    val settingsFilter = content match
+      case SurfaceContent.CommandPalette(runner) => runner.isSettingsSurface
+      case _                                     => false
+    state.focusedFieldPreedit
+      .filter(preedit => view.surfaceId.contains(preedit.surfaceId))
+      .fold(view)(view.showing(_, settingsFilter))
 
   /** A layout built by hand with only the legacy single `aboveCursorOverlayRect` names no stack: it shows the focused
     * above-cursor surface, else the first.
