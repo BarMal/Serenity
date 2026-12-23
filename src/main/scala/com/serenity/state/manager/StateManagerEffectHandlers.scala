@@ -528,13 +528,10 @@ final private[manager] class StateManagerEffectHandlers(
         logger.error(other)(s"[FILE] Failed to save buffer $bufferId") >>
           currentState.flatMap(current => showNotice(FileFailureNotice.forBuffer(current, bufferId, other)))
 
+  // No native dialog to show at all, or one that cannot be shown: the in-app form, same as the save-as path.
   protected def requestOpenFileDialog: IO[Unit] =
-    fileDialog match
-      case Some(dialog) =>
-        openFromDialog(dialog, unavailable = inAppForm(FileWorkflowMode.Open))
-      case None =>
-        // No native dialog to show at all -- fall back to the in-app form, same as the save-as path.
-        inAppForm(FileWorkflowMode.Open)
+    val form = inAppForm(FileWorkflowMode.Open)
+    fileDialog.fold(form)(openFromDialog(_, unavailable = form))
 
   private def inAppForm(mode: FileWorkflowMode): IO[Unit] =
     currentState.flatMap(state => openFileWorkflowModal(mode, state))
@@ -566,11 +563,8 @@ final private[manager] class StateManagerEffectHandlers(
 
   // With no native dialog the in-app Open Folder form is the picker; its confirm action goes through the same sink.
   protected def requestOpenFolderDialog: IO[Unit] =
-    fileDialog match
-      case Some(dialog) =>
-        openFolderFromDialog(dialog, openFolderAsProjectRoot, unavailable = inAppForm(FileWorkflowMode.OpenFolder))
-      case None =>
-        inAppForm(FileWorkflowMode.OpenFolder)
+    val form = inAppForm(FileWorkflowMode.OpenFolder)
+    fileDialog.fold(form)(openFolderFromDialog(_, openFolderAsProjectRoot, unavailable = form))
 
   private[manager] def saveBufferAsEffect(bufferId: BufferId, path: Path): IO[Unit] =
     currentState.flatMap { state =>

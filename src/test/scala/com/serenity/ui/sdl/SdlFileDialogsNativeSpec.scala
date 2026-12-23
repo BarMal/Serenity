@@ -37,5 +37,5 @@ class SdlFileDialogsNativeSpec extends AnyFlatSpec with Matchers:
       .timeout(30.seconds)
       .unsafeRunSync()
     all(outcome) should matchPattern { case Left(FileDialogUnavailable(reason)) if reason.nonEmpty => }
-    SdlFileDialogs.requests.waiting shouldBe 0
+    sdl.dialogCallback.requests.waiting shouldBe 0
   }

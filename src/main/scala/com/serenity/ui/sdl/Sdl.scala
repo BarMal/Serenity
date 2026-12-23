@@ -21,6 +21,9 @@ final class Sdl private (
 
   private val eventBuffer: MemorySegment = arena.allocate(SdlLayouts.EventSize, 8)
 
+  /** What every file dialog of this library answers through; see [[SdlDialogCallback.in]]. */
+  private[sdl] lazy val dialogCallback: SdlDialogCallback = SdlDialogCallback.in(arena)
+
   private def handle(function: SdlFunction): MethodHandle = handles(function)
 
   private def errorText: String =

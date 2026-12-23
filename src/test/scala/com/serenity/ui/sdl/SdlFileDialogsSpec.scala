@@ -179,12 +179,12 @@ class SdlFileDialogsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be callable from native code and reach the waiting request" in {
-    val callback = SdlFileDialogs.callback
-    val call     = Linker.nativeLinker().downcallHandle(callback, SdlFileDialogs.CallbackDescriptor)
     val area     = Arena.ofShared()
+    val callback = SdlDialogCallback.in(area)
+    val call     = Linker.nativeLinker().downcallHandle(callback.stub, SdlDialogCallback.Descriptor)
     try
       val list = fileList(area, List("/through/native"))
-      val outcome = SdlFileDialogs.requests
+      val outcome = callback.requests
         .await(userdata => IO(call.invokeExact(userdata, list, -1): Unit), () => "unused")
         .timeout(5.seconds)
         .unsafeRunSync()
@@ -193,7 +193,7 @@ class SdlFileDialogsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "have the C signature SDL_DialogFileCallback declares" in {
-    SdlFileDialogs.CallbackDescriptor shouldBe
+    SdlDialogCallback.Descriptor shouldBe
       FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT)
   }
 

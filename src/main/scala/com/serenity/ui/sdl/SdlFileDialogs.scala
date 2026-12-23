@@ -87,18 +87,20 @@ final private[sdl] class SdlDialogRequests:
   private def take(id: Long): Option[Pending] =
     pending.getAndUpdate(_ - id).get(id)
 
-/** SDL's own file dialogs as a [[FileDialog]]: the desktop portal or zenity on Linux, the system's panel elsewhere. */
-object SdlFileDialogs:
+/** The callback SDL calls with a dialog's answer, as native code, and the requests it answers. */
+final private[sdl] class SdlDialogCallback(val requests: SdlDialogRequests, val stub: MemorySegment)
 
-  private[sdl] val CallbackDescriptor: FunctionDescriptor =
+private[sdl] object SdlDialogCallback:
+
+  val Descriptor: FunctionDescriptor =
     FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT)
 
-  private[sdl] val requests: SdlDialogRequests = SdlDialogRequests()
-
-  /** One callback for the life of the process. It lives in the global arena because a dialog may answer at any time,
-    * even after the window that showed it has closed, and freeing the code it returns through would crash.
+  /** A callback whose code lives as long as `arena`. A dialog may answer at any time, even after the window that showed
+    * it has closed, and freeing the code it returns through would crash; give it the library's own arena, since SDL can
+    * call nothing once the library is unloaded.
     */
-  private[sdl] lazy val callback: MemorySegment =
+  def in(arena: Arena): SdlDialogCallback =
+    val requests = SdlDialogRequests()
     val receive = MethodHandles
       .lookup()
       .findVirtual(
@@ -107,15 +109,19 @@ object SdlFileDialogs:
         MethodType.methodType(Void.TYPE, classOf[MemorySegment], classOf[MemorySegment], Integer.TYPE)
       )
       .bindTo(requests)
-    Linker.nativeLinker().upcallStub(receive, CallbackDescriptor, Arena.global())
+    SdlDialogCallback(requests, Linker.nativeLinker().upcallStub(receive, Descriptor, arena))
+
+/** SDL's own file dialogs as a [[FileDialog]]: the desktop portal or zenity on Linux, the system's panel elsewhere. */
+object SdlFileDialogs:
 
   private type Show = (Sdl, MemorySegment, MemorySegment, SdlWindow, Option[String]) => Unit
 
   def apply(window: SdlGlWindow): FileDialog =
+    val callback = window.dialogCallback
     def choose(show: Show, location: Option[String]): IO[Option[Path]] =
-      requests
+      callback.requests
         .await(
-          userdata => window.onSdlThread(sdl => show(sdl, callback, userdata, window.handle, location)),
+          userdata => window.onSdlThread(sdl => show(sdl, callback.stub, userdata, window.handle, location)),
           () => window.lastError
         )
         .flatMap(_.choice)
