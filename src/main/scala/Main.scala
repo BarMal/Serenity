@@ -109,7 +109,7 @@ object Main extends IOApp:
                 .flatMap { watchdog =>
                   IO(watchdog.installSignalDump()) >>
                     ProcessEnding.natively(
-                      launchUntilSettled(options, graphics, MacDesktopIntegration())(using watchdog)
+                      launchUntilSettled(options, graphics, DesktopEvents.forHost(options.windowHost))(using watchdog)
                     )
                 }
                 .handleErrorWith(reportStartupFailure(graphics.windowed, console))
@@ -321,7 +321,8 @@ object Main extends IOApp:
         val session = SessionChoice(
           scratchRoot.orElse(role.sessionRootOverride),
           Stream.emit(opens.root.toList ++ startupOptions.extraOpenPaths).filter(_.nonEmpty) ++ hooks.opensFor(role),
-          hooks.quitRequests
+          hooks.quitRequests,
+          hooks.windowOpens
         )
         display.route(
           surfaces => runGui(appConfig, startupOptions, notice, startup, session, surfaces),
@@ -341,11 +342,14 @@ object Main extends IOApp:
       backend: String
   )
 
-  /** Which session this process may write, and the files later launches hand it. */
+  /** Which session this process may write, and the files later launches hand it. `windowOpens` takes the files the
+    * desktop asks to open through the window, which then arrive with `forwardedOpens`.
+    */
   final private case class SessionChoice(
       rootOverride: Option[Path],
       forwardedOpens: Stream[IO, List[Path]],
-      quitRequests: Stream[IO, QuitResponse]
+      quitRequests: Stream[IO, QuitResponse],
+      windowOpens: List[Path] => Unit
   )
 
   /** The TUI launch path (issue #1112): a real system terminal via [[TerminalShell.resource]], restored on every exit
@@ -415,7 +419,8 @@ object Main extends IOApp:
               appConfig,
               frameTimings,
               startup.plan.windowTitle,
-              reason => logger.warn(s"[WINDOW] $reason")
+              reason => logger.warn(s"[WINDOW] $reason"),
+              session.windowOpens
             )
           )
         ),

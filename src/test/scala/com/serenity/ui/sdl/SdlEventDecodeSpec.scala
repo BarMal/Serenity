@@ -45,13 +45,23 @@ class SdlEventDecodeSpec extends AnyFlatSpec with Matchers:
       bool(event, "SDL_KeyboardEvent.down", false)
     }(_ shouldBe SdlEvent.Key(down = false, repeat = false, scancode = 0, key = 0x1000000d, modifiers = 0))
 
-  it should "read the stages of a drop, with each file's path as UTF-8" in {
-    withEvent("SDL_EVENT_DROP_BEGIN")((_, _) => ())(_ shouldBe SdlEvent.DropBegin)
-    withEvent("SDL_EVENT_DROP_FILE")((event, arena) =>
+  it should "read the stages of a drop, with the window it is on and each file's path as UTF-8" in {
+    withEvent("SDL_EVENT_DROP_BEGIN")((event, _) => int(event, "SDL_DropEvent.windowID", 5))(
+      _ shouldBe SdlEvent.DropBegin(5)
+    )
+    withEvent("SDL_EVENT_DROP_FILE") { (event, arena) =>
+      int(event, "SDL_DropEvent.windowID", 5)
       text(event, arena, "SDL_DropEvent.data", "/home/me/café notes.md")
-    )(_ shouldBe SdlEvent.DropFile("/home/me/café notes.md"))
-    withEvent("SDL_EVENT_DROP_COMPLETE")((_, _) => ())(_ shouldBe SdlEvent.DropComplete)
+    }(_ shouldBe SdlEvent.DropFile(5, "/home/me/café notes.md"))
+    withEvent("SDL_EVENT_DROP_COMPLETE")((event, _) => int(event, "SDL_DropEvent.windowID", 5))(
+      _ shouldBe SdlEvent.DropComplete(5)
+    )
   }
+
+  it should "read a file the desktop asks the application to open as a drop on no window" in
+    withEvent("SDL_EVENT_DROP_FILE")((event, arena) => text(event, arena, "SDL_DropEvent.data", "/Users/me/a.md"))(
+      _ shouldBe SdlEvent.DropFile(SdlEvent.NoWindow, "/Users/me/a.md")
+    )
 
   it should "read committed text as UTF-8 code points, not as bytes" in
     withEvent("SDL_EVENT_TEXT_INPUT")((event, arena) => text(event, arena, "SDL_TextInputEvent.text", "aé中😀"))(

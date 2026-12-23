@@ -20,7 +20,8 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
     AppConfig.conventional,
     FrameTimings(),
     "selection spec",
-    _ => IO.unit
+    _ => IO.unit,
+    _ => ()
   )
 
   "Choosing the SDL window" should "fail with SDL's reason when it cannot be opened, rather than show the Swing one" in {
