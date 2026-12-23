@@ -342,6 +342,18 @@ object BenchmarkRunner:
     ids.zip(bean.getThreadAllocatedBytes(ids)).filter(_._2 >= 0L).toMap
 
   /** Runs the benchmarks whose names start with any of `prefixes`, or all of them when there are none. */
+  /** As [[runMatching]], with the warm-up session `sessionFor` makes for the number of rows `prefixes` select, which it
+    * returns for its budget's report.
+    */
+  private[perf] def runSized(
+    prefixes: List[String],
+    benchmarks: List[Benchmark],
+    sessionFor: Int => WarmupExtension.Session
+  ): (List[BenchmarkResult], WarmupExtension.Session) =
+    val selected = benchmarks.filter(b => prefixes.isEmpty || prefixes.exists(b.name.startsWith))
+    val session  = sessionFor(selected.size)
+    (runMatching(Nil, selected, session), session)
+
   private[perf] def runMatching(
     prefixes: List[String],
     benchmarks: List[Benchmark],
@@ -360,7 +372,7 @@ object BenchmarkRunner:
     benchmark.verify()
     val (warmupInvocations, warmupAcc) = warmUp(benchmark, System.nanoTime() + WarmupBudgetNanos, 0, 0L)
     sink.addAndGet(warmupAcc)
-    sink.addAndGet(warmup.extend(benchmark.run, warmupInvocations, growsState = benchmark.fixedSampleCount))
+    sink.addAndGet(warmup.extend(benchmark.name, benchmark.run, warmupInvocations, benchmark.fixedSampleCount))
     if benchmark.settleJit || BenchmarkIterationCounts.JitSettled.contains(benchmark.name) then
       sink.addAndGet(settle(benchmark.run, System.nanoTime() + MaxSettleNanos, Vector.empty, 0L))
     val batch   = if benchmark.freshFixture.isDefined then 1 else calibrate(benchmark.run, 1).max(benchmark.minBatch)
