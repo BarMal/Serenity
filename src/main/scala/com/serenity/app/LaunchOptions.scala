@@ -39,6 +39,9 @@ import com.serenity.ui.benchmark.RenderBenchmarkOptions
   *   `--renderer-trial=<mode>`: one trial of `--optimize-renderer`, run by the coordinator in a child process and left
   *   out of `--help` like `--startup-probe`. It types into the window, so [[RendererTrialChild.refusal]] stops it
   *   unless safe mode is on.
+  * @param windowHost
+  *   `--window-host=swing|sdl3`: the window system the window is opened through, left out of `--help` while SDL's is on
+  *   trial (#2380). Always the windowed interface when it is not Swing.
   * @param renderBenchmark
   *   `--render-benchmark`: time the Skia layer on one scripted document, print and write the report, and quit without
   *   starting the editor. `None` unless the flag is given.
@@ -61,10 +64,15 @@ final case class LaunchOptions(
     optimizeRenderer: Boolean = false,
     thorough: Boolean = false,
     apply: Boolean = false,
-    rendererTrial: Option[Candidate] = None
+    rendererTrial: Option[Candidate] = None,
+    windowHost: WindowHostChoice = WindowHostChoice.Swing
 ):
   def openPath: Option[Path]     = openPaths.headOption
   def extraOpenPaths: List[Path] = openPaths.drop(1)
+
+  /** Launches that asked for the window by name, so the terminal is no answer to them. */
+  def forcesWindow: Boolean =
+    gui || smokeTest || startupProbe || rendererTrial.isDefined || windowHost != WindowHostChoice.Swing
 
   /** Runs that quit themselves, so closing their window ends the run outright rather than asking about unsaved work. */
   def endsItself: Boolean = smokeTest || startupProbe || rendererTrial.isDefined
@@ -75,6 +83,8 @@ object LaunchOptions:
   private val StartupProbeFlag = "--startup-probe"
 
   private val RendererTrialPrefix = "--renderer-trial="
+
+  private val WindowHostPrefix = "--window-host="
 
   /** `--open`/`--file` first, then any bare paths, which a file manager passes several of for a multi-file selection.
     */
@@ -296,22 +306,31 @@ object LaunchOptions:
     */
   def parse(args: List[String]): Either[Help, LaunchOptions] =
     val (probe, afterProbe) = args.partition(_ == StartupProbeFlag)
-    val (trial, rest)       = afterProbe.partition(_.startsWith(RendererTrialPrefix))
-    val mode: Either[Help, Option[Candidate]] = trial.lastOption.traverse { flag =>
-      val label = flag.drop(RendererTrialPrefix.length)
-      Candidate.values
-        .find(_.label == label)
+    val (trial, afterTrial) = afterProbe.partition(_.startsWith(RendererTrialPrefix))
+    val (host, rest)        = afterTrial.partition(_.startsWith(WindowHostPrefix))
+    for
+      candidate <- hidden(trial, RendererTrialPrefix, "renderer trial mode", Candidate.values.toList)(_.label)
+      window    <- hidden(host, WindowHostPrefix, "window host", WindowHostChoice.values.toList)(_.key)
+      options   <- command.parse(rest, sys.env)
+    yield options.copy(
+      startupProbe = probe.nonEmpty,
+      rendererTrial = candidate,
+      windowHost = window.getOrElse(WindowHostChoice.Swing)
+    )
+
+  /** The value of the last of `flags`, which all start with `prefix`, or the help text saying what it could be. */
+  private def hidden[A](flags: List[String], prefix: String, what: String, choices: List[A])(
+    keyOf: A => String
+  ): Either[Help, Option[A]] =
+    flags.lastOption.map(_.drop(prefix.length)).traverse { key =>
+      choices
+        .find(keyOf(_) == key)
         .toRight(
           Help
             .fromCommand(command)
-            .withErrors(
-              List(s"Unknown renderer trial mode '$label'; expected ${Candidate.values.map(_.label).mkString(", ")}.")
-            )
+            .withErrors(List(s"Unknown $what '$key'; expected ${choices.map(keyOf).mkString(", ")}."))
         )
     }
-    mode.flatMap(candidate =>
-      command.parse(rest, sys.env).map(_.copy(startupProbe = probe.nonEmpty, rendererTrial = candidate))
-    )
 
   /** Whether this launch should use the terminal shell rather than Swing.
     *
@@ -329,7 +348,7 @@ object LaunchOptions:
     stdoutIsTty: Boolean = System.console() != null,
     osName: String = osNameProperty
   ): Boolean =
-    if options.gui || options.smokeTest || options.startupProbe || options.rendererTrial.isDefined then false
+    if options.forcesWindow then false
     else if options.tui then true
     else detectTuiByDefault(env, stdoutIsTty, osName)
 

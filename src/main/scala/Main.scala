@@ -44,7 +44,7 @@ import com.serenity.ui.benchmark.RenderBenchmark
 import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
-import com.serenity.ui.terminal.{SwingFailureDialog, SwingWindowHost}
+import com.serenity.ui.terminal.SwingFailureDialog
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}
 import fs2.Stream
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -383,7 +383,7 @@ object Main extends IOApp:
       )
 
   /** The GUI launch path: unchanged from before #1112 beyond being extracted into its own method. Constructs a
-    * [[SwingWindowHost]] and closes `AppRuntime.run`'s capabilities over it; never touches [[TerminalShell]].
+    * [[GuiWindow]] and closes `AppRuntime.run`'s capabilities over it; never touches [[TerminalShell]].
     */
   private def runGui(
     appConfig: AppConfig,
@@ -406,25 +406,27 @@ object Main extends IOApp:
       frameTimings   = FrameTimings(backend = startup.backend)
       _ <- (
         ShutdownTrace.traced("window")(
-          SwingWindowHost
-            .resource(
+          GuiWindowSelection.open(
+            launchOptions.windowHost,
+            GuiWindowSelection.Opening(
               initialDisplay.codeMetrics,
               initialDisplay.uiMetrics,
-              appConfig.windowChromeMode,
-              appConfig.preferredWindowSize,
+              appConfig,
               frameTimings,
-              startup.plan.windowTitle
+              startup.plan.windowTitle,
+              reason => logger.warn(s"[WINDOW] $reason")
             )
+          )
         ),
         ShutdownTrace.traced("paint executor")(PaintExecutionContext.resource),
         FileDrops.create(description => logger.info(s"[DROP] $description"))
       ).tupled
-        .use { (host, paintEc, drops) =>
+        .use { (window, paintEc, drops) =>
+          import window.{host, painter}
           val actualAppConfig =
             LaunchConfig.withTextScale(appConfig, host.control.detectedDeviceTextScale)
           val fileDialogSelection = FileDialogSelection.forThisProcess(actualAppConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
-          val painter             = TargetFramePainter(host.target)
           val showFonts = (fonts: com.serenity.ui.fonts.FontLoader.FontConfig) =>
             displayState.update(fonts) >> IO.blocking {
               val display = displayState.snapshot

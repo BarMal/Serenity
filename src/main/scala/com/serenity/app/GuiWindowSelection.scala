@@ -1,0 +1,68 @@
+package com.serenity.app
+
+import java.nio.file.Files
+
+import cats.effect.std.Dispatcher
+import cats.effect.{IO, Resource}
+import com.serenity.config.{AppConfig, PreferredWindowSize}
+import com.serenity.diagnostics.FrameTimings
+import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow}
+import com.serenity.ui.terminal.SwingWindowHost
+
+object GuiWindowSelection:
+
+  /** What a window is opened with, whichever window system it is. `report` is told what it could not do later on. */
+  final case class Opening(
+      codeMetrics: CellMetrics,
+      uiMetrics: CellMetrics,
+      config: AppConfig,
+      frameTimings: FrameTimings,
+      title: String,
+      report: String => IO[Unit]
+  )
+
+  final class SdlWindowUnavailable(error: SdlError)
+      extends RuntimeException(s"the SDL3 window could not be opened: ${error.describe}")
+
+  /** Opens the chosen window. A chosen SDL window that cannot be opened fails the launch: a silent Swing window would
+    * have whoever asked for SDL judging the wrong one. The library is loaded for the life of the process, as the
+    * graphics drivers it pulls in do not all survive being unloaded.
+    */
+  def open(
+    choice: WindowHostChoice,
+    opening: Opening,
+    loadSdl: () => Either[SdlError, Sdl] = () => Sdl.load(sys.props.toMap, Files.exists(_))
+  ): Resource[IO, GuiWindow] =
+    choice match
+      case WindowHostChoice.Swing => swing(opening)
+      case WindowHostChoice.Sdl3 =>
+        Resource
+          .eval(IO.blocking(loadSdl()))
+          .flatMap(_.fold(error => Resource.pure(Left(error)), sdl(_, opening)))
+          .evalMap(_.fold(error => IO.raiseError(SdlWindowUnavailable(error)), IO.pure))
+
+  private def swing(opening: Opening): Resource[IO, GuiWindow] =
+    SwingWindowHost
+      .resource(
+        opening.codeMetrics,
+        opening.uiMetrics,
+        opening.config.windowChromeMode,
+        opening.config.preferredWindowSize,
+        opening.frameTimings,
+        opening.title
+      )
+      .map(host => GuiWindow(host, TargetFramePainter(host.target)))
+
+  private def sdl(library: Sdl, opening: Opening): Resource[IO, Either[SdlError, GuiWindow]] =
+    val size = opening.config.preferredWindowSize.getOrElse(PreferredWindowSize.Default)
+    Dispatcher
+      .sequential[IO]
+      .flatMap(dispatcher =>
+        SdlGuiWindow.open(
+          library,
+          SdlGlWindow.Settings(opening.title, size.width, size.height, videoDriver = None),
+          opening.codeMetrics,
+          reason => dispatcher.unsafeRunAndForget(opening.report(reason))
+        )
+      )

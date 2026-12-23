@@ -2,8 +2,8 @@ package com.serenity
 
 import java.nio.file.Path
 
-import com.serenity.app.{LaunchOptions, WindowHostChoice}
 import com.serenity.app.RendererChoice.Candidate
+import com.serenity.app.{LaunchOptions, WindowHostChoice}
 import com.serenity.config.{RenderBackendSetting, WaylandRender}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
