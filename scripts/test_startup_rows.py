@@ -248,15 +248,17 @@ class StartupRowsTest(unittest.TestCase):
 
 
 
-# Records, per launch, its flags, the home it was given, whether that home carries the probe's isolation marker and
-# whether the XDG directories were left to default under it. A normal launch starts without --safe-mode, so it reads
-# and writes its home: it must be a fresh one, never the real profile.
+# Records, per launch, its flags, the home it was given, whether that home carries the probe's isolation marker, whether
+# the XDG directories were left to default under it and whether the JVM was told the same home: Java reads user.home
+# from the password database, not $HOME. A normal launch starts without --safe-mode, so it reads and writes its home:
+# it must be a fresh one, never the real profile. Only a marked home is written to here, so the test touches no other.
 _HOME_LAUNCHER = """#!/usr/bin/env bash
 image="$(cd "$(dirname "$0")/.." && pwd)"
 marked=no; [ -f "$HOME/.serenity-startup-probe-home" ] && marked=yes
 cache=cold; [ -f "$image/lib/app/serenity.aot" ] && cache=warm
-echo "$cache|$*|$HOME|$marked|${XDG_CONFIG_HOME:-unset}${XDG_STATE_HOME:-unset}" >> "$image/../launches"
-mkdir -p "$HOME/.config/serenity" && echo written > "$HOME/.config/serenity/config.conf"
+javahome=no; [[ " ${JAVA_TOOL_OPTIONS:-} " == *" -Duser.home=$HOME "* ]] && javahome=yes
+echo "$cache|$*|$HOME|$marked|${XDG_CONFIG_HOME:-unset}${XDG_STATE_HOME:-unset}|$javahome" >> "$image/../launches"
+if [ "$marked" = yes ]; then mkdir -p "$HOME/.serenity" && echo written > "$HOME/.serenity/config.conf"; fi
 echo SERENITY_SMOKE_READY
 if [[ " $* " == *" --startup-probe "* ]]; then sleep 0.05; echo SERENITY_PROBE_INTERACTIVE; fi
 """
@@ -318,6 +320,7 @@ class NormalLaunchRowsTest(unittest.TestCase):
             self.assertNotIn(str(Path.home()), homes)
             self.assertEqual({launch[3] for launch in normal}, {"yes"})
             self.assertEqual({launch[4] for launch in normal}, {"unsetunset"})
+            self.assertEqual({launch[5] for launch in normal}, {"yes"})
             self.assertFalse(any(Path(home).exists() for home in homes))
 
     def test_probes_a_normal_launch_without_safe_mode_when_interactive(self) -> None:

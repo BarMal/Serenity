@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the startup.cold.first_frame and startup.warm.first_frame rows for a packaged Serenity image (#2420).
 
-    bench/startup.py <launcher> <runs> [--discard N] [--interactive] [--csv PATH]
+    bench/startup.py <launcher> <runs> [--discard N] [--interactive] [--normal] [--csv PATH]
 
 The rows use the PerformanceBenchmarks CSV layout, so check_perf_regression.py, compare_perf_runs.py and abba_compare.py
 read them like any other benchmark. "Warm" starts the image with its JDK 25 AOT cache, "cold" with the cache moved
@@ -11,11 +11,17 @@ and so are the discarded times (`discarded_warm_ms`, `discarded_cold_ms`), so a 
 --interactive launches with --startup-probe instead of --smoke-test: the app injects one key after its first frame and
 prints SERENITY_PROBE_INTERACTIVE once that key is painted, and the same launch yields startup.*.first_frame and
 startup.*.interactive. Exits non-zero, writing nothing, when a mode has no launch that reached a metric.
+--normal adds startup.normal.*: the launch a user makes, with the cache and without --safe-mode, so the user's config,
+session and theme are read as they would be. Each normal launch gets a home of its own, made for it and removed after
+it ($HOME, and user.home through JAVA_TOOL_OPTIONS), with the XDG directories left to default under it and the probe's
+isolation marker in it, so it never reads or writes a real profile. A fresh home holds no session or config of the user's; it times the path, not their contents.
 """
 import argparse
 import math
 import os
+import shutil
 import sys
+import tempfile
 
 import ttfw
 
@@ -34,16 +40,27 @@ def row(name, samples, discarded):
         name, len(samples), discarded, min(samples), percentile(samples, 0.50), percentile(samples, 0.95), max(samples))
 
 
-def measure(launcher, cache, hidden, runs, discard, interactive):
+# The file StartupProbe.IsolatedHomeMarker names: a home that carries it is the harness's own, so --startup-probe may
+# type into a launch without --safe-mode there.
+ISOLATED_HOME_MARKER = ".serenity-startup-probe-home"
+XDG_DIRECTORIES = ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME")
+
+
+def modes_for(normal):
+    return ("warm", "cold", "normal") if normal else ("warm", "cold")
+
+
+def measure(launcher, cache, hidden, runs, discard, interactive, normal=False):
     metrics = ("first_frame", "interactive") if interactive else ("first_frame",)
-    samples = {mode: {metric: [] for metric in metrics} for mode in ("warm", "cold")}
-    discarded = {mode: {metric: [] for metric in metrics} for mode in ("warm", "cold")}
+    modes = modes_for(normal)
+    samples = {mode: {metric: [] for metric in metrics} for mode in modes}
+    discarded = {mode: {metric: [] for metric in metrics} for mode in modes}
     for index in range(runs + discard):
-        for mode in ("warm", "cold"):
+        for mode in modes:
             if mode == "cold":
                 os.replace(cache, hidden)
             try:
-                times = launch_times(launcher, interactive)
+                times = normal_launch_times(launcher, interactive) if mode == "normal" else launch_times(launcher, interactive)
             finally:
                 if mode == "cold":
                     os.replace(hidden, cache)
@@ -52,16 +69,32 @@ def measure(launcher, cache, hidden, runs, discard, interactive):
     return samples, discarded
 
 
-def launch_times(launcher, interactive):
+def launch_times(launcher, interactive, args=None, env=None):
     """{metric: ms} for the markers a successful launch printed; empty when it did not exit cleanly."""
     if not interactive:
-        result = ttfw.run_once(launcher)
-        return {} if result is None else {"first_frame": result[0]}
-    seen, _, status = ttfw.launch(launcher, ttfw.PROBE_ARGS, (ttfw.READY, ttfw.INTERACTIVE))
+        seen, _, status = ttfw.launch(launcher, args or ttfw.SMOKE_ARGS, (ttfw.READY,), env)
+        return {"first_frame": seen[ttfw.READY]} if ttfw.READY in seen and status == 0 else {}
+    seen, _, status = ttfw.launch(launcher, args or ttfw.PROBE_ARGS, (ttfw.READY, ttfw.INTERACTIVE), env)
     if status != 0:
         return {}
     names = {ttfw.READY: "first_frame", ttfw.INTERACTIVE: "interactive"}
     return {names[marker]: value for marker, value in seen.items()}
+
+
+def normal_launch_times(launcher, interactive):
+    """A launch without --safe-mode, in a home made for it and removed after it."""
+    home = tempfile.mkdtemp(prefix="serenity-startup-home-")
+    try:
+        open(os.path.join(home, ISOLATED_HOME_MARKER), "w").close()
+        env = {key: value for key, value in os.environ.items() if key not in XDG_DIRECTORIES}
+        env["HOME"] = home
+        env["USERPROFILE"] = home
+        # Java takes user.home from the password database, not $HOME, and Serenity's config and session follow it.
+        env["JAVA_TOOL_OPTIONS"] = " ".join(filter(None, (os.environ.get("JAVA_TOOL_OPTIONS"), "-Duser.home=" + home)))
+        args = ("--startup-probe",) if interactive else ("--smoke-test",)
+        return launch_times(launcher, interactive, args, env)
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
 
 
 def main(argv):
@@ -70,6 +103,7 @@ def main(argv):
     parser.add_argument("runs", type=int)
     parser.add_argument("--discard", type=int, default=1)
     parser.add_argument("--interactive", action="store_true")
+    parser.add_argument("--normal", action="store_true")
     parser.add_argument("--csv")
     args = parser.parse_args(argv[1:])
 
@@ -79,21 +113,24 @@ def main(argv):
         print("No AOT cache at %s; train the image first (scripts/train-aot-cache.sh)." % cache, file=sys.stderr)
         return 1
 
-    samples, discarded = measure(launcher, cache, cache + ".hidden", args.runs, args.discard, args.interactive)
-    empty = ["%s launch reached its %s" % (mode, metric) for mode in ("warm", "cold") for metric, values in samples[mode].items() if not values]
+    modes = modes_for(args.normal)
+    samples, discarded = measure(
+        launcher, cache, cache + ".hidden", args.runs, args.discard, args.interactive, args.normal
+    )
+    empty = ["%s launch reached its %s" % (mode, metric) for mode in modes for metric, values in samples[mode].items() if not values]
     if empty:
         print("No %s; no rows written." % " and no ".join(empty), file=sys.stderr)
         return 1
 
     lines = ["Serenity startup benchmarks", "context,discarded_runs,%d" % args.discard]
-    for mode in ("warm", "cold"):
+    for mode in modes:
         for metric, values in discarded[mode].items():
             if values:
                 suffix = "" if metric == "first_frame" else "_" + metric
                 lines.append("context,discarded_%s%s_ms,%s" % (mode, suffix, ",".join("%.1f" % v for v in values)))
     lines.append(HEADER)
     lines += [row("startup.%s.%s" % (mode, metric), samples[mode][metric], args.discard)
-              for mode in ("cold", "warm") for metric in samples[mode]]
+              for mode in sorted(modes) for metric in samples[mode]]
     text = "\n".join(lines) + "\n"
     if args.csv:
         with open(args.csv, "w") as handle:
