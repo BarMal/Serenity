@@ -286,7 +286,7 @@ class SurfaceContentResolverSettingsSurfaceSpec extends AnyFlatSpec with Matcher
   }
 
   it should "mark font submenu labels with their preview font family" in {
-    val family = FontLoader.availableTextFamilies.head
+    val family = FontLoader.FontFamilyCatalog.system.text.head
     val runner = CommandRunner.empty
       .activate(CommandRegistry.default, AppConfig.conventional.withShowAllSettingsRegardlessOfMode(true))
       .copy(surface =

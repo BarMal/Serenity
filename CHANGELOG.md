@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### 2026-12-23
+
+- Committing text from an input method over a selection in the document now replaces the selection, as typing does. The selected text used to stay (#2349).
+- The terminal interface no longer uses Java's font system to list fonts. On Linux the lists come from fontconfig. On macOS and Windows a terminal session lists only the fonts Serenity ships and the generic families; the window still lists every installed font. The font settings only affect the window (#2660).
+- Applying a UI preset is no longer refused for a missing font where the terminal interface cannot tell which fonts are installed.
+
 ### 2026-12-22
 
 - Automatic text scale now stays automatic. Saving any setting on a high-resolution screen, or applying a UI preset, could fix the text at that screen's scale (or the preset's), so it was the wrong size on another screen. `typography.scale.mode` set to `auto` or `off` is now taken at its word, and the screen's own scale is no longer written to the config file. If an earlier version already changed yours to `manual`, choose Auto again in the settings.
