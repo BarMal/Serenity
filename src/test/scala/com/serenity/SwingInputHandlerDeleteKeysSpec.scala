@@ -9,7 +9,6 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, HotkeyConfig}
 import com.serenity.input.{FocusedInputTranslator, InputRouter}
-import com.serenity.ui.terminal.SwingInputHandler
 import com.serenity.keystroke.events.{
   DeleteBackward,
   DeleteForward,
@@ -22,6 +21,7 @@ import com.serenity.keystroke.events.{
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, BufferId, EditorPane, Focus, PaneId}
 import com.serenity.ui.layout.{CellMetrics, Layout}
+import com.serenity.ui.terminal.SwingInputHandler
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

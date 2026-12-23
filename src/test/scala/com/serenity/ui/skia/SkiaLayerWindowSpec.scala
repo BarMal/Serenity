@@ -9,12 +9,12 @@ import javax.swing.SwingUtilities
 import scala.annotation.tailrec
 
 import com.serenity.config.WindowChromeMode
-import com.serenity.ui.terminal.ImeRequestsHost
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.renderer.{FrameSurfaceFactory, RendererCursorOverlay, RendererEntryPoints}
+import com.serenity.ui.terminal.ImeRequestsHost
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.{FrameBackend, PersistedFrameFixture, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
