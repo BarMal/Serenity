@@ -49,9 +49,7 @@ object FontLoader:
     def codeLigatures: Boolean =
       enableLigatures
 
-    /** The prose size with only a manual text scale applied: what headings damp against, never the detected device
-      * scale.
-      */
+    /** The prose size with only a manual text scale applied: what headings damp against. */
     def logicalTextFontSize: Float =
       textScaleMode match
         case TextScaleMode.Manual =>
@@ -68,16 +66,19 @@ object FontLoader:
       scaledPointSize(uiFontSize)
 
     /** The factor UI chrome (panel border thickness -- see `AppConfig.scaledUiOutlineThicknessPx`) is drawn at, so it
-      * grows and shrinks with the same UI font size (and device scale) `scaledUiFontSize` does, rather than always
+      * grows and shrinks with the same UI font size (and text scale) `scaledUiFontSize` does, rather than always
       * painting at its configured pixel value regardless of font size (issue #1542).
       */
     def uiChromeScale: Double =
       if uiFontSize > 0.0f then scaledUiFontSize.toDouble / FontConfig.BaselineUiFontSizePx else 1.0
 
-    def resolveAutoTextScale(detectedDeviceScale: Double): FontConfig =
+    /** `Auto` is the display's own scale, which the renderer already draws every logical pixel through (#2389), so it
+      * adds no factor of its own.
+      */
+    def resolvedTextScale: FontConfig =
       textScaleMode match
         case TextScaleMode.Auto =>
-          copy(textScaleMultiplier = FontConfig.clampTextScale(detectedDeviceScale.max(1.0)))
+          copy(textScaleMultiplier = 1.0)
         case TextScaleMode.Manual =>
           copy(textScaleMultiplier = FontConfig.clampTextScale(textScaleMultiplier))
         case TextScaleMode.Off =>

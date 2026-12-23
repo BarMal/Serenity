@@ -73,18 +73,17 @@ class StateManagerConfigEffectsSpec extends AnyFlatSpec with Matchers with Confi
     fixture.currentConfig.inputConfig.wheelScrollLines shouldBe 3
   }
 
-  it should "resolve the device text scale and report the resulting font config" in {
-    val fixture = harness(deviceTextScale = 2.0)
+  it should "resolve auto text scale and report the resulting font config" in {
+    val fixture = harness()
 
     fixture.config
-      .updateFontConfig(_.copy(textScaleMode = FontLoader.TextScaleMode.Auto))
+      .updateFontConfig(_.copy(textScaleMode = FontLoader.TextScaleMode.Auto, textScaleMultiplier = 2.0))
       .unsafeRunSync()
 
     val reported = fixture.fontConfigs.get.unsafeRunSync()
     reported.size shouldBe 1
     reported.head shouldBe fixture.currentConfig.editorConfig.fontConfig
-    reported.head.textScaleMultiplier shouldBe
-      FontLoader.FontConfig.clampTextScale(2.0)
+    reported.head.textScaleMultiplier shouldBe 1.0
   }
 
   it should "clamp font sizes at both ends of the supported range" in {

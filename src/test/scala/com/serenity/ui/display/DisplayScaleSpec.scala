@@ -9,26 +9,8 @@ import org.scalatest.matchers.should.Matchers
 
 class DisplayScaleSpec extends AnyFlatSpec with Matchers:
 
-  "DeviceScale.textScale" should "return the larger axis when both exceed 1.0" in {
-    DeviceScale(1.5, 2.0).textScale shouldBe 2.0
-    DeviceScale(3.0, 1.25).textScale shouldBe 3.0
-  }
-
-  it should "clamp to 1.0 when both axes are below 1.0" in {
-    DeviceScale(0.5, 0.75).textScale shouldBe 1.0
-  }
-
-  it should "clamp to 1.0 when both axes are exactly 1.0" in {
-    DeviceScale(1.0, 1.0).textScale shouldBe 1.0
-  }
-
-  it should "clamp a sub-1.0 axis up to 1.0 even when the other axis is above 1.0" in {
-    DeviceScale(0.5, 1.8).textScale shouldBe 1.8
-  }
-
   "DisplayScale.One" should "be an identity device scale on both axes" in {
     DisplayScale.One shouldBe DeviceScale(1.0, 1.0)
-    DisplayScale.One.textScale shouldBe 1.0
   }
 
   "DisplayScale.forComponent" should "fall back to One for a component with no graphics configuration" in {
