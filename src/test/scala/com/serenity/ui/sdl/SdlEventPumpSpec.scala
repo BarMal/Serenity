@@ -90,22 +90,23 @@ class SdlEventPumpSpec extends AnyFlatSpec with Matchers:
     newest.map(_.timestampNanos) shouldBe (6L to total.toLong).toList
   }
 
-  private def scripted(batches: List[List[SdlEvent.Stamped]]): IO[IO[(List[SdlEvent.Stamped], Double)]] =
+  /** Gives each batch once, and then waits for good, as a window nothing happens to does. */
+  private def scripted(batches: List[List[SdlEvent.Stamped]]): IO[IO[SdlEventLoop.Batch]] =
     Ref.of[IO, List[List[SdlEvent.Stamped]]](batches).map { remaining =>
       remaining.modify {
-        case next :: rest => (rest, (next, 0.0))
-        case Nil          => (Nil, (Nil, 0.0))
-      }
+        case next :: rest => (rest, IO.pure(SdlEventLoop.Batch(next, 0.0)))
+        case Nil          => (Nil, IO.never)
+      }.flatten
     }
 
-  "SdlEventHub.pump" should "deliver what the poll source returns, batch by batch, in order" in {
+  "SdlEventHub.pump" should "deliver what the source returns, batch by batch, in order" in {
     val first  = List(key(0x61, 1L), stamped(SdlEvent.TextInput("a"), 2L))
     val second = List(stamped(SdlEvent.MouseMotion(1f, 2f, 0f, 0f), 3L), key(0x62, 4L))
 
     val seen = run(for
       poll <- scripted(List(first, Nil, second))
       h    <- hub
-      seen <- SdlEventHub.pump(poll, h, 1.milli).background.use(_ => h.events.take(4).compile.toList)
+      seen <- SdlEventHub.pump(poll, h).background.use(_ => h.events.take(4).compile.toList)
     yield seen)
 
     seen shouldBe first ++ second
@@ -121,7 +122,7 @@ class SdlEventPumpSpec extends AnyFlatSpec with Matchers:
     val resize = run(for
       poll   <- scripted(List(batch))
       h      <- hub
-      resize <- SdlEventHub.pump(poll, h, 1.milli).background.use(_ => h.awaitClose *> h.takeResize)
+      resize <- SdlEventHub.pump(poll, h).background.use(_ => h.awaitClose *> h.takeResize)
     yield resize)
 
     resize shouldBe Some((300, 200))
@@ -133,6 +134,6 @@ class SdlEventPumpSpec extends AnyFlatSpec with Matchers:
     run(for
       poll <- scripted(List(flood, List(stamped(SdlEvent.Quit, 0L))))
       h    <- hub
-      _    <- SdlEventHub.pump(poll, h, 1.milli).background.use(_ => h.awaitClose)
+      _    <- SdlEventHub.pump(poll, h).background.use(_ => h.awaitClose)
     yield ()) shouldBe ()
   }

@@ -220,6 +220,19 @@ final class Sdl private (
     val any = handle(WaitEventTimeout).invokeExact(eventBuffer, timeoutMillis): Boolean
     Right(Option.when(any)(SdlEvent.decode(eventBuffer)))
 
+  /** As [[waitEvent]], with the time SDL gave the event. */
+  def waitStamped(timeoutMillis: Int): Either[SdlError, Option[SdlEvent.Stamped]] =
+    val any = handle(WaitEventTimeout).invokeExact(eventBuffer, timeoutMillis): Boolean
+    Right(Option.when(any)(SdlEvent.decodeStamped(eventBuffer)))
+
+  /** Queues an event that means nothing, which ends a wait for events. Any thread may do so. */
+  def pushWake(): Either[SdlError, Unit] =
+    scratch { area =>
+      val event = area.allocate(SdlLayouts.EventSize, 8)
+      event.set(ValueLayout.JAVA_INT, SdlLayouts.offset("SDL_CommonEvent.type"), SdlLayouts.eventType("SDL_EVENT_USER"))
+      checked(PushEvent)(handle(PushEvent).invokeExact(event): Boolean)
+    }
+
   /** Queues a quit event, as a window manager's close request would. */
   def pushQuit(): Either[SdlError, Unit] =
     scratch { area =>

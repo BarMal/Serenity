@@ -300,7 +300,7 @@ object Main extends IOApp:
       }.sequence_
       opens <- LaunchOpens.resolve(launchOptions.openPaths)
       _     <- opens.notice.traverse_(logger.warn(_))
-      appConfig = LaunchConfig.resolved(loaded.config, launchOptions, display)
+      appConfig = LaunchConfig.resolved(loaded.config, launchOptions)
       _                         <- MemoryCompaction.apply(appConfig.surfaceConfig.memoryCompactionEnabled)
       (askedPlan, reviewNotice) <- LayoutOverrideReview.planned(plan, configLoaded = configResult.isRight, appConfig)
       startup = Startup(
@@ -420,9 +420,7 @@ object Main extends IOApp:
         FileDrops.create(description => logger.info(s"[DROP] $description"))
       ).tupled
         .use { (host, paintEc, drops) =>
-          val actualAppConfig =
-            LaunchConfig.withTextScale(appConfig, host.control.detectedDeviceTextScale)
-          val fileDialogSelection = FileDialogSelection.forThisProcess(actualAppConfig.fileDialogMode)
+          val fileDialogSelection = FileDialogSelection.forThisProcess(appConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
           val painter             = TargetFramePainter(host.target)
           val showFonts = (fonts: com.serenity.ui.fonts.FontLoader.FontConfig) =>
@@ -430,7 +428,7 @@ object Main extends IOApp:
               val display = displayState.snapshot
               host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
             }
-          val fonts              = actualAppConfig.editorConfig.fontConfig
+          val fonts              = appConfig.editorConfig.fontConfig
           val initialScaleSync   = IO.whenA(fonts != appConfig.editorConfig.fontConfig)(showFonts(fonts))
           val installFileDrop    = IO(host.control.installFileDrop(FileDropHandler(drops.dropped, drops.offered)))
           val initialWindowSetup = initialScaleSync >> installFileDrop
@@ -463,7 +461,7 @@ object Main extends IOApp:
                 launchOptions,
                 smokeReady,
                 StartupProbe.run(
-                  inject = IO(frameTimings.keyLatency.setEnabled(true)) >> host.typeCharacter(StartupProbe.TypedChar),
+                  inject = IO(frameTimings.keyLatency.keepOn()) >> host.typeCharacter(StartupProbe.TypedChar),
                   keyPainted = IO.fromCompletableFuture(IO(frameTimings.keyLatency.firstKeyPainted)),
                   quit = smokeReady,
                   timeout = StartupProbe.Timeout
@@ -483,7 +481,7 @@ object Main extends IOApp:
                   InputSettings(
                     () => host.view.metrics,
                     () => displayState.uiMetrics,
-                    actualAppConfig.inputConfig.wheelScrollLines,
+                    appConfig.inputConfig.wheelScrollLines,
                     frameTimings,
                     ImeDiagnostics.fromEnvironment(sys.env)
                   )
@@ -520,7 +518,7 @@ object Main extends IOApp:
                 ),
               frameTimings = frameTimings,
               menus = host
-                .menus(actualAppConfig.menuBarMode)
+                .menus(appConfig.menuBarMode)
                 .map(open => menuHost => ShutdownTrace.traced("menu bar")(open(menuHost))),
               offscreenFrames = Some(
                 OffscreenWarmUpFrames.forTarget(
@@ -543,7 +541,7 @@ object Main extends IOApp:
                   initialViewportSize = host.view.viewportSize,
                   checkResize = IO(host.control.doResizeIfNecessary()),
                   runtime = frontendRuntime,
-                  appConfig = actualAppConfig,
+                  appConfig = appConfig,
                   configNotice = configNotice,
                   recovery = startup.plan,
                   onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
@@ -556,7 +554,6 @@ object Main extends IOApp:
                       sessionRootOverride = session.rootOverride,
                       endInputMethodComposition = IO(host.control.endInputMethodComposition()),
                       onFontConfigChanged = showFonts,
-                      deviceTextScaleProvider = IO.blocking(host.control.detectedDeviceTextScale),
                       configPersistencePath = startup.plan.configPersistencePath(ConfigManager.defaultConfigPath),
                       projectTasksEnabled = !startup.plan.safeMode,
                       restarter = Some(startup.requestRestart),

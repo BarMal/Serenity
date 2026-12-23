@@ -75,7 +75,9 @@ object AccessibilitySnapshot:
             s"pane:${paneId.value}",
             AccessibilityRole.Document,
             name,
-            buffer.map(found => AccessibleValue.DocumentText(found.document.content, found.holdsRichText)),
+            buffer.map(found =>
+              AccessibleValue.DocumentText(found.document.content, found.holdsRichText, selectionOf(found))
+            ),
             false,
             state.persisted.focus == Focus.EditorPane(paneId),
             node.contentRect
@@ -437,6 +439,15 @@ object AccessibilitySnapshot:
       bounds.width,
       height.min(bounds.bottom - (bounds.y + row * height))
     )
+
+  /** The primary cursor, as offsets: converting a line and column walks the rope's newline counts, not its text. */
+  private def selectionOf(buffer: Buffer): AccessibleValue.TextSelection =
+    val content = buffer.document.content
+    val cursor  = buffer.editing.cursors.head
+    def offset(position: CursorPosition): Int =
+      content.lineColumnToOffset(position.line.min(content.newlineCount), position.column)
+    val focus = offset(cursor.position)
+    AccessibleValue.TextSelection(cursor.selectionAnchor.fold(focus)(offset), focus)
 
   private[accessibility] def surfaceRole(content: SurfaceContent): AccessibilityRole =
     content match

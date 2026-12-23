@@ -185,7 +185,6 @@ object TuiRuntime:
         initialConfig = terminalConfig,
         sessionRootOverride = sessionRootOverride,
         configPersistencePath = configPersistencePath,
-        deviceTextScaleProvider = IO.pure(1.0),
         windowSizeProvider = IO.pure(None),
         onPreferredWindowSizeChanged = _ => IO.unit,
         onFontConfigChanged = _ => IO.unit,
