@@ -736,6 +736,58 @@ _HOST_KEY_SPEC = "src/test/scala/com/serenity/host/HostKeySpec.scala"
 _GOLDEN_SPEC = "src/test/scala/com/serenity/command/CommandPaletteGoldenRankingSpec.scala"
 
 
+class BuildDefinitionTests(unittest.TestCase):
+    """The sbt cache is keyed on the files setup-java hashes: **/*.sbt, **/project/build.properties, **/project/**.scala
+    and **/project/**.sbt. Like those patterns, any directory named project counts."""
+
+    def test_the_files_the_cache_key_hashes_are_the_build_definition(self) -> None:
+        for path in (
+            "build.sbt",
+            "modules/app/build.sbt",
+            "bench/ci/perf-assembly.sbt",
+            "project/build.properties",
+            "project/plugins.sbt",
+            "project/ArchivableLambdas.scala",
+            "project/project/metals.sbt",
+            "src/main/scala/com/serenity/project/ProjectTask.scala",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(mt.changes_build_definition([path]))
+
+    def test_other_files_are_not(self) -> None:
+        for path in ("README.md", "src/main/scala/com/serenity/Main.scala", "project/README.md", "scripts/x.py", "sbt"):
+            with self.subTest(path=path):
+                self.assertFalse(mt.changes_build_definition([path]))
+
+
+class MasterCacheTests(TrainRig):
+    """A train's merges use the workflow token, which raises no push, so CI never runs on master after one, and only a
+    run on master saves a cache every pull request can restore. When the batch changed the build definition, and so the
+    sbt cache key, the step that merged it dispatches CI on master to save the cache under the new key."""
+
+    def _merge_batch(self) -> None:
+        self._train().tick()
+        branch = self._live_branch()
+        assert branch is not None
+        self._finish(branch)
+        self.github.dispatched.clear()
+        self._train().tick()
+
+    def test_a_merged_batch_that_changed_the_build_definition_dispatches_ci_on_master(self) -> None:
+        self.github.add_pr(1, "a.txt", "a\n")
+        self.github.add_pr(2, "build.sbt", "lazy val root = project\n")
+        self._merge_batch()
+        self.assertEqual([1, 2], self.github.merged)
+        self.assertIn(("ci.yml", "master"), self.github.dispatched)
+
+    def test_a_merged_batch_that_left_the_build_definition_alone_dispatches_nothing_on_master(self) -> None:
+        self.github.add_pr(1, "a.txt", "a\n")
+        self.github.add_pr(2, "b.txt", "b\n")
+        self._merge_batch()
+        self.assertEqual([1, 2], self.github.merged)
+        self.assertNotIn(("ci.yml", "master"), self.github.dispatched)
+
+
 class AutoEjectTests(TrainRig):
     """A red suite that exactly one pull request of the batch adds or changes is that pull request's to fix: it is
     ejected on the spot, with no re-run and no bisect (owner's decision, #2618)."""
