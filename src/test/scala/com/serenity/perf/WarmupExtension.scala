@@ -39,7 +39,7 @@ private[perf] object WarmupExtension:
       windowRounds = 40,
       windowTolerance = 1.20,
       rowCapNanos = 3_000_000_000L,
-      runCapNanos = 3_600_000_000_000L // [experiment] arm 3 of #2464: no run-wide cap. Not for merge.
+      runCapNanos = 90_000_000_000L
     )
 
     /** The defaults with the two caps replaced by `serenity.bench.warmup.rowCapSeconds` / `runCapSeconds`, for a study.
@@ -106,7 +106,8 @@ private[perf] object WarmupExtension:
     /** The session `PerformanceBenchmarks` uses: on, unless `-Dserenity.bench.warmup=off`. */
     def standard(): Session =
       if sys.props.get("serenity.bench.warmup").contains("off") then off
-      else apply(Settings.fromProperties(sys.props.get))
+      // [experiment] arm 3 of #2464: no run-wide cap. Not for merge.
+      else apply(Settings.fromProperties(sys.props.get).copy(runCapNanos = 3_600_000_000_000L))
 
   /** Runs `run` in timed rounds until [[decide]] says stop; returns what the calls returned, folded to a number so the
     * JIT cannot discard them.
