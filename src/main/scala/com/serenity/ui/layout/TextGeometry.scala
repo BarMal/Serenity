@@ -24,7 +24,13 @@ final case class RowGeometry(
   */
 object TextGeometry:
 
-  final private case class Region(snapshot: TextLayoutSnapshot, rect: LayoutRect, rows: TextRowMetrics)
+  /** A painted text region: `rect` holds its text, `band` the whole of its column, line-number rail included. */
+  final private case class Region(
+      snapshot: TextLayoutSnapshot,
+      rect: LayoutRect,
+      band: LayoutRect,
+      rows: TextRowMetrics
+  )
 
   /** The caret `position` is painted as in pane `paneId`, or `None` when the pane does not paint it. */
   def caretRect(
@@ -126,9 +132,12 @@ object TextGeometry:
     scene.paneLayouts.get(paneId).map(_.contentRect).toVector.flatMap { contentRect =>
       val columns = scene.columnSnapshots.getOrElse(paneId, Vector.empty)
       val placed =
-        if columns.isEmpty then scene.textSnapshots.get(paneId).map(_ -> contentRect).toVector
-        else columns.map(placement => placement.snapshot -> columnRect(contentRect, placement))
-      placed.map((snapshot, rect) => region(snapshot, rect, cellMetrics, measuresText))
+        if columns.isEmpty then scene.textSnapshots.get(paneId).map((_, contentRect, contentRect)).toVector
+        else
+          columns.map(placement =>
+            (placement.snapshot, columnRect(contentRect, placement), columnBand(contentRect, placement))
+          )
+      placed.map((snapshot, rect, band) => region(snapshot, rect, band, cellMetrics, measuresText))
     }
 
   private def regionFor(
@@ -141,28 +150,35 @@ object TextGeometry:
     scene.paneLayouts.get(paneId).map(_.contentRect).flatMap { contentRect =>
       val columns = scene.columnSnapshots.getOrElse(paneId, Vector.empty)
       val placed =
-        if columns.isEmpty then scene.textSnapshots.get(paneId).map(_ -> contentRect)
-        else owningColumn(columns, position).map(placement => placement.snapshot -> columnRect(contentRect, placement))
-      placed.map((snapshot, rect) => region(snapshot, rect, cellMetrics, measuresText))
+        if columns.isEmpty then scene.textSnapshots.get(paneId).map((_, contentRect, contentRect))
+        else
+          owningColumn(columns, position).map(placement =>
+            (placement.snapshot, columnRect(contentRect, placement), columnBand(contentRect, placement))
+          )
+      placed.map((snapshot, rect, band) => region(snapshot, rect, band, cellMetrics, measuresText))
     }
 
   private def region(
     snapshot: TextLayoutSnapshot,
     rect: LayoutRect,
+    band: LayoutRect,
     cellMetrics: CellMetrics,
     measuresText: Boolean
   ): Region =
     Region(
       snapshot,
       rect,
+      band,
       TextRowMetrics.forSnapshot(rect, cellMetrics, snapshot, snapshot.usesMeasuredLayout && measuresText)
     )
 
-  /** The region whose band holds `pixelX`, or the nearest one; ties go to the left, as reading order does. */
+  /** The region whose band holds `pixelX`, or the nearest one; ties go to the left, as reading order does. A point on a
+    * column's line-number rail is in that column's band, so it lands on the start of that column's row.
+    */
   private def nearest(regions: Vector[Region], pixelX: Int, cellMetrics: CellMetrics): Option[Region] =
     regions.minByOption { region =>
-      val left  = cellMetrics.toPixelX(region.rect.x)
-      val right = cellMetrics.toPixelX(region.rect.right)
+      val left  = cellMetrics.toPixelX(region.band.x)
+      val right = cellMetrics.toPixelX(region.band.right)
       if pixelX < left then left - pixelX else if pixelX >= right then pixelX - right + 1 else 0
     }
 
@@ -232,26 +248,12 @@ object TextGeometry:
     Option.when(widthPx > 0)(desiredXPx.max(leftXPx).min(rightXPx - widthPx) -> widthPx)
 
   /** A column's text band within the pane: past its line-number rail, and no wider than what the pane has left. */
+  private def columnBand(contentRect: LayoutRect, placement: ColumnSnapshotPlacement): LayoutRect =
+    val leftX = contentRect.x + placement.xOffsetCells
+    contentRect.copy(x = leftX, width = math.max(0, math.min(placement.columnWidthCells, contentRect.right - leftX)))
+
   def columnRect(contentRect: LayoutRect, placement: ColumnSnapshotPlacement): LayoutRect =
     val leftX     = contentRect.x + placement.xOffsetCells + placement.gutterWidthCells
     val bandWidth = math.max(0, placement.columnWidthCells - placement.gutterWidthCells)
     val width     = math.min(bandWidth, math.max(0, contentRect.right - leftX))
     contentRect.copy(x = leftX, width = math.max(0, width))
-
-  /** The column a click `xCellsFromContent` cells into the pane lands in: the band holding it, or (in a gap or off
-    * either end of the page) the *nearest* band by distance to its interval -- clamping to the nearer column's own edge
-    * rather than falling through to column 0. Ties (a click exactly midway in a gap) resolve to the left column,
-    * matching left-to-right reading order. `None` only when there are no placements at all (a non-column pane), where
-    * the caller keeps its single-snapshot path.
-    */
-  def columnPlacementForX(
-    placements: Vector[ColumnSnapshotPlacement],
-    xCellsFromContent: Int
-  ): Option[ColumnSnapshotPlacement] =
-    def distanceToBand(placement: ColumnSnapshotPlacement): Int =
-      val left  = placement.xOffsetCells
-      val right = placement.xOffsetCells + math.max(0, placement.columnWidthCells)
-      if xCellsFromContent < left then left - xCellsFromContent
-      else if xCellsFromContent >= right then xCellsFromContent - right + 1
-      else 0
-    placements.minByOption(distanceToBand)
