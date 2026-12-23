@@ -49,7 +49,12 @@ final private[skia] class LayerImageFrames:
     * painted or moved rows into, `None` if that is not known; the surface the next frame paints is behind by exactly
     * that.
     */
-  def presented(changed: Option[List[DeviceArea]]): Unit =
+  def presented(
+    changed: Option[List[DeviceArea]],
+    moves: List[RasterCopyPlan.Move] = Nil,
+    writes: Option[List[DeviceArea]] = None
+  ): Unit =
+    val _ = (moves, writes)
     val _ = state.updateAndGet(current =>
       current.painting.fold(current)(painted =>
         State(
