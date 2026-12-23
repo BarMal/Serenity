@@ -341,5 +341,52 @@ class NormalLaunchRowsTest(unittest.TestCase):
             _run(str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "1", "--normal", "--csv", str(csv))
             self.assertIn("context,discarded_normal_ms,", csv.read_text())
 
+
+class ReturningLaunchRowsTest(unittest.TestCase):
+    """--session adds the launch a returning user makes: a normal launch into a home whose session an earlier, untimed
+    launch saved after opening files there (#2422)."""
+
+    def test_writes_a_returning_row_and_needs_nothing_else_to_be_asked(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            csv = root / "startup.csv"
+            result = _run(str(_home_image(root) / "bin" / "Serenity"), "2", "--session", "--csv", str(csv))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                sorted(check_perf_regression.parse_csv(str(csv))),
+                ["startup.cold.first_frame", "startup.returning.first_frame", "startup.warm.first_frame"],
+            )
+
+    def test_primes_each_returning_home_with_an_untimed_launch_that_opens_the_fixture_files(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _run(str(_home_image(root) / "bin" / "Serenity"), "2", "--discard", "0", "--session", "--csv", str(root / "s.csv"))
+            launches = _launches(root)
+            self.assertEqual([launch[0] for launch in launches], ["warm", "cold", "warm", "warm"] * 2)
+            priming, timed = launches[2::4], launches[3::4]
+            for prime, launch in zip(priming, timed):
+                self.assertEqual(prime[2], launch[2])
+                self.assertTrue(prime[1].startswith("--smoke-test "), prime[1])
+                files = prime[1].split()[1:]
+                self.assertTrue(files and all(file.startswith(prime[2]) for file in files), files)
+                self.assertEqual(launch[1], "--smoke-test")
+                self.assertEqual(launch[3], "yes")
+                self.assertEqual(launch[5], "yes")
+            self.assertEqual(len({launch[2] for launch in timed}), 2)
+            self.assertFalse(any(Path(launch[2]).exists() for launch in timed))
+
+    def test_probes_a_returning_launch_when_interactive(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            csv = root / "startup.csv"
+            result = _run(
+                str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "0", "--session", "--interactive", "--csv", str(csv)
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("startup.returning.interactive", check_perf_regression.parse_csv(str(csv)))
+            launches = _launches(root)
+            self.assertTrue(launches[2][1].startswith("--smoke-test "))
+            self.assertEqual(launches[3][1], "--startup-probe")
+
 if __name__ == "__main__":
     unittest.main()
