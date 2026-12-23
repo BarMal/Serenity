@@ -9,7 +9,7 @@ import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.AccessibilitySnapshot
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.host.WindowControl
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{ScreenIdentity, SurfaceGeometry, SurfaceSizing, SurfaceView}
 import com.serenity.ui.theme.Theme
 import org.typelevel.log4cats.Logger
@@ -34,6 +34,7 @@ final class SdlWindowControl private[sdl] (
   private val pendingResize    = new AtomicReference[Option[ViewportSize]](None)
   private val lastTitle        = new AtomicReference[Option[String]](None)
   private val lastCursor       = new AtomicReference[Option[SdlLayouts.SystemCursor]](None)
+  private val lastTextInput    = new AtomicReference[Option[PixelRect]](None)
   private val onCloseRequested = new AtomicReference[Option[() => Unit]](None)
   private val onResize         = new AtomicReference[Option[() => Unit]](None)
   private val onFocusChange    = new AtomicReference[Option[Boolean => Unit]](None)
@@ -62,6 +63,11 @@ final class SdlWindowControl private[sdl] (
   def hide(): Unit                      = commands.hide()
   def bringToFront(): Unit              = commands.raise()
   def endInputMethodComposition(): Unit = commands.endComposition()
+
+  /** Tells the input method where the caret is, in logical pixels, so that its candidates open beside it. */
+  def textInputAt(caret: PixelRect): Unit =
+    if !lastTextInput.getAndSet(Some(caret)).contains(caret) then
+      commands.setTextInputArea(SdlRect(caret.xPx, caret.yPx, caret.widthPx, caret.heightPx))
 
   def currentPreferredWindowSize: PreferredWindowSize =
     val now = shown.get.extent

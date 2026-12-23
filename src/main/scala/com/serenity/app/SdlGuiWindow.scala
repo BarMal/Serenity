@@ -26,6 +26,6 @@ object SdlGuiWindow:
         presenter <- EitherT(SkiaGlPresenter.open(window, timings = timings))
       yield GuiWindow(
         SdlWindowHost(window, control),
-        SdlFramePainter(presenter, () => control.surface, report, timings)
+        SdlFramePainter(presenter, () => control.surface, report, timings, control.textInputAt)
       )
     opened.value

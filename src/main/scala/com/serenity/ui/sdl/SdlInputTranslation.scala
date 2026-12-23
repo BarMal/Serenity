@@ -3,6 +3,7 @@ package com.serenity.ui.sdl
 import com.serenity.input.{PendingInput, WheelAxis, WheelScrollAccumulator, WheelScrollState}
 import com.serenity.keystroke.events.{
   Event,
+  ImeEvent,
   MouseButton,
   MouseClick,
   MouseDrag,
@@ -27,19 +28,43 @@ object SdlInputTranslation:
   final case class Settings(metrics: () => CellMetrics, uiMetrics: () => CellMetrics, wheelScrollLines: Int)
 
   /** What has to carry from one event to the next: the held button, whether it has dragged, whether Shift is held
-    * (SDL's pointer events do not say), and the wheel rotation not yet worth a notch.
+    * (SDL's pointer events do not say), the wheel rotation not yet worth a notch, and what an input method is
+    * composing.
     */
-  final case class State(heldButton: Option[MouseButton], dragged: Boolean, shiftDown: Boolean, wheel: WheelScrollState)
+  final case class State(
+      heldButton: Option[MouseButton],
+      dragged: Boolean,
+      shiftDown: Boolean,
+      wheel: WheelScrollState,
+      composition: SdlComposition = SdlComposition.Idle
+  )
 
   object State:
     val initial: State = State(None, false, false, WheelScrollState.empty)
 
   def step(state: State, event: SdlEvent, settings: Settings): (State, List[PendingInput]) =
     event match
+      case SdlEvent.TextEditing(text, start, length) =>
+        composed(state, SdlComposition.edited(state.composition, text, start, length))
+      case SdlEvent.TextInput(text) =>
+        SdlComposition
+          .committed(state.composition, text)
+          .fold((state, keystrokes(event)))((next, commit) => composed(state, (next, List(commit))))
+      case _ =>
+        val (settled, owed)  = settle(state)
+        val (next, produced) = stepSettled(settled, event, settings)
+        (next, owed ++ produced)
+
+  /** What the input method's last events of a batch left open; see [[SdlComposition]]. */
+  def settle(state: State): (State, List[PendingInput]) = composed(state, SdlComposition.settle(state.composition))
+
+  private def composed(state: State, outcome: (SdlComposition, List[ImeEvent])): (State, List[PendingInput]) =
+    (state.copy(composition = outcome._1), outcome._2.map(PendingInput.Ready(_)))
+
+  private def stepSettled(state: State, event: SdlEvent, settings: Settings): (State, List[PendingInput]) =
+    event match
       case SdlEvent.Key(_, _, _, _, flags) =>
         (state.copy(shiftDown = shiftHeld(flags)), keystrokes(event))
-      case SdlEvent.TextInput(_) =>
-        (state, keystrokes(event))
       case SdlEvent.MouseMotion(x, y, _, _) =>
         motion(state, pixel(x), pixel(y), settings.metrics())
       case SdlEvent.MouseButton(true, which, _, x, y) =>
@@ -49,7 +74,10 @@ object SdlInputTranslation:
       case SdlEvent.MouseWheel(x, y, _, _, mouseX, mouseY, _) =>
         wheel(state, x, y, pixel(mouseX), pixel(mouseY), settings)
       case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _) =>
-        (state.copy(heldButton = None, dragged = false, shiftDown = false), Nil)
+        (
+          state.copy(heldButton = None, dragged = false, shiftDown = false, composition = SdlComposition.Idle),
+          SdlComposition.abandoned(state.composition).map(PendingInput.Ready(_))
+        )
       case _ =>
         (state, Nil)
 

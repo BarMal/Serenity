@@ -15,6 +15,9 @@ private[sdl] trait SdlWindowCommands:
   def hide(): Unit
   def endComposition(): Unit
 
+  /** Where text is being typed, in logical pixels, for the input method's candidates. */
+  def setTextInputArea(area: SdlRect): Unit
+
 private[sdl] object SdlWindowCommands:
 
   /** Queues each command for the window's SDL thread and gives `report` SDL's reason when it refuses one. */
@@ -28,6 +31,7 @@ private[sdl] object SdlWindowCommands:
     def raise(): Unit                          = ask(_.raiseWindow(window.handle))
     def hide(): Unit                           = ask(_.hideWindow(window.handle))
     def endComposition(): Unit                 = ask(_.clearComposition(window.handle))
+    def setTextInputArea(area: SdlRect): Unit  = ask(_.setTextInputArea(window.handle, area, cursorOffset = 0))
 
     def setCursor(cursor: SdlLayouts.SystemCursor): Unit =
       ask(sdl => cursorOn(sdl, cursor).flatMap(sdl.setCursor))

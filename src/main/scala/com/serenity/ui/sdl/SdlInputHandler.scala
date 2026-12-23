@@ -43,11 +43,14 @@ final class SdlInputHandler private (
     start: SdlInputTranslation.State,
     batch: Chunk[SdlEvent.Stamped]
   ): (SdlInputTranslation.State, Vector[SdlInputTimings.Sent]) =
-    batch.foldLeft((start, Vector.empty[SdlInputTimings.Sent])) {
+    val (reached, inputs) = batch.foldLeft((start, Vector.empty[SdlInputTimings.Sent])) {
       case ((current, taken), stamped) =>
         val (next, produced) = SdlInputTranslation.step(current, stamped.event, settings)
         (next, taken ++ produced.map(SdlInputTimings.Sent(_, stamped.timestampNanos)))
     }
+    val (settled, owed) = SdlInputTranslation.settle(reached)
+    val at              = batch.last.fold(0L)(_.timestampNanos)
+    (settled, inputs ++ owed.map(SdlInputTimings.Sent(_, at)))
 
 object SdlInputHandler:
 

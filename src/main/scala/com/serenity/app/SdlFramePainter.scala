@@ -9,6 +9,7 @@ import com.serenity.diagnostics.FrameTimings
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{CaretPaint, FrameSurfaceFactory, RendererCursorOverlay, SurfaceView}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter}
 
@@ -19,13 +20,14 @@ import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter
   * a swap that waits for the display holds up the next frame's drawing rather than this call. It must not be made on
   * the SDL thread, which it waits for. `report` is told why a frame could not be drawn; the window keeps the one
   * before. The window can be resized while a frame is drawn, so `currentView` is asked once for each, and what it gives
-  * must not change afterwards.
+  * must not change afterwards. `typingAt` is told where the caret of the focused field is, or else the document's.
   */
 final class SdlFramePainter(
     presenter: SkiaGlPresenter,
     currentView: () => SurfaceView,
     report: String => Unit,
-    timings: FrameTimings
+    timings: FrameTimings,
+    typingAt: PixelRect => Unit
 ) extends FramePainter:
 
   private val caretCanvases = new SkiaCaretCanvases
@@ -60,7 +62,7 @@ final class SdlFramePainter(
     }
     Await
       .result(drawing, Duration.Inf)
-      .fold(report, _ => show(if cursorVisible then carets.get else Nil))
+      .fold(report, _ => show(carets.get, cursorVisible, caches))
 
   def paintCursor(
     state: AppState,
@@ -86,12 +88,13 @@ final class SdlFramePainter(
           caches
         )
     over.fold(paintFull(state, cursorVisible, cursorColor, display, damage, caches, surfaces))(carets =>
-      show(if cursorVisible then carets else Nil)
+      show(carets, cursorVisible, caches)
     )
 
-  private def show(carets: List[CaretPaint]): Unit =
+  private def show(carets: List[CaretPaint], cursorVisible: Boolean, caches: RenderCaches): Unit =
+    caches.frameState.fieldCaret.orElse(carets.headOption.map(_.rect)).foreach(typingAt)
     timings.framePublished()
-    presenter.showCarets(carets)
+    presenter.showCarets(if cursorVisible then carets else Nil)
 
   private def settings(
     view: SurfaceView,

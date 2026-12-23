@@ -431,7 +431,10 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   new offset instead (`SkiaPixelMover`).
 - `GuiWindowSelection` opens the chosen window with its painter (`GuiWindow`). `SdlGuiWindow` puts the SDL one together:
   `SdlWindowHost` (input, and no menu bar or file dialogs, so the application shows its own forms), `SdlWindowControl`
-  and `SdlFramePainter`. Not there yet: composing text with an input method, and the renderer trial.
+  and `SdlFramePainter`. Not there yet: the renderer trial.
+- `SdlComposition` turns SDL's text events into the editor's input-method events. SDL reports a commit and a pre-edit in
+  the order the compositor sent them, so what a commit did to the pre-edit is only known at the end of the batch. To try
+  a real input method without a desktop, run `fcitx5` in the headless sway and type with `wtype`.
 - The SDL window's `[FRAME]` and `[LATENCY]` lines say `backend=sdl3 presented=swap-end`. A key is timed from the stamp
   SDL gave its event (`edt_to_enqueue` is its way to the input loop) until the swap that shows it returns. The swap waits
   for the display when `ui.render.skia_vsync` is on, or as `-Dserenity.sdl3.swap=0|1` says. `bench/sdl-app-abba.sh`
