@@ -11,9 +11,9 @@ import javax.accessibility.{
 }
 import javax.swing.{JButton, JComponent, JLabel, JPanel, JTextArea, JTextField}
 
-import com.serenity.richtext.InlineAtom
 import scala.annotation.tailrec
 
+import com.serenity.richtext.InlineAtom
 import com.serenity.rope.Rope
 import com.serenity.state.models.{CursorPosition, PaneId}
 import com.serenity.ui.layout.{CellMetrics, FrameGeometry, PixelRect}
