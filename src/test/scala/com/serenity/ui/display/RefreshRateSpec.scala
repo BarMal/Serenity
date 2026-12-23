@@ -1,4 +1,4 @@
-package com.serenity.ui.benchmark
+package com.serenity.ui.display
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,8 +17,4 @@ class RefreshRateSpec extends AnyFlatSpec with Matchers:
 
   "RefreshRate.Assumed60" should "last a sixtieth of a second, rounded to the nanosecond" in {
     RefreshRate.Assumed60.nanos shouldBe 16_666_667L
-  }
-
-  "RefreshRate.current" should "give a usable rate on any machine" in {
-    RefreshRate.current.hz should be > 0.0
   }

@@ -1,12 +1,12 @@
 package com.serenity.app
 
-import java.awt.GraphicsEnvironment
 import java.nio.file.{Files, Path}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 import com.serenity.app.RendererBenchmarkResult.Key
+import com.serenity.ui.display.Screen
 import com.serenity.ui.skia.SkikoVersion
 
 /** The key a measurement is kept under (#2618), from what the coordinator can read about the machine. What only a
@@ -40,21 +40,15 @@ object MachineKey:
       powerState = onMains.fold(Unknown)(if _ then "ac" else "battery")
     )
 
-  def current: Key =
+  /** This machine, on `screen`: the window host's default screen, when there is one. */
+  def current(screen: Option[Screen]): Key =
     of(
       System.getProperties.asScala.toMap,
       sys.env,
-      display = screen,
+      display = screen.map(found => s"${found.width}x${found.height}@${found.scale.x}"),
       skiko = SkikoVersion.current,
       onMains = onMains
     )
-
-  private def screen: Option[String] =
-    Try {
-      val configuration = GraphicsEnvironment.getLocalGraphicsEnvironment.getDefaultScreenDevice.getDefaultConfiguration
-      val bounds        = configuration.getBounds
-      s"${bounds.width}x${bounds.height}@${configuration.getDefaultTransform.getScaleX}"
-    }.toOption
 
   /** Whether any mains supply reports online, read from sysfs where there is one. */
   private def onMains: Option[Boolean] =
