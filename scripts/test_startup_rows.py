@@ -247,5 +247,96 @@ class StartupRowsTest(unittest.TestCase):
         self.assertEqual(startup.percentile(samples, 0.95), 400.0)
 
 
+
+# Records, per launch, its flags, the home it was given, whether that home carries the probe's isolation marker and
+# whether the XDG directories were left to default under it. A normal launch starts without --safe-mode, so it reads
+# and writes its home: it must be a fresh one, never the real profile.
+_HOME_LAUNCHER = """#!/usr/bin/env bash
+image="$(cd "$(dirname "$0")/.." && pwd)"
+marked=no; [ -f "$HOME/.serenity-startup-probe-home" ] && marked=yes
+cache=cold; [ -f "$image/lib/app/serenity.aot" ] && cache=warm
+echo "$cache|$*|$HOME|$marked|${XDG_CONFIG_HOME:-unset}${XDG_STATE_HOME:-unset}" >> "$image/../launches"
+mkdir -p "$HOME/.config/serenity" && echo written > "$HOME/.config/serenity/config.conf"
+echo SERENITY_SMOKE_READY
+if [[ " $* " == *" --startup-probe "* ]]; then sleep 0.05; echo SERENITY_PROBE_INTERACTIVE; fi
+"""
+
+
+def _home_image(root: Path) -> Path:
+    image = root / "Serenity"
+    (image / "bin").mkdir(parents=True)
+    (image / "lib" / "app").mkdir(parents=True)
+    launcher = image / "bin" / "Serenity"
+    launcher.write_text(_HOME_LAUNCHER)
+    launcher.chmod(0o755)
+    (image / "lib" / "app" / "serenity.aot").write_text("cache")
+    return image
+
+
+def _launches(root: Path) -> list[list[str]]:
+    return [line.split("|") for line in (root / "launches").read_text().splitlines()]
+
+
+class NormalLaunchRowsTest(unittest.TestCase):
+    """--normal adds the launch a user makes: the trained cache, no --safe-mode, and a home of its own (#2422)."""
+
+    def test_writes_a_normal_row_beside_the_cold_and_warm_ones(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            csv = root / "startup.csv"
+            result = _run(str(_home_image(root) / "bin" / "Serenity"), "2", "--normal", "--csv", str(csv))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                sorted(check_perf_regression.parse_csv(str(csv))),
+                ["startup.cold.first_frame", "startup.normal.first_frame", "startup.warm.first_frame"],
+            )
+
+    def test_writes_no_normal_row_unless_asked(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            csv = root / "startup.csv"
+            _run(str(_home_image(root) / "bin" / "Serenity"), "1", "--csv", str(csv))
+            self.assertNotIn("normal", csv.read_text())
+            self.assertEqual(len(_launches(root)), 4)
+
+    def test_alternates_warm_cold_and_normal_launches_and_starts_the_normal_one_with_the_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _run(str(_home_image(root) / "bin" / "Serenity"), "2", "--discard", "0", "--normal", "--csv", str(root / "s.csv"))
+            launches = _launches(root)
+            self.assertEqual([launch[0] for launch in launches], ["warm", "cold", "warm"] * 2)
+            self.assertEqual([("--safe-mode" in launch[1]) for launch in launches], [True, True, False] * 2)
+            self.assertEqual({launch[1] for launch in launches[2::3]}, {"--smoke-test"})
+
+    def test_gives_every_normal_launch_a_fresh_marked_home_and_removes_it_afterwards(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _run(str(_home_image(root) / "bin" / "Serenity"), "3", "--discard", "0", "--normal", "--csv", str(root / "s.csv"))
+            normal = _launches(root)[2::3]
+            homes = [launch[2] for launch in normal]
+            self.assertEqual(len(set(homes)), 3)
+            self.assertNotIn(str(Path.home()), homes)
+            self.assertEqual({launch[3] for launch in normal}, {"yes"})
+            self.assertEqual({launch[4] for launch in normal}, {"unsetunset"})
+            self.assertFalse(any(Path(home).exists() for home in homes))
+
+    def test_probes_a_normal_launch_without_safe_mode_when_interactive(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            csv = root / "startup.csv"
+            result = _run(
+                str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "0", "--normal", "--interactive", "--csv", str(csv)
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("startup.normal.interactive", check_perf_regression.parse_csv(str(csv)))
+            self.assertEqual(_launches(root)[2][1], "--startup-probe")
+
+    def test_records_the_discarded_normal_times_as_context_lines(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            csv = root / "startup.csv"
+            _run(str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "1", "--normal", "--csv", str(csv))
+            self.assertIn("context,discarded_normal_ms,", csv.read_text())
+
 if __name__ == "__main__":
     unittest.main()
