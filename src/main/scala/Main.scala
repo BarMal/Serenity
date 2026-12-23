@@ -109,7 +109,7 @@ object Main extends IOApp:
                 .flatMap { watchdog =>
                   IO(watchdog.installSignalDump()) >>
                     ProcessEnding.natively(
-                      launchUntilSettled(options, graphics, MacDesktopIntegration())(using watchdog)
+                      launchUntilSettled(options, graphics, MacDesktopIntegration.forThisProcess())(using watchdog)
                     )
                 }
                 .handleErrorWith(reportStartupFailure(graphics.windowed, console))
