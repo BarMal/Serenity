@@ -13,7 +13,9 @@ import com.serenity.app.RendererWorkload.{Redraw, Step}
 import com.serenity.config.{PreferredWindowSize, WindowChromeMode}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.testkit.DisplayExclusive
-import com.serenity.ui.terminal.{SwingWindow, SwingWindowHost}
+import com.serenity.ui.display.DisplayScale.DeviceScale
+import com.serenity.ui.display.{RefreshRate, Screen, ScreenInfo}
+import com.serenity.ui.terminal.{AwtScreenInfo, SwingWindow, SwingWindowHost}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -25,7 +27,9 @@ class SwingTrialDriverSpec extends AnyFlatSpec with Matchers:
     SwingUtilities.invokeAndWait(() => result.set(Some(body)))
     result.get().getOrElse(fail("the event thread produced nothing"))
 
-  private def withDriver[A](use: (SwingWindow, SwingTrialDriver) => A): A =
+  private def withDriver[A](use: (SwingWindow, SwingTrialDriver) => A): A = withDriverOn(AwtScreenInfo)(use)
+
+  private def withDriverOn[A](screens: ScreenInfo)(use: (SwingWindow, SwingTrialDriver) => A): A =
     assume(!GraphicsEnvironment.isHeadless, "A Swing window needs a display")
     DisplayExclusive:
       SwingWindowHost
@@ -40,7 +44,7 @@ class SwingTrialDriverSpec extends AnyFlatSpec with Matchers:
         .use { host =>
           host match
             case swing: SwingWindowHost =>
-              settled(swing.window) *> IO(use(swing.window, SwingTrialDriver(swing)))
+              settled(swing.window) *> IO(use(swing.window, SwingTrialDriver(swing, screens)))
             case other => IO.raiseError(new IllegalStateException(s"expected a Swing host, got $other"))
         }
         .unsafeRunSync()
@@ -114,6 +118,18 @@ class SwingTrialDriverSpec extends AnyFlatSpec with Matchers:
 
       window.currentPreferredWindowSize shouldBe TrialWindowSize.forScreen(usableWidth, usableHeight, resizeStep = 80)
     }
+
+  it should "fit the usable area of the screen the port reports" in {
+    val screen = Screen(1600, 1000, 1500, 900, DeviceScale(1.0, 1.0), RefreshRate.Assumed60)
+    val screens = new ScreenInfo:
+      def defaultScreen: IO[Option[Screen]] = IO.some(screen)
+
+    withDriverOn(screens) { (window, driver) =>
+      driver.fitToScreen.unsafeRunSync()
+
+      window.currentPreferredWindowSize shouldBe TrialWindowSize.forScreen(1500, 900, resizeStep = 80)
+    }
+  }
 
   it should "leave the window able to take the resize step from there" in
     withDriver { (window, driver) =>

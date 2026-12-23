@@ -12,6 +12,7 @@ import com.serenity.config.{PreferredWindowSize, WindowChromeMode}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.ui.color.RenderColor
+import com.serenity.ui.display.RefreshRate
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{CellMetrics, TextMeasurer}
 import com.serenity.ui.renderer.{BackendCaches, FontSpec, FrameSurfaceFactory, RendererCursorOverlay}
@@ -81,11 +82,11 @@ object RenderBenchmarkRunner:
     skiaFactory: FrameSurfaceFactory = SynchronousSkiaLayerSurfaceFactory,
     skiaProbe: Either[String, Unit] = Right(()),
     startup: String = "",
-    rasterFactory: Option[FrameSurfaceFactory] = None
+    rasterFactory: Option[FrameSurfaceFactory] = None,
+    refresh: RefreshRate = RefreshRate.Assumed60
   ): BenchmarkReport =
     given Balance = Balance.default
     val fonts     = loadFonts()
-    val refresh   = RefreshRate.current
     val skia      = skiaProbe.map(_ => measure(options, "Skia layer", skiaFactory, fonts, refresh, measurerFor))
     val raster = rasterFactory.fold("no raster arm was asked for".asLeft[Measured]) { factory =>
       skiaProbe.left
