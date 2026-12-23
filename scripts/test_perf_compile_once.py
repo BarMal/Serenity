@@ -7,11 +7,19 @@ Each 1x and 2x shard compiled the base and the head side by side on its own 4-vC
 40-minute job (train run 50848508924), where one compile alone takes about 400 s (#2618). A `perf-compile` job now
 compiles each side once, on its own runner, at the same paths the shards use, and the shards restore both outputs the
 way Cross-OS Test Shards does (download, extract, then a `Test/compile` that is a no-op when the restore matched).
+
+setup-java keys the sbt cache on a hash of the checkout's build definition, which is the head's. The base side resolved
+only the base's dependencies and then saved them under the head's key; master run 51206338158 did so, and #2970's Test
+shard 2 restored that cache without asm 9.8 and was refused by Maven Central with a 429 fetching it. So the base side
+keys its cache on the base's own build definition, copied into the workspace (setup-java hashes only workspace files)
+before setup-java runs.
 """
 
 from __future__ import annotations
 
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -19,6 +27,7 @@ from scripts.test_ci_workflow import _PERF_2X_GATE, _PERF_GATE, _job
 
 _ROOT = Path(__file__).resolve().parent.parent
 _CI = (_ROOT / ".github" / "workflows" / "ci.yml").read_text()
+_COPY = _ROOT / "ci" / "sbt" / "copy-build-definition.sh"
 
 
 def _step(job: str, name: str) -> str:
@@ -45,6 +54,75 @@ class PerfCompileJobTests(unittest.TestCase):
         job = _job("perf-compile")
         self.assertIn("uses: actions/upload-artifact@v7", job)
         self.assertIn("name: perf-compiled-${{ matrix.side }}", job)
+
+
+class PerfCompileCacheKeyTests(unittest.TestCase):
+    def test_the_base_is_checked_out_before_setup_java_computes_the_key(self) -> None:
+        job = _job("perf-compile")
+        self.assertLess(job.index("- name: Check out the base commit"), job.index("- name: Set up JDK 25"))
+
+    def test_the_base_side_keys_its_cache_on_the_base_build_definition(self) -> None:
+        job = _job("perf-compile")
+        checkout = _step(job, "Check out the base commit")
+        self.assertIn('ci/sbt/copy-build-definition.sh "$RUNNER_TEMP/base" .perf-base-build', checkout)
+        setup = _step(job, "Set up JDK 25")
+        self.assertIn("cache: sbt\n", setup)
+        self.assertIn("cache-dependency-path: ${{ matrix.side == 'base' && '.perf-base-build/**' || '' }}\n", setup)
+
+
+class CopyBuildDefinitionTests(unittest.TestCase):
+    """The copy holds what setup-java's sbt key hashes by default: **/*.sbt, **/project/build.properties,
+    **/project/**.scala and **/project/**.sbt. Like those patterns, it takes any directory named project."""
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.source = self.root / "source"
+        files = {
+            "build.sbt": "lazy val root = project",
+            "modules/app/build.sbt": "name := \"app\"",
+            "project/build.properties": "sbt.version=1.11.7",
+            "project/plugins.sbt": "addSbtPlugin(\"a\" % \"b\" % \"1\")",
+            "project/Dependencies.scala": "object Dependencies",
+            "project/project/metals.sbt": "// metals",
+            "src/main/scala/com/serenity/project/Model.scala": "object Model",
+            "README.md": "readme",
+        }
+        for name, text in files.items():
+            path = self.source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        (self.source / "project" / "target").mkdir()
+        (self.source / "project" / "target" / "Generated.scala").write_text("untracked")
+        git = ["git", "-C", str(self.source), "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(["git", "init", "-q", str(self.source)], check=True)
+        subprocess.run([*git, "add", *files], check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "build"], check=True)
+
+    def _copy(self) -> set[str]:
+        destination = self.root / "workspace" / ".perf-base-build"
+        subprocess.run(["bash", str(_COPY), str(self.source), str(destination)], check=True, timeout=60)
+        return {str(path.relative_to(destination)) for path in destination.rglob("*") if path.is_file()}
+
+    def test_it_copies_the_tracked_build_definition_with_its_paths(self) -> None:
+        self.assertEqual(
+            {
+                "build.sbt",
+                "modules/app/build.sbt",
+                "project/build.properties",
+                "project/plugins.sbt",
+                "project/Dependencies.scala",
+                "project/project/metals.sbt",
+                "src/main/scala/com/serenity/project/Model.scala",
+            },
+            self._copy(),
+        )
+
+    def test_the_copies_keep_their_contents(self) -> None:
+        self._copy()
+        copied = self.root / "workspace" / ".perf-base-build" / "project" / "build.properties"
+        self.assertEqual("sbt.version=1.11.7", copied.read_text())
 
 
 class PerfShardRestoreTests(unittest.TestCase):
