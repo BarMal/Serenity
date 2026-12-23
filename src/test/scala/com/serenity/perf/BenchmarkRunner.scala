@@ -356,9 +356,13 @@ object BenchmarkRunner:
     val beans       = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans
     def collections = scala.jdk.CollectionConverters.ListHasAsScala(beans).asScala.map(_.getCollectionCount).sum
     val before      = collections
+    @annotation.tailrec
+    def awaitCollection(deadline: Long): Unit =
+      if collections == before && System.nanoTime() < deadline then
+        Thread.sleep(10)
+        awaitCollection(deadline)
     System.gc()
-    val deadline = System.nanoTime() + 2_000_000_000L
-    while collections == before && System.nanoTime() < deadline do Thread.sleep(10)
+    awaitCollection(System.nanoTime() + 2_000_000_000L)
     Thread.sleep(100)
 
   private[perf] def runBenchmark(
