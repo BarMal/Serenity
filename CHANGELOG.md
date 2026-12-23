@@ -4,7 +4,7 @@
 
 ### 2026-12-23
 
-- The window opens about 30 ms sooner on Linux and Windows. Serenity no longer asks Java's desktop integration for Finder-style open-file and quit events there, which only macOS raises; on Linux the question alone started GTK during startup.
+- The window opens a little sooner on Linux and Windows (about 15–30 ms in our Linux measurements). Serenity no longer asks Java's desktop integration for Finder-style open-file and quit events there, which only macOS raises; on Linux the question alone started GTK during startup.
 - Committing text from an input method over a selection in the document now replaces the selection, as typing does. The selected text used to stay (#2349).
 - The terminal interface no longer uses Java's font system to list fonts. On Linux the lists come from fontconfig. On macOS and Windows a terminal session lists only the fonts Serenity ships and the generic families; the window still lists every installed font. The font settings only affect the window (#2660).
 - Applying a UI preset is no longer refused for a missing font where the terminal interface cannot tell which fonts are installed.
