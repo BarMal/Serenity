@@ -13,8 +13,9 @@ import scala.annotation.tailrec
   * `windowRounds` agree, the row has spent `rowCapNanos`, or the whole run has spent `runCapNanos`.
   *
   * The budget is spent in the order the rows are handed in, so the order of the suite is part of what a run measures
-  * (see `PerformanceBenchmarksOrderSpec`). Every constant is the value the 12-run study on #2443 used; the two caps
-  * were chosen, not derived, and the study ran only that one setting.
+  * (see `PerformanceBenchmarksOrderSpec`). A run's budget is one row cap for each row it holds, so no row is timed cold
+  * for where it sits: a flat 90 s ran out before the last rows of a shard (#2988). Every other constant is the value
+  * the 12-run study on #2443 used; the row cap was chosen, not derived, and the study ran only that one setting.
   */
 private[perf] object WarmupExtension:
 
@@ -26,7 +27,7 @@ private[perf] object WarmupExtension:
       windowRounds: Int,
       windowTolerance: Double,
       rowCapNanos: Long,
-      runCapNanos: Long
+      runCapNanos: Option[Long]
   )
 
   object Settings:
@@ -39,19 +40,18 @@ private[perf] object WarmupExtension:
       windowRounds = 40,
       windowTolerance = 1.20,
       rowCapNanos = 3_000_000_000L,
-      runCapNanos = 90_000_000_000L
+      runCapNanos = None
     )
 
-    /** The defaults with the two caps replaced by `serenity.bench.warmup.rowCapSeconds` / `runCapSeconds`, for a study.
+    /** The defaults with the row cap replaced by `serenity.bench.warmup.rowCapSeconds`, and a run cap set by
+      * `runCapSeconds`, for a study.
       */
     def fromProperties(property: String => Option[String]): Settings =
-      def nanos(key: String, fallback: Long): Long =
-        property(s"serenity.bench.warmup.$key")
-          .flatMap(_.toDoubleOption)
-          .fold(fallback)(seconds => (seconds * 1e9).toLong)
+      def nanos(key: String): Option[Long] =
+        property(s"serenity.bench.warmup.$key").flatMap(_.toDoubleOption).map(seconds => (seconds * 1e9).toLong)
       default.copy(
-        rowCapNanos = nanos("rowCapSeconds", default.rowCapNanos),
-        runCapNanos = nanos("runCapSeconds", default.runCapNanos)
+        rowCapNanos = nanos("rowCapSeconds").getOrElse(default.rowCapNanos),
+        runCapNanos = nanos("runCapSeconds").orElse(default.runCapNanos)
       )
 
   enum Verdict:
@@ -65,7 +65,7 @@ private[perf] object WarmupExtension:
     rowSpentNanos: Long,
     runSpentNanos: Long
   ): Verdict =
-    val capped = rowSpentNanos >= settings.rowCapNanos || runSpentNanos >= settings.runCapNanos
+    val capped = rowSpentNanos >= settings.rowCapNanos || settings.runCapNanos.exists(runSpentNanos >= _)
     val flatStart = rounds.length == settings.flatRounds && invocations >= settings.minInvocations &&
       agree(rounds, settings.flatTolerance)
     val settled =
@@ -91,22 +91,47 @@ private[perf] object WarmupExtension:
 
   /** The settings and the budget one run of the suite shares. */
   final class Session(val settings: Settings, val budget: Budget, val enabled: Boolean):
+    private val cut = new java.util.concurrent.atomic.AtomicReference[Vector[String]](Vector.empty)
 
     /** Extends `run`'s warm-up, unless the session is off or `growsState` (a benchmark whose every call adds to what it
       * measures, so extra calls would change its p50 rather than settle it).
       */
-    def extend(run: () => Any, invocations: Int, growsState: Boolean): Long =
-      if !enabled || growsState then 0L else WarmupExtension.extend(settings, budget, run, invocations)
+    def extend(
+      name: String,
+      run: () => Any,
+      invocations: Int,
+      growsState: Boolean,
+      clock: () => Long = () => System.nanoTime()
+    ): Long =
+      if !enabled || growsState then 0L
+      else
+        val extended = WarmupExtension.extendReporting(settings, budget, run, invocations, clock)
+        if extended.cutShort then
+          val _ = cut.updateAndGet(_ :+ name)
+        extended.observed
+
+    /** The rows the run's budget stopped before they had settled or reached their own cap, in the order it happened. */
+    def cutShort: List[String] = cut.get().toList
+
+    /** What the results record about the warm-up, so a row timed before it was warm is visible in them. */
+    def context: List[(String, String)] =
+      List(
+        "warmup_budget_s"  -> f"${budget.capNanos / 1e9}%.1f",
+        "warmup_spent_s"   -> f"${budget.spentNanos / 1e9}%.1f",
+        "warmup_cut_short" -> cutShort.headOption.fold("0")(first => s"${cutShort.size} (first: $first)")
+      )
 
   object Session:
-    def apply(settings: Settings): Session = new Session(settings, new Budget(settings.runCapNanos), enabled = true)
+    /** A session whose budget is `settings`' run cap, or one row cap for each of `rows` when there is none. */
+    def sized(settings: Settings, rows: Int): Session =
+      new Session(settings, new Budget(settings.runCapNanos.getOrElse(rows.toLong * settings.rowCapNanos)), true)
 
     val off: Session = new Session(Settings.default, new Budget(0L), enabled = false)
 
-    /** The session `PerformanceBenchmarks` uses: on, unless `-Dserenity.bench.warmup=off`. */
-    def standard(): Session =
+    /** The session `PerformanceBenchmarks` uses for a run of `rows`: on, unless `-Dserenity.bench.warmup=off`. */
+    def standard(rows: Int): Session =
       if sys.props.get("serenity.bench.warmup").contains("off") then off
-      else apply(Settings.fromProperties(sys.props.get))
+      else sized(Settings.fromProperties(sys.props.get), rows)
 
   /** Runs `run` in timed rounds until [[decide]] says stop; returns what the calls returned, folded to a number so the
     * JIT cannot discard them.
@@ -118,10 +143,25 @@ private[perf] object WarmupExtension:
     invocations: Int,
     clock: () => Long = () => System.nanoTime()
   ): Long =
+    extendReporting(settings, budget, run, invocations, clock).observed
+
+  /** What [[extend]] observed, and whether the run's budget stopped the row before the row itself would have. */
+  final case class Extended(observed: Long, cutShort: Boolean)
+
+  def extendReporting(
+    settings: Settings,
+    budget: Budget,
+    run: () => Any,
+    invocations: Int,
+    clock: () => Long = () => System.nanoTime()
+  ): Extended =
+    val uncapped = settings.copy(runCapNanos = None)
+
     @tailrec
-    def go(rounds: Vector[Double], observed: Long, rowSpent: Long): Long =
+    def go(rounds: Vector[Double], observed: Long, rowSpent: Long): Extended =
+      val rowWouldGoOn = decide(uncapped, rounds, invocations, rowSpent, 0L) == Verdict.Continue
       if budget.exhausted || decide(settings, rounds, invocations, rowSpent, budget.spentNanos) == Verdict.Stop then
-        observed
+        Extended(observed, cutShort = rowWouldGoOn)
       else
         val (perCall, seen, elapsed) = round(settings, run, clock)
         budget.charge(elapsed)
