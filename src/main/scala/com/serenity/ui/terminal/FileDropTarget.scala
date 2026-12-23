@@ -5,8 +5,8 @@ import java.awt.dnd.{DnDConstants, DropTarget, DropTargetAdapter, DropTargetDrag
 
 import com.serenity.input.FileDropHandler
 
-/** Answers AWT's drag events from [[FileDropHandler]]; it decides nothing itself. */
-final class FileDropTarget(handler: FileDropHandler) extends DropTargetAdapter:
+/** Answers AWT's drag events from [[AwtFileDrop]]; it decides nothing itself. */
+final class FileDropTarget(handler: AwtFileDrop) extends DropTargetAdapter:
 
   override def dragEnter(event: DropTargetDragEvent): Unit =
     respond(event, handler.entered(event.getCurrentDataFlavors))
@@ -25,6 +25,9 @@ final class FileDropTarget(handler: FileDropHandler) extends DropTargetAdapter:
 
 object FileDropTarget:
 
-  /** A drop is answered by the component under the pointer, so each of `components` gets its own drop target. */
+  /** A drop is answered by the component under the pointer, so each of `components` gets its own drop target. They
+    * share one [[AwtFileDrop]], so a drop that reaches several of them opens once.
+    */
   def install(components: Seq[Component], handler: FileDropHandler): Unit =
-    components.foreach(component => new DropTarget(component, DnDConstants.ACTION_COPY, FileDropTarget(handler)))
+    val drop = AwtFileDrop(handler)
+    components.foreach(component => new DropTarget(component, DnDConstants.ACTION_COPY, FileDropTarget(drop)))

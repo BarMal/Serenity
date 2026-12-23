@@ -31,7 +31,7 @@ object ImeRequests:
   ): InputMethodRequests =
     new InputMethodRequests:
       override def getTextLocation(offset: TextHitInfo): Rectangle =
-        observe(s"REQ getTextLocation offset=${ImeDiagnostics.hit(offset)}")
+        observe(s"REQ getTextLocation offset=${AwtImeDiagnostics.hit(offset)}")
         val origin = screenOrigin()
         caretBounds().fold(new Rectangle(origin.x, origin.y, FallbackSize.width, FallbackSize.height)) { caret =>
           new Rectangle(origin.x + caret.x, origin.y + caret.y, caret.width, caret.height)
