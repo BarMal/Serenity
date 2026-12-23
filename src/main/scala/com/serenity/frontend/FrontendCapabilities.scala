@@ -39,7 +39,7 @@ final case class FrontendCapabilities(
     // terminal only has one when it runs on a display (over SSH `open`/`xdg-open` would act on the remote machine).
     opensFolderInFileManager: Boolean = false,
     // The families this frontend can draw, per font role; the GUI publishes Skia's list at launch, a frontend that
-    // publishes none lists what AWT lists.
+    // publishes none lists what fontconfig does.
     fontFamilies: FontFamilyCatalog = FontFamilyCatalog.system
 ):
   def isCellGrid: Boolean = grid == MetricGrid.Cells

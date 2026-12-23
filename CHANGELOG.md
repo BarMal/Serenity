@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### 2026-12-23
+
+- Committing text from an input method over a selection in the document now replaces the selection, as typing does. The selected text used to stay (#2349).
+- The terminal interface no longer uses Java's font system to list fonts. On Linux the lists come from fontconfig. On macOS and Windows a terminal session lists only the fonts Serenity ships and the generic families; the window still lists every installed font. The font settings only affect the window (#2660).
+- Applying a UI preset is no longer refused for a missing font where the terminal interface cannot tell which fonts are installed.
+
 ### 2026-12-22
 
 - Copy and paste no longer fail silently. When the system clipboard refuses a copy, the text stays in Serenity's own clipboard and a notice says why; a paste it refuses pastes what was last copied in Serenity, with the same notice. On Linux, Serenity now reaches the clipboard through `wl-clipboard` (Wayland) or `xclip`/`xsel` (X11), and with none installed the notice names them; on macOS it uses `pbcopy`/`pbpaste`, so text beyond ASCII survives. Copying through `xclip` in the terminal UI no longer hangs until another app takes the clipboard.

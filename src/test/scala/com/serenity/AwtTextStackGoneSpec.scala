@@ -92,11 +92,12 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "list installed families only through the catalogue the frontend publishes" in {
-    val allowed = Set("com/serenity/ui/fonts/FontLoader.scala", "com/serenity/ui/fonts/FontFamilyCatalog.scala")
-    filesMentioning("""FontLoader\.available(Monospace|Text|Ui)Families""").filterNot(allowed.contains) shouldBe Nil
+    val allowed =
+      Set("com/serenity/ui/fonts/LogicalFontFamilies.scala", "com/serenity/ui/fonts/FontFamilyCatalog.scala")
+    filesMentioning("""\b(latinFamilies|listedByFontconfig)\b""").filterNot(allowed.contains) shouldBe Nil
   }
 
-  it should "confine java.awt.Font, named or through a wildcard import, to the font loader and the Swing chrome" in {
+  it should "confine java.awt.Font, named or through a wildcard import, to the Swing chrome" in {
     val namedImport    = """import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b""".r
     val wildcardImport = """import java\.awt\.(\*|\{[^}]*\*[^}]*\})""".r
     val namesFont      = """\bFont\b""".r
@@ -106,7 +107,6 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
     mainFiles
       .filter(path => holdsAwtFont(Files.readString(path)))
       .map(path => Main.relativize(path).toString) shouldBe List(
-      "com/serenity/ui/fonts/FontLoader.scala",
       // The Swing window chrome's title label: it goes with the Swing host when SDL3 replaces it (#2660 item 4).
       "com/serenity/ui/terminal/ChromeControls.scala",
       "com/serenity/ui/terminal/SwingWindowChromeSupport.scala"

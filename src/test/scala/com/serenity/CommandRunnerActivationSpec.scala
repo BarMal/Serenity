@@ -71,7 +71,7 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers:
     val config = AppConfig.conventional.withFontConfig(FontConfig(codeFontFamily = "Courier New"))
     val runner = CommandRunner.empty.activate(registry, config)
 
-    val expectedIndex = com.serenity.ui.fonts.FontLoader.availableMonospaceFamilies.indexOf("Courier New")
+    val expectedIndex = com.serenity.ui.fonts.FontFamilyCatalog.system.monospace.indexOf("Courier New")
     if expectedIndex >= 0 then runner.optionSelections.get("code-font") shouldBe Some(expectedIndex)
     else succeed
   }
