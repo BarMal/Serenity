@@ -16,22 +16,12 @@ object PerformanceBenchmarks:
 
   given Balance = Balance.default
 
-  /** [experiment] Arm 2c of #2464: a shard's Skia rows run first, in their suite order, so the rows ahead of each are
-    * only other Skia rows; the rest follow in theirs. Not for merge.
-    */
-  private def renderFirst(rows: List[BenchmarkRunner.Benchmark]): List[BenchmarkRunner.Benchmark] =
-    val (render, rest) = rows.partition(row => isRender(row.name))
-    render ++ rest
-
-  private def isRender(name: String): Boolean =
-    name.contains("skia") || name.startsWith("render.") || name.startsWith("laptop.render")
-
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
       val (shard, names) = BenchmarkShard.fromArgs(args.toList).fold(error => sys.error(error), identity)
       val session        = WarmupExtension.Session.standard()
       val results = withSuite { all =>
-        val selected = renderFirst(shard.fold(all)(_.select(all)))
+        val selected = shard.fold(all)(_.select(all))
         val timed    = BenchmarkRunner.runMatching(names, selected, session)
         // The retained-heap rows belong to the first shard only, so they are measured once.
         if shard.forall(_.index == 1) then timed ++ FootprintBenchmarks.runMatching(names) else timed

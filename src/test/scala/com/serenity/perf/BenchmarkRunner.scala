@@ -361,6 +361,9 @@ object BenchmarkRunner:
     val (warmupInvocations, warmupAcc) = warmUp(benchmark, System.nanoTime() + WarmupBudgetNanos, 0, 0L)
     sink.addAndGet(warmupAcc)
     sink.addAndGet(warmup.extend(benchmark.run, warmupInvocations, growsState = benchmark.fixedSampleCount))
+    System.err.println(
+      f"[experiment] warmup-budget ${benchmark.name} spent=${warmup.budget.spentNanos / 1e9}%.1fs"
+    )
     if benchmark.settleJit || BenchmarkIterationCounts.JitSettled.contains(benchmark.name) then
       sink.addAndGet(settle(benchmark.run, System.nanoTime() + MaxSettleNanos, Vector.empty, 0L))
     val batch   = if benchmark.freshFixture.isDefined then 1 else calibrate(benchmark.run, 1).max(benchmark.minBatch)

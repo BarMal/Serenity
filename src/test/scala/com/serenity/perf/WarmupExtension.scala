@@ -39,7 +39,7 @@ private[perf] object WarmupExtension:
       windowRounds = 40,
       windowTolerance = 1.20,
       rowCapNanos = 3_000_000_000L,
-      runCapNanos = 90_000_000_000L
+      runCapNanos = 3_600_000_000_000L // [experiment] arm 3 of #2464: no run-wide cap. Not for merge.
     )
 
     /** The defaults with the two caps replaced by `serenity.bench.warmup.rowCapSeconds` / `runCapSeconds`, for a study.
