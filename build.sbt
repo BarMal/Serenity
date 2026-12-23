@@ -124,6 +124,25 @@ lazy val moduleGraphCheck =
   taskKey[Unit]("Fail if a module depends upward on a layer above it and the edge is not baselined")
 lazy val writeModuleGraphBaseline = taskKey[Unit]("Regenerate the module-graph baseline from the current tree")
 
+lazy val archivableLambdasOn = settingKey[Boolean](
+  "Whether the packaged jar's lambdas are made ones the AOT cache can keep (#2422): SERENITY_ARCHIVABLE_LAMBDAS=on|off"
+)
+
+lazy val archivableLambdasPlan =
+  taskKey[ArchivableLambdas.Plan]("The runtime classpath with its lambdas made archivable where licences allow (#2422)")
+lazy val archivableModules =
+  taskKey[Seq[String]]("The third-party modules the packaged jar ships rewritten, for the notices and the SBOM (#2422)")
+
+lazy val archivableLambdasTest = inputKey[Unit](
+  "Run test suites on a copy of the test classpath whose lambdas archivableLambdas has made plain (#2422); " +
+    "arguments are ScalaTest Runner selectors, such as -w com.serenity.ui.skia"
+)
+
+lazy val archivableLambdasSelfTest =
+  taskKey[Unit](
+    "Regression guard for ArchivableLambdas: which lambda call sites it makes plain, and that they still run"
+  )
+
 lazy val architectureChecksSelfTest = taskKey[Unit](
   "Regression guard for ArchitectureChecks itself: confirms forbidden fully-qualified references are still caught (#1676)"
 )
@@ -215,9 +234,9 @@ lazy val appDependencies: Seq[Setting[?]] = Seq(
     "net.java.dev.jna" % "jna-platform"    % "5.19.1"
   ),
   libraryDependencies ++= Seq(
-    "org.commonmark"    % "commonmark"                     % commonMarkVersion,
-    "org.commonmark"    % "commonmark-ext-gfm-tables"      % commonMarkVersion,
-    "org.commonmark"    % "commonmark-ext-task-list-items" % commonMarkVersion
+    "org.commonmark" % "commonmark"                     % commonMarkVersion,
+    "org.commonmark" % "commonmark-ext-gfm-tables"      % commonMarkVersion,
+    "org.commonmark" % "commonmark-ext-task-list-items" % commonMarkVersion
   ),
   libraryDependencies += ("org.w3c" % "epubcheck" % "5.4.0" % Test).exclude("xerces", "xercesImpl"),
   externalResolvers += "Serenity Skiko natives" at skikoNativesRepository,
@@ -418,7 +437,8 @@ lazy val app = (project in file("modules/app"))
     thirdPartyNotices := ThirdPartyNotices
       .render(
         (ThisBuild / baseDirectory).value.toPath,
-        ThirdPartyNotices.runtimeModulesOf((Runtime / managedClasspath).value)
+        ThirdPartyNotices.runtimeModulesOf((Runtime / managedClasspath).value),
+        archivableModules.value.toSet
       )
       .fold(sys.error(_), identity),
     // Packaged under META-INF/serenity so the licence reaches the classpath, the assembled JAR and the About
@@ -437,6 +457,12 @@ lazy val app = (project in file("modules/app"))
         file,
         ThirdPartyNotices.runtimeModulesOf((Runtime / managedClasspath).value).map(_.key).distinct.sorted.mkString("\n")
       )
+      Seq(file)
+    }.taskValue,
+    // The modules the packaged jar ships rewritten, which the SBOM's pedigree and the notices must name exactly.
+    Test / resourceGenerators += Def.task {
+      val file = (Test / resourceManaged).value / "licences" / "rewritten-modules.txt"
+      IO.write(file, archivableModules.value.sorted.mkString("\n"))
       Seq(file)
     }.taskValue,
     // The SBOM the release ships, handed to SbomSpec so it can check it against the notices' module list.
@@ -567,8 +593,96 @@ lazy val app = (project in file("modules/app"))
       ArchitectureChecks.selfTest()
       streams.value.log.info("architectureChecksSelfTest: ratchet's own matching still catches FQN evasion")
     },
+    archivableLambdasOn := (sys.env.get("SERENITY_ARCHIVABLE_LAMBDAS").map(_.trim.toLowerCase) match {
+      case None | Some("") | Some("on") => true
+      case Some("off")                  => false
+      case Some(other)                  => sys.error(s"SERENITY_ARCHIVABLE_LAMBDAS is '$other'; use on or off")
+    }),
+    archivableModules := {
+      val registry = ArchivableLambdas.registry((ThisBuild / baseDirectory).value / "third-party" / "modules.tsv")
+      if (!archivableLambdasOn.value) Seq.empty
+      else ArchivableLambdas.changedModules((Runtime / managedClasspath).value, registry).fold(sys.error(_), identity)
+    },
+    archivableLambdasPlan := {
+      archivableLambdasSelfTest.value
+      val log       = streams.value.log
+      val classpath = (Runtime / fullClasspath).value
+      if (!archivableLambdasOn.value) {
+        log.warn("archivableLambdas: SERENITY_ARCHIVABLE_LAMBDAS=off, so the jar keeps Scala's own lambdas")
+        ArchivableLambdas.Plan(classpath, Seq.empty, ArchivableLambdas.Counts.Zero)
+      } else {
+        val work = target.value / "archivable-lambdas"
+        IO.delete(work)
+        val registry = ArchivableLambdas.registry((ThisBuild / baseDirectory).value / "third-party" / "modules.tsv")
+        val plan = ArchivableLambdas
+          .rewriteClasspath(classpath, registry, Set((Compile / classDirectory).value), work)
+          .fold(sys.error(_), identity)
+        log.info(
+          s"archivableLambdas: ${plan.counts.converted} lambda sites made plain, ${plan.counts.kept} kept, " +
+            s"${plan.counts.unreadable} classes unreadable; modules changed: ${plan.changed.mkString(", ")}"
+        )
+        plan
+      }
+    },
+    // The jar is assembled from the rewritten classpath, so every package built from it, and its AOT cache, has lambdas
+    // the cache can keep; each module's classes are rewritten in its own jar, so the notices can say which changed.
+    assembly / fullClasspath := archivableLambdasPlan.value.classpath,
+    // The SBOM names each rewritten module as modified, with a pedigree saying how, keeping its upstream identity.
+    makeBom := {
+      val bom = makeBom.value
+      IO.write(bom, ArchivableLambdas.withPedigree(IO.read(bom), archivableModules.value))
+      bom
+    },
+    archivableLambdasTest := {
+      val selectors = Def.spaceDelimited("<runner selectors>").parsed
+      archivableLambdasSelfTest.value
+      val log       = streams.value.log
+      val classpath = (Test / fullClasspath).value
+      val testDir   = (Test / classDirectory).value
+      val work      = target.value / "archivable-lambdas-test"
+      IO.delete(work)
+      val registry = ArchivableLambdas.registry((ThisBuild / baseDirectory).value / "third-party" / "modules.tsv")
+      val plan = ArchivableLambdas
+        .rewriteClasspath(
+          classpath,
+          registry,
+          Set((Compile / classDirectory).value, testDir),
+          work,
+          ArchivableLambdas.UnknownModules.Kept
+        )
+        .fold(sys.error(_), identity)
+      log.info(
+        s"archivableLambdasTest: ${plan.counts.converted} lambda sites made plain; modules changed: " +
+          plan.changed.mkString(", ")
+      )
+      val runPath = plan.classpath
+        .zip(classpath)
+        .collectFirst { case (copy, entry) if entry.data == testDir => copy.data }
+        .getOrElse(sys.error(s"archivableLambdasTest: $testDir is not on the test classpath"))
+      val javaBin = javaHome.value.map(_ / "bin" / "java").getOrElse(file("java")).getPath
+      val forked = scala.sys.process
+        .Process(
+          Seq(javaBin, "-Xss16m", "-Xmx3g") ++ (Test / javaOptions).value ++ Seq(
+            "-cp",
+            plan.classpath.map(_.data.getPath).mkString(java.io.File.pathSeparator),
+            "org.scalatest.tools.Runner",
+            "-oW",
+            "-R",
+            runPath.getPath
+          ) ++ selectors,
+          // Specs read sources and fixtures by paths from the repository root, where sbt runs them.
+          (ThisBuild / baseDirectory).value
+        )
+        .!
+      if (forked != 0) sys.error(s"archivableLambdasTest: suites failed on the rewritten classpath (exit $forked)")
+    },
+    archivableLambdasSelfTest := {
+      ArchivableLambdasSelfTest.run()
+      streams.value.log.info("archivableLambdasSelfTest: plain where only serializability is lost, kept elsewhere")
+    },
     architectureCheck := {
       architectureChecksSelfTest.value
+      archivableLambdasSelfTest.value
       val log = streams.value.log
       ArchitectureChecks.check((ThisBuild / baseDirectory).value / "src", architectureBaselineFile.value) match {
         case None =>

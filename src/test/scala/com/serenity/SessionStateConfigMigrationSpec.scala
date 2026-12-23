@@ -1,7 +1,5 @@
 package com.serenity
 
-import java.awt.Font
-
 import _root_.io.circe.Json
 import _root_.io.circe.syntax.*
 import com.serenity.config.*
@@ -9,6 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.session.SessionState
 import com.serenity.session.given
 import com.serenity.state.models.*
+import com.serenity.ui.fonts.FontLoader
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -257,7 +256,7 @@ class SessionStateConfigMigrationSpec extends AnyFlatSpec with Matchers:
     decoded.toOption.get.config.statusLine.placement shouldBe StatusLinePlacement.Off
   }
 
-  it should "default uiFontFamily to SansSerif when loading older JSON without the field" in {
+  it should "default uiFontFamily to the bundled prose family when loading older JSON without the field" in {
     val originalJson = SessionState
       .fromAppState(
         AppState
@@ -284,5 +283,5 @@ class SessionStateConfigMigrationSpec extends AnyFlatSpec with Matchers:
     val decoded = jsonWithoutUiFontFamily.as[SessionState]
 
     decoded.isRight shouldBe true
-    decoded.toOption.get.config.editorConfig.fontConfig.uiFontFamily shouldBe Font.SANS_SERIF
+    decoded.toOption.get.config.editorConfig.fontConfig.uiFontFamily shouldBe FontLoader.BundledProseFontFamily
   }

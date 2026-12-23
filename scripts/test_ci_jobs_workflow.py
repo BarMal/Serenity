@@ -42,7 +42,7 @@ class JobLayoutTests(unittest.TestCase):
     def test_the_sbt_check_jobs_are_folded_into_one(self) -> None:
         # wake-train is not a check: it only dispatches the next merge train step on a train branch. sdl-native is the
         # SDL3 binding's own job (a built libSDL3 and the specs tagged SdlNativeTest), kept apart from Test.
-        self.assertEqual(["checks", "scripts", "test", "sdl-native", "perf-compile", "perf", "perf-2x", "wake-train"], _jobs())
+        self.assertEqual(["checks", "scripts", "test", "test-gate", "sdl-native", "perf-compile", "perf", "perf-2x", "wake-train"], _jobs())
 
     def test_every_job_has_a_time_limit_so_a_hang_cannot_hold_a_runner_for_six_hours(self) -> None:
         for name in _jobs():
@@ -79,7 +79,8 @@ class JobLayoutTests(unittest.TestCase):
                 step = _step_running(job, command)
                 self.assertGreater(steps.index(step), suite)
                 self.assertNotIn("clean", step)
-                self.assertIn("        if: ${{ !cancelled() }}\n", step + "\n")
+                # On one shard only (#2464 item 5), and even when that shard's suite failed.
+                self.assertIn("        if: ${{ !cancelled() && matrix.shard == 2 }}\n", step + "\n")
 
     def test_they_run_after_the_suite_diagnostics_are_uploaded_so_their_jvm_cannot_overwrite_the_gc_log(self) -> None:
         steps = _steps(_job("test"))

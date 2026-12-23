@@ -89,6 +89,18 @@ class TestStepTests(unittest.TestCase):
                 self.assertIn("if: github.ref != 'refs/heads/master'", step)
 
 
+_RELEASE = (_ROOT / ".github" / "workflows" / "desktop-release.yml").read_text()
+
+
+class ArchivableLambdasTests(unittest.TestCase):
+    """Packaging builds with archivable lambdas unless its environment turns them off (#2422)."""
+
+    def test_the_rewrite_is_on_unless_the_packaging_environment_turns_it_off(self) -> None:
+        for name, text in (("desktop-publish", _WORKFLOW), ("desktop-release", _RELEASE)):
+            with self.subTest(workflow=name):
+                self.assertIn("      SERENITY_ARCHIVABLE_LAMBDAS: 'on'\n", _job(text, "build"))
+
+
 class ProvenanceTests(unittest.TestCase):
     """Every file a release or nightly publishes from this run is attested before it is published (#2417)."""
 

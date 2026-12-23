@@ -12,7 +12,7 @@ import com.typesafe.config.{Config, ConfigValueFactory}
 opaque type ConfigVersion = Int
 
 object ConfigVersion:
-  val Current: ConfigVersion = ConfigVersion(3)
+  val Current: ConfigVersion = ConfigVersion(4)
 
   def apply(value: Int): ConfigVersion = value
 
@@ -170,7 +170,11 @@ object ConfigMigrations:
   /** `osName` is the platform whose hotkey defaults the file is written against. */
   final case class Plan(steps: List[Step], target: ConfigVersion, osName: String = HotkeyOverrides.runningOs)
 
-  val steps: List[Step] = List(droppingDefaultHotkeys(HotkeyOverrides.runningOs), withoutJava2DRenderer)
+  /** Every step, with the hotkey defaults of `osName`: the steps a build on that platform upgrades a file with. */
+  def stepsFor(osName: String): List[Step] =
+    List(droppingDefaultHotkeys(osName), withoutJava2DRenderer, toBundledProseFont)
+
+  val steps: List[Step] = stepsFor(HotkeyOverrides.runningOs)
 
   val installed: Plan = Plan(steps, ConfigVersion.Current)
 
@@ -181,6 +185,10 @@ object ConfigMigrations:
   /** Version 2 to 3: Java2D is no longer a renderer (see [[RenderBackendMigration]]). */
   def withoutJava2DRenderer: Step =
     Step(ConfigVersion(2), RenderBackendMigration.withoutJava2D, RenderBackendMigration.notes)
+
+  /** Version 3 to 4: the old prose and UI default moves to the bundled one (see [[BundledProseFontMigration]]). */
+  def toBundledProseFont: Step =
+    Step(ConfigVersion(3), BundledProseFontMigration.toBundledDefault, BundledProseFontMigration.notes)
 
   def versionOf(source: Config): ConfigVersion =
     ConfigVersionStatus.declared(source).getOrElse(ConfigVersionStatus.legacy)

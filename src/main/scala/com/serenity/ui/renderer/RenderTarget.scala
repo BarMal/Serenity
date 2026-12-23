@@ -56,6 +56,11 @@ trait RenderTarget extends SurfaceView:
   /** Publish a base frame whose repaint is left to the carets that follow it. */
   def onBaseImageReady(image: FrameImage): Unit
 
+  /** Where the caret of the focused field is, or `None` while the document has the keyboard: the input method shows its
+    * candidates there.
+    */
+  def onFieldCaret(caret: Option[PixelRect]): Unit = ()
+
   /** Publish the carets to fill over the current base frame; false when there is no base frame to fill them over. */
   def onCursorOverlayReady(baseDirtyRects: Option[List[PixelRect]])(paintCarets: => List[CaretPaint]): Boolean
 

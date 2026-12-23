@@ -106,7 +106,11 @@ final case class LspEffectSource(lspEffectStream: Stream[IO, LspEffect], notices
 final case class SessionStartupInfo(
     currentSessionThemeName: IO[Option[String]],
     sessionExists: IO[Boolean],
-    setAsideUnreadableSession: IO[Option[UnreadableSession]] = IO.none
+    setAsideUnreadableSession: IO[Option[UnreadableSession]] = IO.none,
+    // The saved session, and opening it as the start page's resume action does, for a launch that opens it
+    // directly (#2422).
+    lastSession: IO[Option[AppState]] = IO.none,
+    openLastSession: IO[Unit] = IO.unit
 )
 
 /** Opens a file into editor state, or a folder as the Explorer root.

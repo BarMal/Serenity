@@ -2,7 +2,7 @@ package com.serenity.ui.renderer
 
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{TextStyle, Theme}
 
 /** Paints one row of a floating surface: the row's background, then its glyphs in whatever arrangement its
   * [[OverlayRowLayout]] calls for, then its caret. Split out of [[TextOverlayRenderer]], which owns the surface as a
@@ -138,21 +138,22 @@ private[renderer] object OverlayRowPainter:
     val rowLeftXPx  = cellMetrics.toPixelX(x)
     val rowRightXPx = cellMetrics.toPixelX(x + width)
 
-    rowView.row.layout match
+    val glyphs = if surface.text.measuresText then withoutPreedit(rowView.row) else rowView.row
+    glyphs.layout match
       case OverlayRowLayout.Plain =>
         // `leadingPadding` indents a Plain row (e.g. the settings-surface group-preview rows) by shrinking its
         // available width and shifting its start column, rather than baking literal spaces into `plainText` --
         // consistent with how `renderCompactDistributedRow` already honors it for the toolbar's row shape.
-        val pad           = rowView.row.leadingPadding.max(0).min(width)
+        val pad           = glyphs.leadingPadding.max(0).min(width)
         val indentedX     = x + pad
         val indentedWidth = width - pad
-        if rowView.row.segments.nonEmpty then
+        if glyphs.segments.nonEmpty then
           OverlaySegmentRowRenderer.renderInlineSegments(
             surface,
             indentedX,
             y,
             indentedWidth,
-            rowView.row,
+            glyphs,
             theme,
             rowForeground,
             rowBackground,
@@ -164,20 +165,20 @@ private[renderer] object OverlayRowPainter:
             indentedX,
             pixelY.getOrElse(cellMetrics.toPixelY(y)),
             indentedWidth,
-            rowView.row.plainText,
+            glyphs.plainText,
             font,
             cellMetrics,
             advances,
             rowRightXPx
           )
-        else CharacterRenderer.renderStringPlain(surface, indentedX, y, rowView.row.plainText.take(indentedWidth))
+        else CharacterRenderer.renderStringPlain(surface, indentedX, y, glyphs.plainText.take(indentedWidth))
       case OverlayRowLayout.Distributed =>
         OverlaySegmentRowRenderer.renderDistributedRow(
           surface,
           x,
           y,
           width,
-          rowView.row,
+          glyphs,
           theme,
           rowForeground,
           rowBackground,
@@ -192,7 +193,7 @@ private[renderer] object OverlayRowPainter:
           x,
           y,
           width,
-          rowView.row,
+          glyphs,
           theme,
           rowForeground,
           rowBackground,
@@ -204,7 +205,7 @@ private[renderer] object OverlayRowPainter:
           x,
           y,
           width,
-          rowView.row,
+          glyphs,
           theme,
           rowForeground,
           rowBackground,
@@ -216,12 +217,30 @@ private[renderer] object OverlayRowPainter:
           x,
           y,
           width,
-          rowView.row,
+          glyphs,
           theme,
           rowForeground,
           rowBackground,
           font
         )
+
+    if surface.text.measuresText then
+      rowView.row.preedit.foreach(
+        renderPreedit(
+          surface,
+          x,
+          width,
+          pixelY.getOrElse(cellMetrics.toPixelY(y)),
+          rowView,
+          _,
+          theme,
+          rowForeground,
+          rowBackground,
+          font,
+          cellMetrics,
+          advances
+        )
+      )
 
     if cursorVisible then
       rowView.row.cursorColumn
@@ -267,7 +286,7 @@ private[renderer] object OverlayRowPainter:
       case OverlayRowLayout.Split =>
         splitCursorPlacement(row, x, width, cursorColumn)
       case OverlayRowLayout.Columns | OverlayRowLayout.PriorityColumns =>
-        columnCursorPlacement(row, x, width)
+        columnCursorPlacement(row, x, width, cursorColumn)
       case OverlayRowLayout.Distributed =>
         None
 
@@ -295,17 +314,118 @@ private[renderer] object OverlayRowPainter:
       case _ =>
         Some(CursorPlacement(x, row.plainText.take(cursorColumn.max(0).min(row.plainText.length))))
 
-  private def columnCursorPlacement(row: OverlayRow, x: Int, width: Int): Option[CursorPlacement] =
+  /** A setting's value is the third column: against the right edge when it is the last, and at the left of its column
+    * when the default follows it. Both follow it in the row's text, so the caret is counted back from the value's end.
+    */
+  private def columnCursorPlacement(
+    row: OverlayRow,
+    x: Int,
+    width: Int,
+    cursorColumn: Int
+  ): Option[CursorPlacement] =
+    def inValue(
+      value: OverlaySegment,
+      after: List[OverlaySegment],
+      columnX: Int,
+      columnWidth: Int,
+      alignRight: Boolean
+    ) =
+      val shown    = OverlayColumnRowRenderer.fitCellText(value.text, columnWidth)
+      val valueEnd = row.plainText.length - after.map(_.text.length + 1).sum
+      val before   = shown.take((value.text.length - (valueEnd - cursorColumn).max(0)).max(0))
+      val valueX   = if alignRight then columnX + math.max(0, columnWidth - shown.length) else columnX
+      Some(CursorPlacement(valueX, before, useMeasured = true))
     row.segments match
       case _ :: _ :: value :: Nil if value.selected =>
         val (labelWidth, hintWidth, valueWidth) = OverlayColumnRowRenderer.threeColumnWidths(width)
-        val valueText                           = OverlayColumnRowRenderer.fitCellText(value.text, valueWidth)
-        val valueX = x + labelWidth + hintWidth + 2 + math.max(0, valueWidth - valueText.length)
-        Some(CursorPlacement(valueX, valueText, useMeasured = true))
+        inValue(value, Nil, x + labelWidth + hintWidth + 2, valueWidth, alignRight = true)
+      case _ :: _ :: value :: default :: Nil if value.selected =>
+        val (labelWidth, hintWidth, valueWidth, _) = OverlayColumnRowRenderer.fourColumnWidths(width)
+        inValue(value, List(default), x + labelWidth + hintWidth + 2, valueWidth, alignRight = false)
       case _ =>
-        row.cursorColumn.map(cursorColumn =>
-          CursorPlacement(x, row.plainText.take(cursorColumn.max(0).min(row.plainText.length)))
+        Some(CursorPlacement(x, row.plainText.take(cursorColumn.max(0).min(row.plainText.length))))
+
+  /** `row` with spaces where its pre-edit and the rest of the field are: [[renderPreedit]] draws those, measured, and a
+    * row in segments would put wide characters elsewhere, on the cell grid.
+    */
+  private def withoutPreedit(row: OverlayRow): OverlayRow =
+    row.preedit.fold(row) { preedit =>
+      val drawnLater = preedit.end - preedit.start + preedit.after.length
+      def blankedFrom(text: String, from: Int): String =
+        text.take(from) + " " * drawnLater.min(text.length - from) + text.drop(from + drawnLater)
+      row.copy(
+        plainText = blankedFrom(row.plainText, preedit.start.max(0).min(row.plainText.length)),
+        segments = preedit.segment.fold(row.segments) { index =>
+          row.segments.zipWithIndex.map { (segment, at) =>
+            if at == index then
+              segment.copy(text = blankedFrom(segment.text, (segment.text.length - drawnLater).max(0)))
+            else segment
+          }
+        }
+      )
+    }
+
+  /** Draws the pre-edit in its place in the row, as the document shows one ([[CompositionStyling]]): underlined, the
+    * clause being converted on the selection background. Its place is found as the caret's is, whatever the row's
+    * layout. Only a surface that measures text has an input method composing over it; a terminal does its own.
+    */
+  private def renderPreedit(
+    surface: RenderSurface,
+    x: Int,
+    width: Int,
+    yPx: Int,
+    rowView: OverlayRowView,
+    preedit: ShownPreedit,
+    theme: Theme,
+    foreground: RenderColor,
+    background: RenderColor,
+    font: FontSpec,
+    cellMetrics: CellMetrics,
+    advances: MeasuredTextAdvances
+  ): Unit =
+    val rowStyle    = if rowView.row.selected then theme.focusStyle else TextStyle.normal
+    val rightEdgePx = cellMetrics.toPixelX(x + width).toFloat
+    def pxAt(column: Int): Option[Float] =
+      cursorPlacement(rowView.row, x, width, column, rowView.useMeasuredCursor)
+        .map(place => cellMetrics.toPixelX(place.x) + advances.advanceOf(place.textBeforeCursor, font))
+    def draw(start: Int, end: Int, style: TextStyle, foreground: RenderColor, background: RenderColor): Unit =
+      for
+        startPx <- pxAt(start)
+        endPx   <- pxAt(end).map(_.min(rightEdgePx))
+        if endPx > startPx
+      do
+        surface.setForegroundColor(foreground)
+        surface.setBackgroundColor(background)
+        surface.enableStyle(style)
+        surface.text.drawRunPx(
+          startPx,
+          yPx,
+          endPx - startPx,
+          cellMetrics.lineHeight,
+          cellMetrics.ascent,
+          rowView.row.plainText.substring(start, end)
         )
+        surface.disableStyle(style)
+    val from = preedit.start.max(0)
+    val to   = preedit.end.min(rowView.row.plainText.length)
+    val edges = (from :: to :: preedit.clauses.flatMap(clause =>
+      List(preedit.start + clause.start, preedit.start + clause.end)
+    )).filter(edge => edge >= from && edge <= to).distinct.sorted
+    edges.zip(edges.drop(1)).foreach { (start, end) =>
+      val converting = preedit.clauses.exists(clause =>
+        clause.selected && start >= preedit.start + clause.start && start < preedit.start + clause.end
+      )
+      draw(
+        start,
+        end,
+        rowStyle.copy(isUnderlined = true),
+        if converting then theme.selection.foreground else foreground,
+        if converting then theme.selection.background else background
+      )
+    }
+    draw(to, (to + preedit.after.length).min(rowView.row.plainText.length), rowStyle, foreground, background)
+    surface.setForegroundColor(foreground)
+    surface.setBackgroundColor(background)
 
   private def scrolledRowView(row: OverlayRow, width: Int): OverlayRowView =
     val useMeasuredCursor = row.cursorColumn.nonEmpty
@@ -327,6 +447,7 @@ private[renderer] object OverlayRowPainter:
         row.copy(
           plainText = visibleText,
           cursorColumn = row.cursorColumn.map(_ - scrollOffset).filter(_ >= 0),
+          preedit = row.preedit.map(_.shifted(-scrollOffset)),
           segments = Nil,
           layout = OverlayRowLayout.Plain
         ),
@@ -373,9 +494,47 @@ private[renderer] object OverlayRowPainter:
     minXPx: Int,
     maxRightXPx: Int
   ): Unit =
+    val caret = measuredCaret(x, yPx, textBeforeCursor, font, cellMetrics, advances, minXPx, maxRightXPx)
+    surface.pixels.fillPixelRect(caret.xPx, caret.yPx, caret.widthPx, caret.heightPx, theme.cursor)
+
+  private def measuredCaret(
+    x: Int,
+    yPx: Int,
+    textBeforeCursor: String,
+    font: FontSpec,
+    cellMetrics: CellMetrics,
+    advances: MeasuredTextAdvances,
+    minXPx: Int,
+    maxRightXPx: Int
+  ): PixelRect =
     val advancePx    = advances.advanceOf(textBeforeCursor, font)
     val rawWidthPx   = math.max(2, math.round(cellMetrics.charWidth * 0.12f))
     val caretWidthPx = math.min(rawWidthPx, math.max(1, maxRightXPx - minXPx))
     val unclampedXPx = cellMetrics.toPixelX(x) + math.round(advancePx)
     val xPx          = math.max(minXPx, math.min(unclampedXPx, maxRightXPx - caretWidthPx))
-    surface.pixels.fillPixelRect(xPx, yPx, caretWidthPx, cellMetrics.lineHeight, theme.cursor)
+    PixelRect(xPx, yPx, caretWidthPx, cellMetrics.lineHeight)
+
+  /** Where [[renderRow]] puts the row's caret on a surface that measures text, before any pixel translation. */
+  def caretOf(
+    row: OverlayRow,
+    x: Int,
+    yPx: Int,
+    width: Int,
+    font: FontSpec,
+    cellMetrics: CellMetrics,
+    advances: MeasuredTextAdvances
+  ): Option[PixelRect] =
+    val shown = scrolledRowView(row, width)
+    for
+      column    <- shown.row.cursorColumn
+      placement <- cursorPlacement(shown.row, x, width, column, shown.useMeasuredCursor)
+    yield measuredCaret(
+      placement.x,
+      yPx,
+      placement.textBeforeCursor,
+      font,
+      cellMetrics,
+      advances,
+      cellMetrics.toPixelX(x),
+      cellMetrics.toPixelX(x + width)
+    )
