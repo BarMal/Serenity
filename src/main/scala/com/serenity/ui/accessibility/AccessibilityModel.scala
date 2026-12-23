@@ -76,7 +76,12 @@ object AccessibilitySnapshot:
             AccessibilityRole.Document,
             name,
             buffer.map(found =>
-              AccessibleValue.DocumentText(found.document.content, found.holdsRichText, selectionOf(found))
+              AccessibleValue.DocumentText(
+                found.document.content,
+                found.holdsRichText,
+                selectionOf(found),
+                Some(paneId)
+              )
             ),
             false,
             state.persisted.focus == Focus.EditorPane(paneId),
