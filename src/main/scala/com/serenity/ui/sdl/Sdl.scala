@@ -4,6 +4,8 @@ import java.lang.foreign.{Arena, MemorySegment, ValueLayout}
 import java.lang.invoke.MethodHandle
 import java.nio.file.Path
 
+import cats.syntax.all.*
+
 /** SDL3 through the Java foreign-function API, without a binding library (#2380). It covers what a window needs: video,
   * the window's software surface, events, text input, cursors and the clipboard.
   *
@@ -41,13 +43,18 @@ final class Sdl private (
   /** Starts the video subsystem, on `videoDriver` when given (`wayland`, `dummy`, ...) and on SDL's choice otherwise.
     */
   def init(videoDriver: Option[String]): Either[SdlError, Unit] =
-    scratch { area =>
-      videoDriver.fold[Either[SdlError, Unit]](Right(())) { name =>
-        checked(SetHint)(
-          handle(SetHint).invokeExact(area.allocateFrom("SDL_VIDEO_DRIVER"), area.allocateFrom(name)): Boolean
-        )
-      }
-    }.flatMap(_ => checked(Init)(handle(Init).invokeExact(SdlLayouts.InitVideo): Boolean))
+    (videoDriver.map("SDL_VIDEO_DRIVER" -> _).toList :+ KnownAs)
+      .traverse_((name, value) => setHint(name, value))
+      .flatMap(_ => checked(Init)(handle(Init).invokeExact(SdlLayouts.InitVideo): Boolean))
+
+  /** What the desktop calls the application, for its icon and window rules; SDL would give the process's name, `java`.
+    */
+  private val KnownAs = "SDL_APP_ID" -> "serenity"
+
+  private def setHint(name: String, value: String): Either[SdlError, Unit] =
+    scratch(area =>
+      checked(SetHint)(handle(SetHint).invokeExact(area.allocateFrom(name), area.allocateFrom(value)): Boolean)
+    )
 
   def quit(): Unit = handle(Quit).invokeExact(): Unit
 
@@ -219,6 +226,19 @@ final class Sdl private (
   def waitEvent(timeoutMillis: Int): Either[SdlError, Option[SdlEvent]] =
     val any = handle(WaitEventTimeout).invokeExact(eventBuffer, timeoutMillis): Boolean
     Right(Option.when(any)(SdlEvent.decode(eventBuffer)))
+
+  /** As [[waitEvent]], with the time SDL gave the event. */
+  def waitStamped(timeoutMillis: Int): Either[SdlError, Option[SdlEvent.Stamped]] =
+    val any = handle(WaitEventTimeout).invokeExact(eventBuffer, timeoutMillis): Boolean
+    Right(Option.when(any)(SdlEvent.decodeStamped(eventBuffer)))
+
+  /** Queues an event that means nothing, which ends a wait for events. Any thread may do so. */
+  def pushWake(): Either[SdlError, Unit] =
+    scratch { area =>
+      val event = area.allocate(SdlLayouts.EventSize, 8)
+      event.set(ValueLayout.JAVA_INT, SdlLayouts.offset("SDL_CommonEvent.type"), SdlLayouts.eventType("SDL_EVENT_USER"))
+      checked(PushEvent)(handle(PushEvent).invokeExact(event): Boolean)
+    }
 
   /** Queues a quit event, as a window manager's close request would. */
   def pushQuit(): Either[SdlError, Unit] =

@@ -592,7 +592,7 @@ object ConfigManager:
     val withMode =
       if statesMode || fontConfig.textScaleMultiplier == 1.0 then fontConfig
       else fontConfig.copy(textScaleMode = TextScaleMode.Manual)
-    config.withFontConfig(withMode.resolveAutoTextScale(1.0))
+    config.withFontConfig(withMode.resolvedTextScale)
 
   private val textScaleModeKeys: Set[String] =
     ConfigRegistry.find("typography.scale.mode").fold(Set.empty[String])(_.spellings)

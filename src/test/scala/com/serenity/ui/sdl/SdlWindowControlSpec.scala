@@ -50,7 +50,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     val control = new SdlWindowControl(
       commands,
       cells,
-      SdlWindowControl.Extent(800, 600, 1600, 1200, scale = 2.0),
+      SdlWindowControl.Extent(800, 600, 1600, 1200),
       drawnWith = "driver=none"
     )
     hub.watch(control.follow)
@@ -136,13 +136,6 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     run(window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 1.5))
     resized() shouldBe 1
     window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(80, 30))
-    window.control.detectedDeviceTextScale shouldBe 1.5
-  }
-
-  it should "never ask for text smaller than its size in points" in {
-    val window = harness
-    run(window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 0.75))
-    window.control.detectedDeviceTextScale shouldBe 1.0
   }
 
   it should "say when it gains and loses the keyboard focus" in {
@@ -226,7 +219,6 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
         window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 1.5)
     )
     window.control.surface.geometry.deviceScale shouldBe DeviceScale(1.0, 1.0)
-    window.control.detectedDeviceTextScale shouldBe 1.5
   }
 
   // A frame even one row taller or shorter than the framebuffer is shown shifted: GL counts its rows from the bottom.
@@ -239,7 +231,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
       yield (width, height, Math.round(width * scale).toInt, Math.round(height * scale).toInt)
     val wrong = sizes.filterNot { (width, height, pixelWidth, pixelHeight) =>
       val geometry = SdlWindowControl
-        .Extent(width, height, pixelWidth, pixelHeight, scale = 1.0)
+        .Extent(width, height, pixelWidth, pixelHeight)
         .geometry(ScreenIdentity(new Object))
       (geometry.deviceWidthPx, geometry.deviceHeightPx) == (pixelWidth, pixelHeight)
     }
@@ -247,6 +239,6 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a whole scale whole, so rows can be scrolled by copying them" in {
-    SdlWindowControl.Extent(801, 601, 1602, 1202, scale = 2.0).deviceScale shouldBe 2.0
-    SdlWindowControl.Extent(801, 601, 1202, 902, scale = 1.5).deviceScale shouldBe 1.5
+    SdlWindowControl.Extent(801, 601, 1602, 1202).deviceScale shouldBe 2.0
+    SdlWindowControl.Extent(801, 601, 1202, 902).deviceScale shouldBe 1.5
   }

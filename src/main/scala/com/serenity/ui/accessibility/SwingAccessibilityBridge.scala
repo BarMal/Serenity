@@ -11,6 +11,7 @@ import javax.accessibility.{
 }
 import javax.swing.{JButton, JComponent, JLabel, JPanel, JTextArea, JTextField}
 
+import com.serenity.richtext.InlineAtom
 import com.serenity.ui.layout.CellMetrics
 
 /** Publishes canvas semantics as non-intercepting native Swing accessibility children.
@@ -183,19 +184,42 @@ final class SwingAccessibilityBridge(canvas: JComponent):
 
   private class TransparentTextArea extends JTextArea with SemanticFocusProxy:
     private val unread            = AtomicReference[Option[AccessibleValue]](None)
+    private val shown             = AtomicReference[Option[AccessibleValue]](None)
     private val beingRead         = AtomicBoolean(false)
     private val descriptionSource = AtomicReference[() => String](() => "")
 
     def setProxyContent(content: AccessibleValue): Unit =
       if beingRead.get then
         unread.set(None)
-        setText(content.text)
+        show(content)
       else unread.set(Some(content))
 
     override def setDescriptionSource(source: () => String): Unit = descriptionSource.set(source)
 
     private def fillTextModel(): Unit =
-      unread.getAndSet(None).foreach(content => setText(content.text))
+      unread.getAndSet(None).foreach(show)
+
+    /** A caret-only change leaves the text model alone: reading a whole document on every cursor move would make each
+      * keystroke cost its length.
+      */
+    private def show(content: AccessibleValue): Unit =
+      val sameText = (shown.get, content) match
+        case (Some(before: AccessibleValue.DocumentText), after: AccessibleValue.DocumentText) =>
+          before.sameTextAs(after)
+        case _ => false
+      if !sameText then setText(content.text)
+      shown.set(Some(content))
+      content match
+        case document: AccessibleValue.DocumentText => showSelection(document)
+        case _: AccessibleValue.Plain               => ()
+
+    /** The caret goes last, so a selection made backwards reads as one: the anchor is where it started. */
+    private def showSelection(document: AccessibleValue.DocumentText): Unit =
+      val length                  = getDocument.getLength
+      def place(offset: Int): Int = SwingAccessibilityBridge.shownOffset(document, offset).max(0).min(length)
+      val caret                   = getCaret
+      caret.setDot(place(document.selection.anchor))
+      caret.moveDot(place(document.selection.focus))
 
     private def startBeingRead(): Unit =
       beingRead.set(true)
@@ -259,3 +283,14 @@ final class SwingAccessibilityBridge(canvas: JComponent):
     override def contains(x: Int, y: Int): Boolean                  = false
     override protected def paintComponent(graphics: Graphics): Unit = ()
     override protected def paintBorder(graphics: Graphics): Unit    = ()
+
+object SwingAccessibilityBridge:
+
+  /** Where `offset` into the document's `Rope` falls in the text a screen reader is given, which leaves out the rich
+    * text placeholders that export as nothing.
+    */
+  private[accessibility] def shownOffset(document: AccessibleValue.DocumentText, offset: Int): Int =
+    if !document.inlineAtomsAsText then offset
+    else
+      val before = document.content.sliceString(0, offset.max(0).min(document.content.weight))
+      before.length - before.count(InlineAtom.isExportedAsNothing)

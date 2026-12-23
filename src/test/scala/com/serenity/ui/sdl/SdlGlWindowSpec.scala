@@ -1,6 +1,7 @@
 package com.serenity.ui.sdl
 
 import scala.concurrent.duration.*
+import scala.sys.process.Process
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
@@ -102,6 +103,37 @@ class SdlGlWindowSpec extends AnyFlatSpec with Matchers:
     second shouldBe None
   }
 
+  it should "take an event another thread queues while it waits, and wait again" taggedAs SdlNativeTest in {
+    val seen = onOffscreen { window =>
+      window.events
+        .collect { case SdlEvent.Stamped(SdlEvent.Key(_, _, _, code, _), _) => code }
+        .take(20)
+        .compile
+        .toList
+        .background
+        .use(reading =>
+          (1 to 20).toList.traverse_(code => IO.sleep(5.millis) *> IO.blocking(sdl.pushKey(down = true, code, 0))) *>
+            reading.flatMap(_.embedNever)
+        )
+        .timeout(10.seconds)
+    }
+    seen shouldBe (1 to 20).toList
+  }
+
+  it should "keep its own wake-ups out of the events" taggedAs SdlNativeTest in {
+    val events = onOffscreen { window =>
+      (1 to 20).toList.traverse_(_ => window.onSdlThread(_ => ())) *>
+        window.onSdlThread(_.pushKey(down = true, 0x61, 0)) *>
+        window.events
+          .map(_.event)
+          .takeThrough { case _: SdlEvent.Key => false; case _ => true }
+          .compile
+          .toList
+          .timeout(5.seconds)
+    }
+    events.collect { case unknown: SdlEvent.Unknown => unknown } shouldBe empty
+  }
+
   it should "have text input active once it is open" taggedAs SdlNativeTest in {
     onOffscreen(window => window.onSdlThread(_.textInputActive(window.handle))) shouldBe true
   }
@@ -155,6 +187,25 @@ class SdlGlWindowSpec extends AnyFlatSpec with Matchers:
     pixel shouldBe Vector(255, 0, 0, 255)
     swapped shouldBe Right(())
   }
+
+  it should "be known to the compositor as Serenity, so window rules and the desktop's icon can match it" taggedAs SdlNativeTest in {
+    assume(onSway, "no sway to ask what it calls the window")
+    val windows = SdlGlWindow
+      .open(sdl, settings("wayland"))
+      .use {
+        case Right(window) => window.clearAndSwap(0.0f, 0.0f, 0.0f) *> windowsOfSway.iterateUntil(_.contains("app_id"))
+        case Left(error)   => IO.raiseError(new AssertionError(s"no GL window: ${error.describe}"))
+      }
+      .timeout(10.seconds)
+      .unsafeRunSync()
+    windows should include("\"app_id\": \"serenity\"")
+  }
+
+  // Read apart from `assume`, which would print the whole environment into the log of a run without one.
+  private def onSway: Boolean = sys.env.contains("SWAYSOCK")
+
+  private def windowsOfSway: IO[String] =
+    IO.blocking(Process(List("swaymsg", "--raw", "--type", "get_tree")).!!) <* IO.sleep(50.millis)
 
   "Opening a GL window where SDL has no GL" should "refuse with SDL's reason, so the caller falls back" taggedAs SdlNativeTest in {
     val opened = SdlGlWindow.open(sdl, settings("dummy")).use(opened => IO.pure(opened.map(_ => ()))).unsafeRunSync()
