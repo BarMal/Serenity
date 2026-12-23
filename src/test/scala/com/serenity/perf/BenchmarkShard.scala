@@ -12,10 +12,11 @@ package com.serenity.perf
   * about 457 s for the second, and its job ran 47.8 min against 38.3. The 2x gap was smaller (42.2 against 37.5 min),
   * so one constant cannot balance both scales; 40 sits between what each wanted.
   *
-  * The 1x suite runs as three shards (#2464), split at 33% and 66% of the rows. That's the split that evens out the
-  * passes once every row gets its full warm-up (#2988), from the per-row warm-up spend and pass times of CI runs
-  * 51309051634 and 51327880994: about 243, 250 and 251 s per run, where 25% and 58% gave 188, 243 and 313 s. The 2x
-  * suite stays at two shards.
+  * The 1x suite runs as three shards (#2464), split at 31% and 64% of the rows once every row gets its full warm-up
+  * (#2988). At 33% and 66% the first two trains with it (CI 51377223439 and 51393462893) ran about 283 and 274 s per
+  * run on shard 1, 260 and 270 on shard 2 and 249 and 251 on shard 3: the first shard also runs the retained-heap rows,
+  * which the per-row model that chose 33% left out. At about 4.4 s a row, moving each boundary three rows earlier evens
+  * that out. The 2x suite stays at two shards.
   */
 final private[perf] case class BenchmarkShard(index: Int, count: Int):
 
@@ -32,8 +33,8 @@ final private[perf] case class BenchmarkShard(index: Int, count: Int):
 private[perf] object BenchmarkShard:
 
   val FirstOfTwoPercent: Int      = 40
-  val FirstOfThreePercent: Int    = 33
-  val FirstTwoOfThreePercent: Int = 66
+  val FirstOfThreePercent: Int    = 31
+  val FirstTwoOfThreePercent: Int = 64
 
   private val Option = "--shard="
 
