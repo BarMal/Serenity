@@ -13,9 +13,10 @@ import scala.annotation.tailrec
   * `windowRounds` agree, the row has spent `rowCapNanos`, or the whole run has spent `runCapNanos`.
   *
   * The budget is spent in the order the rows are handed in, so the order of the suite is part of what a run measures
-  * (see `PerformanceBenchmarksOrderSpec`). A run's budget is one row cap for each row it holds, so no row is timed cold
-  * for where it sits: a flat 90 s ran out before the last rows of a shard (#2988). Every other constant is the value
-  * the 12-run study on #2443 used; the row cap was chosen, not derived, and the study ran only that one setting.
+  * (see `PerformanceBenchmarksOrderSpec`). A run's budget is one row cap and one round for each row it holds, so no row
+  * is timed cold for where it sits: a flat 90 s ran out before the last rows of a shard (#2988). Every other constant
+  * is the value the 12-run study on #2443 used; the row cap was chosen, not derived, and the study ran only that one
+  * setting.
   */
 private[perf] object WarmupExtension:
 
@@ -122,9 +123,13 @@ private[perf] object WarmupExtension:
       )
 
   object Session:
-    /** A session whose budget is `settings`' run cap, or one row cap for each of `rows` when there is none. */
+
+    /** A session whose budget is `settings`' run cap, or one row cap and one round for each of `rows` when there is
+      * none.
+      */
     def sized(settings: Settings, rows: Int): Session =
-      new Session(settings, new Budget(settings.runCapNanos.getOrElse(rows.toLong * settings.rowCapNanos)), true)
+      val perRow = settings.rowCapNanos + settings.roundNanos // a row stops at the end of the round that passes its cap
+      new Session(settings, new Budget(settings.runCapNanos.getOrElse(rows.toLong * perRow)), true)
 
     val off: Session = new Session(Settings.default, new Budget(0L), enabled = false)
 

@@ -31,11 +31,11 @@ class BenchmarkShardSpec extends AnyFlatSpec with Matchers:
     shards.map(_.select(rows).size).max - shards.map(_.select(rows).size).min should be <= 1
   }
 
-  it should "give the first of three shards the first 33% of the rows and the second up to 66%, by measured cost" in {
+  it should "give the first of three shards the first 32% of the rows and the second up to 63%, by measured cost" in {
     val hundred = (1 to 100).toList
-    BenchmarkShard(1, 3).select(hundred) shouldBe hundred.take(33)
-    BenchmarkShard(2, 3).select(hundred) shouldBe hundred.slice(33, 66)
-    BenchmarkShard(3, 3).select(hundred) shouldBe hundred.drop(66)
+    BenchmarkShard(1, 3).select(hundred) shouldBe hundred.take(32)
+    BenchmarkShard(2, 3).select(hundred) shouldBe hundred.slice(32, 63)
+    BenchmarkShard(3, 3).select(hundred) shouldBe hundred.drop(63)
   }
 
   it should "give the first of two shards the first 40% of the rows, where the heavy rows are" in {

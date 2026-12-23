@@ -140,8 +140,20 @@ class WarmupExtensionSpec extends AnyFlatSpec with Matchers:
 
   // Under the 3-shard split a flat 90 s ran out before the last rows of shards 2 and 3, so where a row sat in its shard
   // decided whether it was timed warm: 2.5 ms against 3.8-5.0 ms for the same code (#2988).
-  "A session" should "give a run a budget of one row cap for every row it holds" in {
-    Session.sized(settings, rows = 57).budget.capNanos shouldBe 57 * settings.rowCapNanos
+  "A session" should "give a run a budget of one row cap and one round for every row it holds" in {
+    Session.sized(settings, rows = 57).budget.capNanos shouldBe 57 * (settings.rowCapNanos + settings.roundNanos)
+  }
+
+  // A row stops at the end of the round that takes it past its cap, so it can overrun by part of a round; with only a
+  // row cap per row, the last row of a run ran out of budget before its own cap (a confirmation run, CI 51393462893).
+  it should "warm the last row of a run to its own cap when every row overruns it by part of a round" in {
+    val quick   = settings.copy(roundNanos = 5_000_000L, rowCapNanos = 20_000_000L)
+    val session = Session.sized(quick, rows = 2)
+    List("a", "b").foreach { name =>
+      val timeline = Timeline(_ => 1_200_000L)
+      val _        = session.extend(name, timeline.run, invocations = 0, growsState = false, timeline.clock)
+    }
+    session.cutShort shouldBe Nil
   }
 
   it should "keep a run cap that was set on purpose, for a study" in {
