@@ -121,10 +121,7 @@ object AwtFonts:
     }
 
   private def defaultSystemMonospace(size: Float, resolve: String => String): Font =
-    FontLoader.availableMonospaceFamilies
-      .find(_ != FontLoader.BundledCodeFontFamily)
-      .map(family => Font(family, Font.PLAIN, size.toInt).deriveFont(size))
-      .getOrElse(Font(resolve(Font.MONOSPACED), Font.PLAIN, size.toInt).deriveFont(size))
+    Font(resolve(Font.MONOSPACED), Font.PLAIN, size.toInt).deriveFont(size)
 
   private def withLigatures(font: Font, enabled: Boolean): Font =
     if enabled then

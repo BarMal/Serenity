@@ -55,9 +55,6 @@ trait WindowControl:
   /** Ends the input method's composition from the platform's side. */
   def endInputMethodComposition(): Unit
 
-  /** The scale the display asks text to be drawn at. */
-  def detectedDeviceTextScale: Double
-
   /** Logs what the first frames did on screen; a window that keeps no such record logs nothing. */
   def reportFirstPaints(@unused logger: Logger[IO]): IO[Unit] = IO.unit
 

@@ -36,7 +36,6 @@ class StateManagerCapabilityPortsSpec extends AnyFlatSpec with Matchers:
     val lspQueue                            = LspEffectQueue.create.unsafeRunSync()
     val runProjectTask: ProjectTaskLauncher = (_, _) => IO.never
     val onFontConfigChanged                 = (_: com.serenity.ui.fonts.FontLoader.FontConfig) => IO.unit
-    val deviceTextScaleProvider             = IO.pure(1.0)
     val configPersistencePath               = None
     val uiPresetStore = UiPresetStore(Paths.get(System.getProperty("java.io.tmpdir"), "capability-ports-spec.json"))
     val windowSizeProvider = IO.pure(Option.empty[PreferredWindowSize])

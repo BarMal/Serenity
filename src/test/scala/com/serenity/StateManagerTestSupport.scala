@@ -26,7 +26,6 @@ trait StateManagerTestSupport:
   protected def createStateManagerIO(
     loggerName: String,
     onFontConfigChanged: FontConfig => IO[Unit] = _ => IO.unit,
-    deviceTextScaleProvider: IO[Double] = IO.pure(1.0),
     fileDialog: Option[FileDialog] = None,
     initialConfig: AppConfig = ChromeOn.config
   ): IO[StateManager] =
@@ -35,7 +34,6 @@ trait StateManagerTestSupport:
         StateManager.apply(
           testLogger(loggerName),
           onFontConfigChanged = onFontConfigChanged,
-          deviceTextScaleProvider = deviceTextScaleProvider,
           sessionRootOverride = Some(root),
           initialConfig = initialConfig,
           fileDialog = fileDialog,
@@ -47,11 +45,10 @@ trait StateManagerTestSupport:
   protected def createStateManager(
     loggerName: String,
     onFontConfigChanged: FontConfig => IO[Unit] = _ => IO.unit,
-    deviceTextScaleProvider: IO[Double] = IO.pure(1.0),
     fileDialog: Option[FileDialog] = None,
     initialConfig: AppConfig = ChromeOn.config
   ): StateManager =
-    createStateManagerIO(loggerName, onFontConfigChanged, deviceTextScaleProvider, fileDialog, initialConfig)
+    createStateManagerIO(loggerName, onFontConfigChanged, fileDialog, initialConfig)
       .unsafeRunSync()
 
   /** A state manager in prose mode, for specs exercising prose-only tooling (rich text, the formatting toolbar). */

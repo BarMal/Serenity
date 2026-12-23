@@ -48,22 +48,16 @@ final case class AnnotationLineIndex(
     nextDiagnostics: List[Diagnostic],
     move: Option[DiagnosticsMove]
   ): AnnotationLineIndex =
-    AnnotationLineIndex.changedLines(diagnostics, nextDiagnostics, move) match
-      case Some(lines) =>
-        val regrouped         = AnnotationLineIndex.diagnosticsBySpannedLine(nextDiagnostics.filter(touches(_, lines)))
-        val nextCommentVector = nextComments.toVector
-        val sameComments      = nextCommentVector == comments
-        AnnotationLineIndex(
-          if sameComments then comments else nextCommentVector,
-          (diagnosticsByLine -- lines) ++ regrouped.filter((line, _) => lines.contains(line)),
-          nextDiagnostics
-        )(if sameComments then tree else CommentTree(nextCommentVector))
-      case None => AnnotationLineIndex.from(nextComments, nextDiagnostics)
-
-  private def touches(diagnostic: Diagnostic, lines: Set[Int]): Boolean =
-    val first = diagnostic.range.start.line
-    val last  = AnnotationLineIndex.lastSpannedLine(diagnostic)
-    lines.exists(line => line >= first && line <= last)
+    val lines             = AnnotationLineIndex.changedLines(diagnostics, nextDiagnostics, move)
+    val touching          = nextDiagnostics.filter(AnnotationLineIndex.spannedLines(_).exists(lines.contains))
+    val regrouped         = AnnotationLineIndex.diagnosticsBySpannedLine(touching)
+    val nextCommentVector = nextComments.toVector
+    val sameComments      = nextCommentVector == comments
+    AnnotationLineIndex(
+      if sameComments then comments else nextCommentVector,
+      (diagnosticsByLine -- lines) ++ regrouped.filter((line, _) => lines.contains(line)),
+      nextDiagnostics
+    )(if sameComments then tree else CommentTree(nextCommentVector))
 
   def commentsByLine(visibleLines: Set[Int]): Map[Int, List[DocumentComment]] =
     if visibleLines.isEmpty then Map.empty
@@ -93,30 +87,40 @@ object AnnotationLineIndex:
     val commentVector = comments.toVector
     AnnotationLineIndex(commentVector, diagnosticsBySpannedLine(diagnostics), diagnostics)(CommentTree(commentVector))
 
-  /** The lines of the diagnostics that differ between two lists of the same length, compared position by position, as
-    * an edit leaves them: `None` when the lists cannot be compared that way. Lists sharing a tail are not walked past
-    * it.
+  /** The lines that carry other diagnostics in `after` than in `before`, or the same ones in another order. An edit's
+    * own `move` is taken at its word, and may name a line more.
     */
   def changedLines(
     before: List[Diagnostic],
     after: List[Diagnostic],
     move: Option[DiagnosticsMove] = None
-  ): Option[Set[Int]] =
-    move.filter(known => (known.before eq before) && (known.after eq after)).map(_.lines).orElse(walked(before, after))
+  ): Set[Int] =
+    move
+      .filter(known => (known.before eq before) && (known.after eq after))
+      .fold(differingLines(before, after))(_.lines)
 
-  private def walked(before: List[Diagnostic], after: List[Diagnostic]): Option[Set[Int]] =
-    @tailrec
-    def walk(was: List[Diagnostic], now: List[Diagnostic], changed: Set[Int]): Option[Set[Int]] =
-      if was eq now then Some(changed)
-      else
-        (was, now) match
-          case (earlier :: earlierRest, later :: laterRest) =>
-            val next =
-              if (earlier eq later) || earlier == later then changed
-              else changed ++ spannedLines(earlier) ++ spannedLines(later)
-            walk(earlierRest, laterRest, next)
-          case _ => None
-    walk(before, after, Set.empty)
+  /** Most of a check's findings are the ones it found last time, so only those between the shared start and the shared
+    * end are grouped.
+    */
+  private def differingLines(before: List[Diagnostic], after: List[Diagnostic]): Set[Int] =
+    val (was, now) = pastSharedStart(before, after)
+    val sharedEnd =
+      if was.isEmpty || now.isEmpty then 0
+      else was.reverseIterator.zip(now.reverseIterator).takeWhile(_ == _).size
+    val earlier = diagnosticsBySpannedLine(was.dropRight(sharedEnd))
+    val later   = diagnosticsBySpannedLine(now.dropRight(sharedEnd))
+    (earlier.keySet ++ later.keySet).filter(line => earlier.get(line) != later.get(line))
+
+  @tailrec
+  private def pastSharedStart(
+    before: List[Diagnostic],
+    after: List[Diagnostic]
+  ): (List[Diagnostic], List[Diagnostic]) =
+    if before eq after then (Nil, Nil)
+    else
+      (before, after) match
+        case (was :: earlier, now :: later) if was == now => pastSharedStart(earlier, later)
+        case _                                            => (before, after)
 
   /** Each diagnostic under every line its range covers. A range that ends at the very start of a line does not cover
     * that line, as in the LSP where an end position is exclusive.

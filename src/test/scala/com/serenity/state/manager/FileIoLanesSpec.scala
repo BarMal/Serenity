@@ -160,7 +160,6 @@ class FileIoLanesSpec extends AnyFlatSpec with Matchers with Eventually:
             lspQueue = lspQueue,
             mouseTargetCacheRef = mouseTargetCacheRef,
             onFontConfigChanged = (_: FontConfig) => IO.unit,
-            deviceTextScaleProvider = IO.pure(1.0),
             configPersistencePath = None,
             uiPresetStore = UiPresetStore(directory.resolve("presets.json")),
             windowSizeProvider = IO.pure(None),

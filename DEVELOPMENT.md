@@ -59,6 +59,17 @@ local loop above) rather than the 15–26 minute full run:
 sbt -v assembly architectureCheck
 ```
 
+If you do need the full suite on a machine with 16 GB of memory, note that a plain `sbt test` there peaks at 11–13 GB and
+has been killed for running out. Either of these stays under 10 GB:
+
+```bash
+# With jemalloc (Debian and Ubuntu package libjemalloc2; the path is for x86-64): about 8 GB
+LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2 sbt test
+
+# Or in CI's two halves, one after the other: 9–10 GB each
+SERENITY_TEST_SHARD=1/2 sbt test && SERENITY_TEST_SHARD=2/2 sbt test
+```
+
 Run formatting and Scalafix before committing when changing Scala code:
 
 ```bash
@@ -404,7 +415,8 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   compositor is needed; the GL specs on `offscreen` need Mesa's EGL (`libegl1 libgl1 libgl1-mesa-dri libgles2`; Skiko's natives link `libGL.so.1`), and run on its
   software rasteriser when there is no GPU.
 - `SdlGlWindow` is the window host with a GL context (phase 3): window, EGL context, event pump, resize and scale,
-  clear and swap, all on one dedicated thread. Where SDL cannot make a context (the `dummy` driver, a machine without
+  clear and swap, all on one dedicated thread. `SdlEventLoop` is that thread: it waits inside SDL, so a key is seen as
+  it arrives, and a task posted from another thread wakes the wait with an event of its own. Where SDL cannot make a context (the `dummy` driver, a machine without
   EGL) `SdlGlWindow.open` returns SDL's reason and leaves nothing behind; `PresentPath` turns that into
   `RasterFallback`, which is Skia's CPU raster into the window surface and a later phase.
 - Skiko's GL entry point, `DirectContext.makeGL`, looks for a GLX context and fails on this EGL one. Phase 4 builds
