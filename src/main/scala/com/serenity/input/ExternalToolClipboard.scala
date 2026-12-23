@@ -1,51 +1,58 @@
 package com.serenity.input
 
-import java.nio.charset.StandardCharsets
+import scala.concurrent.duration.*
 
 import cats.effect.IO
+import com.serenity.process.{OutputHandling, ProcessOwner, ProcessService, ProcessSpec}
 
-/** A [[SystemClipboard]] backed by an external CLI tool (`wl-copy`/`wl-paste`, `xclip`, `xsel`). */
+/** A [[SystemClipboard]] backed by an external CLI tool (`wl-copy`/`wl-paste`, `xclip`, `xsel`, `pbcopy`/`pbpaste`). */
 object ExternalToolClipboard:
 
   final case class ProcessOutput(exitCode: Int, stdout: String)
 
-  /** Runs one clipboard command to completion, feeding `stdin` (if any). Abstracted from the real process so specs can
-    * stub it instead of shelling out.
+  /** Runs one clipboard command to completion, feeding `stdin` (if any). Abstracted from the process service so specs
+    * can stub it instead of shelling out.
     */
   private[input] trait ProcessRunner:
-    def run(command: List[String], stdin: Option[String]): IO[ProcessOutput]
+    def run(command: List[String], environment: Map[String, String], stdin: Option[String]): IO[ProcessOutput]
 
-  private object SystemProcessRunner extends ProcessRunner:
+  private val Timeout = 5.seconds
 
-    override def run(command: List[String], stdin: Option[String]): IO[ProcessOutput] =
-      IO.blocking {
-        val builder = new ProcessBuilder(command*)
-        builder.redirectErrorStream(false)
-        val process = builder.start()
-        stdin.foreach { text =>
-          process.getOutputStream.write(text.getBytes(StandardCharsets.UTF_8))
-          process.getOutputStream.close()
+  /** A write's output is discarded: the tool may leave a child serving the clipboard with that output still open. */
+  private[input] def runnerOver(service: ProcessService): ProcessRunner =
+    (command, environment, stdin) =>
+      val output = if stdin.isDefined then OutputHandling.Discard else OutputHandling.Capture
+      service
+        .run(
+          ProcessSpec(command, ProcessOwner("clipboard"), environment = environment, stdin = stdin, output = output),
+          Timeout
+        )
+        .flatMap {
+          case Some(result) => IO.pure(ProcessOutput(result.exitCode, result.output))
+          case None =>
+            IO.raiseError(
+              new IllegalStateException(s"could not be started, or did not finish within ${Timeout.toSeconds} s")
+            )
         }
-        val output = new String(process.getInputStream.readAllBytes(), StandardCharsets.UTF_8)
-        ProcessOutput(process.waitFor(), output)
-      }
 
-  def apply(tool: ExternalClipboardTool): SystemClipboard[IO] = apply(tool, SystemProcessRunner)
+  def apply(tool: ExternalClipboardTool, service: ProcessService): SystemClipboard[IO] =
+    apply(tool, runnerOver(service))
 
   private[input] def apply(tool: ExternalClipboardTool, runner: ProcessRunner): SystemClipboard[IO] =
     SystemClipboard(
-      readText = run(runner, tool.readCommand, None).map(_.map(Option(_))),
-      writeText = text => run(runner, tool.writeCommand, Some(text)).map(_.map(_ => ()))
+      readText = run(runner, tool, tool.readCommand, None).map(_.map(Option(_))),
+      writeText = text => run(runner, tool, tool.writeCommand, Some(text)).map(_.map(_ => ()))
     )
 
   private def run(
     runner: ProcessRunner,
+    tool: ExternalClipboardTool,
     command: List[String],
     stdin: Option[String]
   ): IO[Either[ClipboardFailure, String]] =
     val name = command.headOption.getOrElse("clipboard tool")
     runner
-      .run(command, stdin)
+      .run(command, tool.environment, stdin)
       .map { output =>
         if output.exitCode == 0 then Right(output.stdout)
         else Left(ClipboardFailure.ToolFailed(name, s"exited with status ${output.exitCode}"))
