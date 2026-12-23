@@ -342,6 +342,16 @@ object BenchmarkRunner:
     ids.zip(bean.getThreadAllocatedBytes(ids)).filter(_._2 >= 0L).toMap
 
   /** Runs the benchmarks whose names start with any of `prefixes`, or all of them when there are none. */
+  /** [experiment] [[runMatching]] over rows read once: nothing holds a row once it has run, so the fixtures it built
+    * can be collected before the next row. Not for merge.
+    */
+  private[perf] def runMatchingOnce(
+    prefixes: List[String],
+    benchmarks: Iterator[Benchmark],
+    warmup: WarmupExtension.Session
+  ): List[BenchmarkResult] =
+    benchmarks.filter(b => prefixes.isEmpty || prefixes.exists(b.name.startsWith)).map(runBenchmark(_, warmup)).toList
+
   private[perf] def runMatching(
     prefixes: List[String],
     benchmarks: List[Benchmark],

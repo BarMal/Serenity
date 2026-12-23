@@ -20,9 +20,9 @@ object PerformanceBenchmarks:
     BenchmarkMain.run:
       val (shard, names) = BenchmarkShard.fromArgs(args.toList).fold(error => sys.error(error), identity)
       val session        = WarmupExtension.Session.standard()
-      val results = withSuite { all =>
-        val selected = shard.fold(all)(_.select(all))
-        val timed    = BenchmarkRunner.runMatching(names, selected, session)
+      val results = withSuiteOnce { (rows, size) =>
+        val selected = shard.fold(rows)(_.selectOnce(rows, size))
+        val timed    = BenchmarkRunner.runMatchingOnce(names, selected, session)
         // The retained-heap rows belong to the first shard only, so they are measured once.
         if shard.forall(_.index == 1) then timed ++ FootprintBenchmarks.runMatching(names) else timed
       }
@@ -58,6 +58,32 @@ object PerformanceBenchmarks:
       .flatMap(windows => projectTaskFixtureResource.map(projectRoot => windows -> projectRoot))
       .use { case ((window, presentWindow), projectRoot) => IO(use(suite(window, presentWindow, projectRoot))) }
       .unsafeRunSync()
+
+  /** [experiment] [[withSuite]] handing the suite over as rows read once, with its size; the list is built in a frame
+    * that has returned, so only the iterator reaches it. Not for merge.
+    */
+  private def withSuiteOnce[A](use: (Iterator[BenchmarkRunner.Benchmark], Int) => A): A =
+    import cats.effect.unsafe.implicits.global
+
+    SwingWindow
+      .resource(metrics = RenderBenchmarks.cellMetrics, chromeMetrics = RenderBenchmarks.uiMetrics)
+      .flatMap(window =>
+        LaptopPresentBenchmarks
+          .presentWindowResource(RenderBenchmarks.cellMetrics, RenderBenchmarks.uiMetrics)
+          .map(window -> _)
+      )
+      .flatMap(windows => projectTaskFixtureResource.map(projectRoot => windows -> projectRoot))
+      .use {
+        case ((window, presentWindow), projectRoot) =>
+          IO(use.tupled(suiteOnce(window, presentWindow, projectRoot)))
+      }
+      .unsafeRunSync()
+
+  private def suiteOnce(window: => SwingWindow, presentWindow: => SwingWindow, projectRoot: => Path)(using
+    IORuntime
+  ): (Iterator[BenchmarkRunner.Benchmark], Int) =
+    val all = suite(window, presentWindow, projectRoot)
+    (all.iterator, all.size)
 
   private def suite(window: => SwingWindow, presentWindow: => SwingWindow, projectRoot: => Path)(using
     IORuntime
