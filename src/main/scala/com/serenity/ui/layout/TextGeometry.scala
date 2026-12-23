@@ -90,7 +90,9 @@ object TextGeometry:
   ): Option[CursorPosition] =
     nearest(regions(scene, paneId, cellMetrics, measuresText), pixelX, cellMetrics).flatMap { region =>
       val xPx = (pixelX - cellMetrics.toPixelX(region.rect.x)).toFloat.max(0.0f)
-      region.snapshot.cursorForVisualRowAndXPx(region.rows.visualRowAt(pixelY), xPx)
+      // Below the last painted row is nearest that row, on the cell grid as on measured rows (#1547).
+      val row = region.rows.visualRowAt(pixelY).min(region.snapshot.visualLines.length - 1).max(0)
+      region.snapshot.cursorForVisualRowAndXPx(row, xPx)
     }
 
   /** The rows pane `paneId` paints, top to bottom and column by column: what an accessibility tree's text runs are. */
