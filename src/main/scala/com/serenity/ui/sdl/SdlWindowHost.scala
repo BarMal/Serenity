@@ -21,7 +21,12 @@ final class SdlWindowHost(window: SdlGlWindow, val control: SdlWindowControl) ex
     SdlInputHandler(
       window.events,
       router,
-      SdlInputTranslation.Settings(settings.metrics, settings.uiMetrics, settings.wheelScrollLines),
+      SdlInputTranslation.Settings(
+        settings.metrics,
+        settings.uiMetrics,
+        settings.wheelScrollLines,
+        SdlKeyGestures.Settings.of(router)
+      ),
       SdlInputTimings(settings.frameTimings, () => window.clockNanos)
     ).widen
 

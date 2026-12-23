@@ -5,11 +5,12 @@ import scala.concurrent.duration.*
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
+import com.serenity.config.{ChromeElement, SummonConfig}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.input.{InputRouter, PendingInput}
-import com.serenity.keystroke.events.{Event, ImeCancelled, ImeComposing, InsertChar}
+import com.serenity.keystroke.events.{ChromeSummonPressed, Event, ImeCancelled, ImeComposing, InsertChar}
 import com.serenity.keystroke.translators.TextEntryTranslator
-import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
+import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.state.models.CompositionClause
 import com.serenity.ui.layout.CellMetrics
 import fs2.{Chunk, Stream}
@@ -34,13 +35,18 @@ class SdlInputHandlerSpec extends AnyFlatSpec with Matchers:
 
   private def handler(
     events: Stream[IO, SdlEvent.Stamped],
-    timings: SdlInputTimings = SdlInputTimings(FrameTimings(), () => 0L)
+    timings: SdlInputTimings = SdlInputTimings(FrameTimings(), () => 0L),
+    router: InputRouter[IO, Event] = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
   ): SdlInputHandler =
-    val router = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
     SdlInputHandler(
       events,
       router,
-      SdlInputTranslation.Settings(() => CellMetrics(8, 16, 13), () => CellMetrics(8, 16, 13), wheelScrollLines = 3),
+      SdlInputTranslation.Settings(
+        () => CellMetrics(8, 16, 13),
+        () => CellMetrics(8, 16, 13),
+        wheelScrollLines = 3,
+        SdlKeyGestures.Settings.of(router)
+      ),
       timings
     ).unsafeRunSync()
 
@@ -122,6 +128,17 @@ class SdlInputHandlerSpec extends AnyFlatSpec with Matchers:
   it should "not read SDL's clock while nothing is being timed" in {
     val subject = handler(batches(List(typed("a"))), SdlInputTimings(FrameTimings(), () => fail("the clock was read")))
     subject.inputBatches.compile.toList.unsafeRunTimed(Observed).map(_.size) shouldBe Some(1)
+  }
+
+  it should "summon with the keys the router has now, not those it had when the window opened" in {
+    val router  = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
+    val chord   = SdlGolden("SDL_KMOD_LCTRL").toInt | SdlGolden("SDL_KMOD_LALT").toInt
+    val pressed = SdlEvent.Key(down = true, repeat = false, scancode = 0, key = 's'.toInt, modifiers = chord)
+    val subject = handler(batches(List(stamped(pressed))), router = router)
+
+    router.setSummonConfig(SummonConfig(modifiers = Set(Modifier.Ctrl, Modifier.Alt))).unsafeRunSync()
+    subject.eventStream.compile.toList.unsafeRunTimed(Observed) shouldBe
+      Some(List(ChromeSummonPressed(ChromeElement.StatusBar)))
   }
 
   it should "end its streams when shutdown is requested while it waits for events" in {

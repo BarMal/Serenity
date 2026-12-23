@@ -1,5 +1,6 @@
 package com.serenity.ui.sdl
 
+import com.serenity.config.SummonConfig
 import com.serenity.input.PendingInput
 import com.serenity.keystroke.events.{Event, ImeCancelled, ImeCommit, ImeComposing}
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
@@ -13,8 +14,14 @@ import org.scalatest.matchers.should.Matchers
   */
 class SdlCompositionSpec extends AnyFlatSpec with Matchers:
 
-  private val cells    = CellMetrics(8, 16, 13)
-  private val settings = SdlInputTranslation.Settings(() => cells, () => cells, wheelScrollLines = 3)
+  private val cells = CellMetrics(8, 16, 13)
+
+  private val settings = SdlInputTranslation.Settings(
+    () => cells,
+    () => cells,
+    wheelScrollLines = 3,
+    SdlKeyGestures.Settings(() => SummonConfig(), () => false)
+  )
 
   private def editing(text: String, start: Int = -1, length: Int = -1): SdlEvent =
     SdlEvent.TextEditing(text, start, length)
@@ -27,7 +34,7 @@ class SdlCompositionSpec extends AnyFlatSpec with Matchers:
         case ((start, done), batch) =>
           val (reached, inputs) = batch.foldLeft((start, List.empty[PendingInput])) {
             case ((state, taken), event) =>
-              val (next, produced) = SdlInputTranslation.step(state, event, settings)
+              val (next, produced) = SdlInputTranslation.step(state, SdlEvent.Stamped(event, 0L), settings)
               (next, taken ++ produced)
           }
           val (settled, owed) = SdlInputTranslation.settle(reached)
@@ -110,9 +117,10 @@ class SdlCompositionSpec extends AnyFlatSpec with Matchers:
   }
 
   "Text typed with nothing being composed" should "still be keystrokes, whatever empty pre-edits come with it" in {
-    val (state, inputs) = SdlInputTranslation.step(SdlInputTranslation.State.initial, text("a"), settings)
+    val (state, inputs) =
+      SdlInputTranslation.step(SdlInputTranslation.State.initial, SdlEvent.Stamped(text("a"), 0L), settings)
     inputs shouldBe List(PendingInput.Keystroke(KeyStrokeInfo(InputKey.Character, Some('a'), Set.empty)))
-    val (after, nothing) = SdlInputTranslation.step(state, editing(""), settings)
+    val (after, nothing) = SdlInputTranslation.step(state, SdlEvent.Stamped(editing(""), 0L), settings)
     nothing shouldBe empty
     SdlInputTranslation.settle(after)._2 shouldBe empty
   }
