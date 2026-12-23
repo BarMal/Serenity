@@ -23,7 +23,7 @@ class WarmupExtensionSpec extends AnyFlatSpec with Matchers:
       windowRounds = 40,
       windowTolerance = 1.20,
       rowCapNanos = 3_000_000_000L,
-      runCapNanos = 90_000_000_000L
+      runCapNanos = None
     )
   }
 
@@ -31,7 +31,7 @@ class WarmupExtensionSpec extends AnyFlatSpec with Matchers:
     val props   = Map("serenity.bench.warmup.rowCapSeconds" -> "1.5", "serenity.bench.warmup.runCapSeconds" -> "20")
     val changed = Settings.fromProperties(props.get)
     changed.rowCapNanos shouldBe 1_500_000_000L
-    changed.runCapNanos shouldBe 20_000_000_000L
+    changed.runCapNanos shouldBe Some(20_000_000_000L)
     changed.copy(rowCapNanos = settings.rowCapNanos, runCapNanos = settings.runCapNanos) shouldBe settings
   }
 
@@ -70,11 +70,12 @@ class WarmupExtensionSpec extends AnyFlatSpec with Matchers:
 
   it should "stop once the run budget is spent" in {
     val ramping = Vector.tabulate(40)(i => 5.0 - i * 0.1)
-    decide(settings, ramping, 100, 0L, settings.runCapNanos) shouldBe Verdict.Stop
+    val capped  = settings.copy(runCapNanos = Some(90_000_000_000L))
+    decide(capped, ramping, 100, 0L, 90_000_000_000L) shouldBe Verdict.Stop
   }
 
   "A budget" should "be spent across rows and report when nothing is left" in {
-    val budget = Budget(settings.runCapNanos)
+    val budget = Budget(90_000_000_000L)
     budget.spentNanos shouldBe 0L
     budget.charge(30_000_000_000L)
     budget.charge(60_000_000_000L)
@@ -105,9 +106,10 @@ class WarmupExtensionSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a ramping row running until its per-call cost has settled" in {
-    val quick    = settings.copy(roundNanos = 2_000_000L, runCapNanos = 10_000_000_000L, rowCapNanos = 5_000_000_000L)
+    val quick =
+      settings.copy(roundNanos = 2_000_000L, runCapNanos = Some(10_000_000_000L), rowCapNanos = 5_000_000_000L)
     val timeline = Timeline(costNanos)
-    val budget   = Budget(quick.runCapNanos)
+    val budget   = Budget(10_000_000_000L)
     val _        = extend(quick, budget, timeline.run, invocations = 0, timeline.clock)
     timeline.currentCost should be <= (PlateauNanos * 1.25).toLong
     budget.spentNanos should be >= 40 * quick.roundNanos
@@ -116,7 +118,7 @@ class WarmupExtensionSpec extends AnyFlatSpec with Matchers:
   it should "stop a row that is already flat after five rounds, not forty" in {
     val quick    = settings.copy(roundNanos = 5_000_000L)
     val timeline = Timeline(_ => PlateauNanos)
-    val budget   = Budget(quick.runCapNanos)
+    val budget   = Budget(90_000_000_000L)
     val _        = extend(quick, budget, timeline.run, invocations = 10_000, timeline.clock)
     budget.spentNanos shouldBe 5 * quick.roundNanos
   }
@@ -124,7 +126,7 @@ class WarmupExtensionSpec extends AnyFlatSpec with Matchers:
   it should "stop a row that never settles at the row cap" in {
     val quick    = settings.copy(roundNanos = 2_000_000L, rowCapNanos = 100_000_000L)
     val timeline = Timeline(call => PlateauNanos + call * 10L) // gets slower for ever
-    val budget   = Budget(quick.runCapNanos)
+    val budget   = Budget(90_000_000_000L)
     val _        = extend(quick, budget, timeline.run, invocations = 0, timeline.clock)
     budget.spentNanos should (be >= quick.rowCapNanos and be < quick.rowCapNanos + 2 * quick.roundNanos)
   }
@@ -135,3 +137,47 @@ class WarmupExtensionSpec extends AnyFlatSpec with Matchers:
     * to.
     */
   private def costNanos(call: Int): Long = PlateauNanos + math.max(0L, (9L * PlateauNanos) - call * 450L)
+
+  // Under the 3-shard split a flat 90 s ran out before the last rows of shards 2 and 3, so where a row sat in its shard
+  // decided whether it was timed warm: 2.5 ms against 3.8-5.0 ms for the same code (#2988).
+  "A session" should "give a run a budget of one row cap for every row it holds" in {
+    Session.sized(settings, rows = 57).budget.capNanos shouldBe 57 * settings.rowCapNanos
+  }
+
+  it should "keep a run cap that was set on purpose, for a study" in {
+    val study = settings.copy(runCapNanos = Some(20_000_000_000L))
+    Session.sized(study, rows = 57).budget.capNanos shouldBe 20_000_000_000L
+  }
+
+  it should "warm every row of a run to its own cap when every row needs all of it" in {
+    val quick   = settings.copy(roundNanos = 2_000_000L, rowCapNanos = 20_000_000L)
+    val session = Session.sized(quick, rows = 3)
+    List("a", "b", "c").foreach { name =>
+      val timeline = Timeline(call => PlateauNanos + call * 10L)
+      val _        = session.extend(name, timeline.run, invocations = 0, growsState = false, timeline.clock)
+    }
+    session.cutShort shouldBe Nil
+  }
+
+  it should "name the rows whose warm-up the run budget cut short, in the order it happened" in {
+    val quick   = settings.copy(roundNanos = 2_000_000L, rowCapNanos = 20_000_000L, runCapNanos = Some(30_000_000L))
+    val session = Session.sized(quick, rows = 3)
+    List("a", "b", "c").foreach { name =>
+      val timeline = Timeline(call => PlateauNanos + call * 10L)
+      val _        = session.extend(name, timeline.run, invocations = 0, growsState = false, timeline.clock)
+    }
+    session.cutShort shouldBe List("b", "c")
+  }
+
+  it should "report its budget, what it spent and the rows it cut short as result context" in {
+    val quick   = settings.copy(roundNanos = 2_000_000L, rowCapNanos = 20_000_000L, runCapNanos = Some(30_000_000L))
+    val session = Session.sized(quick, rows = 3)
+    List("a", "b", "c").foreach { name =>
+      val timeline = Timeline(call => PlateauNanos + call * 10L)
+      val _        = session.extend(name, timeline.run, invocations = 0, growsState = false, timeline.clock)
+    }
+    val context = session.context.toMap
+    context("warmup_budget_s") shouldBe "0.0"
+    context("warmup_cut_short") shouldBe "2 (first: b)"
+    context.keySet shouldBe Set("warmup_budget_s", "warmup_spent_s", "warmup_cut_short")
+  }
