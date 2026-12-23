@@ -1,12 +1,15 @@
 package com.serenity.ui.sdl
 
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
+import com.serenity.input.FileDropHandler
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
@@ -66,6 +69,73 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
       val _ = count.updateAndGet(_ + 1)
     }
     () => count.get
+
+  /** The batches of paths a window took, and what it was told each drag offers. */
+  final private class Drops(control: SdlWindowControl):
+    private val taken   = new AtomicReference(Vector.empty[List[Path]])
+    private val offered = new AtomicReference(Vector.empty[String])
+    control.installFileDrop(
+      FileDropHandler(
+        paths =>
+          val _ = taken.updateAndGet(_ :+ paths)
+        ,
+        description =>
+          val _ = offered.updateAndGet(_ :+ description)
+      )
+    )
+    def batches: Vector[List[Path]] = taken.get
+    def offers: Int                 = offered.get.size
+
+  "Files dropped on an SDL window" should "be handed over together, in order, once the drop is complete" in {
+    val window = harness
+    val drops  = Drops(window.control)
+    val files  = List(SdlEvent.DropFile("/tmp/one.md"), SdlEvent.DropFile("/tmp/two words.md"))
+
+    run((SdlEvent.DropBegin :: files).traverse_(window.report(_)))
+    drops.batches shouldBe empty
+    run(window.report(SdlEvent.DropComplete))
+    drops.batches shouldBe Vector(List(Path.of("/tmp/one.md"), Path.of("/tmp/two words.md")))
+    drops.offers shouldBe 1
+  }
+
+  they should "start afresh with each drop" in {
+    val window = harness
+    val drops  = Drops(window.control)
+    def drop(path: String) =
+      List(SdlEvent.DropBegin, SdlEvent.DropFile(path), SdlEvent.DropComplete).traverse_(window.report(_))
+
+    run(drop("/tmp/one.md") *> drop("/tmp/two.md"))
+    drops.batches shouldBe Vector(List(Path.of("/tmp/one.md")), List(Path.of("/tmp/two.md")))
+  }
+
+  they should "be nothing for a drag that only crossed the window" in {
+    val window = harness
+    val drops  = Drops(window.control)
+
+    run(window.report(SdlEvent.DropBegin) *> window.report(SdlEvent.DropComplete))
+    drops.batches shouldBe empty
+  }
+
+  they should "leave out a name that is no path, and keep the rest" in {
+    val window = harness
+    val drops  = Drops(window.control)
+    val events =
+      List(
+        SdlEvent.DropBegin,
+        SdlEvent.DropFile("bad\u0000name"),
+        SdlEvent.DropFile("/tmp/one.md"),
+        SdlEvent.DropComplete
+      )
+
+    run(events.traverse_(window.report(_)))
+    drops.batches shouldBe Vector(List(Path.of("/tmp/one.md")))
+  }
+
+  they should "be ignored by a window nobody gave a handler" in {
+    val window = harness
+    noException should be thrownBy
+      run(List(SdlEvent.DropBegin, SdlEvent.DropFile("/tmp/one.md"), SdlEvent.DropComplete).traverse_(window.report(_)))
+  }
 
   "An SDL window's control" should "set the title once however often the same one is offered" in {
     val window = harness
