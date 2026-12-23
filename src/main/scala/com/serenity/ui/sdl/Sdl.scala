@@ -26,6 +26,9 @@ final class Sdl private (
   private def errorText: String =
     SdlEvent.cString(handle(GetError).invokeExact(): MemorySegment)
 
+  /** SDL's last error on the calling thread; SDL keeps one per thread, so any thread may ask. */
+  private[sdl] def lastError: String = errorText
+
   private def failed(function: SdlFunction): SdlError = SdlError.Call(function.symbol, errorText)
 
   /** Runs `call` and turns `false` into SDL's error. */
@@ -54,7 +57,7 @@ final class Sdl private (
   /** The application shows the text being composed; the candidates stay the input method's own window. */
   private val DrawsComposition = "SDL_IME_IMPLEMENTED_UI" -> "composition"
 
-  private def setHint(name: String, value: String): Either[SdlError, Unit] =
+  private[sdl] def setHint(name: String, value: String): Either[SdlError, Unit] =
     scratch(area =>
       checked(SetHint)(handle(SetHint).invokeExact(area.allocateFrom(name), area.allocateFrom(value)): Boolean)
     )
@@ -343,6 +346,64 @@ final class Sdl private (
       else
         try Right(Some(SdlEvent.cString(text)))
         finally handle(Free).invokeExact(text): Unit
+
+  // ---- file dialogs ----
+  // Each returns at once and reports through `callback`, perhaps from another thread, perhaps before it returns. SDL
+  // copies `location` before returning, so it lives only for the call.
+
+  def showOpenFileDialog(
+    callback: MemorySegment,
+    userdata: MemorySegment,
+    window: SdlWindow,
+    location: Option[String]
+  ): Unit =
+    scratch(area =>
+      handle(ShowOpenFileDialog).invokeExact(
+        callback,
+        userdata,
+        window.handle,
+        MemorySegment.NULL,
+        0,
+        cStringOrNull(area, location),
+        false
+      ): Unit
+    )
+
+  def showSaveFileDialog(
+    callback: MemorySegment,
+    userdata: MemorySegment,
+    window: SdlWindow,
+    location: Option[String]
+  ): Unit =
+    scratch(area =>
+      handle(ShowSaveFileDialog).invokeExact(
+        callback,
+        userdata,
+        window.handle,
+        MemorySegment.NULL,
+        0,
+        cStringOrNull(area, location)
+      ): Unit
+    )
+
+  def showOpenFolderDialog(
+    callback: MemorySegment,
+    userdata: MemorySegment,
+    window: SdlWindow,
+    location: Option[String]
+  ): Unit =
+    scratch(area =>
+      handle(ShowOpenFolderDialog).invokeExact(
+        callback,
+        userdata,
+        window.handle,
+        cStringOrNull(area, location),
+        false
+      ): Unit
+    )
+
+  private def cStringOrNull(area: Arena, text: Option[String]): MemorySegment =
+    text.fold(MemorySegment.NULL)(area.allocateFrom)
 
   /** Unloads the library; no call on this instance or its windows may follow. */
   def close(): Unit = arena.close()
