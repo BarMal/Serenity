@@ -1478,7 +1478,7 @@ com.serenity.perf.FootprintBenchmarksSpec	2	0.001
 com.serenity.state.manager.SavedEncodingMergeSpec	2	0.001
 com.serenity.state.models.ImeNoticesSpec	2	0.001
 com.serenity.state.undo.BufferSnapshotAnnotationTrackingSpec	2	0.001
-com.serenity.ui.benchmark.RefreshRateSpec	2	0.001
+com.serenity.ui.display.RefreshRateSpec	2	0.001
 com.serenity.ui.layout.ScrollLimitsSpec	2	0.001
 com.serenity.ui.skia.SkiaPhysicalFamilySpec	2	0.001
 com.serenity.ui.widget.ListScrollSpec	2	0.001

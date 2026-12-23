@@ -14,11 +14,11 @@ class AwtScreenInfoSpec extends AnyFlatSpec with Matchers:
 
   "AwtScreenInfo" should "report AWT's default screen device: its bounds, usable area, scale and refresh" in {
     assume(!GraphicsEnvironment.isHeadless, "a screen to report needs a display")
-    val device   = GraphicsEnvironment.getLocalGraphicsEnvironment.getDefaultScreenDevice
-    val config   = device.getDefaultConfiguration
-    val bounds   = config.getBounds
-    val insets   = Toolkit.getDefaultToolkit.getScreenInsets(config)
-    val scale    = config.getDefaultTransform
+    val device = GraphicsEnvironment.getLocalGraphicsEnvironment.getDefaultScreenDevice
+    val config = device.getDefaultConfiguration
+    val bounds = config.getBounds
+    val insets = Toolkit.getDefaultToolkit.getScreenInsets(config)
+    val scale  = config.getDefaultTransform
     val expected = Screen(
       width = bounds.width,
       height = bounds.height,
@@ -31,13 +31,12 @@ class AwtScreenInfoSpec extends AnyFlatSpec with Matchers:
     AwtScreenInfo.defaultScreen.unsafeRunSync() shouldBe Some(expected)
   }
 
-  it should "never report a scale below 1, or a refresh rate that is not positive" in {
+  it should "never report a scale below 1, or a refresh rate that is not positive" in
     AwtScreenInfo.defaultScreen.unsafeRunSync().foreach { screen =>
       screen.scale.x should be >= 1.0
       screen.scale.y should be >= 1.0
       screen.refresh.hz should be > 0.0
     }
-  }
 
   it should "report no screen on a headless JVM" taggedAs HeadlessAwtTest in {
     withClue("run it with `sbt headlessAwtTest` on a JVM started with -Djava.awt.headless=true: ")(

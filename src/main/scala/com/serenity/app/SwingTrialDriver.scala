@@ -1,6 +1,5 @@
 package com.serenity.app
 
-import java.awt.{GraphicsEnvironment, Toolkit}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import javax.swing.SwingUtilities
 
@@ -8,6 +7,7 @@ import cats.effect.IO
 import com.serenity.app.PixelClock.Region
 import com.serenity.app.RendererWorkload.{Redraw, Step}
 import com.serenity.config.PreferredWindowSize
+import com.serenity.ui.display.ScreenInfo
 import com.serenity.ui.terminal.SwingWindowHost
 
 /** Drives the Swing window for a renderer trial (#2618) and says where each step shows, in screen coordinates.
@@ -16,7 +16,7 @@ import com.serenity.ui.terminal.SwingWindowHost
   * rows for a typed character, a band in the middle for a scroll, a spot of the background for a theme change, and the
   * edge the window moves for a resize.
   */
-final class SwingTrialDriver(host: SwingWindowHost) extends RendererTrialWindow.Driver:
+final class SwingTrialDriver(host: SwingWindowHost, screens: ScreenInfo) extends RendererTrialWindow.Driver:
 
   private val window = host.window
   private val grown  = new AtomicBoolean(false)
@@ -33,13 +33,16 @@ final class SwingTrialDriver(host: SwingWindowHost) extends RendererTrialWindow.
     * out, so the canvas the trial starts on has the pixels the 2x target is judged on.
     */
   def fitToScreen: IO[Unit] =
-    IO.blocking {
-      val screen = GraphicsEnvironment.getLocalGraphicsEnvironment.getDefaultScreenDevice.getDefaultConfiguration
-      val insets = Toolkit.getDefaultToolkit.getScreenInsets(screen)
-      val bounds = screen.getBounds
-      val usable = (bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom)
-      window.resizeToPreferred(TrialWindowSize.forScreen(usable._1, usable._2, ResizeStep), recentre = true)
-      SwingUtilities.invokeAndWait(() => ())
+    screens.defaultScreen.flatMap {
+      case Some(screen) =>
+        IO.blocking {
+          window.resizeToPreferred(
+            TrialWindowSize.forScreen(screen.usableWidth, screen.usableHeight, ResizeStep),
+            recentre = true
+          )
+          SwingUtilities.invokeAndWait(() => ())
+        }
+      case None => IO.raiseError(new IllegalStateException("there is no screen to fit the trial window to"))
     }
 
   def resize: IO[Unit] =

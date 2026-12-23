@@ -791,7 +791,7 @@ lazy val app = (project in file("modules/app"))
       )
       .value,
     headlessAwtTest := (Test / testOnly)
-      .toTask(" com.serenity.ui.display.DisplayScaleSpec -- -n com.serenity.testkit.HeadlessAwtTest")
+      .toTask(" com.serenity.ui.terminal.AwtScreenInfoSpec -- -n com.serenity.testkit.HeadlessAwtTest")
       .value
   )
 

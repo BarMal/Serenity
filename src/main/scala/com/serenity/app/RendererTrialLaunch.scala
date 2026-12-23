@@ -10,9 +10,8 @@ import com.serenity.app.RendererChoice.Candidate
 import com.serenity.app.RendererTrialChild.Setup
 import com.serenity.app.RendererWorkload.{Plan, Step, Window}
 import com.serenity.diagnostics.FrameTimings
-import com.serenity.ui.display.DisplayScale
 import com.serenity.ui.host.WindowHost
-import com.serenity.ui.terminal.SwingWindowHost
+import com.serenity.ui.terminal.{AwtScreenInfo, SwingCanvasGeometry, SwingWindowHost}
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 /** What `--renderer-trial=<mode>` does at the first painted frame (#2618): after a short warm-up it runs the trial in
@@ -73,7 +72,7 @@ object RendererTrialLaunch:
   ): IO[Setup] =
     host match
       case swing: SwingWindowHost =>
-        val driver = SwingTrialDriver(swing)
+        val driver = SwingTrialDriver(swing, AwtScreenInfo)
         Slf4jLogger.create[IO].flatMap(logger => RobotScreen().memoize.map(screen => (logger, screen))).map {
           (logger, screen) =>
             val window: Window =
@@ -87,10 +86,10 @@ object RendererTrialLaunch:
                 region   <- driver.watchedFor(Step.Type('a'))
                 quickest <- PixelClock.resolution(grabbing, region, ResolutionSamples)
               yield quickest,
-              scale = DisplayScale.forComponent(swing.window.canvas).x,
+              scale = SwingCanvasGeometry.deviceScaleOf(swing.window.canvas).x,
               canvasPixels = IO {
                 val canvas = swing.window.canvas
-                val scale  = DisplayScale.forComponent(canvas)
+                val scale  = SwingCanvasGeometry.deviceScaleOf(canvas)
                 (canvas.getWidth * scale.x).round * (canvas.getHeight * scale.y).round
               },
               backendKey = backendKey,

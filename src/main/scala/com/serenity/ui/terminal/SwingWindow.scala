@@ -15,7 +15,6 @@ import com.serenity.diagnostics.FrameTimings
 import com.serenity.input.FileDropHandler
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.{AccessibilityPublishGate, AccessibilitySnapshot, SwingAccessibilityBridge}
-import com.serenity.ui.display.DisplayScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{CaretCanvases, CaretPaint, FrameImage, PresentationSite, RenderTarget, SurfaceGeometry}
 import com.serenity.ui.theme.Theme
@@ -424,7 +423,7 @@ class SwingWindow(
   /** What the canvas is drawn at, in device pixels: its size in Swing units times the screen's scale. */
   def canvasDevicePixels: (Int, Int) =
     val size  = canvas.getSize
-    val scale = DisplayScale.forComponent(canvas)
+    val scale = SwingCanvasGeometry.deviceScaleOf(canvas)
     (Math.round(size.width * scale.x).toInt, Math.round(size.height * scale.y).toInt)
 
   def currentPreferredWindowSize: PreferredWindowSize =
