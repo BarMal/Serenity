@@ -3,7 +3,6 @@ package com.serenity.state.manager
 import cats.syntax.all.*
 import com.serenity.config.{AppConfig, RenderDamageGranularity}
 import com.serenity.document.KeywordHighlights
-import com.serenity.lsp.model.Diagnostic
 import com.serenity.rope.{Balance, RopeDiff}
 import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.models.*
@@ -62,15 +61,17 @@ object DamageProducer:
       case grabbed        => damage |+| grabbed
 
   /** The pre-edit is drawn into the text, so the buffer shows differently when one begins, changes or ends (#2008) -
-    * though none of its own state does. Whole-buffer, since a pre-edit can reflow the rows below it.
+    * though none of its own state does. Whole-buffer, since a pre-edit can reflow the rows below it. One composed over
+    * a field is drawn into that field's surface (#2349).
     */
   private def compositionDamage(before: AppState, after: AppState): Damage =
-    if before.runtime.composition == after.runtime.composition then Damage.Nothing
-    else
-      List(before, after)
-        .flatMap(_.runtime.composition)
-        .map(composition => Damage.BufferAll(composition.bufferId): Damage)
-        .combineAll
+    val inDocument =
+      if before.runtime.composition == after.runtime.composition then Nil
+      else List(before, after).flatMap(_.runtime.composition).map(shown => Damage.BufferAll(shown.bufferId): Damage)
+    val inField =
+      if before.runtime.fieldPreedit == after.runtime.fieldPreedit then Nil
+      else List(before, after).flatMap(_.runtime.fieldPreedit).map(shown => Damage.Surface(shown.surfaceId): Damage)
+    (inDocument ++ inField).combineAll
 
   /** Everything about one buffer's own state that can dirty its visible rows without necessarily touching its rope
     * content -- cursor and selection movement, comment/diagnostic annotation changes, and a language reclassification
@@ -286,11 +287,7 @@ object DamageProducer:
         afterDiagnostics,
         after.runtime.languageService.diagnosticsState.lastMoves.get(afterUri)
       )
-      .getOrElse(diagnosticLines(beforeDiagnostics) ++ diagnosticLines(afterDiagnostics))
     if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
-
-  private def diagnosticLines(diagnostics: List[Diagnostic]): Set[Int] =
-    diagnostics.iterator.flatMap(diagnostic => diagnostic.range.start.line to diagnostic.range.end.line).toSet
 
   /** A language reclassification changes every row's syntax highlighting, not just the rows an edit touched, so this
     * reports every row rather than trying to reason about which rows actually recolor.

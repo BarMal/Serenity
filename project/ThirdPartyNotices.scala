@@ -25,7 +25,13 @@ object ThirdPartyNotices {
       url: String
   )
 
-  def render(root: Path, runtimeModules: Seq[Module]): Either[String, String] = {
+  /** What a module's row says when the packaged jar carries its classes rewritten (#2422). */
+  val RewrittenNotice: String =
+    "MODIFIED: class files rewritten at build time (Scala serializable lambdas changed from " +
+      "LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see " +
+      "project/ArchivableLambdas.scala"
+
+  def render(root: Path, runtimeModules: Seq[Module], rewritten: Set[String] = Set.empty): Either[String, String] = {
     val registry = registryRows(root.resolve("third-party").resolve("modules.tsv"))
     val unknown  = runtimeModules.map(_.key).distinct.filterNot(key => registry.exists(_.head == key))
     if (unknown.nonEmpty)
@@ -38,7 +44,8 @@ object ThirdPartyNotices {
       val modules = runtimeModules.groupBy(_.key).values.map(_.head).toList.sortBy(_.key)
       val entries = modules.flatMap { module =>
         registry.find(_.head == module.key).map { row =>
-          Entry(module.key, module.version, row(1), textIds(row(2)), row(3), row(4))
+          val copyright = if (rewritten(module.key)) s"${row(3)}. $RewrittenNotice" else row(3)
+          Entry(module.key, module.version, row(1), textIds(row(2)), copyright, row(4))
         }
       }
       val assets = registryRows(root.resolve("third-party").resolve("assets.tsv")).map { row =>

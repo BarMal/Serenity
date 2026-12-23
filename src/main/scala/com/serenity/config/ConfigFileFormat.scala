@@ -70,7 +70,7 @@ object ConfigFileFormat:
 
   private def lines(running: AppConfig, osName: String): List[Either[String, (String, HoconValue)]] =
     // An automatic text scale is the current screen's, so it is not the file's to keep.
-    val config = running.withFontConfig(running.editorConfig.fontConfig.resolveAutoTextScale(1.0))
+    val config = running.withFontConfig(running.editorConfig.fontConfig.resolvedTextScale)
     layout.flatMap {
       case Entry.Comment(text)   => List(Left(s"# $text"))
       case Entry.Blank           => List(Left(""))
@@ -101,6 +101,10 @@ object ConfigFileFormat:
         "stops growing when the panes beside it are down to this"
     ),
     field("workspace.minimum_pane_width"),
+    blank,
+    comment("Startup: what Serenity opens to when it starts without a file. start-page, or last-session to open the"),
+    comment("last session directly (the start page, saying why, when there is none to open)"),
+    field("startup.on_launch"),
     blank,
     comment("Saving: write a file's unsaved changes to the file itself. off, after-delay, on-focus-change (switching"),
     comment("buffers or leaving the window) or on-window-change (leaving the window)"),

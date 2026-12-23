@@ -3,7 +3,6 @@ package com.serenity.ui.sdl
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.{Deferred, IO}
-import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.AccessibilitySnapshot
@@ -20,13 +19,12 @@ import com.serenity.ui.theme.Theme
 final class SdlWindowControl private[sdl] (
     commands: SdlWindowCommands,
     logicalWidth: Int,
-    logicalHeight: Int,
-    scale: Double
+    logicalHeight: Int
 ) extends WindowControl:
   import SdlWindowControl.*
 
   private val closed           = Deferred.unsafe[IO, Unit]
-  private val view             = new AtomicReference(View(logicalWidth, logicalHeight, scale))
+  private val view             = new AtomicReference(View(logicalWidth, logicalHeight))
   private val metrics          = new AtomicReference(CellMetrics.cellUnit)
   private val pendingResize    = new AtomicReference[Option[ViewportSize]](None)
   private val lastTitle        = new AtomicReference[Option[String]](None)
@@ -66,14 +64,12 @@ final class SdlWindowControl private[sdl] (
     val cursor = cursorFor(shape)
     if !lastCursor.getAndSet(Some(cursor)).contains(cursor) then commands.setCursor(cursor)
 
-  def detectedDeviceTextScale: Double = view.get.scale.max(1.0)
-
-  /** Takes one event and the window's state after it. */
-  private[sdl] def follow(event: SdlEvent, state: GlWindowState): IO[Unit] = event match
+  /** Takes one event, in the order they happened. */
+  private[sdl] def follow(event: SdlEvent): IO[Unit] = event match
     case SdlEvent.Quit                                                  => closeRequested
     case SdlEvent.Window(SdlEvent.WindowKind.CloseRequested, _, _)      => closeRequested
     case SdlEvent.Window(SdlEvent.WindowKind.Resized, width, height)    => IO(resized(width, height))
-    case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) => IO(rescaled(state.scale))
+    case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) => IO(rescaled())
     case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)         => focusChanged(true)
     case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)           => focusChanged(false)
     case _                                                              => IO.unit
@@ -89,8 +85,8 @@ final class SdlWindowControl private[sdl] (
     val now    = cells.viewportSize(width, height)
     if now != cells.viewportSize(before.width, before.height) then publishResize(now)
 
-  private def rescaled(scale: Double): Unit =
-    val now = view.updateAndGet(_.copy(scale = scale))
+  private def rescaled(): Unit =
+    val now = view.get
     publishResize(metrics.get.viewportSize(now.width, now.height))
 
   private def publishResize(viewport: ViewportSize): Unit =
@@ -99,8 +95,8 @@ final class SdlWindowControl private[sdl] (
 
 object SdlWindowControl:
 
-  /** The window's size in logical pixels and the scale its display asks for. */
-  final private case class View(width: Int, height: Int, scale: Double)
+  /** The window's size in logical pixels. */
+  final private case class View(width: Int, height: Int)
 
   private val Smallest = PreferredWindowSize(0, 0).normalized
 
@@ -111,8 +107,7 @@ object SdlWindowControl:
         _    <- sdl.setWindowMinimumSize(window.handle, Smallest.width, Smallest.height)
         size <- sdl.windowSize(window.handle)
       yield
-        val scale   = sdl.displayScale(window.handle).toDouble
-        val control = new SdlWindowControl(new SdlWindowCommands.Queued(window, report), size._1, size._2, scale)
+        val control = new SdlWindowControl(new SdlWindowCommands.Queued(window, report), size._1, size._2)
         window.hub.watch(control.follow)
         control
     }

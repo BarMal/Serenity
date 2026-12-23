@@ -49,7 +49,7 @@ class MenuClipboardExportSpec extends AnyFlatSpec with Matchers:
       context = AppRuntimeRenderLoops.InputBatchContext(
         stateManager,
         router,
-        SystemClipboard[IO](readText = IO.pure(None), writeText = text => written.update(_ :+ text)),
+        SystemClipboard.infallible[IO](read = IO.pure(None), write = text => written.update(_ :+ text)),
         IO.unit,
         cursorVisible,
         (_: Damage) => IO.unit,

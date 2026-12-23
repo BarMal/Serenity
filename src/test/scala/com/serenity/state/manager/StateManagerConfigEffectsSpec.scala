@@ -73,18 +73,17 @@ class StateManagerConfigEffectsSpec extends AnyFlatSpec with Matchers with Confi
     fixture.currentConfig.inputConfig.wheelScrollLines shouldBe 3
   }
 
-  it should "resolve the device text scale and report the resulting font config" in {
-    val fixture = harness(deviceTextScale = 2.0)
+  it should "resolve auto text scale and report the resulting font config" in {
+    val fixture = harness()
 
     fixture.config
-      .updateFontConfig(_.copy(textScaleMode = FontLoader.TextScaleMode.Auto))
+      .updateFontConfig(_.copy(textScaleMode = FontLoader.TextScaleMode.Auto, textScaleMultiplier = 2.0))
       .unsafeRunSync()
 
     val reported = fixture.fontConfigs.get.unsafeRunSync()
     reported.size shouldBe 1
     reported.head shouldBe fixture.currentConfig.editorConfig.fontConfig
-    reported.head.textScaleMultiplier shouldBe
-      FontLoader.FontConfig.clampTextScale(2.0)
+    reported.head.textScaleMultiplier shouldBe 1.0
   }
 
   it should "clamp font sizes at both ends of the supported range" in {
@@ -388,7 +387,7 @@ class StateManagerConfigEffectsSpec extends AnyFlatSpec with Matchers with Confi
     val fixture = harness()
 
     fixture.config.updateConfig(_.withWheelScrollLines(7)).unsafeRunSync()
-    fixture.stateRef.update(StateManagerConfigEffects.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
+    fixture.stateRef.update(ConfigTransitions.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
     reload(fixture)
 
     fixture.currentConfig.inputConfig.wheelScrollLines shouldBe 9
@@ -398,7 +397,7 @@ class StateManagerConfigEffectsSpec extends AnyFlatSpec with Matchers with Confi
   it should "keep a setting changed here over an outside edit made at the same time, and say so" in {
     val fixture = harness(configOnDisk = Some(AppConfig.default))
 
-    fixture.stateRef.update(StateManagerConfigEffects.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
+    fixture.stateRef.update(ConfigTransitions.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
     editExternally(fixture, textOf(AppConfig.default.withWheelScrollLines(7)))
     reload(fixture)
 
@@ -409,7 +408,7 @@ class StateManagerConfigEffectsSpec extends AnyFlatSpec with Matchers with Confi
   it should "take the file over settings that could not be written, since nothing here is worth protecting" in {
     val fixture = harness()
 
-    fixture.stateRef.update(StateManagerConfigEffects.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
+    fixture.stateRef.update(ConfigTransitions.configUpdated(_, _.withWheelScrollLines(9))).unsafeRunSync()
     editExternally(fixture, textOf(AppConfig.default.withWheelScrollLines(7)))
     reload(fixture)
 

@@ -68,7 +68,9 @@ final case class SurfacePaintBox(
     segments: List[OverlaySegment] = Nil,
     layout: SurfacePaintLayout = SurfacePaintLayout.Plain,
     tone: OverlayTone = OverlayTone.Normal,
-    action: Option[SurfaceAction] = None
+    action: Option[SurfaceAction] = None,
+    // Set for a frame only, on the box whose text holds what an input method is composing (#2349).
+    preedit: Option[ShownPreedit] = None
 )
 
 /** One semantic pointer target emitted from the same box used for painting. */

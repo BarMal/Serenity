@@ -5,7 +5,6 @@ import java.nio.file.Path
 import cats.effect.IO
 import com.serenity.command.DiagnosticsIntent
 import com.serenity.diagnostics.{LogFolder, LogLocation, RuntimeIdentity}
-import com.serenity.input.SystemClipboard
 import com.serenity.state.models.{AppState, ConfirmPrompt, Modal}
 
 /** Runs the commands that show which build this is and where its logs are. */
@@ -55,17 +54,20 @@ object DiagnosticsEffects:
       state.runtime.copy(clipboard = Some(text), clipboardExports = state.runtime.clipboardExports + 1)
     )
 
+  /** Copies go through `exportToClipboard`, so they reach whichever clipboard the front end chose, and say so when it
+    * refuses them.
+    */
   def system(
     showModal: Modal => IO[Unit],
     opensFolderInFileManager: IO[Boolean],
-    exportToTerminalClipboard: String => IO[Unit]
+    exportToClipboard: String => IO[Unit]
   ): DiagnosticsEffects =
     DiagnosticsEffects(
       showModal,
       IO(RuntimeIdentity.current),
       LogLocation.current,
       LogFolder.open,
-      SystemClipboard.awt[IO].writeText,
+      exportToClipboard,
       opensFolderInFileManager,
-      exportToTerminalClipboard
+      exportToClipboard
     )

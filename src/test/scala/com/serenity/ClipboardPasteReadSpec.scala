@@ -84,7 +84,7 @@ class ClipboardPasteReadSpec extends AnyFlatSpec with Matchers:
         stateManager <- editorWithEmptyBuffer
         readStarted  <- Deferred[IO, Unit]
         answer       <- Deferred[IO, Option[String]]
-        clipboard = SystemClipboard[IO](readText = readStarted.complete(()) >> answer.get, writeText = _ => IO.unit)
+        clipboard = SystemClipboard.infallible[IO](read = readStarted.complete(()) >> answer.get, write = _ => IO.unit)
         inputs <- Queue.unbounded[IO, Option[Chunk[PendingInput]]]
         loop   <- inputLoop(stateManager, clipboard, inputs).start
         _      <- inputs.offer(Some(Chunk(key('a'), PendingInput.Ready(Paste), key('b'))))

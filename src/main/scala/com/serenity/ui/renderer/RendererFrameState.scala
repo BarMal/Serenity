@@ -1,6 +1,6 @@
 package com.serenity.ui.renderer
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import com.serenity.config.AppConfig
 import com.serenity.state.models.*
@@ -176,6 +176,13 @@ final class RendererFrameState(initialCapacity: Int):
 
   def rememberFloatingSurfaceRects(surface: RenderSurface, rects: Map[SurfaceId, PixelRect]): Unit =
     surface.persistentContentKey.foreach(key => previousFloatingSurfaceRects.put(key, rects))
+
+  private val fieldCaretRef = new AtomicReference[Option[PixelRect]](None)
+
+  /** The focused field's caret as of the last frame's panels, in the window's logical pixels. */
+  def fieldCaret: Option[PixelRect] = fieldCaretRef.get()
+
+  def rememberFieldCaret(caret: Option[PixelRect]): Unit = fieldCaretRef.set(caret)
 
   /** Each pane's [[TextLayoutSnapshot]] as of the *previous* frame planned for a surface, keyed by pane id within it --
     * `dirtyRowsFor` reads this (via `planFrame`, which always runs before this state is updated for the frame being

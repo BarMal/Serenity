@@ -4,7 +4,7 @@ import java.awt.Font
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.AwtFonts
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -16,37 +16,7 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
 
   given logger: Logger[IO] = Slf4jLogger.getLogger[IO]
 
-  "FontLoader" should "expose only monospaced families in the code-font choices" in {
-    val families = FontLoader.availableMonospaceFamilies
-
-    families should not be empty
-    families should contain(FontLoader.BundledCodeFontFamily)
-    families.filterNot(_ == FontLoader.BundledCodeFontFamily).forall(FontLoader.isMonospacedFamily) shouldBe true
-  }
-
-  it should "expose only non-monospaced families in the text-font choices" in {
-    val families = FontLoader.availableTextFamilies
-
-    families should not be empty
-    families.forall(family => !FontLoader.isMonospacedFamily(family)) shouldBe true
-  }
-
-  it should "expose UI font family choices" in {
-    val families = FontLoader.availableUiFamilies
-
-    families should not be empty
-    families should contain(Font.SANS_SERIF)
-  }
-
-  it should "build FontFamilyCatalog.system from the live monospace/text/ui family lists" in {
-    val catalog = FontLoader.FontFamilyCatalog.system
-
-    catalog.monospace shouldBe FontLoader.availableMonospaceFamilies
-    catalog.text shouldBe FontLoader.availableTextFamilies
-    catalog.ui shouldBe FontLoader.availableUiFamilies
-  }
-
-  it should "load the configured code font family" in {
+  "FontLoader" should "load the configured code font family" in {
     val config = FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, fontSize = 12.0f)
     val font   = AwtFonts.loadCodeFont(config).unsafeRunSync()
 
@@ -114,46 +84,6 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
     Option(font.getAttributes.get(java.awt.font.TextAttribute.LIGATURES)) shouldBe
       Some(java.awt.font.TextAttribute.LIGATURES_ON)
   }
-
-  it should "only include monospaced families that can render basic ASCII" in {
-    val testString = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-    FontLoader.availableMonospaceFamilies.foreach { family =>
-      if family != FontLoader.BundledCodeFontFamily then
-        val font = Font(family, Font.PLAIN, 12)
-        withClue(s"Font family '$family' cannot render basic ASCII: ") {
-          font.canDisplayUpTo(testString) shouldBe -1
-        }
-    }
-  }
-
-  it should "only include monospaced families that produce valid CellMetrics" in
-    FontLoader.availableMonospaceFamilies.foreach { family =>
-      if family != FontLoader.BundledCodeFontFamily then
-        val font    = Font(family, Font.PLAIN, 12).deriveFont(12.0f)
-        val metrics = TestMeasure.cellMetrics(font)
-        withClue(s"Font family '$family' produces invalid metrics: ") {
-          metrics.isValid shouldBe true
-        }
-    }
-
-  it should "only include text families that can render basic ASCII" in {
-    val testString = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-    FontLoader.availableTextFamilies.foreach { family =>
-      val font = Font(family, Font.PLAIN, 12)
-      withClue(s"Font family '$family' cannot render basic ASCII: ") {
-        font.canDisplayUpTo(testString) shouldBe -1
-      }
-    }
-  }
-
-  it should "only include text families that produce valid CellMetrics" in
-    FontLoader.availableTextFamilies.foreach { family =>
-      val font    = Font(family, Font.PLAIN, 12).deriveFont(12.0f)
-      val metrics = TestMeasure.cellMetrics(font)
-      withClue(s"Font family '$family' produces invalid metrics: ") {
-        metrics.isValid shouldBe true
-      }
-    }
 
   // issue #1542: UI chrome (panel corner radius, border thickness) is drawn at a scale derived from the UI font
   // size rather than always at its configured pixel value, so it stays proportionate as the font grows.

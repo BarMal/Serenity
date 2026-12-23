@@ -34,9 +34,9 @@ class CommandRunnerOptionSelectionsSpec extends AnyFlatSpec with Matchers:
   }
 
   "CommandRunnerOptionSelections" should "derive option indices from current app config" in {
-    val codeFont = FontLoader.availableMonospaceFamilies.drop(1).headOption.getOrElse("missing-code-font")
-    val textFont = FontLoader.availableTextFamilies.drop(1).headOption.getOrElse("missing-text-font")
-    val uiFont   = FontLoader.availableUiFamilies.drop(1).headOption.getOrElse("missing-ui-font")
+    val codeFont = FontLoader.FontFamilyCatalog.system.monospace.drop(1).headOption.getOrElse("missing-code-font")
+    val textFont = FontLoader.FontFamilyCatalog.system.text.drop(1).headOption.getOrElse("missing-text-font")
+    val uiFont   = FontLoader.FontFamilyCatalog.system.ui.drop(1).headOption.getOrElse("missing-ui-font")
     val config = AppConfig.default.copy(
       surfaceConfig = AppConfig.default.surfaceConfig.copy(
         contextualToolbarDisplayMode = ToolbarDisplayMode.TextOnly,
@@ -92,9 +92,9 @@ class CommandRunnerOptionSelectionsSpec extends AnyFlatSpec with Matchers:
     selections("line-wrap") shouldBe 1
     selections("contextual-toolbar") shouldBe 1
     selections("command-runner-key-hints") shouldBe 0
-    selections("code-font") shouldBe FontLoader.availableMonospaceFamilies.indexOf(codeFont)
-    selections("text-font") shouldBe FontLoader.availableTextFamilies.indexOf(textFont)
-    selections("ui-font") shouldBe FontLoader.availableUiFamilies.indexOf(uiFont)
+    selections("code-font") shouldBe FontLoader.FontFamilyCatalog.system.monospace.indexOf(codeFont)
+    selections("text-font") shouldBe FontLoader.FontFamilyCatalog.system.text.indexOf(textFont)
+    selections("ui-font") shouldBe FontLoader.FontFamilyCatalog.system.ui.indexOf(uiFont)
     selections("text-scale-mode") shouldBe 2
     selections("code-ligatures") shouldBe 1
     selections("text-ligatures") shouldBe 1

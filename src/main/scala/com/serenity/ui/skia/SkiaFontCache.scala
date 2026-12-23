@@ -139,7 +139,11 @@ private[skia] object SkiaTypefaces:
     "/fonts/CourierPrime-Italic.ttf",
     "/fonts/CourierPrime-BoldItalic.ttf",
     "/fonts/NotoEmoji-Regular.ttf",
-    "/fonts/NotoEmoji-Bold.ttf"
+    "/fonts/NotoEmoji-Bold.ttf",
+    "/fonts/NotoSans-Regular.ttf",
+    "/fonts/NotoSans-Bold.ttf",
+    "/fonts/NotoSans-Italic.ttf",
+    "/fonts/NotoSans-BoldItalic.ttf"
   )
 
   private[skia] def bundledTypefaces: List[Typeface] = Bundled.faces
@@ -186,11 +190,14 @@ private[skia] object SkiaTypefaces:
     * platform's documented family where the JDK documents one (Windows, macOS), else what `fc-match` ranks first for
     * its generic name. A font manager's own list for a generic name is not ranked that way (fontconfig lists IPAGothic
     * before Inter for `sans-serif`), and one asked for a name it does not know answers with its default list.
+    *
+    * A family the application bundles is drawn from the bundle even where the machine installs its own copy, so a
+    * bundled default looks and wraps the same everywhere (#2788).
     */
   private def typefaceFor(family: String, bold: Boolean, italic: Boolean): Typeface =
-    logicalTypeface(family, bold, italic)
+    bundledTypeface(family, bold, italic)
+      .orElse(logicalTypeface(family, bold, italic))
       .orElse(systemTypeface(family, bold, italic))
-      .orElse(bundledTypeface(family, bold, italic))
       .orElse(logicalTypeface(LogicalFontFamilies.Dialog, bold, italic))
       .orElse(systemTypeface("sans-serif", bold, italic))
       .orElse(anySystemTypeface(bold, italic))
@@ -247,7 +254,7 @@ private[skia] object SkiaTypefaces:
 
   private val WeightTag = FontVariation("wght", 0f).getTag
 
-  /** Read once, on the first family the system does not know. */
+  /** Read once, on the first family asked for: a bundled family is looked for before the system's. */
   private object Bundled:
 
     lazy val faces: List[Typeface] = BundledResources.flatMap(load)

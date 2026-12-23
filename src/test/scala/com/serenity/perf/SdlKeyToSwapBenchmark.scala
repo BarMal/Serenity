@@ -30,13 +30,14 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * real GL window, and the app's own key-latency trace stamps the key at each step.
   *
   * Every reading is put on SDL's clock (`SDL_GetTicksNS`), so `key_to_swap` is the swap's return minus the event's own
-  * timestamp and includes the hop from the compositor to the pump and the pump's poll sleep. `event_pickup` is that hop
-  * alone. `draw` is the draw's own time, kept apart so the renderer's tail is never credited to or blamed on SDL3. The
-  * rest are the trace's stages (`frame_wait`, `pacing_wait`, `render` and so on) over the same keys.
+  * timestamp. SDL stamps a typed character as it reads it from the compositor, so the compositor's own hop, and any
+  * wait before SDL reads, is in no figure here; `event_pickup` is the way from SDL's queue to the input loop. `draw` is
+  * the draw's own time, kept apart so the renderer's tail is never credited to or blamed on SDL3. The rest are the
+  * trace's stages (`frame_wait`, `pacing_wait`, `render` and so on) over the same keys.
   *
   * With the in-process injector a key is stamped when the push runs on the SDL thread, behind whatever draw or swap
-  * that thread is in, so `event_pickup` is then the pump's wait on that thread and not the compositor's hop; only a
-  * compositor run measures the hop.
+  * that thread is in, so `event_pickup` is then the pump's wait on that thread and not the compositor's hop; a
+  * compositor run has no such wait.
   *
   * `render` is split as the app's `[LATENCY]` lines split it: `render_layout` (building the scene), `render_draw`
   * (drawing it, without the flush) and `render_flush` (the surface's flush), all clocked on the SDL thread by the
@@ -246,7 +247,7 @@ private[perf] object SdlKeyToSwapBenchmark:
       context = AppRuntimeRenderLoops.InputBatchContext(
         stateManager,
         router,
-        SystemClipboard[IO](readText = IO.pure(None), writeText = _ => IO.unit),
+        SystemClipboard.infallible[IO](read = IO.pure(None), write = _ => IO.unit),
         IO.unit,
         cursorVisible,
         emitDamage,

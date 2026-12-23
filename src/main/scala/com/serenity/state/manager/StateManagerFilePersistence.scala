@@ -283,12 +283,23 @@ final private[manager] class StateManagerFilePersistence(
   private def commitLoad(result: EffectResult): IO[Unit] =
     result match
       case loaded @ EffectResult.FileLoaded(path, buffer, _) =>
-        commit(loaded) >> announceOpenedToLsp(path, buffer) >> warnIfLarge(path, buffer)
+        currentState.flatMap(before =>
+          commit(loaded) >> announceOpenedToLsp(path, buffer) >> warnIfLarge(path, buffer) >> offerReformat(
+            before,
+            path
+          )
+        )
       case EffectResult.FileLoadFailed(path, error) =>
         logger.error(error)(s"[FILE] Failed to load file at $path") >> showNotice(
           FileFailureNotice.openFailed(path, error)
         )
       case _ => IO.unit
+
+  private def offerReformat(before: AppState, path: Path): IO[Unit] =
+    (currentState, IO.monotonic).flatMapN { (opened, now) =>
+      val offered = ImportReformatOffer.afterOpening(before, opened, path, now.toNanos)
+      if offered eq opened then IO.unit else commitState(offered, opened)
+    }
 
   private def warnIfLarge(path: Path, loaded: Buffer): IO[Unit] =
     currentState.flatMap(state =>

@@ -1,10 +1,5 @@
 package com.serenity.ui.sdl
 
-import java.util.concurrent.Executors
-
-import scala.concurrent.ExecutionContext
-import scala.concurrent.duration.*
-
 import cats.effect.{IO, Resource}
 import cats.syntax.all.*
 import fs2.Stream
@@ -21,24 +16,20 @@ final class SdlGlWindow private (
     sdl: Sdl,
     val handle: SdlWindow,
     calls: GlCalls,
-    executor: ExecutionContext,
+    loop: SdlEventLoop,
     private[sdl] val hub: SdlEventHub,
     val vsync: Boolean
 ):
 
   /** Runs `use` on the SDL thread, the only thread that may call SDL or GL for this window. */
-  def onSdlThread[A](use: Sdl => A): IO[A] = IO(use(sdl)).evalOn(executor)
+  def onSdlThread[A](use: Sdl => A): IO[A] = IO(use(sdl)).evalOn(loop)
 
   /** Queues `use` for the SDL thread and returns at once. Tasks run in the order they were posted, whichever thread
-    * posts them, which an `IO` started from another thread does not promise. A task that throws is reported to the
-    * execution context and the ones behind it still run: the thread has to survive, since SDL's video calls belong to
-    * the one that initialised it.
+    * posts them, which an `IO` started from another thread does not promise. A task that throws is reported and the
+    * ones behind it still run.
     */
   def post(use: Sdl => Unit): Unit =
-    executor.execute { () =>
-      try use(sdl)
-      catch case failure: Exception => executor.reportFailure(failure)
-    }
+    loop.execute(() => use(sdl))
 
   /** Completes once the window has been asked to close. */
   def awaitClose: IO[Unit] = hub.awaitClose
@@ -79,33 +70,30 @@ object SdlGlWindow:
       start: GlWindowState
   )
 
-  private val PumpInterval = 4.millis
+  /** A wait ends by itself this often, in case SDL ever misses a wake-up. */
+  private val LongestWaitMillis = 1000
+
+  private val WakeType = SdlLayouts.eventType("SDL_EVENT_USER")
 
   /** Opens the window, or says why SDL could not give it a GL context. Releasing destroys the context and the window
     * and shuts SDL down.
     */
   def open(sdl: Sdl, settings: Settings): Resource[IO, Either[SdlError, SdlGlWindow]] =
     for
-      executor <- sdlThread
-      opened <- Resource.make(openNativeOn(sdl, settings, executor))(
-        _.fold(_ => IO.unit, native => IO(close(sdl, native)).evalOn(executor))
+      loop <- SdlEventLoop.resource("serenity-sdl")
+      opened <- Resource.make(openNativeOn(sdl, settings, loop))(
+        _.fold(_ => IO.unit, native => IO(close(sdl, native, loop)).evalOn(loop))
       )
-      assembled <- Resource.eval(opened.traverse(assemble(sdl, executor, _)))
-      _         <- assembled.fold(_ => Resource.unit[IO], pump(sdl, executor, _))
+      assembled <- Resource.eval(opened.traverse(assemble(sdl, loop, _)))
+      _         <- assembled.fold(_ => Resource.unit[IO], pump(loop, _))
     yield assembled
 
-  private def sdlThread: Resource[IO, ExecutionContext] =
-    Resource
-      .make(IO(Executors.newSingleThreadExecutor { runnable =>
-        // Daemon so a window that was never released cannot keep the JVM alive.
-        val thread = new Thread(runnable, "serenity-sdl")
-        thread.setDaemon(true)
-        thread
-      }))(executor => IO(executor.shutdown()))
-      .map(ExecutionContext.fromExecutorService)
-
-  private def openNativeOn(sdl: Sdl, settings: Settings, executor: ExecutionContext): IO[Either[SdlError, Native]] =
-    IO(openNative(sdl, settings)).evalOn(executor)
+  private def openNativeOn(sdl: Sdl, settings: Settings, loop: SdlEventLoop): IO[Either[SdlError, Native]] =
+    IO {
+      val opened = openNative(sdl, settings)
+      opened.foreach(native => loop.attach(eventsOf(sdl, native.window)))
+      opened
+    }.evalOn(loop)
 
   private def requestContext(sdl: Sdl): Either[SdlError, Unit] =
     List(
@@ -150,24 +138,32 @@ object SdlGlWindow:
       vsync = sdl.glSetSwapInterval(1).isRight
     yield Native(window, context, calls, vsync, GlWindowState(pixels._1, pixels._2, sdl.displayScale(window).toDouble))
 
-  private def close(sdl: Sdl, native: Native): Unit =
+  private def close(sdl: Sdl, native: Native, loop: SdlEventLoop): Unit =
+    loop.detach()
     sdl.glDestroyContext(native.context)
     sdl.destroyWindow(native.window)
     sdl.quit()
 
-  private def assemble(sdl: Sdl, executor: ExecutionContext, native: Native): IO[SdlGlWindow] =
+  private def assemble(sdl: Sdl, loop: SdlEventLoop, native: Native): IO[SdlGlWindow] =
     SdlEventHub.create(native.start).map { hub =>
-      new SdlGlWindow(sdl, native.window, native.calls, executor, hub, native.vsync)
+      new SdlGlWindow(sdl, native.window, native.calls, loop, hub, native.vsync)
     }
 
   /** Feeds SDL's events to the window's state until the resource is released. */
-  private def pump(sdl: Sdl, executor: ExecutionContext, window: SdlGlWindow): Resource[IO, Unit] =
-    SdlEventHub.pump(IO(drain(sdl, window.handle)).evalOn(executor), window.hub, PumpInterval).background.void
+  private def pump(loop: SdlEventLoop, window: SdlGlWindow): Resource[IO, Unit] =
+    SdlEventHub.pump(loop.nextBatch, window.hub).background.void
 
-  private def drain(sdl: Sdl, handle: SdlWindow): (List[SdlEvent.Stamped], Double) =
-    val events = Iterator.continually(sdl.pollStamped()).map(_.toOption.flatten).takeWhile(_.isDefined).flatten.toList
+  private def eventsOf(sdl: Sdl, handle: SdlWindow): SdlEventLoop.Source = new SdlEventLoop.Source:
+    def next(mayWait: Boolean): SdlEventLoop.Batch = eventsNow(sdl, handle, mayWait)
+    def wake(): Unit                               = sdl.pushWake(): Unit
+
+  private def eventsNow(sdl: Sdl, handle: SdlWindow, mayWait: Boolean): SdlEventLoop.Batch =
+    val first = if mayWait then sdl.waitStamped(LongestWaitMillis) else sdl.pollStamped()
+    val rest  = Iterator.continually(sdl.pollStamped()).map(_.toOption.flatten).takeWhile(_.isDefined).flatten
+    val events =
+      (first.toOption.flatten.iterator ++ rest).filterNot(_.event == SdlEvent.Unknown(WakeType)).toList
     val rescaled = events.exists {
       case SdlEvent.Stamped(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _), _) => true
       case _                                                                                   => false
     }
-    (events, if rescaled then sdl.displayScale(handle).toDouble else 0.0)
+    SdlEventLoop.Batch(events, if rescaled then sdl.displayScale(handle).toDouble else 0.0)

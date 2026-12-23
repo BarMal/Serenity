@@ -424,7 +424,7 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers:
       def updateStateValidated(update: AppState => AppState): IO[Unit] = stateRef.update(update)
       def applyEvent(event: Event): IO[Unit]                           = applied.update(_ :+ event)
     val router        = InputRouter.create[IO, Event](new TextEntryTranslator(AppConfig.default)).unsafeRunSync()
-    val clipboard     = SystemClipboard[IO](readText = IO.pure(Some("pasted")), writeText = _ => IO.unit)
+    val clipboard     = SystemClipboard.infallible[IO](read = IO.pure(Some("pasted")), write = _ => IO.unit)
     val cursorVisible = Ref.of[IO, Boolean](true).unsafeRunSync()
 
     AppRuntimeRenderLoops

@@ -106,7 +106,11 @@ final case class LspEffectSource(lspEffectStream: Stream[IO, LspEffect], notices
 final case class SessionStartupInfo(
     currentSessionThemeName: IO[Option[String]],
     sessionExists: IO[Boolean],
-    setAsideUnreadableSession: IO[Option[UnreadableSession]] = IO.none
+    setAsideUnreadableSession: IO[Option[UnreadableSession]] = IO.none,
+    // The saved session, and opening it as the start page's resume action does, for a launch that opens it
+    // directly (#2422).
+    lastSession: IO[Option[AppState]] = IO.none,
+    openLastSession: IO[Unit] = IO.unit
 )
 
 /** Opens a file into editor state, or a folder as the Explorer root.
@@ -217,7 +221,6 @@ object StateManager:
     policy: SessionManager.SessionPolicy = SessionManager.SessionPolicy(),
     onFontConfigChanged: FontConfig => IO[Unit] = _ => IO.unit,
     endInputMethodComposition: IO[Unit] = IO.unit,
-    deviceTextScaleProvider: IO[Double] = IO.pure(1.0),
     sessionRootOverride: Option[Path] = None,
     initialConfig: AppConfig = AppConfig.default,
     configPersistencePath: Option[Path] = None,
@@ -274,7 +277,6 @@ object StateManager:
         mouseTargetCacheRef = mouseTargetCacheRef,
         onFontConfigChanged = onFontConfigChanged,
         endInputMethodComposition = endInputMethodComposition,
-        deviceTextScaleProvider = deviceTextScaleProvider,
         configPersistencePath = configPersistencePath,
         configOnDisk = configPersistencePath.map(_ => initialConfig),
         uiPresetStore = uiPresetStore,
@@ -369,7 +371,6 @@ object StateManager:
       runtime.mouseTargetCacheRef,
       runtime.onFontConfigChanged,
       runtime.endInputMethodComposition,
-      runtime.deviceTextScaleProvider,
       runtime.configPersistencePath,
       runtime.uiPresetStore,
       runtime.windowSizeProvider,

@@ -2,10 +2,12 @@ package com.serenity.input
 
 import java.nio.file.{Files, Paths}
 
-/** An external CLI clipboard tool detected on `PATH`, for environments with no display and no live terminal writer to
-  * send OSC 52 through.
-  */
-enum ExternalClipboardTool(val writeCommand: List[String], val readCommand: List[String]):
+/** An external CLI clipboard tool. `environment` is added to the editor's own when it runs. */
+enum ExternalClipboardTool(
+    val writeCommand: List[String],
+    val readCommand: List[String],
+    val environment: Map[String, String] = Map.empty
+):
   case WlClipboard extends ExternalClipboardTool(List("wl-copy"), List("wl-paste", "-n"))
 
   case Xclip
@@ -17,17 +19,29 @@ enum ExternalClipboardTool(val writeCommand: List[String], val readCommand: List
   case Xsel
       extends ExternalClipboardTool(List("xsel", "--clipboard", "--input"), List("xsel", "--clipboard", "--output"))
 
+  /** Without a UTF-8 locale, which an app started from the Dock does not get, pbcopy mangles anything beyond ASCII. */
+  case Pbcopy extends ExternalClipboardTool(List("pbcopy"), List("pbpaste"), Map("LC_CTYPE" -> "UTF-8"))
+
 object ExternalClipboardTool:
 
   /** Preference order: the Wayland tool first (both its write and read executables are checked), then the two X11 tools
     * most commonly preinstalled.
     */
   def detect(isOnPath: String => Boolean): Option[ExternalClipboardTool] =
-    List(WlClipboard, Xclip, Xsel).find { tool =>
-      tool.writeCommand.headOption.exists(isOnPath) && tool.readCommand.headOption.exists(isOnPath)
-    }
+    List(WlClipboard, Xclip, Xsel).find(isAvailable(isOnPath))
 
   def detect(): Option[ExternalClipboardTool] = detect(isExecutableOnPath)
+
+  /** The tool for the desktop session `env` describes: the Wayland tool needs a compositor, and the X11 tools a server,
+    * which a Wayland session running XWayland also has.
+    */
+  def forSession(env: Map[String, String], isOnPath: String => Boolean): Option[ExternalClipboardTool] =
+    val wayland = if env.get("WAYLAND_DISPLAY").exists(_.nonEmpty) then List(WlClipboard) else Nil
+    val x11     = if env.get("DISPLAY").exists(_.nonEmpty) then List(Xclip, Xsel) else Nil
+    (wayland ++ x11).find(isAvailable(isOnPath))
+
+  private def isAvailable(isOnPath: String => Boolean)(tool: ExternalClipboardTool): Boolean =
+    tool.writeCommand.headOption.exists(isOnPath) && tool.readCommand.headOption.exists(isOnPath)
 
   private[input] def isExecutableOnPath(command: String): Boolean =
     sys.env

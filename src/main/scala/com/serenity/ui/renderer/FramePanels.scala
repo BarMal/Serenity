@@ -73,6 +73,7 @@ private[renderer] object FramePanels:
   def of(state: AppState, context: RenderContext, scene: UiSceneSnapshot): FramePanels =
     val overlays = OverlayViewModel.fromState(state, scene, context.caches.tabBarMeasures)
     FrameCounting.overlayModelBuilt(context.caches.frameCounters)
+    context.caches.frameState.rememberFieldCaret(fieldCaretOf(state, context, overlays))
     val window = PixelRect(
       0,
       0,
@@ -92,6 +93,22 @@ private[renderer] object FramePanels:
       )
     }
     panels.copy(sites = (pinned ++ floating).map(site => site.id -> site).toMap)
+
+  /** The caret of the field that has focus, for the input method; `None` while the document has it. */
+  private def fieldCaretOf(state: AppState, context: RenderContext, overlays: OverlayViews): Option[PixelRect] =
+    state.focusedSurfaceId.filter(_ => context.surface.text.measuresText).flatMap { focused =>
+      overlays.all
+        .find(_.surfaceId.contains(focused))
+        .flatMap(
+          TextOverlayRenderer.caretOf(
+            _,
+            state.persisted.config,
+            context.uiFont,
+            context.cellMetrics,
+            context.caches.measuredAdvances
+          )
+        )
+    }
 
 /** Which panels a frame can leave exactly as the surface already holds them. */
 private[renderer] object PanelReuse:

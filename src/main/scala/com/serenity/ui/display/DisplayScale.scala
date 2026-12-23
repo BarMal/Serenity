@@ -4,9 +4,7 @@ import java.awt.{Component, GraphicsEnvironment}
 
 object DisplayScale:
 
-  final case class DeviceScale(x: Double, y: Double):
-    def textScale: Double =
-      x.max(y).max(1.0)
+  final case class DeviceScale(x: Double, y: Double)
 
   val One: DeviceScale = DeviceScale(1.0, 1.0)
 

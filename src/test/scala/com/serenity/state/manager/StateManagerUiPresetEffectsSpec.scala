@@ -69,8 +69,7 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
 
   private def harness(
     initialState: AppState = AppState.initial,
-    windowSize: Option[PreferredWindowSize] = None,
-    screenScale: Double = 1.0
+    windowSize: Option[PreferredWindowSize] = None
   ): Harness =
     val root      = TestTemp.directory("ui-preset-effects-spec")
     val store     = UiPresetStore(root.resolve("ui-presets.json"))
@@ -91,7 +90,7 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
         stateRef.get,
         NoOpLogger.impl[IO],
         store,
-        PresetScreen(IO.pure(windowSize), IO.pure(screenScale)),
+        PresetScreen(IO.pure(windowSize)),
         AppThemeManager.create,
         fontConfig => fonts.update(_ :+ fontConfig),
         new RecordingSessionPersistence(triggers, root),
@@ -290,11 +289,13 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
     leftExplorerAwaiting(after) shouldBe Set(Path.of("."))
   }
 
-  private def fontsOnScreen(scale: Double, fonts: FontLoader.FontConfig = FontLoader.FontConfig()): AppState =
+  private def runningWith(fonts: FontLoader.FontConfig = FontLoader.FontConfig()): AppState =
     val base = commandPaletteState()
-    base.copy(persisted =
-      base.persisted.copy(config = base.persisted.config.withFontConfig(fonts.resolveAutoTextScale(scale)))
-    )
+    base.copy(persisted = base.persisted.copy(config = base.persisted.config.withFontConfig(fonts.resolvedTextScale)))
+
+  /** What a build before #2389 saved on a 2x screen: the screen's scale in an automatic multiplier. */
+  private val autoSavedOnA2xScreen =
+    FontLoader.FontConfig(textScaleMode = TextScaleMode.Auto, textScaleMultiplier = 2.0)
 
   private def fontsOf(fixture: Harness): FontLoader.FontConfig =
     fixture.currentState.persisted.config.editorConfig.fontConfig
@@ -302,20 +303,20 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
   private def savedWith(fonts: FontLoader.FontConfig): UiPreset =
     UiPreset(name = "Custom", config = AppConfig.default.withFontConfig(fonts), themeName = None)
 
-  // Automatic text scale is the screen's, whatever screen a preset was made on.
-  it should "keep automatic text at the running screen's scale when a built-in workflow is applied" in {
-    val fixture = harness(fontsOnScreen(2.0), screenScale = 2.0)
+  // The renderer takes the screen's scale, so automatic text adds none, whatever screen a preset was made on (#2389).
+  it should "keep automatic text unscaled when a built-in workflow is applied" in {
+    val fixture = harness(runningWith())
 
     fixture.presets.interpret(UiPresetsIntent.ApplyUiPreset("Compact")).unsafeRunSync()
 
     fontsOf(fixture).textScaleMode shouldBe TextScaleMode.Auto
-    fontsOf(fixture).textScaleMultiplier shouldBe 2.0
+    fontsOf(fixture).textScaleMultiplier shouldBe 1.0
     fixture.fontConfigs.get.unsafeRunSync().lastOption shouldBe Some(fontsOf(fixture))
   }
 
-  it should "draw a preset saved on a 2x screen at 1x on a 1x one" in {
-    val fixture = harness(fontsOnScreen(1.0), screenScale = 1.0)
-    fixture.store.create(savedWith(FontLoader.FontConfig().resolveAutoTextScale(2.0))).unsafeRunSync()
+  it should "draw a preset an earlier build saved on a 2x screen unscaled" in {
+    val fixture = harness(runningWith())
+    fixture.store.create(savedWith(autoSavedOnA2xScreen)).unsafeRunSync()
 
     fixture.presets.interpret(UiPresetsIntent.ApplyUiPreset("Custom")).unsafeRunSync()
 
@@ -324,7 +325,7 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "take the scale a preset fixes by hand" in {
-    val fixture = harness(fontsOnScreen(2.0), screenScale = 2.0)
+    val fixture = harness(runningWith())
     val fixed   = FontLoader.FontConfig(textScaleMode = TextScaleMode.Manual, textScaleMultiplier = 1.5)
     fixture.store.create(savedWith(fixed)).unsafeRunSync()
 
@@ -333,25 +334,25 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
     (fontsOf(fixture).textScaleMode, fontsOf(fixture).textScaleMultiplier) shouldBe (TextScaleMode.Manual, 1.5)
   }
 
-  it should "not offer the screen's scale as a change in the review" in {
-    val fixture = harness(fontsOnScreen(2.0), screenScale = 2.0)
-    fixture.store.create(savedWith(FontLoader.FontConfig())).unsafeRunSync()
+  it should "not offer a screen's scale an earlier build saved as a change in the review" in {
+    val fixture = harness(runningWith())
+    fixture.store.create(savedWith(autoSavedOnA2xScreen)).unsafeRunSync()
 
     fixture.presets.interpret(UiPresetsIntent.ReviewUiPreset("Custom")).unsafeRunSync()
 
     reviewChangeKeys(fixture) should not contain "typography.scale.factor"
   }
 
-  it should "scale for the screen when only the automatic mode is taken from the review" in {
+  it should "drop the hand-fixed factor when only the automatic mode is taken from the review" in {
     val fixed   = FontLoader.FontConfig(textScaleMode = TextScaleMode.Manual, textScaleMultiplier = 1.5)
-    val fixture = harness(fontsOnScreen(2.0, fixed), screenScale = 2.0)
+    val fixture = harness(runningWith(fixed))
     fixture.store.create(savedWith(FontLoader.FontConfig())).unsafeRunSync()
 
     fixture.presets
       .interpret(UiPresetsIntent.ConfirmUiPresetDiffApply("Custom", List("typography.scale.mode")))
       .unsafeRunSync()
 
-    (fontsOf(fixture).textScaleMode, fontsOf(fixture).textScaleMultiplier) shouldBe (TextScaleMode.Auto, 2.0)
+    (fontsOf(fixture).textScaleMode, fontsOf(fixture).textScaleMultiplier) shouldBe (TextScaleMode.Auto, 1.0)
   }
 
   it should "reject applying a preset that requires an unavailable font" in {

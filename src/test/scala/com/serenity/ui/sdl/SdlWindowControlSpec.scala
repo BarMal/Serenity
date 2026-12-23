@@ -45,7 +45,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   private def harness: Harness =
     val commands = new Recording
     val hub      = SdlEventHub.create(GlWindowState(1600, 1200, 2.0)).unsafeRunSync()
-    val control  = new SdlWindowControl(commands, logicalWidth = 800, logicalHeight = 600, scale = 2.0)
+    val control  = new SdlWindowControl(commands, logicalWidth = 800, logicalHeight = 600)
     hub.watch(control.follow)
     control.updateMetrics(cells, cells)
     new Harness(commands, hub, control)
@@ -101,13 +101,6 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     run(window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 1.5))
     resized() shouldBe 1
     window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(80, 30))
-    window.control.detectedDeviceTextScale shouldBe 1.5
-  }
-
-  it should "never ask for text smaller than its size in points" in {
-    val window = harness
-    run(window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 0.75))
-    window.control.detectedDeviceTextScale shouldBe 1.0
   }
 
   it should "say when it gains and loses the keyboard focus" in {

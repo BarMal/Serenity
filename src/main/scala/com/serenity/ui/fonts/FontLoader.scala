@@ -1,8 +1,5 @@
 package com.serenity.ui.fonts
 
-import java.awt.image.BufferedImage
-import java.awt.{Font, GraphicsEnvironment}
-
 import cats.effect.IO
 import com.serenity.state.models.TypographyRole
 import com.serenity.ui.renderer.FontSpec
@@ -11,7 +8,10 @@ import com.serenity.ui.theme.HeadingScale
 object FontLoader:
 
   val BundledCodeFontFamily = "Monaspace Neon (Bundled)"
-  val ToolbarIconFontFamily = "Material Icons Round"
+
+  /** The prose and UI face the application ships (#2788), drawn from the bundle even where the machine has its own. */
+  val BundledProseFontFamily = "Noto Sans"
+  val ToolbarIconFontFamily  = "Material Icons Round"
 
   enum TextScaleMode(val configKey: String):
     case Auto   extends TextScaleMode("auto")
@@ -20,8 +20,8 @@ object FontLoader:
 
   final case class FontConfig(
       codeFontFamily: String = BundledCodeFontFamily,
-      textFontFamily: String = Font.SANS_SERIF,
-      uiFontFamily: String = Font.SANS_SERIF,
+      textFontFamily: String = BundledProseFontFamily,
+      uiFontFamily: String = BundledProseFontFamily,
       fontSize: Float = 12.0f,
       textFontSize: Float = 12.0f,
       uiFontSize: Float = 12.0f,
@@ -49,9 +49,7 @@ object FontLoader:
     def codeLigatures: Boolean =
       enableLigatures
 
-    /** The prose size with only a manual text scale applied: what headings damp against, never the detected device
-      * scale.
-      */
+    /** The prose size with only a manual text scale applied: what headings damp against. */
     def logicalTextFontSize: Float =
       textScaleMode match
         case TextScaleMode.Manual =>
@@ -68,16 +66,19 @@ object FontLoader:
       scaledPointSize(uiFontSize)
 
     /** The factor UI chrome (panel border thickness -- see `AppConfig.scaledUiOutlineThicknessPx`) is drawn at, so it
-      * grows and shrinks with the same UI font size (and device scale) `scaledUiFontSize` does, rather than always
+      * grows and shrinks with the same UI font size (and text scale) `scaledUiFontSize` does, rather than always
       * painting at its configured pixel value regardless of font size (issue #1542).
       */
     def uiChromeScale: Double =
       if uiFontSize > 0.0f then scaledUiFontSize.toDouble / FontConfig.BaselineUiFontSizePx else 1.0
 
-    def resolveAutoTextScale(detectedDeviceScale: Double): FontConfig =
+    /** `Auto` is the display's own scale, which the renderer already draws every logical pixel through (#2389), so it
+      * adds no factor of its own.
+      */
+    def resolvedTextScale: FontConfig =
       textScaleMode match
         case TextScaleMode.Auto =>
-          copy(textScaleMultiplier = FontConfig.clampTextScale(detectedDeviceScale.max(1.0)))
+          copy(textScaleMultiplier = 1.0)
         case TextScaleMode.Manual =>
           copy(textScaleMultiplier = FontConfig.clampTextScale(textScaleMultiplier))
         case TextScaleMode.Off =>
@@ -96,22 +97,17 @@ object FontLoader:
     def clampTextScale(scale: Double): Double =
       scale.max(MinTextScale).min(MaxTextScale)
 
-  lazy val availableMonospaceFamilies: List[String] =
-    (BundledCodeFontFamily :: availableSystemFontFamilies.filter(f =>
-      isMonospacedFamily(f) && canRenderBasicText(f)
-    )).distinct
-
-  lazy val availableTextFamilies: List[String] =
-    (Font.SANS_SERIF :: availableSystemFontFamilies).filterNot(isMonospacedFamily).filter(canRenderBasicText).distinct
-
-  lazy val availableUiFamilies: List[String] =
-    availableTextFamilies
-
   type FontFamilyCatalog = com.serenity.ui.fonts.FontFamilyCatalog
   val FontFamilyCatalog: com.serenity.ui.fonts.FontFamilyCatalog.type = com.serenity.ui.fonts.FontFamilyCatalog
 
-  /** Lists configured font roles whose requested families the frontend's catalogue does not offer. */
+  /** Lists configured font roles whose requested families the frontend's catalogue does not offer. A catalogue that
+    * cannot list the machine's fonts cannot say one is missing.
+    */
   def missingFamilies(config: FontConfig, catalogue: FontFamilyCatalog): List[String] =
+    if !catalogue.listsMachine then Nil
+    else offeredNowhere(config, catalogue)
+
+  private def offeredNowhere(config: FontConfig, catalogue: FontFamilyCatalog): List[String] =
     List(
       ("code", config.codeFontFamily, catalogue.monospace),
       ("text", config.textFontFamily, catalogue.text),
@@ -120,10 +116,6 @@ object FontLoader:
       case (role, family, available) if !available.exists(_.equalsIgnoreCase(family)) =>
         s"$role font '$family'"
     }
-
-  def isMonospacedFamily(family: String): Boolean =
-    if family == BundledCodeFontFamily then true
-    else isMonospaced(Font(family, Font.PLAIN, 12))
 
   /** The bundled toolbar icon font's family, when the bundle carries its file. */
   def toolbarIconFontFamily: Option[String] =
@@ -148,7 +140,7 @@ object FontLoader:
   def previewCodeSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): FontSpec =
     val size = config.scaledCodeFontSize
     if config.codeFontFamily == BundledCodeFontFamily then
-      bundledCodeFamily.fold(roleSpec(defaultSystemMonospaceFamily(resolve), size, config.enableLigatures))(family =>
+      bundledCodeFamily.fold(roleSpec(resolve(LogicalFontFamilies.Monospaced), size, config.enableLigatures))(family =>
         roleSpec(family, size, config.enableLigatures)
       )
     else roleSpec(resolve(config.codeFontFamily), size, config.enableLigatures)
@@ -186,21 +178,9 @@ object FontLoader:
       Some("Monaspace Neon")
     else None
 
-  private def defaultSystemMonospaceFamily(resolve: String => String): String =
-    availableMonospaceFamilies.find(_ != BundledCodeFontFamily).getOrElse(resolve(Font.MONOSPACED))
-
-  private lazy val availableSystemFontFamilies: List[String] =
-    usableFamilyNames(GraphicsEnvironment.getLocalGraphicsEnvironment.getAvailableFontFamilyNames)
-
-  /** The platform's family names, sorted. A platform may report a null name; sorting one throws, and a lazy val that
-    * throws is evaluated again at the next use, so the failure would repeat rather than settle.
-    */
-  private[serenity] def usableFamilyNames(reported: Array[String]): List[String] =
-    reported.toList.flatMap(Option(_)).sorted
-
   /** The family of the bundled monochrome emoji face, which the bundle carries as a Regular and a Bold file so that a
     * bold request finds a face of its own: a variable font's synthetic bold would widen the advance. Skia draws it by
-    * name from the bundle; nothing registers it with AWT.
+    * name from the bundle.
     */
   lazy val emojiFontFamily: Option[String] =
     Option.when(bundled("/fonts/NotoEmoji-Regular.ttf") && bundled("/fonts/NotoEmoji-Bold.ttf"))(NotoEmojiFamily)
@@ -208,30 +188,3 @@ object FontLoader:
   private val NotoEmojiFamily = "Noto Emoji"
 
   private def bundled(resource: String): Boolean = Option(getClass.getResource(resource)).isDefined
-
-  private def canRenderBasicText(family: String): Boolean =
-    try
-      val font = Font(family, Font.PLAIN, 12)
-      font.canDisplayUpTo("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789") == -1
-      && hasUsableMetrics(font.deriveFont(12.0f))
-    catch case _: Exception => false
-
-  private def hasUsableMetrics(font: Font): Boolean =
-    val graphics = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics()
-    try
-      val metrics = graphics.getFontMetrics(font)
-      metrics.charWidth('M') > 0 && metrics.getHeight > 0 && metrics.getAscent > 0
-    finally graphics.dispose()
-
-  private def isMonospaced(font: Font): Boolean =
-    try
-      val probeImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
-      val graphics   = probeImage.createGraphics()
-      try
-        val metrics = graphics.getFontMetrics(font)
-        val iWidth  = metrics.charWidth('i')
-        val mWidth  = metrics.charWidth('m')
-        val wWidth  = metrics.charWidth('W')
-        iWidth == mWidth && mWidth == wWidth
-      finally graphics.dispose()
-    catch case _: Exception => false

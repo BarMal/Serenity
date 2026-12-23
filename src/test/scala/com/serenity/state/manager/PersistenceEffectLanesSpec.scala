@@ -99,7 +99,6 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
       quietLogger,
       Some(root.resolve("config.conf")),
       _ => IO.unit,
-      IO.pure(1.0),
       rig.editor,
       com.serenity.testkit.TestMeasure.renderCaches(),
       saveConfig
@@ -158,12 +157,12 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         rig.stateRef.get,
         quietLogger,
         store,
-        PresetScreen(IO.pure(None), IO.pure(1.0)),
+        PresetScreen(IO.pure(None)),
         AppThemeManager.create,
         _ => IO.unit,
         new RecordingSessionPersistence(triggers, root),
         config => persisted.update(_ :+ config),
-        StateManagerConfigEffects.withUpdatedRunnerConfig,
+        ConfigTransitions.withUpdatedRunnerConfig,
         IO.unit,
         rig.commit,
         rig.editor
