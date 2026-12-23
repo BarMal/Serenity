@@ -90,6 +90,36 @@ class SdlEventPumpSpec extends AnyFlatSpec with Matchers:
     newest.map(_.timestampNanos) shouldBe (6L to total.toLong).toList
   }
 
+  private def motion(x: Float, at: Long): SdlEvent.Stamped = stamped(SdlEvent.MouseMotion(x, 0f, 1f, 2f), at)
+
+  it should "keep only the latest of a run of pointer moves nobody has read" in {
+    val moves = (1 to 5).toList.map(step => motion(step.toFloat, step.toLong))
+
+    run(hub.flatMap(h => publishAll(h, moves :+ key(0x61, 6L)) *> h.events.take(2).compile.toList)) shouldBe
+      List(stamped(SdlEvent.MouseMotion(5f, 0f, 5f, 10f), 5L), key(0x61, 6L))
+  }
+
+  it should "keep pointer moves apart where something came between them" in {
+    val press  = stamped(SdlEvent.MouseButton(down = true, button = 1, clicks = 1, x = 1f, y = 0f), 2L)
+    val events = List(motion(1f, 1L), press, motion(2f, 3L))
+
+    run(hub.flatMap(h => publishAll(h, events) *> h.events.take(3).compile.toList)) shouldBe events
+  }
+
+  it should "not lose a key to the pointer moving on while the reader is busy" in {
+    val moves = (2 to SdlEventHub.Backlog * 2).toList.map(step => motion(step.toFloat, step.toLong))
+
+    run(hub.flatMap(h => publishAll(h, key(0x61, 1L) :: moves) *> h.events.take(2).compile.toList)).head shouldBe
+      key(0x61, 1L)
+  }
+
+  it should "hand everything that is waiting to the reader at once" in {
+    val events = List(key(0x61, 1L), key(0x62, 2L), key(0x63, 3L))
+
+    run(hub.flatMap(h => publishAll(h, events) *> h.events.chunks.take(1).compile.toList)).map(_.toList) shouldBe
+      List(events)
+  }
+
   /** Gives each batch once, and then waits for good, as a window nothing happens to does. */
   private def scripted(batches: List[List[SdlEvent.Stamped]]): IO[IO[SdlEventLoop.Batch]] =
     Ref.of[IO, List[List[SdlEvent.Stamped]]](batches).map { remaining =>
