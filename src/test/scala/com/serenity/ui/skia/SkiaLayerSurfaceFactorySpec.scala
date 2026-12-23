@@ -8,7 +8,7 @@ import com.serenity.state.manager.RenderCaches
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, SurfaceContentIdentity}
 import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skia.{Bitmap, Image, Picture}
@@ -349,4 +349,42 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val harness = new Harness(_ => new FakeHost)
     harness.frame()
     SkiaTextCaches.heldBy(harness.caches.backendCaches) shouldBe true
+  }
+
+  "A layer's image frames" should "not copy the whole surface after a typing frame whose clear leaves tall columns (#2489)" in {
+    // The frame's clear covers everything the plan keeps nothing of, here the columns either side of the text rows,
+    // as tall as the window; banded by rows, they reached every row and the copy was the whole surface.
+    val canvas = new JPanel
+    canvas.setSize(100, 60)
+    val caches   = TestMeasure.renderCaches()
+    val factory  = new LayerSurfaceFactory(_ => new FakeHost, SkiaRasterSurfaceFactory, LayerFrames.Image)
+    val row      = PixelRect(12, 20, 76, 10)
+    val reported = new AtomicReference(Option.empty[List[PixelRect]])
+    def frame(paint: com.serenity.ui.renderer.RenderSurface => Unit): Unit =
+      val surface = factory.create(
+        FrameSurfaceRequest(
+          CellMetrics(8, 16, 12),
+          AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+          SwingCanvasGeometry.of(canvas),
+          SwingPresentationSite(canvas),
+          _ => (),
+          FrameImage(_, _, _),
+          caches.surfaceText,
+          caches.backendCaches,
+          () => reported.get()
+        )
+      )
+      paint(surface)
+      surface.flush()
+    frame(_.pixels.fillPixelRect(0, 0, 100, 60, blue))
+    reported.set(Some(List(row)))
+    (1 to 3).foreach { _ =>
+      frame { surface =>
+        surface.clearViewportExcept(blue, List(PixelRect(12, 0, 76, 20), PixelRect(12, 30, 76, 30)))
+        surface.pixels.fillPixelRect(row.xPx, row.yPx, row.widthPx, row.heightPx, red)
+      }
+    }
+    frame(_ => ())
+    val copied = caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames).copiedPixels
+    copied should be < 100L * 60 / 2
   }

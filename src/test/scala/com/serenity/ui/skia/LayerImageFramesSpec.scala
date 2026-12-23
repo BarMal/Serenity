@@ -198,3 +198,15 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
     pixelsOf(frames.surfaceFor(100, 60, 1.0)).sameElements(pixelsOf(scroller)) shouldBe true
     frames.copiedPixels shouldBe 6000L
   }
+
+  it should "copy a frame's few changes as they are, so a column as tall as the surface does not take every row with it (#2489)" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
+    val column = DeviceArea(0, 0, 10, 60)
+    val row    = DeviceArea(0, 30, 100, 10)
+    frames.presented(Some(List(column, row)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe (10L * 60) + (90L * 10)
+  }
