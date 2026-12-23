@@ -89,8 +89,10 @@ class TextGeometrySpec extends AnyFlatSpec with Matchers:
     rects.map(_.yPx).distinct.size shouldBe rects.size
     rects.size should be >= 2
     rects.head.xPx shouldBe start.xPx
-    rects.head.yPx shouldBe start.yPx
-    rects.last.yPx shouldBe end.yPx
+    def middle(caret: PixelRect): Int = caret.yPx + caret.heightPx / 2
+    middle(start) should (be >= rects.head.yPx and be < rects.head.bottomPx)
+    middle(end) should (be >= rects.last.yPx and be < rects.last.bottomPx)
+    rects.zip(rects.drop(1)).foreach((above, below) => below.yPx shouldBe above.bottomPx)
     rects.last.xPx + rects.last.widthPx shouldBe end.xPx
   }
 
