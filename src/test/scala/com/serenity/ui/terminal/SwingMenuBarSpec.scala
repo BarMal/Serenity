@@ -22,7 +22,7 @@ import com.serenity.command.menu.{
 }
 import com.serenity.command.{CommandId, CommandRegistry}
 import com.serenity.config.{AppConfig, AppMode, HotkeyAction, HotkeyConfig}
-import com.serenity.input.{InputRouter, MenuActivationGuard, SwingInputHandler}
+import com.serenity.input.InputRouter
 import com.serenity.keystroke.events.{ActivateBuffer, Event, OpenRecentFolder, OpenRecentPath, RunCommand}
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.rope.Balance

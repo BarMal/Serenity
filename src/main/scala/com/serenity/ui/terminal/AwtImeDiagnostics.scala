@@ -1,4 +1,4 @@
-package com.serenity.input
+package com.serenity.ui.terminal
 
 import java.awt.Component
 import java.awt.event.{InputMethodEvent, KeyEvent}
@@ -38,7 +38,7 @@ object AwtImeDiagnostics:
     case InputMethodEvent.CARET_POSITION_CHANGED    => "CARET_POSITION_CHANGED"
     case other                                      => other.toString
 
-  private[input] def hit(info: TextHitInfo): String =
+  private[terminal] def hit(info: TextHitInfo): String =
     Option(info).fold("none")(h => s"${h.getCharIndex} ${if h.isLeadingEdge then "leading" else "trailing"}")
 
   private def characters(text: AttributedCharacterIterator): String =
@@ -70,7 +70,7 @@ object AwtImeDiagnostics:
     val extra = if others.isEmpty then "" else s" +${others.mkString(",")}"
     s"[$start,$end) $state$extra"
 
-  private[input] def highlightOf(value: AnyRef): Option[InputMethodHighlight] = value match
+  private[terminal] def highlightOf(value: AnyRef): Option[InputMethodHighlight] = value match
     case highlight: InputMethodHighlight => Some(highlight)
     case annotation: Annotation          => Option(annotation.getValue).flatMap(highlightOf)
     case _                               => None

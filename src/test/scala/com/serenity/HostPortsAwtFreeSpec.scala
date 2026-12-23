@@ -31,3 +31,10 @@ final class HostPortsAwtFreeSpec extends AnyFlatSpec with Matchers:
     portFiles.foreach(path => withClue(s"$path: ")(Files.exists(path) shouldBe true))
     awtUsers(portFiles) shouldBe Nil
   }
+
+  /** The system clipboard leaves AWT with #2966, which needs a Windows proof; until then it is the one exception. */
+  private val inputAwtExceptions: Set[String] = Set("input/SystemClipboard.scala")
+
+  "The input package" should "name no AWT or Swing type: what only the Swing host uses lives in the host" in {
+    awtUsers(scalaFilesIn(Main.resolve("input"))).filterNot(inputAwtExceptions) shouldBe Nil
+  }
