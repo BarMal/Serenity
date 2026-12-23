@@ -97,7 +97,7 @@ class SwingWindowResizeSpec extends AnyFlatSpec with Matchers with Eventually:
       try
         eventually(window.canvas.isShowing shouldBe true)
         eventually {
-          val scale = com.serenity.ui.display.DisplayScale.forComponent(window.canvas)
+          val scale = SwingCanvasGeometry.deviceScaleOf(window.canvas)
           val size  = window.canvas.getSize
           window.canvasDevicePixels shouldBe (
             Math.round(size.width * scale.x).toInt,

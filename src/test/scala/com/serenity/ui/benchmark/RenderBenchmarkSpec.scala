@@ -10,6 +10,7 @@ import cats.effect.ExitCode
 import cats.effect.unsafe.implicits.global
 import com.serenity.TestTemp
 import com.serenity.testkit.{DisplayExclusive, TestMeasure}
+import com.serenity.ui.terminal.AwtScreenInfo
 import io.circe.parser.parse
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -24,7 +25,14 @@ class RenderBenchmarkSpec extends AnyFlatSpec with Matchers:
     val captured  = new ByteArrayOutputStream()
     val code = DisplayExclusive(
       RenderBenchmark
-        .run(small, directory, new PrintStream(captured, true), TestMeasure.layoutMeasurerFor, startup = "X11 (test)")
+        .run(
+          small,
+          directory,
+          new PrintStream(captured, true),
+          TestMeasure.layoutMeasurerFor,
+          startup = "X11 (test)",
+          screens = AwtScreenInfo
+        )
         .unsafeRunSync()
     )
     code shouldBe ExitCode.Success
@@ -49,7 +57,8 @@ class RenderBenchmarkSpec extends AnyFlatSpec with Matchers:
         small,
         TestTemp.directory("render-benchmark"),
         new PrintStream(captured, true),
-        TestMeasure.layoutMeasurerFor
+        TestMeasure.layoutMeasurerFor,
+        screens = AwtScreenInfo
       )
       .unsafeRunSync() shouldBe ExitCode.Error
     captured.toString should include("display")

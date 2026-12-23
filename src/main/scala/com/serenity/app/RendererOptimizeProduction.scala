@@ -8,6 +8,7 @@ import cats.effect.{ExitCode, IO, Resource}
 import com.serenity.app.RendererCoordinator.Environment
 import com.serenity.config.ConfigManager
 import com.serenity.process.{ProcessLauncher, ProcessService}
+import com.serenity.ui.terminal.AwtScreenInfo
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 /** `--optimize-renderer` as the real process runs it: children of this same JVM build, the user's own config and result
@@ -32,7 +33,11 @@ object RendererOptimizeProduction:
         RendererOptimizeCommand.Deps(
           spawner =
             ProcessSpawner(service, candidate => ProcessSpawner.command(runtime, candidate, document), ChildCeiling),
-          environment = Environment(IO(MachineKey.current), IO(Instant.now()), RendererBenchmarkResult.defaultPath),
+          environment = Environment(
+            AwtScreenInfo.defaultScreen.map(MachineKey.current),
+            IO(Instant.now()),
+            RendererBenchmarkResult.defaultPath
+          ),
           configPath = ConfigManager.defaultConfigPath,
           hasDisplay = sys.env.get("DISPLAY").exists(_.nonEmpty) || sys.env.get("WAYLAND_DISPLAY").exists(_.nonEmpty),
           countdown = Countdown,
