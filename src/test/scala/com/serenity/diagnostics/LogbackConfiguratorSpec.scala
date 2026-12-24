@@ -5,10 +5,10 @@ import java.util.ServiceLoader
 
 import scala.jdk.CollectionConverters.*
 
+import ch.qos.logback.classic.LoggerContext
 import ch.qos.logback.classic.encoder.PatternLayoutEncoder
 import ch.qos.logback.classic.joran.JoranConfigurator
 import ch.qos.logback.classic.spi.{Configurator, ILoggingEvent}
-import ch.qos.logback.classic.LoggerContext
 import ch.qos.logback.core.rolling.{RollingFileAppender, TimeBasedRollingPolicy}
 import ch.qos.logback.core.{Appender, OutputStreamAppender}
 import com.serenity.TestTemp
