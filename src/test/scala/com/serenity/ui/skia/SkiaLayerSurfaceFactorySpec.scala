@@ -34,11 +34,11 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
       published.incrementAndGet()
       images.updateAndGet(image :: _)
 
-    def showCarets(carets: List[SwingWindow.CaretPaint]): Unit = ()
-    def setCursor(cursor: java.awt.Cursor): Unit               = ()
-    def dispose(): Unit                                        = disposed.incrementAndGet()
-    def onRendered(callback: () => Unit): Unit                 = ()
-    def renderApi: String                                      = "FAKE"
+    def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
+    def setCursor(cursor: java.awt.Cursor): Unit                                                                   = ()
+    def dispose(): Unit                        = disposed.incrementAndGet()
+    def onRendered(callback: () => Unit): Unit = ()
+    def renderApi: String                      = "FAKE"
 
   final private class Harness(
       buildHost: JPanel => LayerHost,

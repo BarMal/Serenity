@@ -143,7 +143,6 @@ object RendererFramePlanner:
         // `previousSnapshots`' doc comment.
         caches.frameState.rememberSnapshots(surface, editorRenderPlan.recordSnapshots)
         caches.frameState.screenSnapshots.remember(output, editorRenderPlan.recordSnapshots)
-        val settled = RendererScrollbars.release(context, scrollbars, framePlan)
         framePlan match
           case Some(plan) if plan.preserved.nonEmpty =>
             RendererScrollReuse.clearKeeping(surface, state.persisted.theme.background, plan)
@@ -151,11 +150,10 @@ object RendererFramePlanner:
             surface.clearViewport(state.persisted.theme.background)
         val framePanels = panels.keeping(framePlan.fold(Set.empty[SurfaceId])(_.keptPanels))
         paintFrameLayers(state, context, editorRenderPlan, finalizedScene, framePlan, damage, framePanels)
-        RendererScrollbars.paint(context, scrollbars, settled)
         RendererScrollbars.paintTerminal(state, context, editorRenderPlan, panels)
         commitFramePlan(framePlan, output)
         FrameCounting.planned(caches.frameCounters, framePlan, viewportSize, cellMetrics)
-        Some(editorRenderPlan)
+        Some(editorRenderPlan.copy(thumbs = RendererScrollbars.thumbs(scrollbars)))
 
     caches.framePhases.flush(surface.flush())
     FrameCounting.flushed(caches.frameCounters, surface)

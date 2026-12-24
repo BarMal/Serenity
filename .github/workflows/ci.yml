@@ -207,6 +207,7 @@ jobs:
             scripts.test_smoke_test_tui \
             scripts.test_split_pr_test \
             scripts.test_stage_a3 \
+            scripts.test_startup_history \
             scripts.test_startup_rows \
             scripts.test_startup_spread \
             scripts.test_startup_variance \
