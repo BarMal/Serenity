@@ -1,20 +1,20 @@
-package com.serenity.input
+package com.serenity.ui.terminal
 
 import java.awt.datatransfer.{DataFlavor, Transferable}
 import java.io.{BufferedReader, File, InputStream, Reader}
-import java.net.URI
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Path, Paths}
+import java.nio.file.Path
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 import cats.syntax.either.*
+import com.serenity.input.UriList
 
-/** What a drag onto the window asks the editor to open. A file manager offers its files as a Java file list, or on some
-  * toolkits and bridges only as a `text/uri-list`, which can reach the drop as a string, a stream or a reader.
+/** What an AWT drag onto the window asks the editor to open. A file manager offers its files as a Java file list, or on
+  * some toolkits and bridges only as a `text/uri-list`, which can reach the drop as a string, a stream or a reader.
   */
-object DroppedPaths:
+object AwtDroppedPaths:
 
   private val UriListMimeType = "text/uri-list"
 
@@ -28,6 +28,10 @@ object DroppedPaths:
 
   def offersPaths(flavors: Array[DataFlavor]): Boolean =
     flavors.exists(flavor => flavor.equals(DataFlavor.javaFileListFlavor) || isUriList(flavor))
+
+  def describe(flavors: Array[DataFlavor]): String =
+    if flavors.isEmpty then "Drag offers no flavors"
+    else s"Drag offers: ${flavors.map(_.getMimeType).mkString(", ")}"
 
   private def isUriList(flavor: DataFlavor): Boolean = flavor.isMimeTypeEqual(UriListMimeType)
 
@@ -48,7 +52,7 @@ object DroppedPaths:
       .flatMap(dataFor(transferable, _))
       .flatMap(textOf)
       .toList
-      .flatMap(paths)
+      .flatMap(UriList.paths)
 
   private def textOf(data: AnyRef): Option[String] =
     data match
@@ -62,14 +66,3 @@ object DroppedPaths:
           .catchNonFatal(Using.resource(new BufferedReader(reader))(_.lines().iterator().asScala.mkString("\n")))
           .toOption
       case _ => None
-
-  /** RFC 2483: one URI a line, `#` starts a comment. Only `file:` URIs name something the editor can open. */
-  private def paths(uriList: String): List[Path] =
-    uriList.linesIterator.map(_.trim).filterNot(line => line.isEmpty || line.startsWith("#")).flatMap(pathOf).toList
-
-  private def pathOf(line: String): Option[Path] =
-    Either
-      .catchNonFatal(new URI(line))
-      .toOption
-      .filter(uri => "file".equalsIgnoreCase(uri.getScheme))
-      .flatMap(uri => Either.catchNonFatal(Paths.get(uri)).toOption)

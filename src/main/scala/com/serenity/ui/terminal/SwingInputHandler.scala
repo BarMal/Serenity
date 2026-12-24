@@ -1,4 +1,4 @@
-package com.serenity.input
+package com.serenity.ui.terminal
 
 import java.awt.event.*
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
@@ -8,6 +8,18 @@ import javax.swing.KeyStroke
 import cats.effect.Sync
 import com.serenity.config.InputConfig
 import com.serenity.diagnostics.FrameTimings
+import com.serenity.input.{
+  ImeDiagnostics,
+  InputHandler,
+  InputRouter,
+  ModifierTapDetector,
+  ModifierTapState,
+  PendingInput,
+  SummonChordTracker,
+  WheelAxis,
+  WheelScrollAccumulator,
+  WheelScrollState
+}
 import com.serenity.keystroke.events.*
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.ui.layout.CellMetrics
@@ -167,7 +179,7 @@ class SwingInputHandler[F[_] : Sync, E <: Event](
 
   component.addKeyListener(new KeyAdapter:
     override def keyTyped(e: KeyEvent): Unit =
-      imeDiagnostics.foreach(_(ImeDiagnostics.describe(e, System.currentTimeMillis())))
+      imeDiagnostics.foreach(_(AwtImeDiagnostics.describe(e, System.currentTimeMillis())))
       if !swallowedForSummon() then translateTyped(e).foreach(enqueueKey(_, e.getWhen))
     override def keyPressed(e: KeyEvent): Unit =
       lastKeyPress.set(Some((KeyStroke.getKeyStrokeForEvent(e), System.currentTimeMillis)))
@@ -193,11 +205,11 @@ class SwingInputHandler[F[_] : Sync, E <: Event](
   component.addInputMethodListener(
     new InputMethodListener:
       override def inputMethodTextChanged(e: InputMethodEvent): Unit =
-        imeDiagnostics.foreach(_(ImeDiagnostics.describe(e, System.currentTimeMillis())))
+        imeDiagnostics.foreach(_(AwtImeDiagnostics.describe(e, System.currentTimeMillis())))
         submitInputMethodEvent(e)
         e.consume()
       override def caretPositionChanged(e: InputMethodEvent): Unit =
-        imeDiagnostics.foreach(_(ImeDiagnostics.describe(e, System.currentTimeMillis())))
+        imeDiagnostics.foreach(_(AwtImeDiagnostics.describe(e, System.currentTimeMillis())))
         e.consume()
   )
   component match

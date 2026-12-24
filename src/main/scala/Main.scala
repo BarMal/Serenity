@@ -36,7 +36,7 @@ import com.serenity.frontend.{Frontend, FrontendRuntime, GuiFrontend}
 import com.serenity.input.{FileDropHandler, ImeDiagnostics, SystemClipboards}
 import com.serenity.io.FileDialogSelection
 import com.serenity.rope.Balance
-import com.serenity.session.SessionManager
+import com.serenity.session.{SessionDecodes, SessionManager}
 import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
@@ -44,7 +44,7 @@ import com.serenity.ui.benchmark.RenderBenchmark
 import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
-import com.serenity.ui.terminal.{AwtScreenInfo, SwingFailureDialog, SwingWindowHost}
+import com.serenity.ui.terminal.{AwtScreenInfo, SwingBenchmarkWindows, SwingFailureDialog, SwingWindowHost}
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}
 import fs2.Stream
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -88,7 +88,8 @@ object Main extends IOApp:
                 SkiaTextMeasurer.forLayout,
                 startup =
                   s"toolkit ${graphics.toolkit.choice} (${graphics.toolkit.reason}); ${graphics.backend.logLine}",
-                screens = AwtScreenInfo
+                screens = AwtScreenInfo,
+                windows = SwingBenchmarkWindows
               )
             )
           )
@@ -109,7 +110,7 @@ object Main extends IOApp:
                 .flatMap { watchdog =>
                   IO(watchdog.installSignalDump()) >>
                     ProcessEnding.natively(
-                      launchUntilSettled(options, graphics, MacDesktopIntegration())(using watchdog)
+                      launchUntilSettled(options, graphics, MacDesktopIntegration.forThisProcess())(using watchdog)
                     )
                 }
                 .handleErrorWith(reportStartupFailure(graphics.windowed, console))
@@ -399,7 +400,11 @@ object Main extends IOApp:
     watchdog: ShutdownWatchdog
   ): IO[Unit] =
     given ShutdownLedger = watchdog.ledger
+    // A returning user's saved session is decoded while the fonts, display and window come up, not after (#2422). The
+    // prefetch is never joined: it ends by itself, and the first caller joins its decode or starts its own.
+    val sessionDecodes = SessionDecodes()
     for
+      _ <- sessionDecodes.prefetchCurrent(session.rootOverride.getOrElse(SessionManager.defaultSessionRoot())).start
       smokeReady <- Deferred[IO, Unit]
       sharedSlots = new CacheSlots
       displayState <- RuntimeDisplayState.createSharing(appConfig.editorConfig.fontConfig, sharedSlots)
@@ -564,7 +569,8 @@ object Main extends IOApp:
                       fileDialog = fileDialog,
                       scrollCounting = scrollCounting,
                       layoutMeasurerFor = SkiaTextMeasurer.forLayout,
-                      sharedBackendCaches = sharedSlots
+                      sharedBackendCaches = sharedSlots,
+                      sessionDecodes = sessionDecodes
                     )
                   ),
                   awaitExternalQuit =

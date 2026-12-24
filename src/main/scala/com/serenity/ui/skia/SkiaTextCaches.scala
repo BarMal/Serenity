@@ -10,7 +10,8 @@ final case class SkiaTextCaches(
     fonts: SkiaFontCache,
     shapedText: SkiaShapedTextCache,
     inks: SkiaInkCache = new SkiaInkCache(),
-    warmup: WarmupStats = new WarmupStats()
+    warmup: WarmupStats = new WarmupStats(),
+    squiggles: SkiaSquiggleTiles = new SkiaSquiggleTiles()
 )
 
 object SkiaTextCaches:

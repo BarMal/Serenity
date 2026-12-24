@@ -1,0 +1,26 @@
+name: sbt dependency cache
+description: >-
+  Restores and saves the Ivy, sbt and coursier caches with setup-java's paths and key. setup-java's `cache: sbt` restores
+  only an exact key (actions/setup-java#269), so a changed build definition started every job with an empty cache and
+  Maven Central answered the burst with HTTP 429 (#2970). This restores the newest cache with the same prefix instead,
+  so a job fetches only what changed, and saves the result under the new key when the job succeeds.
+inputs:
+  root:
+    description: >-
+      Workspace directory holding the build definition to key on, ending in a slash (the perf base passes
+      .perf-base-build/); empty for the checkout itself.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - id: layout
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/layout.js"
+
+    - uses: actions/cache@v6
+      with:
+        path: ${{ steps.layout.outputs.paths }}
+        key: ${{ steps.layout.outputs.prefix }}${{ hashFiles(format('{0}**/*.sbt', inputs.root), format('{0}**/project/build.properties', inputs.root), format('{0}**/project/**.scala', inputs.root), format('{0}**/project/**.sbt', inputs.root)) }}
+        restore-keys: ${{ steps.layout.outputs.prefix }}
