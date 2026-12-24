@@ -91,9 +91,11 @@ object LogicalFontFamilies:
       Fontconfig.bestFamily
     )
 
+  /** Makes `resolver` ahead of its first use, which then finds it made or waits for it. A failure is left for that use
+    * to meet as it would have: a lazy value that fails to make stays unmade, and is made again when next asked for.
+    */
   def warmUp(resolver: => LogicalFontFamilies = system): IO[Unit] =
-    val _ = () => resolver
-    IO.unit
+    IO.blocking(resolver).void.handleError(_ => ())
 
   /** This machine's families that can draw Latin text, where fontconfig decides the fonts. */
   private[fonts] def listedByFontconfig: Option[List[Fontconfig.Listed]] =
