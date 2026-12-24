@@ -13,7 +13,6 @@ import com.serenity.ui.renderer.{
   PanelOutlineDrawing,
   PixelCopying,
   PixelDrawing,
-  PixelLifting,
   RenderSurface,
   RendererHighlights,
   ScreenIdentity,
@@ -77,20 +76,6 @@ final class SkiaRenderSurface(
 
   override def pixelCopying: Option[PixelCopying] =
     retainedSurface.filter(_ => isWhole(deviceScaleX) && isWhole(deviceScaleY)).map(_ => this)
-
-  private val lifting =
-    retainedSurface.map(kept =>
-      SkiaPixelLifting(
-        kept,
-        deviceScaleX,
-        deviceScaleY,
-        area =>
-          painted.forgetClear()
-          changes.foreach(_.painted(area))
-      )
-    )
-
-  override def pixelLifting: Option[PixelLifting] = lifting
 
   private val phases = changes.fold(new PresentPhases)(_.phases)
 
@@ -199,7 +184,7 @@ final class SkiaRenderSurface(
     * the "use the desktop's own backdrop" sentinel, #1240), which a source-over fill would leave untouched. A surface
     * with no alpha of its own shows black through a transparent pixel, so it gets that black.
     */
-  private def fillBackground(color: RenderColor, px: Int, py: Int, pw: Int, ph: Int): Unit =
+  private def fillBackground(color: RenderColor, px: Double, py: Double, pw: Double, ph: Double): Unit =
     if color.alpha == 0 then
       fill.setBlendMode(BlendMode.SRC)
       fill.setColor(if opaque then OpaqueBlack else 0)
@@ -220,10 +205,11 @@ final class SkiaRenderSurface(
     if preserved.isEmpty then clearViewport(color)
     else
       setBackgroundColor(color)
-      val fill      = background
-      val uncovered = PixelRect.uncoveredWithin(PixelRect(0, 0, effectiveWidthPx, effectiveHeightPx), preserved)
-      uncovered.foreach(area => fillBackground(fill, area.xPx, area.yPx, area.widthPx, area.heightPx))
-      painted.cleared(fill, uncovered, clipped = userClipDepth.get() > 0)
+      val fill            = background
+      val uncovered       = PixelRect.uncoveredWithin(PixelRect(0, 0, effectiveWidthPx, effectiveHeightPx), preserved)
+      val (pieces, exact) = SplitPixelClear.areas(uncovered, preserved, deviceScaleX, deviceScaleY)
+      pieces.foreach((x, y, width, height) => fillBackground(fill, x, y, width, height))
+      if exact then painted.cleared(fill, uncovered, clipped = userClipDepth.get() > 0) else painted.forgetClear()
 
   override def drawRunPx(
     xPx: Float,

@@ -219,7 +219,7 @@ final private[manager] class StateManagerEventPipeline(
     Trace.timed(eventLabel) {
       cats.effect.IO.monotonic.product(modelCommit.model).flatMap { (now, model) =>
         typedRunStep(event, model, now.toNanos) match
-          case Some(typed) => commitTypedRun(model, typed)
+          case Some(typed) => commitTypedRun(model, typed).flatten
           case None        => dispatchGeneral(event, eventLabel, now.toNanos, model.app)
       }
     }
@@ -285,8 +285,10 @@ final private[manager] class StateManagerEventPipeline(
             case FocusScopes.PeekKeyOutcome.Consumed(_) => None
       case _ => None
 
-  /** Commits a run [[typedRunStep]] folded from `start`, with the cursor placed once for all of its keys. */
-  private[manager] def commitTypedRun(start: Model, typed: Model): cats.effect.IO[Unit] =
+  /** Commits a run [[typedRunStep]] folded from `start`, with the cursor placed once for all of its keys, and hands
+    * back the commit's follow-up work and the run's LSP changes for the caller to run: none of it draws anything.
+    */
+  private[manager] def commitTypedRun(start: Model, typed: Model): cats.effect.IO[cats.effect.IO[Unit]] =
     val centred =
       typed.copy(app =
         ViewportResolution.resolve(
@@ -294,8 +296,10 @@ final private[manager] class StateManagerEventPipeline(
           wrappedLines
         )
       )
-    modelCommit.commitValidated(start.app)(_ => centred) >>
-      lspDocumentSync.enqueueChangedLspDocuments(start.app)
+    // Each key was prepared over the one before it as it was stepped, so the commit is prepared over the last of them.
+    modelCommit
+      .commitPreparedDeferringFollowUps(typed.app, start.app)(_ => centred)
+      .map(_ >> lspDocumentSync.enqueueChangedLspDocuments(start.app))
 
   /** Escape and a mouse event on the header's row are the header's, ahead of the modal gate and any peek. */
   private def takenByFallbackHeader(event: Event): Boolean =

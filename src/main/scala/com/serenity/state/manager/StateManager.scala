@@ -11,7 +11,7 @@ import com.serenity.io.FileDialog
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.{LspEffect, LspNotices}
 import com.serenity.rope.Balance
-import com.serenity.session.{SessionDecodes, SessionManager, SessionSaveTrigger, UnreadableSession}
+import com.serenity.session.{SessionDecodes, SessionManager, SessionSaveTrigger, SessionSummary, UnreadableSession}
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
@@ -56,10 +56,15 @@ trait StateEngine extends StateReader, StateUpdater, EventApplier:
 
   /** Applies `inputs` in order and reports the models either side of them. This default dispatches each event on its
     * own; `StateManager` applies the whole batch in one dispatch whose commits the commit observer never sees, so the
-    * caller diffs `before` and `after` once instead.
+    * caller diffs `before` and `after` once instead. `published` runs once the batch is applied and before the
+    * follow-up work of the typed run that ends it, which draws nothing: what it publishes reaches the frame first.
     */
-  def applyEventBatch[A](inputs: List[A], steps: EventBatchSteps[A]): IO[EventBatch[A]] =
-    EventBatch.applying(inputs, steps, getModel, applyEvent)
+  def applyEventBatch[A](
+    inputs: List[A],
+    steps: EventBatchSteps[A],
+    published: EventBatch[A] => IO[Unit] = (_: EventBatch[A]) => IO.unit
+  ): IO[EventBatch[A]] =
+    EventBatch.applying(inputs, steps, getModel, applyEvent, published = published)
 
 enum QuitOutcome:
   case Completed, Abandoned
@@ -110,7 +115,9 @@ final case class SessionStartupInfo(
     // The saved session, and opening it as the start page's resume action does, for a launch that opens it
     // directly (#2422).
     lastSession: IO[Option[AppState]] = IO.none,
-    openLastSession: IO[Unit] = IO.unit
+    openLastSession: IO[Unit] = IO.unit,
+    // What the start page shows about the saved session, read without restoring it (#2422).
+    startPageSummary: IO[Option[SessionSummary]] = IO.none
 )
 
 /** Opens a file into editor state, or a folder as the Explorer root.
@@ -390,5 +397,9 @@ object StateManager:
 
     export composition.*
 
-    override def applyEventBatch[A](inputs: List[A], steps: EventBatchSteps[A]): IO[EventBatch[A]] =
-      composition.dispatchEventBatch(inputs, steps)
+    override def applyEventBatch[A](
+      inputs: List[A],
+      steps: EventBatchSteps[A],
+      published: EventBatch[A] => IO[Unit]
+    ): IO[EventBatch[A]] =
+      composition.dispatchEventBatch(inputs, steps, published)
