@@ -1,5 +1,6 @@
 package com.serenity.ui.benchmark
 
+import cats.effect.{IO, Resource}
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.color.RenderColor
@@ -36,7 +37,6 @@ trait BenchmarkWindow:
 
   /** Returns once the window system has handled what was asked of it so far. */
   def settle(): Unit
-  def close(): Unit
 
 object BenchmarkWindow:
 
@@ -51,5 +51,16 @@ trait BenchmarkWindows:
   /** What the report names the window system by. */
   def windowSystem: String
 
-  /** A shown window of `size` for the arm `name`, drawing through `factory`. */
-  def open(name: String, factory: FrameSurfaceFactory, size: WindowPx, fonts: BenchmarkFonts): BenchmarkWindow
+  /** What the report calls the arm drawn with the window's GPU layer, saying what its frames are timed to. */
+  def gpuArm: String = "Skia layer"
+
+  /** Whether the window can also be drawn through the Skia CPU raster, the benchmark's second arm. */
+  def rasterArm: Boolean = true
+
+  /** A shown window of `size` for the arm `name`, drawing through `factory`, closed when released. */
+  def open(
+    name: String,
+    factory: FrameSurfaceFactory,
+    size: WindowPx,
+    fonts: BenchmarkFonts
+  ): Resource[IO, BenchmarkWindow]

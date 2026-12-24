@@ -32,7 +32,7 @@ class RenderBenchmarkSpec extends AnyFlatSpec with Matchers:
           TestMeasure.layoutMeasurerFor,
           startup = "X11 (test)",
           screens = AwtScreenInfo,
-          windows = SwingBenchmarkWindows
+          windowSystem = Right(SwingBenchmarkWindows)
         )
         .unsafeRunSync()
     )
@@ -60,7 +60,7 @@ class RenderBenchmarkSpec extends AnyFlatSpec with Matchers:
         new PrintStream(captured, true),
         TestMeasure.layoutMeasurerFor,
         screens = AwtScreenInfo,
-        windows = SwingBenchmarkWindows
+        windowSystem = Right(SwingBenchmarkWindows)
       )
       .unsafeRunSync() shouldBe ExitCode.Error
     captured.toString should include("display")

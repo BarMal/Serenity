@@ -23,7 +23,7 @@ class RenderBenchmarkScreenSpec extends AnyFlatSpec with Matchers:
         new PrintStream(captured, true),
         TestMeasure.layoutMeasurerFor,
         screens = ScreenInfo.none,
-        windows = SwingBenchmarkWindows
+        windowSystem = Right(SwingBenchmarkWindows)
       )
       .unsafeRunSync()
 

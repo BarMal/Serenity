@@ -1,0 +1,174 @@
+package com.serenity.ui.sdl
+
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong, AtomicReference}
+import java.util.concurrent.{CountDownLatch, Semaphore, TimeUnit}
+
+import scala.concurrent.Await
+import scala.concurrent.duration.*
+
+import cats.effect.{IO, Resource}
+import cats.syntax.all.*
+import com.serenity.config.PreferredWindowSize
+import com.serenity.state.manager.RenderCaches
+import com.serenity.state.models.{AppState, Damage}
+import com.serenity.ui.benchmark.{BenchmarkFonts, BenchmarkWindow, BenchmarkWindows, FrameTimer, WindowPx}
+import com.serenity.ui.layout.ViewportSize
+import com.serenity.ui.renderer.{FrameSurfaceFactory, RenderSurface, RendererCursorOverlay}
+import com.serenity.ui.skia.{GlFrameSettings, SkiaGlPresenter}
+
+/** The render benchmark's windows as SDL GL windows of their own (#2660 J). A frame is drawn by the window's GL
+  * presenter, the one the application paints with, and timed from the render call to the return of the swap that shows
+  * it, through the presenter's after-swap hook. The GL work is not waited for (no `glFinish`), and with no vsync the
+  * swap's return is not the frame on the screen: the arm's name says what it times. SDL's window draws only with GL, so
+  * there is no raster arm, and the surface factory each arm names is not used.
+  */
+final class SdlBenchmarkWindows(sdl: Sdl, videoDriver: Option[String] = None) extends BenchmarkWindows:
+  import SdlBenchmarkWindows.*
+
+  private val driverSeen = new AtomicReference[Option[String]](None)
+
+  def windowSystem: String = s"SDL3 (${driverSeen.get.orElse(videoDriver).getOrElse("default video driver")})"
+
+  override def gpuArm: String     = "Skia GL (SDL3), timed to the swap returning"
+  override def rasterArm: Boolean = false
+
+  def open(
+    name: String,
+    factory: FrameSurfaceFactory,
+    size: WindowPx,
+    fonts: BenchmarkFonts
+  ): Resource[IO, BenchmarkWindow] =
+    Resource.eval(IO(new SwapWatch)).flatMap { swaps =>
+      for
+        made <- SdlGlWindow.open(
+          sdl,
+          SdlGlWindow.Settings(s"Serenity render benchmark: $name", size.width, size.height, videoDriver)
+        )
+        window    <- Resource.eval(IO.fromEither(made.leftMap(error => IllegalStateException(error.describe))))
+        madeCtl   <- Resource.eval(SdlWindowControl.of(window, fonts.codeMetrics, _ => ()))
+        control   <- Resource.eval(IO.fromEither(madeCtl.leftMap(error => IllegalStateException(error.describe))))
+        presented <- SkiaGlPresenter.open(window)
+        presenter <- Resource.eval(IO.fromEither(presented.leftMap(error => IllegalStateException(error.describe))))
+        _         <- Resource.eval(IO(presenter.onRendered(() => swaps.swapped())))
+        driver    <- Resource.eval(window.onSdlThread(_.currentVideoDriver))
+      yield
+        driverSeen.set(driver)
+        SdlBenchmarkWindow(window, control, presenter, swaps, fonts)
+    }
+
+object SdlBenchmarkWindows:
+
+  private val FrameTimeout = 10.seconds
+
+  /** Released by the presenter's after-swap hook, on the SDL thread, with the time it ran. */
+  final private class SwapWatch:
+    private val done = new Semaphore(0)
+    private val at   = new AtomicLong(0L)
+
+    def swapped(): Unit =
+      at.set(System.nanoTime())
+      done.release()
+
+    def forget(): Unit =
+      val _ = done.drainPermits()
+
+    def await(timeout: FiniteDuration): Option[Long] =
+      Option.when(done.tryAcquire(timeout.toMillis, TimeUnit.MILLISECONDS))(at.get)
+
+  final private class SdlBenchmarkWindow(
+      window: SdlGlWindow,
+      control: SdlWindowControl,
+      presenter: SkiaGlPresenter,
+      swaps: SwapWatch,
+      fonts: BenchmarkFonts
+  ) extends BenchmarkWindow:
+
+    /** Set when the GL window could not draw a frame: that frame is dropped, never timed. */
+    private val failed = new AtomicBoolean(false)
+
+    def viewportSize: ViewportSize = control.surface.viewportSize
+
+    private def draw(caches: RenderCaches)(render: RenderSurface => Unit): Unit =
+      val view     = control.surface
+      val geometry = view.geometry
+      val settings = GlFrameSettings(
+        view.metrics,
+        fonts.code,
+        geometry.logicalWidthPx,
+        geometry.logicalHeightPx,
+        geometry.deviceScale.x,
+        caches.surfaceText,
+        caches.backendCaches,
+        geometry.identity
+      )
+      if Await.result(presenter.draw(settings)(render), FrameTimeout).isLeft then failed.set(true)
+
+    def drawFull(state: AppState, damage: Damage, caches: RenderCaches): Unit =
+      draw(caches) { surface =>
+        val _ = RendererCursorOverlay.renderWithCursorOverlay(
+          state,
+          surface,
+          viewportSize,
+          fonts.code,
+          fonts.text,
+          fonts.ui,
+          fonts.codeMetrics,
+          fonts.uiMetrics,
+          BenchmarkWindow.CaretColor,
+          damage,
+          caches
+        )
+      }
+
+    def drawCaret(state: AppState, visible: Boolean, caches: RenderCaches): Boolean =
+      val painted = new AtomicBoolean(false)
+      draw(caches) { surface =>
+        painted.set(
+          RendererCursorOverlay.renderCursorOnly(
+            state,
+            visible,
+            surface,
+            viewportSize,
+            fonts.code,
+            fonts.text,
+            fonts.ui,
+            fonts.codeMetrics,
+            fonts.uiMetrics,
+            BenchmarkWindow.CaretColor,
+            caches
+          )
+        )
+      }
+      painted.get
+
+    /** One frame at a time: the draw, then a present of it, then the swap's return, as SdlPresentedFrames does. */
+    def timed(render: => Unit): Option[FrameTimer.Sample] =
+      failed.set(false)
+      val start = System.nanoTime()
+      render
+      Await.result(presenter.drained(), FrameTimeout)
+      if failed.get then None
+      else
+        swaps.forget()
+        presenter.requestPresent()
+        swaps.await(FrameTimeout).map(at => FrameTimer.Sample(at - start, endedBeforeReturn = false))
+
+    def resize(size: WindowPx): Unit = control.resizeToPreferred(PreferredWindowSize(size.width, size.height))
+
+    def currentSize: WindowPx =
+      val size = control.currentPreferredWindowSize
+      WindowPx(size.width, size.height)
+
+    def canvasPixels: WindowPx =
+      val geometry = control.surface.geometry
+      WindowPx(geometry.deviceWidthPx, geometry.deviceHeightPx)
+
+    def deviceScale: Double          = control.surface.geometry.deviceScale.x
+    def facts: BenchmarkWindow.Facts = BenchmarkWindow.Facts(Some("OPENGL"), None, None)
+
+    /** SDL runs posted tasks in order, so once this one has run, every resize asked before it has been handed to SDL.
+      */
+    def settle(): Unit =
+      val reached = new CountDownLatch(1)
+      window.post(_ => reached.countDown())
+      val _ = reached.await(FrameTimeout.toMillis, TimeUnit.MILLISECONDS)
