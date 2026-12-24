@@ -27,3 +27,8 @@ final case class FrameSurfaceRequest(
 /** The seam the frontend draws a frame through. The backend chosen at startup supplies the implementation. */
 trait FrameSurfaceFactory:
   def create(request: FrameSurfaceRequest): RenderSurface
+
+  /** Work the owner's next frame would otherwise do before it could paint, run while no frame is open on the thread
+    * frames are painted on. It presents nothing.
+    */
+  def betweenFrames(caches: BackendCaches): Unit = ()

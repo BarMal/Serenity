@@ -61,6 +61,9 @@ object FrontendRuntime:
   *
   * `eventThread` runs a task on the window's event thread, and is `None` when there is none to be late. The
   * frame-timing report posts a no-op through it to measure how long that thread keeps what it is sent waiting (#2489).
+  *
+  * `betweenFrames` is run once the first frame is shown, without anything waiting for it: work the next frame would
+  * otherwise do first, such as starting the window's second surface (#2422).
   */
 final case class FrontendRuntime(
     inputHandler: InputRouter[IO, Event] => IO[InputHandler[IO]],
@@ -70,7 +73,8 @@ final case class FrontendRuntime(
     offscreenFrames: Option[Resource[IO, FrontendRuntime.OffscreenFrames]] = None,
     menus: Option[FrontendRuntime.MenuHost => Resource[IO, Unit]] = None,
     applyPointerShape: PointerShape => IO[Unit] = _ => IO.unit,
-    eventThread: Option[Runnable => Unit] = None
+    eventThread: Option[Runnable => Unit] = None,
+    betweenFrames: RenderCaches => IO[Unit] = _ => IO.unit
 ):
 
   def menuResource(readModel: IO[Model], runAsync: IO[Unit] => Unit): Resource[IO, Unit] =

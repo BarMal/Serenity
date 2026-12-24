@@ -5,7 +5,14 @@ import javax.swing.JPanel
 
 import scala.util.{Failure, Success, Try}
 
-import com.serenity.ui.renderer.{BackendCacheKey, DeviceArea, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
+import com.serenity.ui.renderer.{
+  BackendCacheKey,
+  BackendCaches,
+  DeviceArea,
+  FrameSurfaceFactory,
+  FrameSurfaceRequest,
+  RenderSurface
+}
 import com.serenity.ui.terminal.SwingPresentationSite
 import org.jetbrains.skia.{PictureRecorder, Surface}
 import org.slf4j.LoggerFactory
@@ -35,6 +42,10 @@ class LayerSurfaceFactory private[ui] (
               case LayerFrames.Image   => paint(request, host)
           )
       case _ => fallback.create(request)
+
+  override def betweenFrames(caches: BackendCaches): Unit =
+    if caches.holds(LayerSurfaceFactory.LayerImageKey) then
+      caches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames).prepareBack()
 
   /** Paints the frame on one of the window's two raster surfaces and publishes a snapshot of it. A frame whose content
     * persists starts from the pixels the last one left, so the renderer paints only what changed, as the raster arm

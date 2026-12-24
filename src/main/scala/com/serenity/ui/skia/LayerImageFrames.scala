@@ -47,6 +47,19 @@ final private[skia] class LayerImageFrames:
             state.set(State.empty.copy(painting = Some(fresh)))
             fresh.surface
 
+  /** Makes the second surface and copies in all of the first, which the frame after the first would otherwise do before
+    * it could paint: 8 to 21 ms on the first keystroke after launch (#2422). Called between frames on the thread frames
+    * are painted on; changes nothing while a frame is open, before the first is presented, or once both surfaces exist.
+    */
+  def prepareBack(): Unit =
+    val current = state.get()
+    (current.front, current.back, current.painting) match
+      case (Some(front), None, None) =>
+        val back = Held.blank(front.widthPx, front.heightPx, front.scale)
+        val _    = copyAreas(front.surface, back.surface, None)
+        state.set(current.copy(back = Some(back), behind = Some(Behind.nothing)))
+      case _ => ()
+
   /** Ends the frame [[surfaceFor]] opened, whose snapshot is now published. `changed` is every device area the frame
     * changed, `None` if that is not known; `moves` are the rows it moved before it painted, and `writes` what it
     * painted after them (`None` if not known), as [[RasterCopyPlan.Filled]] has them. The surface the next frame paints
@@ -102,6 +115,10 @@ object LayerImageFrames:
     /** Everything the frame touched, a move's rows where they came from and where they went included. */
     def touched: Option[List[DeviceArea]] =
       changed.map(_ ++ moves.flatMap(move => List(move.area, DeviceAreas.shifted(move.area, move.dyPx))))
+
+  private object Behind:
+    /** A back surface that already holds what the front shows. */
+    val nothing: Behind = Behind(Some(Nil), Nil, Some(Nil))
 
   /** `front` was presented last and its snapshot may still be drawn; `back` is the other surface, behind `front` by
     * `behind` (`None`: by everything); `painting` is the one a frame has open, which an abandoned frame left as it was.

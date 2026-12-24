@@ -41,7 +41,7 @@ import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
 import com.serenity.ui.benchmark.RenderBenchmark
-import com.serenity.ui.host.{InputSettings, WindowTitle}
+import com.serenity.ui.host.InputSettings
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
 import com.serenity.ui.terminal.{
@@ -447,21 +447,6 @@ object Main extends IOApp:
           val installFileDrop    = IO(host.control.installFileDrop(FileDropHandler(drops.dropped, drops.offered)))
           val initialWindowSetup = initialScaleSync >> installFileDrop
 
-          def syncDisplayMetrics(): IO[Unit] =
-            Trace.timed("render.syncDisplayMetrics") {
-              IO {
-                val display = displayState.snapshot
-                if host.view.metrics != display.codeMetrics then
-                  host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
-              }
-            }
-
-          def syncChromeTheme(state: com.serenity.state.models.AppState): IO[Unit] =
-            Trace.timed("render.syncChromeTheme") {
-              IO(host.control.updateChromeTheme(state.persisted.theme)) >>
-                IO(host.control.setTitle(WindowTitle.from(state)))
-            }
-
           AccessibilitySync.empty.flatMap { accessibilitySync =>
             def syncAccessibility(state: com.serenity.state.models.AppState): IO[Unit] =
               Trace.timed("render.syncAccessibility") {
@@ -502,7 +487,8 @@ object Main extends IOApp:
                 ),
               renderFull = (state, vis, cc, damage, caches) =>
                 frameTimings.timedFrame(FrameKind.Full, paintEc)(
-                  syncDisplayMetrics() >> syncChromeTheme(state) >> syncAccessibility(state),
+                  WindowFrameSync.displayMetrics(host, displayState) >> WindowFrameSync.chromeTheme(host, state) >>
+                    syncAccessibility(state),
                   IO(
                     painter.paintFull(
                       CompositionPreview.displayed(state, caches.compositionRevisions),
@@ -517,7 +503,8 @@ object Main extends IOApp:
                 ),
               renderCursorOnly = (state, vis, cc, damage, caches) =>
                 frameTimings.timedFrame(FrameKind.CursorOnly, paintEc)(
-                  syncDisplayMetrics() >> syncChromeTheme(state) >> syncAccessibility(state),
+                  WindowFrameSync.displayMetrics(host, displayState) >> WindowFrameSync.chromeTheme(host, state) >>
+                    syncAccessibility(state),
                   IO(
                     painter.paintCursor(
                       CompositionPreview.displayed(state, caches.compositionRevisions),
@@ -542,7 +529,8 @@ object Main extends IOApp:
                 )
               ),
               applyPointerShape = shape => IO(host.control.updatePointerShape(shape)),
-              eventThread = Some(host.eventThread)
+              eventThread = Some(host.eventThread),
+              betweenFrames = caches => IO(surfaces.betweenFrames(caches.backendCaches)).evalOn(paintEc)
             )
 
             initialWindowSetup >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> SystemClipboards
