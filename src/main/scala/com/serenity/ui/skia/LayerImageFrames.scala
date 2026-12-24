@@ -36,7 +36,9 @@ final private[skia] class LayerImageFrames:
           case Some(front) =>
             val reused = current.back.filter(_.fits(widthPx, heightPx, scale))
             val target = reused.getOrElse(Held.blank(widthPx, heightPx, scale))
-            val copied = copyAreas(front.surface, target.surface, reused.fold(Option.empty)(_ => current.behind))
+            val copied = reused.fold(copyAreas(front.surface, target.surface, None))(_ =>
+              catchUp(front.surface, target.surface, current.behind)
+            )
             state.set(current.copy(back = None, painting = Some(target), copiedPixels = copied))
             target.surface
           case None =>
@@ -46,16 +48,21 @@ final private[skia] class LayerImageFrames:
             fresh.surface
 
   /** Ends the frame [[surfaceFor]] opened, whose snapshot is now published. `changed` is every device area the frame
-    * painted or moved rows into, `None` if that is not known; the surface the next frame paints is behind by exactly
-    * that.
+    * changed, `None` if that is not known; `moves` are the rows it moved before it painted, and `writes` what it
+    * painted after them (`None` if not known), as [[RasterCopyPlan.Filled]] has them. The surface the next frame paints
+    * is behind by exactly that frame.
     */
-  def presented(changed: Option[List[DeviceArea]]): Unit =
+  def presented(
+    changed: Option[List[DeviceArea]],
+    moves: List[RasterCopyPlan.Move] = Nil,
+    writes: Option[List[DeviceArea]] = None
+  ): Unit =
     val _ = state.updateAndGet(current =>
       current.painting.fold(current)(painted =>
         State(
           front = Some(painted),
           back = current.front,
-          behind = if current.abandoned then None else changed,
+          behind = Option.unless(current.abandoned)(Behind(changed, moves, writes)),
           painting = None,
           abandoned = false,
           copiedPixels = current.copiedPixels,
@@ -74,6 +81,11 @@ final private[skia] class LayerImageFrames:
 
 object LayerImageFrames:
 
+  /** How many changed areas a frame's copy is planned over exactly before it falls back to row bands. A typing frame
+    * names a few dozen once covered paint is left out; an exact plan over hundreds cost more than its copy (#2947).
+    */
+  private[skia] val ExactPlanAreas = 128
+
   final private case class Held(surface: Surface, widthPx: Int, heightPx: Int, scale: Double):
     def fits(width: Int, height: Int, at: Double): Boolean = widthPx == width && heightPx == height && scale == at
 
@@ -81,13 +93,23 @@ object LayerImageFrames:
     def blank(widthPx: Int, heightPx: Int, scale: Double): Held =
       Held(Surface.Companion.makeRaster(RasterFrames.frameInfo(widthPx, heightPx)), widthPx, heightPx, scale)
 
+  /** The frame the back surface missed: what it changed, the rows it moved, and what it painted after moving them. */
+  final private case class Behind(
+      changed: Option[List[DeviceArea]],
+      moves: List[RasterCopyPlan.Move],
+      writes: Option[List[DeviceArea]]
+  ):
+    /** Everything the frame touched, a move's rows where they came from and where they went included. */
+    def touched: Option[List[DeviceArea]] =
+      changed.map(_ ++ moves.flatMap(move => List(move.area, DeviceAreas.shifted(move.area, move.dyPx))))
+
   /** `front` was presented last and its snapshot may still be drawn; `back` is the other surface, behind `front` by
     * `behind` (`None`: by everything); `painting` is the one a frame has open, which an abandoned frame left as it was.
     */
   final private case class State(
       front: Option[Held],
       back: Option[Held],
-      behind: Option[List[DeviceArea]],
+      behind: Option[Behind],
       painting: Option[Held],
       abandoned: Boolean,
       copiedPixels: Long,
@@ -101,13 +123,40 @@ object LayerImageFrames:
   private object State:
     def empty: State = State(None, None, None, None, abandoned = false, copiedPixels = 0L, content = new Content)
 
+  /** Brings `to`, a frame behind `from`, up to it. A frame that moved rows has `to` move its own the same way and copy
+    * only what the frame changed besides, as the raster arm's image does ([[RasterCopyPlan.missedOne]]); any other
+    * frame, or one whose paint after the move is not known, has everything it touched copied.
+    */
+  private def catchUp(from: Surface, to: Surface, behind: Option[Behind]): Long =
+    val whole = DeviceArea(0, 0, to.getWidth, to.getHeight)
+    val plan =
+      behind.flatMap(frame =>
+        RasterCopyPlan.missedOne(RasterCopyPlan.Filled(to, frame.changed, frame.moves, frame.writes), whole)
+      )
+    plan.fold(copyAreas(from, to, behind.flatMap(_.touched))) { followed =>
+      followed.shifts.foreach(move => PixelMove.inPlace(to, move.area, move.dyPx))
+      copyListed(from, to, followed.copies)
+    }
+
   /** Copies `areas` of `from` into the same place on `to` (all of it for `None`), row by row through both surfaces' own
     * memory. `to` is told first, so Skia copies it out from under a snapshot that may still be drawn; reading `from`
     * changes nothing, so its published snapshot is never copied.
+    *
+    * Up to [[ExactPlanAreas]] areas are merged exactly. Row bands, one area per run of rows the areas reach, are what a
+    * plan over hundreds of them could afford (#2947), but a typing frame's clear leaves columns as tall as the window,
+    * and the band they make is the whole surface (#2489).
     */
   private def copyAreas(from: Surface, to: Surface, areas: Option[List[DeviceArea]]): Long =
-    val whole  = DeviceArea(0, 0, to.getWidth, to.getHeight)
-    val within = areas.fold(List(whole))(listed => RowBands.of(listed.map(DeviceAreas.intersect(_, whole))).areas)
+    val whole = DeviceArea(0, 0, to.getWidth, to.getHeight)
+    val planned = areas.fold(List(whole)) { listed =>
+      val inside = listed.map(DeviceAreas.intersect(_, whole))
+      if inside.size <= ExactPlanAreas then RasterCopyPlan.disjoint(inside) else RowBands.of(inside).areas
+    }
+    copyListed(from, to, planned)
+
+  /** Copies `within`, areas that share no pixel and lie inside `to`, as [[copyAreas]] does. */
+  private def copyListed(from: Surface, to: Surface, within: List[DeviceArea]): Long =
+    val whole = DeviceArea(0, 0, to.getWidth, to.getHeight)
     to.notifyContentWillChange(ContentChangeMode.RETAIN)
     val source = Pixmap()
     val target = Pixmap()

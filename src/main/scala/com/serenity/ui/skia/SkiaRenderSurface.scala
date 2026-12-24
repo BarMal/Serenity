@@ -15,6 +15,7 @@ import com.serenity.ui.renderer.{
   PixelDrawing,
   PixelLifting,
   RenderSurface,
+  RendererHighlights,
   ScreenIdentity,
   StyledFontCache,
   SurfaceActivity,
@@ -474,26 +475,34 @@ final class SkiaRenderSurface(
 
   /** One path of all the rects and one draw into Skia, not a native call each. The frame's record still gets each. */
   override def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
-    if rects.length >= 4 then
-      (0 until rects.length by 4).foreach { i =>
-        val widthPx  = rects(i + 2).max(1)
-        val heightPx = rects(i + 3).max(1)
-        painted.touched(rects(i), rects(i + 1), widthPx, heightPx)
-        recordPaint(rects(i).toDouble, rects(i + 1).toDouble, widthPx.toDouble, heightPx.toDouble)
-      }
-      val (left, top, right, bottom) =
-        (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
-          case ((l, t, r, b), i) =>
-            (
-              l.min(rects(i)),
-              t.min(rects(i + 1)),
-              r.max(rects(i) + rects(i + 2).max(1)),
-              b.max(rects(i + 1) + rects(i + 3).max(1))
-            )
-        }
-      awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
-        RectPath.fill(canvas, rects, filled(color))
+    if rects.length >= 4 then drawRecorded(rects)((_, _) => RectPath.fill(canvas, rects, filled(color)))
+
+  /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the segments. */
+  override def fillSquiggle(
+    startXPx: Int,
+    widthPx: Int,
+    topPx: Int,
+    amplitude: Int,
+    clipBottomPx: Int,
+    color: RenderColor
+  ): Unit =
+    val rects = RendererHighlights.squiggleRects(startXPx, widthPx, topPx, amplitude, clipBottomPx)
+    if rects.nonEmpty then
+      drawRecorded(rects)((right, bottom) =>
+        caches.squiggles.draw(canvas, amplitude, blended(color.argb), startXPx, topPx, right, bottom)
       )
+
+  /** Records `rects` as painted, one-pixel minimum, then runs `draw` with their right and bottom, off kept pixels. */
+  private def drawRecorded(rects: IArray[Int])(draw: (Int, Int) => Unit): Unit =
+    val (left, top, right, bottom) =
+      (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
+        case ((l, t, r, b), i) =>
+          val (x, y, w, h) = (rects(i), rects(i + 1), rects(i + 2).max(1), rects(i + 3).max(1))
+          painted.touched(x, y, w, h)
+          recordPaint(x.toDouble, y.toDouble, w.toDouble, h.toDouble)
+          (l.min(x), t.min(y), r.max(x + w), b.max(y + h))
+      }
+    awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(draw(right, bottom))
 
   override def copyPixels(from: PixelRect, dyPx: Int): Unit =
     painted.forgetClear()

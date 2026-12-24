@@ -60,3 +60,34 @@ class ChangeRecorderSpec extends AnyFlatSpec with Matchers:
     changes.paintBands shouldBe RowBands.of(changes.paintRecords).areas
     changes.paintBands should contain(DeviceArea(0, 210, 4, 4))
   }
+
+  it should "leave out an area a recent record already covers, so a frame's thousands of marks inside a row stay one record (#2489)" in {
+    val changes = recorder
+    val row     = DeviceArea(0, 100, 1600, 20)
+    changes.painted(row)
+    (0 until 2000).foreach(i => changes.painted(DeviceArea((i * 7) % 1590, 104 + i % 9, 2, 3)))
+    changes.paintRecords shouldBe List(row)
+    changes.paintBands shouldBe List(row)
+    changes.paint shouldBe List(row)
+  }
+
+  it should "keep an area a recent record covers only in part" in {
+    val changes = recorder
+    val first   = DeviceArea(0, 0, 10, 10)
+    val partly  = DeviceArea(5, 5, 10, 10)
+    changes.painted(first)
+    changes.painted(partly)
+    changes.paintRecords shouldBe List(first, partly)
+  }
+
+  it should "keep an area only a record from before the recent ones covers, which is how far it looks" in {
+    val changes = recorder
+    val wide    = DeviceArea(0, 0, 100, 10)
+    changes.painted(wide)
+    val apart = (0 until ChangeRecorder.RecentRecords).map(i => DeviceArea(i * 10, 50 + i * 10, 4, 4))
+    apart.foreach(changes.painted)
+    val inside = DeviceArea(3, 3, 2, 2)
+    changes.painted(inside)
+    changes.paintRecords.last shouldBe inside
+    pixelsOf(changes.paintRecords) shouldBe pixelsOf(wide :: inside :: apart.toList)
+  }

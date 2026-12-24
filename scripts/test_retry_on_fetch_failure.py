@@ -37,6 +37,16 @@ _COURSIER_429 = (
     "https://repo1.maven.org/maven2/org/ow2/asm/asm/9.8/asm-9.8.pom"
 )
 
+# sbt's launcher words its own 429 differently, as #2974's SDL3 job printed it (job 158389391142).
+_LAUNCHER_429 = (
+    "[error] [launcher] xsbt.boot.internal.shaded.coursier.error.ResolutionError$CantDownloadModule: "
+    "Error downloading org.scala-sbt:sbt:1.10.7\n"
+    "  not found: /home/runner/.ivy2/local/org.scala-sbt/sbt/1.10.7/ivys/ivy.xml\n"
+    "  retryable HTTP error: "
+    "https://repo1.maven.org/maven2/org/scala-sbt/sbt/1.10.7/sbt-1.10.7.pom (HTTP 429)\n"
+    "[error] [launcher] could not retrieve sbt 1.10.7"
+)
+
 # Prints a download failure for the first FAKE_FETCH_FAILS calls, coursier's 429 for the first FAKE_429_FAILS, or
 # FAKE_OTHER_FAILURE's text, and logs each call.
 _FAKE = """\
@@ -117,6 +127,12 @@ class RetryOnFetchFailureTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertEqual(2, len(self._calls()))
         self.assertIn("Server returned HTTP response code: 429", result.stdout)
+
+    def test_sbt_itself_refused_with_429_runs_the_command_again(self) -> None:
+        result = self._run(FAKE_429_FAILS="1", FAKE_429_TEXT=_LAUNCHER_429)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(2, len(self._calls()))
+        self.assertIn("(HTTP 429)", result.stdout)
 
     def test_a_429_that_keeps_coming_fails_after_four_attempts(self) -> None:
         result = self._run(FAKE_429_FAILS="99")

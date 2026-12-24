@@ -159,18 +159,70 @@ private[ui] object RasterCopyPlan:
         previous <- last
         current  <- changedBesidesMoves(now, whole)
         plan <-
-          if previous.image eq acquired then
-            Option.when(now.moves.nonEmpty)(Plan(now.moves, within(disjoint(current), whole)))
+          if previous.image eq acquired then missedOne(now, whole)
           else if beforeLast.exists(_.image eq acquired) && (now.moves.nonEmpty || previous.moves.nonEmpty) then
             changedBesidesMoves(previous, whole).map { earlier =>
-              Plan(
-                previous.moves ++ now.moves,
-                within(disjoint(current ++ earlier ++ carried(earlier, now.moves)), whole)
-              )
+              val copies = current ++ earlier ++ carried(earlier, now.moves)
+              composed(previous.moves, now.moves, whole).fold(
+                Plan(previous.moves ++ now.moves, within(disjoint(copies), whole))
+              )((single, uncovered) => Plan(single, within(disjoint(copies ++ uncovered), whole)))
             }
           else None
       yield plan
     planned.getOrElse(fallback)
+
+  /** What brings pixels that are one frame behind up to `frame`, when it moved rows: those moves, then what it changed
+    * besides them. `None` for a frame that moved nothing, or whose damage or paint after the move is not known.
+    */
+  def missedOne(frame: Filled, whole: DeviceArea): Option[Plan] =
+    for
+      current <- changedBesidesMoves(frame, whole)
+      plan    <- Option.when(frame.moves.nonEmpty)(Plan(frame.moves, within(disjoint(current), whole)))
+    yield plan
+
+  /** `earlier` and then `later` as one move per pair, and the rows either pair moved that its single move leaves as
+    * they were, to be copied from the surface instead; `None` unless each frame's moves keep to columns of their own
+    * and each of `later`'s takes the columns of one of `earlier`'s. A scroll the image missed a frame of moves the same
+    * rows twice, and the single move does that work once (#2489).
+    */
+  private[skia] def composed(
+    earlier: List[Move],
+    later: List[Move],
+    whole: DeviceArea
+  ): Option[(List[Move], List[DeviceArea])] =
+    val pairs = earlier.flatMap(first => later.find(columnsOf(_, whole) == columnsOf(first, whole)).map(first -> _))
+    val paired =
+      earlier.nonEmpty && pairs.size == earlier.size && later.size == earlier.size &&
+        pairs.map(_._2).distinct.size == later.size && ownColumns(earlier, whole) && ownColumns(later, whole)
+    Option.when(paired) {
+      val parts = pairs.map((first, second) => composedPair(first, second, whole))
+      (parts.flatMap(_._1), parts.flatMap(_._2))
+    }
+
+  /** The single move that carries every row both moves carry, where both carry it, and the rows either one moved that
+    * the single move does not reach.
+    */
+  private def composedPair(first: Move, second: Move, whole: DeviceArea): (List[Move], List[DeviceArea]) =
+    val source =
+      DeviceAreas.intersect(carriedRows(first, whole), DeviceAreas.shifted(carriedRows(second, whole), -first.dyPx))
+    val single = Move(source, first.dyPx + second.dyPx)
+    val landed = DeviceAreas.shifted(source, single.dyPx)
+    val moved  = List(first, second).map(move => DeviceAreas.shifted(carriedRows(move, whole), move.dyPx))
+    (List(single).filterNot(move => move.area.isEmpty || move.dyPx == 0), DeviceAreas.subtract(moved, List(landed)))
+
+  /** The rows of `move` an image move carries: those inside the image that land inside it, as [[ImageMove]] has them.
+    */
+  private def carriedRows(move: Move, whole: DeviceArea): DeviceArea =
+    DeviceAreas.intersect(DeviceAreas.intersect(move.area, whole), DeviceAreas.shifted(whole, -move.dyPx))
+
+  private def columnsOf(move: Move, whole: DeviceArea): (Int, Int) =
+    (move.area.left.max(whole.left), (move.area.left + move.area.width).min(whole.left + whole.width))
+
+  private def ownColumns(moves: List[Move], whole: DeviceArea): Boolean =
+    moves.map(columnsOf(_, whole)).sortBy(_._1).sliding(2).forall {
+      case List((_, right), (left, _)) => right <= left
+      case _                           => true
+    }
 
   private def within(areas: List[DeviceArea], whole: DeviceArea): List[DeviceArea] =
     DeviceAreas.within(areas, whole)

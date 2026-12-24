@@ -19,14 +19,14 @@ object PerformanceBenchmarks:
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
       val (shard, names) = BenchmarkShard.fromArgs(args.toList).fold(error => sys.error(error), identity)
-      val session        = WarmupExtension.Session.standard()
-      val results = withSuite { all =>
-        val selected = shard.fold(all)(_.select(all))
-        val timed    = BenchmarkRunner.runMatching(names, selected, session)
+      val (results, warmup) = withSuite { all =>
+        val selected         = shard.fold(all)(_.select(all))
+        val (timed, session) = BenchmarkRunner.runSized(names, selected, WarmupExtension.Session.standard)
         // The retained-heap rows belong to the first shard only, so they are measured once.
-        if shard.forall(_.index == 1) then timed ++ FootprintBenchmarks.runMatching(names) else timed
+        val rows = if shard.forall(_.index == 1) then timed ++ FootprintBenchmarks.runMatching(names) else timed
+        (rows, session.context)
       }
-      BenchmarkRunner.printResults(results)
+      BenchmarkRunner.printResults(results, warmup)
 
   /** The suite's names, in the order it runs. Declaring a benchmark builds no window and no fixture, so this needs
     * neither.

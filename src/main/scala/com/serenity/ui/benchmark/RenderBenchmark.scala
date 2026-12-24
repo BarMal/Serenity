@@ -1,6 +1,5 @@
 package com.serenity.ui.benchmark
 
-import java.awt.GraphicsEnvironment
 import java.io.PrintStream
 import java.nio.file.{Files, Path}
 import java.time.LocalDateTime
@@ -8,6 +7,7 @@ import java.time.format.DateTimeFormatter
 
 import cats.effect.{ExitCode, IO}
 import com.serenity.app.RenderBackendSelection.Probe
+import com.serenity.ui.display.ScreenInfo
 import com.serenity.ui.layout.TextMeasurer
 import com.serenity.ui.renderer.BackendCaches
 import com.serenity.ui.skia.{SkiaProbe, SkiaRasterSurfaceFactory}
@@ -25,25 +25,31 @@ object RenderBenchmark:
     outputDirectory: Path,
     out: PrintStream,
     measurerFor: BackendCaches => Option[TextMeasurer],
-    startup: String = ""
+    startup: String = "",
+    screens: ScreenInfo,
+    windows: BenchmarkWindows
   ): IO[ExitCode] =
-    if GraphicsEnvironment.isHeadless then
-      IO(out.println("The render benchmark opens real windows and needs a display; none is available."))
-        .as(ExitCode.Error)
-    else
-      for
-        probe <- SkiaProbe.run
-        report <- IO.blocking(
-          RenderBenchmarkRunner.run(
-            options,
-            measurerFor,
-            skiaProbe = skiaProbe(probe),
-            startup = startup,
-            rasterFactory = Some(SkiaRasterSurfaceFactory)
+    screens.defaultScreen.flatMap {
+      case None =>
+        IO(out.println("The render benchmark opens real windows and needs a display; none is available."))
+          .as(ExitCode.Error)
+      case Some(screen) =>
+        for
+          probe <- SkiaProbe.run
+          report <- IO.blocking(
+            RenderBenchmarkRunner.run(
+              options,
+              measurerFor,
+              windows,
+              skiaProbe = skiaProbe(probe),
+              startup = startup,
+              rasterFactory = Some(SkiaRasterSurfaceFactory),
+              refresh = screen.refresh
+            )
           )
-        )
-        _ <- IO.blocking(keep(report, outputDirectory, out))
-      yield ExitCode.Success
+          _ <- IO.blocking(keep(report, outputDirectory, out))
+        yield ExitCode.Success
+    }
 
   private def skiaProbe(probe: Probe): Either[String, Unit] =
     probe match
