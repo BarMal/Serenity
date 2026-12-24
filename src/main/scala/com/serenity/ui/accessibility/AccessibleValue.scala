@@ -2,6 +2,7 @@ package com.serenity.ui.accessibility
 
 import com.serenity.richtext.InlineAtom
 import com.serenity.rope.Rope
+import com.serenity.state.models.PaneId
 
 /** What a node reports as its value. A document's text is held as its `Rope` and only turned into a `String` when an
   * assistive technology (or a description of the node) actually asks for it, so projecting a document costs nothing
@@ -14,12 +15,6 @@ object AccessibleValue:
 
   final case class Plain(text: String) extends AccessibleValue
 
-  /** Equal exactly when it wraps the same `Rope` object. `Rope` is persistent, so an unedited document keeps its
-    * identity from frame to frame and any edit yields a new root. Identity is used rather than
-    * `Document.contentVersion` because undo restores an older document along with its older version number, after which
-    * a fresh edit can reach a version that already named different text. `inlineAtomsAsText` marks a rich document,
-    * whose rope holds placeholder characters that must read as the text they stand for (a soft break as a newline).
-    */
   /** The caret (`focus`) and the other end of the selection (`anchor`), as offsets into the document's `Rope`; equal
     * when nothing is selected.
     */
@@ -28,10 +23,18 @@ object AccessibleValue:
   object TextSelection:
     val Start: TextSelection = TextSelection(0, 0)
 
+  /** Equal exactly when it wraps the same `Rope` object. `Rope` is persistent, so an unedited document keeps its
+    * identity from frame to frame and any edit yields a new root. Identity is used rather than
+    * `Document.contentVersion` because undo restores an older document along with its older version number, after which
+    * a fresh edit can reach a version that already named different text. `inlineAtomsAsText` marks a rich document,
+    * whose rope holds placeholder characters that must read as the text they stand for (a soft break as a newline).
+    * `pane` is the editor pane showing it, where its painted geometry is found.
+    */
   final class DocumentText(
       val content: Rope,
       val inlineAtomsAsText: Boolean = false,
-      val selection: TextSelection = TextSelection.Start
+      val selection: TextSelection = TextSelection.Start,
+      val pane: Option[PaneId] = None
   ) extends AccessibleValue:
 
     def text: String =
@@ -42,7 +45,7 @@ object AccessibleValue:
       other match
         case that: DocumentText =>
           ((content: AnyRef) eq (that.content: AnyRef)) && inlineAtomsAsText == that.inlineAtomsAsText &&
-          selection == that.selection
+          selection == that.selection && pane == that.pane
         case _ => false
 
     override def hashCode: Int = 31 * System.identityHashCode(content) + selection.hashCode

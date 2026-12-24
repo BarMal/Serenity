@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.input.{InputRouter, SwingInputHandler}
+import com.serenity.input.InputRouter
 import com.serenity.keystroke.events.{
   CursorPeekModifierPressed,
   CursorPeekModifierReleased,
@@ -18,6 +18,7 @@ import com.serenity.keystroke.events.{
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.terminal.SwingInputHandler
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

@@ -114,12 +114,12 @@ object RendererPaneContent:
             columnPlacements.flatMap { placement =>
               RendererCursorGlyphs.renderCursors(
                 buffer,
-                columnRect(paneLayout.contentRect, placement),
+                TextGeometry.columnRect(paneLayout.contentRect, placement),
                 state.persisted.theme,
                 state.persisted.config,
                 context,
                 placement.snapshot,
-                paintsCursor = RendererCursorGlyphs.owningColumn(columnPlacements, _).exists(_ eq placement)
+                paintsCursor = TextGeometry.owningColumn(columnPlacements, _).exists(_ eq placement)
               )
             }.toList
           else
@@ -186,7 +186,7 @@ object RendererPaneContent:
             (placement, columnDirtyRows) =>
               renderBufferContent(
                 buf,
-                columnRect(contentRect, placement),
+                TextGeometry.columnRect(contentRect, placement),
                 state,
                 context,
                 placement.snapshot,
@@ -224,7 +224,7 @@ object RendererPaneContent:
           columnPlacements.foreach { placement =>
             val _ = RendererCursorGlyphs.renderCursors(
               buf,
-              columnRect(contentRect, placement),
+              TextGeometry.columnRect(contentRect, placement),
               state.persisted.theme,
               state.persisted.config,
               cursorContext,
@@ -247,12 +247,6 @@ object RendererPaneContent:
     * column's own cell offset, past its line-number rail (`gutterWidthCells`, slice 2), and narrowed to the remaining
     * band -- so a column's text never paints over its own rail or past its neighbour.
     */
-  def columnRect(contentRect: LayoutRect, placement: ColumnSnapshotPlacement): LayoutRect =
-    val leftX     = contentRect.x + placement.xOffsetCells + placement.gutterWidthCells
-    val bandWidth = math.max(0, placement.columnWidthCells - placement.gutterWidthCells)
-    val width     = math.min(bandWidth, math.max(0, contentRect.right - leftX))
-    contentRect.copy(x = leftX, width = math.max(0, width))
-
   private def renderBufferContent(
     buffer: Buffer,
     rect: LayoutRect,

@@ -5,7 +5,6 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.SwingUtilities
 
 import com.serenity.config.WindowChromeMode
-import com.serenity.input.ImeRequestsHost
 import com.serenity.testkit.DisplayExclusive
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}

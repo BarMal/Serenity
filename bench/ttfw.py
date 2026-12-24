@@ -22,11 +22,14 @@ SMOKE_ARGS = ("--smoke-test", "--safe-mode")
 PROBE_ARGS = ("--startup-probe", "--safe-mode")
 
 
-def launch(launcher, args, markers):
-    """Runs the launcher and returns ({marker: ms to its first stdout line}, ms to exit, exit status)."""
+def launch(launcher, args, markers, env=None):
+    """Runs the launcher and returns ({marker: ms to its first stdout line}, ms to exit, exit status). `env` replaces the
+    launcher's environment when given."""
     with tempfile.TemporaryDirectory() as work:
         started = time.perf_counter()
-        proc = subprocess.Popen([launcher, *args], cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        proc = subprocess.Popen(
+            [launcher, *args], cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        )
         seen = {}
         for line in proc.stdout:
             marker = line.strip()

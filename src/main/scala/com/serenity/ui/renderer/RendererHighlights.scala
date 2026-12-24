@@ -284,8 +284,7 @@ object RendererHighlights:
         val amplitude = math.min(MaxSquiggleAmplitudePx, math.max(1, rowBottom - baselinePx - 1))
         val gap       = if rowBottom - baselinePx - 1 - amplitude >= 1 then 1 else 0
         val topPx     = math.max(lineTopPx, math.min(baselinePx + gap, rowBottom - 1 - amplitude))
-        val rects     = squiggleRects(startXPx.round, widthPx.round, topPx, amplitude, clipBottomPx)
-        if rects.nonEmpty then surface.pixels.fillPixelRects(rects, colour)
+        surface.pixels.fillSquiggle(startXPx.round, widthPx.round, topPx, amplitude, clipBottomPx, colour)
       }
     else
       val underline = TextStyle(isUnderlined = true)
@@ -308,12 +307,12 @@ object RendererHighlights:
       finally surface.disableStyle(underline)
 
   private val MaxSquiggleAmplitudePx = 2
-  private val SquiggleStepPx         = 2
+  private[ui] val SquiggleStepPx     = 2
 
   /** Visits the one-pixel-high segments tracing a zig-zag `amplitude` deep from `topPx`, as (x, y, width). Walks the
     * word directly because it runs for every misspelling on every frame, where building a list of tuples did not.
     */
-  private[renderer] def forEachSquiggleSegment(startXPx: Int, widthPx: Int, topPx: Int, amplitude: Int)(
+  private[ui] def forEachSquiggleSegment(startXPx: Int, widthPx: Int, topPx: Int, amplitude: Int)(
     visit: (Int, Int, Int) => Unit
   ): Unit =
     val period = amplitude * 2
@@ -329,7 +328,7 @@ object RendererHighlights:
   /** The squiggle's one-pixel-high segments above `clipBottomPx` as flat (x, y, width, height) quads, ready for one
     * [[PixelDrawing.fillPixelRects]] call.
     */
-  private[renderer] def squiggleRects(
+  private[ui] def squiggleRects(
     startXPx: Int,
     widthPx: Int,
     topPx: Int,

@@ -23,12 +23,13 @@ class SessionManager(
     logger: Logger[IO],
     policy: SessionManager.SessionPolicy = SessionManager.SessionPolicy(),
     clock: IO[FiniteDuration] = IO.realTime,
-    attributes: FileStamp.Attributes = FileStamp.filesystem
+    attributes: FileStamp.Attributes = FileStamp.filesystem,
+    decodes: SessionDecodes = SessionDecodes()
 ):
 
-  private val indexFile: Path         = sessionRoot.resolve("session-index.json")
-  private val pendingFile: Path       = sessionRoot.resolve("session-write.pending.json")
-  private val sessionsDirectory: Path = sessionRoot.resolve("sessions")
+  private val indexFile: Path         = sessionRoot.resolve(SessionPaths.IndexFileName)
+  private val pendingFile: Path       = sessionRoot.resolve(SessionPaths.PendingFileName)
+  private val sessionsDirectory: Path = sessionRoot.resolve(SessionPaths.SessionsDirectoryName)
   private val defaultSessionId        = SessionId("current")
   private val defaultSessionName      = "Last Session"
   private val defaultSessionFileName  = "session.json"
@@ -209,8 +210,8 @@ class SessionManager(
           IO.blocking(Files.exists(path)).flatMap {
             case false => IO.pure(None)
             case true =>
-              readUtf8(path)
-                .flatMap(jsonString => IO.fromEither(_root_.io.circe.parser.decode[SessionState](jsonString)))
+              decodes
+                .decoded(path)
                 .map(sessionState => Some(sessionState.themeName))
                 .handleErrorWith(error =>
                   logger.warn(error)(s"[SESSION] Failed to read current session theme from $path").as(None)
@@ -239,8 +240,7 @@ class SessionManager(
             case true =>
               for
                 _            <- logger.debug(s"[SESSION] Loading session from $sessionFile")
-                jsonString   <- readUtf8(sessionFile)
-                decoded      <- IO.fromEither(_root_.io.circe.parser.decode[SessionState](jsonString))
+                decoded      <- decodes.decoded(sessionFile)
                 sessionState <- contentStore.internalise(sessionFileName, decoded)
                 theme <- themeManager
                   .initializeWithTheme(sessionState.themeName)
@@ -267,8 +267,8 @@ class SessionManager(
       IO.blocking(sessionFileName.flatMap(safeSessionPath).filter(Files.exists(_))).flatMap {
         case None => IO.none
         case Some(path) =>
-          readUtf8(path)
-            .flatMap(json => IO.fromEither(_root_.io.circe.parser.decode[SessionState](json)))
+          decodes
+            .decoded(path)
             .as(Option.empty[UnreadableSession])
             .handleErrorWith(setAside(path, _))
       }
@@ -452,28 +452,8 @@ class SessionManager(
   private def canonicalSessionFileName(sessionId: SessionId): String =
     if sessionId == defaultSessionId then defaultSessionFileName else s"${sessionId.value}.json"
 
-  // The per-segment symlink walk below is O(path depth); left as-is rather than short-circuited for shallow
-  // paths because session file names are one segment in practice (`canonicalSessionFileName` only ever emits
-  // "<uuid>.json" or the fixed default name) -- so the loop already costs a single `Files.isSymbolicLink` call
-  // per save/read, and there is no deep-path case in real use worth special-casing at the risk of weakening the
-  // traversal defense for a hand-crafted `sessionFileName`.
   private def safeSessionPath(sessionFileName: String): Option[Path] =
-    val portableName = sessionFileName.replace('\\', '/')
-    Try {
-      val path                = Paths.get(portableName)
-      val resolved            = sessionsRootAbsolute.resolve(portableName).normalize
-      val windowsAbsolute     = portableName.matches("^[A-Za-z]:/.*") || portableName.startsWith("//")
-      val sessionsRootSymlink = Files.isSymbolicLink(sessionsRootAbsolute)
-      val relative            = sessionsRootAbsolute.relativize(resolved)
-      val hasSymlink = (0 until relative.getNameCount).exists { index =>
-        Files.isSymbolicLink(sessionsRootAbsolute.resolve(relative.subpath(0, index + 1)))
-      }
-      if !sessionsRootSymlink && !windowsAbsolute && !path.isAbsolute && resolved.startsWith(
-            sessionsRootAbsolute
-          ) && resolved != sessionsRootAbsolute && !hasSymlink
-      then Some(resolved)
-      else None
-    }.toOption.flatten
+    SessionPaths.safeSessionPath(sessionsRootAbsolute, sessionFileName)
 
   private def upsertSession(index: SessionIndex, metadata: SessionMetadata): SessionIndex =
     val updatedSessions =
@@ -520,9 +500,10 @@ object SessionManager:
   def create(
     themeManager: AppThemeManager,
     logger: Logger[IO],
-    policy: SessionPolicy = SessionPolicy()
+    policy: SessionPolicy = SessionPolicy(),
+    decodes: SessionDecodes = SessionDecodes()
   ): SessionManager =
-    new SessionManager(defaultSessionRoot(), themeManager, logger, policy)
+    new SessionManager(defaultSessionRoot(), themeManager, logger, policy, decodes = decodes)
 
   /** Create a SessionManager with a custom session root directory.
     */
@@ -533,6 +514,15 @@ object SessionManager:
     policy: SessionPolicy
   ): SessionManager =
     new SessionManager(sessionRoot, themeManager, logger, policy)
+
+  def create(
+    sessionRoot: Path,
+    themeManager: AppThemeManager,
+    logger: Logger[IO],
+    policy: SessionPolicy,
+    decodes: SessionDecodes
+  ): SessionManager =
+    new SessionManager(sessionRoot, themeManager, logger, policy, decodes = decodes)
 
   /** Get the default session root directory.
     */

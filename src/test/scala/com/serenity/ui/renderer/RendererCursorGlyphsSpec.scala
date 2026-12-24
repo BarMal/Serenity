@@ -3,13 +3,13 @@ package com.serenity.ui.renderer
 import com.serenity.config.{AppConfig, CursorColorConfig}
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.{CellMetrics, LayoutRect}
+import com.serenity.ui.layout.{CellMetrics, LayoutRect, TextGeometry}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** Dedicated unit coverage for the pure clipping/colour helpers in `RendererCursorGlyphs` (issue #1421):
-  * [[RendererCursorGlyphs.caretWithin]], [[RendererCursorGlyphs.measuredRunWidthWithin]], and
+  * [[TextGeometry.caretWithin]], [[RendererCursorGlyphs.measuredRunWidthWithin]], and
   * [[RendererCursorGlyphs.cursorColorFor]]. `renderCursors` itself is exercised end-to-end by
   * `CursorPixelAlignmentSpec` and friends; these three are the pane-clipping and colour rules every one of those paint
   * paths (and `RendererHighlights`'s selection clipping) ultimately shares, so pinning them directly catches a
@@ -23,14 +23,14 @@ class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
 
   "caretWithin" should "place a caret already inside the pane at its desired position unmoved" in {
     val leftXPx = cellMetrics.toPixelX(rect.x)
-    val result  = RendererCursorGlyphs.caretWithin(rect, cellMetrics, leftXPx + 5, desiredWidthPx = 2)
+    val result  = TextGeometry.caretWithin(rect, cellMetrics, leftXPx + 5, desiredWidthPx = 2)
 
     result shouldBe Some((leftXPx + 5, 2))
   }
 
   it should "clamp a caret desired to the left of the pane to the pane's left edge" in {
     val leftXPx = cellMetrics.toPixelX(rect.x)
-    val result  = RendererCursorGlyphs.caretWithin(rect, cellMetrics, desiredXPx = -1000, desiredWidthPx = 2)
+    val result  = TextGeometry.caretWithin(rect, cellMetrics, desiredXPx = -1000, desiredWidthPx = 2)
 
     result shouldBe Some((leftXPx, 2))
   }
@@ -38,7 +38,7 @@ class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
   it should "clamp a caret desired past the right edge so it still fits entirely inside the pane" in {
     val leftXPx  = cellMetrics.toPixelX(rect.x)
     val rightXPx = cellMetrics.toPixelX(rect.right)
-    val result   = RendererCursorGlyphs.caretWithin(rect, cellMetrics, desiredXPx = 100000, desiredWidthPx = 3)
+    val result   = TextGeometry.caretWithin(rect, cellMetrics, desiredXPx = 100000, desiredWidthPx = 3)
 
     result shouldBe Some((rightXPx - 3, 3))
     result.foreach { case (x, width) => (x + width) should be <= rightXPx }
@@ -50,13 +50,13 @@ class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
     val rightXPx    = cellMetrics.toPixelX(rect.right)
     val paneWidthPx = rightXPx - leftXPx
 
-    val result = RendererCursorGlyphs.caretWithin(rect, cellMetrics, leftXPx, desiredWidthPx = paneWidthPx * 5)
+    val result = TextGeometry.caretWithin(rect, cellMetrics, leftXPx, desiredWidthPx = paneWidthPx * 5)
 
     result shouldBe Some((leftXPx, paneWidthPx))
   }
 
   it should "floor a non-positive desired width up to a minimum of 1 pixel rather than disappearing" in {
-    val result = RendererCursorGlyphs.caretWithin(rect, cellMetrics, cellMetrics.toPixelX(rect.x), desiredWidthPx = 0)
+    val result = TextGeometry.caretWithin(rect, cellMetrics, cellMetrics.toPixelX(rect.x), desiredWidthPx = 0)
 
     result.map(_._2) shouldBe Some(1)
   }
@@ -64,7 +64,7 @@ class RendererCursorGlyphsSpec extends AnyFlatSpec with Matchers:
   it should "return None for a zero-width pane" in {
     val zeroWidthRect = LayoutRect(2, 0, 0, 5)
     val result =
-      RendererCursorGlyphs.caretWithin(zeroWidthRect, cellMetrics, cellMetrics.toPixelX(2), desiredWidthPx = 2)
+      TextGeometry.caretWithin(zeroWidthRect, cellMetrics, cellMetrics.toPixelX(2), desiredWidthPx = 2)
 
     result shouldBe None
   }

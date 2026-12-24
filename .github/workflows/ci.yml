@@ -39,7 +39,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: sbt
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
 
       - name: Set up sbt launcher
         uses: sbt/setup-sbt@v1
@@ -194,6 +196,7 @@ jobs:
             scripts.test_retry_on_fetch_failure \
             scripts.test_run_perf_benchmark \
             scripts.test_sample_os_memory \
+            scripts.test_sbt_cache_action \
             scripts.test_scalafmt_core_cached \
             scripts.test_scan_sbom \
             scripts.test_sdl_app_abba \
@@ -238,7 +241,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: sbt
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
 
       - name: Set up sbt launcher
         uses: sbt/setup-sbt@v1
@@ -345,7 +350,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: sbt
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
 
       - name: Set up sbt launcher
         uses: sbt/setup-sbt@v1
@@ -418,8 +425,8 @@ jobs:
         with:
           fetch-depth: 2
 
-      # Before setup-java, which keys the sbt cache on the build definition: the base side resolves only the base's
-      # dependencies, so it keys on the base's (copied into the workspace, since setup-java hashes nothing outside it).
+      # Before the sbt cache, which is keyed on the build definition: the base side resolves only the base's
+      # dependencies, so it keys on the base's (copied into the workspace, since hashFiles reads nothing outside it).
       # Saved under the head's key, that cache lacked what the head added (#2970's 429 on asm 9.8).
       - name: Check out the base commit
         if: matrix.side == 'base'
@@ -436,8 +443,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: sbt
-          cache-dependency-path: ${{ matrix.side == 'base' && '.perf-base-build/**' || '' }}
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
+        with:
+          root: ${{ matrix.side == 'base' && '.perf-base-build/' || '' }}
 
       - name: Set up sbt launcher
         uses: sbt/setup-sbt@v1
@@ -523,7 +533,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: sbt
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
 
       - name: Set up sbt launcher
         uses: sbt/setup-sbt@v1
@@ -700,7 +712,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: sbt
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
 
       - name: Set up sbt launcher
         uses: sbt/setup-sbt@v1
