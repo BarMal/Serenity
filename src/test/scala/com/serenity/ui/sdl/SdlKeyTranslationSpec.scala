@@ -154,10 +154,24 @@ class SdlKeyTranslationSpec extends AnyFlatSpec with Matchers:
     List("SDLK_LCTRL", "SDLK_RCTRL", "SDLK_LSHIFT", "SDLK_RSHIFT", "SDLK_LALT", "SDLK_RALT", "SDLK_LGUI", "SDLK_RGUI")
       .foreach(name => SdlKeyTranslation.keystrokes(press(code(name))) shouldBe Nil)
 
-  it should "report a key it has no meaning for as Unknown, keeping the modifiers" in {
-    SdlKeyTranslation.keystrokes(press(code("SDLK_INSERT"))) shouldBe List(stroke(InputKey.Unknown))
-    SdlKeyTranslation.keystrokes(press(code("SDLK_INSERT"), leftCtrl)) shouldBe
-      List(stroke(InputKey.Unknown, Modifier.Ctrl))
+  it should "send nothing for a key it has no meaning for, with or without modifiers, as the Swing window does" in {
+    SdlKeyTranslation.keystrokes(press(code("SDLK_INSERT"))) shouldBe Nil
+    SdlKeyTranslation.keystrokes(press(code("SDLK_INSERT"), leftCtrl)) shouldBe Nil
+  }
+
+  /** SDL names a key with no keycode of its own by its scancode: AltGr is SDLK_MODE, a dead key the key it sits on. */
+  private def byScancode(scancode: Int): Int = code("SDLK_SCANCODE_MASK") | scancode
+
+  it should "send nothing for AltGr: the character it chooses arrives as text" in {
+    val altGr = byScancode(257)
+    val mode  = 0x4000
+    SdlKeyTranslation.keystrokes(press(altGr, mode)) shouldBe Nil
+    SdlKeyTranslation.keystrokes(press('q'.toInt, mode)) shouldBe Nil
+  }
+
+  it should "send nothing for a dead key: what it composes arrives as text" in {
+    val deadCircumflex = byScancode(53)
+    SdlKeyTranslation.keystrokes(press(deadCircumflex)) shouldBe Nil
   }
 
   it should "not treat Num Lock, Caps Lock or the AltGr flag as modifiers" in {
