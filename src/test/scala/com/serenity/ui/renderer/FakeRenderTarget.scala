@@ -53,6 +53,12 @@ final class FakeRenderTarget(
   def onBaseImageReady(image: FrameImage): Unit =
     val _ = baseFrames.updateAndGet(_ :+ image)
 
+  /** The thumbs each frame handed over, in order. */
+  val thumbs = new AtomicReference(Vector.empty[List[ThumbPaint]])
+
+  def onThumbs(shown: List[ThumbPaint]): Unit =
+    val _ = thumbs.updateAndGet(_ :+ shown)
+
   def onCursorOverlayReady(baseDirtyRects: Option[List[PixelRect]])(paintCarets: => List[CaretPaint]): Boolean =
     if publishedFrames.get().isEmpty && baseFrames.get().isEmpty then false
     else

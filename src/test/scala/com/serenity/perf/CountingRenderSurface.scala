@@ -9,11 +9,9 @@ import com.serenity.ui.renderer.{
   FrameSurfaceFactory,
   FrameSurfaceRequest,
   HardwareCursor,
-  LiftedPixels,
   PanelOutlineDrawing,
   PixelCopying,
   PixelDrawing,
-  PixelLifting,
   RenderSurface,
   ScreenIdentity,
   SurfaceActivity,
@@ -25,7 +23,7 @@ import com.serenity.ui.theme.TextStyle
 enum DrawKind:
 
   case PutString, FillRect, DrawRunPx, DrawShapedRunPx, DrawLabelPx, FillPixelRect, FillPixelRects,
-    ClipPush, ClipPop, StrokeRect, SetAlpha, CopyPixels, Lift, PutBack, SetFont,
+    ClipPush, ClipPop, StrokeRect, SetAlpha, CopyPixels, SetFont,
     PixelTranslation, FallbackFamily, LogicalPixelRow, ClearViewport, ClearViewportExcept, Flush
 
 /** Single-threaded tallies, one slot per [[DrawKind]], because a frame is drawn on one thread. */
@@ -56,7 +54,6 @@ final class CountingRenderSurface(inner: RenderSurface, counts: DrawCounts)
   override def panelOutlines: Option[PanelOutlineDrawing] = inner.panelOutlines.map(_ => this)
 
   override def pixelCopying: Option[PixelCopying] = inner.pixelCopying.map(CountingCopying(_, counts))
-  override def pixelLifting: Option[PixelLifting] = inner.pixelLifting.map(CountingLifting(_, counts))
 
   override def persistentContentKey: Option[SurfaceContentIdentity] = inner.persistentContentKey
   override def screenIdentity: ScreenIdentity                       = inner.screenIdentity
@@ -209,16 +206,6 @@ final private class CountingCopying(inner: PixelCopying, counts: DrawCounts) ext
   def copyPixels(from: PixelRect, dyPx: Int): Unit =
     counts.increment(DrawKind.CopyPixels)
     inner.copyPixels(from, dyPx)
-
-final private class CountingLifting(inner: PixelLifting, counts: DrawCounts) extends PixelLifting:
-
-  def lift(area: PixelRect, spare: Option[LiftedPixels]): LiftedPixels =
-    counts.increment(DrawKind.Lift)
-    inner.lift(area, spare)
-
-  def putBack(lifted: LiftedPixels): Unit =
-    counts.increment(DrawKind.PutBack)
-    inner.putBack(lifted)
 
 final class CountingFactory(delegate: FrameSurfaceFactory, counts: DrawCounts) extends FrameSurfaceFactory:
   def create(request: FrameSurfaceRequest): RenderSurface =

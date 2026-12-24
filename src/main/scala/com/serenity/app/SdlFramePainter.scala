@@ -10,11 +10,12 @@ import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.{CaretPaint, FrameSurfaceFactory, RendererCursorOverlay, SurfaceView}
+import com.serenity.ui.renderer.{CaretPaint, FrameOverlay, FrameSurfaceFactory, RendererCursorOverlay, SurfaceView}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter}
 
 /** Paints into a GL window (#2380). A frame is drawn on the window's SDL thread, straight onto the surface it is shown
-  * from, so there is no [[FrameSurfaceFactory]] in it; the carets are filled over it as it is shown.
+  * from, so there is no [[FrameSurfaceFactory]] in it; the scrollbar thumbs and the carets are filled over it as it is
+  * shown.
   *
   * A paint returns once its frame is drawn, not once it is shown: the caches the next paint uses are then settled, and
   * a swap that waits for the display holds up the next frame's drawing rather than this call. It must not be made on
@@ -41,11 +42,11 @@ final class SdlFramePainter(
     caches: RenderCaches,
     surfaces: FrameSurfaceFactory
   ): Unit =
-    val view   = currentView()
-    val carets = new AtomicReference(List.empty[CaretPaint])
+    val view    = currentView()
+    val overlay = new AtomicReference(FrameOverlay.Empty)
     val drawing = presenter.draw(settings(view, display, caches)) { surface =>
-      carets.set(
-        RendererCursorOverlay.renderWithCarets(
+      overlay.set(
+        RendererCursorOverlay.renderWithOverlay(
           state,
           surface,
           view,
@@ -62,7 +63,10 @@ final class SdlFramePainter(
     }
     Await
       .result(drawing, Duration.Inf)
-      .fold(report, _ => show(carets.get, cursorVisible, caches))
+      .fold(
+        report,
+        _ => show(overlay.get.carets, cursorVisible, caches)(presenter.showOverlay(overlay.get.thumbs, _))
+      )
 
   def paintCursor(
     state: AppState,
@@ -88,13 +92,15 @@ final class SdlFramePainter(
           caches
         )
     over.fold(paintFull(state, cursorVisible, cursorColor, display, damage, caches, surfaces))(carets =>
-      show(carets, cursorVisible, caches)
+      show(carets, cursorVisible, caches)(presenter.showCarets)
     )
 
-  private def show(carets: List[CaretPaint], cursorVisible: Boolean, caches: RenderCaches): Unit =
+  private def show(carets: List[CaretPaint], cursorVisible: Boolean, caches: RenderCaches)(
+    present: List[CaretPaint] => Unit
+  ): Unit =
     caches.frameState.fieldCaret.orElse(carets.headOption.map(_.rect)).foreach(typingAt)
     timings.framePublished()
-    presenter.showCarets(if cursorVisible then carets else Nil)
+    present(if cursorVisible then carets else Nil)
 
   private def settings(
     view: SurfaceView,

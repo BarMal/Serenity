@@ -101,7 +101,7 @@ trait PersistedFrameFixture:
       )
     )
 
-  private def surfaceOver(
+  protected def surfaceOver(
     frame: FramePixels,
     scale: Double,
     persists: Boolean,
@@ -169,10 +169,23 @@ trait PersistedFrameFixture:
       val _         = draw(state, Damage.Nothing)
       plan
 
-  protected def cold(state: AppState, scale: Double = 2.0): FramePixels =
+  protected def cold(state: AppState, scale: Double = 2.0): FramePixels = coldWithPlan(state, scale)._1
+
+  /** What a window presents of `frame`: the frame with the plan's scrollbar thumbs filled over it, as each window does
+    * as it shows a frame.
+    */
+  protected def presented(frame: FramePixels, plan: EditorPaneRenderPlan, scale: Double = 2.0): FramePixels =
+    frames.presented(frame, plan.thumbs, scale)
+
+  /** A frame drawn from scratch, as a window presents it. */
+  protected def coldPresented(state: AppState, scale: Double = 2.0): FramePixels =
+    val (image, plan) = coldWithPlan(state, scale)
+    plan.fold(image)(presented(image, _, scale))
+
+  protected def coldWithPlan(state: AppState, scale: Double = 2.0): (FramePixels, Option[EditorPaneRenderPlan]) =
     val image  = frames.newFrame(deviceSize(logicalW, scale), deviceSize(logicalH, scale))
     val caches = TestMeasure.renderCaches()
-    val _ = RendererFramePlanner.renderFrame(
+    val plan = RendererFramePlanner.renderFrame(
       state,
       cursorVisible = false,
       surfaceOver(image, scale, persists = false, caches),
@@ -188,7 +201,7 @@ trait PersistedFrameFixture:
       Damage.Everything,
       caches
     )
-    image
+    (image, plan)
 
   protected def differingPixels(a: FramePixels, b: FramePixels): Seq[(Int, Int)] =
     val left  = a.rgbPixels

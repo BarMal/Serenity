@@ -340,7 +340,11 @@ private[manager] class StateManagerComposition(
   /** The whole batch is one dispatch, so no other writer lands between its events, nor reads a typed run's keys before
     * the run is centred.
     */
-  private[manager] def dispatchEventBatch[A](inputs: List[A], steps: EventBatchSteps[A]): IO[EventBatch[A]] =
+  private[manager] def dispatchEventBatch[A](
+    inputs: List[A],
+    steps: EventBatchSteps[A],
+    published: EventBatch[A] => IO[Unit]
+  ): IO[EventBatch[A]] =
     operations.dispatch(
       operations.unobserved(
         EventBatch.applying(
@@ -348,7 +352,8 @@ private[manager] class StateManagerComposition(
           steps,
           modelCommit.model,
           events.applyEventOnDispatcher,
-          TypedRuns(events.typedRunStep, events.commitTypedRun, TypedRuns.MaxKeys)
+          TypedRuns(events.typedRunStep, events.commitTypedRun, TypedRuns.MaxKeys),
+          published
         )
       )
     )
