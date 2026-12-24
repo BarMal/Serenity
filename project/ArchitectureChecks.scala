@@ -169,6 +169,55 @@ object ArchitectureChecks {
       "diagnostics also run in a terminal launch (#2660): the window host supplies what only its window system can say",
       mainOnly = true
     ),
+    ImportRule(
+      "com/serenity/ui/benchmark",
+      Seq("java.awt", "javax.swing"),
+      "the trial and benchmark tools drive whichever window host is measured (#2660 J): the Swing window's driver, " +
+        "screen reader and benchmark windows live in ui.terminal, behind TrialHost and BenchmarkWindows",
+      mainOnly = true
+    ),
+    ImportRule(
+      "com/serenity/app/RendererTrial",
+      Seq("java.awt", "javax.swing"),
+      "the trial and benchmark tools drive whichever window host is measured (#2660 J): the Swing window's driver, " +
+        "screen reader and benchmark windows live in ui.terminal, behind TrialHost and BenchmarkWindows",
+      mainOnly = true
+    ),
+    ImportRule(
+      "com/serenity/app/RendererWorkload",
+      Seq("java.awt", "javax.swing"),
+      "the trial and benchmark tools drive whichever window host is measured (#2660 J): the Swing window's driver, " +
+        "screen reader and benchmark windows live in ui.terminal, behind TrialHost and BenchmarkWindows",
+      mainOnly = true
+    ),
+    ImportRule(
+      "com/serenity/app/TrialHost",
+      Seq("java.awt", "javax.swing"),
+      "the trial and benchmark tools drive whichever window host is measured (#2660 J): the Swing window's driver, " +
+        "screen reader and benchmark windows live in ui.terminal, behind TrialHost and BenchmarkWindows",
+      mainOnly = true
+    ),
+    ImportRule(
+      "com/serenity/app/TrialWindowSize",
+      Seq("java.awt", "javax.swing"),
+      "the trial and benchmark tools drive whichever window host is measured (#2660 J): the Swing window's driver, " +
+        "screen reader and benchmark windows live in ui.terminal, behind TrialHost and BenchmarkWindows",
+      mainOnly = true
+    ),
+    ImportRule(
+      "com/serenity/app/InAppTrialWindow",
+      Seq("java.awt", "javax.swing"),
+      "the trial and benchmark tools drive whichever window host is measured (#2660 J): the Swing window's driver, " +
+        "screen reader and benchmark windows live in ui.terminal, behind TrialHost and BenchmarkWindows",
+      mainOnly = true
+    ),
+    ImportRule(
+      "com/serenity/app/PixelClock",
+      Seq("java.awt", "javax.swing"),
+      "the trial and benchmark tools drive whichever window host is measured (#2660 J): the Swing window's driver, " +
+        "screen reader and benchmark windows live in ui.terminal, behind TrialHost and BenchmarkWindows",
+      mainOnly = true
+    ),
     // #2660 PR 5: Markdown is previewed in a docked panel of the editor's own cells, in the GUI and the terminal alike.
     ImportRule(
       "com/serenity/markdown",

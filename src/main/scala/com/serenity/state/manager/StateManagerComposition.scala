@@ -418,7 +418,8 @@ private[manager] class StateManagerComposition(
     sessionExists = sessionManager.sessionExists,
     setAsideUnreadableSession = sessionManager.setAsideUnreadableCurrentSession(),
     lastSession = sessionManager.loadSession(),
-    openLastSession = workflow.restoreStartupSession()
+    openLastSession = workflow.restoreStartupSession(),
+    startPageSummary = sessionManager.currentSessionSummary
   )
 
   val runtimeLifecycle: RuntimeLifecycle = RuntimeLifecycle(
