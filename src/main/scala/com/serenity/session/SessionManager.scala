@@ -221,6 +221,8 @@ class SessionManager(
       }
     }
 
+  def currentSessionSummary: IO[Option[SessionSummary]] = IO.none
+
   /** Delete the current session.
     */
   def clearSession(): IO[Unit] =
