@@ -5,7 +5,7 @@ import java.nio.file.{Files, Path, Paths, StandardCopyOption}
 import java.time.Instant
 
 import cats.effect.IO
-import com.serenity.app.RendererChoice.{Candidate, CandidateRuns, Clock, Outcome, Workload}
+import com.serenity.app.RendererChoice.{BurstStats, Candidate, CandidateRuns, Clock, Outcome, Workload}
 import io.circe.syntax.*
 import io.circe.{Decoder, DecodingFailure, HCursor, Json}
 
@@ -75,17 +75,31 @@ object RendererBenchmarkResult:
 
   private[app] def outcomeJson(outcome: Outcome): Json = outcome match
     case Outcome.Measured(workload) =>
-      Json.obj(
-        "typingP50Ms"       -> workload.typingP50Ms.asJson,
-        "typingP95Ms"       -> workload.typingP95Ms.asJson,
-        "jvmScale"          -> workload.scale.asJson,
-        "canvasPixels"      -> workload.canvasPixels.asJson,
-        "clockResolutionMs" -> workload.clockResolutionMs.asJson,
-        "clock"             -> workload.clock.label.asJson,
-        "fullWindowMs"      -> workload.fullWindowMs.asJson
-      )
+      Json
+        .obj(
+          "typingP50Ms"       -> workload.typingP50Ms.asJson,
+          "typingP95Ms"       -> workload.typingP95Ms.asJson,
+          "jvmScale"          -> workload.scale.asJson,
+          "canvasPixels"      -> workload.canvasPixels.asJson,
+          "clockResolutionMs" -> workload.clockResolutionMs.asJson,
+          "clock"             -> workload.clock.label.asJson,
+          "fullWindowMs"      -> workload.fullWindowMs.asJson
+        )
+        .deepMerge(Json.fromFields(workload.burst.map(stats => "burst" -> burstJson(stats))))
     case Outcome.Failed(reason) =>
       Json.obj("failed" -> reason.asJson)
+
+  private def burstJson(stats: BurstStats): Json = Json.obj(
+    "bursts"        -> stats.bursts.asJson,
+    "keys"          -> stats.keys.asJson,
+    "spacingMs"     -> stats.spacingMs.asJson,
+    "lastKeyP50Ms"  -> stats.lastKeyP50Ms.asJson,
+    "lastKeyP95Ms"  -> stats.lastKeyP95Ms.asJson,
+    "worstKeyP50Ms" -> stats.worstKeyP50Ms.asJson,
+    "drainP50Ms"    -> stats.drainP50Ms.asJson,
+    "drainP95Ms"    -> stats.drainP95Ms.asJson,
+    "timedOut"      -> stats.timedOut.asJson
+  )
 
   private def resultsJson(results: List[CandidateRuns]): Json =
     Json.arr(results.map { runs =>
@@ -123,6 +137,19 @@ object RendererBenchmarkResult:
   private given Decoder[Clock] =
     Decoder.decodeString.emap(label => Clock.values.find(_.label == label).toRight(s"not a clock: $label"))
 
+  private given Decoder[BurstStats] = (cursor: HCursor) =>
+    for
+      bursts   <- cursor.get[Int]("bursts")
+      keys     <- cursor.get[Int]("keys")
+      spacing  <- cursor.get[Double]("spacingMs")
+      lastP50  <- cursor.get[Double]("lastKeyP50Ms")
+      lastP95  <- cursor.get[Double]("lastKeyP95Ms")
+      worstP50 <- cursor.get[Double]("worstKeyP50Ms")
+      drainP50 <- cursor.get[Double]("drainP50Ms")
+      drainP95 <- cursor.get[Double]("drainP95Ms")
+      timedOut <- cursor.get[Int]("timedOut")
+    yield BurstStats(bursts, keys, spacing, lastP50, lastP95, worstP50, drainP50, drainP95, timedOut)
+
   private[app] val outcomeDecoder: Decoder[Outcome] = (cursor: HCursor) =>
     cursor.downField("failed").as[Option[String]].flatMap {
       case Some(reason) => Right(Outcome.Failed(reason))
@@ -135,7 +162,8 @@ object RendererBenchmarkResult:
           resolution <- cursor.get[Double]("clockResolutionMs")
           clock      <- cursor.get[Clock]("clock")
           rows       <- cursor.get[Map[String, Double]]("fullWindowMs")
-        yield Outcome.Measured(Workload(typing, typingP95, scale, resolution, rows, clock, pixels))
+          burst      <- cursor.get[Option[BurstStats]]("burst")
+        yield Outcome.Measured(Workload(typing, typingP95, scale, resolution, rows, clock, pixels, burst))
     }
 
   private given Decoder[Outcome] = outcomeDecoder

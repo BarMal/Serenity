@@ -23,6 +23,22 @@ object RendererTrialLaunch:
 
   val WarmUp: FiniteDuration = 2.seconds
 
+  /** Sixty bursts give a 95th percentile of three samples, in about forty seconds after the workload. */
+  val StandardBursts: Int = 60
+
+  private val BurstProperty = "serenity.trial.burst"
+
+  /** The bursts `-Dserenity.trial.burst=<keys>` asks for: none without it, [[StandardBursts]] bursts of that many keys
+    * with it, and a reason for a value that is not a whole number of at least two.
+    */
+  def burstsFrom(properties: Map[String, String]): Either[String, Option[RendererWorkload.BurstPlan]] =
+    properties.get(BurstProperty).traverse { value =>
+      value.trim.toIntOption
+        .filter(_ >= 2)
+        .map(keys => RendererWorkload.BurstPlan(count = StandardBursts, keys = keys))
+        .toRight(s"-D$BurstProperty=$value: give the keys in a burst, a whole number of at least two")
+    }
+
   private val ResolutionSamples = 50
 
   /** The start-up's safe-mode notice closes with a short animation, and a window sized up is laid out again: the trial
@@ -51,14 +67,20 @@ object RendererTrialLaunch:
     quit: Deferred[IO, Unit],
     out: PrintStream = System.out,
     plan: Plan = Plan.standard,
+    properties: Map[String, String] = sys.props.toMap,
     stepTimeout: FiniteDuration = StepTimeout,
     warmUp: FiniteDuration = WarmUp,
     frameTimings: FrameTimings = FrameTimings()
   ): IO[Unit] =
     options.rendererTrial.fold(IO.unit)(candidate =>
-      (IO.sleep(warmUp) *> setup(candidate, host.trial, backendKey, plan, stepTimeout, frameTimings).flatMap(
-        RendererTrialChild.run(_, quit, out)
-      )).start.void
+      (IO.sleep(warmUp) *> burstsFrom(properties)
+        .fold(
+          refused(candidate, backendKey, plan, _),
+          bursts => setup(candidate, host.trial, backendKey, plan.copy(bursts = bursts), stepTimeout, frameTimings)
+        )
+        .flatMap(
+          RendererTrialChild.run(_, quit, out)
+        )).start.void
     )
 
   /** The trial for what `trial` offers: timed on the screen where the host can read it, else by the app's own stamps; a
@@ -104,20 +126,27 @@ object RendererTrialLaunch:
             inApp = Some(
               IO { frameTimings.keyLatency.setEnabled(true); frameTimings.setEnabled(true) }
                 .as(InAppTrialWindow(driver, frameTimings, stepTimeout))
+            ),
+            inAppBursts = plan.bursts.map(bursts =>
+              IO { frameTimings.keyLatency.setEnabled(true); frameTimings.setEnabled(true) }
+                .as(InAppTrialWindow.bursts(driver, frameTimings, stepTimeout + bursts.spacing * bursts.keys.toLong))
             )
           )
         }
-      case None =>
-        val refused = new UnsupportedOperationException("this window host cannot run a trial")
-        IO.pure(
-          Setup(
-            candidate,
-            plan,
-            Some(_ => IO.raiseError(refused)),
-            IO.raiseError(refused),
-            1.0,
-            backendKey,
-            IO.pure(None),
-            RendererTrialChild.Timeout
-          )
-        )
+      case None => refused(candidate, backendKey, plan, "this window host cannot run a trial")
+
+  /** A trial that fails at once with `reason`, which its line then reports. */
+  private def refused(candidate: Candidate, backendKey: String, plan: Plan, reason: String): IO[Setup] =
+    val refusal = new UnsupportedOperationException(reason)
+    IO.pure(
+      Setup(
+        candidate,
+        plan,
+        Some(_ => IO.raiseError(refusal)),
+        IO.raiseError(refusal),
+        1.0,
+        backendKey,
+        IO.pure(None),
+        RendererTrialChild.Timeout
+      )
+    )

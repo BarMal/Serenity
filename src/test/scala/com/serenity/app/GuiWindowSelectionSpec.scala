@@ -24,6 +24,17 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
     _ => ()
   )
 
+  private def iconsWanted(choice: WindowHostChoice, windowed: Boolean): Boolean =
+    IO.ref(false)
+      .flatMap(asked => GuiWindowSelection.prepare(choice, windowed, asked.set(true)) >> asked.get)
+      .unsafeRunSync()
+
+  "Preparing for a window" should "start on the Swing frame's icons only for a Swing window" in {
+    iconsWanted(WindowHostChoice.Swing, windowed = true) shouldBe true
+    iconsWanted(WindowHostChoice.Swing, windowed = false) shouldBe false
+    iconsWanted(WindowHostChoice.Sdl3, windowed = true) shouldBe false
+  }
+
   "Choosing the SDL window" should "fail with SDL's reason when it cannot be opened, rather than show the Swing one" in {
     val missing = SdlError.LibraryUnavailable(List("Cannot open library: libSDL3.so.0"))
     val failure = GuiWindowSelection
