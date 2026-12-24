@@ -105,11 +105,14 @@ class LayerPrepareSpec extends AnyFlatSpec with Matchers:
     building.await(10, TimeUnit.SECONDS)
     val framing = new Thread(() => harness.frame())
     framing.start()
-    Thread.sleep(50)
+    // The first frame is let go only once it is waiting on the layer being made.
+    val deadline = System.nanoTime() + 10_000_000_000L
+    while framing.getState != Thread.State.BLOCKED && System.nanoTime() < deadline do Thread.onSpinWait()
+    val waited = framing.getState == Thread.State.BLOCKED
     release.countDown()
     preparing.join(10000)
     framing.join(10000)
-    (harness.builds.get, host.images.get.size, harness.attached.get) shouldBe ((1, 1, List(host)))
+    (waited, harness.builds.get, host.images.get.size, harness.attached.get) shouldBe ((true, 1, 1, List(host)))
   }
 
   it should "leave the window on the fallback surface when it cannot be made, without trying again" in {
