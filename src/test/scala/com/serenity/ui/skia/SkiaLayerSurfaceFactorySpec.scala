@@ -388,3 +388,45 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val copied = caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames).copiedPixels
     copied should be < 100L * 60 / 2
   }
+
+  "SkiaLayerSurfaceFactory between frames" should "make the window's second surface, so the next frame copies nothing" in {
+    val host    = new FakeHost
+    val harness = new Harness(_ => host, frames = LayerFrames.Image)
+    harness.frameOf((0, 0, 20, 20), red)
+    harness.factory.betweenFrames(harness.caches.backendCaches)
+    harness.frameOf((40, 0, 20, 20), blue)
+    val kept = harness.caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames)
+    kept.copiedPixels shouldBe 0L
+  }
+
+  it should "leave the frames showing exactly what they show without it" in {
+    val host    = new FakeHost
+    val harness = new Harness(_ => host, frames = LayerFrames.Image)
+    val frames  = List(((0, 0, 20, 20), red), ((40, 0, 20, 20), blue), ((10, 30, 50, 10), red))
+    frames.zipWithIndex.foreach {
+      case ((rect, color), index) =>
+        harness.frameOf(rect, color)
+        if index == 0 then harness.factory.betweenFrames(harness.caches.backendCaches)
+    }
+    pixelsOf(host.images.get.head) shouldBe harness.rasterPixels(frames)
+  }
+
+  it should "show nothing itself" in {
+    val host    = new FakeHost
+    val harness = new Harness(_ => host, frames = LayerFrames.Image)
+    harness.frameOf((0, 0, 20, 20), red)
+    harness.factory.betweenFrames(harness.caches.backendCaches)
+    (host.images.get.size, harness.shown.get.size) shouldBe ((1, 0))
+  }
+
+  it should "do nothing for a window that draws pictures, or has drawn no frame yet" in {
+    val pictures = new Harness(_ => new FakeHost)
+    pictures.frame()
+    pictures.factory.betweenFrames(pictures.caches.backendCaches)
+    val unshown = new Harness(_ => new FakeHost, frames = LayerFrames.Image)
+    unshown.factory.betweenFrames(unshown.caches.backendCaches)
+    (
+      pictures.caches.backendCaches.holds(LayerSurfaceFactory.LayerImageKey),
+      unshown.caches.backendCaches.holds(LayerSurfaceFactory.LayerImageKey)
+    ) shouldBe ((false, false))
+  }

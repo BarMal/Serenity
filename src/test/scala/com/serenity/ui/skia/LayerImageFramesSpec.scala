@@ -210,3 +210,70 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
     frames.surfaceFor(100, 60, 1.0)
     frames.copiedPixels shouldBe (10L * 60) + (90L * 10)
   }
+
+  "Making the second surface ahead" should "leave the frame after the first nothing to copy, and the same pixels" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
+    frames.presented(Some(List(left)))
+    frames.prepareBack()
+    val second = frames.surfaceFor(100, 60, 1.0)
+    (second eq first, frames.copiedPixels, colorAt(second, 5, 5), colorAt(second, 45, 5)) shouldBe
+      ((false, 0L, Red, 0))
+  }
+
+  it should "keep the surfaces taking turns, the third frame painting the first surface again" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    frames.prepareBack()
+    val second = frames.surfaceFor(100, 60, 1.0)
+    fill(second, right, Blue)
+    frames.presented(Some(List(right)))
+    val third = frames.surfaceFor(100, 60, 1.0)
+    (third eq first, frames.copiedPixels, colorAt(third, 45, 5)) shouldBe ((true, 400L, Blue))
+  }
+
+  it should "do nothing while a frame is open, which then starts its surface as it does today" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    val open = frames.surfaceFor(100, 60, 1.0)
+    frames.prepareBack()
+    frames.surfaceFor(100, 60, 1.0) shouldBe theSameInstanceAs(open)
+    frames.copiedPixels shouldBe 6000L
+  }
+
+  it should "do nothing before any frame was presented" in {
+    val frames = new LayerImageFrames
+    frames.prepareBack()
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe 6000L
+  }
+
+  it should "change nothing once both surfaces have started" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(right)))
+    frames.prepareBack()
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe 400L
+  }
+
+  it should "not be used by a frame of another size, which starts both surfaces blank as before" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
+    frames.presented(Some(List(left)))
+    frames.prepareBack()
+    val resized = frames.surfaceFor(120, 60, 1.0)
+    (resized.getWidth, colorAt(resized, 5, 5)) shouldBe ((120, 0))
+    frames.presented(Some(List(left)))
+    frames.prepareBack()
+    frames.surfaceFor(120, 60, 1.0)
+    frames.copiedPixels shouldBe 0L
+  }
