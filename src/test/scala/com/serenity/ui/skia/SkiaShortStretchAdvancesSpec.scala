@@ -93,15 +93,15 @@ class SkiaShortStretchAdvancesSpec extends AnyFlatSpec with Matchers:
   do
     s"A short stretch in $family${if ligatures then " with ligatures" else ""}" should
       "measure exactly as shaping it does, once the font's table has been read" in {
-        val fonts        = fontsOf(family, ligatures)
-        val (warm, _)    = withTable(fonts)
-        val (shaping, _) = measurer()
-        val stretches    = ShortStretches ++ ShortStretches.map(stretch => s"$stretch ")
+        val fonts             = fontsOf(family, ligatures)
+        val (warm, tableRead) = withTable(fonts)
+        val (shaping, _)      = measurer()
+        val stretches         = ShortStretches ++ ShortStretches.map(stretch => s"$stretch ")
         val disagreements = stretches.filterNot { stretch =>
           readings(warm.advances(stretch, 0, stretch.length, 0, fonts)) ==
             readings(shaping.advances(stretch, 0, stretch.length, 0, fonts))
         }
-        disagreements shouldBe empty
+        (tableRead, disagreements) shouldBe ((true, Vector.empty))
       }
 
   for family <- Vector("Noto Sans", "Courier Prime", "Monaspace Neon") do
