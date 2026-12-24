@@ -308,7 +308,7 @@ object AppRuntime:
           ShutdownTrace.traced("input loop")(Resource.make(inputLoop.start)(_.cancel)).use { inputFiber =>
             runtime.renderFull(initialState, true, None, Damage.Everything, stateManager.renderCaches) >>
               onFirstFrame >>
-              runtime.betweenFrames(stateManager.renderCaches).attempt.start >>
+              AppRuntimeBetweenFrames.unlessInputFirst(firstInput, runtime.betweenFrames(stateManager.renderCaches)) >>
               logger.info("Initial render completed, starting main loop") >>
               startupWarmUp(
                 runtime,
