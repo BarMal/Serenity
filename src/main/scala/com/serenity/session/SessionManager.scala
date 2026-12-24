@@ -135,10 +135,20 @@ class SessionManager(
   /** Load a session by id and mark it current.
     */
   def loadSession(sessionId: SessionId)(using com.serenity.rope.Balance): IO[Option[AppState]] =
+    opened(sessionId)(loadSessionFile)
+
+  /** The start page's facts about the current session, without restoring it. Like the restore it stands in for, it
+    * marks the session opened, and sets an unreadable one aside.
+    */
+  def currentSessionSummary: IO[Option[SessionSummary]] =
+    val summary = (state: SessionState) => IO.blocking(SessionSummary.of(state, SessionSummary.readable))
+    readIndex().flatMap(_.currentSessionId.fold(IO.none)(opened(_)(readSessionFile(_)(summary))))
+
+  private def opened[A](sessionId: SessionId)(read: String => IO[Option[A]]): IO[Option[A]] =
     readIndex().flatMap { index =>
       index.sessions.find(_.id == sessionId) match
         case Some(metadata) =>
-          loadSessionFile(metadata.sessionFileName).flatTap {
+          read(metadata.sessionFileName).flatTap {
             case Some(_) =>
               currentTimeMillis().flatMap { now =>
                 val touched = metadata.copy(
@@ -221,8 +231,6 @@ class SessionManager(
       }
     }
 
-  def currentSessionSummary: IO[Option[SessionSummary]] = IO.none
-
   /** Delete the current session.
     */
   def clearSession(): IO[Unit] =
@@ -233,6 +241,21 @@ class SessionManager(
     }
 
   private def loadSessionFile(sessionFileName: String)(using com.serenity.rope.Balance): IO[Option[AppState]] =
+    readSessionFile(sessionFileName) { sessionState =>
+      for
+        theme <- themeManager
+          .initializeWithTheme(sessionState.themeName)
+          .handleErrorWith(_ =>
+            logger.warn(s"[SESSION] Theme '${sessionState.themeName}' not found, using default") >>
+              themeManager.initializeWithTheme("dark")
+          )
+        restored <- SessionState.toAppStateIO(sessionState, theme, restoreFiles)
+        _        <- logger.info(s"[SESSION] Session loaded successfully with ${sessionState.buffers.size} buffers")
+      yield restored
+    }
+
+  /** `use` of the session file decoded, its unsaved text read back in; a file that fails either is set aside. */
+  private def readSessionFile[A](sessionFileName: String)(use: SessionState => IO[A]): IO[Option[A]] =
     IO.blocking(safeSessionPath(sessionFileName)).flatMap {
       case None => IO.pure(None)
       case Some(sessionFile) =>
@@ -240,25 +263,15 @@ class SessionManager(
           .flatMap {
             case false => logger.debug(s"[SESSION] No session file found at $sessionFile").as(None)
             case true =>
-              for
-                _            <- logger.debug(s"[SESSION] Loading session from $sessionFile")
-                decoded      <- decodes.decoded(sessionFile)
-                sessionState <- contentStore.internalise(sessionFileName, decoded)
-                theme <- themeManager
-                  .initializeWithTheme(sessionState.themeName)
-                  .handleErrorWith(_ =>
-                    logger.warn(s"[SESSION] Theme '${sessionState.themeName}' not found, using default") >>
-                      themeManager.initializeWithTheme("dark")
-                  )
-                restored <- SessionState.toAppStateIO(sessionState, theme, restoreFiles)
-                _ <- logger.info(s"[SESSION] Session loaded successfully with ${sessionState.buffers.size} buffers")
-              yield Some(restored)
+              logger.debug(s"[SESSION] Reading session from $sessionFile") >>
+                decodes
+                  .decoded(sessionFile)
+                  .flatMap(contentStore.internalise(sessionFileName, _))
+                  .flatMap(use)
+                  .map(Some(_))
           }
-          .handleErrorWith(recoverFailedSessionFile(sessionFile, _))
+          .handleErrorWith(setAside(sessionFile, _).as(None))
     }
-
-  private def recoverFailedSessionFile(sessionFile: Path, error: Throwable): IO[Option[AppState]] =
-    setAside(sessionFile, error).as(None)
 
   /** Moves the current session aside, unchanged, when it can no longer be decoded -- before anything can save over it
     * -- and reports where it went so startup can tell the user (#2022).
