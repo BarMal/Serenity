@@ -434,10 +434,12 @@ object Main extends IOApp:
               val display = displayState.snapshot
               host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
             }
-          val fonts              = appConfig.editorConfig.fontConfig
-          val initialScaleSync   = IO.whenA(fonts != appConfig.editorConfig.fontConfig)(showFonts(fonts))
-          val installFileDrop    = IO(host.control.installFileDrop(FileDropHandler(drops.dropped, drops.offered)))
-          val initialWindowSetup = initialScaleSync >> installFileDrop
+          val fonts            = appConfig.editorConfig.fontConfig
+          val initialScaleSync = IO.whenA(fonts != appConfig.editorConfig.fontConfig)(showFonts(fonts))
+          val installFileDrop  = IO(host.control.installFileDrop(FileDropHandler(drops.dropped, drops.offered)))
+          // The GPU layer is made while the first state is built, not inside the first frame, which finds it made.
+          val prepareSurface     = IO.blocking(surfaces.prepare(host.target.presentationSite)).attempt.start.void
+          val initialWindowSetup = prepareSurface >> initialScaleSync >> installFileDrop
 
           def syncDisplayMetrics(): IO[Unit] =
             Trace.timed("render.syncDisplayMetrics") {
