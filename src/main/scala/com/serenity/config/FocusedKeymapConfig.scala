@@ -18,21 +18,15 @@ trait KeymapEventAction[+E <: Event]:
 
 object KeymapEventAction:
 
+  // Compiled once: `String.replaceAll` compiled it on every call, and start-up derived keys thousands of times (#2422).
+  // Kept a regex rather than a hand-written scan, which costs more on a cold JVM than this pattern does.
+  private val WordBoundary = java.util.regex.Pattern.compile("([a-z0-9])([A-Z])")
+
   /** `caseName` in snake_case: an underscore before each capital that follows a lower-case letter or a digit, then all
-    * of it in lower case. A scan, where a regex compiled on every call cost start-up (#2422).
+    * of it in lower case.
     */
   private[config] def deriveConfigKey(caseName: String): String =
-    caseName.indices
-      .map(index =>
-        val char = caseName(index)
-        if index > 0 && isAsciiUpper(char) && isAsciiLowerOrDigit(caseName(index - 1)) then s"_$char" else char.toString
-      )
-      .mkString
-      .toLowerCase
-
-  private def isAsciiUpper(char: Char): Boolean = char >= 'A' && char <= 'Z'
-
-  private def isAsciiLowerOrDigit(char: Char): Boolean = (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9')
+    WordBoundary.matcher(caseName).replaceAll("$1_$2").toLowerCase
 
 /** The full set of actions and their default bindings for one keymap group's action enum. */
 trait KeymapActionCodec[A]:
