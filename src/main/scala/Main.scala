@@ -106,6 +106,8 @@ object Main extends IOApp:
                 s"${graphics.toolkit.choice} (${graphics.toolkit.reason})"
               )
             ) >>
+              // Only once the toolkit is settled: decoding the icons initialises java.awt classes.
+              GuiWindowSelection.prepare(options.windowHost, graphics.windowed) >>
               IO(new ShutdownWatchdog(ShutdownLedger.recording()))
                 .flatMap { watchdog =>
                   IO(watchdog.installSignalDump()) >>

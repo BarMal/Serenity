@@ -6,7 +6,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.{Deferred, IO}
 import com.serenity.app.RendererChoice.{Candidate, Clock, Outcome}
-import com.serenity.app.RendererWorkload.{Plan, Result, Window}
+import com.serenity.app.RendererWorkload.{BurstWindow, Plan, Result, Window}
 
 /** What a `--renderer-trial=<mode>` child does (#2618): run the workload in its window, print one `RENDERER_TRIAL` line
   * with what it measured, and quit. Whatever goes wrong, it prints a line saying so: a child that printed nothing would
@@ -28,6 +28,7 @@ object RendererTrialChild:
       prepareTimeout: FiniteDuration = 10.seconds,
       progress: String => IO[Unit] = _ => IO.unit,
       inApp: Option[IO[Window]] = None,
+      inAppBursts: Option[IO[BurstWindow]] = None,
       device: IO[Option[String]] = IO.pure(None),
       windowHost: WindowHostChoice = WindowHostChoice.Swing,
       canvasPixels: IO[Long] = IO.pure(0L)
@@ -90,12 +91,33 @@ object RendererTrialChild:
       IO.pure(Outcome.Failed("this window can be timed by neither the screen nor the app's own stamps"))
     )(byStamps(setup, _, pixels))
 
+  /** Sends the bursts the plan asks for once the workload has measured, timed by the app's own stamps whichever clock
+    * timed the workload: the screen cannot say which of thirty keys a change belongs to.
+    */
+  private def withBursts(setup: Setup, timed: Outcome): IO[Outcome] =
+    (timed, setup.plan.bursts) match
+      case (Outcome.Measured(workload), Some(bursts)) =>
+        setup.inAppBursts.fold(
+          IO.pure(Outcome.Failed("bursts were asked for, but this window cannot time them by its own stamps"))
+        )(start =>
+          for
+            window  <- start
+            answers <- RendererWorkload.runBursts(bursts, window, setup.plan.settle)
+          yield RendererWorkload
+            .burstStats(bursts, answers)
+            .fold(Outcome.Failed(s"every burst timed out (${answers.size})"))(stats =>
+              Outcome.Measured(workload.copy(burst = Some(stats)))
+            )
+        )
+      case _ => IO.pure(timed)
+
   def run(setup: Setup, quit: Deferred[IO, Unit], out: PrintStream): IO[Unit] =
     val measured: IO[Outcome] =
       for
         _       <- prepared(setup)
         pixels  <- setup.canvasPixels.handleError(_ => 0L)
-        outcome <- setup.window.fold(withoutScreen(setup, pixels))(onScreen(setup, _, pixels))
+        timed   <- setup.window.fold(withoutScreen(setup, pixels))(onScreen(setup, _, pixels))
+        outcome <- withBursts(setup, timed)
       yield outcome
     val guarded: IO[Outcome] =
       measured
