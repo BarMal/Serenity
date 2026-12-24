@@ -132,7 +132,7 @@ object RenderBenchmarkRunner:
   private def drawnFonts(fonts: BenchmarkFonts): Vector[(String, FontSpec)] =
     Vector("code" -> fonts.code, "text" -> fonts.text, "ui" -> fonts.ui)
 
-  private def loadFonts(): BenchmarkFonts =
+  private[ui] def loadFonts(): BenchmarkFonts =
     val config = FontLoader.FontConfig()
     val spec =
       (FontLoader.previewCodeSpec(config), FontLoader.previewTextSpec(config), FontLoader.previewUiSpec(config))

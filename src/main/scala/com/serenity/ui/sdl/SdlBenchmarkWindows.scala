@@ -13,8 +13,8 @@ import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.benchmark.{BenchmarkFonts, BenchmarkWindow, BenchmarkWindows, FrameTimer, WindowPx}
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{FrameSurfaceFactory, RenderSurface, RendererCursorOverlay}
-import com.serenity.ui.skia.{GlFrameSettings, SkiaGlPresenter}
+import com.serenity.ui.renderer.{CaretPaint, FrameSurfaceFactory, RenderSurface, RendererCursorOverlay}
+import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter}
 
 /** The render benchmark's windows as SDL GL windows of their own (#2660 J). A frame is drawn by the window's GL
   * presenter, the one the application paints with, and timed from the render call to the return of the swap that shows
@@ -39,7 +39,13 @@ final class SdlBenchmarkWindows(sdl: Sdl, swapInterval: Int, videoDriver: Option
     factory: FrameSurfaceFactory,
     size: WindowPx,
     fonts: BenchmarkFonts
-  ): Resource[IO, BenchmarkWindow] =
+  ): Resource[IO, BenchmarkWindow] = openWindow(name, size, fonts)
+
+  private[sdl] def openWindow(
+    name: String,
+    size: WindowPx,
+    fonts: BenchmarkFonts
+  ): Resource[IO, SdlBenchmarkWindow] =
     Resource.eval(IO(new SwapWatch)).flatMap { swaps =>
       for
         made <- SdlGlWindow.open(
@@ -77,7 +83,10 @@ object SdlBenchmarkWindows:
     def await(timeout: FiniteDuration): Option[Long] =
       Option.when(done.tryAcquire(timeout.toMillis, TimeUnit.MILLISECONDS))(at.get)
 
-  final private class SdlBenchmarkWindow(
+  /** Carets are kept out of the drawn frame and filled over it as it is presented, as the application's SDL window does
+    * ([[com.serenity.app.SdlFramePainter]]), so a caret blink presents the frame again without drawing one.
+    */
+  final private[sdl] class SdlBenchmarkWindow private[SdlBenchmarkWindows] (
       window: SdlGlWindow,
       control: SdlWindowControl,
       presenter: SkiaGlPresenter,
@@ -87,6 +96,13 @@ object SdlBenchmarkWindows:
 
     /** Set when the GL window could not draw a frame: that frame is dropped, never timed. */
     private val failed = new AtomicBoolean(false)
+
+    private val carets        = new AtomicReference(List.empty[CaretPaint])
+    private val caretCanvases = new SkiaCaretCanvases
+
+    private[sdl] def framesDrawn: Int = presenter.drawnFrames
+
+    private[sdl] def framesPresented: Int = presenter.presentedFrames
 
     def viewportSize: ViewportSize = control.surface.viewportSize
 
@@ -107,43 +123,45 @@ object SdlBenchmarkWindows:
 
     def drawFull(state: AppState, damage: Damage, caches: RenderCaches): Unit =
       draw(caches) { surface =>
-        val _ = RendererCursorOverlay.renderWithCursorOverlay(
-          state,
-          surface,
-          viewportSize,
-          fonts.code,
-          fonts.text,
-          fonts.ui,
-          fonts.codeMetrics,
-          fonts.uiMetrics,
-          BenchmarkWindow.CaretColor,
-          damage,
-          caches
+        carets.set(
+          RendererCursorOverlay.renderWithCarets(
+            state,
+            surface,
+            control.surface,
+            caretCanvases,
+            fonts.code,
+            fonts.text,
+            fonts.ui,
+            fonts.uiMetrics,
+            BenchmarkWindow.CaretColor,
+            damage,
+            caches
+          )
         )
       }
 
     def drawCaret(state: AppState, visible: Boolean, caches: RenderCaches): Boolean =
-      val painted = new AtomicBoolean(false)
-      draw(caches) { surface =>
-        painted.set(
-          RendererCursorOverlay.renderCursorOnly(
+      Option
+        .when(presenter.drawnFrames > 0)(
+          RendererCursorOverlay.caretsOver(
             state,
-            visible,
-            surface,
-            viewportSize,
+            control.surface,
+            caretCanvases,
             fonts.code,
             fonts.text,
             fonts.ui,
-            fonts.codeMetrics,
             fonts.uiMetrics,
             BenchmarkWindow.CaretColor,
             caches
           )
         )
-      }
-      painted.get
+        .flatten
+        .map(over => carets.set(if visible then over else Nil))
+        .isDefined
 
-    /** One frame at a time: the draw, then a present of it, then the swap's return, as SdlPresentedFrames does. */
+    /** One frame at a time: the draw, then a present of it with its carets, then the swap's return, as
+      * SdlPresentedFrames does.
+      */
     def timed(render: => Unit): Option[FrameTimer.Sample] =
       failed.set(false)
       val start = System.nanoTime()
@@ -152,7 +170,7 @@ object SdlBenchmarkWindows:
       if failed.get then None
       else
         swaps.forget()
-        presenter.requestPresent()
+        presenter.showCarets(carets.get)
         swaps.await(FrameTimeout).map(at => FrameTimer.Sample(at - start, endedBeforeReturn = false))
 
     def resize(size: WindowPx): Unit = control.resizeToPreferred(PreferredWindowSize(size.width, size.height))
