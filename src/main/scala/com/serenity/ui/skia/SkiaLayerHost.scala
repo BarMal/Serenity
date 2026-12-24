@@ -9,6 +9,7 @@ import javax.swing.{JPanel, SwingUtilities}
 
 import scala.util.Try
 
+import com.serenity.ui.renderer.ThumbPaint
 import com.serenity.ui.terminal.{LayerDrawStats, SwingWindow}
 import org.jetbrains.skia.{Canvas, Image, Paint, Picture, PixelGeometry}
 import org.jetbrains.skiko.{
@@ -45,6 +46,7 @@ final class SkiaLayerHost private (
 
   private val slot         = new PictureSlot[LayerFrame](_.close())
   private val carets       = new AtomicReference(List.empty[SwingWindow.CaretPaint])
+  private val thumbs       = new AtomicReference(List.empty[ThumbPaint])
   private val published    = new AtomicBoolean(false)
   private val renders      = new AtomicInteger(0)
   private val publishes    = new AtomicInteger(0)
@@ -106,6 +108,7 @@ final class SkiaLayerHost private (
     if drawn then shown.set(version)
     val replayedAt = System.nanoTime()
     val scale      = layer.getContentScale
+    SkiaThumbInk.draw(surface, thumbs.get(), scale.toDouble, scale.toDouble)
     SkiaCaretInk.draw(surface, carets.get(), scale)
     val inked = System.nanoTime()
     val synced = syncGpu && Option(surface.getRecordingContext).fold(false) { context =>
@@ -172,6 +175,10 @@ final class SkiaLayerHost private (
     val _ = publishes.incrementAndGet()
     onPublish.get().foreach(_.apply())
     redraw.afterPublish()
+
+  def showOverlay(shownThumbs: List[ThumbPaint], shown: List[SwingWindow.CaretPaint]): Unit =
+    thumbs.set(shownThumbs)
+    showCarets(shown)
 
   def showCarets(shown: List[SwingWindow.CaretPaint]): Unit =
     carets.set(shown)

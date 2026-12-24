@@ -226,18 +226,8 @@ final class RendererFrameState(initialCapacity: Int):
   def rememberRowSpills(key: SurfaceContentIdentity, spills: Map[PaneId, PaneSpills]): Unit =
     rowSpills.put(key, spills)
 
-  /** The scrollbars each pixel buffer still holds, as `key` last drew them, and what the screen last showed of each
-    * bar, to present a bar when it has moved.
-    */
-  private val bufferBars =
-    new BoundedRefCache[SurfaceContentIdentity, Map[PaneId, RendererScrollbars.Held]](cacheCapacity)
+  /** What the screen last showed of each bar, to present a bar's strip when it has moved. */
   private val screenScrollbars = new BoundedRefCache[ScreenIdentity, Map[PaneId, ScrollbarVisual]](cacheCapacity)
-
-  def heldBars(key: SurfaceContentIdentity): Map[PaneId, RendererScrollbars.Held] =
-    bufferBars.get(key).getOrElse(Map.empty)
-
-  def rememberHeldBars(key: SurfaceContentIdentity, bars: Map[PaneId, RendererScrollbars.Held]): Unit =
-    bufferBars.put(key, bars)
 
   /** The panes whose bar in `current` differs from the one `output`'s screen last showed, which `current` then becomes;
     * every bar when there is no screen to measure against.
@@ -266,7 +256,6 @@ final class RendererFrameState(initialCapacity: Int):
     previousRowGhosts.remove(key)
     rowSpills.remove(key)
     previousFloatingSurfaceRects.remove(key)
-    bufferBars.remove(key)
 
   private val bufferDamage    = new BoundedRefCache[SurfaceContentIdentity, Damage](cacheCapacity)
   private val bufferDrawState = new BoundedRefCache[SurfaceContentIdentity, DrawState](cacheCapacity)
