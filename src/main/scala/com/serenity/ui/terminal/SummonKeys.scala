@@ -1,4 +1,4 @@
-package com.serenity.input
+package com.serenity.ui.terminal
 
 import java.awt.event.KeyEvent
 
@@ -8,7 +8,7 @@ import com.serenity.keystroke.{InputKey, Modifier}
 /** What [[SummonChordTracker]] needs to know of an AWT key event. Keys are named by their `VK_` code, so the chord
   * follows the keyboard layout's own letters rather than the character the modifiers turn them into.
   */
-private[input] object SummonKeys:
+private[terminal] object SummonKeys:
 
   def rawKey(event: KeyEvent): RawKey = RawKey(event.getKeyCode, symbolOf(event.getKeyCode))
 

@@ -124,8 +124,8 @@ abstract class ChromeRepaintPixelsBehaviour extends AnyFlatSpec with Matchers wi
     differingInRoom(drawn, cold(second), plan, scale) shouldBe empty
   }
 
-  it should "equal a frame drawn from scratch at the fractional device scales of a Windows display" in
-    List(1.25, 1.5, 1.75).foreach { windowScale =>
+  it should "equal a frame drawn from scratch at integer and fractional device scales" in
+    List(1.0, 1.25, 1.5, 1.75, 2.0).foreach { windowScale =>
       val first   = stateOf(proseLines.mkString("\n"), CursorPosition(4, 5))
       val second  = typedAt(first, proseLines, line = 4, text = "x")
       val session = Session(windowScale)
