@@ -1,6 +1,6 @@
 package com.serenity.ui.accessibility
 
-import java.awt.Graphics
+import java.awt.{Graphics, Point, Rectangle}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import javax.accessibility.{
   AccessibleContext,
@@ -11,8 +11,12 @@ import javax.accessibility.{
 }
 import javax.swing.{JButton, JComponent, JLabel, JPanel, JTextArea, JTextField}
 
+import scala.annotation.tailrec
+
 import com.serenity.richtext.InlineAtom
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.rope.Rope
+import com.serenity.state.models.{CursorPosition, PaneId}
+import com.serenity.ui.layout.{CellMetrics, FrameGeometry, PixelRect}
 
 /** Publishes canvas semantics as non-intercepting native Swing accessibility children.
   *
@@ -20,8 +24,11 @@ import com.serenity.ui.layout.CellMetrics
   * text model only once assistive technology first asks for the text (or the node's description), so a screen reader
   * that is not running costs no per-edit work proportional to the document. From that first read on, each publish
   * updates the text model eagerly, exactly as before, so the reader sees every change and its events.
+  *
+  * A document's character bounds and the character under a point come from `frameGeometry`, the geometry of the frame
+  * on screen (#2971); text scrolled out of sight, or shown before any frame, is painted nowhere and answers nothing.
   */
-final class SwingAccessibilityBridge(canvas: JComponent):
+final class SwingAccessibilityBridge(canvas: JComponent, frameGeometry: () => Option[FrameGeometry] = () => None):
   // Holds the last *published* snapshot purely for `describe`'s before/after text in `firePropertyChange`; the
   // focus/value diff itself lives only in `AccessibilityModel` (`AccessibilitySnapshot.announcements`) and is
   // relayed here, not recomputed.
@@ -225,6 +232,38 @@ final class SwingAccessibilityBridge(canvas: JComponent):
       beingRead.set(true)
       fillTextModel()
 
+    private def paneDocument: Option[(AccessibleValue.DocumentText, PaneId)] =
+      fillTextModel()
+      shown.get
+        .collect { case document: AccessibleValue.DocumentText => document }
+        .flatMap(document => document.pane.map(pane => (document, pane)))
+
+    private def characterBounds(document: AccessibleValue.DocumentText, pane: PaneId, index: Int): Option[Rectangle] =
+      val offset = SwingAccessibilityBridge.ropeOffset(document, index)
+      for
+        geometry <- frameGeometry()
+        if index >= 0 && offset < document.content.weight
+        rect <- SwingAccessibilityBridge.paintedCharacter(geometry, pane, document.content, offset)
+      yield Rectangle(rect.xPx - getX, rect.yPx - getY, rect.widthPx, rect.heightPx)
+
+    private def characterAt(document: AccessibleValue.DocumentText, pane: PaneId, point: Point): Option[Int] =
+      val (x, y) = (point.x + getX, point.y + getY)
+      for
+        geometry <- frameGeometry()
+        position <- geometry.positionAt(pane, x, y)
+        content = document.content
+        caret   = content.lineColumnToOffset(position.line, position.column)
+        under =
+          if caret > 0 && SwingAccessibilityBridge
+                .paintedCharacter(geometry, pane, content, caret - 1)
+                .exists(
+                  _.contains(x, y)
+                )
+          then caret - 1
+          else caret
+        if under < content.weight
+      yield SwingAccessibilityBridge.shownOffset(document, under)
+
     override def getText(): String =
       fillTextModel()
       super.getText()
@@ -248,6 +287,16 @@ final class SwingAccessibilityBridge(canvas: JComponent):
           override def getAccessibleEditableText: AccessibleEditableText =
             startBeingRead()
             super.getAccessibleEditableText
+
+          override def getCharacterBounds(index: Int): Rectangle =
+            paneDocument.fold(super.getCharacterBounds(index))((document, pane) =>
+              characterBounds(document, pane, index).orNull
+            )
+
+          override def getIndexAtPoint(point: Point): Int =
+            paneDocument.fold(super.getIndexAtPoint(point))((document, pane) =>
+              characterAt(document, pane, point).getOrElse(-1)
+            )
       accessibleContext
 
     override def contains(x: Int, y: Int): Boolean                  = false
@@ -294,3 +343,23 @@ object SwingAccessibilityBridge:
     else
       val before = document.content.sliceString(0, offset.max(0).min(document.content.weight))
       before.length - before.count(InlineAtom.isExportedAsNothing)
+
+  /** The offset into the document's `Rope` of the character a screen reader sees at `shown`: the inverse of
+    * `shownOffset`, stepping past the placeholders that export as nothing.
+    */
+  private[accessibility] def ropeOffset(document: AccessibleValue.DocumentText, shown: Int): Int =
+    val weight = document.content.weight
+    @tailrec def settle(offset: Int): Int =
+      val skipped = document.content.sliceString(0, (offset + 1).min(weight)).count(InlineAtom.isExportedAsNothing)
+      val next    = shown + skipped
+      if next == offset || next >= weight then next.min(weight) else settle(next)
+    if !document.inlineAtomsAsText || shown < 0 then shown else settle(shown)
+
+  /** Where the character at `offset` is painted: its first painted row, or the caret before it for a character with no
+    * width of its own, such as a line's newline.
+    */
+  private def paintedCharacter(geometry: FrameGeometry, pane: PaneId, content: Rope, offset: Int): Option[PixelRect] =
+    val (line, column)         = content.offsetToLineColumn(offset)
+    val (nextLine, nextColumn) = content.offsetToLineColumn(offset + 1)
+    val from                   = CursorPosition(line, column)
+    geometry.textRects(pane, from, CursorPosition(nextLine, nextColumn)).headOption.orElse(geometry.caretAt(pane, from))

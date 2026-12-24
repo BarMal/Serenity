@@ -65,7 +65,14 @@ class LayerSurfaceFactory private[ui] (
       request.textCaches.styledFonts,
       onFlush = () =>
         val image = surface.makeImageSnapshot()
-        kept.fold(surface.close())(_.presented(changedAreas(request, changes, widthPx, heightPx)))
+        kept.fold(surface.close()) { frames =>
+          val moves = changes.fold(Nil)(_.moves)
+          frames.presented(
+            changedAreas(request, changes, widthPx, heightPx),
+            moves,
+            changes.filter(_ => moves.nonEmpty).map(_.paint)
+          )
+        }
         host.publishImage(image)
       ,
       screen = Some(geometry.identity),
@@ -74,8 +81,8 @@ class LayerSurfaceFactory private[ui] (
       contentOwner = kept.map(_.content)
     )
 
-  /** Every device area the frame changed: what the renderer reported, everything the surface recorded painting, and the
-    * rows it moved, where they came from and where they went. `None` when the renderer could not say.
+  /** Every device area the frame changed besides the rows it moved, which [[LayerImageFrames]] is told of apart: what
+    * the renderer reported and everything the surface recorded painting. `None` when the renderer could not say.
     */
   private def changedAreas(
     request: FrameSurfaceRequest,
@@ -85,10 +92,15 @@ class LayerSurfaceFactory private[ui] (
   ): Option[List[DeviceArea]] =
     val scale = request.geometry.deviceScale
     request.changedRegion().map { reported =>
-      val moves = changes.fold(Nil)(_.moves).flatMap(move => List(move.area, DeviceAreas.shifted(move.area, move.dyPx)))
-      reported.map(DeviceArea.around(_, scale.x, scale.y, widthPx, heightPx)) ++
-        changes.fold(Nil)(_.paintBands) ++ moves
+      reported.map(DeviceArea.around(_, scale.x, scale.y, widthPx, heightPx)) ++ changes.fold(Nil)(paintOf)
     }
+
+  /** What the surface recorded painting, as recorded when [[LayerImageFrames]] can plan over that many areas exactly,
+    * and as the row bands kept while recording when it cannot.
+    */
+  private def paintOf(changes: ChangeRecorder): List[DeviceArea] =
+    val records = changes.paintRecords
+    if records.sizeIs <= LayerImageFrames.ExactPlanAreas then records else changes.paintBands
 
   private def record(request: FrameSurfaceRequest, host: LayerHost): RenderSurface =
     val geometry      = request.geometry

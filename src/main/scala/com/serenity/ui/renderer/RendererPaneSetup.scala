@@ -410,7 +410,7 @@ object RendererPaneSetup:
     pageSnapshot: TextLayoutSnapshot
   ): PaneFrameRecord =
     val records = columns.map { column =>
-      val columnRect = RendererPaneContent.columnRect(contentRect, column)
+      val columnRect = TextGeometry.columnRect(contentRect, column)
       val record     = paneFrameRecord(bufferId, columnRect, context, column.snapshot)
       record.copy(rowRects = withLastRowToColumnBottom(record.rowRects, columnRect, context, column.snapshot))
     }
