@@ -619,13 +619,18 @@ jobs:
   # #2422): warm (AOT cache), cold (cache moved aside), normal (no --safe-mode, a fresh home) and returning (a home whose
   # session an untimed launch saved). It measures the commit the gate's Cross-OS nightly tested, not master's head. The
   # publish does not wait for it, so a start-up failure never holds back a nightly. Report-only: a runner's night-to-night
-  # spread has not been measured yet, so nothing here gates.
+  # spread has not been measured yet, so nothing here gates. scripts/startup_history.py keeps the nights and the trend.
   startup:
     name: Time start-up
     needs: [gate, build]
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Job permissions replace the workflow's: reading earlier runs' artifacts, and the weekly comment on #2575.
+    permissions:
+      contents: read
+      actions: read
+      issues: write
 
     steps:
       - name: Check out repository
@@ -656,21 +661,48 @@ jobs:
           set -euo pipefail
           xvfb-run -a -s "-screen 0 1280x800x24" python3 bench/startup.py image/Serenity/bin/Serenity 10 --normal --session --csv startup.csv
           cat startup.csv
-          {
-            echo "### Start-up, commit \`${{ needs.gate.outputs.sha || github.sha }}\`"
-            echo
-            echo "Measured on the commit the Cross-OS nightly tested, not master's head. ms, p50 of 10 launches per mode:"
-            echo
-            echo "| row | p50 | p95 |"
-            echo "|---|---|---|"
-            awk -F, '/^startup\./ { printf "| %s | %.0f | %.0f |\n", $1, $6, $7 }' startup.csv
-          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The history travels in each night's startup-nightly artifact. The newest earlier run that kept one carries every
+      # night before it, so a night that failed or expired leaves no gap after it.
+      - name: Fetch the start-up history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop-publish.yml/runs?branch=master&status=success&per_page=30" --jq '.workflow_runs[].id'); do
+            artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name == "startup-nightly" and (.expired | not))][0].id // empty')"
+            [ -n "$artifact" ] || continue
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > previous.zip
+            if unzip -o -q previous.zip history.csv -d previous 2>/dev/null; then
+              echo "History from run $run."
+              break
+            fi
+          done
+
+      - name: Report start-up
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          previous=()
+          if [ -f previous/history.csv ]; then previous=(--previous previous/history.csv); fi
+          python3 scripts/startup_history.py --tonight startup.csv --sha ${{ needs.gate.outputs.sha || github.sha }} \
+            --run-id ${{ github.run_id }} --date "$(date -u +%F)" "${previous[@]}" \
+            --history-out history.csv --summary-out summary.md --comment-out comment.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f comment.md ] && [ "${{ github.event_name }}" = schedule ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/2575/comments" -F body=@comment.md > /dev/null
+          fi
 
       - name: Upload the start-up rows
         uses: actions/upload-artifact@v7
         with:
           name: startup-nightly
-          path: startup.csv
+          path: |
+            startup.csv
+            history.csv
           retention-days: 90
 
   publish:
