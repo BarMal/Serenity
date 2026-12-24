@@ -51,5 +51,5 @@ class BenchmarkRunnerWarmupSpec extends AnyFlatSpec with Matchers:
     val (results, session) =
       BenchmarkRunner.runSized(List("a."), rows, WarmupExtension.Session.sized(quick.copy(runCapNanos = None), _))
     results.map(_.name) shouldBe List("a.one", "a.two")
-    session.budget.capNanos shouldBe 2 * quick.rowCapNanos
+    session.budget.capNanos shouldBe 2 * (quick.rowCapNanos + quick.roundNanos)
   }

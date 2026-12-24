@@ -11,7 +11,6 @@ import com.serenity.app.RendererTrialChild.Setup
 import com.serenity.app.RendererWorkload.{Plan, Step, Window}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.ui.host.WindowHost
-import com.serenity.ui.terminal.{AwtScreenInfo, SwingCanvasGeometry, SwingWindowHost}
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 /** What `--renderer-trial=<mode>` does at the first painted frame (#2618): after a short warm-up it runs the trial in
@@ -38,7 +37,7 @@ object RendererTrialLaunch:
 
   /** Waits for the regions the workload watches first to stop changing, so nothing but the trial's own steps does it.
     */
-  private def quietScreen(driver: SwingTrialDriver, screen: IO[PixelClock.Screen]): IO[Unit] =
+  private def quietScreen(driver: RendererTrialWindow.Driver, screen: IO[PixelClock.Screen]): IO[Unit] =
     for
       grabbing <- screen
       regions  <- List(Step.Type('a'), Step.PageDown).traverse(driver.watchedFor)
@@ -57,61 +56,64 @@ object RendererTrialLaunch:
     frameTimings: FrameTimings = FrameTimings()
   ): IO[Unit] =
     options.rendererTrial.fold(IO.unit)(candidate =>
-      (IO.sleep(warmUp) *> setup(candidate, host, backendKey, plan, stepTimeout, frameTimings).flatMap(
+      (IO.sleep(warmUp) *> setup(candidate, host.trial, backendKey, plan, stepTimeout, frameTimings).flatMap(
         RendererTrialChild.run(_, quit, out)
       )).start.void
     )
 
-  private def setup(
+  /** The trial for what `trial` offers: timed on the screen where the host can read it, else by the app's own stamps; a
+    * host that offers no trial gets a failed one that says so.
+    */
+  private[app] def setup(
     candidate: Candidate,
-    host: WindowHost,
+    trial: Option[TrialHost],
     backendKey: String,
     plan: Plan,
     stepTimeout: FiniteDuration,
     frameTimings: FrameTimings
   ): IO[Setup] =
-    host match
-      case swing: SwingWindowHost =>
-        val driver = SwingTrialDriver(swing, AwtScreenInfo)
-        Slf4jLogger.create[IO].flatMap(logger => RobotScreen().memoize.map(screen => (logger, screen))).map {
-          (logger, screen) =>
-            val window: Window =
-              step => screen.flatMap(grabbing => RendererTrialWindow(driver, grabbing, stepTimeout).perform(step))
-            Setup(
-              candidate = candidate,
-              plan = plan,
-              window = window,
-              clockResolutionMs = for
-                grabbing <- screen
+    trial match
+      case Some(host) =>
+        (Slf4jLogger.create[IO], host.pixelScreen.traverse(_.memoize)).tupled.map { (logger, screen) =>
+          val driver = host.driver
+          val window = screen.map { grabbing =>
+            val timed: Window =
+              step => grabbing.flatMap(grabbed => RendererTrialWindow(driver, grabbed, stepTimeout).perform(step))
+            timed
+          }
+          Setup(
+            candidate = candidate,
+            plan = plan,
+            window = window,
+            clockResolutionMs = screen.fold(IO.pure(0.0)) { grabbing =>
+              for
+                grabbed  <- grabbing
                 region   <- driver.watchedFor(Step.Type('a'))
-                quickest <- PixelClock.resolution(grabbing, region, ResolutionSamples)
-              yield quickest,
-              scale = SwingCanvasGeometry.deviceScaleOf(swing.window.canvas).x,
-              canvasPixels = IO {
-                val canvas = swing.window.canvas
-                val scale  = SwingCanvasGeometry.deviceScaleOf(canvas)
-                (canvas.getWidth * scale.x).round * (canvas.getHeight * scale.y).round
-              },
-              backendKey = backendKey,
-              renderApi = IO(swing.window.layerPresenter.map(_.renderApi)),
-              device = IO(swing.window.layerPresenter.flatMap(_.deviceName)),
-              timeout = RendererTrialChild.Timeout,
-              prepare = driver.dismissNotices *> driver.fitToScreen *> quietScreen(driver, screen),
-              prepareTimeout = stepTimeout + QuietCap + FitAllowance,
-              progress = line => logger.info(line),
-              inApp = Some(
-                IO { frameTimings.keyLatency.setEnabled(true); frameTimings.setEnabled(true) }
-                  .as(InAppTrialWindow(driver, frameTimings, stepTimeout))
-              )
+                quickest <- PixelClock.resolution(grabbed, region, ResolutionSamples)
+              yield quickest
+            },
+            scale = host.scale,
+            canvasPixels = host.canvasPixels,
+            backendKey = backendKey,
+            renderApi = host.renderApi,
+            device = host.device,
+            timeout = RendererTrialChild.Timeout,
+            prepare = driver.dismissNotices *> host.fitToScreen *> screen.traverse_(quietScreen(driver, _)),
+            prepareTimeout = stepTimeout + QuietCap + FitAllowance,
+            progress = line => logger.info(line),
+            inApp = Some(
+              IO { frameTimings.keyLatency.setEnabled(true); frameTimings.setEnabled(true) }
+                .as(InAppTrialWindow(driver, frameTimings, stepTimeout))
             )
+          )
         }
-      case _ =>
+      case None =>
         val refused = new UnsupportedOperationException("this window host cannot run a trial")
         IO.pure(
           Setup(
             candidate,
             plan,
-            _ => IO.raiseError(refused),
+            Some(_ => IO.raiseError(refused)),
             IO.raiseError(refused),
             1.0,
             backendKey,

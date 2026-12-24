@@ -49,7 +49,7 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
     Setup(
       candidate = Candidate.LayerImage,
       plan = workload,
-      window = window,
+      window = Some(window),
       clockResolutionMs = resolution,
       scale = 2.0,
       backendKey = backend,
@@ -227,6 +227,31 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
     ).outcome match
       case Outcome.Failed(reason) => reason should (include("screen") and include("in-app"))
       case other                  => fail(s"expected a failure, got $other")
+  }
+
+  it should "time a window with no screen clock by the in-app clock alone, without the resize or the pixel clock" in {
+    val steps         = new java.util.concurrent.ConcurrentLinkedQueue[Step]()
+    val inApp: Window = step => IO(steps.add(step)).as(Some(7.0))
+    val screenless = setup(
+      _ => IO.raiseError(new IllegalStateException("there is no screen to read")),
+      resolution = IO.raiseError(new IllegalStateException("there is no pixel clock to resolve")),
+      inApp = Some(inApp),
+      workload = plan.copy(typedChars = 6)
+    ).copy(window = None)
+    lineOf(printed(screenless)).outcome match
+      case Outcome.Measured(workload) =>
+        workload.clock shouldBe RendererChoice.Clock.InApp
+        workload.typingP50Ms shouldBe 7.0
+        workload.clockResolutionMs shouldBe 0.0
+      case other => fail(s"expected an in-app measurement, got $other")
+    steps.toArray.toList.collect { case Step.FullRedraw(how) => how } should
+      contain only RendererWorkload.Redraw.ThemeToggle
+  }
+
+  it should "fail, saying so, when the window has neither a screen clock nor an in-app clock" in {
+    lineOf(printed(setup(_ => IO.pure(Some(1.0))).copy(window = None))).outcome should matchPattern {
+      case Outcome.Failed(reason) if reason.contains("neither") =>
+    }
   }
 
   it should "keep the screen's failure when there is no in-app clock to fall back to" in {

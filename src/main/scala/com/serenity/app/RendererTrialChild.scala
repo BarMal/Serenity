@@ -18,7 +18,7 @@ object RendererTrialChild:
   final case class Setup(
       candidate: Candidate,
       plan: Plan,
-      window: Window,
+      window: Option[Window],
       clockResolutionMs: IO[Double],
       scale: Double,
       backendKey: String,
@@ -57,17 +57,18 @@ object RendererTrialChild:
   /** When the screen cannot be read, measures again by the app's own stamps if the window can, leaving the resize out.
     */
   private def inApp(setup: Setup, unread: Result, pixels: Long): IO[Outcome] =
-    setup.inApp.fold(IO.pure(RendererWorkload.outcome(unread, setup.scale, 0.0, canvasPixels = pixels))) { start =>
-      for
-        window <- start
-        result <- RendererWorkload.run(setup.plan.copy(resize = false), window, setup.progress)
-      yield
-        if result.unreadableScreen then
-          Outcome.Failed(
-            "the screen cannot be read from here, and the in-app clock saw no keystroke painted either"
-          )
-        else RendererWorkload.outcome(result, setup.scale, 0.0, Clock.InApp, pixels)
-    }
+    setup.inApp.fold(IO.pure(RendererWorkload.outcome(unread, setup.scale, 0.0, canvasPixels = pixels)))(
+      byStamps(setup, _, pixels)
+    )
+
+  private def byStamps(setup: Setup, start: IO[Window], pixels: Long): IO[Outcome] =
+    for
+      window <- start
+      result <- RendererWorkload.run(setup.plan.copy(resize = false), window, setup.progress)
+    yield
+      if result.unreadableScreen then
+        Outcome.Failed("the screen cannot be read from here, and the in-app clock saw no keystroke painted either")
+      else RendererWorkload.outcome(result, setup.scale, 0.0, Clock.InApp, pixels)
 
   private def prepared(setup: Setup): IO[Unit] =
     setup.prepare.timeoutTo(
@@ -77,16 +78,27 @@ object RendererTrialChild:
       )
     )
 
+  /** Times the workload by the pixel clock, and again by the in-app clock if the screen turns out to be unreadable. */
+  private def onScreen(setup: Setup, window: Window, pixels: Long): IO[Outcome] =
+    for
+      resolution <- setup.clockResolutionMs
+      result     <- RendererWorkload.run(setup.plan, window, setup.progress)
+      outcome <-
+        if result.unreadableScreen then inApp(setup, result, pixels)
+        else IO.pure(pixelOutcome(setup, result, resolution, pixels))
+    yield outcome
+
+  private def withoutScreen(setup: Setup, pixels: Long): IO[Outcome] =
+    setup.inApp.fold(
+      IO.pure(Outcome.Failed("this window can be timed by neither the screen nor the app's own stamps"))
+    )(byStamps(setup, _, pixels))
+
   def run(setup: Setup, quit: Deferred[IO, Unit], out: PrintStream): IO[Unit] =
     val measured: IO[Outcome] =
       for
-        _          <- prepared(setup)
-        resolution <- setup.clockResolutionMs
-        pixels     <- setup.canvasPixels.handleError(_ => 0L)
-        result     <- RendererWorkload.run(setup.plan, setup.window, setup.progress)
-        outcome <-
-          if result.unreadableScreen then inApp(setup, result, pixels)
-          else IO.pure(pixelOutcome(setup, result, resolution, pixels))
+        _       <- prepared(setup)
+        pixels  <- setup.canvasPixels.handleError(_ => 0L)
+        outcome <- setup.window.fold(withoutScreen(setup, pixels))(onScreen(setup, _, pixels))
       yield outcome
     val guarded: IO[Outcome] =
       measured
