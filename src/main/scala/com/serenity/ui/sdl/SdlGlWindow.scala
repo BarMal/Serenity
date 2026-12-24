@@ -110,7 +110,8 @@ object SdlGlWindow:
       opened
     }.evalOn(loop)
 
-  private def requestContext(sdl: Sdl): Either[SdlError, Unit] =
+  /** The context every window asks SDL for: GLES 3.0, RGBA8 with stencil, double-buffered. */
+  private[sdl] def requestContext(sdl: Sdl): Either[SdlError, Unit] =
     List(
       SdlLayouts.GlAttribute.RedSize             -> 8,
       SdlLayouts.GlAttribute.GreenSize           -> 8,
