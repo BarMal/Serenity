@@ -324,8 +324,7 @@ object Main extends IOApp:
         val session = SessionChoice(
           scratchRoot.orElse(role.sessionRootOverride),
           Stream.emit(opens.root.toList ++ startupOptions.extraOpenPaths).filter(_.nonEmpty) ++ hooks.opensFor(role),
-          hooks.quitRequests,
-          hooks.windowOpens
+          hooks
         )
         display.route(
           surfaces => runGui(appConfig, startupOptions, notice, startup, session, surfaces),
@@ -349,8 +348,7 @@ object Main extends IOApp:
   final private case class SessionChoice(
       rootOverride: Option[Path],
       forwardedOpens: Stream[IO, List[Path]],
-      quitRequests: Stream[IO, QuitResponse],
-      windowOpens: List[Path] => Unit
+      desktop: DesktopHooks
   )
 
   /** The TUI launch path (issue #1112): a real system terminal via [[TerminalShell.resource]], restored on every exit
@@ -425,7 +423,7 @@ object Main extends IOApp:
               frameTimings,
               startup.plan.windowTitle,
               reason => logger.warn(s"[WINDOW] $reason"),
-              session.windowOpens
+              session.desktop.windowOpens
             )
           )
         ),
@@ -591,7 +589,7 @@ object Main extends IOApp:
                   frontend = GuiFrontend,
                   forwardedOpens =
                     session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
-                  quitRequests = session.quitRequests,
+                  quitRequests = session.desktop.quitRequests,
                   fileOrFolderOpen = fileDialog.exists(_.supportsFileOrFolder),
                   fontFamilies = SkiaFontCatalogue.catalogue
                 )
