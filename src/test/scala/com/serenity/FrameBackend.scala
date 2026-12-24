@@ -9,8 +9,8 @@ import scala.annotation.unused
 import com.serenity.state.manager.RenderCaches
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity}
-import com.serenity.ui.skia.{PaintLog, SkiaRenderSurface, SkiaTextCaches}
+import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity, ThumbPaint}
+import com.serenity.ui.skia.{PaintLog, SkiaRenderSurface, SkiaTextCaches, SkiaThumbInk}
 import org.jetbrains.skia.{
   Bitmap,
   BlendMode,
@@ -65,6 +65,9 @@ object FramePixels:
   */
 trait FrameBackend:
   def newFrame(widthPx: Int, heightPx: Int): FramePixels
+
+  /** A copy of `frame` with `thumbs` filled over it at `scale`, as a window presents it. */
+  def presented(frame: FramePixels, thumbs: List[ThumbPaint], scale: Double): FramePixels
 
   def surfaceOver(
     frame: FramePixels,
@@ -171,6 +174,14 @@ object SkiaFrames extends FrameBackend:
 
   def newFrame(widthPx: Int, heightPx: Int): FramePixels =
     new SkiaFrame(Surface.Companion.makeRasterN32Premul(widthPx, heightPx))
+
+  def presented(frame: FramePixels, thumbs: List[ThumbPaint], scale: Double): FramePixels =
+    val copy = newFrame(frame.widthPx, frame.heightPx)
+    copy.blit(frame, 0, 0, frame.widthPx, frame.heightPx)
+    copy match
+      case skia: SkiaFrame => SkiaThumbInk.draw(skia.surface.getCanvas, thumbs, scale, scale)
+      case other           => throw new IllegalArgumentException(s"not a Skia frame: $other")
+    copy
 
   def surfaceOver(
     frame: FramePixels,

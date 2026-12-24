@@ -141,6 +141,81 @@ class ProvenanceTests(unittest.TestCase):
         self.assertLess(attest, names.index("Publish nightly desktop build"))
 
 
+class StartupJobTests(unittest.TestCase):
+    """No workflow ran bench/startup.py, so start-up gains went untracked between nights. The nightly times the Linux
+    image its build job just packaged and trained, on a runner of its own, without holding up the publish."""
+
+    def setUp(self) -> None:
+        self.job = _job(_WORKFLOW, "startup")
+
+    def test_it_waits_for_the_build_and_runs_on_master_builds_only(self) -> None:
+        self.assertIn("    needs: [gate, build]\n", self.job + "\n")
+        self.assertIn("    if: github.ref == 'refs/heads/master'\n", self.job + "\n")
+        self.assertIn("    runs-on: ubuntu-latest\n", self.job + "\n")
+
+    def test_the_publish_does_not_wait_for_it(self) -> None:
+        self.assertNotIn("startup", _job(_WORKFLOW, "publish").split("steps:")[0])
+
+    def test_its_tooling_comes_from_the_workflows_own_commit(self) -> None:
+        # The workflow definition is always master's head, but the gate's commit can predate it: checking that out would
+        # leave out the scripts its own steps call (scripts/startup_history.py) whenever the Cross-OS gate is on.
+        checkout = _step(self.job, "Check out the tooling")
+        self.assertIn("ref: ${{ github.sha }}\n", checkout)
+        self.assertNotIn("needs.gate.outputs.sha", checkout)
+
+    def test_it_times_this_runs_trained_linux_image(self) -> None:
+        download = _step(self.job, "Download the Linux app image")
+        self.assertIn("uses: actions/download-artifact@v8", download)
+        self.assertIn("name: Serenity-linux-x64\n", download)
+        self.assertNotIn("run-id:", download)
+        self.assertIn("unzip -q image/Serenity-linux-x64.zip -d image", self.job)
+
+    def test_it_times_warm_cold_normal_and_returning_launches_under_a_virtual_display(self) -> None:
+        run = _step(self.job, "Time start-up")
+        self.assertIn("ci/apt/ensure-xvfb.sh", self.job)
+        self.assertRegex(
+            run, r"xvfb-run -a -s \"-screen 0 1280x800x24\" python3 bench/startup\.py image/Serenity/bin/Serenity \d+ "
+            r"--normal --session --csv startup\.csv"
+        )
+
+    def test_the_system_font_cache_is_built_before_timing(self) -> None:
+        # A normal or returning launch has a fresh home and no user font cache, so a stale system cache would be rebuilt
+        # on every one of them, which a real user's launch does not do.
+        refresh = _step(self.job, "Build the system font cache")
+        self.assertIn("sudo fc-cache -s", refresh)
+        self.assertLess(self.job.index("- name: Build the system font cache"), self.job.index("- name: Time start-up"))
+
+    def test_the_previous_nights_history_is_fetched_from_the_newest_run_that_kept_one(self) -> None:
+        fetch = _step(self.job, "Fetch the start-up history")
+        self.assertIn("GH_TOKEN: ${{ github.token }}", fetch)
+        self.assertIn("actions/workflows/desktop-publish.yml/runs?branch=master&status=success", fetch)
+        self.assertIn("startup-nightly", fetch)
+        self.assertIn("history.csv", fetch)
+        self.assertLess(self.job.index("- name: Fetch the start-up history"), self.job.index("- name: Report start-up"))
+
+    def test_the_report_appends_tonight_for_the_commit_measured_and_fills_the_summary(self) -> None:
+        report = _step(self.job, "Report start-up")
+        self.assertIn("python3 scripts/startup_history.py --tonight startup.csv", report)
+        self.assertIn("--sha ${{ needs.gate.outputs.sha || github.sha }}", report)
+        self.assertIn("--run-id ${{ github.run_id }}", report)
+        self.assertIn('cat summary.md >> "$GITHUB_STEP_SUMMARY"', report)
+
+    def test_the_weekly_comment_goes_to_2575_from_scheduled_runs_only(self) -> None:
+        report = _step(self.job, "Report start-up")
+        self.assertIn("--comment-out comment.md", report)
+        self.assertIn("issues/2575/comments", report)
+        self.assertIn("github.event_name }}\" = schedule", report)
+        self.assertIn("      issues: write\n", self.job)
+
+    def test_the_rows_and_the_history_are_kept_for_ninety_days(self) -> None:
+        upload = _step(self.job, "Upload the start-up rows")
+        self.assertIn("uses: actions/upload-artifact@v7", upload)
+        self.assertIn("name: startup-nightly\n", upload)
+        self.assertIn("startup.csv\n", upload)
+        self.assertIn("history.csv\n", upload)
+        self.assertIn("retention-days: 90\n", upload)
+
+
 class CiWiringTests(unittest.TestCase):
     def test_ci_runs_the_new_script_tests(self) -> None:
         for module in ("scripts.test_cross_os_nightly_gate", "scripts.test_desktop_publish_workflow"):

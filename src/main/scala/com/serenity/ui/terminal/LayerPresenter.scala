@@ -2,6 +2,8 @@ package com.serenity.ui.terminal
 
 import java.awt.Cursor
 
+import com.serenity.ui.renderer.ThumbPaint
+
 /** A GPU layer standing in for the canvas's own painting: the base frame lives in the layer, which has no
   * `BufferedImage` for the window to fill carets over, so the window hands the carets and the pointer cursor to it.
   */
@@ -9,7 +11,8 @@ trait LayerPresenter:
 
   def baseAvailable: Boolean
 
-  def showCarets(carets: scala.List[SwingWindow.CaretPaint]): Unit
+  /** The scrollbar thumbs and, over them, the carets to fill over the base frame from now on. */
+  def showOverlay(thumbs: scala.List[ThumbPaint], carets: scala.List[SwingWindow.CaretPaint]): Unit
 
   def setCursor(cursor: Cursor): Unit
 

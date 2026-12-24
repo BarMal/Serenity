@@ -10,7 +10,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.{AppState, BufferId, Damage}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity}
+import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -94,6 +94,9 @@ class PersistingFramesBackendSpec extends AnyFlatSpec with Matchers:
       def newFrame(widthPx: Int, heightPx: Int): FramePixels =
         val _ = created.incrementAndGet()
         SkiaFrames.newFrame(widthPx, heightPx)
+
+      def presented(frame: FramePixels, thumbs: List[ThumbPaint], scale: Double): FramePixels =
+        SkiaFrames.presented(frame, thumbs, scale)
 
       def surfaceOver(
         frame: FramePixels,
