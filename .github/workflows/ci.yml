@@ -377,7 +377,7 @@ jobs:
       - name: Name the Mesa EGL packages and the runner image
         id: mesa
         run: |
-          packages="libegl1 libgl1 libgl1-mesa-dri libgles2 sway libwayland-dev libxkbcommon-dev"
+          packages="libegl1 libgl1 libgl1-mesa-dri libgles2 sway libwayland-dev libxkbcommon-dev xwayland"
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
           echo "packages-hash=$(printf '%s' "$packages" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
           echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
@@ -399,6 +399,13 @@ jobs:
       # The same specs again with a Wayland compositor present (headless sway), so the GL window host also opens on a
       # real Wayland surface instead of canceling that spec.
       - name: Run the SDL native specs on a headless Wayland compositor
+        run: ci/sdl3/with-sway.sh ci/sbt/retry-on-fetch-failure.sh sbt -v -Dserenity.sdl3.library.path="${{ steps.sdl3.outputs.directory }}" sdlNativeTest
+
+      # Once more with sway's Xwayland as well (#3035), so the specs that open X11 windows run too: the presenter on X11,
+      # and the keyboard layouts typed into an X11 window, which the X server reads with the compositor's keymap.
+      - name: Run the SDL native specs on Xwayland under the headless compositor
+        env:
+          SERENITY_XWAYLAND: '1'
         run: ci/sdl3/with-sway.sh ci/sbt/retry-on-fetch-failure.sh sbt -v -Dserenity.sdl3.library.path="${{ steps.sdl3.outputs.directory }}" sdlNativeTest
 
       # `sbt test` excludes these: every leg of it has a display, so a test that needs AWT to be headless was cancelled

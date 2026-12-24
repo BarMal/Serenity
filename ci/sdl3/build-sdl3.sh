@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Builds libSDL3.so.0 from the upstream tag pinned in ci/sdl3/pins.env, Wayland only (#2380).
+# Builds libSDL3.so.0 from the upstream tag pinned in ci/sdl3/pins.env, for Wayland and X11 (#2380, #3035).
 #
 # usage: ci/sdl3/build-sdl3.sh WORK_DIR OUT_DIR
 #   OUT_DIR receives libSDL3.so.0 (a real file, stripped), LICENSE-SDL.txt (zlib) and include/SDL3 (the headers).
 # env: SDL_SOURCE_DIR  use this checkout instead of cloning (it must still be the pinned commit)
 #
 # Build dependencies (Debian/Ubuntu): git cmake ninja-build gcc pkg-config libwayland-dev wayland-protocols
-#   libxkbcommon-dev libegl-dev libdecor-0-dev libdbus-1-dev libudev-dev. At run time SDL dlopens libwayland-client,
-#   libxkbcommon, libdecor-0 and libdbus-1 from the system; a missing one disables that feature, not the library.
+#   libxkbcommon-dev libegl-dev libdecor-0-dev libdbus-1-dev libudev-dev libx11-dev libxext-dev libxrandr-dev libxi-dev
+#   libxcursor-dev libxfixes-dev libxss-dev libxtst-dev. At run time SDL dlopens libwayland-client, libxkbcommon,
+#   libdecor-0, libdbus-1 and the X11 libraries from the system; a missing one disables that feature, not the library.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,7 +31,7 @@ build="$work/build"
 cmake -S "$source_dir" -B "$build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_INSTALL=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
-  -DSDL_X11=OFF -DSDL_KMSDRM=OFF -DSDL_VULKAN=OFF -DSDL_GPU=OFF \
+  -DSDL_X11=ON -DSDL_X11_SHARED=ON -DSDL_KMSDRM=OFF -DSDL_VULKAN=OFF -DSDL_GPU=OFF \
   -DSDL_AUDIO=OFF -DSDL_JOYSTICK=OFF -DSDL_HAPTIC=OFF -DSDL_SENSOR=OFF -DSDL_CAMERA=OFF -DSDL_HIDAPI=OFF \
   -DSDL_WAYLAND=ON -DSDL_WAYLAND_SHARED=ON -DSDL_WAYLAND_LIBDECOR=ON -DSDL_WAYLAND_LIBDECOR_SHARED=ON
 cmake --build "$build"
