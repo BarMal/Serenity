@@ -18,7 +18,9 @@ final case class EditorPaneRenderPlan(
     columnSnapshots: Map[PaneId, Vector[ColumnSnapshotPlacement]],
     annotations: Map[BufferId, BufferRenderAnnotations],
     // Where each pane that has a scrollbar sits in its document, in visual rows.
-    scrolls: Map[PaneId, ScrollExtent] = Map.empty
+    scrolls: Map[PaneId, ScrollExtent] = Map.empty,
+    // The scrollbar thumbs this frame's window fills over it as it is presented.
+    thumbs: List[ThumbPaint] = Nil
 ):
   def paneLayouts: Map[PaneId, EditorPaneLayout] = workspaceLayout.paneLayouts
 

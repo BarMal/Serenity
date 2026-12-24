@@ -42,7 +42,7 @@ class RasterCaretPresentSpec extends AnyFlatSpec with Matchers:
     try
       g.scale(scale.toDouble, scale.toDouble)
       g.setClip(0, 0, panelPx, panelPx)
-      SwingWindow.paintPresentedFrame(g, Some(base), shown, panelPx, panelPx, tiles)
+      SwingWindow.paintPresentedFrame(g, Some(base), Nil, shown, panelPx, panelPx, tiles)
     finally g.dispose()
     screen.getRGB(0, 0, devicePx, devicePx, null, 0, devicePx).map(_ | black)
 

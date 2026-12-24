@@ -13,7 +13,6 @@ import com.serenity.ui.renderer.{
   PanelOutlineDrawing,
   PixelCopying,
   PixelDrawing,
-  PixelLifting,
   RenderSurface,
   RendererHighlights,
   ScreenIdentity,
@@ -77,20 +76,6 @@ final class SkiaRenderSurface(
 
   override def pixelCopying: Option[PixelCopying] =
     retainedSurface.filter(_ => isWhole(deviceScaleX) && isWhole(deviceScaleY)).map(_ => this)
-
-  private val lifting =
-    retainedSurface.map(kept =>
-      SkiaPixelLifting(
-        kept,
-        deviceScaleX,
-        deviceScaleY,
-        area =>
-          painted.forgetClear()
-          changes.foreach(_.painted(area))
-      )
-    )
-
-  override def pixelLifting: Option[PixelLifting] = lifting
 
   private val phases = changes.fold(new PresentPhases)(_.phases)
 

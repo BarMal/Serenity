@@ -232,7 +232,8 @@ object RendererCursorOverlay:
     * cursor directly on top of the same surface and flushes again. Unlike the Swing form, whose window fills the carets
     * over the presented frame so blinking never has to redraw the base, this issues two flushes -- fine for any
     * `RenderSurface`, and inexpensive on a damage-diffed one, where the second flush only ever touches the handful of
-    * cells the cursor occupies.
+    * cells the cursor occupies. The scrollbar thumbs are filled in beneath the cursor only on a surface that keeps
+    * nothing between frames: one that keeps its pixels is presented by a window, which fills them over it.
     */
   def renderWithCursorOverlay(
     state: AppState,
@@ -314,6 +315,7 @@ object RendererCursorOverlay:
           caches = caches
         )
         .fold(false) { renderPlan =>
+          if surface.persistentContentKey.isEmpty then fillThumbs(surface, renderPlan.thumbs)
           val _ = paintCursorsOnly(
             state,
             surface,
@@ -388,6 +390,7 @@ object RendererCursorOverlay:
       // composite step; the startup page has no cursor to draw, but still needs this call to actually get painted.
       // A start page also has no persisted content to reason about, so this always forces a full repaint.
       target.onFieldCaret(caches.frameState.fieldCaret)
+      target.onThumbs(Nil)
       target.onCursorOverlayReady(None)(Nil)
     } { scene =>
       caches.framePhases
@@ -412,9 +415,13 @@ object RendererCursorOverlay:
         )
         // No plan means the start page was drawn under a blocking prompt: no caret and nothing to reuse, but the
         // window must still repaint it, or the frame stays unseen until something else does.
-        .fold(target.onCursorOverlayReady(None)(Nil)) { renderPlan =>
+        .fold {
+          target.onThumbs(Nil)
+          target.onCursorOverlayReady(None)(Nil)
+        } { renderPlan =>
           target.onFrameGeometry(FrameGeometry.of(state, scene, target.metrics, surface.text.measuresText))
           target.onFieldCaret(caches.frameState.fieldCaret)
+          target.onThumbs(renderPlan.thumbs)
           target.onCursorOverlayReady(repaintRegion.get()) {
             val cursorSurface =
               CaretRecordingSurface.forGeometry(target.caretCanvases, target.metrics, codeFont, target.geometry)
@@ -436,6 +443,12 @@ object RendererCursorOverlay:
           }
         }
     }
+
+  /** A surface no window presents keeps nothing from frame to frame, so its thumbs can be filled into it. */
+  private def fillThumbs(surface: RenderSurface, thumbs: List[ThumbPaint]): Unit =
+    thumbs.foreach(thumb =>
+      surface.pixels.fillPixelRect(thumb.rect.xPx, thumb.rect.yPx, thumb.rect.widthPx, thumb.rect.heightPx, thumb.color)
+    )
 
   private def caretPaints(surface: CaretRecordingSurface): List[CaretPaint] =
     surface.recordedFills.map(fill => CaretPaint.styled(fill.rect, fill.color, fill.style))

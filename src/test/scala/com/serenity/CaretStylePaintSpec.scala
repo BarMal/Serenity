@@ -45,7 +45,7 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
     val g      = target.createGraphics()
     try
       g.setClip(0, 0, edgePx, edgePx)
-      SwingWindow.paintPresentedFrame(g, Some(base), carets, edgePx, edgePx)
+      SwingWindow.paintPresentedFrame(g, Some(base), Nil, carets, edgePx, edgePx)
     finally g.dispose()
     x => y => target.getRGB(x, y) | black
 

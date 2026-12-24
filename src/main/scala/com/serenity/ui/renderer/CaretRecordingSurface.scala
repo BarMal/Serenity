@@ -63,7 +63,6 @@ final class CaretRecordingSurface private (inner: RenderSurface) extends RenderS
 
   override def effects: Option[Effects]                   = inner.effects
   override def pixelCopying: Option[PixelCopying]         = inner.pixelCopying
-  override def pixelLifting: Option[PixelLifting]         = inner.pixelLifting
   override def panelOutlines: Option[PanelOutlineDrawing] = inner.panelOutlines
   override def hardwareCursor: Option[HardwareCursor]     = inner.hardwareCursor
   override def activity: SurfaceActivity                  = inner.activity
