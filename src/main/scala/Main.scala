@@ -420,15 +420,15 @@ object Main extends IOApp:
       frameTimings   = FrameTimings(backend = startup.backend)
       _ <- (
         ShutdownTrace.traced("window")(
-          SwingWindowHost
-            .resource(
-              initialDisplay.codeMetrics,
-              initialDisplay.uiMetrics,
-              appConfig.windowChromeMode,
-              appConfig.preferredWindowSize,
-              frameTimings,
-              startup.plan.windowTitle
-            )
+          SwingWindowHost.resource(
+            initialDisplay.codeMetrics,
+            initialDisplay.uiMetrics,
+            appConfig.windowChromeMode,
+            appConfig.preferredWindowSize,
+            frameTimings,
+            startup.plan.windowTitle,
+            surfaces.prepare
+          )
         ),
         ShutdownTrace.traced("paint executor")(PaintExecutionContext.resource),
         FileDrops.create(description => logger.info(s"[DROP] $description"))
