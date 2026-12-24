@@ -10,7 +10,10 @@ The first --discard launches of each mode (default 1) are not in the rows. The n
 and so are the discarded times (`discarded_warm_ms`, `discarded_cold_ms`), so a first-launch penalty stays visible. Needs a display ($DISPLAY) and an image whose cache has been trained (scripts/train-aot-cache.sh).
 --interactive launches with --startup-probe instead of --smoke-test: the app injects one key after its first frame and
 prints SERENITY_PROBE_INTERACTIVE once that key is painted, and the same launch yields startup.*.first_frame and
-startup.*.interactive. Exits non-zero, writing nothing, when a mode has no launch that reached a metric.
+startup.*.interactive. The launch opens the fixture note, so the key is typed into a document: without one the start
+page has focus, where a letter is a workflow shortcut that changes nothing (before #2422's fix, interactive measured
+that). Its first_frame is therefore a launch with a file, not the plain launch's; the plain rows come from runs without
+--interactive. Exits non-zero, writing nothing, when a mode has no launch that reached a metric.
 --normal adds startup.normal.*: the launch a user makes, with the cache and without --safe-mode, so the user's config,
 session and theme are read as they would be. Each normal launch gets a home of its own, made for it and removed after
 it ($HOME, and user.home through JAVA_TOOL_OPTIONS), with the XDG directories left to default under it and the probe's
@@ -82,7 +85,13 @@ def launch_times(launcher, interactive, args=None, env=None):
     if not interactive:
         seen, _, status = ttfw.launch(launcher, args or ttfw.SMOKE_ARGS, (ttfw.READY,), env)
         return {"first_frame": seen[ttfw.READY]} if ttfw.READY in seen and status == 0 else {}
-    seen, _, status = ttfw.launch(launcher, args or ttfw.PROBE_ARGS, (ttfw.READY, ttfw.INTERACTIVE), env)
+    if args is None:
+        scratch = tempfile.mkdtemp(prefix="serenity-startup-document-")
+        try:
+            return launch_times(launcher, True, (*ttfw.PROBE_ARGS, fixture_files(scratch)[0]), env)
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+    seen, _, status = ttfw.launch(launcher, args, (ttfw.READY, ttfw.INTERACTIVE), env)
     if status != 0:
         return {}
     names = {ttfw.READY: "first_frame", ttfw.INTERACTIVE: "interactive"}
@@ -102,7 +111,12 @@ def normal_launch_times(launcher, interactive, primed=False):
         env["JAVA_TOOL_OPTIONS"] = " ".join(filter(None, (os.environ.get("JAVA_TOOL_OPTIONS"), "-Duser.home=" + home)))
         if primed and not launch_times(launcher, False, ("--smoke-test", *fixture_files(home)), env):
             return {}
-        args = ("--startup-probe",) if interactive else ("--smoke-test",)
+        if not interactive:
+            args = ("--smoke-test",)
+        elif primed:
+            args = ("--startup-probe",)
+        else:
+            args = ("--startup-probe", fixture_files(home)[0])
         return launch_times(launcher, interactive, args, env)
     finally:
         shutil.rmtree(home, ignore_errors=True)
