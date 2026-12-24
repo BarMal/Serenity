@@ -20,10 +20,7 @@ final class LogbackConfigurator extends ContextAwareBase with Configurator:
     val testConfiguration = Option(getClass.getClassLoader.getResource("logback-test.xml")).isDefined
     if LogbackConfigurator.stepsAside(namedFile, testConfiguration) then Configurator.ExecutionStatus.INVOKE_NEXT_IF_ANY
     else
-      val root = context.getLogger(Logger.ROOT_LOGGER_NAME)
-      root.setLevel(Level.toLevel(LogbackConfigurator.levelName))
-      root.addAppender(LogbackConfigurator.console(context))
-      root.addAppender(LogbackConfigurator.appFile(context, LogLocation.current.toString))
+      LogbackConfigurator.build(context)
       Configurator.ExecutionStatus.DO_NOT_INVOKE_NEXT_IF_ANY
 
 object LogbackConfigurator:
@@ -34,6 +31,13 @@ object LogbackConfigurator:
   /** Logback's own search finds a named configuration, then `logback-test.xml`, before `logback.xml`. */
   def stepsAside(namedFile: Option[String], testConfiguration: Boolean): Boolean =
     namedFile.isDefined || testConfiguration
+
+  /** What `logback.xml` describes, built into `context`. */
+  def build(context: LoggerContext): Unit =
+    val root = context.getLogger(Logger.ROOT_LOGGER_NAME)
+    root.setLevel(Level.toLevel(levelName))
+    root.addAppender(console(context))
+    root.addAppender(appFile(context, LogLocation.current.toString))
 
   // `${SERENITY_LOG_LEVEL:-INFO}` in logback.xml: a JVM property, else the environment, else INFO.
   private def levelName: String =

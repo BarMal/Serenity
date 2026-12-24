@@ -1,5 +1,6 @@
 package com.serenity.diagnostics
 
+import java.nio.file.{Files, Paths}
 import java.util.ServiceLoader
 
 import scala.jdk.CollectionConverters.*
@@ -90,16 +91,23 @@ class LogbackConfiguratorSpec extends AnyFlatSpec with Matchers:
     configurator.doConfigure(getClass.getClassLoader.getResource("logback.xml"))
     context
 
+  /** As the configurator decides, which depends on what is on the class path. */
   private def inCode(): (LoggerContext, Configurator.ExecutionStatus) =
     val context      = LoggerContext()
     val configurator = LogbackConfigurator()
     configurator.setContext(context)
     (context, configurator.configure(context))
 
+  /** What the configurator builds, whatever the class path holds. */
+  private def built(): LoggerContext =
+    val context = LoggerContext()
+    LogbackConfigurator.build(context)
+    context
+
   private def bothWith(level: Option[String]): (Described, Described) =
     withProperties(LevelProperty -> level, FileProperty -> None) {
       val xml          = fromXml()
-      val (code, _)    = inCode()
+      val code         = built()
       val descriptions = (described(xml), described(code))
       xml.stop()
       code.stop()
@@ -122,7 +130,7 @@ class LogbackConfiguratorSpec extends AnyFlatSpec with Matchers:
 
   it should "take the console filter a terminal launch attaches" in
     withProperties(LevelProperty -> None, FileProperty -> None) {
-      val (context, _) = inCode()
+      val context = built()
       TuiConsoleLogFilter.install(context, Frontend.tuiLogRouting)
       val console = context.getLogger(Logger.ROOT_LOGGER_NAME).getAppender("STDOUT")
       console.getCopyOfAttachedFiltersList.asScala.map(_.getClass) shouldBe List(classOf[TuiConsoleLogFilter])
@@ -150,7 +158,14 @@ class LogbackConfiguratorSpec extends AnyFlatSpec with Matchers:
     LogbackConfigurator.stepsAside(namedFile = None, testConfiguration = false) shouldBe false
   }
 
-  it should "be the configurator logback finds as a service" in {
+  "The packaged application" should "name the configurator as logback's service, with no logback-test.xml to override it" in {
+    val resources = Paths.get("src", "main", "resources")
+    Files.readString(resources.resolve("META-INF/services/ch.qos.logback.classic.spi.Configurator")).trim shouldBe
+      classOf[LogbackConfigurator].getName
+    Files.exists(resources.resolve("logback-test.xml")) shouldBe false
+  }
+
+  it should "find the configurator as a service" in {
     ServiceLoader.load(classOf[Configurator]).iterator.asScala.map(_.getClass).toList should contain(
       classOf[LogbackConfigurator]
     )
