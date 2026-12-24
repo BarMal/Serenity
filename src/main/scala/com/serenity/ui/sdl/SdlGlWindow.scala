@@ -15,10 +15,13 @@ import fs2.Stream
 final class SdlGlWindow private (
     sdl: Sdl,
     val handle: SdlWindow,
+    context: SdlGlContext,
     calls: GlCalls,
     loop: SdlEventLoop,
     private[sdl] val hub: SdlEventHub,
-    val vsync: Boolean
+    val vsync: Boolean,
+    /** [[renderer]], read once at open, while the context was current on the SDL thread. */
+    private[sdl] val rendererName: String
 ):
 
   /** Runs `use` on the SDL thread, the only thread that may call SDL or GL for this window. */
@@ -30,6 +33,27 @@ final class SdlGlWindow private (
     */
   def post(use: Sdl => Unit): Unit =
     loop.execute(() => use(sdl))
+
+  /** Hands the window's GL context to a thread of its own for as long as the resource is held, then back to the SDL
+    * thread, so that window calls made in the meantime need not wait on a frame (#2380). While it is held, GL calls
+    * belong on that thread: [[clear]], [[swap]] and [[renderer]] are for a window that has not handed its context over.
+    */
+  def renderThread: Resource[IO, Either[SdlError, SdlGlThread]] =
+    for
+      gl <- SdlEventLoop.resource("serenity-gl")
+      handed <- Resource.make(handOver(gl))(
+        _.fold(_ => IO.unit, _ => IO(sdl.glReleaseCurrent(handle)).evalOn(gl) *> onSdlThread(takeBack).void)
+      )
+    yield handed.as(new SdlGlThread(sdl, handle, gl))
+
+  private def handOver(gl: SdlEventLoop): IO[Either[SdlError, Unit]] =
+    onSdlThread(_.glReleaseCurrent(handle)).flatMap(
+      _.flatTraverse(_ =>
+        IO(sdl.glMakeCurrent(handle, context)).evalOn(gl).flatTap(made => onSdlThread(takeBack).whenA(made.isLeft))
+      )
+    )
+
+  private def takeBack(sdl: Sdl): Either[SdlError, Unit] = sdl.glMakeCurrent(handle, context)
 
   /** Queues committed text as an input method would, from the calling thread: SDL's event queue takes events from any
     * thread, so this returns without waiting for the SDL thread, and text sent while it is busy waits in the queue as
@@ -72,10 +96,7 @@ final class SdlGlWindow private (
   def events: Stream[IO, SdlEvent.Stamped] = hub.events
 
   /** What GL says it is drawing with: a GPU, or Mesa's llvmpipe. */
-  def renderer: IO[String] = onSdlThread(_ => rendererName)
-
-  /** [[renderer]] for a caller already on the SDL thread. */
-  private[sdl] def rendererName: String = calls.renderer
+  def renderer: IO[String] = IO.pure(rendererName)
 
   def clear(red: Float, green: Float, blue: Float): IO[Unit] =
     onSdlThread(_ => calls.clear(red, green, blue, 1.0f))
@@ -95,7 +116,8 @@ object SdlGlWindow:
       context: SdlGlContext,
       calls: GlCalls,
       vsync: Boolean,
-      start: GlWindowState
+      start: GlWindowState,
+      renderer: String
   )
 
   /** A wait ends by itself this often, in case SDL ever misses a wake-up. */
@@ -170,7 +192,14 @@ object SdlGlWindow:
       calls  <- GlCalls.load(sdl)
       pixels <- sdl.windowSizeInPixels(window)
       vsync = sdl.glSetSwapInterval(swapInterval).isRight && swapInterval != 0
-    yield Native(window, context, calls, vsync, GlWindowState(pixels._1, pixels._2, sdl.displayScale(window).toDouble))
+    yield Native(
+      window,
+      context,
+      calls,
+      vsync,
+      GlWindowState(pixels._1, pixels._2, sdl.displayScale(window).toDouble),
+      calls.renderer
+    )
 
   private def close(sdl: Sdl, native: Native, loop: SdlEventLoop): Unit =
     loop.detach()
@@ -180,7 +209,7 @@ object SdlGlWindow:
 
   private def assemble(sdl: Sdl, loop: SdlEventLoop, native: Native): IO[SdlGlWindow] =
     SdlEventHub.create(native.start).map { hub =>
-      new SdlGlWindow(sdl, native.window, native.calls, loop, hub, native.vsync)
+      new SdlGlWindow(sdl, native.window, native.context, native.calls, loop, hub, native.vsync, native.renderer)
     }
 
   /** Feeds SDL's events to the window's state until the resource is released. */

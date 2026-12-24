@@ -223,7 +223,7 @@ private[perf] object SdlKeyToSwapBenchmark:
   ): IO[Outcome] =
     val total = options.warmupKeys + options.keys
     for
-      _             <- SdlPresentedFrames.setSwapInterval(window, interval).flatMap(orRaise)
+      _             <- frames.setSwapInterval(interval).flatMap(orRaise)
       offset        <- clockOffset(window)
       arrivals      <- Ref.of[IO, Vector[KeyArrival]](Vector.empty)
       fastMode      <- SignallingRef.of[IO, Boolean](false)

@@ -14,7 +14,7 @@ import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity, ThumbPaint}
-import com.serenity.ui.sdl.{GlProbe, Sdl, SdlGlWindow}
+import com.serenity.ui.sdl.{GlProbe, Sdl, SdlEvent, SdlGlWindow}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -142,12 +142,12 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
   }
 
   it should "draw every frame it is given, in order, and present once for a run of requests" taggedAs SdlNativeTest in {
-    val (order, swaps, presented) = withPresenter(List((5, 5), (25, 5), (45, 5))) { (window, presenter, shown) =>
+    val (order, swaps, presented) = withPresenter(List((5, 5), (25, 5), (45, 5))) { (_, presenter, shown) =>
       val blocked = new CountDownLatch(1)
       val running = new CountDownLatch(1)
-      window.post { _ =>
+      val holding = presenter.draw(settings) { _ =>
         running.countDown()
-        blocked.await(10, TimeUnit.SECONDS)
+        val _ = blocked.await(10, TimeUnit.SECONDS)
       }
       running.await(10, TimeUnit.SECONDS) shouldBe true
       val order = new ConcurrentLinkedQueue[Int]()
@@ -161,6 +161,7 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
       )
       presenter.requestPresent()
       blocked.countDown()
+      await(holding)
       drawn.foreach(await)
       await(presenter.drained())
       (order.asScala.toList, shown.swaps, presenter.presentedFrames)
@@ -168,6 +169,30 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
     order shouldBe List(1, 2, 3)
     presented shouldBe 1
     swaps shouldBe List(List(Red, Green, Blue))
+  }
+
+  it should "let its window take events while a frame is being drawn" taggedAs SdlNativeTest in {
+    val taken = withPresenter(Nil) { (window, presenter, _) =>
+      val blocked = new CountDownLatch(1)
+      val running = new CountDownLatch(1)
+      val holding = presenter.draw(settings) { _ =>
+        running.countDown()
+        val _ = blocked.await(10, TimeUnit.SECONDS)
+      }
+      running.await(10, TimeUnit.SECONDS) shouldBe true
+      val key =
+        try
+          (window.pushKey(down = true, key = 0x61, modifiers = 0) *>
+            window.events
+              .collectFirst { case SdlEvent.Stamped(key: SdlEvent.Key, _) => key }
+              .compile
+              .lastOrError
+              .timeout(5.seconds)).attempt.unsafeRunSync()
+        finally blocked.countDown()
+      await(holding)
+      key.map(_.key)
+    }
+    taken shouldBe Right(0x61)
   }
 
   it should "call back after each present" taggedAs SdlNativeTest in {

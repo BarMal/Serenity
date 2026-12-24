@@ -8,7 +8,7 @@ import scala.util.Try
 import cats.effect.{IO, Resource}
 import com.serenity.diagnostics.{FrameTimings, PaintSource}
 import com.serenity.ui.renderer.{CaretPaint, RenderSurface, ThumbPaint}
-import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow}
+import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlThread, SdlGlWindow}
 import org.jetbrains.skia.{BlendMode, Paint}
 
 /** Draws frames onto a GL window and puts them on screen (#2380). Frames are drawn by the renderer straight onto a
@@ -16,12 +16,13 @@ import org.jetbrains.skia.{BlendMode, Paint}
   * since a swap leaves the back buffer undefined, fills the scrollbar thumbs and the carets over it, and swaps. Neither
   * is ever part of the persistent frame, so a blink presents again without drawing a frame.
   *
-  * Everything here runs on the window's SDL thread, in the order the calls were made from whatever thread makes them.
-  * Drawing is never skipped or merged: the persistent surface depends on each frame's damage. Only presenting is
-  * merged: a run of requests that has not started yet is one present, of the state after the last draw before it.
+  * Everything here runs on the window's render thread ([[SdlGlWindow.renderThread]]), in the order the calls were made
+  * from whatever thread makes them, so the window's SDL thread goes on taking events while a frame is drawn. Drawing is
+  * never skipped or merged: the persistent surface depends on each frame's damage. Only presenting is merged: a run of
+  * requests that has not started yet is one present, of the state after the last draw before it.
   */
 final class SkiaGlPresenter private (
-    window: SdlGlWindow,
+    gl: SdlGlThread,
     context: SkiaGlContext,
     targets: SkiaGlTargets,
     frames: SkiaGlFrames,
@@ -42,7 +43,7 @@ final class SkiaGlPresenter private (
   def draw(settings: GlFrameSettings)(render: RenderSurface => Unit): Future[Either[String, Unit]] =
     if closed.get then Future.successful(Left(SkiaGlPresenter.Closed))
     else
-      onSdlThread { _ =>
+      onRenderThread { _ =>
         if closed.get then Left(SkiaGlPresenter.Closed)
         else
           val result = frames.draw(settings)(render)
@@ -59,7 +60,7 @@ final class SkiaGlPresenter private (
   def requestPresent(): Unit =
     if !closed.get then
       val _ = queuedPresents.incrementAndGet()
-      window.post(sdl => if queuedPresents.decrementAndGet() == 0 && !closed.get then present(sdl))
+      gl.post(sdl => if queuedPresents.decrementAndGet() == 0 && !closed.get then present(sdl))
 
   /** Sets the carets to fill over the frame and presents it again. */
   def showCarets(next: List[CaretPaint]): Unit =
@@ -71,7 +72,7 @@ final class SkiaGlPresenter private (
     thumbs.set(nextThumbs)
     showCarets(nextCarets)
 
-  /** `callback` runs on the SDL thread after every swap. */
+  /** `callback` runs on the render thread after every swap. */
   def onRendered(callback: () => Unit): Unit = listener.set(Some(callback))
 
   def presentedFrames: Int = presented.get
@@ -79,16 +80,24 @@ final class SkiaGlPresenter private (
   /** The frames drawn so far; a present needs one. */
   def drawnFrames: Int = framesDrawn.get
 
+  /** Asks for `interval` between swaps (see [[Sdl.glSetSwapInterval]]), on the thread the context is current on. */
+  def setSwapInterval(interval: Int): Future[Either[SdlError, Unit]] = onRenderThread(_.glSetSwapInterval(interval))
+
+  /** Runs `task` on the render thread once the work queued before it has run, for a harness to take its readings where
+    * the work happens.
+    */
+  def afterQueued(task: () => Unit): Unit = gl.post(_ => task())
+
   /** Completes once everything queued before this call has run. */
-  def drained(): Future[Unit] = onSdlThread(_ => ())
+  def drained(): Future[Unit] = onRenderThread(_ => ())
 
-  /** Runs `use` on the SDL thread with the surfaces of the last frame drawn, for a spec to look at. */
+  /** Runs `use` on the render thread with the surfaces of the last frame drawn, for a spec to look at. */
   private[skia] def withTargets[A](use: Option[SkiaGlTargets.Made] => A): Future[A] =
-    onSdlThread(_ => use(drawn.get.map(_._2)))
+    onRenderThread(_ => use(drawn.get.map(_._2)))
 
-  private def onSdlThread[A](task: Sdl => A): Future[A] =
+  private def onRenderThread[A](task: Sdl => A): Future[A] =
     val result = Promise[A]()
-    window.post(sdl => result.complete(Try(task(sdl))))
+    gl.post(sdl => result.complete(Try(task(sdl))))
     result.future
 
   private def present(sdl: Sdl): Unit =
@@ -103,7 +112,7 @@ final class SkiaGlPresenter private (
       SkiaCaretInk.draw(canvas, carets.get(), settings.deviceScale.toFloat)
       context.direct.flushAndSubmit(made.window, false)
       beforeSwap(sdl)
-      val _ = sdl.glSwapWindow(window.handle)
+      val _ = sdl.glSwapWindow(gl.window)
       timings.paintFinished(started, PaintSource.Swap)
       val _ = presented.incrementAndGet()
       listener.get.foreach(_())
@@ -119,20 +128,27 @@ object SkiaGlPresenter:
 
   private val Closed = "the presenter is closed"
 
-  /** A presenter for `window`, or why Skia would not make a GL context for it (the cue for the raster fallback).
-    * Releasing it closes its surfaces and context on the SDL thread. `beforeSwap` runs on the SDL thread just before
-    * each swap, which is the last moment the framebuffer holds the frame; it is for a spec to read it.
+  /** A presenter for `window`, or why Skia would not make a GL context for it (the cue for the raster fallback). It
+    * takes the window's GL context onto a render thread of its own; releasing it closes its surfaces and Skia context
+    * there and gives the GL context back. `beforeSwap` runs on the render thread just before each swap, which is the
+    * last moment the framebuffer holds the frame; it is for a spec to read it.
     */
   def open(
     window: SdlGlWindow,
     beforeSwap: Sdl => Unit = _ => (),
     timings: FrameTimings = FrameTimings()
   ): Resource[IO, Either[SdlError, SkiaGlPresenter]] =
-    Resource.make(
-      window.onSdlThread { sdl =>
-        SkiaGlContext.open(sdl).map { context =>
-          val targets = SkiaGlTargets(context)
-          new SkiaGlPresenter(window, context, targets, SkiaGlFrames(context, targets), beforeSwap, timings)
-        }
-      }
-    )(_.fold(_ => IO.unit, presenter => window.onSdlThread(_ => presenter.shutDown())))
+    window.renderThread.flatMap(
+      _.fold(
+        refused => Resource.pure(Left(refused)),
+        gl =>
+          Resource.make(
+            gl.run { sdl =>
+              SkiaGlContext.open(sdl).map { context =>
+                val targets = SkiaGlTargets(context)
+                new SkiaGlPresenter(gl, context, targets, SkiaGlFrames(context, targets), beforeSwap, timings)
+              }
+            }
+          )(_.fold(_ => IO.unit, presenter => gl.run(_ => presenter.shutDown())))
+      )
+    )
