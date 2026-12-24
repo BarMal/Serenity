@@ -59,7 +59,7 @@ class PrivacyStatementSpec extends AnyFlatSpec with Matchers:
       // A Unix domain socket to the local compositor, like InstanceMessenger's: no network is involved.
       "com/serenity/app/WaylandSocket.scala",
       // Reads the `file:` URIs a drag carries into paths; java.net.URI is only a parser here and nothing connects.
-      "com/serenity/input/DroppedPaths.scala",
+      "com/serenity/input/UriList.scala",
       // Parses the `file:` URIs a build server sends over a local process's stdin/stdout (#2522 B1); nothing connects.
       "com/serenity/bsp/BspProtocol.scala",
       "com/serenity/io/ExternalBrowser.scala",

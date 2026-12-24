@@ -26,7 +26,8 @@ object RenderBenchmark:
     out: PrintStream,
     measurerFor: BackendCaches => Option[TextMeasurer],
     startup: String = "",
-    screens: ScreenInfo
+    screens: ScreenInfo,
+    windows: BenchmarkWindows
   ): IO[ExitCode] =
     screens.defaultScreen.flatMap {
       case None =>
@@ -39,6 +40,7 @@ object RenderBenchmark:
             RenderBenchmarkRunner.run(
               options,
               measurerFor,
+              windows,
               skiaProbe = skiaProbe(probe),
               startup = startup,
               rasterFactory = Some(SkiaRasterSurfaceFactory),

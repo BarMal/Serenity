@@ -8,11 +8,11 @@ Each 1x and 2x shard compiled the base and the head side by side on its own 4-vC
 compiles each side once, on its own runner, at the same paths the shards use, and the shards restore both outputs the
 way Cross-OS Test Shards does (download, extract, then a `Test/compile` that is a no-op when the restore matched).
 
-setup-java keys the sbt cache on a hash of the checkout's build definition, which is the head's. The base side resolved
+The sbt cache is keyed on a hash of the checkout's build definition, which is the head's. The base side resolved
 only the base's dependencies and then saved them under the head's key; master run 51206338158 did so, and #2970's Test
 shard 2 restored that cache without asm 9.8 and was refused by Maven Central with a 429 fetching it. So the base side
-keys its cache on the base's own build definition, copied into the workspace (setup-java hashes only workspace files)
-before setup-java runs.
+keys its cache on the base's own build definition, copied into the workspace (hashFiles reads only workspace files)
+before the cache step runs.
 """
 
 from __future__ import annotations
@@ -57,17 +57,17 @@ class PerfCompileJobTests(unittest.TestCase):
 
 
 class PerfCompileCacheKeyTests(unittest.TestCase):
-    def test_the_base_is_checked_out_before_setup_java_computes_the_key(self) -> None:
+    def test_the_base_is_checked_out_before_the_cache_key_is_computed(self) -> None:
         job = _job("perf-compile")
-        self.assertLess(job.index("- name: Check out the base commit"), job.index("- name: Set up JDK 25"))
+        self.assertLess(job.index("- name: Check out the base commit"), job.index("- name: Restore the sbt cache"))
 
     def test_the_base_side_keys_its_cache_on_the_base_build_definition(self) -> None:
         job = _job("perf-compile")
         checkout = _step(job, "Check out the base commit")
         self.assertIn('ci/sbt/copy-build-definition.sh "$RUNNER_TEMP/base" .perf-base-build', checkout)
-        setup = _step(job, "Set up JDK 25")
-        self.assertIn("cache: sbt\n", setup)
-        self.assertIn("cache-dependency-path: ${{ matrix.side == 'base' && '.perf-base-build/**' || '' }}\n", setup)
+        cache = _step(job, "Restore the sbt cache")
+        self.assertIn("uses: ./.github/actions/sbt-cache\n", cache)
+        self.assertIn("root: ${{ matrix.side == 'base' && '.perf-base-build/' || '' }}\n", cache)
 
 
 class CopyBuildDefinitionTests(unittest.TestCase):

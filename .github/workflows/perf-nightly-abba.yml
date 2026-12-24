@@ -83,7 +83,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: sbt
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
 
       - name: Set up sbt launcher
         if: steps.previous.outputs.skip != 'true'

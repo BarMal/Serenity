@@ -1,4 +1,4 @@
-package com.serenity.app
+package com.serenity.ui.terminal
 
 import java.awt.{Color, Dimension, Graphics, GraphicsEnvironment}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
@@ -8,6 +8,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import com.serenity.app.PixelClock
 import com.serenity.app.PixelClock.Region
 import com.serenity.testkit.DisplayExclusive
 import org.scalatest.flatspec.AnyFlatSpec

@@ -1,4 +1,4 @@
-package com.serenity.app
+package com.serenity.ui.terminal
 
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import javax.swing.SwingUtilities
@@ -6,9 +6,9 @@ import javax.swing.SwingUtilities
 import cats.effect.IO
 import com.serenity.app.PixelClock.Region
 import com.serenity.app.RendererWorkload.{Redraw, Step}
+import com.serenity.app.{RendererTrialWindow, TrialWindowSize}
 import com.serenity.config.PreferredWindowSize
 import com.serenity.ui.display.ScreenInfo
-import com.serenity.ui.terminal.SwingWindowHost
 
 /** Drives the Swing window for a renderer trial (#2618) and says where each step shows, in screen coordinates.
   *
