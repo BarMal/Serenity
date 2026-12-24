@@ -157,13 +157,14 @@ class DesktopHooksSpec extends AnyFlatSpec with Matchers:
     noException should be thrownBy DesktopHooks.none.windowOpens(List(launched))
   }
 
-  "The desktop a launch listens to" should "be AWT's for the Swing window" in {
-    DesktopEvents.forHost(WindowHostChoice.Swing) shouldBe a[MacDesktopIntegration]
+  "The desktop a launch listens to" should "be AWT's for the Swing window on macOS, and none elsewhere" in {
+    DesktopEvents.forHost(WindowHostChoice.Swing, "Mac OS X") shouldBe a[MacDesktopIntegration]
+    DesktopEvents.forHost(WindowHostChoice.Swing, "Linux") shouldBe DesktopEvents.none
   }
 
   it should "be only the window for SDL's, so AWT's Desktop never takes the application's events from SDL" in {
+    DesktopEvents.forHost(WindowHostChoice.Sdl3, "Mac OS X") should not be a[MacDesktopIntegration]
     val desktop = DesktopEvents.forHost(WindowHostChoice.Sdl3)
-    desktop should not be a[MacDesktopIntegration]
     val program = DesktopHooks.install(desktop, gui = true).use { hooks =>
       for
         _      <- IO(hooks.windowOpens(List(dropped)))

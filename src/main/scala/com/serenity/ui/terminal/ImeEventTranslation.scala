@@ -1,4 +1,4 @@
-package com.serenity.input
+package com.serenity.ui.terminal
 
 import java.awt.event.InputMethodEvent
 import java.awt.font.TextAttribute

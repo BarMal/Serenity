@@ -9,11 +9,12 @@ import scala.concurrent.duration.*
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{ChromeElement, SummonConfig}
-import com.serenity.input.{InputRouter, SummonReleaseTimer, SwingInputHandler}
+import com.serenity.input.InputRouter
 import com.serenity.keystroke.Modifier
 import com.serenity.keystroke.events.*
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.terminal.{SummonReleaseTimer, SwingInputHandler}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

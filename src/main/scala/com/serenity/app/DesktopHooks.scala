@@ -24,16 +24,17 @@ trait DesktopEvents:
 
 object DesktopEvents:
 
-  /** Chosen with the window host, before [[DesktopHooks.install]]: AWT's `Desktop` and SDL each take the application's
-    * events from the system, so only one may be started. SDL's arrive through its window: a file the desktop asks to
-    * open as a drop on no window, given to [[DesktopHooks.windowOpens]], and a quit as a close request, which runs the
-    * same orderly quit and waits for no answer.
-    */
-  def forHost(host: WindowHostChoice): DesktopEvents = host match
-    case WindowHostChoice.Swing => MacDesktopIntegration()
-    case WindowHostChoice.Sdl3  => throughTheWindow
+  /** A desktop that raises nothing: the one a launch has where AWT's `Desktop` has no events to give. */
+  val none: DesktopEvents = _ => Resource.unit
 
-  private val throughTheWindow: DesktopEvents = _ => Resource.unit
+  /** Chosen with the window host, before [[DesktopHooks.install]]: AWT's `Desktop` and SDL each take the application's
+    * events from the system, so only one may be started. AWT's raises events only on macOS. SDL's arrive through its
+    * window: a file the desktop asks to open as a drop on no window, given to [[DesktopHooks.windowOpens]], and a quit
+    * as a close request, which runs the same orderly quit and waits for no answer.
+    */
+  def forHost(host: WindowHostChoice, osName: String = System.getProperty("os.name", "")): DesktopEvents = host match
+    case WindowHostChoice.Swing => MacDesktopIntegration.forOs(osName)
+    case WindowHostChoice.Sdl3  => none
 
 /** What the desktop raised, as streams. Both are single-consumer: whoever takes them owns them. `windowOpens` adds to
   * `openedFiles` the files a window reports the desktop asked to open.
