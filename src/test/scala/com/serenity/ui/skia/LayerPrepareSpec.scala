@@ -5,6 +5,8 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import javax.swing.JPanel
 
+import scala.annotation.tailrec
+
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
@@ -20,6 +22,14 @@ import org.scalatest.matchers.should.Matchers
   * frame, and the first frame is drawn at the size and scale that frame asks for.
   */
 class LayerPrepareSpec extends AnyFlatSpec with Matchers:
+
+  /** Whether `thread` is blocked on a lock before `deadlineNanos`, polled without sleeping. */
+  @tailrec private def blockedWithin(thread: Thread, deadlineNanos: Long): Boolean =
+    if thread.getState == Thread.State.BLOCKED then true
+    else if System.nanoTime() >= deadlineNanos then false
+    else
+      Thread.onSpinWait()
+      blockedWithin(thread, deadlineNanos)
 
   final private class FakeHost extends LayerHost:
     val images                          = new AtomicReference(List.empty[Image])
@@ -106,9 +116,7 @@ class LayerPrepareSpec extends AnyFlatSpec with Matchers:
     val framing = new Thread(() => harness.frame())
     framing.start()
     // The first frame is let go only once it is waiting on the layer being made.
-    val deadline = System.nanoTime() + 10_000_000_000L
-    while framing.getState != Thread.State.BLOCKED && System.nanoTime() < deadline do Thread.onSpinWait()
-    val waited = framing.getState == Thread.State.BLOCKED
+    val waited = blockedWithin(framing, System.nanoTime() + 10_000_000_000L)
     release.countDown()
     preparing.join(10000)
     framing.join(10000)
