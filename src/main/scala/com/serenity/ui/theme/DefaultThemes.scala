@@ -27,6 +27,17 @@ object DefaultThemes:
     "default-light" -> defaultLight
   )
 
+  private lazy val bundledDark: Theme  = load(ThemeConfig.defaultDark.copy(name = "dark"))
+  private lazy val bundledLight: Theme = load(ThemeConfig.defaultLight.copy(name = "light"))
+
+  /** The bundled `themes/dark.conf` and `themes/light.conf` as they parse, which `ThemeResourceSyncSpec` holds to the
+    * built-in palettes: loading the default theme parses no file (#2422).
+    */
+  def bundled(name: String): Option[Theme] = name match
+    case "dark"  => Some(bundledDark)
+    case "light" => Some(bundledLight)
+    case _       => None
+
   /** Built-in themes that no longer exist; a session that still selects one falls back to [[default]] with a warning.
     */
   val removedInternal: Set[String] = Set("transparent")

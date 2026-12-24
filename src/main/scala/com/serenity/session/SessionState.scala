@@ -131,6 +131,17 @@ object SessionState:
         }
     yield toAppStateWithBuffers(sessionState, theme, buffers.toMap)
 
+  /** The saved order, then any other visible buffer by id. `hiddenById` holds every restored buffer. */
+  private[session] def restoredBufferOrder(
+    sessionState: SessionState,
+    hiddenById: Map[BufferId, Boolean]
+  ): List[BufferId] =
+    val requested = sessionState.bufferOrder.map(BufferId.apply).filter(hiddenById.contains).distinct
+    requested ++ hiddenById
+      .collect { case (id, hidden) if !hidden && !requested.contains(id) => id }
+      .toList
+      .sortBy(_.value)
+
   private def toAppStateWithBuffers(
     sessionState: SessionState,
     theme: Theme,
@@ -150,12 +161,7 @@ object SessionState:
       .getOrElse(
         layout.activeEditorPaneId.map(Focus.EditorPane.apply).getOrElse(Focus.EditorPane(PaneId(0)))
       )
-    val requestedBufferOrder = sessionState.bufferOrder.map(BufferId.apply).filter(bufferMap.contains).distinct
-    val bufferOrder =
-      requestedBufferOrder ++ bufferMap
-        .collect { case (id, buffer) if !buffer.hidden && !requestedBufferOrder.contains(id) => id }
-        .toList
-        .sortBy(_.value)
+    val bufferOrder = restoredBufferOrder(sessionState, bufferMap.view.mapValues(_.hidden).toMap)
 
     AppState(
       persisted = Persisted(

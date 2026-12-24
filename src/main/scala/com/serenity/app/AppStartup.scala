@@ -46,7 +46,6 @@ object AppStartup:
     )
 
   def startPageState(
-    sessionService: SessionService,
     sessionStartupInfo: SessionStartupInfo,
     theme: Theme,
     initialViewportSize: ViewportSize,
@@ -56,15 +55,15 @@ object AppStartup:
   ): IO[AppState] =
     for
       sessionExists <- sessionStartupInfo.sessionExists
-      loadedSession <- sessionService.loadSession
-      recentFiles = loadedSession.fold(List.empty[Path])(_.persisted.recentFiles)
+      summary       <- sessionStartupInfo.startPageSummary
+      recentFiles = summary.fold(List.empty[Path])(_.recentFiles)
       readableRecentFiles <- IO.blocking(
         recentFiles.filter(path => Files.isRegularFile(path) && Files.isReadable(path))
       )
       existingRecentFolders <- IO.blocking(
-        loadedSession.fold(List.empty[Path])(_.persisted.recentFolders).filter(Files.isDirectory(_))
+        summary.fold(List.empty[Path])(_.recentFolders).filter(Files.isDirectory(_))
       )
-      resumeIdentifier = loadedSession.map(StartupPageContent.sessionResumeIdentifier)
+      resumeIdentifier = summary.map(_.resumeIdentifier)
       startPage = createStartPage(
         sessionExists,
         readableRecentFiles,
@@ -72,7 +71,7 @@ object AppStartup:
         resumeIdentifier,
         capabilities.opensFileOrFolder,
         existingRecentFolders,
-        loadedSession.fold(0)(StartupPageContent.sessionUnsavedCount)
+        summary.fold(0)(_.unsavedCount)
       )
     yield
       val startPageSurfaceId = SurfaceId("surface-0")
@@ -155,7 +154,6 @@ object AppStartup:
         .filter(_.nonEmpty)
       _ <- openPath.fold(
         startPageState(
-          stateManager.sessionService,
           sessionStartupInfo,
           theme,
           initialViewportSize,

@@ -3,6 +3,7 @@ package com.serenity.app
 import cats.effect.IO
 import com.serenity.app.RenderBackendSelection.{Decision, Inputs, Probe}
 import com.serenity.config.{RenderBackendPeek, RenderBackendSetting, RenderStartupSettings, SkiaFrames, WaylandRender}
+import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.{LayerFrames, SkiaProbe}
 
@@ -73,7 +74,9 @@ object GraphicsStartup:
     * `skia-raster`.
     */
   def current(launch: Launch): IO[Resolved] =
-    ToolkitSelection.currentEnvironment
+    // A window's fonts resolve logical families through fontconfig on Linux, four child processes that run beside the
+    // rest of this set-up rather than ahead of the first frame (#2422). Never joined: it ends by itself.
+    IO.whenA(launch.windowed)(LogicalFontFamilies.warmUp().start.void) >> ToolkitSelection.currentEnvironment
       .flatMap(environment =>
         resolve(
           launch,

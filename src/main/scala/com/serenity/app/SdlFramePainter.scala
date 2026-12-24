@@ -8,11 +8,12 @@ import scala.concurrent.duration.Duration
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.renderer.{CaretPaint, FrameSurfaceFactory, RendererCursorOverlay, SurfaceView}
+import com.serenity.ui.renderer.{FrameOverlay, FrameSurfaceFactory, RendererCursorOverlay, SurfaceView}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter}
 
 /** Paints into a GL window (#2380). A frame is drawn on the window's SDL thread, straight onto the surface it is shown
-  * from, so there is no [[FrameSurfaceFactory]] in it; the carets are filled over it as it is shown.
+  * from, so there is no [[FrameSurfaceFactory]] in it; the scrollbar thumbs and the carets are filled over it as it is
+  * shown.
   *
   * A paint returns once its frame is drawn, not once it is shown: the caches the next paint uses are then settled, and
   * a swap that waits for the display holds up the next frame's drawing rather than this call. It must not be made on
@@ -34,11 +35,11 @@ final class SdlFramePainter(presenter: SkiaGlPresenter, currentView: () => Surfa
     caches: RenderCaches,
     surfaces: FrameSurfaceFactory
   ): Unit =
-    val view   = currentView()
-    val carets = new AtomicReference(List.empty[CaretPaint])
+    val view    = currentView()
+    val overlay = new AtomicReference(FrameOverlay.Empty)
     val drawing = presenter.draw(settings(view, display, caches)) { surface =>
-      carets.set(
-        RendererCursorOverlay.renderWithCarets(
+      overlay.set(
+        RendererCursorOverlay.renderWithOverlay(
           state,
           surface,
           view,
@@ -55,7 +56,10 @@ final class SdlFramePainter(presenter: SkiaGlPresenter, currentView: () => Surfa
     }
     Await
       .result(drawing, Duration.Inf)
-      .fold(report, _ => presenter.showCarets(if cursorVisible then carets.get else Nil))
+      .fold(
+        report,
+        _ => presenter.showOverlay(overlay.get.thumbs, if cursorVisible then overlay.get.carets else Nil)
+      )
 
   def paintCursor(
     state: AppState,

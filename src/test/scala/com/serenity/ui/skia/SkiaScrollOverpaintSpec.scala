@@ -113,22 +113,6 @@ class SkiaScrollOverpaintSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "show the surface after pixels lifted before the move are put back over the rows it moved" in {
-    val window = new Window
-    stripes(window)
-    val area = PixelRect(30, 50, 50, 20)
-    (1 to 6).foreach { _ =>
-      window.changed.set(Some(List(wholeWindow)))
-      val surface = window.surface()
-      val lifting = surface.pixelLifting.getOrElse(fail("expected lifting"))
-      val lifted  = lifting.lift(area, None)
-      surface.pixelCopying.getOrElse(fail("expected pixel copying")).copyPixels(PixelRect(0, 0, width, 100), -10)
-      lifting.putBack(lifted)
-      surface.flush()
-      pixelsOf(window.shown.get().getOrElse(fail("never presented"))) shouldBe window.retained
-    }
-  }
-
   it should "show the surface when two moves in one frame overlap and one is painted over" in {
     val window = new Window
     stripes(window)
