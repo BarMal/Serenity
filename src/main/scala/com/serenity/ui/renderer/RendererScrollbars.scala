@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import scala.annotation.tailrec
-
 import com.serenity.state.models.*
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
@@ -11,12 +9,11 @@ import com.serenity.ui.layout.*
   */
 final case class ScrollbarVisual(strip: PixelRect, thumb: PixelRect, color: RenderColor)
 
-/** Paints each editor pane's scrollbar over the right edge of its text ([[ScrollbarLayout]]).
+/** Each editor pane's scrollbar over the right edge of its text ([[ScrollbarLayout]]).
   *
-  * The bar is an overlay, so the rows never know it is there: a frame puts back the pixels the last one covered
-  * ([[putBack]]) before it draws, and covers them again once every row, chrome and panel is in place ([[paint]]). What
-  * a frame builds on is therefore always the text alone, and the bar costs one small lift and fill however little or
-  * much else the frame repaints.
+  * The GUI's bar is an overlay the frame never holds: each thumb goes out with the frame ([[thumbs]]) and the window
+  * fills it over the frame as it presents it, beneath the carets. The rows never know it is there, so what a frame
+  * builds on is always the text alone, and a bar that moves or changes colour repaints no row and lifts no pixel.
   */
 private[renderer] object RendererScrollbars:
 
@@ -55,77 +52,10 @@ private[renderer] object RendererScrollbars:
       .flatMap(renderPlan.paneLayouts.get)
       .map(layout => ScrollbarLayout.strip(layout.contentRect, context.cellMetrics))
 
-  /** The thumb is held in bands, so a frame that repaints a few rows beneath a tall thumb takes off and redraws only
-    * the bands those rows reach.
+  /** The thumbs to fill over the frame. Bars never overlap, so the order only keeps one frame's list like the last's.
     */
-  private val BandHeightPx: Int = 32
-
-  /** One band of a thumb on the buffer, and the pixels it covers. */
-  final case class Band(rect: PixelRect, beneath: LiftedPixels)
-
-  /** The bars a pixel buffer still holds from earlier frames. */
-  final case class Held(visual: ScrollbarVisual, bands: Vector[Band])
-
-  /** A held bar as a frame finds it once [[release]] has taken off what the frame reaches: `intact` bands still on the
-    * buffer, and the `redraw` bands to cover again, with the storage their pixels were lifted into. `sameBar` says the
-    * bar is drawn as before; if not, the storage in `spare` is all that is left of it.
-    */
-  final case class Settled(
-      sameBar: Boolean,
-      intact: Vector[Band],
-      redraw: Vector[(PixelRect, LiftedPixels)],
-      spare: Vector[LiftedPixels]
-  )
-
-  /** Settles the bars the buffer holds before the frame builds on it. A band stays where it is while its bar would be
-    * drawn unchanged and nothing the frame clears, copies or repaints reaches it; any other is taken off, giving the
-    * pixels it covered back, so that what the frame builds on is the text alone.
-    */
-  def release(
-    context: RenderContext,
-    visuals: Map[PaneId, ScrollbarVisual],
-    plan: Option[FramePlan]
-  ): Map[PaneId, Settled] =
-    val held    = context.surface.persistentContentKey.fold(Map.empty[PaneId, Held])(context.caches.frameState.heldBars)
-    val lifting = context.surface.pixelLifting
-    held.map { (paneId, bar) =>
-      val sameBar = visuals.get(paneId).contains(bar.visual)
-      val (intact, off) =
-        if sameBar then
-          val untouched = untouchedRects(bar.bands.map(_.rect), plan).toSet
-          bar.bands.partition(band => untouched.contains(band.rect))
-        else (Vector.empty[Band], bar.bands)
-      lifting.foreach(support => off.foreach(band => support.putBack(band.beneath)))
-      paneId -> Settled(sameBar, intact, off.map(band => band.rect -> band.beneath), off.map(_.beneath))
-    }
-
-  /** Draws the bars over what the frame has painted, covering again only what `settled` did not leave intact. A surface
-    * that keeps its pixels from frame to frame draws them only if it can lift what lies beneath, as it must put it
-    * back.
-    */
-  def paint(context: RenderContext, visuals: Map[PaneId, ScrollbarVisual], settled: Map[PaneId, Settled]): Unit =
-    val persistentKey = context.surface.persistentContentKey
-    val lifting       = context.surface.pixelLifting
-    if persistentKey.isEmpty then visuals.values.foreach(visual => fill(context, visual.thumb, visual))
-    else
-      lifting.foreach { support =>
-        val held = visuals.map { (paneId, visual) =>
-          val bands = settled.get(paneId) match
-            case Some(found) if found.sameBar =>
-              found.intact ++ found.redraw.map((rect, spare) => cover(context, support, rect, visual, Some(spare)))
-            case other =>
-              bandsOf(visual.thumb, banded(context)).zipWithIndex.map((rect, index) =>
-                cover(context, support, rect, visual, other.flatMap(_.spare.lift(index)))
-              )
-          paneId -> Held(visual, bands)
-        }
-        persistentKey.foreach(context.caches.frameState.rememberHeldBars(_, held))
-      }
-
-  /** Bands share edges only where a device pixel is a whole number of logical ones; elsewhere a thumb is a single band.
-    */
-  private def banded(context: RenderContext): Boolean =
-    LabelAnchor.isWhole(context.surface.devicePixelScaleX) && LabelAnchor.isWhole(context.surface.devicePixelScaleY)
+  def thumbs(visuals: Map[PaneId, ScrollbarVisual]): List[ThumbPaint] =
+    visuals.toList.sortBy(_._1.value).map((_, visual) => ThumbPaint(visual.thumb, visual.color))
 
   /** Draws each terminal pane's reserved column: the track and thumb in glyphs, or blanks where there is nothing to
     * scroll. The column is the bar's alone, so unlike the GUI's overlay it is simply drawn again whole every frame; the
@@ -155,57 +85,6 @@ private[renderer] object RendererScrollbars:
             context.surface.putString(column.x, column.y + row, glyph.fold(" ")(_.char.toString))
           }
       }
-
-  private def bandsOf(thumb: PixelRect, banded: Boolean): Vector[PixelRect] =
-    if !banded then Vector(thumb)
-    else
-      (thumb.yPx until thumb.bottomPx by BandHeightPx).toVector.map(top =>
-        PixelRect(thumb.xPx, top, thumb.widthPx, BandHeightPx.min(thumb.bottomPx - top))
-      )
-
-  private def cover(
-    context: RenderContext,
-    support: PixelLifting,
-    rect: PixelRect,
-    visual: ScrollbarVisual,
-    spare: Option[LiftedPixels]
-  ): Band =
-    val beneath = support.lift(rect, spare)
-    fill(context, rect, visual)
-    Band(rect, beneath)
-
-  private def fill(context: RenderContext, rect: PixelRect, visual: ScrollbarVisual): Unit =
-    context.surface.pixels.fillPixelRect(rect.xPx, rect.yPx, rect.widthPx, rect.heightPx, visual.color)
-
-  /** The `rects` nothing the frame does reaches: no pixels copied, none cleared or repainted beneath them. */
-  private[renderer] def untouchedRects(rects: Vector[PixelRect], plan: Option[FramePlan]): Vector[PixelRect] =
-    val keeping = plan.filter(_.blits.isEmpty)
-    PixelRect.unionOf(rects).zip(keeping).fold(Vector.empty[PixelRect]) { (bounds, found) =>
-      val repaints = repaintedWithin(bounds, found.preserved)
-      rects.filterNot(rect => repaints.exists(_.intersects(rect)))
-    }
-
-  /** The pixels of `bounds` the frame does not keep. Rows are kept in full-width rectangles, so a strip down the edge
-    * is found by one sweep over the rows that reach it rather than by splitting it at every rectangle's edges.
-    */
-  private def repaintedWithin(bounds: PixelRect, preserved: List[PixelRect]): List[PixelRect] =
-    val reaching = preserved.filter(_.intersects(bounds))
-    if reaching.forall(kept => kept.xPx <= bounds.xPx && kept.rightPx >= bounds.rightPx) then
-      gapsDownTo(bounds, reaching.sortBy(_.yPx), bounds.yPx, Nil)
-    else PixelRect.uncoveredWithin(bounds, reaching)
-
-  @tailrec
-  private def gapsDownTo(
-    bounds: PixelRect,
-    kept: List[PixelRect],
-    covered: Int,
-    gaps: List[PixelRect]
-  ): List[PixelRect] =
-    def gap(until: Int) = PixelRect(bounds.xPx, covered, bounds.widthPx, until - covered) :: gaps
-    kept match
-      case next :: rest =>
-        gapsDownTo(bounds, rest, covered.max(next.bottomPx), if next.yPx > covered then gap(next.yPx) else gaps)
-      case Nil => if covered < bounds.bottomPx then gap(bounds.bottomPx) else gaps
 
   private def obstructions(
     context: RenderContext,

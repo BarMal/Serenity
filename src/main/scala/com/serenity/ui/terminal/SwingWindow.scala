@@ -16,7 +16,15 @@ import com.serenity.input.FileDropHandler
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.{AccessibilityPublishGate, AccessibilitySnapshot, SwingAccessibilityBridge}
 import com.serenity.ui.layout.{CellMetrics, FrameGeometry, PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{CaretCanvases, CaretPaint, FrameImage, PresentationSite, RenderTarget, SurfaceGeometry}
+import com.serenity.ui.renderer.{
+  CaretCanvases,
+  CaretPaint,
+  FrameImage,
+  PresentationSite,
+  RenderTarget,
+  SurfaceGeometry,
+  ThumbPaint
+}
 import com.serenity.ui.theme.Theme
 import org.typelevel.log4cats.Logger
 
@@ -64,9 +72,8 @@ class SwingWindow(
   private val attachedBarRef           = new AtomicReference[Option[SwingWindow.AttachedBar]](None)
   private val pendingResize            = new AtomicReference[Option[ViewportSize]](None)
   private val baseImageRef             = new AtomicReference[Option[FrameImage]](None)
-  private val publishedCaretsRef       = new AtomicReference[scala.List[CaretPaint]](Nil)
+  private val overlay                  = new PresentedOverlay
   private val imeCarets                = new ImeCaretSources
-  private val previousCursorRectsRef   = new AtomicReference[scala.List[PixelRect]](Nil)
   private val pendingRepaintRef        = new AtomicReference[Option[SwingWindow.CanvasRepaint]](None)
   private val baseImagePool            = new SwingWindow.ReusableImagePool
   private val layerPresenterRef        = new AtomicReference[Option[LayerPresenter]](None)
@@ -117,7 +124,7 @@ class SwingWindow(
       val g2           = g.create().asInstanceOf[Graphics2D]
       try
         val base = baseImagePool.leasePublished()
-        SwingWindow.paintPresentedFrame(g2, base, publishedCaretsRef.get(), getWidth, getHeight)
+        SwingWindow.paintPresentedFrame(g2, base, overlay.shownThumbs, overlay.shownCarets, getWidth, getHeight)
       finally
         baseImagePool.releaseLease()
         g2.dispose()
@@ -154,7 +161,7 @@ class SwingWindow(
     * what is already on screen -- plus any carets this frame drops, whose pixels would otherwise survive.
     */
   def onImageReady(image: FrameImage, dirtyRects: Option[scala.List[PixelRect]]): Unit =
-    val displayedCarets = publishedCaretsRef.getAndSet(Nil)
+    val displayedCarets = overlay.dropCarets()
     baseImagePool.publish(image)
     baseImageRef.set(Some(image))
     val _ = baseImagesPublished.incrementAndGet()
@@ -178,7 +185,7 @@ class SwingWindow(
     }
 
   def onBaseImageReady(image: FrameImage): Unit =
-    publishedCaretsRef.set(Nil)
+    val _ = overlay.dropCarets()
     baseImagePool.publish(image)
     baseImageRef.set(Some(image))
     val _ = baseImagesPublished.incrementAndGet()
@@ -187,12 +194,15 @@ class SwingWindow(
 
   override def onFrameGeometry(geometry: FrameGeometry): Unit = imeCarets.onFrameGeometry(geometry)
 
-  /** Publish the carets to fill over the current base frame and repaint just the pixels they changed.
+  def onThumbs(thumbs: scala.List[ThumbPaint]): Unit = overlay.thumbsFollow(thumbs)
+
+  /** Publish the carets, and the scrollbar thumbs beneath them, to fill over the current base frame and repaint just
+    * the pixels they changed.
     *
-    * A caret that moved needs both its old and new position repainted -- not just whatever the base frame changed.
-    * `baseDirtyRects` are the caller's own bounded-repaint rects for the base frame (`None` for "the whole canvas
-    * changed"); `paintCarets` reports the carets to fill. The repaint covers all three ([[SwingWindow.cursorRepaint]]),
-    * or the whole canvas whenever `baseDirtyRects` itself is `None`.
+    * A caret or thumb that moved needs both its old and new position repainted -- not just whatever the base frame
+    * changed. `baseDirtyRects` are the caller's own bounded-repaint rects for the base frame (`None` for "the whole
+    * canvas changed"); `paintCarets` reports the carets to fill. The repaint covers all three
+    * ([[SwingWindow.cursorRepaint]]), or the whole canvas whenever `baseDirtyRects` itself is `None`.
     */
   def onCursorOverlayReady(baseDirtyRects: Option[scala.List[PixelRect]])(
     paintCarets: => scala.List[CaretPaint]
@@ -200,13 +210,9 @@ class SwingWindow(
     val presenter = layerPresenterRef.get()
     if baseImageRef.get().isDefined || presenter.exists(_.baseAvailable) then
       val carets = paintCarets
-      publishedCaretsRef.set(carets)
       carets.headOption.foreach(caret => imeCarets.onPaintedCaret(caret.rect))
-      val currentCursorRects  = carets.map(_.rect)
-      val previousCursorRects = previousCursorRectsRef.getAndSet(currentCursorRects)
-      presenter.fold(
-        requestRepaint(SwingWindow.cursorRepaint(baseDirtyRects, previousCursorRects, currentCursorRects))
-      )(_.showCarets(carets))
+      val repaint = overlay.show(baseDirtyRects, carets)
+      presenter.fold(requestRepaint(repaint))(_.showOverlay(overlay.shownThumbs, carets))
       true
     else false
 

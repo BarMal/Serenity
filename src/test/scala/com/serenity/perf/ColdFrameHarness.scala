@@ -15,7 +15,7 @@ import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, FrameDiff, FrameMismatchDump, FramePlanReport, PresentAreas, TestMeasure}
 import com.serenity.ui.layout.{BundledInterFont, PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity, ThumbPaint}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
 
 /** Draws a document through the window's incremental path, one image of a pool at a time, and compares each frame with
@@ -75,7 +75,9 @@ trait ColdFrameHarness:
 
     def render(state: AppState, damage: Damage): BufferedImage = renderFrame(state, damage).toImage
 
-    /** Draws the frame and returns the pixels the window shows, which later frames draw over. */
+    /** Draws the frame and returns the pixels the window shows: the screen, which later frames draw over, with the
+      * frame's scrollbar thumbs filled over it as a window fills them when it presents a frame.
+      */
     def renderFrame(state: AppState, damage: Damage): FramePixels =
       val image = images(drawn.getAndIncrement() % images.length)
       val surface = referenceFrames.surfaceOver(
@@ -92,7 +94,7 @@ trait ColdFrameHarness:
       val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
       val output        = FrameOutput(screen, repaintRegion)
       lastOutput.set(output)
-      val _ = RendererFramePlanner.renderFrame(
+      val plan = RendererFramePlanner.renderFrame(
         state,
         cursorVisible = false,
         surface,
@@ -109,7 +111,7 @@ trait ColdFrameHarness:
         caches = caches
       )
       present(image, repaintRegion.get())
-      screenImage
+      referenceFrames.presented(screenImage, plan.fold(List.empty[ThumbPaint])(_.thumbs), scale)
 
     def rowsDrawn: Long = caches.frameCounters.lastFrame(FrameCounter.RowsDrawn)
 

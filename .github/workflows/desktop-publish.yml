@@ -615,6 +615,98 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Times the Linux image the build job just packaged and trained, so start-up is tracked between nights (bench/startup.py,
+  # #2422): warm (AOT cache), cold (cache moved aside), normal (no --safe-mode, a fresh home) and returning (a home whose
+  # session an untimed launch saved). It measures the commit the gate's Cross-OS nightly tested, not master's head. The
+  # publish does not wait for it, so a start-up failure never holds back a nightly. Report-only: a runner's night-to-night
+  # spread has not been measured yet, so nothing here gates. scripts/startup_history.py keeps the nights and the trend.
+  startup:
+    name: Time start-up
+    needs: [gate, build]
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Job permissions replace the workflow's: reading earlier runs' artifacts, and the weekly comment on #2575.
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+
+    steps:
+      # The bench and report scripts come from this workflow's own commit: the image may be the gate's older commit,
+      # which need not have the scripts these steps call. The summary still names the image's commit.
+      - name: Check out the tooling
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Download the Linux app image
+        uses: actions/download-artifact@v8
+        with:
+          name: Serenity-linux-x64
+          path: image
+
+      - name: Unpack the app image
+        run: unzip -q image/Serenity-linux-x64.zip -d image
+
+      - name: Install Xvfb
+        run: ci/apt/ensure-xvfb.sh
+
+      # Normal and returning launches get a fresh home with no user font cache; a stale system cache would then be rebuilt
+      # on each of them, which no real launch does.
+      - name: Build the system font cache
+        run: sudo fc-cache -s
+
+      - name: Time start-up
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a -s "-screen 0 1280x800x24" python3 bench/startup.py image/Serenity/bin/Serenity 10 --normal --session --csv startup.csv
+          cat startup.csv
+
+      # The history travels in each night's startup-nightly artifact. The newest earlier run that kept one carries every
+      # night before it, so a night that failed or expired leaves no gap after it.
+      - name: Fetch the start-up history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop-publish.yml/runs?branch=master&status=success&per_page=30" --jq '.workflow_runs[].id'); do
+            artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name == "startup-nightly" and (.expired | not))][0].id // empty')"
+            [ -n "$artifact" ] || continue
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > previous.zip
+            if unzip -o -q previous.zip history.csv -d previous 2>/dev/null; then
+              echo "History from run $run."
+              break
+            fi
+          done
+
+      - name: Report start-up
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          previous=()
+          if [ -f previous/history.csv ]; then previous=(--previous previous/history.csv); fi
+          python3 scripts/startup_history.py --tonight startup.csv --sha ${{ needs.gate.outputs.sha || github.sha }} \
+            --run-id ${{ github.run_id }} --date "$(date -u +%F)" "${previous[@]}" \
+            --history-out history.csv --summary-out summary.md --comment-out comment.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f comment.md ] && [ "${{ github.event_name }}" = schedule ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/2575/comments" -F body=@comment.md > /dev/null
+          fi
+
+      - name: Upload the start-up rows
+        uses: actions/upload-artifact@v7
+        with:
+          name: startup-nightly
+          path: |
+            startup.csv
+            history.csv
+          retention-days: 90
+
   publish:
     name: Publish ${{ github.ref_type == 'tag' && 'versioned release' || 'nightly desktop build' }}
     needs: [gate, build]
