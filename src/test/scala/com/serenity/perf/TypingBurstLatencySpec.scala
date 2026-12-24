@@ -12,13 +12,14 @@ import cats.effect.{IO, Ref}
 import com.serenity.app.AppRuntimeRenderLoops
 import com.serenity.config.AppConfig
 import com.serenity.diagnostics.{FrameTimings, KeyStamps}
-import com.serenity.input.{InputRouter, SwingInputHandler}
+import com.serenity.input.InputRouter
 import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{StateManager, TypedRuns}
 import com.serenity.state.models.{Buffer, BufferId}
 import com.serenity.ui.layout.{CellMetrics, WrappedLineCache}
+import com.serenity.ui.terminal.SwingInputHandler
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

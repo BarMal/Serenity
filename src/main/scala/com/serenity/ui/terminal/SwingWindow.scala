@@ -15,7 +15,7 @@ import com.serenity.diagnostics.FrameTimings
 import com.serenity.input.FileDropHandler
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.accessibility.{AccessibilityPublishGate, AccessibilitySnapshot, SwingAccessibilityBridge}
-import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
+import com.serenity.ui.layout.{CellMetrics, FrameGeometry, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{CaretCanvases, CaretPaint, FrameImage, PresentationSite, RenderTarget, SurfaceGeometry}
 import com.serenity.ui.theme.Theme
 import org.typelevel.log4cats.Logger
@@ -65,26 +65,24 @@ class SwingWindow(
   private val pendingResize            = new AtomicReference[Option[ViewportSize]](None)
   private val baseImageRef             = new AtomicReference[Option[FrameImage]](None)
   private val publishedCaretsRef       = new AtomicReference[scala.List[CaretPaint]](Nil)
-  // Kept through the caret's blink-off phases, so the input method's candidate window has somewhere to be.
-  private val lastCaretRef           = new AtomicReference[Option[Rectangle]](None)
-  private val fieldCaretRef          = new AtomicReference[Option[PixelRect]](None)
-  private val previousCursorRectsRef = new AtomicReference[scala.List[PixelRect]](Nil)
-  private val pendingRepaintRef      = new AtomicReference[Option[SwingWindow.CanvasRepaint]](None)
-  private val baseImagePool          = new SwingWindow.ReusableImagePool
-  private val layerPresenterRef      = new AtomicReference[Option[LayerPresenter]](None)
-  private val framePresentedRef      = new AtomicReference[Option[() => Unit]](None)
-  private val baseImagesPublished    = new AtomicInteger(0)
-  private val baseImagesShown        = new AtomicInteger(0)
-  private val savedBoundsRef         = new AtomicReference[Option[Rectangle]](None)
-  private val maximizedRef           = new AtomicBoolean(false)
-  private val maxBtnRef              = new AtomicReference[Option[ChromeControlButton]](None)
-  private val controlButtonsRef      = new AtomicReference[scala.List[ChromeControlButton]](Nil)
-  private val controlPanelRef        = new AtomicReference[Option[JPanel]](None)
-  private val titleBarRef            = new AtomicReference[Option[JPanel]](None)
-  private val titleLabelRef          = new AtomicReference[Option[JLabel]](None)
-  private val titleSpacerRef         = new AtomicReference[Option[JPanel]](None)
-  private val onResizeCallbackRef    = new AtomicReference[Option[() => Unit]](None)
-  private val onFocusCallbackRef     = new AtomicReference[Option[Boolean => Unit]](None)
+  private val imeCarets                = new ImeCaretSources
+  private val previousCursorRectsRef   = new AtomicReference[scala.List[PixelRect]](Nil)
+  private val pendingRepaintRef        = new AtomicReference[Option[SwingWindow.CanvasRepaint]](None)
+  private val baseImagePool            = new SwingWindow.ReusableImagePool
+  private val layerPresenterRef        = new AtomicReference[Option[LayerPresenter]](None)
+  private val framePresentedRef        = new AtomicReference[Option[() => Unit]](None)
+  private val baseImagesPublished      = new AtomicInteger(0)
+  private val baseImagesShown          = new AtomicInteger(0)
+  private val savedBoundsRef           = new AtomicReference[Option[Rectangle]](None)
+  private val maximizedRef             = new AtomicBoolean(false)
+  private val maxBtnRef                = new AtomicReference[Option[ChromeControlButton]](None)
+  private val controlButtonsRef        = new AtomicReference[scala.List[ChromeControlButton]](Nil)
+  private val controlPanelRef          = new AtomicReference[Option[JPanel]](None)
+  private val titleBarRef              = new AtomicReference[Option[JPanel]](None)
+  private val titleLabelRef            = new AtomicReference[Option[JLabel]](None)
+  private val titleSpacerRef           = new AtomicReference[Option[JPanel]](None)
+  private val onResizeCallbackRef      = new AtomicReference[Option[() => Unit]](None)
+  private val onFocusCallbackRef       = new AtomicReference[Option[Boolean => Unit]](None)
 
   /** Ends the input method's composition from the platform's side. It commits or discards by the platform's own rule;
     * either way the editor has been told to drop what arrives (see `ImeReducer`).
@@ -101,8 +99,7 @@ class SwingWindow(
   private val paintProbe = new PaintProbe()
 
   val canvas: JPanel = new ImeCanvas:
-    override def caretBounds: Option[Rectangle] =
-      fieldCaretRef.get().map(SwingWindow.awtRect).orElse(lastCaretRef.get())
+    override def caretBounds: Option[Rectangle] = imeCarets.bounds
     setBackground(Color.BLACK)
     setPreferredSize(initialCanvasPixelSize)
     setFocusable(true)
@@ -128,7 +125,7 @@ class SwingWindow(
         baseImagesShown.set(shownAtPaint)
         framePresentedRef.get().foreach(_.apply())
 
-  private val accessibilityBridge      = new SwingAccessibilityBridge(canvas)
+  private val accessibilityBridge      = new SwingAccessibilityBridge(canvas, () => imeCarets.latestGeometry)
   private val accessibilityPublishGate = new AccessibilityPublishGate
 
   /** Publish the semantic projection of the custom-painted canvas to Swing accessibility clients. */
@@ -186,7 +183,9 @@ class SwingWindow(
     baseImageRef.set(Some(image))
     val _ = baseImagesPublished.incrementAndGet()
 
-  override def onFieldCaret(caret: Option[PixelRect]): Unit = fieldCaretRef.set(caret)
+  override def onFieldCaret(caret: Option[PixelRect]): Unit = imeCarets.onFieldCaret(caret)
+
+  override def onFrameGeometry(geometry: FrameGeometry): Unit = imeCarets.onFrameGeometry(geometry)
 
   /** Publish the carets to fill over the current base frame and repaint just the pixels they changed.
     *
@@ -202,7 +201,7 @@ class SwingWindow(
     if baseImageRef.get().isDefined || presenter.exists(_.baseAvailable) then
       val carets = paintCarets
       publishedCaretsRef.set(carets)
-      carets.headOption.foreach(caret => lastCaretRef.set(Some(SwingWindow.awtRect(caret.rect))))
+      carets.headOption.foreach(caret => imeCarets.onPaintedCaret(caret.rect))
       val currentCursorRects  = carets.map(_.rect)
       val previousCursorRects = previousCursorRectsRef.getAndSet(currentCursorRects)
       presenter.fold(

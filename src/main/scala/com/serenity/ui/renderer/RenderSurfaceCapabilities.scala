@@ -105,6 +105,21 @@ trait PixelDrawing:
   def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
     (0 until rects.length by 4).foreach(i => fillPixelRect(rects(i), rects(i + 1), rects(i + 2), rects(i + 3), color))
 
+  /** A misspelling's zig-zag `amplitude` deep from `topPx`, `widthPx` long from `startXPx`, cut at `clipBottomPx`: the
+    * picture [[fillPixelRects]] makes of [[RendererHighlights.squiggleRects]]. A surface that can draw the repeating
+    * pattern as one image does.
+    */
+  def fillSquiggle(
+    startXPx: Int,
+    widthPx: Int,
+    topPx: Int,
+    amplitude: Int,
+    clipBottomPx: Int,
+    color: RenderColor
+  ): Unit =
+    val rects = RendererHighlights.squiggleRects(startXPx, widthPx, topPx, amplitude, clipBottomPx)
+    if rects.nonEmpty then fillPixelRects(rects, color)
+
   /** Translate drawing in device-independent logical pixels for fractional-cell floating geometry. */
   def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit
 

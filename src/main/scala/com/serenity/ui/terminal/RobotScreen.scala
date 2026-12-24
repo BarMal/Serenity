@@ -1,4 +1,4 @@
-package com.serenity.app
+package com.serenity.ui.terminal
 
 import java.awt.{Rectangle, Robot}
 
