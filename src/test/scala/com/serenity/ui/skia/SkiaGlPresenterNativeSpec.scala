@@ -11,8 +11,8 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity}
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
+import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.ui.sdl.{GlProbe, Sdl, SdlGlWindow}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
@@ -99,6 +99,20 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
     }
     swaps shouldBe List(List(Red, Blue))
     persistent should not be Some(0xff0000ff)
+  }
+
+  it should "fill scrollbar thumbs over the frame, beneath the carets, on the device pixels a frame's fill covers" taggedAs SdlNativeTest in {
+    val thumb = ThumbPaint(PixelRect(60, 10, 6, 30), green)
+    val (swaps, persistent) = withPresenter(List((62, 20), (59, 20), (66, 20), (62, 9), (62, 40), (62, 30))) {
+      (_, presenter, shown) =>
+        await(presenter.draw(settings)(surface => surface.pixels.fillPixelRect(0, 0, Width, Height, red))) shouldBe
+          Right(())
+        presenter.showOverlay(List(thumb), List(GlCaret(60, 28, 6, 4, blue)))
+        await(presenter.drained())
+        (shown.swaps, await(presenter.withTargets(_.map(made => pixelAt(made.offscreen, 62, 20)))))
+    }
+    swaps shouldBe List(List(Green, Red, Red, Red, Red, Blue))
+    persistent shouldBe Some(0xffff0000)
   }
 
   it should "show the whole persistent frame at every swap, since the back buffer is undefined" taggedAs SdlNativeTest in {
