@@ -4,11 +4,11 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.IORuntime
-import com.serenity.keystroke.events.{Event, InsertChar, ResizeEvent}
+import com.serenity.keystroke.events.{Event, ImeCommit, InsertChar, InsertText, ResizeEvent}
 import com.serenity.lsp.model.{Diagnostic, LspPosition, LspRange}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
-import com.serenity.state.models.{BufferId, Focus, PaneId}
+import com.serenity.state.models.{BufferId, CursorPosition, EditingState, Focus, PaneId}
 import com.serenity.testkit.{SharedDictionary, SteppedClock, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
@@ -74,6 +74,41 @@ class TypedRunCommitSpec extends AnyFlatSpec with Matchers:
       carried <- diagnosticRanges(stateManager)
     yield carried
     program.unsafeRunSync() shouldBe List(range(13, 18))
+  }
+
+  it should "carry a diagnostic after the caret by inserted text, as a paste inserts it" in {
+    val program = for
+      (stateManager, _) <- editor(range(10, 15))
+      _                 <- stateManager.applyEvent(InsertText("abc"))
+      carried           <- diagnosticRanges(stateManager)
+    yield carried
+    program.unsafeRunSync() shouldBe List(range(13, 18))
+  }
+
+  it should "carry a diagnostic after the caret once with a second cursor on another line" in {
+    val program = for
+      (stateManager, bufferId) <- editor(range(10, 15))
+      _ <- stateManager.updateState(state =>
+        state.persisted.buffers.get(bufferId).fold(state) { buffer =>
+          val cursors = EditingState(List(CursorPosition(0, 2), CursorPosition(1, 0)))
+          state.copy(persisted =
+            state.persisted.copy(buffers = state.persisted.buffers.updated(bufferId, buffer.copy(editing = cursors)))
+          )
+        }
+      )
+      _       <- stateManager.applyEvent(InsertChar('x'))
+      carried <- diagnosticRanges(stateManager)
+    yield carried
+    program.unsafeRunSync() shouldBe List(range(11, 16))
+  }
+
+  "An IME commit" should "carry a diagnostic after the caret by its committed text" in {
+    val program = for
+      (stateManager, _) <- editor(range(10, 15))
+      _                 <- stateManager.applyEvent(ImeCommit("ab"))
+      carried           <- diagnosticRanges(stateManager)
+    yield carried
+    program.unsafeRunSync() shouldBe List(range(12, 17))
   }
 
   "A typed run's commit" should "be validated, rejecting a run that would leave the state invalid" in {
