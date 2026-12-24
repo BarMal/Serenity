@@ -181,17 +181,34 @@ class StartupJobTests(unittest.TestCase):
         self.assertIn("sudo fc-cache -s", refresh)
         self.assertLess(self.job.index("- name: Build the system font cache"), self.job.index("- name: Time start-up"))
 
-    def test_the_summary_names_the_commit_measured(self) -> None:
-        run = _step(self.job, "Time start-up")
-        self.assertIn("GITHUB_STEP_SUMMARY", run)
-        self.assertIn("${{ needs.gate.outputs.sha || github.sha }}", run)
-        self.assertIn("the commit the Cross-OS nightly tested, not master's head", run)
+    def test_the_previous_nights_history_is_fetched_from_the_newest_run_that_kept_one(self) -> None:
+        fetch = _step(self.job, "Fetch the start-up history")
+        self.assertIn("GH_TOKEN: ${{ github.token }}", fetch)
+        self.assertIn("actions/workflows/desktop-publish.yml/runs?branch=master&status=success", fetch)
+        self.assertIn("startup-nightly", fetch)
+        self.assertIn("history.csv", fetch)
+        self.assertLess(self.job.index("- name: Fetch the start-up history"), self.job.index("- name: Report start-up"))
 
-    def test_the_rows_are_kept_for_ninety_days(self) -> None:
+    def test_the_report_appends_tonight_for_the_commit_measured_and_fills_the_summary(self) -> None:
+        report = _step(self.job, "Report start-up")
+        self.assertIn("python3 scripts/startup_history.py --tonight startup.csv", report)
+        self.assertIn("--sha ${{ needs.gate.outputs.sha || github.sha }}", report)
+        self.assertIn("--run-id ${{ github.run_id }}", report)
+        self.assertIn('cat summary.md >> "$GITHUB_STEP_SUMMARY"', report)
+
+    def test_the_weekly_comment_goes_to_2575_from_scheduled_runs_only(self) -> None:
+        report = _step(self.job, "Report start-up")
+        self.assertIn("--comment-out comment.md", report)
+        self.assertIn("issues/2575/comments", report)
+        self.assertIn("github.event_name }}\" = schedule", report)
+        self.assertIn("      issues: write\n", self.job)
+
+    def test_the_rows_and_the_history_are_kept_for_ninety_days(self) -> None:
         upload = _step(self.job, "Upload the start-up rows")
         self.assertIn("uses: actions/upload-artifact@v7", upload)
         self.assertIn("name: startup-nightly\n", upload)
-        self.assertIn("path: startup.csv\n", upload)
+        self.assertIn("startup.csv\n", upload)
+        self.assertIn("history.csv\n", upload)
         self.assertIn("retention-days: 90\n", upload)
 
 
