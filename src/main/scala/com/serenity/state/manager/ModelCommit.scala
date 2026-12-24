@@ -48,6 +48,14 @@ final private[manager] class ModelCommit(
   def commitValidated(fallbackState: AppState)(transition: Model => Model): IO[Unit] =
     commit(current => Some((transition(current), fallbackState)))
 
+  /** [[commitValidated]] for a model whose app state was already prepared for commit over `preparedOver`, as each key
+    * of a typed run is when it is stepped: the commit is validated and settled as any other, but the fix-ups that
+    * compare against the state before it read `preparedOver`, so a change they already made (diagnostics carried over
+    * an edit) is not made a second time.
+    */
+  def commitValidatedOver(preparedOver: AppState, fallbackState: AppState)(transition: Model => Model): IO[Unit] =
+    committed(current => Some((transition(current), fallbackState)), Some(preparedOver)).void
+
   /** Commits `newState` as the app state, or restores `fallbackState` if it is rejected. */
   def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
     commitValidated(fallbackState)(_.copy(app = newState))
@@ -92,15 +100,20 @@ final private[manager] class ModelCommit(
   private def commit(transition: Model => Option[(Model, AppState)]): IO[Unit] =
     committed(transition).void
 
-  /** Whether `transition` returned a model, so a caller that offered it a stale one knows to offer a fresh one. */
-  private def committed(transition: Model => Option[(Model, AppState)]): IO[Boolean] =
+  /** Whether `transition` returned a model, so a caller that offered it a stale one knows to offer a fresh one. The
+    * commit is prepared over `preparedOver`, or else over the fallback state.
+    */
+  private def committed(
+    transition: Model => Option[(Model, AppState)],
+    preparedOver: Option[AppState] = None
+  ): IO[Boolean] =
     modelRef.flatModify { current =>
       transition(current) match
         case None                                       => (current, IO.pure(false))
         case Some((next, _)) if next.app eq current.app => (next, IO.pure(true))
         case Some((transitioned, fallbackState)) =>
           val next = ModelCommit.settled(current.app, transitioned, wrapCache)
-          StateManagerOperationBoundary.prepareCommit(next.app, fallbackState) match
+          StateManagerOperationBoundary.prepareCommit(next.app, preparedOver.getOrElse(fallbackState)) match
             case Right(committedState) =>
               (
                 next.copy(app = committedState),
