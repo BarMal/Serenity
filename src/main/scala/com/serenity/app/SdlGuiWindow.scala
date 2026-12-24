@@ -29,8 +29,9 @@ object SdlGuiWindow:
         control   <- EitherT(Resource.eval(SdlWindowControl.of(window, metrics, error => report(error.describe))))
         _         <- EitherT.liftF(Resource.eval(IO(control.installDesktopOpens(desktopOpens))))
         presenter <- EitherT(SkiaGlPresenter.open(window, timings = timings))
+        host      <- EitherT.liftF(Resource.eval(SdlWindowHost(window, control)))
       yield GuiWindow(
-        SdlWindowHost(window, control),
+        host,
         SdlFramePainter(presenter, () => control.surface, report, timings, control.textInputAt)
       )
     opened.value

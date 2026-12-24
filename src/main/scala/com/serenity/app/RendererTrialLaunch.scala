@@ -56,9 +56,13 @@ object RendererTrialLaunch:
     frameTimings: FrameTimings = FrameTimings()
   ): IO[Unit] =
     options.rendererTrial.fold(IO.unit)(candidate =>
-      (IO.sleep(warmUp) *> setup(candidate, host.trial, backendKey, plan, stepTimeout, frameTimings).flatMap(
-        RendererTrialChild.run(_, quit, out)
-      )).start.void
+      (IO.sleep(warmUp) *> ClockChoice
+        .from(sys.props.toMap)
+        .fold(
+          reason => IO.pure(failed(candidate, plan, backendKey, reason)),
+          setup(candidate, host.trial, backendKey, plan, stepTimeout, frameTimings, _)
+        )
+        .flatMap(RendererTrialChild.run(_, quit, out))).start.void
     )
 
   /** The trial for what `trial` offers: timed on the screen where the host can read it, else by the app's own stamps; a
@@ -70,11 +74,13 @@ object RendererTrialLaunch:
     backendKey: String,
     plan: Plan,
     stepTimeout: FiniteDuration,
-    frameTimings: FrameTimings
+    frameTimings: FrameTimings,
+    clock: ClockChoice
   ): IO[Setup] =
     trial match
       case Some(host) =>
-        (Slf4jLogger.create[IO], host.pixelScreen.traverse(_.memoize)).tupled.map { (logger, screen) =>
+        val pixelScreen = host.pixelScreen.filter(_ => clock == ClockChoice.Best)
+        (Slf4jLogger.create[IO], pixelScreen.traverse(_.memoize)).tupled.map { (logger, screen) =>
           val driver = host.driver
           val window = screen.map { grabbing =>
             val timed: Window =
@@ -107,17 +113,33 @@ object RendererTrialLaunch:
             )
           )
         }
-      case None =>
-        val refused = new UnsupportedOperationException("this window host cannot run a trial")
-        IO.pure(
-          Setup(
-            candidate,
-            plan,
-            Some(_ => IO.raiseError(refused)),
-            IO.raiseError(refused),
-            1.0,
-            backendKey,
-            IO.pure(None),
-            RendererTrialChild.Timeout
-          )
-        )
+      case None => IO.pure(failed(candidate, plan, backendKey, "this window host cannot run a trial"))
+
+  /** A trial that cannot run, so that its line still says why and the launch still quits. */
+  private def failed(candidate: Candidate, plan: Plan, backendKey: String, reason: String): Setup =
+    val refused = new UnsupportedOperationException(reason)
+    Setup(
+      candidate,
+      plan,
+      Some(_ => IO.raiseError(refused)),
+      IO.raiseError(refused),
+      1.0,
+      backendKey,
+      IO.pure(None),
+      RendererTrialChild.Timeout
+    )
+
+  /** Which clock times the trial: the best the window has (the screen where it can be read), or the app's own stamps
+    * alone, which every window system has, so that the SDL3 and Swing windows can be timed alike (#2380 A3).
+    */
+  enum ClockChoice:
+    case Best, InApp
+
+  object ClockChoice:
+    val Property = "serenity.trial.clock"
+
+    def from(properties: Map[String, String]): Either[String, ClockChoice] =
+      properties.get(Property) match
+        case None | Some("best") => Right(Best)
+        case Some("in-app")      => Right(InApp)
+        case Some(other)         => Left(s"$Property is best or in-app, not $other")
