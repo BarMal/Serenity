@@ -9,15 +9,15 @@ import org.scalatest.matchers.should.Matchers
 /** The window icons are decoded while start-up carries on, so building the frame, which sets them, finds them ready
   * rather than reading the file on the way to the first frame.
   */
-class SwingWindowIconDecodeSpec extends AnyFlatSpec with Matchers:
+class WindowIconsAheadSpec extends AnyFlatSpec with Matchers:
 
   "Decoding the window icons ahead" should "hand the decode to another thread and return without waiting for it" in {
     val release   = new CountDownLatch(1)
     val decoded   = new CountDownLatch(1)
     val caller    = Thread.currentThread()
     val decodedOn = new java.util.concurrent.atomic.AtomicReference[Thread]()
-    SwingWindow
-      .decodeIconsAhead {
+    WindowIconsAhead
+      .decode {
         release.await(10, TimeUnit.SECONDS)
         decodedOn.set(Thread.currentThread())
         decoded.countDown()
@@ -29,6 +29,6 @@ class SwingWindowIconDecodeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave the bundled icons decoded for the frame" in {
-    SwingWindow.decodeIconsAhead(SwingWindow.applicationIconImages).unsafeRunSync()
+    WindowIconsAhead.decode(SwingWindow.applicationIconImages).unsafeRunSync()
     SwingWindow.applicationIconImages should not be empty
   }

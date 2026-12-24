@@ -44,7 +44,13 @@ import com.serenity.ui.benchmark.RenderBenchmark
 import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
-import com.serenity.ui.terminal.{AwtScreenInfo, SwingBenchmarkWindows, SwingFailureDialog, SwingWindow, SwingWindowHost}
+import com.serenity.ui.terminal.{
+  AwtScreenInfo,
+  SwingBenchmarkWindows,
+  SwingFailureDialog,
+  SwingWindowHost,
+  WindowIconsAhead
+}
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}
 import fs2.Stream
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -107,7 +113,7 @@ object Main extends IOApp:
               )
             ) >>
               // Only once the toolkit is settled: decoding the icons initialises java.awt classes.
-              IO.whenA(graphics.windowed)(SwingWindow.decodeIconsAhead()) >>
+              IO.whenA(graphics.windowed)(WindowIconsAhead.decode()) >>
               IO(new ShutdownWatchdog(ShutdownLedger.recording()))
                 .flatMap { watchdog =>
                   IO(watchdog.installSignalDump()) >>
