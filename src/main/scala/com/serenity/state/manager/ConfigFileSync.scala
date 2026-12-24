@@ -10,11 +10,14 @@ import com.serenity.io.FileStamp
 /** The config file and the live config that are known to agree: `config` is what the file meant when `stamp` was taken,
   * and `encoded` is that config as it would be written, so "has anything to write" is one string comparison.
   */
-final private[manager] case class ConfigOnDisk(config: AppConfig, encoded: String, stamp: Option[FileStamp])
+final private[manager] case class ConfigOnDisk(config: AppConfig, stamp: Option[FileStamp])(
+    encode: AppConfig => String
+):
+  // Rendered when a write is first compared, not when the state manager is made: rendering every setting cost a normal
+  // launch 80-110 ms before its first frame (#2422).
+  lazy val encoded: String = encode(config)
 
-private[manager] object ConfigOnDisk:
-  def of(config: AppConfig, stamp: Option[FileStamp]): ConfigOnDisk =
-    ConfigOnDisk(config, ConfigManager.configToString(config), stamp)
+  def stamped(stamp: Option[FileStamp]): ConfigOnDisk = ConfigOnDisk(config, stamp)(encode)
 
 /** A write to the config file by someone other than this process. */
 private[manager] enum ConfigFileChange:
@@ -53,7 +56,7 @@ final private[manager] class ConfigFileSync private (
   def write(config: AppConfig): IO[Either[ConfigError, Unit]] =
     save(config, path).flatMap {
       case Right(_) =>
-        stampOfFile.flatMap(stamp => known.set(Some(ConfigOnDisk.of(config, stamp)))).as(Right(()))
+        stampOfFile.flatMap(stamp => known.set(Some(ConfigOnDisk(config, stamp)(encode)))).as(Right(()))
       case failed => known.set(None).as(failed)
     }
 
@@ -64,7 +67,7 @@ final private[manager] class ConfigFileSync private (
   def release(keys: Set[String]): IO[Either[ConfigError, Set[String]]] =
     ConfigManager
       .releaseKeysIO(path, keys)
-      .flatTap(_ => stampOfFile.flatMap(stamp => known.update(_.map(_.copy(stamp = stamp)))))
+      .flatTap(_ => stampOfFile.flatMap(stamp => known.update(_.map(_.stamped(stamp)))))
 
   /** The file as it now is, if its stamp is not one this process left or already read. A file that is gone, or not a
     * regular file, is no change: the live settings stay and the next save writes the file again.
@@ -83,11 +86,11 @@ final private[manager] class ConfigFileSync private (
 
   /** Records that the file at `stamp` was read and matches the live config. */
   def adopt(config: AppConfig, stamp: FileStamp): IO[Unit] =
-    known.set(Some(ConfigOnDisk.of(config, Some(stamp))))
+    known.set(Some(ConfigOnDisk(config, Some(stamp))(encode)))
 
   /** Records that the file at `stamp` was read and left alone, so it is not read again until it changes. */
   def noteSeen(stamp: FileStamp): IO[Unit] =
-    known.update(_.map(_.copy(stamp = Some(stamp))))
+    known.update(_.map(_.stamped(Some(stamp))))
 
   /** Makes the next write go through even if the config looks unchanged. */
   def forget: IO[Unit] = known.set(None)
@@ -111,7 +114,7 @@ private[manager] object ConfigFileSync:
   ): ConfigFileSync =
     new ConfigFileSync(
       path,
-      Ref.unsafe[IO, Option[ConfigOnDisk]](startingConfig.map(config => ConfigOnDisk(config, encode(config), None))),
+      Ref.unsafe[IO, Option[ConfigOnDisk]](startingConfig.map(ConfigOnDisk(_, None)(encode))),
       save,
       load,
       observe,
