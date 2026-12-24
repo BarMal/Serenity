@@ -37,7 +37,10 @@ final class SdlWindowHost private (
       SdlInputTimings(settings.frameTimings, () => window.clockNanos)
     ).flatTap(handler.complete(_).void).widen
 
-  override def typeCharacter(char: Char): IO[Unit] = queued(_.pushText(char.toString))
+  /** Sent from the caller's thread, so a key the renderer trial sends while the window is busy waits as real input does
+    * and the wait counts.
+    */
+  override def typeCharacter(char: Char): IO[Unit] = window.pushText(char.toString)
   override def pressPageDown: IO[Unit]             = pressed("SDLK_PAGEDOWN")
   override def pressEscape: IO[Unit]               = pressed("SDLK_ESCAPE")
 
@@ -57,11 +60,7 @@ final class SdlWindowHost private (
 
   private def pressed(key: String): IO[Unit] =
     val code = SdlLayouts.keycode(key)
-    queued(sdl => sdl.pushKey(down = true, code, 0).flatMap(_ => sdl.pushKey(down = false, code, 0)))
-
-  /** Puts an event on SDL's own queue, so it comes back the way a real one does. */
-  private def queued(push: Sdl => Either[SdlError, Unit]): IO[Unit] =
-    window.onSdlThread(push).flatMap(_.leftMap(error => new IllegalStateException(error.describe)).liftTo[IO])
+    window.pushKey(down = true, code, 0) *> window.pushKey(down = false, code, 0)
 
 object SdlWindowHost:
 
