@@ -8,7 +8,7 @@ import scala.util.Try
 import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.FontSpec
-import org.jetbrains.skia.{Data, Font, FontEdging, FontHinting, FontMgr, FontStyleSet, FontVariation, Typeface}
+import org.jetbrains.skia.{Font, FontEdging, FontHinting, FontMgr, FontStyleSet, FontVariation, Typeface}
 
 /** What painting with one AWT font needs from Skia: the Skia font, and the strikethrough the AWT font asks for, which
   * Skia draws as a rule rather than a font attribute.
@@ -129,27 +129,10 @@ private[skia] object SkiaTypefaces:
   /** Whether `family` is one of AWT's logical names, which stand for composites of whatever the system holds. */
   def isLogical(family: String): Boolean = LogicalFamilies.contains(family.toLowerCase)
 
-  private val BundledResources = List(
-    "/fonts/MonaspaceNeonVarVF[wght,wdth,slnt].ttf",
-    "/fonts/MonaspaceNeon-Regular.otf",
-    "/fonts/MonaspaceNeon-Bold.otf",
-    "/fonts/MaterialIconsRound-Regular.otf",
-    "/fonts/CourierPrime-Regular.ttf",
-    "/fonts/CourierPrime-Bold.ttf",
-    "/fonts/CourierPrime-Italic.ttf",
-    "/fonts/CourierPrime-BoldItalic.ttf",
-    "/fonts/NotoEmoji-Regular.ttf",
-    "/fonts/NotoEmoji-Bold.ttf",
-    "/fonts/NotoSans-Regular.ttf",
-    "/fonts/NotoSans-Bold.ttf",
-    "/fonts/NotoSans-Italic.ttf",
-    "/fonts/NotoSans-BoldItalic.ttf"
-  )
-
-  private[skia] def bundledTypefaces: List[Typeface] = Bundled.faces
+  private[skia] def bundledTypefaces: List[Typeface] = BundledFaces.default.all
 
   /** Whether a bundled face carries `family`, whatever the system holds. */
-  def hasBundled(family: String): Boolean = Bundled.faces.exists(_.getFamilyName.equalsIgnoreCase(family))
+  def hasBundled(family: String): Boolean = BundledFaces.default.carries(family)
 
   /** Everything the choice of a face reads from a font: two fonts with the same key get the same typeface, at whatever
     * size each is drawn.
@@ -242,9 +225,7 @@ private[skia] object SkiaTypefaces:
   private val BasicLatin: Array[Int] = (0x21 to 0x7e).toArray
 
   private def bundledTypeface(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
-    val sameFamily = Bundled.faces.filter(_.getFamilyName.equalsIgnoreCase(family))
-    val exact      = sameFamily.find(face => face.isBold == bold && face.isItalic == italic)
-    exact.orElse(sameFamily.headOption).map(withWeight(_, bold))
+    BundledFaces.default.faceOf(family, bold, italic).map(withWeight(_, bold))
 
   /** A variable font is asked for its bold instance rather than emboldened by smearing. */
   private def withWeight(face: Typeface, bold: Boolean): Typeface =
@@ -253,20 +234,6 @@ private[skia] object SkiaTypefaces:
     else face
 
   private val WeightTag = FontVariation("wght", 0f).getTag
-
-  /** Read once, on the first family asked for: a bundled family is looked for before the system's. */
-  private object Bundled:
-
-    lazy val faces: List[Typeface] = BundledResources.flatMap(load)
-
-    private def load(resource: String): Option[Typeface] =
-      Option(getClass.getResourceAsStream(resource)).flatMap { stream =>
-        try
-          val bytes = stream.readAllBytes()
-          Option(FontMgr.Companion.getDefault().makeFromData(Data.Companion.makeFromBytes(bytes, 0, bytes.length), 0))
-        catch case _: Exception => None
-        finally stream.close()
-      }
 
 /** A face's weight, which Skiko hands out as part of a Kotlin value class under a name Scala cannot call stably. The
   * weight is the low half of the packed style; without the accessor a face is regular or bold by its flag.
