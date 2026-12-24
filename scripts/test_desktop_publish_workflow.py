@@ -156,8 +156,12 @@ class StartupJobTests(unittest.TestCase):
     def test_the_publish_does_not_wait_for_it(self) -> None:
         self.assertNotIn("startup", _job(_WORKFLOW, "publish").split("steps:")[0])
 
-    def test_it_uses_the_scripts_of_the_commit_the_image_was_built_from(self) -> None:
-        self.assertIn("ref: ${{ needs.gate.outputs.sha || github.ref }}", self.job)
+    def test_its_tooling_comes_from_the_workflows_own_commit(self) -> None:
+        # The workflow definition is always master's head, but the gate's commit can predate it: checking that out would
+        # leave out the scripts its own steps call (scripts/startup_history.py) whenever the Cross-OS gate is on.
+        checkout = _step(self.job, "Check out the tooling")
+        self.assertIn("ref: ${{ github.sha }}\n", checkout)
+        self.assertNotIn("needs.gate.outputs.sha", checkout)
 
     def test_it_times_this_runs_trained_linux_image(self) -> None:
         download = _step(self.job, "Download the Linux app image")
