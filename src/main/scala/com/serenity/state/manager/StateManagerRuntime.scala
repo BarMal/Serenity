@@ -9,7 +9,7 @@ import com.serenity.io.{FileDialog, FileManager}
 import com.serenity.lsp.{DocumentDelta, LspEffect}
 import com.serenity.project.{ProjectTaskCommand, ProjectTaskResult, ProjectTaskRunner}
 import com.serenity.rope.{Balance, Rope}
-import com.serenity.session.{SessionManager, SessionPersistence}
+import com.serenity.session.{SessionDecodes, SessionManager, SessionPersistence}
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.RestartMode
 import com.serenity.ui.fonts.FontLoader.FontConfig
@@ -193,11 +193,12 @@ private[manager] object StateManagerRuntime:
     restarter: Option[RestartMode => IO[Unit]] = None,
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
-    configOnDisk: Option[AppConfig] = None
+    configOnDisk: Option[AppConfig] = None,
+    sessionDecodes: SessionDecodes = SessionDecodes()
   )(using Balance): StateManagerRuntime =
     val sessionManager = sessionRootOverride
-      .map(root => SessionManager.create(root, themeManager, logger, policy))
-      .getOrElse(SessionManager.create(themeManager, logger, policy))
+      .map(root => SessionManager.create(root, themeManager, logger, policy, sessionDecodes))
+      .getOrElse(SessionManager.create(themeManager, logger, policy, sessionDecodes))
     StateManagerRuntime(
       modelRef = modelRef,
       themeNamesRef = themeNamesRef,

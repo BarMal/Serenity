@@ -182,7 +182,7 @@ Use GitHub Issues as the canonical backlog:
 [11] `src/main/scala/com/serenity/session/SessionState.scala`
 [12] `src/main/scala/com/serenity/keystroke/translators/TextHotkeyConverters.scala`
 [13] `src/main/scala/com/serenity/config/ConfigManager.scala`
-[14] `src/main/scala/com/serenity/input/SwingInputHandler.scala`
+[14] `src/main/scala/com/serenity/ui/terminal/SwingInputHandler.scala`
 [15] `src/test/scala/com/serenity/MouseClickSpec.scala`
 [16] `src/main/scala/com/serenity/config/AppConfig.scala`
 [17] `src/main/scala/com/serenity/command/CommandRunner.scala`

@@ -451,9 +451,13 @@ private[serenity] object AuthoritativeUiScene:
   ): AuthoritativeUiScene =
     new AuthoritativeUiScene(wrappedLines, decorateBuild(UiSceneBuilder(wrappedLines, scrollCounting)), scrollCounting)
 
+/** `cellMetrics` is the grid `scene` is laid out on. It is worked out once per layout key, which holds the font and the
+  * frontend's grid it depends on, rather than once per pointer event.
+  */
 final private[manager] case class MouseTargetCache(
     layoutKey: MouseTargetLayoutKey,
-    scene: UiSceneSnapshot
+    scene: UiSceneSnapshot,
+    cellMetrics: CellMetrics
 )
 
 private[manager] object MouseTargetCache:
@@ -465,4 +469,4 @@ private[manager] object MouseTargetCache:
   ): MouseTargetCache =
     val layoutKey = authoritativeScene.layoutKeyFor(state, viewportSize)
     val scene     = authoritativeScene.forState(state, viewportSize)
-    MouseTargetCache(layoutKey, scene)
+    MouseTargetCache(layoutKey, scene, MouseHitTestGeometry.sceneCellMetrics(state))

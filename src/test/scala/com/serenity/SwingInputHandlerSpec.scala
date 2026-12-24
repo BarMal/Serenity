@@ -9,7 +9,7 @@ import scala.jdk.CollectionConverters.*
 import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO}
 import cats.syntax.parallel.*
-import com.serenity.input.{InputRouter, PendingInput, SwingInputHandler}
+import com.serenity.input.{InputRouter, PendingInput}
 import com.serenity.keystroke.events.{
   Event,
   InsertChar,
@@ -26,6 +26,7 @@ import com.serenity.keystroke.events.{
 import com.serenity.keystroke.translators.{TextEntryTranslator, Translator}
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.terminal.SwingInputHandler
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

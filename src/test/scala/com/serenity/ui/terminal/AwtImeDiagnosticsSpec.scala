@@ -1,0 +1,74 @@
+package com.serenity.ui.terminal
+
+import java.awt.event.{InputMethodEvent, KeyEvent}
+import java.awt.font.TextHitInfo
+import java.awt.im.InputMethodHighlight
+import java.text.AttributedString
+import javax.swing.JPanel
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+/** The opt-in IME evidence log (issue #2008): what it records for each AWT event. */
+class AwtImeDiagnosticsSpec extends AnyFlatSpec with Matchers:
+
+  private val Source = new JPanel
+
+  private def composing(text: String, committed: Int, selected: Boolean, caret: Option[TextHitInfo]): InputMethodEvent =
+    val attributed = new AttributedString(text)
+    if text.length > committed then
+      attributed.addAttribute(
+        java.awt.font.TextAttribute.INPUT_METHOD_HIGHLIGHT,
+        new InputMethodHighlight(selected, InputMethodHighlight.CONVERTED_TEXT),
+        committed,
+        text.length
+      )
+    new InputMethodEvent(
+      Source,
+      InputMethodEvent.INPUT_METHOD_TEXT_CHANGED,
+      7L,
+      attributed.getIterator,
+      committed,
+      caret.orNull,
+      null
+    )
+
+  "AwtImeDiagnostics.describe(InputMethodEvent)" should "record id, committed count, highlight state, caret and time" in {
+    val line = AwtImeDiagnostics.describe(
+      composing("abあい", committed = 2, selected = true, Some(TextHitInfo.leading(3))),
+      nowMillis = 1234L
+    )
+    line should include("t=1234")
+    line should include("IME id=INPUT_METHOD_TEXT_CHANGED")
+    line should include("committed=2")
+    line should include("length=4")
+    line should include("[2,4) CONVERTED selected")
+    line should include("caret=3 leading")
+  }
+
+  it should "record a committed-only event with no caret" in {
+    val line = AwtImeDiagnostics.describe(composing("ab", committed = 2, selected = false, None), nowMillis = 1L)
+    line should include("committed=2")
+    line should include("caret=none")
+    line should not include "CONVERTED"
+  }
+
+  it should "report an event with no text as empty" in {
+    val event = new InputMethodEvent(Source, InputMethodEvent.CARET_POSITION_CHANGED, TextHitInfo.trailing(0), null)
+    val line  = AwtImeDiagnostics.describe(event, nowMillis = 1L)
+    line should include("IME id=CARET_POSITION_CHANGED")
+    line should include("length=0")
+    line should include("caret=0 trailing")
+  }
+
+  it should "log code points, so astral characters show as one" in {
+    val line = AwtImeDiagnostics.describe(composing("𠮷", committed = 2, selected = false, None), nowMillis = 1L)
+    line should include("codePoints=[20BB7]")
+  }
+
+  "AwtImeDiagnostics.describe(KeyEvent)" should "record KEY_TYPED with its char as a code point" in {
+    val line = AwtImeDiagnostics.describe(KeyEvent(Source, KeyEvent.KEY_TYPED, 2L, 0, KeyEvent.VK_UNDEFINED, 'あ'), 99L)
+    line should include("t=99")
+    line should include("KEY_TYPED")
+    line should include("char=3042")
+  }

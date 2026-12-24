@@ -11,7 +11,7 @@ import com.serenity.io.FileDialog
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.{LspEffect, LspNotices}
 import com.serenity.rope.Balance
-import com.serenity.session.{SessionManager, SessionSaveTrigger, UnreadableSession}
+import com.serenity.session.{SessionDecodes, SessionManager, SessionSaveTrigger, UnreadableSession}
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
@@ -235,7 +235,8 @@ object StateManager:
     scrollCounting: ScrollCounting = ScrollCounting.Inline,
     layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
     sharedBackendCaches: CacheSlots = new CacheSlots,
-    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none
+    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
+    sessionDecodes: SessionDecodes = SessionDecodes()
   )(using Balance, LoggerFactory[IO]): IO[StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -287,7 +288,8 @@ object StateManager:
         projectTasksEnabled = projectTasksEnabled,
         restarter = restarter,
         dictionaryCache = dictionaryCache,
-        appearanceDetector = appearanceDetector
+        appearanceDetector = appearanceDetector,
+        sessionDecodes = sessionDecodes
       )
       stateManager <- fromRuntime(runtime, wrapAhead(runtime.renderCaches.wrappedLines))
     yield stateManager
