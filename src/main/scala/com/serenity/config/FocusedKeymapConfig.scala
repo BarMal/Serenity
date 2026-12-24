@@ -12,7 +12,7 @@ trait KeymapEventAction[+E <: Event]:
   def configKeyOverride: Option[String] = None
 
   /** Derived once per action: decoding a keymap asks for it for every action, and start-up decodes every keymap. */
-  final lazy val configKey: String = configKeyOverride.getOrElse(KeymapEventAction.deriveConfigKey(toString))
+  lazy val configKey: String = configKeyOverride.getOrElse(KeymapEventAction.deriveConfigKey(toString))
 
   def event: E
 
