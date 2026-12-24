@@ -7,14 +7,14 @@ import scala.util.Try
 
 import cats.effect.{IO, Resource}
 import com.serenity.diagnostics.{FrameTimings, PaintSource}
-import com.serenity.ui.renderer.{CaretPaint, RenderSurface}
+import com.serenity.ui.renderer.{CaretPaint, RenderSurface, ThumbPaint}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow}
 import org.jetbrains.skia.{BlendMode, Paint}
 
 /** Draws frames onto a GL window and puts them on screen (#2380). Frames are drawn by the renderer straight onto a
   * persistent offscreen surface ([[SkiaGlFrames]]); presenting draws that whole surface onto the window's framebuffer,
-  * since a swap leaves the back buffer undefined, fills the carets over it, and swaps. The carets are never part of the
-  * persistent frame, so a blink presents again without drawing a frame.
+  * since a swap leaves the back buffer undefined, fills the scrollbar thumbs and the carets over it, and swaps. Neither
+  * is ever part of the persistent frame, so a blink presents again without drawing a frame.
   *
   * Everything here runs on the window's SDL thread, in the order the calls were made from whatever thread makes them.
   * Drawing is never skipped or merged: the persistent surface depends on each frame's damage. Only presenting is
@@ -30,6 +30,7 @@ final class SkiaGlPresenter private (
 ):
 
   private val carets         = new AtomicReference(List.empty[CaretPaint])
+  private val thumbs         = new AtomicReference(List.empty[ThumbPaint])
   private val listener       = new AtomicReference(Option.empty[() => Unit])
   private val drawn          = new AtomicReference(Option.empty[(GlFrameSettings, SkiaGlTargets.Made)])
   private val queuedPresents = new AtomicInteger(0)
@@ -65,6 +66,11 @@ final class SkiaGlPresenter private (
     carets.set(next)
     requestPresent()
 
+  /** Sets the scrollbar thumbs and, over them, the carets to fill over the frame, and presents it again. */
+  def showOverlay(nextThumbs: List[ThumbPaint], nextCarets: List[CaretPaint]): Unit =
+    thumbs.set(nextThumbs)
+    showCarets(nextCarets)
+
   /** `callback` runs on the SDL thread after every swap. */
   def onRendered(callback: () => Unit): Unit = listener.set(Some(callback))
 
@@ -93,6 +99,7 @@ final class SkiaGlPresenter private (
       copy.setBlendMode(BlendMode.SRC)
       made.offscreen.draw(canvas, 0, 0, copy)
       copy.close()
+      SkiaThumbInk.draw(canvas, thumbs.get(), settings.deviceScale, settings.deviceScale)
       SkiaCaretInk.draw(canvas, carets.get(), settings.deviceScale.toFloat)
       context.direct.flushAndSubmit(made.window, false)
       beforeSwap(sdl)

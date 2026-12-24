@@ -8,21 +8,22 @@ import com.serenity.config.WindowChromeMode
 import com.serenity.testkit.DisplayExclusive
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
+import com.serenity.ui.renderer.ThumbPaint
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
 
   final private class FakePresenter(hasBase: Boolean, reportsDrawEnd: Boolean = false) extends LayerPresenter:
-    val carets                                            = new AtomicReference(List.empty[SwingWindow.CaretPaint])
-    val cursors                                           = new AtomicReference(List.empty[Cursor])
-    val disposed                                          = new AtomicInteger(0)
-    val published                                         = new AtomicInteger(0)
-    val shown                                             = new AtomicInteger(0)
-    override def publishedFrames: Int                     = published.get
-    override def shownFrames: Int                         = shown.get
-    def baseAvailable: Boolean                            = hasBase
-    def showCarets(c: List[SwingWindow.CaretPaint]): Unit = carets.set(c)
+    val carets                        = new AtomicReference(List.empty[SwingWindow.CaretPaint])
+    val cursors                       = new AtomicReference(List.empty[Cursor])
+    val disposed                      = new AtomicInteger(0)
+    val published                     = new AtomicInteger(0)
+    val shown                         = new AtomicInteger(0)
+    override def publishedFrames: Int = published.get
+    override def shownFrames: Int     = shown.get
+    def baseAvailable: Boolean        = hasBase
+    def showOverlay(t: List[ThumbPaint], c: List[SwingWindow.CaretPaint]): Unit = carets.set(c)
     def setCursor(cursor: Cursor): Unit =
       val _ = cursors.updateAndGet(cursor :: _)
     def dispose(): Unit =
