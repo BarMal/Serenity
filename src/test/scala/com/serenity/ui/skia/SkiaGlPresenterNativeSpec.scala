@@ -195,6 +195,48 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
     taken shouldBe Right(0x61)
   }
 
+  it should "keep drawing and swapping while its window is resized again and again, and show the last size, on Wayland" taggedAs SdlNativeTest in {
+    assume(sys.env.contains("WAYLAND_DISPLAY"), "no Wayland compositor to resize a window on")
+    val (finalWidth, finalHeight)      = (180, 120)
+    val sizes                          = Vector.tabulate(40)(step => (100 + (step % 5) * 30, 80 + (step % 3) * 25))
+    val last                           = new java.util.concurrent.atomic.AtomicReference(Vector.empty[Int])
+    def sized(width: Int, height: Int) = settings.copy(logicalWidthPx = width, logicalHeightPx = height)
+    def fillAll(width: Int, height: Int)(surface: RenderSurface): Unit =
+      surface.pixels.fillPixelRect(0, 0, width, height, red)
+    val (drawn, shown) = onWindowOf(Width, Height, driver = "wayland") { window =>
+      SkiaGlPresenter
+        .open(window, sdl => last.set(new GlProbe(sdl).pixel(finalWidth - 2, finalHeight - 2)))
+        .use {
+          case Left(error) => IO.raiseError(new AssertionError(s"no presenter: ${error.describe}"))
+          case Right(presenter) =>
+            IO.blocking {
+              val churned = sizes.map { (width, height) =>
+                window.post(owner =>
+                  val _ = owner.setWindowSize(window.handle, width, height)
+                )
+                val result = await(presenter.draw(sized(width, height))(fillAll(width, height)))
+                presenter.requestPresent()
+                result
+              }
+              window.post(owner =>
+                val _ = owner.setWindowSize(window.handle, finalWidth, finalHeight)
+              )
+              def untilSized: IO[Unit] =
+                window.pixelSize.flatMap(size =>
+                  if size == (finalWidth, finalHeight) then IO.unit else IO.sleep(20.millis) *> untilSized
+                )
+              await(untilSized.timeout(10.seconds).unsafeToFuture())
+              val settled = await(presenter.draw(sized(finalWidth, finalHeight))(fillAll(finalWidth, finalHeight)))
+              presenter.requestPresent()
+              await(presenter.drained())
+              (churned :+ settled, last.get)
+            }
+        }
+    }
+    drawn.forall(_.isRight) shouldBe true
+    shown shouldBe Red
+  }
+
   it should "call back after each present" taggedAs SdlNativeTest in {
     val calls = withPresenter(Nil) { (_, presenter, _) =>
       val count = new AtomicInteger(0)
