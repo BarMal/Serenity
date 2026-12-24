@@ -50,7 +50,14 @@ final class SdlBenchmarkWindows(sdl: Sdl, swapInterval: Int, videoDriver: Option
       for
         made <- SdlGlWindow.open(
           sdl,
-          SdlGlWindow.Settings(s"Serenity render benchmark: $name", size.width, size.height, videoDriver, swapInterval)
+          SdlGlWindow.Settings(
+            s"Serenity render benchmark: $name",
+            size.width,
+            size.height,
+            videoDriver,
+            swapInterval,
+            RenderThreading.forThisOs
+          )
         )
         window    <- Resource.eval(IO.fromEither(made.leftMap(error => IllegalStateException(error.describe))))
         madeCtl   <- Resource.eval(SdlWindowControl.of(window, fonts.codeMetrics, _ => ()))

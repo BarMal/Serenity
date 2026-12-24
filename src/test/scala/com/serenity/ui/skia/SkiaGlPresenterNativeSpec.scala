@@ -15,7 +15,7 @@ import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity, ThumbPaint}
-import com.serenity.ui.sdl.{GlProbe, Sdl, SdlEvent, SdlGlWindow}
+import com.serenity.ui.sdl.{GlProbe, RenderThreading, Sdl, SdlEvent, SdlGlWindow}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -360,3 +360,30 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
     refused.isLeft shouldBe true
     threadsLeft shouldBe 0
   }
+
+  "A presenter's frames" should "be drawn on a render thread of its own when the window asks for one" taggedAs SdlNativeTest in {
+    drawnOn(RenderThreading.Separate) shouldBe ("serenity-gl", Red)
+  }
+
+  it should "be drawn on the window's own thread, and still shown, when the window shares it" taggedAs SdlNativeTest in {
+    drawnOn(RenderThreading.Shared) shouldBe ("serenity-sdl", Red)
+  }
+
+  private def drawnOn(threading: RenderThreading): (String, Vector[Int]) =
+    val shown = new Shown(List((5, 5)))
+    onWindowOf(Width, Height, threading = threading) { window =>
+      SkiaGlPresenter.open(window, shown.read).use {
+        case Left(error) => IO.raiseError(new AssertionError(s"no presenter: ${error.describe}"))
+        case Right(presenter) =>
+          IO.blocking {
+            val thread = new java.util.concurrent.atomic.AtomicReference("")
+            await(presenter.draw(settings) { surface =>
+              thread.set(Thread.currentThread.getName)
+              fill(0, 0, red)(surface)
+            }) shouldBe Right(())
+            presenter.requestPresent()
+            await(presenter.drained())
+            (thread.get, shown.swaps.lastOption.flatMap(_.headOption).getOrElse(Vector.empty))
+          }
+      }
+    }

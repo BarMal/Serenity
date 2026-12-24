@@ -20,6 +20,7 @@ final class SdlGlWindow private (
     loop: SdlEventLoop,
     private[sdl] val hub: SdlEventHub,
     val vsync: Boolean,
+    threading: RenderThreading,
     /** [[renderer]], read once at open, while the context was current on the SDL thread. */
     private[sdl] val rendererName: String
 ):
@@ -36,9 +37,15 @@ final class SdlGlWindow private (
 
   /** Hands the window's GL context to a thread of its own for as long as the resource is held, then back to the SDL
     * thread, so that window calls made in the meantime need not wait on a frame (#2380). While it is held, GL calls
-    * belong on that thread: [[clear]], [[swap]] and [[renderer]] are for a window that has not handed its context over.
+    * belong on that thread: [[clear]] and [[swap]] are for a window that has not handed its context over. With
+    * [[RenderThreading.Shared]] the thread is the SDL thread itself and nothing is handed over.
     */
   def renderThread: Resource[IO, Either[SdlError, SdlGlThread]] =
+    threading match
+      case RenderThreading.Shared   => Resource.pure(Right(new SdlGlThread(sdl, handle, loop)))
+      case RenderThreading.Separate => separateRenderThread
+
+  private def separateRenderThread: Resource[IO, Either[SdlError, SdlGlThread]] =
     for
       gl <- SdlEventLoop.resource("serenity-gl")
       handed <- Resource.make(handOver(gl))(
@@ -109,7 +116,14 @@ final class SdlGlWindow private (
 object SdlGlWindow:
 
   /** `swapInterval` 1 makes a swap wait for the display, 0 does not. */
-  final case class Settings(title: String, width: Int, height: Int, videoDriver: Option[String], swapInterval: Int = 1)
+  final case class Settings(
+      title: String,
+      width: Int,
+      height: Int,
+      videoDriver: Option[String],
+      swapInterval: Int = 1,
+      renderThreading: RenderThreading = RenderThreading.Separate
+  )
 
   final private case class Native(
       window: SdlWindow,
@@ -134,7 +148,7 @@ object SdlGlWindow:
       opened <- Resource.make(openNativeOn(sdl, settings, loop))(
         _.fold(_ => IO.unit, native => IO(close(sdl, native, loop)).evalOn(loop))
       )
-      assembled <- Resource.eval(opened.traverse(assemble(sdl, loop, _)))
+      assembled <- Resource.eval(opened.traverse(assemble(sdl, loop, settings.renderThreading, _)))
       _         <- assembled.fold(_ => Resource.unit[IO], pump(loop, _))
     yield assembled
 
@@ -207,9 +221,19 @@ object SdlGlWindow:
     sdl.destroyWindow(native.window)
     sdl.quit()
 
-  private def assemble(sdl: Sdl, loop: SdlEventLoop, native: Native): IO[SdlGlWindow] =
+  private def assemble(sdl: Sdl, loop: SdlEventLoop, threading: RenderThreading, native: Native): IO[SdlGlWindow] =
     SdlEventHub.create(native.start).map { hub =>
-      new SdlGlWindow(sdl, native.window, native.context, native.calls, loop, hub, native.vsync, native.renderer)
+      new SdlGlWindow(
+        sdl,
+        native.window,
+        native.context,
+        native.calls,
+        loop,
+        hub,
+        native.vsync,
+        threading,
+        native.renderer
+      )
     }
 
   /** Feeds SDL's events to the window's state until the resource is released. */
