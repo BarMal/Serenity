@@ -9,6 +9,7 @@ import scala.jdk.CollectionConverters.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import cats.syntax.all.*
 import com.serenity.state.models.CaretStyle
 import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
@@ -327,4 +328,35 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
     made.map(m => (m.offscreen.isClosed, m.window.isClosed)) shouldBe Some((true, true))
     refused.left.map(_.nonEmpty) shouldBe Left(true)
     presented shouldBe 0
+  }
+
+  it should "finish the frames queued before it was released, then leave no render thread behind" taggedAs SdlNativeTest in {
+    val renderThreads =
+      () => Thread.getAllStackTraces.keySet.asScala.count(thread => thread.getName == "serenity-gl" && thread.isAlive)
+    def untilNone: IO[Int] =
+      IO(renderThreads()).flatMap(count => if count == 0 then IO.pure(0) else IO.sleep(20.millis) *> untilNone)
+    val (queued, refused, threadsLeft) = onWindow { window =>
+      val blocked = new CountDownLatch(1)
+      val running = new CountDownLatch(1)
+      for
+        held <- SkiaGlPresenter.open(window).allocated
+        (opened, release) = held
+        presenter <- IO.fromEither(opened.left.map(error => new AssertionError(s"no presenter: ${error.describe}")))
+        holding = presenter.draw(settings) { _ =>
+          running.countDown()
+          val _ = blocked.await(10, TimeUnit.SECONDS)
+        }
+        _ <- IO.blocking(running.await(10, TimeUnit.SECONDS))
+        behind = List(presenter.draw(settings)(fill(0, 0, red)), presenter.draw(settings)(fill(20, 0, green)))
+        releasing <- release.start
+        _         <- IO.sleep(50.millis) *> IO(blocked.countDown())
+        _         <- releasing.joinWithNever.timeout(10.seconds)
+        queued    <- (holding :: behind).traverse(future => IO.fromFuture(IO(future)))
+        refused   <- IO.fromFuture(IO(presenter.draw(settings)(fill(0, 0, blue))))
+        left      <- untilNone.timeoutTo(5.seconds, IO(renderThreads()))
+      yield (queued, refused, left)
+    }
+    queued.forall(_.isRight) shouldBe true
+    refused.isLeft shouldBe true
+    threadsLeft shouldBe 0
   }
