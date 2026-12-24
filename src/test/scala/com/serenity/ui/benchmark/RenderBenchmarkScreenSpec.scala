@@ -7,6 +7,7 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.TestTemp
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.display.ScreenInfo
+import com.serenity.ui.terminal.SwingBenchmarkWindows
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -21,7 +22,8 @@ class RenderBenchmarkScreenSpec extends AnyFlatSpec with Matchers:
         TestTemp.directory("render-benchmark-no-screen"),
         new PrintStream(captured, true),
         TestMeasure.layoutMeasurerFor,
-        screens = ScreenInfo.none
+        screens = ScreenInfo.none,
+        windows = SwingBenchmarkWindows
       )
       .unsafeRunSync()
 
