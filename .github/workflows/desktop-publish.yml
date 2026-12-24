@@ -615,6 +615,64 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Times the Linux image the build job just packaged and trained, so start-up is tracked between nights (bench/startup.py,
+  # #2422): warm (AOT cache), cold (cache moved aside), normal (no --safe-mode, a fresh home) and returning (a home whose
+  # session an untimed launch saved). It measures the commit the gate's Cross-OS nightly tested, not master's head. The
+  # publish does not wait for it, so a start-up failure never holds back a nightly. Report-only: a runner's night-to-night
+  # spread has not been measured yet, so nothing here gates.
+  startup:
+    name: Time start-up
+    needs: [gate, build]
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.sha || github.ref }}
+
+      - name: Download the Linux app image
+        uses: actions/download-artifact@v8
+        with:
+          name: Serenity-linux-x64
+          path: image
+
+      - name: Unpack the app image
+        run: unzip -q image/Serenity-linux-x64.zip -d image
+
+      - name: Install Xvfb
+        run: ci/apt/ensure-xvfb.sh
+
+      # Normal and returning launches get a fresh home with no user font cache; a stale system cache would then be rebuilt
+      # on each of them, which no real launch does.
+      - name: Build the system font cache
+        run: sudo fc-cache -s
+
+      - name: Time start-up
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a -s "-screen 0 1280x800x24" python3 bench/startup.py image/Serenity/bin/Serenity 10 --normal --session --csv startup.csv
+          cat startup.csv
+          {
+            echo "### Start-up, commit \`${{ needs.gate.outputs.sha || github.sha }}\`"
+            echo
+            echo "Measured on the commit the Cross-OS nightly tested, not master's head. ms, p50 of 10 launches per mode:"
+            echo
+            echo "| row | p50 | p95 |"
+            echo "|---|---|---|"
+            awk -F, '/^startup\./ { printf "| %s | %.0f | %.0f |\n", $1, $6, $7 }' startup.csv
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the start-up rows
+        uses: actions/upload-artifact@v7
+        with:
+          name: startup-nightly
+          path: startup.csv
+          retention-days: 90
+
   publish:
     name: Publish ${{ github.ref_type == 'tag' && 'versioned release' || 'nightly desktop build' }}
     needs: [gate, build]
