@@ -343,9 +343,7 @@ object Main extends IOApp:
       backend: String
   )
 
-  /** Which session this process may write, and the files later launches hand it. `windowOpens` takes the files the
-    * desktop asks to open through the window, which then arrive with `forwardedOpens`.
-    */
+  /** Which session this process may write, and the files later launches and the desktop (via the window) hand it. */
   final private case class SessionChoice(
       rootOverride: Option[Path],
       forwardedOpens: Stream[IO, List[Path]],
