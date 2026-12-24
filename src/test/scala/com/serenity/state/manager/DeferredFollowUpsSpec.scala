@@ -37,9 +37,10 @@ class DeferredFollowUpsSpec extends AnyFlatSpec with Matchers:
   /** An editor whose commits' follow-ups are recorded, through the layout-ahead every follow-up ends with. */
   private def editor(failing: Boolean = false): IO[(StateManager, ConcurrentLinkedQueue[Step])] =
     val steps = new ConcurrentLinkedQueue[Step]()
+    val armed = new java.util.concurrent.atomic.AtomicBoolean(false)
     val recording: WrapAhead = state =>
       steps.add(Step.FollowUp(state))
-      if failing then throw new IllegalStateException("follow-up failed")
+      if armed.get then throw new IllegalStateException("follow-up failed")
     for
       stateManager <- StateManager(
         NoOpLogger[IO],
@@ -54,7 +55,7 @@ class DeferredFollowUpsSpec extends AnyFlatSpec with Matchers:
       _ <- stateManager.setBufferForPane(paneId, bufferId)
       _ <- stateManager.applyEvent(ResizeEvent(ViewportSize(100, 30)))
       _ <- stateManager.setCursorPosition(paneId, 0, 2)
-      _ <- IO(steps.clear())
+      _ <- IO(steps.clear()) >> IO(armed.set(failing))
     yield (stateManager, steps)
 
   private val oneSlice: EventBatchSteps[Event] = EventBatchSteps((_, event) => event, _ => false, 1.hour)

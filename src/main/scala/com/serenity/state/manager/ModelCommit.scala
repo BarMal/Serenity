@@ -48,6 +48,12 @@ final private[manager] class ModelCommit(
   def commitValidated(fallbackState: AppState)(transition: Model => Model): IO[Unit] =
     commit(current => Some((transition(current), fallbackState)))
 
+  /** [[commitValidated]] that hands back the commit's follow-up work (see `StateManagerOperationBoundary.afterCommit`)
+    * instead of running it, for a caller that runs it once what it has committed is on its way to the screen.
+    */
+  def commitValidatedDeferringFollowUps(fallbackState: AppState)(transition: Model => Model): IO[IO[Unit]] =
+    modelRef.modify(current => outcome(current, Some((transition(current), fallbackState)))).map(_.void)
+
   /** Commits `newState` as the app state, or restores `fallbackState` if it is rejected. */
   def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
     commitValidated(fallbackState)(_.copy(app = newState))
@@ -94,22 +100,24 @@ final private[manager] class ModelCommit(
 
   /** Whether `transition` returned a model, so a caller that offered it a stale one knows to offer a fresh one. */
   private def committed(transition: Model => Option[(Model, AppState)]): IO[Boolean] =
-    modelRef.flatModify { current =>
-      transition(current) match
-        case None                                       => (current, IO.pure(false))
-        case Some((next, _)) if next.app eq current.app => (next, IO.pure(true))
-        case Some((transitioned, fallbackState)) =>
-          val next = ModelCommit.settled(current.app, transitioned, wrapCache)
-          StateManagerOperationBoundary.prepareCommit(next.app, fallbackState) match
-            case Right(committedState) =>
-              (
-                next.copy(app = committedState),
-                (operations.afterCommit(fallbackState, committedState) >>
-                  operations.afterModeChange(current.app, committedState)).as(true)
-              )
-            case Left(errors) =>
-              (current.copy(app = fallbackState), operations.logRejectedCommit(errors).as(true))
-    }
+    modelRef.flatModify(current => outcome(current, transition(current)))
+
+  /** The model a transition leaves, and the follow-up work of committing it. */
+  private def outcome(current: Model, transitioned: Option[(Model, AppState)]): (Model, IO[Boolean]) =
+    transitioned match
+      case None                                       => (current, IO.pure(false))
+      case Some((next, _)) if next.app eq current.app => (next, IO.pure(true))
+      case Some((transitioned, fallbackState)) =>
+        val next = ModelCommit.settled(current.app, transitioned, wrapCache)
+        StateManagerOperationBoundary.prepareCommit(next.app, fallbackState) match
+          case Right(committedState) =>
+            (
+              next.copy(app = committedState),
+              (operations.afterCommit(fallbackState, committedState) >>
+                operations.afterModeChange(current.app, committedState)).as(true)
+            )
+          case Left(errors) =>
+            (current.copy(app = fallbackState), operations.logRejectedCommit(errors).as(true))
 
 private[manager] object ModelCommit:
 
