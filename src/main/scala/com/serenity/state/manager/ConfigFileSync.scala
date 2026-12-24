@@ -37,14 +37,15 @@ final private[manager] class ConfigFileSync private (
     known: Ref[IO, Option[ConfigOnDisk]],
     save: (AppConfig, Path) => IO[Either[ConfigError, Unit]],
     load: Path => IO[Either[ConfigError, ConfigLoadResult]],
-    observe: Path => IO[Option[FileStamp.Observed]]
+    observe: Path => IO[Option[FileStamp.Observed]],
+    encode: AppConfig => String
 ):
 
   def onDisk: IO[Option[ConfigOnDisk]] = known.get
 
   def writeIfChanged(config: AppConfig): IO[Either[ConfigError, Unit]] =
     known.get.flatMap { disk =>
-      if disk.exists(_.encoded == ConfigManager.configToString(config)) then IO.pure(Right(()))
+      if disk.exists(_.encoded == encode(config)) then IO.pure(Right(()))
       else write(config)
     }
 
@@ -105,12 +106,14 @@ private[manager] object ConfigFileSync:
     startingConfig: Option[AppConfig],
     save: (AppConfig, Path) => IO[Either[ConfigError, Unit]],
     load: Path => IO[Either[ConfigError, ConfigLoadResult]] = defaultLoad,
-    observe: Path => IO[Option[FileStamp.Observed]] = file => FileStamp.observe(file)
+    observe: Path => IO[Option[FileStamp.Observed]] = file => FileStamp.observe(file),
+    encode: AppConfig => String = ConfigManager.configToString
   ): ConfigFileSync =
     new ConfigFileSync(
       path,
-      Ref.unsafe[IO, Option[ConfigOnDisk]](startingConfig.map(ConfigOnDisk.of(_, None))),
+      Ref.unsafe[IO, Option[ConfigOnDisk]](startingConfig.map(config => ConfigOnDisk(config, encode(config), None))),
       save,
       load,
-      observe
+      observe,
+      encode
     )
