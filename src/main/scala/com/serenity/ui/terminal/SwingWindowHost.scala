@@ -4,6 +4,7 @@ import javax.swing.SwingUtilities
 
 import cats.effect.{Deferred, IO, Resource}
 import cats.syntax.all.*
+import com.serenity.app.TrialHost
 import com.serenity.command.CommandId
 import com.serenity.command.menu.MenuDispatch
 import com.serenity.config.{MenuBarMode, PreferredWindowSize, WindowChromeMode}
@@ -52,6 +53,8 @@ final class SwingWindowHost private (val window: SwingWindow, menuInput: Deferre
 
   override def toggleTheme: IO[Unit] =
     menuInput.get.flatMap(handler => IO(handler.submit(MenuDispatch.eventFor(CommandId("toggle-theme")))))
+
+  override def trial: Option[TrialHost] = Some(SwingTrialHost(this))
 
   def menus(mode: MenuBarMode): Option[FrontendRuntime.MenuHost => Resource[IO, Unit]] =
     Option.when(SwingMenuBar.enabledFor(System.getProperty("os.name", ""), mode))(

@@ -3,6 +3,7 @@ package com.serenity.ui.host
 import scala.annotation.unused
 
 import cats.effect.{IO, Resource}
+import com.serenity.app.TrialHost
 import com.serenity.config.MenuBarMode
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.frontend.FrontendRuntime
@@ -56,6 +57,10 @@ trait WindowHost:
   /** Queues the toggle-theme command as if it had been run in the window, for the renderer trial (#2618). */
   def toggleTheme: IO[Unit] =
     IO.raiseError(new UnsupportedOperationException("This window host cannot inject the toggle-theme command."))
+
+  /** What the renderer trial (#2618) drives and reads in this window, or `None` for a window system it cannot run in.
+    */
+  def trial: Option[TrialHost] = None
 
   /** The menu bar for `mode`, or `None` when this window system shows none. */
   def menus(mode: MenuBarMode): Option[FrontendRuntime.MenuHost => Resource[IO, Unit]]
