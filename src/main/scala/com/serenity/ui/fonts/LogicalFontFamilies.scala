@@ -5,6 +5,8 @@ import java.util.concurrent.{CompletableFuture, TimeUnit}
 
 import scala.util.Try
 
+import cats.effect.IO
+
 /** The physical family each of AWT's logical font names stands for on Linux, so the font layout measures with and the
   * font a surface draws with are the same face. AWT's logical fonts are composites it resolves in its own way, and a
   * surface that is not AWT cannot ask which face that is; naming one family for both makes measured equal drawn.
@@ -88,6 +90,10 @@ object LogicalFontFamilies:
       if isLinux(osName) then Fontconfig.installedFamilies().map(_.toLowerCase) else Set.empty,
       Fontconfig.bestFamily
     )
+
+  def warmUp(resolver: => LogicalFontFamilies = system): IO[Unit] =
+    val _ = () => resolver
+    IO.unit
 
   /** This machine's families that can draw Latin text, where fontconfig decides the fonts. */
   private[fonts] def listedByFontconfig: Option[List[Fontconfig.Listed]] =
