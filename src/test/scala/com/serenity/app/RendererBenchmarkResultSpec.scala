@@ -48,6 +48,41 @@ class RendererBenchmarkResultSpec extends AnyFlatSpec with Matchers:
     RendererBenchmarkResult.decode(RendererBenchmarkResult.encode(stored)) shouldBe Some(stored)
   }
 
+  it should "write a burst's figures with what was asked, and read them back; a run without bursts writes none" in {
+    val stats = RendererChoice.BurstStats(
+      bursts = 150,
+      keys = 30,
+      spacingMs = 5.0,
+      lastKeyP50Ms = 35.1,
+      lastKeyP95Ms = 48.0,
+      worstKeyP50Ms = 51.4,
+      drainP50Ms = 203.1,
+      drainP95Ms = 226.9,
+      timedOut = 1
+    )
+    val withBurst = Outcome.Measured(
+      RendererChoice.Workload(
+        12.0,
+        20.0,
+        1.0,
+        0.0,
+        Map("page-down" -> 30.0),
+        RendererChoice.Clock.InApp,
+        0L,
+        Some(stats)
+      )
+    )
+    val json = RendererBenchmarkResult.outcomeJson(withBurst)
+    json.hcursor.downField("burst").get[Int]("keys") shouldBe Right(30)
+    json.hcursor.downField("burst").get[Double]("spacingMs") shouldBe Right(5.0)
+    RendererBenchmarkResult.outcomeDecoder.decodeJson(json) shouldBe Right(withBurst)
+    val without = Outcome.Measured(RendererChoice.Workload(12.0, 20.0, 1.0, 0.0, Map("page-down" -> 30.0)))
+    RendererBenchmarkResult.outcomeJson(without).hcursor.downField("burst").succeeded shouldBe false
+    RendererBenchmarkResult.outcomeDecoder.decodeJson(RendererBenchmarkResult.outcomeJson(without)) shouldBe Right(
+      without
+    )
+  }
+
   it should "read a result with no runs for a candidate" in {
     val bare = stored.copy(results = List(CandidateRuns(Candidate.LayerImage, Nil)))
     RendererBenchmarkResult.decode(RendererBenchmarkResult.encode(bare)) shouldBe Some(bare)

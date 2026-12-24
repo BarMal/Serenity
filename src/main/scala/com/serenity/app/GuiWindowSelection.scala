@@ -8,7 +8,7 @@ import com.serenity.config.{AppConfig, PreferredWindowSize}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.sdl.{RenderThreading, Sdl, SdlError, SdlGlWindow}
-import com.serenity.ui.terminal.SwingWindowHost
+import com.serenity.ui.terminal.{SwingWindowHost, WindowIconsAhead}
 
 object GuiWindowSelection:
 
@@ -27,6 +27,10 @@ object GuiWindowSelection:
 
   final class SdlWindowUnavailable(error: SdlError)
       extends RuntimeException(s"the SDL3 window could not be opened: ${error.describe}")
+
+  /** Starts what the chosen window will want while start-up carries on: the Swing frame its `icons`. */
+  def prepare(choice: WindowHostChoice, windowed: Boolean, icons: IO[Unit] = WindowIconsAhead.decode()): IO[Unit] =
+    IO.whenA(windowed && choice == WindowHostChoice.Swing)(icons)
 
   /** Opens the chosen window. A chosen SDL window that cannot be opened fails the launch: a silent Swing window would
     * have whoever asked for SDL judging the wrong one. The library is loaded for the life of the process, as the
