@@ -163,6 +163,18 @@ for window in sdl3 swing sdl3 swing; do
 done
 ```
 
+To decide whether the SDL3 window should draw on a render thread of its own, run its trial in burst mode both ways, alternating. `-Dserenity.trial.burst=30` adds a `burst` block to each line: 60 bursts of 30 keys, 5 ms apart. `-Dserenity.sdl.renderThread=separate` moves drawing and swapping off the thread that takes events (`shared`, the default, keeps them on it):
+
+```bash
+for threading in shared separate shared separate shared separate; do
+  "$BENCH_JAVA" --enable-native-access=ALL-UNNAMED -Dserenity.trial.burst=30 \
+    -Dserenity.sdl.renderThread="$threading" -Dserenity.sdl3.library.path="$SDL3_LIB_DIR" -jar Serenity.jar \
+    --window-host=sdl3 --renderer-trial=layer+image --safe-mode | grep RENDERER_TRIAL
+done
+```
+
+Compare `lastKeyP50Ms`, `lastKeyP95Ms` and `drainP95Ms` across the three runs of each. On four cores saturated by Mesa's software renderer, `separate` took about 4 ms off the median but added up to 12 ms at the 95th percentile. With two cores left free it won on both (#3034). A run where `separate` wins on all three, on a machine that draws with its GPU, is the case for making it the default.
+
 It leaves 15 seconds (`BENCH_START_DELAY`) to go to an empty workspace. It prints `STOPPED:` and the reason, and exits non-zero, when the arms' windows differ (checked before any key is typed), the benchmark does not have the focus, a typed key never arrives, or a window changes size. It applies no pass bar. The sections below say how its parts work.
 
 It prints two comparisons:

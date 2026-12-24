@@ -70,7 +70,7 @@ object GuiWindowSelection:
             size.height,
             None,
             SdlSwapInterval.of(sys.props.toMap),
-            RenderThreading.forThisOs
+            RenderThreading.of(sys.props.toMap)
           ),
           opening.codeMetrics,
           reason => dispatcher.unsafeRunAndForget(opening.report(reason)),

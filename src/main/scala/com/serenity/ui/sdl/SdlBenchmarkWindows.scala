@@ -56,7 +56,7 @@ final class SdlBenchmarkWindows(sdl: Sdl, swapInterval: Int, videoDriver: Option
             size.height,
             videoDriver,
             swapInterval,
-            RenderThreading.forThisOs
+            RenderThreading.of(sys.props.toMap)
           )
         )
         window    <- Resource.eval(IO.fromEither(made.leftMap(error => IllegalStateException(error.describe))))
