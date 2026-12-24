@@ -369,6 +369,25 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
     drawnOn(RenderThreading.Shared) shouldBe ("serenity-sdl", Red)
   }
 
+  "A presenter on an X server" should "draw and show a frame through EGL, as it does on Wayland" taggedAs SdlNativeTest in {
+    assume(sys.env.contains("DISPLAY"), "no X server to open a window on")
+    assume(sdl.videoDrivers.contains("x11"), "this libSDL3 was built without X11")
+    val shown = new Shown(List((5, 5)))
+    val swaps = onWindowOf(Width, Height, driver = "x11") { window =>
+      SkiaGlPresenter.open(window, shown.read).use {
+        case Left(error) => IO.raiseError(new AssertionError(s"no presenter: ${error.describe}"))
+        case Right(presenter) =>
+          IO.blocking {
+            await(presenter.draw(settings)(fill(0, 0, red))) shouldBe Right(())
+            presenter.requestPresent()
+            await(presenter.drained())
+            shown.swaps
+          }
+      }
+    }
+    swaps shouldBe List(List(Red))
+  }
+
   private def drawnOn(threading: RenderThreading): (String, Vector[Int]) =
     val shown = new Shown(List((5, 5)))
     onWindowOf(Width, Height, threading = threading) { window =>

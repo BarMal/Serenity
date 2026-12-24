@@ -17,7 +17,22 @@ class SkiaGlContextSpec extends AnyFlatSpec with Matchers:
       case other => fail(s"expected a refusal, got $other")
   }
 
-  it should "be the raster fallback when the caller chooses how to present" in {
+  "Opening a Skia GL context over a context that is not EGL" should "refuse without asking the lookup anything" in {
+    val asked = new java.util.concurrent.atomic.AtomicInteger(0)
+    SkiaGlContext.open(
+      _ =>
+        val _ = asked.incrementAndGet(); 1L
+      ,
+      onEgl = false
+    ) match
+      case Left(SdlError.Call(function, reason)) =>
+        function shouldBe "SkiaGlContext.open"
+        reason should include("EGL")
+      case other => fail(s"expected a refusal, got $other")
+    asked.get shouldBe 0
+  }
+
+  "Opening a Skia GL context from a lookup that knows no GL function" should "be the raster fallback when the caller chooses how to present" in {
     PresentPath.fromContextAttempt(SkiaGlContext.open(_ => 0L)) match
       case PresentPath.RasterFallback(SdlError.Call(function, _)) => function shouldBe "SkiaGlContext.open"
       case other                                                  => fail(s"expected the raster fallback, got $other")
