@@ -34,6 +34,7 @@ class RendererTrialSetupSpec extends AnyFlatSpec with Matchers:
     def canvasPixels: IO[Long]          = IO.pure(2_000_000L)
     def renderApi: IO[Option[String]]   = IO.pure(Some("OPENGL"))
     def device: IO[Option[String]]      = IO.pure(Some("llvmpipe"))
+    def windowHost: WindowHostChoice    = WindowHostChoice.Sdl3
 
   private val still: Screen = _ => IO.pure(Vector(0))
 
@@ -74,6 +75,7 @@ class RendererTrialSetupSpec extends AnyFlatSpec with Matchers:
     val ready = setUp(Some(FakeHost(None, log)))
     ready.window shouldBe None
     ready.inApp shouldBe defined
+    ready.windowHost shouldBe WindowHostChoice.Sdl3
   }
 
   it should "still clear the start-up notice and fit the window to the screen first" in {

@@ -103,6 +103,7 @@ object RendererTrialLaunch:
             backendKey = backendKey,
             renderApi = host.renderApi,
             device = host.device,
+            windowHost = host.windowHost,
             timeout = RendererTrialChild.Timeout,
             prepare = driver.dismissNotices *> host.fitToScreen *> screen.traverse_(quietScreen(driver, _)),
             prepareTimeout = stepTimeout + QuietCap + FitAllowance,

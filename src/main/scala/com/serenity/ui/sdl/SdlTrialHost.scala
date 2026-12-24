@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 import cats.effect.IO
 import com.serenity.app.PixelClock.{Region, Screen}
 import com.serenity.app.RendererWorkload.Step
-import com.serenity.app.{RendererTrialWindow, TrialHost, TrialWindowSize}
+import com.serenity.app.{RendererTrialWindow, TrialHost, TrialWindowSize, WindowHostChoice}
 import com.serenity.config.PreferredWindowSize
 
 /** The SDL window for the renderer trial (#2660 J). A native Wayland window cannot learn where it is on the screen, nor
@@ -64,6 +64,7 @@ final class SdlTrialHost(window: SdlGlWindow, control: SdlWindowControl, host: S
 
   def renderApi: IO[Option[String]] = IO.pure(Some("OPENGL"))
   def device: IO[Option[String]]    = window.renderer.map(Some(_))
+  def windowHost: WindowHostChoice  = WindowHostChoice.Sdl3
 
 object SdlTrialHost:
   private val ResizeStep  = 80

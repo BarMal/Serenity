@@ -29,6 +29,7 @@ object RendererTrialChild:
       progress: String => IO[Unit] = _ => IO.unit,
       inApp: Option[IO[Window]] = None,
       device: IO[Option[String]] = IO.pure(None),
+      windowHost: WindowHostChoice = WindowHostChoice.Swing,
       canvasPixels: IO[Long] = IO.pure(0L)
   )
 
@@ -105,11 +106,14 @@ object RendererTrialChild:
       api     <- setup.renderApi.handleError(_ => None)
       device  <- setup.device.handleError(_ => None)
       report = RenderBackend.values.find(_.configKey == setup.backendKey) match
-        case Some(backend) => RendererTrial.Report(setup.candidate, backend, api, outcome, device)
+        case _ if setup.windowHost == WindowHostChoice.Sdl3 =>
+          RendererTrial.Report(setup.candidate, RendererTrial.DrawnBy.Sdl3, api, outcome, device)
+        case Some(backend) =>
+          RendererTrial.Report(setup.candidate, RendererTrial.DrawnBy.Swing(backend), api, outcome, device)
         case None =>
           RendererTrial.Report(
             setup.candidate,
-            backendFor(setup.candidate),
+            RendererTrial.DrawnBy.Swing(backendFor(setup.candidate)),
             api,
             Outcome.Failed(s"the window reported a backend this build does not know: ${setup.backendKey}"),
             device

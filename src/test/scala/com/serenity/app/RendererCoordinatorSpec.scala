@@ -28,7 +28,15 @@ class RendererCoordinatorSpec extends AnyFlatSpec with Matchers:
     )
 
   private def printed(candidate: Candidate, outcome: Outcome, device: Option[String] = None): String =
-    RendererTrial.line(RendererTrial.Report(candidate, backendOf(candidate), Some("OPENGL"), outcome, device))
+    RendererTrial.line(
+      RendererTrial.Report(
+        candidate,
+        RendererTrial.DrawnBy.Swing(backendOf(candidate)),
+        Some("OPENGL"),
+        outcome,
+        device
+      )
+    )
 
   private class Script(answers: Map[Candidate, List[IO[String]]]):
     val started: ListBuffer[Candidate] = ListBuffer.empty

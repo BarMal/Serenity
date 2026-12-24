@@ -153,7 +153,7 @@ SDL3_LIB_DIR=/directory/holding/libSDL3.so.0 BENCH_JAVA=/path/to/jdk-25/bin/java
   --run "bash bench/stage-a3.sh $PWD/Serenity.jar $PWD/serenity-perf.jar <label>"
 ```
 
-The same comparison through the whole application is the renderer trial, timed in both windows by the app's own stamps: the SDL3 window's screen cannot be read on Wayland, so `-Dserenity.trial.clock=in-app` makes the Swing window use the same clock. Each run prints one `RENDERER_TRIAL` line, with `"clock":"in-app"`; its `backend` names the Swing renderer the launch chose, which the SDL3 window does not use (`renderApi` and `device` say what drew it). Run it the same way, in alternating order:
+The same comparison through the whole application is the renderer trial, timed in both windows by the app's own stamps: the SDL3 window's screen cannot be read on Wayland, so `-Dserenity.trial.clock=in-app` makes the Swing window use the same clock. Each run prints one `RENDERER_TRIAL` line, with `"clock":"in-app"`. A Swing run's line names the renderer it drew with as `backend`; an SDL3 run's says `"window":"sdl3"` instead, as that window draws with its own GL presenter (`renderApi` and `device` say which). Run it the same way, in alternating order:
 
 ```bash
 for window in sdl3 swing sdl3 swing; do

@@ -81,7 +81,7 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
     }
     val report = lineOf(printed._1)
     report.requested shouldBe Candidate.LayerImage
-    report.backend shouldBe RenderBackend.Skia
+    report.drawnBy shouldBe RendererTrial.DrawnBy.Swing(RenderBackend.Skia)
     report.renderApi shouldBe Some("OPENGL")
     report.outcome shouldBe Outcome.Measured(
       Workload(
@@ -156,6 +156,11 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
     }
     lineOf(result._1).outcome should matchPattern { case Outcome.Failed(reason) if reason.contains("timed out") => }
     result._2 shouldBe Some(())
+  }
+
+  it should "say a trial in the SDL window was drawn there, whatever Swing renderer the launch chose" in {
+    val sdl = setup(_ => IO.pure(Some(12.0)), backend = "skia-raster").copy(windowHost = WindowHostChoice.Sdl3)
+    lineOf(printed(sdl)).drawnBy shouldBe RendererTrial.DrawnBy.Sdl3
   }
 
   it should "report a backend it does not know as a failed trial rather than guess" in {
