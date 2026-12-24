@@ -296,8 +296,9 @@ final private[manager] class StateManagerEventPipeline(
           wrappedLines
         )
       )
+    // Each key was prepared over the one before it as it was stepped, so the commit is prepared over the last of them.
     modelCommit
-      .commitValidatedDeferringFollowUps(start.app)(_ => centred)
+      .commitPreparedDeferringFollowUps(typed.app, start.app)(_ => centred)
       .map(_ >> lspDocumentSync.enqueueChangedLspDocuments(start.app))
 
   /** Escape and a mouse event on the header's row are the header's, ahead of the modal gate and any peek. */
