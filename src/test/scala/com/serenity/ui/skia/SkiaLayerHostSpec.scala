@@ -12,6 +12,7 @@ import com.serenity.SkiaPixels
 import com.serenity.testkit.{DisplayExclusive, ScreenLocation}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
+import com.serenity.ui.renderer.ThumbPaint
 import com.serenity.ui.terminal.SwingWindow
 import org.jetbrains.skia.{Paint, Picture, PictureRecorder, Rect, Surface}
 import org.jetbrains.skiko.SkiaLayer
@@ -312,6 +313,23 @@ class SkiaLayerHostSpec extends AnyFlatSpec with Matchers:
       expected.getCanvas.drawRect(Rect.Companion.makeXYWH(300f, 40f, 4f, 20f), ink)
       val raster = SkiaPixels.read(expected)
       showsExactly(window, raster, marker = 0x203040)
+    }
+
+  it should "show scrollbar thumbs over the picture, beneath the carets, as a frame filled with them" in
+    withWindow { window =>
+      window.host.publish(record(scene))
+      eventually("the first frame")(window.host.renderCount > 0)
+      val thumb = ThumbPaint(PixelRect(500, 30, 6, 80), RenderColor.fromRgba(120, 130, 140))
+      val caret = SwingWindow.CaretPaint(PixelRect(498, 60, 10, 4), RenderColor.White)
+      window.host.showOverlay(List(thumb), List(caret))
+      val expected = Surface.Companion.makeRasterN32Premul(width, height)
+      scene(expected.getCanvas)
+      val ink = new Paint()
+      ink.setColor(thumb.color.argb)
+      expected.getCanvas.drawRect(Rect.Companion.makeXYWH(500f, 30f, 6f, 80f), ink)
+      ink.setColor(Color.WHITE.getRGB)
+      expected.getCanvas.drawRect(Rect.Companion.makeXYWH(498f, 60f, 10f, 4f), ink)
+      showsExactly(window, SkiaPixels.read(expected), marker = 0x203040)
     }
 
   it should "keep showing the picture when the canvas is resized" in

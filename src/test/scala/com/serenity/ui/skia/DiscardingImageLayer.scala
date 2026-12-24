@@ -22,11 +22,11 @@ private[serenity] object DiscardingImageLayer:
 
     def publishImage(image: Image): Unit = latest.getAndSet(Some(image)).foreach(_.close())
 
-    def showCarets(carets: List[SwingWindow.CaretPaint]): Unit = ()
-    def setCursor(cursor: Cursor): Unit                        = ()
-    def dispose(): Unit                                        = latest.getAndSet(None).foreach(_.close())
-    def onRendered(callback: () => Unit): Unit                 = ()
-    def renderApi: String                                      = "DISCARDING"
+    def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
+    def setCursor(cursor: Cursor): Unit                                                                            = ()
+    def dispose(): Unit                        = latest.getAndSet(None).foreach(_.close())
+    def onRendered(callback: () => Unit): Unit = ()
+    def renderApi: String                      = "DISCARDING"
 
   val factory: FrameSurfaceFactory =
     new LayerSurfaceFactory(_ => new Host, SkiaRasterSurfaceFactory, LayerFrames.Image)
