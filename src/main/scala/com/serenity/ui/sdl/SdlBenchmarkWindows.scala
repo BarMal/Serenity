@@ -13,7 +13,7 @@ import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.benchmark.{BenchmarkFonts, BenchmarkWindow, BenchmarkWindows, FrameTimer, WindowPx}
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.renderer.{CaretPaint, FrameSurfaceFactory, RenderSurface, RendererCursorOverlay}
+import com.serenity.ui.renderer.{FrameOverlay, FrameSurfaceFactory, RenderSurface, RendererCursorOverlay}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter}
 
 /** The render benchmark's windows as SDL GL windows of their own (#2660 J). A frame is drawn by the window's GL
@@ -97,7 +97,7 @@ object SdlBenchmarkWindows:
     /** Set when the GL window could not draw a frame: that frame is dropped, never timed. */
     private val failed = new AtomicBoolean(false)
 
-    private val carets        = new AtomicReference(List.empty[CaretPaint])
+    private val overlay       = new AtomicReference(FrameOverlay.Empty)
     private val caretCanvases = new SkiaCaretCanvases
 
     private[sdl] def framesDrawn: Int = presenter.drawnFrames
@@ -123,8 +123,8 @@ object SdlBenchmarkWindows:
 
     def drawFull(state: AppState, damage: Damage, caches: RenderCaches): Unit =
       draw(caches) { surface =>
-        carets.set(
-          RendererCursorOverlay.renderWithCarets(
+        overlay.set(
+          RendererCursorOverlay.renderWithOverlay(
             state,
             surface,
             control.surface,
@@ -156,7 +156,7 @@ object SdlBenchmarkWindows:
           )
         )
         .flatten
-        .map(over => carets.set(if visible then over else Nil))
+        .map(over => overlay.updateAndGet(_.copy(carets = if visible then over else Nil)))
         .isDefined
 
     /** One frame at a time: the draw, then a present of it with its carets, then the swap's return, as
@@ -170,7 +170,8 @@ object SdlBenchmarkWindows:
       if failed.get then None
       else
         swaps.forget()
-        presenter.showCarets(carets.get)
+        val shown = overlay.get
+        presenter.showOverlay(shown.thumbs, shown.carets)
         swaps.await(FrameTimeout).map(at => FrameTimer.Sample(at - start, endedBeforeReturn = false))
 
     def resize(size: WindowPx): Unit = control.resizeToPreferred(PreferredWindowSize(size.width, size.height))
