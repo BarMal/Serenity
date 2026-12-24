@@ -126,6 +126,21 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
     events shouldBe List(InsertChar('a'), PageDown, Escape)
   }
 
+  it should "take a key the renderer trial sends while the window is busy without waiting for it, as real input arrives" taggedAs SdlNativeTest in {
+    val (events, _) = withWindow() { window =>
+      val busy = new java.util.concurrent.CountDownLatch(1)
+      eventsFrom(
+        window,
+        IO(window.host.eventThread(() => busy.await())) *>
+          (window.host.typeCharacter('a') *> window.host.pressPageDown)
+            .timeout(5.seconds)
+            .guarantee(IO(busy.countDown())),
+        2
+      )
+    }
+    events shouldBe List(InsertChar('a'), PageDown)
+  }
+
   it should "have no menu bar, so the application shows its own, and offer SDL's file dialogs" taggedAs SdlNativeTest in {
     val ((menus, dialog), _) = withWindow() { window =>
       IO(

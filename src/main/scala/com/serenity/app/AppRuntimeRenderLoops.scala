@@ -228,7 +228,8 @@ private[serenity] object AppRuntimeRenderLoops:
       def io[A](stage: ApplyStage)(work: IO[A]): IO[A] = timings.timedIO(phase(stage))(work)
 
   /** Each dispatch's damage is published as soon as it lands, so the oldest input of a long batch shows in the next
-    * frame instead of waiting for the inputs queued behind it.
+    * frame instead of waiting for the inputs queued behind it -- or for the follow-up work of the typed run that ends
+    * the batch, which runs once the damage is out.
     */
   private def dispatchInputs(
     context: InputBatchContext,
@@ -237,9 +238,7 @@ private[serenity] object AppRuntimeRenderLoops:
   )(using com.serenity.rope.Balance): IO[Unit] =
     for
       _     <- IO(context.frameTimings.inputApplyStarted())
-      batch <- context.stateManager.applyEventBatch(inputs, steps)
-      _     <- IO(context.frameTimings.inputApplyFinished())
-      _     <- IO(traceAppliedKeys(context.frameTimings.keyLatency, inputs, batch.remaining))
+      batch <- context.stateManager.applyEventBatch(inputs, steps, published(context, inputs))
       _     <- batch.applied.traverse_(context.logEvent(_, batch.after.app.persisted.focus))
       _     <- context.observeBatch(batch.before.app, batch.after.app)
       _ <- ClipboardEventSync.exportIfCopied(
@@ -248,15 +247,22 @@ private[serenity] object AppRuntimeRenderLoops:
         context.systemClipboard,
         context.stateManager
       )
-      _ <- IO.whenA(batch.applied.nonEmpty)(
+      _ <- batch.isolated.fold(IO.unit)(applyIsolated(context, steps, _))
+      _ <- IO.whenA(batch.remaining.nonEmpty)(dispatchInputs(context, steps, batch.remaining))
+    yield ()
+
+  /** What a batch hands the frame as soon as it is applied, ahead of the follow-up work of its last typed run. */
+  private def published(context: InputBatchContext, inputs: List[PendingInput])(
+    batch: EventBatch[PendingInput]
+  )(using com.serenity.rope.Balance): IO[Unit] =
+    IO(context.frameTimings.inputApplyFinished()) >>
+      IO(traceAppliedKeys(context.frameTimings.keyLatency, inputs, batch.remaining)) >>
+      IO.whenA(batch.applied.nonEmpty)(
         context.frameTimings.timedIO(FramePhase.ApplyDamage)(
           context.emitDamage(DamageProducer.forTransition(batch.before.app, batch.after.app)) >>
             context.damagePublishedFor(batch.after.app)
         ) >> IO(context.frameTimings.keyLatency.damageEmitted())
       )
-      _ <- batch.isolated.fold(IO.unit)(applyIsolated(context, steps, _))
-      _ <- IO.whenA(batch.remaining.nonEmpty)(dispatchInputs(context, steps, batch.remaining))
-    yield ()
 
   /** Counts the isolated input as applied with its slice, as it leaves `remaining` there, so later keystrokes keep
     * their place in arrival order.
