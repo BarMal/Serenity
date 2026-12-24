@@ -1,4 +1,4 @@
-package com.serenity.app
+package com.serenity.ui.terminal
 
 import java.awt.GraphicsEnvironment
 import java.util.concurrent.atomic.AtomicReference
@@ -10,12 +10,12 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.app.PixelClock.Region
 import com.serenity.app.RendererWorkload.{Redraw, Step}
+import com.serenity.app.TrialWindowSize
 import com.serenity.config.{PreferredWindowSize, WindowChromeMode}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.testkit.DisplayExclusive
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.display.{RefreshRate, Screen, ScreenInfo}
-import com.serenity.ui.terminal.{AwtScreenInfo, SwingWindow, SwingWindowHost}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
