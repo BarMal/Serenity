@@ -1,8 +1,7 @@
 package com.serenity.testkit
 
 import java.nio.file.{Files, Paths}
-import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue, CountDownLatch, LinkedBlockingQueue, TimeUnit}
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, LinkedBlockingQueue, TimeUnit}
 
 import scala.annotation.tailrec
 import scala.concurrent.duration.*
@@ -10,16 +9,7 @@ import scala.jdk.CollectionConverters.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import org.scalatest.events.{
-  Event,
-  Ordinal,
-  SuiteAborted,
-  SuiteCompleted,
-  TestCanceled,
-  TestFailed,
-  TestStarting,
-  TestSucceeded
-}
+import org.scalatest.events.{Event, SuiteAborted, SuiteCompleted, TestCanceled, TestFailed, TestSucceeded}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.{Args, DoNotDiscover, Reporter}
@@ -29,81 +19,10 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   private val bound = 5.minutes
   private val grace = 1.minute
 
-  /** A reporter on a clock the spec moves by hand; everything it does is recorded. */
-  final private class Rig(boundFor: Option[String] => FiniteDuration = _ => bound):
-    val nanos       = AtomicLong(0L)
-    val pausedMs    = AtomicLong(0L)
-    val interrupted = ConcurrentLinkedQueue[String]()
-    val emitted     = ConcurrentLinkedQueue[String]()
-    val aborted     = ConcurrentLinkedQueue[String]()
-    val overdue     = ConcurrentLinkedQueue[String]()
-    val left        = ConcurrentHashMap.newKeySet[String]()
-
-    private val ledger = new TestHangBound.Overdue:
-      def interrupted(test: String): Unit =
-        overdue.add(test); ()
-      def failed(test: String): Unit =
-        overdue.remove(test); ()
-
-    val reporter = TestHangBoundReporter(
-      boundFor,
-      () => nanos.get,
-      () => pausedMs.get,
-      thread => interrupted.add(thread) && !left.contains(thread),
-      thread => !left.contains(thread),
-      alert => s"REPORT $alert",
-      emitted.add(_),
-      aborted.add(_),
-      ledger,
-      grace,
-      None
-    )
-
-    /** The thread is no longer running its suite: ScalaTest has given it its own name back, or it has ended. */
-    def leavesItsSuite(thread: String = "ScalaTest-running-SomeSpec"): Unit =
-      left.add(thread)
-      ()
-
-    def advance(by: FiniteDuration): Unit = nanos.addAndGet(by.toNanos)
-
-    def starts(test: String, suite: String = "SomeSpec", thread: String = "ScalaTest-running-SomeSpec"): Unit =
-      reporter(TestStarting(Ordinal(0), suite, suite, Some(s"com.serenity.$suite"), test, test, threadName = thread))
-
-    def succeeds(test: String, suite: String = "SomeSpec"): Unit =
-      reporter(TestSucceeded(Ordinal(0), suite, suite, Some(s"com.serenity.$suite"), test, test, Vector.empty))
-
-    def fails(test: String, suite: String = "SomeSpec"): Unit =
-      reporter(
-        TestFailed(
-          Ordinal(0),
-          "failed",
-          suite,
-          suite,
-          Some(s"com.serenity.$suite"),
-          test,
-          test,
-          Vector.empty,
-          Vector.empty
-        )
-      )
-
-    def isCanceled(test: String, suite: String = "SomeSpec"): Unit =
-      reporter(
-        TestCanceled(Ordinal(0), "canceled", suite, suite, Some(s"com.serenity.$suite"), test, test, Vector.empty)
-      )
-
-    def completes(suite: String = "SomeSpec"): Unit =
-      reporter(SuiteCompleted(Ordinal(0), suite, suite, Some(s"com.serenity.$suite")))
-
-    def aborts(suite: String = "SomeSpec"): Unit =
-      reporter(SuiteAborted(Ordinal(0), "aborted", suite, suite, Some(s"com.serenity.$suite")))
-
-    def interruptsAtTheBound(): Unit =
-      advance(bound + 1.second)
-      reporter.check()
+  private def newRig(boundFor: Option[String] => FiniteDuration = _ => bound) = TestHangBoundRig(bound, grace, boundFor)
 
   "A test inside its bound" should "be left alone" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("finishes in time")
     rig.advance(bound - 1.second)
     rig.reporter.check()
@@ -112,7 +31,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   "A test past its bound" should "be interrupted on its own thread, with the test named in the report" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("never finishes", suite = "HangingSpec", thread = "ScalaTest-running-HangingSpec")
     rig.advance(bound + 1.second)
     rig.reporter.check()
@@ -124,7 +43,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be interrupted once, not again on every check" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("never finishes")
     rig.advance(bound + 1.second)
     rig.reporter.check()
@@ -135,7 +54,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not be interrupted once it has finished" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("slow but finishes")
     rig.advance(bound - 1.second)
     rig.succeeds("slow but finishes")
@@ -145,7 +64,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "count only the time the JVM was running, so a collector pause cannot fail it" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("paused by the collector")
     rig.advance(bound + 1.minute)
     rig.pausedMs.set(2.minutes.toMillis)
@@ -157,7 +76,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "use the bound its suite is registered with" in {
-    val rig = Rig(suite => if suite.contains("com.serenity.LongSpec") then 15.minutes else bound)
+    val rig = newRig(suite => if suite.contains("com.serenity.LongSpec") then 15.minutes else bound)
     rig.starts("long", suite = "LongSpec")
     rig.starts("ordinary", suite = "OtherSpec", thread = "ScalaTest-running-OtherSpec")
     rig.advance(bound + 1.second)
@@ -166,7 +85,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   "A test that ignores the interrupt" should "abort the run naming it once the grace has passed" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("uninterruptible", suite = "StuckSpec")
     rig.advance(bound + 1.second)
     rig.reporter.check()
@@ -180,7 +99,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not abort a test that stopped after the interrupt" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("interruptible")
     rig.advance(bound + 1.second)
     rig.reporter.check()
@@ -191,7 +110,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   "A test interrupted at its bound" should "be overdue from then on, so a run that ends first still fails for it" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("ran on through the interrupt", suite = "SlowSpec")
     rig.interruptsAtTheBound()
     rig.overdue.size shouldBe 1
@@ -200,7 +119,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "stay overdue, never become a pass, when it then succeeds" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("slow but finishes", suite = "SlowSpec")
     rig.interruptsAtTheBound()
     rig.advance(49.seconds)
@@ -213,7 +132,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "stay overdue when it is then cancelled, which no run counts as a failure" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("cancels late")
     rig.interruptsAtTheBound()
     rig.isCanceled("cancels late")
@@ -222,7 +141,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "no longer be overdue once it has failed under its own name" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("fails at the interrupt")
     rig.interruptsAtTheBound()
     rig.fails("fails at the interrupt")
@@ -233,8 +152,27 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
     rig.aborted shouldBe empty
   }
 
+  "A result that arrives while its test is being interrupted" should "be told after the interrupt, not before it" in {
+    val rig = newRig()
+    rig.starts("ends as it is interrupted")
+    rig.resultArrivesWhileInterrupting(rig.succeeds("ends as it is interrupted"))
+    rig.interruptsAtTheBound()
+    rig.othersFinish()
+    rig.emitted.asScala.toList.map(_.contains("without failing")) shouldBe List(false, true)
+    rig.overdue.size shouldBe 1
+  }
+
+  it should "take a failure off the overdue list, as a failure after the interrupt does" in {
+    val rig = newRig()
+    rig.starts("fails as it is interrupted")
+    rig.resultArrivesWhileInterrupting(rig.fails("fails as it is interrupted"))
+    rig.interruptsAtTheBound()
+    rig.othersFinish()
+    rig.overdue shouldBe empty
+  }
+
   "A test that ended inside its bound" should "never be overdue" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("in time")
     rig.advance(bound - 1.second)
     rig.succeeds("in time")
@@ -246,7 +184,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   // ScalaTest hands a result to its reporters through a queue whose `put` throws when the calling thread's interrupt
   // flag is set, so the result of a test that ran on through its interrupt reaches no reporter (#2854).
   "A test whose result never arrives" should "be taken to have ended, not abort the run, once its thread has left the suite" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("ran on through the interrupt")
     rig.interruptsAtTheBound()
     rig.advance(49.seconds)
@@ -266,7 +204,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   // The test's thread may end, or leave its suite, before ScalaTest's dispatcher has passed its result on: the result
   // is still on the queue when a check sees the thread gone (#2559, 2026-12-15).
   it should "no longer be overdue when its failure arrives after its thread was seen to leave the suite" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("fails at the interrupt, reported late")
     rig.interruptsAtTheBound()
     rig.leavesItsSuite()
@@ -280,7 +218,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "no longer be overdue when its suite's abort arrives after its thread was seen to leave the suite" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("aborts its suite, reported late")
     rig.interruptsAtTheBound()
     rig.leavesItsSuite()
@@ -292,7 +230,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "stay overdue when what arrives after its thread left the suite is not a failure" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("passes, reported late")
     rig.interruptsAtTheBound()
     rig.leavesItsSuite()
@@ -305,7 +243,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not let a late failure of one test clear another's overdue entry" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("overruns and passes")
     rig.interruptsAtTheBound()
     rig.leavesItsSuite()
@@ -317,7 +255,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be taken to have ended when its thread starts the suite's next test, which is watched in its turn" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("first, overruns")
     rig.interruptsAtTheBound()
     rig.starts("second")
@@ -333,7 +271,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not be taken to have ended by a test starting on another thread" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("stuck", suite = "StuckSpec", thread = "ScalaTest-running-StuckSpec")
     rig.interruptsAtTheBound()
     rig.starts("unrelated", suite = "OtherSpec", thread = "ScalaTest-running-OtherSpec")
@@ -345,7 +283,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be taken to have ended when its suite completes" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.starts("last in its suite")
     rig.interruptsAtTheBound()
     rig.completes()
@@ -357,7 +295,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "still abort the run when no thread had the test's name at the interrupt, so nothing shows it returned" in {
-    val rig = Rig()
+    val rig = newRig()
     rig.leavesItsSuite()
     rig.starts("completes on another thread, or never")
     rig.interruptsAtTheBound()
