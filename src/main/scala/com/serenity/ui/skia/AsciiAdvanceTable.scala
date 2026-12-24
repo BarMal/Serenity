@@ -61,7 +61,10 @@ private[skia] object AsciiAdvanceTable:
   private val Last  = '~'.toInt
   private val Span  = Last - First + 1
 
-  /** Below this a stretch is measured as it is: shaping a short text costs less than reading anything for it. */
+  /** Below this a stretch does not count towards reading a font's table: a font that only ever measures a few
+    * characters at a time (a label) does not repay the read. Once a table is read it answers stretches of any length,
+    * since reading it costs a lookup per character where shaping even a short stretch costs a shaper run (#2489).
+    */
   val SmallestStretch = 24
 
   /** The characters of ASCII a font measures before its table is read: a table costs tens of milliseconds, which a
@@ -87,20 +90,25 @@ private[skia] object AsciiAdvanceTable:
     read: => AsciiAdvanceTable
   ): Option[AsciiAdvanceTable] =
     Option(memos.asciiTables.get(font)).orElse {
-      val seen = memos.asciiChars.computeIfAbsent(font, _ => new AtomicLong(0L))
-      if seen.addAndGet(length.toLong) >= WorthReadingAfter then
-        val reading = new CompletableFuture[AsciiAdvanceTable]()
-        if Option(memos.asciiReads.putIfAbsent(font, reading)).isEmpty then
-          reads.execute(() =>
-            Try(read).fold(
-              failure => reading.completeExceptionally(failure): Unit,
-              table =>
-                memos.asciiTables.putIfAbsent(font, table): Unit
-                reading.complete(table): Unit
-            )
-          )
+      if length >= SmallestStretch then countTowardsRead(memos, font, length)(read)
       None
     }
+
+  private def countTowardsRead(memos: ShapingMemos, font: ShapingMemos.FontKey, length: Int)(
+    read: => AsciiAdvanceTable
+  ): Unit =
+    val seen = memos.asciiChars.computeIfAbsent(font, _ => new AtomicLong(0L))
+    if seen.addAndGet(length.toLong) >= WorthReadingAfter then
+      val reading = new CompletableFuture[AsciiAdvanceTable]()
+      if Option(memos.asciiReads.putIfAbsent(font, reading)).isEmpty then
+        reads.execute(() =>
+          Try(read).fold(
+            failure => reading.completeExceptionally(failure): Unit,
+            table =>
+              memos.asciiTables.putIfAbsent(font, table): Unit
+              reading.complete(table): Unit
+          )
+        )
 
   def isPrintableAscii(chars: String): Boolean =
     @annotation.tailrec

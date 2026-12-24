@@ -10,7 +10,7 @@ import com.serenity.testkit.{AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, LiftedPixels, RenderSurface}
+import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skia.{Bitmap, Image, Picture}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -18,8 +18,8 @@ import org.scalatest.matchers.should.Matchers
 
 /** The image frames a window's layer publishes must be pixel for pixel what the raster arm shows after the same frames,
   * however its two surfaces take turns (#2489): typing, scrolling and paging (rows moved), a theme change (everything
-  * repainted), carets lifted and put back, frames that keep nothing, and size and scale changes, in sequences of odd
-  * and even length, with the frame's changed region reported or not.
+  * repainted), frames that keep nothing, and size and scale changes, in sequences of odd and even length, with the
+  * frame's changed region reported or not.
   */
 class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
 
@@ -27,8 +27,6 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     case Fill(rect: PixelRect, color: RenderColor)
     case Move(band: PixelRect, dyPx: Int)
     case Repaint(color: RenderColor)
-    case Lift(rect: PixelRect, over: RenderColor)
-    case PutBack
 
   final private case class Frame(ops: List[Op], persists: Boolean, reported: Boolean, width: Int, scale: Double)
 
@@ -38,20 +36,19 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     def publish(picture: Picture): Unit = picture.close()
     def publishImage(image: Image): Unit =
       val _ = images.updateAndGet(image :: _)
-    def showCarets(carets: List[SwingWindow.CaretPaint]): Unit = ()
-    def setCursor(cursor: java.awt.Cursor): Unit               = ()
-    def dispose(): Unit                                        = ()
-    def onRendered(callback: () => Unit): Unit                 = ()
-    def renderApi: String                                      = "FAKE"
+    def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
+    def setCursor(cursor: java.awt.Cursor): Unit                                                                   = ()
+    def dispose(): Unit                                                                                            = ()
+    def onRendered(callback: () => Unit): Unit                                                                     = ()
+    def renderApi: String = "FAKE"
 
   private val Height = 60
 
   /** One window drawn by one factory, applying frames as the renderer would. */
   final private class Arm(factory: FrameSurfaceFactory):
-    val canvas         = new JPanel
-    val caches         = TestMeasure.renderCaches()
-    val shown          = new AtomicReference(Option.empty[FrameImage])
-    private val lifted = new AtomicReference(Option.empty[LiftedPixels])
+    val canvas = new JPanel
+    val caches = TestMeasure.renderCaches()
+    val shown  = new AtomicReference(Option.empty[FrameImage])
 
     def contentKey(frame: Frame): Option[com.serenity.ui.renderer.SurfaceContentIdentity] =
       canvas.setSize(frame.width, Height)
@@ -67,16 +64,6 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
       case Op.Fill(rect, color) => surface.pixels.fillPixelRect(rect.xPx, rect.yPx, rect.widthPx, rect.heightPx, color)
       case Op.Move(band, dyPx)  => surface.pixelCopying.foreach(_.copyPixels(band, dyPx))
       case Op.Repaint(color)    => surface.pixels.fillPixelRect(0, 0, canvas.getWidth, Height, color)
-      case Op.Lift(rect, over) =>
-        surface.pixelLifting.foreach { lifting =>
-          lifted.set(Some(lifting.lift(rect, None)))
-          surface.pixels.fillPixelRect(rect.xPx, rect.yPx, rect.widthPx, rect.heightPx, over)
-        }
-      case Op.PutBack =>
-        for
-          lifting <- surface.pixelLifting
-          pixels  <- lifted.getAndSet(None)
-        do lifting.putBack(pixels)
 
     private def request(frame: Frame): FrameSurfaceRequest =
       FrameSurfaceRequest(
@@ -96,8 +83,6 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     case Op.Fill(rect, _) => List(rect)
     case Op.Move(_, _)    => Nil // moved rows are known only from the surface's own record, the strictest case
     case Op.Repaint(_)    => List(PixelRect(0, 0, width, Height))
-    case Op.Lift(rect, _) => List(rect)
-    case Op.PutBack       => Nil
 
   private def layerPixels(image: Image): Array[Int] =
     val bitmap = Bitmap.Companion.makeFromImage(image)
@@ -128,8 +113,7 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
             val top = random.nextInt(Height / 2)
             Op.Move(PixelRect(0, top, nextWidth, Height / 2), random.nextInt(21) - 10)
           case 6 => Op.Repaint(color(random))
-          case 7 => Op.Lift(PixelRect(random.nextInt(nextWidth - 3), random.nextInt(Height - 16), 2, 16), color(random))
-          case _ => Op.PutBack)
+          case _ => Op.Fill(rect(random, nextWidth), color(random)))
         (nextWidth, nextScale, done :+ Frame(ops, persists, random.nextBoolean(), nextWidth, nextScale))
     }
     built

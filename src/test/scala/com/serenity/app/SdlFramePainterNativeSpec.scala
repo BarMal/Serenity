@@ -11,9 +11,10 @@ import com.serenity.diagnostics.{FramePhase, FrameTimings, PaintSource}
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, CursorPosition, Damage}
 import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{CaretPaint, FakeRenderTarget, ScreenIdentity, SurfaceGeometry, SurfaceView}
+import com.serenity.ui.renderer.{CaretPaint, FakeRenderTarget, ScreenIdentity, SurfaceGeometry, SurfaceView, ThumbPaint}
 import com.serenity.ui.sdl.{GlProbe, Sdl}
 import com.serenity.ui.skia.{SkiaGlPresenter, SkiaGlWindowFixture, SkiaRasterSurfaceFactory}
 import org.scalatest.DoNotDiscover
@@ -44,8 +45,8 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
 
   private def stateAt(column: Int): AppState = stateOf("hello\nworld", CursorPosition(0, column), dirty = false)
 
-  /** The carets the Swing window is given for `state`, which are the ones the GL window has to show. */
-  private def caretsOf(state: AppState): List[CaretPaint] =
+  /** What the Swing window is given to fill over the frame of `state`, which the GL window has to show too. */
+  private def swingWindowOf(state: AppState): FakeRenderTarget =
     val fake = new FakeRenderTarget(cellMetrics, viewport, logicalW, logicalH, DeviceScale(1.0, 1.0))
     TargetFramePainter(fake).paintFull(
       state,
@@ -56,7 +57,11 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       TestMeasure.renderCaches(),
       SkiaRasterSurfaceFactory
     )
-    fake.overlayCarets.last
+    fake
+
+  private def caretsOf(state: AppState): List[CaretPaint] = swingWindowOf(state).overlayCarets.last
+
+  private def thumbsOf(state: AppState): List[ThumbPaint] = swingWindowOf(state).thumbs.get.last
 
   final private class Painting(
       val presenter: SkiaGlPresenter,
@@ -117,8 +122,10 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
 
   private def middleOf(rect: PixelRect): (Int, Int) = (rect.xPx + rect.widthPx / 2, rect.yPx + rect.heightPx / 2)
 
-  private def rgba(caret: CaretPaint): Vector[Int] =
-    Vector(caret.color.argb >> 16 & 0xff, caret.color.argb >> 8 & 0xff, caret.color.argb & 0xff, 255)
+  private def rgba(caret: CaretPaint): Vector[Int] = rgba(caret.color)
+
+  private def rgba(color: RenderColor): Vector[Int] =
+    Vector(color.argb >> 16 & 0xff, color.argb >> 8 & 0xff, color.argb & 0xff, 255)
 
   private val state = stateAt(2)
   private val caret = caretsOf(state).head
@@ -151,6 +158,22 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       old should not be rgba(caret)
       current shouldBe rgba(next)
     }
+
+  it should "show the scrollbar thumb where the Swing window has it, also while the caret blinks" taggedAs SdlNativeTest in {
+    val long  = stateOf(codeLines.mkString("\n"), CursorPosition(0, 2), dirty = false)
+    val thumb = thumbsOf(long).head
+    painting(List(middleOf(thumb.rect))) { window =>
+      window.full(long, cursorVisible = true)
+      val _ = window.shown
+      window.cursor(long, cursorVisible = false)
+      val _ = window.shown
+      window.full(state, cursorVisible = true)
+      val List(full, blink, short) = window.shown.toList: @unchecked
+      full shouldBe List(rgba(thumb.color))
+      blink shouldBe full
+      short should not be full
+    }
+  }
 
   it should "draw the whole frame for the size the window had when it began" taggedAs SdlNativeTest in
     painting(List(middleOf(caret.rect))) { window =>
