@@ -16,7 +16,7 @@ import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
 import com.serenity.ui.host.{InputSettings, WindowControl, WindowHost}
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.RenderTarget
+import com.serenity.ui.renderer.{PresentationSite, RenderTarget}
 
 /** The Swing window as a [[WindowHost]]: the window is both the render target and the control, and the AWT listeners,
   * menu bar and dialogs hang off its canvas. The menu bar needs the input handler the runtime builds later, so the
@@ -76,10 +76,13 @@ object SwingWindowHost:
     chromeMode: WindowChromeMode,
     preferredWindowSize: Option[PreferredWindowSize],
     frameTimings: FrameTimings,
-    title: String
+    title: String,
+    prepareSurface: PresentationSite => Unit = _ => ()
   ): Resource[IO, WindowHost] =
     SwingWindow
       .resource(metrics, chromeMetrics, chromeMode, preferredWindowSize, frameTimings, title)
+      // As soon as the window is shown, beside the rest of start-up: the first frame finds the surface made.
+      .evalTap(window => IO.blocking(prepareSurface(window.presentationSite)).attempt.start)
       .evalMap(window =>
         Deferred[IO, SwingInputHandler[IO, Event]].map(menuInput => new SwingWindowHost(window, menuInput))
       )
