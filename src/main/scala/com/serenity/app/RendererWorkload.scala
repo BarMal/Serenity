@@ -4,7 +4,8 @@ import scala.concurrent.duration.*
 
 import cats.Monad
 import cats.effect.IO
-import com.serenity.app.RendererChoice.{Outcome, Workload}
+import cats.syntax.all.*
+import com.serenity.app.RendererChoice.{BurstStats, Outcome, Workload}
 
 /** What one renderer trial does to the window, and what it keeps from it (#2618).
   *
@@ -44,8 +45,23 @@ object RendererWorkload:
       typingPace: FiniteDuration,
       settle: FiniteDuration,
       unreadableAfter: Int = 5,
-      resize: Boolean = true
+      resize: Boolean = true,
+      bursts: Option[BurstPlan] = None
   )
+
+  /** `count` bursts of `keys` keystrokes, `spacing` apart, each sent without waiting for any of them to paint: what a
+    * burst of typing does to the queue between a key's arrival and its frame.
+    */
+  final case class BurstPlan(count: Int, keys: Int = 30, spacing: FiniteDuration = 5.millis)
+
+  /** One burst: its last key's key-to-screen time, its slowest key's, and the time from sending the first key to the
+    * last key's paint.
+    */
+  final case class BurstAnswer(lastKeyMs: Double, worstKeyMs: Double, drainMs: Double)
+
+  /** Sends a burst and answers it, or `None` if not every key had painted by its deadline. */
+  trait BurstWindow:
+    def burst(keys: String, spacing: FiniteDuration): IO[Option[BurstAnswer]]
 
   object Plan:
     /** 150 characters give a typing p95 of more than three samples; 20 pages and 10 redraws are enough for a median. */
@@ -111,6 +127,29 @@ object RendererWorkload:
       pageDown = samples(Kind.PageDown),
       fullRedraw = samples(Kind.FullRedraw),
       unreadableScreen = unreadable
+    )
+
+  /** Sends the bursts one after another, `pause` apart, so one has drained before the next begins. */
+  def runBursts(plan: BurstPlan, window: BurstWindow, pause: FiniteDuration): IO[Vector[Option[BurstAnswer]]] =
+    Vector
+      .tabulate(plan.count)(index => Vector.tabulate(plan.keys)(key => prose((index + key) % prose.length)).mkString)
+      .traverse(keys => window.burst(keys, plan.spacing) <* IO.sleep(pause))
+
+  /** The bursts' figures, or `None` when every one of them timed out. */
+  def burstStats(plan: BurstPlan, answers: Vector[Option[BurstAnswer]]): Option[BurstStats] =
+    val answered = answers.flatten.toList
+    Option.when(answered.nonEmpty)(
+      BurstStats(
+        bursts = answers.size,
+        keys = plan.keys,
+        spacingMs = plan.spacing.toNanos / 1_000_000.0,
+        lastKeyP50Ms = RendererChoice.median(answered.map(_.lastKeyMs)),
+        lastKeyP95Ms = RendererChoice.percentile(answered.map(_.lastKeyMs), 95),
+        worstKeyP50Ms = RendererChoice.median(answered.map(_.worstKeyMs)),
+        drainP50Ms = RendererChoice.median(answered.map(_.drainMs)),
+        drainP95Ms = RendererChoice.percentile(answered.map(_.drainMs), 95),
+        timedOut = answers.count(_.isEmpty)
+      )
     )
 
   private def wait(plan: Plan, step: Step): FiniteDuration = step match
