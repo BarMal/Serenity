@@ -12,4 +12,5 @@ object RenderBenchmarkWindows:
   def forHost(host: WindowHostChoice): Either[String, BenchmarkWindows] = host match
     case WindowHostChoice.Swing => Right(SwingBenchmarkWindows)
     case WindowHostChoice.Sdl3 =>
-      Sdl.load(sys.props.toMap, Files.exists(_)).map(SdlBenchmarkWindows(_)).left.map(_.describe)
+      val props = sys.props.toMap
+      Sdl.load(props, Files.exists(_)).map(SdlBenchmarkWindows(_, SdlSwapInterval.of(props))).left.map(_.describe)

@@ -19,17 +19,19 @@ import com.serenity.ui.skia.{GlFrameSettings, SkiaGlPresenter}
 /** The render benchmark's windows as SDL GL windows of their own (#2660 J). A frame is drawn by the window's GL
   * presenter, the one the application paints with, and timed from the render call to the return of the swap that shows
   * it, through the presenter's after-swap hook. The GL work is not waited for (no `glFinish`), and with no vsync the
-  * swap's return is not the frame on the screen: the arm's name says what it times. SDL's window draws only with GL, so
-  * there is no raster arm, and the surface factory each arm names is not used.
+  * swap's return is not the frame on the screen: the arm's name says what it times. The swap interval is the
+  * application's, from `ui.render.skia_vsync`, as the Swing arm's vsync is. SDL's window draws only with GL, so there
+  * is no raster arm, and the surface factory each arm names is not used.
   */
-final class SdlBenchmarkWindows(sdl: Sdl, videoDriver: Option[String] = None) extends BenchmarkWindows:
+final class SdlBenchmarkWindows(sdl: Sdl, swapInterval: Int, videoDriver: Option[String] = None)
+    extends BenchmarkWindows:
   import SdlBenchmarkWindows.*
 
   private val driverSeen = new AtomicReference[Option[String]](None)
 
   def windowSystem: String = s"SDL3 (${driverSeen.get.orElse(videoDriver).getOrElse("default video driver")})"
 
-  override def gpuArm: String     = "Skia GL (SDL3), timed to the swap returning"
+  override def gpuArm: String     = s"Skia GL (SDL3, swap interval $swapInterval), timed to the swap returning"
   override def rasterArm: Boolean = false
 
   def open(
@@ -42,7 +44,7 @@ final class SdlBenchmarkWindows(sdl: Sdl, videoDriver: Option[String] = None) ex
       for
         made <- SdlGlWindow.open(
           sdl,
-          SdlGlWindow.Settings(s"Serenity render benchmark: $name", size.width, size.height, videoDriver)
+          SdlGlWindow.Settings(s"Serenity render benchmark: $name", size.width, size.height, videoDriver, swapInterval)
         )
         window    <- Resource.eval(IO.fromEither(made.leftMap(error => IllegalStateException(error.describe))))
         madeCtl   <- Resource.eval(SdlWindowControl.of(window, fonts.codeMetrics, _ => ()))

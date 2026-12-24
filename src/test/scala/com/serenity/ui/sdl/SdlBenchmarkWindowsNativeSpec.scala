@@ -20,7 +20,7 @@ class SdlBenchmarkWindowsNativeSpec extends AnyFlatSpec with Matchers:
     case Right(loaded) => loaded
     case Left(error)   => fail(s"libSDL3 did not load: ${error.describe}")
 
-  private lazy val windows = SdlBenchmarkWindows(sdl, videoDriver = Some("offscreen"))
+  private lazy val windows = SdlBenchmarkWindows(sdl, swapInterval = 0, videoDriver = Some("offscreen"))
 
   private lazy val report =
     RenderBenchmarkRunner
@@ -50,6 +50,11 @@ class SdlBenchmarkWindowsNativeSpec extends AnyFlatSpec with Matchers:
     report.environment.skiaRenderApi shouldBe Right("OPENGL")
     report.environment.drawnWindows.map(_._1) shouldBe List(windows.gpuArm)
     windows.gpuArm should include("swap")
+  }
+
+  it should "name the swap interval its windows were given, which the Swing arm's vsync setting decides" taggedAs SdlNativeTest in {
+    windows.gpuArm should include("swap interval 0")
+    SdlBenchmarkWindows(sdl, swapInterval = 1).gpuArm should include("swap interval 1")
   }
 
   it should "offer no raster arm: SDL's window draws only with GL" taggedAs SdlNativeTest in {
