@@ -633,10 +633,12 @@ jobs:
       issues: write
 
     steps:
-      - name: Check out repository
+      # The bench and report scripts come from this workflow's own commit: the image may be the gate's older commit,
+      # which need not have the scripts these steps call. The summary still names the image's commit.
+      - name: Check out the tooling
         uses: actions/checkout@v7
         with:
-          ref: ${{ needs.gate.outputs.sha || github.ref }}
+          ref: ${{ github.sha }}
 
       - name: Download the Linux app image
         uses: actions/download-artifact@v8
