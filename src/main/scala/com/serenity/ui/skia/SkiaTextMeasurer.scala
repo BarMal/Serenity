@@ -194,7 +194,7 @@ final class SkiaTextMeasurer(
       surrogateFreeStretches(chars).foreach((from, until) =>
         measureRun(chars.substring(from, until), font, offset + from, advances, kernAfter, measurable)
       )
-    else if chars.length >= AsciiAdvanceTable.SmallestStretch && AsciiAdvanceTable.isPrintableAscii(chars) &&
+    else if AsciiAdvanceTable.isPrintableAscii(chars) &&
         asciiTableOf(font, chars.length).exists(_.measure(chars, offset, advances, kernAfter, measurable))
     then ()
     else
