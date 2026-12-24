@@ -155,6 +155,9 @@ object StartupPageContent:
       .flatMap(_.document.filePath)
     val fallbackFile =
       persisted.bufferOrder.flatMap(persisted.buffers.get).flatMap(_.document.filePath).headOption
+    resumeIdentifier(activeFile, fallbackFile)
+
+  def resumeIdentifier(activeFile: Option[Path], fallbackFile: Option[Path]): String =
     activeFile
       .orElse(fallbackFile)
       .flatMap(path => Option(path.getFileName).map(_.toString))

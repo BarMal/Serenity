@@ -369,12 +369,14 @@ jobs:
           "$RUNNER_TEMP/sdl3-layout" | diff -u src/test/resources/sdl3/layout.txt -
 
       # The GL specs run on SDL's offscreen driver, which makes an EGL context from Mesa's software rasteriser.
+      # libwayland-dev and libxkbcommon-dev build ci/sdl3's virtual keyboard, which types real keyboard layouts into sway
+      # for the SDL window's layout specs (#2380); wtype cannot, as it sends a keymap of its own.
       # The runner cannot always resolve the Ubuntu mirrors (#2618, [ci-apt]): the downloaded packages are cached per runner
       # image and package list, and a miss fetches with retries and timeouts (ci/apt/install-packages.sh).
       - name: Name the Mesa EGL packages and the runner image
         id: mesa
         run: |
-          packages="libegl1 libgl1 libgl1-mesa-dri libgles2 sway"
+          packages="libegl1 libgl1 libgl1-mesa-dri libgles2 sway libwayland-dev libxkbcommon-dev"
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
           echo "packages-hash=$(printf '%s' "$packages" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
           echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"

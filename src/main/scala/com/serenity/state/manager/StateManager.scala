@@ -11,7 +11,7 @@ import com.serenity.io.FileDialog
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.{LspEffect, LspNotices}
 import com.serenity.rope.Balance
-import com.serenity.session.{SessionDecodes, SessionManager, SessionSaveTrigger, UnreadableSession}
+import com.serenity.session.{SessionDecodes, SessionManager, SessionSaveTrigger, SessionSummary, UnreadableSession}
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
@@ -110,7 +110,9 @@ final case class SessionStartupInfo(
     // The saved session, and opening it as the start page's resume action does, for a launch that opens it
     // directly (#2422).
     lastSession: IO[Option[AppState]] = IO.none,
-    openLastSession: IO[Unit] = IO.unit
+    openLastSession: IO[Unit] = IO.unit,
+    // What the start page shows about the saved session, read without restoring it (#2422).
+    startPageSummary: IO[Option[SessionSummary]] = IO.none
 )
 
 /** Opens a file into editor state, or a folder as the Explorer root.
