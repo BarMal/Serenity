@@ -174,6 +174,12 @@ final class TestHangBoundReporter(
   private val endedUnreported = AtomicReference(Map.empty[Key, Running])
   private val ticking         = AtomicBoolean(false)
 
+  /** Held while a test is marked interrupted and its interrupt recorded, and while one stops being watched: a result
+    * that arrives mid-interrupt would otherwise be recorded first, emitting its line before the interrupt's and, for a
+    * failure, leaving the test overdue (#3032).
+    */
+  private val transition = Object()
+
   override def apply(event: Event): Unit = event match
     case started: TestStarting =>
       val _ = stopWatching((_, test) => test.returnedFrom(started.threadName), Ending.WithoutFailing)
@@ -217,6 +223,9 @@ final class TestHangBoundReporter(
     if ending == Ending.Failed then before.filter(which(_, _)).values.foreach(test => overdue.failed(test.pastBound))
 
   private def stopWatching(ended: (Key, Running) => Boolean, ending: Ending): Map[Key, Running] =
+    transition.synchronized(stoppedWatching(ended, ending))
+
+  private def stoppedWatching(ended: (Key, Running) => Boolean, ending: Ending): Map[Key, Running] =
     val before  = running.getAndUpdate(_.filterNot(ended(_, _)))
     val stopped = before.filter(ended(_, _))
     val now     = nanoTime()
@@ -269,17 +278,20 @@ final class TestHangBoundReporter(
     }
 
   private def interruptOverdue(key: Key, test: Running, unpaused: FiniteDuration, now: Long): Unit =
-    val since  = Interrupt(now, alive(test.thread))
-    val marked = running.updateAndGet(_.updatedWith(key)(_.map(_.copy(interrupted = Some(since)))))
-    if marked.contains(key) then
-      overdue.interrupted(test.pastBound)
-      emit(
-        report(
-          s"[TEST-HANG] ${test.label} has run for ${unpaused.toSeconds} s without the JVM paused, past its " +
-            s"${boundFor(test.suiteClassName).toSeconds} s bound; interrupting ${test.thread}"
+    val since = Interrupt(now, alive(test.thread))
+    val recorded = transition.synchronized {
+      val marked = running.updateAndGet(_.updatedWith(key)(_.map(_.copy(interrupted = Some(since)))))
+      if marked.contains(key) then
+        overdue.interrupted(test.pastBound)
+        emit(
+          report(
+            s"[TEST-HANG] ${test.label} has run for ${unpaused.toSeconds} s without the JVM paused, past its " +
+              s"${boundFor(test.suiteClassName).toSeconds} s bound; interrupting ${test.thread}"
+          )
         )
-      )
-      interrupt(test.thread)
+      marked.contains(key)
+    }
+    if recorded then interrupt(test.thread)
 
   private def abortStuck(test: Running): Unit =
     val cause = s"[TEST-HANG] ${test.label} is still running ${grace.toSeconds} s after it was interrupted"

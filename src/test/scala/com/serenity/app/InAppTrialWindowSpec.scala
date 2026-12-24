@@ -6,7 +6,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import com.serenity.app.PixelClock.Region
-import com.serenity.app.RendererWorkload.{Redraw, Step}
+import com.serenity.app.RendererWorkload.{BurstAnswer, Redraw, Step}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
@@ -34,10 +34,11 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
       trace.dispatchStarted()
       trace.keysApplied(1)
       trace.damageEmitted()
-      trace.frameWoke()
-      trace.frameModelRead()
 
+    // The frame wakes when it renders, not when a key arrives, so a key sent while one is painting joins the next frame.
     private def finishKey(): Unit =
+      timings.keyLatency.frameWoke()
+      timings.keyLatency.frameModelRead()
       now.addAndGet(7 * Ms): Unit
       timings.framePublished()
       timings.keyLatency.frameEnded()
@@ -105,4 +106,25 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
     val rig = new Rig(None)
     rig.leaveStaleKey()
     perform(rig, Step.Type('b')) shouldBe None
+  }
+
+  private def burst(rig: Rig, keys: Int, timeout: FiniteDuration = 2.seconds): Option[BurstAnswer] =
+    runVirtual(InAppTrialWindow.bursts(rig.driver, rig.timings, timeout).burst("a" * keys, 5.millis))
+
+  "A burst in the in-app trial window" should "be sent without waiting for paints, and answer its last key's time, its worst key's and its drain" in {
+    val answer = burst(new Rig(Some(10.millis)), keys = 30).getOrElse(fail("no answer"))
+    answer.lastKeyMs shouldBe (7.0 +- 2.0)
+    answer.worstKeyMs should be >= answer.lastKeyMs
+    // Thirty keys 5 ms apart take 145 ms to send; the last is painted 10 ms after it is sent.
+    answer.drainMs should (be >= 150.0 and be < 200.0)
+  }
+
+  it should "answer nothing when not every key has painted by the timeout" in {
+    burst(new Rig(None), keys = 30, timeout = 500.millis) shouldBe None
+  }
+
+  it should "not count a key an earlier step left behind" in {
+    val rig = new Rig(Some(10.millis))
+    rig.leaveStaleKey()
+    burst(rig, keys = 3).getOrElse(fail("no answer")).lastKeyMs shouldBe (7.0 +- 2.0)
   }
