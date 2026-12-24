@@ -4,7 +4,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.{IO, Ref}
 import com.serenity.app.RendererChoice.Outcome
-import com.serenity.app.RendererWorkload.{Plan, Redraw, Result, Samples, Step}
+import com.serenity.app.RendererWorkload.{BurstAnswer, BurstPlan, BurstWindow, Plan, Redraw, Result, Samples, Step}
 import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -221,4 +221,40 @@ class RendererWorkloadSpec extends AnyFlatSpec with Matchers:
         workload.canvasPixels shouldBe 2_722_440L
         workload.scale shouldBe 1.0
       case other => fail(s"expected a measurement, got $other")
+  }
+
+  "Plan.standard" should "send no bursts, so the renderer recommendation runs as it always has" in {
+    Plan.standard.bursts shouldBe None
+  }
+
+  "RendererWorkload.runBursts" should "send each burst in turn and keep every answer, a burst that timed out as none" in {
+    val sent    = new java.util.concurrent.atomic.AtomicInteger(0)
+    val answers = Vector(Some(BurstAnswer(30.0, 40.0, 200.0)), None, Some(BurstAnswer(50.0, 70.0, 260.0)))
+    val window: BurstWindow = (keys, spacing) =>
+      IO {
+        keys.length shouldBe 30
+        spacing shouldBe 5.millis
+        answers(sent.getAndIncrement())
+      }
+    runVirtual(RendererWorkload.runBursts(BurstPlan(count = 3), window, pause = 10.millis)) shouldBe answers
+  }
+
+  "RendererWorkload.burstStats" should "give the last key's, the worst key's and the drain's spread, what was asked and how many timed out" in {
+    val answers = Vector.tabulate(20)(index => Some(BurstAnswer(index.toDouble, 2.0 * index, 100.0 + index))) :+ None
+    val stats = RendererWorkload
+      .burstStats(BurstPlan(count = 21, keys = 30, spacing = 5.millis), answers)
+      .getOrElse(fail("expected figures"))
+    stats.bursts shouldBe 21
+    stats.keys shouldBe 30
+    stats.spacingMs shouldBe 5.0
+    stats.timedOut shouldBe 1
+    stats.lastKeyP50Ms shouldBe RendererChoice.median((0 until 20).map(_.toDouble).toList)
+    stats.lastKeyP95Ms shouldBe RendererChoice.percentile((0 until 20).map(_.toDouble).toList, 95)
+    stats.worstKeyP50Ms shouldBe RendererChoice.median((0 until 20).map(2.0 * _).toList)
+    stats.drainP50Ms shouldBe RendererChoice.median((0 until 20).map(100.0 + _).toList)
+    stats.drainP95Ms shouldBe RendererChoice.percentile((0 until 20).map(100.0 + _).toList, 95)
+  }
+
+  it should "give no figures when every burst timed out" in {
+    RendererWorkload.burstStats(BurstPlan(count = 2), Vector(None, None)) shouldBe None
   }
