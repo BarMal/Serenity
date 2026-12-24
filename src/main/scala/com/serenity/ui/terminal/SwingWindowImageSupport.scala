@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.FrameImage
+import com.serenity.ui.renderer.{FrameImage, ThumbPaint}
 import com.serenity.ui.skia.SkiaCaretTiles
 
 /** Frame-buffer pooling and cursor-overlay repaint math for [[SwingWindow]]. Mixed into that class's companion object
@@ -241,6 +241,7 @@ private[terminal] trait SwingWindowImageSupport:
   private[serenity] def paintPresentedFrame(
     g: Graphics2D,
     base: Option[FrameImage],
+    thumbs: scala.List[ThumbPaint],
     carets: scala.List[CaretPaint],
     panelWidth: Int,
     panelHeight: Int,
@@ -251,7 +252,8 @@ private[terminal] trait SwingWindowImageSupport:
       val background = g.create().asInstanceOf[Graphics2D]
       try SwingWindow.paintCanvasBackground(background, panelWidth, panelHeight)
       finally background.dispose()
-    val shown = carets.filter(caret => awtRect(caret.rect).intersects(clip))
+    val shown       = carets.filter(caret => awtRect(caret.rect).intersects(clip))
+    val shownThumbs = base.fold(Nil)(_ => thumbs.filter(thumb => awtRect(thumb.rect).intersects(clip)))
     if base.isDefined || shown.nonEmpty then
       val device = g.create().asInstanceOf[Graphics2D]
       try
@@ -261,6 +263,11 @@ private[terminal] trait SwingWindowImageSupport:
         )
         val (scaleX, scaleY) =
           base.fold((1.0, 1.0))(image => (image.widthPx.toDouble / panelWidth, image.heightPx.toDouble / panelHeight))
+        shownThumbs.foreach { thumb =>
+          val area = thumb.deviceRect(scaleX, scaleY)
+          device.setColor(new Color(thumb.color.argb, true))
+          device.fillRect(area.left, area.top, area.width, area.height)
+        }
         shown.foreach { caret =>
           val tile = tiles.tileFor(caret, scaleX, scaleY)
           val _    = device.drawImage(caretImage(tile.image), tile.leftPx, tile.topPx, null)
