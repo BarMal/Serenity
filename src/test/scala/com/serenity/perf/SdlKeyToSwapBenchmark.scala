@@ -53,7 +53,9 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * Run it like [[SkiaGlPresentBenchmarks]], with the same `-D` window options (`-Dserenity.sdl3.window=granted` keeps
   * the size the compositor gives, which the header prints as `window=WIDTHxHEIGHTpx`: the size to run the Swing arm at
   * with `BENCH_WINDOW_PX`), plus:
-  *   - `serenity.sdl3.keys` (200), `serenity.sdl3.keys.warmup` (40) and `serenity.sdl3.keys.spacing` (5, milliseconds)
+  *   - `serenity.sdl3.keys` (200), `serenity.sdl3.keys.warmup` (40) and `serenity.sdl3.keys.spacing` (100,
+  *     milliseconds; as the app's trial and the laptop's runs type, and far enough apart that a draw never waits for
+  *     the previous present, which closer keys would add to `render_other`)
   *   - `serenity.sdl3.keys.driver`: `inprocess` (default; keys pushed into SDL's queue, no compositor hop) or
   *     `compositor` (the benchmark prints that it is waiting, and the keys are typed into the window from outside, for
   *     example with `wtype`)
@@ -111,7 +113,7 @@ private[perf] object SdlKeyToSwapBenchmark:
       Options(
         keys = 200,
         warmupKeys = 40,
-        spacing = 5.millis,
+        spacing = 100.millis,
         injector = Injector.InProcess,
         swapIntervals = List(1, 0)
       )
