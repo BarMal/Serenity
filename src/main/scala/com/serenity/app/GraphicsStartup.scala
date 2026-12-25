@@ -2,7 +2,15 @@ package com.serenity.app
 
 import cats.effect.IO
 import com.serenity.app.RenderBackendSelection.{Decision, Inputs, Probe}
-import com.serenity.config.{RenderBackendPeek, RenderBackendSetting, RenderStartupSettings, SkiaFrames, WaylandRender}
+import com.serenity.config.{
+  ConfigManager,
+  LaunchConfigRead,
+  RenderBackendPeek,
+  RenderBackendSetting,
+  RenderStartupSettings,
+  SkiaFrames,
+  WaylandRender
+}
 import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.{LayerFrames, SkiaProbe}
@@ -73,7 +81,15 @@ object GraphicsStartup:
     * probe passes, and the raster surface, which it picks only on Wayland when `ui.render.wayland` asks for
     * `skia-raster`.
     */
-  def current(launch: Launch): IO[Resolved] =
+  /** The launch's one read of the config file, started before the toolkit is chosen so that the full load runs beside
+    * the window's set-up. Safe mode never reads the user's config, and a terminal launch does not read it this early:
+    * the load can log, and a terminal's log routing is not in place until the launch starts (#1215).
+    */
+  def configReadAhead(launch: Launch): IO[Option[LaunchConfigRead]] =
+    if launch.windowed && !launch.safeMode then LaunchConfigRead.start(ConfigManager.defaultConfigPath).map(Some(_))
+    else IO.none
+
+  def current(launch: Launch, configured: IO[RenderStartupSettings] = RenderBackendPeek.read()): IO[Resolved] =
     // A window's fonts resolve logical families through fontconfig on Linux, four child processes that run beside the
     // rest of this set-up rather than ahead of the first frame (#2422). Never joined: it ends by itself.
     IO.whenA(launch.windowed)(LogicalFontFamilies.warmUp().start.void) >> ToolkitSelection.currentEnvironment
@@ -82,7 +98,7 @@ object GraphicsStartup:
           launch,
           environment,
           SurfaceCatalogue.Available,
-          RenderBackendPeek.read(),
+          configured,
           IO.defer(SkiaProbe.run)
         )
       )

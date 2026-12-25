@@ -80,7 +80,7 @@ class LaunchConfigReadSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give the peek's defaults and the loader's error for a file that cannot be parsed" in {
-    val path               = file("ui.render.backend = {{{")
+    val path               = file("{ this is not a config\n")
     val (settings, loaded) = both(LaunchConfigRead.start(path).unsafeRunSync())
     settings shouldBe RenderBackendPeek.Defaults
     val expected = ConfigManager.loadConfigResultIO(Some(path.toString)).unsafeRunSync()

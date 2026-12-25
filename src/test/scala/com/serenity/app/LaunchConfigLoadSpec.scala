@@ -39,18 +39,21 @@ class LaunchConfigLoadSpec extends AnyFlatSpec with Matchers:
     load(safeMode = true, configMoved = false, None) shouldBe safe
   }
 
-  "The read ahead of the window" should "be made for a windowed launch that reads the user's config" in
+  "The read ahead of the window" should "be made for a windowed launch that reads the user's config" in {
     GraphicsStartup
       .configReadAhead(GraphicsStartup.Launch(windowed = true, safeMode = false))
       .unsafeRunSync()
       .isDefined shouldBe true
+  }
 
-  it should "not be made for safe mode, which never reads the user's config" in
+  it should "not be made for safe mode, which never reads the user's config" in {
     GraphicsStartup
       .configReadAhead(GraphicsStartup.Launch(windowed = true, safeMode = true))
       .unsafeRunSync() shouldBe None
+  }
 
-  it should "not be made for a terminal launch, whose log routing is not in place before the load could log" in
+  it should "not be made for a terminal launch, whose log routing is not in place before the load could log" in {
     GraphicsStartup
       .configReadAhead(GraphicsStartup.Launch(windowed = false, safeMode = false))
       .unsafeRunSync() shouldBe None
+  }
