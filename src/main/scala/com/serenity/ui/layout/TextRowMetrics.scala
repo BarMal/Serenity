@@ -18,15 +18,14 @@ final case class TextRowMetrics(
     rowSpaceBeforePx: Vector[Int] = Vector.empty,
     rowSpaceAfterPx: Vector[Int] = Vector.empty,
     // A snapshot's own stack of rows, worked out once for all the metrics built from it. Used only while it was worked
-    // out from these very tables, so a `copy` with other rows works out its own. Two metrics alike in every other field
-    // answer alike whether or not they carry one, but compare unequal; nothing compares them.
-    rowStack: Option[TextRowMetrics.RowStack] = None
+    // out from these very tables, so a `copy` with other rows works out its own.
+    rowStack: TextRowMetrics.CarriedRowStack = TextRowMetrics.CarriedRowStack.none
 ):
   private val contentTopPx: Int =
     gridMetrics.toPixelY(contentRect.y)
 
   private val stack: TextRowMetrics.RowStack =
-    rowStack
+    rowStack.stack
       .filter(_.stacks(rowHeightsPx, rowSpaceBeforePx, rowSpaceAfterPx, rowLineHeightPx, usesMeasuredLayout))
       .getOrElse(
         TextRowMetrics.RowStack.of(rowHeightsPx, rowSpaceBeforePx, rowSpaceAfterPx, rowLineHeightPx, usesMeasuredLayout)
@@ -155,6 +154,23 @@ object TextRowMetrics:
   private def entryOr(table: Vector[Int], visualRow: Int, fallback: Int): Int =
     if visualRow >= 0 && visualRow < table.length then table(visualRow) else fallback
 
+  /** A snapshot's [[RowStack]] as the metrics built from it carry it. The stack is worked out from the metrics' own
+    * fields, so it adds nothing a comparison should see: every carried stack equals every other, and metrics compare
+    * and hash by their rows alone.
+    */
+  final class CarriedRowStack(val stack: Option[RowStack]):
+
+    override def equals(other: Any): Boolean =
+      other match
+        case _: CarriedRowStack => true
+        case _                  => false
+
+    override def hashCode: Int    = 0
+    override def toString: String = "CarriedRowStack"
+
+  object CarriedRowStack:
+    val none: CarriedRowStack = CarriedRowStack(None)
+
   /** Where each row's band starts, worked out from every table and setting it depends on, which it keeps so a reader
     * can tell whether it still describes the rows it is handed.
     */
@@ -229,5 +245,5 @@ object TextRowMetrics:
       rowHeightsPx = snapshot.rowHeightsPx,
       rowSpaceBeforePx = snapshot.rowSpaceBeforePx,
       rowSpaceAfterPx = snapshot.rowSpaceAfterPx,
-      rowStack = Some(stack)
+      rowStack = CarriedRowStack(Some(stack))
     )

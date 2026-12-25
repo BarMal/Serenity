@@ -270,3 +270,21 @@ class TextRowMetricsSpec extends AnyFlatSpec with Matchers:
       ascentPx = 15,
       usesMeasuredLayout = true
     )
+
+  it should "equal the same metrics without the shared stack, so carrying it changes no comparison" in {
+    val snapshot = spacedSnapshot(20)
+    val carried  = TextRowMetrics.forSnapshot(rect, pixelGrid, snapshot, measured = true)
+    val bare = TextRowMetrics(
+      rect,
+      pixelGrid,
+      rowLineHeightPx = 20,
+      usesMeasuredLayout = true,
+      rowHeightsPx = Vector(20, 40, 20),
+      rowSpaceBeforePx = Vector(0, 10, 0),
+      rowSpaceAfterPx = Vector(0, 5, 8)
+    )
+
+    carried shouldBe bare
+    carried.hashCode shouldBe bare.hashCode
+    carried should not be bare.copy(rowLineHeightPx = 10)
+  }
