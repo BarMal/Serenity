@@ -27,10 +27,17 @@ else appdir="$here/../app"; fi
 appdir="$(cd "$appdir" && pwd)"
 cache="$appdir/serenity.aot"
 options="${JAVA_TOOL_OPTIONS:-}"
+home=""
+[[ "$options" =~ -Duser[.]home=([^[:space:]]+) ]] && home="${BASH_REMATCH[1]}"
 if [[ -n "${FAKE_RUN_LOG:-}" ]]; then
   documents=""
   for arg in "$@"; do [[ -f "$arg" ]] && documents="$documents ${arg##*.}"; done
-  echo "options=$options args=$* documents=$documents" >> "$FAKE_RUN_LOG"
+  session=no
+  [[ -n "$home" && -f "$home/.serenity/sessions/session.json" ]] && session=yes
+  echo "options=$options args=$* documents=$documents session=$session" >> "$FAKE_RUN_LOG"
+fi
+if [[ -n "$home" && "$options" != *-XX:AOT* && "${FAKE_SAVES_NO_SESSION:-}" != 1 ]]; then
+  mkdir -p "$home/.serenity/sessions" && echo "{}" > "$home/.serenity/sessions/session.json"
 fi
 [[ "${FAKE_HANGS:-}" == 1 ]] && sleep 30
 if [[ "$options" =~ -XX:AOTCacheOutput=([^[:space:]]+) ]]; then
@@ -171,17 +178,34 @@ class TrainingRunTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             return log.read_text().splitlines()
 
-    def test_trains_a_linux_image_in_two_steps(self) -> None:
+    def test_trains_a_linux_image_in_two_steps_after_a_launch_that_saves_a_session(self) -> None:
         runs = self._runs()
-        self.assertEqual(len(runs), 2)
-        self.assertIn("-XX:AOTMode=record", runs[0])
-        self.assertIn("-XX:AOTMode=create", runs[1])
+        self.assertEqual(len(runs), 3)
+        self.assertNotIn("-XX:AOT", runs[0])
+        self.assertIn("-XX:AOTMode=record", runs[1])
+        self.assertIn("-XX:AOTMode=create", runs[2])
         self.assertNotIn("AOTCacheOutput", "".join(runs))
 
-    def test_the_recording_run_opens_a_code_document_in_safe_mode(self) -> None:
-        record = self._runs()[0]
-        self.assertIn("--safe-mode", record)
+    def test_the_recording_run_restores_a_saved_session_and_opens_a_code_document_outside_safe_mode(self) -> None:
+        prime, record = self._runs()[:2]
+        self.assertIn("documents= md scala", prime)
+        self.assertIn("session=no", prime)
+        self.assertNotIn("--safe-mode", record)
         self.assertIn("documents= scala", record)
+        self.assertIn("session=yes", record)
+
+    def test_every_run_has_a_home_of_its_own(self) -> None:
+        homes = {run.split("-Duser.home=")[1].split()[0] for run in self._runs() if "-Duser.home=" in run}
+        self.assertEqual(len(homes), 1)
+        self.assertNotEqual(homes.pop(), str(Path.home()))
+
+    def test_fails_when_the_launch_before_training_saves_no_session(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = _make_image(directory)
+            result = _run("train-aot-cache.sh", image, FAKE_SAVES_NO_SESSION="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("saved no session", result.stderr)
+            self.assertFalse((_appdir(image) / "serenity.aot").exists())
 
 
 class WindowsLayoutTest(unittest.TestCase):
