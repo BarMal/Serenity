@@ -6,15 +6,15 @@ import javax.swing.SwingUtilities
 import cats.effect.IO
 import com.serenity.app.PixelClock.Region
 import com.serenity.app.RendererWorkload.{Redraw, Step}
-import com.serenity.app.{RendererTrialWindow, TrialWindowSize}
+import com.serenity.app.{RendererTrialWindow, TrialRegions, TrialWindowSize}
 import com.serenity.config.PreferredWindowSize
 import com.serenity.ui.display.ScreenInfo
 
 /** Drives the Swing window for a renderer trial (#2618) and says where each step shows, in screen coordinates.
   *
-  * The regions are small so a grab stays cheap; what is watched, not how big, is what makes a change visible: the first
-  * rows for a typed character, a band in the middle for a scroll, a spot of the background for a theme change, and the
-  * edge the window moves for a resize.
+  * The regions are small so a grab stays cheap; what is watched, not how big, is what makes a change visible: the
+  * caret's rows for a typed character ([[TrialRegions.typing]]), a band in the middle for a scroll, a spot of the
+  * background for a theme change, and the edge the window moves for a resize.
   */
 final class SwingTrialDriver(host: SwingWindowHost, screens: ScreenInfo) extends RendererTrialWindow.Driver:
 
@@ -62,7 +62,7 @@ final class SwingTrialDriver(host: SwingWindowHost, screens: ScreenInfo) extends
       val cell = host.target.metrics
       step match
         case _: Step.Type =>
-          Region(origin._1, origin._2, width.min(40 * cell.charWidth), height.min(4 * cell.lineHeight))
+          TrialRegions.typing(origin, width, height, cell, window.latestGeometry.flatMap(_.caret))
         case Step.PageDown =>
           Region(
             origin._1 + width / 4,

@@ -1,13 +1,12 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.config.AppConfig
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.tui.{TerminalEmulator, TerminalRenderSurface}
 import com.serenity.{DockedPanelFixtures, TestWorkspaceTrees}
@@ -28,7 +27,7 @@ class DockedPanelWidthFollowsSplitSpec extends AnyFlatSpec with Matchers:
   private val paneId    = PaneId(0)
   private val bufferId  = BufferId(1)
   private val surfaceId = PanelId.MarkdownPreview.surfaceId
-  private val font      = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font      = TestFontSpecs.logical("Monospaced", 12f)
   private val document  = (1 to 10).map(n => s"line $n").mkString("\n")
 
   private def atSize(
@@ -92,8 +91,8 @@ class DockedPanelWidthFollowsSplitSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       CellMetrics.cellUnit,
       None,
       TestMeasure.renderCaches()

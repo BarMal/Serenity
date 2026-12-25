@@ -1,12 +1,11 @@
 package com.serenity.ui.tui
 
-import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.config.{AppConfig, StatusLineColors, StatusLinePlacement}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, EditorPane, Focus, PaneId}
-import com.serenity.testkit.{AwtFonts, NamedColours, TestMeasure}
+import com.serenity.testkit.{NamedColours, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{
   CellMetrics,
@@ -31,7 +30,7 @@ class TerminalEditorChromeBackdropSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font = TestFontSpecs.logical("Monospaced", 12f)
   private val transparent =
     Theme.dark.copy(background = RenderColor.fromRgba(0, 0, 0, 0), margin = RenderColor.fromRgba(0, 0, 0, 0))
   private val viewport = ViewportSize(60, 16)
@@ -52,8 +51,8 @@ class TerminalEditorChromeBackdropSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       CellMetrics.cellUnit,
       None,
       TestMeasure.renderCaches()

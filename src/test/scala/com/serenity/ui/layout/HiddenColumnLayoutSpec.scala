@@ -1,11 +1,10 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.markdown.MarkdownBlockLens.FenceRangeIndex
 import com.serenity.markdown.{MarkdownInlineView, MarkerMode}
 import com.serenity.state.models.TextVisualLine
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -15,8 +14,8 @@ import org.scalatest.matchers.should.Matchers
 class HiddenColumnLayoutSpec extends AnyFlatSpec with Matchers:
 
   private val frc       = com.serenity.testkit.TestMeasure.awtFontRenderContext
-  private val serif     = Font(Font.SERIF, Font.PLAIN, 16)
-  private val boldSerif = serif.deriveFont(Font.BOLD)
+  private val serif     = TestFontSpecs.logical("Serif", 16f)
+  private val boldSerif = TestFontSpecs.logical("Serif", 16f, bold = true)
   private val tolerance = 0.05f
 
   private val noFences = FenceRangeIndex(Vector.empty)
@@ -34,7 +33,7 @@ class HiddenColumnLayoutSpec extends AnyFlatSpec with Matchers:
   private def rows(
     text: String,
     inline: MarkdownInlineView,
-    font: Font = serif,
+    font: FontSpec = serif,
     widthPx: Int = 4000,
     bufferLine: Int = 0
   ): Vector[TextVisualLine] =
@@ -42,15 +41,15 @@ class HiddenColumnLayoutSpec extends AnyFlatSpec with Matchers:
       text,
       bufferLine,
       widthPx,
-      AwtFonts.spec(font),
+      font,
       richText = context(inline),
       wrapCache = TestMeasure.wrapCache()
     )
 
-  private def advance(text: String, font: Font): Float =
-    TextLayoutSnapshot.caretXsForText(text, AwtFonts.spec(font), TestMeasure.layoutMemos()).last
+  private def advance(text: String, font: FontSpec): Float =
+    TextLayoutSnapshot.caretXsForText(text, font, TestMeasure.layoutMemos()).last
 
-  private def read(text: String, font: Font = serif, widthPx: Int = 4000): TextVisualLine =
+  private def read(text: String, font: FontSpec = serif, widthPx: Int = 4000): TextVisualLine =
     rows(text, view(MarkerMode.Read), font, widthPx).head
 
   "A hidden marker" should "take no width, so the line is as wide as the styled text alone" in {
@@ -95,10 +94,13 @@ class HiddenColumnLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be measured by glyphs even in a font the editor otherwise lays out on a cell grid" in {
-    val mono = Font(Font.MONOSPACED, Font.PLAIN, 14)
+    val mono = TestFontSpecs.logical("Monospaced", 14f)
     val line = read("a **b** c", mono)
 
-    line.widthPx shouldBe (advance("a ", mono) + advance("b", mono.deriveFont(Font.BOLD)) + advance(
+    line.widthPx shouldBe (advance("a ", mono) + advance(
+      "b",
+      TestFontSpecs.logical("Monospaced", 14f, bold = true)
+    ) + advance(
       " c",
       mono
     ) +- tolerance)
