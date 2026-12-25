@@ -15,12 +15,12 @@ class SdlKeyToSwapOptionsSpec extends AnyFlatSpec with Matchers:
   private def parse(properties: (String, String)*): Either[String, SdlKeyToSwapBenchmark.Options] =
     SdlKeyToSwapBenchmark.Options.parse(properties.toMap)
 
-  "The options" should "default to 200 typed keys, in process, at both swap intervals" in {
+  "The options" should "default to 200 typed keys, in process, 100 ms apart as the app's trial and a person types them, at both swap intervals" in {
     parse() shouldBe Right(
       SdlKeyToSwapBenchmark.Options(
         keys = 200,
         warmupKeys = 40,
-        spacing = 5.millis,
+        spacing = 100.millis,
         injector = SdlKeyToSwapBenchmark.Injector.InProcess,
         swapIntervals = List(1, 0)
       )
