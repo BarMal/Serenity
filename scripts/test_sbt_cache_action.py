@@ -23,10 +23,29 @@ _ROOT = Path(__file__).resolve().parent.parent
 _ACTION_DIR = _ROOT / ".github" / "actions" / "sbt-cache"
 _ACTION = (_ACTION_DIR / "action.yml").read_text()
 _WORKFLOWS = sorted((_ROOT / ".github" / "workflows").glob("*.yml"))
-_USES = "uses: ./.github/actions/sbt-cache"
+_USES = re.compile(r"^\s+uses: \./((?:[\w.-]+/)*)\.github/actions/sbt-cache\s*$", re.M)
 
 # setup-java v6 src/cache.ts: the sbt entry's patterns.
 _SETUP_JAVA_PATTERNS = ("**/*.sbt", "**/project/build.properties", "**/project/**.scala", "**/project/**.sbt")
+
+
+def _steps(job: str) -> list[str]:
+    return re.split(r"^      - ", job, flags=re.M)[1:]
+
+
+def _workflow_checkout_dirs(steps: list[str]) -> list[str]:
+    """The directories, relative to the workspace and ending in a slash ("" for the workspace itself), that hold a
+    checkout of the workflow's own commit: this repository, at no ref or one the run itself chose. A ref taken from the
+    dispatch inputs can be any commit, including one from before the action existed."""
+    dirs = []
+    for step in steps:
+        if "uses: actions/checkout@" not in step or re.search(r"^\s+repository:", step, re.M):
+            continue
+        if re.search(r"^\s+ref:.*\binputs\.", step, re.M):
+            continue
+        path = re.search(r"^\s+path: (\S+)\s*$", step, re.M)
+        dirs.append(path.group(1).rstrip("/") + "/" if path else "")
+    return dirs
 
 
 def _jobs(text: str) -> dict[str, str]:
@@ -89,8 +108,13 @@ class WorkflowTests(unittest.TestCase):
                     continue
                 jobs += 1
                 with self.subTest(workflow=workflow.name, job=name):
-                    self.assertIn(_USES, job)
-                    self.assertLess(job.index("uses: actions/checkout@"), job.index(_USES))
+                    steps = _steps(job)
+                    cache = [i for i, step in enumerate(steps) if _USES.search(step)]
+                    self.assertEqual(1, len(cache), "the job restores the sbt cache exactly once")
+                    action_dir = _USES.search(steps[cache[0]]).group(1)
+                    # A local action is read from the workspace, so its path must lead into a checkout of the workflow's
+                    # own commit made before it (#2987 pointed bench-artifacts.yml at a root it never checked out).
+                    self.assertIn(action_dir, _workflow_checkout_dirs(steps[: cache[0]]))
         self.assertGreaterEqual(jobs, 18)
 
 

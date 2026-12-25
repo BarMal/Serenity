@@ -2,6 +2,8 @@ package com.serenity.state.models
 
 import scala.util.hashing.MurmurHash3
 
+import com.serenity.text.PrimitiveArrays
+
 /** A caret position as a value, for callers that want a pair rather than two parallel arrays. Rows do not hold these:
   * see [[MeasuredRow.caretStops]].
   */
@@ -54,9 +56,11 @@ final case class MeasuredRow(
       (this eq that) || (startColumn == that.startColumn && endColumn == that.endColumn && text == that.text &&
         widthPx == that.widthPx && heightPx == that.heightPx && ascentPx == that.ascentPx &&
         reservedBelowPx == that.reservedBelowPx && dropCapHeightPx == that.dropCapHeightPx &&
-        caretXs.sameElements(that.caretXs) && caretOffsets.sameElements(that.caretOffsets) &&
-        landingXs.sameElements(that.landingXs) && landingOffsets.sameElements(that.landingOffsets) &&
-        fontRuns.sameElements(that.fontRuns) && fallbackFamilies == that.fallbackFamilies &&
+        PrimitiveArrays
+          .sameFloats(caretXs, that.caretXs) && PrimitiveArrays.sameInts(caretOffsets, that.caretOffsets) &&
+        PrimitiveArrays.sameFloats(landingXs, that.landingXs) &&
+        PrimitiveArrays.sameInts(landingOffsets, that.landingOffsets) &&
+        PrimitiveArrays.sameInts(fontRuns, that.fontRuns) && fallbackFamilies == that.fallbackFamilies &&
         placedByStops == that.placedByStops)
     case _ => false
 

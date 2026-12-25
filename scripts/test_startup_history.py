@@ -163,6 +163,37 @@ class ExpectedStepTests(unittest.TestCase):
         self.assertEqual(sh.summary(nights), sh.summary(nights, [later]))
 
 
+class ConfiguredModeTests(unittest.TestCase):
+    """bench/startup.py --configured adds normal and returning launches whose home has a user's config.conf. Their columns
+    appear once a night has them, beside the plain rows, which keep their meaning: a home with no config."""
+
+    def _configured(self, day: int, warm: float) -> sh.Night:
+        night = _night(day, warm)
+        return sh.Night(night.date, night.run_id, night.sha, {**night.p50, "normal_configured": warm + 330, "returning_configured": warm + 460})
+
+    def test_tonight_takes_the_configured_rows_too(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "startup.csv"
+            path.write_text(_STARTUP_CSV + "startup.normal_configured.first_frame,10,1,1,1000,1080.4,1100,1100,,,\n")
+            self.assertEqual(1080.4, sh.read_tonight(str(path))["normal_configured"])
+
+    def test_the_configured_columns_appear_once_a_night_has_them(self) -> None:
+        table = sh.summary([_night(20, 900.0), self._configured(21, 900.0)])
+        self.assertIn("| night | commit | warm | normal | returning | cold | normal_configured | returning_configured |", table)
+        self.assertIn("| 2026-12-20 | `202020202` | 900 | 980 | 1110 | 2400 | – | – |", table)
+
+    def test_the_plain_and_configured_rows_are_labelled(self) -> None:
+        table = sh.summary([self._configured(21, 900.0)])
+        self.assertIn("normal and returning start with no config.conf; the _configured columns with a user's", table)
+
+    def test_without_configured_rows_the_table_is_unchanged(self) -> None:
+        table = sh.summary([_night(20, 900.0)])
+        self.assertNotIn("configured", table)
+
+    def test_the_change_line_covers_the_configured_rows(self) -> None:
+        self.assertIn("returning_configured +10 ms", sh.summary([self._configured(20, 900.0), self._configured(21, 910.0)]))
+
+
 class WeeklyTests(unittest.TestCase):
     def test_the_comment_goes_out_on_mondays(self) -> None:
         self.assertTrue(sh.is_weekly("2026-12-28"))
