@@ -6,7 +6,6 @@ import javax.imageio.ImageIO
 
 import com.serenity.config.AppConfig
 import com.serenity.state.models.*
-import com.serenity.testkit.AwtFonts
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import org.scalatest.flatspec.AnyFlatSpec
@@ -33,9 +32,9 @@ class FallbackFamilyScreenshotSpec extends AnyFlatSpec with Matchers with Persis
     val state  = stateOf(text, CursorPosition(0, 0), chrome = config)
     val session = Session(
       scale,
-      code = AwtFonts.font(FontLoader.previewCodeSpec(fontConfig)),
-      text = AwtFonts.font(FontLoader.previewTextSpec(fontConfig)),
-      ui = AwtFonts.font(FontLoader.previewUiSpec(fontConfig))
+      code = FontLoader.previewCodeSpec(fontConfig),
+      text = FontLoader.previewTextSpec(fontConfig),
+      ui = FontLoader.previewUiSpec(fontConfig)
     )
     session.draw(state, Damage.Everything)._1.toImage
 

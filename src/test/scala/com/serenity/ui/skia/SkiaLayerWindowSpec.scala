@@ -11,7 +11,7 @@ import scala.annotation.tailrec
 import com.serenity.config.WindowChromeMode
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
+import com.serenity.testkit.{DisplayExclusive, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.renderer.{FrameSurfaceFactory, RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.terminal.{ImeRequestsHost, SwingWindow}
@@ -58,9 +58,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       state,
       cursorVisible = false,
       window,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      codeFont,
+      textFont,
+      uiFont,
       uiMetrics,
       None,
       repaintOnFlush = true,
@@ -155,9 +155,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       state,
       cursorVisible = false,
       window,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      codeFont,
+      textFont,
+      uiFont,
       uiMetrics,
       None,
       repaintOnFlush = true,
@@ -258,9 +258,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
         state,
         cursorVisible = true,
         window,
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        codeFont,
+        textFont,
+        uiFont,
         uiMetrics,
         Some(RenderColor.fromRgba(255, 255, 255)),
         caches
@@ -269,9 +269,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       RendererCursorOverlay.renderWithCursorOverlay(
         state,
         window,
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        codeFont,
+        textFont,
+        uiFont,
         uiMetrics,
         Some(RenderColor.fromRgba(255, 255, 255)),
         Damage.Everything,

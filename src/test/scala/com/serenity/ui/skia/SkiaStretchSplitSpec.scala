@@ -1,10 +1,9 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.text.BreakIterator
 
 import com.serenity.SkiaPixels
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import org.jetbrains.skia.{Paint, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaStretchSplitSpec extends AnyFlatSpec with Matchers:
 
-  private val font = new SkiaFontCache().faceFor(AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14))).font
+  private val font = new SkiaFontCache().faceFor(TestFontSpecs.logical("Serif", 14)).font
 
   private val leftToRightLines = List(
     "Latin"     -> "AVAWAY To the office, fi ffl waffle",
