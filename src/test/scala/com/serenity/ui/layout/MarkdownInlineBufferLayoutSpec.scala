@@ -1,13 +1,12 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.config.MarkdownViewMode
 import com.serenity.lsp.config.LanguageId
 import com.serenity.markdown.MarkerMode
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -19,11 +18,11 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val frc       = com.serenity.testkit.TestMeasure.awtFontRenderContext
-  private val serif     = Font(Font.SERIF, Font.PLAIN, 16)
-  private val boldSerif = serif.deriveFont(Font.BOLD)
+  private val serif     = TestFontSpecs.logical("Serif", 16f)
+  private val boldSerif = TestFontSpecs.logical("Serif", 16f, bold = true)
 
-  private def advance(text: String, font: Font): Float =
-    TextLayoutSnapshot.caretXsForText(text, AwtFonts.spec(font), TestMeasure.layoutMemos()).last
+  private def advance(text: String, font: FontSpec): Float =
+    TextLayoutSnapshot.caretXsForText(text, font, TestMeasure.layoutMemos()).last
 
   private val wrapsOnlyWithMarkers =
     (advance("aaaa ", serif) + advance("bbbb", boldSerif) + 3.0f).toInt
@@ -45,7 +44,7 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
       .forBuffer(
         buffer,
         wrapsOnlyWithMarkers,
-        AwtFonts.spec(serif),
+        serif,
         cellMetricsOverride = None,
         forceCellLayout = false,
         wrapCache = cache,
@@ -62,7 +61,7 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       wrapsOnlyWithMarkers,
-      AwtFonts.spec(serif),
+      serif,
       forceCellLayout = forceCellLayout,
       markdownViewMode = mode,
       markdownLiveOnCells = markdownLiveOnCells,
@@ -85,7 +84,7 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
         .forBuffer(
           buffer,
           panelWidthPx = 10,
-          AwtFonts.spec(serif),
+          serif,
           cellMetricsOverride = Some(CellMetrics.cellUnit),
           forceCellLayout = true,
           wrapCache = TestMeasure.wrapCache(),
@@ -174,7 +173,7 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         markdownBuffer(table, List(CursorPosition(0, 0))),
         200,
-        AwtFonts.spec(serif),
+        serif,
         cellMetricsOverride = Some(CellMetrics.cellUnit),
         forceCellLayout = true,
         markdownViewMode = mode,

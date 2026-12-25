@@ -84,6 +84,97 @@ class StartupProbeSpec extends AnyFlatSpec with Matchers:
     console.text.trim shouldBe StartupProbe.failedLine
   }
 
+  it should "practise typing after the key is reported, and release quit only when that is done" in {
+    val console = Console()
+
+    val (reportedFirst, quitDuring, quitAfter) = (for
+      quit     <- Deferred[IO, Unit]
+      reported <- Ref.of[IO, Boolean](false)
+      during   <- Ref.of[IO, Boolean](true)
+      practice = IO(console.text.contains(StartupProbe.interactiveLine)).flatMap(reported.set) >>
+        quit.tryGet.flatMap(freed => during.set(freed.isDefined))
+      _     <- StartupProbe.run(IO.unit, IO.unit, quit, 5.seconds, console.out, practice)
+      first <- reported.get
+      early <- during.get
+      freed <- quit.tryGet
+    yield (first, early, freed.isDefined)).unsafeRunSync()
+
+    reportedFirst shouldBe true
+    quitDuring shouldBe false
+    quitAfter shouldBe true
+  }
+
+  it should "not practise when the first key was never painted" in {
+    val console = Console()
+
+    val practised = (for
+      quit      <- Deferred[IO, Unit]
+      practised <- Ref.of[IO, Boolean](false)
+      _         <- StartupProbe.run(IO.unit, IO.never, quit, 200.millis, console.out, practised.set(true))
+      result    <- practised.get
+    yield result).unsafeRunSync()
+
+    practised shouldBe false
+  }
+
+  it should "report a failed practice and still release quit" in {
+    val console = Console()
+
+    val released = (for
+      quit <- Deferred[IO, Unit]
+      _ <- StartupProbe
+        .run(IO.unit, IO.unit, quit, 5.seconds, console.out, IO.raiseError(new RuntimeException("no window")))
+      freed <- quit.tryGet
+    yield freed.isDefined).unsafeRunSync()
+
+    released shouldBe true
+    console.text.linesIterator.toList shouldBe List(StartupProbe.interactiveLine, StartupProbe.failedLine)
+  }
+
+  private def typedInPractice(properties: Map[String, String]): (String, String) =
+    val console = Console()
+    val typed = (for
+      typed  <- Ref.of[IO, String]("")
+      _      <- StartupProbe.practice(char => typed.update(_ + char), properties, console.out, pace = 0.millis)
+      result <- typed.get
+    yield result).unsafeRunSync()
+    (typed, console.text.trim)
+
+  "StartupProbe.practice" should "type as many keys as the property asks for, then say how many" in {
+    val (typed, printed) = typedInPractice(Map(StartupProbe.PracticeProperty -> "500"))
+
+    typed.length shouldBe 500
+    typed should include(" ")
+    printed shouldBe s"${StartupProbe.practisedLine} 500"
+  }
+
+  it should "type and say nothing for a probe that asks for none" in {
+    typedInPractice(Map.empty) shouldBe ("", "")
+  }
+
+  it should "fail for a number of keys it cannot read, typing nothing" in
+    List("many", "0", "-3").foreach { value =>
+      val typed = Ref.unsafe[IO, String]("")
+      val result = StartupProbe
+        .practice(char => typed.update(_ + char), Map(StartupProbe.PracticeProperty -> value), pace = 0.millis)
+        .attempt
+        .unsafeRunSync()
+
+      result.left.map(_.getMessage).left.getOrElse("") should include(value)
+      typed.get.unsafeRunSync() shouldBe ""
+    }
+
+  private def waitedBeforeTyping(properties: Map[String, String]): FiniteDuration =
+    StartupProbe.beforeFirstKey(properties, warmUp = 300.millis).timed.map(_._1).unsafeRunSync()
+
+  "StartupProbe.beforeFirstKey" should "give the start-up warm-up its time when typing is to be practised" in {
+    waitedBeforeTyping(Map(StartupProbe.PracticeProperty -> "500")) should be >= 300.millis
+  }
+
+  it should "not hold up the key of a probe that measures start-up" in {
+    waitedBeforeTyping(Map.empty) should be < 300.millis
+  }
+
   "StartupProbe" should "use marker lines that differ from the smoke test's, so each is found on its own" in {
     val lines =
       Set(StartupProbe.interactiveLine, StartupProbe.timedOutLine, StartupProbe.failedLine, SmokeTest.readyLine)

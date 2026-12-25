@@ -12,7 +12,7 @@ import com.serenity.richtext.{
 }
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.theme.RichTextStyling
 import org.scalatest.flatspec.AnyFlatSpec
@@ -53,7 +53,7 @@ class RowCountsFollowPaintSpec extends AnyFlatSpec with Matchers:
   private def paintedRows(snapshot: TextLayoutSnapshot): Map[Int, Int] =
     snapshot.visualLines.groupBy(_.bufferLine).view.mapValues(_.length).toMap
 
-  private val font = AwtFonts.spec(AwtFonts.previewTextFont(FontLoader.FontConfig()))
+  private val font = FontLoader.previewTextSpec(FontLoader.FontConfig())
 
   "Row counts of a rich document" should "be the rows the snapshot paints, from the wraps painting cached" in {
     for width <- List(300, 400, 600) do

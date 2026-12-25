@@ -4,7 +4,7 @@ import java.awt.Font
 import java.awt.font.FontRenderContext
 import java.awt.geom.AffineTransform
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.TextCaretMeasurement.{ColumnFontRun, LineFontResolver}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,11 +23,11 @@ class MeasurementMemoizationSpec extends AnyFlatSpec with Matchers:
   }
 
   "LineFontResolver.lineMetrics" should "probe each font once however many rows ask" in {
-    val base   = new Font(Font.MONOSPACED, Font.PLAIN, 37)
+    val base   = TestFontSpecs.logical("Monospaced", 37f)
     val bigger = new Font(Font.MONOSPACED, Font.BOLD, 41)
     val resolver = LineFontResolver(
-      AwtFonts.spec(base),
-      Vector(ColumnFontRun(0, 5, AwtFonts.spec(bigger)), ColumnFontRun(5, 9, AwtFonts.spec(base)))
+      base,
+      Vector(ColumnFontRun(0, 5, AwtFonts.spec(bigger)), ColumnFontRun(5, 9, base))
     )
     val extents = FontLineExtents(TestMeasure.measurer.cellMetrics)
 

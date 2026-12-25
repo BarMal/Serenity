@@ -1,11 +1,9 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.openings.{HandDropCapRule, LetterMode, OpeningRules, OpeningSettings, VirtualDropCaps}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +16,7 @@ class VirtualDropCapLayoutSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val frc  = com.serenity.testkit.TestMeasure.awtFontRenderContext
-  private val font = Font(Font.SANS_SERIF, Font.PLAIN, 13)
+  private val font = TestFontSpecs.logical("SansSerif", 13f)
   private val prose =
     "The quick brown fox jumps over the lazy dog, again and again, until the row finally has to wrap somewhere. " * 3
 
@@ -49,7 +47,7 @@ class VirtualDropCapLayoutSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer(document),
       240,
-      AwtFonts.spec(font),
+      font,
       dropCapsEnabled = dropCapsEnabled,
       openings = settings,
       wrapCache = TestMeasure.wrapCache()
@@ -147,7 +145,7 @@ class VirtualDropCapLayoutSpec extends AnyFlatSpec with Matchers:
     val doc = document()
     def counted(settings: OpeningSettings, cache: WrappedLineCache): Int =
       VisualRowCounts
-        .forBuffer(buffer(doc), 240, AwtFonts.spec(font), None, forceCellLayout = false, cache, openings = settings)
+        .forBuffer(buffer(doc), 240, font, None, forceCellLayout = false, cache, openings = settings)
         .rowsBetween(0, 3)
 
     val cache = TestMeasure.wrapCache()
@@ -175,11 +173,11 @@ class VirtualDropCapLayoutSpec extends AnyFlatSpec with Matchers:
     val cache = TestMeasure.wrapCache()
     def counted(gapEm: Float): Int =
       VisualRowCounts
-        .forBuffer(buffer(doc), 240, AwtFonts.spec(font), None, forceCellLayout = false, cache, dropCapGapEm = gapEm)
+        .forBuffer(buffer(doc), 240, font, None, forceCellLayout = false, cache, dropCapGapEm = gapEm)
         .rowsBetween(0, 3)
     def laidOut(gapEm: Float): Int =
       TextLayoutSnapshot
-        .fromBuffer(buffer(doc), 240, AwtFonts.spec(font), dropCapGapEm = gapEm, wrapCache = TestMeasure.wrapCache())
+        .fromBuffer(buffer(doc), 240, font, dropCapGapEm = gapEm, wrapCache = TestMeasure.wrapCache())
         .visualLines
         .size
 
