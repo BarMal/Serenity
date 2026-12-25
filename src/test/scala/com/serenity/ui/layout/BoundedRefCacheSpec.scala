@@ -8,10 +8,14 @@ import org.scalatest.matchers.should.Matchers
 class BoundedRefCacheSpec extends AnyFlatSpec with Matchers:
 
   private val comparisons = new AtomicLong(0L)
+  private val hashes      = new AtomicLong(0L)
 
   /** A key whose equality costs, as an AWT font's does, with a hash of its own so only a real match is compared. */
   final private class Key(val id: Int):
-    override def hashCode: Int = id
+
+    override def hashCode: Int =
+      val _ = hashes.incrementAndGet()
+      id
 
     override def equals(other: Any): Boolean =
       val _ = comparisons.incrementAndGet()
@@ -90,6 +94,40 @@ class BoundedRefCacheSpec extends AnyFlatSpec with Matchers:
     }
 
     held.recencySize shouldBe held.snapshot.size
+  }
+
+  // The frame-state caches are rewritten in bulk several times a frame, each changing an entry or two; rebuilding the
+  // ordered view and every index on each one cost the e-reader typing frame ~0.04 ms of its ~3.4 (#2976).
+  it should "touch each key about once when a bulk rewrite changes a single entry" in {
+    val capacity = 512
+    val held     = cache(capacity)
+    (0 until capacity).foreach(id => held.put(Key(id), id))
+    val _ = held.snapshot
+    comparisons.set(0L)
+    hashes.set(0L)
+
+    held.modify(entries => (entries.updated(Key(7), -1), ()))
+
+    (comparisons.get + hashes.get) should be < (capacity * 3).toLong
+    held.get(Key(7)) shouldBe Some(-1)
+    held.snapshot.keys.map(_.id).toList shouldBe (0 until capacity).toList
+  }
+
+  it should "hand back the same ordered view until it is written again" in {
+    val held = cache(8)
+    List(3, 1, 4).foreach(id => held.put(Key(id), id))
+    val first = held.snapshot
+    held.snapshot should be theSameInstanceAs first
+    held.put(Key(5), 5)
+    held.snapshot should not be theSameInstanceAs(first)
+  }
+
+  it should "keep its entries and their order when a bulk rewrite changes nothing" in {
+    val held = cache(8)
+    List(3, 1, 4).foreach(id => held.put(Key(id), id))
+    val before = held.snapshot
+    held.replaceAll(identity)
+    held.snapshot should be theSameInstanceAs before
   }
 
   it should "hand whole-map readers its entries oldest write first" in {
