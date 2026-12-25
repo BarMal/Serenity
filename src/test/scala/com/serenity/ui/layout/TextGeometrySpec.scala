@@ -1,12 +1,10 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.TestWorkspaceTrees
 import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 class TextGeometrySpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
-  private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val monoFont     = TestFontSpecs.logical("Monospaced", 12f)
   private val cellMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(60, 12)
   private val paneId       = PaneId(0)
@@ -42,7 +40,7 @@ class TextGeometrySpec extends AnyFlatSpec with Matchers:
     TestMeasure
       .renderCaches()
       .authoritativeScene
-      .forState(state, viewportSize, AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
+      .forState(state, viewportSize, monoFont, monoFont)
 
   private val plain   = AppConfig.default.withoutStatusLine.withLineNumbers(false)
   private val wrapped = plain.withWordWrap(true).withWrapColumn(WrapColumn.Cells(10))

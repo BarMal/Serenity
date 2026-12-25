@@ -1,6 +1,5 @@
 package com.serenity.ui.tui
 
-import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.TestWorkspaceTrees
@@ -9,7 +8,7 @@ import com.serenity.frontend.FrontendCapabilities
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
 import com.serenity.ui.renderer.{RendererCursorOverlay, RendererEntryPoints}
 
@@ -24,7 +23,7 @@ object PopupAnchorFixtures:
   val paneId: PaneId         = PaneId(0)
   val bufferId: BufferId     = BufferId(1)
 
-  private val font = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font = TestFontSpecs.logical("Monospaced", 12f)
 
   val wrappedParagraph: String = Vector.fill(14)("abcdefgh").mkString(" ")
 
@@ -86,7 +85,7 @@ object PopupAnchorFixtures:
     val writer  = new StringWriter()
     val surface = new TerminalRenderSurface(viewport.width, viewport.height, writer, CellMetrics.cellUnit)
     val caches  = TestMeasure.renderCaches()
-    val spec    = AwtFonts.spec(font)
+    val spec    = font
     RendererEntryPoints.render(state, true, surface, viewport, spec, spec, CellMetrics.cellUnit, None, caches)
     surface.flush()
     val _ = RendererCursorOverlay.renderCursorOnly(
