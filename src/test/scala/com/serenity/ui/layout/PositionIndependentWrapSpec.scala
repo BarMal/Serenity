@@ -1,11 +1,9 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,7 +14,7 @@ class PositionIndependentWrapSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font = Font(Font.SANS_SERIF, Font.PLAIN, 13)
+  private val font = TestFontSpecs.logical("SansSerif", 13f)
   private val prose =
     "The quick brown fox jumps over the lazy dog while the wrap width keeps folding this sentence onto new rows."
 
@@ -30,15 +28,15 @@ class PositionIndependentWrapSpec extends AnyFlatSpec with Matchers:
       )
 
   private def visualLines(source: Buffer, cache: WrappedLineCache, widthPx: Int = 220): Vector[TextVisualLine] =
-    TextLayoutSnapshot.fromBuffer(source, widthPx, AwtFonts.spec(font), wrapCache = cache).visualLines
+    TextLayoutSnapshot.fromBuffer(source, widthPx, font, wrapCache = cache).visualLines
 
   private def sameInstance(first: AnyRef, second: AnyRef): Boolean = first eq second
 
   "A cached wrap" should "serve a paragraph moved to another buffer line from the very rows it cached" in {
     val cache = TestMeasure.wrapCache()
-    val above = TextLayoutSnapshot.boundedVisualLinesForText(prose, 3, 180, AwtFonts.spec(font), wrapCache = cache)
-    val moved = TextLayoutSnapshot.boundedVisualLinesForText(prose, 7, 180, AwtFonts.spec(font), wrapCache = cache)
-    val back  = TextLayoutSnapshot.boundedVisualLinesForText(prose, 3, 180, AwtFonts.spec(font), wrapCache = cache)
+    val above = TextLayoutSnapshot.boundedVisualLinesForText(prose, 3, 180, font, wrapCache = cache)
+    val moved = TextLayoutSnapshot.boundedVisualLinesForText(prose, 7, 180, font, wrapCache = cache)
+    val back  = TextLayoutSnapshot.boundedVisualLinesForText(prose, 3, 180, font, wrapCache = cache)
 
     above.length should be > 2
     above.map(_.bufferLine).distinct shouldBe Vector(3)

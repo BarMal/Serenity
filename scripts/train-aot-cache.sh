@@ -35,6 +35,10 @@ trap 'rm -rf "$work_dir" "$recording"' EXIT
 # written here, and every run is given a home in this directory (user.home, which config and session resolve from), so
 # nothing outside it is read or changed.
 document="$work_dir/Training.scala"
+# Keys the recorded run types into it. The cache keeps the JVM's profiles of what ran, so a keystroke is compiled well
+# from the start instead of after thousands of them: 3000 took a key's median from 12.1 to 8.3 ms, 1000 to 8.9, 300 to
+# 10.0 (4 cores, prose the training never saw).
+practice_keys=3000
 printf 'package training\n\nimport scala.concurrent.duration.{DurationInt, FiniteDuration}\n\n' >"$document"
 for n in 1 2 3 4 5 6 7 8 9 10 11 12; do
   cat >>"$document" <<SCALA
@@ -72,14 +76,17 @@ for n in $(seq 1 60); do
   printf 'Note %d: a paragraph of prose long enough to wrap across a line of a typical window, as notes do.\n\n' "$n" >>"$note"
 done
 
-# Runs the launcher once with the given JVM options in the training home; reports how it ended, and fails when it did
-# not exit cleanly.
+# Lets --startup-probe type here outside safe mode (StartupProbe.IsolatedHomeMarker).
+touch "$home/.serenity-startup-probe-home"
+
+# Runs the launcher once with the given JVM options and launch flag in the training home; reports how it ended, and
+# fails when it did not exit cleanly.
 training_run() {
-  local name="$1" options="$2" status=0
-  shift 2
+  local name="$1" options="$2" launch="$3" status=0
+  shift 3
   (cd "$work_dir" && unset XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_CACHE_HOME &&
     export HOME="$home" USERPROFILE="$home" JAVA_TOOL_OPTIONS="-Duser.home=$home${options:+ $options}" &&
-    run_limited "$limit" "$launcher" --smoke-test "$@") \
+    run_limited "$limit" "$launcher" "$launch" "$@") \
     >"$work_dir/$name.log" 2>&1 || status=$?
   if (( status == 124 )); then
     cat "$work_dir/$name.log" >&2
@@ -96,14 +103,21 @@ training_run() {
 # Two runs, record then create. -XX:AOTCacheOutput would assemble the cache inside the trained app's exit, where it
 # counts against the editor's bounded quit: the larger cache an editor adds held that exit past the bound, and the
 # watchdog halted it. A macOS bundle's runtime has no bin/java for that option to fork anyway (#2522 comment 6625934280).
-training_run prime "" "$note" "$document"
+training_run prime "" --smoke-test "$note" "$document"
 if ! compgen -G "$home/.serenity/sessions/*.json" >/dev/null; then
   cat "$work_dir/prime.log" >&2
   echo "The launch before training saved no session in $home/.serenity/sessions." >&2
   exit 1
 fi
-training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording" "$document"
-training_run create "-XX:AOTMode=create -XX:AOTConfiguration=$recording -XX:AOTCache=$cache" "$document"
+# --gui is what the app does anyway; it is there so that parsing a flag is recorded.
+training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording -Dserenity.probe.practice=$practice_keys" \
+  --startup-probe --gui "$document"
+if ! grep -q "^SERENITY_PROBE_PRACTISED $practice_keys" "$work_dir/record.log"; then
+  cat "$work_dir/record.log" >&2
+  echo "The recorded launch never typed its $practice_keys keys, so the cache would not know typing." >&2
+  exit 1
+fi
+training_run create "-XX:AOTMode=create -XX:AOTConfiguration=$recording -XX:AOTCache=$cache" --smoke-test "$document"
 
 if [[ ! -s "$cache" ]]; then
   cat "$work_dir"/*.log >&2
