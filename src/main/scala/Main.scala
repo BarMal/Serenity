@@ -397,7 +397,7 @@ object Main extends IOApp:
     configNotice: Option[String],
     startup: Startup,
     session: SessionChoice,
-    surfaces: FrameSurfaceFactory
+    surfaces: () => FrameSurfaceFactory
   )(using
     logger: Logger[IO],
     loggerFactory: LoggerFactory[IO],
@@ -426,7 +426,7 @@ object Main extends IOApp:
               startup.plan.windowTitle,
               reason => logger.warn(s"[WINDOW] $reason"),
               session.desktop.windowOpens,
-              surfaces.prepare
+              surfaces
             )
           )
         ),
@@ -510,8 +510,7 @@ object Main extends IOApp:
                       cc,
                       displayState.snapshot,
                       damage,
-                      caches,
-                      surfaces
+                      caches
                     )
                   )
                 ),
@@ -525,8 +524,7 @@ object Main extends IOApp:
                       cc,
                       displayState.snapshot,
                       damage,
-                      caches,
-                      surfaces
+                      caches
                     )
                   )
                 ),

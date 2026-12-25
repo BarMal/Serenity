@@ -53,22 +53,26 @@ class GraphicsStartupSpec extends AnyFlatSpec with Matchers:
   private def settings(backend: RenderBackendSetting, wayland: WaylandRender): RenderStartupSettings =
     RenderStartupSettings(backend, wayland)
 
-  "GraphicsStartup.resolve" should "choose Skia and build its factory when everything allows it" in {
+  "GraphicsStartup.resolve" should "choose Skia, leaving its factory for the window to build, when everything allows it" in {
     val counters = new Counters
     val resolved = resolve(counters)
     resolved.backend.backend shouldBe RenderBackend.Skia
     resolved.display shouldBe a[GraphicsStartup.Display.Window]
     counters.probes.get shouldBe 1
+    withClue("a window host with its own surfaces, as SDL's is, must not have the Swing factory built: ")(
+      counters.built.get shouldBe 0
+    )
+    resolved.display.route(surfaces => surfaces(), fail("the terminal branch ran"))
     counters.built.get shouldBe 1
   }
 
-  it should "choose Skia under auto, probing once and building the factory once" in {
+  it should "choose Skia under auto, probing once and building no factory" in {
     val counters = new Counters
     val resolved =
       resolve(counters, configured = RenderStartupSettings(RenderBackendSetting.Auto, WaylandRender.SkiaRaster))
     resolved.backend shouldBe RenderBackendSelection.Decision(RenderBackend.Skia, "native probe passed")
     counters.probes.get shouldBe 1
-    counters.built.get shouldBe 1
+    counters.built.get shouldBe 0
   }
 
   it should "fall back to the terminal under auto when the probe fails, naming the cause and building nothing" in {
@@ -297,7 +301,7 @@ class GraphicsStartupSpec extends AnyFlatSpec with Matchers:
     val resolved = resolve(counters, environment = waylandEnv, configured = raster)
     resolved.toolkit.choice shouldBe ToolkitSelection.Choice.Wayland
     resolved.backend.backend shouldBe RenderBackend.SkiaRaster
-    counters.built.get shouldBe 1
+    counters.built.get shouldBe 0
   }
 
   it should "ignore the wayland render on a session that is not on WLToolkit" in {
@@ -311,8 +315,8 @@ class GraphicsStartupSpec extends AnyFlatSpec with Matchers:
   "GraphicsStartup.Display.route" should "run only the window branch for a window, handing it the surfaces" in {
     val surfaces = SkiaRasterSurfaceFactory
     GraphicsStartup.Display
-      .Window(surfaces)
-      .route(handed => handed eq surfaces, fail("the terminal branch ran")) shouldBe
+      .Window(() => surfaces)
+      .route(handed => handed() eq surfaces, fail("the terminal branch ran")) shouldBe
       true
   }
 

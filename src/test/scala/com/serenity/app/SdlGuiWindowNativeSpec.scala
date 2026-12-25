@@ -19,7 +19,6 @@ import com.serenity.testkit.{AwtFonts, RecordingLogger, SdlNativeTest, TestMeasu
 import com.serenity.ui.host.InputSettings
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
-import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -75,8 +74,7 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
         None,
         display,
         Damage.Everything,
-        TestMeasure.renderCaches(),
-        SkiaRasterSurfaceFactory
+        TestMeasure.renderCaches()
       )
     )
 
