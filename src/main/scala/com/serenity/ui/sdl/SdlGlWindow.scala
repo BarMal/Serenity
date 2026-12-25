@@ -31,6 +31,9 @@ final class SdlGlWindow private (
   def post(use: Sdl => Unit): Unit =
     loop.execute(() => use(sdl))
 
+  /** What the SDL thread is doing now, read without waiting for it. */
+  def threadState: String = loop.describe
+
   /** Completes once the window has been asked to close. */
   def awaitClose: IO[Unit] = hub.awaitClose
 

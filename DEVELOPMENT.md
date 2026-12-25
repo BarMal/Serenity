@@ -402,8 +402,9 @@ supported yet: it fails 194 tests and garbles some text (#2380, #2390).
 
 ### SDL3 (the window library behind native Wayland, #2380)
 
-`com.serenity.ui.sdl` binds SDL3 through the JDK's foreign-function API, with no binding library. Nothing selects it yet:
-the Swing window is still the only one the application opens. `libSDL3.so.0` is built from the upstream tag pinned in
+`com.serenity.ui.sdl` binds SDL3 through the JDK's foreign-function API, with no binding library. The Swing window
+is the default. `--window-host=sdl3` opens the SDL one instead; it is left out of `--help` while that window is on trial,
+and a launch that asks for it fails with SDL's reason when it cannot be opened. `libSDL3.so.0` is built from the upstream tag pinned in
 `ci/sdl3/pins.env` (`ci/sdl3/build-sdl3.sh`, in an `ubuntu:22.04` container so it asks no more of glibc than that release
 does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launcher passes
 `-Dserenity.sdl3.library.path=$APPDIR/natives`. Without that property the binding asks the system loader for
@@ -423,19 +424,24 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   clear and swap, all on one dedicated thread. `SdlEventLoop` is that thread: it waits inside SDL, so a key is seen as
   it arrives, and a task posted from another thread wakes the wait with an event of its own. Where SDL cannot make a context (the `dummy` driver, a machine without
   EGL) `SdlGlWindow.open` returns SDL's reason and leaves nothing behind; `PresentPath` turns that into
-  `RasterFallback`, which is Skia's CPU raster into the window surface and a later phase. Nothing selects any of this yet.
+  `RasterFallback`, which is Skia's CPU raster into the window surface and a later phase.
 - Skiko's GL entry point, `DirectContext.makeGL`, looks for a GLX context and fails on this EGL one. Phase 4 builds
   the context with `makeGLWithInterface` instead (`SkiaGlContext`), handing Skia an upcall (`SkiaGlProcs`) that
   answers each GL function from `SDL_GL_GetProcAddress`, so no native library of ours is involved. Skiko's natives
   still need `libGL.so.1` and `libX11` installed.
-- `SkiaGlPresenter` (phase 4, in `ui/skia`) draws a GL window's frames straight onto the surface, with nothing selecting
-  it yet. The renderer draws onto a persistent offscreen GPU `Surface` (`SkiaGlTargets`, `SkiaGlFrames`), so it can
+- `SkiaGlPresenter` (phase 4, in `ui/skia`) draws a GL window's frames straight onto the surface. The renderer draws onto a persistent offscreen GPU `Surface` (`SkiaGlTargets`, `SkiaGlFrames`), so it can
   draw only what changed; a present draws that whole surface onto the window's framebuffer (a swap leaves the back
   buffer undefined), fills the carets over it, and swaps. Everything runs on the window's SDL thread in the order the
   calls were made (`SdlGlWindow.post`); drawing is never skipped, and a run of present requests that has not started
   is one present. A resize or a scale change makes new surfaces, which is the renderer's cue for a cold frame. A GPU
   surface has no CPU pixels to move in place, so the scroll move (`copyPixels`) draws a snapshot of the rows at their
   new offset instead (`SkiaPixelMover`).
+- `GuiWindowSelection` opens the chosen window with its painter (`GuiWindow`). `SdlGuiWindow` puts the SDL one together:
+  `SdlWindowHost` (input, and no menu bar or file dialogs, so the application shows its own forms), `SdlWindowControl`
+  and `SdlFramePainter`. Not there yet: composing text with an input method, the renderer trial, and key-to-paint
+  timings, which `--startup-probe` waits for.
+- To try it without a Wayland desktop, run the application under `ci/sdl3/with-sway.sh` and type with `wtype -s 1000 ...`:
+  the compositor needs the second to give the new keyboard to the window, and drops keys sent before it has.
 - `SkiaGlFrameBenchmarks` times the real renderer on that thread over the GL surface and over Skia's CPU raster surface
   (typing, idle and cold frames at 2x, and a three-line scroll on the GL surface). It is not part of the perf gate:
   `sbt 'set app / Test / javaOptions += "-Dserenity.sdl3.library.path=<directory>"'

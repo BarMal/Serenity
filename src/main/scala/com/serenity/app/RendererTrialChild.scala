@@ -40,8 +40,12 @@ object RendererTrialChild:
     * keeps its session in a scratch folder and changes nothing on disk.
     */
   def refusal(options: LaunchOptions): Option[String] =
-    Option.when(options.rendererTrial.isDefined && !options.safeMode)(
-      "--renderer-trial types into the editor, so it needs --safe-mode. Not starting."
+    options.rendererTrial.flatMap(_ =>
+      if !options.safeMode then Some("--renderer-trial types into the editor, so it needs --safe-mode. Not starting.")
+      else
+        Option.when(options.windowHost != WindowHostChoice.Swing)(
+          "--renderer-trial measures the Swing window, so it cannot run with another --window-host. Not starting."
+        )
     )
 
   private def backendFor(candidate: Candidate): RenderBackend = candidate match
