@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the startup.cold.first_frame and startup.warm.first_frame rows for a packaged Serenity image (#2420).
 
-    bench/startup.py <launcher> <runs> [--discard N] [--interactive] [--normal] [--session] [--csv PATH]
+    bench/startup.py <launcher> <runs> [--discard N] [--interactive] [--normal] [--session] [--configured] [--csv PATH]
 
 The rows use the PerformanceBenchmarks CSV layout, so check_perf_regression.py, compare_perf_runs.py and abba_compare.py
 read them like any other benchmark. "Warm" starts the image with its JDK 25 AOT cache, "cold" with the cache moved
@@ -23,6 +23,10 @@ after opening the fixture files written there (a Markdown note and a Scala sourc
 starts from. With --interactive that launch also has startup.on_launch = last-session in its config, a setting a user
 can choose, so the session opens at launch and the key is typed into its document; its first_frame then includes
 restoring the session, unlike the returning row of a run without --interactive, which shows the start page.
+--configured adds startup.normal_configured.* beside --normal's row and startup.returning_configured.* beside --session's:
+the same launches into a home with a user's config.conf (docs/default-config.conf, which the app writes in full whenever it
+saves the config, plus three changed settings), as every user who has changed a setting has. The rows without it stay as
+they were, a home with no config at all, which skips reading and migrating one.
 """
 import argparse
 import math
@@ -54,13 +58,14 @@ ISOLATED_HOME_MARKER = ".serenity-startup-probe-home"
 XDG_DIRECTORIES = ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME")
 
 
-def modes_for(normal, session=False):
-    return ("warm", "cold") + (("normal",) if normal else ()) + (("returning",) if session else ())
+def modes_for(normal, session=False, configured=False):
+    plain = (("normal",) if normal else ()) + (("returning",) if session else ())
+    return ("warm", "cold") + plain + (tuple(mode + "_configured" for mode in plain) if configured else ())
 
 
-def measure(launcher, cache, hidden, runs, discard, interactive, normal=False, session=False):
+def measure(launcher, cache, hidden, runs, discard, interactive, normal=False, session=False, configured=False):
     metrics = ("first_frame", "interactive") if interactive else ("first_frame",)
-    modes = modes_for(normal, session)
+    modes = modes_for(normal, session, configured)
     samples = {mode: {metric: [] for metric in metrics} for mode in modes}
     discarded = {mode: {metric: [] for metric in metrics} for mode in modes}
     for index in range(runs + discard):
@@ -68,10 +73,10 @@ def measure(launcher, cache, hidden, runs, discard, interactive, normal=False, s
             if mode == "cold":
                 os.replace(cache, hidden)
             try:
-                if mode == "normal":
-                    times = normal_launch_times(launcher, interactive)
-                elif mode == "returning":
-                    times = normal_launch_times(launcher, interactive, primed=True)
+                if mode in ("normal", "normal_configured"):
+                    times = normal_launch_times(launcher, interactive, configured=mode.endswith("_configured"))
+                elif mode in ("returning", "returning_configured"):
+                    times = normal_launch_times(launcher, interactive, primed=True, configured=mode.endswith("_configured"))
                 else:
                     times = launch_times(launcher, interactive)
             finally:
@@ -100,9 +105,10 @@ def launch_times(launcher, interactive, args=None, env=None):
     return {names[marker]: value for marker, value in seen.items()}
 
 
-def normal_launch_times(launcher, interactive, primed=False):
+def normal_launch_times(launcher, interactive, primed=False, configured=False):
     """A launch without --safe-mode, in a home made for it and removed after it. A primed home first has the fixture
-    files opened by an untimed launch, whose session the timed one then starts from."""
+    files opened by an untimed launch, whose session the timed one then starts from. A configured home has a user's
+    config.conf for both launches."""
     home = tempfile.mkdtemp(prefix="serenity-startup-home-")
     try:
         open(os.path.join(home, ISOLATED_HOME_MARKER), "w").close()
@@ -111,8 +117,13 @@ def normal_launch_times(launcher, interactive, primed=False):
         env["USERPROFILE"] = home
         # Java takes user.home from the password database, not $HOME, and Serenity's config and session follow it.
         env["JAVA_TOOL_OPTIONS"] = " ".join(filter(None, (os.environ.get("JAVA_TOOL_OPTIONS"), "-Duser.home=" + home)))
+        if configured:
+            write_user_config(home)
         if primed and not launch_times(launcher, False, ("--smoke-test", *fixture_files(home)), env):
             return {}
+        if configured:
+            # The untimed launch may have rewritten it; the timed one starts from the user's file.
+            write_user_config(home)
         if not interactive:
             args = ("--smoke-test",)
         elif primed:
@@ -135,6 +146,20 @@ def restore_session_at_launch(home):
     os.makedirs(os.path.dirname(config), exist_ok=True)
     with open(config, "a") as handle:
         handle.write(RESTORE_AT_LAUNCH)
+
+
+# docs/default-config.conf is generated from AppConfig.default, and the app writes every setting whenever it saves the
+# config, so a user who has changed anything has this file with their changes in it.
+DEFAULT_CONFIG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "default-config.conf")
+USER_CHANGES = "editor.line_numbers = true\neditor.tab_strip = auto\neditor.scrollbar = true\n"
+
+
+def write_user_config(home):
+    """Writes a user's config.conf into `home`: the documented default config, then three settings changed."""
+    config = os.path.join(home, ".serenity", "config.conf")
+    os.makedirs(os.path.dirname(config), exist_ok=True)
+    with open(DEFAULT_CONFIG) as default, open(config, "w") as handle:
+        handle.write(default.read() + USER_CHANGES)
 
 
 def fixture_paths(home):
@@ -166,8 +191,11 @@ def main(argv):
     parser.add_argument("--interactive", action="store_true")
     parser.add_argument("--normal", action="store_true")
     parser.add_argument("--session", action="store_true")
+    parser.add_argument("--configured", action="store_true")
     parser.add_argument("--csv")
     args = parser.parse_args(argv[1:])
+    if args.configured and not (args.normal or args.session):
+        parser.error("--configured adds a twin of the --normal or --session row; give one of them")
 
     launcher = os.path.abspath(args.launcher)
     cache = os.path.join(os.path.dirname(os.path.dirname(launcher)), "lib", "app", "serenity.aot")
@@ -175,9 +203,10 @@ def main(argv):
         print("No AOT cache at %s; train the image first (scripts/train-aot-cache.sh)." % cache, file=sys.stderr)
         return 1
 
-    modes = modes_for(args.normal, args.session)
+    modes = modes_for(args.normal, args.session, args.configured)
     samples, discarded = measure(
-        launcher, cache, cache + ".hidden", args.runs, args.discard, args.interactive, args.normal, args.session
+        launcher, cache, cache + ".hidden", args.runs, args.discard, args.interactive, args.normal, args.session,
+        args.configured,
     )
     empty = ["%s launch reached its %s" % (mode, metric) for mode in modes for metric, values in samples[mode].items() if not values]
     if empty:
