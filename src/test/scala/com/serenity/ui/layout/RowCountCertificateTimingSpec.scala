@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
 import java.util.concurrent.Executor
 
 import scala.util.Random
@@ -8,8 +7,9 @@ import scala.util.Random
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, TypographyRole}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -29,9 +29,9 @@ class RowCountCertificateTimingSpec extends AnyFlatSpec with Matchers:
   private val never: Executor  = _ => ()
 
   private val config  = AppConfig.default
-  private val prose   = AwtFonts.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Prose)
-  private val code    = AwtFonts.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Code)
-  private val ligated = AwtFonts.previewCodeFont(FontLoader.FontConfig(fontSize = 12.0f, enableLigatures = true))
+  private val prose   = FontLoader.previewSpecForRole(config.editorConfig.fontConfig, TypographyRole.Prose)
+  private val code    = FontLoader.previewSpecForRole(config.editorConfig.fontConfig, TypographyRole.Code)
+  private val ligated = FontLoader.previewCodeSpec(FontLoader.FontConfig(fontSize = 12.0f, enableLigatures = true))
 
   private val words =
     "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore".split(" ")
@@ -50,12 +50,12 @@ class RowCountCertificateTimingSpec extends AnyFlatSpec with Matchers:
   private def rowCounts(
     lines: Vector[String],
     widthPx: Int,
-    font: Font,
+    font: FontSpec,
     builder: Executor,
     plantedScale: Option[Float] = None
   ): Vector[Int] =
     val cache = WrappedLineCache.bounded(layoutMemos = TestMeasure.layoutMemos(builder))
-    val key   = NominalAdvances.Key(AwtFonts.spec(font))
+    val key   = NominalAdvances.Key(font)
     // The first ask starts the build, which the inline executor finishes before the next ask.
     cache.layoutMemos.rowCertificates.of(key)
     plantedScale.foreach { scale =>
@@ -64,7 +64,7 @@ class RowCountCertificateTimingSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       Buffer.fromString(bufferId, lines.mkString("\n")),
       widthPx,
-      AwtFonts.spec(font),
+      font,
       Some(TestMeasure.cellMetrics(font)),
       false,
       cache
@@ -94,7 +94,7 @@ class RowCountCertificateTimingSpec extends AnyFlatSpec with Matchers:
 
   "The certificate of the prose font" should "not appear between one ask and the next" in {
     val certificates = TestMeasure.layoutMemos(inline).rowCertificates
-    val key          = NominalAdvances.Key(AwtFonts.spec(prose))
+    val key          = NominalAdvances.Key(prose)
     val first        = certificates.of(key).isDefined
     val later        = List.fill(3)(certificates.of(key).isDefined)
     withClue(s"first ask $first, later asks $later: ")(later.forall(_ == first) shouldBe true)
@@ -102,7 +102,7 @@ class RowCountCertificateTimingSpec extends AnyFlatSpec with Matchers:
 
   "The certificate of a font set with ligatures" should "be built once asked for, so the comparisons above set a table against a wrap" in {
     val certificates = TestMeasure.layoutMemos(inline).rowCertificates
-    val key          = NominalAdvances.Key(AwtFonts.spec(ligated))
+    val key          = NominalAdvances.Key(ligated)
     certificates.of(key)
     certificates.of(key) shouldBe defined
   }

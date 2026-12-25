@@ -1,19 +1,17 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.TestWorkspaceTrees
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class FrameGeometrySpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
-  private val monoFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val monoFont    = TestFontSpecs.logical("Monospaced", 12f)
   private val cellMetrics = TestMeasure.cellMetrics(monoFont)
   private val paneId      = PaneId(0)
   private val bufferId    = BufferId(1)
@@ -40,7 +38,7 @@ class FrameGeometrySpec extends AnyFlatSpec with Matchers:
     val scene = TestMeasure
       .renderCaches()
       .authoritativeScene
-      .forState(state, ViewportSize(60, 12), AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
+      .forState(state, ViewportSize(60, 12), monoFont, monoFont)
     FrameGeometry.of(state, scene, cellMetrics, measuresText = false)
 
   "FrameGeometry.caret" should "be the focused pane's primary caret, where it is painted" in {
