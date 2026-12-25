@@ -62,7 +62,7 @@ object ConfigManager:
   ): ConfigLoadResult =
     parseConfigResult(parseHoconFile(path), plan)
 
-  private def parseConfigResult(raw: Config, plan: ConfigMigrations.Plan): ConfigLoadResult =
+  private[config] def parseConfigResult(raw: Config, plan: ConfigMigrations.Plan): ConfigLoadResult =
     val migration           = ConfigMigrations.migrate(raw, plan)
     val source              = migration.config
     val (config, conflicts) = parseConfig(source, plan.osName)

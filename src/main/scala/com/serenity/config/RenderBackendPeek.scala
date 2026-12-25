@@ -7,6 +7,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
 import cats.effect.IO
+import com.typesafe.config.Config
 
 /** The render settings that decide the toolkit and the renderer before any window exists. */
 final case class RenderStartupSettings(
@@ -34,9 +35,10 @@ object RenderBackendPeek:
       else Defaults
     }
 
-  private def settingsIn(path: Path): RenderStartupSettings =
-    val applied = ConfigManager
-      .parseHoconFile(path)
+  private def settingsIn(path: Path): RenderStartupSettings = settingsFrom(ConfigManager.parseHoconFile(path))
+
+  private[config] def settingsFrom(file: Config): RenderStartupSettings =
+    val applied = file
       .entrySet()
       .asScala
       .foldLeft(AppConfig.default) { (config, entry) =>
