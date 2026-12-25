@@ -20,8 +20,9 @@ final case class StopPolicy(grace: FiniteDuration, forceWait: FiniteDuration)
 object StopPolicy:
   val Default: StopPolicy = StopPolicy(2.seconds, 1.second)
 
-/** Whether a run waits for the command's standard output. Discard it for a command that leaves a child holding it open,
-  * as `xclip` does, or the run waits on that child instead of the command.
+/** Whether a run waits for the command's standard output. Discard it (and standard error with it) for a command that
+  * leaves a child holding it open, as `xclip` does, or the run waits on that child instead of the command; and for a
+  * detached command nobody reads, whose output would otherwise fill the pipe and stop it.
   */
 enum OutputHandling:
   case Capture

@@ -105,9 +105,13 @@ class SdlLaunchWithoutAwtNativeSpec extends AnyFlatSpec with Matchers:
                 .flatMap(status => IO(withClue("vkbd")(status shouldBe 0)))
           )
           exited <- IO.blocking(process.waitFor(2, TimeUnit.MINUTES))
-          _      <- reader.join.timeout(10.seconds)
+          // A launch that hangs keeps its output open, so say what it last printed rather than time out on the reader.
+          _ <- lines.get.flatMap(seen => IO(withClue(s"the launch did not end:\n${tail(seen)}")(exited shouldBe true)))
+          _ <- reader.join.timeoutTo(
+            10.seconds,
+            lines.get.flatMap(seen => IO(fail(s"the launch ended but its output stayed open:\n${tail(seen)}")))
+          )
           output <- lines.get
-          _      <- IO(withClue(s"the launch did not end:\n${tail(output)}")(exited shouldBe true))
         yield Launch(process.exitValue(), output)
       }
       .unsafeRunSync()
