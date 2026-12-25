@@ -1,8 +1,6 @@
 package com.serenity.ui.theme
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
@@ -13,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class TextStyleFontSpec extends AnyFlatSpec with Matchers:
 
-  private val base = AwtFonts.spec(Font("SansSerif", Font.PLAIN, 12))
+  private val base = TestFontSpecs.logical("SansSerif", 12f)
 
   "TextStyle.styledFont" should "keep the base size when the style specifies none" in {
     FontDerivation.styled(base, TextStyle.normal).sizePt shouldBe 12.0f

@@ -192,7 +192,7 @@ object RendererPaneContent:
                 placement.snapshot,
                 bufferAnnotations,
                 columnDirtyRows,
-                spills = None,
+                spills,
                 countsRows
               )
           }

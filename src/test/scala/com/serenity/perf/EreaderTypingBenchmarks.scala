@@ -26,15 +26,15 @@ private[perf] object EreaderTypingBenchmarks:
     */
   private val ProseTypingLine = 150
 
-  private val config =
+  private[perf] val config =
     AppConfig.conventional.withColumnMode(true).withWrapColumn(WrapColumn.Cells(40)).withLineNumbers(true)
 
-  private val singleColumnConfig = AppConfig.conventional
+  private[perf] val singleColumnConfig = AppConfig.conventional
 
   /** A manuscript whose first chapter is empty under a chapter note, so its blank lines carry the note's ghost, ahead
     * of the prose typed into.
     */
-  private def ghostedStateManager(config: AppConfig)(using IORuntime) =
+  private[perf] def ghostedStateManager(config: AppConfig)(using IORuntime) =
     val chapterOpening = "# Chapter 1: Storm\n\n\n\n"
     val manuscript     = chapterOpening + BenchmarkFixtures.loremIpsumProse(300)
     val (stateManager, manuscriptId) =
