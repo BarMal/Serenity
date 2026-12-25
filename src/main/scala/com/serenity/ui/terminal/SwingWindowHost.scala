@@ -16,7 +16,7 @@ import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
 import com.serenity.ui.host.{InputSettings, WindowControl, WindowHost}
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{PresentationSite, RenderTarget}
+import com.serenity.ui.renderer.{PresentationSite, RenderTarget, SurfaceView}
 
 /** The Swing window as a [[WindowHost]]: the window is both the render target and the control, and the AWT listeners,
   * menu bar and dialogs hang off its canvas. The menu bar needs the input handler the runtime builds later, so the
@@ -26,6 +26,7 @@ final class SwingWindowHost private (val window: SwingWindow, menuInput: Deferre
     extends WindowHost:
 
   def target: RenderTarget   = window
+  def view: SurfaceView      = window
   def control: WindowControl = window
 
   def inputHandler(router: InputRouter[IO, Event], settings: InputSettings): IO[InputHandler[IO]] =
@@ -61,8 +62,8 @@ final class SwingWindowHost private (val window: SwingWindow, menuInput: Deferre
       SwingMenuBar.resource(window, menuInput.get, mode)
     )
 
-  def fileDialog(selection: FileDialogSelection.Decision): FileDialog =
-    SwingFileDialog(window.canvas, selection)
+  def fileDialog(selection: FileDialogSelection.Decision): Option[FileDialog] =
+    Some(SwingFileDialog(window.canvas, selection))
 
   def eventThread(task: Runnable): Unit = SwingUtilities.invokeLater(task)
 
@@ -78,7 +79,7 @@ object SwingWindowHost:
     frameTimings: FrameTimings,
     title: String,
     prepareSurface: PresentationSite => Unit = _ => ()
-  ): Resource[IO, WindowHost] =
+  ): Resource[IO, SwingWindowHost] =
     SwingWindow
       .resource(metrics, chromeMetrics, chromeMode, preferredWindowSize, frameTimings, title)
       // As soon as the window is shown, beside the rest of start-up: the first frame finds the surface made.

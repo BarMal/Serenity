@@ -1,7 +1,11 @@
 #!/usr/bin/env nix-shell
 #!nix-shell -i bash -p xdotool wmctrl python3 xorg.xwininfo coreutils procps
 
-# bench-laptop.sh <jar> <label> [skia|skia-raster]
+# bench-laptop.sh <jar> <label> [skia|skia-raster|sdl3]
+#
+# sdl3 runs the app in its SDL3 window (--window-host=sdl3, #2380), natively on Wayland. The X tools cannot reach that
+# window, so it takes only BENCH_STEADY=1 or BENCH_SIZE_ONLY=1, and Hyprland or sway says which window has the focus and
+# how large it is. SDL3_LIB_DIR names the directory holding libSDL3.so.0. bench/sdl-app-abba.sh drives it.
 #
 # With a backend, the jar is launched with --renderer=<backend> and ui.render.latency_trace is on, so the run file keeps
 # the tagged [LATENCY] summaries (key to screen) beside the [FRAME] lines; bench/key-to-screen-abba.sh drives it.
@@ -40,11 +44,23 @@ JAR="${1:?Usage: bench-laptop.sh <jar> <label>}"
 LABEL="${2:?Usage: bench-laptop.sh <jar> <label> [skia|skia-raster]}"
 BACKEND="${3:-}"
 case "$BACKEND" in
-  ""|skia|skia-raster) ;;
-  *) echo "ERROR: backend must be skia or skia-raster, not: $BACKEND" >&2; exit 1 ;;
+  ""|skia|skia-raster|sdl3) ;;
+  *) echo "ERROR: backend must be skia, skia-raster or sdl3, not: $BACKEND" >&2; exit 1 ;;
 esac
 RENDERER_FLAG=()
-if [[ -n "$BACKEND" ]]; then RENDERER_FLAG=("--renderer=$BACKEND"); fi
+SDL_OPTS=()
+if [[ "$BACKEND" == sdl3 ]]; then
+  RENDERER_FLAG=("--window-host=sdl3")
+  SDL_OPTS=("--enable-native-access=ALL-UNNAMED" "-Dserenity.sdl3.library.path=${SDL3_LIB_DIR:-}")
+  if [[ -z "${BENCH_STEADY:-}${BENCH_SIZE_ONLY:-}" ]]; then
+    echo "ERROR: the sdl3 window needs BENCH_STEADY=1 or BENCH_SIZE_ONLY=1; the older script drives X windows" >&2; exit 1
+  fi
+  if [[ ! -f "${SDL3_LIB_DIR:-}/libSDL3.so.0" ]]; then
+    echo "ERROR: SDL3_LIB_DIR must name the directory holding libSDL3.so.0" >&2; exit 1
+  fi
+elif [[ -n "$BACKEND" ]]; then
+  RENDERER_FLAG=("--renderer=$BACKEND")
+fi
 BENCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RESULTS_DIR="$BENCH_DIR/bench-results"
 # shellcheck source=bench-lib.sh
@@ -114,11 +130,10 @@ collect_timings() {
   grep "\[RENDER\]" "$log_file" >> "$out" 2>/dev/null || true
 }
 
-# steady_segment <app pid> <window id> <app log> <run file>: types the SDL3 arm's keys and keeps what each cost.
+# steady_segment <app pid> <window title> <app log> <run file>: types the SDL3 arm's keys and keeps what each cost.
 steady_segment() {
-  local pid="$1" win_id="$2" log_file="$3" out="$4" title focused painted=0 i
+  local pid="$1" title="$2" log_file="$3" out="$4" focused painted=0 i
   local typed=$((STEADY_WARMUP + STEADY_KEYS + 1))
-  title="$(xdotool getwindowname "$win_id" 2>/dev/null || true)"
   focused="$(focused_title || true)"
   if [[ -z "$focused" || "$focused" != "$title" ]]; then
     echo "ERROR: the focused window is '$focused', not '$title'; nothing was typed" | tee -a "$out"
@@ -143,6 +158,29 @@ steady_segment() {
   } >> "$out"
 }
 
+# sdl_window <app pid> <app log> <run file>: what a run does once the app has painted its SDL3 window.
+sdl_window() {
+  local pid="$1" log_file="$2" out="$3" title="" window_px i
+  for ((i = 0; i < 20; i++)); do
+    title="$(focused_title || true)"
+    if [[ "$title" == *Serenity ]]; then break; fi
+    sleep 0.5
+  done
+  if [[ "$title" != *Serenity ]]; then
+    echo "ERROR: the focused window is '$title', not Serenity's; nothing was typed" | tee -a "$out"
+    return 1
+  fi
+  echo "Settling 10s..." | tee -a "$out"
+  sleep 10
+  window_px="$(focused_window_px || true)"
+  window_report "$BACKEND" "$window_px" "$WINDOW_PX" | tee -a "$out"
+  if [[ -n "${BENCH_SIZE_ONLY:-}" ]]; then return 0; fi
+  if [[ -n "${BENCH_WINDOW_STRICT:-}" && -n "$WINDOW_PX" ]] && ! same_window_px "$window_px" "$WINDOW_PX"; then
+    return "$WRONG_SIZE"
+  fi
+  steady_segment "$pid" "$title" "$log_file" "$out"
+}
+
 # ---------- single run ----------
 run_once() {
   local run_n="$1"
@@ -165,7 +203,7 @@ CFG
   echo "--- Run $run_n: load average before: $(uptime | awk -F'load average:' '{print $2}')" | tee "$out"
 
   # Launch Serenity
-  "$BENCH_JAVA" ${BENCH_JAVA_OPTS:-} -Duser.home="$bench_home" -jar "$JAR" --gui "${RENDERER_FLAG[@]}" "$LOREM_FILE" \
+  "$BENCH_JAVA" ${BENCH_JAVA_OPTS:-} "${SDL_OPTS[@]}" -Duser.home="$bench_home" -jar "$JAR" --gui "${RENDERER_FLAG[@]}" "$LOREM_FILE" \
     > "$bench_home/stdout.log" 2>&1 &
   local serenity_pid=$!
   echo "Launched PID $serenity_pid" | tee -a "$out"
@@ -194,6 +232,14 @@ CFG
     echo "ERROR: timed out waiting for initial render" | tee -a "$out"
     stop_app "$serenity_pid" "$RESULTS_DIR" "$LABEL" "$run_n"
     return 1
+  fi
+
+  if [[ "$BACKEND" == sdl3 ]]; then
+    local sdl=0
+    sdl_window "$serenity_pid" "$log_file" "$out" || sdl=$?
+    stop_app "$serenity_pid" "$RESULTS_DIR" "$LABEL" "$run_n"
+    if (( sdl == 0 )) && [[ -z "${BENCH_SIZE_ONLY:-}" ]]; then collect_timings "$log_file" "$out"; fi
+    return "$sdl"
   fi
 
   # The editor's window, not one of the JVM's internal ones (see app_window)
@@ -253,7 +299,7 @@ CFG
 
   if [[ -n "${BENCH_STEADY:-}" ]]; then
     local steady=0
-    steady_segment "$serenity_pid" "$win_id" "$log_file" "$out" || steady=1
+    steady_segment "$serenity_pid" "$(xdotool getwindowname "$win_id" 2>/dev/null || true)" "$log_file" "$out" || steady=1
     stop_app "$serenity_pid" "$RESULTS_DIR" "$LABEL" "$run_n"
     if (( steady == 0 )); then collect_timings "$log_file" "$out"; fi
     return "$steady"

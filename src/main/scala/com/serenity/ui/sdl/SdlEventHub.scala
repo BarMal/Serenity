@@ -1,6 +1,7 @@
 package com.serenity.ui.sdl
 
-import cats.effect.std.Queue
+import java.util.concurrent.atomic.AtomicReference
+
 import cats.effect.{Deferred, IO, Ref}
 import cats.syntax.all.*
 import fs2.Stream
@@ -8,16 +9,23 @@ import fs2.Stream
 /** Where the SDL thread's events go: each one is folded into the window's state, which the window host asks about, and
   * published on [[events]] for whoever reads input.
   *
-  * The published queue is a circular buffer of [[SdlEventHub.Backlog]] events. Publishing never waits, so a reader that
-  * is slow, or that does not exist yet, cannot stop the pump or keep a resize or close request from being seen; when it
-  * falls further behind than the buffer holds, it loses the oldest events, not the newest. [[events]] is for one
-  * reader: two would split the events between them.
+  * What is published waits in an [[SdlEventBacklog]] of [[SdlEventHub.Backlog]] events. Publishing never waits, so a
+  * reader that is slow, or that does not exist yet, cannot stop the pump or keep a resize or close request from being
+  * seen; when it falls further behind than the backlog holds, it loses the oldest events, not the newest. [[events]] is
+  * for one reader: two would split the events between them.
   */
 final private[sdl] class SdlEventHub private (
     current: Ref[IO, GlWindowState],
     closed: Deferred[IO, Unit],
-    queue: Queue[IO, SdlEvent.Stamped]
+    backlog: SdlEventBacklog
 ):
+
+  private val watcher = new AtomicReference[SdlEvent => IO[Unit]](_ => IO.unit)
+
+  /** Gives each later event to `follow` before it is published. There is one watcher, the window's control; one that
+    * fails is reported and does not stop the pump.
+    */
+  def watch(follow: SdlEvent => IO[Unit]): Unit = watcher.set(follow)
 
   def state: IO[GlWindowState] = current.get
 
@@ -27,21 +35,24 @@ final private[sdl] class SdlEventHub private (
   /** Completes once a close request has been published. */
   def awaitClose: IO[Unit] = closed.get
 
-  def events: Stream[IO, SdlEvent.Stamped] = Stream.fromQueueUnterminated(queue)
+  def events: Stream[IO, SdlEvent.Stamped] = backlog.events
 
   /** `scale` is the display scale read when the event arrived; it is used only if the event changed it. */
   def publish(stamped: SdlEvent.Stamped, scale: Double): IO[Unit] =
     current
       .updateAndGet(_.after(stamped.event, scale))
-      .flatMap(now => closed.complete(()).void.whenA(now.closeRequested))
-      .productR(queue.offer(stamped))
+      .flatTap(now => closed.complete(()).void.whenA(now.closeRequested))
+      .productR(IO.defer(watcher.get()(stamped.event)).handleErrorWith(reported))
+      .productR(backlog.offer(stamped))
+
+  private def reported(failure: Throwable): IO[Unit] = IO.executionContext.map(_.reportFailure(failure))
 
 private[sdl] object SdlEventHub:
 
   val Backlog: Int = 1024
 
   def create(start: GlWindowState): IO[SdlEventHub] =
-    (Ref.of[IO, GlWindowState](start), Deferred[IO, Unit], Queue.circularBuffer[IO, SdlEvent.Stamped](Backlog))
+    (Ref.of[IO, GlWindowState](start), Deferred[IO, Unit], SdlEventBacklog.create(Backlog))
       .mapN(new SdlEventHub(_, _, _))
 
   /** Publishes each batch `next` gives, which waits until there is one, until it is cancelled. */

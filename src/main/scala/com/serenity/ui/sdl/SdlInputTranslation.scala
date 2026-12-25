@@ -3,6 +3,7 @@ package com.serenity.ui.sdl
 import com.serenity.input.{PendingInput, WheelAxis, WheelScrollAccumulator, WheelScrollState}
 import com.serenity.keystroke.events.{
   Event,
+  ImeEvent,
   MouseButton,
   MouseClick,
   MouseDrag,
@@ -24,22 +25,56 @@ import com.serenity.ui.layout.CellMetrics
 object SdlInputTranslation:
 
   /** What the translation reads of the window as it goes: the current metrics, not those of when it was built. */
-  final case class Settings(metrics: () => CellMetrics, uiMetrics: () => CellMetrics, wheelScrollLines: Int)
+  final case class Settings(
+      metrics: () => CellMetrics,
+      uiMetrics: () => CellMetrics,
+      wheelScrollLines: Int,
+      gestures: SdlKeyGestures.Settings
+  )
 
   /** What has to carry from one event to the next: the held button, whether it has dragged, whether Shift is held
-    * (SDL's pointer events do not say), and the wheel rotation not yet worth a notch.
+    * (SDL's pointer events do not say), the wheel rotation not yet worth a notch, what an input method is composing,
+    * and the keys held or tapped.
     */
-  final case class State(heldButton: Option[MouseButton], dragged: Boolean, shiftDown: Boolean, wheel: WheelScrollState)
+  final case class State(
+      heldButton: Option[MouseButton],
+      dragged: Boolean,
+      shiftDown: Boolean,
+      wheel: WheelScrollState,
+      composition: SdlComposition = SdlComposition.Idle,
+      gestures: SdlKeyGestures = SdlKeyGestures.Idle
+  )
 
   object State:
     val initial: State = State(None, false, false, WheelScrollState.empty)
 
-  def step(state: State, event: SdlEvent, settings: Settings): (State, List[PendingInput]) =
-    event match
-      case SdlEvent.Key(_, _, _, _, flags) =>
-        (state.copy(shiftDown = shiftHeld(flags)), keystrokes(event))
-      case SdlEvent.TextInput(_) =>
-        (state, keystrokes(event))
+  def step(state: State, stamped: SdlEvent.Stamped, settings: Settings): (State, List[PendingInput]) =
+    stamped.event match
+      case SdlEvent.TextEditing(text, start, length) =>
+        composed(state, SdlComposition.edited(state.composition, text, start, length))
+      case SdlEvent.TextInput(text) =>
+        SdlComposition
+          .committed(state.composition, text)
+          .fold(typed(state, stamped.event))((next, commit) => composed(state, (next, List(commit))))
+      case _ =>
+        val (settled, owed)  = settle(state)
+        val (next, produced) = stepSettled(settled, stamped, settings)
+        (next, owed ++ produced)
+
+  /** What the input method's last events of a batch left open; see [[SdlComposition]]. */
+  def settle(state: State): (State, List[PendingInput]) = composed(state, SdlComposition.settle(state.composition))
+
+  private def composed(state: State, outcome: (SdlComposition, List[ImeEvent])): (State, List[PendingInput]) =
+    (state.copy(composition = outcome._1), outcome._2.map(PendingInput.Ready(_)))
+
+  private def stepSettled(state: State, stamped: SdlEvent.Stamped, settings: Settings): (State, List[PendingInput]) =
+    stamped.event match
+      case key: SdlEvent.Key =>
+        val gesture = state.gestures.key(key, stamped.timestampNanos / NanosPerMilli, settings.gestures)
+        (
+          state.copy(shiftDown = shiftHeld(key.modifiers), gestures = gesture.next),
+          gesture.inputs ++ (if gesture.consumed then Nil else keystrokes(key))
+        )
       case SdlEvent.MouseMotion(x, y, _, _) =>
         motion(state, pixel(x), pixel(y), settings.metrics())
       case SdlEvent.MouseButton(true, which, _, x, y) =>
@@ -49,9 +84,19 @@ object SdlInputTranslation:
       case SdlEvent.MouseWheel(x, y, _, _, mouseX, mouseY, _) =>
         wheel(state, x, y, pixel(mouseX), pixel(mouseY), settings)
       case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _) =>
-        (state.copy(heldButton = None, dragged = false, shiftDown = false), Nil)
+        val (idle, ended) = state.gestures.focusLost
+        (
+          State.initial.copy(wheel = state.wheel, gestures = idle),
+          SdlComposition.abandoned(state.composition).map(PendingInput.Ready(_)) ++ ended
+        )
       case _ =>
         (state, Nil)
+
+  private val NanosPerMilli = 1_000_000L
+
+  private def typed(state: State, text: SdlEvent): (State, List[PendingInput]) =
+    val (gestures, swallowed) = state.gestures.typed
+    (state.copy(gestures = gestures), if swallowed then Nil else keystrokes(text))
 
   private def keystrokes(event: SdlEvent): List[PendingInput] =
     SdlKeyTranslation.keystrokes(event).map(PendingInput.Keystroke(_))

@@ -18,6 +18,7 @@ if [ -z "${socket:-}" ]; then
   echo "sway did not start" >&2; cat "$work/sway.log" >&2; kill "$sway_pid" 2>/dev/null; exit 1
 fi
 export WAYLAND_DISPLAY="$socket"
+export SWAYSOCK="$(ls "$XDG_RUNTIME_DIR"/sway-ipc.*.sock | head -1)"
 "$@"; status=$?
 kill "$sway_pid" 2>/dev/null; wait "$sway_pid" 2>/dev/null
 exit "$status"

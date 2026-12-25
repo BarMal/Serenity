@@ -164,6 +164,17 @@ Three differences remain in the steady runs. The SDL3 arm draws no caret. It has
 
 `BENCH_STEADY=1` is how `bench-laptop.sh` does the Swing side, and `BENCH_RUNS` (1 to 3, default 3) sets its launches. A run that did not paint every key it was typed fails.
 
+### The application's two windows
+
+`bench/sdl-app-abba.sh` compares the application in its SDL3 window (`--window-host=sdl3`, natively on Wayland) with the same application in its Swing window through XWayland. It takes only the application jar:
+
+```sh
+SDL3_LIB_DIR=/directory/holding/libSDL3.so.0 BENCH_JAVA=/path/to/jdk-25/bin/java \
+  bash bench/sdl-app-abba.sh $PWD/Serenity.jar <label>
+```
+
+Each window is launched three times, in alternating order, at the same size, with the same document and the steady typing above. Both sides are the whole application, so unlike the runs above neither is a benchmark's own loop: the caret, the document and the pacing are the same. A key's time runs from the stamp SDL gave it, or the time in the Swing key event, to the swap returning, or the end of Skiko's draw cycle. The Swing event time is in whole milliseconds; SDL's is in nanoseconds. Neither window waits for vsync unless `ui.render.skia_vsync` is on. It stops with `STOPPED:` and the reason when the windows differ in size, another window has the focus, or a key was not painted.
+
 ### Both arms at one window size
 
 Each run file has a line saying what window the run really had, the X window's pixels as `xdotool getwindowgeometry` gives them:

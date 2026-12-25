@@ -10,6 +10,10 @@ object FileDialogSelection:
   final case class Decision(useNative: Boolean, reason: String):
     def description: String = s"${if useNative then "native dialog" else "Swing chooser"} ($reason)"
 
+    /** `dialog` is the one the window made of this decision; a window with none leaves it to the in-app forms. */
+    def logLine(dialog: Option[FileDialog]): String =
+      s"[FILE_DIALOG] ${dialog.fold("in-app forms")(_ => description)}"
+
   def forThisProcess(mode: FileDialogMode): Decision =
     decide(mode, System.getProperty("os.name", ""), GtkFileChooserSchema.installedForThisProcess)
 
