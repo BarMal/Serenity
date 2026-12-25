@@ -439,10 +439,7 @@ object Main extends IOApp:
               val display = displayState.snapshot
               host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
             }
-          val fonts              = appConfig.editorConfig.fontConfig
-          val initialScaleSync   = IO.whenA(fonts != appConfig.editorConfig.fontConfig)(showFonts(fonts))
-          val installFileDrop    = IO(host.control.installFileDrop(FileDropHandler(drops.dropped, drops.offered)))
-          val initialWindowSetup = initialScaleSync >> installFileDrop
+          val installFileDrop = IO(host.control.installFileDrop(FileDropHandler(drops.dropped, drops.offered)))
 
           def syncDisplayMetrics(): IO[Unit] =
             Trace.timed("render.syncDisplayMetrics") {
@@ -542,7 +539,7 @@ object Main extends IOApp:
               eventThread = Some(host.eventThread)
             )
 
-            initialWindowSetup >> logger.info(fileDialogSelection.logLine(fileDialog)) >> SystemClipboards
+            installFileDrop >> logger.info(fileDialogSelection.logLine(fileDialog)) >> SystemClipboards
               .forWindow(using logger)
               .flatMap(windowClipboard =>
                 AppRuntime.run(

@@ -256,7 +256,7 @@ private[serenity] object AppRuntimeRenderLoops:
     batch: EventBatch[PendingInput]
   )(using com.serenity.rope.Balance): IO[Unit] =
     IO(context.frameTimings.inputApplyFinished()) >>
-      IO(traceAppliedKeys(context.frameTimings.keyLatency, inputs, batch.remaining)) >>
+      IO(traceAppliedKeys(context.frameTimings.keyLatency, inputs, batch.remaining, batch.after.commits)) >>
       IO.whenA(batch.applied.nonEmpty)(
         context.frameTimings.timedIO(FramePhase.ApplyDamage)(
           context.emitDamage(DamageProducer.forTransition(batch.before.app, batch.after.app)) >>
@@ -270,13 +270,17 @@ private[serenity] object AppRuntimeRenderLoops:
   private def traceAppliedKeys(
     trace: KeyLatencyTrace,
     inputs: List[PendingInput],
-    remaining: List[PendingInput]
+    remaining: List[PendingInput],
+    commit: Long
   ): Unit =
     if trace.isEnabled then
-      trace.keysApplied(inputs.take(inputs.size - remaining.size).count {
-        case PendingInput.Keystroke(_) => true
-        case PendingInput.Ready(_)     => false
-      })
+      trace.keysApplied(
+        inputs.take(inputs.size - remaining.size).count {
+          case PendingInput.Keystroke(_) => true
+          case PendingInput.Ready(_)     => false
+        },
+        Some(commit)
+      )
 
   private def applyIsolated(context: InputBatchContext, steps: EventBatchSteps[PendingInput], event: Event)(using
     com.serenity.rope.Balance
@@ -373,12 +377,11 @@ private[serenity] object AppRuntimeRenderLoops:
           // Cleared before the read, never after: a key is applied and then its damage emitted, so damage emitted
           // before this clear is in the model read next, and damage emitted after it stays set and owes another frame.
           _ <- pendingDamage.set(Damage.Nothing)
-          // Before the read, so a keystroke whose damage lands during it is credited to the next frame, never to one
-          // that may not show it.
-          _ <- IO(keyLatency.frameModelRead())
           model <- withRuntimeDiagnostics("render loop", "fast.state", currentStateForDiagnostics)(
             stateManager.getModel
           )
+          // The commit it read decides which keystrokes this frame shows, whenever they were stamped (#3039).
+          _         <- IO(keyLatency.frameModelRead(Some(model.commits)))
           covered   <- damagePublishedFor.get
           published <- pendingPaintDamage.getAndSet(Damage.Nothing)
           previous  <- lastDrawnState.getAndSet(Some(model.app))
