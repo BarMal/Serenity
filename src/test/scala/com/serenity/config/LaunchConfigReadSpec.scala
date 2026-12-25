@@ -1,6 +1,7 @@
 package com.serenity.config
 
 import java.nio.file.{Files, Path}
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
 import scala.concurrent.duration.DurationInt
@@ -9,7 +10,7 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
 import com.serenity.TestTemp
-import com.typesafe.config.Config
+import com.typesafe.config.{Config, ConfigFactory}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -88,3 +89,16 @@ class LaunchConfigReadSpec extends AnyFlatSpec with Matchers:
       expected.left.map(error => (error.operation, error.path, error.message))
     loaded.isLeft shouldBe true
   }
+
+  it should "give the render settings of a flat file without waiting for the parse" in {
+    val parseHeld = CountDownLatch(1)
+    val heldParse: Path => Config = _ =>
+      parseHeld.await()
+      ConfigFactory.empty()
+    val read = LaunchConfigRead.start(file("ui.render.backend = skia\n"), heldParse).unsafeRunSync()
+    try read.renderSettings.timeout(10.seconds).unsafeRunSync().backend shouldBe RenderBackendSetting.Skia
+    finally parseHeld.countDown()
+  }
+
+  "The config file a launch reads ahead" should "be the one the config manager reads and writes" in
+    (ConfigLocation.default shouldBe ConfigManager.defaultConfigPath)
