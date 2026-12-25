@@ -327,6 +327,11 @@ class GraphicsStartupSpec extends AnyFlatSpec with Matchers:
       GraphicsStartup.launchOf(options, stdoutIsTty = true).forcedWindow shouldBe false
   }
 
+  it should "force the window for a named window host, so one that cannot open is a failure" in {
+    val launch = GraphicsStartup.launchOf(LaunchOptions(windowHost = WindowHostChoice.Sdl3), stdoutIsTty = true)
+    (launch.windowed, launch.forcedWindow) shouldBe (true, true)
+  }
+
   it should "report whether there is a terminal to fall back to" in {
     GraphicsStartup.launchOf(LaunchOptions(), stdoutIsTty = true).terminalAvailable shouldBe true
     GraphicsStartup.launchOf(LaunchOptions(), stdoutIsTty = false).terminalAvailable shouldBe false

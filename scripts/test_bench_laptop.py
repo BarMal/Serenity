@@ -491,6 +491,7 @@ class DrivenRunTests(unittest.TestCase):
     """bench-laptop.sh run whole against a pretend JVM and a pretend xdotool, with `sleep` cut short."""
 
     APP = (
+        'printf "%s\\n" "$@" > "$WORK/java.args"\n'
         'home=""\n'
         'for arg in "$@"; do case "$arg" in -Duser.home=*) home="${arg#-Duser.home=}";; esac; done\n'
         'mkdir -p "$home/.local/state/serenity"\n'
@@ -505,7 +506,7 @@ class DrivenRunTests(unittest.TestCase):
         "exec /bin/sleep 600\n"
     )
 
-    def run_script(self, work, env=None, java_version=JDK25, java_name="java"):
+    def run_script(self, work, env=None, java_version=JDK25, java_name="java", backend="skia"):
         fake_bin = os.path.join(work, "bin")
         os.makedirs(fake_bin)
         fake_java(os.path.join(fake_bin, java_name), java_version, self.APP)
@@ -528,7 +529,11 @@ class DrivenRunTests(unittest.TestCase):
             f'text="${{@: -1}}"; echo "${{#text}}" > "{work}/typed.new"; mv "{work}/typed.new" "{work}/typed"\n'
             "/bin/sleep 0.5\n"
         )
-        hyprctl = '#!/usr/bin/env bash\necho "{\\"title\\": \\"${FAKE_FOCUSED:-Serenity}\\"}"\n'
+        hyprctl = (
+            "#!/usr/bin/env bash\n"
+            'if [[ "$1" == monitors ]]; then echo \'[{"id": 1, "scale": 1.0}, {"id": 0, "scale": 2.0}]\'; exit; fi\n'
+            'echo "{\\"title\\": \\"${FAKE_FOCUSED:-Serenity}\\", \\"size\\": [740, 926], \\"monitor\\": 0}"\n'
+        )
         for name, body in (
             ("xdotool", xdotool),
             ("wtype", wtype),
@@ -552,7 +557,7 @@ class DrivenRunTests(unittest.TestCase):
         )
         merged.update(env or {})
         result = subprocess.run(
-            ["bash", os.path.join(bench, "bench-laptop.sh"), jar, "t", "skia"], capture_output=True, text=True, env=merged, check=False
+            ["bash", os.path.join(bench, "bench-laptop.sh"), jar, "t", backend], capture_output=True, text=True, env=merged, check=False
         )
         return result, os.path.join(bench, "bench-results")
 
@@ -628,6 +633,50 @@ class DrivenRunTests(unittest.TestCase):
             run = self.read(os.path.join(results, "t-run1.txt"))
             self.assertIn("[STEADY] backend=skia keys=200 warmup=40 flush=1 spacing_ms=100 driver=wtype", run)
             self.assertEqual(run.count("[LATENCY] seq="), 241)
+
+    def run_sdl(self, work, **env):
+        os.makedirs(os.path.join(work, "sdl"))
+        write(os.path.join(work, "sdl", "libSDL3.so.0"), "")
+        settings = {"SDL3_LIB_DIR": os.path.join(work, "sdl"), "BENCH_STEADY": "1", "BENCH_RUNS": "1"}
+        settings["FAKE_FOCUSED"] = "lorem-bench.txt \u2014 Serenity"
+        return self.run_script(work, {**settings, **env}, backend="sdl3")
+
+    def test_the_sdl_window_is_typed_into_like_the_swing_one_without_an_x_tool(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_sdl(work)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(os.path.exists(os.path.join(work, "xdotool.calls")))
+            run = self.read(os.path.join(results, "t-run1.txt"))
+            # Hyprland gives the window in logical pixels: 740x926 on a monitor at scale 2.
+            self.assertIn("[WINDOW] arm=app backend=sdl3 window=1480x1852px source=compositor", run)
+            self.assertIn("[STEADY] backend=sdl3 keys=200 warmup=40 flush=1 spacing_ms=100 driver=wtype", run)
+            self.assertEqual(run.count("[LATENCY] seq="), 241)
+            launched = self.read(os.path.join(work, "java.args"))
+            self.assertIn("--window-host=sdl3", launched)
+            self.assertIn(f"-Dserenity.sdl3.library.path={os.path.join(work, 'sdl')}", launched)
+            self.assertNotIn("--renderer", launched)
+
+    def test_the_sdl_window_must_have_the_size_asked_for_when_that_is_strict(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, results = self.run_sdl(work, BENCH_WINDOW_PX="3000x1946", BENCH_WINDOW_STRICT="1")
+            self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+            self.assertIn("size_mismatch: window is 1480x1852px", self.read(os.path.join(results, "t-run1.txt")))
+            self.assertFalse(os.path.exists(os.path.join(work, "wtype.calls")))
+
+    def test_nothing_is_typed_when_the_sdl_window_does_not_have_the_focus(self):
+        with tempfile.TemporaryDirectory() as work:
+            result, _ = self.run_sdl(work, FAKE_FOCUSED="a terminal")
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("the focused window is 'a terminal'", result.stdout)
+            self.assertFalse(os.path.exists(os.path.join(work, "wtype.calls")))
+
+    def test_the_sdl_window_is_refused_what_only_x_tools_can_do_or_no_library(self):
+        for env, message in (({"BENCH_STEADY": ""}, "BENCH_STEADY"), ({"SDL3_LIB_DIR": "/nonexistent"}, "SDL3_LIB_DIR")):
+            with self.subTest(env=env), tempfile.TemporaryDirectory() as work:
+                result, _ = self.run_sdl(work, **env)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(message, result.stderr)
+                self.assertFalse(os.path.exists(os.path.join(work, "java.args")))
 
     def test_a_steady_run_that_lost_a_key_fails_and_says_so(self):
         with tempfile.TemporaryDirectory() as work:
