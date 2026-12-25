@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 import cats.effect.{Deferred, IO}
 import com.serenity.app.RendererChoice.{Candidate, Outcome, Workload}
 import com.serenity.app.RendererTrialChild.Setup
-import com.serenity.app.RendererWorkload.{Plan, Step, Window}
+import com.serenity.app.RendererWorkload.{BurstAnswer, BurstPlan, BurstWindow, Plan, Step, Window}
 import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -93,6 +93,38 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
       )
     )
     printed._2 shouldBe Some(())
+  }
+
+  it should "send the bursts the plan asks for after the workload, by the app's own stamps, and report their figures" in {
+    val bursts = BurstPlan(count = 3)
+    val sent   = new java.util.concurrent.atomic.AtomicInteger(0)
+    val window: BurstWindow = (keys, spacing) =>
+      IO {
+        val _ = sent.incrementAndGet()
+        Some(BurstAnswer(lastKeyMs = 30.0, worstKeyMs = 45.0, drainMs = 200.0))
+      }
+    val ready = setup(_ => IO.pure(Some(12.0)), workload = plan.copy(bursts = Some(bursts)))
+      .copy(inAppBursts = Some(IO.pure(window)))
+    val report = lineOf(output(out => Deferred[IO, Unit].flatMap(RendererTrialChild.run(ready, _, out))))
+    sent.get shouldBe 3
+    report.outcome match
+      case Outcome.Measured(workload) =>
+        workload.burst.map(stat =>
+          (stat.bursts, stat.keys, stat.lastKeyP50Ms, stat.worstKeyP50Ms, stat.drainP50Ms)
+        ) shouldBe
+          Some((3, 30, 30.0, 45.0, 200.0))
+      case failed => fail(s"expected a measured run, got $failed")
+  }
+
+  it should "send no burst when the plan asks for none" in {
+    val sent                = new java.util.concurrent.atomic.AtomicInteger(0)
+    val window: BurstWindow = (_, _) => IO(sent.incrementAndGet()).as(None)
+    val ready               = setup(_ => IO.pure(Some(12.0))).copy(inAppBursts = Some(IO.pure(window)))
+    val report              = lineOf(output(out => Deferred[IO, Unit].flatMap(RendererTrialChild.run(ready, _, out))))
+    sent.get shouldBe 0
+    report.outcome match
+      case Outcome.Measured(workload) => workload.burst shouldBe None
+      case failed                     => fail(s"expected a measured run, got $failed")
   }
 
   it should "prepare the window before it runs the workload" in {
