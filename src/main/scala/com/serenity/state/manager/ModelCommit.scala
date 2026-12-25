@@ -120,13 +120,13 @@ final private[manager] class ModelCommit(
   ): (Model, IO[Boolean]) =
     transitioned match
       case None                                       => (current, IO.pure(false))
-      case Some((next, _)) if next.app eq current.app => (next, IO.pure(true))
+      case Some((next, _)) if next.app eq current.app => (next.copy(commits = current.commits), IO.pure(true))
       case Some((transitioned, fallbackState)) =>
         val next = ModelCommit.settled(current.app, transitioned, wrapCache)
         StateManagerOperationBoundary.prepareCommit(next.app, preparedOver.getOrElse(fallbackState)) match
           case Right(committedState) =>
             (
-              next.copy(app = committedState),
+              next.copy(app = committedState, commits = current.commits + 1),
               (operations.afterCommit(fallbackState, committedState) >>
                 operations.afterModeChange(current.app, committedState)).as(true)
             )
