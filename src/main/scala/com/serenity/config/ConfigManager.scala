@@ -22,8 +22,7 @@ object ConfigManager:
   // `Logger[IO]` the structured `loadConfigResultIO` path uses.
   private val logger = LoggerFactory.getLogger("com.serenity.config.ConfigManager")
 
-  val defaultConfigPath: Path =
-    Paths.get(System.getProperty("user.home"), ".serenity", "config.conf")
+  val defaultConfigPath: Path = ConfigLocation.default
 
   /** Load configuration from file on the Cats Effect blocking pool, falling back to defaults on a missing or
     * unparseable file.
@@ -369,20 +368,8 @@ object ConfigManager:
     parseLegacyConfig(content).getOrElse(ConfigFactory.parseFile(path.toFile, options)).resolve()
 
   private def parseLegacyConfig(content: String): Option[Config] =
-    val entries = content.linesIterator
-      .map(_.trim)
-      .filter(line => line.nonEmpty && !line.startsWith("#"))
-      .map { line =>
-        line.split("=", 2).toList match
-          case key :: value :: Nil if key.trim.matches("[A-Za-z0-9_.]+") =>
-            Some(LegacyEntry(key.trim, value.trim))
-          case _ => None
-      }
-      .toList
-
-    Option.when(entries.nonEmpty && entries.forall(_.isDefined)) {
-      val flatEntries = entries.flatten
-      val byKey       = flatEntries.map(entry => entry.key -> entry).toMap
+    LegacyConfigLines.entries(content).map { flatEntries =>
+      val byKey = flatEntries.map(entry => entry.key -> entry).toMap
 
       def referencedKeys(keys: Set[String]): Set[String] =
         val expanded = keys ++ keys.flatMap(key => byKey.get(key).toSet.flatMap(entry => substitutionKeys(entry.value)))
@@ -408,14 +395,12 @@ object ConfigManager:
       ConfigFactory.parseMap(resolvedEntries.toMap.asJava)
     }
 
-  final private case class LegacyEntry(key: String, value: String)
-
   private val substitutionPattern = """\$\{\??([^}]+)\}""".r
 
   private def substitutionKeys(value: String): Set[String] =
     substitutionPattern.findAllMatchIn(value).map(_.group(1)).toSet
 
-  private def parseLegacyLookupEntry(entry: LegacyEntry): Config =
+  private def parseLegacyLookupEntry(entry: LegacyConfigLines.Entry): Config =
     try ConfigFactory.parseString(s"${entry.key} = ${entry.value}")
     catch
       case _: ConfigException.Parse =>
