@@ -27,6 +27,8 @@ from pathlib import Path
 from check_perf_regression import parse_csv
 
 MODES = ("warm", "normal", "returning", "cold")
+# bench/startup.py --configured: the normal and returning launches again, into a home with a user's config.conf.
+CONFIGURED_MODES = ("normal_configured", "returning_configured")
 WINDOW = 7
 NIGHTS_BEFORE_A_THRESHOLD = 14
 _FIELDS = ("date", "run_id", "sha", "mode", "p50_ms")
@@ -62,7 +64,11 @@ def read_steps(path: str) -> list[Step]:
 
 def read_tonight(path: str) -> dict[str, float]:
     rows = parse_csv(path)
-    return {mode: rows[f"startup.{mode}.first_frame"].p50_ms for mode in MODES if f"startup.{mode}.first_frame" in rows}
+    return {
+        mode: rows[f"startup.{mode}.first_frame"].p50_ms
+        for mode in MODES + CONFIGURED_MODES
+        if f"startup.{mode}.first_frame" in rows
+    }
 
 
 def read_history(path: str) -> list[Night]:
@@ -92,6 +98,8 @@ def with_tonight(history: list[Night], tonight: Night) -> list[Night]:
 
 def summary(nights: list[Night], steps: list[Step] | None = None) -> str:
     shown = nights[-WINDOW:]
+    configured = tuple(mode for mode in CONFIGURED_MODES if any(mode in n.p50 for n in shown))
+    columns = MODES + configured
     tonight = nights[-1]
     passed = [step for step in steps or [] if step.first_night <= tonight.date]
     latest = passed[-1] if passed else None
@@ -101,16 +109,22 @@ def summary(nights: list[Night], steps: list[Step] | None = None) -> str:
         "",
         "Measured on the commit the Cross-OS nightly tested, not master's head. " + _progress(len(since)),
         "",
-        "| night | commit | " + " | ".join(MODES) + " |",
-        "|---|---|" + "---|" * len(MODES),
+        "| night | commit | " + " | ".join(columns) + " |",
+        "|---|---|" + "---|" * len(columns),
     ]
-    lines += [f"| {n.date} | `{n.sha[:9]}` | " + " | ".join(_ms(n.p50.get(mode)) for mode in MODES) + " |" for n in shown]
+    lines += [f"| {n.date} | `{n.sha[:9]}` | " + " | ".join(_ms(n.p50.get(mode)) for mode in columns) + " |" for n in shown]
+    if configured:
+        lines += [
+            "",
+            "normal and returning start with no config.conf; the _configured columns with a user's (the documented default "
+            "config with three settings changed), as a user who has changed any setting does.",
+        ]
     lines += [""] + [
         f"Expected step from #{step.pr} on {step.first_night}: {step.note}"
         for step in passed
         if step.first_night >= shown[0].date
     ]
-    lines += [_change(since, latest)]
+    lines += [_change(since, latest, columns)]
     return "\n".join(lines) + "\n"
 
 
@@ -132,7 +146,7 @@ def _ms(value: float | None) -> str:
     return "–" if value is None else f"{value:.0f}"
 
 
-def _change(nights: list[Night], step: Step | None) -> str:
+def _change(nights: list[Night], step: Step | None, columns: tuple[str, ...] = MODES) -> str:
     *before, tonight = nights
     earlier = before[-(WINDOW - 1):]
     if not earlier:
@@ -140,7 +154,7 @@ def _change(nights: list[Night], step: Step | None) -> str:
             return f"First night since the expected step from #{step.pr}; nothing to compare with yet."
         return "First night recorded; nothing to compare with yet."
     changes = []
-    for mode in MODES:
+    for mode in columns:
         values = [n.p50[mode] for n in earlier if mode in n.p50]
         if mode in tonight.p50 and values:
             median = statistics.median(values)
