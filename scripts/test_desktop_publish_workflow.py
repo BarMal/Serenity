@@ -195,10 +195,14 @@ class StartupJobTests(unittest.TestCase):
 
     # The 2026-12-25 night found no history and said nothing about why: a failed run listing vanished inside
     # `for run in $(...)` and unzip's error went to /dev/null.
-    def test_a_failed_run_listing_stops_the_fetch(self) -> None:
+    # A failed call is an error on the run but must not fail the step: the report after it keeps the night's numbers.
+    def test_a_failed_api_call_is_an_error_that_keeps_the_night(self) -> None:
         fetch = _step(self.job, "Fetch the start-up history")
         self.assertNotIn("in $(gh api", fetch)
-        self.assertIn('runs="$(gh api', fetch)
+        self.assertIn('if ! runs="$(gh api', fetch)
+        self.assertIn('if ! artifact="$(gh api', fetch)
+        self.assertIn("if ! gh api", fetch)
+        self.assertGreaterEqual(fetch.count("::error::"), 3)
 
     def test_the_fetch_logs_what_each_earlier_run_gave(self) -> None:
         fetch = _step(self.job, "Fetch the start-up history")
