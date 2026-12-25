@@ -1,29 +1,26 @@
 package com.serenity.state.manager
 
-import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.lsp.config.LanguageId
 import com.serenity.lsp.model.LineRange
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextLayoutSnapshot
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import org.typelevel.log4cats.Logger
-import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 /** Pins what `Viewport.topLine` and `Viewport.visibleLines` mean on screen, against the rows `TextLayoutSnapshot`
   * actually lays out from them, in wrapped and unwrapped modes: the lines a language server is told are visible.
   */
 class VisibleBufferLinesSpec extends AnyFlatSpec with Matchers:
 
-  given Balance    = Balance.default
-  given Logger[IO] = Slf4jLogger.getLogger[IO]
+  given Balance = Balance.default
 
-  private val font        = AwtFonts.loadCodeFont(FontConfig(fontSize = 12.0f)).unsafeRunSync()
+  private val font        = FontLoader.loadCodeSpec(FontConfig(fontSize = 12.0f)).unsafeRunSync()
   private val charWidthPx = TestMeasure.cellMetrics(font).charWidth
 
   private def bufferOf(text: String, viewport: Viewport): Buffer =
@@ -43,7 +40,7 @@ class VisibleBufferLinesSpec extends AnyFlatSpec with Matchers:
       .fromBuffer(
         buffer,
         panelWidthPx = charWidthPx * 10,
-        AwtFonts.spec(font),
+        font,
         wordWrapEnabled = wordWrapEnabled,
         wrapCache = TestMeasure.wrapCache()
       )
@@ -107,7 +104,7 @@ class VisibleBufferLinesSpec extends AnyFlatSpec with Matchers:
 
   private def lineHeightsIn(state: AppState): TypographyRole => Int =
     val fontConfig = state.persisted.config.editorConfig.fontConfig
-    role => TestMeasure.cellMetrics(AwtFonts.previewFontForRole(fontConfig, role)).lineHeight
+    role => TestMeasure.cellMetrics(FontLoader.previewSpecForRole(fontConfig, role)).lineHeight
 
   "VisibleBufferLines.of" should "count the rows the viewport says on a cell grid" in {
     val state =

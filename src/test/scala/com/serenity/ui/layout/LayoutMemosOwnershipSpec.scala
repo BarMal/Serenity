@@ -2,7 +2,7 @@ package com.serenity.ui.layout
 
 import java.awt.Font
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -12,12 +12,12 @@ import org.scalatest.matchers.should.Matchers
 class LayoutMemosOwnershipSpec extends AnyFlatSpec with Matchers:
 
   private val frc  = com.serenity.testkit.TestMeasure.awtFontRenderContext
-  private val font = new Font(Font.SERIF, Font.BOLD, 47)
+  private val font = TestFontSpecs.logical("Serif", 47f, bold = true)
 
   "A wrap cache's line extents" should "be probed once per owner" in {
     val (owner, other) = (TestMeasure.wrapCache(), TestMeasure.wrapCache())
 
-    Vector.fill(10)(owner.layoutMemos.lineExtents.of(AwtFonts.spec(font)))
+    Vector.fill(10)(owner.layoutMemos.lineExtents.of(font))
 
     owner.layoutMemos.lineExtents.measurements shouldBe 1L
     other.layoutMemos.lineExtents.measurements shouldBe 0L
@@ -26,14 +26,14 @@ class LayoutMemosOwnershipSpec extends AnyFlatSpec with Matchers:
   "A wrap cache's drop cap glyph widths" should "be measured once per owner" in {
     val (owner, other) = (TestMeasure.wrapCache(), TestMeasure.wrapCache())
 
-    Vector.fill(10)(owner.layoutMemos.dropCapWidths(AwtFonts.spec(font), "W"))
+    Vector.fill(10)(owner.layoutMemos.dropCapWidths(font, "W"))
 
     owner.layoutMemos.dropCapWidths.measurements shouldBe 1L
     other.layoutMemos.dropCapWidths.measurements shouldBe 0L
   }
 
   "A wrap cache that is not remembering" should "keep nothing between asks" in {
-    WrappedLineCache.Uncached.layoutMemos.lineExtents.of(AwtFonts.spec(font))
+    WrappedLineCache.Uncached.layoutMemos.lineExtents.of(font)
 
     WrappedLineCache.Uncached.layoutMemos.lineExtents.measurements shouldBe 0L
   }

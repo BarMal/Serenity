@@ -1,15 +1,14 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.config.{HeadingsConfig, MarkdownViewMode}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.markdown.MarkdownBlockLens.FenceRangeIndex
 import com.serenity.markdown.{MarkdownInlineView, MarkerMode}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontDerivation
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.{HeadingScale, HeadingSettings, HeadingStyle, TextStyle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -22,18 +21,18 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val frc       = com.serenity.testkit.TestMeasure.awtFontRenderContext
-  private val serif     = Font(Font.SERIF, Font.PLAIN, 16)
-  private val boldSerif = serif.deriveFont(Font.BOLD)
+  private val serif     = TestFontSpecs.logical("Serif", 16f)
+  private val boldSerif = TestFontSpecs.logical("Serif", 16f, bold = true)
   private val tolerance = 0.05f
 
-  private def headingFont(level: Int): Font =
-    styled(serif, TextStyle(isBold = true, fontSize = Some(serif.getSize2D * HeadingStyle.default(level).sizeScale)))
+  private def headingFont(level: Int): FontSpec =
+    styled(serif, TextStyle(isBold = true, fontSize = Some(serif.sizePt * HeadingStyle.default(level).sizeScale)))
 
-  private def styled(base: Font, style: TextStyle): Font =
-    AwtFonts.font(FontDerivation.styled(AwtFonts.spec(base), style))
+  private def styled(base: FontSpec, style: TextStyle): FontSpec =
+    FontDerivation.styled(base, style)
 
-  private def advance(text: String, font: Font): Float =
-    TextLayoutSnapshot.caretXsForText(text, AwtFonts.spec(font), TestMeasure.layoutMemos()).last
+  private def advance(text: String, font: FontSpec): Float =
+    TextLayoutSnapshot.caretXsForText(text, font, TestMeasure.layoutMemos()).last
 
   private def view(
     mode: MarkerMode,
@@ -51,7 +50,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
       text,
       bufferLine,
       4000,
-      AwtFonts.spec(serif),
+      serif,
       richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, markdown = inline, headings = headings),
       wrapCache = TestMeasure.wrapCache()
     )
@@ -62,7 +61,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
   private def widthAt(multiple: Float, text: String, bold: Boolean = true, italic: Boolean = false): Float =
     advance(
       text,
-      styled(serif, TextStyle(isBold = bold, isItalic = italic, fontSize = Some(serif.getSize2D * multiple)))
+      styled(serif, TextStyle(isBold = bold, isItalic = italic, fontSize = Some(serif.sizePt * multiple)))
     )
 
   "A heading" should "lay out in its larger face without its hashes" in {
@@ -127,7 +126,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
           title,
           0,
           260,
-          AwtFonts.spec(serif),
+          serif,
           wrapCache = wrapCache,
           richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, markdown = inline, headings = headings)
         )
@@ -150,7 +149,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
         .forBuffer(
           buffer,
           260,
-          AwtFonts.spec(serif),
+          serif,
           None,
           false,
           cache,
@@ -196,7 +195,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       4000,
-      AwtFonts.spec(serif),
+      serif,
       markdownViewMode = mode,
       headings = headings,
       wrapCache = TestMeasure.wrapCache()
@@ -264,7 +263,7 @@ class MarkdownBlockLayoutSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       4000,
-      AwtFonts.spec(serif),
+      serif,
       markdownViewMode = MarkdownViewMode.Read,
       wrapCache = TestMeasure.wrapCache()
     )

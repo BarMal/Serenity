@@ -82,7 +82,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
     )
     val call       = surface.drawRunPxCalls.head
     val glyphStyle = surface.styleCalls.collectFirst { case surface.StyleCall("enable", style) => style }.get
-    val glyphFont  = AwtFonts.font(FontDerivation.styled(AwtFonts.spec(sample.font), glyphStyle))
+    val glyphFont  = FontDerivation.styled(AwtFonts.spec(sample.font), glyphStyle)
     val ink        = TestMeasure.skiaInk(glyphFont, letter)
     val baseline   = (call.yPx + call.ascentPx).toFloat
     Drawn(
