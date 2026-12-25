@@ -75,6 +75,8 @@ done
 # A returning user's launch reads their config file, and the first parse, the migration steps and the hotkey and summon
 # settling it drives are a large part of start-up. A home without one trains none of that, so every run starts from the
 # same checked-in file: a whole file as the app writes it, one version old, with a hotkey and the summon keys changed.
+# Every setting that changes what the editor does or draws stays at its default: training on a non-default one (word
+# wrap off, say) trains that path in place of the default every launch without a config file takes.
 training_config="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/aot-training-config.conf"
 
 # Runs the launcher once with the given JVM options in the training home; reports how it ended, and fails when it did

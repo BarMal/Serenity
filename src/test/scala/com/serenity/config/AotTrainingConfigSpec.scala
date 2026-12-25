@@ -27,8 +27,17 @@ class AotTrainingConfigSpec extends AnyFlatSpec with Matchers:
 
   it should "change a hotkey and the summon modifiers, so settling bindings does real work" in {
     val written = ConfigFileFormat.render(loaded.config)
-    written should include("""hotkey.save = ["ctrl+alt+k"]""")
+    written should include("""hotkey.save = ["ctrl+shift+f12"]""")
     written should include("ui.summon.modifiers = \"ctrl+alt\"")
+  }
+
+  it should "leave every other setting at its default, so training draws what a launch without a config file draws" in {
+    val loadedLines  = ConfigFileFormat.render(loaded.config).linesIterator.toSet
+    val defaultLines = ConfigFileFormat.render(AppConfig.default).linesIterator.toSet
+    (loadedLines diff defaultLines) shouldBe Set(
+      """hotkey.save = ["ctrl+shift+f12"]""",
+      "ui.summon.modifiers = \"ctrl+alt\""
+    )
   }
 
   it should "hold only settings the loader accepts" in {
