@@ -1,6 +1,5 @@
 package com.serenity.ui.tui
 
-import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.TestWorkspaceTrees
@@ -9,7 +8,7 @@ import com.serenity.frontend.FrontendCapabilities
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
 import com.serenity.ui.renderer.{RendererCursorOverlay, RendererEntryPoints}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -23,7 +22,7 @@ class HeadingSpacingTuiSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font     = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12f)
   private val viewport = ViewportSize(60, 24)
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
@@ -86,8 +85,8 @@ class HeadingSpacingTuiSpec extends AnyFlatSpec with Matchers:
       cursorVisible,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       CellMetrics.cellUnit,
       None,
       caches
@@ -99,9 +98,9 @@ class HeadingSpacingTuiSpec extends AnyFlatSpec with Matchers:
         cursorVisible,
         surface,
         viewport,
-        AwtFonts.spec(font),
-        AwtFonts.spec(font),
-        AwtFonts.spec(font),
+        font,
+        font,
+        font,
         CellMetrics.cellUnit,
         CellMetrics.cellUnit,
         None,

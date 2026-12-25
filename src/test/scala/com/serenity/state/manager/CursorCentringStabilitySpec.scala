@@ -7,6 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.components.{ComponentResult, EditorPaneComponent}
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
   LayoutEngine,
   ViewportSize,
@@ -147,8 +148,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     val scene = caches.authoritativeScene.forState(
       state,
       size,
-      AwtFonts.spec(AwtFonts.previewCodeFont(config)),
-      AwtFonts.spec(AwtFonts.previewTextFont(config))
+      FontLoader.previewCodeSpec(config),
+      FontLoader.previewTextSpec(config)
     )
     val b        = buffer(state)
     val snapshot = scene.textSnapshot(paneId).getOrElse(fail("no text snapshot"))
@@ -219,8 +220,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
       .forState(
         state,
         state.runtime.viewportSize.getOrElse(fail("no viewport size")),
-        AwtFonts.spec(AwtFonts.previewCodeFont(config)),
-        AwtFonts.spec(AwtFonts.previewTextFont(config))
+        FontLoader.previewCodeSpec(config),
+        FontLoader.previewTextSpec(config)
       )
       .textSnapshot(paneId)
       .getOrElse(fail("no text snapshot"))
