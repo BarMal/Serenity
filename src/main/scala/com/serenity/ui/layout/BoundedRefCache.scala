@@ -81,7 +81,7 @@ private[ui] object BoundedRefCache:
       nextStamp: Long
   ):
 
-    def inOrder: VectorMap[K, V] =
+    lazy val inOrder: VectorMap[K, V] =
       VectorMap.from(order.valuesIterator.flatMap(key => values.get(key).map(key -> _)))
 
     def written(key: K, value: V): Entries[K, V] =
@@ -104,12 +104,30 @@ private[ui] object BoundedRefCache:
           case Some((_, oldest)) => without(oldest).bounded(capacity)
           case None              => this
 
+    /** Touches only what `next` changed: a bulk rewrite usually alters an entry or two of the whole map. */
     def rewritten(next: Map[K, V]): Entries[K, V] =
-      val kept  = order.filter((_, key) => next.contains(key))
-      val added = next.keysIterator.filterNot(values.contains)
-      val (ordered, stampEnd) =
-        added.foldLeft((kept, nextStamp))((acc, key) => (acc._1.updated(acc._2, key), acc._2 + 1))
-      Entries(HashMap.from(next), HashMap.from(ordered.iterator.map(_.swap)), ordered, stampEnd)
+      if next eq inOrder then this
+      else
+        val (applied, kept) = withChanges(next.iterator, this, 0)
+        if kept == values.size then applied
+        else values.keysIterator.filterNot(next.contains).foldLeft(applied)(_.without(_))
+
+    // Only an identical value counts as unchanged: these caches hold whole layouts, and `==` on a rebuilt one walks
+    // both.
+    @annotation.tailrec
+    private def withChanges(next: Iterator[(K, V)], acc: Entries[K, V], kept: Int): (Entries[K, V], Int) =
+      if !next.hasNext then (acc, kept)
+      else
+        val (key, value) = next.next()
+        values.get(key) match
+          case Some(old) if sameInstance(old, value) => withChanges(next, acc, kept + 1)
+          case Some(_) => withChanges(next, acc.copy(values = acc.values.updated(key, value)), kept + 1)
+          case None    => withChanges(next, acc.written(key, value), kept)
+
+  private def sameInstance(old: Any, value: Any): Boolean =
+    (old, value) match
+      case (oldRef: AnyRef, valueRef: AnyRef) => oldRef eq valueRef
+      case _                                  => false
 
   private object Entries:
     def empty[K, V]: Entries[K, V] = Entries(HashMap.empty, HashMap.empty, TreeMap.empty, 0L)
