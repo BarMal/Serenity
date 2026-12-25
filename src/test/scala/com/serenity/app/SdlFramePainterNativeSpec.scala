@@ -13,7 +13,7 @@ import com.serenity.state.models.{AppState, CursorPosition, Damage}
 import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
-import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
+import com.serenity.ui.layout.{CellMetrics, FrameGeometry, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{CaretPaint, FakeRenderTarget, ScreenIdentity, SurfaceGeometry, SurfaceView, ThumbPaint}
 import com.serenity.ui.sdl.{GlProbe, Sdl}
 import com.serenity.ui.skia.{SkiaGlPresenter, SkiaGlWindowFixture, SkiaRasterSurfaceFactory}
@@ -71,6 +71,7 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
     private val identity     = ScreenIdentity(new Object)
     private val failures     = new AtomicReference(Vector.empty[String])
     private val places       = new AtomicReference(Vector.empty[PixelRect])
+    private val caretLines   = new AtomicReference(Vector.empty[Option[Int]])
 
     private val resizing = new AtomicReference(Option.empty[SurfaceView])
 
@@ -91,6 +92,9 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       timings,
       place =>
         val _ = places.updateAndGet(_ :+ place)
+      ,
+      line =>
+        val _ = caretLines.updateAndGet(_ :+ line)
     )
 
     def full(state: AppState, cursorVisible: Boolean, damage: Damage = Damage.Everything): Unit =
@@ -104,6 +108,9 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
 
     /** Where the painter said text is being typed, once for each paint. */
     def typedAt: Vector[PixelRect] = places.get
+
+    /** The caret line the painter said each frame showed, once for each paint. */
+    def caretLinesShown: Vector[Option[Int]] = caretLines.get
 
     def reported: Vector[String] = failures.get
 
@@ -201,6 +208,15 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       window.caches.frameState.rememberFieldCaret(Some(PixelRect(50, 60, 1, 14)))
       window.cursor(state, cursorVisible = true)
       window.typedAt.last shouldBe PixelRect(50, 60, 1, 14)
+    }
+
+  it should "say which line each frame shows the caret on, for the renderer trial (#3044)" taggedAs SdlNativeTest in
+    painting(Nil) { window =>
+      window.full(state, cursorVisible = true)
+      window.cursor(moved, cursorVisible = false)
+      val lines = List(state, moved).map(FrameGeometry.focusedCaret(_).map((_, position) => position.line))
+      lines.head should not be empty
+      window.caretLinesShown shouldBe lines.toVector
     }
 
   "Painting the cursor alone" should "show the frame again with or without it, and draw nothing" taggedAs SdlNativeTest in
