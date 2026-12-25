@@ -157,6 +157,23 @@ final class PaintedRowSpills:
       byPane.updated(paneId, byPane.getOrElse(paneId, Map.empty).updated(key, spill))
     ): Unit
 
+  /** Adds ink painted over a row after its own, a chapter ghost's: the row reaches as far as either does, and a row
+    * either painted with ink that could not be placed is unknown.
+    */
+  def include(paneId: PaneId, key: RowKey, spill: Option[RowSpill]): Unit =
+    painted.getAndUpdate { byPane =>
+      val rows = byPane.getOrElse(paneId, Map.empty)
+      val merged = rows
+        .get(key)
+        .fold(spill)(earlier =>
+          for
+            before <- earlier
+            added  <- spill
+          yield RowSpill(before.abovePx.max(added.abovePx), before.belowPx.max(added.belowPx))
+        )
+      byPane.updated(paneId, rows.updated(key, merged))
+    }: Unit
+
   def byPane: Map[PaneId, Map[RowKey, Option[RowSpill]]] = painted.get
 
 /** A strip of a kept row's band where a redrawn row's ink was before this frame or is now, and the rows whose ink lands
@@ -195,16 +212,17 @@ object SpillRepair:
         val inking = bands.indices.filter { other =>
           other == row || {
             val band = bands(other)
-            nowReach(other) match
+            sharesColumn(band, strip) && (nowReach(other) match
               case Some(spill) => band.yPx - spill.abovePx < strip.bottomPx && band.bottomPx + spill.belowPx > strip.yPx
-              case None        => math.abs(other - row) == 1
+              case None        => math.abs(other - row) == 1)
           }
         }
         SpillRepair(strip, inking.toSet)
       }
 
   /** The kept rows from `row` towards `step` and the strip of each that ink reaching to `limitPx` covers: the whole of
-    * the next row when the reach is unknown.
+    * the next row when the reach is unknown. Only rows in `row`'s column count: a column-mode pane numbers its rows
+    * across the columns, so the row numbered before a column's first is the bottom of the column beside it.
     */
   private def keptWithin(
     bands: Vector[PixelRect],
@@ -213,14 +231,16 @@ object SpillRepair:
     step: Int,
     limitPx: Option[Double]
   ): List[(Int, PixelRect)] =
+    val column                        = bands(row)
+    def inColumn(other: Int): Boolean = bands.isDefinedAt(other) && sharesColumn(bands(other), column)
     limitPx match
       case None =>
         val next = row + step
-        Option.when(kept(next))(next -> bands(next)).toList
+        Option.when(kept(next) && inColumn(next))(next -> bands(next)).toList
       case Some(limit) =>
         Iterator
           .iterate(row + step)(_ + step)
-          .takeWhile(other => bands.isDefinedAt(other))
+          .takeWhile(inColumn)
           .takeWhile(other => if step < 0 then bands(other).bottomPx > limit else bands(other).yPx < limit)
           .filter(kept)
           .map { other =>
@@ -233,6 +253,9 @@ object SpillRepair:
           }
           .filter(_._2.heightPx > 0)
           .toList
+
+  /** Whether two rects share some x: one above the other, not in columns side by side. */
+  private def sharesColumn(a: PixelRect, b: PixelRect): Boolean = a.xPx < b.rightPx && b.xPx < a.rightPx
 
   private def covering(a: PixelRect, b: PixelRect): PixelRect =
     val top    = a.yPx.min(b.yPx)
