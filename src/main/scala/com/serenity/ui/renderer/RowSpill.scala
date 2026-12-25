@@ -82,27 +82,43 @@ final case class PaneRowInk(bands: Vector[PixelRect], spillOf: Int => Option[Row
           case None =>
             overlaps(band, band.bottomPx, band.bottomPx + band.heightPx) ||
             overlaps(band, band.yPx - band.heightPx, band.yPx)
-      val candidates = dirty.flatMap(near) ++ repainted.flatMap(beside)
-      dirty ++ candidates.diff(dirty).filter(reaches)
+      dirty ++ candidates(dirty, repainted).diff(dirty).filter(reaches)
 
-  /** The rows beside `row` and those further away whose band is within [[reachPx]] of it. */
+  /** The rows whose ink could reach a dirty row's band or one of `repainted`: those near it in its own column. */
+  private[renderer] def candidates(dirty: Set[Int], repainted: List[PixelRect]): Set[Int] =
+    dirty.flatMap(near) ++ repainted.flatMap(beside)
+
+  /** The rows beside `row` in its column and those further away whose band is within [[reachPx]] of it. A column-mode
+    * pane numbers its rows across the columns, so the row numbered next to a column's first or last is in the column
+    * beside it, not above or below.
+    */
   private def near(row: Int): Iterable[Int] =
     bands.lift(row).fold(Iterable.empty[Int]) { band =>
+      def inColumn(other: Int): Boolean = PaneRowInk.sharesColumn(bands(other), band)
       val above =
-        (row - 1 to 0 by -1).takeWhile(other => other == row - 1 || bands(other).bottomPx + reachPx > band.yPx)
+        (row - 1 to 0 by -1)
+          .takeWhile(other => inColumn(other) && (other == row - 1 || bands(other).bottomPx + reachPx > band.yPx))
       val below =
-        (row + 1 until bands.length).takeWhile(other => other == row + 1 || bands(other).yPx - reachPx < band.bottomPx)
+        (row + 1 until bands.length)
+          .takeWhile(other => inColumn(other) && (other == row + 1 || bands(other).yPx - reachPx < band.bottomPx))
       above ++ below
     }
 
-  /** The rows whose ink could reach `region`: within [[reachPx]] of it, or the row next to it. */
+  /** The rows of the columns under `region` whose ink could reach it: within [[reachPx]] of it, or the row next to it.
+    */
   private def beside(region: PixelRect): Iterable[Int] =
-    val above = bands.lastIndexWhere(_.bottomPx <= region.yPx)
-    val below = bands.indexWhere(_.yPx >= region.bottomPx)
-    bands.indices.filter(row =>
-      row == above || row == below ||
+    val under = bands.indices.filter(row => PaneRowInk.sharesColumn(bands(row), region))
+    val above = under.findLast(bands(_).bottomPx <= region.yPx)
+    val below = under.find(bands(_).yPx >= region.bottomPx)
+    under.filter(row =>
+      above.contains(row) || below.contains(row) ||
         (bands(row).yPx - reachPx < region.bottomPx && bands(row).bottomPx + reachPx > region.yPx)
     )
+
+object PaneRowInk:
+
+  /** Whether two rects share some x: one above the other, not in columns side by side. */
+  private[renderer] def sharesColumn(a: PixelRect, b: PixelRect): Boolean = a.xPx < b.rightPx && b.xPx < a.rightPx
 
 /** What a pane's rows spilled when they were last painted, by row, and as far as any of them reaches. */
 final case class PaneSpills(byRow: Map[RowKey, RowSpill], reachPx: Double):
@@ -212,7 +228,7 @@ object SpillRepair:
         val inking = bands.indices.filter { other =>
           other == row || {
             val band = bands(other)
-            sharesColumn(band, strip) && (nowReach(other) match
+            PaneRowInk.sharesColumn(band, strip) && (nowReach(other) match
               case Some(spill) => band.yPx - spill.abovePx < strip.bottomPx && band.bottomPx + spill.belowPx > strip.yPx
               case None        => math.abs(other - row) == 1)
           }
@@ -232,7 +248,7 @@ object SpillRepair:
     limitPx: Option[Double]
   ): List[(Int, PixelRect)] =
     val column                        = bands(row)
-    def inColumn(other: Int): Boolean = bands.isDefinedAt(other) && sharesColumn(bands(other), column)
+    def inColumn(other: Int): Boolean = bands.isDefinedAt(other) && PaneRowInk.sharesColumn(bands(other), column)
     limitPx match
       case None =>
         val next = row + step
@@ -253,9 +269,6 @@ object SpillRepair:
           }
           .filter(_._2.heightPx > 0)
           .toList
-
-  /** Whether two rects share some x: one above the other, not in columns side by side. */
-  private def sharesColumn(a: PixelRect, b: PixelRect): Boolean = a.xPx < b.rightPx && b.xPx < a.rightPx
 
   private def covering(a: PixelRect, b: PixelRect): PixelRect =
     val top    = a.yPx.min(b.yPx)
