@@ -1,6 +1,5 @@
 package com.serenity.ui.tui
 
-import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.config.AppConfigOps.*
@@ -8,7 +7,7 @@ import com.serenity.config.NoticePlacement
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Notice, NoticeLevel, NoticePrompt, NoticePromptId}
 import com.serenity.state.reducers.NoticeReducer
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,7 +21,7 @@ class NoticeStripGridSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font = TestFontSpecs.logical("Monospaced", 12f)
   private val wide = ViewportSize(120, 30)
 
   private def render(state: AppState, viewport: ViewportSize): TerminalEmulator =
@@ -33,8 +32,8 @@ class NoticeStripGridSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       CellMetrics.cellUnit,
       None,
       TestMeasure.renderCaches()

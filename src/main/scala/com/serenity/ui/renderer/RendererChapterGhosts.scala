@@ -12,12 +12,15 @@ import com.serenity.ui.layout.*
   */
 object RendererChapterGhosts:
 
-  /** Paints the ghosts on the rows `dirtyRowsByPane` names for each pane; a pane it does not name paints every row. */
+  /** Paints the ghosts on the rows `dirtyRowsByPane` names for each pane; a pane it does not name paints every row.
+    * Where `spills` is given, each ghost's ink is added to its row's, as a later frame keeping the row reads it.
+    */
   def render(
     state: AppState,
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
-    dirtyRowsByPane: Map[PaneId, Set[Int]]
+    dirtyRowsByPane: Map[PaneId, Set[Int]],
+    spills: Option[PaintedRowSpills] = None
   ): Unit =
     state.persisted.layout.editorPanes.foreach { (paneId, pane) =>
       for
@@ -27,7 +30,18 @@ object RendererChapterGhosts:
         buffer     <- state.persisted.buffers.get(bufferId)
         ghosts     <- renderPlan.annotations.get(bufferId).map(_.ghostsByLine).filter(_.nonEmpty)
         if renderPlan.columnSnapshotsFor(paneId).isEmpty
-      do renderPane(buffer, paneLayout.contentRect, snapshot, ghosts, dirtyRowsByPane.get(paneId), state, context)
+      do
+        val recording = spills.map(painted => painted.include(paneId, _, _))
+        renderPane(
+          buffer,
+          paneLayout.contentRect,
+          snapshot,
+          ghosts,
+          dirtyRowsByPane.get(paneId),
+          state,
+          context,
+          recording
+        )
     }
 
   /** The ghost each of `snapshot`'s rows paints, if any: a ghost sits on the first row of a blank line. */
@@ -65,10 +79,23 @@ object RendererChapterGhosts:
     ghosts: Map[Int, String],
     dirtyRows: Option[Set[Int]],
     state: AppState,
-    context: RenderContext
+    context: RenderContext,
+    recording: Option[(RowKey, Option[RowSpill]) => Unit]
   ): Unit =
     context.surface.text.setFont(context.fontForBuffer(buffer))
     val ghostOfRow = rowGhosts(snapshot, ghosts)
+    val probe = recording.flatMap(log =>
+      context.surface.panelOutlines.map(outlines =>
+        (log, outlines, RendererPaneSetup.rowRectIn(rect, context, snapshot))
+      )
+    )
+    def recordingSpill(visualLine: TextVisualLine, index: Int)(paint: => Unit): Unit =
+      probe match
+        case Some((log, outlines, bandOf)) =>
+          val ink  = outlines.inkOf(paint)
+          val band = bandOf(index)
+          log(RowKey.of(visualLine), RowSpill.of(ink, band.yPx, band.bottomPx, context.surface.devicePixelScaleY))
+        case None => paint
     snapshot.visualLines.zipWithIndex.foreach { (visualLine, index) =>
       val ghost   = ghostOfRow.lift(index).flatten.filter(_ => dirtyRows.forall(_.contains(index)))
       val screenX = rect.x + RendererPaneContent.visualLineCellOffset(visualLine, context)
@@ -77,7 +104,11 @@ object RendererChapterGhosts:
           RendererPaneContent.visualLineVisible(rect, index, context, snapshot) &&
           screenX >= 0 && screenX < rect.right
       if visible then
-        ghost.foreach(paintLine(_, rect, screenX, index, visualLine, snapshot, state.persisted.theme, context))
+        ghost.foreach(text =>
+          recordingSpill(visualLine, index)(
+            paintLine(text, rect, screenX, index, visualLine, snapshot, state.persisted.theme, context)
+          )
+        )
     }
 
   private def paintLine(

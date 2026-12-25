@@ -1,5 +1,6 @@
 package com.serenity.ui.renderer
 
+import com.serenity.diagnostics.FrameCounter
 import com.serenity.state.models.{AppState, PaneId}
 import com.serenity.ui.layout.PixelRect
 
@@ -12,14 +13,13 @@ private[renderer] object RowSpillPass:
   def inkOf(
     context: RenderContext,
     owner: SurfaceContentIdentity,
-    panes: Map[PaneId, PaneFrameRecord],
-    ghostPaneIds: Set[PaneId]
+    panes: Map[PaneId, PaneFrameRecord]
   ): Map[PaneId, PaneRowInk] =
     val remembered = context.caches.frameState.rowSpillsFor(owner)
     panes.map { (paneId, record) =>
-      // A chapter ghost is painted by a pass of its own, which does not record where its ink went.
-      val spills = remembered.get(paneId).filterNot(_ => ghostPaneIds.contains(paneId)).getOrElse(PaneSpills.Empty)
-      val lines  = record.snapshot.visualLines
+      val spills = remembered.getOrElse(paneId, PaneSpills.Empty)
+      // A column-mode pane's record numbers its rows across the columns, as its snapshot lists them.
+      val lines = record.snapshot.visualLines
       paneId -> PaneRowInk(
         record.rowRects,
         row => lines.lift(row).flatMap(line => spills.spillOf(RowKey.of(line))),
@@ -64,12 +64,12 @@ private[renderer] object RowSpillPass:
     keptOff: PreservedPixels,
     painted: PaintedRowSpills
   ): Unit =
-    val nothing = plan.rowInk.keys.map(_ -> Set.empty[Int]).toMap
+    val nothing   = plan.rowInk.keys.map(_ -> Set.empty[Int]).toMap
+    val snapshots = renderPlan.recordSnapshots
     plan.rowInk.foreach { (paneId, ink) =>
       for
         redrawn  <- plan.dirtyRowsByPane.get(paneId)
-        snapshot <- renderPlan.snapshots.get(paneId)
-        if renderPlan.columnSnapshotsFor(paneId).isEmpty
+        snapshot <- snapshots.get(paneId)
       do
         val measured = painted.byPane.getOrElse(paneId, Map.empty)
         def paintedSpill(row: Int): Option[RowSpill] =
@@ -77,6 +77,7 @@ private[renderer] object RowSpillPass:
             .lift(row)
             .fold(Some(RowSpill.Inside))(line => measured.getOrElse(RowKey.of(line), Some(RowSpill.Inside)))
         SpillRepair.of(ink, redrawn, paintedSpill).foreach { repair =>
+          context.caches.frameCounters.add(FrameCounter.SpillRepairs, 1L)
           val rows = nothing.updated(paneId, repair.rows)
           keptOff.repairing(repair.strip, state.persisted.theme.background) {
             // The frame's own pass has counted these rows; a repair paints them again into a strip.
@@ -93,8 +94,8 @@ private[renderer] object RowSpillPass:
         }
     }
 
-  /** Each pane's spills from now on ([[RowSpillMemory.next]]), for the rows it shows. A pane laid out in columns
-    * records none, and keeps none.
+  /** Each pane's spills from now on ([[RowSpillMemory.next]]), for the rows it shows: every column's, for a pane laid
+    * out in columns.
     */
   def remember(
     context: RenderContext,
@@ -104,13 +105,12 @@ private[renderer] object RowSpillPass:
   ): Unit =
     val previous = context.caches.frameState.rowSpillsFor(owner)
     val measured = painted.byPane
-    val next = renderPlan.snapshots.collect {
-      case (paneId, snapshot) if renderPlan.columnSnapshotsFor(paneId).isEmpty =>
-        paneId -> RowSpillMemory.next(
-          previous.getOrElse(paneId, PaneSpills.Empty),
-          snapshot.visualLines.map(RowKey.of),
-          snapshot.visualLines.length,
-          measured.getOrElse(paneId, Map.empty)
-        )
+    val next = renderPlan.recordSnapshots.map { (paneId, snapshot) =>
+      paneId -> RowSpillMemory.next(
+        previous.getOrElse(paneId, PaneSpills.Empty),
+        snapshot.visualLines.map(RowKey.of),
+        snapshot.visualLines.length,
+        measured.getOrElse(paneId, Map.empty)
+      )
     }
     context.caches.frameState.rememberRowSpills(owner, next)
