@@ -297,9 +297,13 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
   private def firstFrameAfterChanges(prepared: Boolean): (BufferedImage, (Int, Int)) =
     withWindow { window =>
       if prepared then imageLayer.prepare(window.presentationSite)
+      val shown = (window.canvas.getWidth, window.canvas.getHeight)
       SwingUtilities.invokeAndWait(() =>
         SwingUtilities.getWindowAncestor(window.canvas).setSize(logicalW + 120, logicalH + 80)
       )
+      // A slow runner can lay the frame out before the canvas has its new size, which would compare a frame drawn for
+      // the old size with one drawn for the new.
+      eventually("the canvas to take the window's new size")((window.canvas.getWidth, window.canvas.getHeight) != shown)
       settle()
       val themed = stateOf(codeLines.mkString("\n"), CursorPosition(2, 3))
       val light  = themed.copy(persisted = themed.persisted.copy(theme = DefaultThemes.bundled("light").get))
