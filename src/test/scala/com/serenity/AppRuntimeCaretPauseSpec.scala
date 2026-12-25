@@ -251,6 +251,31 @@ class AppRuntimeCaretPauseSpec extends AnyFlatSpec with Matchers:
     runVirtual(program)
   }
 
+  it should "end at once for a key that arrives while it waits, whatever it is waiting for" in {
+    val stopsBlinking   = AppConfig.default.withCursorBlinkTimeoutMillis(1000L)
+    val pauseDelay      = 200.millis
+    val betweenBlinks   = 1700.millis
+    val heldSolid       = 10.seconds
+    val onTheBlink      = 2000.millis
+    val afterPhaseStart = Duration.Zero
+
+    def endsAt(key: FiniteDuration): IO[Option[FiniteDuration]] =
+      for
+        r        <- rig()
+        started  <- IO.monotonic
+        _        <- r.lastInput.set(Some(started))
+        finished <- Ref.of[IO, Option[FiniteDuration]](None)
+        phase = idlePhase(r, stopsBlinking).compile.drain
+        fiber <- (phase >> IO.monotonic.flatMap(now => finished.set(Some(now - started)))).start
+        _     <- IO.sleep(key) >> r.userInput >> IO.sleep(5.seconds)
+        ended <- finished.get
+        _     <- fiber.cancel
+      yield ended
+
+    val keys = List(afterPhaseStart, pauseDelay, betweenBlinks, onTheBlink, heldSolid)
+    runVirtual(keys.traverse(endsAt).map(_ shouldBe keys.map(Some(_))))
+  }
+
   it should "end without painting when damage is already waiting, even with a tick or a solid caret due" in {
     val noBlink = AppConfig.default.withCursorBlinkTimeoutMillis(1L)
 
