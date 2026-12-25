@@ -11,8 +11,13 @@ import org.scalatest.matchers.should.Matchers
 class SquiggleBoundsSpec extends AnyFlatSpec with Matchers:
 
   /** The box the segments themselves span, the reference. */
-  private def boundsOfSegments(startXPx: Int, widthPx: Int, topPx: Int, amplitude: Int, clipBottomPx: Int)
-    : Option[PixelRect] =
+  private def boundsOfSegments(
+    startXPx: Int,
+    widthPx: Int,
+    topPx: Int,
+    amplitude: Int,
+    clipBottomPx: Int
+  ): Option[PixelRect] =
     val rects = RendererHighlights.squiggleRects(startXPx, widthPx, topPx, amplitude, clipBottomPx)
     Option.when(rects.nonEmpty) {
       val quads  = rects.grouped(4).toList

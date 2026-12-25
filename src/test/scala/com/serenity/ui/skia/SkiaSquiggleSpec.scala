@@ -96,8 +96,14 @@ class SkiaSquiggleSpec extends AnyFlatSpec with Matchers:
   }
 
   /** One squiggle drawn on a recording surface: its pixels and the paint areas recorded for it, in device pixels. */
-  private def recorded(scale: Double, x: Int, width: Int, top: Int, amplitude: Int, kept: List[PixelRect] = Nil)
-    : (Array[Int], Int, List[java.awt.Rectangle]) =
+  private def recorded(
+    scale: Double,
+    x: Int,
+    width: Int,
+    top: Int,
+    amplitude: Int,
+    kept: List[PixelRect] = Nil
+  ): (Array[Int], Int, List[java.awt.Rectangle]) =
     val surface = Surface.Companion.makeRasterN32Premul(
       SkiaRenderSurface.deviceDimension(widthPx, scale),
       SkiaRenderSurface.deviceDimension(heightPx, scale)
@@ -133,16 +139,14 @@ class SkiaSquiggleSpec extends AnyFlatSpec with Matchers:
       "be recorded as one paint area holding every pixel it paints" in {
         val (pixels, stride, areas) = recorded(scale, 3, width, 20, amplitude)
         areas should have size 1
-        val area = areas.head
-        val outside = pixels.indices.filter { i =>
-          pixels(i) != pixels(0) && !area.contains(i % stride, i / stride)
-        }
+        val area    = areas.head
+        val outside = pixels.indices.filter(i => pixels(i) != pixels(0) && !area.contains(i % stride, i / stride))
         withClue(s"painted pixels outside the recorded $area: ")(outside shouldBe empty)
       }
 
   "A squiggle booked as one area" should "still leave kept pixels as they were" in
     Seq(1.0, 2.0).foreach { scale =>
-      val kept = List(PixelRect(12, 18, 10, 10))
+      val kept                = List(PixelRect(12, 18, 10, 10))
       val (pixels, stride, _) = recorded(scale, 3, 40, 20, 2, kept)
       val keptDevice = kept.map(rect =>
         java.awt.Rectangle(
@@ -154,7 +158,9 @@ class SkiaSquiggleSpec extends AnyFlatSpec with Matchers:
       )
       val inKept = pixels.indices.filter(i => keptDevice.exists(_.contains(i % stride, i / stride)))
       withClue(s"at ${scale}x: ")(inKept.count(i => pixels(i) != pixels(0)) shouldBe 0)
-      withClue(s"at ${scale}x the squiggle painted nothing beside the kept rect: ")(pixels.exists(_ != pixels(0)) shouldBe true)
+      withClue(s"at ${scale}x the squiggle painted nothing beside the kept rect: ")(
+        pixels.exists(_ != pixels(0)) shouldBe true
+      )
     }
 
   "The squiggle tiles" should "be made once for each amplitude and colour, however many squiggles use them" in {

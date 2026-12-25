@@ -463,7 +463,9 @@ final class SkiaRenderSurface(
   override def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
     if rects.length >= 4 then drawRecorded(rects)((_, _) => RectPath.fill(canvas, rects, filled(color)))
 
-  /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the box they span. */
+  /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the box they
+    * span.
+    */
   override def fillSquiggle(
     startXPx: Int,
     widthPx: Int,
