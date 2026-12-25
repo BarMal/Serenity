@@ -44,7 +44,6 @@ import com.serenity.ui.benchmark.RenderBenchmark
 import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
-import com.serenity.ui.terminal.{AwtScreenInfo, SwingFailureDialog}
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}
 import fs2.Stream
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -88,17 +87,19 @@ object Main extends IOApp:
                 SkiaTextMeasurer.forLayout,
                 startup =
                   s"toolkit ${graphics.toolkit.choice} (${graphics.toolkit.reason}); ${graphics.backend.logLine}",
-                screens = AwtScreenInfo,
                 windowSystem = RenderBenchmarkWindows.forHost(options.windowHost)
               )
             )
           )
-          .handleErrorWith(reportStartupFailure(!LaunchOptions.resolveTuiMode(options), console))
+          .handleErrorWith(
+            reportStartupFailure(failureDialog(!LaunchOptions.resolveTuiMode(options), options), console)
+          )
       case Right(options) =>
         // Before anything else: the toolkit is fixed the moment the first java.awt class initialises, and the choice
         // depends on the renderer, so both are settled together here.
         GraphicsStartup.current(GraphicsStartup.launchOf(options)).attempt.flatMap {
-          case Left(error) => reportStartupFailure(!LaunchOptions.resolveTuiMode(options), console)(error)
+          case Left(error) =>
+            reportStartupFailure(failureDialog(!LaunchOptions.resolveTuiMode(options), options), console)(error)
           case Right(graphics) =>
             IO(
               System.setProperty(
@@ -115,15 +116,16 @@ object Main extends IOApp:
                       launchUntilSettled(options, graphics, DesktopEvents.forHost(options.windowHost))(using watchdog)
                     )
                 }
-                .handleErrorWith(reportStartupFailure(graphics.windowed, console))
+                .handleErrorWith(reportStartupFailure(failureDialog(graphics.windowed, options), console))
         }
 
   /** Anything that ends the launch before or outside the editor's own supervision: a crash file and, for a window
     * launch, a native dialog, since a packaged app has no terminal to print to.
     */
-  private def reportStartupFailure(windowed: Boolean, console: PrintStream)(error: Throwable): IO[ExitCode] =
-    val display: StartupFailure.Notice => IO[Unit] =
-      if windowed then SwingFailureDialog.show else _ => IO.unit
+  private def failureDialog(windowed: Boolean, options: LaunchOptions): StartupFailureDialog =
+    StartupFailureDialog.forLaunch(windowed, options.windowHost)
+
+  private def reportStartupFailure(dialog: StartupFailureDialog, console: PrintStream)(error: Throwable): IO[ExitCode] =
     for
       at <- IO.realTimeInstant
       _  <- LoggerFactory[IO].getLogger(using LoggerName("Main")).error(error)("[STARTUP] Failed before the editor ran")
@@ -132,7 +134,7 @@ object Main extends IOApp:
         RuntimeIdentity.current,
         CrashRecord(LogLocation.current),
         at,
-        display,
+        StartupFailureDialog.show(dialog),
         line => IO(console.println(line))
       )
     yield ExitCode.Error

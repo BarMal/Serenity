@@ -12,6 +12,7 @@ import com.serenity.config.PreferredWindowSize
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.benchmark.{BenchmarkFonts, BenchmarkWindow, BenchmarkWindows, FrameTimer, WindowPx}
+import com.serenity.ui.display.ScreenInfo
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOverlay, FrameSurfaceFactory, RenderSurface, RendererCursorOverlay}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter}
@@ -30,6 +31,8 @@ final class SdlBenchmarkWindows(sdl: Sdl, swapInterval: Int, videoDriver: Option
   private val driverSeen = new AtomicReference[Option[String]](None)
 
   def windowSystem: String = s"SDL3 (${driverSeen.get.orElse(videoDriver).getOrElse("default video driver")})"
+
+  def screens: ScreenInfo = SdlScreenInfo(sdl, videoDriver)
 
   override def gpuArm: String     = s"Skia GL (SDL3, swap interval $swapInterval), timed to the swap returning"
   override def rasterArm: Boolean = false

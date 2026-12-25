@@ -9,6 +9,7 @@ import com.serenity.config.{PreferredWindowSize, WindowChromeMode}
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.benchmark.{BenchmarkFonts, BenchmarkWindow, BenchmarkWindows, FrameTimer, WindowPx}
+import com.serenity.ui.display.ScreenInfo
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameSurfaceFactory, RendererCursorOverlay}
 import com.serenity.ui.skia.SkiaLayerHost
@@ -17,6 +18,8 @@ import com.serenity.ui.skia.SkiaLayerHost
 object SwingBenchmarkWindows extends BenchmarkWindows:
 
   def windowSystem: String = java.awt.Toolkit.getDefaultToolkit.getClass.getName
+
+  def screens: ScreenInfo = AwtScreenInfo
 
   def open(
     name: String,
