@@ -261,7 +261,8 @@ cache=cold; [ -f "$image/lib/app/serenity.aot" ] && cache=warm
 javahome=no; [[ " ${JAVA_TOOL_OPTIONS:-} " == *" -Duser.home=$HOME "* ]] && javahome=yes
 last="${@: -1}"; document=none; [ -f "$last" ] && document="$last"
 restores=no; grep -qx "startup.on_launch = last-session" "$HOME/.serenity/config.conf" 2>/dev/null && restores=yes
-echo "$cache|$*|$HOME|$marked|${XDG_CONFIG_HOME:-unset}${XDG_STATE_HOME:-unset}|$javahome|$document|$restores" >> "$image/../launches"
+configured=no; grep -q "^config.version = " "$HOME/.serenity/config.conf" 2>/dev/null && configured=yes
+echo "$cache|$*|$HOME|$marked|${XDG_CONFIG_HOME:-unset}${XDG_STATE_HOME:-unset}|$javahome|$document|$restores|$configured" >> "$image/../launches"
 if [ "$marked" = yes ]; then mkdir -p "$HOME/.serenity" && echo written > "$HOME/.serenity/config.conf"; fi
 echo SERENITY_SMOKE_READY
 if [[ " $* " == *" --startup-probe "* ]]; then sleep 0.05; echo SERENITY_PROBE_INTERACTIVE; fi
@@ -448,6 +449,69 @@ class ReturningLaunchRowsTest(unittest.TestCase):
             launches = _launches(root)
             self.assertTrue(launches[2][1].startswith("--smoke-test "))
             self.assertEqual(launches[3][1], "--startup-probe")
+
+class ConfiguredLaunchRowsTest(unittest.TestCase):
+    """--configured adds a normal and a returning launch whose home has a config.conf, as every user who has changed a
+    setting has: the app writes all of AppConfig, so it is the documented default config with a few changes. Without
+    one the returning row understated a real launch by about 250 ms. The rows without a config stay as they were."""
+
+    def _csv_rows(self, *flags: str) -> tuple[subprocess.CompletedProcess[str], list[str], list[list[str]]]:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            csv = root / "startup.csv"
+            result = _run(str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "0", *flags, "--csv", str(csv))
+            rows = sorted(check_perf_regression.parse_csv(str(csv))) if csv.exists() else []
+            return result, rows, _launches(root) if (root / "launches").exists() else []
+
+    def test_adds_a_configured_twin_of_the_normal_and_returning_rows_and_keeps_both(self) -> None:
+        result, rows, _ = self._csv_rows("--normal", "--session", "--configured")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            rows,
+            [
+                "startup.cold.first_frame",
+                "startup.normal.first_frame",
+                "startup.normal_configured.first_frame",
+                "startup.returning.first_frame",
+                "startup.returning_configured.first_frame",
+                "startup.warm.first_frame",
+            ],
+        )
+
+    def test_only_the_configured_launches_start_with_a_config(self) -> None:
+        _, _, launches = self._csv_rows("--normal", "--session", "--configured")
+        # warm, cold, normal, (priming) returning, normal_configured, (priming) returning_configured
+        self.assertEqual([launch[8] for launch in launches], ["no", "no", "no", "no", "no", "yes", "yes", "yes"])
+
+    def test_the_configured_returning_launch_still_starts_on_the_start_page(self) -> None:
+        _, _, launches = self._csv_rows("--session", "--configured")
+        self.assertEqual({launch[7] for launch in launches}, {"no"})
+
+    def test_a_configured_twin_comes_only_with_its_plain_row(self) -> None:
+        _, rows, _ = self._csv_rows("--session", "--configured")
+        self.assertNotIn("startup.normal_configured.first_frame", rows)
+        self.assertIn("startup.returning_configured.first_frame", rows)
+
+    def test_configured_alone_is_refused(self) -> None:
+        result, rows, _ = self._csv_rows("--configured")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--configured", result.stderr)
+        self.assertEqual(rows, [])
+
+    def test_the_config_is_the_documented_default_with_a_few_changes_to_settings_it_has(self) -> None:
+        startup = _load_module()
+        default = (_ROOT / "docs" / "default-config.conf").read_text()
+        with tempfile.TemporaryDirectory() as home:
+            startup.write_user_config(home)
+            written = (Path(home) / ".serenity" / "config.conf").read_text()
+        self.assertTrue(written.startswith(default))
+        changes = [line for line in written[len(default):].splitlines() if line.strip()]
+        self.assertGreaterEqual(len(changes), 3)
+        keys = {line.split("=")[0].strip() for line in default.splitlines() if "=" in line and not line.lstrip().startswith("#")}
+        for change in changes:
+            with self.subTest(change=change):
+                self.assertIn(change.split("=")[0].strip(), keys)
+
 
 if __name__ == "__main__":
     unittest.main()
