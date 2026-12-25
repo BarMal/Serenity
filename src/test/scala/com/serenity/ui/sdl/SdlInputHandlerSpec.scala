@@ -5,10 +5,12 @@ import scala.concurrent.duration.*
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
+import com.serenity.diagnostics.FrameTimings
 import com.serenity.input.{InputRouter, PendingInput}
-import com.serenity.keystroke.events.{Event, InsertChar}
+import com.serenity.keystroke.events.{Event, ImeCancelled, ImeComposing, InsertChar}
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
+import com.serenity.state.models.CompositionClause
 import com.serenity.ui.layout.CellMetrics
 import fs2.{Chunk, Stream}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -30,12 +32,16 @@ class SdlInputHandlerSpec extends AnyFlatSpec with Matchers:
   private def batches(groups: List[SdlEvent.Stamped]*): Stream[IO, SdlEvent.Stamped] =
     groups.map(group => Stream.chunk(Chunk.from(group))).reduce(_ ++ _)
 
-  private def handler(events: Stream[IO, SdlEvent.Stamped]): SdlInputHandler =
+  private def handler(
+    events: Stream[IO, SdlEvent.Stamped],
+    timings: SdlInputTimings = SdlInputTimings(FrameTimings(), () => 0L)
+  ): SdlInputHandler =
     val router = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
     SdlInputHandler(
       events,
       router,
-      SdlInputTranslation.Settings(() => CellMetrics(8, 16, 13), () => CellMetrics(8, 16, 13), wheelScrollLines = 3)
+      SdlInputTranslation.Settings(() => CellMetrics(8, 16, 13), () => CellMetrics(8, 16, 13), wheelScrollLines = 3),
+      timings
     ).unsafeRunSync()
 
   "SdlInputHandler" should "hand over each batch of events as one batch of inputs, oldest first" in {
@@ -85,6 +91,37 @@ class SdlInputHandlerSpec extends AnyFlatSpec with Matchers:
 
     subject.keyStrokeInfoStream.compile.toList.unsafeRunTimed(Observed) shouldBe
       Some(List(character('h'), character('i')))
+  }
+
+  it should "settle what an input method left open at the end of each batch" in {
+    val composing = stamped(SdlEvent.TextEditing("ka", 2, 0))
+    val dropped   = stamped(SdlEvent.TextEditing("", 0, 0))
+    val subject   = handler(batches(List(composing), List(dropped)))
+
+    subject.eventStream.compile.toList.unsafeRunTimed(Observed) shouldBe
+      Some(List(ImeComposing("ka", List(CompositionClause(0, 2, false)), Some(2)), ImeCancelled))
+  }
+
+  it should "time each key from SDL's own stamp, and only the keys" in {
+    val timings = FrameTimings(() => 50_000_000L)
+    timings.keyLatency.setEnabled(true)
+    val moved = SdlEvent.Stamped(SdlEvent.MouseMotion(16f, 16f, 8f, 0f), 1_000_000L)
+    val keys = List(
+      SdlEvent.Stamped(SdlEvent.TextInput("ab"), 3_000_000L),
+      SdlEvent.Stamped(SdlEvent.TextInput("c"), 7_000_000L)
+    )
+    val subject =
+      handler(batches(moved :: keys), SdlInputTimings(timings, sdlNanos = () => 9_000_000L))
+
+    subject.inputBatches.compile.drain.unsafeRunTimed(Observed) shouldBe defined
+    val pending = timings.keyLatency.pendingKeys
+    pending.map(_.receivedAt) shouldBe Vector(44_000_000L, 44_000_000L, 48_000_000L)
+    pending.map(_.dequeuedAt) shouldBe Vector.fill(3)(Some(50_000_000L))
+  }
+
+  it should "not read SDL's clock while nothing is being timed" in {
+    val subject = handler(batches(List(typed("a"))), SdlInputTimings(FrameTimings(), () => fail("the clock was read")))
+    subject.inputBatches.compile.toList.unsafeRunTimed(Observed).map(_.size) shouldBe Some(1)
   }
 
   it should "end its streams when shutdown is requested while it waits for events" in {

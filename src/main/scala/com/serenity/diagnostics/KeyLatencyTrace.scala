@@ -398,6 +398,10 @@ final class KeyLatencyTrace(
       val whenToEdt = wallClock() - whenMillis
       update(_.keyReceived(whenToEdt, _))
 
+  /** A key its window system stamped on a clock comparable with this one, `agoNanos` before this call. */
+  def keySent(agoNanos: Long): Unit =
+    if isEnabled then update((current, now) => current.keyReceived(0L, now - agoNanos.max(0L)))
+
   def keyEnqueued(): Unit            = if isEnabled then update(_.keyEnqueued(_))
   def keysDequeued(count: Int): Unit = if isEnabled then update(_.keysDequeued(count, _))
   def dispatchStarted(): Unit        = if isEnabled then update(_.dispatchStarted(_))
