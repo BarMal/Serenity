@@ -245,14 +245,17 @@ object Main extends IOApp:
     watchdog: ShutdownWatchdog
   ): IO[Unit] =
     val store = CrashRecord(LogLocation.current)
-    role match
-      case LaunchRole.Primary(_) =>
-        // Leaving by any route but a lost process clears the marker; a crash caught on the way leaves its own file.
-        recordRun(store)
-          .flatMap(runPlanned(role, launchOptions, configAhead, requestRestart, hooks, display, render, store, _))
-          .guarantee(store.markCleanExit)
-      case _ =>
-        runPlanned(role, launchOptions, configAhead, requestRestart, hooks, display, render, store, PreviousRun.Clean)
+    TrialDocument.opensFor(launchOptions).use { opens =>
+      val options = launchOptions.copy(openPaths = opens)
+      role match
+        case LaunchRole.Primary(_) =>
+          // Leaving by any route but a lost process clears the marker; a crash caught on the way leaves its own file.
+          recordRun(store)
+            .flatMap(runPlanned(role, options, configAhead, requestRestart, hooks, display, render, store, _))
+            .guarantee(store.markCleanExit)
+        case _ =>
+          runPlanned(role, options, configAhead, requestRestart, hooks, display, render, store, PreviousRun.Clean)
+    }
 
   /** How the last run ended, read before this one marks itself as running. */
   private def recordRun(store: CrashRecord): IO[PreviousRun] =
