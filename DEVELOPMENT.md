@@ -324,9 +324,11 @@ compressed on Linux) instead of the AppCDS flags. Windows used to write an AppCD
 run was the slow one (3.38 s against 1.99 s, #2407); the cache is written at build time, so every run is a warm one.
 The scripts take all three layouts (`bin/Serenity` + `lib/app` on Linux, `Serenity.exe` + `app` on Windows, where they
 run under Git Bash, and the macOS bundle above). On Linux it starts about 12% faster (first painted frame: 1406 ms against 1606 ms on a CI runner,
-#2380). `scripts/train-aot-cache.sh` writes it from one `--smoke-test` run of the finished image
-(`-XX:AOTCacheOutput`) and then adds `-XX:AOTCache=$APPDIR/serenity.aot` to `Serenity.cfg`; the cache has to exist
-before the option is added, and the JVM refuses `-XX:AOTCache` together with `-XX:SharedArchiveFile`, so an image gets
+#2380). `scripts/train-aot-cache.sh` records one launch of the finished image that restores a session, opens a document
+and types into it (`--startup-probe` with `-Dserenity.probe.practice=<keys>`), assembles the cache from that recording
+in a second launch, and then adds `-XX:AOTCache=$APPDIR/serenity.aot` to `Serenity.cfg`. The typing is there because the
+cache keeps the JVM's profiles of the code that ran: without them a keystroke stays in slowly compiled code for
+thousands of keys. The cache has to exist before the option is added, and the JVM refuses `-XX:AOTCache` together with `-XX:SharedArchiveFile`, so an image gets
 one or the other. The cache records the jar's size and modification time. If the jar no longer matches (a hand-patched
 image), the JVM rejects the cache for good, prints `[error][aot]` lines and starts about 1.5 s slower than AppCDS would;
 it does not regenerate. `scripts/check-aot-cache.sh` runs in the package workflows and proves that a valid cache is

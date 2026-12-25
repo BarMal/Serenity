@@ -61,6 +61,13 @@ else
   [[ "${FAKE_FAILS_WITHOUT_CACHE:-}" == 1 ]] && { echo "Error occurred during initialization of VM"; exit 1; }
 fi
 echo SERENITY_SMOKE_READY
+if [[ " $* " == *" --startup-probe "* ]]; then
+  [[ -n "$home" && -f "$home/.serenity-startup-probe-home" ]] || { echo "not a marked home"; exit 7; }
+  echo SERENITY_PROBE_INTERACTIVE
+  if [[ "$options" =~ -Dserenity[.]probe[.]practice=([0-9]+) && "${FAKE_STOPS_TYPING:-}" != 1 ]]; then
+    echo "SERENITY_PROBE_PRACTISED ${BASH_REMATCH[1]}"
+  fi
+fi
 exit "${FAKE_EXIT:-0}"
 """
 
@@ -193,6 +200,22 @@ class TrainingRunTest(unittest.TestCase):
         self.assertNotIn("--safe-mode", record)
         self.assertIn("documents= scala", record)
         self.assertIn("session=yes", record)
+
+    def test_the_recording_run_practises_typing_and_the_others_do_not(self) -> None:
+        prime, record, create = self._runs()
+        self.assertIn("--startup-probe", record)
+        self.assertRegex(record, r"-Dserenity\.probe\.practice=[1-9][0-9]{2,}")
+        for run in (prime, create):
+            self.assertIn("--smoke-test", run)
+            self.assertNotIn("serenity.probe.practice", run)
+
+    def test_fails_when_the_recording_run_did_not_type_its_keys(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = _make_image(directory)
+            result = _run("train-aot-cache.sh", image, FAKE_STOPS_TYPING="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("typed", result.stderr)
+            self.assertFalse((_appdir(image) / "serenity.aot").exists())
 
     def test_every_run_has_a_home_of_its_own(self) -> None:
         homes = {run.split("-Duser.home=")[1].split()[0] for run in self._runs() if "-Duser.home=" in run}
