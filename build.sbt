@@ -802,8 +802,10 @@ lazy val root = (project in file("."))
   .aggregate(app)
   .disablePlugins(sbtassembly.AssemblyPlugin, com.github.sbt.sbom.BomSbtPlugin)
   .settings(
-    name   := "serenity-root",
-    target := (ThisBuild / baseDirectory).value / "target" / "root",
+    name := "serenity-root",
+    // Beside the app's target, not inside it: the app's `clean` deletes all of target/ but its own streams, and `clean`
+    // runs both projects' cleaning at once, so the root's streams vanished while it was writing them.
+    target := (ThisBuild / baseDirectory).value / "target-root",
     // It sits at the repository root, where sbt would otherwise find src/ and compile it a second time, without the
     // dependencies.
     Compile / unmanagedSourceDirectories   := Nil,
