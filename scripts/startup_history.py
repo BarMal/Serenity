@@ -8,6 +8,10 @@
 previous night's artifact, absent on the first night). The summary is the last seven nights with tonight's change against
 the median of the nights before it. On Mondays `--comment-out` also gets the weekly comment for #2575. Report-only: a
 threshold comes once 14 nights have measured the runner's spread.
+
+`--steps` (default bench/startup-steps.csv: first_night,pr,note) lists changes expected to move the rows, from the first
+night that measured them. Tonight is compared only with the nights since the latest step, the nights towards a threshold
+count from it, and a step is named while it is in view, so an expected step is not read as a regression.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ MODES = ("warm", "normal", "returning", "cold")
 WINDOW = 7
 NIGHTS_BEFORE_A_THRESHOLD = 14
 _FIELDS = ("date", "run_id", "sha", "mode", "p50_ms")
+STEPS = str(Path(__file__).resolve().parent.parent / "bench" / "startup-steps.csv")
 
 
 @dataclass(frozen=True)
@@ -34,6 +39,25 @@ class Night:
     run_id: int
     sha: str
     p50: dict[str, float]
+
+
+@dataclass(frozen=True)
+class Step:
+    """A change expected to move the rows, from the first night that measured it."""
+
+    first_night: str
+    pr: int
+    note: str
+
+
+def read_steps(path: str) -> list[Step]:
+    if not Path(path).is_file():
+        return []
+    with open(path, newline="") as handle:
+        return sorted(
+            (Step(row["first_night"], int(row["pr"]), row["note"]) for row in csv.DictReader(handle)),
+            key=lambda step: step.first_night,
+        )
 
 
 def read_tonight(path: str) -> dict[str, float]:
@@ -66,23 +90,32 @@ def with_tonight(history: list[Night], tonight: Night) -> list[Night]:
     return sorted([n for n in history if n.run_id != tonight.run_id] + [tonight], key=lambda n: (n.date, n.run_id))
 
 
-def summary(nights: list[Night]) -> str:
+def summary(nights: list[Night], steps: list[Step] | None = None) -> str:
     shown = nights[-WINDOW:]
+    tonight = nights[-1]
+    passed = [step for step in steps or [] if step.first_night <= tonight.date]
+    latest = passed[-1] if passed else None
+    since = [n for n in nights if latest is None or n.date >= latest.first_night]
     lines = [
         "### Start-up first frame, p50 ms",
         "",
-        "Measured on the commit the Cross-OS nightly tested, not master's head. " + _progress(len(nights)),
+        "Measured on the commit the Cross-OS nightly tested, not master's head. " + _progress(len(since)),
         "",
         "| night | commit | " + " | ".join(MODES) + " |",
         "|---|---|" + "---|" * len(MODES),
     ]
     lines += [f"| {n.date} | `{n.sha[:9]}` | " + " | ".join(_ms(n.p50.get(mode)) for mode in MODES) + " |" for n in shown]
-    lines += ["", _change(nights)]
+    lines += [""] + [
+        f"Expected step from #{step.pr} on {step.first_night}: {step.note}"
+        for step in passed
+        if step.first_night >= shown[0].date
+    ]
+    lines += [_change(since, latest)]
     return "\n".join(lines) + "\n"
 
 
-def weekly_comment(nights: list[Night]) -> str:
-    return "[perf] Weekly start-up from the Desktop Publish nightly (bench/startup.py, GitHub runner)\n" + summary(nights).split("\n", 1)[1]
+def weekly_comment(nights: list[Night], steps: list[Step] | None = None) -> str:
+    return "[perf] Weekly start-up from the Desktop Publish nightly (bench/startup.py, GitHub runner)\n" + summary(nights, steps).split("\n", 1)[1]
 
 
 def is_weekly(date: str) -> bool:
@@ -99,10 +132,12 @@ def _ms(value: float | None) -> str:
     return "–" if value is None else f"{value:.0f}"
 
 
-def _change(nights: list[Night]) -> str:
+def _change(nights: list[Night], step: Step | None) -> str:
     *before, tonight = nights
     earlier = before[-(WINDOW - 1):]
     if not earlier:
+        if step is not None:
+            return f"First night since the expected step from #{step.pr}; nothing to compare with yet."
         return "First night recorded; nothing to compare with yet."
     changes = []
     for mode in MODES:
@@ -131,14 +166,16 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--history-out", required=True)
     parser.add_argument("--summary-out", required=True)
     parser.add_argument("--comment-out")
+    parser.add_argument("--steps", default=STEPS)
     args = parser.parse_args(argv[1:])
 
     tonight = Night(args.date, args.run_id, args.sha, read_tonight(args.tonight))
     nights = with_tonight(read_history(args.previous) if args.previous else [], tonight)
     write_history(args.history_out, nights)
-    Path(args.summary_out).write_text(summary(nights))
+    steps = read_steps(args.steps)
+    Path(args.summary_out).write_text(summary(nights, steps))
     if args.comment_out and is_weekly(args.date):
-        Path(args.comment_out).write_text(weekly_comment(nights))
+        Path(args.comment_out).write_text(weekly_comment(nights, steps))
     return 0
 
 

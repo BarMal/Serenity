@@ -422,7 +422,8 @@ object Main extends IOApp:
               appConfig,
               frameTimings,
               startup.plan.windowTitle,
-              reason => logger.warn(s"[WINDOW] $reason")
+              reason => logger.warn(s"[WINDOW] $reason"),
+              surfaces.prepare
             )
           )
         ),
@@ -541,9 +542,7 @@ object Main extends IOApp:
               eventThread = Some(host.eventThread)
             )
 
-            initialWindowSetup >> logger.info(
-              s"[FILE_DIALOG] ${fileDialog.fold("in-app forms")(_ => fileDialogSelection.description)}"
-            ) >> SystemClipboards
+            initialWindowSetup >> logger.info(fileDialogSelection.logLine(fileDialog)) >> SystemClipboards
               .forWindow(using logger)
               .flatMap(windowClipboard =>
                 AppRuntime.run(
