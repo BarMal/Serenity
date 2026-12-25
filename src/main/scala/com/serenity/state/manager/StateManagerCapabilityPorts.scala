@@ -111,7 +111,7 @@ private[manager] trait EffectFilePort:
   def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]
 
   /** How URLs reach the desktop browser: the window host's own way where it has one. */
-  def urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse
+  def urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.desktop
 
   /** Hands a URL to the desktop browser; fails where there is no browser to hand it to. */
   def openExternalUrl(uri: java.net.URI): IO[Unit] = urlOpener(uri)

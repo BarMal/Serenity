@@ -244,7 +244,7 @@ object StateManager:
     sharedBackendCaches: CacheSlots = new CacheSlots,
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
     sessionDecodes: SessionDecodes = SessionDecodes(),
-    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.desktop
   )(using Balance, LoggerFactory[IO]): IO[StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =

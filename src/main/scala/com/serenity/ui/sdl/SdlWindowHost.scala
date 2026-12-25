@@ -57,7 +57,7 @@ final class SdlWindowHost private (
 
   override def clipboard: Option[SystemClipboard[IO]] = Some(SdlClipboard(window))
 
-  override def urlOpener: Option[ExternalBrowser.Opener] = Some(SdlUrlOpener())
+  override def urlOpener: Option[ExternalBrowser.Opener] = Some(ExternalBrowser.desktop)
 
   def eventThread(task: Runnable): Unit = window.post(_ => task.run())
 

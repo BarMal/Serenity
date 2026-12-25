@@ -1,24 +1,36 @@
 package com.serenity.io
 
-import java.awt.Desktop
 import java.net.URI
 
 import cats.effect.IO
 import com.serenity.diagnostics.Platform
-import com.serenity.process.{OutputHandling, ProcessOwner, ProcessService, ProcessSpec}
+import com.serenity.process.{OutputHandling, ProcessLauncher, ProcessOwner, ProcessService, ProcessSpec}
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 object ExternalBrowser:
 
   /** Opens a URL in the desktop's browser, failing where there is none. */
   type Opener = URI => IO[Unit]
 
-  /** Fails with `UnsupportedOperationException` when the platform has no browser to open, such as a headless session.
+  /** How every window opens a URL: the OS's own opener, started detached. Not AWT's `Desktop`, which would start AWT
+    * for a window that has none, and not SDL_OpenURL, which wants SDL's main thread (the one that delivers input) and
+    * on Linux waits there for a Wayland activation token and the D-Bus portal, stalling the window. It hands the URL to
+    * the desktop's browser and connects nowhere itself; the privacy statement's spec lists it for that hand-off.
     */
-  def browse(uri: URI): IO[Unit] =
-    IO.blocking(Desktop.isDesktopSupported && Desktop.getDesktop.isSupported(Desktop.Action.BROWSE)).flatMap {
-      case true  => IO.blocking(Desktop.getDesktop.browse(uri))
-      case false => IO.raiseError(new UnsupportedOperationException("No desktop browser is available"))
-    }
+  val desktop: Opener =
+    uri =>
+      Slf4jLogger.create[IO].flatMap { logger =>
+        given Logger[IO] = logger
+        ProcessService.create(ProcessLauncher.system).flatMap(desktopOpener(_, Platform.current)(uri))
+      }
+
+  /** Logs before and after the hand-off, so a stalled one shows where it stopped. */
+  private[io] def desktopOpener(service: ProcessService, platform: Platform)(using logger: Logger[IO]): Opener =
+    uri =>
+      logger.info(s"[URL] opening $uri") >>
+        open(service, platform)(uri) >>
+        logger.info(s"[URL] handed $uri to the desktop")
 
   /** The OS's own opener for `uri`, with the URL as one argument. Windows has none: `cmd /c start` would split a URL at
     * its first `&`, so it goes through [[WindowsShell]].

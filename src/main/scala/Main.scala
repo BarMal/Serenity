@@ -568,7 +568,7 @@ object Main extends IOApp:
                       windowSizeProvider = IO.blocking(Some(host.control.currentPreferredWindowSize)),
                       onPreferredWindowSizeChanged = size => IO.blocking(host.control.resizeToPreferred(size)),
                       fileDialog = fileDialog,
-                      urlOpener = host.urlOpener.getOrElse(com.serenity.io.ExternalBrowser.browse),
+                      urlOpener = host.urlOpener.getOrElse(com.serenity.io.ExternalBrowser.desktop),
                       scrollCounting = scrollCounting,
                       layoutMeasurerFor = SkiaTextMeasurer.forLayout,
                       sharedBackendCaches = sharedSlots,
