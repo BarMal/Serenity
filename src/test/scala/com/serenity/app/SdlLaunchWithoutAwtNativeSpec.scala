@@ -84,6 +84,17 @@ class SdlLaunchWithoutAwtNativeSpec extends AnyFlatSpec with Matchers:
       ).asJava
     ).redirectErrorStream(true)
     List("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME").foreach(builder.environment.remove)
+    // The releases page goes to `xdg-open`, which would hand it to the runner's own browser through the desktop's
+    // registered handler; with no desktop and no handlers to find, it runs `$BROWSER`, here a command that does nothing.
+    val noHandlers = Files.createDirectories(home.resolveSibling("no-url-handlers"))
+    builder.environment.putAll(
+      Map(
+        "BROWSER"             -> "true",
+        "XDG_CURRENT_DESKTOP" -> "",
+        "XDG_DATA_DIRS"       -> noHandlers.toString,
+        "XDG_CONFIG_DIRS"     -> noHandlers.toString
+      ).asJava
+    )
 
     Resource
       .make(IO.blocking(builder.start()))(process => IO.blocking(process.destroyForcibly()).void)

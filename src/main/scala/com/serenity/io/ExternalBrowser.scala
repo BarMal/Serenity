@@ -21,7 +21,7 @@ object ExternalBrowser:
     }
 
   /** The OS's own opener for `uri`, with the URL as one argument. Windows has none: `cmd /c start` would split a URL at
-    * its first `&`.
+    * its first `&`, so it goes through [[WindowsShell]].
     */
   def command(platform: Platform, uri: URI): Option[List[String]] =
     platform match
@@ -40,4 +40,4 @@ object ExternalBrowser:
         service.launchDetached(
           ProcessSpec(opener, ProcessOwner("browser"), environment = environment, output = OutputHandling.Discard)
         )
-      case None => IO.raiseError(new UnsupportedOperationException(s"No detached opener on $platform"))
+      case None => WindowsShell.open(uri.toString)

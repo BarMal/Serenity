@@ -431,12 +431,6 @@ final class Sdl private (
   def primarySelectionText: Either[SdlError, Option[String]] =
     textOf(HasPrimarySelectionText, GetPrimarySelectionText)
 
-  // ---- the desktop ----
-
-  /** Hands `url` to the desktop's handler for it: xdg-open on Linux, the shell on Windows, the workspace on macOS. */
-  def openUrl(url: String): Either[SdlError, Unit] =
-    scratch(area => checked(OpenURL)(handle(OpenURL).invokeExact(area.allocateFrom(url)): Boolean))
-
   /** The text SDL holds for `get` when `has` says there is one; the C string SDL allocates is freed here. */
   private def textOf(has: SdlFunction, get: SdlFunction): Either[SdlError, Option[String]] =
     if !(handle(has).invokeExact(): Boolean) then Right(None)

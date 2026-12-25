@@ -9,37 +9,24 @@ import com.serenity.process.{ProcessLauncher, ProcessService}
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
-/** Opens a URL for the SDL host, where `java.awt.Desktop` would start AWT. It hands the URL to the desktop's browser
-  * and connects nowhere itself; the privacy statement's spec lists it for that hand-off.
+/** Opens a URL for the SDL host the OS's own way, where `java.awt.Desktop` would start AWT. It hands the URL to the
+  * desktop's browser and connects nowhere itself; the privacy statement's spec lists it for that hand-off.
+  *
+  * Not SDL_OpenURL: SDL wants it on its main thread, the one that delivers input, and on Linux it waits there for a
+  * Wayland activation token and the D-Bus portal before it starts `xdg-open`, which stalls the window.
   */
 object SdlUrlOpener:
 
-  def apply(window: SdlGlWindow): URI => IO[Unit] =
+  def apply(): URI => IO[Unit] =
     uri =>
       Slf4jLogger.create[IO].flatMap { logger =>
         given Logger[IO] = logger
-        val detached: URI => IO[Unit] = target =>
-          ProcessService.create(ProcessLauncher.system).flatMap(ExternalBrowser.open(_, Platform.current)(target))
-        logger.info(s"[URL] opening $uri") >>
-          forPlatform(Platform.current, detached, of(url => window.onSdlThread(_.openUrl(url))))(uri) >>
-          logger.info(s"[URL] handed $uri to the desktop")
+        ProcessService.create(ProcessLauncher.system).flatMap(opener(_, Platform.current)(uri))
       }
 
-  /** On Linux SDL_OpenURL asks the compositor for an activation token and then the D-Bus portal, on the thread that
-    * delivers input, before it starts `xdg-open`; either can stall the window. So Linux starts `xdg-open` itself,
-    * detached, and only Windows and macOS go through SDL.
-    */
-  private[sdl] def forPlatform(platform: Platform, detached: URI => IO[Unit], sdl: URI => IO[Unit]): URI => IO[Unit] =
-    platform match
-      case Platform.Other                    => detached
-      case Platform.Windows | Platform.MacOs => sdl
-
-  /** A URL SDL cannot open fails as `java.awt.Desktop` did, with SDL's reason, so the caller's notice still carries the
-    * URL.
-    */
-  private[sdl] def of(open: String => IO[Either[SdlError, Unit]]): URI => IO[Unit] =
+  /** Logs before and after the hand-off, so a stalled one shows where it stopped. */
+  private[sdl] def opener(service: ProcessService, platform: Platform)(using logger: Logger[IO]): URI => IO[Unit] =
     uri =>
-      open(uri.toString).flatMap {
-        case Right(())   => IO.unit
-        case Left(error) => IO.raiseError(new UnsupportedOperationException(error.describe))
-      }
+      logger.info(s"[URL] opening $uri") >>
+        ExternalBrowser.open(service, platform)(uri) >>
+        logger.info(s"[URL] handed $uri to the desktop")
