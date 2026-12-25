@@ -31,15 +31,21 @@ final case class TextRowMetrics(
 
   private val rowCount: Int = math.max(rowHeightsPx.length, math.max(rowSpaceBeforePx.length, rowSpaceAfterPx.length))
 
+  // Indexed rather than `lift`ed: the band tops read these for every row each time the metrics are built, which is
+  // several times a frame, and `lift` allocates an Option per read.
+  private def entryOr(table: Vector[Int], visualRow: Int, fallback: Int): Int =
+    if visualRow >= 0 && visualRow < table.length then table(visualRow) else fallback
+
   private def heightOf(visualRow: Int): Int =
-    rowHeightsPx.lift(visualRow).filter(_ > 0).getOrElse(rowLineHeightPx)
+    val height = entryOr(rowHeightsPx, visualRow, rowLineHeightPx)
+    if height > 0 then height else rowLineHeightPx
 
-  private def spaceBefore(visualRow: Int): Int = rowSpaceBeforePx.lift(visualRow).getOrElse(0)
+  private def spaceBefore(visualRow: Int): Int = entryOr(rowSpaceBeforePx, visualRow, 0)
 
-  private def spaceAfter(visualRow: Int): Int = rowSpaceAfterPx.lift(visualRow).getOrElse(0)
+  private def spaceAfter(visualRow: Int): Int = entryOr(rowSpaceAfterPx, visualRow, 0)
 
   private def textBoxPx(visualRow: Int): Int =
-    if usesMeasuredLayout then math.max(1, rowHeightsPx.lift(visualRow).getOrElse(rowLineHeightPx))
+    if usesMeasuredLayout then math.max(1, entryOr(rowHeightsPx, visualRow, rowLineHeightPx))
     else cellRowPx
 
   /** The top of each row's band, from the top of the content (index i = band of row i; last entry = bottom of the final
