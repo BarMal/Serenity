@@ -193,6 +193,7 @@ class SwingWindow(
   override def onFieldCaret(caret: Option[PixelRect]): Unit = imeCarets.onFieldCaret(caret)
 
   override def onFrameGeometry(geometry: FrameGeometry): Unit = imeCarets.onFrameGeometry(geometry)
+  def latestGeometry: Option[FrameGeometry]                   = imeCarets.latestGeometry
 
   def onThumbs(thumbs: scala.List[ThumbPaint]): Unit = overlay.thumbsFollow(thumbs)
 
