@@ -7,6 +7,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -27,9 +28,9 @@ class CertificateRevocationSceneSpec extends AnyFlatSpec with Matchers with Opti
   private val inline: Executor = _.run()
   private val never: Executor  = _ => ()
 
-  private val codeFont       = AwtFonts.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Code)
+  private val codeFont       = FontLoader.previewSpecForRole(config.editorConfig.fontConfig, TypographyRole.Code)
   private val textFont       = AwtFonts.previewFontForRole(config.editorConfig.fontConfig, TypographyRole.Prose)
-  private val certificateKey = NominalAdvances.Key(AwtFonts.spec(codeFont))
+  private val certificateKey = NominalAdvances.Key(codeFont)
 
   // Far wider than the pane, so each wraps to several rows, yet a twentieth of that width fits it in one.
   private val lines = Vector.tabulate(120)(line => f"line $line%03d " + "ab -> cd " * 60)
@@ -56,7 +57,7 @@ class CertificateRevocationSceneSpec extends AnyFlatSpec with Matchers with Opti
 
   private def totalRows(cache: WrappedLineCache): Int =
     AuthoritativeUiScene(cache)
-      .forState(state, viewportSize, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
+      .forState(state, viewportSize, codeFont, AwtFonts.spec(textFont))
       .paneScrolls
       .getOrElse(paneId, fail("expected a scroll"))
       .extent

@@ -7,7 +7,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
 import com.serenity.ui.theme.{HeadingSettings, HeadingStyle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -261,7 +261,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       richBuffer(),
       80 * metrics.charWidth,
-      AwtFonts.spec(Font(Font.MONOSPACED, Font.PLAIN, 12)),
+      TestFontSpecs.logical("Monospaced", 12f),
       headings = spaced(2, 1.0f, 0.0f),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()

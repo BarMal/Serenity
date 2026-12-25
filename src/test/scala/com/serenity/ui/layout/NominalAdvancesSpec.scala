@@ -49,7 +49,7 @@ class NominalAdvancesSpec extends AnyFlatSpec with Matchers with OptionValues:
     }
 
   "The proportional text font" should "have no table" in {
-    NominalAdvances.of(AwtFonts.spec(AwtFonts.previewTextFont(config)), TestMeasure.measurer) shouldBe None
+    NominalAdvances.of(FontLoader.previewTextSpec(config), TestMeasure.measurer) shouldBe None
   }
 
   "A line of printable ASCII" should "fit one row when its summed advance plus the wrap's margin is under the width" in {
