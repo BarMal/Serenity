@@ -27,3 +27,8 @@ final case class FrameSurfaceRequest(
 /** The seam the frontend draws a frame through. The backend chosen at startup supplies the implementation. */
 trait FrameSurfaceFactory:
   def create(request: FrameSurfaceRequest): RenderSurface
+
+  /** Makes, ahead of the first frame, what this backend needs at `site` before it can draw there -- a window's GPU
+    * layer -- so the first frame finds it made. Nothing, for a backend that needs nothing.
+    */
+  def prepare(site: PresentationSite): Unit = ()

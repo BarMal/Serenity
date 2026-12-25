@@ -3,6 +3,7 @@ package com.serenity.io
 import java.nio.file.{Files, Path}
 import java.util.concurrent.atomic.AtomicInteger
 
+import cats.effect.IO
 import com.serenity.config.FileDialogMode
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -25,6 +26,17 @@ class FileDialogSelectionSpec extends AnyFlatSpec with Matchers:
   "auto mode off Linux" should "use the native dialog whatever the schema probe says" in {
     decide(FileDialogMode.Auto, "Windows 11", schemaInstalled = false).useNative shouldBe true
     decide(FileDialogMode.Auto, "Mac OS X", schemaInstalled = false).useNative shouldBe true
+  }
+
+  "the log line" should "describe the decision when the window has a dialog" in {
+    val decision = decide(FileDialogMode.Native, "Linux", schemaInstalled = false)
+    val dialog   = FileDialog(_ => IO.pure(None), (_, _) => IO.pure(None), _ => IO.pure(None))
+    decision.logLine(Some(dialog)) shouldBe s"[FILE_DIALOG] ${decision.description}"
+  }
+
+  it should "name the in-app forms when the window has none" in {
+    decide(FileDialogMode.Native, "Linux", schemaInstalled = false).logLine(None) shouldBe
+      "[FILE_DIALOG] in-app forms"
   }
 
   "native mode" should "use the native dialog even without the schema, and say so" in {
