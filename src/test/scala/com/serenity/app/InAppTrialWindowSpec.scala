@@ -76,6 +76,16 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
     answer.getOrElse(fail("no answer")) shouldBe (7.0 +- 2.0)
   }
 
+  it should "report every key it timed, with its stages, naming the step that sent it" in {
+    val reported = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val rig      = new Rig(Some(10.millis))
+    val window   = InAppTrialWindow(rig.driver, rig.timings, 2.seconds, line => IO(reported.add(line)).void)
+    runVirtual(window.perform(Step.Type('a')) *> window.perform(Step.PageDown))
+    val lines = reported.toArray.toList.map(_.toString)
+    lines.exists(line => line.startsWith("kind=type") && line.contains("total=")) shouldBe true
+    lines.exists(line => line.startsWith("kind=pagedown") && line.contains("paint=")) shouldBe true
+  }
+
   it should "answer a page-down the same way" in {
     perform(new Rig(Some(10.millis)), Step.PageDown).getOrElse(fail("no answer")) shouldBe (7.0 +- 2.0)
   }
