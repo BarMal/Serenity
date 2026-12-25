@@ -61,9 +61,10 @@ final private[terminal] class SkiaChromeTitle(
   private def wanted: Wanted =
     val scale   = deviceScale
     val current = font()
+    // The name, not getFamily: getFamily resolves AWT's own font, the setup this title exists to keep off startup.
     Wanted(
       textRef.get(),
-      SkiaTextRaster.Style(current.getFamily, (current.getSize2D * scale).toFloat, palette().titleForeground.getRGB),
+      SkiaTextRaster.Style(current.getName, (current.getSize2D * scale).toFloat, palette().titleForeground.getRGB),
       Option.when(getWidth > 0)((getWidth * scale).toInt),
       scale
     )
