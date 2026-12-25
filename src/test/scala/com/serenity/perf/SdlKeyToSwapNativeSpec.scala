@@ -63,3 +63,19 @@ class SdlKeyToSwapNativeSpec extends AnyFlatSpec with Matchers:
     lines.exists(_.contains(" frame_wait p50=")) shouldBe true
     all(lines) should startWith("[sdl3-key]")
   }
+
+  it should "time each key's swap inside its paint, as the app's presenter does, so render ends once the frame is drawn" taggedAs SdlNativeTest in {
+    outcome().lines.exists(_.contains(" paint_swap p50=")) shouldBe true
+  }
+
+  it should "draw the caret over the frames it shows, as the app does" taggedAs SdlNativeTest in {
+    outcome().caretFrames should be > 0
+  }
+
+  it should "warm up as the app does at startup, to the end, before the first key" taggedAs SdlNativeTest in {
+    outcome().startupWarmUp shouldBe Some(
+      com.serenity.app.StartupWarmUp.Outcome.Completed(
+        com.serenity.app.StartupWarmUp.script(com.serenity.app.StartupWarmUp.Plan.default).size
+      )
+    )
+  }

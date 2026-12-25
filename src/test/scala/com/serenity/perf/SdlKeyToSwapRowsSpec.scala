@@ -143,6 +143,26 @@ class SdlKeyToSwapRowsSpec extends AnyFlatSpec with Matchers:
     notes should not include "are not reported"
   }
 
+  it should "say the swap is in each key's paint, as in the app, and not in render_other" in {
+    val notes = SdlKeyToSwapBenchmark.headerNotes(SdlKeyToSwapBenchmark.Options.default).mkString("\n")
+
+    notes should include("paint_swap")
+    notes should not include "waits around the draw"
+  }
+
+  "SdlKeyToSwapBenchmark.Outcome" should "say how the startup warm-up ended and on how many frames the caret was shown" in {
+    val lines = outcome("frame_wait")
+      .copy(startupWarmUp = Some(com.serenity.app.StartupWarmUp.Outcome.Completed(240)), caretFrames = 7)
+      .lines
+
+    lines should contain("[sdl3-key] swap_interval=1 startup_warm_up=completed steps=240")
+    lines should contain("[sdl3-key] swap_interval=1 caret_frames=7")
+  }
+
+  it should "say when the startup warm-up was left out" in {
+    outcome("frame_wait").lines should contain("[sdl3-key] swap_interval=1 startup_warm_up=off")
+  }
+
   /** A key whose frame took `renderMs` to render, of which the frame's clock saw `splitsMs` in its phases. */
   private def rendered(seq: Long, renderMs: Double, splitsMs: Map[LatencySplit, Double]): KeyLatency =
     KeyLatency(
