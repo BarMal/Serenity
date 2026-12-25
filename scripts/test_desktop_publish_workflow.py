@@ -175,7 +175,7 @@ class StartupJobTests(unittest.TestCase):
         self.assertIn("ci/apt/ensure-xvfb.sh", self.job)
         self.assertRegex(
             run, r"xvfb-run -a -s \"-screen 0 1280x800x24\" python3 bench/startup\.py image/Serenity/bin/Serenity \d+ "
-            r"--normal --session --csv startup\.csv"
+            r"--normal --session --configured --csv startup\.csv"
         )
 
     def test_the_system_font_cache_is_built_before_timing(self) -> None:

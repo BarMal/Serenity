@@ -1,6 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.state.models.MeasuredRow
+import com.serenity.text.PrimitiveArrays
 import com.serenity.ui.layout.TextCaretMeasurement.{LineFontResolver, caretXs, landableStops}
 
 /** One wrapped row's geometry, measured from its text and the resolver that gives its columns their fonts. */
@@ -20,7 +21,7 @@ private[layout] object SegmentMeasurement:
     val measuring = memos.measuring(measuredLayout)
     val xs        = measuredXs.getOrElse(caretXs(text, startColumn, resolver, measuring, cellMetrics))
     val offsets   = graphemeOffsets.getOrElse(ParagraphMeasurement.graphemeBoundaryOffsets(text, memos.boundaries))
-    val stopXs    = IArray.tabulate(offsets.length)(index => xs(math.min(offsets(index), xs.length - 1)))
+    val stopXs    = PrimitiveArrays.floats(offsets.length)(index => xs(math.min(offsets(index), xs.length - 1)))
     val (landingXs, landingOffsets) =
       if resolver.hasHidden then landableStops(stopXs, offsets, startColumn, resolver)
       else MeasuredRow.orderedByX(stopXs, offsets)
