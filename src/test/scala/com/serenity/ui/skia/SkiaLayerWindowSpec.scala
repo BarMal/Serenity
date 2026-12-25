@@ -15,6 +15,7 @@ import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.renderer.{FrameSurfaceFactory, RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.terminal.{ImeRequestsHost, SwingWindow}
+import com.serenity.ui.theme.DefaultThemes
 import com.serenity.{FrameBackend, PersistedFrameFixture, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -288,4 +289,33 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
         (shown.getRGB(x, y) & 0xffffff) == 0xffffff
       }
       keep("caret", onScreen(window))
+    }
+
+  /** The screen after a window is resized and its theme changed before its first frame, with the layer made either when
+    * the window was shown or by that first frame.
+    */
+  private def firstFrameAfterChanges(prepared: Boolean): (BufferedImage, (Int, Int)) =
+    withWindow { window =>
+      if prepared then imageLayer.prepare(window.presentationSite)
+      SwingUtilities.invokeAndWait(() =>
+        SwingUtilities.getWindowAncestor(window.canvas).setSize(logicalW + 120, logicalH + 80)
+      )
+      settle()
+      val themed = stateOf(codeLines.mkString("\n"), CursorPosition(2, 3))
+      val light  = themed.copy(persisted = themed.persisted.copy(theme = DefaultThemes.bundled("light").get))
+      present(window, light, Damage.Everything, TestMeasure.renderCaches())
+      (
+        settledScreen(window, None, None, System.nanoTime() + 15_000_000_000L),
+        (window.canvas.getWidth, window.canvas.getHeight)
+      )
+    }
+
+  "A layer made when the window is shown" should
+    "show the first frame a layer made by that frame shows, after a resize and a theme change in between" in {
+      val (early, earlySize) = firstFrameAfterChanges(prepared = true)
+      val (late, lateSize)   = firstFrameAfterChanges(prepared = false)
+      keep("prepared-first-frame", early)
+      keep("unprepared-first-frame", late)
+      (earlySize, (early.getWidth, early.getHeight)) shouldBe ((lateSize, (late.getWidth, late.getHeight)))
+      differing(early, late) should be <= MostPixelsDiffering
     }
