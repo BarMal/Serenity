@@ -362,11 +362,20 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
   }
 
   "A presenter's frames" should "be drawn on a render thread of its own when the window asks for one" taggedAs SdlNativeTest in {
-    drawnOn(RenderThreading.Separate) shouldBe ("serenity-gl", Red)
+    drawnOn(RenderThreading.Choice.Forced(RenderThreading.Separate)) shouldBe ("serenity-gl", Red)
   }
 
   it should "be drawn on the window's own thread, and still shown, when the window shares it" taggedAs SdlNativeTest in {
-    drawnOn(RenderThreading.Shared) shouldBe ("serenity-sdl", Red)
+    drawnOn(RenderThreading.Choice.Forced(RenderThreading.Shared)) shouldBe ("serenity-sdl", Red)
+  }
+
+  it should "be drawn where the window's renderer calls for when nothing forces it" taggedAs SdlNativeTest in {
+    val (threading, renderer) = onWindowOf(Width, Height, threading = RenderThreading.Choice.ForRenderer) { window =>
+      window.renderer.map(window.threading -> _)
+    }
+    withClue(s"renderer $renderer: ")(threading shouldBe RenderThreading.forRenderer(renderer))
+    val expected = if threading == RenderThreading.Shared then "serenity-sdl" else "serenity-gl"
+    drawnOn(RenderThreading.Choice.ForRenderer) shouldBe (expected, Red)
   }
 
   "A presenter on an X server" should "draw and show a frame through EGL, as it does on Wayland" taggedAs SdlNativeTest in {
@@ -388,7 +397,7 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
     swaps shouldBe List(List(Red))
   }
 
-  private def drawnOn(threading: RenderThreading): (String, Vector[Int]) =
+  private def drawnOn(threading: RenderThreading.Choice): (String, Vector[Int]) =
     val shown = new Shown(List((5, 5)))
     onWindowOf(Width, Height, threading = threading) { window =>
       SkiaGlPresenter.open(window, shown.read).use {
