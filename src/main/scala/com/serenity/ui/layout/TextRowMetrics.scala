@@ -16,13 +16,23 @@ final case class TextRowMetrics(
     rowHeightsPx: Vector[Int] = Vector.empty,
     // The room above and below each visual row; empty means none, and the rows stack as they always have.
     rowSpaceBeforePx: Vector[Int] = Vector.empty,
-    rowSpaceAfterPx: Vector[Int] = Vector.empty
+    rowSpaceAfterPx: Vector[Int] = Vector.empty,
+    // A snapshot's own stack of rows, worked out once for all the metrics built from it. Used only while it was worked
+    // out from these very tables, so a `copy` with other rows works out its own. Two metrics alike in every other field
+    // answer alike whether or not they carry one, but compare unequal; nothing compares them.
+    rowStack: Option[TextRowMetrics.RowStack] = None
 ):
   private val contentTopPx: Int =
     gridMetrics.toPixelY(contentRect.y)
 
-  private val hasSpace: Boolean =
-    rowSpaceBeforePx.exists(_ > 0) || rowSpaceAfterPx.exists(_ > 0)
+  private val stack: TextRowMetrics.RowStack =
+    rowStack
+      .filter(_.stacks(rowHeightsPx, rowSpaceBeforePx, rowSpaceAfterPx, rowLineHeightPx, usesMeasuredLayout))
+      .getOrElse(
+        TextRowMetrics.RowStack.of(rowHeightsPx, rowSpaceBeforePx, rowSpaceAfterPx, rowLineHeightPx, usesMeasuredLayout)
+      )
+
+  private val hasSpace: Boolean = stack.hasSpace
 
   /** Whether rows are stacked from their own heights and space rather than at a fixed pitch. */
   private val stacked: Boolean = usesMeasuredLayout || hasSpace
@@ -31,30 +41,16 @@ final case class TextRowMetrics(
 
   private val rowCount: Int = math.max(rowHeightsPx.length, math.max(rowSpaceBeforePx.length, rowSpaceAfterPx.length))
 
-  // Indexed rather than `lift`ed: the band tops read these for every row each time the metrics are built, which is
-  // several times a frame, and `lift` allocates an Option per read.
-  private def entryOr(table: Vector[Int], visualRow: Int, fallback: Int): Int =
-    if visualRow >= 0 && visualRow < table.length then table(visualRow) else fallback
-
   private def heightOf(visualRow: Int): Int =
-    val height = entryOr(rowHeightsPx, visualRow, rowLineHeightPx)
+    val height = TextRowMetrics.entryOr(rowHeightsPx, visualRow, rowLineHeightPx)
     if height > 0 then height else rowLineHeightPx
 
-  private def spaceBefore(visualRow: Int): Int = entryOr(rowSpaceBeforePx, visualRow, 0)
-
-  private def spaceAfter(visualRow: Int): Int = entryOr(rowSpaceAfterPx, visualRow, 0)
-
-  private def textBoxPx(visualRow: Int): Int =
-    if usesMeasuredLayout then math.max(1, entryOr(rowHeightsPx, visualRow, rowLineHeightPx))
-    else cellRowPx
+  private def spaceBefore(visualRow: Int): Int = TextRowMetrics.entryOr(rowSpaceBeforePx, visualRow, 0)
 
   /** The top of each row's band, from the top of the content (index i = band of row i; last entry = bottom of the final
     * band). Empty when rows are not stacked.
     */
-  private val relativeBandTops: Vector[Int] =
-    if stacked then
-      Vector.range(0, rowCount).scanLeft(0)((top, row) => top + spaceBefore(row) + textBoxPx(row) + spaceAfter(row))
-    else Vector.empty
+  private[layout] val relativeBandTops: Vector[Int] = stack.relativeBandTops
 
   private val relativeBottomPx: Int = relativeBandTops.lastOption.getOrElse(0)
 
@@ -154,6 +150,67 @@ final case class TextRowMetrics(
 
 object TextRowMetrics:
 
+  // Indexed rather than `lift`ed: the band tops read these for every row each time they are worked out, and `lift`
+  // allocates an Option per read.
+  private def entryOr(table: Vector[Int], visualRow: Int, fallback: Int): Int =
+    if visualRow >= 0 && visualRow < table.length then table(visualRow) else fallback
+
+  /** Where each row's band starts, worked out from every table and setting it depends on, which it keeps so a reader
+    * can tell whether it still describes the rows it is handed.
+    */
+  final class RowStack private (
+      rowHeightsPx: Vector[Int],
+      rowSpaceBeforePx: Vector[Int],
+      rowSpaceAfterPx: Vector[Int],
+      rowLineHeightPx: Int,
+      usesMeasuredLayout: Boolean,
+      val hasSpace: Boolean,
+      val relativeBandTops: Vector[Int]
+  ):
+
+    /** Whether this stack was worked out from exactly these tables -- the same instances, so no row is compared. */
+    def stacks(
+      heightsPx: Vector[Int],
+      spaceBeforePx: Vector[Int],
+      spaceAfterPx: Vector[Int],
+      lineHeightPx: Int,
+      measured: Boolean
+    ): Boolean =
+      (heightsPx eq rowHeightsPx) && (spaceBeforePx eq rowSpaceBeforePx) && (spaceAfterPx eq rowSpaceAfterPx) &&
+        lineHeightPx == rowLineHeightPx && measured == usesMeasuredLayout
+
+  object RowStack:
+
+    def of(
+      rowHeightsPx: Vector[Int],
+      rowSpaceBeforePx: Vector[Int],
+      rowSpaceAfterPx: Vector[Int],
+      rowLineHeightPx: Int,
+      usesMeasuredLayout: Boolean
+    ): RowStack =
+      val hasSpace  = rowSpaceBeforePx.exists(_ > 0) || rowSpaceAfterPx.exists(_ > 0)
+      val cellRowPx = math.max(1, rowLineHeightPx)
+      val rowCount  = math.max(rowHeightsPx.length, math.max(rowSpaceBeforePx.length, rowSpaceAfterPx.length))
+      def textBoxPx(row: Int): Int =
+        if usesMeasuredLayout then math.max(1, entryOr(rowHeightsPx, row, rowLineHeightPx)) else cellRowPx
+      val tops =
+        if usesMeasuredLayout || hasSpace then
+          Vector
+            .range(0, rowCount)
+            .scanLeft(0)((top, row) =>
+              top + entryOr(rowSpaceBeforePx, row, 0) + textBoxPx(row) + entryOr(rowSpaceAfterPx, row, 0)
+            )
+        else Vector.empty
+      new RowStack(
+        rowHeightsPx,
+        rowSpaceBeforePx,
+        rowSpaceAfterPx,
+        rowLineHeightPx,
+        usesMeasuredLayout,
+        hasSpace,
+        tops
+      )
+
   /** The metrics of a pane painting `snapshot` into `contentRect`: each visual line's own height, and the room around
     * it only when some line has any, so a pane without heading space stacks exactly as it always has.
     */
@@ -163,14 +220,14 @@ object TextRowMetrics:
     snapshot: TextLayoutSnapshot,
     measured: Boolean
   ): TextRowMetrics =
-    val lines  = snapshot.visualLines
-    val spaced = lines.exists(line => line.spaceBeforePx > 0 || line.spaceAfterPx > 0)
+    val stack = snapshot.rowStack(measured)
     TextRowMetrics(
       contentRect = contentRect,
       gridMetrics = gridMetrics,
       rowLineHeightPx = snapshot.lineHeightPx,
       usesMeasuredLayout = measured,
       rowHeightsPx = snapshot.rowHeightsPx,
-      rowSpaceBeforePx = if spaced then lines.map(_.spaceBeforePx) else Vector.empty,
-      rowSpaceAfterPx = if spaced then lines.map(_.spaceAfterPx) else Vector.empty
+      rowSpaceBeforePx = snapshot.rowSpaceBeforePx,
+      rowSpaceAfterPx = snapshot.rowSpaceAfterPx,
+      rowStack = Some(stack)
     )

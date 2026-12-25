@@ -208,3 +208,65 @@ class TextRowMetricsSpec extends AnyFlatSpec with Matchers:
     without.rowSpaceBeforePx shouldBe Vector.empty
     without.rowSpaceAfterPx shouldBe Vector.empty
   }
+
+  // Several passes build metrics from one snapshot every frame; each used to redo the whole stack of rows.
+  "TextRowMetrics built from one snapshot" should "share that snapshot's band tops" in {
+    val snapshot = spacedSnapshot(20)
+    val first    = TextRowMetrics.forSnapshot(rect, pixelGrid, snapshot, measured = true)
+    val second   = TextRowMetrics.forSnapshot(LayoutRect(0, 3, 50, 40), pixelGrid, snapshot, measured = true)
+
+    second.relativeBandTops should be theSameInstanceAs first.relativeBandTops
+    second.rowHeightsPx should be theSameInstanceAs first.rowHeightsPx
+    second.rowSpaceBeforePx should be theSameInstanceAs first.rowSpaceBeforePx
+  }
+
+  it should "work out its own band tops for the other layout" in {
+    val snapshot = spacedSnapshot(20)
+    val measured = TextRowMetrics.forSnapshot(rect, pixelGrid, snapshot, measured = true)
+    val cell     = TextRowMetrics.forSnapshot(rect, pixelGrid, snapshot, measured = false)
+
+    cell.relativeBandTops should not be theSameInstanceAs(measured.relativeBandTops)
+    cell.lineTopPx(1) shouldBe 1 // 30 px of rows above, in whole 20 px cells
+    measured.lineTopPx(1) shouldBe 30
+  }
+
+  it should "work out its own band tops for another snapshot's line height" in {
+    val tall  = TextRowMetrics.forSnapshot(rect, pixelGrid, spacedSnapshot(20), measured = false)
+    val short = TextRowMetrics.forSnapshot(rect, pixelGrid, spacedSnapshot(10), measured = false)
+
+    tall.lineTopPx(2) shouldBe 2  // 55 px above in 20 px cells
+    short.lineTopPx(2) shouldBe 3 // 35 px above in 10 px cells
+  }
+
+  it should "not carry the snapshot's band tops into a copy with other rows" in {
+    val shared       = TextRowMetrics.forSnapshot(rect, pixelGrid, spacedSnapshot(20), measured = true)
+    val taller       = shared.copy(rowHeightsPx = Vector(20, 60, 20))
+    val roomier      = shared.copy(rowSpaceBeforePx = Vector(5, 10, 0))
+    val shorterLines = shared.copy(rowLineHeightPx = 10)
+
+    taller.lineTopPx(2) shouldBe shared.lineTopPx(2) + 20
+    roomier.lineTopPx(2) shouldBe shared.lineTopPx(2) + 5
+    shorterLines.lineTopPx(4) shouldBe shared.lineTopPx(4) - 10
+    Seq(taller, roomier, shorterLines).foreach(
+      _.relativeBandTops should not be theSameInstanceAs(shared.relativeBandTops)
+    )
+  }
+
+  // Rows 20, 40 and 20 high; the middle one has 10 above and 5 below, the last 8 below.
+  private def spacedSnapshot(lineHeightPx: Int): TextLayoutSnapshot =
+    import com.serenity.state.models.{MeasuredRow, TextVisualLine}
+    def line(heightPx: Int, before: Int, after: Int): TextVisualLine =
+      TextVisualLine(
+        0,
+        MeasuredRow.fromStops(0, 1, "x", 1.0f, Vector.empty, heightPx = heightPx, ascentPx = 15),
+        0.0f,
+        before,
+        after
+      )
+    TextLayoutSnapshot(
+      Vector(line(20, 0, 0), line(40, 10, 5), line(20, 0, 8)),
+      panelWidthPx = 100,
+      lineHeightPx = lineHeightPx,
+      ascentPx = 15,
+      usesMeasuredLayout = true
+    )
