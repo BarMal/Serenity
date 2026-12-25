@@ -116,6 +116,53 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("| 2026-12-20 | `ababababa` | 900 | – | – | – |", sh.summary([night]))
 
 
+class ExpectedStepTests(unittest.TestCase):
+    """bench/startup-steps.csv names changes expected to move the rows (#3037 retrained the AOT cache on a session
+    launch: warm about +50 ms, returning about -120 ms). A step is compared only with the nights since it, and named
+    while it is in view, so it is not read as a regression."""
+
+    _STEP = sh.Step(first_night="2026-12-22", pr=3037, note="AOT training on a session launch: warm about +50 ms")
+
+    def test_the_steps_file_is_read(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "steps.csv"
+            path.write_text("first_night,pr,note\n2026-12-22,3037,\"warm about +50 ms, returning about -120 ms\"\n")
+            self.assertEqual(
+                [sh.Step("2026-12-22", 3037, "warm about +50 ms, returning about -120 ms")], sh.read_steps(str(path))
+            )
+
+    def test_the_repository_steps_file_parses(self) -> None:
+        sh.read_steps(str(_SCRIPTS.parent / "bench" / "startup-steps.csv"))
+
+    def test_a_missing_steps_file_has_no_steps(self) -> None:
+        self.assertEqual([], sh.read_steps("/nonexistent/steps.csv"))
+
+    def test_tonight_is_compared_only_with_the_nights_since_the_step(self) -> None:
+        nights = [_night(20, 800.0), _night(21, 800.0), _night(22, 850.0), _night(23, 860.0)]
+        self.assertIn("Tonight against the night before: warm +10 ms (+1.2%)", sh.summary(nights, [self._STEP]))
+
+    def test_the_first_night_of_a_step_has_nothing_to_compare_with(self) -> None:
+        nights = [_night(20, 800.0), _night(21, 800.0), _night(22, 850.0)]
+        self.assertIn("First night since the expected step from #3037", sh.summary(nights, [self._STEP]))
+
+    def test_the_step_is_named_while_it_is_in_view(self) -> None:
+        nights = [_night(20, 800.0), _night(22, 850.0)]
+        self.assertIn("Expected step from #3037 on 2026-12-22: AOT training on a session launch", sh.summary(nights, [self._STEP]))
+
+    def test_a_step_out_of_view_is_not_named(self) -> None:
+        nights = [_night(day, 850.0) for day in range(22, 31)]
+        self.assertNotIn("Expected step", sh.summary(nights, [self._STEP]))
+
+    def test_the_nights_towards_a_threshold_count_from_the_step(self) -> None:
+        nights = [_night(20, 800.0), _night(21, 800.0), _night(22, 850.0), _night(23, 860.0)]
+        self.assertIn("2 of 14 nights", sh.summary(nights, [self._STEP]))
+
+    def test_a_step_after_tonight_changes_nothing(self) -> None:
+        later = sh.Step("2026-12-30", 9999, "later")
+        nights = [_night(20, 900.0), _night(21, 850.0)]
+        self.assertEqual(sh.summary(nights), sh.summary(nights, [later]))
+
+
 class WeeklyTests(unittest.TestCase):
     def test_the_comment_goes_out_on_mondays(self) -> None:
         self.assertTrue(sh.is_weekly("2026-12-28"))
