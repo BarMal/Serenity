@@ -41,7 +41,8 @@ class SkiaTextRasterSpec extends AnyFlatSpec with Matchers:
   it should "end a line too wide for its room with an ellipsis that fits" in {
     val whole = SkiaTextRaster.render("A title far too long to fit the room", style, None).getOrElse(fail("no image"))
     val room  = whole.image.widthPx / 2
-    val cut   = SkiaTextRaster.render("A title far too long to fit the room", style, Some(room)).getOrElse(fail("no image"))
+    val cut =
+      SkiaTextRaster.render("A title far too long to fit the room", style, Some(room)).getOrElse(fail("no image"))
 
     cut.truncated shouldBe true
     cut.image.widthPx should be <= room

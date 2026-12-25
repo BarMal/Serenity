@@ -29,7 +29,7 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
 
   private val runNow: Runnable => Unit = _.run()
 
-  private final class Setup(text: String, renderAhead: Runnable => Unit = runNow):
+  final private class Setup(text: String, renderAhead: Runnable => Unit = runNow):
     val paletteRef = new AtomicReference(palette(Color.RED))
     val fontRef    = new AtomicReference(new Font(Font.SANS_SERIF, Font.PLAIN, 13))
     val title      = new SkiaChromeTitle(text, () => paletteRef.get(), () => fontRef.get(), renderAhead, runNow)
@@ -42,7 +42,7 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
     finally graphics.dispose()
     (image, graphics.textCalls)
 
-  private final case class Ink(left: Int, top: Int, right: Int, bottom: Int, pixels: Vector[Int]):
+  final private case class Ink(left: Int, top: Int, right: Int, bottom: Int, pixels: Vector[Int]):
     def centreX: Double = (left + right) / 2.0
     def centreY: Double = (top + bottom) / 2.0
     def width: Int      = right - left + 1
@@ -56,7 +56,13 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
       if rgb != background
     yield (x, y, rgb)
     Option.when(points.nonEmpty)(
-      Ink(points.map(_._1).min, points.map(_._2).min, points.map(_._1).max, points.map(_._2).max, points.map(_._3).toVector)
+      Ink(
+        points.map(_._1).min,
+        points.map(_._2).min,
+        points.map(_._1).max,
+        points.map(_._2).max,
+        points.map(_._3).toVector
+      )
     )
 
   private def drain(queue: AtomicReference[Vector[Runnable]], lastFirst: Boolean): Unit =
@@ -132,7 +138,9 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
       val shown = painted(setup.title)._1
 
       withClue(s"renders finishing ${if lastFirst then "latest first" else "in order"}: ") {
-        (0 until Height).forall(y => (0 until Width).forall(x => shown.getRGB(x, y) == expected.getRGB(x, y))) shouldBe true
+        (0 until Height).forall(y =>
+          (0 until Width).forall(x => shown.getRGB(x, y) == expected.getRGB(x, y))
+        ) shouldBe true
       }
     }
   }
@@ -140,7 +148,7 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
   "The custom chrome title bar" should "draw no Java2D text anywhere in it" in {
     val bar = titleBar(new AtomicInteger)
     bar.panel.setSize(Width + 200, Height)
-    bar.panel.validate()
+    layOut(bar.panel)
     val (image, textCalls) = painted(bar.panel)
 
     textCalls shouldBe empty
@@ -157,6 +165,14 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
     title.getMouseMotionListeners.toSet.intersect(bar.panel.getMouseMotionListeners.toSet) should not be empty
     title.getMouseListeners.toSet.intersect(bar.panel.getMouseListeners.toSet) should not be empty
   }
+
+  /** `validate` lays out only a component with a native peer, which a title bar made for a spec has not. */
+  private def layOut(container: java.awt.Container): Unit =
+    container.doLayout()
+    container.getComponents.foreach {
+      case child: java.awt.Container => layOut(child)
+      case _                         => ()
+    }
 
   private def titleBar(toggles: AtomicInteger): ChromeTitleBar =
     val chromePalette = new AtomicReference(palette(Color.RED))
