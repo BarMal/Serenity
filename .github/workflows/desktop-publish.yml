@@ -677,15 +677,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop-publish.yml/runs?branch=master&status=success&per_page=30" --jq '.workflow_runs[].id'); do
+          # Listed before the loop: inside `for run in $(...)` a failed listing would read as no earlier runs.
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop-publish.yml/runs?branch=master&status=success&per_page=30" --jq '.workflow_runs[].id')"
+          echo "Earlier successful runs: $(wc -w <<<"$runs")."
+          for run in $runs; do
             artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name == "startup-nightly" and (.expired | not))][0].id // empty')"
-            [ -n "$artifact" ] || continue
+            if [ -z "$artifact" ]; then
+              echo "Run $run: no startup-nightly artifact."
+              continue
+            fi
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > previous.zip
-            if unzip -o -q previous.zip history.csv -d previous 2>/dev/null; then
+            echo "Run $run: artifact $artifact, $(wc -c < previous.zip) bytes."
+            if unzip -o -q previous.zip history.csv -d previous; then
               echo "History from run $run."
               break
             fi
+            echo "Run $run: no history.csv in its artifact."
           done
+          if [ ! -f previous/history.csv ]; then
+            echo "::warning::No earlier start-up history was found; tonight's history starts afresh."
+          fi
 
       - name: Report start-up
         env:

@@ -193,6 +193,23 @@ class StartupJobTests(unittest.TestCase):
         self.assertIn("history.csv", fetch)
         self.assertLess(self.job.index("- name: Fetch the start-up history"), self.job.index("- name: Report start-up"))
 
+    # The 2026-12-25 night found no history and said nothing about why: a failed run listing vanished inside
+    # `for run in $(...)` and unzip's error went to /dev/null.
+    def test_a_failed_run_listing_stops_the_fetch(self) -> None:
+        fetch = _step(self.job, "Fetch the start-up history")
+        self.assertNotIn("in $(gh api", fetch)
+        self.assertIn('runs="$(gh api', fetch)
+
+    def test_the_fetch_logs_what_each_earlier_run_gave(self) -> None:
+        fetch = _step(self.job, "Fetch the start-up history")
+        self.assertNotIn("2>/dev/null", fetch)
+        self.assertIn("no startup-nightly artifact", fetch)
+        self.assertIn("no history.csv in its artifact", fetch)
+
+    def test_a_night_that_starts_the_history_afresh_warns(self) -> None:
+        fetch = _step(self.job, "Fetch the start-up history")
+        self.assertIn("::warning::", fetch)
+
     def test_the_report_appends_tonight_for_the_commit_measured_and_fills_the_summary(self) -> None:
         report = _step(self.job, "Report start-up")
         self.assertIn("python3 scripts/startup_history.py --tonight startup.csv", report)
