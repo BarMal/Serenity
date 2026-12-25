@@ -472,24 +472,16 @@ final class SkiaRenderSurface(
     clipBottomPx: Int,
     color: RenderColor
   ): Unit =
-    val rects = RendererHighlights.squiggleRects(startXPx, widthPx, topPx, amplitude, clipBottomPx)
-    if rects.nonEmpty then
-      // Booked as the one box its segments span, not a record per segment: the records were change-recorder entries
-      // nothing merges, as many as the squiggle is wide and tall, so a face with more descent cost a typing frame of
-      // misspelled prose four times as many (#2884). Recording more than was painted is the safe direction.
-      val (left, top, right, bottom) = boundsOf(rects)
-      painted.touched(left, top, right - left, bottom - top)
-      recordPaint(left.toDouble, top.toDouble, (right - left).toDouble, (bottom - top).toDouble)
-      awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
-        caches.squiggles.draw(canvas, amplitude, blended(color.argb), startXPx, topPx, right, bottom)
+    // Booked as the one box its segments span, worked out without making them, not a record per segment: the records
+    // were change-recorder entries nothing merges, as many as the squiggle is wide and tall, so a face with more
+    // descent cost a typing frame of misspelled prose four times as many (#2884). Recording more than was painted is
+    // the safe direction.
+    RendererHighlights.squiggleBounds(startXPx, widthPx, topPx, amplitude, clipBottomPx).foreach { box =>
+      painted.touched(box.xPx, box.yPx, box.widthPx, box.heightPx)
+      recordPaint(box.xPx.toDouble, box.yPx.toDouble, box.widthPx.toDouble, box.heightPx.toDouble)
+      awayFromKept(box.xPx.toFloat, box.yPx.toFloat, box.rightPx.toFloat, box.bottomPx.toFloat)(
+        caches.squiggles.draw(canvas, amplitude, blended(color.argb), startXPx, topPx, box.rightPx, box.bottomPx)
       )
-
-  /** The box `rects` (x, y, width, height, one-pixel minimum) span, as left, top, right and bottom. */
-  private def boundsOf(rects: IArray[Int]): (Int, Int, Int, Int) =
-    (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
-      case ((l, t, r, b), i) =>
-        val (x, y, w, h) = (rects(i), rects(i + 1), rects(i + 2).max(1), rects(i + 3).max(1))
-        (l.min(x), t.min(y), r.max(x + w), b.max(y + h))
     }
 
   /** Records `rects` as painted, one-pixel minimum, then runs `draw` with their right and bottom, off kept pixels. */
