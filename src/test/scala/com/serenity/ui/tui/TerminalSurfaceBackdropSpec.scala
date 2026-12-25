@@ -1,6 +1,5 @@
 package com.serenity.ui.tui
 
-import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.command.{Command, CommandIntent, CommandRegistry, CommandRunner, FileIntent}
@@ -20,7 +19,7 @@ import com.serenity.state.models.{
   SurfacePresentation,
   UiSurface
 }
-import com.serenity.testkit.{AwtFonts, NamedColours, TestMeasure}
+import com.serenity.testkit.{NamedColours, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, Layout, LayoutRect, OverlayRow, OverlaySegment, OverlayTone, ViewportSize}
 import com.serenity.ui.renderer.{
@@ -46,7 +45,7 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val cellMetrics = CellMetrics.cellUnit
-  private val font        = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font        = TestFontSpecs.logical("Monospaced", 12f)
   private val transparent =
     Theme.dark.copy(background = RenderColor.fromRgba(0, 0, 0, 0), margin = RenderColor.fromRgba(0, 0, 0, 0))
 
@@ -75,7 +74,7 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
       theme,
       config,
       cursorVisible = false,
-      AwtFonts.spec(font),
+      font,
       cellMetrics,
       advances
     )
@@ -189,8 +188,8 @@ class TerminalSurfaceBackdropSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         rs,
         viewport,
-        AwtFonts.spec(font),
-        AwtFonts.spec(font),
+        font,
+        font,
         cellMetrics,
         None,
         TestMeasure.renderCaches()

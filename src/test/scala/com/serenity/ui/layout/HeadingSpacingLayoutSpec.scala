@@ -1,13 +1,11 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.config.MarkdownViewMode
 import com.serenity.lsp.config.LanguageId
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.theme.{HeadingSettings, HeadingStyle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -20,7 +18,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font       = Font(Font.SERIF, Font.PLAIN, 14)
+  private val font       = TestFontSpecs.logical("Serif", 14f)
   private val panelWidth = 600
   private val longTitle  = "A long chapter title that has to wrap across several rows of the page " * 2
 
@@ -69,7 +67,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
     cache: WrappedLineCache = TestMeasure.wrapCache(),
     width: Int = panelWidth
   ): TextLayoutSnapshot =
-    TextLayoutSnapshot.fromBuffer(buffer, width, AwtFonts.spec(font), headings = headings, wrapCache = cache)
+    TextLayoutSnapshot.fromBuffer(buffer, width, font, headings = headings, wrapCache = cache)
 
   private def rowsOfLine(snapshot: TextLayoutSnapshot, line: Int): Vector[TextVisualLine] =
     snapshot.visualLines.filter(_.bufferLine == line)
@@ -193,7 +191,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBufferColumns(
         buffer,
         panelWidth,
-        AwtFonts.spec(font),
+        font,
         columnCount = 3,
         headings = settings,
         wrapCache = TestMeasure.wrapCache()
@@ -238,7 +236,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
       val snapshot = TextLayoutSnapshot.fromBuffer(
         richBuffer(),
         80,
-        AwtFonts.spec(font),
+        font,
         headings = spaced(2, em, em),
         cellMetricsOverride = Some(CellMetrics.cellUnit),
         forceCellLayout = true,
@@ -257,11 +255,11 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "round to whole cell rows in the cell grid's own unit when a font draws the grid" in {
-    val metrics = TestMeasure.cellMetrics(Font(Font.MONOSPACED, Font.PLAIN, 12))
+    val metrics = TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12f))
     val snapshot = TextLayoutSnapshot.fromBuffer(
       richBuffer(),
       80 * metrics.charWidth,
-      AwtFonts.spec(Font(Font.MONOSPACED, Font.PLAIN, 12)),
+      TestFontSpecs.logical("Monospaced", 12f),
       headings = spaced(2, 1.0f, 0.0f),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -284,7 +282,7 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
         .fromBuffer(
           buffer,
           panelWidth,
-          AwtFonts.spec(font),
+          font,
           headings = settings,
           markdownViewMode = mode,
           wrapCache = TestMeasure.wrapCache()
@@ -299,8 +297,8 @@ class HeadingSpacingLayoutSpec extends AnyFlatSpec with Matchers:
     List(MarkdownViewMode.LivePreview, MarkdownViewMode.Read).foreach { mode =>
       withClue(mode.toString) {
         val chapter = lineOf(mode, 2)
-        chapter.spaceBeforePx shouldBe math.round(settings.sizeMultiple(1) * font.getSize2D)
-        chapter.spaceAfterPx shouldBe math.round(0.5f * settings.sizeMultiple(1) * font.getSize2D)
+        chapter.spaceBeforePx shouldBe math.round(settings.sizeMultiple(1) * font.sizePt)
+        chapter.spaceAfterPx shouldBe math.round(0.5f * settings.sizeMultiple(1) * font.sizePt)
         lineOf(mode, 6).spaceBeforePx should be > 0
         lineOf(mode, 4).spaceBeforePx shouldBe 0
         lineOf(mode, 0).spaceAfterPx shouldBe 0
