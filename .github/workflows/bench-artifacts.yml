@@ -57,8 +57,12 @@ jobs:
           distribution: temurin
           java-version: '25'
 
+      # Both checkouts sit in subdirectories, so the local action is reached through workflow-src, and the cache is keyed
+      # on the build definition of the ref being built.
       - name: Restore the sbt cache
-        uses: ./.github/actions/sbt-cache
+        uses: ./workflow-src/.github/actions/sbt-cache
+        with:
+          root: serenity/
 
       - name: Set up sbt launcher
         uses: sbt/setup-sbt@v1
