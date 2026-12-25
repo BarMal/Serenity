@@ -7,6 +7,9 @@ import cats.effect.IO
 
 object ExternalBrowser:
 
+  /** Opens a URL in the desktop's browser, failing where there is none. */
+  type Opener = URI => IO[Unit]
+
   /** Fails with `UnsupportedOperationException` when the platform has no browser to open, such as a headless session.
     */
   def browse(uri: URI): IO[Unit] =

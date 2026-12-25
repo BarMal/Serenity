@@ -84,6 +84,7 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
   case SetPrimarySelectionText extends SdlFunction("SDL_SetPrimarySelectionText", FunctionDescriptor.of(Bool, Pointer))
   case GetPrimarySelectionText extends SdlFunction("SDL_GetPrimarySelectionText", FunctionDescriptor.of(Pointer))
   case HasPrimarySelectionText extends SdlFunction("SDL_HasPrimarySelectionText", FunctionDescriptor.of(Bool))
+  case OpenURL                 extends SdlFunction("SDL_OpenURL", FunctionDescriptor.of(Bool, Pointer))
 
   case ShowOpenFileDialog
       extends SdlFunction(

@@ -45,7 +45,8 @@ private[manager] class StateManagerComposition(
     operations: StateManagerOperationBoundary,
     val restarter: Option[RestartMode => IO[Unit]] = None,
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
-    configOnDisk: Option[AppConfig] = None
+    configOnDisk: Option[AppConfig] = None,
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse
 )(using providedBalance: Balance):
 
   private val modelCommit = operations.modelCommit
@@ -64,6 +65,7 @@ private[manager] class StateManagerComposition(
   private val runtimeUiPresetStore             = uiPresetStore
   private val runtimeWindowSizeProvider        = windowSizeProvider
   private val runtimeFileDialog                = fileDialog
+  private val runtimeUrlOpener                 = urlOpener
   private val runtimeFileManager               = fileManager
   private val runtimeSessionPersistence        = sessionPersistence
   private val runtimeRenderCaches              = renderCaches
@@ -183,6 +185,7 @@ private[manager] class StateManagerComposition(
     def reloadBuffer(bufferId: BufferId): IO[Unit]             = filePersistence.reloadBuffer(bufferId)
     def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]  = filePersistence.forceSaveExistingBuffer(bufferId)
     def loadFile(path: Path): IO[Unit]                         = filePersistence.loadFile(path)
+    override val urlOpener                                     = runtimeUrlOpener
     def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
       filePersistence.openFromExplorer(path, preview)
     def openFile(path: Path): IO[Unit] = filePersistence.openFile(path)

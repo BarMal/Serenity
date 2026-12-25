@@ -243,7 +243,8 @@ object StateManager:
     layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
     sharedBackendCaches: CacheSlots = new CacheSlots,
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
-    sessionDecodes: SessionDecodes = SessionDecodes()
+    sessionDecodes: SessionDecodes = SessionDecodes(),
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse
   )(using Balance, LoggerFactory[IO]): IO[StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -296,7 +297,8 @@ object StateManager:
         restarter = restarter,
         dictionaryCache = dictionaryCache,
         appearanceDetector = appearanceDetector,
-        sessionDecodes = sessionDecodes
+        sessionDecodes = sessionDecodes,
+        urlOpener = urlOpener
       )
       stateManager <- fromRuntime(runtime, wrapAhead(runtime.renderCaches.wrappedLines))
     yield stateManager
@@ -392,7 +394,8 @@ object StateManager:
       operations,
       runtime.restarter,
       runtime.appearanceDetector,
-      runtime.configOnDisk
+      runtime.configOnDisk,
+      runtime.urlOpener
     )
 
     export composition.*
