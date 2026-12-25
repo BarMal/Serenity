@@ -1,8 +1,7 @@
 package com.serenity.ui.sdl
 
-import com.serenity.ui.display.DisplayScale
 import com.serenity.ui.display.DisplayScale.DeviceScale
-import com.serenity.ui.display.{RefreshRate, Screen}
+import com.serenity.ui.display.{DisplayScale, RefreshRate, Screen}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
