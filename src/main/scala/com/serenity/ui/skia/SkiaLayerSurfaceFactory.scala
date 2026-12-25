@@ -5,7 +5,14 @@ import javax.swing.JPanel
 
 import scala.util.{Failure, Success, Try}
 
-import com.serenity.ui.renderer.{BackendCacheKey, DeviceArea, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
+import com.serenity.ui.renderer.{
+  BackendCacheKey,
+  DeviceArea,
+  FrameSurfaceFactory,
+  FrameSurfaceRequest,
+  PresentationSite,
+  RenderSurface
+}
 import com.serenity.ui.terminal.SwingPresentationSite
 import org.jetbrains.skia.{PictureRecorder, Surface}
 import org.slf4j.LoggerFactory
@@ -35,6 +42,11 @@ class LayerSurfaceFactory private[ui] (
               case LayerFrames.Image   => paint(request, host)
           )
       case _ => fallback.create(request)
+
+  override def prepare(site: PresentationSite): Unit =
+    site match
+      case SwingPresentationSite(canvas) => LayerSurfaceFactory.WindowLayer.of(canvas).prepare(canvas, buildHost)
+      case _                             => ()
 
   /** Paints the frame on one of the window's two raster surfaces and publishes a snapshot of it. A frame whose content
     * persists starts from the pixels the last one left, so the renderer paints only what changed, as the raster arm
@@ -150,33 +162,53 @@ object LayerSurfaceFactory:
 
   private val log = LoggerFactory.getLogger(classOf[LayerSurfaceFactory])
 
-  /** One window's layer, made when its first frame is drawn, or the record that it could not be. It belongs to the
-    * canvas, not to the caches a frame is drawn with: a frame may come with caches of its own, but the canvas holds one
-    * heavyweight layer, and a second would be repainted along with the first by every publish.
+  /** One window's layer, made when the window is shown or when its first frame is drawn, whichever comes first, or the
+    * record that it could not be. It belongs to the canvas, not to the caches a frame is drawn with: a frame may come
+    * with caches of its own, but the canvas holds one heavyweight layer, and a second would be repainted along with the
+    * first by every publish. It is made under this holder's lock, so a first frame that asks while it is being made
+    * waits for it rather than making another, and it is handed to the window with the first frame.
     */
   final private[skia] class WindowLayer:
 
     private enum State:
       case Unbuilt
+      case Made(host: LayerHost)
       case Ready(host: LayerHost)
       case Failed
 
     private val state = new AtomicReference[State](State.Unbuilt)
 
+    def prepare(canvas: JPanel, build: JPanel => LayerHost): Unit =
+      val _ = made(canvas, build)
+
     def host(request: FrameSurfaceRequest, canvas: JPanel, build: JPanel => LayerHost): Option[LayerHost] =
       state.get() match
         case State.Ready(host) => Some(host)
         case State.Failed      => None
-        case State.Unbuilt =>
-          Try(build(canvas)) match
-            case Success(host) =>
-              state.set(State.Ready(host))
+        case _ =>
+          made(canvas, build).map { host =>
+            val current = state.get()
+            if current == State.Made(host) && state.compareAndSet(current, State.Ready(host)) then
               request.attachLayer(host)
-              Some(host)
-            case Failure(error) =>
-              state.set(State.Failed)
-              log.warn("The Skia layer could not be made; this window paints with the fallback surface", error)
-              None
+            host
+          }
+
+    private def made(canvas: JPanel, build: JPanel => LayerHost): Option[LayerHost] =
+      synchronized {
+        state.get() match
+          case State.Made(host)  => Some(host)
+          case State.Ready(host) => Some(host)
+          case State.Failed      => None
+          case State.Unbuilt =>
+            Try(build(canvas)) match
+              case Success(host) =>
+                state.set(State.Made(host))
+                Some(host)
+              case Failure(error) =>
+                state.set(State.Failed)
+                log.warn("The Skia layer could not be made; this window paints with the fallback surface", error)
+                None
+      }
 
   object WindowLayer:
 
