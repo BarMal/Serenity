@@ -18,8 +18,10 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
   private val Ms = 1_000_000L
 
   final private class Rig(paintsAfter: Option[FiniteDuration]):
-    val now     = new AtomicLong(1_000_000_000L)
-    val timings = FrameTimings(() => now.get())
+    val now = new AtomicLong(1_000_000_000L)
+    // The OS stamps a key event in wall-clock millis; a fixed one keeps the event-to-thread hop out of the answer.
+    private val wallMillis = 1_700_000_000_000L
+    val timings            = FrameTimings(() => now.get(), wallClock = () => wallMillis)
     timings.keyLatency.setEnabled(true)
     timings.setEnabled(true)
 
@@ -28,7 +30,7 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
 
     private def stampKey(): Unit =
       val trace = timings.keyLatency
-      trace.keyReceived(System.currentTimeMillis())
+      trace.keyReceived(wallMillis)
       trace.keyEnqueued()
       trace.keysDequeued(1)
       trace.dispatchStarted()
@@ -73,7 +75,7 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
 
   "The in-app trial window" should "answer a typed character's key-to-screen time, as the app stamps it" in {
     val answer = perform(new Rig(Some(10.millis)), Step.Type('a'))
-    answer.getOrElse(fail("no answer")) shouldBe (7.0 +- 2.0)
+    answer.getOrElse(fail("no answer")) shouldBe 7.0
   }
 
   it should "report every key it timed, with its stages, naming the step that sent it" in {
@@ -87,7 +89,7 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "answer a page-down the same way" in {
-    perform(new Rig(Some(10.millis)), Step.PageDown).getOrElse(fail("no answer")) shouldBe (7.0 +- 2.0)
+    perform(new Rig(Some(10.millis)), Step.PageDown).getOrElse(fail("no answer")) shouldBe 7.0
   }
 
   it should "answer a theme toggle by the frame timings' input-to-paint" in {
@@ -123,7 +125,7 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
 
   "A burst in the in-app trial window" should "be sent without waiting for paints, and answer its last key's time, its worst key's and its drain" in {
     val answer = burst(new Rig(Some(10.millis)), keys = 30).getOrElse(fail("no answer"))
-    answer.lastKeyMs shouldBe (7.0 +- 2.0)
+    answer.lastKeyMs shouldBe 7.0
     answer.worstKeyMs should be >= answer.lastKeyMs
     // Thirty keys 5 ms apart take 145 ms to send; the last is painted 10 ms after it is sent.
     answer.drainMs should (be >= 150.0 and be < 200.0)
@@ -136,5 +138,5 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
   it should "not count a key an earlier step left behind" in {
     val rig = new Rig(Some(10.millis))
     rig.leaveStaleKey()
-    burst(rig, keys = 3).getOrElse(fail("no answer")).lastKeyMs shouldBe (7.0 +- 2.0)
+    burst(rig, keys = 3).getOrElse(fail("no answer")).lastKeyMs shouldBe 7.0
   }

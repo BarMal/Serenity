@@ -1,13 +1,11 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.MockRenderSurface
 import com.serenity.config.AppConfig
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextPosition, RichTextRange}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.renderer.DropCapRenderer
 import com.serenity.ui.theme.RichTextStyling
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
 class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
 
   given Balance    = Balance.default
-  private val font = Font(Font.SANS_SERIF, Font.PLAIN, 13)
+  private val font = TestFontSpecs.logical("SansSerif", 13f)
   private val prose =
     "The quick brown fox jumps over the lazy dog, again and again, until the row finally has to wrap somewhere. " * 3
 
@@ -37,7 +35,7 @@ class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer(role),
       240,
-      AwtFonts.spec(font),
+      font,
       dropCapsEnabled = dropCapsEnabled,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -84,7 +82,7 @@ class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
 
   private def inputsFor(dropCapsEnabled: Boolean): LineLayout.LineLayoutInputs =
     LineLayout.lineLayoutInputs(
-      AwtFonts.spec(font),
+      font,
       measuredLayout = true,
       RichTextContext(Some(document(dropCap)), 1.0f, dropCapsEnabled),
       lineIndex = 0,
@@ -128,7 +126,7 @@ class ParagraphRoleCharacterisationSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = AwtFonts.spec(font),
+      baseFont = font,
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,

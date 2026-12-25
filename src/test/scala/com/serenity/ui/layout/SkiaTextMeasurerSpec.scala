@@ -1,8 +1,6 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.{AwtFonts, TestFontSpecs}
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.{SkiaFontCache, SkiaTextMeasurer}
 
@@ -19,7 +17,7 @@ class SkiaTextMeasurerSpec extends TextMeasurerContract:
 
   protected def fonts: Vector[FontSpec] =
     TextMeasureCorpus.fonts.map(pinned => AwtFonts.spec(pinned.font)) :+
-      AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 13))
+      TestFontSpecs.logical("SansSerif", 13f)
 
   property(
     "Skiko's font metrics are still answered, and a 14 pt font's cell has an ascent inside a plausible line height"

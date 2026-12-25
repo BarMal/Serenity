@@ -191,7 +191,7 @@ object RendererFramePlanner:
         val spills = RowSpillPass.owner(context, framePlan).map(_ -> PaintedRowSpills())
         keptOff {
           RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome, spills.map(_._2))
-          RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow)
+          RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow, spills.map(_._2))
         }
         spills.foreach { (owner, painted) =>
           framePlan.foreach(plan => RowSpillPass.repair(state, context, editorRenderPlan, plan, keptOff, painted))
@@ -353,7 +353,7 @@ object RendererFramePlanner:
         val repaintedChrome = RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
         val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
 
-        val rowInk = RowSpillPass.inkOf(context, persistenceKey, panes, ghostPaneIds)
+        val rowInk = RowSpillPass.inkOf(context, persistenceKey, panes)
 
         val blits = redraws.values.flatMap(_.blits).toList
         val keptPanels =
