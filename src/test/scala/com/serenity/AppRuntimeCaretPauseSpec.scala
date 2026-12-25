@@ -5,6 +5,7 @@ import scala.concurrent.duration.*
 import cats.effect.testkit.TestControl
 import cats.effect.unsafe.implicits.global
 import cats.effect.{IO, Ref}
+import cats.syntax.all.*
 import com.serenity.app.{AppRuntime, AppRuntimeRenderLoops}
 import com.serenity.config.AppConfig
 import com.serenity.frontend.{Frontend, GuiFrontend, TuiFrontend}
@@ -229,6 +230,41 @@ class AppRuntimeCaretPauseSpec extends AnyFlatSpec with Matchers:
       // The fast frame runs 1700-2300ms and swallows the 2000ms tick; the idle phase resumes at 2300ms and paints
       // the caret as the schedule has it (shown), then carries on at 2500ms.
       frames.take(3) shouldBe stamps(1500L -> false, 2300L -> true, 2500L -> false)
+
+    runVirtual(program)
+  }
+
+  it should "end at once when damage arrives, even in the middle of a blink frame" in {
+    val program = for
+      r        <- rig()
+      finished <- Ref.of[IO, Option[FiniteDuration]](None)
+      phase = idlePhase(r, neverTimingOut, renderCost = 80.millis).compile.drain
+      fiber  <- (phase >> IO.monotonic.flatMap(now => finished.set(Some(now)))).start
+      _      <- IO.sleep(1520.millis) >> r.nonInputDamage >> IO.sleep(2.seconds)
+      frames <- r.painted.get
+      ended  <- finished.get
+      _      <- fiber.cancel
+    yield
+      frames shouldBe stamps(1500L -> false)
+      ended shouldBe Some(1520.millis)
+
+    runVirtual(program)
+  }
+
+  it should "end without painting when damage is already waiting, even with a tick or a solid caret due" in {
+    val noBlink = AppConfig.default.withCursorBlinkTimeoutMillis(1L)
+
+    val program = List(neverTimingOut, noBlink).traverse_ { config =>
+      for
+        r <- rig()
+        _ <- r.cursorVisible.set(false)
+        // The clock may already be past a blink the last input scheduled.
+        now    <- IO.monotonic
+        _      <- r.lastInput.set(Some(now)) >> IO.sleep(1600.millis) >> r.nonInputDamage
+        _      <- idlePhase(r, config).compile.drain
+        frames <- r.painted.get
+      yield frames shouldBe Vector.empty
+    }
 
     runVirtual(program)
   }

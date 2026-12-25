@@ -44,38 +44,55 @@ private[serenity] object AppRuntimeRenderLoops:
     renderCaches: com.serenity.state.manager.RenderCaches,
     lastInput: Ref[IO, Option[FiniteDuration]] = Ref.unsafe[IO, Option[FiniteDuration]](None)
   )(using Logger[IO]): Stream[IO, Unit] =
-    (blinkTicks(loadModel, windowFocused, cursorIdleInterval, lastInput) ++
-      Stream.emit(IdleTick.HoldSolid) ++ Stream.never[IO])
-      .interruptWhen(fastModeSignal.discrete)
-      .evalMap {
-        case IdleTick.Blink(visible) =>
-          runIdleRenderStep(
-            currentStateForDiagnostics,
-            loadModel,
-            pendingPaintDamage,
-            checkResizeAndHandle,
-            cursorVisible,
-            renderCursorOnly,
-            requestFastRender,
-            cursorIdleInterval,
-            renderCaches,
-            Some(visible)
-          )
-        case IdleTick.HoldSolid =>
-          holdCaretSolid(
-            currentStateForDiagnostics,
-            loadModel,
-            pendingPaintDamage,
-            cursorVisible,
-            renderCursorOnly,
-            requestFastRender,
-            renderCaches
-          )
+    def paint(tick: IdleTick): IO[Unit] = tick match
+      case IdleTick.Blink(visible) =>
+        runIdleRenderStep(
+          currentStateForDiagnostics,
+          loadModel,
+          pendingPaintDamage,
+          checkResizeAndHandle,
+          cursorVisible,
+          renderCursorOnly,
+          requestFastRender,
+          cursorIdleInterval,
+          renderCaches,
+          Some(visible)
+        )
+      case IdleTick.HoldSolid =>
+        holdCaretSolid(
+          currentStateForDiagnostics,
+          loadModel,
+          pendingPaintDamage,
+          cursorVisible,
+          renderCursorOnly,
+          requestFastRender,
+          renderCaches
+        )
+
+    def idle(ticks: BlinkTicks): IO[Unit] =
+      ticks.next.flatMap {
+        case Some((tick, later)) => paint(tick) >> idle(later)
+        case None                => paint(IdleTick.HoldSolid) >> IO.never
       }
+
+    // Every keystroke ends this phase, so the whole of it is raced against the signal once: interrupting a stream took
+    // longer to wake the render loop.
+    Stream.exec(
+      fastModeSignal.get.ifM(
+        IO.unit,
+        IO.race(
+          fastModeSignal.waitUntil(identity),
+          blinkTicks(loadModel, windowFocused, cursorIdleInterval, lastInput).flatMap(idle)
+        ).void
+      )
+    )
 
   private enum IdleTick:
     case Blink(visible: Boolean)
     case HoldSolid
+
+  /** Waits for the next blink and gives it with those after it, or nothing once the caret has blinked its time. */
+  final private case class BlinkTicks(next: IO[Option[(IdleTick, BlinkTicks)]])
 
   /** The blink ticks still to come, each carrying the visibility the schedule gives it. A tick that fell inside a fast
     * frame is emitted as soon as the phase resumes, and a new input or focus gain restarts the count.
@@ -85,8 +102,8 @@ private[serenity] object AppRuntimeRenderLoops:
     windowFocused: SignallingRef[IO, Boolean],
     cursorIdleInterval: AppConfig => Option[FiniteDuration],
     lastInput: Ref[IO, Option[FiniteDuration]]
-  ): Stream[IO, IdleTick] =
-    Stream.eval(IO.monotonic).flatMap { phaseStart =>
+  ): IO[BlinkTicks] =
+    IO.monotonic.map { phaseStart =>
       val inputAt = lastInput.get.map(_.getOrElse(phaseStart))
 
       def lastTickOf(seen: Option[(FiniteDuration, Long)], at: FiniteDuration): Long =
@@ -115,7 +132,9 @@ private[serenity] object AppRuntimeRenderLoops:
               else IO.pure(None)
         yield next
 
-      Stream.unfoldEval(Option.empty[(FiniteDuration, Long)])(nextBlink)
+      def from(seen: Option[(FiniteDuration, Long)]): BlinkTicks =
+        BlinkTicks(nextBlink(seen).map(_.map((tick, now) => tick -> from(now))))
+      from(None)
     }
 
   /** Paints the caret visible if the last blink left it hidden, so it stays solid while the phase waits. Like a blink
