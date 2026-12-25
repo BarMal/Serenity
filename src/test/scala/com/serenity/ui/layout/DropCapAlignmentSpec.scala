@@ -1,13 +1,12 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
 import java.awt.font.FontRenderContext
 import java.awt.geom.AffineTransform
 
 import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -18,7 +17,7 @@ class DropCapAlignmentSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val serif = Font(Font.SERIF, Font.PLAIN, 14)
+  private val serif = TestFontSpecs.logical("Serif", 14f)
 
   private val prose =
     "Once upon a midnight dreary, while I pondered, weak and weary, over many a quaint and curious volume of " +
@@ -47,7 +46,7 @@ class DropCapAlignmentSpec extends AnyFlatSpec with Matchers:
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = 40)
       )
     TextLayoutSnapshot
-      .fromBuffer(buffer, widthPx, AwtFonts.spec(serif), wrapCache = TestMeasure.wrapCache())
+      .fromBuffer(buffer, widthPx, serif, wrapCache = TestMeasure.wrapCache())
       .visualLines
 
   for

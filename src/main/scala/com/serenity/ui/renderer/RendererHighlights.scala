@@ -325,6 +325,32 @@ object RendererHighlights:
         walk(offset + SquiggleStepPx)
     walk(0)
 
+  /** The box [[squiggleRects]] spans, worked out without making them, or `None` when the clip leaves none: the segments
+    * go one step deeper per step from `topPx` down to `amplitude`, so the deepest row drawn is the shallowest of the
+    * amplitude, the last segment and the clip, and the box ends at the last segment no deeper than that row.
+    */
+  private[ui] def squiggleBounds(
+    startXPx: Int,
+    widthPx: Int,
+    topPx: Int,
+    amplitude: Int,
+    clipBottomPx: Int
+  ): Option[PixelRect] =
+    val period   = amplitude * 2
+    val segments = (math.max(widthPx, 1) + SquiggleStepPx - 1) / SquiggleStepPx
+    val deepest  = math.min(math.min(amplitude, segments - 1), clipBottomPx - topPx - 1)
+    def depth(segment: Int): Int =
+      val phase = segment % period
+      if phase <= amplitude then phase else period - phase
+    @annotation.tailrec
+    def lastWithin(segment: Int): Int = if depth(segment) <= deepest then segment else lastWithin(segment - 1)
+    Option.when(deepest >= 0) {
+      val last   = lastWithin(segments - 1)
+      val offset = last * SquiggleStepPx
+      val right  = startXPx + offset + math.min(SquiggleStepPx, widthPx - offset).max(1)
+      PixelRect(startXPx, topPx, right - startXPx, deepest + 1)
+    }
+
   /** The squiggle's one-pixel-high segments above `clipBottomPx` as flat (x, y, width, height) quads, ready for one
     * [[PixelDrawing.fillPixelRects]] call.
     */

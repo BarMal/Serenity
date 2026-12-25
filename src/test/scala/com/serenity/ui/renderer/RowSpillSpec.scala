@@ -153,3 +153,20 @@ class RowSpillSpec extends AnyFlatSpec with Matchers:
 
   extension (spills: Vector[Option[RowSpill]])
     private def withSpill(row: Int, spill: RowSpill): Vector[Option[RowSpill]] = spills.updated(row, Some(spill))
+
+  // Two columns of five rows, numbered across the columns as a column-mode pane's are: rows 0-4 left, 5-9 right.
+  private val columnInk = PaneRowInk(
+    Vector.tabulate(10)(row => PixelRect(if row < 5 then 0 else 120, (row % 5) * 18, 100, 18)),
+    _ => Some(RowSpill.Inside),
+    2.0
+  )
+
+  "The rows looked at beside a redrawn row at the top of a column" should "be the row below it in its column, not the column before" in {
+    // Row 4 is numbered just before row 5 but is the bottom of the column beside it, as are the rows above it.
+    columnInk.candidates(Set(5), Nil) shouldBe Set(6)
+  }
+
+  "The rows looked at beside a repainted region over one column" should "be that column's rows beside it, not the other column's" in {
+    val railBand = PixelRect(120, 36, 100, 18)
+    columnInk.candidates(Set.empty, List(railBand)) shouldBe Set(6, 7, 8)
+  }

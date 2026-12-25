@@ -75,7 +75,7 @@ object PixelRect:
     * rows hands in a hole per kept row, and a pass over all of them for every band was bands times holes.
     */
   def uncoveredWithin(bounds: PixelRect, holes: List[PixelRect]): List[PixelRect] =
-    val clipped = holes.iterator.flatMap(clippedTo(bounds)).toArray
+    val clipped = stackedRunsOf(holes.iterator.flatMap(clippedTo(bounds)).toArray)
     val edges   = rowEdges(bounds, clipped)
     val bands = Iterator.range(0, edges.length - 1).foldLeft(List.empty[Band]) { (bands, row) =>
       val top = edges(row)
@@ -84,6 +84,25 @@ object PixelRect:
     bands.reverse.flatMap { band =>
       band.spans.grouped(2).map(span => PixelRect(span(0), band.top, span(1) - span(0), band.bottom - band.top))
     }
+
+  /** `holes` with each stack of holes of one x and width that overlap or abut joined into one: a frame keeping rows
+    * hands in a hole per row, and every hole and every edge between two is another pass over the rest. The pixels
+    * covered are the same.
+    */
+  private def stackedRunsOf(holes: Array[PixelRect]): Array[PixelRect] =
+    if holes.length < 2 then holes
+    else
+      val sorted = holes.sortBy(hole => (hole.xPx, hole.widthPx, hole.yPx))
+      val runs   = scala.collection.mutable.ArrayBuilder.make[PixelRect]
+      val last = sorted.tail.foldLeft(sorted.head) { (run, hole) =>
+        if hole.xPx == run.xPx && hole.widthPx == run.widthPx && hole.yPx <= run.bottomPx then
+          run.copy(heightPx = math.max(run.bottomPx, hole.bottomPx) - run.yPx)
+        else
+          runs += run
+          hole
+      }
+      runs += last
+      runs.result()
 
   /** The heights `bounds` and its `clipped` holes start or end at, each once, top to bottom. */
   private def rowEdges(bounds: PixelRect, clipped: Array[PixelRect]): Array[Int] =

@@ -2,7 +2,7 @@ package com.serenity.ui.layout
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.theme.RichTextStyling
 import org.scalatest.flatspec.AnyFlatSpec
@@ -15,7 +15,7 @@ class PaneHeightsSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font = AwtFonts.spec(AwtFonts.previewTextFont(FontLoader.FontConfig()))
+  private val font = FontLoader.previewTextSpec(FontLoader.FontConfig())
 
   private val text = Vector(
     "plain ascii " * 20,
