@@ -109,8 +109,9 @@ if ! compgen -G "$home/.serenity/sessions/*.json" >/dev/null; then
   echo "The launch before training saved no session in $home/.serenity/sessions." >&2
   exit 1
 fi
+# --gui is what the app does anyway; it is there so that parsing a flag is recorded.
 training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording -Dserenity.probe.practice=$practice_keys" \
-  --startup-probe "$document"
+  --startup-probe --gui "$document"
 if ! grep -q "^SERENITY_PROBE_PRACTISED $practice_keys" "$work_dir/record.log"; then
   cat "$work_dir/record.log" >&2
   echo "The recorded launch never typed its $practice_keys keys, so the cache would not know typing." >&2

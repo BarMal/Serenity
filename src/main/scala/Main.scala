@@ -462,7 +462,8 @@ object Main extends IOApp:
                 launchOptions,
                 smokeReady,
                 StartupProbe.run(
-                  inject = IO(frameTimings.keyLatency.keepOn()) >> host.typeCharacter(StartupProbe.TypedChar),
+                  inject = StartupProbe.beforeFirstKey(sys.props.toMap) >> IO(frameTimings.keyLatency.keepOn()) >>
+                    host.typeCharacter(StartupProbe.TypedChar),
                   keyPainted = IO.fromCompletableFuture(IO(frameTimings.keyLatency.firstKeyPainted)),
                   quit = smokeReady,
                   timeout = StartupProbe.Timeout,

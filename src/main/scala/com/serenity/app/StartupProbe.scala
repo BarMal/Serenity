@@ -27,6 +27,9 @@ object StartupProbe:
   /** A little over a frame at 60 a second, so most keys get a frame of their own. */
   val PracticePace: FiniteDuration = 20.millis
 
+  /** Long enough for [[StartupWarmUp]], which the first key ends: about five seconds on four cores. */
+  val WarmUpAllowance: FiniteDuration = 10.seconds
+
   private val PracticeText = "The harbour was quiet at dusk; val boats = moored.map(_.name).sorted // twelve of them. "
 
   val TypedChar: Char = 'a'
@@ -66,6 +69,12 @@ object StartupProbe:
     outcome.flatMap(line =>
       report(line) >> IO.whenA(line == interactiveLine)(practice.handleErrorWith(_ => report(failedLine)))
     ) >> quit.complete(()).void
+
+  /** A launch that practises typing is recorded for the start-up cache, which should know the warm-up too: a warm-up
+    * missing from it loads its classes one by one while the first frame is drawn.
+    */
+  def beforeFirstKey(properties: Map[String, String], warmUp: FiniteDuration = WarmUpAllowance): IO[Unit] =
+    IO.whenA(properties.contains(PracticeProperty))(IO.sleep(warmUp))
 
   /** Types the keys [[PracticeProperty]] asks for, then says how many; a launch without it types none. */
   def practice(

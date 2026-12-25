@@ -204,6 +204,7 @@ class TrainingRunTest(unittest.TestCase):
     def test_the_recording_run_practises_typing_and_the_others_do_not(self) -> None:
         prime, record, create = self._runs()
         self.assertIn("--startup-probe", record)
+        self.assertIn("--gui", record)
         self.assertRegex(record, r"-Dserenity\.probe\.practice=[1-9][0-9]{2,}")
         for run in (prime, create):
             self.assertIn("--smoke-test", run)

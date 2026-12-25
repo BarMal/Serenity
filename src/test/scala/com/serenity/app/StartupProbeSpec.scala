@@ -164,6 +164,17 @@ class StartupProbeSpec extends AnyFlatSpec with Matchers:
       typed.get.unsafeRunSync() shouldBe ""
     }
 
+  private def waitedBeforeTyping(properties: Map[String, String]): FiniteDuration =
+    StartupProbe.beforeFirstKey(properties, warmUp = 300.millis).timed.map(_._1).unsafeRunSync()
+
+  "StartupProbe.beforeFirstKey" should "give the start-up warm-up its time when typing is to be practised" in {
+    waitedBeforeTyping(Map(StartupProbe.PracticeProperty -> "500")) should be >= 300.millis
+  }
+
+  it should "not hold up the key of a probe that measures start-up" in {
+    waitedBeforeTyping(Map.empty) should be < 300.millis
+  }
+
   "StartupProbe" should "use marker lines that differ from the smoke test's, so each is found on its own" in {
     val lines =
       Set(StartupProbe.interactiveLine, StartupProbe.timedOutLine, StartupProbe.failedLine, SmokeTest.readyLine)
