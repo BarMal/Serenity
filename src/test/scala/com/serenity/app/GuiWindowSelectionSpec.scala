@@ -2,11 +2,15 @@ package com.serenity.app
 
 import java.awt.GraphicsEnvironment
 
-import cats.effect.IO
+import scala.concurrent.duration.DurationInt
+
+import cats.effect.std.Dispatcher
 import cats.effect.unsafe.implicits.global
+import cats.effect.{Deferred, IO}
 import com.serenity.config.AppConfig
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.testkit.DisplayExclusive
+import com.serenity.ui.renderer.PresentationSite
 import com.serenity.ui.sdl.SdlError
 import com.serenity.ui.terminal.{SwingWindow, SwingWindowHost}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -56,4 +60,18 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
         .unsafeRunSync() match
         case (host: SwingWindowHost, TargetFramePainter(target)) => target should be theSameInstanceAs host.target
         case other                                               => fail(s"expected the Swing window, got $other")
+  }
+
+  it should "have its surface prepared beside the rest of start-up" in {
+    assume(!GraphicsEnvironment.isHeadless, "A Swing window needs a display")
+    DisplayExclusive:
+      val prepared =
+        for
+          dispatcher <- Dispatcher.sequential[IO]
+          site       <- Deferred[IO, PresentationSite].toResource
+          preparing = opening.copy(prepareSurface = asked => dispatcher.unsafeRunSync(site.complete(asked).void))
+          _     <- GuiWindowSelection.open(WindowHostChoice.Swing, preparing, () => fail("SDL was loaded"))
+          shown <- site.get.timeout(30.seconds).toResource
+        yield shown
+      noException should be thrownBy prepared.use_.unsafeRunSync()
   }
