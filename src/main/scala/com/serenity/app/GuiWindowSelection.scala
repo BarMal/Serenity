@@ -7,6 +7,7 @@ import cats.effect.{IO, Resource}
 import com.serenity.config.{AppConfig, PreferredWindowSize}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.renderer.PresentationSite
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow}
 import com.serenity.ui.terminal.{SwingWindowHost, WindowIconsAhead}
 
@@ -14,6 +15,7 @@ object GuiWindowSelection:
 
   /** What a window is opened with, whichever window system it is. `report` is told what it could not do later on;
     * `desktopOpens` takes the files the desktop asks to open through the window, which only SDL's window reports.
+    * `prepareSurface` is for the Swing window alone: the SDL one brings its own surface.
     */
   final case class Opening(
       codeMetrics: CellMetrics,
@@ -22,7 +24,8 @@ object GuiWindowSelection:
       frameTimings: FrameTimings,
       title: String,
       report: String => IO[Unit],
-      desktopOpens: List[Path] => Unit
+      desktopOpens: List[Path] => Unit,
+      prepareSurface: PresentationSite => Unit = _ => ()
   )
 
   final class SdlWindowUnavailable(error: SdlError)
@@ -57,7 +60,8 @@ object GuiWindowSelection:
         opening.config.windowChromeMode,
         opening.config.preferredWindowSize,
         opening.frameTimings,
-        opening.title
+        opening.title,
+        opening.prepareSurface
       )
       .map(host => GuiWindow(host, TargetFramePainter(host.target)))
 
