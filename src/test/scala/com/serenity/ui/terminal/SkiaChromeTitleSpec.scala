@@ -4,7 +4,7 @@ import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
 import java.awt.{Color, Font}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
-import javax.swing.{JComponent, JLabel}
+import javax.swing.{JComponent, JLabel, SwingUtilities}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -42,6 +42,9 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
     )
 
     title.setSize(Width, Height)
+    // The resize reaches the title as an event on the event thread, where it refreshes the title as production does
+    // everything. Waiting it out keeps that refresh from racing the test thread's own calls below.
+    SwingUtilities.invokeAndWait(() => ())
 
   private def painted(component: JComponent): (BufferedImage, Vector[String]) =
     val image    = new BufferedImage(component.getWidth, component.getHeight, BufferedImage.TYPE_INT_RGB)
