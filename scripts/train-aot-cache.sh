@@ -4,11 +4,37 @@
 # what start-up and the editor load and link, and a second launcher run assembles the cache from that recording. The launcher option is added only
 # afterwards because the JVM refuses -XX:AOTCache for a file that does not exist yet. Train a bundle before signing it. Run under xvfb-run on a headless Linux
 # box; scripts/check-aot-cache.sh then verifies the result.
+#
+# --window-host=swing|sdl3 trains that window host; left out, the launcher opens its default one. The cache holds what
+# the trained launch loaded, and the window host is a large part of it: either host starts 100 ms and more slower on a
+# cache trained on the other, so train the host that ships. An image without a bundled libSDL3 is given one with
+# --sdl3-library=DIR. SDL on Linux opens a Wayland window, so an sdl3 training run without a Wayland session runs
+# itself under ci/sdl3/with-sway.sh (or the command SERENITY_WAYLAND_SESSION names).
 set -euo pipefail
 
-image="${1:?usage: $0 path/to/app-image [timeout-seconds]}"
-limit="${2:-120}"
-image="$(cd "$image" 2>/dev/null && pwd)" || { echo "No such app image: ${1}" >&2; exit 1; }
+usage="usage: $0 path/to/app-image [timeout-seconds] [--window-host=swing|sdl3] [--sdl3-library=DIR]"
+window_host=""
+sdl3_library=""
+positional=()
+for argument in "$@"; do
+  case "$argument" in
+    --window-host=*) window_host="${argument#--window-host=}" ;;
+    --sdl3-library=*) sdl3_library="${argument#--sdl3-library=}" ;;
+    *) positional+=("$argument") ;;
+  esac
+done
+case "$window_host" in
+  "" | swing | sdl3) ;;
+  *) echo "Unknown window host '$window_host'; expected swing or sdl3." >&2; exit 1 ;;
+esac
+if [[ "$window_host" == sdl3 && "$(uname -s)" == Linux && -z "${WAYLAND_DISPLAY:-}" ]]; then
+  session="${SERENITY_WAYLAND_SESSION:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../ci/sdl3/with-sway.sh}"
+  exec "$session" bash "${BASH_SOURCE[0]}" "$@"
+fi
+
+image="${positional[0]:?$usage}"
+limit="${positional[1]:-120}"
+image="$(cd "$image" 2>/dev/null && pwd)" || { echo "No such app image: ${positional[0]}" >&2; exit 1; }
 source "$(dirname "${BASH_SOURCE[0]}")/aot-image-layout.sh"
 cfg="$appdir/Serenity.cfg"
 cache="$appdir/serenity.aot"
@@ -77,9 +103,10 @@ done
 training_run() {
   local name="$1" options="$2" status=0
   shift 2
+  options="${sdl3_library:+-Dserenity.sdl3.library.path=$sdl3_library }$options"
   (cd "$work_dir" && unset XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_CACHE_HOME &&
     export HOME="$home" USERPROFILE="$home" JAVA_TOOL_OPTIONS="-Duser.home=$home${options:+ $options}" &&
-    run_limited "$limit" "$launcher" --smoke-test "$@") \
+    run_limited "$limit" "$launcher" ${window_host:+"--window-host=$window_host"} --smoke-test "$@") \
     >"$work_dir/$name.log" 2>&1 || status=$?
   if (( status == 124 )); then
     cat "$work_dir/$name.log" >&2
