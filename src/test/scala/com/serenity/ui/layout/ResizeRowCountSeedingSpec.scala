@@ -1,11 +1,10 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,8 +15,8 @@ class ResizeRowCountSeedingSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val serif     = Font(Font.SERIF, Font.PLAIN, 14)
-  private val monospace = Font(Font.MONOSPACED, Font.PLAIN, 14)
+  private val serif     = TestFontSpecs.logical("Serif", 14f)
+  private val monospace = TestFontSpecs.logical("Monospaced", 14f)
   private val bufferId  = BufferId(1)
 
   private val prose = "lorem ipsum dolor sit amet " * 12
@@ -64,18 +63,18 @@ class ResizeRowCountSeedingSpec extends AnyFlatSpec with Matchers:
       wide   <- (narrow + 1) :: widths.filter(_ > narrow)
     yield narrow -> wide
 
-  private def counts(buffer: Buffer, widthPx: Int, font: Font, cache: WrappedLineCache): Vector[Int] =
-    val rows = VisualRowCounts.forBuffer(buffer, widthPx, AwtFonts.spec(font), None, false, cache)
+  private def counts(buffer: Buffer, widthPx: Int, font: FontSpec, cache: WrappedLineCache): Vector[Int] =
+    val rows = VisualRowCounts.forBuffer(buffer, widthPx, font, None, false, cache)
     Vector.tabulate(buffer.document.content.lineCount)(rows.rowsIn)
 
-  private def cold(buffer: Buffer, widthPx: Int, font: Font): Vector[Int] =
+  private def cold(buffer: Buffer, widthPx: Int, font: FontSpec): Vector[Int] =
     counts(buffer, widthPx, font, TestMeasure.wrapCache())
 
   private def wraps(cache: WrappedLineCache.Bounded): Long =
     cache.wrapStats.coldWraps + cache.wrapStats.incrementalWraps
 
   /** What counting the plain buffer from nothing costs in wraps, which a font's row-count certificate may reduce. */
-  private def coldWraps(widthPx: Int, font: Font): Long =
+  private def coldWraps(widthPx: Int, font: FontSpec): Long =
     val cache = TestMeasure.wrapCache()
     counts(plainBuffer, widthPx, font, cache)
     wraps(cache)
@@ -140,7 +139,7 @@ class ResizeRowCountSeedingSpec extends AnyFlatSpec with Matchers:
     val cache = TestMeasure.wrapCache()
     counts(plainBuffer, 333, serif, cache)
     val before = wraps(cache)
-    val other  = Font(Font.SERIF, Font.PLAIN, 15)
+    val other  = TestFontSpecs.logical("Serif", 15f)
 
     counts(plainBuffer, 400, other, cache)
 

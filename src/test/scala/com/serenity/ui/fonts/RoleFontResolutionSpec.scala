@@ -2,7 +2,7 @@ package com.serenity.ui.fonts
 
 import java.awt.Font
 
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.{AwtFonts, TestFontSpecs}
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -40,14 +40,14 @@ class RoleFontResolutionSpec extends AnyFlatSpec with Matchers:
   }
 
   "TextStyle.styledFont" should "resolve the family a style overrides the base font with" in {
-    val base  = new Font("Dialog", Font.PLAIN, 12)
+    val base  = TestFontSpecs.logical("Dialog", 12f)
     val style = TextStyle.normal.copy(fontFamily = Some(Font.MONOSPACED))
-    FontDerivation.styled(AwtFonts.spec(base), style, _ => Font.SERIF).family shouldBe Font.SERIF
+    FontDerivation.styled(base, style, _ => Font.SERIF).family shouldBe Font.SERIF
   }
 
   it should "keep the base font when a style names no family" in {
-    val base = new Font("Dialog", Font.PLAIN, 12)
-    FontDerivation.styled(AwtFonts.spec(base), TextStyle.normal, _ => "never asked").family shouldBe base.getFamily
+    val base = TestFontSpecs.logical("Dialog", 12f)
+    FontDerivation.styled(base, TextStyle.normal, _ => "never asked").family shouldBe base.family
   }
 
   "FontFallback" should "keep the composite Dialog font as its last resort, unresolved" in {
