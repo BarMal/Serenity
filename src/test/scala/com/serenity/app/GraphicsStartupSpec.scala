@@ -2,8 +2,10 @@ package com.serenity.app
 
 import java.util.concurrent.atomic.AtomicInteger
 
-import cats.effect.IO
+import scala.concurrent.duration.DurationInt
+
 import cats.effect.unsafe.implicits.global
+import cats.effect.{Deferred, IO}
 import com.serenity.app.RenderBackendSelection.Probe
 import com.serenity.config.{RenderBackendSetting, RenderStartupSettings, SkiaFrames, WaylandRender}
 import com.serenity.ui.renderer.FrameSurfaceFactory
@@ -344,4 +346,50 @@ class GraphicsStartupSpec extends AnyFlatSpec with Matchers:
   it should "keep asking for the window or the terminal as the command line does" in {
     GraphicsStartup.launchOf(LaunchOptions(tui = true), stdoutIsTty = true).windowed shouldBe false
     GraphicsStartup.launchOf(LaunchOptions(gui = true), stdoutIsTty = true).windowed shouldBe true
+  }
+
+  it should "probe a window launch once whatever the render settings say, so the probe can start before they are read" in {
+    val all =
+      for
+        backend <- RenderBackendSetting.values.toList
+        wayland <- WaylandRender.values.toList
+        vsync   <- List(false, true)
+        frames  <- SkiaFrames.values.toList
+        env     <- List(x11Env, waylandEnv)
+        probe   <- List(Probe.Loaded, Probe.Failed("no libGL"))
+      yield (RenderStartupSettings(backend, wayland, vsync, frames), env, probe)
+    all.foreach { (settings, env, probe) =>
+      val counters = new Counters
+      val launch   = GraphicsStartup.Launch(windowed = true, safeMode = false, terminalAvailable = true)
+      withClue((settings, env.env, probe)) {
+        GraphicsStartup
+          .resolve(
+            launch,
+            env,
+            SurfaceCatalogue(() => SkiaRasterSurfaceFactory, () => SkiaRasterSurfaceFactory),
+            IO(counters.peeks.incrementAndGet()).as(settings),
+            IO(counters.probes.incrementAndGet()).as(probe)
+          )
+          .attempt
+          .unsafeRunSync()
+        (counters.probes.get, counters.peeks.get) shouldBe (1, 1)
+      }
+    }
+  }
+
+  it should "probe Skia beside reading the render settings, not after it" in {
+    val resolved =
+      Deferred[IO, Unit]
+        .flatMap { probing =>
+          GraphicsStartup.resolve(
+            GraphicsStartup.Launch(windowed = true, safeMode = false),
+            x11Env,
+            SurfaceCatalogue(() => SkiaRasterSurfaceFactory, () => SkiaRasterSurfaceFactory),
+            probing.get.as(RenderStartupSettings(RenderBackendSetting.Skia, WaylandRender.SkiaRaster)),
+            probing.complete(()).as(Probe.Loaded)
+          )
+        }
+        .timeout(10.seconds)
+        .unsafeRunSync()
+    resolved.backend.backend shouldBe RenderBackend.Skia
   }

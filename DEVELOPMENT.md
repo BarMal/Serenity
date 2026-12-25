@@ -349,6 +349,12 @@ drawn, which G1 otherwise serves with a full stop-the-world collection: 90-152 m
 A manifest cannot carry it, so `java -jar Serenity.jar` and `sbt app/run` keep the full collections unless the option is
 given on the command line.
 
+The launcher also caps the JIT at two compiler threads (`-XX:CICompilerCount=2`). The first frame runs interpreted (it
+is no slower under `-Xint`) while start-up keeps every core busy, so a third compiler only competes with it. On 4 cores
+the window was ready 54-72 ms sooner, with warm typing and big-file scrolling unchanged (#2422). The AOT training runs
+the packaged launcher, so it trains with the same options. A machine with many more cores gains less; compare there
+before relying on the number.
+
 What the app actually holds, and what each flag does to it, is measured in [docs/memory-footprint.md](docs/memory-footprint.md);
 `scripts/measure-footprint.sh` reproduces it against an assembled jar.
 
@@ -680,8 +686,9 @@ parts, each a file under `com.serenity.app` with a spec beside it:
   region differs. `clockResolutionMs` is the quickest of 50 grabs of that region, so a verdict is never finer than the
   clock. Needs a display (X11 or XWayland); Linux only for now.
 
-To run one trial by hand: `serenity --safe-mode --renderer=skia-raster --renderer-trial=skia-raster --open <long file>`
-prints its `RENDERER_TRIAL` line.
+To run one trial by hand: `serenity --safe-mode --renderer=skia-raster --renderer-trial=skia-raster` prints its
+`RENDERER_TRIAL` line. Without `--open` the trial scrolls a generated `TrialDocument`, as the coordinator's children do;
+`--open <file>` measures that file instead, which must be long enough to page down 20 times.
 
 
 ## Codex CLI

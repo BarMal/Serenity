@@ -252,12 +252,16 @@ jobs:
           # Skiko's FrameWatcher calls System.gc() as frames are drawn, which G1 serves with a full stop-the-world
           # collection unless told otherwise: 90-152 ms each on the reference laptop, 6-8 ms as a concurrent cycle
           # (#2845).
+          # Two JIT compiler threads: the first frame runs interpreted while start-up is CPU-bound, and a third compiler
+          # only takes CPU from it. On 4 cores the window was ready 54-72 ms sooner, with warm typing and big-file
+          # scrolling unchanged (#2422). The AOT training below runs this launcher, so it trains with the same options.
           APP_ARGS+=(
             --java-options '-XX:+UseG1GC'
             --java-options '-XX:MaxRAMPercentage=25'
             --java-options '-XX:G1PeriodicGCInterval=60000'
             --java-options '-XX:+ExplicitGCInvokesConcurrent'
             --java-options '-Dskiko.library.path=$APPDIR/natives'
+            --java-options '-XX:CICompilerCount=2'
           )
           # JDK 24+ warns on every native library load (Skiko, JNA, JLine) and a later JDK will block it unless native
           # access is granted, so the launcher grants it. The other warning is sun.misc.Unsafe: Scala's lazy vals
@@ -617,7 +621,8 @@ jobs:
 
   # Times the Linux image the build job just packaged and trained, so start-up is tracked between nights (bench/startup.py,
   # #2422): warm (AOT cache), cold (cache moved aside), normal (no --safe-mode, a fresh home) and returning (a home whose
-  # session an untimed launch saved). It measures the commit the gate's Cross-OS nightly tested, not master's head. The
+  # session an untimed launch saved), each of the last two again with a user's config.conf (--configured; the plain rows
+  # keep a home with no config). It measures the commit the gate's Cross-OS nightly tested, not master's head. The
   # publish does not wait for it, so a start-up failure never holds back a nightly. Report-only: a runner's night-to-night
   # spread has not been measured yet, so nothing here gates. scripts/startup_history.py keeps the nights and the trend.
   startup:
@@ -661,7 +666,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xvfb-run -a -s "-screen 0 1280x800x24" python3 bench/startup.py image/Serenity/bin/Serenity 10 --normal --session --csv startup.csv
+          xvfb-run -a -s "-screen 0 1280x800x24" python3 bench/startup.py image/Serenity/bin/Serenity 10 --normal --session --configured --csv startup.csv
           cat startup.csv
 
       # The history travels in each night's startup-nightly artifact. The newest earlier run that kept one carries every
