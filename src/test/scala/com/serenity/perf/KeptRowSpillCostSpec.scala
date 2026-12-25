@@ -35,6 +35,22 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
     }
     (counts, drawn, fromScratch(after))
 
+  /** A typing frame once typing has gone back and forth, as the benchmark times it: the first keystroke reflows its
+    * paragraph into rows no earlier frame painted, whose ink is unknown until then, so it may repair beside them.
+    */
+  private def steadyTypingFrame(stateManager: StateManager): FrameCounts =
+    val (before, after) = TypingTransition.of(stateManager)
+    val forward         = DamageProducer.forTransition(before, after)
+    val backward        = DamageProducer.forTransition(after, before)
+    val frames          = LaptopFrameBenchmarks.PersistingFrames()
+    val _               = frames.render(before, Damage.Everything)
+    val _               = frames.render(after, forward)
+    val _               = frames.render(before, backward)
+    frames.counting {
+      val _ = frames.render(after, forward)
+      frames.lastFrame
+    }
+
   private def fromScratch(state: AppState): BufferedImage =
     LaptopFrameBenchmarks
       .renderedFrame(state, TestMeasure.renderCaches(), LaptopFrameBenchmarks.frameImage(), cursorVisible = false)
@@ -61,9 +77,8 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
       counts(FrameCounter.RowsDrawn) shouldBe changedRows
     }
 
-    it should "repair no strip of a kept row, as no redrawn row's ink reaches one" in {
-      val (counts, _, _) = typingFrame(manager())
-      counts(FrameCounter.SpillRepairs) shouldBe 0L
+    it should "repair no strip of a kept row once typing is under way, as no redrawn row's ink reaches one" in {
+      steadyTypingFrame(manager())(FrameCounter.SpillRepairs) shouldBe 0L
     }
 
     it should "equal a frame drawn from scratch, pixel for pixel" in {

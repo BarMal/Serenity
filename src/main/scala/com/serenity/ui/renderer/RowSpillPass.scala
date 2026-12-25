@@ -1,5 +1,6 @@
 package com.serenity.ui.renderer
 
+import com.serenity.diagnostics.FrameCounter
 import com.serenity.state.models.{AppState, PaneId}
 import com.serenity.ui.layout.PixelRect
 
@@ -76,6 +77,7 @@ private[renderer] object RowSpillPass:
             .lift(row)
             .fold(Some(RowSpill.Inside))(line => measured.getOrElse(RowKey.of(line), Some(RowSpill.Inside)))
         SpillRepair.of(ink, redrawn, paintedSpill).foreach { repair =>
+          context.caches.frameCounters.add(FrameCounter.SpillRepairs, 1L)
           val rows = nothing.updated(paneId, repair.rows)
           keptOff.repairing(repair.strip, state.persisted.theme.background) {
             // The frame's own pass has counted these rows; a repair paints them again into a strip.
