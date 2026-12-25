@@ -208,6 +208,61 @@ class TrainingRunTest(unittest.TestCase):
             self.assertFalse((_appdir(image) / "serenity.aot").exists())
 
 
+class WindowHostTrainingTest(unittest.TestCase):
+    """The AOT cache holds what the trained launch loaded, and which window host it opened decides a large part of
+    that: an SDL window trained on a Swing launch starts 100 ms and more slower, and the other way round. Training
+    opens the host it is told to, the launcher's default when told nothing."""
+
+    def _train(self, *options: str, **env: str) -> tuple[subprocess.CompletedProcess[str], list[str], Path]:
+        directory = tempfile.mkdtemp()
+        image = _make_image(directory)
+        log = Path(directory) / "runs.log"
+        environment = {k: v for k, v in os.environ.items() if k != "WAYLAND_DISPLAY"}
+        environment.update(FAKE_RUN_LOG=str(log), **env)
+        result = subprocess.run(
+            ["bash", str(_SCRIPTS / "train-aot-cache.sh"), str(image), "30", *options],
+            capture_output=True, text=True, check=False, env=environment,
+        )
+        return result, (log.read_text().splitlines() if log.exists() else []), Path(directory)
+
+    def test_trains_the_launchers_default_host_when_told_none(self) -> None:
+        result, runs, _ = self._train()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(runs), 3)
+        self.assertFalse(any("--window-host" in run for run in runs))
+
+    def test_opens_the_named_host_in_every_run(self) -> None:
+        for host in ("swing", "sdl3"):
+            with self.subTest(host=host):
+                result, runs, _ = self._train(f"--window-host={host}", WAYLAND_DISPLAY="wayland-test")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(len(runs), 3)
+                self.assertTrue(all(f"--window-host={host}" in run for run in runs), runs)
+
+    def test_points_every_run_at_an_sdl3_library_it_is_given(self) -> None:
+        result, runs, _ = self._train("--window-host=sdl3", "--sdl3-library=/opt/sdl3", WAYLAND_DISPLAY="wayland-test")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(all("-Dserenity.sdl3.library.path=/opt/sdl3" in run for run in runs), runs)
+
+    def test_refuses_a_host_it_does_not_know(self) -> None:
+        result, runs, _ = self._train("--window-host=gtk")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("gtk", result.stderr)
+        self.assertEqual(runs, [])
+
+    def test_opens_a_wayland_session_for_sdl3_when_there_is_none(self) -> None:
+        directory = tempfile.mkdtemp()
+        marker = Path(directory) / "session-opened"
+        wrapper = Path(directory) / "session.sh"
+        wrapper.write_text(f'#!/usr/bin/env bash\ntouch "{marker}"\nexport WAYLAND_DISPLAY=wayland-fake\n"$@"\n')
+        wrapper.chmod(0o755)
+        result, runs, _ = self._train("--window-host=sdl3", SERENITY_WAYLAND_SESSION=str(wrapper))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(marker.exists())
+        self.assertEqual(len(runs), 3)
+        self.assertTrue(all("--window-host=sdl3" in run for run in runs), runs)
+
+
 class WindowsLayoutTest(unittest.TestCase):
     """The Windows app image keeps its launcher at Serenity.exe and its jar and config in app/ (jpackage layout)."""
 
