@@ -7,8 +7,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration.DurationInt
 
 import cats.effect.IO
-import cats.syntax.all.*
 import cats.effect.unsafe.implicits.global
+import cats.syntax.all.*
 import com.serenity.TestTemp
 import com.typesafe.config.{Config, ConfigFactory}
 import org.scalatest.flatspec.AnyFlatSpec
