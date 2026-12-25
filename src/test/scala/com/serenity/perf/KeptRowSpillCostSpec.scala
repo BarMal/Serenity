@@ -4,7 +4,7 @@ import java.awt.image.BufferedImage
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, WrapColumn}
-import com.serenity.diagnostics.FrameCounter
+import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.{DeleteBackward, InsertChar}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, StateManager}
@@ -23,17 +23,17 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private def typingFrame(stateManager: StateManager): (Long, BufferedImage, BufferedImage) =
+  private def typingFrame(stateManager: StateManager): (FrameCounts, BufferedImage, BufferedImage) =
     val (before, after) = TypingTransition.of(stateManager)
     val damage          = DamageProducer.forTransition(before, after)
     damage should not be Damage.Everything
     val frames = LaptopFrameBenchmarks.PersistingFrames()
     val _      = frames.render(before, Damage.Everything)
-    val (rows, drawn) = frames.counting {
+    val (counts, drawn) = frames.counting {
       val pixels = frames.render(after, damage)
-      (frames.lastFrame(FrameCounter.RowsDrawn), pixels.toImage)
+      (frames.lastFrame, pixels.toImage)
     }
-    (rows, drawn, fromScratch(after))
+    (counts, drawn, fromScratch(after))
 
   private def fromScratch(state: AppState): BufferedImage =
     LaptopFrameBenchmarks
@@ -57,8 +57,13 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
 
   cases.foreach { (name, manager, changedRows) =>
     s"A typing frame in $name" should "draw only the rows the keystroke changes, when no kept row's ink reaches them" in {
-      val (rows, _, _) = typingFrame(manager())
-      rows shouldBe changedRows
+      val (counts, _, _) = typingFrame(manager())
+      counts(FrameCounter.RowsDrawn) shouldBe changedRows
+    }
+
+    it should "repair no strip of a kept row, as no redrawn row's ink reaches one" in {
+      val (counts, _, _) = typingFrame(manager())
+      counts(FrameCounter.SpillRepairs) shouldBe 0L
     }
 
     it should "equal a frame drawn from scratch, pixel for pixel" in {
