@@ -1,8 +1,6 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -17,7 +15,7 @@ class ClusterCellLayoutSpec extends AnyFlatSpec with Matchers:
   private val family = s(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467)
 
   private val frc    = com.serenity.testkit.TestMeasure.awtFontRenderContext
-  private val font   = Font(Font.MONOSPACED, Font.PLAIN, 14)
+  private val font   = TestFontSpecs.logical("Monospaced", 14f)
   private val cellPx = TestMeasure.cellMetrics(font).charWidth
 
   private def rows(text: String, widthPx: Int = 10_000) =
@@ -25,7 +23,7 @@ class ClusterCellLayoutSpec extends AnyFlatSpec with Matchers:
       text,
       0,
       widthPx,
-      AwtFonts.spec(font),
+      font,
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
     )

@@ -67,13 +67,13 @@ class DropCapGlyphSpec extends AnyFlatSpec with Matchers:
 
   it should "reserve the room a descender hangs into below the last line" in {
     val glyph = glyphOf("Quiet", 2).getOrElse(fail("expected a glyph"))
-    val tail  = TestMeasure.skiaInk(AwtFonts.font(glyph.font), "Q").getBottom.toDouble
+    val tail  = TestMeasure.skiaInk(glyph.font, "Q").getBottom.toDouble
 
     glyph.heightPx.toDouble should be >= glyph.baselinePx + tail
   }
 
   private def inkRightOf(glyph: DropCapGlyph): Double =
-    math.ceil(TestMeasure.skiaInk(AwtFonts.font(glyph.font), glyph.text).getRight)
+    math.ceil(TestMeasure.skiaInk(glyph.font, glyph.text).getRight)
 
   it should "keep the indent at the glyph's ink right edge plus the gap in em of the body font" in
     List("I", "W", "T", "Q", "J").foreach { letter =>
@@ -87,7 +87,7 @@ class DropCapGlyphSpec extends AnyFlatSpec with Matchers:
 
   it should "clear the ink of a letter that reaches left of the draw origin" in {
     val glyph = glyphOf("J", 3).getOrElse(fail("expected a glyph"))
-    val ink   = TestMeasure.skiaInk(AwtFonts.font(glyph.font), "J")
+    val ink   = TestMeasure.skiaInk(glyph.font, "J")
 
     glyph.indentPx(0.0f).toDouble should be >= ink.getRight.toDouble
   }
