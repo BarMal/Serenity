@@ -252,12 +252,16 @@ class StartupRowsTest(unittest.TestCase):
 # the XDG directories were left to default under it and whether the JVM was told the same home: Java reads user.home
 # from the password database, not $HOME. A normal launch starts without --safe-mode, so it reads and writes its home:
 # it must be a fresh one, never the real profile. Only a marked home is written to here, so the test touches no other.
+# Then the document the launch was asked to open, if its last argument names a file that exists, and whether its config
+# has it open the last session at launch.
 _HOME_LAUNCHER = """#!/usr/bin/env bash
 image="$(cd "$(dirname "$0")/.." && pwd)"
 marked=no; [ -f "$HOME/.serenity-startup-probe-home" ] && marked=yes
 cache=cold; [ -f "$image/lib/app/serenity.aot" ] && cache=warm
 javahome=no; [[ " ${JAVA_TOOL_OPTIONS:-} " == *" -Duser.home=$HOME "* ]] && javahome=yes
-echo "$cache|$*|$HOME|$marked|${XDG_CONFIG_HOME:-unset}${XDG_STATE_HOME:-unset}|$javahome" >> "$image/../launches"
+last="${@: -1}"; document=none; [ -f "$last" ] && document="$last"
+restores=no; grep -qx "startup.on_launch = last-session" "$HOME/.serenity/config.conf" 2>/dev/null && restores=yes
+echo "$cache|$*|$HOME|$marked|${XDG_CONFIG_HOME:-unset}${XDG_STATE_HOME:-unset}|$javahome|$document|$restores" >> "$image/../launches"
 if [ "$marked" = yes ]; then mkdir -p "$HOME/.serenity" && echo written > "$HOME/.serenity/config.conf"; fi
 echo SERENITY_SMOKE_READY
 if [[ " $* " == *" --startup-probe "* ]]; then sleep 0.05; echo SERENITY_PROBE_INTERACTIVE; fi
@@ -332,7 +336,8 @@ class NormalLaunchRowsTest(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("startup.normal.interactive", check_perf_regression.parse_csv(str(csv)))
-            self.assertEqual(_launches(root)[2][1], "--startup-probe")
+            normal = _launches(root)[2]
+            self.assertEqual(normal[1], "--startup-probe " + _load_module().fixture_paths(normal[2])[0])
 
     def test_records_the_discarded_normal_times_as_context_lines(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -340,6 +345,62 @@ class NormalLaunchRowsTest(unittest.TestCase):
             csv = root / "startup.csv"
             _run(str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "1", "--normal", "--csv", str(csv))
             self.assertIn("context,discarded_normal_ms,", csv.read_text())
+
+
+class InteractiveDocumentTest(unittest.TestCase):
+    """--interactive types its key into a document: a launch without one shows the start page, where a letter is a
+    workflow shortcut and the key changes nothing (#2422)."""
+
+    def test_probes_warm_and_cold_launches_with_a_fixture_document_open(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _run(str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "0", "--interactive", "--csv", str(root / "s.csv"))
+            fixture_paths = _load_module().fixture_paths
+            for launch in _launches(root):
+                document = launch[6]
+                self.assertEqual(document, fixture_paths(str(Path(document).parent.parent))[0])
+                self.assertEqual(launch[1], "--startup-probe --safe-mode " + document)
+
+    def test_probes_a_normal_launch_with_a_fixture_document_in_its_own_home(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _run(
+                str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "0", "--normal", "--interactive", "--csv", str(root / "s.csv")
+            )
+            normal = _launches(root)[2]
+            self.assertEqual(normal[6], _load_module().fixture_paths(normal[2])[0])
+
+    def test_opens_no_document_in_a_launch_that_only_times_the_first_frame(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _run(str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "0", "--normal", "--csv", str(root / "s.csv"))
+            self.assertEqual({launch[6] for launch in _launches(root)}, {"none"})
+
+    def test_removes_the_fixture_documents_it_wrote(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _run(str(_home_image(root) / "bin" / "Serenity"), "2", "--discard", "0", "--interactive", "--csv", str(root / "s.csv"))
+            self.assertFalse(any(Path(launch[6]).exists() for launch in _launches(root)))
+
+
+class ReturningInteractiveTest(unittest.TestCase):
+    """--session --interactive restores the session at launch, a setting a user can pick, so the key lands in its
+    document; the returning launch of a run without --interactive is unchanged (#2422)."""
+
+    def test_has_the_interactive_returning_launch_open_its_session_at_launch(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _run(
+                str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "0", "--session", "--interactive", "--csv", str(root / "s.csv")
+            )
+            priming, timed = _launches(root)[2], _launches(root)[3]
+            self.assertEqual((priming[7], timed[1], timed[7]), ("no", "--startup-probe", "yes"))
+
+    def test_leaves_the_returning_launch_of_a_first_frame_run_on_the_start_page(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _run(str(_home_image(root) / "bin" / "Serenity"), "1", "--discard", "0", "--session", "--csv", str(root / "s.csv"))
+            self.assertEqual({launch[7] for launch in _launches(root)}, {"no"})
 
 
 class ReturningLaunchRowsTest(unittest.TestCase):

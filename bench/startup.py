@@ -10,14 +10,19 @@ The first --discard launches of each mode (default 1) are not in the rows. The n
 and so are the discarded times (`discarded_warm_ms`, `discarded_cold_ms`), so a first-launch penalty stays visible. Needs a display ($DISPLAY) and an image whose cache has been trained (scripts/train-aot-cache.sh).
 --interactive launches with --startup-probe instead of --smoke-test: the app injects one key after its first frame and
 prints SERENITY_PROBE_INTERACTIVE once that key is painted, and the same launch yields startup.*.first_frame and
-startup.*.interactive. Exits non-zero, writing nothing, when a mode has no launch that reached a metric.
+startup.*.interactive. The launch opens the fixture note, so the key is typed into a document: without one the start
+page has focus, where a letter is a workflow shortcut that changes nothing (before #2422's fix, interactive measured
+that). Its first_frame is therefore a launch with a file, not the plain launch's; the plain rows come from runs without
+--interactive. Exits non-zero, writing nothing, when a mode has no launch that reached a metric.
 --normal adds startup.normal.*: the launch a user makes, with the cache and without --safe-mode, so the user's config,
 session and theme are read as they would be. Each normal launch gets a home of its own, made for it and removed after
 it ($HOME, and user.home through JAVA_TOOL_OPTIONS), with the XDG directories left to default under it and the probe's
 isolation marker in it, so it never reads or writes a real profile. A fresh home holds no session or config of the user's; it times the path, not their contents.
 --session adds startup.returning.*: a normal launch into a home of its own whose session an earlier, untimed launch saved
 after opening the fixture files written there (a Markdown note and a Scala source), which is what a returning user
-starts from.
+starts from. With --interactive that launch also has startup.on_launch = last-session in its config, a setting a user
+can choose, so the session opens at launch and the key is typed into its document; its first_frame then includes
+restoring the session, unlike the returning row of a run without --interactive, which shows the start page.
 """
 import argparse
 import math
@@ -82,7 +87,13 @@ def launch_times(launcher, interactive, args=None, env=None):
     if not interactive:
         seen, _, status = ttfw.launch(launcher, args or ttfw.SMOKE_ARGS, (ttfw.READY,), env)
         return {"first_frame": seen[ttfw.READY]} if ttfw.READY in seen and status == 0 else {}
-    seen, _, status = ttfw.launch(launcher, args or ttfw.PROBE_ARGS, (ttfw.READY, ttfw.INTERACTIVE), env)
+    if args is None:
+        scratch = tempfile.mkdtemp(prefix="serenity-startup-document-")
+        try:
+            return launch_times(launcher, True, (*ttfw.PROBE_ARGS, fixture_files(scratch)[0]), env)
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+    seen, _, status = ttfw.launch(launcher, args, (ttfw.READY, ttfw.INTERACTIVE), env)
     if status != 0:
         return {}
     names = {ttfw.READY: "first_frame", ttfw.INTERACTIVE: "interactive"}
@@ -102,22 +113,44 @@ def normal_launch_times(launcher, interactive, primed=False):
         env["JAVA_TOOL_OPTIONS"] = " ".join(filter(None, (os.environ.get("JAVA_TOOL_OPTIONS"), "-Duser.home=" + home)))
         if primed and not launch_times(launcher, False, ("--smoke-test", *fixture_files(home)), env):
             return {}
-        args = ("--startup-probe",) if interactive else ("--smoke-test",)
+        if not interactive:
+            args = ("--smoke-test",)
+        elif primed:
+            restore_session_at_launch(home)
+            args = ("--startup-probe",)
+        else:
+            args = ("--startup-probe", fixture_files(home)[0])
         return launch_times(launcher, interactive, args, env)
     finally:
         shutil.rmtree(home, ignore_errors=True)
 
 
+# The setting a returning user picks to have the last session opened at launch instead of the start page.
+RESTORE_AT_LAUNCH = "startup.on_launch = last-session\n"
+
+
+def restore_session_at_launch(home):
+    """Has the next launch in `home` open its saved session directly, so an interactive key lands in its document."""
+    config = os.path.join(home, ".serenity", "config.conf")
+    os.makedirs(os.path.dirname(config), exist_ok=True)
+    with open(config, "a") as handle:
+        handle.write(RESTORE_AT_LAUNCH)
+
+
+def fixture_paths(home):
+    """Where fixture_files writes the note and the source in `home`."""
+    work = os.path.join(home, "work")
+    return os.path.join(work, "Notes.md"), os.path.join(work, "Sample.scala")
+
+
 def fixture_files(home):
     """Writes the files a returning user had open into `home`, the same every time, and returns their paths."""
-    work = os.path.join(home, "work")
-    os.makedirs(work)
-    notes = os.path.join(work, "Notes.md")
+    notes, source = fixture_paths(home)
+    os.makedirs(os.path.dirname(notes))
     with open(notes, "w") as handle:
         handle.write("# Notes\n\n" + "\n\n".join(
             "Paragraph %d: prose long enough to wrap across the line in a typical window, as notes do." % i
             for i in range(200)) + "\n")
-    source = os.path.join(work, "Sample.scala")
     with open(source, "w") as handle:
         handle.write("package sample\n\n" + "".join(
             "final case class Item%d(name: String, weight: Int):\n"
