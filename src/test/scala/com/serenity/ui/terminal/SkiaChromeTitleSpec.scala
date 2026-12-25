@@ -32,7 +32,15 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
   final private class Setup(text: String, renderAhead: Runnable => Unit = runNow):
     val paletteRef = new AtomicReference(palette(Color.RED))
     val fontRef    = new AtomicReference(new Font(Font.SANS_SERIF, Font.PLAIN, 13))
-    val title      = new SkiaChromeTitle(text, () => paletteRef.get(), () => fontRef.get(), renderAhead, runNow)
+
+    val title = new SkiaChromeTitle(
+      text,
+      () => paletteRef.get(),
+      () => SkiaChromeTitle.TitleFont(fontRef.get().getName, fontRef.get().getSize2D),
+      renderAhead,
+      runNow
+    )
+
     title.setSize(Width, Height)
 
   private def painted(component: JComponent): (BufferedImage, Vector[String]) =

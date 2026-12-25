@@ -2,7 +2,7 @@ package com.serenity.ui.terminal
 
 import java.awt.event.{ComponentAdapter, ComponentEvent}
 import java.awt.image.BufferedImage
-import java.awt.{Font, Graphics, GraphicsEnvironment}
+import java.awt.{Graphics, GraphicsEnvironment}
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.{JPanel, SwingUtilities}
@@ -10,13 +10,13 @@ import javax.swing.{JPanel, SwingUtilities}
 import com.serenity.ui.skia.SkiaTextRaster
 
 /** The custom chrome's title, drawn by Skia off the event thread and only blitted when Swing paints, so the window's
-  * first paint asks Java2D for no text. Java2D's first text costs tens of milliseconds of font setup on the event
-  * thread, just when the window's first frame is waiting on it.
+  * first paint asks AWT to draw no text. AWT's first text costs tens of milliseconds of font setup on the event thread,
+  * just when the window's first frame is waiting on it.
   */
 final private[terminal] class SkiaChromeTitle(
     initialText: String,
     palette: () => SwingWindow.ChromePalette,
-    font: () => Font,
+    font: () => SkiaChromeTitle.TitleFont,
     renderAhead: Runnable => Unit = SkiaChromeTitle.OffEventThread,
     onEventThread: Runnable => Unit = SwingUtilities.invokeLater(_)
 ) extends JPanel:
@@ -61,10 +61,9 @@ final private[terminal] class SkiaChromeTitle(
   private def wanted: Wanted =
     val scale   = deviceScale
     val current = font()
-    // The name, not getFamily: getFamily resolves AWT's own font, the setup this title exists to keep off startup.
     Wanted(
       textRef.get(),
-      SkiaTextRaster.Style(current.getName, (current.getSize2D * scale).toFloat, palette().titleForeground.getRGB),
+      SkiaTextRaster.Style(current.family, (current.sizePt * scale).toFloat, palette().titleForeground.getRGB),
       Option.when(getWidth > 0)((getWidth * scale).toInt),
       scale
     )
@@ -103,6 +102,9 @@ private[terminal] object SkiaChromeTitle:
 
   val OffEventThread: Runnable => Unit = run =>
     val _ = CompletableFuture.runAsync(run)
+
+  /** The family as AWT names it, logical names included, and the size in logical pixels. */
+  final case class TitleFont(family: String, sizePt: Float)
 
   /** `roomPx` is the title's width in device pixels, when it has been laid out. */
   final case class Wanted(text: String, style: SkiaTextRaster.Style, roomPx: Option[Int], scale: Double)

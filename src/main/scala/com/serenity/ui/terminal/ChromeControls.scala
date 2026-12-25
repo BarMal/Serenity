@@ -124,7 +124,12 @@ final private[terminal] class ChromeTitleBar(
     setPreferredSize(spacerSize())
 
   val title: SkiaChromeTitle =
-    new SkiaChromeTitle(initialTitle, () => chromePaletteRef.get(), controlFont, renderTitleAhead, onEventThread)
+    new SkiaChromeTitle(initialTitle, () => chromePaletteRef.get(), () => titleFont, renderTitleAhead, onEventThread)
+
+  // The name, not getFamily: getFamily resolves AWT's own font, the setup the Skia title exists to keep off startup.
+  private def titleFont: SkiaChromeTitle.TitleFont =
+    val font = controlFont()
+    SkiaChromeTitle.TitleFont(font.getName, font.getSize2D)
 
   /** Shows `text` as the window's title: in the frame, for the system to draw, and in the title custom chrome draws. */
   def showTitle(text: String): Unit =

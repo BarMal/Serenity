@@ -6,7 +6,7 @@ import com.serenity.ui.renderer.{FontSpec, FrameImage}
 import org.jetbrains.skia.{Font, Paint, Surface, TextLine}
 
 /** One line of text drawn by Skia onto a transparent image just big enough for it, for window furniture that would
-  * otherwise ask Java2D to draw text: a title bar's title.
+  * otherwise ask AWT to draw text: a title bar's title.
   */
 object SkiaTextRaster:
 
