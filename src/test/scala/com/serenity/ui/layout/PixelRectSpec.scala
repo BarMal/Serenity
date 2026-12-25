@@ -63,6 +63,57 @@ class PixelRectSpec extends AnyFlatSpec with Matchers:
     pieces.size shouldBe 10
   }
 
+  /** Kept rows as a frame hands them in: per column, a run of abutting row bands with gaps where rows were redrawn, a
+    * rail beside each column, and some rects that overlap others or reach out of the bounds.
+    */
+  private def keptRows(seed: Int): (PixelRect, List[PixelRect]) =
+    val random  = new scala.util.Random(seed)
+    val bounds  = PixelRect(0, 0, 300, 220)
+    val columns = 1 + random.nextInt(3)
+    val rows = (0 until columns).toList.flatMap { column =>
+      val left   = 20 + column * 95
+      val height = 7 + random.nextInt(4)
+      (0 until 220 / height).toList
+        .filter(_ => random.nextInt(5) > 0)
+        .map(row => PixelRect(left, row * height, 80, height))
+    }
+    val rails = (0 until columns).toList.map(column => PixelRect(4 + column * 95, 0, 12, 100 + random.nextInt(140)))
+    val loose =
+      List.fill(random.nextInt(4))(
+        PixelRect(random.nextInt(320) - 10, random.nextInt(240) - 10, 1 + random.nextInt(60), 1 + random.nextInt(40))
+      )
+    (bounds, random.shuffle(rows ++ rails ++ loose))
+
+  private def coverageOf(bounds: PixelRect, pieces: List[PixelRect]): IndexedSeq[Int] =
+    for
+      x <- bounds.xPx until bounds.rightPx
+      y <- bounds.yPx until bounds.bottomPx
+    yield pieces.count(_.intersects(PixelRect(x, y, 1, 1)))
+
+  "PixelRect.uncoveredWithin over kept rows" should "leave exactly the pixels no kept rect covers, each in one piece" in
+    (1 to 40).foreach { seed =>
+      val (bounds, holes) = keptRows(seed)
+      val expected        = coverageOf(bounds, holes).map(covered => if covered > 0 then 0 else 1)
+      withClue(s"seed $seed: ")(coverageOf(bounds, PixelRect.uncoveredWithin(bounds, holes)) shouldBe expected)
+    }
+
+  it should "give the same pieces for stacked row holes as for the runs they join into" in
+    (1 to 40).foreach { seed =>
+      val (bounds, holes) = keptRows(seed)
+      val runs = holes
+        .groupBy(rect => (rect.xPx, rect.widthPx))
+        .values
+        .toList
+        .flatMap(_.sortBy(_.yPx).foldLeft(List.empty[PixelRect]) {
+          case (above :: earlier, rect) if above.bottomPx >= rect.yPx =>
+            above.copy(heightPx = math.max(above.heightPx, rect.bottomPx - above.yPx)) :: earlier
+          case (joined, rect) => rect :: joined
+        })
+      withClue(s"seed $seed: ")(
+        PixelRect.uncoveredWithin(bounds, holes).toSet shouldBe PixelRect.uncoveredWithin(bounds, runs).toSet
+      )
+    }
+
   "PixelRect.coalesced" should "keep rects far apart as separate pieces" in {
     val caretRow  = PixelRect(40, 48, 600, 16)
     val statusRow = PixelRect(0, 624, 960, 16)
