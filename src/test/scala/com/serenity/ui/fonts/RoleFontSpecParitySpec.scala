@@ -6,7 +6,6 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.models.TypographyRole
 import com.serenity.testkit.AwtFonts
-import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
@@ -73,16 +72,16 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
         (
           "code",
           FontLoader.previewCodeSpec(config),
-          FontLoader.previewCodeSpec(config),
+          AwtFonts.spec(AwtFonts.previewCodeFont(config)),
           config.codeFontFamily
         ),
         (
           "text",
           FontLoader.previewTextSpec(config),
-          FontLoader.previewTextSpec(config),
+          AwtFonts.spec(AwtFonts.previewTextFont(config)),
           config.textFontFamily
         ),
-        ("ui", FontLoader.previewUiSpec(config), FontLoader.previewUiSpec(config), config.uiFontFamily)
+        ("ui", FontLoader.previewUiSpec(config), AwtFonts.spec(AwtFonts.previewUiFont(config)), config.uiFontFamily)
       )
       if view(fromData) != awtView(fromAwt, configured)
     yield s"$name / $role\n    AWT:  ${awtView(fromAwt, configured)}\n    data: ${view(fromData)}"
@@ -94,7 +93,7 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
       (name, config) <- configs
       role           <- TypographyRole.values.toList
       fromData   = FontLoader.previewSpecForRole(config, role)
-      fromAwt    = FontLoader.previewSpecForRole(config, role)
+      fromAwt    = AwtFonts.spec(AwtFonts.previewFontForRole(config, role))
       configured = configuredFamily(config, role)
       if view(fromData) != awtView(fromAwt, configured)
     yield s"$name / $role: AWT ${awtView(fromAwt, configured)}, data ${view(fromData)}"
@@ -123,7 +122,7 @@ class RoleFontSpecParitySpec extends AnyFlatSpec with Matchers:
     val config = FontConfig(textFontFamily = "Courier Prime", uiFontFamily = "Monaspace Neon")
     FontLoader.previewTextSpec(config).family shouldBe "Courier Prime"
     FontLoader.previewUiSpec(config).family shouldBe "Monaspace Neon"
-    FontLoader.previewTextSpec(config).family shouldBe "Dialog"
+    AwtFonts.spec(AwtFonts.previewTextFont(config)).family shouldBe "Dialog"
   }
 
   "A logical font spec" should "be the one read from the logical AWT font, at every size" in {
