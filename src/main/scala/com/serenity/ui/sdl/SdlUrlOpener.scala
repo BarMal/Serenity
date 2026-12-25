@@ -1,18 +1,21 @@
 package com.serenity.ui.sdl
 
-import cats.effect.IO
-import com.serenity.io.ExternalBrowser
+import java.net.URI
 
-/** Opens a URL through SDL for the SDL host, where `java.awt.Desktop` would start AWT. */
+import cats.effect.IO
+
+/** Opens a URL through SDL for the SDL host, where `java.awt.Desktop` would start AWT. It hands the URL to the
+  * desktop's browser and connects nowhere itself; the privacy statement's spec lists it for that hand-off.
+  */
 object SdlUrlOpener:
 
-  def apply(window: SdlGlWindow): ExternalBrowser.Opener =
+  def apply(window: SdlGlWindow): URI => IO[Unit] =
     of(url => window.onSdlThread(_.openUrl(url)))
 
   /** A URL SDL cannot open fails as `java.awt.Desktop` did, with SDL's reason, so the caller's notice still carries the
     * URL.
     */
-  private[sdl] def of(open: String => IO[Either[SdlError, Unit]]): ExternalBrowser.Opener =
+  private[sdl] def of(open: String => IO[Either[SdlError, Unit]]): URI => IO[Unit] =
     uri =>
       open(uri.toString).flatMap {
         case Right(())   => IO.unit

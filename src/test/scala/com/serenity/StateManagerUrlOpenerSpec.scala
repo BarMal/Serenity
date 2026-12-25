@@ -5,9 +5,9 @@ import java.net.URI
 import cats.effect.unsafe.implicits.global
 import cats.effect.{IO, Ref}
 import com.serenity.command.{Command, CommandCategory, CommandIntent, FileIntent}
+import com.serenity.io.ReleasesPage
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
-import com.serenity.io.ReleasesPage
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

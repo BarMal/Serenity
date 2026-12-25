@@ -63,6 +63,8 @@ class PrivacyStatementSpec extends AnyFlatSpec with Matchers:
       // Parses the `file:` URIs a build server sends over a local process's stdin/stdout (#2522 B1); nothing connects.
       "com/serenity/bsp/BspProtocol.scala",
       "com/serenity/io/ExternalBrowser.scala",
+      // Hands a URL to the desktop's browser through SDL_OpenURL on the SDL host, as ExternalBrowser does elsewhere.
+      "com/serenity/ui/sdl/SdlUrlOpener.scala",
       "com/serenity/io/ReleasesPage.scala",
       "com/serenity/state/manager/ReleasesPageEffect.scala",
       "com/serenity/state/manager/StateManagerCapabilityPorts.scala"
