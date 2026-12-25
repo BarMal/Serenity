@@ -674,8 +674,9 @@ parts, each a file under `com.serenity.app` with a spec beside it:
   region differs. `clockResolutionMs` is the quickest of 50 grabs of that region, so a verdict is never finer than the
   clock. Needs a display (X11 or XWayland); Linux only for now.
 
-To run one trial by hand: `serenity --safe-mode --renderer=skia-raster --renderer-trial=skia-raster --open <long file>`
-prints its `RENDERER_TRIAL` line.
+To run one trial by hand: `serenity --safe-mode --renderer=skia-raster --renderer-trial=skia-raster` prints its
+`RENDERER_TRIAL` line. Without `--open` the trial scrolls a generated `TrialDocument`, as the coordinator's children do;
+`--open <file>` measures that file instead, which must be long enough to page down 20 times.
 
 
 ## Codex CLI

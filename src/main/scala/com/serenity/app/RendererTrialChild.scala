@@ -30,7 +30,8 @@ object RendererTrialChild:
       inApp: Option[IO[Window]] = None,
       inAppBursts: Option[IO[BurstWindow]] = None,
       device: IO[Option[String]] = IO.pure(None),
-      canvasPixels: IO[Long] = IO.pure(0L)
+      canvasPixels: IO[Long] = IO.pure(0L),
+      caretLine: IO[Option[Int]] = IO.pure(None)
   )
 
   /** A ceiling above the workload's two minutes or so, so a hung window cannot hang the coordinator. */
@@ -61,7 +62,7 @@ object RendererTrialChild:
   private def byStamps(setup: Setup, start: IO[Window], pixels: Long): IO[Outcome] =
     for
       window <- start
-      result <- RendererWorkload.run(setup.plan.copy(resize = false), window, setup.progress)
+      result <- RendererWorkload.run(setup.plan.copy(resize = false), window, setup.progress, setup.caretLine)
     yield
       if result.unreadableScreen then
         Outcome.Failed("the screen cannot be read from here, and the in-app clock saw no keystroke painted either")
@@ -79,7 +80,7 @@ object RendererTrialChild:
   private def onScreen(setup: Setup, window: Window, pixels: Long): IO[Outcome] =
     for
       resolution <- setup.clockResolutionMs
-      result     <- RendererWorkload.run(setup.plan, window, setup.progress)
+      result     <- RendererWorkload.run(setup.plan, window, setup.progress, setup.caretLine)
       outcome <-
         if result.unreadableScreen then inApp(setup, result, pixels)
         else IO.pure(pixelOutcome(setup, result, resolution, pixels))
