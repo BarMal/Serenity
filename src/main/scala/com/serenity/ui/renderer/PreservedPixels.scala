@@ -82,15 +82,7 @@ object PreservedPixels:
 
   /** Kept rows are one rect each and mostly adjacent, so a clip of them all is the same few rects, not one per row. */
   private[renderer] def joinedRows(rects: List[PixelRect]): List[PixelRect] =
-    rects
-      .groupBy(rect => (rect.xPx, rect.widthPx))
-      .values
-      .flatMap(_.sortBy(_.yPx).foldLeft(List.empty[PixelRect]) {
-        case (above :: earlier, rect) if above.yPx + above.heightPx >= rect.yPx =>
-          above.copy(heightPx = math.max(above.heightPx, rect.yPx + rect.heightPx - above.yPx)) :: earlier
-        case (joined, rect) => rect :: joined
-      })
-      .toList
+    PixelRect.joinedColumnRuns(rects.toArray).toList
 
   /** The kept rects within `margin` of the box a draw is bounded to: where its ink can reach one. */
   private[ui] def near(
