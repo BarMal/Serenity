@@ -1,12 +1,10 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import scala.util.Random
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.PaneRowBands.Row
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,14 +16,14 @@ class PaneRowBandsSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font = TestFontSpecs.logical("Monospaced", 12f)
 
   private def bandsOf(lines: Int): PaneRowBands =
     val text = (0 until lines).map(i => s"line $i ${"word " * (i % 9)}").mkString("\n")
     PaneRowBands.forBuffer(
       Buffer.fromString(BufferId(1), text),
       wrapWidthPx = 200,
-      font = AwtFonts.spec(font),
+      font = font,
       cellMetricsOverride = None,
       forceCellLayout = false,
       wordWrapEnabled = true,
@@ -96,7 +94,7 @@ class PaneRowBandsSpec extends AnyFlatSpec with Matchers:
     PaneRowBands.forBuffer(
       buffer,
       wrapWidthPx = 200,
-      font = AwtFonts.spec(font),
+      font = font,
       cellMetricsOverride = None,
       forceCellLayout = false,
       wordWrapEnabled = true,

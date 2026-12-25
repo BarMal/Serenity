@@ -5,7 +5,7 @@ import com.serenity.frontend.FrontendCapabilities
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{TextLayoutSnapshot, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -124,12 +124,12 @@ class HeadingSpacingColumnPagingSpec extends AnyFlatSpec with Matchers:
 
   "A column page" should "start every column below the top of its column, with no heading space above its first row" in {
     val state = stateWith(spacing, 3)
-    val font  = AwtFonts.previewFontForRole(fontConfig, headingBelowColumnTop.typographyRole)
+    val font  = FontLoader.previewSpecForRole(fontConfig, headingBelowColumnTop.typographyRole)
 
     val columns = TextLayoutSnapshot.fromBufferColumns(
       headingBelowColumnTop,
       columnWidthPx = 260,
-      font = AwtFonts.spec(font),
+      font = font,
       columnCount = 3,
       headings = state.persisted.config.headingSettings,
       wrapCache = TestMeasure.wrapCache()

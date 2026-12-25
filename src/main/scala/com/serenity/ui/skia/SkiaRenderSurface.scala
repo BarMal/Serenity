@@ -463,7 +463,9 @@ final class SkiaRenderSurface(
   override def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
     if rects.length >= 4 then drawRecorded(rects)((_, _) => RectPath.fill(canvas, rects, filled(color)))
 
-  /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the segments. */
+  /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the box they
+    * span.
+    */
   override def fillSquiggle(
     startXPx: Int,
     widthPx: Int,
@@ -472,11 +474,17 @@ final class SkiaRenderSurface(
     clipBottomPx: Int,
     color: RenderColor
   ): Unit =
-    val rects = RendererHighlights.squiggleRects(startXPx, widthPx, topPx, amplitude, clipBottomPx)
-    if rects.nonEmpty then
-      drawRecorded(rects)((right, bottom) =>
-        caches.squiggles.draw(canvas, amplitude, blended(color.argb), startXPx, topPx, right, bottom)
+    // Booked as the one box its segments span, worked out without making them, not a record per segment: the records
+    // were change-recorder entries nothing merges, as many as the squiggle is wide and tall, so a face with more
+    // descent cost a typing frame of misspelled prose four times as many (#2884). Recording more than was painted is
+    // the safe direction.
+    RendererHighlights.squiggleBounds(startXPx, widthPx, topPx, amplitude, clipBottomPx).foreach { box =>
+      painted.touched(box.xPx, box.yPx, box.widthPx, box.heightPx)
+      recordPaint(box.xPx.toDouble, box.yPx.toDouble, box.widthPx.toDouble, box.heightPx.toDouble)
+      awayFromKept(box.xPx.toFloat, box.yPx.toFloat, box.rightPx.toFloat, box.bottomPx.toFloat)(
+        caches.squiggles.draw(canvas, amplitude, blended(color.argb), startXPx, topPx, box.rightPx, box.bottomPx)
       )
+    }
 
   /** Records `rects` as painted, one-pixel minimum, then runs `draw` with their right and bottom, off kept pixels. */
   private def drawRecorded(rects: IArray[Int])(draw: (Int, Int) => Unit): Unit =
