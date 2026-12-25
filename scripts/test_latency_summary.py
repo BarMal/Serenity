@@ -44,6 +44,12 @@ class SplitTests(unittest.TestCase):
         split_row = [row for row in rows if "apply_decode" in row][0]
         self.assertFalse(split_row.rstrip().endswith("%"))
 
+    def test_lists_the_hand_over_of_a_frame_drawn_on_a_thread_of_its_own_with_the_render_splits(self):
+        status, text = summary([f"{STAGES} render_flush=2.00 render_hand_over=0.40 paint_cycle=0.70"] * 3)
+        self.assertEqual(status, 0)
+        self.assertEqual([row.split()[0] for row in text.splitlines()[-3:]],
+                         ["render_flush", "render_hand_over", "paint_cycle"])
+
     def test_lists_the_paint_split_under_the_stages_and_leaves_it_out_of_the_shares(self):
         status, text = summary([f"{STAGES} paint_cycle=0.70 paint_hop=0.30"] * 3)
         self.assertEqual(status, 0)

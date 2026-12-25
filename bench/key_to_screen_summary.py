@@ -46,15 +46,16 @@ GAP_NOTE = (
     "key-to-screen is total plus the OS-to-event-thread gap (when_to_edt), which total leaves out, added per keystroke."
 )
 
-RENDER_ROWS = ("render", "render_layout", "render_draw", "render_flush", "render_other")
+RENDER_ROWS = ("render", "render_layout", "render_draw", "render_flush", "render_hand_over", "render_other")
 
 SIZE_TOLERANCE_PX = 1  # what SdlPresentWindow.sizeNote allows between the window asked for and the one given
 
 COMPARISON_NOTE = (
     "key is key_to_screen for a Swing arm (the OS event time to the end of the paint or of Skiko's draw cycle) and "
     "key_to_swap for an SDL3 arm (SDL's event timestamp to the swap returning); neither is display scan-out. "
-    "render_draw leaves out the flush inside it. render_other, the rest of render (on SDL3 the hand-over to the SDL "
-    "thread and the waits around the draw), is taken per keystroke, so only a harness that prints it has it. "
+    "render_draw leaves out the flush inside it. render_hand_over, getting a frame to the thread that draws it and the "
+    "answer back, is an SDL3 application run's; the SDL3 harness has it in render_other, the rest of render, which is "
+    "taken per keystroke, so only a run that prints it has it. "
     "No verdict is given here: the Stage A pass bar (#2380) is applied by the owner."
 )
 
@@ -201,7 +202,7 @@ def parse_key(line: str) -> Optional[Tuple[int, Dict[str, float]]]:
     values = {name: float(value) for name, value in KEY_VALUE.findall(match.group(2))}
     figures = {name: values[name] for name in RENDER_ROWS if name in values}
     figures["key"] = values["total"] + values["when_to_edt"]
-    splits = [values[name] for name in ("render_layout", "render_draw", "render_flush") if name in values]
+    splits = [values[name] for name in ("render_layout", "render_draw", "render_flush", "render_hand_over") if name in values]
     if "render" in values and splits:
         figures["render_other"] = max(values["render"] - sum(splits), 0.0)
     return int(match.group(1)), figures

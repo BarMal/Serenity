@@ -57,6 +57,14 @@ final class FramePhaseClockSpec extends AnyFlatSpec with Matchers:
     clock.snapshot shouldBe FramePhaseClock.Snapshot(layoutNanos = 0L, drawNanos = 50L, flushNanos = 30L)
   }
 
+  it should "count a wait for a frame drawn on another thread without the time that thread worked on it" in {
+    val clock = clockReading(100L, 140L, 200L, 230L)
+
+    clock.awaitDrawn(clock.onDrawThread("frame")) shouldBe "frame"
+
+    clock.snapshot shouldBe FramePhaseClock.Snapshot(layoutNanos = 0L, drawNanos = 0L, handOverNanos = 70L)
+  }
+
   "The split between two snapshots" should "give the layout, the draw without its flush, and the flush" in {
     val before = FramePhaseClock.Snapshot(layoutNanos = 10L, drawNanos = 100L, flushNanos = 20L)
     val after  = FramePhaseClock.Snapshot(layoutNanos = 40L, drawNanos = 190L, flushNanos = 50L)
@@ -66,6 +74,13 @@ final class FramePhaseClockSpec extends AnyFlatSpec with Matchers:
       FramePhase.RenderDraw   -> 60L,
       FramePhase.RenderFlush  -> 30L
     )
+  }
+
+  it should "give the hand-over only for frames that were handed over" in {
+    val before = FramePhaseClock.Snapshot(0L, 0L, 0L, handOverNanos = 5L)
+
+    FramePhaseClock.split(before, before.copy(handOverNanos = 12L)).get(FramePhase.RenderHandOver) shouldBe Some(7L)
+    FramePhaseClock.split(before, before.copy(drawNanos = 12L)).get(FramePhase.RenderHandOver) shouldBe None
   }
 
   it should "never give a negative draw when the flush ran outside a draw" in {

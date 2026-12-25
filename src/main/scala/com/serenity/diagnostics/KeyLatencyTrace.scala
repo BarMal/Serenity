@@ -36,6 +36,7 @@ enum LatencySplit(val label: String):
   case RenderLayout     extends LatencySplit("render_layout")
   case RenderDraw       extends LatencySplit("render_draw")
   case RenderFlush      extends LatencySplit("render_flush")
+  case RenderHandOver   extends LatencySplit("render_hand_over")
   case PaintCycle       extends LatencySplit("paint_cycle")
   case PaintHop         extends LatencySplit("paint_hop")
   case PaintFlush       extends LatencySplit("paint_flush")
@@ -51,6 +52,7 @@ object LatencySplit:
     case FramePhase.RenderLayout     => Some(RenderLayout)
     case FramePhase.RenderDraw       => Some(RenderDraw)
     case FramePhase.RenderFlush      => Some(RenderFlush)
+    case FramePhase.RenderHandOver   => Some(RenderHandOver)
     case _                           => None
 
 /** A keystroke's monotonic stamps (nanoseconds) up to its damage reaching the render loop. `whenToEdtMs` is the gap
