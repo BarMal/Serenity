@@ -64,7 +64,7 @@ jobs:
 
       - name: Build runnable JAR
         shell: bash
-        run: sbt -v clean assembly writePackageVersion
+        run: sbt -v assembly writePackageVersion
 
       - name: Verify assembled JAR service providers
         shell: bash
