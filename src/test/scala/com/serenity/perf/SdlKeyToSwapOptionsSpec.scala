@@ -97,14 +97,13 @@ class SdlKeyToSwapOptionsSpec extends AnyFlatSpec with Matchers:
       Right(Some(SdlKeyToSwapBenchmark.CodeFont("JetBrains Mono", 13)))
   }
 
-  it should "refuse a code font without a family or a positive size, naming the form it takes" in {
+  it should "refuse a code font without a family or a positive size, naming the form it takes" in
     List("JetBrains Mono", ":13", "Mono:0", "Mono:big").foreach { raw =>
       val refusal = parse("serenity.sdl3.keys.font" -> raw)
 
       refusal.isLeft shouldBe true
       refusal.left.getOrElse("") should include("FAMILY:SIZE")
     }
-  }
 
   it should "turn the startup warm-up off only when asked, for comparison with runs made before it" in {
     parse("serenity.sdl3.keys.startup_warmup" -> "off").map(_.startupWarmUp) shouldBe Right(false)
