@@ -127,7 +127,7 @@ object RendererTrialLaunch:
             progress = line => logger.info(line),
             inApp = Some(
               IO { frameTimings.keyLatency.setEnabled(true); frameTimings.setEnabled(true) }
-                .as(InAppTrialWindow(driver, frameTimings, stepTimeout))
+                .as(InAppTrialWindow(driver, frameTimings, stepTimeout, line => logger.info(s"[TRIAL] $line")))
             ),
             inAppBursts = plan.bursts.map(bursts =>
               IO { frameTimings.keyLatency.setEnabled(true); frameTimings.setEnabled(true) }

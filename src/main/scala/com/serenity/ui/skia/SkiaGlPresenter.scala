@@ -112,8 +112,9 @@ final class SkiaGlPresenter private (
       SkiaCaretInk.draw(canvas, carets.get(), settings.deviceScale.toFloat)
       context.direct.flushAndSubmit(made.window, false)
       beforeSwap(sdl)
-      val _ = sdl.glSwapWindow(gl.window)
-      timings.paintFinished(started, PaintSource.Swap)
+      val swapStarted = System.nanoTime()
+      val _           = sdl.glSwapWindow(gl.window)
+      timings.paintFinished(started, PaintSource.Swap, swapNanos = Some(System.nanoTime() - swapStarted))
       val _ = presented.incrementAndGet()
       listener.get.foreach(_())
     }
