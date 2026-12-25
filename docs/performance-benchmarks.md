@@ -64,6 +64,13 @@ Scenarios cover:
   rather than slows down, if the page was not wrapped ahead. Report-only: the nightly ABBA collects its noise first.
 - `laptop.input.state_manager.typing_long_paragraph`: the same typing into one 4000-character paragraph with no
   newlines, to show per-keystroke cost against paragraph length.
+- `skia.laptop.render.page_down_fresh_2x`: the frame a PageDown draws onto a page its render caches have not drawn, on
+  Skia's CPU raster surface at 2x. Every sample gets a new prose session (built off the clock with
+  `BenchmarkRunner.Benchmark.fresh`) that has drawn its first page with its own render caches and wrapped the next page
+  ahead, as an editor left open for a moment has, then times drawing the page PageDown lands on. The
+  `panes.split*.page_down_frame` rows alternate two pages, so after their first pair both come from caches and they time
+  a PageDown no user makes. It fails, rather than slows down, if the frame draws fewer than 30 rows or differs from a
+  frame drawn from scratch. Judged by the nightly ABBA like the other `skia.` rows.
 
 - `skia.compare.{skia_raster,java2d}.{system_monospace,bundled_ligature_font}.*` (#2575): the typing frame, the
   3-line scroll frame and a random-letter typing frame, each drawn by Skia's CPU raster surface
