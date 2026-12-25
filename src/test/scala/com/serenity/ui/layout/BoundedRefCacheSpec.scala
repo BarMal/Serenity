@@ -23,6 +23,19 @@ class BoundedRefCacheSpec extends AnyFlatSpec with Matchers:
         case that: Key => that.id == id
         case _         => false
 
+  private val valueComparisons = new AtomicLong(0L)
+
+  /** A value whose equality walks it, as a whole layout's does. */
+  final private class Drawn(val id: Int):
+
+    override def hashCode: Int = id
+
+    override def equals(other: Any): Boolean =
+      val _ = valueComparisons.incrementAndGet()
+      other match
+        case that: Drawn => that.id == id
+        case _           => false
+
   private def cache(capacity: Int) = new BoundedRefCache[Key, Int](new AtomicInteger(capacity))
 
   "A bounded cache" should "keep the most recently written entries and drop the oldest" in {
@@ -111,6 +124,18 @@ class BoundedRefCacheSpec extends AnyFlatSpec with Matchers:
     (comparisons.get + hashes.get) should be < (capacity * 3).toLong
     held.get(Key(7)) shouldBe Some(-1)
     held.snapshot.keys.map(_.id).toList shouldBe (0 until capacity).toList
+  }
+
+  // The frame caches hold whole layouts; comparing a rebuilt layout with its old one walks both (#2976 follow-up).
+  it should "not compare the values a bulk rewrite hands back" in {
+    valueComparisons.set(0L)
+    val held = new BoundedRefCache[Key, Drawn](new AtomicInteger(8))
+    (0 until 8).foreach(id => held.put(Key(id), Drawn(id)))
+
+    held.modify(entries => (entries.map((key, drawn) => key -> Drawn(drawn.id)), ()))
+
+    valueComparisons.get shouldBe 0L
+    held.snapshot.values.map(_.id).toList shouldBe (0 until 8).toList
   }
 
   it should "hand back the same ordered view until it is written again" in {

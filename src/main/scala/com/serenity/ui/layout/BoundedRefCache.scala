@@ -112,17 +112,22 @@ private[ui] object BoundedRefCache:
         if kept == values.size then applied
         else values.keysIterator.filterNot(next.contains).foldLeft(applied)(_.without(_))
 
-    // Comparing values lets an unchanged entry skip a rewrite; `==` short-circuits on the identical instances an
-    // unchanged entry carries, so it costs nothing for them.
+    // Only an identical value counts as unchanged: these caches hold whole layouts, and `==` on a rebuilt one walks
+    // both.
     @annotation.tailrec
     private def withChanges(next: Iterator[(K, V)], acc: Entries[K, V], kept: Int): (Entries[K, V], Int) =
       if !next.hasNext then (acc, kept)
       else
         val (key, value) = next.next()
         values.get(key) match
-          case Some(old) if old == value => withChanges(next, acc, kept + 1)
+          case Some(old) if sameInstance(old, value) => withChanges(next, acc, kept + 1)
           case Some(_) => withChanges(next, acc.copy(values = acc.values.updated(key, value)), kept + 1)
           case None    => withChanges(next, acc.written(key, value), kept)
+
+  private def sameInstance(old: Any, value: Any): Boolean =
+    (old, value) match
+      case (oldRef: AnyRef, valueRef: AnyRef) => oldRef eq valueRef
+      case _                                  => false
 
   private object Entries:
     def empty[K, V]: Entries[K, V] = Entries(HashMap.empty, HashMap.empty, TreeMap.empty, 0L)
