@@ -17,6 +17,34 @@ final case class SkiaFace(font: Font, underline: TextRule, strikethrough: Option
   lazy val glyphInk: InkTable     = InkTable.glyphs(font)
   lazy val characterInk: InkTable = InkTable.characters(font, glyphInk)
 
+  /** The grid the font is laid out on: the width of its `M` rounded up, its ascent rounded up and, under the baseline,
+    * its descent and leading rounded up, so the line is the two summed and a descender always has the room Skia says it
+    * needs. Rounding the sum instead can leave a pixel too few under the baseline.
+    */
+  lazy val cellMetrics: CellMetrics =
+    val (ascent, descent, leading) = SkiaVerticalMetrics.of(font)
+    val aboveBaseline              = math.ceil((-ascent).toDouble).toInt
+    val belowBaseline              = math.ceil((descent + leading).toDouble).toInt
+    CellMetrics(
+      math.max(1, math.ceil(font.measureTextWidth("M").toDouble).toInt),
+      math.max(1, aboveBaseline + belowBaseline),
+      math.max(1, aboveBaseline),
+      displayWidthAware = true
+    )
+
+  lazy val monospaced: Boolean =
+    List("i", "m", "W").map(sample => math.round(font.measureTextWidth(sample))).distinct.sizeIs == 1
+
+  /** Whether a stretch of text ends up noticeably off the grid of whole-pixel cells, one letter's fraction at a time.
+    */
+  lazy val driftsFromCell: Boolean =
+    math.abs(
+      font.measureTextWidth(SkiaFace.DriftSample) - cellMetrics.charWidth.toFloat * SkiaFace.DriftSample.length
+    ) > 0.5f
+
+object SkiaFace:
+  private val DriftSample = "iiiiiiiiiiii"
+
 /** The Skia font that stands in for each font spec layout measures with.
   *
   * Layout still measures through AWT, so Skia has to draw the same glyphs at the same advances: the bundled fonts are
@@ -65,21 +93,7 @@ final class SkiaFontCache(
 
   def size: Int = faces.size
 
-  /** The grid a font is laid out on: the width of its `M` rounded up, its ascent rounded up and, under the baseline,
-    * its descent and leading rounded up, so the line is the two summed and a descender always has the room Skia says it
-    * needs. Rounding the sum instead can leave a pixel too few under the baseline.
-    */
-  def cellMetrics(font: FontSpec): CellMetrics =
-    val skia                       = faceFor(font).font
-    val (ascent, descent, leading) = SkiaVerticalMetrics.of(skia)
-    val aboveBaseline              = math.ceil((-ascent).toDouble).toInt
-    val belowBaseline              = math.ceil((descent + leading).toDouble).toInt
-    CellMetrics(
-      math.max(1, math.ceil(skia.measureTextWidth("M").toDouble).toInt),
-      math.max(1, aboveBaseline + belowBaseline),
-      math.max(1, aboveBaseline),
-      displayWidthAware = true
-    )
+  def cellMetrics(font: FontSpec): CellMetrics = faceFor(font).cellMetrics
 
   /** Whether text is shaped with `font`'s ligatures on: what the spec it was built for says, and on for any other font.
     */
