@@ -1,8 +1,8 @@
 package com.serenity.ui.terminal
 
 import java.awt.event.*
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 import javax.swing.KeyStroke
 
 import cats.effect.Async
