@@ -232,12 +232,18 @@ object FrameTimingState:
   * Records nothing until [[setEnabled]] switches it on (`ui.render.frame_timing`), so with timing off every hook is a
   * flag read.
   */
-final class FrameTimings(clock: () => Long = () => System.nanoTime(), backend: String = ""):
+final class FrameTimings(
+    clock: () => Long = () => System.nanoTime(),
+    backend: String = "",
+    wallClock: () => Long = () => System.currentTimeMillis()
+):
   private val enabled = new AtomicBoolean(false)
   private val state   = new AtomicReference(FrameTimingState.start(clock()))
 
-  /** Rides along with the frame phases so the frontends that already report them feed it without further wiring. */
-  val keyLatency: KeyLatencyTrace = KeyLatencyTrace(clock, backend = backend)
+  /** Rides along with the frame phases so the frontends that already report them feed it without further wiring.
+    * `wallClock` is what a key event's own time is read against (#3070).
+    */
+  val keyLatency: KeyLatencyTrace = KeyLatencyTrace(clock, wallClock, backend)
 
   def isEnabled: Boolean = enabled.get()
 

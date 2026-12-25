@@ -115,7 +115,7 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
 
   "A burst in the in-app trial window" should "be sent without waiting for paints, and answer its last key's time, its worst key's and its drain" in {
     val answer = burst(new Rig(Some(10.millis)), keys = 30).getOrElse(fail("no answer"))
-    answer.lastKeyMs shouldBe (7.0 +- 2.0)
+    answer.lastKeyMs shouldBe 7.0
     answer.worstKeyMs should be >= answer.lastKeyMs
     // Thirty keys 5 ms apart take 145 ms to send; the last is painted 10 ms after it is sent.
     answer.drainMs should (be >= 150.0 and be < 200.0)
@@ -128,5 +128,5 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
   it should "not count a key an earlier step left behind" in {
     val rig = new Rig(Some(10.millis))
     rig.leaveStaleKey()
-    burst(rig, keys = 3).getOrElse(fail("no answer")).lastKeyMs shouldBe (7.0 +- 2.0)
+    burst(rig, keys = 3).getOrElse(fail("no answer")).lastKeyMs shouldBe 7.0
   }
