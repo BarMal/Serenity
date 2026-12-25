@@ -183,9 +183,8 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
       )
     }
     lines should have size 1
-    lines.head should startWith(
-      "info [WINDOW] host=sdl3 window=640x480px scale=1.0 swap_interval=1 driver=offscreen renderer="
-    )
+    lines.head should fullyMatch regex
+      """info \[WINDOW\] host=sdl3 window=640x480px scale=1\.0 swap_interval=1 render_thread=(shared|separate) driver=offscreen renderer=.*"""
   }
 
   "The SDL window on a Wayland compositor" should "paint and take keys" taggedAs SdlNativeTest in {

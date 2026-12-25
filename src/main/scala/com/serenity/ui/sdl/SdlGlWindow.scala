@@ -20,7 +20,8 @@ final class SdlGlWindow private (
     loop: SdlEventLoop,
     private[sdl] val hub: SdlEventHub,
     val vsync: Boolean,
-    threading: RenderThreading,
+    /** Resolved at open from what was asked and the renderer. */
+    val threading: RenderThreading,
     /** [[renderer]], read once at open, while the context was current on the SDL thread. */
     private[sdl] val rendererName: String
 ):
@@ -122,7 +123,7 @@ object SdlGlWindow:
       height: Int,
       videoDriver: Option[String],
       swapInterval: Int = 1,
-      renderThreading: RenderThreading = RenderThreading.Separate
+      renderThreading: RenderThreading.Choice = RenderThreading.Choice.ForRenderer
   )
 
   final private case class Native(
@@ -221,7 +222,12 @@ object SdlGlWindow:
     sdl.destroyWindow(native.window)
     sdl.quit()
 
-  private def assemble(sdl: Sdl, loop: SdlEventLoop, threading: RenderThreading, native: Native): IO[SdlGlWindow] =
+  private def assemble(
+    sdl: Sdl,
+    loop: SdlEventLoop,
+    threading: RenderThreading.Choice,
+    native: Native
+  ): IO[SdlGlWindow] =
     SdlEventHub.create(native.start).map { hub =>
       new SdlGlWindow(
         sdl,
@@ -231,7 +237,7 @@ object SdlGlWindow:
         loop,
         hub,
         native.vsync,
-        threading,
+        threading.resolve(native.renderer),
         native.renderer
       )
     }
