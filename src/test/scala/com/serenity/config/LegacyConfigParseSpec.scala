@@ -42,10 +42,12 @@ class LegacyConfigParseSpec extends AnyFlatSpec with Matchers:
       defaultConfig
         .replace("config.version = 4", "config.version = 3")
         .replace("typography.prose.family = \"Noto Sans\"", "typography.prose.family = SansSerif")
-        .replace("ui.summon.modifiers = \"alt+shift\"", "ui.summon.modifiers = \"ctrl+alt\"") +
-        "hotkey.save = [\"ctrl+shift+f12\"]\n" +
-        "spellcheck.words = [\"Serenity\", \"o\\\"clock\", \"tab\\there\"]\n" +
-        "editor.tab_size = 2\neditor.word_wrap = false\nui.render.fps = 30\n"
+        .replace("ui.summon.modifiers = \"alt+shift\"", "ui.summon.modifiers = \"ctrl+alt\"")
+        .replace("spellcheck.words = []", "spellcheck.words = [\"Serenity\", \"o\\\"clock\", \"tab\\there\"]")
+        .replace("editor.tab_size = 4", "editor.tab_size = 2")
+        .replace("editor.word_wrap = true", "editor.word_wrap = false")
+        .replace("ui.render.fps = 60", "ui.render.fps = 30") +
+        "hotkey.save = [\"ctrl+shift+f12\"]\n"
     )
 
   it should "report the same diagnostics, naming the same keys, as line by line" in
