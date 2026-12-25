@@ -3,6 +3,7 @@ package com.serenity.ui.layout
 import com.serenity.markdown.MarkdownInlineSpans
 import com.serenity.richtext.RichTextDocument
 import com.serenity.state.models.{IndentationSettings, MeasuredRow}
+import com.serenity.text.PrimitiveArrays
 import com.serenity.text.fallback.FontSlot
 import com.serenity.ui.openings.ParagraphRoles
 import com.serenity.ui.renderer.FontSpec
@@ -367,7 +368,7 @@ private[layout] object TextCaretMeasurement:
       val stops = ExactCaretXs.layoutStops(line.substring(from, from + limit), absoluteStartColumn, resolver, measuring)
       // A row fits when its own trailing edge does, which no kerning with the next row's first character moves.
       val edges      = normalizeCollapsedCarets(stops.edges, resolver, absoluteStartColumn)
-      val firstOver  = edges.indexWhere(_ > width)
+      val firstOver  = PrimitiveArrays.indexWhere(edges)(_ > width)
       val maxFitting = if firstOver < 0 then limit else math.max(0, firstOver - 1)
       if limit >= remainingLength || edges(limit) > width || maxFitting < limit then SegmentFit(math.max(1, maxFitting))
       else loop(math.min(remainingLength, math.max(limit + 1, limit * 2)))

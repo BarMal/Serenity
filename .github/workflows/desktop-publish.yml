@@ -621,7 +621,8 @@ jobs:
 
   # Times the Linux image the build job just packaged and trained, so start-up is tracked between nights (bench/startup.py,
   # #2422): warm (AOT cache), cold (cache moved aside), normal (no --safe-mode, a fresh home) and returning (a home whose
-  # session an untimed launch saved). It measures the commit the gate's Cross-OS nightly tested, not master's head. The
+  # session an untimed launch saved), each of the last two again with a user's config.conf (--configured; the plain rows
+  # keep a home with no config). It measures the commit the gate's Cross-OS nightly tested, not master's head. The
   # publish does not wait for it, so a start-up failure never holds back a nightly. Report-only: a runner's night-to-night
   # spread has not been measured yet, so nothing here gates. scripts/startup_history.py keeps the nights and the trend.
   startup:
@@ -665,7 +666,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xvfb-run -a -s "-screen 0 1280x800x24" python3 bench/startup.py image/Serenity/bin/Serenity 10 --normal --session --csv startup.csv
+          xvfb-run -a -s "-screen 0 1280x800x24" python3 bench/startup.py image/Serenity/bin/Serenity 10 --normal --session --configured --csv startup.csv
           cat startup.csv
 
       # The history travels in each night's startup-nightly artifact. The newest earlier run that kept one carries every
