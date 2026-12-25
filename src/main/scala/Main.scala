@@ -8,15 +8,7 @@ import cats.effect.unsafe.IORuntimeConfig
 import cats.syntax.all.*
 import com.serenity.app.*
 import com.serenity.app.instance.{LaunchRole, SingleInstance}
-import com.serenity.config.{
-  AppConfig,
-  ConfigDiagnostic,
-  ConfigLoadResult,
-  ConfigManager,
-  ConfigMigrationReport,
-  ConfigMigrationWarning,
-  ConfigNotice
-}
+import com.serenity.config.{AppConfig, ConfigManager, LaunchConfigRead, RenderBackendPeek}
 import com.serenity.diagnostics.{
   CrashRecord,
   FrameKind,
@@ -97,25 +89,30 @@ object Main extends IOApp:
       case Right(options) =>
         // Before anything else: the toolkit is fixed the moment the first java.awt class initialises, and the choice
         // depends on the renderer, so both are settled together here.
-        GraphicsStartup.current(GraphicsStartup.launchOf(options)).attempt.flatMap {
-          case Left(error) => reportStartupFailure(!LaunchOptions.resolveTuiMode(options), console)(error)
-          case Right(graphics) =>
-            IO(
-              System.setProperty(
-                RuntimeIdentity.ToolkitProperty,
-                s"${graphics.toolkit.choice} (${graphics.toolkit.reason})"
-              )
-            ) >>
-              // Only once the toolkit is settled: decoding the icons initialises java.awt classes.
-              GuiWindowSelection.prepare(options.windowHost, graphics.windowed) >>
-              IO(new ShutdownWatchdog(ShutdownLedger.recording()))
-                .flatMap { watchdog =>
-                  IO(watchdog.installSignalDump()) >>
-                    ProcessEnding.natively(
-                      launchUntilSettled(options, graphics, DesktopEvents.forHost(options.windowHost))(using watchdog)
-                    )
-                }
-                .handleErrorWith(reportStartupFailure(graphics.windowed, console))
+        val startup = GraphicsStartup.launchOf(options)
+        GraphicsStartup.configReadAhead(startup).flatMap { ahead =>
+          GraphicsStartup.current(startup, ahead.fold(RenderBackendPeek.read())(_.renderSettings)).attempt.flatMap {
+            case Left(error) => reportStartupFailure(!LaunchOptions.resolveTuiMode(options), console)(error)
+            case Right(graphics) =>
+              IO(
+                System.setProperty(
+                  RuntimeIdentity.ToolkitProperty,
+                  s"${graphics.toolkit.choice} (${graphics.toolkit.reason})"
+                )
+              ) >>
+                // Only once the toolkit is settled: decoding the icons initialises java.awt classes.
+                GuiWindowSelection.prepare(options.windowHost, graphics.windowed) >>
+                IO(new ShutdownWatchdog(ShutdownLedger.recording()))
+                  .flatMap { watchdog =>
+                    IO(watchdog.installSignalDump()) >>
+                      ProcessEnding.natively(
+                        launchUntilSettled(options, graphics, DesktopEvents.forHost(options.windowHost), ahead)(using
+                          watchdog
+                        )
+                      )
+                  }
+                  .handleErrorWith(reportStartupFailure(graphics.windowed, console))
+          }
         }
 
   /** Anything that ends the launch before or outside the editor's own supervision: a crash file and, for a window
@@ -144,24 +141,28 @@ object Main extends IOApp:
   private def launchUntilSettled(
     options: LaunchOptions,
     graphics: GraphicsStartup.Resolved,
-    desktop: DesktopEvents
+    desktop: DesktopEvents,
+    configAhead: Option[LaunchConfigRead]
   )(using watchdog: ShutdownWatchdog): IO[ExitCode] =
     Ref.of[IO, Option[RestartMode]](None).flatMap { restartRequested =>
-      launch(options, graphics, desktop, mode => restartRequested.set(Some(mode))) >> restartRequested.get.flatMap {
-        case Some(mode) =>
-          watchdog.disarm >> launchUntilSettled(
-            options.copy(safeMode = mode == RestartMode.InSafeMode, resetConfig = false, resetSession = false),
-            graphics,
-            desktop
-          )
-        case None => IO.pure(ExitCode.Success)
-      }
+      launch(options, graphics, desktop, configAhead, mode => restartRequested.set(Some(mode))) >> restartRequested.get
+        .flatMap {
+          case Some(mode) =>
+            watchdog.disarm >> launchUntilSettled(
+              options.copy(safeMode = mode == RestartMode.InSafeMode, resetConfig = false, resetSession = false),
+              graphics,
+              desktop,
+              None
+            )
+          case None => IO.pure(ExitCode.Success)
+        }
     }
 
   private def launch(
     launchOptionsForLogging: LaunchOptions,
     graphics: GraphicsStartup.Resolved,
     desktop: DesktopEvents,
+    configAhead: Option[LaunchConfigRead],
     requestRestart: RestartMode => IO[Unit]
   )(using watchdog: ShutdownWatchdog): IO[ExitCode] =
     // #1215/#1669: must run before the `given logger` below logs anything -- it initialises logback and attaches the
@@ -201,6 +202,7 @@ object Main extends IOApp:
           runAs(
             role,
             launchOptionsForLogging,
+            configAhead,
             requestRestart,
             hooks,
             graphics.display,
@@ -227,6 +229,7 @@ object Main extends IOApp:
   private def runAs(
     role: LaunchRole,
     launchOptions: LaunchOptions,
+    configAhead: Option[LaunchConfigRead],
     requestRestart: RestartMode => IO[Unit],
     hooks: DesktopHooks,
     display: GraphicsStartup.Display,
@@ -236,13 +239,17 @@ object Main extends IOApp:
     watchdog: ShutdownWatchdog
   ): IO[Unit] =
     val store = CrashRecord(LogLocation.current)
-    role match
-      case LaunchRole.Primary(_) =>
-        // Leaving by any route but a lost process clears the marker; a crash caught on the way leaves its own file.
-        recordRun(store)
-          .flatMap(runPlanned(role, launchOptions, requestRestart, hooks, display, render, store, _))
-          .guarantee(store.markCleanExit)
-      case _ => runPlanned(role, launchOptions, requestRestart, hooks, display, render, store, PreviousRun.Clean)
+    TrialDocument.opensFor(launchOptions).use { opens =>
+      val options = launchOptions.copy(openPaths = opens)
+      role match
+        case LaunchRole.Primary(_) =>
+          // Leaving by any route but a lost process clears the marker; a crash caught on the way leaves its own file.
+          recordRun(store)
+            .flatMap(runPlanned(role, options, configAhead, requestRestart, hooks, display, render, store, _))
+            .guarantee(store.markCleanExit)
+        case _ =>
+          runPlanned(role, options, configAhead, requestRestart, hooks, display, render, store, PreviousRun.Clean)
+    }
 
   /** How the last run ended, read before this one marks itself as running. */
   private def recordRun(store: CrashRecord): IO[PreviousRun] =
@@ -255,6 +262,7 @@ object Main extends IOApp:
   private def runPlanned(
     role: LaunchRole,
     launchOptions: LaunchOptions,
+    configAhead: Option[LaunchConfigRead],
     requestRestart: RestartMode => IO[Unit],
     hooks: DesktopHooks,
     display: GraphicsStartup.Display,
@@ -282,28 +290,10 @@ object Main extends IOApp:
         )
         .copy(crashRecorder = StartupRecovery.crashRecorderFor(store))
         .withSkiaFallback(render)
-      // Safe mode never reads the user's config, so a file it cannot parse is not even set aside.
-      configResult <-
-        if plan.safeMode then IO.pure(Right(ConfigLoadResult(SafeMode.config, ConfigMigrationReport.empty)))
-        else ConfigManager.loadConfigResultIO()
-      // Only a file that cannot be parsed at all means defaults for the session. It is left exactly as it is, and
-      // saving is refused while it stays that way. Anything less costs only the settings that were invalid, and the
-      // start page names them: the log is invisible in TUI mode, where stderr goes to nowhere.
-      (loaded, configNotice) = ConfigNotice.forOutcome(ConfigManager.defaultConfigPath, configResult)
-      _ <- configResult.left.toOption.traverse_(error =>
-        logger.error(error.cause.getOrElse(new RuntimeException(error.message)))(s"[CONFIG] ${error.message}")
-      )
-      _ <- ConfigMigrationWarning
-        .message(ConfigManager.defaultConfigPath, loaded.report)
-        .fold(IO.unit)(message => logger.warn(message))
-      // The warning above already lists deprecated, unknown, removed and invalid entries.
-      _ <- loaded.report.diagnostics.collect {
-        case diagnostic @ (_: ConfigDiagnostic.ConflictingHotkey | _: ConfigDiagnostic.NewerFileVersion |
-            _: ConfigDiagnostic.Migrated) =>
-          logger.warn(s"[CONFIG] ${diagnostic.message}")
-      }.sequence_
-      opens <- LaunchOpens.resolve(launchOptions.openPaths)
-      _     <- opens.notice.traverse_(logger.warn(_))
+      configResult           <- LaunchConfigLoad(plan.safeMode, configMoved.nonEmpty, configAhead)
+      (loaded, configNotice) <- LaunchConfigLoad.reported(configResult)
+      opens                  <- LaunchOpens.resolve(launchOptions.openPaths)
+      _                      <- opens.notice.traverse_(logger.warn(_))
       appConfig = LaunchConfig.resolved(loaded.config, launchOptions)
       _                         <- MemoryCompaction.apply(appConfig.surfaceConfig.memoryCompactionEnabled)
       (askedPlan, reviewNotice) <- LayoutOverrideReview.planned(plan, configLoaded = configResult.isRight, appConfig)

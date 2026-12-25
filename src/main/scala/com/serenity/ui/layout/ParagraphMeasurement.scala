@@ -3,6 +3,7 @@ package com.serenity.ui.layout
 import java.text.StringCharacterIterator
 
 import com.ibm.icu.text.BreakIterator
+import com.serenity.text.PrimitiveArrays
 import com.serenity.ui.layout.TextCaretMeasurement.SegmentFit
 
 /** What wrapping a logical line needs measured, computed once over a window of it rather than once per row: grapheme
@@ -63,7 +64,7 @@ final private[layout] class ParagraphMeasurement private (
           val edges = measured.trailingEdges(raw, from - start)
           val last  = raw(limit)
           if math.abs(last - width) < DecisionGuardPx then None
-          else if limit >= remaining || edges.exists(_ > width) then
+          else if limit >= remaining || PrimitiveArrays.exists(edges)(_ > width) then
             settledFit(
               raw,
               edges,

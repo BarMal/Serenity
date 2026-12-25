@@ -77,7 +77,8 @@ object RendererWorkload:
       typing: Samples,
       pageDown: Samples,
       fullRedraw: Samples,
-      unreadableScreen: Boolean = false
+      unreadableScreen: Boolean = false,
+      documentStoppedAfter: Option[Int] = None
   )
 
   private val prose = "thequickbrownfoxjumpsoverthelazydog"
@@ -91,19 +92,46 @@ object RendererWorkload:
 
   private val ProgressEvery = 30
 
-  /** Runs the script, saying through `progress` how far it has got every [[ProgressEvery]] steps. */
-  def run(plan: Plan, window: Window, progress: String => IO[Unit] = _ => IO.unit): IO[Result] =
+  /** Runs the script, saying through `progress` how far it has got every [[ProgressEvery]] steps.
+    *
+    * `caretLine` is where the window last painted the caret, or `None` where it cannot say. A page-down that leaves it
+    * where it was has reached the end of the document, and every later one would time out for the same reason, so the
+    * run stops there (#3044).
+    */
+  def run(
+    plan: Plan,
+    window: Window,
+    progress: String => IO[Unit] = _ => IO.unit,
+    caretLine: IO[Option[Int]] = IO.pure(None)
+  ): IO[Result] =
     val steps = script(plan)
     Monad[IO].tailRecM(Vector.empty[(Step, Option[Double])]) { answers =>
       steps.lift(answers.size) match
         case None => IO.pure(Right(result(answers, unreadable = false)))
         case Some(step) =>
-          window.perform(step).flatMap { answer =>
+          performed(step, window, caretLine).flatMap { (answer, moved) =>
             val done = answers :+ (step -> answer)
             if noKeystrokeShowed(plan, done) then IO.pure(Right(result(done, unreadable = true)))
+            else if !moved then
+              IO.pure(Right(result(done, unreadable = false).copy(documentStoppedAfter = Some(pagesDown(done) - 1))))
             else reportProgress(done, steps.size, progress) *> IO.sleep(wait(plan, step)).as(Left(done))
           }
     }
+
+  /** The step's answer, and whether it moved the document: only a page-down can fail to, and only where the caret can
+    * be read.
+    */
+  private def performed(step: Step, window: Window, caretLine: IO[Option[Int]]): IO[(Option[Double], Boolean)] =
+    step match
+      case Step.PageDown =>
+        for
+          before <- caretLine
+          answer <- window.perform(step)
+          after  <- caretLine
+        yield (answer, before.isEmpty || before != after)
+      case _ => window.perform(step).map(_ -> true)
+
+  private def pagesDown(answers: Vector[(Step, Option[Double])]): Int = answers.count(_._1 == Step.PageDown)
 
   private def noKeystrokeShowed(plan: Plan, answers: Vector[(Step, Option[Double])]): Boolean =
     plan.unreadableAfter > 0 && answers.size == plan.unreadableAfter &&
@@ -167,7 +195,13 @@ object RendererWorkload:
       Outcome.Failed(
         s"the screen showed no change after ${result.typing.timedOut} typed characters: it cannot be read from here"
       )
-    else measured(result, scale, clockResolutionMs, clock, canvasPixels)
+    else
+      result.documentStoppedAfter.fold(measured(result, scale, clockResolutionMs, clock, canvasPixels))(pages =>
+        Outcome.Failed(
+          s"page-down stopped moving the caret after $pages ${if pages == 1 then "page" else "pages"}: the document is too short to measure scrolling. " +
+            "Open a longer one, or leave out --open to scroll a generated one"
+        )
+      )
 
   private def measured(
     result: Result,

@@ -567,4 +567,4 @@ object AppConfig:
   /** The chrome earlier builds showed: line numbers, pane headers, a pinned status bar, the tab strip and a scrollbar.
     * Specs that need chrome on, and the built-in workspace presets, start from this.
     */
-  val conventional: AppConfig = LayoutPreset.base(UiLayout.Conventional)
+  lazy val conventional: AppConfig = LayoutPreset.base(UiLayout.Conventional)

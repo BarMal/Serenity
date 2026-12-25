@@ -29,6 +29,9 @@ final class SwingTrialDriver(host: SwingWindowHost, screens: ScreenInfo) extends
   def toggleTheme: IO[Unit]               = host.toggleTheme
   def dismissNotices: IO[Unit]            = host.pressEscape
 
+  override def caretLine: IO[Option[Int]] =
+    IO(window.latestGeometry.flatMap(_.focusedCaret).map((_, position) => position.line))
+
   /** Sizes the window to the screen, less the width the resize step grows it by, and waits for the toolkit to lay it
     * out, so the canvas the trial starts on has the pixels the 2x target is judged on.
     */
