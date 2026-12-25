@@ -18,8 +18,10 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
   private val Ms = 1_000_000L
 
   final private class Rig(paintsAfter: Option[FiniteDuration]):
-    val now     = new AtomicLong(1_000_000_000L)
-    val timings = FrameTimings(() => now.get())
+    val now = new AtomicLong(1_000_000_000L)
+    // The OS stamps a key event in wall-clock millis; a fixed one keeps the event-to-thread hop out of the answer.
+    private val wallMillis = 1_700_000_000_000L
+    val timings            = FrameTimings(() => now.get(), wallClock = () => wallMillis)
     timings.keyLatency.setEnabled(true)
     timings.setEnabled(true)
 
@@ -28,7 +30,7 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
 
     private def stampKey(): Unit =
       val trace = timings.keyLatency
-      trace.keyReceived(System.currentTimeMillis())
+      trace.keyReceived(wallMillis)
       trace.keyEnqueued()
       trace.keysDequeued(1)
       trace.dispatchStarted()
@@ -73,11 +75,11 @@ class InAppTrialWindowSpec extends AnyFlatSpec with Matchers:
 
   "The in-app trial window" should "answer a typed character's key-to-screen time, as the app stamps it" in {
     val answer = perform(new Rig(Some(10.millis)), Step.Type('a'))
-    answer.getOrElse(fail("no answer")) shouldBe (7.0 +- 2.0)
+    answer.getOrElse(fail("no answer")) shouldBe 7.0
   }
 
   it should "answer a page-down the same way" in {
-    perform(new Rig(Some(10.millis)), Step.PageDown).getOrElse(fail("no answer")) shouldBe (7.0 +- 2.0)
+    perform(new Rig(Some(10.millis)), Step.PageDown).getOrElse(fail("no answer")) shouldBe 7.0
   }
 
   it should "answer a theme toggle by the frame timings' input-to-paint" in {
