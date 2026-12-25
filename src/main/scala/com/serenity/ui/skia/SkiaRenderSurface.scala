@@ -463,7 +463,7 @@ final class SkiaRenderSurface(
   override def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
     if rects.length >= 4 then drawRecorded(rects)((_, _) => RectPath.fill(canvas, rects, filled(color)))
 
-  /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the segments. */
+  /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the box they span. */
   override def fillSquiggle(
     startXPx: Int,
     widthPx: Int,
@@ -474,9 +474,23 @@ final class SkiaRenderSurface(
   ): Unit =
     val rects = RendererHighlights.squiggleRects(startXPx, widthPx, topPx, amplitude, clipBottomPx)
     if rects.nonEmpty then
-      drawRecorded(rects)((right, bottom) =>
+      // Booked as the one box its segments span, not a record per segment: the records were change-recorder entries
+      // nothing merges, as many as the squiggle is wide and tall, so a face with more descent cost a typing frame of
+      // misspelled prose four times as many (#2884). Recording more than was painted is the safe direction.
+      val (left, top, right, bottom) = boundsOf(rects)
+      painted.touched(left, top, right - left, bottom - top)
+      recordPaint(left.toDouble, top.toDouble, (right - left).toDouble, (bottom - top).toDouble)
+      awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
         caches.squiggles.draw(canvas, amplitude, blended(color.argb), startXPx, topPx, right, bottom)
       )
+
+  /** The box `rects` (x, y, width, height, one-pixel minimum) span, as left, top, right and bottom. */
+  private def boundsOf(rects: IArray[Int]): (Int, Int, Int, Int) =
+    (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
+      case ((l, t, r, b), i) =>
+        val (x, y, w, h) = (rects(i), rects(i + 1), rects(i + 2).max(1), rects(i + 3).max(1))
+        (l.min(x), t.min(y), r.max(x + w), b.max(y + h))
+    }
 
   /** Records `rects` as painted, one-pixel minimum, then runs `draw` with their right and bottom, off kept pixels. */
   private def drawRecorded(rects: IArray[Int])(draw: (Int, Int) => Unit): Unit =
