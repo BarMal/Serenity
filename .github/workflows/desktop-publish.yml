@@ -252,12 +252,16 @@ jobs:
           # Skiko's FrameWatcher calls System.gc() as frames are drawn, which G1 serves with a full stop-the-world
           # collection unless told otherwise: 90-152 ms each on the reference laptop, 6-8 ms as a concurrent cycle
           # (#2845).
+          # Two JIT compiler threads: the first frame runs interpreted while start-up is CPU-bound, and a third compiler
+          # only takes CPU from it. On 4 cores the window was ready 54-72 ms sooner, with warm typing and big-file
+          # scrolling unchanged (#2422). The AOT training below runs this launcher, so it trains with the same options.
           APP_ARGS+=(
             --java-options '-XX:+UseG1GC'
             --java-options '-XX:MaxRAMPercentage=25'
             --java-options '-XX:G1PeriodicGCInterval=60000'
             --java-options '-XX:+ExplicitGCInvokesConcurrent'
             --java-options '-Dskiko.library.path=$APPDIR/natives'
+            --java-options '-XX:CICompilerCount=2'
           )
           # JDK 24+ warns on every native library load (Skiko, JNA, JLine) and a later JDK will block it unless native
           # access is granted, so the launcher grants it. The other warning is sun.misc.Unsafe: Scala's lazy vals
