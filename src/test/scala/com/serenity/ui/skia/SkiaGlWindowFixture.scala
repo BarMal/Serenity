@@ -23,7 +23,7 @@ trait SkiaGlWindowFixture extends Assertions:
     width: Int,
     height: Int,
     driver: String = "offscreen",
-    threading: RenderThreading = RenderThreading.Separate
+    threading: RenderThreading.Choice = RenderThreading.Choice.Forced(RenderThreading.Separate)
   )(use: SdlGlWindow => IO[A]): A =
     SdlGlWindow
       .open(sdl, SdlGlWindow.Settings("skia gl spec", width, height, Some(driver), renderThreading = threading))
