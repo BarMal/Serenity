@@ -2,10 +2,11 @@ package com.serenity.ui.terminal
 
 import java.awt.event.*
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
-import java.util.concurrent.{ConcurrentLinkedQueue, Semaphore}
+import java.util.concurrent.ConcurrentLinkedQueue
 import javax.swing.KeyStroke
 
-import cats.effect.Sync
+import cats.effect.Async
+import cats.syntax.all.*
 import com.serenity.config.InputConfig
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.input.{
@@ -31,7 +32,7 @@ import fs2.{Chunk, Stream}
   * navigation/function keys and Ctrl+letter combinations. Mouse clicks are converted from pixel coords to cell coords
   * via CellMetrics.
   */
-class SwingInputHandler[F[_] : Sync, E <: Event](
+class SwingInputHandler[F[_] : Async, E <: Event](
     component: java.awt.Component,
     inputRouter: InputRouter[F, E],
     metrics: () => CellMetrics,
@@ -85,7 +86,7 @@ class SwingInputHandler[F[_] : Sync, E <: Event](
     * only ever drain this queue from the outside, and that is where `IO` resumes (issue #1452).
     */
   private val inputQueue         = new ConcurrentLinkedQueue[QueuedInput]()
-  private val inputAvailable     = new Semaphore(0)
+  private val waitingReader      = new AtomicReference[Option[() => Unit]](None)
   private val latestMovement     = new AtomicReference[Option[MovementSlot]](None)
   private val enqueuesInFlight   = new AtomicInteger(0)
   private val shutdownFlag       = new AtomicBoolean(false)
@@ -154,16 +155,19 @@ class SwingInputHandler[F[_] : Sync, E <: Event](
         case Some(slot) if slot.kind == kind && slot.replace(event) => ()
         case current =>
           val replacement = new MovementSlot(kind, event)
-          if latestMovement.compareAndSet(current, Some(replacement)) then
-            inputQueue.offer(QueuedMovement(replacement))
-            inputAvailable.release()
+          if latestMovement.compareAndSet(current, Some(replacement)) then offer(QueuedMovement(replacement))
           else loop()
     loop()
 
   private def enqueueNonMovement(input: QueuedInput): Unit =
     latestMovement.set(None)
-    inputQueue.offer(input)
-    inputAvailable.release()
+    offer(input)
+
+  private def offer(input: QueuedInput): Unit =
+    val _ = inputQueue.offer(input)
+    wakeReader()
+
+  private def wakeReader(): Unit = waitingReader.getAndSet(None).foreach(_())
 
   /** Waits out any `enqueue` call the EDT is mid-way through when `shutdown` runs, so `shutdown` never offers
     * `QueuedShutdown` while a straggling enqueue could still land behind it. Left as a tight spin rather than a
@@ -363,44 +367,48 @@ class SwingInputHandler[F[_] : Sync, E <: Event](
     }
 
   private def orderedInputStream: Stream[F, QueuedInput] =
-    Stream.eval(Sync[F].delay(shutdownFlag.get())).flatMap {
+    Stream.eval(Async[F].delay(shutdownFlag.get())).flatMap {
       case true  => Stream.empty
       case false => Stream.repeatEval(takeInput).takeWhile(_ != QueuedShutdown)
     }
 
-  // Interruptible so cancelling an idle stream frees the parked thread instead of waiting on input that may never come.
   private def takeInput: F[QueuedInput] =
-    Sync[F].map(
-      Sync[F].interruptible {
-        inputAvailable.acquire()
-        inputQueue.poll()
-      }
-    )(input => Option(input).getOrElse(QueuedShutdown))
+    Async[F].delay(Option(inputQueue.poll())).flatMap(_.fold(awaitInput >> takeInput)(_.pure[F]))
 
-  /** Parks on the blocking pool only when nothing is queued yet: input that piles up while the previous batch was being
-    * applied is taken without that thread hop.
+  /** Waits for input without holding a thread, so the listener that queues some resumes the reader directly. The reader
+    * says it is waiting before it looks at the queue again, and a listener queues before it looks for a reader, so one
+    * of them always sees the other. For one reader at a time.
     */
+  private def awaitInput: F[Unit] =
+    Async[F].async { resume =>
+      Async[F].delay {
+        waitingReader.set(Some(() => resume(Right(()))))
+        if !inputQueue.isEmpty then wakeReader()
+        Some(Async[F].delay(waitingReader.set(None)))
+      }
+    }
+
   override def inputBatches: Stream[F, Chunk[PendingInput]] =
-    Stream.eval(Sync[F].delay(shutdownFlag.get())).flatMap {
+    Stream.eval(Async[F].delay(shutdownFlag.get())).flatMap {
       case true => Stream.empty
       case false =>
         Stream
           .repeatEval(takeBatch)
           .takeThrough(batch => !batch.contains(QueuedShutdown))
-          .evalMap(batch => Sync[F].delay { traceDequeuedKeys(batch); Chunk.from(batch.flatMap(pendingInput)) })
+          .evalMap(batch => Async[F].delay { traceDequeuedKeys(batch); Chunk.from(batch.flatMap(pendingInput)) })
           .filter(_.nonEmpty)
     }
 
   private def takeBatch: F[Vector[QueuedInput]] =
-    Sync[F].flatMap(Sync[F].delay(drainAvailable(Vector.empty))) { available =>
-      if available.nonEmpty then Sync[F].pure(available)
-      else Sync[F].flatMap(takeInput)(first => Sync[F].delay(drainAvailable(Vector(first))))
-    }
+    takeInput.flatMap(first => Async[F].delay(drainAfter(Vector(first))))
 
   @annotation.tailrec
-  private def drainAvailable(taken: Vector[QueuedInput]): Vector[QueuedInput] =
-    if taken.lastOption.contains(QueuedShutdown) || !inputAvailable.tryAcquire() then taken
-    else drainAvailable(taken :+ Option(inputQueue.poll()).getOrElse(QueuedShutdown))
+  private def drainAfter(taken: Vector[QueuedInput]): Vector[QueuedInput] =
+    if taken.lastOption.contains(QueuedShutdown) then taken
+    else
+      Option(inputQueue.poll()) match
+        case Some(next) => drainAfter(taken :+ next)
+        case None       => taken
 
   private def traceDequeuedKeys(batch: Vector[QueuedInput]): Unit =
     if frameTimings.keyLatency.isEnabled then
@@ -452,12 +460,11 @@ class SwingInputHandler[F[_] : Sync, E <: Event](
     else MouseButton.Other
 
   def shutdown: F[Unit] =
-    Sync[F].blocking {
+    Async[F].blocking {
       if shutdownFlag.compareAndSet(false, true) then
         awaitEnqueues()
         latestMovement.set(None)
-        inputQueue.offer(QueuedShutdown)
-        inputAvailable.release()
+        offer(QueuedShutdown)
     }
 
   private def mods(e: KeyEvent): Set[Modifier] =

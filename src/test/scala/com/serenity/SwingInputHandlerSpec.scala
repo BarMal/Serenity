@@ -1,12 +1,15 @@
 package com.serenity
 
 import java.awt.event.{InputEvent, KeyEvent}
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JPanel
 
+import scala.concurrent.ExecutionContext
 import scala.concurrent.duration.*
-import scala.jdk.CollectionConverters.*
 
 import cats.effect.unsafe.implicits.global
+import cats.effect.unsafe.{IORuntime, IORuntimeConfig}
 import cats.effect.{Deferred, IO}
 import cats.syntax.parallel.*
 import com.serenity.input.{InputRouter, PendingInput}
@@ -32,8 +35,8 @@ import org.scalatest.matchers.should.Matchers
 
 class SwingInputHandlerSpec extends AnyFlatSpec with Matchers:
 
-  private val StreamObservationTimeout  = 10.seconds
-  private val WaitingThreadPollInterval = 10.millis
+  private val StreamObservationTimeout = 10.seconds
+  private val IdleBeforeInput          = 100.millis
 
   "SwingInputHandler" should "terminate its event stream when shutdown is requested while idle" in {
     val component = new JPanel()
@@ -61,21 +64,54 @@ class SwingInputHandlerSpec extends AnyFlatSpec with Matchers:
     program.unsafeRunTimed(StreamObservationTimeout).shouldBe(defined)
   }
 
-  it should "release the thread waiting for input when the event stream is cancelled while idle" in {
-    val component      = new JPanel()
-    val router         = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
-    val handler        = new SwingInputHandler[IO, Event](component, router, () => CellMetrics(8, 16, 13))
-    val alreadyWaiting = threadsWaitingForSwingInput()
+  it should "hold no thread while it waits for input, and still see the input as it comes" in {
+    val handler         = typingHandler()
+    val blockingTasks   = new AtomicInteger(0)
+    val (runtime, stop) = runtimeCounting(blockingTasks)
 
     val program = for
-      stream <- handler.eventStream.compile.drain.start
-      waiter <- awaitNewThreadWaitingForSwingInput(alreadyWaiting)
-      // Cancelling a fiber inside an uninterruptible blocking wait would itself wait for input that never arrives.
-      cancelled <- stream.cancel.as(true).timeoutTo(StreamObservationTimeout, IO.pure(false))
-      released  <- awaitReleased(waiter)
-    yield (cancelled, released)
+      stream <- handler.inputBatches.take(1).compile.toList.start
+      _      <- IO.sleep(IdleBeforeInput) >> IO(handler.submitTypedChar('a'))
+      taken  <- stream.joinWithNever
+    yield taken.map(_.size)
 
-    program.unsafeRunTimed(StreamObservationTimeout * 3).shouldBe(Some((true, true)))
+    val taken =
+      try program.unsafeRunTimed(StreamObservationTimeout)(using runtime)
+      finally stop()
+
+    taken shouldBe Some(List(1))
+    blockingTasks.get shouldBe 0
+  }
+
+  it should "stop at once when its stream is cancelled while idle, and give a later stream the input after it" in {
+    val handler = typingHandler()
+
+    val program = for
+      stream    <- handler.eventStream.compile.drain.start
+      _         <- IO.sleep(IdleBeforeInput)
+      cancelled <- stream.cancel.as(true).timeoutTo(StreamObservationTimeout, IO.pure(false))
+      _         <- IO(handler.submitTypedChar('a'))
+      later     <- handler.eventStream.take(1).compile.toList
+    yield (cancelled, later)
+
+    program.unsafeRunTimed(StreamObservationTimeout * 3) shouldBe Some((true, List(InsertChar('a'))))
+  }
+
+  it should "miss no key typed at the moment it starts waiting" in {
+    val handler = typingHandler()
+    val typed   = 20_000
+
+    // One key at a time, each typed as soon as the last is taken, so that most land while the reader is going to wait.
+    val program = handler.inputBatches
+      .map(_.size)
+      .evalTap(taken => IO.executionContext.flatMap(ec => IO(ec.execute(() => typeKeys(handler, taken)))))
+      .scan(0)(_ + _)
+      .find(_ >= typed)
+      .compile
+      .last
+
+    typeKeys(handler, 1)
+    program.unsafeRunTimed(StreamObservationTimeout * 3).flatten shouldBe Some(typed)
   }
 
   it should "preserve callback order across keyboard and mouse input" in {
@@ -542,25 +578,26 @@ class SwingInputHandlerSpec extends AnyFlatSpec with Matchers:
     timings.keyLatency.pendingKeys shouldBe empty
   }
 
-  private def isWaitingForSwingInput(thread: Thread, trace: Array[StackTraceElement]): Boolean =
-    thread.getState == Thread.State.WAITING &&
-      trace.exists(frame => frame.getClassName.startsWith(classOf[SwingInputHandler[?, ?]].getName)) &&
-      trace.exists(frame => frame.getClassName == classOf[java.util.concurrent.Semaphore].getName)
+  private def typeKeys(handler: SwingInputHandler[IO, Event], count: Int): Unit =
+    (1 to count).foreach(_ => handler.submitTypedChar('a'))
 
-  private def threadsWaitingForSwingInput(): Set[Thread] =
-    Thread.getAllStackTraces.asScala.collect {
-      case (thread, trace) if isWaitingForSwingInput(thread, trace) => thread
-    }.toSet
+  private def typingHandler(): SwingInputHandler[IO, Event] =
+    val router = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
+    new SwingInputHandler[IO, Event](new JPanel(), router, () => CellMetrics(8, 16, 13))
 
-  private def awaitNewThreadWaitingForSwingInput(excluding: Set[Thread]): IO[Thread] =
-    IO.blocking((threadsWaitingForSwingInput() -- excluding).headOption).flatMap {
-      case Some(thread) => IO.pure(thread)
-      case None         => IO.sleep(WaitingThreadPollInterval) >> awaitNewThreadWaitingForSwingInput(excluding)
+  /** A runtime of plain executors: the default one runs blocking work on its own compute threads, where it cannot be
+    * counted.
+    */
+  private def runtimeCounting(blockingTasks: AtomicInteger): (IORuntime, () => Unit) =
+    val compute                    = Executors.newFixedThreadPool(2)
+    val blocking                   = Executors.newCachedThreadPool()
+    val (scheduler, stopScheduler) = IORuntime.createDefaultScheduler("swing-input-scheduler")
+    val counted = ExecutionContext.fromExecutor { task =>
+      val _ = blockingTasks.incrementAndGet()
+      blocking.execute(task)
     }
-
-  private def awaitReleased(thread: Thread): IO[Boolean] =
-    def poll: IO[Boolean] =
-      IO.blocking(threadsWaitingForSwingInput().contains(thread)).flatMap { stillWaiting =>
-        if stillWaiting then IO.sleep(WaitingThreadPollInterval) >> poll else IO.pure(true)
-      }
-    poll.timeoutTo(StreamObservationTimeout, IO.pure(false))
+    val stop = () =>
+      val _ = compute.shutdownNow()
+      val _ = blocking.shutdownNow()
+      stopScheduler()
+    (IORuntime(ExecutionContext.fromExecutor(compute), counted, scheduler, () => (), IORuntimeConfig()), stop)
