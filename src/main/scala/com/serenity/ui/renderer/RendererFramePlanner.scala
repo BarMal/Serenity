@@ -344,10 +344,8 @@ object RendererFramePlanner:
         val keptRows = panes.toList.flatMap {
           case (paneId, record) =>
             val dirty = dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet)
-            record.rowRects.indices
-              .filterNot(dirty.contains)
-              .map(record.rowRects)
-              .map(RendererChromePlan.withBleed(context))
+            val bleed = RendererChromePlan.withBleed(context)
+            record.rowRects.indices.collect { case row if !dirty.contains(row) => bleed(record.rowRects(row)) }
         }
         val preserved       = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
         val repaintedChrome = RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
