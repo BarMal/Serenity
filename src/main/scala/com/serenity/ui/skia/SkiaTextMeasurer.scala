@@ -122,16 +122,22 @@ final class SkiaTextMeasurer(
     else
       val carets = new Array[Float](text.length + 1)
       val edges  = new Array[Float](text.length + 1)
-      val end = fontsOver(fonts, startColumn, startColumn + text.length).foldLeft(0.0f) { (origin, run) =>
-        val from            = run.startColumn - startColumn
-        val until           = run.endColumn - startColumn
-        val (local, pulled) = shapedCaretsAndPulls(text.substring(from, until), skia(run.font))
-        (0 until until - from).foreach { index =>
-          carets(from + index) = origin + local(index)
-          edges(from + index) = origin + local(index) - pulled(index)
-        }
-        origin + local(until - from)
-      }
+      val runs   = fontsOver(fonts, startColumn, startColumn + text.length)
+      // A loop rather than a fold, whose Float origin would be boxed for every run.
+      @annotation.tailrec
+      def place(runIndex: Int, origin: Float): Float =
+        if runIndex >= runs.length then origin
+        else
+          val run             = runs(runIndex)
+          val from            = run.startColumn - startColumn
+          val until           = run.endColumn - startColumn
+          val (local, pulled) = shapedCaretsAndPulls(text.substring(from, until), skia(run.font))
+          (0 until until - from).foreach { index =>
+            carets(from + index) = origin + local(index)
+            edges(from + index) = origin + local(index) - pulled(index)
+          }
+          place(runIndex + 1, origin + local(until - from))
+      val end = place(0, 0.0f)
       carets(text.length) = end
       edges(text.length) = end
       (IArray.unsafeFromArray(carets), IArray.unsafeFromArray(edges))
@@ -341,13 +347,13 @@ final class SkiaTextMeasurer(
     if text.isEmpty then (Array(0.0f), Array(0.0f))
     else if SkiaShapedTextCache.shapedByLatinRuns(text) then
       val origins = shapedOrigins(text, font)
-      (spreadCarets(text, origins.starts, origins.end), origins.pulls)
+      (CaretSpread.carets(text.length, origins.starts, origins.end), origins.pulls)
     else if BidiShaping.shapesAsRuns(text) then
       val origins = bidiOrigins(text, font)
-      (spreadCarets(text, origins.starts, origins.end), origins.pulls)
+      (CaretSpread.carets(text.length, origins.starts, origins.end), origins.pulls)
     else
       val (starts, end) = drawnOrigins(text, font)
-      (spreadCarets(text, starts, end), new Array[Float](text.length + 1))
+      (CaretSpread.carets(text.length, starts, end), new Array[Float](text.length + 1))
 
   /** The x of each character of `text` shaped alone, then the trailing edge. The characters of one cluster, a
     * ligature's say, share its glyphs: they are spread evenly from the cluster's x to the next one's, so each takes a
@@ -357,29 +363,7 @@ final class SkiaTextMeasurer(
     if text.isEmpty then Array(0.0f)
     else
       val (starts, end) = clusterOrigins(text, font)
-      spreadCarets(text, starts, end)
-
-  private def spreadCarets(text: String, starts: Array[Float], end: Float): Array[Float] =
-    val length = text.length
-    val carets = new Array[Float](length + 1)
-    @annotation.tailrec
-    def nextOrigin(from: Int): Int = if from < length && starts(from).isNaN then nextOrigin(from + 1) else from
-    @annotation.tailrec
-    def spread(from: Int, index: Int, until: Int): Unit =
-      if index < until then
-        val startX = starts(from)
-        val endX   = if until >= length then end else starts(until)
-        carets(index) = startX + (endX - startX) * (index - from) / (until - from)
-        spread(from, index + 1, until)
-    @annotation.tailrec
-    def fromOrigin(from: Int): Unit =
-      if from < length then
-        val until = nextOrigin(from + 1)
-        spread(from, from, until)
-        fromOrigin(until)
-    fromOrigin(nextOrigin(0))
-    carets(length) = end
-    carets
+      CaretSpread.carets(text.length, starts, end)
 
   /** The characters that begin a cluster, as `text` is laid out when drawn. */
   private[ui] def clusterStarts(text: String, font: FontSpec): Vector[Int] =
@@ -404,17 +388,22 @@ final class SkiaTextMeasurer(
     */
   private def shapedOrigins(text: String, font: Font): ShapedOrigins =
     val collector = shaped(text, font, 0.toByte)
-    val starts    = Array.fill(text.length)(Float.NaN)
-    val pulls     = new Array[Float](text.length + 1)
-    val nominal   = font.getWidths(collector.glyphs)
-    val _ = collector.clusters.indices.foldLeft(Float.NegativeInfinity) { (reach, glyph) =>
-      val cluster = collector.clusters(glyph)
-      val x       = collector.xs(glyph)
-      if cluster >= 0 && cluster < text.length then
-        if starts(cluster).isNaN && glyph > 0 && cluster > 0 && nominal(glyph) > 0.0f then pulls(cluster) = x - reach
-        if starts(cluster).isNaN || x < starts(cluster) then starts(cluster) = x
-      math.max(reach, x + nominal(glyph))
-    }
+    val starts    = new Array[Float](text.length)
+    java.util.Arrays.fill(starts, Float.NaN)
+    val pulls   = new Array[Float](text.length + 1)
+    val nominal = font.getWidths(collector.glyphs)
+    // A loop rather than a fold, whose Float reach would be boxed for every glyph.
+    @annotation.tailrec
+    def scan(glyph: Int, reach: Float): Unit =
+      if glyph < collector.clusters.length then
+        val cluster = collector.clusters(glyph)
+        val x       = collector.xs(glyph)
+        if cluster >= 0 && cluster < text.length then
+          val unseen = java.lang.Float.isNaN(starts(cluster))
+          if unseen && glyph > 0 && cluster > 0 && nominal(glyph) > 0.0f then pulls(cluster) = x - reach
+          if unseen || x < starts(cluster) then starts(cluster) = x
+        scan(glyph + 1, math.max(reach, x + nominal(glyph)))
+    scan(0, Float.NegativeInfinity)
     ShapedOrigins(starts, collector.width, pulls)
 
   /** Where each character's caret goes in text that reads right to left somewhere: the edge its glyph starts at in
