@@ -544,7 +544,7 @@ object Main extends IOApp:
             )
 
             initialWindowSetup >> logger.info(fileDialogSelection.logLine(fileDialog)) >> SystemClipboards
-              .forWindow(using logger)
+              .forWindow(host.clipboard)(using logger)
               .flatMap(windowClipboard =>
                 AppRuntime.run(
                   systemClipboard = windowClipboard,

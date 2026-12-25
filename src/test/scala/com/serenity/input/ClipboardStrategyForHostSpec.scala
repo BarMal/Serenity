@@ -66,13 +66,25 @@ class ClipboardStrategyForHostSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep pbcopy and pbpaste on macOS" in {
-    ClipboardStrategy.forHost(ClipboardHost.Window, "Mac OS X", noDisplay, nothingOnPath, windowHasClipboard = true) shouldBe
+    ClipboardStrategy.forHost(
+      ClipboardHost.Window,
+      "Mac OS X",
+      noDisplay,
+      nothingOnPath,
+      windowHasClipboard = true
+    ) shouldBe
       ClipboardStrategy.ExternalTool(ExternalClipboardTool.Pbcopy)
   }
 
   "A terminal" should "not take a window's clipboard, which it has none of" in {
     ClipboardStrategy.forHost(ClipboardHost.Terminal, "Linux", x11, nothingOnPath, windowHasClipboard = true) shouldBe
       ClipboardStrategy.Osc52
-    ClipboardStrategy.forHost(ClipboardHost.Terminal, "Windows 11", noDisplay, nothingOnPath, windowHasClipboard = true) shouldBe
+    ClipboardStrategy.forHost(
+      ClipboardHost.Terminal,
+      "Windows 11",
+      noDisplay,
+      nothingOnPath,
+      windowHasClipboard = true
+    ) shouldBe
       ClipboardStrategy.Awt
   }

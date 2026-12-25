@@ -7,14 +7,15 @@ import com.serenity.command.CommandId
 import com.serenity.command.menu.MenuDispatch
 import com.serenity.config.MenuBarMode
 import com.serenity.frontend.FrontendRuntime
-import com.serenity.input.{InputHandler, InputRouter}
+import com.serenity.input.{InputHandler, InputRouter, SystemClipboard}
 import com.serenity.io.{FileDialog, FileDialogSelection}
 import com.serenity.keystroke.events.Event
 import com.serenity.ui.host.{InputSettings, WindowHost}
 import com.serenity.ui.renderer.SurfaceView
 
 /** An SDL window as a [[WindowHost]] (#2380). SDL has no menu bar, so the application shows its own; file dialogs are
-  * SDL's, and where SDL cannot show one the application shows its own form.
+  * SDL's, and where SDL cannot show one the application shows its own form. The clipboard is SDL's, where no other is
+  * preferred.
   */
 final class SdlWindowHost private (
     window: SdlGlWindow,
@@ -53,6 +54,8 @@ final class SdlWindowHost private (
 
   /** SDL's own dialogs whatever `selection` says: it chooses between Swing's and AWT's, and SDL shows neither. */
   def fileDialog(selection: FileDialogSelection.Decision): Option[FileDialog] = Some(SdlFileDialogs(window))
+
+  override def clipboard: Option[SystemClipboard[IO]] = Some(SdlClipboard(window))
 
   def eventThread(task: Runnable): Unit = window.post(_ => task.run())
 

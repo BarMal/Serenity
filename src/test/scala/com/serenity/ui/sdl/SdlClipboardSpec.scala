@@ -24,6 +24,7 @@ class SdlClipboardSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "say the same of an error the call throws, rather than failing the input batch" in {
-    val clipboard = SdlClipboard.of(IO.raiseError(new IllegalStateException("window closed")), _ => IO.unit.map(Right(_)))
+    val clipboard =
+      SdlClipboard.of(IO.raiseError(new IllegalStateException("window closed")), _ => IO.unit.map(Right(_)))
     clipboard.readText.unsafeRunSync() shouldBe Left(ClipboardFailure.SystemUnavailable("window closed"))
   }
