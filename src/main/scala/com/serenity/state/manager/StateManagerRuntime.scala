@@ -5,7 +5,7 @@ import java.nio.file.Path
 import cats.effect.*
 import cats.effect.std.Queue
 import com.serenity.config.{AppConfig, PreferredWindowSize}
-import com.serenity.io.{FileDialog, FileManager}
+import com.serenity.io.{DocumentPrefetch, FileDialog, FileManager, LocalDocumentStorageProvider}
 import com.serenity.lsp.{DocumentDelta, LspEffect}
 import com.serenity.project.{ProjectTaskCommand, ProjectTaskResult, ProjectTaskRunner}
 import com.serenity.rope.{Balance, Rope}
@@ -194,7 +194,8 @@ private[manager] object StateManagerRuntime:
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
-    sessionDecodes: SessionDecodes = SessionDecodes()
+    sessionDecodes: SessionDecodes = SessionDecodes(),
+    launchDocument: DocumentPrefetch = DocumentPrefetch()
   )(using Balance): StateManagerRuntime =
     val sessionManager = sessionRootOverride
       .map(root => SessionManager.create(root, themeManager, logger, policy, sessionDecodes))
@@ -218,7 +219,7 @@ private[manager] object StateManagerRuntime:
       runProjectTask =
         if projectTasksEnabled then (command, onOutput) => ProjectTaskRunner.runStreaming(command)(onOutput)
         else (_, _) => IO.raiseError(new IllegalStateException(ProjectTasksDisabledMessage)),
-      fileManager = new FileManager(),
+      fileManager = new FileManager(LocalDocumentStorageProvider(), launchDocument),
       sessionManager = sessionManager,
       sessionPersistence = new SessionPersistence(sessionManager, policy),
       renderCaches = renderCaches,

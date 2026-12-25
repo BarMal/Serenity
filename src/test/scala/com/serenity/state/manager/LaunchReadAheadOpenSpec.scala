@@ -15,8 +15,8 @@ import com.serenity.state.models.Buffer
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The open a launch makes takes the file read ahead for it (#2422), and the first open of anything releases a read ahead
-  * nobody took.
+/** The open a launch makes takes the file read ahead for it (#2422), and the first open of anything releases a read
+  * ahead nobody took.
   */
 class LaunchReadAheadOpenSpec extends AnyFlatSpec with Matchers:
 
@@ -32,8 +32,8 @@ class LaunchReadAheadOpenSpec extends AnyFlatSpec with Matchers:
     buffer.copy(document = buffer.document.copy(filePath = Some(path)))
 
   "Opening the launch file" should "take what was read ahead for it" in {
-    val path      = settled("notes.md", "on disk")
-    val prefetch  = DocumentPrefetch()
+    val path     = settled("notes.md", "on disk")
+    val prefetch = DocumentPrefetch()
     val opened = for
       _       <- prefetch.start(path, StateManager.LoadingBufferId, IO.pure(readAhead(path)))
       manager <- stateManagerWithFileManager(new FileManager(LocalDocumentStorageProvider(), prefetch))

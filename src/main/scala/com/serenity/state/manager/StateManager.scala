@@ -7,7 +7,7 @@ import scala.annotation.unused
 import cats.effect.*
 import com.serenity.command.{Command, CommandRunner, CommandSurfaceItem}
 import com.serenity.config.{AppConfig, PreferredWindowSize}
-import com.serenity.io.FileDialog
+import com.serenity.io.{DocumentPrefetch, FileDialog}
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.{LspEffect, LspNotices}
 import com.serenity.rope.Balance
@@ -208,6 +208,9 @@ trait StateManager extends StateEngine:
 
 object StateManager:
 
+  /** The id a file is loaded under until the load is applied, when `FileResults.loaded` assigns its real one. */
+  val LoadingBufferId: BufferId = BufferId(-1)
+
   /** Names a directory the test build owns and removes after the run; each `StateManager` made without an explicit
     * session root gets its own folder inside it, so a suite never touches the user's real session.
     */
@@ -243,7 +246,8 @@ object StateManager:
     layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
     sharedBackendCaches: CacheSlots = new CacheSlots,
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
-    sessionDecodes: SessionDecodes = SessionDecodes()
+    sessionDecodes: SessionDecodes = SessionDecodes(),
+    launchDocument: DocumentPrefetch = DocumentPrefetch()
   )(using Balance, LoggerFactory[IO]): IO[StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -296,7 +300,8 @@ object StateManager:
         restarter = restarter,
         dictionaryCache = dictionaryCache,
         appearanceDetector = appearanceDetector,
-        sessionDecodes = sessionDecodes
+        sessionDecodes = sessionDecodes,
+        launchDocument = launchDocument
       )
       stateManager <- fromRuntime(runtime, wrapAhead(runtime.renderCaches.wrappedLines))
     yield stateManager

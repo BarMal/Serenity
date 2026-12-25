@@ -36,7 +36,7 @@ import com.serenity.frontend.{Frontend, FrontendRuntime, GuiFrontend}
 import com.serenity.input.{FileDropHandler, ImeDiagnostics, SystemClipboards}
 import com.serenity.io.FileDialogSelection
 import com.serenity.rope.Balance
-import com.serenity.session.{SessionDecodes, SessionManager}
+import com.serenity.session.SessionManager
 import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
@@ -408,11 +408,8 @@ object Main extends IOApp:
     watchdog: ShutdownWatchdog
   ): IO[Unit] =
     given ShutdownLedger = watchdog.ledger
-    // A returning user's saved session is decoded while the fonts, display and window come up, not after (#2422). The
-    // prefetch is never joined: it ends by itself, and the first caller joins its decode or starts its own.
-    val sessionDecodes = SessionDecodes()
     for
-      _ <- sessionDecodes.prefetchCurrent(session.rootOverride.getOrElse(SessionManager.defaultSessionRoot())).start
+      prefetch   <- StartupPrefetch.start(session.rootOverride, launchOptions.openPath)
       smokeReady <- Deferred[IO, Unit]
       sharedSlots = new CacheSlots
       displayState <- RuntimeDisplayState.createSharing(appConfig.editorConfig.fontConfig, sharedSlots)
@@ -576,7 +573,8 @@ object Main extends IOApp:
                       scrollCounting = scrollCounting,
                       layoutMeasurerFor = SkiaTextMeasurer.forLayout,
                       sharedBackendCaches = sharedSlots,
-                      sessionDecodes = sessionDecodes
+                      sessionDecodes = prefetch.sessions,
+                      launchDocument = prefetch.launchDocument
                     )
                   ),
                   awaitExternalQuit =

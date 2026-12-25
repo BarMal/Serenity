@@ -163,9 +163,9 @@ final private[manager] class StateManagerFilePersistence(
 
   /** Opens `path` and waits until the buffer is in the state -- for callers off the dispatcher, such as startup. */
   def openFile(path: Path): IO[Unit] =
-    awaitLane(fileLane(path), loadJob(path)).flatMap(
-      _.fold(IO.unit)(result => lanes.dispatchUpdate(commitLoad(result)))
-    )
+    awaitLane(fileLane(path), loadJob(path))
+      .flatMap(_.fold(IO.unit)(result => lanes.dispatchUpdate(commitLoad(result))))
+      .guarantee(fileManager.releasePrefetch)
 
   /** Shows `dialog` off the dispatcher and opens what it returns. A second request while it is up is dropped. */
   def openFromDialog(dialog: FileDialog): IO[Unit] =
@@ -275,7 +275,7 @@ final private[manager] class StateManagerFilePersistence(
         }
       case true =>
         fileManager
-          .loadFile(path, PlaceholderBufferId)
+          .loadFile(path, StateManager.LoadingBufferId)
           .attempt
           .map(loaded => Some(loaded.fold(EffectResult.FileLoadFailed(path, _), EffectResult.FileLoaded(path, _))))
     }
@@ -375,9 +375,6 @@ private[manager] object StateManagerFilePersistence:
   def fileLane(path: Path): Lane.Keyed = Lane.Keyed(LaneKey.File(canonical(path)), LanePolicy.Sequential)
 
   def canonical(path: Path): Path = FileWriteLedger.canonical(path)
-
-  /** `FileResults.loaded` assigns the real id when the load is applied. */
-  private val PlaceholderBufferId = BufferId(-1)
 
   private def withRevision(buffer: Buffer, revision: Option[com.serenity.io.DocumentRevision]): Buffer =
     buffer.copy(document = buffer.document.copy(revision = revision))

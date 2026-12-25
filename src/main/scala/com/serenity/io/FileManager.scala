@@ -58,9 +58,17 @@ object FileManagerError:
   final case class NotReadableAs(path: Path, encoding: TextEncoding)
       extends FileManagerError(s"Can't read $path as ${encoding.configKey}")
 
-class FileManager(storage: DocumentStorageProvider)(using balance: Balance):
+class FileManager(storage: DocumentStorageProvider, readAhead: DocumentPrefetch = DocumentPrefetch())(using
+    balance: Balance
+):
 
   def this()(using balance: Balance) = this(LocalDocumentStorageProvider())
+
+  /** Starts reading `path` for `bufferId` ahead of the [[loadFile]] that will ask for it (see [[DocumentPrefetch]]). */
+  def prefetch(path: Path, bufferId: BufferId): IO[Unit] = readAhead.start(path, bufferId, loadNow(path, bufferId))
+
+  /** Stops and drops a read ahead no [[loadFile]] has taken. */
+  def releasePrefetch: IO[Unit] = readAhead.release
 
   private val editorConfig = EditorConfigResolver()
 
@@ -78,7 +86,9 @@ class FileManager(storage: DocumentStorageProvider)(using balance: Balance):
         )
     }
 
-  def loadFile(path: Path, bufferId: BufferId): IO[Buffer] =
+  def loadFile(path: Path, bufferId: BufferId): IO[Buffer] = readAhead.loaded(path, bufferId, loadNow(path, bufferId))
+
+  private def loadNow(path: Path, bufferId: BufferId): IO[Buffer] =
     val location = StorageLocation.Local(path)
     FileUtils.detectFileType(path) match
       case FileType.RichText =>

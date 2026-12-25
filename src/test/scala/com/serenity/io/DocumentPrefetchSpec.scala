@@ -36,7 +36,10 @@ class DocumentPrefetchSpec extends AnyFlatSpec with Matchers:
     local.copy(open = location => opens.update(_ + 1) >> gate >> local.open(location))
 
   private def withManager[A](gate: IO[Unit] = IO.unit)(use: (FileManager, Ref[IO, Int]) => IO[A]): A =
-    Ref.of[IO, Int](0).flatMap(opens => use(new FileManager(counted(opens, gate), DocumentPrefetch()), opens)).unsafeRunSync()
+    Ref
+      .of[IO, Int](0)
+      .flatMap(opens => use(new FileManager(counted(opens, gate), DocumentPrefetch()), opens))
+      .unsafeRunSync()
 
   "A launch file read ahead" should "give the open the content and revision of an open without it, reading the file once" in {
     val path  = settled("notes.md", "read ahead".getBytes)
@@ -73,7 +76,9 @@ class DocumentPrefetchSpec extends AnyFlatSpec with Matchers:
   it should "report a binary file exactly as an open without it does" in {
     val path  = settled("image.bin", Array[Byte](0, 1, 2, 0, 3))
     val plain = FileManager().loadFile(path, launchBuffer).attempt.unsafeRunSync()
-    val ahead = withManager()((manager, _) => manager.prefetch(path, launchBuffer) >> manager.loadFile(path, launchBuffer).attempt)
+    val ahead = withManager()((manager, _) =>
+      manager.prefetch(path, launchBuffer) >> manager.loadFile(path, launchBuffer).attempt
+    )
     (plain.left.map(_.getClass), ahead.left.map(_.getClass)) shouldBe
       ((Left(classOf[FileManagerError.BinaryContent]), Left(classOf[FileManagerError.BinaryContent])))
   }
@@ -112,26 +117,28 @@ class DocumentPrefetchSpec extends AnyFlatSpec with Matchers:
 
   it should "be stopped and dropped when released before anyone asks for it" in {
     val path = settled("notes.md", "never asked for".getBytes)
-    val result = (Deferred[IO, Unit], Ref.of[IO, Int](0), Ref.of[IO, Boolean](false)).flatMapN { (gate, opens, stopped) =>
-      val local = LocalDocumentStorageProvider()
-      val storage = local.copy(open = location =>
-        opens.update(_ + 1) >> (gate.get >> local.open(location)).onCancel(stopped.set(true))
-      )
-      val manager = new FileManager(storage, DocumentPrefetch())
-      for
-        _       <- manager.prefetch(path, launchBuffer)
-        _       <- IO.sleep(50.millis) >> manager.releasePrefetch
-        cut     <- stopped.get
-        _       <- gate.complete(())
-        opened  <- manager.loadFile(path, launchBuffer)
-        count   <- opens.get
-      yield (cut, opened.document.content.collect(), count)
+    val result = (Deferred[IO, Unit], Ref.of[IO, Int](0), Ref.of[IO, Boolean](false)).flatMapN {
+      (gate, opens, stopped) =>
+        val local = LocalDocumentStorageProvider()
+        val storage = local.copy(open =
+          location => opens.update(_ + 1) >> (gate.get >> local.open(location)).onCancel(stopped.set(true))
+        )
+        val manager = new FileManager(storage, DocumentPrefetch())
+        for
+          _      <- manager.prefetch(path, launchBuffer)
+          _      <- IO.sleep(50.millis) >> manager.releasePrefetch
+          cut    <- stopped.get
+          _      <- gate.complete(())
+          opened <- manager.loadFile(path, launchBuffer)
+          count  <- opens.get
+        yield (cut, opened.document.content.collect(), count)
     }
     result.unsafeRunSync() shouldBe ((true, "never asked for", 2))
   }
 
   it should "not read ahead a file too young for its stamp to stand in for its content" in {
     val path = Files.write(TestTemp.directory("document-prefetch").resolve("fresh.md"), "just written".getBytes)
-    val readAhead = withManager()((manager, opens) => manager.prefetch(path, launchBuffer) >> IO.sleep(50.millis) >> opens.get)
+    val readAhead =
+      withManager()((manager, opens) => manager.prefetch(path, launchBuffer) >> IO.sleep(50.millis) >> opens.get)
     readAhead shouldBe 0
   }
