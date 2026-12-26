@@ -2,6 +2,8 @@ package com.serenity.ui.layout
 
 import java.nio.charset.StandardCharsets
 
+import scala.util.Random
+
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.WrapFixtures.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -35,3 +37,34 @@ class ExactSearchTabRowsSpec extends AnyFlatSpec with Matchers:
     }
     disagreements shouldBe Nil
   }
+
+  // A character past the break used to choose the shaper for the whole window the exact search measures, which the
+  // row it ends never draws with. The tab was one way that showed; this looks for any other.
+  it should "end a row where the advances do, whatever non-Latin character sits just past its break" in {
+    val random       = new Random(20261226L)
+    val words        = Vector("the", "AV", "To", "office", "waffle", "fi", "Wave", "quiet", "jy", "Ta", "a\tb", "x")
+    val pastEnd      = Vector("\u2018", "\u2019", "\u201c", "\u2014", "\u03b1", "e\u0301", "\u7684", "\u05d0", "\u00e9")
+    val proseLayouts = layouts.filterNot(_.forceCellLayout)
+    val memos        = TestMeasure.layoutMemos()
+
+    val disagreements = (0 until 300).flatMap { n =>
+      val layout     = proseLayouts(n % proseLayouts.length)
+      val width      = 180 + random.nextInt(700)
+      val plain      = Iterator.continually(words(random.nextInt(words.length))).take(80).mkString(" ")
+      val end        = rowEnd(plain, layout, width, memos, exact = false)
+      val at         = (end + random.nextInt(3)).min(plain.length)
+      val text       = plain.substring(0, at) + pastEnd(random.nextInt(pastEnd.length)) + plain.substring(at)
+      val byAdvances = rowEnd(text, layout, width, memos, exact = false)
+      val byExact    = rowEnd(text, layout, width, memos, exact = true)
+      Option.when(byAdvances != byExact)((layout.name, width, text.take(byAdvances + 4), byAdvances, byExact))
+    }
+    disagreements shouldBe Nil
+  }
+
+  private def rowEnd(text: String, layout: Layout, width: Int, memos: LayoutMemos, exact: Boolean): Int =
+    val spec      = keyFor(text, layout, width)
+    val measuring = memos.measuring(spec.measuredLayout)
+    val window =
+      if exact then ParagraphMeasurement.assembled(spec, None, measuring, memos.boundaries)
+      else ParagraphMeasurement(spec, 0, Int.MaxValue, measuring, memos.boundaries)
+    TextLayoutSnapshot.wrapRow(spec, window, 0, 0, memos).endColumn
