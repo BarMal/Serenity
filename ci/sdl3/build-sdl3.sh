@@ -7,8 +7,9 @@
 #
 # Build dependencies (Debian/Ubuntu): git cmake ninja-build gcc pkg-config libwayland-dev wayland-protocols
 #   libxkbcommon-dev libegl-dev libdecor-0-dev libdbus-1-dev libudev-dev libx11-dev libxext-dev libxrandr-dev libxi-dev
-#   libxcursor-dev libxfixes-dev libxss-dev libxtst-dev. At run time SDL dlopens libwayland-client, libxkbcommon,
-#   libdecor-0, libdbus-1 and the X11 libraries from the system; a missing one disables that feature, not the library.
+#   libxcursor-dev libxfixes-dev libxss-dev libxtst-dev libibus-1.0-dev (headers only: IBus on a
+#   compositor without text-input-v3). At run time SDL dlopens libwayland-client, libxkbcommon, libdecor-0,
+#   libdbus-1 and the X11 libraries from the system; a missing one disables that feature, not the library.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
