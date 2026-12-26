@@ -30,9 +30,16 @@ object SkiaGlContext:
     * caller's cue for [[com.serenity.ui.sdl.PresentPath.RasterFallback]].
     */
   def open(sdl: Sdl): Either[SdlError, SkiaGlContext] =
-    open(name => sdl.glProcAddress(name).fold(0L)(_.address()))
+    open(name => sdl.glProcAddress(name).fold(0L)(_.address()), sdl.eglCurrent)
 
-  private[skia] def open(lookup: String => Long): Either[SdlError, SkiaGlContext] =
+  /** Refuses, without asking `lookup` anything, a context that is not EGL: a GLX lookup answers every name, and Skia
+    * would call through what it gives for functions that are not there (#3035).
+    */
+  private[skia] def open(lookup: String => Long, onEgl: Boolean = true): Either[SdlError, SkiaGlContext] =
+    if onEgl then opened(lookup)
+    else Left(SdlError.Call(Opening, "the window's GL context is not EGL, so its function lookup cannot be trusted"))
+
+  private def opened(lookup: String => Long): Either[SdlError, SkiaGlContext] =
     val procs = SkiaGlProcs(lookup)
     val opened = procs.assembled().flatMap { interface =>
       val direct = Try(DirectContext_jvmKt.makeGLWithInterface(DirectContext.Companion, interface)).toEither.left
