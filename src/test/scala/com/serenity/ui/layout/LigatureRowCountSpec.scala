@@ -18,7 +18,6 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val frc              = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val config           = FontLoader.FontConfig()
   private val bufferId         = BufferId(1)
   private val inline: Executor = _.run()
@@ -89,7 +88,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
   it should "count lines either side of the certificate's decision as the wrap does" in {
     val font   = ligatureFont()
     val text   = source(0)
-    val total  = font.createGlyphVector(frc, text).getGlyphPosition(text.length).getX.toFloat
+    val total  = TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(font), text)
     val buffer = Buffer.fromString(bufferId, text)
     List(-2, -1, 0, 1, 2).foreach { offset =>
       val width = math.max(1, math.round(total) + offset)

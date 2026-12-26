@@ -94,9 +94,9 @@ private[renderer] object FramePanels:
     }
     panels.copy(sites = (pinned ++ floating).map(site => site.id -> site).toMap)
 
-  /** The caret of the field that has focus, for the input method; `None` while the document has it. */
+  /** The caret of the field that has focus; `None` while the document has it. */
   private def fieldCaretOf(state: AppState, context: RenderContext, overlays: OverlayViews): Option[PixelRect] =
-    state.focusedSurfaceId.filter(_ => context.surface.text.measuresText).flatMap { focused =>
+    state.focusedSurfaceId.flatMap { focused =>
       overlays.all
         .find(_.surfaceId.contains(focused))
         .flatMap(
@@ -105,7 +105,8 @@ private[renderer] object FramePanels:
             state.persisted.config,
             context.uiFont,
             context.cellMetrics,
-            context.caches.measuredAdvances
+            context.caches.measuredAdvances,
+            context.surface.text.measuresText
           )
         )
     }
