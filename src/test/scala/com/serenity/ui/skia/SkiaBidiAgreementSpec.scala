@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
 final class SkiaBidiAgreementSpec extends AnyFlatSpec with Matchers:
 
   private val faces     = new SkiaFontCache()
-  private val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
+  private val stretches = new SkiaShapedTextCache()
   private val measurer  = new SkiaTextMeasurer(faces, stretches)
 
   private val Height     = 48
@@ -37,7 +37,7 @@ final class SkiaBidiAgreementSpec extends AnyFlatSpec with Matchers:
 
   private def worstAlphaDifference(text: String, shift: Float): Int =
     val spec    = TestFontSpecs.logical("Serif", 14f)
-    val font    = faces.faceFor(spec).font
+    val font    = faces.faceFor(spec).shaping
     val carets  = measurer.rawCaretXs(text, 0, LineFonts(spec, Vector.empty))
     val starts  = measurer.clusterStarts(text, spec)
     val ends    = starts.drop(1) :+ text.length
@@ -65,7 +65,7 @@ final class SkiaBidiAgreementSpec extends AnyFlatSpec with Matchers:
     val text    = "ab \u0645\u0631\u062d\u0628\u0627 cd"
     val spec    = TestFontSpecs.logical("Serif", 14f)
     val carets  = measurer.rawCaretXs(text, 0, LineFonts(spec, Vector.empty))
-    val stretch = stretches.stretchOf(text, faces.faceFor(spec).font)
+    val stretch = stretches.stretchOf(text, faces.faceFor(spec).shaping)
     val width   = math.ceil(carets.max).toInt + 2 * Margin
     val alpha = alphaOf(width)((canvas, paint) => stretch.draw(canvas, 0, text.length, Margin.toFloat, Baseline, paint))
     val inkRight = (0 until width).filter(x => (0 until Height).exists(y => alpha(y * width + x) > 0)).max
