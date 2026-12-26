@@ -80,6 +80,9 @@ object AppConfigOps:
     def withExplorerOpenMode(mode: ExplorerOpenMode): AppConfig =
       appConfig.withInputConfig(appConfig.inputConfig.copy(explorerOpenMode = mode))
 
+    def withPrimarySelection(enabled: Boolean): AppConfig =
+      appConfig.withInputConfig(appConfig.inputConfig.copy(primarySelection = enabled))
+
     /** One line is the least a notch can usefully move; the upper bound keeps a mis-typed value from turning a notch
       * into a jump across the document.
       */
