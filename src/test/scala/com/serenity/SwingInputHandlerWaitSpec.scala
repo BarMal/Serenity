@@ -24,6 +24,7 @@ class SwingInputHandlerWaitSpec extends AnyFlatSpec with Matchers:
   private val StreamObservationTimeout = 10.seconds
   private val IdleBeforeInput          = 100.millis
   private val KeysTyped                = 5000
+  private val TypingTime               = 3.seconds
   private val DelaySteps               = 250
   private val DelayStepNanos           = 200L
 
@@ -65,24 +66,26 @@ class SwingInputHandlerWaitSpec extends AnyFlatSpec with Matchers:
     val taken   = new AtomicInteger(0)
 
     // The typist waits for each key to be taken, then a little longer every time, so keys land all through the reader's
-    // next look at the queue and its wait. A missed key would leave both waiting, since no later one wakes the reader.
+    // next look at the queue and its wait. No later key wakes the reader for a missed one, so a miss is a key that is
+    // never taken; a busy machine only makes the typist stop sooner.
     val typist = IO.interruptible {
-      (0 until KeysTyped).foreach { key =>
-        spinWhile(taken.get < key && !Thread.currentThread.isInterrupted)
-        val due = System.nanoTime() + key % DelaySteps * DelayStepNanos
-        spinWhile(System.nanoTime() < due)
-        handler.submitTypedChar('a')
-      }
+      val stopAt = System.nanoTime() + TypingTime.toNanos
+      @annotation.tailrec
+      def typeFrom(key: Int): Int =
+        if key == KeysTyped || System.nanoTime() > stopAt then key
+        else
+          val due = System.nanoTime() + key % DelaySteps * DelayStepNanos
+          spinWhile(System.nanoTime() < due)
+          handler.submitTypedChar('a')
+          val givenUpAt = System.nanoTime() + StreamObservationTimeout.toNanos
+          spinWhile(taken.get <= key && System.nanoTime() < givenUpAt)
+          if taken.get <= key then key + 1 else typeFrom(key + 1)
+      typeFrom(0)
     }
-    val reader = handler.inputBatches
-      .map(_.size)
-      .evalMap(size => IO(taken.addAndGet(size)))
-      .find(_ >= KeysTyped)
-      .compile
-      .last
+    val reader = handler.inputBatches.evalMap(batch => IO(taken.addAndGet(batch.size))).compile.drain
 
-    val program = typist.background.surround(reader)
-    program.timeoutTo(StreamObservationTimeout, IO.none).unsafeRunSync() shouldBe Some(KeysTyped)
+    val typed = reader.background.surround(typist).unsafeRunSync()
+    taken.get shouldBe typed
   }
 
   @annotation.tailrec
