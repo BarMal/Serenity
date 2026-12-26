@@ -58,9 +58,9 @@ class AutoTextScaleRoundTripSpec extends AnyFlatSpec with Matchers:
       resolved(loadedFrom(file)).editorConfig.fontConfig.scaledUiFontSize shouldBe 12.0f
     }
 
-    it should "be taken at its word when it says off" in {
+    it should "read off as automatic, the two drawing alike" in {
       val file = configFile(Some(s"$spelling = off\ntypography.scale.factor = 2.0\n"))
-      fontsLoadedFrom(file).textScaleMode shouldBe TextScaleMode.Off
+      fontsLoadedFrom(file).textScaleMode shouldBe TextScaleMode.Auto
       fontsLoadedFrom(file).textScaleMultiplier shouldBe 1.0
     }
   }

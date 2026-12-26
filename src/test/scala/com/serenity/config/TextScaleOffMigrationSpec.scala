@@ -5,8 +5,8 @@ import java.nio.file.Files
 import cats.effect.unsafe.implicits.global
 import com.serenity.TestTemp
 import com.serenity.rope.Balance
-import com.serenity.session.given
 import com.serenity.session.SessionState
+import com.serenity.session.given
 import com.serenity.state.models.AppState
 import com.serenity.ui.fonts.FontLoader.TextScaleMode
 import io.circe.syntax.*

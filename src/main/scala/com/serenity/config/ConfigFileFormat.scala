@@ -366,7 +366,7 @@ object ConfigFileFormat:
       "Fonts tried, in order, for characters the code, prose or UI font has no glyph for (CJK, Arabic, symbols); the " +
         "system's own fonts follow. Family names, e.g. [\"Noto Sans CJK JP\"]"
     ),
-    field("typography.scale.mode", "How all text adapts to the display: auto, manual (uses scale.factor) or off"),
+    field("typography.scale.mode", "How all text adapts to the display: auto or manual (uses scale.factor)"),
     field("typography.scale.factor", "The text scale manual mode uses (0.5-4.0)"),
     blank,
     section("Export and print typography, separate from the screen; auto takes the preset's value"),

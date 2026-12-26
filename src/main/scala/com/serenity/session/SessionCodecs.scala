@@ -40,10 +40,9 @@ given Encoder[TextScaleMode] = Encoder.encodeString.contramap(_.configKey)
 
 given Decoder[TextScaleMode] = Decoder.decodeString.emap { value =>
   value.toLowerCase match
-    case "auto"                      => Right(TextScaleMode.Auto)
-    case "manual" | "custom"         => Right(TextScaleMode.Manual)
-    case "off" | "none" | "disabled" => Right(TextScaleMode.Off)
-    case other                       => Left(s"Unknown text scale mode: $other")
+    case "auto" | "off" | "none" | "disabled" => Right(TextScaleMode.Auto)
+    case "manual" | "custom"                  => Right(TextScaleMode.Manual)
+    case other                                => Left(s"Unknown text scale mode: $other")
 }
 
 given Encoder[FontSizes] = deriveEncoder

@@ -318,11 +318,6 @@ object CommandRunnerSettingsItems:
         "Manual",
         CommandIntent.Settings(SettingsIntent.Font(FontIntent.SetTextScaleMode(TextScaleMode.Manual))),
         Some("Use configured multiplier")
-      ),
-      CommandOption(
-        "Off",
-        CommandIntent.Settings(SettingsIntent.Font(FontIntent.SetTextScaleMode(TextScaleMode.Off))),
-        Some("Use unscaled point sizes")
       )
     )
     CommandSurfaceItem.OptionItem(

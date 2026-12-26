@@ -6,7 +6,7 @@ a comment above each setting saying the same as this page. A setting you leave o
 
 | Key | Default | Description |
 |---|---|---|
-| `config.version` | `4` | The format version of this file; Serenity writes it and upgrades older files |
+| `config.version` | `5` | The format version of this file; Serenity writes it and upgrades older files |
 
 Workspace
 
@@ -122,7 +122,7 @@ Typography: the prose font is for documents, the code font for code, the UI font
 | `typography.code.ligatures` | `true` | Join character pairs the code font has ligatures for |
 | `typography.ui.ligatures` | `false` | Join character pairs the UI font has ligatures for |
 | `typography.fallback.families` | `[]` | Fonts tried, in order, for characters the code, prose or UI font has no glyph for (CJK, Arabic, symbols); the system's own fonts follow. Family names, e.g. ["Noto Sans CJK JP"] |
-| `typography.scale.mode` | `auto` | How all text adapts to the display: auto, manual (uses scale.factor) or off |
+| `typography.scale.mode` | `auto` | How all text adapts to the display: auto or manual (uses scale.factor) |
 | `typography.scale.factor` | `1.0` | The text scale manual mode uses (0.5-4.0) |
 
 Export and print typography, separate from the screen; auto takes the preset's value

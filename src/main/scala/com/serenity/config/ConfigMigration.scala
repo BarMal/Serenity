@@ -12,7 +12,7 @@ import com.typesafe.config.{Config, ConfigValueFactory}
 opaque type ConfigVersion = Int
 
 object ConfigVersion:
-  val Current: ConfigVersion = ConfigVersion(4)
+  val Current: ConfigVersion = ConfigVersion(5)
 
   def apply(value: Int): ConfigVersion = value
 
@@ -172,7 +172,7 @@ object ConfigMigrations:
 
   /** Every step, with the hotkey defaults of `osName`: the steps a build on that platform upgrades a file with. */
   def stepsFor(osName: String): List[Step] =
-    List(droppingDefaultHotkeys(osName), withoutJava2DRenderer, toBundledProseFont)
+    List(droppingDefaultHotkeys(osName), withoutJava2DRenderer, toBundledProseFont, withoutTextScaleOff)
 
   val steps: List[Step] = stepsFor(HotkeyOverrides.runningOs)
 
@@ -189,6 +189,10 @@ object ConfigMigrations:
   /** Version 3 to 4: the old prose and UI default moves to the bundled one (see [[BundledProseFontMigration]]). */
   def toBundledProseFont: Step =
     Step(ConfigVersion(3), BundledProseFontMigration.toBundledDefault, BundledProseFontMigration.notes)
+
+  /** Version 4 to 5: text scale `off` draws as `auto` does, so it becomes `auto` (see [[TextScaleOffMigration]]). */
+  def withoutTextScaleOff: Step =
+    Step(ConfigVersion(4), TextScaleOffMigration.toAuto, TextScaleOffMigration.notes)
 
   def versionOf(source: Config): ConfigVersion =
     ConfigVersionStatus.declared(source).getOrElse(ConfigVersionStatus.legacy)

@@ -153,7 +153,7 @@ class HotkeyOverridesSpec extends AnyFlatSpec with Matchers with OptionValues:
   // Migration
 
   "the config version" should "have moved past the format that wrote every hotkey" in {
-    ConfigVersion.Current shouldBe ConfigVersion(4)
+    ConfigVersion.Current shouldBe ConfigVersion(5)
   }
 
   "a file written before Ctrl+Shift+Z was added to redo" should "load with the current redo bindings" in {
@@ -213,7 +213,7 @@ class HotkeyOverridesSpec extends AnyFlatSpec with Matchers with OptionValues:
     val once  = ConfigMigrations.migrate(source, linuxPlan)
     val twice = ConfigMigrations.migrate(once.config, linuxPlan)
 
-    once.applied shouldBe List(ConfigVersion(1), ConfigVersion(2), ConfigVersion(3))
+    once.applied shouldBe List(ConfigVersion(1), ConfigVersion(2), ConfigVersion(3), ConfigVersion(4))
     once.config.getInt("config.version") shouldBe ConfigVersion.Current.value
     once.config.hasPath("hotkey.redo") shouldBe false
     twice.applied shouldBe Nil

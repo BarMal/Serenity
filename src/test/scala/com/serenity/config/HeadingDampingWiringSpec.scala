@@ -31,7 +31,7 @@ class HeadingDampingWiringSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not damp a 12pt body on a hi-DPI display, however the device scale is detected" in
-    List(TextScaleMode.Auto, TextScaleMode.Off).foreach { mode =>
+    List(TextScaleMode.Auto).foreach { mode =>
       withClue(mode.toString) {
         h1Size(withFonts(12.0f, mode, 3.0)) shouldBe Some(22.0f)
         withFonts(12.0f, mode, 3.0).headingSettings.logicalBodyPt shouldBe 12.0f
