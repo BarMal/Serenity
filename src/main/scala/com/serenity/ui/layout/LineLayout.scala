@@ -143,16 +143,7 @@ private[layout] object LineLayout:
   ): Vector[TextVisualLine] =
     if maxVisualLines <= 0 then Vector.empty
     else
-      val inputs =
-        LineLayout.lineLayoutInputs(
-          font,
-          measuredLayout,
-          richText,
-          lineIndex,
-          rawLine.length,
-          rawLine,
-          wrapCache = wrapCache
-        )
+      val inputs = placedInputs(lineIndex, rawLine, font, measuredLayout, richText, wrapCache)
       val wrapped = TextLayoutSnapshot.wrapLogicalLine(
         rawLine,
         lineIndex,
@@ -171,6 +162,45 @@ private[layout] object LineLayout:
       val spaced =
         HeadingSpacingLayout.apply(aligned, inputs.headingLevel, complete, font, measuredLayout, cellMetrics, richText)
       TableBorderLayout(spaced, lineIndex, complete, measuredLayout, cellMetrics, richText)
+
+  /** How many leading rows of `rawLine`'s last whole-line wrap by [[placedWrappedLine]] an edit starting at `editStart`
+    * of it leaves exactly as they are -- rows a row-limited wrap of the edited text reproduces too, being a prefix of
+    * the whole-line wrap. `None` when no such wrap is held, or its text is one an incremental rewrap cannot resume
+    * (rich-text runs, drop caps, dictionary-segmented scripts, paragraphs over one measurement window).
+    */
+  def unchangedRowsBefore(
+    lineIndex: Int,
+    rawLine: String,
+    panelWidthPx: Int,
+    font: FontSpec,
+    measuredLayout: Boolean,
+    cellMetrics: CellMetrics,
+    richText: RichTextContext,
+    wrapCache: WrappedLineCache,
+    editStart: Int
+  ): Option[Int] =
+    val inputs = placedInputs(lineIndex, rawLine, font, measuredLayout, richText, wrapCache)
+    val key = TextLayoutSnapshot.wrappedLineKey(
+      rawLine,
+      panelWidthPx,
+      inputs.resolver,
+      measuredLayout,
+      cellMetrics,
+      0,
+      inputs.paragraphRole,
+      inputs.dropCap
+    )
+    wrapCache.unchangedRowsBefore(key, editStart)
+
+  private def placedInputs(
+    lineIndex: Int,
+    rawLine: String,
+    font: FontSpec,
+    measuredLayout: Boolean,
+    richText: RichTextContext,
+    wrapCache: WrappedLineCache
+  ): LineLayoutInputs =
+    lineLayoutInputs(font, measuredLayout, richText, lineIndex, rawLine.length, rawLine, wrapCache = wrapCache)
 
   /** A cell grid is forced when the caller has no glyph metrics at all, or the owner of `memos` no measurer; otherwise
     * a font is measured glyph by glyph when it needs to be, or when hiding Markdown markers needs it to be.

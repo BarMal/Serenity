@@ -91,6 +91,13 @@ private[layout] object IncrementalWrap:
         val barrier = ShapingBarriers.cutAtOrAfter(text, searched, spec.resolver.baseFont, measured.measurer)
         if barrier >= text.length then ToEndOfText else math.max(read, barrier + 1)
 
+  /** How many leading rows of a wrap of `rowCount` rows, whose rows read up to `reaches`, an edit starting at
+    * `editStart` leaves exactly as they are: the Prefix rule above, margin row included.
+    */
+  def rowsKeptBefore(reaches: IArray[Int], rowCount: Int, editStart: Int): Int =
+    val reader = reaches.indexWhere(_ > editStart)
+    math.max(0, (if reader < 0 then rowCount else reader) - 1)
+
   /** The wrap of `spec` resumed from the candidate whose text differs least from it, or `None` when no candidate
     * qualifies.
     */
@@ -174,8 +181,7 @@ private[layout] object IncrementalWrap:
     assemble(spec, candidate, edit, measuring).map { assembled =>
       val oldRows  = candidate.rows
       val reaches  = candidate.trace.reaches
-      val reader   = reaches.indexWhere(_ > edit.prefix)
-      val kept     = math.max(0, (if reader < 0 then oldRows.length else reader) - 1)
+      val kept     = rowsKeptBefore(reaches, oldRows.length, edit.prefix)
       val measured = ParagraphMeasurement.assembled(spec, assembled.advances, measuring, memos.boundaries)
 
       /** The old row that began at `column` of the old text, if any: every row after it is still right. */
