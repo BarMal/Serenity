@@ -108,3 +108,23 @@ class FrameDiffSpec extends AnyFlatSpec with Matchers:
       }
     }
   }
+
+  "Frames of ARGB pixels with the same colours" should "have no differing pixels, whatever their alpha holds" in {
+    val translucent = ArgbPixels(4, 3, Array.fill(12)(0x80123456))
+    FrameDiff.differing(translucent, ArgbPixels(4, 3, Array.fill(12)(0xff123456))) shouldBe empty
+  }
+
+  "Frames of ARGB pixels that differ" should "name the pixels column by column, as the image overload does" in {
+    val drawn = Array.fill(12)(0xff000000)
+    List((3, 0), (1, 2), (1, 1)).foreach((x, y) => drawn(y * 4 + x) = 0xff000001)
+    FrameDiff.differing(ArgbPixels(4, 3, drawn), ArgbPixels(4, 3, Array.fill(12)(0xff000000))) shouldBe
+      Seq((1, 1), (1, 2), (3, 0))
+  }
+
+  "Frames of ARGB pixels of different sizes" should "be refused" in {
+    val error = intercept[IllegalArgumentException](
+      FrameDiff.differing(ArgbPixels(4, 3, Array.fill(12)(0)), ArgbPixels(3, 4, Array.fill(12)(0)))
+    )
+    error.getMessage should include("4x3")
+    error.getMessage should include("3x4")
+  }

@@ -156,8 +156,8 @@ abstract class SkiaPageDownRichDocumentFramesSplit(part: Int, parts: Int) extend
         System.err.println(
           FrameMismatchDump.write(
             s"PageDown-${window.width}x${window.height}-x$scale",
-            drawn.toImage,
-            cold.toImage,
+            drawn.pixels,
+            cold.pixels,
             differing
           )
         )
