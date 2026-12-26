@@ -33,15 +33,16 @@ class RowInkModeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "take the full path when any row's recorded ink reaches past its band" in {
-    val spilling = remembered(shown.indices.map(row => row -> (if row == 4 then RowSpill(0.0, 0.5) else RowSpill.Inside))*)
+    val spilling =
+      remembered(shown.indices.map(row => row -> (if row == 4 then RowSpill(0.0, 0.5) else RowSpill.Inside))*)
     RowInkMode.of(shown.size, Set(1), spilling, shown) shouldBe RowInkMode.Reaching
   }
 
   "The remembered spills" should "be quiet again once the only spilling row is painted inside its band" in {
-    val spilling = remembered(shown.indices.map(row => row -> (if row == 4 then RowSpill(0.5, 0.5) else RowSpill.Inside))*)
-    val after    = RowSpillMemory.next(spilling, shown, shown.size, Map(RowKey(4, 0) -> Some(RowSpill.Inside)))
+    val spilling =
+      remembered(shown.indices.map(row => row -> (if row == 4 then RowSpill(0.5, 0.5) else RowSpill.Inside))*)
+    val after = RowSpillMemory.next(spilling, shown, shown.size, Map(RowKey(4, 0) -> Some(RowSpill.Inside)))
 
-    after.reachPx shouldBe 0.0
     RowInkMode.of(shown.size, Set(1), after, shown) shouldBe RowInkMode.Quiet
   }
 

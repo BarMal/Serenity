@@ -14,7 +14,8 @@ final case class FramePlan(
     keptPanels: Set[SurfaceId] = Set.empty,
     keptBands: List[PixelRect] = Nil,
     rowInk: Map[PaneId, PaneRowInk] = Map.empty,
-    repaintedChrome: List[PixelRect] = Nil
+    repaintedChrome: List[PixelRect] = Nil,
+    inkModes: Map[PaneId, RowInkMode] = Map.empty
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan
@@ -349,8 +350,12 @@ object RendererFramePlanner:
               .map(record.rowRects)
               .map(RendererChromePlan.withBleed(context))
         }
-        val preserved       = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
-        val repaintedChrome = RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
+        val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
+        val inkModes  = RowSpillPass.inkModesOf(context, persistenceKey, panes, dirtyRowsByPane)
+        // Only a kept row whose ink reaches past its band is painted beside repainted chrome.
+        val repaintedChrome =
+          if inkModes.values.forall(_ == RowInkMode.Quiet) then Nil
+          else RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
         val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
 
         val rowInk = RowSpillPass.inkOf(context, persistenceKey, panes)
@@ -412,7 +417,8 @@ object RendererFramePlanner:
           repaintRegion = repaintRegion,
           keptPanels = keptPanels,
           rowInk = rowInk,
-          repaintedChrome = repaintedChrome
+          repaintedChrome = repaintedChrome,
+          inkModes = inkModes
         )
       }
 

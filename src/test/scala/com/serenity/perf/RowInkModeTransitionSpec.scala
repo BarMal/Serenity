@@ -51,7 +51,9 @@ class RowInkModeTransitionSpec extends AnyFlatSpec with Matchers:
         .toImage
       val differing = differingPixels(drawn, cold)
       if differing.nonEmpty then println(FrameDifferencePicture.of(name, drawn, cold, differing))
-      withClue(s"after $name, ${differing.size} pixels differ on rows ${differing.map(_._2).distinct.sorted.take(20)}: ") {
+      withClue(
+        s"after $name, ${differing.size} pixels differ on rows ${differing.map(_._2).distinct.sorted.take(20)}: "
+      ) {
         differing shouldBe empty
       }
     }
