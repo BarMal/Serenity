@@ -127,7 +127,8 @@ object SdlBenchmarkWindows:
         geometry.deviceScale.x,
         caches.surfaceText,
         caches.backendCaches,
-        geometry.identity
+        geometry.identity,
+        geometry.windowPixels
       )
       if Await.result(presenter.draw(settings)(render), FrameTimeout).isLeft then failed.set(true)
 

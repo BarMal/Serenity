@@ -53,10 +53,8 @@ final class SkiaGlPresenter private (
     else
       val result = frames.draw(settings)(render)
       result.foreach { _ =>
-        val _        = framesDrawn.incrementAndGet()
-        val widthPx  = SkiaRenderSurface.deviceDimension(settings.logicalWidthPx, settings.deviceScale)
-        val heightPx = SkiaRenderSurface.deviceDimension(settings.logicalHeightPx, settings.deviceScale)
-        targets.ensure(widthPx, heightPx, settings.deviceScale).foreach(made => drawn.set(Some((settings, made))))
+        val _ = framesDrawn.incrementAndGet()
+        targets.ensure(settings).foreach(made => drawn.set(Some((settings, made))))
       }
       result
 
@@ -110,6 +108,9 @@ final class SkiaGlPresenter private (
       val canvas  = made.window.getCanvas
       val copy    = new Paint()
       copy.setBlendMode(BlendMode.SRC)
+      val overWidth  = (made.window.getWidth - made.offscreen.getWidth).max(0)
+      val overHeight = (made.window.getHeight - made.offscreen.getHeight).max(0)
+      if overWidth > 0 || overHeight > 0 then made.offscreen.draw(canvas, overWidth, overHeight, copy)
       made.offscreen.draw(canvas, 0, 0, copy)
       copy.close()
       SkiaThumbInk.draw(canvas, thumbs.get(), settings.deviceScale, settings.deviceScale)

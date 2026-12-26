@@ -20,12 +20,12 @@ final private[sdl] class SdlEventHub private (
     backlog: SdlEventBacklog
 ):
 
-  private val watcher = new AtomicReference[SdlEvent => IO[Unit]](_ => IO.unit)
+  private val watcher = new AtomicReference[(SdlEvent, Double) => IO[Unit]]((_, _) => IO.unit)
 
-  /** Gives each later event to `follow` before it is published. There is one watcher, the window's control; one that
-    * fails is reported and does not stop the pump.
+  /** Gives each later event, and the display scale read with it, to `follow` before it is published. There is one
+    * watcher, the window's control; one that fails is reported and does not stop the pump.
     */
-  def watch(follow: SdlEvent => IO[Unit]): Unit = watcher.set(follow)
+  def watch(follow: (SdlEvent, Double) => IO[Unit]): Unit = watcher.set(follow)
 
   def state: IO[GlWindowState] = current.get
 
@@ -42,7 +42,7 @@ final private[sdl] class SdlEventHub private (
     current
       .updateAndGet(_.after(stamped.event, scale))
       .flatTap(now => closed.complete(()).void.whenA(now.closeRequested))
-      .productR(IO.defer(watcher.get()(stamped.event)).handleErrorWith(reported))
+      .productR(IO.defer(watcher.get()(stamped.event, scale)).handleErrorWith(reported))
       .productR(backlog.offer(stamped))
 
   private def reported(failure: Throwable): IO[Unit] = IO.executionContext.map(_.reportFailure(failure))

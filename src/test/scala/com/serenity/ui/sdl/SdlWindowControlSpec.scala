@@ -13,7 +13,7 @@ import com.serenity.input.FileDropHandler
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
-import com.serenity.ui.renderer.ScreenIdentity
+import com.serenity.ui.renderer.{DevicePixels, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -25,6 +25,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   private enum Asked:
     case Title(title: String)
     case Size(width: Int, height: Int)
+    case MinimumSize(width: Int, height: Int)
     case Cursor(cursor: SdlLayouts.SystemCursor)
     case TextInputAt(area: SdlRect)
     case Raise, Hide, EndComposition
@@ -36,6 +37,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     def asked: Vector[Asked]                             = seen.get
     def setTitle(title: String): Unit                    = add(Asked.Title(title))
     def setSize(width: Int, height: Int): Unit           = add(Asked.Size(width, height))
+    def setMinimumSize(width: Int, height: Int): Unit    = add(Asked.MinimumSize(width, height))
     def setCursor(cursor: SdlLayouts.SystemCursor): Unit = add(Asked.Cursor(cursor))
     def raise(): Unit                                    = add(Asked.Raise)
     def hide(): Unit                                     = add(Asked.Hide)
@@ -53,15 +55,16 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     */
   private val OnWindow = 3
 
-  private def harness: Harness =
+  private def harness: Harness = harness(SdlWindowControl.Extent(800, 600, 1600, 1200), WindowUnits.of(None, _))
+
+  /** A window of 1600x1200 pixels on a desktop at 2x whose windows are sized in pixels. */
+  private def onX11: Harness =
+    harness(SdlWindowControl.Extent(1600, 1200, 1600, 1200, WindowUnits(2.0)), WindowUnits.of(Some("x11"), _))
+
+  private def harness(extent: SdlWindowControl.Extent, unitsAt: Double => WindowUnits): Harness =
     val commands = new Recording
     val hub      = SdlEventHub.create(GlWindowState(1600, 1200, 2.0)).unsafeRunSync()
-    val control = new SdlWindowControl(
-      commands,
-      cells,
-      SdlWindowControl.Extent(800, 600, 1600, 1200),
-      drawnWith = "driver=none"
-    )
+    val control  = new SdlWindowControl(commands, cells, extent, drawnWith = "driver=none", unitsAt)
     hub.watch(control.follow)
     new Harness(commands, hub, control)
 
@@ -381,4 +384,54 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   it should "keep a whole scale whole, so rows can be scrolled by copying them" in {
     SdlWindowControl.Extent(801, 601, 1602, 1202).deviceScale shouldBe 2.0
     SdlWindowControl.Extent(801, 601, 1202, 902).deviceScale shouldBe 1.5
+  }
+
+  "A window the desktop sizes in pixels" should "be laid out and drawn at the desktop's scale" in {
+    val surface = onX11.control.surface
+    surface.viewportSize shouldBe ViewportSize(80, 30)
+    (surface.geometry.logicalWidthPx, surface.geometry.logicalHeightPx) shouldBe (800, 600)
+    surface.geometry.deviceScale shouldBe DeviceScale(2.0, 2.0)
+  }
+
+  it should "keep, ask for and be opened again at its size in logical pixels" in {
+    val window = onX11
+    window.control.currentPreferredWindowSize shouldBe PreferredWindowSize(800, 600)
+    window.control.resizeToPreferred(PreferredWindowSize(1000, 700))
+    window.commands.asked shouldBe Vector(Asked.Size(2000, 1400))
+  }
+
+  it should "place the input method's candidates in the desktop's pixels" in {
+    val window = onX11
+    window.control.textInputAt(PixelRect(10, 20, 2, 16))
+    window.commands.asked shouldBe Vector(Asked.TextInputAt(SdlRect(20, 40, 4, 32)))
+  }
+
+  it should "follow the scale when the desktop changes it" in {
+    val window  = onX11
+    val resized = counting(window.control.setOnResize)
+    run(window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 1.0))
+    resized() shouldBe 1
+    window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(160, 60))
+    window.control.surface.geometry.deviceScale shouldBe DeviceScale(1.0, 1.0)
+    window.control.windowUnits shouldBe WindowUnits.Logical
+    window.commands.asked shouldBe Vector(Asked.MinimumSize(400, 300))
+  }
+
+  it should "stay at the desktop's scale at any size, and say which pixels a frame leaves over" in {
+    val sizes =
+      for
+        scale  <- List(1.25, 1.5, 1.75, 2.0, 2.5)
+        width  <- 800 to 810
+        height <- 600 to 610
+      yield (scale, width, height)
+    val wrong = sizes.filterNot { (scale, width, height) =>
+      val geometry = SdlWindowControl
+        .Extent(width, height, width, height, WindowUnits(scale))
+        .geometry(ScreenIdentity(new Object))
+      geometry.deviceScale == DeviceScale(scale, scale) &&
+      geometry.windowPixels.contains(DevicePixels(width, height)) &&
+      (0 to scale.ceil.toInt).contains(width - geometry.deviceWidthPx) &&
+      (0 to scale.ceil.toInt).contains(height - geometry.deviceHeightPx)
+    }
+    wrong shouldBe empty
   }

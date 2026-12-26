@@ -3,10 +3,17 @@ package com.serenity.ui.skia
 import scala.util.Try
 
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{BackendCaches, FontSpec, RenderSurface, ScreenIdentity, SurfaceTextCaches}
+import com.serenity.ui.renderer.{
+  BackendCaches,
+  DevicePixels,
+  FontSpec,
+  RenderSurface,
+  ScreenIdentity,
+  SurfaceTextCaches
+}
 
 /** What the renderer needs to draw one frame of a GL window: the geometry it lays out for and the caches it draws with.
-  * The pixel size follows from the logical size and the scale.
+  * The frame's pixel size follows from the logical size and the scale; `window` is the window's own, where it differs.
   */
 final case class GlFrameSettings(
     metrics: CellMetrics,
@@ -16,8 +23,16 @@ final case class GlFrameSettings(
     deviceScale: Double,
     textCaches: SurfaceTextCaches,
     backendCaches: BackendCaches,
-    screen: ScreenIdentity
-)
+    screen: ScreenIdentity,
+    window: Option[DevicePixels] = None
+):
+
+  def framePixels: DevicePixels = DevicePixels(
+    SkiaRenderSurface.deviceDimension(logicalWidthPx, deviceScale),
+    SkiaRenderSurface.deviceDimension(logicalHeightPx, deviceScale)
+  )
+
+  def windowPixels: DevicePixels = window.getOrElse(framePixels)
 
 /** Draws frames straight onto the persistent offscreen surface of a GL window (#2380): the renderer's own drawing runs
   * over a [[SkiaRenderSurface.retaining]] that surface, so it may draw only what changed, and the frame stays there
@@ -31,9 +46,7 @@ final class SkiaGlFrames private (context: SkiaGlContext, targets: SkiaGlTargets
     * size, or `render` failing. A frame that failed has drawn whatever it drew before; the next frame still draws.
     */
   def draw(settings: GlFrameSettings)(render: RenderSurface => Unit): Either[String, Unit] =
-    val widthPx  = SkiaRenderSurface.deviceDimension(settings.logicalWidthPx, settings.deviceScale)
-    val heightPx = SkiaRenderSurface.deviceDimension(settings.logicalHeightPx, settings.deviceScale)
-    targets.ensure(widthPx, heightPx, settings.deviceScale).flatMap { made =>
+    targets.ensure(settings).flatMap { made =>
       val surface = SkiaRenderSurface.retaining(
         made.offscreen,
         settings.metrics,

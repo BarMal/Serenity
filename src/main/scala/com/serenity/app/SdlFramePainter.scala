@@ -117,5 +117,6 @@ final class SdlFramePainter(
       geometry.deviceScale.x,
       caches.surfaceText,
       caches.backendCaches,
-      geometry.identity
+      geometry.identity,
+      geometry.windowPixels
     )

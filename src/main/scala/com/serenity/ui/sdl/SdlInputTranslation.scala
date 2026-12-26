@@ -17,7 +17,7 @@ import com.serenity.keystroke.events.{
 import com.serenity.ui.layout.CellMetrics
 
 /** What the Swing handler makes of a window's input, made from SDL's events: keys and text through
-  * [[SdlKeyTranslation]], and the mouse, wheel and focus here. Coordinates are SDL's logical pixels, as Swing's are.
+  * [[SdlKeyTranslation]], and the mouse, wheel and focus here. Coordinates come out in logical pixels, as Swing's are.
   *
   * A block-scroll wheel (a page per notch) has no SDL counterpart, so every notch is `wheelScrollLines`. SDL reports
   * the wheel's direction already as the desktop applies it, so a "flipped" wheel is not turned back.
@@ -29,7 +29,8 @@ object SdlInputTranslation:
       metrics: () => CellMetrics,
       uiMetrics: () => CellMetrics,
       wheelScrollLines: Int,
-      gestures: SdlKeyGestures.Settings
+      gestures: SdlKeyGestures.Settings,
+      units: () => WindowUnits = () => WindowUnits.Logical
   )
 
   /** What has to carry from one event to the next: the held button, whether it has dragged, whether Shift is held
@@ -76,13 +77,13 @@ object SdlInputTranslation:
           gesture.inputs ++ (if gesture.consumed then Nil else keystrokes(key))
         )
       case SdlEvent.MouseMotion(x, y, _, _) =>
-        motion(state, pixel(x), pixel(y), settings.metrics())
+        motion(state, settings.units().pointer(x), settings.units().pointer(y), settings.metrics())
       case SdlEvent.MouseButton(true, which, _, x, y) =>
-        press(state, buttonOf(which), pixel(x), pixel(y), settings.metrics())
+        press(state, buttonOf(which), settings.units().pointer(x), settings.units().pointer(y), settings.metrics())
       case SdlEvent.MouseButton(false, which, clicks, x, y) =>
-        release(state, buttonOf(which), clicks, pixel(x), pixel(y), settings)
+        release(state, buttonOf(which), clicks, settings.units().pointer(x), settings.units().pointer(y), settings)
       case SdlEvent.MouseWheel(x, y, _, _, mouseX, mouseY, _) =>
-        wheel(state, x, y, pixel(mouseX), pixel(mouseY), settings)
+        wheel(state, x, y, settings.units().pointer(mouseX), settings.units().pointer(mouseY), settings)
       case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _) =>
         val (idle, ended) = state.gestures.focusLost
         (
@@ -102,8 +103,6 @@ object SdlInputTranslation:
     SdlKeyTranslation.keystrokes(event).map(PendingInput.Keystroke(_))
 
   private def ready(event: Event): List[PendingInput] = List(PendingInput.Ready(event))
-
-  private def pixel(coordinate: Float): Int = math.floor(coordinate.toDouble).toInt
 
   private def buttonOf(which: Int): MouseButton =
     which match

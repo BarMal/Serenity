@@ -33,7 +33,8 @@ final class SdlWindowHost private (
         settings.metrics,
         settings.uiMetrics,
         settings.wheelScrollLines,
-        SdlKeyGestures.Settings.of(router)
+        SdlKeyGestures.Settings.of(router),
+        () => control.windowUnits
       ),
       SdlInputTimings(settings.frameTimings, () => window.clockNanos)
     ).flatTap(handler.complete(_).void).widen

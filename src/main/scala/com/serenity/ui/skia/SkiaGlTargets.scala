@@ -4,6 +4,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 import scala.util.Try
 
+import com.serenity.ui.renderer.DevicePixels
 import org.jetbrains.skia.{BackendRenderTarget, ImageInfo, Surface, SurfaceColorFormat, SurfaceOrigin}
 
 /** The two surfaces a GL window is drawn on (#2380): an offscreen one that keeps the frame between draws, so the
@@ -19,13 +20,20 @@ final class SkiaGlTargets private (context: SkiaGlContext) extends AutoCloseable
 
   private val state = new AtomicReference(Option.empty[Made])
 
-  /** The targets for a window of `widthPx` x `heightPx` device pixels at `scale`: the ones already made while those
-    * still hold, otherwise new ones, with the old ones closed. Skia's reason when it cannot make a surface that size.
-    */
+  def ensure(settings: GlFrameSettings): Either[String, Made] =
+    ensure(settings.framePixels, settings.windowPixels, settings.deviceScale)
+
   def ensure(widthPx: Int, heightPx: Int, scale: Double): Either[String, Made] =
-    state.get().filter(_.fits(widthPx, heightPx, scale)).toRight(()).left.flatMap { _ =>
+    ensure(DevicePixels(widthPx, heightPx), DevicePixels(widthPx, heightPx), scale)
+
+  /** The targets for a frame of `frame` device pixels at `scale`, shown on a window of `window`: the ones already made
+    * while those still hold, otherwise new ones, with the old ones closed. Skia's reason when it cannot make a surface
+    * that size.
+    */
+  private def ensure(frame: DevicePixels, window: DevicePixels, scale: Double): Either[String, Made] =
+    state.get().filter(_.fits(frame, window, scale)).toRight(()).left.flatMap { _ =>
       state.getAndSet(None).foreach(_.close())
-      build(context, widthPx, heightPx, scale).map { made =>
+      build(context, frame, window, scale).map { made =>
         state.set(Some(made))
         made
       }
@@ -44,13 +52,13 @@ object SkiaGlTargets:
       val offscreen: Surface,
       val window: Surface,
       backend: BackendRenderTarget,
-      widthPx: Int,
-      heightPx: Int,
+      framePixels: DevicePixels,
+      windowPixels: DevicePixels,
       scale: Double
   ) extends AutoCloseable:
 
-    private[SkiaGlTargets] def fits(width: Int, height: Int, at: Double): Boolean =
-      widthPx == width && heightPx == height && scale == at
+    private[SkiaGlTargets] def fits(frame: DevicePixels, shownOn: DevicePixels, at: Double): Boolean =
+      framePixels == frame && windowPixels == shownOn && scale == at
 
     def close(): Unit =
       window.close()
@@ -58,18 +66,23 @@ object SkiaGlTargets:
       offscreen.close()
 
   @SuppressWarnings(Array("org.wartremover.warts.Null"))
-  private def build(context: SkiaGlContext, widthPx: Int, heightPx: Int, scale: Double): Either[String, Made] =
+  private def build(
+    context: SkiaGlContext,
+    frame: DevicePixels,
+    shownOn: DevicePixels,
+    scale: Double
+  ): Either[String, Made] =
     Try {
       val offscreen = Surface.Companion.makeRenderTarget(
         context.direct,
         true,
-        ImageInfo.Companion.makeN32Premul(widthPx, heightPx),
+        ImageInfo.Companion.makeN32Premul(frame.width, frame.height),
         0,
         SurfaceOrigin.TOP_LEFT,
         null,
         false
       )
-      val backend = BackendRenderTarget.Companion.makeGL(widthPx, heightPx, 0, 8, 0, Rgba8)
+      val backend = BackendRenderTarget.Companion.makeGL(shownOn.width, shownOn.height, 0, 8, 0, Rgba8)
       val window = Surface.Companion.makeFromBackendRenderTarget(
         context.direct,
         backend,
@@ -83,10 +96,10 @@ object SkiaGlTargets:
       .map(failure => Option(failure.getMessage).getOrElse(failure.getClass.getName))
       .flatMap {
         case (Some(offscreen), Some(window), backend) =>
-          Right(new Made(offscreen, window, backend, widthPx, heightPx, scale))
+          Right(new Made(offscreen, window, backend, frame, shownOn, scale))
         case (offscreen, window, backend) =>
           offscreen.foreach(_.close())
           window.foreach(_.close())
           backend.close()
-          Left(s"Skia could not make a ${widthPx}x$heightPx GL surface")
+          Left(s"Skia could not make a ${frame.width}x${frame.height} GL surface")
       }
