@@ -74,7 +74,7 @@ final class LineDiagnostics private (
         val cuts   = reach.map(block => (block, block.indexFrom(reachLine), block.indexFrom(endLine + 1)))
         val window = cuts.flatMap((block, from, until) => block.between(from, until))
         val moved  = window.count(!untouched(_))
-        if moved == 0 && lineShift == 0 then LineDiagnostics.Carry(this, Set.empty, 0)
+        if moved == 0 && lineShift == 0 then LineDiagnostics.Carry(this, Set.empty, 0, window.length)
         else
           val kept = window.iterator.flatMap { diagnostic =>
             if untouched(diagnostic) then Iterator.single(diagnostic) else carriedThrough(diagnostic).iterator
@@ -98,7 +98,7 @@ final class LineDiagnostics private (
               LineDiagnostics.blocksOf(kept.sortBy(_.range.start.line), blockLines) ++ below ++ rest
           val span  = kept.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
           val total = regrouped.foldLeft(0)(_ + _.count)
-          LineDiagnostics.Carry(new LineDiagnostics(regrouped, blockLines, span, total), lines, moved)
+          LineDiagnostics.Carry(new LineDiagnostics(regrouped, blockLines, span, total), lines, moved, window.length)
       case _ => LineDiagnostics.Carry(this, Set.empty, 0)
 
   /** The last block starting at or before `line`, or -1 when every block starts after it. */
@@ -114,9 +114,10 @@ final class LineDiagnostics private (
 object LineDiagnostics:
 
   /** What carrying diagnostics through an edit gave: the diagnostics, the lines whose diagnostics it moved one by one
-    * (before the edit and after it), and how many it moved one by one.
+    * (before the edit and after it), how many it moved one by one, and how many it read to decide that -- the ones
+    * starting on the lines the edit can reach, whatever else shares their blocks.
     */
-  final case class Carry(diagnostics: LineDiagnostics, lines: Set[Int], remapped: Int)
+  final case class Carry(diagnostics: LineDiagnostics, lines: Set[Int], remapped: Int, examined: Int = 0)
 
   private val DefaultBlockLines = 64
 

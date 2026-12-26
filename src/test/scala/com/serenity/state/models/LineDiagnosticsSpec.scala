@@ -121,6 +121,30 @@ class LineDiagnosticsSpec extends AnyPropSpec with ScalaCheckPropertyChecks with
     carry.diagnostics.size shouldBe 100000
   }
 
+  property("a key typed into a line of prose reads only that line's marks, not the rest of their block") {
+    // 100 marks to a line over 100 lines: 10,000, all in the blocks of 64 lines the edit reaches.
+    val lines  = (0 until 100).map(line => (0 until 100).map(word => s"wor$word").mkString(" "))
+    val before = Rope(lines.mkString("\n"))
+    val diagnostics = for
+      line  <- lines.indices.toList
+      start <- lines(line).indices.filter(column => column == 0 || lines(line)(column - 1) == ' ').toList
+    yield diagnostic(LspPosition(line, start), LspPosition(line, start + 3), "w")
+    val offset = before.lineColumnToOffset(40, 50)
+    val change = ChangeSet.single(before.weight, offset, offset, "x")
+    val after  = Rope(before.sliceString(0, offset) + "x" + before.sliceString(offset, before.weight))
+
+    val carry = LineDiagnostics.of(diagnostics).carried(change, before, after)
+
+    diagnostics.size shouldBe 10000
+    carry.examined shouldBe 100
+    carry.diagnostics.onLine(40).map(_.range.start.character).take(12) shouldBe
+      lines(40).indices
+        .filter(column => column == 0 || lines(40)(column - 1) == ' ')
+        .take(12)
+        .map(start => if start >= 50 then start + 1 else start)
+    carry.diagnostics.size shouldBe 10000
+  }
+
   property(
     "a diagnostic over several lines is on every line it covers, not on the line its range ends at the start of"
   ) {
