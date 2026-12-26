@@ -65,6 +65,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     # p90 36.9 min (macos-arm64) over 10 successful runs per OS (longest 40675248593, 40862800896); limit is 2x, rounded up.
     timeout-minutes: 74
+    # Nightly only until someone has run it on real hardware (#2025): a failure must not hold the other platforms back, and
+    # a versioned release leaves its files out.
+    continue-on-error: ${{ matrix.artifact_suffix == 'linux-arm64' }}
     # Each OS image and jar carries only its own Skiko natives (#2028); build.sbt reads this to pick the runtime jar.
     env:
       SERENITY_SKIKO_TARGET: ${{ matrix.artifact_suffix }}
@@ -75,8 +78,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The repository variable CROSS_OS_CI at "off" builds Linux only (#2618); unset builds all three.
-        include: ${{ fromJSON(vars.CROSS_OS_CI == 'off' && '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"}]' || '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"},{"os":"windows-latest","artifact_suffix":"windows-x64"},{"os":"macos-latest","artifact_suffix":"macos-arm64"}]') }}
+        # The repository variable CROSS_OS_CI at "off" builds Linux only (#2618); unset builds every platform.
+        include: ${{ fromJSON(vars.CROSS_OS_CI == 'off' && '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"},{"os":"ubuntu-24.04-arm","artifact_suffix":"linux-arm64"}]' || '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"},{"os":"ubuntu-24.04-arm","artifact_suffix":"linux-arm64"},{"os":"windows-latest","artifact_suffix":"windows-x64"},{"os":"macos-latest","artifact_suffix":"macos-arm64"}]') }}
 
     steps:
       - name: Check out repository
@@ -336,7 +339,8 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y xvfb
+          # The arm64 Skia library links to libEGL, which a desktop has and GitHub's arm64 image does not.
+          sudo apt-get install -y xvfb libegl1
           # The Wayland window library must be in the image, and be the library the binding asks the loader for.
           sdl="$(find dist -type f -path '*/app/natives/libSDL3.so.0' -print -quit)"
           if [ -z "$sdl" ] || ! readelf -d "$sdl" | grep -q 'SONAME.*libSDL3.so.0'; then
@@ -555,7 +559,7 @@ jobs:
       # published; the rolling nightly tolerates a failure here so a plugin or network hiccup cannot stall it.
       - name: Generate SBOM
         id: sbom
-        if: runner.os == 'Linux'
+        if: matrix.artifact_suffix == 'linux-x64'
         continue-on-error: ${{ github.ref_type != 'tag' }}
         shell: bash
         run: |
@@ -574,7 +578,7 @@ jobs:
           PY
 
       - name: Upload SBOM artifact
-        if: runner.os == 'Linux' && steps.sbom.outcome == 'success'
+        if: matrix.artifact_suffix == 'linux-x64' && steps.sbom.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: Serenity-sbom
@@ -583,7 +587,7 @@ jobs:
           retention-days: 1
 
       - name: Generate release notes
-        if: runner.os == 'Linux'
+        if: matrix.artifact_suffix == 'linux-x64'
         shell: bash
         env:
           CROSS_OS_CI: ${{ vars.CROSS_OS_CI }}
@@ -607,11 +611,13 @@ jobs:
               echo "- Serenity-linux-x64.jar: runnable JVM fat JAR with the Linux Skia natives only"
               echo "- Serenity-linux-x64.zip: Linux app image"
               echo "- Serenity-linux-x64.deb: package for Debian and Ubuntu, with a menu entry"
+              echo "- Serenity-linux-arm64.jar, .zip and .deb: the same three for 64-bit ARM, not yet tried on real hardware"
               echo "- Linux only for now: any Windows or macOS assets attached to this release are from an earlier build"
             else
               echo "- Serenity-linux-x64.jar, Serenity-windows-x64.jar, Serenity-macos-arm64.jar: runnable JVM fat JARs, each with the Skia natives of its own OS only"
               echo "- Serenity-linux-x64.zip: Linux app image"
               echo "- Serenity-linux-x64.deb: package for Debian and Ubuntu, with a menu entry"
+              echo "- Serenity-linux-arm64.jar, .zip and .deb: the same three for 64-bit ARM, not yet tried on real hardware"
               echo "- Serenity-windows-x64.zip: Windows app image"
               echo "- Serenity-macos-arm64.zip: macOS Apple Silicon app image"
             fi
@@ -641,7 +647,7 @@ jobs:
           } > dist/release-notes.md
 
       - name: Upload release notes artifact
-        if: runner.os == 'Linux'
+        if: matrix.artifact_suffix == 'linux-x64'
         uses: actions/upload-artifact@v7
         with:
           name: Serenity-release-notes
@@ -809,6 +815,16 @@ jobs:
               Serenity-linux-x64.deb
             )
           fi
+          arm64=(Serenity-linux-arm64.jar Serenity-linux-arm64.zip Serenity-linux-arm64.deb)
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            for asset in "${arm64[@]}"; do
+              if [ -f "$asset" ]; then
+                ASSETS+=("$asset")
+              else
+                echo "::warning::The arm64 build made no $asset; the nightly keeps its last one."
+              fi
+            done
+          fi
           if [ -f Serenity.cdx.json ]; then
             ASSETS+=(Serenity.cdx.json)
           elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
@@ -820,10 +836,10 @@ jobs:
           sha256sum "${ASSETS[@]}" > SHA256SUMS
           # The attestation covers what this run built, taken before carried-over checksums of earlier builds join in.
           cp SHA256SUMS ../attest-subjects.sha256
-          # The Windows and macOS assets of an earlier build stay attached to the nightly release while they are off, so
-          # their checksums are carried over and every attached file stays verifiable (#2618). A tag build attaches
-          # only Linux files to a new release, so it has nothing to carry.
-          if [ "${CROSS_OS_CI,,}" = "off" ] && [ "$GITHUB_REF_TYPE" != "tag" ]; then
+          # The Windows and macOS assets of an earlier build stay attached to the nightly release while they are off, and
+          # the arm64 ones do when that build failed. Their checksums are carried over, so every attached file stays
+          # verifiable (#2618). A tag build attaches only its own files to a new release, so it has nothing to carry.
+          if [ "$GITHUB_REF_TYPE" != "tag" ] && { [ "${CROSS_OS_CI,,}" = "off" ] || [ ! -f "${arm64[0]}" ]; }; then
             mkdir -p ../carry
             gh release download desktop-latest --pattern SHA256SUMS --dir ../carry \
               || echo "::notice::No previous nightly SHA256SUMS to carry from."
@@ -901,6 +917,11 @@ jobs:
               dist/Serenity-linux-x64.deb
             )
           fi
+          for asset in dist/Serenity-linux-arm64.jar dist/Serenity-linux-arm64.zip dist/Serenity-linux-arm64.deb; do
+            if [ -f "$asset" ]; then
+              ASSETS+=("$asset")
+            fi
+          done
           if [ -f dist/Serenity.cdx.json ]; then
             ASSETS+=(dist/Serenity.cdx.json)
           fi

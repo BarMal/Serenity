@@ -23,6 +23,9 @@ from pathlib import Path
 from typing import Any, Sequence
 
 CARRIED = (
+    "Serenity-linux-arm64.jar",
+    "Serenity-linux-arm64.zip",
+    "Serenity-linux-arm64.deb",
     "Serenity-windows-x64.jar",
     "Serenity-windows-x64.zip",
     "Serenity-macos-arm64.jar",
@@ -46,12 +49,13 @@ def _recorded(digest: str | None) -> str | None:
 
 
 def merge(fresh: str, previous: str | None, attached: dict[str, str | None]) -> tuple[str, list[str]]:
-    """The fresh lines followed by one line for each carried asset that is still attached, and the warnings."""
+    """The fresh lines, one line for each carried asset that is still attached and was not built anew, and the warnings."""
     before = _lines(previous)
+    built = _lines(fresh)
     carried: list[str] = []
     warnings: list[str] = []
     for name in CARRIED:
-        if name not in attached:
+        if name in built or name not in attached:
             continue
         recorded = _recorded(attached[name])
         listed = before.get(name)
