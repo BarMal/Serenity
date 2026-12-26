@@ -63,10 +63,10 @@ class RowInkModeTransitionSpec extends AnyFlatSpec with Matchers:
     val _       = frames.render(fixture.current, Damage.Everything)
     BenchmarkFixtures.randomLetters(seed = 3102L).take(40).zipWithIndex.foreach { (letter, index) =>
       val (before, after) = fixture.transition(InsertChar(letter))
-      val drawn           = frames.render(after, DamageProducer.forTransition(before, after)).toImage
+      val drawn           = frames.render(after, DamageProducer.forTransition(before, after)).pixels
       val cold = LaptopFrameBenchmarks
         .renderedFrame(after, TestMeasure.renderCaches(), LaptopFrameBenchmarks.frameImage(), cursorVisible = false)
-        .toImage
+        .pixels
       val differing = differingPixels(drawn, cold)
       if differing.nonEmpty then println(FrameDifferencePicture.of(s"keystroke $index", drawn, cold, differing))
       withClue(s"after keystroke $index ('$letter'), ${differing.size} pixels differ: ")(differing shouldBe empty)
