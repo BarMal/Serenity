@@ -60,12 +60,13 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
     pa.indices.count(index => pa(index) != pb(index))
 
   // The rows each keystroke changes: the e-reader paragraph reflows into twelve rows across its columns; the
-  // single-column prose keystroke changes its own row and the two its paragraph rewraps.
+  // single-column prose keystroke changes its own row, and the rows its paragraph moves along the line draw as they
+  // did and are kept.
   private val cases: List[(String, () => StateManager, Long)] = List(
     "an e-reader pane laid out in columns"                                                        ->
       (() => LaptopFrameBenchmarks.proseStateManager(config = EreaderTypingBenchmarks.config)._1) -> 12L,
     "a pane showing a chapter ghost"                                                                  ->
-      (() => EreaderTypingBenchmarks.ghostedStateManager(EreaderTypingBenchmarks.singleColumnConfig)) -> 3L
+      (() => EreaderTypingBenchmarks.ghostedStateManager(EreaderTypingBenchmarks.singleColumnConfig)) -> 1L
   ).map { case ((name, manager), rows) => (name, manager, rows) }
 
   cases.foreach { (name, manager, changedRows) =>

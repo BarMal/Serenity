@@ -90,6 +90,13 @@ final class LineDiagnostics private (
               AnnotationLineIndex.spannedLines(was).iterator ++ after.iterator
             }
             .toSet
+          // A mark wholly past the edit moves with the text it marks, so it draws where it did against that text; the
+          // rest of the ones the edit touched were reshaped, cut or removed, and are drawn differently where they were
+          // and where they are.
+          val retouched = window.iterator
+            .filterNot(diagnostic => untouched(diagnostic) || pastEdit(diagnostic.range.start))
+            .flatMap(was => Iterator.single(was.range) ++ carriedThrough(was).map(_.range).iterator)
+            .toVector
           val untouchedBefore = cuts.flatMap((block, from, _) => block.slice(0, from))
           val below = cuts.flatMap((block, _, until) => block.slice(until, block.count).map(_.shiftedBy(lineShift)))
           val rest  = blocks.drop(last + 1).map(_.shiftedBy(lineShift))
@@ -98,7 +105,13 @@ final class LineDiagnostics private (
               LineDiagnostics.blocksOf(kept.sortBy(_.range.start.line), blockLines) ++ below ++ rest
           val span  = kept.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
           val total = regrouped.foldLeft(0)(_ + _.count)
-          LineDiagnostics.Carry(new LineDiagnostics(regrouped, blockLines, span, total), lines, moved, window.length)
+          LineDiagnostics.Carry(
+            new LineDiagnostics(regrouped, blockLines, span, total),
+            lines,
+            moved,
+            window.length,
+            retouched
+          )
       case _ => LineDiagnostics.Carry(this, Set.empty, 0)
 
   /** The last block starting at or before `line`, or -1 when every block starts after it. */
@@ -117,7 +130,13 @@ object LineDiagnostics:
     * (before the edit and after it), how many it moved one by one, and how many it read to decide that -- the ones
     * starting on the lines the edit can reach, whatever else shares their blocks.
     */
-  final case class Carry(diagnostics: LineDiagnostics, lines: Set[Int], remapped: Int, examined: Int = 0)
+  final case class Carry(
+      diagnostics: LineDiagnostics,
+      lines: Set[Int],
+      remapped: Int,
+      examined: Int = 0,
+      retouched: Vector[LspRange] = Vector.empty
+  )
 
   private val DefaultBlockLines = 64
 

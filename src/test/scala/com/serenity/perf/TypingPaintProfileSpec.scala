@@ -17,6 +17,11 @@ class TypingPaintProfileSpec extends AnyFlatSpec with Matchers:
   private val Frames = 6
 
   private def typingDraws(variant: TypingPaintProfile.Variant): (Double, Long) =
+    val (counts, rowsDrawn) = typingCounts(variant)
+    (counts.total.toDouble / Frames, rowsDrawn)
+
+  /** The calls `Frames` typing frames of `variant` made, and the rows they drew. */
+  private def typingCounts(variant: TypingPaintProfile.Variant): (DrawCounts, Long) =
     val counts = new DrawCounts
     val cycle =
       TypingPaintProfile.typingCycle(
@@ -32,10 +37,12 @@ class TypingPaintProfileSpec extends AnyFlatSpec with Matchers:
       val _ = cycle.next()
       cycle.lastFrame(FrameCounter.RowsDrawn)
     }.sum
-    (counts.total.toDouble / Frames, rowsDrawn)
+    (counts, rowsDrawn)
 
-  private def draws(label: String): Double =
-    typingDraws(TypingPaintProfile.variants.find(_.label == label).getOrElse(fail(s"no $label variant")))._1
+  private def variant(label: String): TypingPaintProfile.Variant =
+    TypingPaintProfile.variants.find(_.label == label).getOrElse(fail(s"no $label variant"))
+
+  private def draws(label: String): Double = typingDraws(variant(label))._1
 
   "The profile's variants" should "start from the full chrome and have distinct labels" in {
     TypingPaintProfile.variants.head.label shouldBe "full"
@@ -54,8 +61,17 @@ class TypingPaintProfileSpec extends AnyFlatSpec with Matchers:
     minimal should be < full
   }
 
-  it should "show that the spell-check squiggles make most of a typing frame's draw calls" in {
-    draws("no_spellcheck") should be < draws("full") / 2
+  it should "show that the spell-check squiggles are a typing frame's largest single kind of draw call" in {
+    val squiggles = draws("full") - draws("no_spellcheck")
+    val rest      = typingCounts(variant("no_spellcheck"))._1.snapshot.values.map(_.toDouble / Frames)
+    squiggles should be > rest.max
+  }
+
+  // A key draws the rows it changed, not its paragraph: about 60 calls a frame in lorem ipsum and 33 in English prose,
+  // where drawing the whole paragraph made 118 and 70.
+  it should "keep a typing frame to the calls of the rows the key changed" in {
+    draws("full") should be <= 64.0
+    draws("english") should be <= 36.0
   }
 
   it should "draw far fewer squiggles in English prose than in lorem ipsum, and still some" in {

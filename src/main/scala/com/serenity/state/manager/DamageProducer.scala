@@ -3,6 +3,7 @@ package com.serenity.state.manager
 import cats.syntax.all.*
 import com.serenity.config.{AppConfig, RenderDamageGranularity}
 import com.serenity.document.KeywordHighlights
+import com.serenity.lsp.model.LspRange
 import com.serenity.rope.{Balance, RopeDiff}
 import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.models.*
@@ -166,11 +167,12 @@ object DamageProducer:
       case Some(change) => change.newEnvelope
       case None         => RopeDiff.changedOffsetRange(before.content, after.content)
 
-  /** Column-precise damage for an edit confined to one row of a monospaced buffer under `Cells` granularity. `None`
-    * whenever that doesn't hold, so the caller falls back to row-level damage -- multi-row edits (including a merged
-    * offset range spanning several multi-cursor edits) lose per-row precision by construction, and a buffer using
-    * measured/proportional layout (`Buffer.typographyRole.usesTextFont`) can reshape glyphs across a clipped column
-    * boundary, which is the correctness constraint #997 documents for this setting.
+  /** The cells an edit confined to one buffer line changed: in a monospaced buffer under `Cells` granularity, and in
+    * any buffer laid out in proportional text (`Buffer.typographyRole.usesTextFont`). `None` otherwise, and for an edit
+    * across lines, so the caller names whole lines. A frame reads cells as the rows they fall on and never clips to
+    * their columns, so a proportional edit that reshapes the glyphs around it is redrawn whole on its rows; the rows
+    * its rewrap moves are the ones the frame's layout diff finds changed. Naming the whole line instead redraws every
+    * row of a paragraph that wraps into many.
     */
   private def cellDamage(
     bufferId: BufferId,
@@ -180,7 +182,7 @@ object DamageProducer:
     granularity: RenderDamageGranularity
   ): Option[Damage] =
     Option
-      .when(granularity == RenderDamageGranularity.Cells && !after.typographyRole.usesTextFont) {
+      .when(granularity == RenderDamageGranularity.Cells || after.typographyRole.usesTextFont) {
         val weight                   = after.document.content.weight
         val clampedStart             = math.max(0, math.min(start, weight))
         val lastOffset               = math.max(clampedStart, math.min(end, weight) - 1)
@@ -279,15 +281,28 @@ object DamageProducer:
     val afterUri = SpellChecker.diagnosticsUri(afterBuffer)
     val afterDiagnostics =
       after.runtime.languageService.diagnosticsState.diagnostics.getOrElse(afterUri, LineDiagnostics.empty)
-    // Edits carry diagnostics along with the text, so most are the same on both sides; only the changed ones need
-    // their rows repainted.
-    val lines = AnnotationLineIndex
-      .changedLines(
-        beforeDiagnostics,
-        afterDiagnostics,
-        after.runtime.languageService.diagnosticsState.lastMoves.get(afterUri)
+    val move = after.runtime.languageService.diagnosticsState.lastMoves
+      .get(afterUri)
+      .filter(known => (known.before eq beforeDiagnostics) && (known.after eq afterDiagnostics))
+    // An edit's carry names the marks it reshaped; one that only moved with its text draws where it did against that
+    // text, which the frame's layout diff already repaints wherever that text moved.
+    move.flatMap(_.retouched) match
+      case Some(ranges) => ranges.map(rangeDamage(bufferId, _)).foldLeft(Damage.Nothing: Damage)(_ |+| _)
+      case None         =>
+        // Edits carry diagnostics along with the text, so most are the same on both sides; only the changed ones need
+        // their rows repainted.
+        val lines = AnnotationLineIndex.changedLines(beforeDiagnostics, afterDiagnostics, move)
+        if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
+
+  private def rangeDamage(bufferId: BufferId, range: LspRange): Damage =
+    if range.start.line == range.end.line then
+      Damage.BufferCells(
+        bufferId,
+        range.start.line,
+        range.start.character,
+        Some(range.end.character.max(range.start.character + 1))
       )
-    if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
+    else Damage.BufferRows(bufferId, (range.start.line to range.end.line).toSet)
 
   /** A language reclassification changes every row's syntax highlighting, not just the rows an edit touched, so this
     * reports every row rather than trying to reason about which rows actually recolor.

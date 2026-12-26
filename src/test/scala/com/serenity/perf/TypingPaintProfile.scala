@@ -64,8 +64,10 @@ private[perf] object TypingPaintProfile:
           grid = grid
         )
       else LaptopFrameBenchmarks.proseStateManager(config = config, grid = grid)
-    val (before, after) = TypingTransition.of(prose)
-    PresentBenchmarks.Cycling(PresentBenchmarks.Window(factory, widthPx, heightPx, scale, grid), Vector(before, after))
+    PresentBenchmarks.Cycling.typing(
+      PresentBenchmarks.Window(factory, widthPx, heightPx, scale, grid),
+      TypingTransition.typedAndDeleted(prose)
+    )
 
   private val EnglishMisspellingEvery = 100
   private val WarmFrames              = 10

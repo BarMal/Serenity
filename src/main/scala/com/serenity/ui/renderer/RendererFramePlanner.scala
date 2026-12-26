@@ -352,7 +352,8 @@ object RendererFramePlanner:
             record.rowRects.indices.collect { case row if !dirty.contains(row) => bleed(record.rowRects(row)) }
         }
         val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome, rails)
-        val inkModes  = RowSpillPass.inkModesOf(context, persistenceKey, panes, dirtyRowsByPane)
+        RowSpillPass.carryAlongMovedRows(context, persistenceKey, panes, dirtyRowsByPane)
+        val inkModes = RowSpillPass.inkModesOf(context, persistenceKey, panes, dirtyRowsByPane)
         // Only a kept row whose ink reaches past its band is painted beside repainted chrome; a pane painted whole
         // keeps no row.
         val repaintedChrome =
