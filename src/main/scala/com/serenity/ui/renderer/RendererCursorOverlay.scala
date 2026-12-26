@@ -85,10 +85,26 @@ object RendererCursorOverlay:
       uiMetrics,
       caches
     )
-    val cursorRects = RendererPaneContent.renderEditorCursors(state0, context, renderPlan)
+    val cursorRects = fieldCaretOf(state0, caches).fold(
+      RendererPaneContent.renderEditorCursors(state0, context, renderPlan)
+    )(caret => if cursorVisible then paintFieldCaret(state0, context, caret) else Nil)
     presentHardwareCursor(surface, cursorVisible, cursorRects, cellMetrics, state0.persisted.config.cursorMode)
     surface.flush()
     cursorRects
+
+  /** The focused field's caret. It takes the place of the document's, as that is where typing goes. */
+  private def fieldCaretOf(state: AppState, caches: RenderCaches): Option[PixelRect] =
+    state.focusedSurfaceId.flatMap(_ => caches.frameState.fieldCaret)
+
+  private def paintFieldCaret(state: AppState, context: RenderContext, caret: PixelRect): List[PixelRect] =
+    val color = RendererCursorGlyphs.cursorColorFor(
+      state.persisted.config,
+      state.persisted.theme,
+      context,
+      isPrimaryCursor = true
+    )
+    context.surface.pixels.fillCaret(caret.xPx, caret.yPx, caret.widthPx, caret.heightPx, color, CaretStyle.Plain)
+    List(caret)
 
   /** #1170: on a surface that can delegate the caret to a real hardware/terminal cursor, position and style it from the
     * primary caret's rect instead of leaving it to be painted as surface content. A surface with no hardware cursor to

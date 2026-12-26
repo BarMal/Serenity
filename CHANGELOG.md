@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 2026-12-26
+
+- A focused field such as Find, the command palette or a setting's value now shows a caret of its own, and the document's caret hides until you return to it. In the terminal, the terminal's own cursor moves to the field. The input method's candidates now open at the right place in the settings search.
+
 ### 2026-12-23
 
 - The window opens a little sooner on Linux and Windows (about 15–30 ms in our Linux measurements). Serenity no longer asks Java's desktop integration for Finder-style open-file and quit events there, which only macOS raises; on Linux the question alone started GTK during startup.
