@@ -127,7 +127,7 @@ object Main extends IOApp:
     */
   private def reportStartupFailure(windowed: Boolean, console: PrintStream)(error: Throwable): IO[ExitCode] =
     val display: StartupFailure.Notice => IO[Unit] =
-      if windowed then SwingFailureDialog.show else _ => IO.unit
+      if windowed then SwingFailureDialog.show(new serenity(_), _) else _ => IO.unit
     for
       at <- IO.realTimeInstant
       _  <- LoggerFactory[IO].getLogger(using LoggerName("Main")).error(error)("[STARTUP] Failed before the editor ran")
@@ -418,7 +418,8 @@ object Main extends IOApp:
             appConfig.preferredWindowSize,
             frameTimings,
             startup.plan.windowTitle,
-            surfaces.prepare
+            surfaces.prepare,
+            new serenity(_)
           )
         ),
         ShutdownTrace.traced("paint executor")(PaintExecutionContext.resource),
