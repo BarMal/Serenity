@@ -124,7 +124,8 @@ private[perf] object LaptopFrameBenchmarks:
     renderBenchmarks ++ interactionBenchmarks(
       transitions
     ) ++ LigatureTypingBenchmarks.benchmarks ++ PinnedPanelBenchmarks.benchmarks ++ EreaderTypingBenchmarks.benchmarks ++ DiagnosticGutterBenchmarks.benchmarks ++ inputBenchmarks ++ typingBenchmarks ++
-      LaptopPresentBenchmarks.benchmarks(presentWindow) ++ skiaInteractionBenchmarks(transitions)
+      LaptopPresentBenchmarks.benchmarks(presentWindow) ++ skiaInteractionBenchmarks(transitions) ++
+      FreshPageDownFrames.benchmarks ++ GuiColdFrames.benchmarks
 
   private def renderBenchmarks: List[BenchmarkRunner.Benchmark] =
     lazy val caches     = TestMeasure.renderCaches()
@@ -375,11 +376,12 @@ private[perf] object LaptopFrameBenchmarks:
       textFont: Font = LaptopFrameBenchmarks.textFont,
       cellMetrics: CellMetrics = LaptopFrameBenchmarks.cellMetrics,
       viewport: ViewportSize = LaptopFrameBenchmarks.viewport,
-      backend: FrameBackend = SkiaFrames
+      backend: FrameBackend = SkiaFrames,
+      // A session's own caches, so frames find the lines its state manager wrapped ahead, as the app's frames do.
+      caches: RenderCaches = TestMeasure.renderCaches()
   ):
     private val frame =
       backend.newFrame(math.ceil(LogicalWidthPx * DeviceScale).toInt, math.ceil(LogicalHeightPx * DeviceScale).toInt)
-    private val caches = TestMeasure.renderCaches()
     private val screen = ScreenIdentity(this)
 
     /** What the latest frame counted, once [[counting]] has switched the counters on. */
