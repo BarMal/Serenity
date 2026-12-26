@@ -1,1 +1,2 @@
 first_night,pr,note
+2026-12-26,3060,"With #3058 and #3067, a configured launch parses config.conf once and picks the toolkit without waiting for it: normal_configured 1153 -> 914 ms, returning_configured 1038 -> 820 ms; against the plain launch of the same night (runner speed cancelled) the configured overhead fell 292 -> 200 ms and 180 -> 99 ms"

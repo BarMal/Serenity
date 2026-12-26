@@ -6,8 +6,9 @@
 # env: SDL_SOURCE_DIR  use this checkout instead of cloning (it must still be the pinned commit)
 #
 # Build dependencies (Debian/Ubuntu): git cmake ninja-build gcc pkg-config libwayland-dev wayland-protocols
-#   libxkbcommon-dev libegl-dev libdecor-0-dev libdbus-1-dev libudev-dev. At run time SDL dlopens libwayland-client,
-#   libxkbcommon, libdecor-0 and libdbus-1 from the system; a missing one disables that feature, not the library.
+#   libxkbcommon-dev libegl-dev libdecor-0-dev libdbus-1-dev libudev-dev libibus-1.0-dev (headers only, for IBus on a
+#   compositor without text-input-v3). At run time SDL dlopens libwayland-client, libxkbcommon, libdecor-0 and libdbus-1
+#   from the system; a missing one disables that feature, not the library.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

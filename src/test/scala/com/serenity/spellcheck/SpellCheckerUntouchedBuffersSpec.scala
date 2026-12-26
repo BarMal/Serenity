@@ -41,7 +41,9 @@ class SpellCheckerUntouchedBuffersSpec extends AnyFlatSpec with Matchers:
 
   private def shown(state: AppState, id: BufferId): List[Diagnostic] =
     state.runtime.languageService.diagnosticsState.diagnostics
-      .getOrElse(SpellChecker.diagnosticsUri(state.persisted.buffers(id)), Nil)
+      .get(SpellChecker.diagnosticsUri(state.persisted.buffers(id)))
+      .toList
+      .flatMap(_.all)
 
   private def snapshotOf(fingerprints: List[SpellCheckDictionaryFingerprint]): DictionarySnapshot =
     DictionarySnapshot(dictionary, fingerprints)
