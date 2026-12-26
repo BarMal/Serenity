@@ -1,10 +1,12 @@
 package com.serenity.ui.skia
 
 import com.serenity.ui.layout.PixelRect
+import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
 
-class KeptReachSpec extends AnyFlatSpec with Matchers:
+class KeptReachSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyChecks:
 
   private val surface = PixelRect(0, 0, 640, 600)
   private val kept    = KeptReach(List(PixelRect(0, 100, 600, 40)))
@@ -49,3 +51,57 @@ class KeptReachSpec extends AnyFlatSpec with Matchers:
     )
     sweeps.get shouldBe 1
   }
+
+  /** What is left of the whole surface once `rows` are cut out, clipped to `reach` and `visible`, with the pieces of
+    * one x and width that abut vertically joined: the pieces a draw may paint in, worked out the long way.
+    */
+  private def leftLongWay(rows: List[PixelRect], reach: PixelRect, visible: PixelRect): Set[PixelRect] =
+    val whole   = PixelRect.uncoveredWithin(PixelRect(-(1 << 29), -(1 << 29), 1 << 30, 1 << 30), rows)
+    val clipped = whole.flatMap(PixelRect.clippedTo(reach)).flatMap(PixelRect.clippedTo(visible))
+    clipped
+      .groupBy(piece => (piece.xPx, piece.widthPx))
+      .values
+      .flatMap(_.sortBy(_.yPx).foldLeft(List.empty[PixelRect]) {
+        case (above :: earlier, piece) if above.bottomPx == piece.yPx =>
+          above.copy(heightPx = above.heightPx + piece.heightPx) :: earlier
+        case (joined, piece) => piece :: joined
+      })
+      .toSet
+
+  private val rowGen: Gen[PixelRect] =
+    for
+      x      <- Gen.choose(-40, 600)
+      y      <- Gen.choose(-40, 560)
+      width  <- Gen.choose(1, 400)
+      height <- Gen.choose(1, 60)
+    yield PixelRect(x, y, width, height)
+
+  private val reachGen: Gen[PixelRect] =
+    for
+      x      <- Gen.choose(-80, 640)
+      y      <- Gen.choose(-80, 620)
+      width  <- Gen.choose(1, 700)
+      height <- Gen.choose(1, 200)
+    yield PixelRect(x, y, width, height)
+
+  it should "be the pieces worked out the long way, for any kept rows and any draws" in
+    forAll(Gen.listOfN(8, rowGen).flatMap(rows => Gen.choose(0, 8).map(rows.take)), Gen.listOfN(6, reachGen)) {
+      (rows, reaches) =>
+        val frame = KeptReach(rows)
+        reaches.foreach { reach =>
+          withClue(s"rows $rows, reach $reach: ")(
+            frame.uncoveredWithin(reach, surface, () => ()).toSet shouldBe leftLongWay(rows, reach, surface)
+          )
+        }
+    }
+
+  it should "give disjoint pieces, none of which a piece of the same x and width abuts from above" in
+    forAll(Gen.listOfN(8, rowGen), reachGen) { (rows, reach) =>
+      val pieces = KeptReach(rows).uncoveredWithin(reach, surface, () => ())
+      pieces.combinations(2).foreach {
+        case List(a, b) =>
+          PixelRect.clippedTo(a)(b) shouldBe None
+          (a.xPx == b.xPx && a.widthPx == b.widthPx && (a.bottomPx == b.yPx || b.bottomPx == a.yPx)) shouldBe false
+        case _ => ()
+      }
+    }
