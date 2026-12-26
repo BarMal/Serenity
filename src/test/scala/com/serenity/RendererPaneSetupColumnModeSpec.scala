@@ -1,11 +1,9 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.{RenderContext, RendererPaneSetup}
 import com.serenity.ui.theme.Theme
@@ -20,7 +18,7 @@ class RendererPaneSetupColumnModeSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val monoFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val monoFont    = TestFontSpecs.logical("Monospaced", 12f)
   private val cellMetrics = TestMeasure.cellMetrics(monoFont)
   private val contentRect = LayoutRect(0, 0, 100, 10)
 
@@ -30,9 +28,9 @@ class RendererPaneSetupColumnModeSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, 100, 10)
       ),
-      codeFont = AwtFonts.spec(monoFont),
-      textFont = AwtFonts.spec(monoFont),
-      uiFont = AwtFonts.spec(monoFont),
+      codeFont = monoFont,
+      textFont = monoFont,
+      uiFont = monoFont,
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics,
       caches = TestMeasure.renderCaches()
@@ -103,7 +101,7 @@ class RendererPaneSetupColumnModeSpec extends AnyFlatSpec with Matchers:
     val expected = TextLayoutSnapshot.fromBuffer(
       buffer.copy(viewport = LayoutEngine.updateBufferViewportDimensions(buffer, contentRect, wordWrapEnabled = true)),
       contentRect.width * cellMetrics.charWidth,
-      AwtFonts.spec(monoFont),
+      monoFont,
       wordWrapEnabled = true,
       cellMetricsOverride = Some(cellMetrics),
       wrapCache = TestMeasure.wrapCache()

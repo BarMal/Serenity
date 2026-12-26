@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.Font
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import cats.effect.IO
@@ -12,7 +11,7 @@ import com.serenity.rope.Balance
 import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, FixedFontCatalog, TestMeasure}
+import com.serenity.testkit.{FixedFontCatalog, TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
@@ -37,12 +36,12 @@ class SpellCheckToggleUnderCommandRunnerSpec extends AnyFlatSpec with Matchers:
   private val bufferId = BufferId(1)
   private val runnerId = SurfaceId("command-runner")
 
-  private val codeFont = AwtFonts
-    .loadCodeFont(FontLoader.FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, enableLigatures = true))
+  private val codeFont = FontLoader
+    .loadCodeSpec(FontLoader.FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, enableLigatures = true))
     .unsafeRunSync()
 
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
-  private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+  private val uiFont      = TestFontSpecs.logical("SansSerif", codeFont.sizePt)
   private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(90, 30)
   private val widthPx     = viewport.width * cellMetrics.charWidth
@@ -131,10 +130,10 @@ class SpellCheckToggleUnderCommandRunnerSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(codeFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(uiFont),
+        caches.authoritativeScene.forState(state, viewport, codeFont, codeFont),
+        codeFont,
+        codeFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         None,

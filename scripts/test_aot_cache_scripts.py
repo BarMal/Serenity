@@ -57,6 +57,10 @@ elif [[ "$options" =~ -XX:AOTMode=create ]]; then
 elif [[ -f "$cache" && ! "$appdir/Serenity.jar" -nt "$cache" && "${FAKE_IGNORES_CACHE:-}" != 1 ]]; then
   [[ "$options" == *-Xlog:aot* ]] && echo "[0.010s][info][aot] Opened AOT cache $cache."
   [[ "${FAKE_ERRORS_ON_VALID:-}" == 1 ]] && echo "[0.011s][error][aot] something went wrong"
+  if [[ "${FAKE_REJECTS_CACHE:-}" == 1 ]]; then
+    echo "[0.047s][warning][aot] This file is not the one used while building the AOT cache: 'Serenity.jar', timestamp has changed"
+    echo "[0.050s][error  ][aot] Unable to map shared spaces"
+  fi
 else
   [[ "${FAKE_FAILS_WITHOUT_CACHE:-}" == 1 ]] && { echo "Error occurred during initialization of VM"; exit 1; }
 fi
@@ -401,6 +405,13 @@ class CheckAotCacheTest(unittest.TestCase):
             result = _run("check-aot-cache.sh", _make_image(directory, with_cache=True), FAKE_ERRORS_ON_VALID="1")
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("[error][aot]", result.stderr)
+
+    def test_fails_when_the_jvm_opens_the_cache_and_then_rejects_it(self) -> None:
+        # JDK 25's own lines: once it has logged a warning, it pads every level to that width.
+        with tempfile.TemporaryDirectory() as directory:
+            result = _run("check-aot-cache.sh", _make_image(directory, with_cache=True), FAKE_REJECTS_CACHE="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("[error  ][aot]", result.stderr)
 
     def test_fails_when_a_missing_cache_stops_the_app_starting(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

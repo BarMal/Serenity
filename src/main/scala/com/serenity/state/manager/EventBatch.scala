@@ -17,7 +17,12 @@ enum ApplyStage:
   /** Applying any other event: its reducing and its commit together. */
   case Event
 
-  /** Centring and committing a run of typed keys. */
+  /** Placing the viewport against the caret a run of typed keys left, before the run is committed. It wraps the edited
+    * paragraph again, which the frame's layout then reads from the wrap cache.
+    */
+  case Placement
+
+  /** Committing a run of typed keys. */
   case TypedCommit
 
 /** Times each [[ApplyStage]] of a batch; the batch itself reads no clock. */

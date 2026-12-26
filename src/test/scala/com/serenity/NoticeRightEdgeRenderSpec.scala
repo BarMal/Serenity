@@ -65,7 +65,7 @@ class NoticeRightEdgeRenderSpec extends AnyFlatSpec with Matchers:
     val inked = for
       x <- ((rect.right - 2) * metrics.charWidth to metrics.charWidth by -1).iterator
       y <- (top until top + metrics.lineHeight).iterator
-      if distance(RenderColor.fromArgb(frame.image.getRGB(x, y) | 0xff000000), background) > 60
+      if distance(RenderColor.fromArgb(0xff000000 | frame.pixels.rgbAt(x, y)), background) > 60
     yield x
     inked.nextOption().getOrElse(fail(s"nothing inked on row $row"))
 
