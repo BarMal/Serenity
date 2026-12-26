@@ -1,6 +1,7 @@
 package com.serenity.perf
 
-import com.serenity.keystroke.events.InsertChar
+import com.serenity.keystroke.events.{InsertChar, NewLine}
+import com.serenity.lsp.model.{SemanticToken, SemanticTokenData}
 import com.serenity.perf.BenchmarkFixtures.{
   editorState,
   largeFindDocument,
@@ -22,9 +23,16 @@ private[perf] object EditRemapBenchmarks:
   private val Cursors     = 100
   private val Annotated   = 5_000
   private val FindMatches = 10_000
+  private val Tokens      = 100_000
 
   def benchmarks(): List[BenchmarkRunner.Benchmark] =
-    List(multiCursorTyping(), typingWithAnnotations(), findWithManyMatches(), offsetConversions())
+    List(
+      multiCursorTyping(),
+      typingWithAnnotations(),
+      semanticTokensThroughEnter(),
+      findWithManyMatches(),
+      offsetConversions()
+    )
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
@@ -69,6 +77,35 @@ private[perf] object EditRemapBenchmarks:
       BenchmarkIterationCounts.Reducer,
       () => assert(buffer(typed(state)).annotations.placeholders.size == Annotated),
       () => typed(state)
+    )
+
+  /** The commit of an Enter in a document holding [[Tokens]] semantic tokens, five to a line, moving every one below
+    * it.
+    */
+  private def semanticTokensThroughEnter(): BenchmarkRunner.Benchmark =
+    val base   = withCursorsOnConsecutiveLines(document, count = 1, fromLine = 10_000, column = 4)
+    val uri    = base.runtime.bufferIndexMemos.uriFor(buffer(base))
+    val tokens = List.tabulate(Tokens)(index => SemanticToken(index / 5, index % 5 * 4, 3, "variable", Set.empty))
+    val held   = base.runtime.languageService.semanticTokensState
+    val state = base.copy(runtime =
+      base.runtime.copy(languageService =
+        base.runtime.languageService
+          .copy(semanticTokensState = held.copy(byUri = held.byUri.updated(uri, SemanticTokenData.from(tokens))))
+      )
+    )
+    val entered = EditorEventReducer.reduce(NewLine, PaneId(0), state).state
+    def carried = SemanticTokensEditRemap.carried(state, entered)
+    BenchmarkRunner.Benchmark(
+      "edit_remap.semantic_tokens_enter_100k",
+      3,
+      BenchmarkIterationCounts.Reducer,
+      () =>
+        assert(
+          carried.runtime.languageService.semanticTokensState.byUri
+            .get(uri)
+            .exists(moved => moved.size == Tokens && moved.tokens.lastOption.exists(_.line == Tokens / 5))
+        ),
+      () => carried
     )
 
   private def findWithManyMatches(): BenchmarkRunner.Benchmark =

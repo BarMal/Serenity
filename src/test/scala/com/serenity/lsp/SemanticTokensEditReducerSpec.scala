@@ -2,9 +2,9 @@ package com.serenity.lsp
 
 import com.serenity.keystroke.events.LspEvent
 import com.serenity.lsp.client.DocumentUri
-import com.serenity.lsp.model.{LspPosition, LspRange, SemanticToken, SemanticTokenData, TextChangeDiff}
-import com.serenity.rope.Balance
-import com.serenity.state.models.{AppState, BufferId, SemanticTokensAvailability}
+import com.serenity.lsp.model.{SemanticToken, SemanticTokenData}
+import com.serenity.rope.{Balance, Rope}
+import com.serenity.state.models.{AppState, BufferId, SemanticTokensAvailability, SemanticTokensEditRemap}
 import com.serenity.state.reducers.SystemEventReducer
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -27,11 +27,22 @@ class SemanticTokensEditReducerSpec extends AnyFlatSpec with Matchers:
   private def received(tokens: SemanticToken*): LspEvent =
     LspEvent.LspSemanticTokensReceived(bufferUri, SemanticTokenData.from(tokens.toList))
 
-  private def edited(line: Int, character: Int, text: String): LspEvent =
-    LspEvent.LspSemanticTokensEdited(
-      bufferUri,
-      TextChangeDiff.Change(LspRange(LspPosition(line, character), LspPosition(line, character)), 0, text)
+  /** `state` with `text` typed at (`line`, `character`), as the commit that makes the edit leaves it. */
+  private def edited(line: Int, character: Int, text: String)(state: AppState): AppState =
+    val buffer  = state.persisted.buffers(bufferId)
+    val content = buffer.document.content
+    val offset  = content.lineColumnToOffset(line, character)
+    val spliced = content.sliceString(0, offset) + text + content.sliceString(offset, content.weight)
+    val after = state.copy(persisted =
+      state.persisted.copy(buffers =
+        state.persisted.buffers.updated(bufferId, buffer.copy(document = buffer.document.copy(content = Rope(spliced))))
+      )
     )
+    SemanticTokensEditRemap.carried(state, after)
+
+  /** AppState.initial's buffer holding text under the tokens these specs move. */
+  private val written: AppState =
+    edited(0, 0, "keywrd\n    str\ncommentx")(AppState.initial)
 
   private def byLine(state: AppState): Map[Int, List[SemanticToken]] =
     state.semanticTokensAvailability(bufferId) match
@@ -41,10 +52,10 @@ class SemanticTokensEditReducerSpec extends AnyFlatSpec with Matchers:
   "SystemEventReducer" should "move highlighted lines down with the text when a newline is inserted above them" in {
     val highlighted = reduce(
       received(token(0, 0, 6, "keyword"), token(1, 4, 3, "string"), token(2, 0, 7, "comment")),
-      AppState.initial
+      written
     )
 
-    val afterNewline = reduce(edited(0, 0, "\n"), highlighted)
+    val afterNewline = edited(0, 0, "\n")(highlighted)
 
     byLine(afterNewline) shouldBe Map(
       1 -> List(token(1, 0, 6, "keyword")),
@@ -54,8 +65,8 @@ class SemanticTokensEditReducerSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "replace the shifted tokens with the server's answer once it arrives" in {
-    val highlighted  = reduce(received(token(0, 0, 6, "keyword")), AppState.initial)
-    val afterNewline = reduce(edited(0, 0, "\n"), highlighted)
+    val highlighted  = reduce(received(token(0, 0, 6, "keyword")), written)
+    val afterNewline = edited(0, 0, "\n")(highlighted)
 
     val answered = reduce(received(token(1, 0, 6, "keyword"), token(2, 0, 2, "string")), afterNewline)
 
@@ -63,15 +74,15 @@ class SemanticTokensEditReducerSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave a document with no tokens held without tokens when it is edited" in {
-    val state = reduce(edited(0, 0, "\n"), AppState.initial)
+    val state = edited(0, 0, "\n")(written)
 
     state.semanticTokensAvailability(bufferId) shouldBe Some(SemanticTokensAvailability.Pending)
   }
 
   it should "keep a document that was marked unavailable unavailable when it is edited" in {
-    val unavailable = reduce(LspEvent.LspSemanticTokensUnavailable(bufferUri), AppState.initial)
+    val unavailable = reduce(LspEvent.LspSemanticTokensUnavailable(bufferUri), written)
 
-    reduce(edited(0, 0, "\n"), unavailable)
+    edited(0, 0, "\n")(unavailable)
       .semanticTokensAvailability(bufferId) shouldBe Some(SemanticTokensAvailability.Unavailable)
   }
 

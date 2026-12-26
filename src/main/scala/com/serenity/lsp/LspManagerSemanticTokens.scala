@@ -18,10 +18,8 @@ import com.serenity.lsp.model.{
   SemanticTokensFeatures,
   SemanticTokensLegend,
   SemanticTokensPlan,
-  SemanticTokensResult,
-  TextChangeDiff
+  SemanticTokensResult
 }
-import com.serenity.rope.{Balance, ChangeSet, Rope}
 import com.serenity.state.effects.{EffectLanes, Lane, LaneKey, LanePolicy}
 import org.typelevel.log4cats.Logger
 
@@ -55,8 +53,6 @@ final private[lsp] class SemanticTokensSession private (
   def baselineOf(uri: DocumentUri): IO[Option[TokenBaseline]] = baselines.get.map(_.get(uri))
 
   def visibleOf(uri: DocumentUri): IO[Option[LineRange]] = visible.get.map(_.get(uri))
-
-  def isShown(uri: DocumentUri): IO[Boolean] = shown.get.map(_.contains(uri))
 
   def completeVersionOf(uri: DocumentUri): IO[Option[Int]] = shown.get.map(_.get(uri).flatten)
 
@@ -137,7 +133,6 @@ final private[lsp] class LspManagerSemanticTokens(
     debounce: FiniteDuration
 ):
 
-  private given Balance    = Balance.default
   private given Logger[IO] = logger
 
   /** What a server answered, still in the protocol's relative encoding. */
@@ -208,24 +203,6 @@ final private[lsp] class LspManagerSemanticTokens(
       visible    <- session.visibleOf(uri)
       _          <- visible.traverse_(startPreview(rawUri, languageId, _, connected = connection.isDefined))
     yield ()
-
-  /** Moves the tokens on screen with the text that changed from `previous` to `next`, until the server answers for
-    * `next`.
-    */
-  def documentEdited(rawUri: String, previous: Rope, next: Rope, known: Option[ChangeSet] = None): IO[Unit] =
-    session
-      .isShown(DocumentUri(rawUri))
-      .ifM(
-        IO.delay(known.fold(List(TextChangeDiff.diff(previous, next)))(TextChangeDiff.changes(previous, _))).flatMap {
-          changes =>
-            changes.traverse_(change =>
-              applyEvent(LspEvent.LspSemanticTokensEdited(rawUri, change)).unlessA(
-                change.text.isEmpty && change.rangeLength == 0
-              )
-            )
-        },
-        IO.unit
-      )
 
   /** A server that offers `range` is asked for the lines scrolled into view when it has no answer for them: one that
     * offers nothing else has none until it is asked, and one that sends the whole document has none while that answer
