@@ -504,7 +504,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       s.flush()
       SkiaPixels.read(over)
 
-    val shaped  = caches.shapedText.stretchOf(stretch, caches.fonts.faceFor(ligated).font)
+    val shaped  = caches.shapedText.stretchOf(stretch, caches.fonts.faceFor(ligated).shaping)
     val splitAt = 8
     val splitX  = shaped.leftEdgeOf(splitAt).getOrElse(fail("expected a glyph at the split"))
     val whole =

@@ -46,7 +46,7 @@ final private class GlyphStretch(
 ) extends SkiaShapedStretch:
 
   private val MaxRanges = 64
-  private val whole     = blobOf(glyphs.indices)
+  private val whole     = blobOf(allGlyphs)
   private val ranges    = new ConcurrentHashMap[Long, Option[TextBlob]]()
 
   def leftEdgeOf(charIndex: Int): Option[Float] =
@@ -94,33 +94,32 @@ final private class GlyphStretch(
     ranges.values.forEach(_.foreach(_.close()))
     ranges.clear()
 
+  private def allGlyphs: Array[Int] = Array.range(0, glyphs.length)
+
   private def rangeOf(from: Int, until: Int): Option[TextBlob] =
-    val selected = glyphs.indices.filter(glyph => clusters(glyph) >= from && clusters(glyph) < until)
+    val selected = allGlyphs.filter(glyph => clusters(glyph) >= from && clusters(glyph) < until)
     blobOf(selected, selected.foldLeft(Float.MaxValue)((left, glyph) => left.min(xs(glyph))))
 
-  private def blobOf(selected: Seq[Int], leftmost: Float = 0f): Option[TextBlob] =
+  /** Glyph indices in an array: every new row of text makes a blob of all of its glyphs, and boxing each glyph,
+    * position and index doubled the time that takes.
+    */
+  private def blobOf(selected: Array[Int], leftmost: Float = 0f): Option[TextBlob] =
     Option.when(selected.nonEmpty) {
-      val fonts = selected.map(glyph => fontOfChar(clusters(glyph)))
-      if fonts.forall(_ eq font) then
-        TextBlob.Companion.makeFromPosH(
-          selected.map(glyphs(_)).toArray,
-          selected.map(xs(_) - leftmost).toArray,
-          0f,
-          font
-        )
-      else mixedBlob(selected, fonts, leftmost)
+      if selected.forall(glyph => fontOfChar(clusters(glyph)) eq font) then
+        TextBlob.Companion.makeFromPosH(selected.map(glyphs(_)), selected.map(xs(_) - leftmost), 0f, font)
+      else mixedBlob(selected, leftmost)
     }
 
   /** The glyphs of fallback fonts beside the base font's, one run of the blob for each stretch in one font. */
   @SuppressWarnings(Array("org.wartremover.warts.Null"))
-  private def mixedBlob(selected: Seq[Int], fonts: Seq[Font], leftmost: Float): TextBlob =
+  private def mixedBlob(selected: Array[Int], leftmost: Float): TextBlob =
     val builder = new TextBlobBuilder()
-    val groups = selected.zip(fonts).foldLeft(Vector.empty[(Font, Vector[Int])]) {
-      case (groups, (glyph, glyphFont)) =>
-        groups.lastOption match
-          case Some((previous, members)) if previous eq glyphFont =>
-            groups.dropRight(1) :+ ((previous, members :+ glyph))
-          case _ => groups :+ ((glyphFont, Vector(glyph)))
+    val groups = selected.foldLeft(Vector.empty[(Font, Vector[Int])]) { (groups, glyph) =>
+      val glyphFont = fontOfChar(clusters(glyph))
+      groups.lastOption match
+        case Some((previous, members)) if previous eq glyphFont =>
+          groups.dropRight(1) :+ ((previous, members :+ glyph))
+        case _ => groups :+ ((glyphFont, Vector(glyph)))
     }
     groups.foreach { (groupFont, members) =>
       val _ = builder.appendRunPosH(
@@ -262,7 +261,6 @@ final class SkiaShapedTextCache(
     capacityPerGeneration: Int = SkiaShapedTextCache.DefaultCapacity,
     warmup: WarmupStats = new WarmupStats(),
     fallbacks: FallbackFonts = FallbackFonts.system,
-    ligaturesOf: Font => Boolean = _ => true,
     bidiFallbacks: FallbackFonts = FallbackFonts.systemByFamily
 ) extends ShapeTraffic:
   import SkiaShapedTextCache.*
@@ -297,7 +295,7 @@ final class SkiaShapedTextCache(
     record(System.nanoTime() - started)
     result
 
-  def stretchOf(text: String, font: Font): SkiaShapedStretch =
+  def stretchOf(text: String, font: ShapingFont): SkiaShapedStretch =
     lookupN.increment()
     val key = Key(text, font)
     Option(current.get.get(key)).getOrElse {
@@ -308,7 +306,7 @@ final class SkiaShapedTextCache(
     * the reading alone and freed after it, so measuring text that is never drawn neither counts as a shaping nor fills
     * the cache and the native heap with stretches nothing draws.
     */
-  private[skia] def reading[A](text: String, font: Font)(read: SkiaShapedStretch => A): A =
+  private[skia] def reading[A](text: String, font: ShapingFont)(read: SkiaShapedStretch => A): A =
     val key = Key(text, font)
     Option(current.get.get(key)).orElse(Option(previous.get.get(key))) match
       case Some(stretch) => read(stretch)
@@ -335,7 +333,7 @@ final class SkiaShapedTextCache(
     }
     stretch
 
-  private def shape(text: String, font: Font): SkiaShapedStretch =
+  private def shape(text: String, font: ShapingFont): SkiaShapedStretch =
     if text.forall(_ < FirstCharNeedingScriptRuns) then shapeLatin(text, font)
     else if BidiShaping.shapesAsRuns(text) then shapeBidi(text, font)
     else shapeWithRuns(text, font).getOrElse(shapeLine(text, font))
@@ -343,9 +341,9 @@ final class SkiaShapedTextCache(
   /** Text of plain characters and a few simple symbols, shaped with the font runs `TextLine` would choose; `None` when
     * it is not such text, a character has no font, or the shaper does not give one glyph a character.
     */
-  private def shapeWithRuns(text: String, font: Font): Option[SkiaShapedStretch] =
+  private def shapeWithRuns(text: String, font: ShapingFont): Option[SkiaShapedStretch] =
     Option.when(FallbackRuns.eligible(text))(text).flatMap { _ =>
-      FallbackRuns.runsFor(text, font, fallbacks).flatMap { runs =>
+      FallbackRuns.runsFor(text, font.font, fallbacks).flatMap { runs =>
         val collector = new GlyphCollector()
         val ends      = runs.scanLeft(0)(_ + _._1).drop(1)
         shaper.shape(
@@ -354,7 +352,7 @@ final class SkiaShapedTextCache(
           Iterator.single(BidiRun(text.length, 0)).asJava,
           Iterator.single(ScriptRun(text.length, "Latn")).asJava,
           Iterator.single(LanguageRun(text.length, "en")).asJava,
-          ShapingFeatures.optionsFor(ligaturesOf(font)),
+          font.options,
           Float.MaxValue,
           collector
         )
@@ -362,16 +360,16 @@ final class SkiaShapedTextCache(
       }
     }
 
-  private[skia] def shapeLine(text: String, font: Font): SkiaShapedStretch =
+  private[skia] def shapeLine(text: String, font: ShapingFont): SkiaShapedStretch =
     val _ = lineN.incrementAndGet()
-    new LineStretch(TextLine.Companion.make(text, font, ShapingFeatures.optionsFor(ligaturesOf(font))), text.length)
+    new LineStretch(TextLine.Companion.make(text, font.font, font.options), text.length)
 
   /** Text that reads right to left somewhere, shaped in bidi and script runs so its glyphs come out in visual order,
     * each character in the font that has it: the base font where it can, a fallback font where it cannot.
     */
-  private def shapeBidi(text: String, font: Font): SkiaShapedStretch =
+  private def shapeBidi(text: String, font: ShapingFont): SkiaShapedStretch =
     val end       = text.length
-    val runs      = BidiShaping.fontRuns(text, font, bidiFallbacks)
+    val runs      = BidiShaping.fontRuns(text, font.font, bidiFallbacks)
     val fonts     = BidiShaping.fontsOf(runs)
     val collector = new GlyphCollector()
     shaper.shape(
@@ -380,26 +378,26 @@ final class SkiaShapedTextCache(
       BidiShaping.levelRuns(text).iterator.asJava,
       BidiShaping.scriptRuns(text).iterator.asJava,
       Iterator.single(LanguageRun(end, "en")).asJava,
-      ShapingFeatures.optionsFor(ligaturesOf(font)),
+      font.options,
       Float.MaxValue,
       collector
     )
-    new GlyphStretch(font, end, collector.glyphs, collector.xs, collector.clusters, fonts(_))
+    new GlyphStretch(font.font, end, collector.glyphs, collector.xs, collector.clusters, fonts(_))
 
-  private def shapeLatin(text: String, font: Font): SkiaShapedStretch =
+  private def shapeLatin(text: String, font: ShapingFont): SkiaShapedStretch =
     val end       = text.length
     val collector = new GlyphCollector()
     shaper.shape(
       text,
-      Iterator.single(FontRun(end, font)).asJava,
+      Iterator.single(FontRun(end, font.font)).asJava,
       Iterator.single(BidiRun(end, 0)).asJava,
       Iterator.single(ScriptRun(end, "Latn")).asJava,
       Iterator.single(LanguageRun(end, "en")).asJava,
-      ShapingFeatures.optionsFor(ligaturesOf(font)),
+      font.options,
       Float.MaxValue,
       collector
     )
-    new GlyphStretch(font, end, collector.glyphs, collector.xs, collector.clusters, _ => font)
+    new GlyphStretch(font.font, end, collector.glyphs, collector.xs, collector.clusters, _ => font.font)
 
 object SkiaShapedTextCache:
 
@@ -420,7 +418,7 @@ object SkiaShapedTextCache:
     */
   private[ui] def shapedByLatinRuns(text: String): Boolean = text.forall(_ < FirstCharNeedingScriptRuns)
 
-  final private case class Key(text: String, font: Font)
+  final private case class Key(text: String, font: ShapingFont)
 
   private type Stretches = ConcurrentHashMap[Key, SkiaShapedStretch]
 

@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 class SkiaShapingMemoSpec extends AnyFlatSpec with Matchers:
 
   private val faces     = new SkiaFontCache()
-  private val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
+  private val stretches = new SkiaShapedTextCache()
   private val memos     = new ShapingMemos()
   private val measurer  = new SkiaTextMeasurer(faces, stretches, memos = memos)
   private val fonts     = LineFonts(TestFontSpecs.logical("SansSerif", 14), Vector.empty)

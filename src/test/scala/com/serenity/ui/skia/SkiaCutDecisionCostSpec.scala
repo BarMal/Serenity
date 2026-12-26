@@ -22,7 +22,7 @@ class SkiaCutDecisionCostSpec extends AnyFlatSpec with Matchers:
 
   private def runsToDecide(fontName: String, ligatures: Boolean): (Long, Int) =
     val faces     = TestBundledTypefaces.cacheWithInter()
-    val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
+    val stretches = new SkiaShapedTextCache()
     val measurer  = new SkiaTextMeasurer(faces, stretches, memos = new ShapingMemos())
     val spec      = FontLoader.logicalSpec(fontName, 14f).copy(ligatures = ligatures)
     val windows   = proseWindows(7L)
@@ -45,7 +45,7 @@ class SkiaCutDecisionCostSpec extends AnyFlatSpec with Matchers:
   "The first cut decision in a font" should "shape a handful of times, not once for each character of a probe" in
     Vector("Inter", "DejaVu Sans").foreach { family =>
       val faces     = TestBundledTypefaces.cacheWithInter()
-      val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
+      val stretches = new SkiaShapedTextCache()
       val measurer  = new SkiaTextMeasurer(faces, stretches, memos = new ShapingMemos())
       val spec      = FontLoader.logicalSpec(family, 14f)
 

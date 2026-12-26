@@ -169,14 +169,14 @@ object RendererPaneSetup:
             if index.comments.isEmpty && index.diagnosticsByLine.isEmpty && terms.isEmpty then LineAnnotations.Empty
             else
               val key = LineAnnotationsKey(
-                VisibleLineRanges.of(shownSnapshots(bufferId)),
+                shownSnapshots(bufferId),
                 index,
                 showResolved,
                 terms,
                 buffer.document.content
               )
               context.caches.frameState.lineAnnotationsFor(context.surface, bufferId, key) {
-                val visibleLines = key.lines.toSet
+                val visibleLines = key.shown.iterator.flatMap(_.visualLines.iterator.map(_.bufferLine)).toSet
                 LineAnnotations(
                   shownComments(index.commentsByLine(visibleLines), showResolved),
                   visibleAnnotationLines(visibleLines, index.diagnosticsByLine),
