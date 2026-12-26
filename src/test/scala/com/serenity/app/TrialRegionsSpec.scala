@@ -38,3 +38,20 @@ class TrialRegionsSpec extends AnyFlatSpec with Matchers:
     typing(Some(PixelRect(40, 800, 2, 16))) shouldBe Region(100, 50, 320, 64)
     typing(Some(PixelRect(40, -16, 2, 16))) shouldBe Region(100, 50, 320, 64)
   }
+
+  private def pageDown: Region = TrialRegions.pageDown(origin, width = 1840, height = 1200, cell)
+
+  "TrialRegions.pageDown" should "watch the start of the text on a canvas far wider than its lines (#3086)" in {
+    val shortLineEnd = 60 * cell.charWidth
+    (0 until shortLineEnd by cell.charWidth).foreach { x =>
+      holds(pageDown, origin._1 + x, origin._2 + 1200 / 3 + cell.lineHeight / 2) shouldBe true
+    }
+  }
+
+  it should "watch three whole rows across the canvas, a third of the way down" in {
+    pageDown shouldBe Region(100, 450, 1840, 48)
+  }
+
+  it should "stop at the bottom of a canvas shorter than three rows below its third" in {
+    TrialRegions.pageDown(origin, width = 640, height = 60, cell) shouldBe Region(100, 70, 640, 40)
+  }

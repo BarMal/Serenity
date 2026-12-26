@@ -1,12 +1,11 @@
 package com.serenity
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicInteger
 
 import com.serenity.config.AppConfig
 import com.serenity.rope.{Balance, Leaf}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{Layout, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -34,7 +33,7 @@ class ScrollReadBoundSpec extends AnyFlatSpec with Matchers:
         line
       }
 
-  private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val monoFont     = TestFontSpecs.logical("Monospaced", 12f)
   private val cellMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(80, visibleLines + 2)
   private val document     = (1 to lineTotal).map(line => s"line number $line of the long document").mkString("\n")
@@ -76,8 +75,8 @@ class ScrollReadBoundSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         viewportSize,
-        AwtFonts.spec(monoFont),
-        AwtFonts.spec(monoFont),
+        monoFont,
+        monoFont,
         cellMetrics,
         None,
         caches

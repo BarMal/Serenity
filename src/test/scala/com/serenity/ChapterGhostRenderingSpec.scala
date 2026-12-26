@@ -1,11 +1,9 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{Layout, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -19,8 +17,8 @@ class ChapterGhostRenderingSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val propFont     = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val monoFont     = TestFontSpecs.logical("Monospaced", 12f)
+  private val propFont     = TestFontSpecs.logical("SansSerif", 12f)
   private val monoMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(80, 24)
 
@@ -60,8 +58,8 @@ class ChapterGhostRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       TestMeasure.renderCaches()

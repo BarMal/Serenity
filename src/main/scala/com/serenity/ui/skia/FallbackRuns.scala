@@ -96,7 +96,10 @@ private[skia] object FallbackRuns:
       case (None, _) => None
       case (Some((fonts, current, last)), c) =>
         val next: Option[(Font, Option[Font])] =
-          if spacesJoinRun && staysInRun(c) && has(current, c) then Some((current, last))
+          // A tab has no glyph in most fonts; asked of the font manager it lands in a fallback font that gives it
+          // another advance than the base font's shaping does on every other path (#3123).
+          if c == '\t' then Some((base, last))
+          else if spacesJoinRun && staysInRun(c) && has(current, c) then Some((current, last))
           else if has(base, c) then Some((base, last))
           else
             last.filter(has(_, c)) match

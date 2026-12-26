@@ -32,7 +32,7 @@ class ConfigDefaultsSpec extends AnyFlatSpec with Matchers:
 
     withClue(
       "docs/default-config.conf is out of date. It is generated from AppConfig.default; regenerate it when a " +
-        "default changes, so the change is visible in review. "
+        "default or a description changes, so the change is visible in review. " + ConfigReference.Regenerate + " "
     )(actual shouldBe expected)
   }
 

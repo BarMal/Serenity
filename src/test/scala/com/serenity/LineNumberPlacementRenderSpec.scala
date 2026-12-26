@@ -1,10 +1,8 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.{LineNumberLayout, LineNumberSide}
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ActivePane, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -106,8 +104,8 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
     surface.getRow(right.y).slice(right.x, right.right).trim shouldBe "1"
   }
 
-  private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val proseFont   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+  private val proseFont   = TestFontSpecs.logical("SansSerif", 12f)
   private val cellWidthPx = TestMeasure.cellMetrics(codeFont).charWidth
   private val subPixelPx  = 0.5f
 
@@ -122,8 +120,8 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(proseFont),
+      codeFont,
+      proseFont,
       TestMeasure.cellMetrics(codeFont),
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -144,10 +142,10 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
     val screenXPx = call.xPx + call.translationXPx.toFloat
     val startPx = screenXPx + TextAlignment.measureTextWidth(
       call.s.takeWhile(_ == ' '),
-      AwtFonts.spec(font),
+      font,
       TestMeasure.measurer
     )
-    (startPx, startPx + TextAlignment.measureTextWidth(call.s.trim, AwtFonts.spec(font), TestMeasure.measurer))
+    (startPx, startPx + TextAlignment.measureTextWidth(call.s.trim, font, TestMeasure.measurer))
 
   "A left counter on a buffer of 100+ lines" should "draw every three-digit number whole, clear of its divider" in {
     val state = proseStateWith(LineNumberSide.Left, lineCount = 150, topLine = 99)

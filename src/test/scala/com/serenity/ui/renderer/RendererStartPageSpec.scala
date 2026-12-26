@@ -4,7 +4,7 @@ import com.serenity.MockRenderSurface
 import com.serenity.command.{Command, CommandIntent, SessionIntent}
 import com.serenity.config.{AppConfig, HotkeyAction, HotkeyConfig}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CalculatedLayout, LayoutRect, ViewportSize}
 import com.serenity.ui.theme.Theme
@@ -20,7 +20,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class RendererStartPageSpec extends AnyFlatSpec with Matchers:
 
-  private val font        = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+  private val font        = TestFontSpecs.logical("Monospaced", 12)
   private val cellMetrics = TestMeasure.cellMetrics(font)
   private val theme       = Theme.dark
 
@@ -30,9 +30,9 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, surface.width, surface.height)
       ),
-      codeFont = AwtFonts.spec(font),
-      textFont = AwtFonts.spec(font),
-      uiFont = AwtFonts.spec(font),
+      codeFont = font,
+      textFont = font,
+      uiFont = font,
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics
     )
@@ -136,7 +136,7 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       surface,
       viewportSize,
       theme,
-      AwtFonts.spec(font),
+      font,
       cellMetrics,
       cellMetrics,
       None
@@ -173,7 +173,7 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       surface,
       viewportSize,
       theme,
-      AwtFonts.spec(font),
+      font,
       cellMetrics,
       cellMetrics,
       None
@@ -194,7 +194,7 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       surface,
       viewportSize,
       theme,
-      AwtFonts.spec(font),
+      font,
       cellMetrics,
       cellMetrics,
       None
@@ -217,7 +217,7 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       surface,
       viewportSize,
       theme,
-      AwtFonts.spec(font),
+      font,
       cellMetrics,
       cellMetrics,
       None
@@ -252,7 +252,7 @@ class RendererStartPageSpec extends AnyFlatSpec with Matchers:
       surface,
       viewportSize,
       theme,
-      AwtFonts.spec(font),
+      font,
       cellMetrics,
       cellMetrics,
       None

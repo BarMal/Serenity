@@ -2,7 +2,7 @@ package com.serenity.ui.renderer
 
 import com.serenity.PersistedFrameFixture
 import com.serenity.state.models.{AppState, CursorPosition}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,9 +20,9 @@ class RendererFrameGeometrySpec extends AnyFlatSpec with Matchers with Persisted
     RendererCursorOverlay.renderWithCursorOverlay(
       state,
       into,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      codeFont,
+      textFont,
+      uiFont,
       TestMeasure.cellMetrics(uiFont),
       None,
       surfaces = SkiaRasterSurfaceFactory
@@ -46,9 +46,9 @@ class RendererFrameGeometrySpec extends AnyFlatSpec with Matchers with Persisted
       moved,
       cursorVisible = true,
       into,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      codeFont,
+      textFont,
+      uiFont,
       TestMeasure.cellMetrics(uiFont),
       None
     ) shouldBe true

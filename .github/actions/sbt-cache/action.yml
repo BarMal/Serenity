@@ -22,5 +22,5 @@ runs:
     - uses: actions/cache@v6
       with:
         path: ${{ steps.layout.outputs.paths }}
-        key: ${{ steps.layout.outputs.prefix }}${{ hashFiles(format('{0}**/*.sbt', inputs.root), format('{0}**/project/build.properties', inputs.root), format('{0}**/project/**.scala', inputs.root), format('{0}**/project/**.sbt', inputs.root)) }}
+        key: ${{ steps.layout.outputs.prefix }}${{ hashFiles(format('{0}**/*.sbt', inputs.root), format('{0}**/project/build.properties', inputs.root), format('{0}**/project/**.scala', inputs.root), format('{0}**/project/**.sbt', inputs.root), format('{0}.scalafmt.conf', inputs.root)) }}
         restore-keys: ${{ steps.layout.outputs.prefix }}

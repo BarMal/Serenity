@@ -361,7 +361,8 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
     suite: org.scalatest.Suite,
     watchedBound: FiniteDuration,
     watchedGrace: FiniteDuration = 30.seconds,
-    resultsAfterTheThreadEnds: Boolean = false
+    resultsAfterTheThreadEnds: Boolean = false,
+    beforeEmit: String => Unit = _ => ()
   ): Watched =
     val events  = ConcurrentLinkedQueue[Event]()
     val emitted = ConcurrentLinkedQueue[String]()
@@ -378,7 +379,10 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
       TestHangBound.interruptThread,
       TestHangBound.isLiveThread,
       alert => s"REPORT $alert",
-      emitted.add(_),
+      line =>
+        beforeEmit(line)
+        emitted.add(line); ()
+      ,
       cause => emitted.add(s"ABORT $cause"),
       ledger,
       watchedGrace,
@@ -412,12 +416,17 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
       finally done.countDown()
     val runner = Thread(body, "ScalaTest-running-Watched")
     runner.start()
-    done.await(30, TimeUnit.SECONDS) shouldBe true
-    queue.put(None)
-    dispatcher.join(30.seconds.toMillis)
-    // A test the reporter never lets go of is the failure the callers look for in what it emitted.
-    AwaitCondition.awaitValue(IO(watcher.isWatching), watchedGrace + 10.seconds)(!_).attempt.unsafeRunSync()
-    Watched(events.asScala.toList, emitted.asScala.toList, overdue.asScala.toList)
+    try
+      done.await(30, TimeUnit.SECONDS) shouldBe true
+      queue.put(None)
+      dispatcher.join(30.seconds.toMillis)
+      // A test the reporter never lets go of is the failure the callers look for in what it emitted.
+      AwaitCondition.awaitValue(IO(watcher.isWatching), watchedGrace + 10.seconds)(!_).attempt.unsafeRunSync()
+      Watched(events.asScala.toList, emitted.asScala.toList, overdue.asScala.toList)
+    finally watcher.dispose()
+
+  private def checkerThreads(): Int =
+    Thread.getAllStackTraces.keySet.asScala.count(_.getName == TestHangBoundReporter.CheckerThread)
 
   "A test that hangs for ever" should "fail within the bound, with its name in the failure" in {
     val started = System.nanoTime()
@@ -471,7 +480,32 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
     watched.overdue.mkString should include("A suite whose last test overruns should ignore its interrupt")
   }
 
+  // The case of job 159534783466: the reporter stopped watching the test, the run read what it had emitted, and only
+  // then did the reporter emit the test's line. However long that line takes to emit, watching ends after it.
+  it should "have its line emitted before the reporter stops watching it" in {
+    val watched = runWatched(
+      OverrunningLastSuite(),
+      300.millis,
+      watchedGrace = 5.seconds,
+      beforeEmit = line => if line.contains("without failing") then IO.sleep(200.millis).unsafeRunSync()
+    )
+    watched.emitted.last should (include("A suite whose last test overruns") and include("without failing"))
+  }
+
+  // Each checker thread left running takes a thread dump every 50 ms while a test it watches is interrupted, and those
+  // safepoints load the very runs these tests time.
+  "A watched run" should "leave no checker thread behind once its reporter is disposed" in {
+    val before = checkerThreads()
+    val _      = runWatched(QuickSuite(), 3.seconds)
+    val after  = AwaitCondition.awaitValue(IO(checkerThreads()), 5.seconds)(_ <= before).attempt.unsafeRunSync()
+    after.getOrElse(checkerThreads()) should be <= before
+  }
+
 end TestHangBoundSpec
+
+@DoNotDiscover
+private class QuickSuite extends AnyFlatSpec:
+  "A quick suite" should "pass at once" in succeed
 
 @DoNotDiscover
 private class HangingSuite extends AnyFlatSpec:

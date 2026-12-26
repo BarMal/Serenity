@@ -1,12 +1,10 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.AppConfig
 import com.serenity.richtext.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, CursorPosition}
-import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{EditingStateFixtures, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{Layout, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -18,8 +16,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val textFont     = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val monoFont     = TestFontSpecs.logical("Monospaced", 12f)
+  private val textFont     = TestFontSpecs.logical("SansSerif", 12f)
   private val monoMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(80, 24)
 
@@ -100,7 +98,7 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
           List(
             com.serenity.richtext.RichTextRun(
               "serif",
-              com.serenity.richtext.RichTextStyle(fontFamily = Some(Font.SERIF), fontSize = Some(18.0f))
+              com.serenity.richtext.RichTextStyle(fontFamily = Some("Serif"), fontSize = Some(18.0f))
             )
           )
         )
@@ -109,7 +107,7 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
 
     val styled = RichTextStyling.styledLine(document, 0, 0, 5, Theme.light)
 
-    styled.map(_.style.fontFamily) shouldBe List(Some(Font.SERIF))
+    styled.map(_.style.fontFamily) shouldBe List(Some("Serif"))
     styled.map(_.style.fontSize) shouldBe List(Some(18.0f))
   }
 
@@ -163,8 +161,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(textFont),
+      monoFont,
+      textFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -190,8 +188,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(textFont),
+      monoFont,
+      textFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -221,8 +219,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(textFont),
+      monoFont,
+      textFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -245,8 +243,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(textFont),
+      monoFont,
+      textFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -264,7 +262,7 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
             com.serenity.richtext.RichTextRun("plain "),
             com.serenity.richtext.RichTextRun(
               "serif",
-              com.serenity.richtext.RichTextStyle(fontFamily = Some(Font.SERIF), fontSize = Some(18.0f))
+              com.serenity.richtext.RichTextStyle(fontFamily = Some("Serif"), fontSize = Some(18.0f))
             )
           )
         )
@@ -282,15 +280,15 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(textFont),
+      monoFont,
+      textFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
     )
 
     surface.styleCalls should contain(
-      surface.StyleCall("enable", TextStyle(fontFamily = Some(Font.SERIF), fontSize = Some(18.0f)))
+      surface.StyleCall("enable", TextStyle(fontFamily = Some("Serif"), fontSize = Some(18.0f)))
     )
   }
 
@@ -315,8 +313,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(textFont),
+      monoFont,
+      textFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -348,8 +346,8 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(textFont),
+      monoFont,
+      textFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
