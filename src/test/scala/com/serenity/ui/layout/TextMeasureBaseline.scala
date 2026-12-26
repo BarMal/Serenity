@@ -13,8 +13,7 @@ import com.serenity.ui.layout.TextMeasurer.FontRun
   * measured layout, whether a ligature font's certificate holds, and for each line how the font alone shapes it, its
   * caret x positions on one row and its rows, their end columns, widths and heights when wrapped to two pane widths.
   * Layout measures with the Skia measurer since #2660 item 2, step D2, so these are Skia's numbers through
-  * [[TextLayoutSnapshot]]; what AWT measured before is kept apart as `text-measure/awt-reference.tsv`, which only the
-  * parity report reads. Integers must match exactly; a float may differ by [[FloatTolerance]] so one host's rounding
+  * [[TextLayoutSnapshot]]. Integers must match exactly; a float may differ by [[FloatTolerance]] so one host's rounding
   * does not fail another's.
   *
   * The checked-in file is the reference environment's (CI's Linux runner), not a portable truth: a host whose fonts
@@ -25,7 +24,6 @@ object TextMeasureBaseline:
   given Balance = Balance.default
 
   val Resource          = "/text-measure/baseline.tsv"
-  val AwtReference      = "/text-measure/awt-reference.tsv"
   val RegenerateCommand = "sbt writeTextMeasureBaseline"
   val FloatTolerance    = 0.01
 
@@ -36,7 +34,7 @@ object TextMeasureBaseline:
 
   private val Header =
     s"""# Text measurement pinned by TextMeasureBaselineSpec: font.line.kind, comma-separated values. Skia's layout since
-       |# #2660 item 2 step D2; AWT's numbers before it are in awt-reference.tsv, which only the parity report reads.
+       |# #2660 item 2 step D2.
        |# Integers are exact; carets and widths (pixels) may differ by $FloatTolerance. If a change is intended, run
        |# `$RegenerateCommand` and commit this file with a line in the PR saying why the numbers moved.
        |""".stripMargin
@@ -121,11 +119,6 @@ object TextMeasureBaseline:
       }
 
   def load(): Either[String, Vector[Entry]] = load(Resource)
-
-  /** What AWT measured for the corpus before layout moved to the Skia measurer, frozen: the reference the parity report
-    * compares the measurer with.
-    */
-  def loadAwtReference(): Either[String, Vector[Entry]] = load(AwtReference)
 
   private def load(resource: String): Either[String, Vector[Entry]] =
     Option(getClass.getResourceAsStream(resource)) match
