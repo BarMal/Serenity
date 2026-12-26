@@ -58,3 +58,19 @@ class RowInkModeTransitionSpec extends AnyFlatSpec with Matchers:
       }
     }
   }
+
+  "Each damaged frame while fresh text rewraps a paragraph" should "equal a frame drawn from scratch, pixel for pixel" in {
+    val fixture = SplitPaneFixture.open(2)
+    val frames  = LaptopFrameBenchmarks.PersistingFrames()
+    val _       = frames.render(fixture.current, Damage.Everything)
+    BenchmarkFixtures.randomLetters(seed = 3102L).take(40).zipWithIndex.foreach { (letter, index) =>
+      val (before, after) = fixture.transition(InsertChar(letter))
+      val drawn           = frames.render(after, DamageProducer.forTransition(before, after)).toImage
+      val cold = LaptopFrameBenchmarks
+        .renderedFrame(after, TestMeasure.renderCaches(), LaptopFrameBenchmarks.frameImage(), cursorVisible = false)
+        .toImage
+      val differing = differingPixels(drawn, cold)
+      if differing.nonEmpty then println(FrameDifferencePicture.of(s"keystroke $index", drawn, cold, differing))
+      withClue(s"after keystroke $index ('$letter'), ${differing.size} pixels differ: ")(differing shouldBe empty)
+    }
+  }
