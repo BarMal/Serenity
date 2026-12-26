@@ -33,7 +33,8 @@ class SpellCheckerFlaggedWordAtCursorSpec extends AnyFlatSpec with Matchers:
       ),
       runtime = AppState.initial.runtime.copy(
         languageService = AppState.initial.runtime.languageService.copy(diagnosticsState =
-          AppState.initial.runtime.languageService.diagnosticsState.copy(diagnostics = Map(uri -> diagnostics))
+          AppState.initial.runtime.languageService.diagnosticsState
+            .copy(diagnostics = Map(uri -> LineDiagnostics.of(diagnostics)))
         )
       )
     )
@@ -59,7 +60,8 @@ class SpellCheckerFlaggedWordAtCursorSpec extends AnyFlatSpec with Matchers:
       ),
       runtime = AppState.initial.runtime.copy(
         languageService = AppState.initial.runtime.languageService.copy(diagnosticsState =
-          AppState.initial.runtime.languageService.diagnosticsState.copy(diagnostics = Map(uri -> diagnostics))
+          AppState.initial.runtime.languageService.diagnosticsState
+            .copy(diagnostics = Map(uri -> LineDiagnostics.of(diagnostics)))
         )
       )
     )
