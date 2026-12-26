@@ -79,10 +79,10 @@ class SemanticTokensRenderingSpec extends AnyFlatSpec with Matchers:
     result.state
       .semanticTokensAvailability(defaultBufferId)
       .getOrElse(fail("expected an index for a buffer that exists")) match
-      case SemanticTokensAvailability.Available(byLine) =>
-        byLine.getOrElse(0, Nil) should contain theSameElementsAs List(tokens(0), tokens(1))
-        byLine.getOrElse(1, Nil) shouldBe Nil
-        byLine.getOrElse(2, Nil) shouldBe List(tokens(2))
+      case SemanticTokensAvailability.Available(held) =>
+        held.onLine(0) should contain theSameElementsAs List(tokens(0), tokens(1))
+        held.onLine(1) shouldBe Nil
+        held.onLine(2) shouldBe List(tokens(2))
       case other => fail(s"expected Available, got $other")
   }
 
@@ -96,7 +96,7 @@ class SemanticTokensRenderingSpec extends AnyFlatSpec with Matchers:
     result.state
       .semanticTokensAvailability(defaultBufferId)
       .getOrElse(fail("expected an index for a buffer that exists")) shouldBe SemanticTokensAvailability.Available(
-      Map.empty
+      SemanticTokenData.empty
     )
   }
 
@@ -124,7 +124,7 @@ class SemanticTokensRenderingSpec extends AnyFlatSpec with Matchers:
     result.state
       .semanticTokensAvailability(defaultBufferId)
       .getOrElse(fail("expected an index for a buffer that exists")) shouldBe SemanticTokensAvailability.Available(
-      Map(0 -> tokens)
+      SemanticTokenData.from(tokens)
     )
   }
 

@@ -19,7 +19,8 @@ object StartupFailureDialog:
         case WindowHostChoice.Swing => Swing
         case WindowHostChoice.Sdl3  => Sdl
 
-  def show(dialog: StartupFailureDialog): StartupFailure.Notice => IO[Unit] = dialog match
+  /** `named` is as in `WindowClass.takeFrom`, for the Swing dialog's window class. */
+  def show(dialog: StartupFailureDialog, named: Runnable => Thread): StartupFailure.Notice => IO[Unit] = dialog match
     case ConsoleOnly => _ => IO.unit
-    case Swing       => SwingFailureDialog.show
+    case Swing       => SwingFailureDialog.show(named, _)
     case Sdl         => SdlFailureDialog.show(() => com.serenity.ui.sdl.Sdl.load(sys.props.toMap, Files.exists(_)))

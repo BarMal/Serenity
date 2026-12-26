@@ -10,7 +10,8 @@ name: Cross-OS Tests
 # Auto Squash Merge waits for these checks before merging, as for every other check on the pull request.
 # The repository variable CROSS_OS_CI at "off" skips every Windows and macOS job (Linux only, #2618): the two required
 # checks then report skipped, which branch protection counts as passing, and the merge train stops waiting for this
-# workflow. Delete the variable to turn them back on.
+# workflow. The nightly still runs them, so Windows and macOS keep a result on master to verify work against (owner
+# decision, #2618). Delete the variable to turn them back on everywhere.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -39,7 +40,7 @@ concurrency:
 
 jobs:
   shards-windows:
-    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && vars.CROSS_OS_CI != 'off'
+    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule')
     uses: ./.github/workflows/cross-os-test-shards.yml
     with:
       os: windows-latest
@@ -47,7 +48,7 @@ jobs:
       jvm_opts: ${{ inputs.jvm_opts }}
 
   shards-macos:
-    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && vars.CROSS_OS_CI != 'off'
+    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule')
     uses: ./.github/workflows/cross-os-test-shards.yml
     with:
       os: macos-latest
@@ -59,7 +60,7 @@ jobs:
   test-windows:
     name: Test (windows)
     needs: shards-windows
-    if: always() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && vars.CROSS_OS_CI != 'off'
+    if: always() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -77,7 +78,7 @@ jobs:
   test-macos:
     name: Test (macos)
     needs: shards-macos
-    if: always() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && vars.CROSS_OS_CI != 'off'
+    if: always() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

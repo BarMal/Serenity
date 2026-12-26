@@ -173,6 +173,7 @@ object AppRuntime:
     registerCloseCallback: (() => Unit) => Unit = _ => (),
     openPath: Option[Path] = None,
     systemClipboard: SystemClipboard[IO] = AwtClipboard[IO],
+    primarySelection: PrimarySelectionLink = PrimarySelectionLink.none,
     frontend: Frontend = com.serenity.frontend.GuiFrontend,
     configNotice: Option[String] = None,
     recovery: StartupRecovery.Plan = StartupRecovery.Plan.normal,
@@ -301,7 +302,8 @@ object AppRuntime:
             markUserInput = markUserInput,
             damagePublishedFor = published => damagePublishedFor.set(Some(published)),
             observeBatch = observeTransition,
-            logEvent = (event, focus) => AppRuntimeLogging.logSelectiveEvents(event, focus, logger)
+            logEvent = (event, focus) => AppRuntimeLogging.logSelectiveEvents(event, focus, logger),
+            primarySelection = primarySelection
           )
         )
         inputLoop = runInputLoop(stateManager, inputHandler.inputBatches.through(inputFunnel))
@@ -404,7 +406,8 @@ object AppRuntime:
     quitRequests: Stream[IO, QuitResponse],
     recordCrash: StartupRecovery.CrashRecorder
   )(using logger: Logger[IO]): IO[Unit] =
-    val (lifecycle, quitSignal) = (stateManager.runtimeLifecycle, stateManager.runtimeLifecycle.awaitQuit.attempt)
+    // The loops stop once quitting has shut the effects down; only the quit branches below ask for that (#3133).
+    val (lifecycle, quitSignal) = (stateManager.runtimeLifecycle, stateManager.runtimeLifecycle.awaitShutDown.attempt)
     (
       awaitInputLoop,
       AppRuntimeRenderLoops.superviseLoop("render loop", lifecycle.forceQuit, recordCrash)(
@@ -542,7 +545,7 @@ object AppRuntime:
   private def runInputLoop(stateManager: StateManager, inputLoop: Stream[IO, Unit])(using
     logger: Logger[IO]
   ): IO[Unit] =
-    val quitSignal = stateManager.runtimeLifecycle.awaitQuit.attempt
+    val quitSignal = stateManager.runtimeLifecycle.awaitShutDown.attempt
     AppRuntimeRenderLoops.superviseLoop("input loop", stateManager.runtimeLifecycle.forceQuit)(
       inputLoop.interruptWhen(quitSignal).compile.drain
     )

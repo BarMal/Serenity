@@ -25,7 +25,7 @@ import com.serenity.diagnostics.{
   TuiConsoleLogFilter
 }
 import com.serenity.frontend.{Frontend, FrontendRuntime, GuiFrontend}
-import com.serenity.input.{FileDropHandler, ImeDiagnostics, SystemClipboards}
+import com.serenity.input.{FileDropHandler, ImeDiagnostics, WindowClipboards}
 import com.serenity.io.FileDialogSelection
 import com.serenity.rope.Balance
 import com.serenity.session.{SessionDecodes, SessionManager}
@@ -132,7 +132,7 @@ object Main extends IOApp:
         RuntimeIdentity.current,
         CrashRecord(LogLocation.current),
         at,
-        StartupFailureDialog.show(dialog),
+        StartupFailureDialog.show(dialog, new serenity(_)),
         line => IO(console.println(line))
       )
     yield ExitCode.Error
@@ -417,7 +417,8 @@ object Main extends IOApp:
               startup.plan.windowTitle,
               reason => logger.warn(s"[WINDOW] $reason"),
               session.desktop.windowOpens,
-              surfaces
+              surfaces,
+              new serenity(_)
             )
           )
         ),
@@ -535,11 +536,12 @@ object Main extends IOApp:
               eventThread = Some(host.eventThread)
             )
 
-            installFileDrop >> logger.info(fileDialogSelection.logLine(fileDialog)) >> SystemClipboards
-              .forWindow(using logger)
-              .flatMap(windowClipboard =>
+            installFileDrop >> logger.info(fileDialogSelection.logLine(fileDialog)) >> WindowClipboards
+              .resource(using logger)
+              .use(clipboards =>
                 AppRuntime.run(
-                  systemClipboard = windowClipboard,
+                  systemClipboard = clipboards.system,
+                  primarySelection = clipboards.primarySelection,
                   initialViewportSize = host.view.viewportSize,
                   checkResize = IO(host.control.doResizeIfNecessary()),
                   runtime = frontendRuntime,
