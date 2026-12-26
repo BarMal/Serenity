@@ -9,7 +9,16 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.*
-import com.serenity.testkit.{ArgbPixels, FrameDiff, FrameMismatchDump, FramePlanReport, PresentAreas, ReleasesStateManagers, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{
+  ArgbPixels,
+  FrameDiff,
+  FrameMismatchDump,
+  FramePlanReport,
+  PresentAreas,
+  ReleasesStateManagers,
+  TestFontSpecs,
+  TestMeasure
+}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, FrameBackend, FramePixels, SkiaFrames, setCursorPosition}
