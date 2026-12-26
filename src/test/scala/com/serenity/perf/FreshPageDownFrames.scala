@@ -1,11 +1,13 @@
 package com.serenity.perf
 
+import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
+
 import cats.effect.unsafe.IORuntime
 import com.serenity.FramePixels
 import com.serenity.diagnostics.FrameCounter
-import com.serenity.keystroke.events.PageDown
+import com.serenity.keystroke.events.{MoveRight, PageDown}
 import com.serenity.rope.Balance
-import com.serenity.state.manager.{DamageProducer, StateManager}
+import com.serenity.state.manager.{DamageProducer, ScenePrefetch, StateManager, WrapAhead}
 import com.serenity.state.models.{AppState, BufferId, Damage, Viewport}
 
 /** A PageDown frame onto a page this session has not drawn. Every call gets a prose session that has drawn its first
@@ -48,19 +50,47 @@ private[perf] object FreshPageDownFrames:
       BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_fresh_2x", Warmups, Iterations)(fixture())(
         verify = verify,
         run = _.draw()
-      )
+      ),
+      // The same frame with the app's scene prefetch on: the gap between the two rows is what laying the next page's
+      // scene out ahead saves, and the row above keeps the cold path (a resize, a jump) from regressing unseen.
+      BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_prefetched_2x", Warmups, Iterations)(
+        fixture(prefetched = true)
+      )(verify = verify, run = _.draw())
     )
 
-  private[perf] def fixture()(using IORuntime): Fixture =
-    val ahead                  = ObservedWrapAhead()
-    val (stateManager, buffer) = LaptopFrameBenchmarks.proseStateManager(cursorLine = CaretLine, wrapAhead = ahead.into)
-    val frames                 = LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches)
-    val before                 = currentState(stateManager)
-    val _                      = frames.render(before, Damage.Everything)
+  /** With `prefetched`, the session runs the app's scene prefetch, and the caret steps once after the first frame, as
+    * the last thing a user did before pausing: a prefetch follows a commit, for the inputs the latest frame drew with.
+    */
+  private[perf] def fixture(prefetched: Boolean = false)(using IORuntime): Fixture =
+    val ahead    = ObservedWrapAhead()
+    val prepared = new LinkedBlockingQueue[AppState]()
+    val (stateManager, buffer) = LaptopFrameBenchmarks.proseStateManager(
+      cursorLine = CaretLine,
+      wrapAhead = ahead.into,
+      scenePrefetch = if prefetched then caches => ScenePrefetch.observed(caches, prepared.put) else _ => WrapAhead.none
+    )
+    val frames = LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches)
+    val first  = currentState(stateManager)
+    val _      = frames.render(first, Damage.Everything)
+    val before =
+      if !prefetched then first
+      else
+        stateManager.applyEvent(MoveRight).unsafeRunSync()
+        val stepped = currentState(stateManager)
+        val _       = frames.render(stepped, DamageProducer.forTransition(first, stepped))
+        awaitPrepared(prepared, stepped)
+        stepped
     ahead.awaitLatest.unsafeRunSync()
     stateManager.applyEvent(PageDown).unsafeRunSync()
     val after = currentState(stateManager)
     Fixture(frames, before, after, DamageProducer.forTransition(before, after), buffer)
+
+  @annotation.tailrec
+  private def awaitPrepared(prepared: LinkedBlockingQueue[AppState], state: AppState): Unit =
+    Option(prepared.poll(10, TimeUnit.SECONDS)) match
+      case Some(done) if done eq state => ()
+      case Some(_)                     => awaitPrepared(prepared, state)
+      case None                        => sys.error("the scene prefetch never laid out the next page")
 
   private def currentState(stateManager: StateManager)(using IORuntime): AppState =
     stateManager.getCurrentState.unsafeRunSync()
