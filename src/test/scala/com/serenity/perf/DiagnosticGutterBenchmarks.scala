@@ -1,7 +1,5 @@
 package com.serenity.perf
 
-import com.serenity.state.models.LineDiagnostics
-
 import cats.effect.unsafe.IORuntime
 import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
@@ -10,7 +8,7 @@ import com.serenity.rope.Balance
 import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.updateState
-import com.serenity.state.models.{BufferId, DiagnosticsState, LanguageServiceState}
+import com.serenity.state.models.{BufferId, DiagnosticsState, LanguageServiceState, LineDiagnostics}
 
 /** `skia.laptop.render.typing_frame_2x` over a buffer with an error on every line, so the gutter holds a `!` marker
   * beside every visible row. The keystroke edits one row; the markers of the rest are kept, so a frame that redraws

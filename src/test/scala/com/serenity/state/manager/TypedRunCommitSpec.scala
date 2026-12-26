@@ -1,7 +1,5 @@
 package com.serenity.state.manager
 
-import com.serenity.state.models.LineDiagnostics
-
 import scala.concurrent.duration.*
 
 import cats.effect.IO
@@ -10,7 +8,7 @@ import com.serenity.keystroke.events.{Event, ImeCommit, InsertChar, InsertText, 
 import com.serenity.lsp.model.{Diagnostic, LspPosition, LspRange}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
-import com.serenity.state.models.{BufferId, CursorPosition, EditingState, Focus, PaneId}
+import com.serenity.state.models.{BufferId, CursorPosition, EditingState, Focus, LineDiagnostics, PaneId}
 import com.serenity.testkit.{SharedDictionary, SteppedClock, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
