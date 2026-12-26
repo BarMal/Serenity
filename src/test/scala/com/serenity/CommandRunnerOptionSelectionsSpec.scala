@@ -58,7 +58,7 @@ class CommandRunnerOptionSelectionsSpec extends AnyFlatSpec with Matchers:
           codeFontFamily = codeFont,
           textFontFamily = textFont,
           uiFontFamily = uiFont,
-          textScaleMode = TextScaleMode.Off,
+          textScaleMode = TextScaleMode.Manual,
           enableLigatures = false,
           textLigatures = false,
           uiLigatures = true
@@ -95,7 +95,7 @@ class CommandRunnerOptionSelectionsSpec extends AnyFlatSpec with Matchers:
     selections("code-font") shouldBe FontLoader.FontFamilyCatalog.system.monospace.indexOf(codeFont)
     selections("text-font") shouldBe FontLoader.FontFamilyCatalog.system.text.indexOf(textFont)
     selections("ui-font") shouldBe FontLoader.FontFamilyCatalog.system.ui.indexOf(uiFont)
-    selections("text-scale-mode") shouldBe 2
+    selections("text-scale-mode") shouldBe 1
     selections("code-ligatures") shouldBe 1
     selections("text-ligatures") shouldBe 1
     selections("ui-ligatures") shouldBe 0

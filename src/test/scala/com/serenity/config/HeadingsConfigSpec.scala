@@ -342,7 +342,7 @@ class HeadingsConfigSpec extends AnyFlatSpec with Matchers:
 
     logical(FontConfig(textFontSize = 14.0f, textScaleMode = TextScaleMode.Auto, textScaleMultiplier = 2.0)) shouldBe
       14.0f
-    logical(FontConfig(textFontSize = 14.0f, textScaleMode = TextScaleMode.Off, textScaleMultiplier = 2.0)) shouldBe
+    logical(FontConfig(textFontSize = 14.0f, textScaleMode = TextScaleMode.Auto, textScaleMultiplier = 2.0)) shouldBe
       14.0f
     logical(FontConfig(textFontSize = 14.0f, textScaleMode = TextScaleMode.Manual, textScaleMultiplier = 2.0)) shouldBe
       28.0f

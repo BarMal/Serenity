@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 2026-12-26
+
+- The text scale setting offers Auto and Manual. Off drew exactly as Auto has since the screen's scale came to be applied once, so it is gone. A config file or saved session that says `typography.scale.mode = off` (or `none`, `disabled`) opens with automatic text, and the config file is rewritten to say `auto`, with a note saying why (#2389).
+
 ### 2026-12-23
 
 - The window opens a little sooner on Linux and Windows (about 15–30 ms in our Linux measurements). Serenity no longer asks Java's desktop integration for Finder-style open-file and quit events there, which only macOS raises; on Linux the question alone started GTK during startup.
