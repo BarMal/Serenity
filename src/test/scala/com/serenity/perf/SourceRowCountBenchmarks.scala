@@ -1,12 +1,11 @@
 package com.serenity.perf
 
-import java.awt.Font
-
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{LayoutMemos, TextLayoutSnapshot, VisualRowCounts, WrappedLineCache}
+import com.serenity.ui.renderer.FontSpec
 
 /** Counting the visual rows of every line of a 1,200-line source file in the bundled code font, from a fresh cache and
   * at a 1472 px panel (#2447 B2):
@@ -44,14 +43,14 @@ private[perf] object SourceRowCountBenchmarks:
 
   private val buffer = Buffer.fromString(BufferId(1), lines.mkString("\n"))
 
-  private def codeFont(ligatures: Boolean): Font =
-    AwtFonts.previewCodeFont(FontLoader.FontConfig(enableLigatures = ligatures))
+  private def codeFont(ligatures: Boolean): FontSpec =
+    FontLoader.previewCodeSpec(FontLoader.FontConfig(enableLigatures = ligatures))
 
-  private def totalRows(font: Font, memos: LayoutMemos): Int =
+  private def totalRows(font: FontSpec, memos: LayoutMemos): Int =
     val rows = VisualRowCounts.forBuffer(
       buffer,
       widthPx,
-      AwtFonts.spec(font),
+      font,
       Some(TestMeasure.cellMetrics(font)),
       false,
       WrappedLineCache.bounded(layoutMemos = memos)
@@ -59,7 +58,7 @@ private[perf] object SourceRowCountBenchmarks:
     Vector.tabulate(lineCount)(rows.rowsIn).sum
 
   /** What wrapping each line on its own says, which no shortcut takes part in. */
-  private def wrappedRows(font: Font): Int =
+  private def wrappedRows(font: FontSpec): Int =
     val cache = TestMeasure.wrapCache()
     lines.zipWithIndex.map { (text, line) =>
       TextLayoutSnapshot
@@ -67,7 +66,7 @@ private[perf] object SourceRowCountBenchmarks:
           text,
           line,
           widthPx,
-          AwtFonts.spec(font),
+          font,
           cellMetricsOverride = Some(TestMeasure.cellMetrics(font)),
           wrapCache = cache
         )

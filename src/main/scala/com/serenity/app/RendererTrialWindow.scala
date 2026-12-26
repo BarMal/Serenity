@@ -27,6 +27,11 @@ object RendererTrialWindow:
     /** The screen region that must change for `step` to have shown. */
     def watchedFor(step: Step): IO[Region]
 
+    /** The line of the caret the window last painted, or `None` where it cannot say: what tells a page-down that moved
+      * nothing from a slow one.
+      */
+    def caretLine: IO[Option[Int]] = IO.pure(None)
+
   def apply(driver: Driver, screen: Screen, timeout: FiniteDuration): Window =
     step =>
       driver

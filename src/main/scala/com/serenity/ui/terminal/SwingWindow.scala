@@ -20,6 +20,7 @@ import com.serenity.ui.renderer.{
   CaretCanvases,
   CaretPaint,
   FrameImage,
+  LayerPresenter,
   PresentationSite,
   RenderTarget,
   SurfaceGeometry,
@@ -86,7 +87,7 @@ class SwingWindow(
   private val controlButtonsRef        = new AtomicReference[scala.List[ChromeControlButton]](Nil)
   private val controlPanelRef          = new AtomicReference[Option[JPanel]](None)
   private val titleBarRef              = new AtomicReference[Option[JPanel]](None)
-  private val titleLabelRef            = new AtomicReference[Option[JLabel]](None)
+  private val chromeTitleRef           = new AtomicReference[Option[SkiaChromeTitle]](None)
   private val titleSpacerRef           = new AtomicReference[Option[JPanel]](None)
   private val onResizeCallbackRef      = new AtomicReference[Option[() => Unit]](None)
   private val onFocusCallbackRef       = new AtomicReference[Option[Boolean => Unit]](None)
@@ -145,9 +146,8 @@ class SwingWindow(
 
   private val pointerCursorSync = new PointerCursorSync(shape =>
     val apply: Runnable = () =>
-      val cursor = Cursor.getPredefinedCursor(PointerCursorSync.awtCursorType(shape))
-      canvas.setCursor(cursor)
-      layerPresenterRef.get().foreach(_.setCursor(cursor))
+      canvas.setCursor(Cursor.getPredefinedCursor(PointerCursorSync.awtCursorType(shape)))
+      layerPresenterRef.get().foreach(_.setCursor(shape))
     if SwingUtilities.isEventDispatchThread then apply.run()
     else SwingUtilities.invokeLater(apply)
   )
@@ -193,6 +193,7 @@ class SwingWindow(
   override def onFieldCaret(caret: Option[PixelRect]): Unit = imeCarets.onFieldCaret(caret)
 
   override def onFrameGeometry(geometry: FrameGeometry): Unit = imeCarets.onFrameGeometry(geometry)
+  def latestGeometry: Option[FrameGeometry]                   = imeCarets.latestGeometry
 
   def onThumbs(thumbs: scala.List[ThumbPaint]): Unit = overlay.thumbsFollow(thumbs)
 
@@ -284,7 +285,7 @@ class SwingWindow(
   controlButtonsRef.set(chromeTitleBar.controlButtons)
   controlPanelRef.set(Some(chromeTitleBar.controlPanel))
   titleSpacerRef.set(Some(chromeTitleBar.titleSpacer))
-  titleLabelRef.set(Some(chromeTitleBar.titleLabel))
+  chromeTitleRef.set(Some(chromeTitleBar.title))
   titleBarRef.set(Some(chromeTitleBar.panel))
 
   private val chromeNorth = new JPanel(new BorderLayout)
@@ -516,7 +517,7 @@ class SwingWindow(
       val chrome = SwingWindow.ChromeMetrics.fromCellMetrics(metrics)
       chromeMetricsRef.set(chrome)
       controlButtonsRef.get().foreach(button => button.setPreferredSize(chrome.buttonSize))
-      titleLabelRef.get().foreach(_.setFont(chrome.controlFont))
+      chromeTitleRef.get().foreach(_.restyle())
       titleSpacerRef.get().foreach(_.setPreferredSize(chrome.spacerSize))
       titleBarRef.get().foreach(_.setPreferredSize(chrome.titleBarSize))
       frame.setMinimumSize(new Dimension(chrome.minWidth, chrome.minHeight))
@@ -527,7 +528,7 @@ class SwingWindow(
     controlButtonsRef.get().foreach(_.repaint())
     controlPanelRef.get().foreach(_.setBackground(palette.titleBackground))
     titleSpacerRef.get().foreach(_.setBackground(palette.titleBackground))
-    titleLabelRef.get().foreach(_.setForeground(palette.titleForeground))
+    chromeTitleRef.get().foreach(_.restyle())
     titleBarRef.get().foreach { titleBar =>
       titleBar.setBackground(palette.titleBackground)
       titleBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, palette.border))

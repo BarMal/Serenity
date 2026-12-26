@@ -1,14 +1,15 @@
 package com.serenity.ui.terminal
 
-import java.awt.{Cursor, Dimension, GraphicsEnvironment}
+import java.awt.{Dimension, GraphicsEnvironment}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.SwingUtilities
 
 import com.serenity.config.WindowChromeMode
+import com.serenity.state.models.PointerShape
 import com.serenity.testkit.DisplayExclusive
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.ThumbPaint
+import com.serenity.ui.renderer.{LayerPresenter, ThumbPaint}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,7 +17,7 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
 
   final private class FakePresenter(hasBase: Boolean, reportsDrawEnd: Boolean = false) extends LayerPresenter:
     val carets                        = new AtomicReference(List.empty[SwingWindow.CaretPaint])
-    val cursors                       = new AtomicReference(List.empty[Cursor])
+    val cursors                       = new AtomicReference(List.empty[PointerShape])
     val disposed                      = new AtomicInteger(0)
     val published                     = new AtomicInteger(0)
     val shown                         = new AtomicInteger(0)
@@ -24,8 +25,8 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
     override def shownFrames: Int     = shown.get
     def baseAvailable: Boolean        = hasBase
     def showOverlay(t: List[ThumbPaint], c: List[SwingWindow.CaretPaint]): Unit = carets.set(c)
-    def setCursor(cursor: Cursor): Unit =
-      val _ = cursors.updateAndGet(cursor :: _)
+    def setCursor(shape: PointerShape): Unit =
+      val _ = cursors.updateAndGet(shape :: _)
     def dispose(): Unit =
       val _ = disposed.incrementAndGet()
     val rendered                                           = new AtomicReference[Option[() => Unit]](None)
@@ -97,7 +98,7 @@ class SwingWindowLayerPresenterSpec extends AnyFlatSpec with Matchers:
       window.attachLayerPresenter(presenter)
       window.updatePointerShape(com.serenity.state.models.PointerShape.Text)
       SwingUtilities.invokeAndWait(() => ())
-      presenter.cursors.get.map(_.getType) should contain(Cursor.TEXT_CURSOR)
+      presenter.cursors.get should contain(PointerShape.Text)
     }
 
   it should "dispose the presenter when the window stops" in {

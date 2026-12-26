@@ -10,7 +10,7 @@ import scala.jdk.CollectionConverters.*
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.models.CaretStyle
-import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
+import com.serenity.testkit.{SdlNativeTest, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity, ThumbPaint}
@@ -39,7 +39,7 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
   private val settings =
     GlFrameSettings(
       CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10),
-      AwtFonts.spec(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)),
+      TestFontSpecs.logical("Monospaced", 12),
       Width,
       Height,
       1.0,

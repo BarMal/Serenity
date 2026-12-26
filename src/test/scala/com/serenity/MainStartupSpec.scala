@@ -9,7 +9,8 @@ import com.serenity.config.AppConfig
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.{Focus, SurfaceContent}
-import com.serenity.testkit.{AwtFonts, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -227,7 +228,7 @@ class MainStartupSpec extends AnyFlatSpec with Matchers:
       finalState.persisted.buffers(activeBufferId).document.filePath shouldBe Some(selectedFile)
 
       val surface     = new MockRenderSurface(initialViewportSize.width, initialViewportSize.height)
-      val font        = AwtFonts.previewCodeFont(FontConfig(fontSize = 12.0f))
+      val font        = FontLoader.previewCodeSpec(FontConfig(fontSize = 12.0f))
       val cellMetrics = TestMeasure.cellMetrics(font)
 
       RendererEntryPoints.render(
@@ -235,8 +236,8 @@ class MainStartupSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         initialViewportSize,
-        AwtFonts.spec(font),
-        AwtFonts.spec(font),
+        font,
+        font,
         cellMetrics,
         None,
         com.serenity.testkit.TestMeasure.renderCaches()

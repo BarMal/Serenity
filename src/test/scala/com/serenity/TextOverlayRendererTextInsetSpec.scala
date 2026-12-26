@@ -1,9 +1,7 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.{AppConfig, InterfaceDensity}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, LayoutRect, OverlayRow}
 import com.serenity.ui.renderer.*
 import com.serenity.ui.theme.Theme
@@ -24,7 +22,7 @@ class TextOverlayRendererTextInsetSpec extends AnyFlatSpec with Matchers:
     theme: Theme,
     config: AppConfig,
     cursorVisible: Boolean,
-    font: Font,
+    font: FontSpec,
     metrics: CellMetrics
   ): Unit = TextOverlayRenderer.render(
     surface,
@@ -32,12 +30,12 @@ class TextOverlayRendererTextInsetSpec extends AnyFlatSpec with Matchers:
     theme,
     config,
     cursorVisible,
-    AwtFonts.spec(font),
+    font,
     metrics,
     advances
   )
 
-  private val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font    = TestFontSpecs.logical("Monospaced", 12f)
   private val metrics = CellMetrics(charWidth = 8, lineHeight = 20, ascent = 15)
 
   private def expectedInsetPx(config: AppConfig): Int =

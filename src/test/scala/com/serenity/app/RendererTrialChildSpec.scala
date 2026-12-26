@@ -313,3 +313,12 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
       )
     ) shouldBe 6_000_000L
   }
+
+  it should "fail a document page-down cannot move, by the pixel clock or the in-app one, without timing out (#3044)" in {
+    val stuck = setup(_ => IO.pure(Some(4.0)), workload = plan.copy(typedChars = 6)).copy(caretLine = IO.pure(Some(9)))
+    List(stuck, stuck.copy(window = None, inApp = Some(IO.pure(_ => IO.pure(Some(4.0)))))).foreach { trial =>
+      lineOf(printed(trial)).outcome should matchPattern {
+        case Outcome.Failed(reason) if reason.contains("too short") =>
+      }
+    }
+  }

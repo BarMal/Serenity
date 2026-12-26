@@ -39,26 +39,37 @@ private[skia] trait SkiaExcludedPixels extends PanelOutlineDrawing:
     * clipped at all.
     */
   private[skia] def awayFromKept(left: Float, top: Float, right: Float, bottom: Float)(draw: => Unit): Unit =
+    val (shiftX, _) = translationPx
+    keptOff(Some((math.floor(left + shiftX).toInt, math.ceil(right + shiftX).toInt)), top, bottom)(draw)
+
+  /** As [[awayFromKept]] for text drawn as one string from its run's left: the reach runs the width of the canvas, as
+    * the string can come out wider than the advances its layout measured, and an edge of its own a line past its box
+    * would cut its glyphs off on the row it owns. Only a kept rect bounds where it draws.
+    */
+  private[skia] def awayFromKeptAcross(top: Float, bottom: Float)(draw: => Unit): Unit =
+    keptOff(None, top, bottom)(draw)
+
+  /** `across` is the draw's box from left to right on the frame's pixels; none for one whose reach is the canvas. */
+  private def keptOff(across: Option[(Int, Int)], top: Float, bottom: Float)(draw: => Unit): Unit =
     val kept = keptReach.get
     if kept.rects.isEmpty then draw
     else
       val (shiftX, shiftY) = translationPx
-      val boxLeft          = math.floor(left + shiftX).toInt
+      val (width, height)  = extentPx
+      val visible          = PixelRect(math.floor(shiftX).toInt, math.floor(shiftY).toInt, width + 1, height + 1)
       val boxTop           = math.floor(top + shiftY).toInt
-      val boxRight         = math.ceil(right + shiftX).toInt
       val boxBottom        = math.ceil(bottom + shiftY).toInt
       val margin           = (boxBottom - boxTop).max(4)
-      val near             = PreservedPixels.near(kept.rects, boxLeft, boxTop, boxRight, boxBottom, margin)
+      val (boxLeft, boxRight, sideMargin) =
+        across.fold((visible.xPx, visible.rightPx, 0))((left, right) => (left, right, margin))
+      val near = PreservedPixels.near(kept.rects, boxLeft, boxTop, boxRight, boxBottom, margin)
       if near.isEmpty then draw
       else
-        val reach =
-          PixelRect(boxLeft - margin, boxTop - margin, boxRight - boxLeft + 2 * margin, boxBottom - boxTop + 2 * margin)
-        val (width, height) = extentPx
-        val visible = PixelRect(
-          math.floor(shiftX).toInt,
-          math.floor(shiftY).toInt,
-          width + 1,
-          height + 1
+        val reach = PixelRect(
+          boxLeft - sideMargin,
+          boxTop - margin,
+          boxRight - boxLeft + 2 * sideMargin,
+          boxBottom - boxTop + 2 * margin
         )
         val pieces = kept.uncoveredWithin(reach, visible, () => activity.clipSwept())
         activity.clipDrawn(pieces.size)

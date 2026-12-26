@@ -116,6 +116,7 @@ object RendererTrialLaunch:
             },
             scale = host.scale,
             canvasPixels = host.canvasPixels,
+            caretLine = driver.caretLine,
             backendKey = backendKey,
             renderApi = host.renderApi,
             device = host.device,

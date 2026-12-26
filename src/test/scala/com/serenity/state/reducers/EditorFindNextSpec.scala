@@ -4,7 +4,7 @@ import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.TextLayoutSnapshot
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
@@ -255,7 +255,7 @@ class EditorFindNextSpec extends AnyFlatSpec with Matchers:
     val updatedState = CursorViewport.ensureVisibleCursors(initialState, reducedState)
     val buffer       = updatedState.persisted.buffers(bufferId)
     val cursor       = buffer.editing.cursorPositions.head
-    val font = com.serenity.testkit.AwtFonts.previewTextFont(updatedState.persisted.config.editorConfig.fontConfig)
+    val font = com.serenity.ui.fonts.FontLoader.previewTextSpec(updatedState.persisted.config.editorConfig.fontConfig)
     val wrapPx =
       TextLayoutSnapshot.gridWrapWidthPx(
         buffer.viewport.visibleColumns,
@@ -263,7 +263,7 @@ class EditorFindNextSpec extends AnyFlatSpec with Matchers:
         TestMeasure.layoutMemos()
       )
     val snapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache())
+      TextLayoutSnapshot.fromBuffer(buffer, wrapPx, font, wrapCache = TestMeasure.wrapCache())
 
     cursor shouldBe CursorPosition(0, needleColumn)
     buffer.viewport.topLine shouldBe 0
@@ -277,7 +277,7 @@ class EditorFindNextSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "invalidate stored find results after text is inserted" in {
+  it should "carry stored find results with their text through the commit after text is inserted" in {
     val paneId   = PaneId(0)
     val bufferId = BufferId(0)
     val initialState = AppState.initial.copy(
@@ -302,10 +302,16 @@ class EditorFindNextSpec extends AnyFlatSpec with Matchers:
     val buffer       = updatedState.persisted.buffers(bufferId)
 
     buffer.document.content.collect() shouldBe "xneedle\nneedle"
-    buffer.findState shouldBe None
+    FindResultsEditRemap
+      .carried(initialState, updatedState)
+      .persisted
+      .buffers(bufferId)
+      .findState
+      .map(_.results) shouldBe
+      Some(Vector(FindResult(0, 1), FindResult(1, 0)))
   }
 
-  it should "clear stored find-all results when an edit removes the last match" in {
+  it should "paint no stored find result once an edit removes the last match" in {
     val paneId   = PaneId(0)
     val bufferId = BufferId(0)
     val initialState = AppState.initial.copy(
@@ -328,7 +334,10 @@ class EditorFindNextSpec extends AnyFlatSpec with Matchers:
     val buffer           = afterFirstDelete.persisted.buffers(bufferId)
 
     buffer.document.content.collect() shouldBe "needl"
-    buffer.findState shouldBe None
+    val carried = FindResultsEditRemap.carried(initialState, afterFirstDelete).persisted.buffers(bufferId)
+    carried.findState.fold(Map.empty[Int, List[FindHighlight]])(
+      FindHighlights.onLines(carried.document.content, _, Set(0))
+    ) shouldBe empty
   }
 
   it should "never land find-next on a stored result whose text no longer equals the query" in {

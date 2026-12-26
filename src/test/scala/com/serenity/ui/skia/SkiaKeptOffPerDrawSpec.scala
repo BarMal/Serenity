@@ -1,8 +1,8 @@
 package com.serenity.ui.skia
 
-import java.awt.{Color, Font}
+import java.awt.Color
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.RenderSurface
 import com.serenity.ui.terminal.AwtColours
@@ -18,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
 class SkiaKeptOffPerDrawSpec extends AnyFlatSpec with Matchers:
 
   private val metrics  = CellMetrics(charWidth = 7, lineHeight = 14, ascent = 11)
-  private val font     = new Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12)
   private val width    = 120
   private val height   = 80
   private val page     = AwtColours.fromAwt(Color.WHITE)
@@ -93,3 +93,26 @@ class SkiaKeptOffPerDrawSpec extends AnyFlatSpec with Matchers:
     keptPixels(frame).distinct shouldBe Seq(sentinelRgb)
     rgb(frame, 37, 31) shouldBe inkRgb
   }
+
+  "A run whose glyphs draw past the box its layout measured" should
+    "draw its own row as it does with nothing kept, beside a kept row" in {
+      // A run drawn as one string can come out wider than the advances its layout measured. Only the kept rects may
+      // bound where it draws: an edge of its own, a line past its box, would cut its glyphs off on the row it owns.
+      val rowBelow = PixelRect(0, metrics.lineHeight, width, metrics.lineHeight)
+      def paint(surface: RenderSurface): Unit =
+        surface.setBackgroundColor(page)
+        surface.setForegroundColor(ink)
+        surface.text.drawRunPx(2.0f, 0, 10.0f, metrics.lineHeight, metrics.ascent, "MMMMMMMMMMMMM")
+      val withKept    = drawn(List(rowBelow))(paint)
+      val withoutKept = drawn(Nil)(paint)
+
+      val differing = for
+        x <- 0 until width
+        y <- 0 until metrics.lineHeight
+        if rgb(withKept, x, y) != rgb(withoutKept, x, y)
+      yield (x, y)
+      differing shouldBe empty
+      (40 until width).exists(x =>
+        (0 until metrics.lineHeight).exists(y => rgb(withKept, x, y) == inkRgb)
+      ) shouldBe true
+    }
