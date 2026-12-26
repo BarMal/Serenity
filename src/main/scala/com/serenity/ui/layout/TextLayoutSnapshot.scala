@@ -464,7 +464,9 @@ object TextLayoutSnapshot:
     else
       val measuring = memos.measuring(measuredLayout)
       val initial   = ParagraphMeasurement(spec, 0, maxVisualLines, measuring, memos.boundaries)
-      val traceable = maxVisualLines == Int.MaxValue && IncrementalWrap.traceable(spec)
+      // A row-limited wrap whose first window holds the whole text is traced too: once it finishes under its limit it
+      // is the whole-line wrap, trace and all, and serves later whole-line requests from the cache (#3134).
+      val traceable = initial.coversText && IncrementalWrap.traceable(spec)
       @annotation.tailrec
       def loop(
         startColumn: Int,
@@ -482,7 +484,8 @@ object TextLayoutSnapshot:
           loop(row.endColumn, paragraph, acc :+ row.row, reach)
 
       val (rows, reaches) = loop(0, initial, Vector.empty, Vector.empty)
-      val trace           = Option.when(traceable)(WrapTrace(IArray.from(reaches), initial.advances))
+      val complete        = rows.length < maxVisualLines
+      val trace           = Option.when(traceable && complete)(WrapTrace(IArray.from(reaches), initial.advances))
       RowWrap(rows, rows.length, initial.measuredChars, trace)
 
   /** One visual row starting at `startColumn`, the shared step of the cold wrap and [[IncrementalWrap]]. `paragraph`

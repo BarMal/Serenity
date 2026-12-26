@@ -22,6 +22,9 @@ final private[layout] class ParagraphMeasurement private (
 ):
   import ParagraphMeasurement.*
 
+  /** Whether this window holds the whole of the line's text. */
+  def coversText: Boolean = start == 0 && end == spec.text.length
+
   /** Characters whose glyph advances this window measured. */
   def measuredChars: Int = if advances.isDefined then end - start else 0
 

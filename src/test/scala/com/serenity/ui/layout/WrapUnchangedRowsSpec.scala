@@ -84,6 +84,23 @@ class WrapUnchangedRowsSpec extends AnyFlatSpec with Matchers:
     counted.groupMap(_._1)(_._2).foreach((name, kept) => withClue(s"$name: ")(kept.exists(_ > 1) shouldBe true))
   }
 
+  they should "be counted, as after a whole-line wrap, for a line a pager placed row-limited that finished under its limit" in {
+    val rnd = Random(20261227L)
+    (0 until Cases / 4).foreach { _ =>
+      val layout    = layouts(rnd.nextInt(layouts.length))
+      val place     = placing(rnd, layout)
+      val text      = paragraph(rnd, 40 + rnd.nextInt(1500))
+      val whole     = TestMeasure.wrapCache()
+      val rowCount  = place.rows(text, whole).length
+      val paged     = TestMeasure.wrapCache()
+      val editStart = rnd.nextInt(text.length + 1)
+      place.rows(text, paged, maxRows = rowCount + 1 + rnd.nextInt(5)).length shouldBe rowCount
+      withClue(s"${layout.name} width=${place.widthPx} editStart=$editStart text=$text: ")(
+        place.unchanged(text, paged, editStart) shouldBe place.unchanged(text, whole, editStart)
+      )
+    }
+  }
+
   they should "be counted for none of a line whose wrap was only ever cut short at a row limit" in {
     val place = Placing(layouts.head, layouts.head.charWidthPx * 20)
     val text  = paragraph(Random(7L), 600)
