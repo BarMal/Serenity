@@ -15,12 +15,14 @@ enum FramePhase(val label: String):
   case InputApply extends FramePhase("input-apply")
 
   /** The stages an input's application splits into, one sample per input or event, not per frame: reading the input as
-    * an event, stepping a typed key, applying any other event (its reducing and committing together), committing a run
-    * of typed keys, and publishing the damage a dispatch leaves.
+    * an event, stepping a typed key, applying any other event (its reducing and committing together), placing the
+    * viewport against the caret of a run of typed keys, committing that run, and publishing the damage a dispatch
+    * leaves.
     */
   case ApplyDecode      extends FramePhase("apply-decode")
   case ApplyTypedStep   extends FramePhase("apply-typed-step")
   case ApplyEvent       extends FramePhase("apply-event")
+  case ApplyPlacement   extends FramePhase("apply-placement")
   case ApplyTypedCommit extends FramePhase("apply-typed-commit")
   case ApplyDamage      extends FramePhase("apply-damage")
   case RenderWait       extends FramePhase("render-wait")
