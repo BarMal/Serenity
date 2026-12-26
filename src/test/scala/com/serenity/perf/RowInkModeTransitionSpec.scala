@@ -5,7 +5,7 @@ import com.serenity.keystroke.events.{DeleteBackward, Event, InsertChar}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.Damage
-import com.serenity.testkit.{ArgbPixels, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
   * reaches a device pixel into the rows beside it (quiet to reaching), more typing while it is there (reaching), the
   * vertical taken away (reaching to quiet), and typing after that (quiet again).
   */
-class RowInkModeTransitionSpec extends AnyFlatSpec with Matchers:
+class RowInkModeTransitionSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

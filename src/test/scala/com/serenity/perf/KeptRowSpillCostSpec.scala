@@ -7,7 +7,7 @@ import com.serenity.keystroke.events.{DeleteBackward, InsertChar}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{ArgbPixels, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -17,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
   * pane showing a chapter ghost. Their rows' ink is recorded like any other pane's, so a keystroke draws only the rows
   * it changes, and the frame still equals one drawn from scratch.
   */
-class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
+class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

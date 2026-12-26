@@ -16,6 +16,7 @@ import com.serenity.keystroke.events.InsertChar
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.Damage
+import com.serenity.testkit.StateManagerOwner
 
 /** How much typing slows while a project is being indexed (#2420), measured and reported, not gated: the same
   * keystrokes typed idle and then while a cold walk of the 100,000-file tree runs back to back on other threads, in
@@ -71,10 +72,11 @@ object TypingWhileIndexingProfile:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      import cats.effect.unsafe.implicits.global
+      StateManagerOwner.scoped:
+        import cats.effect.unsafe.implicits.global
 
-      val options = optionsFrom(args.toList)
-      report(run(options), options).foreach(println)
+        val options = optionsFrom(args.toList)
+        report(run(options), options).foreach(println)
 
   private def flagsOf(args: List[String]): Map[String, String] =
     args.map(_.stripPrefix("--").split("=", 2).toList).collect { case key :: value :: Nil => key -> value }.toMap
@@ -89,7 +91,7 @@ object TypingWhileIndexingProfile:
       shape = if args.contains("--small") then TreeShape.Small else defaults.shape
     )
 
-  def run(options: Options)(using IORuntime): Outcome =
+  def run(options: Options)(using IORuntime, StateManagerOwner): Outcome =
     val root              = written(options.shape)
     val (stateManager, _) = LaptopFrameBenchmarks.proseStateManager()
     val frames            = new LaptopFrameBenchmarks.PersistingFrames()

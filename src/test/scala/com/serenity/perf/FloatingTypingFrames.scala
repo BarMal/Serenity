@@ -2,6 +2,7 @@ package com.serenity.perf
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.DockedCornerStyle
+import com.serenity.testkit.StateManagerOwner
 import com.serenity.{ChromeOn, FrameBackend}
 
 /** The typing frame in floating, rounded chrome, which has no flush base to compare with. */
@@ -9,7 +10,7 @@ private[perf] object FloatingTypingFrames:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  def benchmark(backend: FrameBackend): BenchmarkRunner.Benchmark =
+  def benchmark(backend: FrameBackend)(using StateManagerOwner): BenchmarkRunner.Benchmark =
     lazy val typing =
       val (manager, _) = LaptopFrameBenchmarks.proseStateManager(
         config = ChromeOn.config.withDockedCornerStyle(DockedCornerStyle.Floating)

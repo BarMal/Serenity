@@ -17,6 +17,7 @@ import com.serenity.keystroke.events.{
 }
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, BufferId, Damage, PaneId}
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, RendererFrameState, ScreenIdentity, SurfaceContentIdentity}
 import com.serenity.{MockRenderSurface, setCursorPosition}
@@ -35,7 +36,11 @@ import org.scalatestplus.scalacheck.ScalaCheckDrivenPropertyChecks
   * typing, paging, scrolling and cursor moves, and is fed to the accumulation [[RendererFramePlanner]] reads, in the
   * order it does: fold the frame's damage into every buffer, then drain the one the frame draws into.
   */
-class BufferDamageCoverageSpec extends AnyFlatSpec with Matchers with ScalaCheckDrivenPropertyChecks:
+class BufferDamageCoverageSpec
+    extends AnyFlatSpec
+    with Matchers
+    with ScalaCheckDrivenPropertyChecks
+    with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

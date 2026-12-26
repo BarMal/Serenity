@@ -17,7 +17,7 @@ import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.manager.{DamageProducer, RenderCaches, SceneAhead}
 import com.serenity.state.models.{AppState, BufferId, Damage}
 import com.serenity.state.reducers.SystemEventReducer
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
@@ -29,7 +29,7 @@ import org.scalatest.matchers.should.Matchers
 /** The text of the page a PageDown would show, shaped ahead of it by the painter that will draw it, so the frame finds
   * every stretch it asks for, in whatever font and style each row takes.
   */
-class NextPageTextSpec extends AnyFlatSpec with Matchers:
+class NextPageTextSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private given IORuntime = IORuntime.global
   private given Balance   = Balance.default

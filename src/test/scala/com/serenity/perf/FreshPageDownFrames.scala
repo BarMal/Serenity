@@ -10,7 +10,7 @@ import com.serenity.keystroke.events.{MoveRight, PageDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches, SceneAhead, ScenePrefetch, StateManager, WrapAhead}
 import com.serenity.state.models.{AppState, BufferId, Damage, Viewport}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{StateManagerOwner, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
@@ -54,7 +54,7 @@ private[perf] object FreshPageDownFrames:
     private def viewportIn(state: AppState): Viewport =
       state.persisted.buffers.get(bufferId).map(_.viewport).getOrElse(sys.error(s"no buffer $bufferId"))
 
-  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     List(
       BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_fresh_2x", Warmups, Iterations)(fixture())(
         verify = verify,
@@ -106,7 +106,7 @@ private[perf] object FreshPageDownFrames:
     prefetched: Boolean = false,
     session: Session = Session.logical,
     warmer: RenderCaches => SceneAhead.Warmer = _ => SceneAhead.leaveAsLaidOut
-  )(using IORuntime): Fixture =
+  )(using IORuntime, StateManagerOwner): Fixture =
     val ahead    = ObservedWrapAhead()
     val prepared = new LinkedBlockingQueue[AppState]()
     val warmed   = new LinkedBlockingQueue[SceneAhead]()

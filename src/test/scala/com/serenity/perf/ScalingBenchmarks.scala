@@ -7,7 +7,7 @@ import com.serenity.keystroke.events.{PageDown, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.ScrollCountExecutor
 import com.serenity.state.models.{AppState, BufferId}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{StateManagerOwner, TestMeasure}
 
 /** Rows for how performance scales with many open buffers and with split panes (#2478), each with a hypothesis it can
   * refute. They only record: the #2478 section of `scripts/perf-gate-excluded-rows.txt` keeps the gate off them until
@@ -32,7 +32,7 @@ private[perf] object ScalingBenchmarks:
 
   private lazy val image = LaptopFrameBenchmarks.frameImage()
 
-  def benchmarks()(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks()(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     coldFrames ++ splitFrames ++ List(lateBars)
 
   private def coldFrames: List[BenchmarkRunner.Benchmark] =
@@ -73,7 +73,7 @@ private[perf] object ScalingBenchmarks:
       "page_down_frame"   -> (_.transition(PageDown))
     )
 
-  private def splitFrames(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  private def splitFrames(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     for
       panes            <- List(1, 2, 4)
       (action, change) <- frames
@@ -83,7 +83,7 @@ private[perf] object ScalingBenchmarks:
     panes: Int,
     action: String,
     change: MultiPaneSession => (AppState, AppState)
-  )(using IORuntime): BenchmarkRunner.Benchmark =
+  )(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
     val name = s"panes.split$panes.$action.skia_raster"
 
     lazy val session    = MultiPaneSession.open(panes, MultiBufferFixture.LaptopSize)

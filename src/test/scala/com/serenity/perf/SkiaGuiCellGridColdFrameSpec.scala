@@ -10,7 +10,7 @@ import com.serenity.config.{AppConfig, AppMode}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,7 +20,7 @@ import org.scalatest.matchers.should.Matchers
   * equals one drawn from scratch. The font is Courier Prime at an exact six-pixel advance, which takes the cell layout,
   * and the fallback is a test subset font. Frames are drawn at 1x so the layout choice is the font's alone.
   */
-class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers:
+class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

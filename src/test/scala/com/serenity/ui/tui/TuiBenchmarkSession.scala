@@ -9,7 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.createBuffer
 import com.serenity.state.manager.{DamageProducer, RenderCaches, StateManager}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{PerfAllocation, SharedDictionary}
+import com.serenity.testkit.{SharedDictionary, StateManagerOwner}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.{TestTemp, setBufferForPane}
 import org.typelevel.log4cats.LoggerFactory
@@ -29,20 +29,20 @@ final class TuiBenchmarkSession(stateManager: StateManager)(using IORuntime):
 object TuiBenchmarkSession:
 
   /** A session with `text` open, word-wrapped, in a terminal of `size`. */
-  def holding(text: String, size: ViewportSize)(using IORuntime, Balance): TuiBenchmarkSession =
+  def holding(text: String, size: ViewportSize)(using IORuntime, Balance, StateManagerOwner): TuiBenchmarkSession =
     given LoggerFactory[IO] = NoOpFactory[IO]
     val config              = TuiEnvironment.DefaultConfig.withWordWrap(true)
+    val manager = summon[StateManagerOwner].own(
+      TuiRuntime.makeStateManager(
+        config.withHotkeyConfig(config.inputConfig.hotkeyConfig.forTerminalUse),
+        sessionRootOverride = Some(TestTemp.directory("serenity-tui-benchmarks")),
+        configPersistencePath = None,
+        projectTasksEnabled = false,
+        dictionaryCache = SharedDictionary.cacheFor(config)
+      )(NoOpLogger[IO])
+    )
     val stateManager =
       (for
-        manager <- PerfAllocation.unowned(
-          TuiRuntime.makeStateManager(
-            config.withHotkeyConfig(config.inputConfig.hotkeyConfig.forTerminalUse),
-            sessionRootOverride = Some(TestTemp.directory("serenity-tui-benchmarks")),
-            configPersistencePath = None,
-            projectTasksEnabled = false,
-            dictionaryCache = SharedDictionary.cacheFor(config)
-          )(NoOpLogger[IO])
-        )
         buffer <- manager.createBuffer(text, None)
         state  <- manager.getCurrentState
         _      <- manager.setBufferForPane(state.persisted.layout.editorPanes.keys.head, buffer)

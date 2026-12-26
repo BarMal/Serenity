@@ -4,7 +4,7 @@ import cats.effect.unsafe.IORuntime
 import com.serenity.config.{AppConfig, LayoutPreset, SpellCheckConfig, StatusLinePlacement, TabStripMode, UiLayout}
 import com.serenity.rope.Balance
 import com.serenity.state.models.Damage
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{StateManagerOwner, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
@@ -50,7 +50,7 @@ private[perf] object TypingPaintProfile:
     scale: Double,
     config: AppConfig,
     english: Boolean = false
-  )(using IORuntime): PresentBenchmarks.Cycling =
+  )(using IORuntime, StateManagerOwner): PresentBenchmarks.Cycling =
     given Balance = Balance.default
     val metrics   = TestMeasure.cellMetrics(LaptopFrameBenchmarks.codeFont)
     val grid      = ViewportSize(widthPx / metrics.charWidth, heightPx / metrics.lineHeight)
@@ -73,7 +73,7 @@ private[perf] object TypingPaintProfile:
 
   private def drawCountsPerFrame(variant: Variant, widthPx: Int, heightPx: Int, scale: Double)(using
     IORuntime
-  ): Map[DrawKind, Double] =
+  )(using StateManagerOwner): Map[DrawKind, Double] =
     val counts = new DrawCounts
     val cycle = typingCycle(
       CountingFactory(SkiaRasterSurfaceFactory, counts),
@@ -95,7 +95,7 @@ private[perf] object TypingPaintProfile:
     widthPx: Int,
     heightPx: Int,
     scale: Double
-  )(using IORuntime): (BenchmarkRunner.Benchmark, PresentBenchmarks.PhaseLog) =
+  )(using IORuntime, StateManagerOwner): (BenchmarkRunner.Benchmark, PresentBenchmarks.PhaseLog) =
     val cycle = typingCycle(factory, widthPx, heightPx, scale, variant.config, variant.english)
     val log   = PresentBenchmarks.PhaseLog(PresentBenchmarks.PhaseSource.of(cycle))
     val row = BenchmarkRunner.Benchmark(
@@ -108,7 +108,7 @@ private[perf] object TypingPaintProfile:
     )
     row -> log
 
-  private def report(widthPx: Int, heightPx: Int, scale: Double)(using IORuntime): Unit =
+  private def report(widthPx: Int, heightPx: Int, scale: Double)(using IORuntime, StateManagerOwner): Unit =
     val label = s"${heightPx}p_${scale.toInt}x"
     val skia = variants.map { variant =>
       timedRow(
@@ -154,7 +154,7 @@ private[perf] object TypingPaintProfile:
     scale: Double
   )(using
     IORuntime
-  ): Unit =
+  )(using StateManagerOwner): Unit =
     val cycle    = typingCycle(factory, widthPx, heightPx, scale, variant.config, variant.english)
     val deadline = System.nanoTime() + (seconds * 1e9).toLong
 
@@ -169,24 +169,25 @@ private[perf] object TypingPaintProfile:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      import cats.effect.unsafe.implicits.global
-      val widthPx  = sys.props.getOrElse("profile.width", "1920").toInt
-      val heightPx = sys.props.getOrElse("profile.height", "1080").toInt
-      val scale    = sys.props.getOrElse("profile.scale", "1").toDouble
-      sys.props.get("profile.seconds").map(_.toDouble) match
-        case Some(seconds) =>
-          val chrome = sys.props.getOrElse("profile.chrome", "full")
-          val variant = variants
-            .find(_.label == chrome)
-            .getOrElse(
-              throw IllegalArgumentException(
-                s"profile.chrome must be one of ${variants.map(_.label).mkString(", ")}, not $chrome"
+      StateManagerOwner.scoped:
+        import cats.effect.unsafe.implicits.global
+        val widthPx  = sys.props.getOrElse("profile.width", "1920").toInt
+        val heightPx = sys.props.getOrElse("profile.height", "1080").toInt
+        val scale    = sys.props.getOrElse("profile.scale", "1").toDouble
+        sys.props.get("profile.seconds").map(_.toDouble) match
+          case Some(seconds) =>
+            val chrome = sys.props.getOrElse("profile.chrome", "full")
+            val variant = variants
+              .find(_.label == chrome)
+              .getOrElse(
+                throw IllegalArgumentException(
+                  s"profile.chrome must be one of ${variants.map(_.label).mkString(", ")}, not $chrome"
+                )
               )
-            )
-          val factory = sys.props.getOrElse("profile.variant", "skia") match
-            case "skia"  => SkiaRasterSurfaceFactory
-            case "floor" => NullSurfaceFactory()
-            case other   => throw IllegalArgumentException(s"profile.variant must be skia or floor, not $other")
-          typeFor(seconds, factory, variant, widthPx, heightPx, scale)
-        case None => report(widthPx, heightPx, scale)
+            val factory = sys.props.getOrElse("profile.variant", "skia") match
+              case "skia"  => SkiaRasterSurfaceFactory
+              case "floor" => NullSurfaceFactory()
+              case other   => throw IllegalArgumentException(s"profile.variant must be skia or floor, not $other")
+            typeFor(seconds, factory, variant, widthPx, heightPx, scale)
+          case None => report(widthPx, heightPx, scale)
       sys.exit(0)

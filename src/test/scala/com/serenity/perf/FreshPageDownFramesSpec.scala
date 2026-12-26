@@ -7,13 +7,14 @@ import com.serenity.keystroke.events.MoveRight
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{SceneAhead, ScenePrefetch}
 import com.serenity.state.models.{AppState, Damage}
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The PageDown frame row must time a frame onto rows its caches have not drawn, as a real PageDown is: the
   * `panes.split*.page_down_frame` rows alternate two pages, so after their first pair both come from caches.
   */
-class FreshPageDownFramesSpec extends AnyFlatSpec with Matchers:
+class FreshPageDownFramesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private given IORuntime = IORuntime.global
   private given Balance   = Balance.default

@@ -2,12 +2,13 @@ package com.serenity.perf
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.rope.Balance
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.{DiscardingImageLayer, SkiaRasterSurfaceFactory}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class PresentBenchmarksBackendSpec extends AnyFlatSpec with Matchers:
+class PresentBenchmarksBackendSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

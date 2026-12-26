@@ -4,7 +4,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.testkit.SdlNativeTest
+import com.serenity.testkit.{ReleasesStateManagers, SdlNativeTest}
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
@@ -15,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
   * Run with `sbt sdlNativeTest -Dserenity.sdl3.library.path=<directory holding libSDL3.so.0>`.
   */
 @DoNotDiscover
-class SdlKeyToSwapNativeSpec extends AnyFlatSpec with Matchers:
+class SdlKeyToSwapNativeSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private lazy val sdl: Sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)) match
     case Right(loaded) => loaded

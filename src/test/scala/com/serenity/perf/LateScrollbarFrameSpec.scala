@@ -8,6 +8,7 @@ import scala.collection.mutable
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.manager.{RenderCaches, ScrollCounting}
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -15,7 +16,7 @@ import org.scalatest.matchers.should.Matchers
   * pane's rows are counted (#2445) must arrive as a repaint of its own strip and leave the screen as a cold frame with
   * the bar would have it.
   */
-class LateScrollbarFrameSpec extends AnyFlatSpec with Matchers with ColdFrameHarness:
+class LateScrollbarFrameSpec extends AnyFlatSpec with Matchers with ColdFrameHarness with ReleasesStateManagers:
 
   final private class ByHand extends Executor:
     private val queued                         = mutable.Queue.empty[Runnable]

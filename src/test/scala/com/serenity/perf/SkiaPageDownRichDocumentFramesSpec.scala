@@ -19,7 +19,14 @@ import com.serenity.richtext.{
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.*
-import com.serenity.testkit.{FrameDiff, FrameMismatchDump, PresentAreas, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{
+  FrameDiff,
+  FrameMismatchDump,
+  PresentAreas,
+  ReleasesStateManagers,
+  TestFontSpecs,
+  TestMeasure
+}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, FramePixels, SkiaFrames}
@@ -31,7 +38,10 @@ import org.scalatest.matchers.should.Matchers
   * only the rects each frame names for repainting, so a band the frame clears but never publishes stays stale on
   * screen, as it did below the last row once a scroll left the pane with fewer rows.
   */
-abstract class SkiaPageDownRichDocumentFramesSplit(part: Int, parts: Int) extends AnyFlatSpec with Matchers:
+abstract class SkiaPageDownRichDocumentFramesSplit(part: Int, parts: Int)
+    extends AnyFlatSpec
+    with Matchers
+    with ReleasesStateManagers:
 
   /** The grid below is 158 tests, and a suite runs them one after another; each suite of the split registers the tests
     * whose name falls to its `part` of `parts`, so the parts run in parallel and between them hold every test once.

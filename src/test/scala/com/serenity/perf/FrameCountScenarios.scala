@@ -10,7 +10,7 @@ import com.serenity.keystroke.events.{Event, PageDown, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, StateManagerOwner, TestMeasure}
 import com.serenity.ui.benchmark.ShapingTraffic
 import com.serenity.ui.layout.{BundledInterFont, ViewportSize}
 import com.serenity.ui.renderer.{FontSpec, FrameOutput, RenderSurface, RendererFramePlanner, ScreenIdentity}
@@ -182,7 +182,7 @@ private[perf] object FrameCountScenarios:
   /** The prose document's state before and after `events`, from a live `StateManager` so the damage between them is
     * what the app reports for those events.
     */
-  private def transition(events: Event*)(using IORuntime): (AppState, AppState) =
+  private def transition(events: Event*)(using IORuntime, StateManagerOwner): (AppState, AppState) =
     val (stateManager, _) = LaptopFrameBenchmarks.proseStateManager(config = pinnedConfig, grid = viewport)
     val before            = stateManager.getCurrentState.unsafeRunSync()
     events.foreach(event => stateManager.applyEvent(event).unsafeRunSync())
@@ -192,31 +192,31 @@ private[perf] object FrameCountScenarios:
 
   private def damagedFrame(scenario: String, newFrames: () => SurfaceFrames, events: Event*)(using
     IORuntime
-  ): Counted =
+  )(using StateManagerOwner): Counted =
     val (before, after) = transition(events*)
     val frames          = newFrames()
     val _               = frames.render(before, Damage.Everything)
     counted(scenario, frames.render(after, DamageProducer.forTransition(before, after)))
 
-  private def typingFrame(newFrames: () => SurfaceFrames)(using IORuntime): Counted =
+  private def typingFrame(newFrames: () => SurfaceFrames)(using IORuntime, StateManagerOwner): Counted =
     val (before, after) =
       TypingTransition.of(LaptopFrameBenchmarks.proseStateManager(config = pinnedConfig, grid = viewport)._1)
     val frames = newFrames()
     val _      = frames.render(before, Damage.Everything)
     counted("type_one_char", frames.render(after, DamageProducer.forTransition(before, after)))
 
-  private def firstFrame(newFrames: () => SurfaceFrames)(using IORuntime): Counted =
+  private def firstFrame(newFrames: () => SurfaceFrames)(using IORuntime, StateManagerOwner): Counted =
     val (before, _) = transition()
     counted("first_frame", newFrames().render(before, Damage.Everything))
 
-  private def idleFrame(newFrames: () => SurfaceFrames)(using IORuntime): Counted =
+  private def idleFrame(newFrames: () => SurfaceFrames)(using IORuntime, StateManagerOwner): Counted =
     val (before, _) = transition()
     val frames      = newFrames()
     val _           = frames.render(before, Damage.Everything)
     counted(IdleScenario, frames.render(before, Damage.Nothing))
 
   /** The same state drawn twice from scratch with one set of caches: the first pays every shaping, the second none. */
-  private def coldAndWarmFrames(scale: Double)(using IORuntime): List[Counted] =
+  private def coldAndWarmFrames(scale: Double)(using IORuntime, StateManagerOwner): List[Counted] =
     val (state, _) = transition()
     val frames     = ScratchFrames(scale)
     frames.render(state)
@@ -238,7 +238,7 @@ private[perf] object FrameCountScenarios:
     )
 
   /** The scenarios a window's frame loop draws, each on a fresh frame loop from `newFrames`, in baseline order. */
-  def surfaceScenarios(newFrames: () => SurfaceFrames)(using IORuntime): Vector[Counted] =
+  def surfaceScenarios(newFrames: () => SurfaceFrames)(using IORuntime, StateManagerOwner): Vector[Counted] =
     Vector(
       firstFrame(newFrames),
       idleFrame(newFrames),
@@ -249,8 +249,11 @@ private[perf] object FrameCountScenarios:
     )
 
   /** Every scenario at one device scale, in the order the baseline lists them. */
-  def measure(scale: Double)(using IORuntime): Vector[Counted] =
+  def measure(scale: Double)(using IORuntime, StateManagerOwner): Vector[Counted] =
     surfaceScenarios(() => CountedFrames(scale)) ++ coldAndWarmFrames(scale) ++ tuiFrames()
 
-  /** Every count of every scenario, keyed `scenario.counter`. */
-  def entries(scale: Double)(using IORuntime): Vector[(String, Long)] = measure(scale).flatMap(_.entries)
+  /** Every count of every scenario, keyed `scenario.counter`; the managers the scenarios built are released once they
+    * are counted.
+    */
+  def entries(scale: Double)(using IORuntime): Vector[(String, Long)] =
+    StateManagerOwner.scoped(measure(scale).flatMap(_.entries))

@@ -1,5 +1,6 @@
 package com.serenity.perf
 
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -7,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
   * Unsettled, the gate timed the first few hundred frames of a JVM, where code that runs once per frame is still
   * interpreted and a chrome change shows up as a cold-start cost that a user's warm editor never pays.
   */
-class CellGridBenchmarksSettleSpec extends AnyFlatSpec with Matchers:
+class CellGridBenchmarksSettleSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private val frameRows = Set(
     "render.cell_grid.frame_ascii.skia_raster",

@@ -18,6 +18,7 @@ import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{StateManager, TypedRuns}
 import com.serenity.state.models.{Buffer, BufferId}
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.{CellMetrics, WrappedLineCache}
 import com.serenity.ui.terminal.SwingInputHandler
 import org.scalatest.flatspec.AnyFlatSpec
@@ -34,7 +35,7 @@ import org.scalatest.matchers.should.Matchers
   * cannot fail on a loaded machine, and it fails whenever a batch settles its keys one at a time.
   * `TypingBurstBatchSpec` pins the same count for a single batch; this spec pins it through the real queue.
   */
-class TypingBurstLatencySpec extends AnyFlatSpec with Matchers:
+class TypingBurstLatencySpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
   given Balance = Balance.default
 
   private val burstKeys = 200

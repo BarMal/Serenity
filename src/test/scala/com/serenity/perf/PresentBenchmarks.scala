@@ -16,7 +16,7 @@ import com.serenity.keystroke.events.ScrollDown
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{
   FontSpec,
@@ -191,7 +191,7 @@ private[perf] object PresentBenchmarks:
   /** The `scroll_frame` row's frames on `factory`, for a spec to count what each one draws. */
   private[perf] def scrollCycle(factory: FrameSurfaceFactory, widthPx: Int, heightPx: Int, scale: Double)(using
     IORuntime
-  ): Cycling =
+  )(using StateManagerOwner): Cycling =
     val grid       = ViewportSize(widthPx / metrics.charWidth, heightPx / metrics.lineHeight)
     val (prose, _) = LaptopFrameBenchmarks.proseStateManager(grid = grid)
     val states     = ProseStates(prose)
@@ -210,7 +210,8 @@ private[perf] object PresentBenchmarks:
 
   /** The states and windows every row draws, made once for a window size and scale. */
   final private class Scenarios(factory: FrameSurfaceFactory, widthPx: Int, heightPx: Int, scale: Double)(using
-      IORuntime
+      IORuntime,
+      StateManagerOwner
   ):
     val grid = ViewportSize(widthPx / metrics.charWidth, heightPx / metrics.lineHeight)
 
@@ -324,7 +325,7 @@ private[perf] object PresentBenchmarks:
       case "layer-image" => Right(DiscardingImageLayer.factory)
       case other         => Left(s"present.backend must be skia or layer-image, not '$other'")
 
-  def benchmarks(using IORuntime): Rows =
+  def benchmarks(using IORuntime, StateManagerOwner): Rows =
     val backend   = sys.props.getOrElse("present.backend", "skia")
     val widthPx   = sys.props.getOrElse("present.width", "1920").toInt
     val heightPx  = sys.props.getOrElse("present.height", "1080").toInt
@@ -399,8 +400,9 @@ private[perf] object PresentBenchmarks:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      import cats.effect.unsafe.implicits.global
-      val rows    = benchmarks
-      val results = BenchmarkRunner.runMatching(args.toList, rows.benchmarks)
-      PresentReport.print(results, rows.breakdownOf, rows.trafficOf)
+      StateManagerOwner.scoped:
+        import cats.effect.unsafe.implicits.global
+        val rows    = benchmarks
+        val results = BenchmarkRunner.runMatching(args.toList, rows.benchmarks)
+        PresentReport.print(results, rows.breakdownOf, rows.trafficOf)
       sys.exit(0)

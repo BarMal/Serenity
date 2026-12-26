@@ -17,6 +17,7 @@ import com.serenity.perf.TypingStatistics.{Bucket, BucketSummary, Summary}
 import com.serenity.rope.Balance
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.StateManager
+import com.serenity.testkit.StateManagerOwner
 import com.serenity.ui.display.DisplayScale
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.FakeRenderTarget
@@ -91,17 +92,19 @@ object TypingProfile:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      val outcome = for
-        parsed <- args.toList match
-          case scenario :: count :: flags => count.toIntOption.toRight(Usage).map((scenario, _, flags))
-          case _                          => Left(Usage)
-        (scenario, count, flags) = parsed
-        options <- Options.parse(flags)
-      yield run(scenario, count, options)
+      // Released before the exit below, which would otherwise end the JVM with the managers still running.
+      val outcome = StateManagerOwner.scoped:
+        for
+          parsed <- args.toList match
+            case scenario :: count :: flags => count.toIntOption.toRight(Usage).map((scenario, _, flags))
+            case _                          => Left(Usage)
+          (scenario, count, flags) = parsed
+          options <- Options.parse(flags)
+        yield run(scenario, count, options)
       outcome.left.foreach(message => Console.err.println(message))
       sys.exit(if outcome.isRight then 0 else 2)
 
-  private def run(scenario: String, count: Int, options: Options): Unit =
+  private def run(scenario: String, count: Int, options: Options)(using StateManagerOwner): Unit =
     scenario match
       case "cold_typing" => coldTyping(count, options)
       case "typing_random" =>
@@ -113,7 +116,7 @@ object TypingProfile:
         timed(scenario, roundTrip(LaptopFrameBenchmarks.proseStateManager()._1, PageDown, PageUp), count, options)
       case other => Console.err.println(s"unknown scenario $other\n$Usage")
 
-  private def longParagraphManager(): StateManager =
+  private def longParagraphManager()(using StateManagerOwner): StateManager =
     LaptopFrameBenchmarks
       .stateManagerHolding(BenchmarkFixtures.longParagraph(LongParagraphChars), cursorColumn = LongParagraphChars / 2)
       ._1
@@ -168,7 +171,7 @@ object TypingProfile:
       println(f"BUCKET steps ${bucketSummary.bucket.label}%-13s mean ms/event ${summary.meanMs}%.3f")
     )
 
-  private def coldTyping(keys: Int, options: Options): Unit =
+  private def coldTyping(keys: Int, options: Options)(using StateManagerOwner): Unit =
     val dictionaryCache   = Option.when(options.coldDictionary)(DictionaryCache())
     val (stateManager, _) = LaptopFrameBenchmarks.proseStateManager(dictionaryCache = dictionaryCache)
     dictionaryCache.filter(_ => options.preloadDictionary).foreach { cache =>
@@ -201,7 +204,7 @@ object TypingProfile:
     f"COLD $label%-8s n=${summary.count}%3d mean ${summary.meanMs}%.3f p95 ${summary.p95Ms}%.3f"
 
   /** The startup warm-up's rounds on a second `StateManager`, as the app runs them before the first keystroke. */
-  private def warmBurst(milliseconds: Long): Int =
+  private def warmBurst(milliseconds: Long)(using StateManagerOwner): Int =
     val (other, _) =
       LaptopFrameBenchmarks.proseStateManager(paragraphs = StartupWarmUp.Plan.default.paragraphs, cursorLine = 2)
     val deadline = System.nanoTime + milliseconds * 1_000_000L
