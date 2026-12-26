@@ -169,7 +169,8 @@ private[perf] object LaptopFrameBenchmarks:
     cursorLine: Int = 150,
     dictionaryCache: Option[DictionaryCache] = None,
     grid: ViewportSize = viewport,
-    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none
+    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
+    scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none
   )(using IORuntime): (StateManager, BufferId) =
     stateManagerHolding(
       BenchmarkFixtures.loremIpsumProse(paragraphs),
@@ -178,7 +179,8 @@ private[perf] object LaptopFrameBenchmarks:
       cursorColumn = 40,
       dictionaryCache,
       grid,
-      wrapAhead
+      wrapAhead,
+      scenePrefetch
     )
 
   /** [[proseStateManager]] over any `text`, with the cursor placed at `cursorLine`, `cursorColumn`. */
@@ -189,7 +191,8 @@ private[perf] object LaptopFrameBenchmarks:
     cursorColumn: Int = 0,
     dictionaryCache: Option[DictionaryCache] = None,
     grid: ViewportSize = viewport,
-    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none
+    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
+    scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none
   )(using IORuntime): (StateManager, BufferId) =
     given LoggerFactory[IO] = NoOpFactory[IO]
     val sessionRoot         = TestTemp.directory("serenity-laptop-benchmarks")
@@ -199,7 +202,8 @@ private[perf] object LaptopFrameBenchmarks:
         sessionRootOverride = Some(sessionRoot),
         dictionaryCache = dictionaryCache.getOrElse(WarmDictionary.cacheFor(config)),
         layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
-        wrapAhead = wrapAhead
+        wrapAhead = wrapAhead,
+        scenePrefetch = scenePrefetch
       )
       .unsafeRunSync()
     val proseBufferId = (for

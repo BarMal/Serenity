@@ -11,7 +11,7 @@ import scala.util.Try
 
 import com.serenity.ui.renderer.ThumbPaint
 import com.serenity.ui.terminal.{LayerDrawStats, SwingWindow}
-import org.jetbrains.skia.{Canvas, Image, Paint, Picture, PixelGeometry}
+import org.jetbrains.skia.{Canvas, Paint, Picture, PixelGeometry}
 import org.jetbrains.skiko.{
   GraphicsApi,
   OS,
@@ -103,7 +103,7 @@ final class SkiaLayerHost private (
     val hasContext = Option(surface.getRecordingContext).isDefined
     val drawn = slot.drawLatest {
       case LayerFrame.Recorded(picture) => SkiaLayerHost.addPicture(surface, picture)
-      case LayerFrame.Rasterized(image) => val _ = surface.drawImage(image, 0f, 0f)
+      case LayerFrame.Rasterized(image) => image.draw(surface)
     }
     if drawn then shown.set(version)
     val replayedAt = System.nanoTime()
@@ -166,7 +166,7 @@ final class SkiaLayerHost private (
     val _ = pictureBytes.addAndGet(picture.getApproximateBytesUsed.toLong)
     offer(LayerFrame.Recorded(picture))
 
-  def publishImage(image: Image): Unit = offer(LayerFrame.Rasterized(image))
+  def publishImage(image: LayerImage): Unit = offer(LayerFrame.Rasterized(image))
 
   private def offer(frame: LayerFrame): Unit =
     val _ = awaiting.compareAndSet(0L, System.nanoTime())
@@ -207,7 +207,7 @@ object SkiaLayerHost:
 
   private enum LayerFrame:
     case Recorded(picture: Picture)
-    case Rasterized(image: Image)
+    case Rasterized(image: LayerImage)
 
     def close(): Unit = this match
       case Recorded(picture) => picture.close()

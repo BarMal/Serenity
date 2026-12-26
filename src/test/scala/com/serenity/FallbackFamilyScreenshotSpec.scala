@@ -1,11 +1,10 @@
 package com.serenity
 
-import java.awt.image.BufferedImage
 import java.io.File
-import javax.imageio.ImageIO
 
 import com.serenity.config.AppConfig
 import com.serenity.state.models.*
+import com.serenity.testkit.{ArgbPixels, PngEvidence}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import org.scalatest.flatspec.AnyFlatSpec
@@ -27,7 +26,7 @@ class FallbackFamilyScreenshotSpec extends AnyFlatSpec with Matchers with Persis
   private val Emoji = "Emoji 😀 🎉 ❤️ 👍🏽 🇯🇵 inside a Latin sentence."
   private val Code  = "val 名前 = \"漢字\" // mixed ASCII and CJK in a code column"
 
-  private def frameOf(text: String, fontConfig: FontConfig): BufferedImage =
+  private def frameOf(text: String, fontConfig: FontConfig): ArgbPixels =
     val config = withMargins(AppConfig.conventional.withFontConfig(fontConfig).withoutStatusLine).withWordWrap(true)
     val state  = stateOf(text, CursorPosition(0, 0), chrome = config)
     val session = Session(
@@ -36,13 +35,13 @@ class FallbackFamilyScreenshotSpec extends AnyFlatSpec with Matchers with Persis
       text = FontLoader.previewTextSpec(fontConfig),
       ui = FontLoader.previewUiSpec(fontConfig)
     )
-    session.draw(state, Damage.Everything)._1.toImage
+    session.draw(state, Damage.Everything)._1.pixels
 
-  private def save(name: String, image: BufferedImage): Unit =
+  private def save(name: String, image: ArgbPixels): Unit =
     sys.env.get("FALLBACK_FAMILY_SCREENSHOTS_DIR").foreach { dir =>
       new File(dir).mkdirs()
-      val band = image.getSubimage(0, 0, image.getWidth, math.min(image.getHeight, TextBandPx))
-      val _    = ImageIO.write(band, "png", new File(dir, s"$name.png"))
+      val band = image.region(0, 0, image.widthPx, math.min(image.heightPx, TextBandPx))
+      PngEvidence.write(new File(dir, s"$name.png").toPath, band)
     }
 
   private val base = FontConfig(textFontFamily = "SansSerif")
@@ -55,7 +54,7 @@ class FallbackFamilyScreenshotSpec extends AnyFlatSpec with Matchers with Persis
     save("cjk-2-ipagothic-chain", ipa)
     save("cjk-3-wenquanyi-zen-hei-chain", wqy)
 
-    none.getWidth should be > 0
+    none.widthPx should be > 0
   }
 
   "Emoji text" should "draw under the default chain and a chain naming the colour emoji family" in {
@@ -64,7 +63,7 @@ class FallbackFamilyScreenshotSpec extends AnyFlatSpec with Matchers with Persis
     save("emoji-1-default-chain", none)
     save("emoji-2-noto-color-emoji-chain", color)
 
-    none.getWidth should be > 0
+    none.widthPx should be > 0
   }
 
   "A code column" should "draw CJK beside ASCII in a WenQuanYi Zen Hei Mono code font and in the bundled one" in {
@@ -75,7 +74,7 @@ class FallbackFamilyScreenshotSpec extends AnyFlatSpec with Matchers with Persis
     save("code-2-wenquanyi-zen-hei-mono-code-font", wqyMono)
     save("code-3-bundled-with-wenquanyi-mono-chain", wqyChain)
 
-    bundled.getWidth should be > 0
+    bundled.widthPx should be > 0
   }
 
   "Text set in a configured font" should "draw a bundled family, or one named by a localized name, as configured" in {
@@ -92,5 +91,5 @@ class FallbackFamilyScreenshotSpec extends AnyFlatSpec with Matchers with Persis
     save("fonts-5-text-ipagothic-localized-name", ipaLocal)
     save("fonts-6-text-wenquanyi-zen-hei-localized-name", wqyLocal)
 
-    sans.getWidth should be > 0
+    sans.widthPx should be > 0
   }

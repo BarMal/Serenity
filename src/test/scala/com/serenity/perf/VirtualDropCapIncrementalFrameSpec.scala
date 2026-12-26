@@ -1,7 +1,5 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-
 import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.{
   DeleteBackward,
@@ -15,7 +13,7 @@ import com.serenity.keystroke.events.{
 }
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun}
 import com.serenity.state.models.AppState
-import com.serenity.testkit.FrameDiff
+import com.serenity.testkit.{ArgbPixels, FrameDiff}
 import com.serenity.ui.openings.{HandDropCapRule, LetterMode, OpeningOverride, OpeningRules, OpeningSettings}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -246,7 +244,7 @@ class VirtualDropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with 
     rowsDrawnTyping(openingsOn, document, 2, 300) shouldBe rowsDrawnTyping(openingsOff, document, 2, 300)
   }
 
-  private def coldFrame(config: AppConfig, document: RichTextDocument): BufferedImage =
+  private def coldFrame(config: AppConfig, document: RichTextDocument): ArgbPixels =
     Session(document, scale = 1.0, config).coldFrame()
 
   "A cold frame with openings off" should "be pixel-identical to one that never heard of openings" in {
@@ -276,7 +274,7 @@ class VirtualDropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with 
       List(LetterMode.Raised, LetterMode.Hybrid).map(mode =>
         coldFrame(baseConfig.withOpeningsConfig(on.copy(letterMode = mode)), document)
       )
-    def differs(a: BufferedImage, b: BufferedImage): Boolean = FrameDiff.differing(a, b).nonEmpty
+    def differs(a: ArgbPixels, b: ArgbPixels): Boolean = FrameDiff.differing(a, b).nonEmpty
 
     frames.combinations(2).foreach(pair => differs(pair.head, pair(1)) shouldBe true)
   }
