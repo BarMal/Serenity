@@ -113,6 +113,7 @@ final class SkiaRenderSurface(
   private val painted       = PaintedPixels()
   private val underlineRef  = AtomicBoolean(false)
   private val shadowRef     = AtomicBoolean(false)
+  private val fontSpacing   = AtomicBoolean(false)
   private val userClipDepth = AtomicInteger(0)
   private val pixelMover =
     SkiaPixelMover(canvas, retainedSurface, changes, phases, deviceScaleX, deviceScaleY, userClipDepth)
@@ -238,7 +239,7 @@ final class SkiaRenderSurface(
     paintRun(xPx, yPx, bgWidthPx, lineHeightPx, ascentPx, from < until, clipGlyphToRun) {
       val face = fonts.faceFor(currentFontRef.get())
       val shaped =
-        activity.counting(shapedText)(shapedText.stretchOf(stretch, face.font))
+        activity.counting(shapedText)(shapedText.stretchOf(stretch, face.shaping))
       glyphsOn((yPx + ascentPx).toFloat).foreach(shaped.addInk(from, until, glyphInkOf(face), _))
       shaped.draw(canvas, from, until, xPx, (yPx + ascentPx).toFloat, glyphPaint())
     }
@@ -249,6 +250,11 @@ final class SkiaRenderSurface(
     try draw
     finally currentFontRef.set(surfaceFont)
 
+  override def withFontSpacing(draw: => Unit): Unit =
+    val before = fontSpacing.getAndSet(true)
+    try draw
+    finally fontSpacing.set(before)
+
   override def shapesStretchesOf(text: String): Boolean =
     SkiaShapedTextCache.worthShaping(baseFontRef.get(), text)
 
@@ -257,7 +263,7 @@ final class SkiaRenderSurface(
     val face = fonts.faceFor(currentFontRef.get())
     val ink  = glyphPaint()
     if SkiaShapedTextCache.worthShaping(currentFontRef.get(), s) then
-      val shaped = activity.counting(shapedText)(shapedText.stretchOf(s, face.font))
+      val shaped = activity.counting(shapedText)(shapedText.stretchOf(s, face.shaping))
       glyphsOn(baseline).foreach(shaped.addInk(from, until, glyphInkOf(face), _))
       shaped.draw(canvas, from, until, x, baseline, ink)
     else
@@ -349,7 +355,7 @@ final class SkiaRenderSurface(
       painted.touched(px, py, width, metrics.lineHeight)
       recordText(px.toDouble, py.toDouble, width.toDouble, metrics.lineHeight)
       awayFromKept(px.toFloat, py.toFloat, (px + width).toFloat, (py + metrics.lineHeight).toFloat):
-        CellRuns.pieces(s).foreach { (cell, piece) =>
+        (if fontSpacing.get() then Vector((0, s)) else CellRuns.pieces(s)).foreach { (cell, piece) =>
           drawText(piece, 0, piece.length, (px + cell * metrics.charWidth).toFloat, (py + metrics.ascent).toFloat)
         }
       drawRules(px, width, py + metrics.ascent)

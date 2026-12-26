@@ -14,7 +14,7 @@ import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.ui.renderer.{FontSpec, FramePlan}
 
 /** A PageDown frame onto a page this session has not drawn. Every call gets a prose session that has drawn its first
   * page with its own render caches and wrapped the next page ahead, as an editor left open for a moment does, and times
@@ -41,6 +41,8 @@ private[perf] object FreshPageDownFrames:
       session: Session
   ):
     def draw(): FramePixels = frames.render(after, damage)
+
+    def lastPlan: Option[FramePlan] = frames.lastPlan
 
     def drawCountingRows(): (FramePixels, Long) =
       // Read inside the counting window: closing it resets the counts.

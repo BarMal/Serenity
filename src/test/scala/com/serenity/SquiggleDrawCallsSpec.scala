@@ -59,7 +59,8 @@ class SquiggleDrawCallsSpec extends AnyFlatSpec with Matchers:
       ),
       runtime = initial.runtime.copy(
         languageService = LanguageServiceState(
-          diagnosticsState = DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> misspellings))
+          diagnosticsState =
+            DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> LineDiagnostics.of(misspellings)))
         )
       )
     )

@@ -488,6 +488,7 @@ private[manager] object StateManagerOperationBoundary:
       .map(NotesPaneSync.synced(_, fallbackState))
       .map(PanelArrangement.resyncedIn)
       .map(DiagnosticsEditRemap.carried(fallbackState, _))
+      .map(FindResultsEditRemap.carried(fallbackState, _))
       .map(_.withBufferIndexesRefreshed)
       .map(LineEndingChoice.withPendingNotice)
 

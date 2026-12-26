@@ -3,7 +3,7 @@ package com.serenity.state.models
 import java.nio.file.Path
 
 import com.serenity.lsp.client.DocumentUri
-import com.serenity.lsp.model.{Diagnostic, SemanticTokenData}
+import com.serenity.lsp.model.SemanticTokenData
 import com.serenity.spellcheck.SpellChecker
 
 /** The per-buffer indexes the renderer reads every frame, declared as derived values (#1864) so they are recomputed
@@ -18,8 +18,7 @@ object BufferIndexes:
 
   final case class AnnotationInputs(
       comments: List[DocumentComment],
-      diagnostics: List[Diagnostic],
-      move: Option[DiagnosticsMove]
+      diagnostics: LineDiagnostics
   )
 
   final case class SemanticTokenInputs(tokens: Option[SemanticTokenData], unavailable: Boolean)
@@ -42,12 +41,11 @@ object BufferIndexes:
       inputs = source =>
         AnnotationInputs(
           source.buffer.annotations.documentComments,
-          source.languageService.diagnosticsState.diagnostics.getOrElse(source.uri, Nil),
-          source.languageService.diagnosticsState.lastMoves.get(source.uri)
+          source.languageService.diagnosticsState.diagnostics.getOrElse(source.uri, LineDiagnostics.empty)
         ),
       references = inputs => List(inputs.comments, inputs.diagnostics),
       compute = inputs => AnnotationLineIndex.from(inputs.comments, inputs.diagnostics),
-      update = Some((previous, inputs) => previous.carriedTo(inputs.comments, inputs.diagnostics, inputs.move))
+      update = Some((previous, inputs) => previous.carriedTo(inputs.comments, inputs.diagnostics))
     )
 
   val semanticTokens: DerivedValue[Source, SemanticTokenInputs, SemanticTokensAvailability] =

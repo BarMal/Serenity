@@ -34,7 +34,7 @@ class GutterDiagnosticMarkerRepaintSpec extends AnyFlatSpec with Matchers with P
     state.copy(runtime =
       state.runtime.copy(languageService =
         LanguageServiceState(diagnosticsState =
-          DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> diagnostics))
+          DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> LineDiagnostics.of(diagnostics)))
         )
       )
     )

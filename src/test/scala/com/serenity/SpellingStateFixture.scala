@@ -51,7 +51,9 @@ object SpellingStateFixture:
   def flaggedWords(state: AppState): List[String] =
     val buffer = state.persisted.buffers(bufferId)
     state.runtime.languageService.diagnosticsState.diagnostics
-      .getOrElse(SpellChecker.diagnosticsUri(buffer), Nil)
+      .get(SpellChecker.diagnosticsUri(buffer))
+      .toList
+      .flatMap(_.all)
       .filter(_.code.contains(SpellChecker.UnknownWordCode))
       .flatMap(d =>
         buffer.document.content

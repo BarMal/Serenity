@@ -9,11 +9,12 @@ import javax.swing.{JFrame, JPanel, SwingUtilities}
 import scala.annotation.tailrec
 
 import com.serenity.SkiaPixels
+import com.serenity.state.models.PointerShape
 import com.serenity.testkit.{DisplayExclusive, ScreenLocation}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.ThumbPaint
-import com.serenity.ui.terminal.SwingWindow
+import com.serenity.ui.terminal.{PointerCursorSync, SwingWindow}
 import org.jetbrains.skia.{Paint, Picture, PictureRecorder, Rect, Surface}
 import org.jetbrains.skiko.SkiaLayer
 import org.scalatest.flatspec.AnyFlatSpec
@@ -422,8 +423,10 @@ class SkiaLayerHostSpec extends AnyFlatSpec with Matchers:
 
   it should "show a pointer cursor set on the host on its layer" in
     withWindow { window =>
-      window.host.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR))
-      window.host.layerCursorType shouldBe java.awt.Cursor.HAND_CURSOR
+      PointerShape.values.foreach { shape =>
+        window.host.setCursor(shape)
+        window.host.layerCursorType shouldBe PointerCursorSync.awtCursorType(shape)
+      }
     }
 
   it should "tell its listeners when a frame is published, then when a draw starts, then when it ends" in

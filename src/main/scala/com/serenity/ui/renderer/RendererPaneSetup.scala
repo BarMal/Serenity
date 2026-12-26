@@ -161,25 +161,25 @@ object RendererPaneSetup:
       .distinct
       .flatMap { bufferId =>
         state.persisted.buffers.get(bufferId).map { buffer =>
-          val index        = state.annotationIndex(bufferId).getOrElse(AnnotationLineIndex.from(Nil, Nil))
-          val terms        = KeywordHighlights.paintedTerms(state, bufferId)
+          val index = state.annotationIndex(bufferId).getOrElse(AnnotationLineIndex.from(Nil, LineDiagnostics.empty))
+          val terms = KeywordHighlights.paintedTerms(state, bufferId)
           val showResolved = state.runtime.resolvedCommentsVisible
           // A buffer with nothing to place on its lines never needs to know which lines are shown.
           val onLines =
-            if index.comments.isEmpty && index.diagnosticsByLine.isEmpty && terms.isEmpty then LineAnnotations.Empty
+            if index.comments.isEmpty && index.lineDiagnostics.isEmpty && terms.isEmpty then LineAnnotations.Empty
             else
               val key = LineAnnotationsKey(
-                VisibleLineRanges.of(shownSnapshots(bufferId)),
+                shownSnapshots(bufferId),
                 index,
                 showResolved,
                 terms,
                 buffer.document.content
               )
               context.caches.frameState.lineAnnotationsFor(context.surface, bufferId, key) {
-                val visibleLines = key.lines.toSet
+                val visibleLines = key.shown.iterator.flatMap(_.visualLines.iterator.map(_.bufferLine)).toSet
                 LineAnnotations(
                   shownComments(index.commentsByLine(visibleLines), showResolved),
-                  visibleAnnotationLines(visibleLines, index.diagnosticsByLine),
+                  index.diagnosticsOnLines(visibleLines),
                   KeywordHighlights.onLines(buffer.document.content, terms, visibleLines)
                 )
               }
