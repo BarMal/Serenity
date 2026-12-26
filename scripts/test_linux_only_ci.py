@@ -21,6 +21,7 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parent.parent
 _WORKFLOWS = _ROOT / ".github" / "workflows"
 _OFF = "vars.CROSS_OS_CI != 'off'"
+_LINUX_ASSETS = ("Serenity-linux-x64.jar", "Serenity-linux-x64.zip", "Serenity-linux-x64.deb")
 # Cross-OS Tests still runs nightly with the switch off, so Windows and macOS keep a result to verify against (#2618).
 _OFF_BUT_NIGHTLY = f"({_OFF} || github.event_name == 'schedule')"
 
@@ -206,8 +207,8 @@ class DesktopPublishTests(unittest.TestCase):
                 step = _step(publish, name)
                 self.assertIn("CROSS_OS_CI: ${{ vars.CROSS_OS_CI }}", step)
                 self.assertRegex(step, r'if \[ "\$\{CROSS_OS_CI,,\}" = "off" \]; then')
-                self.assertIn("Serenity-linux-x64.jar", step)
-                self.assertIn("Serenity-linux-x64.zip", step)
+                for asset in _LINUX_ASSETS:
+                    self.assertEqual(2, step.count(asset), f"{asset} must be named with the switch on and off")
 
     def test_the_checksums_are_written_for_the_linux_assets_whatever_the_letter_case_of_off(self) -> None:
         script = _run_block(_step(_job(self._text, "publish"), "Write SHA256SUMS"))
@@ -215,18 +216,18 @@ class DesktopPublishTests(unittest.TestCase):
             with self.subTest(CROSS_OS_CI=spelling), tempfile.TemporaryDirectory() as tmp:
                 dist = Path(tmp) / "dist"
                 dist.mkdir()
-                for name in ("Serenity-linux-x64.jar", "Serenity-linux-x64.zip", "Serenity.cdx.json"):
+                for name in (*_LINUX_ASSETS, "Serenity.cdx.json"):
                     (dist / name).write_bytes(b"x")
                 result = _bash(script, Path(tmp), CROSS_OS_CI=spelling, GITHUB_REF_TYPE="branch")
                 self.assertEqual(0, result.returncode, result.stderr)
                 listed = [line.split()[-1] for line in (dist / "SHA256SUMS").read_text().splitlines()]
-                self.assertEqual(["Serenity-linux-x64.jar", "Serenity-linux-x64.zip", "Serenity.cdx.json"], listed)
+                self.assertEqual([*_LINUX_ASSETS, "Serenity.cdx.json"], listed)
 
     def _write_sums_off(self, tmp: str, **env: str) -> subprocess.CompletedProcess[str]:
         script = _run_block(_step(_job(self._text, "publish"), "Write SHA256SUMS"))
         dist = Path(tmp) / "dist"
         dist.mkdir(exist_ok=True)
-        for name in ("Serenity-linux-x64.jar", "Serenity-linux-x64.zip", "Serenity.cdx.json"):
+        for name in (*_LINUX_ASSETS, "Serenity.cdx.json"):
             (dist / name).write_bytes(b"x")
         return _bash(script, Path(tmp), CROSS_OS_CI="off", GH_TOKEN="t", **{"GITHUB_REF_TYPE": "branch", **env})
 
@@ -242,8 +243,7 @@ class DesktopPublishTests(unittest.TestCase):
             listed = (Path(tmp) / "dist" / "SHA256SUMS").read_text().splitlines()
             self.assertEqual(
                 [
-                    "Serenity-linux-x64.jar",
-                    "Serenity-linux-x64.zip",
+                    *_LINUX_ASSETS,
                     "Serenity.cdx.json",
                     "Serenity-windows-x64.jar",
                     "Serenity-macos-arm64.zip",
@@ -257,14 +257,14 @@ class DesktopPublishTests(unittest.TestCase):
             result = self._write_sums_off(tmp)
             self.assertEqual(0, result.returncode, result.stderr)
             listed = (Path(tmp) / "dist" / "SHA256SUMS").read_text().splitlines()
-            self.assertEqual(3, len(listed))
+            self.assertEqual(4, len(listed))
 
     def test_a_versioned_release_carries_nothing_because_it_attaches_only_linux_assets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "previous-sums").write_text(f"{'1' * 64}  Serenity-windows-x64.jar\n")
             result = self._write_sums_off(tmp, GITHUB_REF_TYPE="tag")
             self.assertEqual(0, result.returncode, result.stderr)
-            self.assertEqual(3, len((Path(tmp) / "dist" / "SHA256SUMS").read_text().splitlines()))
+            self.assertEqual(4, len((Path(tmp) / "dist" / "SHA256SUMS").read_text().splitlines()))
             self.assertFalse((Path(tmp) / "gh.log").exists(), "a tag build must not ask the nightly release for anything")
 
     def test_nothing_is_fetched_when_the_switch_is_not_off(self) -> None:
@@ -275,11 +275,12 @@ class DesktopPublishTests(unittest.TestCase):
             for name in (
                 "Serenity-linux-x64.jar", "Serenity-windows-x64.jar", "Serenity-macos-arm64.jar",
                 "Serenity-linux-x64.zip", "Serenity-windows-x64.zip", "Serenity-macos-arm64.zip",
+                "Serenity-linux-x64.deb",
             ):
                 (dist / name).write_bytes(b"x")
             result = _bash(script, Path(tmp), CROSS_OS_CI="", GITHUB_REF_TYPE="branch")
             self.assertEqual(0, result.returncode, result.stderr)
-            self.assertEqual(6, len((dist / "SHA256SUMS").read_text().splitlines()))
+            self.assertEqual(7, len((dist / "SHA256SUMS").read_text().splitlines()))
             self.assertFalse((Path(tmp) / "gh.log").exists())
 
     def test_the_checksums_still_need_every_platform_when_the_switch_is_not_off(self) -> None:
@@ -288,7 +289,7 @@ class DesktopPublishTests(unittest.TestCase):
             with self.subTest(CROSS_OS_CI=value), tempfile.TemporaryDirectory() as tmp:
                 dist = Path(tmp) / "dist"
                 dist.mkdir()
-                for name in ("Serenity-linux-x64.jar", "Serenity-linux-x64.zip"):
+                for name in _LINUX_ASSETS:
                     (dist / name).write_bytes(b"x")
                 result = _bash(script, Path(tmp), CROSS_OS_CI=value, GITHUB_REF_TYPE="branch")
                 self.assertNotEqual(0, result.returncode)

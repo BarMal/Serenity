@@ -139,7 +139,7 @@ object TextLayoutSnapshotColumnMode:
     dropCapGapEm: Float = DropCapLayout.DefaultGapEm,
     fallback: FontFallback = FontFallback.Default
   ): Vector[Vector[TextVisualLine]] =
-    pagerFor(
+    val pager = pagerFor(
       buffer,
       columnWidthPx,
       font,
@@ -154,7 +154,31 @@ object TextLayoutSnapshotColumnMode:
       openings,
       dropCapGapEm,
       fallback
-    ).fill(ColumnStart(buffer.viewport.topLine, buffer.viewport.topVisualLine), columnCount)
+    )
+    val inputs = PageInputs(
+      columnWidthPx,
+      font,
+      cellMetricsOverride,
+      forceCellLayout,
+      proseScale,
+      dropCapsEnabled,
+      tabSize,
+      headings,
+      openings,
+      dropCapGapEm,
+      fallback,
+      buffer.viewport.visibleLines
+    )
+    wrapCache.layoutMemos.columnPages
+      .pageFor(
+        buffer,
+        inputs,
+        VisualLineIndexStore.stampOf(pager.richText),
+        pager,
+        ColumnStart(buffer.viewport.topLine, buffer.viewport.topVisualLine),
+        columnCount
+      )
+      .columns
 
   /** The snapshot for the ONE column currently showing -- `columnChunksForBuffer`'s first chunk (the viewport's own
     * `topLine`/`topVisualLine` is always already snapped to a page boundary by
