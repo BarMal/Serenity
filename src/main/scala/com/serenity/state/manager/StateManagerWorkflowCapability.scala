@@ -5,7 +5,7 @@ import java.nio.file.{Files, Path}
 import cats.effect.{Deferred, IO, Ref}
 import cats.syntax.all.*
 import com.serenity.command.SessionCommands
-import com.serenity.io.{FileManager, FileUtils, ProjectFileIndex, ProjectFileListing}
+import com.serenity.io.{FileDialogUnavailable, FileManager, FileUtils, ProjectFileIndex, ProjectFileListing}
 import com.serenity.session.{SessionId, SessionManager, SessionPersistence}
 import com.serenity.state.core.EditorState
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
@@ -257,11 +257,15 @@ final private[manager] class StateManagerWorkflowCapability(
                 case None =>
                   repromptCloseOn(bufferId)
               }
-              .handleErrorWith(ex =>
-                logger.error(ex)(s"[FILE] Native save-as dialog failed for buffer $bufferId") >> repromptCloseOn(
-                  bufferId
-                )
-              )
+              .handleErrorWith {
+                case FileDialogUnavailable(reason) =>
+                  logger.warn(s"[FILE] No native save-as dialog ($reason); showing the in-app form") >>
+                    openFileWorkflowModal(FileWorkflowMode.SaveAs, state, Some(bufferId))
+                case ex =>
+                  logger.error(ex)(s"[FILE] Native save-as dialog failed for buffer $bufferId") >> repromptCloseOn(
+                    bufferId
+                  )
+              }
           case None =>
             // No native dialog to show at all -- the in-app form is the only way to collect a path, not a fallback
             // for a dialog the user might have cancelled (that case stays a no-op above, via chooseSaveFile's None).

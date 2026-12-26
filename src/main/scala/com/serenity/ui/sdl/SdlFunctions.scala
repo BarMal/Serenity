@@ -76,6 +76,24 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
   case GetPrimarySelectionText extends SdlFunction("SDL_GetPrimarySelectionText", FunctionDescriptor.of(Pointer))
   case HasPrimarySelectionText extends SdlFunction("SDL_HasPrimarySelectionText", FunctionDescriptor.of(Bool))
 
+  case ShowOpenFileDialog
+      extends SdlFunction(
+        "SDL_ShowOpenFileDialog",
+        FunctionDescriptor.ofVoid(Pointer, Pointer, Pointer, Pointer, Int32, Pointer, Bool)
+      )
+
+  case ShowSaveFileDialog
+      extends SdlFunction(
+        "SDL_ShowSaveFileDialog",
+        FunctionDescriptor.ofVoid(Pointer, Pointer, Pointer, Pointer, Int32, Pointer)
+      )
+
+  case ShowOpenFolderDialog
+      extends SdlFunction(
+        "SDL_ShowOpenFolderDialog",
+        FunctionDescriptor.ofVoid(Pointer, Pointer, Pointer, Pointer, Bool)
+      )
+
 private[sdl] object SdlFunction:
 
   /** A downcall handle for every function, or the first one the library does not have. */
