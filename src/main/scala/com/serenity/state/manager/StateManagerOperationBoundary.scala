@@ -502,8 +502,8 @@ private[manager] object StateManagerOperationBoundary:
           .ifM(IO.pure(Nil), IO.raiseError(new java.io.FileNotFoundException("folder not found")))
     }
 
-  /** `StateManager` is built as a plain `IO` (by the app and by many specs), so no `Resource` owns these lanes: they
-    * are allocated here and released by [[StateManagerOperationBoundary.shutdownEffects]] on the quit path.
+  /** The lanes are released by [[StateManagerOperationBoundary.shutdownEffects]]: on the quit path, or by this
+    * resource's finaliser when its owner ends without quitting (#3133). Once a quit has run it, the finaliser only waits.
     */
   def create(
     modelRef: Ref[IO, Model],
@@ -530,59 +530,61 @@ private[manager] object StateManagerOperationBoundary:
     // builds many managers in one process hands them the same cache so the dictionary is parsed once between them.
     dictionaryCache: DictionaryCache = DictionaryCache(),
     loadDictionary: (SpellCheckConfig, DictionaryCache) => DictionarySnapshot = DictionaryLoader.loadSnapshot(_, _)
-  ): IO[StateManagerOperationBoundary] =
-    for
-      pendingOperations         <- Ref.of[IO, List[StateManagerOperation]](Nil)
-      documentAnalysisInputsRef <- Ref.of[IO, Option[Map[DocumentUri, SpellCheckFingerprint]]](None)
-      dictionaryFingerprintsRef <-
-        Ref.of[IO, Option[(SpellCheckConfig, List[SpellCheckDictionaryFingerprint])]](None)
-      heldDictionary           <- HeldDictionary.create(loadDictionary(_, dictionaryCache))
-      announcedNotices         <- Ref.of[IO, Set[String]](Set.empty)
-      effectsShutdownRequested <- Deferred[IO, Unit]
-      effectsShutDown          <- Deferred[IO, Unit]
-      submittedEffects         <- Ref.of[IO, Long](0L)
-      (effectLanes, releaseEffectLanes) <- EffectLanes
-        .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"))
-        .allocated
-      _ <- (effectsShutdownRequested.get >>
-        ShutdownTrace.step("effects shutdown")(
-          EffectsShutdown.drainPersistence(effectLanes, logger) >> releaseEffectLanes
-        )(using logger))
-        .guarantee(effectsShutDown.complete(()).void)
-        .start
-      dispatcher        <- StateManagerDispatcher.create(logger)
-      fileWriteLedger   <- FileWriteLedger.create
-      commitObserver    <- Ref.of[IO, (AppState, AppState) => IO[Unit]]((_, _) => IO.unit)
-      commitsUnobserved <- Ref.of[IO, Boolean](false)
-      autoSave          <- Ref.of[IO, BufferId => IO[Unit]](_ => IO.unit)
-      runnerOpened      <- Ref.of[IO, (SurfaceId, AppState) => IO[Unit]]((_, _) => IO.unit)
-    yield new StateManagerOperationBoundary(
-      pendingOperations,
-      modelRef,
-      documentAnalysisInputsRef,
-      dictionaryFingerprintsRef,
-      heldDictionary,
-      announcedNotices,
-      logger,
-      effectLanes,
-      effectsShutdownRequested,
-      effectsShutDown,
-      submittedEffects,
-      beforeDocumentAnalysisStart,
-      beforeEffectsShutdown,
-      dispatcher,
-      fileWriteLedger,
-      discoverDictionaryFingerprints,
-      dictionaryCache,
-      listDirectory,
-      commitObserver,
-      wrapCache,
-      commitsUnobserved,
-      editIdleSessionSave,
-      announceClosedDocuments,
-      forgetClosedBuffers,
-      announceModeChange,
-      autoSave,
-      runnerOpened,
-      wrapAhead
-    )
+  ): Resource[IO, StateManagerOperationBoundary] =
+    Resource.make(
+      for
+        pendingOperations         <- Ref.of[IO, List[StateManagerOperation]](Nil)
+        documentAnalysisInputsRef <- Ref.of[IO, Option[Map[DocumentUri, SpellCheckFingerprint]]](None)
+        dictionaryFingerprintsRef <-
+          Ref.of[IO, Option[(SpellCheckConfig, List[SpellCheckDictionaryFingerprint])]](None)
+        heldDictionary           <- HeldDictionary.create(loadDictionary(_, dictionaryCache))
+        announcedNotices         <- Ref.of[IO, Set[String]](Set.empty)
+        effectsShutdownRequested <- Deferred[IO, Unit]
+        effectsShutDown          <- Deferred[IO, Unit]
+        submittedEffects         <- Ref.of[IO, Long](0L)
+        (effectLanes, releaseEffectLanes) <- EffectLanes
+          .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"))
+          .allocated
+        _ <- (effectsShutdownRequested.get >>
+          ShutdownTrace.step("effects shutdown")(
+            EffectsShutdown.drainPersistence(effectLanes, logger) >> releaseEffectLanes
+          )(using logger))
+          .guarantee(effectsShutDown.complete(()).void)
+          .start
+        dispatcher        <- StateManagerDispatcher.create(logger)
+        fileWriteLedger   <- FileWriteLedger.create
+        commitObserver    <- Ref.of[IO, (AppState, AppState) => IO[Unit]]((_, _) => IO.unit)
+        commitsUnobserved <- Ref.of[IO, Boolean](false)
+        autoSave          <- Ref.of[IO, BufferId => IO[Unit]](_ => IO.unit)
+        runnerOpened      <- Ref.of[IO, (SurfaceId, AppState) => IO[Unit]]((_, _) => IO.unit)
+      yield new StateManagerOperationBoundary(
+        pendingOperations,
+        modelRef,
+        documentAnalysisInputsRef,
+        dictionaryFingerprintsRef,
+        heldDictionary,
+        announcedNotices,
+        logger,
+        effectLanes,
+        effectsShutdownRequested,
+        effectsShutDown,
+        submittedEffects,
+        beforeDocumentAnalysisStart,
+        beforeEffectsShutdown,
+        dispatcher,
+        fileWriteLedger,
+        discoverDictionaryFingerprints,
+        dictionaryCache,
+        listDirectory,
+        commitObserver,
+        wrapCache,
+        commitsUnobserved,
+        editIdleSessionSave,
+        announceClosedDocuments,
+        forgetClosedBuffers,
+        announceModeChange,
+        autoSave,
+        runnerOpened,
+        wrapAhead
+      )
+    )(_.shutdownEffects())

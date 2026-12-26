@@ -57,7 +57,7 @@ class AppRuntimeCancelReleaseSpec extends AnyFlatSpec with Matchers:
                 dictionaryCache = SharedDictionary.default,
                 layoutMeasurerFor = TestMeasure.layoutMeasurerFor
               )
-              .flatTap(manager.complete)
+              .evalTap(manager.complete)
           ),
           onFirstFrame = firstFrame.complete(()).void,
           awaitExternalQuit = IO.never,
