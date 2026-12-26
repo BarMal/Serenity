@@ -46,7 +46,9 @@ object IncrementalSpellFixture:
 
   def published(state: AppState): List[Diagnostic] =
     state.runtime.languageService.diagnosticsState.diagnostics
-      .getOrElse(SpellChecker.diagnosticsUri(state.persisted.buffers(bufferId)), Nil)
+      .get(SpellChecker.diagnosticsUri(state.persisted.buffers(bufferId)))
+      .toList
+      .flatMap(_.all)
 
   def fullAnalysis(content: Rope): List[Diagnostic] =
     SpellChecker.analyzeText(content.collect(), config, dictionary)

@@ -35,9 +35,8 @@ object SystemEventReducer:
   private def isServerReport(event: LspEvent): Boolean =
     event match
       case LspEvent.LspDiagnosticsReceived(_, _) | LspEvent.LspSemanticTokensReceived(_, _) |
-          LspEvent.LspSemanticTokensRangeReceived(_, _, _, _) | LspEvent.LspSemanticTokensEdited(_, _) |
-          LspEvent.LspSemanticTokensUnavailable(_) | LspEvent.LspProgressReceived(_, _, _) |
-          LspEvent.LspFolderTrusted(_) | LspEvent.LspTrustRevoked(_) =>
+          LspEvent.LspSemanticTokensRangeReceived(_, _, _, _) | LspEvent.LspSemanticTokensUnavailable(_) |
+          LspEvent.LspProgressReceived(_, _, _) | LspEvent.LspFolderTrusted(_) | LspEvent.LspTrustRevoked(_) =>
         true
       case LspEvent.LspHoverReceived(_, _) | LspEvent.LspCompletionReceived(_, _) |
           LspEvent.LspDefinitionReceived(_, _, _, _) | LspEvent.LspReferencesReceived(_, _, _) |
@@ -84,8 +83,7 @@ object SystemEventReducer:
     event match
       case LspEvent.LspDiagnosticsReceived(rawUri, diagnostics) =>
         withOpenDocumentData(rawUri, state) { (uri, languageService) =>
-          val held = languageService.diagnosticsState
-          languageService.copy(diagnosticsState = held.copy(diagnostics = held.diagnostics + (uri -> diagnostics)))
+          languageService.copy(diagnosticsState = languageService.diagnosticsState.published(uri, diagnostics))
         }
 
       case LspEvent.LspHoverReceived(text, anchor) =>
@@ -139,14 +137,6 @@ object SystemEventReducer:
             held.byUri.get(uri).fold(tokens)(_.replaceLines(firstLine, lastLine, tokens))
           languageService.copy(semanticTokensState =
             held.copy(byUri = held.byUri + (uri -> merged), unavailableUris = held.unavailableUris - uri)
-          )
-        }
-
-      case LspEvent.LspSemanticTokensEdited(rawUri, change) =>
-        withOpenDocumentData(rawUri, state) { (uri, languageService) =>
-          val held = languageService.semanticTokensState
-          languageService.copy(semanticTokensState =
-            held.copy(byUri = held.byUri.updatedWith(uri)(_.map(_.acceptEdit(change))))
           )
         }
 
