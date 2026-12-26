@@ -137,15 +137,14 @@ class SessionManager(
   def loadSession(sessionId: SessionId)(using com.serenity.rope.Balance): IO[Option[AppState]] =
     opened(sessionId)(loadSessionFile)
 
-  /** The start page's facts about the current session, without restoring it. It sets an unreadable session aside as the
-    * restore would, but writes nothing to the index: showing the start page is not resuming the session, so only a
-    * resume stamps it opened (owner, #2618).
+  /** The start page's facts about the current session, without restoring it: it sets an unreadable session aside as the
+    * restore would, but writes nothing to the index, since only a resume stamps a session opened (owner, #2618).
     */
   def currentSessionSummary: IO[Option[SessionSummary]] =
     val summary = (state: SessionState) => IO.blocking(SessionSummary.of(state, SessionSummary.readable))
     readIndex().flatMap { index =>
       index.currentSessionId
-        .flatMap(sessionId => index.sessions.find(_.id == sessionId))
+        .flatMap(id => index.sessions.find(_.id == id))
         .fold(IO.none)(metadata => readSessionFile(metadata.sessionFileName)(summary))
     }
 
@@ -153,18 +152,15 @@ class SessionManager(
     readIndex().flatMap { index =>
       index.sessions.find(_.id == sessionId) match
         case Some(metadata) =>
-          read(metadata.sessionFileName).flatTap {
-            case Some(_) =>
-              currentTimeMillis().flatMap { now =>
-                val touched = metadata.copy(
-                  updatedAtEpochMillis = math.max(metadata.updatedAtEpochMillis, now),
-                  lastOpenedAtEpochMillis = Some(now)
-                )
-                writeIndex(upsertSession(index, touched).copy(currentSessionId = Some(sessionId)))
-              }
-            case None =>
-              IO.unit
-          }
+          read(metadata.sessionFileName).flatTap(found =>
+            IO.whenA(found.isDefined)(currentTimeMillis().flatMap { now =>
+              val touched = metadata.copy(
+                updatedAtEpochMillis = math.max(metadata.updatedAtEpochMillis, now),
+                lastOpenedAtEpochMillis = Some(now)
+              )
+              writeIndex(upsertSession(index, touched).copy(currentSessionId = Some(sessionId)))
+            })
+          )
         case None =>
           logger.debug(s"[SESSION] No session metadata found for ${sessionId.value}").as(None)
     }
