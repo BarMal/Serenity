@@ -9,13 +9,31 @@ import com.serenity.state.reducers.NoticeReducer
 
 object ClipboardEventSync:
 
-  /** Events that must read the system clipboard before they are applied. Copy and Cut need no isolation: whichever way
-    * they ran (a key, or a menu command that enqueues them), [[exportIfCopied]] sees the batch they landed in.
+  /** Events that must read the system clipboard, or the primary selection, before they are applied. Copy and Cut need
+    * no isolation: whichever way they ran (a key, or a menu command that enqueues them), [[exportIfCopied]] sees the
+    * batch they landed in.
     */
   def touchesSystemClipboard(event: Event): Boolean =
     event match
-      case Paste => true
-      case _     => false
+      case Paste                                                   => true
+      case click: MouseClick if click.button == MouseButton.Middle => true
+      case _                                                       => false
+
+  /** A middle click becomes a paste of the primary selection where it lands (#3143); with nothing to paste it stays the
+    * click it was, which does nothing.
+    */
+  def withPrimarySelection(event: Event, primarySelection: Option[SystemClipboard[IO]]): IO[Event] =
+    (event, primarySelection) match
+      case (click: MouseClick, Some(selection)) if click.button == MouseButton.Middle =>
+        selection.readText.map {
+          case Right(Some(text)) if text.nonEmpty => PrimaryPaste(click, LineEndings.normalized(text))
+          case _                                  => click
+        }
+      case _ => IO.pure(event)
+
+  /** As above, with the primary selection as the current state's setting allows. */
+  def withPrimarySelection(event: Event, stateManager: StateReader, link: PrimarySelectionLink): IO[Event] =
+    stateManager.getCurrentState.flatMap(state => withPrimarySelection(event, link.readableIn(state)))
 
   /** Writes the text a batch copied or cut to the system clipboard, once per Copy or Cut. */
   def exportIfCopied(
