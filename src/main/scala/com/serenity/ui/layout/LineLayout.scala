@@ -128,7 +128,8 @@ private[layout] object LineLayout:
 
   /** The rows of one whole-line wrap (at most `maxVisualLines` of them), placed as the painted layout places them:
     * alignment, drop cap inset, heading space and a table's border room applied. A heading's space below its last row
-    * is left off when the limit cut the paragraph short, since that row is not the paragraph's last.
+    * is left off when the limit cut the paragraph short, since that row is not the paragraph's last. `wholeLine` is as
+    * [[WrappedLineCache.wrapped]] takes it.
     */
   def placedWrappedLine(
     lineIndex: Int,
@@ -139,7 +140,8 @@ private[layout] object LineLayout:
     cellMetrics: CellMetrics,
     maxVisualLines: Int,
     richText: RichTextContext,
-    wrapCache: WrappedLineCache
+    wrapCache: WrappedLineCache,
+    wholeLine: Boolean = false
   ): Vector[TextVisualLine] =
     if maxVisualLines <= 0 then Vector.empty
     else
@@ -164,7 +166,8 @@ private[layout] object LineLayout:
         maxVisualLines,
         inputs.paragraphRole,
         inputs.dropCap,
-        wrapCache
+        wrapCache,
+        wholeLine
       )
       val aligned  = ParagraphAlignmentLayout.apply(wrapped, lineIndex, panelWidthPx, richText)
       val complete = wrapped.length < maxVisualLines
