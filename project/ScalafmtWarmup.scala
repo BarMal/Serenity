@@ -46,9 +46,7 @@ object ScalafmtWarmup {
     } catch {
       case NonFatal(e) => errors += causes(e)
     }
-    // ci/sbt/retry-on-fetch-failure.sh reruns a failed command whose output says "failed to download". This message
-    // is only a warning the command goes on without, so it must not make a real test failure run four times.
-    if (errors.isEmpty) Right(()) else Left(errors.mkString("; ").replace("failed to download", "could not download"))
+    if (errors.isEmpty) Right(()) else Left(errors.mkString("; "))
   }
 
   private def causes(e: Throwable): String =

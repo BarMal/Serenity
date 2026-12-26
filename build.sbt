@@ -347,7 +347,7 @@ lazy val app = (project in file("modules/app"))
   .settings(appDependencies)
   .settings(
     // The same repositories and credentials sbt-scalafmt 2.5.2 hands scalafmt-dynamic (its FormatSession). A failure
-    // only warns: formatting then tries again, and says why if it fails too.
+    // fails the build: actions/cache saves after any job that succeeds, so going on would save an incomplete cache.
     scalafmtWarmup := {
       val log          = streams.value.log
       val repositories = (Compile / fullResolvers).value.collect { case r: MavenRepository => r.root }
@@ -360,7 +360,7 @@ lazy val app = (project in file("modules/app"))
       val config = ((ThisBuild / baseDirectory).value / ".scalafmt.conf").toPath
       ScalafmtWarmup.run(ScalafmtWarmup.getClass.getClassLoader, config, repositories, credentialsForScalafmt) match {
         case Right(()) => log.info("scalafmt: core resolved ahead of formatting")
-        case Left(why) => log.warn(s"scalafmt: could not resolve the core ahead of formatting ($why)")
+        case Left(why) => sys.error(s"scalafmt: could not resolve the core ahead of formatting ($why)")
       }
     },
     name := "Serenity",

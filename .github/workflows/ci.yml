@@ -53,6 +53,15 @@ jobs:
       - name: Check the test shard table
         run: ci/sbt/retry-on-fetch-failure.sh sbt -v checkTestShards
 
+      # The build load above warmed the scalafmt core (app/scalafmtWarmup), so resolving it again must fetch nothing: with
+      # every proxy pointing nowhere, this fails if the restored cache lacks anything formatting reads (#2464). Offline a
+      # retry can only fail the same way, so its attempts do not wait.
+      - name: Check the scalafmt core resolves offline
+        env:
+          JAVA_TOOL_OPTIONS: -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=9 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9
+          FETCH_RETRY_SLEEP: '0'
+        run: ci/sbt/retry-on-fetch-failure.sh sbt -v app/scalafmtWarmup
+
       - name: Apply scalafmt and scalafix
         if: ${{ !cancelled() }}
         run: ci/sbt/retry-on-fetch-failure.sh sbt -v scalafmtAll "Compile / scalafix" "Test / scalafix"
