@@ -34,6 +34,7 @@ import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
 import com.serenity.ui.benchmark.RenderBenchmark
 import com.serenity.ui.host.{InputSettings, WindowTitle}
+import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
 import com.serenity.ui.terminal.{
@@ -450,10 +451,10 @@ object Main extends IOApp:
             }
 
           AccessibilitySync.empty.flatMap { accessibilitySync =>
-            def syncAccessibility(state: com.serenity.state.models.AppState): IO[Unit] =
+            def syncAccessibility(state: com.serenity.state.models.AppState)(viewport: ViewportSize): IO[Unit] =
               Trace.timed("render.syncAccessibility") {
                 accessibilitySync
-                  .sync(state)(previous => IO(AccessibilitySnapshot.from(state, host.view.viewportSize, previous)))
+                  .sync(state)(previous => IO(AccessibilitySnapshot.from(state, viewport, previous)))
                   .flatMap(snapshot => IO(host.control.updateAccessibility(snapshot)))
               }
 
@@ -491,7 +492,7 @@ object Main extends IOApp:
                 ),
               renderFull = (state, vis, cc, damage, caches) =>
                 frameTimings.timedFrame(FrameKind.Full, paintEc)(
-                  syncDisplayMetrics() >> syncChromeTheme(state) >> syncAccessibility(state),
+                  syncDisplayMetrics() >> syncChromeTheme(state) >> IO(host.view.viewportSize),
                   IO(
                     painter.paintFull(
                       CompositionPreview.displayed(state, caches.compositionRevisions),
@@ -502,11 +503,12 @@ object Main extends IOApp:
                       caches,
                       surfaces
                     )
-                  )
+                  ),
+                  syncAccessibility(state)
                 ),
               renderCursorOnly = (state, vis, cc, damage, caches) =>
                 frameTimings.timedFrame(FrameKind.CursorOnly, paintEc)(
-                  syncDisplayMetrics() >> syncChromeTheme(state) >> syncAccessibility(state),
+                  syncDisplayMetrics() >> syncChromeTheme(state) >> IO(host.view.viewportSize),
                   IO(
                     painter.paintCursor(
                       CompositionPreview.displayed(state, caches.compositionRevisions),
@@ -517,7 +519,8 @@ object Main extends IOApp:
                       caches,
                       surfaces
                     )
-                  )
+                  ),
+                  syncAccessibility(state)
                 ),
               frameTimings = frameTimings,
               menus = host
