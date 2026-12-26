@@ -350,13 +350,18 @@ object RendererFramePlanner:
         }
         val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
         val inkModes  = RowSpillPass.inkModesOf(context, persistenceKey, panes, dirtyRowsByPane)
-        // Only a kept row whose ink reaches past its band is painted beside repainted chrome.
+        // Only a kept row whose ink reaches past its band is painted beside repainted chrome; a pane painted whole
+        // keeps no row.
         val repaintedChrome =
-          if inkModes.values.forall(_ == RowInkMode.Quiet) then Nil
+          if !inkModes.values.exists(_ == RowInkMode.Reaching) then Nil
           else RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
         val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
 
-        val rowInk = RowSpillPass.inkOf(context, persistenceKey, panes)
+        val rowInk = RowSpillPass.inkOf(
+          context,
+          persistenceKey,
+          panes.filter((paneId, _) => !inkModes.get(paneId).contains(RowInkMode.AllDirty))
+        )
 
         val blits = redraws.values.flatMap(_.blits).toList
         val keptPanels =
