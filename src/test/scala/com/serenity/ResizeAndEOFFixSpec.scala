@@ -7,7 +7,7 @@ import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.RenderController
 import org.scalatest.flatspec.AnyFlatSpec
@@ -15,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class ResizeAndEOFFixSpec extends AnyFlatSpec with Matchers:
+class ResizeAndEOFFixSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -23,10 +23,12 @@ class ResizeAndEOFFixSpec extends AnyFlatSpec with Matchers:
   "RenderController.handleResize" should "immediately trigger re-render when resize is detected" in {
     val program = for
       logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       initialState <- stateManager.getCurrentState
 
@@ -49,10 +51,12 @@ class ResizeAndEOFFixSpec extends AnyFlatSpec with Matchers:
   it should "not trigger re-render when no resize is detected" in {
     val program = for
       logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       initialState <- stateManager.getCurrentState
 
@@ -117,10 +121,12 @@ class ResizeAndEOFFixSpec extends AnyFlatSpec with Matchers:
   it should "handle EOF event properly in StateManager to trigger graceful shutdown" in {
     val program = for
       logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _ <- stateManager.applyEvent(com.serenity.keystroke.events.Quit)
     yield succeed

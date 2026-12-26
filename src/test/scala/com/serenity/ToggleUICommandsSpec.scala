@@ -7,6 +7,7 @@ import com.serenity.config.{StatusLinePlacement, ToolbarDisplayMode}
 import com.serenity.keystroke.events.{Enter, InsertChar, ToggleCommandRunner}
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -21,14 +22,14 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
   *   4. Commands work correctly with current state (toggle on/off appropriately)
   *   5. Commands integrate properly with existing command runner system
   */
-class ToggleUICommandsSpec extends AnyFlatSpec with Matchers:
+class ToggleUICommandsSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
   private def createStateManager(): StateManager =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("ToggleUICommandsSpec"))
-    ChromeOn.stateManager(logger).unsafeRunSync()
+    acquire(ChromeOn.stateManager(logger)).unsafeRunSync()
 
   private def executeCommandThroughRunner(
     stateManager: StateManager,

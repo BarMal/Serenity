@@ -9,7 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.AppState
 import com.serenity.state.reducers.AppEventReducer
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -18,7 +18,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** Ctrl+Shift+G shows or hides chapter ghosts. Ctrl+G stays Go to Line, so the ghost key is the shifted variant of it,
   * the same shift-for-the-related-action pattern as Ctrl+Shift+F over Ctrl+F.
   */
-class ChapterGhostHotkeySpec extends AnyFlatSpec with Matchers:
+class ChapterGhostHotkeySpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -47,8 +47,10 @@ class ChapterGhostHotkeySpec extends AnyFlatSpec with Matchers:
   it should "flip the ghost flag through the whole event pipeline, and back" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val sm: StateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    val sm: StateManager = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    )
       .unsafeRunSync()
 
     sm.applyEvent(ToggleChapterGhosts).unsafeRunSync()

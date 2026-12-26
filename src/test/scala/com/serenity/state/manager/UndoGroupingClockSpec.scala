@@ -5,11 +5,12 @@ import scala.concurrent.duration.*
 import cats.effect.std.Queue
 import cats.effect.testkit.TestControl
 import cats.effect.unsafe.implicits.global
-import cats.effect.{Deferred, IO}
+import cats.effect.{Deferred, IO, Resource}
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.createBuffer
-import com.serenity.testkit.{TestMeasure, VirtualTime}
+import com.serenity.testkit.VirtualTime.runVirtual
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -23,7 +24,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
   * EditRunSettlingSpec). Time here is `TestControl`'s: it moves only when the spec advances it, so neither outcome
   * depends on how fast the machine happens to be.
   */
-class UndoGroupingClockSpec extends AnyFlatSpec with Matchers:
+class UndoGroupingClockSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -32,26 +33,28 @@ class UndoGroupingClockSpec extends AnyFlatSpec with Matchers:
 
   private val keys: List[Event] = "abcdefghijkl".toList.map(InsertChar(_))
 
-  private def editor: IO[StateManager] =
+  private def editor: Resource[IO, StateManager] =
+    StateManager(
+      NoOpLogger[IO],
+      sessionRootOverride = Some(TestTemp.directory("undo-clock")),
+      layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+    ).evalTap(seeded)
+
+  private def seeded(stateManager: StateManager): IO[Unit] =
     for
-      stateManager <- StateManager(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(TestTemp.directory("undo-clock")),
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
       bufferId <- stateManager.createBuffer("lorem ipsum dolor sit amet", None)
       state    <- stateManager.getCurrentState
       paneId = state.persisted.layout.editorPanes.keys.head
       _ <- stateManager.setBufferForPane(paneId, bufferId)
       _ <- stateManager.applyEvent(ResizeEvent(ViewportSize(110, 36)))
       _ <- stateManager.setCursorPosition(paneId, 0, 5)
-    yield stateManager
+    yield ()
 
   private def undoSteps(stateManager: StateManager): Int =
     stateManager.getModel.map(_.undo.undoStack.size).unsafeRunSync()
 
   /** An editor that applies each key the spec offers, as it is offered, on a clock that only the spec moves. */
-  final private class Keyboard(val stateManager: StateManager, queue: Queue[IO, Event], control: TestControl[Nothing]):
+  final private class Keyboard(val stateManager: StateManager, queue: Queue[IO, Event], control: TestControl[Unit]):
 
     def press(key: Event): Unit =
       queue.offer(key).unsafeRunSync()
@@ -59,24 +62,27 @@ class UndoGroupingClockSpec extends AnyFlatSpec with Matchers:
 
     def pause(gap: FiniteDuration): Unit = if gap > Duration.Zero then control.advanceAndTick(gap).unsafeRunSync()
 
+  /** The editor lives on the virtual runtime, so it is released there: the program ends on `stop`, and the clock runs
+    * until its release has finished.
+    */
   private def keyboard(): Keyboard =
     val ready = Deferred.unsafe[IO, StateManager]
+    val stop  = Deferred.unsafe[IO, Unit]
     val queue = Queue.unbounded[IO, Event].unsafeRunSync()
-    val program: IO[Nothing] =
-      editor.flatMap(stateManager =>
-        ready.complete(stateManager) >> queue.take.flatMap(stateManager.applyEvent).foreverM
+    val program: IO[Unit] =
+      editor.use(stateManager =>
+        ready.complete(stateManager) >> IO.race(queue.take.flatMap(stateManager.applyEvent).foreverM, stop.get).void
       )
     val control = TestControl.execute(program).unsafeRunSync()
+    own(Resource.make(IO.unit)(_ => stop.complete(()) >> control.tickAll))
     control.tick.unsafeRunSync()
     Keyboard(ready.get.unsafeRunSync(), queue, control)
 
   private def batched: Int =
-    VirtualTime.runVirtual(
-      for
-        stateManager <- editor
-        _            <- stateManager.applyEventBatch(keys, oneSlice)
-        steps        <- stateManager.getModel.map(_.undo.undoStack.size)
-      yield steps
+    runVirtual(
+      editor.use(stateManager =>
+        stateManager.applyEventBatch(keys, oneSlice) >> stateManager.getModel.map(_.undo.undoStack.size)
+      )
     )
 
   /** Presses the twelve keys, letting `gap` pass after the sixth, and gives the steps before and after the gap. */

@@ -15,7 +15,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.models.*
 import com.serenity.state.undo.HistoryEntry
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -26,7 +26,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 /** A typed key that records an undo step still joins the run under way (#1985): the snapshot it records holds a
   * viewport waiting for the caret rather than the run's uncentred one, and undo or redo places it again on restore.
   */
-class TypedRunsJoinSpec extends AnyFlatSpec with Matchers:
+class TypedRunsJoinSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -46,11 +46,13 @@ class TypedRunsJoinSpec extends AnyFlatSpec with Matchers:
 
   private def editor(config: AppConfig): IO[(StateManager, BufferId)] =
     for
-      stateManager <- StateManager(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(TestTemp.directory("typed-run-join")),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(TestTemp.directory("typed-run-join")),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _        <- stateManager.updateState(state => state.copy(persisted = state.persisted.copy(config = config)))
       bufferId <- stateManager.createBuffer(proseDocument, None)

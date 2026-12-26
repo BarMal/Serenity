@@ -15,7 +15,7 @@ import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.*
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.VirtualTime.runVirtual
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.renderer.RenderController
@@ -23,7 +23,7 @@ import fs2.Stream
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers:
+class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -195,11 +195,13 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers:
 
   it should "preserve effect-triggered event order at the operation boundary" in {
     val modelRef = ModelViews.modelOf(AppState.initial).unsafeRunSync()
-    val operations = StateManagerOperationBoundary
-      .create(
-        modelRef,
-        org.typelevel.log4cats.noop.NoOpLogger.impl[IO]
-      )
+    val operations = acquire(
+      StateManagerOperationBoundary
+        .create(
+          modelRef,
+          org.typelevel.log4cats.noop.NoOpLogger.impl[IO]
+        )
+    )
       .unsafeRunSync()
 
     (operations.enqueueEvent(Copy) >>
@@ -231,11 +233,13 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers:
       scheduleStarted    <- cats.effect.Deferred[IO, Unit]
       continueScheduling <- cats.effect.Deferred[IO, Unit]
       shutdownRequested  <- cats.effect.Deferred[IO, Unit]
-      operations <- StateManagerOperationBoundary.create(
-        modelRef,
-        org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
-        beforeDocumentAnalysisStart = scheduleStarted.complete(()).void >> continueScheduling.get,
-        beforeEffectsShutdown = shutdownRequested.complete(()).void
+      operations <- acquire(
+        StateManagerOperationBoundary.create(
+          modelRef,
+          org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
+          beforeDocumentAnalysisStart = scheduleStarted.complete(()).void >> continueScheduling.get,
+          beforeEffectsShutdown = shutdownRequested.complete(()).void
+        )
       )
       scheduling <- operations.scheduleDocumentAnalysis().start
       _          <- scheduleStarted.get
@@ -249,17 +253,19 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers:
       after      <- ModelViews.appRef(modelRef).get
     yield after.runtime.languageService.diagnosticsState.diagnostics shouldBe empty
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "skip document analysis scheduling when spell checking is disabled" in {
     val program = for
       modelRef <- ModelViews.modelOf(com.serenity.SpellingStateFixture.spellCheckDisabled)
       starts   <- Ref.of[IO, Int](0)
-      operations <- StateManagerOperationBoundary.create(
-        modelRef,
-        org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
-        beforeDocumentAnalysisStart = starts.update(_ + 1)
+      operations <- acquire(
+        StateManagerOperationBoundary.create(
+          modelRef,
+          org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
+          beforeDocumentAnalysisStart = starts.update(_ + 1)
+        )
       )
       _       <- operations.scheduleDocumentAnalysis()
       started <- starts.get
@@ -307,10 +313,12 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers:
     val program = for
       modelRef <- ModelViews.modelOf(initialState)
       starts   <- Ref.of[IO, Int](0)
-      operations <- StateManagerOperationBoundary.create(
-        modelRef,
-        org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
-        beforeDocumentAnalysisStart = starts.update(_ + 1)
+      operations <- acquire(
+        StateManagerOperationBoundary.create(
+          modelRef,
+          org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
+          beforeDocumentAnalysisStart = starts.update(_ + 1)
+        )
       )
       _                        <- operations.modelCommit.commitState(initialState.copy(), initialState)
       _                        <- operations.modelCommit.commitState(movedCursorState, initialState)
@@ -333,9 +341,11 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers:
     val committedState = initialState.copy(runtime = initialState.runtime.copy(nextBufferId = BufferId(42)))
     val program = for
       modelRef <- Ref.of[IO, Model](Model(initialState, UndoState()))
-      operations <- StateManagerOperationBoundary.create(
-        modelRef,
-        org.typelevel.log4cats.noop.NoOpLogger.impl[IO]
+      operations <- acquire(
+        StateManagerOperationBoundary.create(
+          modelRef,
+          org.typelevel.log4cats.noop.NoOpLogger.impl[IO]
+        )
       )
       observed <- Ref.of[IO, List[Int]](Nil)
       pipeline = composedPipeline(
@@ -360,9 +370,11 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers:
     val initialState = AppState.initial
     val program = for
       modelRef <- Ref.of[IO, Model](Model(initialState, UndoState()))
-      operations <- StateManagerOperationBoundary.create(
-        modelRef,
-        org.typelevel.log4cats.noop.NoOpLogger.impl[IO]
+      operations <- acquire(
+        StateManagerOperationBoundary.create(
+          modelRef,
+          org.typelevel.log4cats.noop.NoOpLogger.impl[IO]
+        )
       )
       pipeline = composedPipeline(
         modelRef,

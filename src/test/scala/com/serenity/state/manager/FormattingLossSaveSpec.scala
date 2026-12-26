@@ -15,7 +15,7 @@ import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.{AwaitCondition, SharedDictionary}
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.theme.config.AppThemeManager
@@ -25,7 +25,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.NoOpLogger
 
 /** A plain Save of a buffer whose file can't store its formatting asks first, rather than silently dropping it. */
-class FormattingLossSaveSpec extends AnyFlatSpec with Matchers:
+class FormattingLossSaveSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -92,7 +92,7 @@ class FormattingLossSaveSpec extends AnyFlatSpec with Matchers:
           fileDialog = None,
           dictionaryCache = SharedDictionary.default
         )
-        stateManager <- StateManager.fromRuntime(runtime)
+        stateManager <- acquire(StateManager.fromRuntime(runtime))
       yield Fixture(stateManager, directory)
     program.unsafeRunSync()
 

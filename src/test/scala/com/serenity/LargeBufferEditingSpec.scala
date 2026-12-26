@@ -6,13 +6,13 @@ import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class LargeBufferEditingSpec extends AnyFlatSpec with Matchers:
+class LargeBufferEditingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given balance: Balance = Balance(weightBalance = 3, heightBalance = 1, leafChunkSize = 30)
 
@@ -53,9 +53,11 @@ class LargeBufferEditingSpec extends AnyFlatSpec with Matchers:
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
 
     val stateManager: StateManager =
-      StateManager
-        .apply(logger, dictionaryCache = SharedDictionary.default)(using
-          com.serenity.rope.Balance.default,
-          LoggerFactory[IO]
-        )
+      acquire(
+        StateManager
+          .apply(logger, dictionaryCache = SharedDictionary.default)(using
+            com.serenity.rope.Balance.default,
+            LoggerFactory[IO]
+          )
+      )
         .unsafeRunSync()

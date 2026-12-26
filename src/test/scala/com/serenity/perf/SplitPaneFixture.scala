@@ -9,7 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, switchToPane, updateState}
 import com.serenity.state.manager.{CursorViewport, StateManager}
 import com.serenity.state.models.{AppState, BufferId, PaneId}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{PerfAllocation, TestMeasure}
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
 import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
@@ -42,12 +42,16 @@ private[perf] object SplitPaneFixture:
     require(Set(2, 4)(paneCount), s"$paneCount panes: the fixture builds 2 or 4")
     given LoggerFactory[IO] = NoOpFactory[IO]
     val config              = AppConfig.conventional
-    val manager = StateManager(
-      NoOpLogger[IO],
-      sessionRootOverride = Some(TestTemp.directory("serenity-split-pane-frames")),
-      dictionaryCache = WarmDictionary.cacheFor(config),
-      layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-    ).unsafeRunSync()
+    val manager = PerfAllocation
+      .unowned(
+        StateManager(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(TestTemp.directory("serenity-split-pane-frames")),
+          dictionaryCache = WarmDictionary.cacheFor(config),
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
+      )
+      .unsafeRunSync()
     val shown = (for
       _       <- manager.updateState(state => state.copy(persisted = state.persisted.copy(config = config)))
       buffers <- (1 to paneCount).toList.traverse(index => manager.createBuffer(documentOf(index), None))

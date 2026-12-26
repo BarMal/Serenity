@@ -7,7 +7,7 @@ import com.serenity.config.AppConfig
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.*
-import com.serenity.testkit.VirtualTime.runVirtual
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +18,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * supersedes an older one on the same lane, and a result that is no longer current when it reaches the dispatcher is
   * dropped rather than applied.
   */
-class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
+class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -35,7 +35,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
   ): IO[(Ref[IO, AppState], StateManagerOperationBoundary)] =
     for
       modelRef   <- ModelViews.modelOf(state)
-      operations <- StateManagerOperationBoundary.create(modelRef, logger, beforeDocumentAnalysisStart)
+      operations <- acquire(StateManagerOperationBoundary.create(modelRef, logger, beforeDocumentAnalysisStart))
     yield (ModelViews.appRef(modelRef), operations)
 
   private def withEditorContent(state: AppState, content: String): AppState =
@@ -104,7 +104,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
         settled                <- stateRef.get.map(findModal)
       yield (midBurst, settled)
 
-    runVirtual(program) shouldBe (
+    runVirtualOwning(program) shouldBe (
       Some(Modal.Find(TextField.of("needle"), Vector.empty, 0)),
       Some(Modal.Find(TextField.of("needle"), Vector(FindResult(0, 0), FindResult(0, 14)), 0))
     )
@@ -121,7 +121,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
         after                  <- stateRef.get
       yield (findModal(after), after.persisted.buffers(editorBufferId).findState)
 
-    runVirtual(program) shouldBe (Some(Modal.Find(TextField.of("noodle"), Vector.empty, 0)), None)
+    runVirtualOwning(program) shouldBe (Some(Modal.Find(TextField.of("noodle"), Vector.empty, 0)), None)
   }
 
   private val misspelling = "qzxvbnw"
@@ -156,7 +156,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
         settled                <- stateRef.get.map(spellingDiagnosticStarts)
       yield (whenFirstWouldApply, settled)
 
-    runVirtual(program) shouldBe (Nil, List((0, 6)))
+    runVirtualOwning(program) shouldBe (Nil, List((0, 6)))
   }
 
   it should "start no analysis once effects have shut down" in {
@@ -172,7 +172,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
         diagnostics            <- stateRef.get.map(spellingDiagnosticStarts)
       yield (started, diagnostics)
 
-    runVirtual(program) shouldBe (0, Nil)
+    runVirtualOwning(program) shouldBe (0, Nil)
   }
 
   "Shutting down effects" should "cancel running lane work and turn later requests into no-ops" in {
@@ -194,7 +194,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
           .attempt
       yield (wasCanceled, search)
 
-    runVirtual(program) shouldBe (Some(()), Right(()))
+    runVirtualOwning(program) shouldBe (Some(()), Right(()))
   }
 
   "A failed lane job" should "be reported to the manager's logger" in {
@@ -210,7 +210,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
         messages <- logged.get
       yield messages
 
-    runVirtual(program).exists(_.contains("search exploded")) shouldBe true
+    runVirtualOwning(program).exists(_.contains("search exploded")) shouldBe true
   }
 
   /** Records `error` lines, with the throwable's message appended; every other level is a no-op. */

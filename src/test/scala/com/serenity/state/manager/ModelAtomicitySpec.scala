@@ -15,7 +15,7 @@ import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.state.reducers.ModalStateReducer
 import com.serenity.state.undo.{HistoryEntry, UndoState}
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{PanelContent, PanelPosition}
 import com.serenity.ui.presets.{UiPreset, UiPresetStore}
@@ -32,7 +32,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * The model ref here records every value written to it. That record is exactly the set of snapshots a reader (the
   * renderer, `getModel`) could ever observe, so "no recorded write is torn" means no reader can see a torn model.
   */
-class ModelAtomicitySpec extends AnyFlatSpec with Matchers:
+class ModelAtomicitySpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -97,7 +97,7 @@ class ModelAtomicitySpec extends AnyFlatSpec with Matchers:
         fileDialog = None,
         dictionaryCache = SharedDictionary.default
       )
-      stateManager <- StateManager.fromRuntime(runtime)
+      stateManager <- acquire(StateManager.fromRuntime(runtime))
     yield stateManager
 
   private val initialModel: Model = Model(AppState.initial, UndoState())
@@ -168,10 +168,12 @@ class ModelAtomicitySpec extends AnyFlatSpec with Matchers:
     val program =
       for
         recorded <- recording(before)
-        operations <- StateManagerOperationBoundary.create(
-          recorded.modelRef,
-          quietLogger,
-          dictionaryCache = SharedDictionary.default
+        operations <- acquire(
+          StateManagerOperationBoundary.create(
+            recorded.modelRef,
+            quietLogger,
+            dictionaryCache = SharedDictionary.default
+          )
         )
         commit = operations.modelCommit
         _     <- commit.updateValidated(_ => Some(Model(invalid, UndoState(maxUndoDepth = 3))))
@@ -436,10 +438,12 @@ class ModelAtomicitySpec extends AnyFlatSpec with Matchers:
     val program =
       for
         recorded <- recording(before)
-        operations <- StateManagerOperationBoundary.create(
-          recorded.modelRef,
-          quietLogger,
-          dictionaryCache = SharedDictionary.default
+        operations <- acquire(
+          StateManagerOperationBoundary.create(
+            recorded.modelRef,
+            quietLogger,
+            dictionaryCache = SharedDictionary.default
+          )
         )
         _ <- operations.modelCommit.applyResult(
           EffectResult.ProjectTaskFinished(0L, Right(ProjectTaskResult(terminalTaskCommand, 0, "done"))),

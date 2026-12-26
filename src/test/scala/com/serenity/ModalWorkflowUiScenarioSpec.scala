@@ -3,6 +3,7 @@ package com.serenity
 import cats.effect.unsafe.implicits.global
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -10,12 +11,12 @@ import org.scalatest.matchers.should.Matchers
   * confirmation on top, rendered through the full state-pipeline-plus-renderer pass rather than only at the reducer or
   * unit level (see `ModalStateReducerSpec`).
   */
-class ModalWorkflowUiScenarioSpec extends AnyFlatSpec with Matchers:
+class ModalWorkflowUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
   "UiScenarioDriver" should "render a blocking modal with a nested child confirmation on top, trapping focus" in {
-    val driver   = UiScenarioDriver.create("modal-with-child-confirmation").unsafeRunSync()
+    val driver   = acquire(UiScenarioDriver.create("modal-with-child-confirmation")).unsafeRunSync()
     val bufferId = BufferId(0)
 
     val parent = ModalDialog(

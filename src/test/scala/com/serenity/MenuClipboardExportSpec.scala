@@ -12,7 +12,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.Damage
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import fs2.{Chunk, Stream}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -22,7 +22,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** The context menu runs Copy and Cut as commands (`RunCommand`), which enqueue the clipboard event inside the
   * dispatch. The text they copy has to reach the system clipboard the way a Ctrl+C does (#2511).
   */
-class MenuClipboardExportSpec extends AnyFlatSpec with Matchers:
+class MenuClipboardExportSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -34,10 +34,12 @@ class MenuClipboardExportSpec extends AnyFlatSpec with Matchers:
 
   private def inEditor(batches: List[List[PendingInput]]): IO[(Vector[String], String)] =
     for
-      stateManager <- StateManager(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       bufferId        <- stateManager.createNewEmptyBuffer
       state           <- stateManager.getCurrentState

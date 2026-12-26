@@ -4,17 +4,19 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.EditingStateFixtures
+import com.serenity.testkit.{EditingStateFixtures, ReleasesStateManagers}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class ContextualToolbarUiScenarioSpec extends AnyFlatSpec with Matchers:
+class ContextualToolbarUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
   given Balance = Balance.default
 
   "Contextual toolbar UI scenario" should "summon, follow the caret, and return focus on close" in {
-    val driver = UiScenarioDriver
-      .create("contextual-toolbar", UiScenarioEnvironment(viewport = com.serenity.ui.layout.ViewportSize(60, 28)))
+    val driver = acquire(
+      UiScenarioDriver
+        .create("contextual-toolbar", UiScenarioEnvironment(viewport = com.serenity.ui.layout.ViewportSize(60, 28)))
+    )
       .unsafeRunSync()
     driver.updateState(TestAppModes.prose).unsafeRunSync()
     driver.dispatch(ToggleContextualToolbar).unsafeRunSync()
@@ -34,11 +36,13 @@ class ContextualToolbarUiScenarioSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "render a wide default toolbar as two balanced rows with a material width margin" in {
-    val driver = UiScenarioDriver
-      .create(
-        "contextual-toolbar-wide-balanced",
-        UiScenarioEnvironment(viewport = com.serenity.ui.layout.ViewportSize(215, 30))
-      )
+    val driver = acquire(
+      UiScenarioDriver
+        .create(
+          "contextual-toolbar-wide-balanced",
+          UiScenarioEnvironment(viewport = com.serenity.ui.layout.ViewportSize(215, 30))
+        )
+    )
       .unsafeRunSync()
     driver.updateState(TestAppModes.prose).unsafeRunSync()
     driver
@@ -71,11 +75,13 @@ class ContextualToolbarUiScenarioSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "exercise button, dropdown, input, and wrapped narrow navigation" in {
-    val driver = UiScenarioDriver
-      .create(
-        "contextual-toolbar-controls",
-        UiScenarioEnvironment(viewport = com.serenity.ui.layout.ViewportSize(42, 28))
-      )
+    val driver = acquire(
+      UiScenarioDriver
+        .create(
+          "contextual-toolbar-controls",
+          UiScenarioEnvironment(viewport = com.serenity.ui.layout.ViewportSize(42, 28))
+        )
+    )
       .unsafeRunSync()
     driver.updateState(TestAppModes.prose).unsafeRunSync()
     driver

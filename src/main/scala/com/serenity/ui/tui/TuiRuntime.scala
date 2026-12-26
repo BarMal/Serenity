@@ -176,7 +176,7 @@ object TuiRuntime:
     restarter: Option[RestartMode => IO[Unit]] = None,
     uiPresetStore: com.serenity.ui.presets.UiPresetStore = com.serenity.ui.presets.UiPresetStore.default,
     dictionaryCache: com.serenity.spellcheck.DictionaryCache = com.serenity.spellcheck.DictionaryCache()
-  )(using LoggerFactory[IO], com.serenity.rope.Balance): Logger[IO] => IO[StateManager] =
+  )(using LoggerFactory[IO], com.serenity.rope.Balance): Logger[IO] => Resource[IO, StateManager] =
     logger =>
       StateManager.apply(
         logger,

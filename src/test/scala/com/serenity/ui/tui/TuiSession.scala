@@ -11,6 +11,7 @@ import cats.effect.{FiberIO, IO, Ref, Resource}
 import cats.syntax.all.*
 import com.serenity.TestTemp
 import com.serenity.app.{AppRuntimeRenderLoops, AppStartup}
+import com.serenity.config.AppConfig
 import com.serenity.input.{FocusedInputTranslator, InProcessClipboard, InputRouter, Osc52Clipboard, SystemClipboard}
 import com.serenity.keystroke.events.{Event, MousePress}
 import com.serenity.keystroke.translators.TextEntryTranslator
@@ -290,21 +291,30 @@ object TuiSession:
       workspace <- TestTemp.scoped("tui-session")
       streams   <- Resource.eval(openTerminal(environment.viewport))
       shell     <- TerminalShell.forTerminal(streams.terminal)
-      built     <- Resource.eval(assemble(environment, workspace, streams, shell))
-      _         <- Resource.make(built.consumer.start)((fiber: FiberIO[Unit]) => fiber.cancel)
-      _         <- Resource.onFinalize(built.session.handlerShutdown)
+      manager <- TuiRuntime.makeStateManager(
+        terminalConfigOf(environment),
+        sessionRootOverride = Some(workspace.resolve("session")),
+        configPersistencePath = None,
+        dictionaryCache = com.serenity.testkit.SharedDictionary.cacheFor(terminalConfigOf(environment))
+      )(summon[Logger[IO]])
+      built <- Resource.eval(assemble(environment, workspace, streams, shell, manager))
+      _     <- Resource.make(built.consumer.start)((fiber: FiberIO[Unit]) => fiber.cancel)
+      _     <- Resource.onFinalize(built.session.handlerShutdown)
     yield built.session
 
   final private case class Built(session: TuiSession, consumer: IO[Unit])
+
+  private def terminalConfigOf(environment: TuiEnvironment): AppConfig =
+    environment.config.withHotkeyConfig(environment.config.inputConfig.hotkeyConfig.forTerminalUse)
 
   private def assemble(
     environment: TuiEnvironment,
     workspace: Path,
     streams: Streams,
-    shell: TerminalShell
+    shell: TerminalShell,
+    stateManager: StateManager
   )(using logger: Logger[IO], loggerFactory: LoggerFactory[IO], balance: Balance): IO[Built] =
-    val terminalConfig =
-      environment.config.withHotkeyConfig(environment.config.inputConfig.hotkeyConfig.forTerminalUse)
+    val terminalConfig = terminalConfigOf(environment)
     for
       openPath  <- environment.materialise(workspace)
       clipboard <- buildClipboard(shell, environment)
@@ -321,12 +331,6 @@ object TuiSession:
         // sbt/scalatest regardless, so the auto-detected default would wrongly disable mouse tracking here.
         mouseTrackingSupported = true
       )
-      stateManager <- TuiRuntime.makeStateManager(
-        terminalConfig,
-        sessionRootOverride = Some(workspace.resolve("session")),
-        configPersistencePath = None,
-        dictionaryCache = com.serenity.testkit.SharedDictionary.cacheFor(terminalConfig)
-      )(logger)
       theme    <- AppStartup.startupTheme(stateManager.sessionStartupInfo, AppThemeManager.create)
       viewport <- shell.viewportSize
       initialState <- AppStartup.initializeState(

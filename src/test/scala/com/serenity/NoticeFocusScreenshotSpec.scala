@@ -7,6 +7,7 @@ import com.serenity.keystroke.events.RunCommand
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Notice, NoticeLevel, NoticePrompt, NoticePromptId}
 import com.serenity.state.reducers.NoticeReducer
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.ViewportSize
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
 /** A question notice through the real GUI renderer, before and after it is focused. With `NOTICE_SCREENSHOTS_DIR=<dir>`
   * set, each frame is also written there as a PNG so the change can be compared; the assertions hold either way.
   */
-class NoticeFocusScreenshotSpec extends AnyFlatSpec with Matchers:
+class NoticeFocusScreenshotSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -29,7 +30,8 @@ class NoticeFocusScreenshotSpec extends AnyFlatSpec with Matchers:
   for theme <- List("dark", "light") do
     s"A question notice in the $theme theme" should "paint the key that focuses it, then the keys that answer it" in {
       val environment = UiScenarioEnvironment(viewport = ViewportSize(120, 34), deviceScale = 2.0, themeName = theme)
-      val driver      = UiScenarioDriver.create("notice", environment, artifactDirectory = directory).unsafeRunSync()
+      val driver =
+        acquire(UiScenarioDriver.create("notice", environment, artifactDirectory = directory)).unsafeRunSync()
       driver.updateState(NoticeReducer.shown(_, question, 0L)).unsafeRunSync()
 
       val before = driver.renderFrame(s"gui-$theme-unfocused").unsafeRunSync()

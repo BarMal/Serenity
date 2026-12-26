@@ -10,12 +10,13 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.AppState
-import com.serenity.testkit.{AwaitCondition, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{Logger, LoggerFactory, LoggerName}
 
-trait StateManagerTestSupport:
+trait StateManagerTestSupport extends ReleasesStateManagers:
+  this: org.scalatest.TestSuite =>
 
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
   given Balance           = Balance.default
@@ -31,14 +32,16 @@ trait StateManagerTestSupport:
   ): IO[StateManager] =
     IO.blocking(TestTemp.directory(s"${loggerName.toLowerCase}-state-manager"))
       .flatMap(root =>
-        StateManager.apply(
-          testLogger(loggerName),
-          onFontConfigChanged = onFontConfigChanged,
-          sessionRootOverride = Some(root),
-          initialConfig = initialConfig,
-          fileDialog = fileDialog,
-          dictionaryCache = SharedDictionary.default,
-          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        acquire(
+          StateManager.apply(
+            testLogger(loggerName),
+            onFontConfigChanged = onFontConfigChanged,
+            sessionRootOverride = Some(root),
+            initialConfig = initialConfig,
+            fileDialog = fileDialog,
+            dictionaryCache = SharedDictionary.default,
+            layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+          )
         )
       )
 

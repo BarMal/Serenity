@@ -36,7 +36,7 @@ class StateMutationValidationSpec extends AnyFlatSpec with Matchers with StateMa
     * at construction.
     */
   private def driftedStateManager(state: AppState)(drift: AppState => AppState): StateManager =
-    seededStateManager(_ => drift(state)).unsafeRunSync()
+    acquire(seededStateManager(_ => drift(state))).unsafeRunSync()
 
   private def stateManagerWithDriftedNextBufferId(): StateManager =
     driftedStateManager(createStateManager().getCurrentState.unsafeRunSync())(withNextBufferIdCollidingWithLiveBuffer)

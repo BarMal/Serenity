@@ -9,14 +9,15 @@ import com.serenity.keystroke.events.*
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo, KeyboardFidelityTier}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, SurfaceContent, SurfaceId, UiSurface}
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class CommandRunnerUiScenarioSpec extends AnyFlatSpec with Matchers:
+class CommandRunnerUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
   given Balance = Balance.default
 
   "Command runner UI scenario" should "search, expose matching click targets, and close and reopen" in {
-    val driver = UiScenarioDriver.create("command-runner").unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("command-runner")).unsafeRunSync()
     driver.dispatch(ToggleCommandRunner).unsafeRunSync()
     "toggle-line".foreach(char => driver.dispatch(InsertChar(char)).unsafeRunSync())
     val searched = driver.renderFrame("searched").unsafeRunSync()
@@ -39,7 +40,7 @@ class CommandRunnerUiScenarioSpec extends AnyFlatSpec with Matchers:
 
   it should "navigate nested settings, edit a decimal, and preserve configured row spacing" in {
     val config = AppConfig.default.withCommandRunnerItemGapRows(Some(1))
-    val driver = UiScenarioDriver.create("command-runner-settings", initialConfig = config).unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("command-runner-settings", initialConfig = config)).unsafeRunSync()
     driver.dispatch(ToggleCommandRunner).unsafeRunSync()
     "ui element gap".foreach(char => driver.dispatch(InsertChar(char)).unsafeRunSync())
     driver.dispatch(Enter).unsafeRunSync()
@@ -68,8 +69,10 @@ class CommandRunnerUiScenarioSpec extends AnyFlatSpec with Matchers:
   // that keeps these targets is the Settings surface's.
   it should "render two-row settings targets in comfortable and spacious density" in
     List(InterfaceDensity.Comfortable, InterfaceDensity.Spacious).foreach { density =>
-      val driver = UiScenarioDriver
-        .create(s"command-runner-target-$density", initialConfig = AppConfig.default.withInterfaceDensity(density))
+      val driver = acquire(
+        UiScenarioDriver
+          .create(s"command-runner-target-$density", initialConfig = AppConfig.default.withInterfaceDensity(density))
+      )
         .unsafeRunSync()
 
       driver.dispatch(RunCommand("open-settings")).unsafeRunSync()
@@ -86,7 +89,7 @@ class CommandRunnerUiScenarioSpec extends AnyFlatSpec with Matchers:
     }
 
   it should "open the dedicated settings surface, search and persist an edit, then dismiss one level at a time" in {
-    val driver = UiScenarioDriver.create("dedicated-settings-surface").unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("dedicated-settings-surface")).unsafeRunSync()
     driver.dispatch(ToggleCommandRunner).unsafeRunSync()
     "open settings".foreach(char => driver.dispatch(InsertChar(char)).unsafeRunSync())
     driver.dispatch(Enter).unsafeRunSync()
@@ -112,7 +115,7 @@ class CommandRunnerUiScenarioSpec extends AnyFlatSpec with Matchers:
 
   it should
     "paint the tier-fidelity warning footer after recording a bare-modifier chord on a ModifyOtherKeys-tier TUI session" in {
-      val driver = UiScenarioDriver.create("keymap-tier-warning").unsafeRunSync()
+      val driver = acquire(UiScenarioDriver.create("keymap-tier-warning")).unsafeRunSync()
       driver
         .updateState { state =>
           val activated = CommandRunner.empty

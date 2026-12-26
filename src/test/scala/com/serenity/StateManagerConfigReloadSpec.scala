@@ -20,14 +20,16 @@ import org.scalatest.matchers.should.Matchers
 class StateManagerConfigReloadSpec extends AnyFlatSpec with Matchers with StateManagerTestSupport:
 
   private def editorOn(configPath: Path, initial: AppConfig): StateManager =
-    StateManager
-      .apply(
-        testLogger("StateManagerConfigReloadSpec"),
-        sessionRootOverride = Some(TestTemp.directory("config-reload-session")),
-        initialConfig = initial,
-        configPersistencePath = Some(configPath),
-        dictionaryCache = SharedDictionary.cacheFor(initial)
-      )
+    acquire(
+      StateManager
+        .apply(
+          testLogger("StateManagerConfigReloadSpec"),
+          sessionRootOverride = Some(TestTemp.directory("config-reload-session")),
+          initialConfig = initial,
+          configPersistencePath = Some(configPath),
+          dictionaryCache = SharedDictionary.cacheFor(initial)
+        )
+    )
       .unsafeRunSync()
 
   private def configFile: Path = TestTemp.directory("config-reload").resolve("config.conf")

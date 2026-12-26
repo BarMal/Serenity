@@ -8,7 +8,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.layout.{PanelContent, PanelPosition, PanelTarget}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -22,7 +22,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
   * drag-to-pin/peek-to-pin -- no `ViewIntent` covers pinning arbitrary content or unpinning by surface id). See
   * `HistoryEntrySpec` for `HistoryEntry.PanelChange.restore` in isolation.
   */
-class PanelPinUndoSpec extends AnyFlatSpec with Matchers:
+class PanelPinUndoSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -30,11 +30,13 @@ class PanelPinUndoSpec extends AnyFlatSpec with Matchers:
   trait PanelFixture:
 
     val sm: StateManager =
-      StateManager
-        .apply(
-          LoggerFactory[IO].getLogger(using LoggerName("PanelPinUndoSpec")),
-          dictionaryCache = SharedDictionary.default
-        )
+      acquire(
+        StateManager
+          .apply(
+            LoggerFactory[IO].getLogger(using LoggerName("PanelPinUndoSpec")),
+            dictionaryCache = SharedDictionary.default
+          )
+      )
         .unsafeRunSync()
 
   private def viewCommand(intent: ViewIntent): Command =

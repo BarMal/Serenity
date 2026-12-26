@@ -9,7 +9,7 @@ import com.serenity.keystroke.events.ToggleCommandRunner
 import com.serenity.project.ProjectPresence
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, SurfaceId}
-import com.serenity.testkit.HangBound
+import com.serenity.testkit.{HangBound, ReleasesStateManagers}
 import com.serenity.ui.presets.UiPresetStore
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
   * `Unchecked`, which leaves project commands runnable, and the probe's answer is applied only to the palette that
   * asked for it.
   */
-class CommandRunnerOpeningPresenceSpec extends AnyFlatSpec with Matchers:
+class CommandRunnerOpeningPresenceSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -28,7 +28,7 @@ class CommandRunnerOpeningPresenceSpec extends AnyFlatSpec with Matchers:
     items.collectFirst { case item: CommandSurfaceItem.CommandItem if item.command.name == "project-build" => item }
 
   private def rigProbing(gate: Deferred[IO, Unit], found: ProjectPresence): IO[CommandRunnerOpeningRig] =
-    CommandRunnerOpeningRig.create(presets, _ => gate.get.as(found))
+    acquire(CommandRunnerOpeningRig.create(presets, _ => gate.get.as(found)))
 
   "Opening the command palette" should "commit the opening without waiting for the project probe" in {
     val program =

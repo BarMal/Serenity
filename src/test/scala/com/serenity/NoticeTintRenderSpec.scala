@@ -6,6 +6,7 @@ import com.serenity.config.{NoticePlacement, NoticeTint}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Notice, NoticeLevel}
 import com.serenity.state.reducers.NoticeReducer
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{LayoutEngine, ViewportSize}
 import com.serenity.ui.renderer.NoticeTinting
@@ -14,7 +15,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The tint and the accent bar, as pixels from the real renderer (#2570 item 9, owner addition 8). */
-class NoticeTintRenderSpec extends AnyFlatSpec with Matchers:
+class NoticeTintRenderSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -32,8 +33,10 @@ class NoticeTintRenderSpec extends AnyFlatSpec with Matchers:
     tint: NoticeTint,
     bar: Boolean
   ): (ScenarioFrame, com.serenity.ui.layout.LayoutRect) =
-    val driver = UiScenarioDriver
-      .create("tint", UiScenarioEnvironment(viewport = viewport), artifactDirectory = None)
+    val driver = acquire(
+      UiScenarioDriver
+        .create("tint", UiScenarioEnvironment(viewport = viewport), artifactDirectory = None)
+    )
       .unsafeRunSync()
     driver
       .updateState { (state: AppState) =>

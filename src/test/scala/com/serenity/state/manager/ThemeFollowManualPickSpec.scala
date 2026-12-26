@@ -9,7 +9,7 @@ import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.AwaitCondition.awaitValue
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.theme.appearance.{OsAppearance, OsAppearanceDetector}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +18,7 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 /** Choosing a theme by hand ends `theme.follow_system`; looking at one in a preview does not. The command runner's
   * settings rows and the theme picker both preview a highlighted theme and commit it on Enter (#2131).
   */
-class ThemeFollowManualPickSpec extends AnyFlatSpec with Matchers:
+class ThemeFollowManualPickSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance                                  = Balance.default
   given org.typelevel.log4cats.LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -30,12 +30,14 @@ class ThemeFollowManualPickSpec extends AnyFlatSpec with Matchers:
     val manager = IO
       .blocking(TestTemp.directory("theme-follow-manual-pick"))
       .flatMap(root =>
-        StateManager(
-          org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
-          sessionRootOverride = Some(root),
-          initialConfig = config,
-          appearanceDetector = detector,
-          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        acquire(
+          StateManager(
+            org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
+            sessionRootOverride = Some(root),
+            initialConfig = config,
+            appearanceDetector = detector,
+            layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+          )
         )
       )
       .unsafeRunSync()

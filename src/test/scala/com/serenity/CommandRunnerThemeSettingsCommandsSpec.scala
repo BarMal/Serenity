@@ -16,7 +16,7 @@ import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.testkit.AwaitCondition.awaitValue
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.Theme
 import com.serenity.ui.theme.config.ThemeConfigLoader
@@ -25,7 +25,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers:
+class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
@@ -46,14 +46,16 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers:
   ): StateManager =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("CommandRunnerThemeSettingsCommandsSpec"))
-    StateManager
-      .apply(
-        logger,
-        sessionRootOverride = sessionRootOverride,
-        configPersistencePath = configPersistencePath,
-        fileDialog = fileDialog,
-        dictionaryCache = SharedDictionary.default
-      )
+    acquire(
+      StateManager
+        .apply(
+          logger,
+          sessionRootOverride = sessionRootOverride,
+          configPersistencePath = configPersistencePath,
+          fileDialog = fileDialog,
+          dictionaryCache = SharedDictionary.default
+        )
+    )
       .unsafeRunSync()
 
   private def executeCommandThroughRunner(

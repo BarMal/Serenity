@@ -14,7 +14,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.{AppState, Focus}
-import com.serenity.testkit.{HangBound, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{HangBound, ReleasesStateManagers, SharedDictionary, TestMeasure}
 import fs2.{Chunk, Stream}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -24,7 +24,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** A paste waits on the system clipboard, which can be slow to answer (#1962). The wait must hold neither the state
   * dispatcher nor the order of the keys typed around the paste.
   */
-class ClipboardPasteReadSpec extends AnyFlatSpec with Matchers:
+class ClipboardPasteReadSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -33,10 +33,12 @@ class ClipboardPasteReadSpec extends AnyFlatSpec with Matchers:
 
   private def editorWithEmptyBuffer: IO[StateManager] =
     for
-      stateManager <- StateManager(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       bufferId <- stateManager.createNewEmptyBuffer
       state    <- stateManager.getCurrentState

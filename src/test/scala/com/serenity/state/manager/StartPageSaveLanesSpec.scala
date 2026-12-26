@@ -14,7 +14,7 @@ import com.serenity.rope.{Balance, Rope}
 import com.serenity.session.{SessionManager, SessionPersistence}
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.theme.config.AppThemeManager
@@ -26,7 +26,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * meanwhile are not queued behind the write, and the start page replaces the editor only if the editor is still what
   * was saved.
   */
-class StartPageSaveLanesSpec extends AnyFlatSpec with Matchers:
+class StartPageSaveLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -81,8 +81,10 @@ class StartPageSaveLanesSpec extends AnyFlatSpec with Matchers:
         dictionaryCache = SharedDictionary.default
       )
       gated = new GatedSessionManager(directory.resolve("gated-session"), queued, started)
-      stateManager <- StateManager.fromRuntime(
-        runtime.copy(sessionManager = gated, sessionPersistence = new SessionPersistence(gated, runtime.policy))
+      stateManager <- acquire(
+        StateManager.fromRuntime(
+          runtime.copy(sessionManager = gated, sessionPersistence = new SessionPersistence(gated, runtime.policy))
+        )
       )
     yield (stateManager, started)
 

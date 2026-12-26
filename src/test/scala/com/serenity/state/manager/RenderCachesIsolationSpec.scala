@@ -7,7 +7,7 @@ import com.serenity.TestWorkspaceTrees
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.{Layout, ViewportSize}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -27,7 +27,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
   * just sequentially) against a single JVM, must never let one manager's render caches answer for -- or be reconfigured
   * by -- the other's.
   */
-class RenderCachesIsolationSpec extends AnyFlatSpec with Matchers:
+class RenderCachesIsolationSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -51,11 +51,13 @@ class RenderCachesIsolationSpec extends AnyFlatSpec with Matchers:
     )
 
   private def newStateManager(capacity: Int): IO[StateManager] =
-    StateManager.apply(
-      Slf4jFactory.create[IO].getLogger(using LoggerName("RenderCachesIsolationSpec")),
-      initialConfig = AppConfig.default.withRendererFrameStateCacheCapacity(capacity),
-      dictionaryCache = SharedDictionary.default,
-      layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+    acquire(
+      StateManager.apply(
+        Slf4jFactory.create[IO].getLogger(using LoggerName("RenderCachesIsolationSpec")),
+        initialConfig = AppConfig.default.withRendererFrameStateCacheCapacity(capacity),
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
     )
 
   "Two StateManagers with different render-frame-state cache capacities" should

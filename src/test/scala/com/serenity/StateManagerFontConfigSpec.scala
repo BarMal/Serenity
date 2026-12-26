@@ -149,13 +149,15 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
     val expectedFont =
       FontLoader.FontFamilyCatalog.system.ui.lift(1).getOrElse(FontLoader.FontFamilyCatalog.system.ui.head)
     val stateManager =
-      StateManager
-        .apply(
-          testLogger("StateManagerFontConfigSpec"),
-          sessionRootOverride = Some(sessionRoot),
-          configPersistencePath = Some(configFile),
-          dictionaryCache = SharedDictionary.default
-        )
+      acquire(
+        StateManager
+          .apply(
+            testLogger("StateManagerFontConfigSpec"),
+            sessionRootOverride = Some(sessionRoot),
+            configPersistencePath = Some(configFile),
+            dictionaryCache = SharedDictionary.default
+          )
+      )
         .unsafeRunSync()
 
     openSettingsSubmenu(stateManager, UiFontSettingsGroupId)
@@ -169,13 +171,15 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
     val saved = ConfigManagerTestSupport.loadConfig(Some(configFile.toString))
     saved.editorConfig.fontConfig.uiFontFamily shouldBe expectedFont
     val restarted =
-      StateManager
-        .apply(
-          testLogger("StateManagerFontConfigSpec"),
-          sessionRootOverride = Some(sessionRoot),
-          initialConfig = saved,
-          dictionaryCache = SharedDictionary.cacheFor(saved)
-        )
+      acquire(
+        StateManager
+          .apply(
+            testLogger("StateManagerFontConfigSpec"),
+            sessionRootOverride = Some(sessionRoot),
+            initialConfig = saved,
+            dictionaryCache = SharedDictionary.cacheFor(saved)
+          )
+      )
         .unsafeRunSync()
     restarted
       .executeCommand(
@@ -195,12 +199,14 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
   it should "persist font size changes made through code font settings to the config file" in {
     val configFile = TestTemp.directory("font-config-file").resolve("config.conf")
     val stateManager =
-      StateManager
-        .apply(
-          testLogger("StateManagerFontConfigSpec"),
-          configPersistencePath = Some(configFile),
-          dictionaryCache = SharedDictionary.default
-        )
+      acquire(
+        StateManager
+          .apply(
+            testLogger("StateManagerFontConfigSpec"),
+            configPersistencePath = Some(configFile),
+            dictionaryCache = SharedDictionary.default
+          )
+      )
         .unsafeRunSync()
 
     openSettingsSubmenu(stateManager, CodeFontSettingsGroupId)
@@ -220,12 +226,14 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
     val expectedFont =
       FontLoader.FontFamilyCatalog.system.ui.lift(1).getOrElse(FontLoader.FontFamilyCatalog.system.ui.head)
     val stateManager =
-      StateManager
-        .apply(
-          testLogger("StateManagerFontConfigSpec"),
-          configPersistencePath = Some(configFile),
-          dictionaryCache = SharedDictionary.default
-        )
+      acquire(
+        StateManager
+          .apply(
+            testLogger("StateManagerFontConfigSpec"),
+            configPersistencePath = Some(configFile),
+            dictionaryCache = SharedDictionary.default
+          )
+      )
         .unsafeRunSync()
 
     openSettingsSubmenu(stateManager, UiFontSettingsGroupId)

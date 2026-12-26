@@ -12,13 +12,13 @@ import com.serenity.rope.{Balance, Leaf, Rope}
 import com.serenity.spellcheck.{DictionaryCache, DictionaryLoader, SpellChecker}
 import com.serenity.state.manager.StateManagerTestFacade
 import com.serenity.state.models.*
-import com.serenity.testkit.AwaitCondition
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class SpellCheckerSpec extends AnyFlatSpec with Matchers:
+class SpellCheckerSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -578,9 +578,7 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
   "StateManager" should "refresh spell-check diagnostics after prose edits" in {
     val logger = LoggerFactory[IO].getLogger(using LoggerName("SpellCheckerSpec"))
     val stateManager =
-      StateManagerTestFacade
-        .warmStateManager(logger, AppConfig.default.withSpellCheck(EnglishSpellCheck))
-        .unsafeRunSync()
+      own(StateManagerTestFacade.warmStateManager(logger, AppConfig.default.withSpellCheck(EnglishSpellCheck)))
 
     "wurld".foreach(char => stateManager.applyEvent(InsertChar(char)).unsafeRunSync())
 

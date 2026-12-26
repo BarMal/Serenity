@@ -4,6 +4,7 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, EditorPane, Modal, PaneId, SurfaceContent, UiSurface}
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.{WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,7 +22,7 @@ import org.scalatest.matchers.should.Matchers
   * delays than a tiny one -- a contention artifact, not a regression. Wall-clock timing assertions are fundamentally
   * unreliable on shared CI hardware; MouseTargetCacheSpec's identity-based checks are what actually has to stay green.
   */
-class CommandRunnerRenderPerformanceSpec extends AnyFlatSpec with Matchers:
+class CommandRunnerRenderPerformanceSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
   given Balance = Balance.default
 
   "typing into the command runner over a large document" should "report its per-keystroke render cost" in {
@@ -37,7 +38,7 @@ class CommandRunnerRenderPerformanceSpec extends AnyFlatSpec with Matchers:
   }
 
   private def averageKeystrokeMillis(lineCount: Int, scenarioName: String): Long =
-    val driver = UiScenarioDriver.create(scenarioName).unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create(scenarioName)).unsafeRunSync()
 
     val bigLine = "x" * 120
     val content = (1 to lineCount).map(_ => bigLine).mkString("\n")

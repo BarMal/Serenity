@@ -15,7 +15,7 @@ import com.serenity.session.SessionManager
 import com.serenity.state.models.*
 import com.serenity.state.reducers.ModalStateReducer
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.theme.config.AppThemeManager
@@ -26,7 +26,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
 /** The Open dialog lists directories on a lane (#1697 Wave 3): a slow listing never holds the dispatcher, and a listing
   * that lands after the dialog has moved on is dropped.
   */
-class FileWorkflowLanesSpec extends AnyFlatSpec with Matchers:
+class FileWorkflowLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -87,7 +87,7 @@ class FileWorkflowLanesSpec extends AnyFlatSpec with Matchers:
             dictionaryCache = SharedDictionary.default
           )
           .copy(fileManager = new GatedListing(gate, started))
-        stateManager <- StateManager.fromRuntime(runtime)
+        stateManager <- acquire(StateManager.fromRuntime(runtime))
       yield Fixture(stateManager, gate, started, directory)
     program.unsafeRunSync()
 

@@ -3,7 +3,7 @@ package com.serenity
 import scala.concurrent.duration.*
 
 import cats.effect.unsafe.implicits.global
-import cats.effect.{Deferred, IO, Ref}
+import cats.effect.{Deferred, IO, Ref, Resource}
 import com.serenity.app.{AppRuntime, AppRuntimeRenderLoops}
 import com.serenity.config.*
 import com.serenity.frontend.{FrontendCapabilities, FrontendRuntime, GuiFrontend, TuiFrontend}
@@ -14,8 +14,7 @@ import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.VirtualTime.runVirtual
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.ViewportSize
 import fs2.Stream
@@ -24,7 +23,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{Logger, LoggerFactory, LoggerName}
 
-class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
+class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -183,7 +182,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       earlyRace shouldBe Right(())
       lateRace.isLeft shouldBe true
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "sleep for the cursor idle interval, not block, while the window is focused" in {
@@ -198,7 +197,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       )
     yield result shouldBe Left(())
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   private val tuiFrontend = TuiFrontend(com.serenity.keystroke.KeyboardFidelityTier.Full)
@@ -221,7 +220,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       )
     yield result shouldBe Right(())
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "never wake the idle tick in GUI steady mode -- a solid caret has nothing to redraw (#1886)" in {
@@ -237,7 +236,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       )
     yield result shouldBe Right(())
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "skip idle cursor rendering entirely while unfocused, then resume once focus returns" in {
@@ -284,7 +283,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       callsWhileUnfocused shouldBe 0
       callsAfterFocus should be > 0
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "never render an idle cursor frame in TUI blink mode -- zero idle wakeups, terminal owns the caret" in {
@@ -328,7 +327,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       _     <- fiber.cancel
     yield calls shouldBe 0
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "pause idle cursor rendering while unfocused and resume once focus returns, via registerFocusCallback wiring" in {
@@ -338,12 +337,14 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
     val focusCallbackHolder = new java.util.concurrent.atomic.AtomicReference[Option[Boolean => Unit]](None)
 
     val program = for
-      stateManager <- StateManager.apply(
-        LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeFocusWiringSpec")),
-        policy = SessionManager.SessionPolicy(saveOnAppClose = false),
-        initialConfig = fastConfig,
-        dictionaryCache = SharedDictionary.cacheFor(fastConfig),
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeFocusWiringSpec")),
+          policy = SessionManager.SessionPolicy(saveOnAppClose = false),
+          initialConfig = fastConfig,
+          dictionaryCache = SharedDictionary.cacheFor(fastConfig),
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       idleRenderCalls <- Ref.of[IO, Int](0)
       closeRequested  <- Deferred[IO, Unit]
@@ -369,7 +370,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
             ) => idleRenderCalls.update(_ + 1)
           ),
           appConfig = fastConfig,
-          makeStateManager = Some((_, _) => IO.pure(stateManager)),
+          makeStateManager = Some((_, _) => Resource.pure(stateManager)),
           awaitExternalQuit = closeRequested.get,
           registerResizeCallback = _ => (),
           registerFocusCallback = cb => focusCallbackHolder.set(Some(cb))
@@ -392,7 +393,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       callsWhileUnfocused shouldBe 0
       callsAfterRefocus should be > 0
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "recover idle cursor render failures with phase and state diagnostics" in {
@@ -449,5 +450,5 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       failure.get.message should include("activeBuffer=none")
       failure.flatMap(_.error).map(_.getMessage) should contain("idle render failed")
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }

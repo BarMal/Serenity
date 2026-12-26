@@ -251,15 +251,13 @@ object StartupWarmUp:
       sessionRoot <- Resource.make(IO.blocking(Files.createTempDirectory(scratchRoot, "serenity-warm-up")))(
         DirectoryTree.deleteRecursively
       )
-      editor <- Resource.make(
-        StateManager(
-          NoOpLogger[IO],
-          noSessionWrites,
-          sessionRootOverride = Some(sessionRoot),
-          initialConfig = config,
-          dictionaryCache = dictionaryCache
-        )
-      )(_.runtimeLifecycle.forceQuit)
+      editor <- StateManager(
+        NoOpLogger[IO],
+        noSessionWrites,
+        sessionRootOverride = Some(sessionRoot),
+        initialConfig = config,
+        dictionaryCache = dictionaryCache
+      ).flatTap(editor => Resource.onFinalize(editor.runtimeLifecycle.forceQuit))
       _ <- Resource.eval(
         editor.updateStateValidated(state => state.copy(persisted = state.persisted.copy(theme = theme))) >>
           editor.applyEvent(ResizeEvent(viewport)) >>

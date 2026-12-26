@@ -87,14 +87,16 @@ class ModeSwitchPanelsSpec extends AnyFlatSpec with Matchers with StateManagerTe
   private def editor(mode: AppMode): Editor =
     val directory = TestTemp.directory("mode-switch-panels")
     val config    = AppConfig.default.withAppMode(mode)
-    val manager = StateManager
-      .apply(
-        testLogger("ModeSwitchPanelsSpec"),
-        sessionRootOverride = Some(directory.resolve("session")),
-        initialConfig = config,
-        configPersistencePath = Some(directory.resolve("config.conf")),
-        dictionaryCache = SharedDictionary.cacheFor(config)
-      )
+    val manager = acquire(
+      StateManager
+        .apply(
+          testLogger("ModeSwitchPanelsSpec"),
+          sessionRootOverride = Some(directory.resolve("session")),
+          initialConfig = config,
+          configPersistencePath = Some(directory.resolve("config.conf")),
+          dictionaryCache = SharedDictionary.cacheFor(config)
+        )
+    )
       .unsafeRunSync()
     Editor(manager, directory)
 

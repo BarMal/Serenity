@@ -5,6 +5,7 @@ import java.nio.file.Path
 import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.fonts.FontFamilyCatalog
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.skia.SkiaFontCatalogue
@@ -15,7 +16,7 @@ import org.scalatest.matchers.should.Matchers
   * `FONT_LIST_SCREENSHOTS_DIR=<dir>` set, the pickers are also painted from the AWT list (what the GUI listed before it
   * listed Skia's) and from Skia's, and written there as PNGs for comparison; the assertions hold either way.
   */
-class SettingsFontListScreenshotSpec extends AnyFlatSpec with Matchers:
+class SettingsFontListScreenshotSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -29,7 +30,8 @@ class SettingsFontListScreenshotSpec extends AnyFlatSpec with Matchers:
 
   private def pickerFrame(catalogue: FontFamilyCatalog, rowsDown: Int, name: String): ScenarioFrame =
     val environment = UiScenarioEnvironment(viewport = ViewportSize(120, 40), themeName = "dark")
-    val driver      = UiScenarioDriver.create("font-list", environment, artifactDirectory = directory).unsafeRunSync()
+    val driver =
+      acquire(UiScenarioDriver.create("font-list", environment, artifactDirectory = directory)).unsafeRunSync()
     driver
       .updateState(state =>
         state

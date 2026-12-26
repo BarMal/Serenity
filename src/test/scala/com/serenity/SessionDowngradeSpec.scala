@@ -96,11 +96,13 @@ class SessionDowngradeSpec extends AnyFlatSpec with Matchers with OptionValues w
     yield root
 
   private def launch(root: Path): IO[AppState] =
-    StateManager(
-      testLogger("SessionDowngradeSpec"),
-      sessionRootOverride = Some(root),
-      dictionaryCache = SharedDictionary.default,
-      layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+    acquire(
+      StateManager(
+        testLogger("SessionDowngradeSpec"),
+        sessionRootOverride = Some(root),
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
     ).flatMap { stateManager =>
       AppStartup
         .initializeState(stateManager, stateManager.sessionStartupInfo, Theme.default, ViewportSize(80, 24))

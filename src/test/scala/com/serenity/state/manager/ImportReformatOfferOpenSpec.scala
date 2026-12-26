@@ -10,6 +10,7 @@ import com.serenity.rope.Balance
 import com.serenity.session.{SessionManager, SessionPersistence, SessionSaveTrigger}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.NoticeReducer
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.theme.config.AppThemeManager
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +19,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
 /** The offer to reformat imported headings (#2628) is made when a file is opened from disk, once for that opening:
   * reloading the open document does not ask again.
   */
-class ImportReformatOfferOpenSpec extends AnyFlatSpec with Matchers:
+class ImportReformatOfferOpenSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -40,7 +41,7 @@ class ImportReformatOfferOpenSpec extends AnyFlatSpec with Matchers:
   private def harness: Harness =
     val modelRef   = ModelViews.modelOf(AppState.initial).unsafeRunSync()
     val stateRef   = ModelViews.appRef(modelRef)
-    val operations = StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]).unsafeRunSync()
+    val operations = acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO])).unsafeRunSync()
     new Harness(
       stateRef.get,
       new StateManagerFilePersistence(

@@ -8,7 +8,7 @@ import com.serenity.config.AppConfigOps.*
 import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.models.AppState
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.theme.config.AppThemeManager
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,7 +19,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** config.conf is the one source of truth for settings (#1934): a session remembers the workspace, never the settings,
   * so a file edited while the editor was closed is not undone by resuming a session saved before the edit.
   */
-class SessionConfigPrecedenceSpec extends AnyFlatSpec with Matchers:
+class SessionConfigPrecedenceSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -36,13 +36,15 @@ class SessionConfigPrecedenceSpec extends AnyFlatSpec with Matchers:
     manager.saveSession(saved).unsafeRunSync()
 
     val stateManager =
-      StateManager
-        .apply(
-          LoggerFactory[IO].getLogger(using LoggerName("SessionConfigPrecedenceSpec")),
-          sessionRootOverride = Some(root),
-          initialConfig = editedTo,
-          dictionaryCache = SharedDictionary.cacheFor(editedTo)
-        )
+      acquire(
+        StateManager
+          .apply(
+            LoggerFactory[IO].getLogger(using LoggerName("SessionConfigPrecedenceSpec")),
+            sessionRootOverride = Some(root),
+            initialConfig = editedTo,
+            dictionaryCache = SharedDictionary.cacheFor(editedTo)
+          )
+      )
         .unsafeRunSync()
     stateManager.sessionService.loadSession.unsafeRunSync().map(_.persisted.bufferOrder.nonEmpty) shouldBe Some(true)
 
@@ -54,13 +56,15 @@ class SessionConfigPrecedenceSpec extends AnyFlatSpec with Matchers:
   "A settings change" should "not save the session" in {
     val root = TestTemp.directory("session-config-no-save")
     val stateManager =
-      StateManager
-        .apply(
-          LoggerFactory[IO].getLogger(using LoggerName("SessionConfigPrecedenceSpec")),
-          sessionRootOverride = Some(root),
-          configPersistencePath = Some(sessionDir.resolve("config.conf")),
-          dictionaryCache = SharedDictionary.default
-        )
+      acquire(
+        StateManager
+          .apply(
+            LoggerFactory[IO].getLogger(using LoggerName("SessionConfigPrecedenceSpec")),
+            sessionRootOverride = Some(root),
+            configPersistencePath = Some(sessionDir.resolve("config.conf")),
+            dictionaryCache = SharedDictionary.default
+          )
+      )
         .unsafeRunSync()
 
     stateManager.composition.updateConfig(_.withWheelScrollLines(7)).unsafeRunSync()

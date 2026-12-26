@@ -11,12 +11,13 @@ import com.serenity.TestTemp
 import com.serenity.config.{AppConfig, SpellCheckConfig}
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.NoOpLogger
 
 /** A language with no dictionary is announced once per session even when other configured languages resolved. */
-class StateManagerPartialDictionaryNoticeSpec extends AnyFlatSpec with Matchers:
+class StateManagerPartialDictionaryNoticeSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -55,7 +56,7 @@ class StateManagerPartialDictionaryNoticeSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       modelRef   <- ModelViews.modelOf(first)
-      operations <- StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO])
+      operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
       _          <- operations.modelCommit.commitState(first.copy(), first)
       shown      <- eventually(ModelViews.appRef(modelRef).get.map(noticeText))
       _          <- operations.modelCommit.commitState(second, first)

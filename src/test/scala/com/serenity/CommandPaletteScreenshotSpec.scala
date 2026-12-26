@@ -5,6 +5,7 @@ import java.nio.file.Path
 import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.ViewportSize
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
   * `PALETTE_SCREENSHOTS_DIR=<dir>` set, each frame is also written there as a PNG so a visual change can be compared
   * before and after; the assertions hold either way.
   */
-class CommandPaletteScreenshotSpec extends AnyFlatSpec with Matchers:
+class CommandPaletteScreenshotSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -29,7 +30,8 @@ class CommandPaletteScreenshotSpec extends AnyFlatSpec with Matchers:
       queries.foreach { (query, slug) =>
         val environment =
           UiScenarioEnvironment(viewport = ViewportSize(120, 34), deviceScale = scale.toDouble, themeName = theme)
-        val driver = UiScenarioDriver.create("palette", environment, artifactDirectory = directory).unsafeRunSync()
+        val driver =
+          acquire(UiScenarioDriver.create("palette", environment, artifactDirectory = directory)).unsafeRunSync()
         driver.dispatch(ToggleCommandRunner).unsafeRunSync()
         query.foreach(char => driver.dispatch(InsertChar(char)).unsafeRunSync())
         val frame = driver.renderFrame(s"gui-$theme-${scale}x-$slug").unsafeRunSync()

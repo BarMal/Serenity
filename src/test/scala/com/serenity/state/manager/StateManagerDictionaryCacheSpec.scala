@@ -8,6 +8,7 @@ import com.serenity.config.{AppConfig, SpellCheckConfig}
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.NoOpLogger
@@ -16,7 +17,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * (the benchmark harness builds many in one process) parse the dictionary once between them; a manager given none
   * keeps its own (#1677).
   */
-class StateManagerDictionaryCacheSpec extends AnyFlatSpec with Matchers:
+class StateManagerDictionaryCacheSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -43,11 +44,13 @@ class StateManagerDictionaryCacheSpec extends AnyFlatSpec with Matchers:
 
   private def analyse(cache: DictionaryCache): IO[Boolean] =
     for
-      modelRef   <- ModelViews.modelOf(prose)
-      operations <- StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO], dictionaryCache = cache)
-      _          <- operations.modelCommit.commitState(prose.copy(), prose)
-      loaded     <- loadedWithin(cache)
-      _          <- operations.shutdownEffects()
+      modelRef <- ModelViews.modelOf(prose)
+      operations <- acquire(
+        StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO], dictionaryCache = cache)
+      )
+      _      <- operations.modelCommit.commitState(prose.copy(), prose)
+      loaded <- loadedWithin(cache)
+      _      <- operations.shutdownEffects()
     yield loaded
 
   "A state manager's document analysis" should "load the dictionary through the cache it was given" in {

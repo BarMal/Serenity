@@ -15,7 +15,6 @@ import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.BufferId
 import com.serenity.testkit.RopeText
-import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.{StateManagerTestSupport, TestTemp}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -80,7 +79,7 @@ class LspAppModeGatingSpec extends AnyFlatSpec with Matchers with StateManagerTe
       setLanguage(stateManager, LanguageId.Scala)
 
       val outcome =
-        runVirtual(
+        runVirtualOwning(
           stateManager.lspEffectSource.lspEffectStream
             .take(1)
             .compile
@@ -112,7 +111,7 @@ class LspAppModeGatingSpec extends AnyFlatSpec with Matchers with StateManagerTe
       stateManager.applyEvent(InsertChar('b')).unsafeRunSync()
 
       val outcome =
-        runVirtual(
+        runVirtualOwning(
           stateManager.lspEffectSource.lspEffectStream
             .take(1)
             .compile

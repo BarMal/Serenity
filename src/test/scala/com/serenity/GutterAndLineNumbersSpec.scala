@@ -8,7 +8,7 @@ import com.serenity.config.{InterfaceDensity, StatusLineColors, StatusLinePlacem
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ActivePane, ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
@@ -28,7 +28,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
   *   3. Both elements can be toggled on/off
   *   4. Layout engine allocates appropriate space for these elements
   */
-class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
+class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
@@ -137,7 +137,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)
+      stateManager <- acquire(warmStateManager(logger))
 
       // Given: Buffer with content and cursor at specific position
       bufferId     <- stateManager.createBuffer("Line 1\nLine 2\nLine 3", None)
@@ -164,7 +164,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)
+      stateManager <- acquire(warmStateManager(logger))
 
       // Given: Buffer with file path
       bufferId     <- stateManager.createBuffer("File content", None)
@@ -198,7 +198,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)
+      stateManager <- acquire(warmStateManager(logger))
 
       // Given: State with line numbers enabled and some buffer content
       bufferId     <- stateManager.createBuffer("Line 1\nLine 2\nLine 3", None) // Small buffer for testing
@@ -245,7 +245,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)
+      stateManager <- acquire(warmStateManager(logger))
 
       // Given: Buffer with many lines
       lines = (1 to 50).map(i => s"Line $i").mkString("\n")
@@ -448,7 +448,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)
+      stateManager <- acquire(warmStateManager(logger))
 
       // Given: Buffer with header and gutter enabled
       bufferId     <- stateManager.createBuffer("Some content", None)

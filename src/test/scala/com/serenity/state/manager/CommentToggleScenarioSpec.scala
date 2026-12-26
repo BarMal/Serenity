@@ -8,14 +8,14 @@ import com.serenity.rope.Balance
 import com.serenity.setBufferForPane
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.models.*
-import com.serenity.testkit.{EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{EditingStateFixtures, ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 
 /** Commenting a selection out the way a user does: by running the registry command, then undoing it. */
-class CommentToggleScenarioSpec extends AnyFlatSpec with Matchers:
+class CommentToggleScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -24,7 +24,7 @@ class CommentToggleScenarioSpec extends AnyFlatSpec with Matchers:
 
   private trait ScalaBuffer:
     val stateManager: StateManager =
-      StateManager(NoOpLogger[IO], layoutMeasurerFor = TestMeasure.layoutMeasurerFor).unsafeRunSync()
+      acquire(StateManager(NoOpLogger[IO], layoutMeasurerFor = TestMeasure.layoutMeasurerFor)).unsafeRunSync()
     val bufferId: BufferId = stateManager.createBuffer(source, None).unsafeRunSync()
     val paneId: PaneId     = stateManager.getCurrentState.unsafeRunSync().persisted.layout.editorPanes.keys.head
 

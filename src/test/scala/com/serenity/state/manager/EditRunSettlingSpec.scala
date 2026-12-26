@@ -17,7 +17,7 @@ import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{AppEffect, LspQueueEffect}
-import com.serenity.testkit.{SharedDictionary, StateDifference, TestMeasure, VirtualTime}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, StateDifference, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -29,7 +29,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
   * (#1879): centring, the language-server sync, the preview bump and the lane resubmissions all follow the run's final
   * state, which must be the state applying the same events one at a time reaches.
   */
-class EditRunSettlingSpec extends AnyFlatSpec with Matchers:
+class EditRunSettlingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -50,11 +50,13 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers:
 
   private def editor(config: AppConfig): IO[(StateManager, BufferId)] =
     for
-      stateManager <- StateManager(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(TestTemp.directory("edit-run")),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(TestTemp.directory("edit-run")),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _        <- stateManager.updateState(state => state.copy(persisted = state.persisted.copy(config = config)))
       bufferId <- stateManager.createBuffer(proseDocument, None)
@@ -157,7 +159,7 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers:
         )
       }
     yield (differ ++ afterDiffer).flatten
-    VirtualTime.runVirtual(program)
+    runVirtualOwning(program)
 
   private type Shown = Option[(String, EditingState, Viewport)]
 
@@ -184,7 +186,7 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers:
       )
 
   "A batch of deletions" should "settle as one run" in {
-    val run = VirtualTime.runVirtual(for
+    val run = runVirtualOwning(for
       (stateManager, _) <- editor(wrapped)
       run               <- settledRuns(stateManager, heldBackspace)
     yield run)
@@ -192,7 +194,7 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers:
   }
 
   "A batch mixing typed keys, deletions, line breaks and caret steps" should "settle as one run" in {
-    val run = VirtualTime.runVirtual(for
+    val run = runVirtualOwning(for
       (stateManager, _) <- editor(wrapped)
       run               <- settledRuns(stateManager, editing)
     yield run)
@@ -203,7 +205,7 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers:
     val events = typed(10, 4L) ++ List[Event](PageDown) ++ List.fill[Event](10)(DeleteBackward) ++ List[Event](
       MoveToEnd
     ) ++ typed(5, 5L)
-    val run = VirtualTime.runVirtual(for
+    val run = runVirtualOwning(for
       (stateManager, _) <- editor(wrapped)
       run               <- settledRuns(stateManager, events)
     yield run)
