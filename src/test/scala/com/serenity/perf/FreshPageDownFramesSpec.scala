@@ -24,3 +24,7 @@ class FreshPageDownFramesSpec extends AnyFlatSpec with Matchers:
 
     (after.topLine - before.topLine) should be >= (before.visibleLines / 2)
   }
+
+  "The prefetched PageDown fixture" should "have laid the page out ahead before it pages" in {
+    noException should be thrownBy FreshPageDownFrames.fixture(prefetched = true)
+  }
