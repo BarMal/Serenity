@@ -66,8 +66,16 @@ class WarmupTests(unittest.TestCase):
 
 
 class WiringTests(unittest.TestCase):
-    def test_every_ci_build_load_runs_it_first(self) -> None:
-        self.assertRegex(_BUILD, r'if \(sys\.env\.get\("CI"\)\.contains\("true"\)\) "app/scalafmtWarmup" :: \w+ else \w+')
+    def test_every_ci_build_load_runs_the_warmups_first(self) -> None:
+        self.assertIn('lazy val styleToolWarmups = List("app/scalafmtWarmup", "app/scalafix --version")', _BUILD)
+        self.assertRegex(_BUILD, r'if \(sys\.env\.get\("CI"\)\.contains\("true"\)\) styleToolWarmups ::: \w+ else \w+')
+
+    def test_the_scalafix_cli_is_warmed_through_sbt_scalafix_itself(self) -> None:
+        # sbt-scalafix 0.12.1 fetches scalafix-cli with its own coursier, apart from sbt, the first time a scalafix
+        # task runs; --version takes that path (ScalafixInterface.apply) without running a rule. A Style run that
+        # restored a cache saved by a job that never ran scalafix fetched it from Maven Central and got HTTP 429 on all
+        # four attempts (job 160378434789).
+        self.assertIn('"app/scalafix --version"', _BUILD)
 
     def test_sbt_scalafmt_says_why_it_failed_on_ci(self) -> None:
         self.assertIn('Global / scalafmtDetailedError := sys.env.get("CI").contains("true")', _BUILD)
@@ -82,20 +90,20 @@ class WiringTests(unittest.TestCase):
 
 
 class OfflineCheckTests(unittest.TestCase):
-    """The Style job resolves the core again with the network cut, after a build load has warmed it and before
-    formatting can fetch anything itself. Under #2935 this failed: the scala-reflect 2.12.18 POM was never cached."""
+    """The Style job runs the warm-ups again with the network cut, after a build load has run them and before the style
+    tasks can fetch anything themselves. Under #2935 this failed: the scala-reflect 2.12.18 POM was never cached."""
 
-    _STEP = re.search(r"      - name: Check the scalafmt core resolves offline\n(.*?)\n\n", _CI, re.S)
+    _STEP = re.search(r"      - name: Check the style tools resolve offline\n(.*?)\n\n", _CI, re.S)
 
     def test_the_style_job_has_it(self) -> None:
-        self.assertIsNotNone(self._STEP, "ci.yml has no 'Check the scalafmt core resolves offline' step")
+        self.assertIsNotNone(self._STEP, "ci.yml has no 'Check the style tools resolve offline' step")
 
     def test_it_runs_the_warmup_with_every_proxy_pointing_nowhere(self) -> None:
         step = self._STEP.group(1)
         for prop in ("-Dhttp.proxyHost=127.0.0.1", "-Dhttp.proxyPort=9", "-Dhttps.proxyHost=127.0.0.1", "-Dhttps.proxyPort=9"):
             self.assertIn(prop, step)
         self.assertIn("JAVA_TOOL_OPTIONS:", step)
-        self.assertRegex(step, r"run: ci/sbt/retry-on-fetch-failure\.sh sbt -v app/scalafmtWarmup$")
+        self.assertRegex(step, r'run: ci/sbt/retry-on-fetch-failure\.sh sbt -v app/scalafmtWarmup "app/scalafix --version"$')
 
     def test_its_retries_do_not_wait(self) -> None:
         # Every sbt run in CI goes through the retry (test_retry_on_fetch_failure), but offline a retry can only fail the
@@ -103,7 +111,7 @@ class OfflineCheckTests(unittest.TestCase):
         self.assertIn("FETCH_RETRY_SLEEP: '0'", self._STEP.group(1))
 
     def test_it_runs_after_a_warming_build_load_and_before_formatting(self) -> None:
-        offline = _CI.index("- name: Check the scalafmt core resolves offline")
+        offline = _CI.index("- name: Check the style tools resolve offline")
         self.assertLess(_CI.index("sbt -v checkTestShards"), offline)
         self.assertLess(offline, _CI.index("sbt -v scalafmtAll"))
 

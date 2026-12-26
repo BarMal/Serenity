@@ -36,13 +36,15 @@ Global / onLoad := (Global / onLoad).value.andThen { state =>
   state
 }
 
-// sbt-scalafmt loads the scalafmt core through scalafmt-dynamic, which resolves it apart from sbt the first time it
-// formats. On CI every build load resolves it that way first (app/scalafmtWarmup), so whichever job saves the sbt cache
-// saves what formatting needs, and a Style run never has to fetch it from Maven Central (#2464).
+// sbt-scalafmt and sbt-scalafix each fetch their tool (the scalafmt core, scalafix-cli) with their own coursier, apart
+// from sbt, the first time they run. On CI every build load fetches both first, so whichever job saves the sbt cache
+// saves what the style tasks need, and a Style run never has to fetch them from Maven Central (#2464). scalafix
+// --version takes sbt-scalafix's own fetch path without running a rule. A failure fails the load.
 lazy val scalafmtWarmup =
   taskKey[Unit]("Resolve the scalafmt core the way sbt-scalafmt does, so CI's sbt cache holds it")
+lazy val styleToolWarmups = List("app/scalafmtWarmup", "app/scalafix --version")
 Global / onLoad := (Global / onLoad).value.andThen { state =>
-  if (sys.env.get("CI").contains("true")) "app/scalafmtWarmup" :: state else state
+  if (sys.env.get("CI").contains("true")) styleToolWarmups ::: state else state
 }
 // On CI, a formatting failure names its cause instead of only "failed to download".
 Global / scalafmtDetailedError := sys.env.get("CI").contains("true")
