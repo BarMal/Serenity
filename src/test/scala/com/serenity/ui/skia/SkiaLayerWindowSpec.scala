@@ -47,7 +47,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       )
       try
         window.start()
-        settle()
+        // The window system still owes the sizes of the window being shown. One of them arriving after a spec resizes the
+        // window puts the old size back for some milliseconds, after the canvas has had the new one (#3079).
+        new Robot().waitForIdle()
         body(window)
       finally
         window.stop()
@@ -301,9 +303,8 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       SwingUtilities.invokeAndWait(() =>
         SwingUtilities.getWindowAncestor(window.canvas).setSize(resizedWidth, logicalH + 80)
       )
-      // Waits for the new size itself, not for a change from sizes read before the resize: on a slow runner those can
-      // be read before the window has its first size, and the first size then passes for the new one (#3079). The frame
-      // is laid out for the size the canvas's resize event publishes, so that must have caught up with the canvas too.
+      // The frame is laid out for the size the canvas's resize event publishes, so that must have caught up with the
+      // canvas too.
       eventually("the window to lay frames out for its new size") {
         val (width, height) = (window.canvas.getWidth, window.canvas.getHeight)
         width == resizedWidth && height > logicalH && window.viewportSize == window.metrics.viewportSize(width, height)
