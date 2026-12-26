@@ -8,7 +8,7 @@ import com.serenity.config.{AppConfig, PreferredWindowSize}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.PresentationSite
-import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow}
+import com.serenity.ui.sdl.{RenderThreading, Sdl, SdlError, SdlGlWindow}
 import com.serenity.ui.terminal.{SwingWindowHost, WindowIconsAhead}
 
 object GuiWindowSelection:
@@ -72,7 +72,14 @@ object GuiWindowSelection:
       .flatMap(dispatcher =>
         SdlGuiWindow.open(
           library,
-          SdlGlWindow.Settings(opening.title, size.width, size.height, None, SdlSwapInterval.of(sys.props.toMap)),
+          SdlGlWindow.Settings(
+            opening.title,
+            size.width,
+            size.height,
+            None,
+            SdlSwapInterval.of(sys.props.toMap),
+            RenderThreading.choice(sys.props.toMap)
+          ),
           opening.codeMetrics,
           reason => dispatcher.unsafeRunAndForget(opening.report(reason)),
           opening.frameTimings,

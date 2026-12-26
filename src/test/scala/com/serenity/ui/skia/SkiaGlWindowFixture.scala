@@ -4,7 +4,7 @@ import java.nio.{ByteBuffer, ByteOrder}
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
+import com.serenity.ui.sdl.{RenderThreading, Sdl, SdlGlWindow}
 import org.jetbrains.skia.{Bitmap, ImageInfo, Surface}
 import org.scalatest.Assertions
 
@@ -19,9 +19,14 @@ trait SkiaGlWindowFixture extends Assertions:
 
   protected def onWindow[A](use: SdlGlWindow => IO[A]): A = onWindowOf(96, 64)(use)
 
-  protected def onWindowOf[A](width: Int, height: Int)(use: SdlGlWindow => IO[A]): A =
+  protected def onWindowOf[A](
+    width: Int,
+    height: Int,
+    driver: String = "offscreen",
+    threading: RenderThreading.Choice = RenderThreading.Choice.Forced(RenderThreading.Separate)
+  )(use: SdlGlWindow => IO[A]): A =
     SdlGlWindow
-      .open(sdl, SdlGlWindow.Settings("skia gl spec", width, height, Some("offscreen")))
+      .open(sdl, SdlGlWindow.Settings("skia gl spec", width, height, Some(driver), renderThreading = threading))
       .use {
         case Right(window) => use(window)
         case Left(error)   => IO.raiseError(new AssertionError(s"no GL window: ${error.describe}"))

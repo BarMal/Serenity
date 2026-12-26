@@ -9,12 +9,13 @@ import scala.jdk.CollectionConverters.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import cats.syntax.all.*
 import com.serenity.state.models.CaretStyle
 import com.serenity.testkit.{SdlNativeTest, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity, ThumbPaint}
-import com.serenity.ui.sdl.{GlProbe, Sdl, SdlGlWindow}
+import com.serenity.ui.sdl.{GlProbe, RenderThreading, Sdl, SdlEvent, SdlGlWindow}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -142,12 +143,12 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
   }
 
   it should "draw every frame it is given, in order, and present once for a run of requests" taggedAs SdlNativeTest in {
-    val (order, swaps, presented) = withPresenter(List((5, 5), (25, 5), (45, 5))) { (window, presenter, shown) =>
+    val (order, swaps, presented) = withPresenter(List((5, 5), (25, 5), (45, 5))) { (_, presenter, shown) =>
       val blocked = new CountDownLatch(1)
       val running = new CountDownLatch(1)
-      window.post { _ =>
+      val holding = presenter.draw(settings) { _ =>
         running.countDown()
-        blocked.await(10, TimeUnit.SECONDS)
+        val _ = blocked.await(10, TimeUnit.SECONDS)
       }
       running.await(10, TimeUnit.SECONDS) shouldBe true
       val order = new ConcurrentLinkedQueue[Int]()
@@ -161,6 +162,7 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
       )
       presenter.requestPresent()
       blocked.countDown()
+      await(holding)
       drawn.foreach(await)
       await(presenter.drained())
       (order.asScala.toList, shown.swaps, presenter.presentedFrames)
@@ -168,6 +170,72 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
     order shouldBe List(1, 2, 3)
     presented shouldBe 1
     swaps shouldBe List(List(Red, Green, Blue))
+  }
+
+  it should "let its window take events while a frame is being drawn" taggedAs SdlNativeTest in {
+    val taken = withPresenter(Nil) { (window, presenter, _) =>
+      val blocked = new CountDownLatch(1)
+      val running = new CountDownLatch(1)
+      val holding = presenter.draw(settings) { _ =>
+        running.countDown()
+        val _ = blocked.await(10, TimeUnit.SECONDS)
+      }
+      running.await(10, TimeUnit.SECONDS) shouldBe true
+      val key =
+        try
+          (window.pushKey(down = true, key = 0x61, modifiers = 0) *>
+            window.events
+              .collectFirst { case SdlEvent.Stamped(key: SdlEvent.Key, _) => key }
+              .compile
+              .lastOrError
+              .timeout(5.seconds)).attempt.unsafeRunSync()
+        finally blocked.countDown()
+      await(holding)
+      key.map(_.key)
+    }
+    taken shouldBe Right(0x61)
+  }
+
+  it should "keep drawing and swapping while its window is resized again and again, and show the last size, on Wayland" taggedAs SdlNativeTest in {
+    assume(sys.env.contains("WAYLAND_DISPLAY"), "no Wayland compositor to resize a window on")
+    val (finalWidth, finalHeight)      = (180, 120)
+    val sizes                          = Vector.tabulate(40)(step => (100 + (step % 5) * 30, 80 + (step % 3) * 25))
+    val last                           = new java.util.concurrent.atomic.AtomicReference(Vector.empty[Int])
+    def sized(width: Int, height: Int) = settings.copy(logicalWidthPx = width, logicalHeightPx = height)
+    def fillAll(width: Int, height: Int)(surface: RenderSurface): Unit =
+      surface.pixels.fillPixelRect(0, 0, width, height, red)
+    val (drawn, shown) = onWindowOf(Width, Height, driver = "wayland") { window =>
+      SkiaGlPresenter
+        .open(window, sdl => last.set(new GlProbe(sdl).pixel(finalWidth - 2, finalHeight - 2)))
+        .use {
+          case Left(error) => IO.raiseError(new AssertionError(s"no presenter: ${error.describe}"))
+          case Right(presenter) =>
+            IO.blocking {
+              val churned = sizes.map { (width, height) =>
+                window.post(owner =>
+                  val _ = owner.setWindowSize(window.handle, width, height)
+                )
+                val result = await(presenter.draw(sized(width, height))(fillAll(width, height)))
+                presenter.requestPresent()
+                result
+              }
+              window.post(owner =>
+                val _ = owner.setWindowSize(window.handle, finalWidth, finalHeight)
+              )
+              def untilSized: IO[Unit] =
+                window.pixelSize.flatMap(size =>
+                  if size == (finalWidth, finalHeight) then IO.unit else IO.sleep(20.millis) *> untilSized
+                )
+              await(untilSized.timeout(10.seconds).unsafeToFuture())
+              val settled = await(presenter.draw(sized(finalWidth, finalHeight))(fillAll(finalWidth, finalHeight)))
+              presenter.requestPresent()
+              await(presenter.drained())
+              (churned :+ settled, last.get)
+            }
+        }
+    }
+    drawn.forall(_.isRight) shouldBe true
+    shown shouldBe Red
   }
 
   it should "call back after each present" taggedAs SdlNativeTest in {
@@ -261,3 +329,70 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
     refused.left.map(_.nonEmpty) shouldBe Left(true)
     presented shouldBe 0
   }
+
+  it should "finish the frames queued before it was released, then leave no render thread behind" taggedAs SdlNativeTest in {
+    val renderThreads =
+      () => Thread.getAllStackTraces.keySet.asScala.count(thread => thread.getName == "serenity-gl" && thread.isAlive)
+    def untilNone: IO[Int] =
+      IO(renderThreads()).flatMap(count => if count == 0 then IO.pure(0) else IO.sleep(20.millis) *> untilNone)
+    val (queued, refused, threadsLeft) = onWindow { window =>
+      val blocked = new CountDownLatch(1)
+      val running = new CountDownLatch(1)
+      for
+        held <- SkiaGlPresenter.open(window).allocated
+        (opened, release) = held
+        presenter <- IO.fromEither(opened.left.map(error => new AssertionError(s"no presenter: ${error.describe}")))
+        holding = presenter.draw(settings) { _ =>
+          running.countDown()
+          val _ = blocked.await(10, TimeUnit.SECONDS)
+        }
+        _ <- IO.blocking(running.await(10, TimeUnit.SECONDS))
+        behind = List(presenter.draw(settings)(fill(0, 0, red)), presenter.draw(settings)(fill(20, 0, green)))
+        releasing <- release.start
+        _         <- IO.sleep(50.millis) *> IO(blocked.countDown())
+        _         <- releasing.joinWithNever.timeout(10.seconds)
+        queued    <- (holding :: behind).traverse(future => IO.fromFuture(IO(future)))
+        refused   <- IO.fromFuture(IO(presenter.draw(settings)(fill(0, 0, blue))))
+        left      <- untilNone.timeoutTo(5.seconds, IO(renderThreads()))
+      yield (queued, refused, left)
+    }
+    queued.forall(_.isRight) shouldBe true
+    refused.isLeft shouldBe true
+    threadsLeft shouldBe 0
+  }
+
+  "A presenter's frames" should "be drawn on a render thread of its own when the window asks for one" taggedAs SdlNativeTest in {
+    drawnOn(RenderThreading.Choice.Forced(RenderThreading.Separate)) shouldBe ("serenity-gl", Red)
+  }
+
+  it should "be drawn on the window's own thread, and still shown, when the window shares it" taggedAs SdlNativeTest in {
+    drawnOn(RenderThreading.Choice.Forced(RenderThreading.Shared)) shouldBe ("serenity-sdl", Red)
+  }
+
+  it should "be drawn where the window's renderer calls for when nothing forces it" taggedAs SdlNativeTest in {
+    val (threading, renderer) = onWindowOf(Width, Height, threading = RenderThreading.Choice.ForRenderer) { window =>
+      window.renderer.map(window.threading -> _)
+    }
+    withClue(s"renderer $renderer: ")(threading shouldBe RenderThreading.forRenderer(renderer))
+    val expected = if threading == RenderThreading.Shared then "serenity-sdl" else "serenity-gl"
+    drawnOn(RenderThreading.Choice.ForRenderer) shouldBe (expected, Red)
+  }
+
+  private def drawnOn(threading: RenderThreading.Choice): (String, Vector[Int]) =
+    val shown = new Shown(List((5, 5)))
+    onWindowOf(Width, Height, threading = threading) { window =>
+      SkiaGlPresenter.open(window, shown.read).use {
+        case Left(error) => IO.raiseError(new AssertionError(s"no presenter: ${error.describe}"))
+        case Right(presenter) =>
+          IO.blocking {
+            val thread = new java.util.concurrent.atomic.AtomicReference("")
+            await(presenter.draw(settings) { surface =>
+              thread.set(Thread.currentThread.getName)
+              fill(0, 0, red)(surface)
+            }) shouldBe Right(())
+            presenter.requestPresent()
+            await(presenter.drained())
+            (thread.get, shown.swaps.lastOption.flatMap(_.headOption).getOrElse(Vector.empty))
+          }
+      }
+    }

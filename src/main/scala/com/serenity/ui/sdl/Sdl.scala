@@ -220,6 +220,10 @@ final class Sdl private (
   def glMakeCurrent(window: SdlWindow, context: SdlGlContext): Either[SdlError, Unit] =
     checked(GlMakeCurrent)(handle(GlMakeCurrent).invokeExact(window.handle, context.handle): Boolean)
 
+  /** Leaves no context current on the calling thread, so another thread can make the window's context current. */
+  def glReleaseCurrent(window: SdlWindow): Either[SdlError, Unit] =
+    checked(GlMakeCurrent)(handle(GlMakeCurrent).invokeExact(window.handle, MemorySegment.NULL): Boolean)
+
   def glDestroyContext(context: SdlGlContext): Unit =
     val _ = handle(GlDestroyContext).invokeExact(context.handle): Boolean
 

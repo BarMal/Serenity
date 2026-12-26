@@ -3,6 +3,7 @@ package com.serenity.perf
 import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.IO
+import cats.effect.unsafe.implicits.global
 import com.serenity.state.manager.RenderCaches
 import com.serenity.testkit.{SdlNativeTest, TestFontSpecs}
 import com.serenity.ui.color.RenderColor
@@ -62,5 +63,5 @@ class SdlPresentedFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGl
   }
 
   it should "say which swap interval the window accepted" taggedAs SdlNativeTest in {
-    onWindow(window => SdlPresentedFrames.setSwapInterval(window, 0)) shouldBe Right(())
+    withFrames(None)((_, frames) => frames.setSwapInterval(0).unsafeRunSync()) shouldBe Right(())
   }
