@@ -63,12 +63,35 @@ object DamageProducer:
       case grabbed        => damage |+| grabbed
 
   /** A word held back from its spell-check mark, or let go, is drawn differently with neither its text nor the marks
-    * changed, and may sit on another row of a wrapped paragraph than the caret, whose cells alone a move repaints.
+    * changed, and may sit on another row of a wrapped paragraph than the caret, whose cells alone a move repaints. The
+    * cells are the word's and those of any spell mark on it, not its whole line: a word typed into a paragraph that
+    * wraps into many rows changes its hold on every key.
     */
   private def wordInProgressDamage(before: AppState, after: AppState): Damage =
     val (was, now) = (WordInProgress.held(before), WordInProgress.held(after))
     if was == now then Damage.Nothing
-    else (was.toList ++ now.toList).map(word => Damage.BufferRows(word.bufferId, Set(word.line)): Damage).combineAll
+    else
+      (was.map(heldCells(before, _)).toList ++ now.map(heldCells(after, _)).toList).foldLeft(Damage.Nothing: Damage)(
+        _ |+| _
+      )
+
+  private def heldCells(state: AppState, word: HeldWord): Damage =
+    val marks = state.persisted.buffers
+      .get(word.bufferId)
+      .flatMap(buffer =>
+        state.runtime.languageService.diagnosticsState.diagnostics.get(SpellChecker.diagnosticsUri(buffer))
+      )
+      .fold(List.empty[LspRange])(
+        _.onLine(word.line)
+          .filter(mark =>
+            mark.range.start.line == word.line && mark.range.end.line == word.line &&
+              mark.range.start.character < word.end && mark.range.end.character > word.start
+          )
+          .map(_.range)
+      )
+    marks.foldLeft(
+      Damage.BufferCells(word.bufferId, word.line, word.start, Some(word.end.max(word.start + 1))): Damage
+    )((damage, range) => damage |+| rangeDamage(word.bufferId, range))
 
   /** The pre-edit is drawn into the text, so the buffer shows differently when one begins, changes or ends (#2008) -
     * though none of its own state does. Whole-buffer, since a pre-edit can reflow the rows below it. One composed over
