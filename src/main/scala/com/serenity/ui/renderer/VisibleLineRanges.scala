@@ -11,13 +11,13 @@ import com.serenity.ui.layout.TextLayoutSnapshot
 /** The buffer lines a buffer's panes show, as sorted runs of consecutive lines, compared by value: a frame that shows
   * the same lines as the one before finds the annotations worked out for them ([[LineAnnotationsKey]]).
   */
-final case class VisibleLineRanges(runs: Vector[Range.Inclusive]):
-  def toSet: Set[Int] = runs.iterator.flatten.toSet
+final case class VisibleLineRanges(runs: Vector[Range.Inclusive])
 
 object VisibleLineRanges:
 
   def of(snapshots: Iterable[TextLayoutSnapshot]): VisibleLineRanges =
     val lines = ArrayBuilder.ofInt()
+    lines.sizeHint(snapshots.foldLeft(0)(_ + _.visualLines.length))
     snapshots.foreach(_.visualLines.foreach(line => lines.addOne(line.bufferLine)))
     val sorted = lines.result()
     java.util.Arrays.sort(sorted)
@@ -46,15 +46,19 @@ object LineAnnotations:
   val Empty: LineAnnotations = LineAnnotations(Map.empty, Map.empty, Map.empty)
 
 /** What a buffer's [[LineAnnotations]] are worked out from. The index and the text are compared by identity, since the
-  * state replaces them rather than edits them; the text counts only while there are keyword terms to find in it.
+  * state replaces them rather than edits them; the text counts only while there are keyword terms to find in it. The
+  * shown lines are gathered only once everything else matches: typing into an annotated buffer replaces its index on
+  * every keystroke, and gathering them for a key that cannot match was allocation the frame did not need.
   */
 final class LineAnnotationsKey(
-    val lines: VisibleLineRanges,
+    val shown: List[TextLayoutSnapshot],
     val index: AnnotationLineIndex,
     val showResolved: Boolean,
     val terms: Set[String],
     val content: Rope
 ):
+
+  lazy val lines: VisibleLineRanges = VisibleLineRanges.of(shown)
 
   def sameAs(other: LineAnnotationsKey): Boolean =
     (index eq other.index) && showResolved == other.showResolved && terms == other.terms &&
