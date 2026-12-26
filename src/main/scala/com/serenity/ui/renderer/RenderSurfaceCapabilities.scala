@@ -62,6 +62,12 @@ trait TextDrawing:
     */
   def withFallbackFamily(@unused family: String, @unused ligaturesOn: Boolean = false)(draw: => Unit): Unit = draw
 
+  /** Runs `draw` with each string it puts on the cell grid spaced as the font sets it throughout, rather than with its
+    * wide characters two cells apart. That is where [[MeasuredTextAdvances]] measures the string's caret to be. A
+    * terminal has only its cells.
+    */
+  def withFontSpacing(draw: => Unit): Unit = draw
+
   /** As [[drawRunPx]], for a short label that repeats verbatim from frame to frame, such as a line number. A raster
     * surface may serve it from sprites of the rendered ink rather than laying the text out again; the default draws it
     * as any other run.
