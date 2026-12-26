@@ -79,6 +79,10 @@ enum QuitOutcome:
   */
 final case class RuntimeLifecycle(
     awaitQuit: IO[Unit],
+    /** Completes once a quit is confirmed and the effects have shut down, asking for neither: what the runtime's loops
+      * stop on, so a loop cancelled when it stops is never a caller of the shutdown (#3133).
+      */
+    awaitShutDown: IO[Unit],
     /** Runs the same orderly quit as the quit hotkey -- unsaved-changes prompt included -- and answers once it has
       * either finished or been called off, so a caller outside the editor knows which.
       */
