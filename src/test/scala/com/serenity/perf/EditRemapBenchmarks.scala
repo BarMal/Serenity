@@ -1,6 +1,7 @@
 package com.serenity.perf
 
-import com.serenity.keystroke.events.InsertChar
+import com.serenity.keystroke.events.{InsertChar, NewLine}
+import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange, SemanticToken, SemanticTokenData}
 import com.serenity.perf.BenchmarkFixtures.{
   editorState,
   largeFindDocument,
@@ -22,9 +23,19 @@ private[perf] object EditRemapBenchmarks:
   private val Cursors     = 100
   private val Annotated   = 5_000
   private val FindMatches = 10_000
+  private val Tokens      = 100_000
+  private val Diagnosed   = 100_000
 
   def benchmarks(): List[BenchmarkRunner.Benchmark] =
-    List(multiCursorTyping(), typingWithAnnotations(), findWithManyMatches(), offsetConversions())
+    List(
+      multiCursorTyping(),
+      typingWithAnnotations(),
+      semanticTokensThroughEnter(),
+      semanticTokensKeyPath(),
+      findWithManyMatches(),
+      offsetConversions(),
+      diagnosticsThroughEnter()
+    )
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
@@ -35,6 +46,48 @@ private[perf] object EditRemapBenchmarks:
   private def typed(state: AppState): AppState = EditorEventReducer.reduce(InsertChar('x'), PaneId(0), state).state
 
   private def buffer(state: AppState): Buffer = state.persisted.buffers(BufferId(1))
+
+  /** Carrying a whole book's misspellings (#1924) through an Enter near its top, as a commit does: every diagnostic
+    * below the new line moves down one.
+    */
+  private def diagnosticsThroughEnter(): BenchmarkRunner.Benchmark =
+    val base = withCursorsOnConsecutiveLines(
+      editorState(largeMultilineDocument(Diagnosed), None),
+      count = 1,
+      fromLine = 5,
+      column = 4
+    )
+    val uri = base.runtime.bufferIndexMemos.uriFor(buffer(base))
+    val flagged = LineDiagnostics.of(
+      (0 until Diagnosed).toList.map(line =>
+        Diagnostic(
+          LspRange(LspPosition(line, 0), LspPosition(line, 4)),
+          Some(DiagnosticSeverity.Warning),
+          "w",
+          Some("spell-check")
+        )
+      )
+    )
+    val state = base.copy(runtime =
+      base.runtime.copy(languageService =
+        base.runtime.languageService.copy(diagnosticsState =
+          base.runtime.languageService.diagnosticsState.copy(diagnostics = Map(uri -> flagged))
+        )
+      )
+    )
+    val entered = EditorEventReducer.reduce(NewLine, PaneId(0), state).state
+    def carried = DiagnosticsEditRemap.carried(state, entered)
+    BenchmarkRunner.Benchmark(
+      "edit_remap.diagnostics_enter_100k",
+      3,
+      BenchmarkIterationCounts.Reducer,
+      () =>
+        val moved = carried.runtime.languageService.diagnosticsState.diagnostics.getOrElse(uri, LineDiagnostics.empty)
+        assert(moved.length == Diagnosed, s"carried ${moved.length} of $Diagnosed diagnostics")
+        assert(moved.onLine(Diagnosed).nonEmpty, "the last line's diagnostic did not move down with its line")
+      ,
+      () => carried
+    )
 
   private def multiCursorTyping(): BenchmarkRunner.Benchmark =
     val state = withCursorsOnConsecutiveLines(document, count = Cursors, fromLine = 5_000, column = 4)
@@ -69,6 +122,61 @@ private[perf] object EditRemapBenchmarks:
       BenchmarkIterationCounts.Reducer,
       () => assert(buffer(typed(state)).annotations.placeholders.size == Annotated),
       () => typed(state)
+    )
+
+  /** The commit of an Enter in a document holding [[Tokens]] semantic tokens, five to a line, moving every one below
+    * it.
+    */
+  private def semanticTokensThroughEnter(): BenchmarkRunner.Benchmark =
+    val base   = withCursorsOnConsecutiveLines(document, count = 1, fromLine = 10_000, column = 4)
+    val uri    = base.runtime.bufferIndexMemos.uriFor(buffer(base))
+    val tokens = List.tabulate(Tokens)(index => SemanticToken(index / 5, index % 5 * 4, 3, "variable", Set.empty))
+    val held   = base.runtime.languageService.semanticTokensState
+    val state = base.copy(runtime =
+      base.runtime.copy(languageService =
+        base.runtime.languageService
+          .copy(semanticTokensState = held.copy(byUri = held.byUri.updated(uri, SemanticTokenData.from(tokens))))
+      )
+    )
+    val entered = EditorEventReducer.reduce(NewLine, PaneId(0), state).state
+    def carried = SemanticTokensEditRemap.carried(state, entered)
+    BenchmarkRunner.Benchmark(
+      "edit_remap.semantic_tokens_enter_100k",
+      3,
+      BenchmarkIterationCounts.Reducer,
+      () =>
+        assert(
+          carried.runtime.languageService.semanticTokensState.byUri
+            .get(uri)
+            .exists(moved => moved.size == Tokens && moved.tokens.lastOption.exists(_.line == Tokens / 5))
+        ),
+      () => carried
+    )
+
+  /** The token work a keystroke's commit does before its frame in a document holding 10,000 semantic tokens, five to a
+    * line: carrying them through the edit and refreshing the buffer's index of them, as `prepareCommit` runs both.
+    */
+  private def semanticTokensKeyPath(): BenchmarkRunner.Benchmark =
+    val base   = withCursorsOnConsecutiveLines(document, count = 1, fromLine = 1_000, column = 4)
+    val uri    = base.runtime.bufferIndexMemos.uriFor(buffer(base))
+    val tokens = List.tabulate(10_000)(index => SemanticToken(index / 5, index % 5 * 4, 3, "variable", Set.empty))
+    val held   = base.runtime.languageService.semanticTokensState
+    val state = base
+      .copy(runtime =
+        base.runtime.copy(languageService =
+          base.runtime.languageService
+            .copy(semanticTokensState = held.copy(byUri = held.byUri.updated(uri, SemanticTokenData.from(tokens))))
+        )
+      )
+      .withBufferIndexesRefreshed
+    val keyed     = typed(state)
+    def committed = SemanticTokensEditRemap.carried(state, keyed).withBufferIndexesRefreshed
+    BenchmarkRunner.Benchmark(
+      "edit_remap.semantic_tokens_key_10k",
+      3,
+      BenchmarkIterationCounts.Reducer,
+      () => assert(committed.semanticTokensAvailability(BufferId(1)).exists(_ != SemanticTokensAvailability.Pending)),
+      () => committed
     )
 
   private def findWithManyMatches(): BenchmarkRunner.Benchmark =
