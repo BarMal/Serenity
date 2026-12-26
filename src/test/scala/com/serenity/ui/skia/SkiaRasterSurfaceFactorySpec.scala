@@ -4,7 +4,7 @@ import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JPanel
 
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest, RenderSurface}
@@ -60,10 +60,7 @@ class SkiaRasterSurfaceFactorySpec extends AnyFlatSpec with Matchers:
   private def paintedArea(rect: PixelRect): Int = (rect.widthPx + 1) * (rect.heightPx + 1)
 
   private def pixelsOf(image: FrameImage): Array[Int] =
-    SwingWindow
-      .awtImage(image)
-      .getRGB(0, 0, image.widthPx, image.heightPx, null, 0, image.widthPx)
-      .map(_ & 0xffffff)
+    ArgbPixels.ofOpaque(image).argb.map(_ & 0xffffff)
 
   /** What the window should show: every fill so far, applied to a black canvas. */
   final private class Model(widthPx: Int, heightPx: Int):

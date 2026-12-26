@@ -1,6 +1,5 @@
 package com.serenity.testkit
 
-import java.awt.image.BufferedImage
 import java.nio.file.{Files, Path}
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -14,9 +13,6 @@ class FrameMismatchDumpSpec extends AnyFlatSpec with Matchers:
   private val actual =
     ArgbPixels(5, 4, Array.tabulate(20)(i => if i == 7 || i == 13 then 0xff10ff30 else 0xff102030))
   private val differing = FrameDiff.differing(actual, expected)
-
-  /** The report without its leading file stem, which counts up with every dump. */
-  private def body(line: String): String = line.dropWhile(_ != ':')
 
   private def stem(line: String): String = line.takeWhile(_ != ':')
 
@@ -42,14 +38,4 @@ class FrameMismatchDumpSpec extends AnyFlatSpec with Matchers:
       PngEvidence.read(directory.resolve(s"$name-diff.png"))
     ) shouldBe ((actual, expected, mask))
     Files.readString(directory.resolve(s"$name.txt")) should include("2 px differ")
-  }
-
-  "A mismatch dump of AWT images" should "report what a dump of the same pixels does" in {
-    def image(of: ArgbPixels): BufferedImage =
-      val made = BufferedImage(of.widthPx, of.heightPx, BufferedImage.TYPE_INT_RGB)
-      made.setRGB(0, 0, of.widthPx, of.heightPx, of.argb, 0, of.widthPx)
-      made
-    val fromImages = FrameMismatchDump.write("same", image(actual), image(expected), differing, Some("plan"))
-    val fromPixels = FrameMismatchDump.write("same", actual, expected, differing, Some("plan"))
-    body(fromImages) shouldBe body(fromPixels)
   }

@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.unsafe.implicits.global
@@ -9,7 +8,7 @@ import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{FrameDiff, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, FrameDiff, TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
@@ -50,7 +49,7 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
     private val screen = ScreenIdentity(this)
     caches.frameCounters.setEnabled(true)
 
-    def render(state: AppState, damage: Damage): (BufferedImage, FrameCounts) =
+    def render(state: AppState, damage: Damage): (ArgbPixels, FrameCounts) =
       val surface = SkiaFrames.surfaceOver(
         frame,
         cellMetrics,
@@ -78,9 +77,9 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
         damage,
         caches = caches
       )
-      (frame.toImage, caches.frameCounters.lastFrame)
+      (frame.pixels, caches.frameCounters.lastFrame)
 
-  private def differing(drawn: BufferedImage, state: AppState): Seq[(Int, Int)] =
+  private def differing(drawn: ArgbPixels, state: AppState): Seq[(Int, Int)] =
     val (cold, _) = PersistingImage().render(state, Damage.Everything)
     FrameDiff.differing(drawn, cold)
 

@@ -1,13 +1,11 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-
 import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.{DeleteBackward, Event, InsertChar}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.Damage
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ArgbPixels, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -20,10 +18,10 @@ class RowInkModeTransitionSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private def differingPixels(a: BufferedImage, b: BufferedImage): IndexedSeq[(Int, Int)] =
-    val width   = a.getWidth
-    val pixelsA = a.getRGB(0, 0, width, a.getHeight, null, 0, width)
-    val pixelsB = b.getRGB(0, 0, width, b.getHeight, null, 0, width)
+  private def differingPixels(a: ArgbPixels, b: ArgbPixels): IndexedSeq[(Int, Int)] =
+    val width   = a.widthPx
+    val pixelsA = a.argb.map(0xff000000 | _ & 0xffffff)
+    val pixelsB = b.argb.map(0xff000000 | _ & 0xffffff)
     pixelsA.indices.filter(index => pixelsA(index) != pixelsB(index)).map(index => (index % width, index / width))
 
   private val keys: List[(String, Event)] =
@@ -45,10 +43,10 @@ class RowInkModeTransitionSpec extends AnyFlatSpec with Matchers:
     keys.foreach { (name, key) =>
       val (before, after) = fixture.transition(key)
       val damage          = DamageProducer.forTransition(before, after)
-      val drawn           = frames.render(after, damage).toImage
+      val drawn           = frames.render(after, damage).pixels
       val cold = LaptopFrameBenchmarks
         .renderedFrame(after, TestMeasure.renderCaches(), LaptopFrameBenchmarks.frameImage(), cursorVisible = false)
-        .toImage
+        .pixels
       val differing = differingPixels(drawn, cold)
       if differing.nonEmpty then println(FrameDifferencePicture.of(name, drawn, cold, differing))
       withClue(
@@ -65,10 +63,10 @@ class RowInkModeTransitionSpec extends AnyFlatSpec with Matchers:
     val _       = frames.render(fixture.current, Damage.Everything)
     BenchmarkFixtures.randomLetters(seed = 3102L).take(40).zipWithIndex.foreach { (letter, index) =>
       val (before, after) = fixture.transition(InsertChar(letter))
-      val drawn           = frames.render(after, DamageProducer.forTransition(before, after)).toImage
+      val drawn           = frames.render(after, DamageProducer.forTransition(before, after)).pixels
       val cold = LaptopFrameBenchmarks
         .renderedFrame(after, TestMeasure.renderCaches(), LaptopFrameBenchmarks.frameImage(), cursorVisible = false)
-        .toImage
+        .pixels
       val differing = differingPixels(drawn, cold)
       if differing.nonEmpty then println(FrameDifferencePicture.of(s"keystroke $index", drawn, cold, differing))
       withClue(s"after keystroke $index ('$letter'), ${differing.size} pixels differ: ")(differing shouldBe empty)
