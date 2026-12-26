@@ -1,6 +1,6 @@
 package com.serenity
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, TextLayoutSnapshot}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,13 +13,13 @@ import org.scalatest.matchers.should.Matchers
 class TextLayoutSnapshotLineBreakSpec extends AnyFlatSpec with Matchers:
 
   "TextLayoutSnapshot" should "break between adjacent CJK ideographs with no whitespace, per UAX#14" in {
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font = TestFontSpecs.logical("Monospaced", 12f)
 
     val lines = TextLayoutSnapshot.boundedVisualLinesForText(
       "上海市浦东新区", // 7 CJK ideographs, no whitespace anywhere
       bufferLine = 0,
       panelWidthPx = 3,
-      AwtFonts.spec(font),
+      font,
       cellMetricsOverride = Some(CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -34,13 +34,13 @@ class TextLayoutSnapshotLineBreakSpec extends AnyFlatSpec with Matchers:
     // the panel, the old ad hoc implementation (which only ever looked for a preceding whitespace character, found
     // none, and force-broke at the fitting length) would have split "defgh" into "d" + "efgh". UAX#14 line breaking
     // defers to the earlier, correct boundary at the script transition instead.
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font = TestFontSpecs.logical("Monospaced", 12f)
 
     val lines = TextLayoutSnapshot.boundedVisualLinesForText(
       "abc漢字defgh",
       bufferLine = 0,
       panelWidthPx = 6, // fits "abc漢字d" (6 chars) by raw character count alone
-      AwtFonts.spec(font),
+      font,
       cellMetricsOverride = Some(CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -54,13 +54,13 @@ class TextLayoutSnapshotLineBreakSpec extends AnyFlatSpec with Matchers:
     // and "km" across the no-break space at index 2, only after the plain space before "away" (index 6). With a
     // 5-character-wide panel, no legal boundary falls at or before the fitting length (the only one behind it is 0),
     // so this forces the whole "10 km" run onto one line rather than splitting inside it.
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font = TestFontSpecs.logical("Monospaced", 12f)
 
     val lines = TextLayoutSnapshot.boundedVisualLinesForText(
       "10 km away", // U+00A0 no-break space between "10" and "km"
       bufferLine = 0,
       panelWidthPx = 5, // fits "10 km" (5 chars) by raw character count alone
-      AwtFonts.spec(font),
+      font,
       cellMetricsOverride = Some(CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()

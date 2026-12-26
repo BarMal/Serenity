@@ -178,17 +178,7 @@ object EditorEventReducer:
     val result = reduceCursorsTextEvent(event, buffer, paneId, currentState, geometry)
 
     if OpaqueBlockGuard.refuses(event, buffer, result.state) then ReducerResult.noEffects(currentState)
-    else if refreshesFindResults(event) then result.copy(state = invalidateFindState(result.state, buffer.id))
     else result
-
-  private def refreshesFindResults(event: TextEntryEvent): Boolean =
-    event match
-      case InsertChar(_) | InsertText(_) | TabKey | ReverseTabKey | DeleteBackward | DeleteForward |
-          DeleteWordBackward | DeleteWordForward | DeleteToLineStart | DeleteToLineEnd | NewLine | Enter | Paste | Cut |
-          CutToDarlings | RestoreDarling | PasteFromHistory(_) | ToggleLineComment | ToggleBlockComment =>
-        true
-      case _ =>
-        false
 
   private def isExtendSelectionEvent(event: TextEntryEvent): Boolean =
     event match
@@ -197,15 +187,6 @@ object EditorEventReducer:
           ExtendSelectionToLineEnd | ExtendSelectionPageUp | ExtendSelectionPageDown =>
         true
       case _ => false
-
-  private def invalidateFindState(state: AppState, bufferId: BufferId): AppState =
-    state.persisted.buffers.get(bufferId) match
-      case Some(buffer) =>
-        state.copy(persisted =
-          state.persisted.copy(buffers = state.persisted.buffers + (bufferId -> buffer.copy(findState = None)))
-        )
-      case _ =>
-        state
 
   /** One path over `buffer.cursorList` (see its doc comment) handles single cursor, multi-cursor and multi-selection
     * alike. `hasSelection`/`isMulti` name which of the three shapes this buffer is in; the family objects this

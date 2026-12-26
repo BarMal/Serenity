@@ -1,11 +1,11 @@
 package com.serenity
 
+import java.awt.Dimension
 import java.awt.image.BufferedImage
-import java.awt.{Dimension, Font}
 import javax.swing.JPanel
 
 import com.serenity.state.models.CaretStyle
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{CaretGeometry, CaretPaint, CaretRecordingSurface, FrameImage}
@@ -36,7 +36,7 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
       CaretStyle(italic = true, shadow = true)
     )
 
-  private val font    = Font(Font.MONOSPACED, Font.PLAIN, 10)
+  private val font    = TestFontSpecs.logical("Monospaced", 10f)
   private val metrics = TestMeasure.cellMetrics(font)
 
   private def presented(carets: List[CaretPaint]): Int => Int => Int =
@@ -141,7 +141,7 @@ class CaretStylePaintSpec extends AnyFlatSpec with Matchers:
     val surface = CaretRecordingSurface.forGeometry(
       new SkiaCaretCanvases,
       metrics,
-      AwtFonts.spec(font),
+      font,
       SwingCanvasGeometry.of(canvas)
     )
     surface.pixels.fillCaret(10, 20, 2, 14, RenderColor.White, italic)
