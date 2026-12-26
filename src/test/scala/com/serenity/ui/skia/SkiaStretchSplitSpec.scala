@@ -15,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaStretchSplitSpec extends AnyFlatSpec with Matchers:
 
-  private val font = new SkiaFontCache().faceFor(TestFontSpecs.logical("Serif", 14)).font
+  private val font = new SkiaFontCache().faceFor(TestFontSpecs.logical("Serif", 14)).shaping
 
   private val leftToRightLines = List(
     "Latin"     -> "AVAWAY To the office, fi ffl waffle",
