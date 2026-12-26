@@ -8,6 +8,7 @@ enum ClipboardHost:
 /** The clipboard implementation to use, chosen from probed capabilities. */
 enum ClipboardStrategy:
   case Awt
+  case Win32
   case Osc52
   case ExternalTool(tool: ExternalClipboardTool)
   case InProcess
@@ -15,7 +16,7 @@ enum ClipboardStrategy:
 object ClipboardStrategy:
 
   /** The one place a clipboard is chosen, for the window, the terminal and every copy either makes. Each OS's own
-    * clipboard comes first: pbcopy/pbpaste on macOS, the system clipboard on Windows, and on Linux the tool for the
+    * clipboard comes first: pbcopy/pbpaste on macOS, the Win32 clipboard on Windows, and on Linux the tool for the
     * desktop session. Without one, a terminal still has OSC 52; a window keeps copies inside Serenity.
     */
   def forHost(
@@ -27,7 +28,7 @@ object ClipboardStrategy:
     val os = osName.toLowerCase
     val native =
       if os.contains("mac") || os.contains("darwin") then Some(ExternalTool(ExternalClipboardTool.Pbcopy))
-      else if os.contains("win") then Some(Awt)
+      else if os.contains("win") then Some(Win32)
       else ExternalClipboardTool.forSession(env, isOnPath).map(ExternalTool(_))
     native.getOrElse(
       host match

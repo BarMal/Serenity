@@ -38,6 +38,7 @@ object SystemClipboards:
   )(using Logger[IO]): IO[SystemClipboard[IO]] =
     strategy match
       case ClipboardStrategy.Awt                => IO.pure(SystemClipboard.awt[IO])
+      case ClipboardStrategy.Win32              => IO.pure(WindowsClipboard())
       case ClipboardStrategy.ExternalTool(tool) => IO.pure(ExternalToolClipboard(tool, service))
       case ClipboardStrategy.InProcess          => IO.pure(SystemClipboard.unavailable[IO](ClipboardFailure.NoTool))
       case ClipboardStrategy.Osc52 =>
