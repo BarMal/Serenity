@@ -213,6 +213,7 @@ final class SkiaTextMeasurer(
     AsciiAdvanceTable.measuredBy(memos, font.key, length) {
       AsciiAdvanceTable.read(
         font.font,
+        font.ligatures,
         (text, _) => shapeNow(text, font, 0.toByte, counted = false),
         (_, first, second) => pairKerning(font, first, second)
       )
