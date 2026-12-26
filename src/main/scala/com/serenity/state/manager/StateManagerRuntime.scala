@@ -165,7 +165,7 @@ final private[manager] case class StateManagerRuntime(
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
-    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.desktop
 )
 
 private[manager] object StateManagerRuntime:
@@ -196,7 +196,7 @@ private[manager] object StateManagerRuntime:
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
     sessionDecodes: SessionDecodes = SessionDecodes(),
-    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.desktop
   )(using Balance): StateManagerRuntime =
     val sessionManager = sessionRootOverride
       .map(root => SessionManager.create(root, themeManager, logger, policy, sessionDecodes))

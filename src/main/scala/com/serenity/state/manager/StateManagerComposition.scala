@@ -46,7 +46,7 @@ private[manager] class StateManagerComposition(
     val restarter: Option[RestartMode => IO[Unit]] = None,
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
-    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.desktop
 )(using providedBalance: Balance):
 
   private val modelCommit = operations.modelCommit
