@@ -1,5 +1,7 @@
 # Packaging Skia (Skiko) natives for 1.0
 
+> **Since #2879** the natives are built from Skia `m158-d136e95b7c` and Skiko v0.158.0, which splits them into three runtime families (core, ganesh, platform); see "DNG-free Skiko natives" in `DEVELOPMENT.md`. The findings below are as of the spike (Skiko 0.150.1 / 0.153.0) and are kept as they were.
+
 Status: investigation for #2028 (owner decision: 1.0 ships on Skia). Nothing here changes the renderer or the build.
 Statements marked "Caution, here be imagine dragons:" are inference, not something read in a source or measured.
 

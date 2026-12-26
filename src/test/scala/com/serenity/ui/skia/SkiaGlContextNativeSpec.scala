@@ -1,6 +1,7 @@
 package com.serenity.ui.skia
 
 import com.serenity.testkit.SdlNativeTest
+import org.jetbrains.skia.gpu.ganesh.SurfaceFactoryKt
 import org.jetbrains.skia.{ImageInfo, Surface}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,7 +18,8 @@ class SkiaGlContextNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindo
       SkiaGlContext.open(owner).map { context =>
         try
           val surface =
-            Surface.Companion.makeRenderTarget(context.direct, true, ImageInfo.Companion.makeN32Premul(8, 8))
+            SurfaceFactoryKt
+              .makeRenderTarget(Surface.Companion, context.direct, true, ImageInfo.Companion.makeN32Premul(8, 8))
           surface.getCanvas.clear(0xffff0000.toInt)
           context.direct.flushAndSubmit(surface, true)
           try pixelAt(surface, 0, 0)
