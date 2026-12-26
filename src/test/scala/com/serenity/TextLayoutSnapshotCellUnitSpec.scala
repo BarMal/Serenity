@@ -1,6 +1,6 @@
 package com.serenity
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, TextLayoutSnapshot}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,11 +16,11 @@ class TextLayoutSnapshotCellUnitSpec extends AnyFlatSpec with Matchers:
   // since there the glyph advances come from the font itself. --
 
   it should "advance a cellUnit layout by each glyph's display width, not one per character" in {
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font = TestFontSpecs.logical("Monospaced", 12f)
 
     val xs = TextLayoutSnapshot.caretXsForText(
       "a漢b",
-      AwtFonts.spec(font),
+      font,
       TestMeasure.layoutMemos(),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true
@@ -30,11 +30,11 @@ class TextLayoutSnapshotCellUnitSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a surrogate pair's two chars on one glyph's worth of cells" in {
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font = TestFontSpecs.logical("Monospaced", 12f)
 
     val xs = TextLayoutSnapshot.caretXsForText(
       "🚀b",
-      AwtFonts.spec(font),
+      font,
       TestMeasure.layoutMemos(),
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true
@@ -47,12 +47,12 @@ class TextLayoutSnapshotCellUnitSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "advance a wide character two cells on a font-derived cell grid, as the terminal grid does" in {
-    val font    = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val metrics = TestMeasure.cellMetrics(font)
 
     val xs = TextLayoutSnapshot.caretXsForText(
       "a漢b",
-      AwtFonts.spec(font),
+      font,
       TestMeasure.layoutMemos(),
       cellMetricsOverride = Some(metrics),
       forceCellLayout = true
@@ -62,13 +62,13 @@ class TextLayoutSnapshotCellUnitSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "wrap a cellUnit layout on the cell the glyph actually fills, never splitting one" in {
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font = TestFontSpecs.logical("Monospaced", 12f)
 
     val lines = TextLayoutSnapshot.boundedVisualLinesForText(
       "漢" * 10,
       bufferLine = 0,
       panelWidthPx = 7,
-      AwtFonts.spec(font),
+      font,
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()
@@ -81,13 +81,13 @@ class TextLayoutSnapshotCellUnitSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "wrap a cellUnit layout of mixed widths where the cells run out" in {
-    val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font = TestFontSpecs.logical("Monospaced", 12f)
 
     val lines = TextLayoutSnapshot.boundedVisualLinesForText(
       "ab漢cd",
       bufferLine = 0,
       panelWidthPx = 4,
-      AwtFonts.spec(font),
+      font,
       cellMetricsOverride = Some(CellMetrics.cellUnit),
       forceCellLayout = true,
       wrapCache = TestMeasure.wrapCache()

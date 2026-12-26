@@ -10,7 +10,7 @@ import com.serenity.PersistedFrameFixture
 import com.serenity.diagnostics.{FramePhase, FrameTimings, PaintSource}
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, CursorPosition, Damage}
-import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
+import com.serenity.testkit.{SdlNativeTest, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, FrameGeometry, PixelRect, ViewportSize}
@@ -31,13 +31,13 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
   override protected lazy val logicalW: Int = 400
   override protected lazy val logicalH: Int = 300
 
-  private val spec = AwtFonts.spec(codeFont)
+  private val spec = codeFont
 
   private val display =
     RuntimeDisplayState.Snapshot(
       spec,
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      textFont,
+      uiFont,
       cellMetrics,
       cellMetrics,
       cellMetrics

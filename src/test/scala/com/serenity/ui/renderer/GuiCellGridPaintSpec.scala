@@ -1,10 +1,7 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-import java.awt.image.BufferedImage
-
 import com.serenity.ReferenceFrames
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ArgbPixels, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class GuiCellGridPaintSpec extends AnyFlatSpec with Matchers:
 
-  private val font     = Font(Font.MONOSPACED, Font.PLAIN, 14)
+  private val font     = TestFontSpecs.logical("Monospaced", 14)
   private val metrics  = TestMeasure.cellMetrics(font)
   private val cell     = metrics.charWidth
   private val red      = RenderColor.fromRgba(255, 0, 0)
@@ -24,7 +21,7 @@ class GuiCellGridPaintSpec extends AnyFlatSpec with Matchers:
   private val whiteRgb = 0xffffff
 
   /** `text` painted from cell 1 in the foreground `ink` on the red background. */
-  private def painted(text: String, ink: RenderColor = black): BufferedImage =
+  private def painted(text: String, ink: RenderColor = black): ArgbPixels =
     val reference =
       ReferenceFrames.over(40 * cell, 3 * metrics.lineHeight, metrics, font, 40 * cell, 3 * metrics.lineHeight)
     val surface = reference.surface
@@ -33,12 +30,12 @@ class GuiCellGridPaintSpec extends AnyFlatSpec with Matchers:
     surface.clearViewport(white)
     surface.setBackgroundColor(red)
     surface.putString(1, 1, text)
-    reference.image
+    reference.pixels
 
-  private def rgb(image: BufferedImage, x: Int, y: Int): Int = image.getRGB(x, y) & 0xffffff
+  private def rgb(image: ArgbPixels, x: Int, y: Int): Int = image.rgbAt(x, y)
 
   /** The pixel columns within `[fromCell, untilCell)` of the painted row that differ from the red background. */
-  private def inkColumns(image: BufferedImage, fromCell: Int, untilCell: Int): Vector[Int] =
+  private def inkColumns(image: ArgbPixels, fromCell: Int, untilCell: Int): Vector[Int] =
     (fromCell * cell until untilCell * cell).filter { x =>
       (metrics.lineHeight until 2 * metrics.lineHeight).exists(y => rgb(image, x, y) != redRgb)
     }.toVector

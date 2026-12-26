@@ -1,8 +1,8 @@
 package com.serenity.ui.renderer
 
-import java.awt.{Color, Font}
+import java.awt.Color
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, RoundedCorners}
 import com.serenity.ui.terminal.AwtColours
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
@@ -23,7 +23,7 @@ abstract class RoundedPanelDrawingBehaviour extends AnyFlatSpec with Matchers:
   private val border = new Color(20, 40, 80)
 
   private def metrics = CellMetrics(charWidth = 7 * scale, lineHeight = 13 * scale, ascent = 10 * scale)
-  private val font    = new Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font    = TestFontSpecs.logical("Monospaced", 12)
   private def width   = 14 * metrics.charWidth
   private def height  = 10 * metrics.lineHeight
 

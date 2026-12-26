@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 
@@ -15,11 +14,11 @@ import com.serenity.perf.TypingWhileIndexingProfile.Summary
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{PaintExecutionContext, ScreenIdentity, SurfaceGeometry, SurfaceView}
+import com.serenity.ui.renderer.{FontSpec, PaintExecutionContext, ScreenIdentity, SurfaceGeometry, SurfaceView}
 import com.serenity.ui.sdl.{SdlError, SdlGlWindow}
 import com.serenity.ui.skia.SkiaGlPresenter
 
@@ -56,7 +55,8 @@ final private[perf] class SdlAppFrames private (
   val renderFull: AppRuntime.RenderFn = (state, cursorVisible, cursorColor, damage, caches) =>
     frameTimings.timedFrame(FrameKind.Full, paintEc)(
       IO.unit,
-      IO(paint(state, cursorVisible, cursorColor, damage, caches))
+      IO(paint(state, cursorVisible, cursorColor, damage, caches)),
+      _ => IO.unit
     )
 
   /** The draw is queued behind the stamp, so the stamp is taken on the render thread as the draw begins. */
@@ -100,13 +100,13 @@ final private[perf] class SdlAppFrames private (
 
 private[perf] object SdlAppFrames:
 
-  private val TextFont = Font(Font.SERIF, Font.PLAIN, 14)
-  private val UiFont   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val TextFont = TestFontSpecs.logical("Serif", 14f)
+  private val UiFont   = TestFontSpecs.logical("SansSerif", 12f)
 
   def open(
     window: SdlGlWindow,
     geometry: SdlKeyToSwapBenchmark.Geometry,
-    codeFont: Font,
+    codeFont: FontSpec,
     metrics: CellMetrics,
     grid: ViewportSize,
     frameTimings: FrameTimings
@@ -150,11 +150,11 @@ private[perf] object SdlAppFrames:
       val viewportSize: ViewportSize = grid
       val geometry: SurfaceGeometry  = pixels
 
-  private def snapshot(codeFont: Font, metrics: CellMetrics): RuntimeDisplayState.Snapshot =
+  private def snapshot(codeFont: FontSpec, metrics: CellMetrics): RuntimeDisplayState.Snapshot =
     RuntimeDisplayState.Snapshot(
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(TextFont),
-      AwtFonts.spec(UiFont),
+      codeFont,
+      TextFont,
+      UiFont,
       metrics,
       TestMeasure.cellMetrics(TextFont),
       TestMeasure.cellMetrics(UiFont)

@@ -1,8 +1,8 @@
 package com.serenity.ui.benchmark
 
 import com.serenity.ui.display.RefreshRate
+import com.serenity.ui.renderer.LayerDrawStats
 import com.serenity.ui.skia.FallbackAgreement
-import com.serenity.ui.terminal.LayerDrawStats
 import io.circe.parser.parse
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

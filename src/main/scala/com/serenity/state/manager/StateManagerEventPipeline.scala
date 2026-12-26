@@ -288,14 +288,19 @@ final private[manager] class StateManagerEventPipeline(
   /** Commits a run [[typedRunStep]] folded from `start`, with the cursor placed once for all of its keys, and hands
     * back the commit's follow-up work and the run's LSP changes for the caller to run: none of it draws anything.
     */
-  private[manager] def commitTypedRun(start: Model, typed: Model): cats.effect.IO[cats.effect.IO[Unit]] =
-    val centred =
+  private[manager] def commitTypedRun(
+    start: Model,
+    typed: Model,
+    stages: ApplyStages = ApplyStages.none
+  ): cats.effect.IO[cats.effect.IO[Unit]] =
+    val centred = stages.sync(ApplyStage.Placement)(
       typed.copy(app =
         ViewportResolution.resolve(
           ViewportResolution.markFollow(start.app, typed.app, ViewportResolution.focusedEditorBuffer(start.app)),
           wrappedLines
         )
       )
+    )
     // Each key was prepared over the one before it as it was stepped, so the commit is prepared over the last of them.
     modelCommit
       .commitPreparedDeferringFollowUps(typed.app, start.app)(_ => centred)

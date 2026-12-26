@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
 import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 import java.util.concurrent.atomic.AtomicReference
@@ -9,7 +8,7 @@ import cats.data.NonEmptyList
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, AppMode}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
@@ -48,7 +47,7 @@ class SkiaGuiCellGridSelectionSpec extends AnyFlatSpec with Matchers:
   private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(logicalW / cellMetrics.charWidth, logicalH / cellMetrics.lineHeight)
 
-  private def frame(selection: Option[(Int, Int)]): BufferedImage =
+  private def frame(selection: Option[(Int, Int)]): ArgbPixels =
     val config =
       AppConfig.conventional
         .withAppMode(AppMode.Code)
@@ -88,13 +87,13 @@ class SkiaGuiCellGridSelectionSpec extends AnyFlatSpec with Matchers:
       Damage.Everything,
       caches = caches
     )
-    skia.image
+    skia.pixels
 
-  private def pixels(image: BufferedImage): IndexedSeq[(Int, Int, Int)] =
+  private def pixels(image: ArgbPixels): IndexedSeq[(Int, Int, Int)] =
     for
-      y <- 0 until image.getHeight
-      x <- 0 until image.getWidth
-    yield (x, y, image.getRGB(x, y) & 0xffffff)
+      y <- 0 until image.heightPx
+      x <- 0 until image.widthPx
+    yield (x, y, image.rgbAt(x, y))
 
   private def rgb(color: com.serenity.ui.color.RenderColor): Int = color.toAwt.getRGB & 0xffffff
 
@@ -119,7 +118,7 @@ class SkiaGuiCellGridSelectionSpec extends AnyFlatSpec with Matchers:
     changed should not be empty
     val (left, right) = (changed.map(_._1).min, changed.map(_._1).max)
     val (top, bottom) = (changed.map(_._2).min, changed.map(_._2).max)
-    def inked(image: BufferedImage, colour: Int): Int =
+    def inked(image: ArgbPixels, colour: Int): Int =
       pixels(image).count((x, y, now) => x >= left && x <= right && y >= top && y <= bottom && now == colour)
     val selectedInk   = inked(selected, rgb(theme.highlighted.foreground))
     val unselectedInk = inked(unselected, rgb(theme.foreground))

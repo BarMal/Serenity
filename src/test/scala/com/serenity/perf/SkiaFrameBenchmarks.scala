@@ -1,21 +1,19 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
-import cats.effect.IO
 import cats.effect.unsafe.IORuntime
 import com.serenity.diagnostics.FrameCounts
 import com.serenity.keystroke.events.{InsertChar, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
-import org.typelevel.log4cats.noop.NoOpLogger
 
 /** A typing frame and a scroll frame, drawn by Skia's CPU rasteriser, with a system monospace font and with the bundled
   * ligature font, in the same 1500x1000 logical window at 2x, so both meet the same states and the same damage.
@@ -32,13 +30,13 @@ private[perf] object SkiaFrameBenchmarks:
   private val LogicalWidthPx  = LaptopFrameBenchmarks.LogicalWidthPx
   private val LogicalHeightPx = LaptopFrameBenchmarks.LogicalHeightPx
   private val DeviceScale     = LaptopFrameBenchmarks.DeviceScale
-  private val textFont        = Font(Font.SERIF, Font.PLAIN, 14)
-  private val uiFont          = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val textFont        = TestFontSpecs.logical("Serif", 14f)
+  private val uiFont          = TestFontSpecs.logical("SansSerif", 12f)
 
   /** A window's frame loop over one persisting image of `backend`, as `LaptopFrameBenchmarks.PersistingFrames` is:
     * every frame told what the transition into it damaged, so only damaged rows are redrawn.
     */
-  final private[perf] class Frames(backend: FrameBackend, codeFont: Font, metrics: CellMetrics, grid: ViewportSize):
+  final private[perf] class Frames(backend: FrameBackend, codeFont: FontSpec, metrics: CellMetrics, grid: ViewportSize):
     private val frame     = backend.newFrame(deviceSize(LogicalWidthPx), deviceSize(LogicalHeightPx))
     private val caches    = TestMeasure.renderCaches()
     private val screen    = ScreenIdentity(this)
@@ -70,10 +68,10 @@ private[perf] object SkiaFrameBenchmarks:
         cursorVisible = false,
         surface,
         grid,
-        caches.authoritativeScene.forState(state, grid, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        caches.authoritativeScene.forState(state, grid, codeFont, textFont),
+        codeFont,
+        textFont,
+        uiFont,
         metrics,
         uiMetrics,
         None,
@@ -100,7 +98,7 @@ private[perf] object SkiaFrameBenchmarks:
       val (state, damage) = steps.next()
       frames.render(state, damage)
 
-  private def backendBenchmarks(label: String, backend: FrameBackend, codeFont: => Font)(using
+  private def backendBenchmarks(label: String, backend: FrameBackend, codeFont: => FontSpec)(using
     IORuntime
   ): List[BenchmarkRunner.Benchmark] =
     lazy val font    = codeFont
@@ -160,9 +158,9 @@ private[perf] object SkiaFrameBenchmarks:
       )
     )
 
-  private def bundledFont(using IORuntime): Font =
-    AwtFonts
-      .loadCodeFont(FontConfig(fontSize = LaptopFrameBenchmarks.codeFont.getSize2D))(using NoOpLogger[IO])
+  private def bundledFont(using IORuntime): FontSpec =
+    FontLoader
+      .loadCodeSpec(FontConfig(fontSize = LaptopFrameBenchmarks.codeFont.sizePt))
       .unsafeRunSync()
 
   def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =

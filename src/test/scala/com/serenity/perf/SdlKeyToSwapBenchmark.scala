@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.nio.file.{Files, Path}
 
 import scala.concurrent.duration.*
@@ -18,10 +17,13 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.ViewportSize
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow, SdlKeyTranslation}
 import fs2.concurrent.SignallingRef
 import fs2.{Chunk, Stream}
+import org.jetbrains.skia.FontMgr
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.noop.NoOpLogger
 
@@ -250,11 +252,11 @@ private[perf] object SdlKeyToSwapBenchmark:
       }
     yield outcome
 
-  /** AWT falls back to another family for one it does not have, which would quietly measure some other font. */
-  private[perf] def codeFontFor(choice: Option[CodeFont]): IO[Font] =
+  /** Skia would draw another family for one it does not have, which would quietly measure some other font. */
+  private[perf] def codeFontFor(choice: Option[CodeFont]): IO[FontSpec] =
     choice.fold(IO.pure(LaptopFrameBenchmarks.codeFont)) { wanted =>
-      IO(Font(wanted.family, Font.PLAIN, wanted.size)).flatMap { font =>
-        if font.getFamily(java.util.Locale.ROOT).equalsIgnoreCase(wanted.family) then IO.pure(font)
+      IO(FontMgr.Companion.getDefault().matchFamily(wanted.family).count() > 0).flatMap { installed =>
+        if installed then IO.pure(FontLoader.logicalSpec(wanted.family, wanted.size.toFloat))
         else IO.raiseError(new IllegalArgumentException(s"no font family '${wanted.family}' is installed"))
       }
     }
