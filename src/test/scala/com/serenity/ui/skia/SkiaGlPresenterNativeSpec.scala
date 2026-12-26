@@ -14,7 +14,7 @@ import com.serenity.state.models.CaretStyle
 import com.serenity.testkit.{SdlNativeTest, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity, ThumbPaint}
+import com.serenity.ui.renderer.{BackendCaches, CaretPaint, DevicePixels, RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.ui.sdl.{GlProbe, RenderThreading, Sdl, SdlEvent, SdlGlWindow}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
@@ -90,6 +90,25 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
       shown.swaps
     }
     swaps shouldBe List(List(Red))
+  }
+
+  it should "keep the frame at the window's top left, and carry its edges into pixels it leaves over" taggedAs SdlNativeTest in {
+    val smaller = settings.copy(
+      logicalWidthPx = Width - 1,
+      logicalHeightPx = Height - 1,
+      window = Some(DevicePixels(Width, Height))
+    )
+    val swaps = withPresenter(List((5, 0), (5, 1), (Width - 1, 30), (5, Height - 1), (Width - 1, Height - 1))) {
+      (_, presenter, shown) =>
+        await(presenter.draw(smaller) { surface =>
+          surface.pixels.fillPixelRect(0, 0, Width, Height, green)
+          surface.pixels.fillPixelRect(0, 0, Width, 1, red)
+        }) shouldBe Right(())
+        presenter.requestPresent()
+        await(presenter.drained())
+        shown.swaps
+    }
+    swaps shouldBe List(List(Red, Green, Green, Green, Green))
   }
 
   it should "fill carets over the frame without putting them in the persistent frame" taggedAs SdlNativeTest in {

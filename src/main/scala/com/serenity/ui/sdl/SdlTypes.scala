@@ -18,7 +18,7 @@ final case class SdlRect(x: Int, y: Int, width: Int, height: Int)
   */
 final case class SdlSurface(width: Int, height: Int, pitch: Int, format: Int, pixels: MemorySegment)
 
-/** A display in the logical pixels windows are sized in. `usable` leaves out what the desktop keeps for itself, such as
-  * a panel; `contentScale` is the scale the desktop asks content to be drawn at.
+/** A display in the [[WindowUnits]] windows are sized in. `usable` leaves out what the desktop keeps for itself, such
+  * as a panel; `contentScale` is the scale the desktop asks content to be drawn at.
   */
 final case class SdlDisplay(bounds: SdlRect, usable: SdlRect, contentScale: Float, refreshRate: Option[Float])

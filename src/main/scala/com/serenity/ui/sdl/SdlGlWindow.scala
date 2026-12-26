@@ -116,7 +116,7 @@ final class SdlGlWindow private (
 
 object SdlGlWindow:
 
-  /** `swapInterval` 1 makes a swap wait for the display, 0 does not. */
+  /** The size is in logical pixels. `swapInterval` 1 makes a swap wait for the display, 0 does not. */
   final case class Settings(
       title: String,
       width: Int,
@@ -177,10 +177,17 @@ object SdlGlWindow:
   /** Everything up to a current context, on the SDL thread; undoes what it did when a step fails. */
   private def openNative(sdl: Sdl, settings: Settings): Either[SdlError, Native] =
     sdl.init(settings.videoDriver).flatMap { _ =>
+      val units = sdl.primaryDisplay
+        .fold(WindowUnits.Logical)(display => WindowUnits.of(sdl.currentVideoDriver, display.contentScale.toDouble))
       val flags = SdlLayouts.WindowOpenGl | SdlLayouts.WindowResizable | SdlLayouts.WindowHighPixelDensity
       val created = for
-        _      <- requestContext(sdl)
-        window <- sdl.createWindow(settings.title, settings.width, settings.height, flags)
+        _ <- requestContext(sdl)
+        window <- sdl.createWindow(
+          settings.title,
+          units.toWindow(settings.width),
+          units.toWindow(settings.height),
+          flags
+        )
         context <- sdl.glCreateContext(window).leftMap { failure =>
           sdl.destroyWindow(window)
           failure

@@ -62,6 +62,21 @@ class SdlInputTranslationSpec extends AnyFlatSpec with Matchers:
     run(move(83.9f, 35f)) shouldBe ready(PendingInput.Ready(MouseMove(10, 2, Some(83), Some(35))))
   }
 
+  it should "report the pointer in logical pixels where SDL gives it in the desktop's own" in {
+    val at2x = settings.copy(units = () => WindowUnits(2.0))
+    List(move(167.8f, 70f), button(down = true, which = 1, x = 167.8f, y = 70f), wheel(0f, 1f, 167.8f, 70f))
+      .flatMap(event =>
+        SdlInputTranslation.step(SdlInputTranslation.State.initial, SdlEvent.Stamped(event, 0L), at2x)._2
+      )
+      .shouldBe(
+        List(
+          PendingInput.Ready(MouseMove(10, 2, Some(83), Some(35))),
+          PendingInput.Ready(MousePress(10, 2, Some(83), Some(35))),
+          PendingInput.Ready(MouseWheel(10, 2, -3, Some(83), Some(35)))
+        )
+      )
+  }
+
   it should "report a press with the button it was made with" in {
     run(button(down = true, which = 1)).collect { case PendingInput.Ready(p: MousePress) => p.button } shouldBe
       List(MouseButton.Primary)
