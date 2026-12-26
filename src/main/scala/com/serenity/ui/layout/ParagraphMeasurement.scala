@@ -53,6 +53,19 @@ final private[layout] class ParagraphMeasurement private (
     * leaves the window, holds a character whose shaping depends on its neighbours beyond a kerning pair, or lands too
     * near the width for float rounding between the two measurements to be ruled out.
     */
+  /** A candidate's carets and edges with its tabs at their stops, which the exact search applies the same way. */
+  private def tabStopped(
+    from: Int,
+    limit: Int,
+    carets: IArray[Float],
+    edges: IArray[Float]
+  ): (IArray[Float], IArray[Float]) =
+    val tab = spec.text.indexOf('\t', from)
+    measuring match
+      case Some(by) if tab >= 0 && tab < from + limit =>
+        MeasuredTabStops.applied(spec.text.substring(from, from + limit), carets, edges, spec.resolver, by.measurer)
+      case _ => (carets, edges)
+
   def measuredFit(from: Int, panelWidthPx: Int, givenBackPx: Float = 0.0f): Option[SegmentFit] =
     val remaining = spec.text.length - from
     val width     = panelWidthPx.toFloat + givenBackPx
@@ -60,9 +73,9 @@ final private[layout] class ParagraphMeasurement private (
     def loop(limit: Int): Option[SegmentFit] =
       advances match
         case Some(measured) if from + limit <= end && measured.isMeasurable(from - start, from - start + limit) =>
-          val raw   = measured.caretsFrom(from - start, limit)
-          val edges = measured.trailingEdges(raw, from - start)
-          val last  = raw(limit)
+          val summed       = measured.caretsFrom(from - start, limit)
+          val (raw, edges) = tabStopped(from, limit, summed, measured.trailingEdges(summed, from - start))
+          val last         = raw(limit)
           if math.abs(last - width) < DecisionGuardPx then None
           else if limit >= remaining || PrimitiveArrays.exists(edges)(_ > width) then
             settledFit(

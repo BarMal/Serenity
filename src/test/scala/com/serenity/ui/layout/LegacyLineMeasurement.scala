@@ -167,6 +167,36 @@ object LegacyLineMeasurement:
     resolver: LineFontResolver,
     frc: FontRenderContext
   ): RowEdges =
+    tabStopped(text, resolver, snappedEdges(text, absoluteStartColumn, resolver, frc))
+
+  /** Each tab taken to the next multiple of `tabSize` spaces of the base font from the row's start, everything after it
+    * moved to match: the tab-stop rule the production path adds last, written out again here (owner, #2618 comment
+    * 8096414696).
+    */
+  private def tabStopped(text: String, resolver: LineFontResolver, edges: RowEdges): RowEdges =
+    if !text.contains('\t') then edges
+    else
+      val stop = resolver.tabSize * TestMeasure.measurer.glyphWidthPx(resolver.baseFont, " ")
+      val shifts = edges.carets.indices.scanLeft(0.0f) { (shift, index) =>
+        if index < text.length && text(index) == '\t' && index + 1 < edges.carets.length then
+          val before = edges.carets(index) + shift
+          (math.floor((before + 0.01f) / stop).toFloat + 1.0f) * stop - edges.carets(index + 1)
+        else shift
+      }
+      val carets = edges.carets.indices.map(index => edges.carets(index) + shifts(index)).toVector
+      RowEdges(
+        carets,
+        edges.trailing.map(_.zipWithIndex.map { (edge, index) =>
+          if index > 0 && text(index - 1) == '\t' then carets(index) else edge + shifts(index)
+        })
+      )
+
+  private def snappedEdges(
+    text: String,
+    absoluteStartColumn: Int,
+    resolver: LineFontResolver,
+    frc: FontRenderContext
+  ): RowEdges =
     val edges = unsnappedEdges(text, absoluteStartColumn, resolver, frc)
     if resolver.wideCellPx <= 0.0f then edges
     else

@@ -91,7 +91,9 @@ private[renderer] object MeasuredLineRuns:
         val span           = spans(spanIndex)
         val spanSegment    = segmentAt(span.startLocalIndex, segment)
         val spanAttributes = attributesOf(spanSegment)
-        if spanAttributes == attributes then
+        // A run draws its glyphs at their shaped positions, where a tab keeps its own advance, so the text after a tab
+        // starts a run of its own at the x its tab stop gives it.
+        if spanAttributes == attributes && !(end > start && text.charAt(end - 1) == '\t') then
           val _ = runText.append(text, span.startLocalIndex, span.endLocalIndex)
           group(spanIndex + 1, spanSegment, start, span.endLocalIndex, attributes, runText, boundsFrom)
         else
