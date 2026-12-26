@@ -6,7 +6,7 @@ import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.keystroke.events.LspEvent
 import com.serenity.lsp.config.LanguageId
-import com.serenity.lsp.model.{LspPosition, LspRange, SemanticTokenData, SemanticTokensFeatures, TextChangeDiff}
+import com.serenity.lsp.model.{SemanticTokenData, SemanticTokensFeatures}
 import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
 
@@ -149,7 +149,7 @@ class LspManagerSemanticTokensRequestsSpec extends AnyFlatSpec with SemanticToke
           _ = second.method shouldBe deltaMethod
           _ = second.params.hcursor.downField("previousResultId").as[String].toOption shouldBe Some("1")
           _ <- server.reply(second, deltaResult("2", List((5, 5, List(1, 0, 6, 1, 0)), (15, 0, List(1, 2, 3, 0, 0)))))
-          _ <- server.awaitEvents(3)
+          _ <- server.awaitEvents(2)
 
           _     <- server.edit("object Foo12", 3)
           _     <- server.nextMessage
@@ -157,7 +157,7 @@ class LspManagerSemanticTokensRequestsSpec extends AnyFlatSpec with SemanticToke
           _ = third.method shouldBe deltaMethod
           _ = third.params.hcursor.downField("previousResultId").as[String].toOption shouldBe Some("2")
           _    <- server.reply(third, deltaResult("3", List((15, 5, Nil), (2, 1, List(4)))))
-          seen <- server.awaitEvents(5)
+          seen <- server.awaitEvents(3)
           _ = seen.collect { case LspEvent.LspSemanticTokensReceived(_, tokens) => tokens } shouldBe List(
             decoded(threeTokens),
             decoded(afterFirstDelta),
@@ -182,7 +182,7 @@ class LspManagerSemanticTokensRequestsSpec extends AnyFlatSpec with SemanticToke
           _      <- server.nextMessage
           second <- server.nextRequest
           _      <- server.replyWithTokens(second, List(0, 0, 3, 0, 0), resultId = Some("2"))
-          seen   <- server.awaitEvents(3)
+          seen   <- server.awaitEvents(2)
           _ = seen.lastOption shouldBe Some(received(List(0, 0, 3, 0, 0)))
           _ <- server.stop
         yield succeed
@@ -206,7 +206,7 @@ class LspManagerSemanticTokensRequestsSpec extends AnyFlatSpec with SemanticToke
           third <- server.nextRequest
           _ = third.method shouldBe fullMethod
           _    <- server.replyWithTokens(third, List(0, 0, 3, 0, 0), resultId = Some("3"))
-          seen <- server.awaitEvents(3)
+          seen <- server.awaitEvents(2)
           _ = seen.lastOption shouldBe Some(received(List(0, 0, 3, 0, 0)))
           _ <- server.stop
         yield succeed
@@ -425,7 +425,7 @@ class LspManagerSemanticTokensRequestsSpec extends AnyFlatSpec with SemanticToke
       }
     )
 
-  it should "tell the state how the text changed while tokens are shown, so they can move with it" in
+  it should "send no token shift of its own after an edit, the edit's commit having moved them already" in
     runVirtual(
       fakeServer.use { server =>
         for
@@ -435,13 +435,9 @@ class LspManagerSemanticTokensRequestsSpec extends AnyFlatSpec with SemanticToke
           _       <- server.replyWithTokens(request, List(0, 0, 3, 0, 0))
           _       <- server.awaitEvents(1)
           _       <- server.edit("\nobject Foo", 2)
-          seen    <- server.awaitEvents(2)
-          _ = seen.lastOption shouldBe Some(
-            LspEvent.LspSemanticTokensEdited(
-              uri,
-              TextChangeDiff.Change(LspRange(LspPosition(0, 0), LspPosition(0, 0)), 0, "\n")
-            )
-          )
+          _       <- IO.sleep(20.millis)
+          seen    <- server.events.get
+          _ = seen.length shouldBe 1
           _ <- server.stop
         yield succeed
       }

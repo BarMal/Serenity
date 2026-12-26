@@ -36,7 +36,8 @@ class ClosedBufferRetentionForgettingSpec extends AnyFlatSpec with Matchers:
       withClosedBuffer.runtime.copy(languageService =
         LanguageServiceState(
           diagnosticsState = DiagnosticsState(
-            diagnostics = Map(closedUri -> List(diagnostic), otherUri -> List(diagnostic))
+            diagnostics =
+              Map(closedUri -> LineDiagnostics.of(List(diagnostic)), otherUri -> LineDiagnostics.of(List(diagnostic)))
           ),
           semanticTokensState = SemanticTokensState(
             byUri = Map(closedUri -> tokens, otherUri -> tokens),
