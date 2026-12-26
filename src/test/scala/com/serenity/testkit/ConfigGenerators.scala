@@ -306,11 +306,13 @@ object ConfigGenerators:
       proseEscape <- oneOfEnum(PanelEscapeTarget.values)
       summon      <- genSummonConfig
       explorer    <- oneOfEnum(ExplorerOpenMode.values)
+      primary     <- Gen.oneOf(true, false)
     yield InputConfig(
       wheelScrollLines = lines,
       panelEscapeReturnsTo = PerMode(codeEscape, proseEscape),
       summon = summon,
-      explorerOpenMode = explorer
+      explorerOpenMode = explorer,
+      primarySelection = primary
     )
 
   private val genShare: Gen[Gutter] = double(0.0, 0.4).map(Gutter.Percent(_))
