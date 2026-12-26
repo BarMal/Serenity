@@ -2,20 +2,20 @@ package com.serenity.ui.renderer
 
 import java.nio.file.Path
 
+import com.serenity.TestWorkspaceTrees
 import com.serenity.config.AppConfig
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.*
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
-import com.serenity.TestWorkspaceTrees
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The tab strip is laid out again only when something it is laid out from changes: its tabs (titles, dirty marks,
-  * preview), the active tab, the tab under the pointer, the strip's cells or the settings. Typing into a modified buffer
-  * changes none of them, so its frames reuse the strip the frame before laid out, and every strip a frame shows is the
-  * one a fresh layout gives.
+  * preview), the active tab, the tab under the pointer, the strip's cells or the settings. Typing into a modified
+  * buffer changes none of them, so its frames reuse the strip the frame before laid out, and every strip a frame shows
+  * is the one a fresh layout gives.
   */
 class TabStripMemoSpec extends AnyFlatSpec with Matchers:
 
@@ -52,9 +52,7 @@ class TabStripMemoSpec extends AnyFlatSpec with Matchers:
     )
 
   private def hovering(state: AppState, tab: Option[BufferId]): AppState =
-    state.copy(runtime =
-      state.runtime.copy(pointerGesture = state.runtime.pointerGesture.copy(hoveredTab = tab))
-    )
+    state.copy(runtime = state.runtime.copy(pointerGesture = state.runtime.pointerGesture.copy(hoveredTab = tab)))
 
   private def strip(state: AppState, caches: com.serenity.state.manager.RenderCaches): ResolvedSurfaceComposition =
     val viewport = state.runtime.viewportSize.getOrElse(fail("expected a viewport"))
@@ -76,12 +74,12 @@ class TabStripMemoSpec extends AnyFlatSpec with Matchers:
     val caches = TestMeasure.renderCaches()
     val base   = stateOf()
     val frames = List(
-      "the first frame"        -> base,
-      "a first keystroke"      -> typed(base, "text\nx"),
-      "another keystroke"      -> typed(base, "text\nxy"),
-      "a tab hovered"          -> hovering(typed(base, "text\nxy"), Some(BufferId(2))),
-      "the hover gone"         -> typed(base, "text\nxy"),
-      "another tab active"     -> {
+      "the first frame"   -> base,
+      "a first keystroke" -> typed(base, "text\nx"),
+      "another keystroke" -> typed(base, "text\nxy"),
+      "a tab hovered"     -> hovering(typed(base, "text\nxy"), Some(BufferId(2))),
+      "the hover gone"    -> typed(base, "text\nxy"),
+      "another tab active" -> {
         val state = typed(base, "text\nxy")
         state.copy(persisted =
           state.persisted.copy(layout =
@@ -89,8 +87,8 @@ class TabStripMemoSpec extends AnyFlatSpec with Matchers:
           )
         )
       },
-      "a narrower window"      -> typed(stateOf(columns = 40), "text\nxy"),
-      "the settings replaced"  -> {
+      "a narrower window" -> typed(stateOf(columns = 40), "text\nxy"),
+      "the settings replaced" -> {
         val state = typed(base, "text\nxy")
         state.copy(persisted =
           state.persisted.copy(config =

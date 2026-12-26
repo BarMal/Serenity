@@ -83,6 +83,7 @@ final class TabStripKey(
     val cellGrid: Boolean,
     val hoveredTab: Option[BufferId]
 ):
+
   def sameAs(other: TabStripKey): Boolean =
     (config eq other.config) && cellGrid == other.cellGrid && rect == other.rect &&
       activeBufferId == other.activeBufferId && hoveredTab == other.hoveredTab && entries == other.entries
