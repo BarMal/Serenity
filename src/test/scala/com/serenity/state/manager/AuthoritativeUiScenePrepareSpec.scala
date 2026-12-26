@@ -114,10 +114,22 @@ class AuthoritativeUiScenePrepareSpec extends AnyFlatSpec with Matchers with Bef
     counted.builds.get() shouldBe 2
   }
 
+  it should "be handed back with what it was laid out for, whether laid out now or found published" in {
+    val counted = CountedBuilds()
+    counted.scene.forState(page, viewport, code, prose)
+
+    val laidOut = counted.scene.prepareAhead(nextPage)
+    val found   = counted.scene.prepareAhead(nextPage)
+    val shown   = counted.scene.forState(nextPage, viewport, code, prose)
+
+    laidOut shouldBe Some(SceneAhead(nextPage, shown, viewport, code, prose))
+    found shouldBe laidOut
+  }
+
   it should "not be laid out before any frame has been drawn" in {
     val counted = CountedBuilds()
 
-    counted.scene.prepareAhead(nextPage)
+    counted.scene.prepareAhead(nextPage) shouldBe None
 
     counted.builds.get() shouldBe 0
   }

@@ -359,8 +359,8 @@ final private[serenity] class AuthoritativeUiScene(
     * it under its own key; nothing before a frame has been drawn. Unlike [[forState]] it tells the scroll counting
     * nothing and leaves the layout-key memo alone, so a state no frame goes on to show changes nothing a frame shows.
     */
-  def prepareAhead(state: AppState): Unit =
-    lastFrame.get.foreach { frame =>
+  def prepareAhead(state: AppState): Option[SceneAhead] =
+    lastFrame.get.map { frame =>
       val key =
         sceneKey(
           state,
@@ -369,11 +369,13 @@ final private[serenity] class AuthoritativeUiScene(
           frame.textFont,
           frame.cellMetrics
         )
-      if publishedScene(key).isEmpty then
-        val _ = buildOnce(
+      val scene = publishedScene(key).getOrElse(
+        buildOnce(
           key,
           () => buildScene(state, frame.viewportSize, frame.codeFont, frame.textFont, frame.cellMetrics)
         )
+      )
+      SceneAhead(state, scene, frame.viewportSize, frame.codeFont, frame.textFont)
     }
 
   private def sceneKey(

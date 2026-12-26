@@ -22,18 +22,33 @@ import com.serenity.ui.layout.WrappedLineCache
   */
 object ScenePrefetch:
 
-  /** Prefetches into `scene`, for the inputs its latest frame drew with, wrapping through `wrapCache`. */
-  def into(wrapCache: WrappedLineCache, scene: AuthoritativeUiScene)(using Balance): WrapAhead =
-    observed(wrapCache, scene, _ => ())
+  /** Prefetches into `scene`, for the inputs its latest frame drew with, wrapping through `wrapCache`, and hands each
+    * scene to `warm` once it is published.
+    */
+  def into(
+    wrapCache: WrappedLineCache,
+    scene: AuthoritativeUiScene,
+    warm: SceneAhead.Warmer = SceneAhead.leaveAsLaidOut
+  )(using Balance): WrapAhead =
+    observed(wrapCache, scene, _ => (), warm)
 
   /** As [[into]], telling `onPrepared` of each state a scene was laid out ahead from, once it has been. */
-  def observed(wrapCache: WrappedLineCache, scene: AuthoritativeUiScene, onPrepared: AppState => Unit)(using
-    Balance
-  ): WrapAhead =
-    scheduled { state =>
-      predictedPageDown(state, wrapCache).foreach(scene.prepareAhead)
+  def observed(
+    wrapCache: WrappedLineCache,
+    scene: AuthoritativeUiScene,
+    onPrepared: AppState => Unit,
+    warm: SceneAhead.Warmer = SceneAhead.leaveAsLaidOut
+  )(using Balance): WrapAhead =
+    val latest = new AtomicReference[Option[AppState]](None)
+    val prefetch = scheduled { state =>
+      predictedPageDown(state, wrapCache)
+        .flatMap(scene.prepareAhead)
+        .foreach(warm(_, () => latest.get.exists(_ eq state)))
       onPrepared(state)
     }
+    state =>
+      latest.set(Some(state))
+      prefetch.after(state)
 
   /** The state a PageDown at the focused editor pane would commit, reduced as that pane reduces it. */
   def predictedPageDown(state: AppState, wrapCache: WrappedLineCache)(using Balance): Option[AppState] =

@@ -4,11 +4,17 @@ import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
 
 import cats.effect.unsafe.IORuntime
 import com.serenity.FramePixels
+import com.serenity.app.NextPageText
 import com.serenity.diagnostics.FrameCounter
 import com.serenity.keystroke.events.{MoveRight, PageDown}
 import com.serenity.rope.Balance
-import com.serenity.state.manager.{DamageProducer, ScenePrefetch, StateManager, WrapAhead}
+import com.serenity.state.manager.{DamageProducer, RenderCaches, SceneAhead, ScenePrefetch, StateManager, WrapAhead}
 import com.serenity.state.models.{AppState, BufferId, Damage, Viewport}
+import com.serenity.testkit.TestMeasure
+import com.serenity.ui.fonts.FontLoader
+import com.serenity.ui.fonts.FontLoader.FontConfig
+import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.renderer.FontSpec
 
 /** A PageDown frame onto a page this session has not drawn. Every call gets a prose session that has drawn its first
   * page with its own render caches and wrapped the next page ahead, as an editor left open for a moment does, and times
@@ -31,13 +37,16 @@ private[perf] object FreshPageDownFrames:
       before: AppState,
       val after: AppState,
       damage: Damage,
-      bufferId: BufferId
+      bufferId: BufferId,
+      session: Session
   ):
     def draw(): FramePixels = frames.render(after, damage)
 
     def drawCountingRows(): (FramePixels, Long) =
       // Read inside the counting window: closing it resets the counts.
       frames.counting(draw() -> frames.lastFrame.values.getOrElse(FrameCounter.RowsDrawn, 0L))
+
+    def fromScratch: FramePixels = session.frames(TestMeasure.renderCaches()).render(after, Damage.Everything)
 
     def viewportBefore: Viewport = viewportIn(before)
     def viewportAfter: Viewport  = viewportIn(after)
@@ -55,24 +64,61 @@ private[perf] object FreshPageDownFrames:
       // scene out ahead saves, and the row above keeps the cold path (a resize, a jump) from regressing unseen.
       BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_prefetched_2x", Warmups, Iterations)(
         fixture(prefetched = true)
+      )(verify = verify, run = _.draw()),
+      // A ligature font shapes every row it draws, where the logical fonts above shape none of this prose: the gap
+      // between these two rows is what shaping the next page's text ahead saves.
+      BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_ligature_prefetched_2x", Warmups, Iterations)(
+        fixture(prefetched = true, session = Session.ligature)
+      )(verify = verify, run = _.draw()),
+      BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_ligature_warmed_2x", Warmups, Iterations)(
+        fixture(prefetched = true, session = Session.ligature, warmer = NextPageText.warmer)
       )(verify = verify, run = _.draw())
     )
+
+  /** The fonts a session draws in, and the window in the cells those fonts make of it. */
+  final private[perf] case class Session(code: FontSpec, text: FontSpec, metrics: CellMetrics, grid: ViewportSize):
+    def frames(caches: RenderCaches): LaptopFrameBenchmarks.PersistingFrames =
+      LaptopFrameBenchmarks.PersistingFrames(code, text, metrics, grid, caches = caches)
+
+  private[perf] object Session:
+
+    val logical: Session = Session(
+      LaptopFrameBenchmarks.codeFont,
+      LaptopFrameBenchmarks.textFont,
+      LaptopFrameBenchmarks.cellMetrics,
+      LaptopFrameBenchmarks.viewport
+    )
+
+    /** The bundled code font as the app loads it, ligatures on. */
+    def ligature(using IORuntime): Session =
+      val font = FontLoader.loadCodeSpec(FontConfig(fontSize = LaptopFrameBenchmarks.codeFont.sizePt)).unsafeRunSync()
+      val metrics = TestMeasure.cellMetrics(font)
+      val grid = ViewportSize(
+        LaptopFrameBenchmarks.LogicalWidthPx / metrics.charWidth,
+        LaptopFrameBenchmarks.LogicalHeightPx / metrics.lineHeight
+      )
+      Session(font, font, metrics, grid)
 
   /** With `prefetched`, the session runs the app's scene prefetch, and the caret steps once after the first frame, as
     * the last thing a user did before pausing: a prefetch follows a commit, for the inputs the latest frame drew with.
     */
-  private[perf] def fixture(prefetched: Boolean = false)(using IORuntime): Fixture =
+  private[perf] def fixture(
+    prefetched: Boolean = false,
+    session: Session = Session.logical,
+    warmer: RenderCaches => SceneAhead.Warmer = _ => SceneAhead.leaveAsLaidOut
+  )(using IORuntime): Fixture =
     val ahead    = ObservedWrapAhead()
     val prepared = new LinkedBlockingQueue[AppState]()
     val (stateManager, buffer) = LaptopFrameBenchmarks.proseStateManager(
       cursorLine = CaretLine,
+      grid = session.grid,
       wrapAhead = ahead.into,
       scenePrefetch =
         if prefetched then
-          caches => ScenePrefetch.observed(caches.wrappedLines, caches.authoritativeScene, prepared.put)
+          caches => ScenePrefetch.observed(caches.wrappedLines, caches.authoritativeScene, prepared.put, warmer(caches))
         else _ => WrapAhead.none
     )
-    val frames = LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches)
+    val frames = session.frames(stateManager.renderCaches)
     val first  = currentState(stateManager)
     val _      = frames.render(first, Damage.Everything)
     val before =
@@ -86,7 +132,7 @@ private[perf] object FreshPageDownFrames:
     ahead.awaitLatest.unsafeRunSync()
     stateManager.applyEvent(PageDown).unsafeRunSync()
     val after = currentState(stateManager)
-    Fixture(frames, before, after, DamageProducer.forTransition(before, after), buffer)
+    Fixture(frames, before, after, DamageProducer.forTransition(before, after), buffer, session)
 
   @annotation.tailrec
   private def awaitPrepared(prepared: LinkedBlockingQueue[AppState], state: AppState): Unit =
@@ -101,7 +147,7 @@ private[perf] object FreshPageDownFrames:
   private def verify(fixture: Fixture): Unit =
     val (drawn, rows) = fixture.drawCountingRows()
     assert(rows >= MinRowsDrawn, s"the PageDown frame drew $rows rows, fewer than the $MinRowsDrawn of a new page")
-    val differing = LaptopFrameBenchmarks.differingPixels(drawn, LaptopFrameBenchmarks.rasterColdFrame(fixture.after))
+    val differing = LaptopFrameBenchmarks.differingPixels(drawn, fixture.fromScratch)
     assert(
       differing.isEmpty,
       s"the PageDown frame differs from a frame drawn from scratch in ${differing.size} pixels: " +
