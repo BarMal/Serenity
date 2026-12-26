@@ -160,3 +160,67 @@ class ColumnRepagingSpec extends AnyFlatSpec with Matchers:
       placed.filter(_ < resumeAt) shouldBe empty
     )
   }
+
+  /** A page whose second line is one long paragraph that runs from the first column into the second. */
+  private val longParagraphText: String =
+    (0 until 120)
+      .map(i => if i == topLine + 1 then "long " + ("paragraph words " * 40) else s"line $i " + ("word " * (i % 5)))
+      .mkString("\n")
+
+  private def replacedAt(content: String, line: Int, column: Int, by: Char): String =
+    val at = lineOf(content, line) + column
+    content.take(at) + by + content.drop(at + 1)
+
+  it should "be the page laid out from nothing while keystrokes grow a paragraph by rows" in {
+    val typed = (0 until 60).scanLeft(bufferOf(longParagraphText)) { (buffer, index) =>
+      val content = buffer.document.content.toString
+      edited(buffer, insertedAt(content, topLine + 1, 7 + index, if index % 6 == 5 then " " else "e"))
+    }
+    sameAsFromNothing(typed.zipWithIndex.map((buffer, index) => s"keystroke $index" -> buffer).toList)
+  }
+
+  "Laying a page out after an edit that leaves its line's rows as tall as they were" should
+    "place no line but the edited one" in {
+      val placedLines = java.util.concurrent.ConcurrentLinkedQueue[Int]()
+      val cache       = TestMeasure.wrapCache()
+      val pages       = ColumnPages()
+      val dirtyLine   = topLine + 1
+      def pager(of: Buffer) = TextLayoutSnapshotColumnMode.pagerFor(
+        of,
+        width,
+        font,
+        of.viewport.visibleLines,
+        Some(CellMetrics.cellUnit),
+        forceCellLayout = true,
+        wrapCache = cache
+      )
+      def pageOf(of: Buffer, laidOutBy: ColumnPager) =
+        pages.pageFor(of, inputs, VisualLineIndexStore.stampOf(laidOutBy.richText), laidOutBy, start, columns)
+      val buffer = bufferOf(longParagraphText)
+      val _      = pageOf(buffer, pager(buffer))
+      // One cell for another in a cell layout: every row of the paragraph keeps its height.
+      val after = edited(buffer, replacedAt(longParagraphText, dirtyLine, 6, 'o'))
+
+      val repaged = pageOf(after, pager(after).countingPlacements(line => placedLines.add(line): Unit))
+
+      repaged.columns shouldBe pager(after).page(start, columns).columns
+      import scala.jdk.CollectionConverters.*
+      withClue("lines placed besides the edited one: ")(placedLines.asScala.filter(_ != dirtyLine) shouldBe empty)
+    }
+
+  private val start = ColumnStart(topLine, 0)
+
+  private val inputs = PageInputs(
+    width,
+    font,
+    Some(CellMetrics.cellUnit),
+    forceCellLayout = true,
+    proseScale = 1.0f,
+    dropCapsEnabled = true,
+    tabSize = 4,
+    headings = com.serenity.ui.theme.HeadingSettings.default,
+    openings = com.serenity.ui.openings.OpeningSettings.default,
+    dropCapGapEm = DropCapLayout.DefaultGapEm,
+    fallback = com.serenity.ui.fonts.FontFallback.Default,
+    visibleLines = 10
+  )
