@@ -13,7 +13,7 @@ is rebuilt from `master` every night (04:43 UTC) and marked as a pre-release; us
 | --- | --- |
 | `Serenity-linux-x64.deb` | Package for Debian 12, Ubuntu 22.04 and later: `sudo apt install ./Serenity-linux-x64.deb`. Adds Serenity to the applications menu and `serenity` to the terminal. |
 | `Serenity-linux-x64.zip` | App image for any Linux. Unzip it and run `Serenity/bin/Serenity`; `Serenity/install-menu-entry.sh` adds it to your applications menu. |
-| `Serenity-linux-arm64.deb`, `Serenity-linux-arm64.zip`, `Serenity-linux-arm64.jar` | The same for 64-bit ARM. In the nightly only, and not yet tried on real hardware. |
+| `Serenity-linux-arm64.deb`, `Serenity-linux-arm64.zip`, `Serenity-linux-arm64.jar` | The same for 64-bit ARM. In the nightly only, and not yet tried on a real desktop. The zip and the jar need `libEGL.so.1` (`libegl1` on Debian and Ubuntu), which most desktops have. |
 | `Serenity-windows-x64.zip` | App image for Windows. Unzip it and run `Serenity\Serenity.exe`. |
 | `Serenity-macos-arm64.zip` | `Serenity.app` for Apple silicon Macs. Unzip it and open it. |
 | `Serenity-linux-x64.jar`, `Serenity-windows-x64.jar`, `Serenity-macos-arm64.jar` | Runnable jar for that OS with Java 25 or later: `java -jar Serenity-linux-x64.jar`. Each carries the Skia natives of its own OS only. |

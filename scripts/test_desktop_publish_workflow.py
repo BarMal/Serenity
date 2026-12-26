@@ -256,6 +256,12 @@ class DebianPackageTests(unittest.TestCase):
                 build = _step(text, steps[1])
                 self.assertLess(build.index("build_deb.py menu-entry"), build.index("build_deb.py package"))
 
+    def test_the_window_is_tried_with_the_library_the_arm64_skia_links_to_and_its_runner_lacks(self) -> None:
+        for name in ("desktop-publish.yml", "desktop-release.yml"):
+            with self.subTest(workflow=name):
+                text = (_ROOT / ".github" / "workflows" / name).read_text()
+                self.assertIn("apt-get install -y xvfb libegl1\n", _step(text, "Smoke-test Linux app image"))
+
     def test_only_the_linux_build_makes_one(self) -> None:
         for step in (
             "Add the Linux menu entry and build the Debian package",

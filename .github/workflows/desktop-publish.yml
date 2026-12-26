@@ -339,7 +339,8 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y xvfb
+          # The arm64 Skia library links to libEGL, which a desktop has and GitHub's arm64 image does not.
+          sudo apt-get install -y xvfb libegl1
           # The Wayland window library must be in the image, and be the library the binding asks the loader for.
           sdl="$(find dist -type f -path '*/app/natives/libSDL3.so.0' -print -quit)"
           if [ -z "$sdl" ] || ! readelf -d "$sdl" | grep -q 'SONAME.*libSDL3.so.0'; then
