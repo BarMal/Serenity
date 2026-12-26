@@ -42,7 +42,6 @@ import com.serenity.ui.terminal.{
   SwingBenchmarkWindows,
   SwingFailureDialog,
   SwingWindowHost,
-  WindowClass,
   WindowIconsAhead
 }
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}
@@ -123,14 +122,12 @@ object Main extends IOApp:
           }
         }
 
-  private val nameWindows: IO[Unit] = WindowClass.takeFrom(new serenity(_))
-
   /** Anything that ends the launch before or outside the editor's own supervision: a crash file and, for a window
     * launch, a native dialog, since a packaged app has no terminal to print to.
     */
   private def reportStartupFailure(windowed: Boolean, console: PrintStream)(error: Throwable): IO[ExitCode] =
     val display: StartupFailure.Notice => IO[Unit] =
-      if windowed then notice => nameWindows >> SwingFailureDialog.show(notice) else _ => IO.unit
+      if windowed then SwingFailureDialog.show(new serenity(_), _) else _ => IO.unit
     for
       at <- IO.realTimeInstant
       _  <- LoggerFactory[IO].getLogger(using LoggerName("Main")).error(error)("[STARTUP] Failed before the editor ran")
@@ -414,14 +411,15 @@ object Main extends IOApp:
       frameTimings   = FrameTimings(backend = startup.backend)
       _ <- (
         ShutdownTrace.traced("window")(
-          Resource.eval(nameWindows) >> SwingWindowHost.resource(
+          SwingWindowHost.resource(
             initialDisplay.codeMetrics,
             initialDisplay.uiMetrics,
             appConfig.windowChromeMode,
             appConfig.preferredWindowSize,
             frameTimings,
             startup.plan.windowTitle,
-            surfaces.prepare
+            surfaces.prepare,
+            new serenity(_)
           )
         ),
         ShutdownTrace.traced("paint executor")(PaintExecutionContext.resource),
