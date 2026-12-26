@@ -55,11 +55,20 @@ object DamageProducer:
     }
     val damage = bufferDamage |+| compositionDamage(before, after) |+| chromeDamage(before, after) |+|
       fullRenderDamage(before, after) |+|
-      paneChromeDamage(before, after) |+| statusLineDamage(before, after) |+| tabBarDamage(before, after)
+      paneChromeDamage(before, after) |+| statusLineDamage(before, after) |+| tabBarDamage(before, after) |+|
+      wordInProgressDamage(before, after)
     // Every combine regroups all the facts it holds, so a transition that grabs no thumb does not pay for one.
     scrollbarDamage(before, after) match
       case Damage.Nothing => damage
       case grabbed        => damage |+| grabbed
+
+  /** A word held back from its spell-check mark, or let go, is drawn differently with neither its text nor the marks
+    * changed, and may sit on another row of a wrapped paragraph than the caret, whose cells alone a move repaints.
+    */
+  private def wordInProgressDamage(before: AppState, after: AppState): Damage =
+    val (was, now) = (WordInProgress.held(before), WordInProgress.held(after))
+    if was == now then Damage.Nothing
+    else (was.toList ++ now.toList).map(word => Damage.BufferRows(word.bufferId, Set(word.line)): Damage).combineAll
 
   /** The pre-edit is drawn into the text, so the buffer shows differently when one begins, changes or ends (#2008) -
     * though none of its own state does. Whole-buffer, since a pre-edit can reflow the rows below it. One composed over
