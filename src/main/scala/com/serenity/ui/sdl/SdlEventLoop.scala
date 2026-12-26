@@ -42,6 +42,11 @@ final private[sdl] class SdlEventLoop private (name: String) extends ExecutionCo
 
   def reportFailure(cause: Throwable): Unit = ExecutionContext.defaultReporter(cause)
 
+  /** What the thread is doing now, read without waiting for it. */
+  def describe: String =
+    val at = thread.getStackTrace.headOption.fold("")(frame => s" at $frame")
+    s"$name ${thread.getState}$at"
+
   /** Waits for `events` from here on. Only for a task on this thread. */
   def attach(events: Source): Unit = source.set(Some(events))
 

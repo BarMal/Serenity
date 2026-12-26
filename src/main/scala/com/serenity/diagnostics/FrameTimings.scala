@@ -262,7 +262,10 @@ final class FrameTimings(
   /** Adds one sample of `nanos` to a stage of the frame, for the stages measured by a clock of their own. */
   def recordPhase(phase: FramePhase, nanos: Long): Unit = update((current, _) => current.record(phase, nanos))
 
-  def inputArrived(): Unit       = update(_.inputArrived(_))
+  /** `agoNanos` is how long before this call the input reached the window, where the window system says. */
+  def inputArrived(agoNanos: Long = 0L): Unit =
+    update((current, now) => current.inputArrived(now - agoNanos.max(0L)))
+
   def inputApplyFinished(): Unit = update(_.inputApplyFinished(_))
   def renderStarted(): Unit      = update(_.renderStarted(_))
 

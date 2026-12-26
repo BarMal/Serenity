@@ -26,6 +26,7 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
       extends SdlFunction("SDL_CreateWindow", FunctionDescriptor.of(Pointer, Pointer, Int32, Int32, Int64))
   case DestroyWindow  extends SdlFunction("SDL_DestroyWindow", FunctionDescriptor.ofVoid(Pointer))
   case ShowWindow     extends SdlFunction("SDL_ShowWindow", FunctionDescriptor.of(Bool, Pointer))
+  case HideWindow     extends SdlFunction("SDL_HideWindow", FunctionDescriptor.of(Bool, Pointer))
   case RaiseWindow    extends SdlFunction("SDL_RaiseWindow", FunctionDescriptor.of(Bool, Pointer))
   case MaximizeWindow extends SdlFunction("SDL_MaximizeWindow", FunctionDescriptor.of(Bool, Pointer))
   case MinimizeWindow extends SdlFunction("SDL_MinimizeWindow", FunctionDescriptor.of(Bool, Pointer))
@@ -61,6 +62,7 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
   case TextInputActive       extends SdlFunction("SDL_TextInputActive", FunctionDescriptor.of(Bool, Pointer))
   case StartTextInput        extends SdlFunction("SDL_StartTextInput", FunctionDescriptor.of(Bool, Pointer))
   case StopTextInput         extends SdlFunction("SDL_StopTextInput", FunctionDescriptor.of(Bool, Pointer))
+  case ClearComposition      extends SdlFunction("SDL_ClearComposition", FunctionDescriptor.of(Bool, Pointer))
   case SetTextInputArea
       extends SdlFunction("SDL_SetTextInputArea", FunctionDescriptor.of(Bool, Pointer, Pointer, Int32))
   case GetKeyName              extends SdlFunction("SDL_GetKeyName", FunctionDescriptor.of(Pointer, Int32))

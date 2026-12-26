@@ -1,5 +1,6 @@
 package com.serenity.ui.sdl
 
+import com.serenity.config.SummonConfig
 import com.serenity.input.PendingInput
 import com.serenity.keystroke.events.{
   MouseButton,
@@ -27,13 +28,19 @@ class SdlInputTranslationSpec extends AnyFlatSpec with Matchers:
 
   private val metrics   = CellMetrics(8, 16, 13)
   private val uiMetrics = CellMetrics(10, 20, 15)
-  private val settings  = SdlInputTranslation.Settings(() => metrics, () => uiMetrics, wheelScrollLines = 3)
+
+  private val settings = SdlInputTranslation.Settings(
+    () => metrics,
+    () => uiMetrics,
+    wheelScrollLines = 3,
+    SdlKeyGestures.Settings(() => SummonConfig(), () => false)
+  )
 
   private def run(events: SdlEvent*): List[PendingInput] =
     events
       .foldLeft((SdlInputTranslation.State.initial, List.empty[PendingInput])) {
         case ((state, out), event) =>
-          val (next, produced) = SdlInputTranslation.step(state, event, settings)
+          val (next, produced) = SdlInputTranslation.step(state, SdlEvent.Stamped(event, 0L), settings)
           (next, out ++ produced)
       }
       ._2

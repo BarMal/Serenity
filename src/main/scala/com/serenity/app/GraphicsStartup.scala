@@ -73,7 +73,7 @@ object GraphicsStartup:
       safeMode = options.safeMode,
       renderer = options.renderer,
       waylandRender = options.waylandRender,
-      forcedWindow = options.gui || options.smokeTest || options.startupProbe || options.rendererTrial.isDefined,
+      forcedWindow = options.forcesWindow,
       terminalAvailable = stdoutIsTty
     )
 
@@ -106,6 +106,7 @@ object GraphicsStartup:
       .flatTap(resolved => ToolkitSelection(resolved.toolkit))
       .flatTap(resolved => applySkiaVsync(resolved))
       .flatTap(resolved => applySkiaFrames(resolved))
+      .flatTap(applySdlSwapInterval)
 
   private def applySkiaVsync(resolved: Resolved): IO[Unit] =
     IO.whenA(resolved.backend.backend == RenderBackend.Skia)(
@@ -115,6 +116,13 @@ object GraphicsStartup:
           .property(resolved.skiaVsync, sys.env, explicit)
           .foreach((key, value) => System.setProperty(key, value))
       }
+    )
+
+  private def applySdlSwapInterval(resolved: Resolved): IO[Unit] =
+    IO(
+      SdlSwapInterval
+        .property(resolved.skiaVsync, sys.props.toMap)
+        .foreach((key, value) => System.setProperty(key, value))
     )
 
   private def applySkiaFrames(resolved: Resolved): IO[Unit] =

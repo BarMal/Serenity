@@ -209,6 +209,7 @@ jobs:
             scripts.test_sbt_cache_action \
             scripts.test_scalafmt_core_cached \
             scripts.test_scan_sbom \
+            scripts.test_sdl_app_abba \
             scripts.test_security_scan_workflow \
             scripts.test_skia_age \
             scripts.test_skia_exposure \

@@ -195,38 +195,21 @@ object RendererCursorOverlay:
       target.onFrameGeometry(FrameGeometry.of(state, authoritativeScene, frame.metrics, measuresText = true))
       // No base content is redrawn by this call, so the base frame contributes nothing to the repaint bound --
       // only the cursor's own old and new pixel rects can have changed on screen.
-      target.onCursorOverlayReady(Some(Nil)) {
-        val surface = CaretRecordingSurface.forGeometry(target.caretCanvases, frame.metrics, codeFont, frame.geometry)
-        val (layout, renderPlan) = resolveCursorRenderPlan(
+      target.onCursorOverlayReady(Some(Nil))(
+        caretsOnly(
           state,
           authoritativeScene,
-          surface,
-          viewportSize,
           cursorVisible,
-          cursorColor,
+          frame,
+          target.caretCanvases,
           codeFont,
           textFont,
           uiFont,
-          frame.metrics,
           uiMetrics,
-          caches
-        )
-        val _ = paintCursorsOnly(
-          state,
-          surface,
-          layout,
-          renderPlan,
-          cursorVisible,
           cursorColor,
-          codeFont,
-          textFont,
-          uiFont,
-          frame.metrics,
-          uiMetrics,
           caches
         )
-        caretPaints(surface)
-      }
+      )
     }
 
   /** Surface-generic form of [[renderWithCursorOverlay]]: renders a base frame with the cursor left out, then draws the
@@ -445,6 +428,138 @@ object RendererCursorOverlay:
           }
         }
     }
+
+  /** Draws a frame onto `surface` with no thumbs or carets in it, and gives those to fill over it: what a window that
+    * fills its own needs of a frame, without a [[RenderTarget]]. A start page has none.
+    */
+  def renderWithOverlay(
+    state: AppState,
+    surface: RenderSurface,
+    view: SurfaceView,
+    canvases: CaretCanvases,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
+    uiMetrics: CellMetrics,
+    cursorColor: Option[RenderColor],
+    damage: Damage,
+    caches: RenderCaches
+  ): FrameOverlay =
+    val viewportSize  = view.viewportSize
+    val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
+    val output        = Some(FrameOutput(view.geometry.identity, repaintRegion))
+    RendererEntryPoints.withSceneIfNeeded(
+      state,
+      caches.framePhases.layout(caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont))
+    ) { page =>
+      RendererEntryPoints
+        .renderStartPageFrame(state, page, surface, viewportSize, uiFont, view.metrics, uiMetrics, output, caches)
+      FrameOverlay.Empty
+    } { scene =>
+      caches.framePhases
+        .draw(
+          RendererFramePlanner.renderFrame(
+            state,
+            cursorVisible = false,
+            surface,
+            viewportSize,
+            scene,
+            codeFont,
+            textFont,
+            uiFont,
+            view.metrics,
+            uiMetrics,
+            cursorColor = None,
+            output,
+            damage,
+            caches = caches
+          )
+        )
+        .fold(FrameOverlay.Empty) { renderPlan =>
+          val carets = CaretRecordingSurface.forGeometry(canvases, view.metrics, codeFont, view.geometry)
+          val _ = paintCursorsOnly(
+            state,
+            carets,
+            scene.calculatedLayout,
+            renderPlan,
+            true,
+            cursorColor,
+            codeFont,
+            textFont,
+            uiFont,
+            view.metrics,
+            uiMetrics,
+            caches
+          )
+          FrameOverlay(renderPlan.thumbs, caretPaints(carets))
+        }
+    }
+
+  /** The carets of `state` over the frame already drawn for it, or `None` for a start page, which has no such frame. */
+  def caretsOver(
+    state: AppState,
+    view: SurfaceView,
+    canvases: CaretCanvases,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
+    uiMetrics: CellMetrics,
+    cursorColor: Option[RenderColor],
+    caches: RenderCaches
+  ): Option[List[CaretPaint]] =
+    val viewportSize = view.viewportSize
+    RendererEntryPoints.withSceneIfNeeded(
+      state,
+      caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont)
+    )(_ => Option.empty[List[CaretPaint]]) { scene =>
+      Some(
+        caretsOnly(state, scene, true, view, canvases, codeFont, textFont, uiFont, uiMetrics, cursorColor, caches)
+      )
+    }
+
+  private def caretsOnly(
+    state: AppState,
+    scene: UiSceneSnapshot,
+    cursorVisible: Boolean,
+    view: SurfaceView,
+    canvases: CaretCanvases,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
+    uiMetrics: CellMetrics,
+    cursorColor: Option[RenderColor],
+    caches: RenderCaches
+  ): List[CaretPaint] =
+    val surface = CaretRecordingSurface.forGeometry(canvases, view.metrics, codeFont, view.geometry)
+    val (layout, renderPlan) = resolveCursorRenderPlan(
+      state,
+      scene,
+      surface,
+      view.viewportSize,
+      cursorVisible,
+      cursorColor,
+      codeFont,
+      textFont,
+      uiFont,
+      view.metrics,
+      uiMetrics,
+      caches
+    )
+    val _ = paintCursorsOnly(
+      state,
+      surface,
+      layout,
+      renderPlan,
+      cursorVisible,
+      cursorColor,
+      codeFont,
+      textFont,
+      uiFont,
+      view.metrics,
+      uiMetrics,
+      caches
+    )
+    caretPaints(surface)
 
   /** A surface no window presents keeps nothing from frame to frame, so its thumbs can be filled into it. */
   private def fillThumbs(surface: RenderSurface, thumbs: List[ThumbPaint]): Unit =

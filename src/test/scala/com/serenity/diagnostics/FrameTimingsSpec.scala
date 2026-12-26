@@ -368,3 +368,15 @@ class FrameTimingsSpec extends AnyFlatSpec with Matchers:
     summary.phases(FramePhase.RenderCursor).count shouldBe 9
     summary.phases(FramePhase.Render).p95Ms should be >= summary.phases(FramePhase.RenderDraw).p95Ms
   }
+
+  "An input that reached the window before the application read it" should "have waited since then" in {
+    val (timings, clock) = recorder()
+    clock.advanceMs(10)
+    timings.inputArrived(agoNanos = 4 * Ms)
+    timings.inputApplyStarted()
+    timings.drain().phases(FramePhase.InputQueue).p50Ms shouldBe 4.0
+  }
+
+  "A timing line from the SDL window" should "say it was presented when the swap returned" in {
+    PresentPoint.tag("sdl3") shouldBe " backend=sdl3 presented=swap-end"
+  }

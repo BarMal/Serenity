@@ -35,6 +35,12 @@ final case class ThumbPaint(rect: PixelRect, color: RenderColor):
     val top                                      = edge(rect.yPx, scaleY)
     DeviceArea(left, top, edge(rect.rightPx, scaleX) - left, edge(rect.bottomPx, scaleY) - top)
 
+/** What a window fills over a frame as it shows it: the scrollbar thumbs and, over them, the carets. */
+final case class FrameOverlay(thumbs: List[ThumbPaint], carets: List[CaretPaint])
+
+object FrameOverlay:
+  val Empty: FrameOverlay = FrameOverlay(Nil, Nil)
+
 /** What a target tells the renderer about the surface it paints: its size in logical pixels, the device scale between
   * those and the pixels it shows, and the identity that frames of one surface share their cached layers under.
   */
