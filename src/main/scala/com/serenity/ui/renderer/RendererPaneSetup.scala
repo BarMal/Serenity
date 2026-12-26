@@ -1,6 +1,7 @@
 package com.serenity.ui.renderer
 
 import com.serenity.document.{KeywordHighlight, KeywordHighlights}
+import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
@@ -129,6 +130,7 @@ object RendererPaneSetup:
       state.persisted.buffers,
       state.runtime.bufferIndexMemos,
       state.runtime.languageService,
+      state.runtime.wordInProgress,
       java.lang.Boolean.valueOf(state.runtime.chapterGhostsVisible),
       state.runtime.notesPane,
       java.lang.Boolean.valueOf(state.runtime.keywordHighlightsVisible),
@@ -191,7 +193,7 @@ object RendererPaneSetup:
             else Map.empty[Int, String]
           bufferId -> BufferRenderAnnotations(
             onLines.commentsByLine,
-            onLines.diagnosticsByLine,
+            SpellChecker.withoutWordInProgress(state, bufferId, onLines.diagnosticsByLine),
             semanticTokensAvailability,
             ghostsByLine,
             onLines.keywordsByLine
