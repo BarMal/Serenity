@@ -1,7 +1,5 @@
 package com.serenity
 
-import java.awt.Font
-
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.ToolbarDisplayMode
 import com.serenity.keystroke.events.*
@@ -83,9 +81,9 @@ class ContextualToolbarMouseSpec extends AnyFlatSpec with Matchers with Contextu
               .withUiElementGap(Some(0.5))
               .withFontConfig(
                 state.persisted.config.editorConfig.fontConfig.copy(
-                  codeFontFamily = Font.MONOSPACED,
+                  codeFontFamily = "Monospaced",
                   fontSize = 24.0f,
-                  uiFontFamily = Font.SANS_SERIF,
+                  uiFontFamily = "SansSerif",
                   uiFontSize = 8.0f
                 )
               )

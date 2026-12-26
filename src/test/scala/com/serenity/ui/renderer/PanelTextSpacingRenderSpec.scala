@@ -1,15 +1,13 @@
 package com.serenity.ui.renderer
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 import java.nio.file.{Files, Paths}
-import javax.imageio.ImageIO
 
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, PngEvidence, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.presets.UiPreset
 import com.serenity.ui.theme.Theme
@@ -102,11 +100,9 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
   private def rgb(frame: FramePixels, x: Int, y: Int): Int = frame.rgbAt(x, y) & 0xffffff
 
   private def save(s: Scene): Unit =
-    val image = BufferedImage(s.frame.widthPx, s.frame.heightPx, BufferedImage.TYPE_INT_RGB)
-    for y <- 0 until s.frame.heightPx; x <- 0 until s.frame.widthPx do image.setRGB(x, y, rgb(s.frame, x, y))
     val directory = Paths.get("target", "test-reports", "panel-text-spacing")
     Files.createDirectories(directory)
-    val _ = ImageIO.write(image, "png", directory.resolve(s"${getClass.getSimpleName}.png").toFile)
+    PngEvidence.write(directory.resolve(s"${getClass.getSimpleName}.png"), s.frame.pixels)
 
   /** The columns, left to right, where the row's pixels differ from the panel's own fill. */
   private def inkColumns(s: Scene, rows: Range): Vector[Int] =

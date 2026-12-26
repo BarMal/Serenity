@@ -1,7 +1,6 @@
 package com.serenity.ui.renderer
 
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.terminal.LayerPresenter
 
 /** What the Swing frontend knows when it needs a surface for one frame of the window canvas.
   *

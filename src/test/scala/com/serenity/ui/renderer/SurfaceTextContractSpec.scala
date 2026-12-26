@@ -1,8 +1,8 @@
 package com.serenity.ui.renderer
 
-import java.awt.{Color, Font}
+import java.awt.Color
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.CellMetrics
@@ -21,13 +21,13 @@ abstract class SurfaceTextContractBehaviour extends AnyFlatSpec with Matchers:
   protected def frames: FrameBackend
 
   private val metrics = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
-  private val font    = new Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font    = TestFontSpecs.logical("Monospaced", 12)
   private val width   = 210
   private val height  = 130
   private val black   = AwtColours.fromAwt(Color.BLACK)
   private val white   = AwtColours.fromAwt(Color.WHITE)
 
-  private def blank(base: Font = font): (FramePixels, RenderSurface) =
+  private def blank(base: FontSpec = font): (FramePixels, RenderSurface) =
     val image = frames.newFrame(width, height)
     val surface =
       frames.surfaceOver(image, metrics, base, width, height, 1.0, persists = false, TestMeasure.renderCaches())
@@ -49,9 +49,9 @@ abstract class SurfaceTextContractBehaviour extends AnyFlatSpec with Matchers:
       x <- left until right
     yield image.rgbAt(x, y)).toVector
 
-  private def emojiFont: Font =
+  private def emojiFont: FontSpec =
     val family = FontLoader.emojiFontFamily.getOrElse(fail("the bundled emoji font did not load"))
-    new Font(family, Font.PLAIN, 12)
+    FontSpec(family, family, 12f, bold = false, italic = false, ligatures = false, strikethrough = false)
 
   "A shaped run asked to clip to its run" should "paint no glyph outside the run's bounds" in {
     val (image, surface) = blank()
@@ -82,7 +82,7 @@ abstract class SurfaceTextContractBehaviour extends AnyFlatSpec with Matchers:
 
   "Drawing through a fallback family" should "draw as a surface whose own font is that family draws, not as the surface font" in {
     val (viaFallback, surface) = blank()
-    surface.text.withFallbackFamily(emojiFont.getFamily) {
+    surface.text.withFallbackFamily(emojiFont.family) {
       surface.text.drawRunPx(14f, 26, 56f, metrics.lineHeight, metrics.ascent, "Wiq")
     }
 
@@ -100,7 +100,7 @@ abstract class SurfaceTextContractBehaviour extends AnyFlatSpec with Matchers:
   it should "leave the surface's own font in force afterwards" in {
     val (image, surface) = blank()
     surface.text.drawRunPx(14f, 26, 56f, metrics.lineHeight, metrics.ascent, "Wiq")
-    surface.text.withFallbackFamily(emojiFont.getFamily) {
+    surface.text.withFallbackFamily(emojiFont.family) {
       surface.text.drawRunPx(14f, 52, 56f, metrics.lineHeight, metrics.ascent, "Wiq")
     }
     surface.text.drawRunPx(14f, 78, 56f, metrics.lineHeight, metrics.ascent, "Wiq")

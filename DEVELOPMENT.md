@@ -324,9 +324,11 @@ compressed on Linux) instead of the AppCDS flags. Windows used to write an AppCD
 run was the slow one (3.38 s against 1.99 s, #2407); the cache is written at build time, so every run is a warm one.
 The scripts take all three layouts (`bin/Serenity` + `lib/app` on Linux, `Serenity.exe` + `app` on Windows, where they
 run under Git Bash, and the macOS bundle above). On Linux it starts about 12% faster (first painted frame: 1406 ms against 1606 ms on a CI runner,
-#2380). `scripts/train-aot-cache.sh` writes it from one `--smoke-test` run of the finished image
-(`-XX:AOTCacheOutput`) and then adds `-XX:AOTCache=$APPDIR/serenity.aot` to `Serenity.cfg`; the cache has to exist
-before the option is added, and the JVM refuses `-XX:AOTCache` together with `-XX:SharedArchiveFile`, so an image gets
+#2380). `scripts/train-aot-cache.sh` records one launch of the finished image that restores a session, opens a document
+and types into it (`--startup-probe` with `-Dserenity.probe.practice=<keys>`), assembles the cache from that recording
+in a second launch, and then adds `-XX:AOTCache=$APPDIR/serenity.aot` to `Serenity.cfg`. The typing is there because the
+cache keeps the JVM's profiles of the code that ran: without them a keystroke stays in slowly compiled code for
+thousands of keys. The cache has to exist before the option is added, and the JVM refuses `-XX:AOTCache` together with `-XX:SharedArchiveFile`, so an image gets
 one or the other. The cache records the jar's size and modification time. If the jar no longer matches (a hand-patched
 image), the JVM rejects the cache for good, prints `[error][aot]` lines and starts about 1.5 s slower than AppCDS would;
 it does not regenerate. `scripts/check-aot-cache.sh` runs in the package workflows and proves that a valid cache is
@@ -348,6 +350,12 @@ drawn, which G1 otherwise serves with a full stop-the-world collection: 90-152 m
 6-8 ms pauses as a concurrent cycle (#2845, measured on JDK 21). `scripts/test_launcher_java_options.py` pins the option.
 A manifest cannot carry it, so `java -jar Serenity.jar` and `sbt app/run` keep the full collections unless the option is
 given on the command line.
+
+The launcher also caps the JIT at two compiler threads (`-XX:CICompilerCount=2`). The first frame runs interpreted (it
+is no slower under `-Xint`) while start-up keeps every core busy, so a third compiler only competes with it. On 4 cores
+the window was ready 54-72 ms sooner, with warm typing and big-file scrolling unchanged (#2422). The AOT training runs
+the packaged launcher, so it trains with the same options. A machine with many more cores gains less; compare there
+before relying on the number.
 
 What the app actually holds, and what each flag does to it, is measured in [docs/memory-footprint.md](docs/memory-footprint.md);
 `scripts/measure-footprint.sh` reproduces it against an assembled jar.
@@ -680,8 +688,9 @@ parts, each a file under `com.serenity.app` with a spec beside it:
   region differs. `clockResolutionMs` is the quickest of 50 grabs of that region, so a verdict is never finer than the
   clock. Needs a display (X11 or XWayland); Linux only for now.
 
-To run one trial by hand: `serenity --safe-mode --renderer=skia-raster --renderer-trial=skia-raster --open <long file>`
-prints its `RENDERER_TRIAL` line.
+To run one trial by hand: `serenity --safe-mode --renderer=skia-raster --renderer-trial=skia-raster` prints its
+`RENDERER_TRIAL` line. Without `--open` the trial scrolls a generated `TrialDocument`, as the coordinator's children do;
+`--open <file>` measures that file instead, which must be long enough to page down 20 times.
 
 
 ## Codex CLI

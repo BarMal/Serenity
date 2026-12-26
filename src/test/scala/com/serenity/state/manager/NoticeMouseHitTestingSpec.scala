@@ -1,6 +1,5 @@
 package com.serenity.state.manager
 
-import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.keystroke.events.MouseClick
@@ -8,7 +7,7 @@ import com.serenity.lsp.LspEffect
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{AppEffect, LspQueueEffect, NoticeReducer}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.tui.{TerminalEmulator, TerminalInputDecoder, TerminalRenderSurface}
@@ -27,7 +26,7 @@ class NoticeMouseHitTestingSpec extends AnyFlatSpec with Matchers:
   private val promptId = NoticePromptId(4)
   private val actions  = List("Import build", "Not now", "Never")
 
-  private val font = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font = TestFontSpecs.logical("Monospaced", 12f)
 
   private def render(state: AppState, viewport: ViewportSize): TerminalEmulator =
     val writer  = new StringWriter()
@@ -37,8 +36,8 @@ class NoticeMouseHitTestingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       CellMetrics.cellUnit,
       None,
       TestMeasure.renderCaches()

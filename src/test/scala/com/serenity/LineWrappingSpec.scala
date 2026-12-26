@@ -8,7 +8,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ActivePane, TestMeasure}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -407,7 +407,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
     val startCursor = CursorPosition(0, startColumn)
     val startState  = stateManager.getCurrentState.unsafeRunSync()
     val startBuffer = startState.persisted.buffers(bufferId)
-    val font = AwtFonts.previewFontForRole(
+    val font = com.serenity.ui.fonts.FontLoader.previewSpecForRole(
       startState.persisted.config.editorConfig.fontConfig,
       startBuffer.typographyRole
     )
@@ -417,7 +417,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
       ),
       TextLayoutSnapshot
         .gridWrapWidthPx(panelWidth, startState.persisted.config.editorConfig.fontConfig, TestMeasure.layoutMemos()),
-      AwtFonts.spec(font),
+      font,
       wordWrapEnabled = true,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -481,14 +481,14 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
     info(s"Before navigation: line=${beforeCursor.line}, column=${beforeCursor.column}")
     info(s"After move up: line=${afterUpCursor.line}, column=${afterUpCursor.column}")
 
-    val font = AwtFonts.previewFontForRole(
+    val font = com.serenity.ui.fonts.FontLoader.previewSpecForRole(
       beforeNavState.persisted.config.editorConfig.fontConfig,
       beforeBuffer.typographyRole
     )
     val snapshot = TextLayoutSnapshot.fromBuffer(
       beforeBuffer.copy(viewport = beforeBuffer.viewport.copy(leftColumn = 0, topVisualLine = 0)),
       panelWidth * TestMeasure.cellMetrics(font).charWidth,
-      AwtFonts.spec(font),
+      font,
       wordWrapEnabled = beforeNavState.persisted.config.surfaceConfig.wordWrapEnabled,
       wrapCache = TestMeasure.wrapCache()
     )

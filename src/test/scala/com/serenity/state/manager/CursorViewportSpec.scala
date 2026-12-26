@@ -4,7 +4,7 @@ import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
   LayoutEngine,
@@ -171,8 +171,8 @@ class CursorViewportSpec extends AnyFlatSpec with Matchers:
       val adjusted = CursorViewport.adjustForCursor(buffer, state, cursorPos, TestMeasure.wrapCache())
 
       // Mirrors RendererPaneSetup.snapshotForBuffer's own row-fit calculation for the pane actually painted.
-      val codeFont            = AwtFonts.previewCodeFont(fontConfig)
-      val textFont            = AwtFonts.previewTextFont(fontConfig)
+      val codeFont            = FontLoader.previewCodeSpec(fontConfig)
+      val textFont            = FontLoader.previewTextSpec(fontConfig)
       val panelHeightPx       = buffer.viewport.visibleLines * TestMeasure.cellMetrics(codeFont).lineHeight
       val actuallyVisibleRows = math.max(1, panelHeightPx / TestMeasure.cellMetrics(textFont).lineHeight)
 
@@ -184,7 +184,7 @@ class CursorViewportSpec extends AnyFlatSpec with Matchers:
             buffer.document.content.getLine(lineIndex).getOrElse(""),
             lineIndex,
             gridWidthPx,
-            AwtFonts.spec(textFont),
+            textFont,
             wrapCache = TestMeasure.wrapCache()
           )
           .length
@@ -195,7 +195,7 @@ class CursorViewportSpec extends AnyFlatSpec with Matchers:
             buffer.document.content.getLine(cursorPos.line).getOrElse(""),
             cursorPos.column,
             gridWidthPx,
-            AwtFonts.spec(textFont),
+            textFont,
             wordWrapEnabled = true,
             wrapCache = TestMeasure.wrapCache()
           )

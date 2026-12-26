@@ -156,6 +156,26 @@ final class RendererFrameState(initialCapacity: Int):
         }
     }
 
+  private val lineAnnotationMemos =
+    new BoundedRefCache[(SurfaceContentIdentity, BufferId), (LineAnnotationsKey, LineAnnotations)](cacheCapacity)
+
+  /** `compute`'s result for a buffer's `key`, reused while the surface's frames show the same lines of the same
+    * annotations: a caret move replaces the buffer, and so misses [[annotationsFor]], without changing any of them.
+    */
+  def lineAnnotationsFor(surface: RenderSurface, bufferId: BufferId, key: LineAnnotationsKey)(
+    compute: => LineAnnotations
+  ): LineAnnotations =
+    surface.persistentContentKey.fold(compute) { surfaceKey =>
+      lineAnnotationMemos
+        .get(surfaceKey -> bufferId)
+        .collect { case (previous, annotations) if previous.sameAs(key) => annotations }
+        .getOrElse {
+          val annotations = compute
+          lineAnnotationMemos.put(surfaceKey -> bufferId, key -> annotations)
+          annotations
+        }
+    }
+
   def preparedSceneFor(surface: RenderSurface): Option[PreparedScene] =
     surface.persistentContentKey.flatMap(preparedScenes.get)
 

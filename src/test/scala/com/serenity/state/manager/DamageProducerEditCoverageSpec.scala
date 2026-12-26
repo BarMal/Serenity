@@ -5,7 +5,7 @@ import com.serenity.config.{RenderDamageGranularity, StatusLinePlacement, Status
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.DirtyLineDiff
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
@@ -387,16 +387,16 @@ class DamageProducerEditCoverageSpec extends AnyFlatSpec with Matchers:
     val after =
       before.copy(persisted = before.persisted.copy(buffers = before.persisted.buffers.updated(bufferId, edited)))
 
-    val font = com.serenity.testkit.AwtFonts.previewTextFont(after.persisted.config.editorConfig.fontConfig)
+    val font = com.serenity.ui.fonts.FontLoader.previewTextSpec(after.persisted.config.editorConfig.fontConfig)
     val wrapPx =
       com.serenity.ui.layout.TextLayoutSnapshot
         .gridWrapWidthPx(80, after.persisted.config.editorConfig.fontConfig, TestMeasure.layoutMemos())
     val beforeSnapshot =
       com.serenity.ui.layout.TextLayoutSnapshot
-        .fromBuffer(buffer, wrapPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache())
+        .fromBuffer(buffer, wrapPx, font, wrapCache = TestMeasure.wrapCache())
     val afterSnapshot =
       com.serenity.ui.layout.TextLayoutSnapshot
-        .fromBuffer(edited, wrapPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache())
+        .fromBuffer(edited, wrapPx, font, wrapCache = TestMeasure.wrapCache())
     val dirty = DirtyLineDiff.dirtyRows(Some(beforeSnapshot), afterSnapshot)
 
     val damage = DamageProducer.forTransition(before, after)

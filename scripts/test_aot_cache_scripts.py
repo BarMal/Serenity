@@ -57,10 +57,21 @@ elif [[ "$options" =~ -XX:AOTMode=create ]]; then
 elif [[ -f "$cache" && ! "$appdir/Serenity.jar" -nt "$cache" && "${FAKE_IGNORES_CACHE:-}" != 1 ]]; then
   [[ "$options" == *-Xlog:aot* ]] && echo "[0.010s][info][aot] Opened AOT cache $cache."
   [[ "${FAKE_ERRORS_ON_VALID:-}" == 1 ]] && echo "[0.011s][error][aot] something went wrong"
+  if [[ "${FAKE_REJECTS_CACHE:-}" == 1 ]]; then
+    echo "[0.047s][warning][aot] This file is not the one used while building the AOT cache: 'Serenity.jar', timestamp has changed"
+    echo "[0.050s][error  ][aot] Unable to map shared spaces"
+  fi
 else
   [[ "${FAKE_FAILS_WITHOUT_CACHE:-}" == 1 ]] && { echo "Error occurred during initialization of VM"; exit 1; }
 fi
 echo SERENITY_SMOKE_READY
+if [[ " $* " == *" --startup-probe "* ]]; then
+  [[ -n "$home" && -f "$home/.serenity-startup-probe-home" ]] || { echo "not a marked home"; exit 7; }
+  echo SERENITY_PROBE_INTERACTIVE
+  if [[ "$options" =~ -Dserenity[.]probe[.]practice=([0-9]+) && "${FAKE_STOPS_TYPING:-}" != 1 ]]; then
+    echo "SERENITY_PROBE_PRACTISED ${BASH_REMATCH[1]}"
+  fi
+fi
 exit "${FAKE_EXIT:-0}"
 """
 
@@ -193,6 +204,23 @@ class TrainingRunTest(unittest.TestCase):
         self.assertNotIn("--safe-mode", record)
         self.assertIn("documents= scala", record)
         self.assertIn("session=yes", record)
+
+    def test_the_recording_run_practises_typing_and_the_others_do_not(self) -> None:
+        prime, record, create = self._runs()
+        self.assertIn("--startup-probe", record)
+        self.assertIn("--gui", record)
+        self.assertRegex(record, r"-Dserenity\.probe\.practice=[1-9][0-9]{2,}")
+        for run in (prime, create):
+            self.assertIn("--smoke-test", run)
+            self.assertNotIn("serenity.probe.practice", run)
+
+    def test_fails_when_the_recording_run_did_not_type_its_keys(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = _make_image(directory)
+            result = _run("train-aot-cache.sh", image, FAKE_STOPS_TYPING="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("typed", result.stderr)
+            self.assertFalse((_appdir(image) / "serenity.aot").exists())
 
     def test_every_run_has_a_home_of_its_own(self) -> None:
         homes = {run.split("-Duser.home=")[1].split()[0] for run in self._runs() if "-Duser.home=" in run}
@@ -377,6 +405,13 @@ class CheckAotCacheTest(unittest.TestCase):
             result = _run("check-aot-cache.sh", _make_image(directory, with_cache=True), FAKE_ERRORS_ON_VALID="1")
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("[error][aot]", result.stderr)
+
+    def test_fails_when_the_jvm_opens_the_cache_and_then_rejects_it(self) -> None:
+        # JDK 25's own lines: once it has logged a warning, it pads every level to that width.
+        with tempfile.TemporaryDirectory() as directory:
+            result = _run("check-aot-cache.sh", _make_image(directory, with_cache=True), FAKE_REJECTS_CACHE="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("[error  ][aot]", result.stderr)
 
     def test_fails_when_a_missing_cache_stops_the_app_starting(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

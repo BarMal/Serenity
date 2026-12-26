@@ -1,15 +1,13 @@
 package com.serenity.ui.renderer
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 import java.nio.file.{Files, Paths}
-import javax.imageio.ImageIO
 
 import com.serenity.config.{AppConfig, DockedCornerStyle, PaneHeaderCorners}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, PngEvidence, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames, TestWorkspaceTrees}
@@ -66,13 +64,14 @@ abstract class RoundedTabStripRenderBehaviour extends AnyFlatSpec with Matchers:
   )
 
   private def save(frame: FramePixels, rect: LayoutRect, radius: Int): Unit =
-    val top    = rect.y * metrics.lineHeight
-    val height = rect.height * metrics.lineHeight
-    val image  = BufferedImage(frame.widthPx, height, BufferedImage.TYPE_INT_RGB)
-    for y <- 0 until height; x <- 0 until frame.widthPx do image.setRGB(x, y, frame.rgbAt(x, top + y) & 0xffffff)
+    val top       = rect.y * metrics.lineHeight
+    val height    = rect.height * metrics.lineHeight
     val directory = Paths.get("target", "test-reports", "tab-strip")
     Files.createDirectories(directory)
-    val _ = ImageIO.write(image, "png", directory.resolve(s"${getClass.getSimpleName}-r$radius.png").toFile)
+    PngEvidence.write(
+      directory.resolve(s"${getClass.getSimpleName}-r$radius.png"),
+      frame.pixels.region(0, top, frame.widthPx, height)
+    )
 
   private def strip(radius: Int, tabCount: Int = 2): Strip =
     val tabs = idsOf(tabCount)

@@ -1,5 +1,6 @@
 package com.serenity.ui.renderer
 
+import com.serenity.diagnostics.FrameCounter
 import com.serenity.state.models.{AppState, PaneId}
 import com.serenity.ui.layout.PixelRect
 
@@ -12,18 +13,36 @@ private[renderer] object RowSpillPass:
   def inkOf(
     context: RenderContext,
     owner: SurfaceContentIdentity,
-    panes: Map[PaneId, PaneFrameRecord],
-    ghostPaneIds: Set[PaneId]
+    panes: Map[PaneId, PaneFrameRecord]
   ): Map[PaneId, PaneRowInk] =
     val remembered = context.caches.frameState.rowSpillsFor(owner)
     panes.map { (paneId, record) =>
-      // A chapter ghost is painted by a pass of its own, which does not record where its ink went.
-      val spills = remembered.get(paneId).filterNot(_ => ghostPaneIds.contains(paneId)).getOrElse(PaneSpills.Empty)
-      val lines  = record.snapshot.visualLines
+      val spills = remembered.getOrElse(paneId, PaneSpills.Empty)
+      // A column-mode pane's record numbers its rows across the columns, as its snapshot lists them.
+      val lines = record.snapshot.visualLines
       paneId -> PaneRowInk(
         record.rowRects,
         row => lines.lift(row).flatMap(line => spills.spillOf(RowKey.of(line))),
         spills.reachPx
+      )
+    }
+
+  /** What each pane needs of row ink this frame ([[RowInkMode]]), from the spills `owner`'s surface remembers. A pane
+    * the frame does not name in `dirtyRowsByPane` is painted whole.
+    */
+  def inkModesOf(
+    context: RenderContext,
+    owner: SurfaceContentIdentity,
+    panes: Map[PaneId, PaneFrameRecord],
+    dirtyRowsByPane: Map[PaneId, Set[Int]]
+  ): Map[PaneId, RowInkMode] =
+    val remembered = context.caches.frameState.rowSpillsFor(owner)
+    val held       = context.caches.frameState.previousSnapshotsFor(owner)
+    panes.map { (paneId, record) =>
+      paneId -> RowInkMode.of(
+        record.rowRects.length,
+        dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet),
+        heldInside = held.contains(paneId) && remembered.get(paneId).exists(_.shownInside)
       )
     }
 
@@ -64,53 +83,62 @@ private[renderer] object RowSpillPass:
     keptOff: PreservedPixels,
     painted: PaintedRowSpills
   ): Unit =
-    val nothing = plan.rowInk.keys.map(_ -> Set.empty[Int]).toMap
+    val nothing   = plan.rowInk.keys.map(_ -> Set.empty[Int]).toMap
+    val snapshots = renderPlan.recordSnapshots
     plan.rowInk.foreach { (paneId, ink) =>
       for
         redrawn  <- plan.dirtyRowsByPane.get(paneId)
-        snapshot <- renderPlan.snapshots.get(paneId)
-        if renderPlan.columnSnapshotsFor(paneId).isEmpty
+        snapshot <- snapshots.get(paneId)
       do
         val measured = painted.byPane.getOrElse(paneId, Map.empty)
         def paintedSpill(row: Int): Option[RowSpill] =
           snapshot.visualLines
             .lift(row)
             .fold(Some(RowSpill.Inside))(line => measured.getOrElse(RowKey.of(line), Some(RowSpill.Inside)))
-        SpillRepair.of(ink, redrawn, paintedSpill).foreach { repair =>
-          val rows = nothing.updated(paneId, repair.rows)
-          keptOff.repairing(repair.strip, state.persisted.theme.background) {
-            // The frame's own pass has counted these rows; a repair paints them again into a strip.
-            RendererPaneContent.renderEditorPanes(
-              state,
-              context,
-              renderPlan,
-              rows,
-              ChromeRepaint.Nothing,
-              countsRows = false
-            )
-            RendererChapterGhosts.render(state, context, renderPlan, rows)
+        // On a quiet pane every row was last painted inside its band, and bands abut, so a strip to repair needs a
+        // redrawn row that now paints past its own.
+        val untouched = plan.inkModes.get(paneId).contains(RowInkMode.Quiet) &&
+          redrawn.forall(row => paintedSpill(row).contains(RowSpill.Inside))
+        if !untouched then
+          SpillRepair.of(ink, redrawn, paintedSpill).foreach { repair =>
+            context.caches.frameCounters.add(FrameCounter.SpillRepairs, 1L)
+            val rows = nothing.updated(paneId, repair.rows)
+            keptOff.repairing(repair.strip, state.persisted.theme.background) {
+              // The frame's own pass has counted these rows; a repair paints them again into a strip.
+              RendererPaneContent.renderEditorPanes(
+                state,
+                context,
+                renderPlan,
+                rows,
+                ChromeRepaint.Nothing,
+                countsRows = false
+              )
+              RendererChapterGhosts.render(state, context, renderPlan, rows)
+            }
           }
-        }
     }
 
-  /** Each pane's spills from now on ([[RowSpillMemory.next]]), for the rows it shows. A pane laid out in columns
-    * records none, and keeps none.
+  /** Each pane's spills from now on ([[RowSpillMemory.next]]), for the rows it shows: every column's, for a pane laid
+    * out in columns.
     */
   def remember(
     context: RenderContext,
     owner: SurfaceContentIdentity,
     renderPlan: EditorPaneRenderPlan,
-    painted: PaintedRowSpills
+    painted: PaintedRowSpills,
+    inkModes: Map[PaneId, RowInkMode]
   ): Unit =
     val previous = context.caches.frameState.rowSpillsFor(owner)
     val measured = painted.byPane
-    val next = renderPlan.snapshots.collect {
-      case (paneId, snapshot) if renderPlan.columnSnapshotsFor(paneId).isEmpty =>
-        paneId -> RowSpillMemory.next(
-          previous.getOrElse(paneId, PaneSpills.Empty),
-          snapshot.visualLines.map(RowKey.of),
-          snapshot.visualLines.length,
-          measured.getOrElse(paneId, Map.empty)
-        )
+    val next = renderPlan.recordSnapshots.map { (paneId, snapshot) =>
+      val paneMeasured = measured.getOrElse(paneId, Map.empty)
+      val shown        = snapshot.visualLines.view.map(RowKey.of)
+      val after = RowSpillMemory.next(
+        previous.getOrElse(paneId, PaneSpills.Empty),
+        shown,
+        snapshot.visualLines.length,
+        paneMeasured
+      )
+      paneId -> RowSpillMemory.settled(after, inkModes.getOrElse(paneId, RowInkMode.Reaching), shown, paneMeasured)
     }
     context.caches.frameState.rememberRowSpills(owner, next)

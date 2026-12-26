@@ -4,7 +4,7 @@ import java.util.concurrent.Executor
 
 import scala.collection.mutable.ArrayBuffer
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -29,7 +29,7 @@ class RowCertificatesSpec extends AnyFlatSpec with Matchers with OptionValues:
 
   private def keyFor(ligatures: Boolean, sizePt: Float = 12.0f): NominalAdvances.Key =
     NominalAdvances.Key(
-      AwtFonts.spec(AwtFonts.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = ligatures)))
+      FontLoader.previewCodeSpec(config.copy(fontSize = sizePt, enableLigatures = ligatures))
     )
 
   "A font set without ligatures" should "have its certificate at once, asking no builder" in {
@@ -81,7 +81,7 @@ class RowCertificatesSpec extends AnyFlatSpec with Matchers with OptionValues:
   it should "keep a refusal: a font that cannot be certified is built once and never certified" in {
     val builder      = QueuedExecutor()
     val certificates = RowCertificates(builder, () => Some(TestMeasure.measurer))
-    val proportional = NominalAdvances.Key(AwtFonts.spec(AwtFonts.previewTextFont(config)))
+    val proportional = NominalAdvances.Key(FontLoader.previewTextSpec(config))
 
     certificates.of(proportional) shouldBe None
     builder.runAll()
