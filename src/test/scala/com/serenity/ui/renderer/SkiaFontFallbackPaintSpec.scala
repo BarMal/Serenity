@@ -1,12 +1,11 @@
 package com.serenity.ui.renderer
 
-import java.awt.image.BufferedImage
 import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 
 import com.serenity.SkiaFrames
 import com.serenity.state.models.TextVisualLine
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.layout.{CellMetrics, RichTextContext, TextLayoutSnapshot}
@@ -53,7 +52,7 @@ class SkiaFontFallbackPaintSpec extends AnyFlatSpec with Matchers:
       )
       .head
 
-  private def paint(line: TextVisualLine, font: Font): BufferedImage =
+  private def paint(line: TextVisualLine, font: Font): ArgbPixels =
     val caches = TestMeasure.renderCaches()
     require(SkiaTestFonts.install(caches.backendCaches, "/fonts/SerenityFallbackTest.ttf").isRight)
     val frame   = SkiaFrames.newFrame(200, 60)
@@ -72,20 +71,22 @@ class SkiaFontFallbackPaintSpec extends AnyFlatSpec with Matchers:
       Theme.light,
       styledSegments = Some(List(StyledText(line.text, TextStyle.normal, black, white)))
     )
-    frame.toImage
+    frame.pixels
 
   /** The columns between `fromX` and `untilX` that hold any ink. */
-  private def inkColumns(image: BufferedImage, fromX: Int, untilX: Int): Vector[Int] =
-    (fromX until untilX).filter(x => (0 until image.getHeight).exists(y => image.getRGB(x, y) != whiteArgb)).toVector
+  private def inkColumns(image: ArgbPixels, fromX: Int, untilX: Int): Vector[Int] =
+    (fromX until untilX)
+      .filter(x => (0 until image.heightPx).exists(y => (0xff000000 | image.rgbAt(x, y)) != whiteArgb))
+      .toVector
 
   /** The share of the ink's bounding box in `[fromX, untilX)` that is inked: the subset 中 is a solid rectangle, which
     * no real CJK glyph is, so a full box says the subset font drew it and not whatever the system has installed.
     */
-  private def fillRatio(image: BufferedImage, fromX: Int, untilX: Int): Double =
+  private def fillRatio(image: ArgbPixels, fromX: Int, untilX: Int): Double =
     val inked = for
-      y <- 0 until image.getHeight
+      y <- 0 until image.heightPx
       x <- fromX until untilX
-      if image.getRGB(x, y) != whiteArgb
+      if (0xff000000 | image.rgbAt(x, y)) != whiteArgb
     yield (x, y)
     if inked.isEmpty then 0.0
     else

@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.unsafe.implicits.global
@@ -8,7 +7,7 @@ import com.serenity.config.{AppConfig, DockedCornerStyle}
 import com.serenity.keystroke.events.{Event, InsertChar, ScrollDown}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{FrameDiff, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, FrameDiff, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{EditorPaneRenderPlan, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, SkiaFrames}
@@ -38,7 +37,7 @@ class LaptopFramesMatchColdSpec extends AnyFlatSpec with Matchers:
 
     val lastPlan = new AtomicReference[Option[EditorPaneRenderPlan]](None)
 
-    def render(state: AppState, damage: Damage): BufferedImage =
+    def render(state: AppState, damage: Damage): ArgbPixels =
       val surface = SkiaFrames.surfaceOver(
         frame,
         cellMetrics,
@@ -68,14 +67,14 @@ class LaptopFramesMatchColdSpec extends AnyFlatSpec with Matchers:
           caches = caches
         )
       )
-      frame.toImage
+      frame.pixels
 
   private def differing(
-    drawn: BufferedImage,
+    drawn: ArgbPixels,
     state: AppState,
     plan: Option[EditorPaneRenderPlan]
   ): Seq[(Int, Int)] =
-    val cold  = LaptopColdFrames.of(SkiaFrames, state, TestMeasure.renderCaches(), cursorVisible = false).toImage
+    val cold  = LaptopColdFrames.of(SkiaFrames, state, TestMeasure.renderCaches(), cursorVisible = false).pixels
     val diffs = FrameDiff.differing(drawn, cold)
     if diffs.nonEmpty then
       println(
