@@ -21,7 +21,6 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val frc      = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val config   = FontLoader.FontConfig()
   private val bufferId = BufferId(1)
 
@@ -69,7 +68,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
 
   /** Widths either side of a line's own width, so the margin the wrap keeps from the edge is crossed both ways. */
   private def widthsAround(text: String, font: Font): List[Int] =
-    val total = font.createGlyphVector(frc, text).getGlyphPosition(text.length).getX.toFloat
+    val total = TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(font), text)
     List(math.floor(total).toInt - 1, math.floor(total).toInt, math.ceil(total).toInt, math.ceil(total).toInt + 1)
       .map(math.max(1, _))
       .distinct
