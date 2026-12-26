@@ -8,7 +8,7 @@ import scala.collection.mutable
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{AwtFonts, ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.benchmark.BenchmarkCaches
 import com.serenity.ui.skia.SkiaTextCaches
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 /** The render benchmark builds its scenes as the app does (#2465, M1): a pane's whole-document row count is measured
   * after the frame, and the font sets are made once, not again for every cold frame.
   */
-class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarness:
+class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarness with ReleasesStateManagers:
 
   final private class ByHand extends Executor:
     private val queued                         = mutable.Queue.empty[Runnable]

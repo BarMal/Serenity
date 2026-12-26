@@ -3,6 +3,7 @@ package com.serenity.perf
 import cats.effect.unsafe.implicits.global
 import com.serenity.diagnostics.FrameCounter
 import com.serenity.rope.Balance
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.skia.{DiscardingImageLayer, SkiaRasterSurfaceFactory}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -11,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
   * in turn and keeps what an image last showed, so a row that alternates between two states could give each image the
   * same state every time and draw nothing: the row would time an empty frame.
   */
-class PresentScrollFrameSpec extends AnyFlatSpec with Matchers:
+class PresentScrollFrameSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

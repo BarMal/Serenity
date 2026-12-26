@@ -9,7 +9,7 @@ import com.serenity.keystroke.events.{Event, InsertChar, PageDown, PageUp, Scrol
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{ArgbPixels, TestFontSpecs}
+import com.serenity.testkit.{ArgbPixels, ReleasesStateManagers, TestFontSpecs}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.FrameImage
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
@@ -21,7 +21,7 @@ import org.scalatest.matchers.should.Matchers
   * the frame painted and the record of its paint missed would be left stale; this is where that is caught. Two pooled
   * images alternate, as the window's pool hands them out.
   */
-class SkiaScrollAwareFramesSpec extends AnyFlatSpec with Matchers:
+class SkiaScrollAwareFramesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

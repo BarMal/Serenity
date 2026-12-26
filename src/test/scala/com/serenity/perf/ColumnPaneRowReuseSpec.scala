@@ -8,7 +8,7 @@ import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{ArgbPixels, FrameDiff, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, FrameDiff, ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
@@ -20,7 +20,7 @@ import org.scalatest.matchers.should.Matchers
   * recorded across every column, so the one row typed into is redrawn and the rows of all the columns beside it are
   * kept -- and the frame still equals one drawn from scratch.
   */
-class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
+class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

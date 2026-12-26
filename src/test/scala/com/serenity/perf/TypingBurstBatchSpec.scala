@@ -4,6 +4,7 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.config.AppConfig
 import com.serenity.state.manager.{StateManager, TypedRuns}
 import com.serenity.state.models.{Buffer, BufferId}
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.WrappedLineCache
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
   * the final state -- re-wrapping the edited paragraph and centring the cursor on it -- runs once per settled run of
   * typed keys rather than once per key (#1879).
   */
-class TypingBurstBatchSpec extends AnyFlatSpec with Matchers:
+class TypingBurstBatchSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private val burstKeys = 200
 

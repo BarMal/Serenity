@@ -9,7 +9,7 @@ import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{ArgbPixels, AwtFonts, FrameDiff, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, FrameDiff, ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -18,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
 /** #1866: a frame drawn incrementally over text that needs fallback fonts equals one drawn from scratch. The fonts are
   * physical (a logical font falls back on its own), and the fallback is a test subset font.
   */
-class SkiaFontFallbackColdFrameSpec extends AnyFlatSpec with Matchers:
+class SkiaFontFallbackColdFrameSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

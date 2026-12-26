@@ -52,7 +52,47 @@ class ReleasesStateManagersSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  "StateManagerOwner.scoped" should "release what its body owned once the body returns" in {
+    val released = Ref.unsafe[IO, Vector[String]](Vector.empty)
+    val answer = StateManagerOwner.scoped {
+      summon[StateManagerOwner].own(recorded(released, "first"))
+      summon[StateManagerOwner].own(recorded(released, "second"))
+      released.get.unsafeRunSync().size
+    }
+    answer shouldBe 0
+    released.get.unsafeRunSync() shouldBe Vector("second", "first")
+  }
+
+  it should "release what its body owned when the body fails, and pass the failure on" in {
+    val released = Ref.unsafe[IO, Vector[String]](Vector.empty)
+    val failure = intercept[IllegalStateException](StateManagerOwner.scoped {
+      summon[StateManagerOwner].own(recorded(released, "owned"))
+      IO.raiseError[Unit](new IllegalStateException("body failed")).unsafeRunSync()
+    })
+    failure.getMessage shouldBe "body failed"
+    released.get.unsafeRunSync() shouldBe Vector("owned")
+  }
+
+  "A suite's given owner" should "release per test, as own does" in {
+    val released = Ref.unsafe[IO, Vector[String]](Vector.empty)
+    runQuietly(new OwnerGivenPerTest(released))
+    released.get.unsafeRunSync() shouldBe Vector("first", "seen by second: first", "second")
+  }
+
 object ReleasesStateManagersSpec:
+
+  private def ownedThrough(released: Ref[IO, Vector[String]], label: String)(using owner: StateManagerOwner): Unit =
+    owner.own(recorded(released, label))
+
+  final private class OwnerGivenPerTest(released: Ref[IO, Vector[String]])
+      extends AnyFlatSpec
+      with ReleasesStateManagers:
+    "the first" should "own through the given" in ownedThrough(released, "first")
+    "the second" should "see the first already released" in {
+      val seen = released.get.unsafeRunSync().mkString(", ")
+      released.update(_ :+ s"seen by second: $seen").unsafeRunSync()
+      ownedThrough(released, "second")
+    }
 
   private def recorded(released: Ref[IO, Vector[String]], label: String): Resource[IO, Unit] =
     Resource.make(IO.unit)(_ => released.update(_ :+ label))

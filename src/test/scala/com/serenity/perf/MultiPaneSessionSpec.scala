@@ -3,11 +3,12 @@ package com.serenity.perf
 import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.{PageDown, ScrollDown}
 import com.serenity.state.models.{AppState, PaneId}
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.LayoutEngine
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class MultiPaneSessionSpec extends AnyFlatSpec with Matchers:
+class MultiPaneSessionSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   import MultiBufferFixture.Size
 

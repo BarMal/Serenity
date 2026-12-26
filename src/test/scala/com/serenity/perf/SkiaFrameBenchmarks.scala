@@ -8,7 +8,7 @@ import com.serenity.keystroke.events.{InsertChar, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
@@ -100,7 +100,7 @@ private[perf] object SkiaFrameBenchmarks:
 
   private def backendBenchmarks(label: String, backend: FrameBackend, codeFont: => FontSpec)(using
     IORuntime
-  ): List[BenchmarkRunner.Benchmark] =
+  )(using StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     lazy val font    = codeFont
     lazy val metrics = TestMeasure.cellMetrics(font)
     lazy val grid =
@@ -163,7 +163,7 @@ private[perf] object SkiaFrameBenchmarks:
       .loadCodeSpec(FontConfig(fontSize = LaptopFrameBenchmarks.codeFont.sizePt))
       .unsafeRunSync()
 
-  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     val system = LaptopFrameBenchmarks.codeFont
 
     lazy val bundled = bundledFont
@@ -172,6 +172,7 @@ private[perf] object SkiaFrameBenchmarks:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      import cats.effect.unsafe.implicits.global
-      val results = BenchmarkRunner.runMatching(args.toList, benchmarks)
-      BenchmarkRunner.printResults(results)
+      StateManagerOwner.scoped:
+        import cats.effect.unsafe.implicits.global
+        val results = BenchmarkRunner.runMatching(args.toList, benchmarks)
+        BenchmarkRunner.printResults(results)

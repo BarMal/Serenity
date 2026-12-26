@@ -12,15 +12,7 @@ import com.serenity.richtext.RichTextDocument
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, executeCommand, switchToPane, updateState}
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{
-  ArgbPixels,
-  AwtFonts,
-  FrameDiff,
-  FrameMismatchDump,
-  FramePlanReport,
-  PresentAreas,
-  TestMeasure
-}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, FrameDiff, FrameMismatchDump, FramePlanReport, PresentAreas, ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.layout.{BundledInterFont, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity, ThumbPaint}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
@@ -30,7 +22,8 @@ import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition, s
   * [[PageDownRichDocumentFramesSpec]]; the font is pinned so the wraps do not depend on what the platform maps a
   * logical family to.
   */
-trait ColdFrameHarness:
+trait ColdFrameHarness extends ReleasesStateManagers:
+  this: org.scalatest.TestSuite =>
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

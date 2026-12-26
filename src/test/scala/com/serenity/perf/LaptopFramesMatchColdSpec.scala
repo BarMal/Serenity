@@ -7,7 +7,7 @@ import com.serenity.config.{AppConfig, DockedCornerStyle}
 import com.serenity.keystroke.events.{Event, InsertChar, ScrollDown}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{ArgbPixels, FrameDiff, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, FrameDiff, ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{EditorPaneRenderPlan, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, SkiaFrames}
@@ -19,7 +19,7 @@ import org.scalatest.matchers.should.Matchers
   * must equal a frame drawn from scratch to the last device pixel. Before #1839 the first column of a kept row lost the
   * one antialiased pixel its first glyph spilled outside the row's band, six pixels in all.
   */
-class LaptopFramesMatchColdSpec extends AnyFlatSpec with Matchers:
+class LaptopFramesMatchColdSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

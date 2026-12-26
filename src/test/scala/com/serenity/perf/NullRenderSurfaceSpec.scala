@@ -7,14 +7,14 @@ import com.serenity.diagnostics.FrameCounter
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.Damage
-import com.serenity.testkit.ArgbPixels
+import com.serenity.testkit.{ArgbPixels, ReleasesStateManagers}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class NullRenderSurfaceSpec extends AnyFlatSpec with Matchers:
+class NullRenderSurfaceSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

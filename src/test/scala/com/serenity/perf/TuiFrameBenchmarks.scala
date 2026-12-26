@@ -7,6 +7,7 @@ import com.serenity.keystroke.events.{Event, InsertChar, PageDown, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.Damage
+import com.serenity.testkit.StateManagerOwner
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.tui.{TuiBenchmarkSession, TuiFrameTransition, TuiPaintedTerminal}
 
@@ -25,7 +26,7 @@ private[perf] object TuiFrameBenchmarks:
   private val FrameIterations = 20
   private val LettersSeed     = 42L
 
-  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     List(
       frameRow("typing", InsertChar('x')),
       frameRow("scroll_3", ScrollDown(3)),
@@ -36,13 +37,13 @@ private[perf] object TuiFrameBenchmarks:
   /** A few pages into the prose and once edited, so a step changes neither the start of the document nor the dirty
     * marker, which would redraw the tab bar as well.
     */
-  private def session(using IORuntime): TuiBenchmarkSession =
+  private def session(using IORuntime, StateManagerOwner): TuiBenchmarkSession =
     val opened = TuiBenchmarkSession.holding(BenchmarkFixtures.loremIpsumProse(Paragraphs), Size)
     List.fill(PagesIn)(PageDown).foreach(opened.press)
     opened.press(InsertChar('w'))
     opened
 
-  private def frameRow(name: String, step: Event)(using IORuntime): BenchmarkRunner.Benchmark =
+  private def frameRow(name: String, step: Event)(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
     lazy val transition =
       val opened = session
       val before = opened.state
@@ -61,7 +62,7 @@ private[perf] object TuiFrameBenchmarks:
       )
     )
 
-  private def typingKeystroke(using IORuntime): BenchmarkRunner.Benchmark =
+  private def typingKeystroke(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
     lazy val opened = session
     lazy val terminal =
       val painted = TuiPaintedTerminal(Size, opened.caches, Writer.nullWriter())

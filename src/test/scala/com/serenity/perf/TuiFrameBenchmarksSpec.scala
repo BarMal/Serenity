@@ -5,12 +5,13 @@ import com.serenity.keystroke.events.ExtendSelectionWordRight
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.Damage
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.tui.{TuiBenchmarkSession, TuiFrameTransition}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class TuiFrameBenchmarksSpec extends AnyFlatSpec with Matchers:
+class TuiFrameBenchmarksSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private given IORuntime = IORuntime.global
   private given Balance   = Balance.default

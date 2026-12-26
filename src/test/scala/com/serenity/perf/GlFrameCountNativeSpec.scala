@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 import cats.effect.unsafe.implicits.global
 import com.serenity.diagnostics.FrameCounts
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.SdlNativeTest
+import com.serenity.testkit.{ReleasesStateManagers, SdlNativeTest}
 import com.serenity.ui.renderer.ScreenIdentity
 import com.serenity.ui.skia.{GlFrameSettings, SkiaGlContext, SkiaGlFrames, SkiaGlTargets, SkiaGlWindowFixture}
 import org.jetbrains.skia.{Bitmap, ImageInfo, Surface}
@@ -22,7 +22,7 @@ import org.scalatest.matchers.should.Matchers
   * On SDL's `offscreen` driver (Mesa's software GL), through `sbt sdlNativeTest`.
   */
 @DoNotDiscover
-class GlFrameCountNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindowFixture:
+class GlFrameCountNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindowFixture with ReleasesStateManagers:
 
   private val scale    = FrameCountBaseline.DeviceScale
   private val widthPx  = math.ceil(FrameCountScenarios.LogicalWidthPx * scale).toInt

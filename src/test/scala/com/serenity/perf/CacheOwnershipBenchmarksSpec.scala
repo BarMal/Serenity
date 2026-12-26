@@ -1,12 +1,13 @@
 package com.serenity.perf
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class CacheOwnershipBenchmarksSpec extends AnyFlatSpec with Matchers:
+class CacheOwnershipBenchmarksSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
-  private lazy val benchmarks = CacheOwnershipBenchmarks.benchmarks
+  private def benchmarks = CacheOwnershipBenchmarks.benchmarks
 
   "the cache-ownership scenarios" should "cover anchor wrapping, every cold font probe and two runtimes" in {
     benchmarks.map(_.name) shouldBe List(

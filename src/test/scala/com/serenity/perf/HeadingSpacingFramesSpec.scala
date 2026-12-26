@@ -9,15 +9,7 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.*
-import com.serenity.testkit.{
-  ArgbPixels,
-  FrameDiff,
-  FrameMismatchDump,
-  FramePlanReport,
-  PresentAreas,
-  TestFontSpecs,
-  TestMeasure
-}
+import com.serenity.testkit.{ArgbPixels, FrameDiff, FrameMismatchDump, FramePlanReport, PresentAreas, ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, FrameBackend, FramePixels, SkiaFrames, setCursorPosition}
@@ -28,7 +20,7 @@ import org.scalatest.matchers.should.Matchers
   * typing in a paragraph above or inside a heading, scrolling by rows, and paging through the document, over two images
   * that alternate as the window's pool does and a window that shows only the rects each frame names.
   */
-class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers:
+class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
