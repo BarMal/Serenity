@@ -237,6 +237,39 @@ class StartupJobTests(unittest.TestCase):
         self.assertIn("retention-days: 90\n", upload)
 
 
+class DebianPackageTests(unittest.TestCase):
+    """The .deb and the menu entry (#2025), in the publish build and in the check pull requests get."""
+
+    def test_the_menu_entry_goes_in_before_the_zip_and_the_package_is_checked_before_it_is_uploaded(self) -> None:
+        for name in ("desktop-publish.yml", "desktop-release.yml"):
+            text = (_ROOT / ".github" / "workflows" / name).read_text()
+            with self.subTest(workflow=name):
+                steps = [
+                    "Train and check Linux AOT cache",
+                    "Add the Linux menu entry and build the Debian package",
+                    "Check the Debian package",
+                    "Archive Unix app image",
+                    "Upload Debian package artifact",
+                ]
+                places = [text.index(f"- name: {step}\n") for step in steps]
+                self.assertEqual(sorted(places), places)
+                build = _step(text, steps[1])
+                self.assertLess(build.index("build_deb.py menu-entry"), build.index("build_deb.py package"))
+
+    def test_only_the_linux_build_makes_one(self) -> None:
+        for step in (
+            "Add the Linux menu entry and build the Debian package",
+            "Check the Debian package",
+            "Upload Debian package artifact",
+        ):
+            with self.subTest(step=step):
+                self.assertIn("if: runner.os == 'Linux'\n", _step(_WORKFLOW, step))
+
+    def test_the_package_check_runs_when_the_packaging_files_change(self) -> None:
+        release = (_ROOT / ".github" / "workflows" / "desktop-release.yml").read_text()
+        self.assertIn("      - packaging/**\n", release)
+
+
 class CiWiringTests(unittest.TestCase):
     def test_ci_runs_the_new_script_tests(self) -> None:
         for module in ("scripts.test_cross_os_nightly_gate", "scripts.test_desktop_publish_workflow"):
