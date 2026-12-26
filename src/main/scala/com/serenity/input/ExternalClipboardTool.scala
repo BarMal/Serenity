@@ -2,6 +2,9 @@ package com.serenity.input
 
 import java.nio.file.{Files, Paths}
 
+/** The commands that write and read one selection through a clipboard tool. */
+final case class ClipboardCommands(write: List[String], read: List[String])
+
 /** An external CLI clipboard tool. `environment` is added to the editor's own when it runs. */
 enum ExternalClipboardTool(
     val writeCommand: List[String],
@@ -21,6 +24,17 @@ enum ExternalClipboardTool(
 
   /** Without a UTF-8 locale, which an app started from the Dock does not get, pbcopy mangles anything beyond ASCII. */
   case Pbcopy extends ExternalClipboardTool(List("pbcopy"), List("pbpaste"), Map("LC_CTYPE" -> "UTF-8"))
+
+  /** X11's and Wayland's primary selection, what selecting text copies and a middle click pastes (#3143); macOS has no
+    * counterpart.
+    */
+  def primaryCommands: Option[ClipboardCommands] =
+    this match
+      case WlClipboard => Some(ClipboardCommands(List("wl-copy", "--primary"), List("wl-paste", "--primary", "-n")))
+      case Xclip =>
+        Some(ClipboardCommands(List("xclip", "-selection", "primary"), List("xclip", "-selection", "primary", "-o")))
+      case Xsel => Some(ClipboardCommands(List("xsel", "--primary", "--input"), List("xsel", "--primary", "--output")))
+      case Pbcopy => None
 
 object ExternalClipboardTool:
 
