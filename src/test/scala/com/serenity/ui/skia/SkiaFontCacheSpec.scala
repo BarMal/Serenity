@@ -68,6 +68,54 @@ final class SkiaFontCacheSpec extends AnyFlatSpec with Matchers:
     faces.map(_.font.getTypeface.getUniqueId).distinct should have size 1
   }
 
+  private val monospaced   = FontSpec(Font.MONOSPACED, "Monospaced", 14f, false, false, false, false)
+  private val proportional = FontSpec(Font.SERIF, "Serif", 14f, false, false, false, false)
+
+  it should "measure a font's cell once, however often layout asks for it" in {
+    val cache = new SkiaFontCache()
+
+    cache.cellMetrics(monospaced) should be theSameInstanceAs cache.cellMetrics(monospaced)
+  }
+
+  it should "measure again for a spec that differs in anything the cell depends on" in {
+    val cache = new SkiaFontCache()
+    val kept  = cache.cellMetrics(monospaced)
+    val specs = List(
+      monospaced.copy(sizePt = 28f),
+      monospaced.copy(bold = true),
+      monospaced.copy(italic = true),
+      proportional
+    )
+
+    specs.foreach(spec => withClue(s"$spec: ")(cache.cellMetrics(spec) shouldBe new SkiaFontCache().cellMetrics(spec)))
+    cache.cellMetrics(monospaced.copy(sizePt = 28f)).lineHeight should be > kept.lineHeight
+    cache.cellMetrics(monospaced) should be theSameInstanceAs kept
+  }
+
+  it should "forget a font's cell with its face" in {
+    val cache = new SkiaFontCache(maxFaces = 1)
+    val kept  = cache.cellMetrics(monospaced)
+    val _     = cache.cellMetrics(proportional)
+
+    cache.cellMetrics(monospaced) shouldBe kept
+    cache.cellMetrics(monospaced) shouldNot be theSameInstanceAs kept
+  }
+
+  it should "say of each face whether its letters are one width and whether they keep to its cell" in {
+    val cache    = new SkiaFontCache()
+    val measurer = new SkiaTextMeasurer(cache)
+
+    cache.faceFor(monospaced).monospaced shouldBe true
+    cache.faceFor(proportional).monospaced shouldBe false
+    List(monospaced, monospaced.copy(sizePt = 13.3f), proportional).foreach { spec =>
+      val face = cache.faceFor(spec)
+      withClue(s"$spec: ") {
+        measurer.isMonospaced(spec) shouldBe face.monospaced
+        measurer.measuresProportionally(spec) shouldBe (!face.monospaced || spec.ligatures || face.driftsFromCell)
+      }
+    }
+  }
+
   it should "look a typeface up for each style of a family" in {
     val resolver = new CountingResolver
     val cache    = new SkiaFontCache(resolveTypeface = resolver(_))
