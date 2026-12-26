@@ -105,6 +105,11 @@ object ColumnPaging:
       boundaries: Vector[Resume]
   )
 
+  /** Where an edit's reach starts: row `rowsKept` of line `line`, whose earlier rows lay out as they did. Lines before
+    * `line` are unchanged; `line` at `Int.MaxValue` means nothing changed.
+    */
+  final case class DirtyFrom(line: Int, rowsKept: Int)
+
   final private[layout] case class Open(line: Int, row: Int, rows: Vector[TextVisualLine]):
     def start: ColumnStart = ColumnStart(line, row)
 
@@ -160,10 +165,16 @@ final class ColumnPager(
     * out from, in text and in how their paragraphs lay out. A column closed reading only such lines is the column it
     * was, so filling resumes where the last of them closed. With every line unchanged the page is `previous`.
     */
-  def repage(previous: Page, firstDirtyLine: Int): Page =
-    if firstDirtyLine == Int.MaxValue then previous
+  def repage(previous: Page, firstDirtyLine: Int): Page = repage(previous, DirtyFrom(firstDirtyLine, 0))
+
+  /** [[repage]] that also keeps the columns closed inside the dirty line, on rows of it known to be unchanged. A drop
+    * cap's home row decides a closing by its whole glyph span, so a drop cap line keeps none of its rows.
+    */
+  def repage(previous: Page, dirty: DirtyFrom): Page =
+    if dirty.line == Int.MaxValue then previous
     else
-      val kept   = previous.boundaries.takeWhile(_.line < firstDirtyLine)
+      val rowsKept = if isDropCapLine(dirty.line) then 0 else dirty.rowsKept
+      val kept   = previous.boundaries.takeWhile(b => b.line < dirty.line || (b.line == dirty.line && b.row < rowsKept))
       val wanted = math.max(1, previous.columnCount)
       kept.lastOption.fold(page(previous.start, previous.columnCount)) { resume =>
         val resumed =
@@ -223,6 +234,11 @@ final class ColumnPager(
   private def isHeadingLine(line: Int): Boolean =
     richText.layoutRole(line) match
       case ParagraphRole.Heading(_) => true
+      case _                        => false
+
+  private def isDropCapLine(line: Int): Boolean =
+    richText.layoutRole(line) match
+      case ParagraphRole.DropCap(_) => true
       case _                        => false
 
   private def isHeading(row: TextVisualLine): Boolean = isHeadingLine(row.bufferLine)

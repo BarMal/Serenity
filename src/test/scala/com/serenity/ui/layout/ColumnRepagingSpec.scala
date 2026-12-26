@@ -160,3 +160,87 @@ class ColumnRepagingSpec extends AnyFlatSpec with Matchers:
       placed.filter(_ < resumeAt) shouldBe empty
     )
   }
+
+  /** A page whose second line is one long paragraph that runs from the first column into the second. */
+  private val longParagraphText: String =
+    (0 until 120)
+      .map(i => if i == topLine + 1 then "long " + ("paragraph words " * 40) else s"line $i " + ("word " * (i % 5)))
+      .mkString("\n")
+
+  "Laying a page out after an edit inside a paragraph" should
+    "keep the columns that closed on rows of it the edit cannot change" in {
+      val placedLines = java.util.concurrent.ConcurrentLinkedQueue[Int]()
+      val counted     = TestMeasure.wrapCache()
+      val buffer      = bufferOf(longParagraphText)
+      val dirtyLine   = topLine + 1
+      def pager(of: Buffer, counting: Boolean) =
+        val inner = TextLayoutSnapshotColumnMode.pagerFor(
+          of,
+          width,
+          font,
+          of.viewport.visibleLines,
+          Some(CellMetrics.cellUnit),
+          forceCellLayout = true,
+          wrapCache = counted
+        )
+        if counting then inner.countingPlacements(line => placedLines.add(line): Unit) else inner
+      val start  = ColumnStart(topLine, 0)
+      val before = pager(buffer, counting = false).page(start, columns)
+      before.boundaries.headOption.map(_.line) shouldBe Some(dirtyLine)
+      // Typed near the paragraph's end, in the second column: its rows in the first column are what they were.
+      val after   = edited(buffer, insertedAt(longParagraphText, dirtyLine, 600, "typed "))
+      val fresh   = pager(after, counting = false).page(start, columns)
+      val oldRows = before.columns.flatten.filter(_.bufferLine == dirtyLine)
+      val newRows = fresh.columns.flatten.filter(_.bufferLine == dirtyLine)
+      val kept    = math.max(0, oldRows.zip(newRows).takeWhile(_ == _).size - 1)
+      kept should be > before.boundaries.head.row
+
+      val repaged = pager(after, counting = true).repage(before, ColumnPaging.DirtyFrom(dirtyLine, kept))
+
+      repaged.columns shouldBe fresh.columns
+      repaged.columns.head shouldBe before.columns.head
+      import scala.jdk.CollectionConverters.*
+      withClue("lines placed before the dirty line: ")(placedLines.asScala.filter(_ < dirtyLine) shouldBe empty)
+    }
+
+  it should "lay out from the dirty line's start when none of its rows is known to be unchanged" in {
+    val buffer = bufferOf(longParagraphText)
+    val cache  = TestMeasure.wrapCache()
+    def pager(of: Buffer) = TextLayoutSnapshotColumnMode.pagerFor(
+      of,
+      width,
+      font,
+      of.viewport.visibleLines,
+      Some(CellMetrics.cellUnit),
+      forceCellLayout = true,
+      wrapCache = cache
+    )
+    val start  = ColumnStart(topLine, 0)
+    val before = pager(buffer).page(start, columns)
+    val after  = edited(buffer, insertedAt(longParagraphText, topLine + 1, 3, "typed "))
+    pager(after).repage(before, ColumnPaging.DirtyFrom(topLine + 1, 0)).columns shouldBe
+      pager(after).page(start, columns).columns
+  }
+
+  it should "be the page laid out from nothing when the paragraph has a drop cap" in {
+    val dropCap = Map(topLine + 1 -> ParagraphRole.dropCap())
+    val buffer  = withRoles(bufferOf(longParagraphText), dropCap)
+    val cache   = TestMeasure.wrapCache()
+    def pager(of: Buffer) = TextLayoutSnapshotColumnMode.pagerFor(
+      of,
+      width,
+      font,
+      of.viewport.visibleLines,
+      Some(CellMetrics.cellUnit),
+      forceCellLayout = true,
+      wrapCache = cache
+    )
+    val start   = ColumnStart(topLine, 0)
+    val before  = pager(buffer).page(start, columns)
+    val after   = withRoles(edited(buffer, insertedAt(longParagraphText, topLine + 1, 600, "typed ")), dropCap)
+    val fresh   = pager(after).page(start, columns)
+    val oldRows = before.columns.flatten.filter(_.bufferLine == topLine + 1)
+    val newRows = fresh.columns.flatten.filter(_.bufferLine == topLine + 1)
+    val kept    = math.max(0, oldRows.zip(newRows).takeWhile(_ == _).size - 1)
+    pager(after).repage(before, ColumnPaging.DirtyFrom(topLine + 1, kept)).columns shouldBe fresh.columns
+  }
