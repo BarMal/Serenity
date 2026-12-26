@@ -100,6 +100,12 @@ final private[manager] class MouseHitTesting(
   private def beginGesture(gesture: PointerGesture): IO[Unit] =
     commit(MouseHitTesting.recordGesture(gesture))
 
+  /** A primary press something else took (the fallback header, a blocking modal) still ends the gesture before it, so
+    * the drags after it carry nothing on (#3173).
+    */
+  def pressTakenElsewhere(press: MousePress): IO[Unit] =
+    IO.whenA(press.button == MouseButton.Primary)(beginGesture(PointerGesture.Other))
+
   def handleMousePress(press: MousePress, state: AppState): IO[Unit] =
     if press.button != MouseButton.Primary then IO.unit
     else
