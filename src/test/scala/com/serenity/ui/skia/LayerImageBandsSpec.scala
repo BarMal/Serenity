@@ -117,6 +117,16 @@ class LayerImageBandsSpec extends AnyFlatSpec with Matchers:
     colorAt(first, 35, 23) shouldBe Red
   }
 
+  it should "be one new image once it moved most of the window's rows, without looking whether they differ" in {
+    val (frames, first) = started()
+    frames.surfaceFor(Width, Height, 1.0)
+    val scrolled = frames.presented(Some(Nil), moves = List(RasterCopyPlan.Move(DeviceArea(0, 10, Width, 70), -10)))
+    frames.surfaceFor(Width, Height, 1.0)
+    val nudged = frames.presented(Some(Nil), moves = List(RasterCopyPlan.Move(DeviceArea(0, 10, Width, 20), -10)))
+    uploaded(first, scrolled) shouldBe wholeWindow
+    uploaded(scrolled, nudged) shouldBe Nil
+  }
+
   it should "be one new image when what it changed is not known" in {
     val (frames, first) = started()
     uploaded(first, frameOf(frames, None)(inThirdBand -> Blue)) shouldBe wholeWindow

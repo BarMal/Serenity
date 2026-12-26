@@ -76,7 +76,7 @@ final private[skia] class LayerImageFrames(bandRows: Int = LayerImageFrames.Band
     val current = state.get()
     current.painting.fold(LayerImage(Vector.empty)) { painted =>
       val missed  = Missed(changed.filterNot(_ => current.abandoned), moves, writes)
-      val overlay = current.base.flatMap(base => missed.touched.flatMap(changedBands(painted, base, current.bands, _)))
+      val overlay = current.base.flatMap(base => changedBands(painted, base, current.bands, missed))
       val next    = overlay.fold(whole(current, painted, missed))(fresh => banded(current, painted, fresh))
       state.set(next.copy(painting = None, abandoned = false))
       LayerImage(next.published.map(_.share()))
@@ -104,26 +104,32 @@ final private[skia] class LayerImageFrames(bandRows: Int = LayerImageFrames.Band
   /** New images of the bands whose pixels differ from those shown, or `None` once most of the window does.
     *
     * What a frame says it changed is generous: its clear repaints background over background in columns as tall as the
-    * window. So a band is compared where the frame reached it.
+    * window. So a band is compared where the frame reached it. A frame that moved most rows, as a scroll does, is not
+    * worth comparing.
     */
   private def changedBands(
     painted: Held,
     base: Base,
     bands: Map[Int, LayerImage.Band],
-    areas: List[DeviceArea]
+    frame: Missed
   ): Option[List[LayerImage.Band]] =
     val rows = (0 until painted.heightPx by bandRows).toList
       .map(top => DeviceArea(0, top, painted.widthPx, bandRows.min(painted.heightPx - top)))
-    val changed = rows.filter { band =>
-      val reached = areas.map(DeviceAreas.intersect(_, band)).filterNot(_.isEmpty)
-      reached.nonEmpty && !SurfacePixels.same(painted.surface, bands.getOrElse(band.top, base.image), reached)
-    }
-    Option.when(changed.size * 4 <= rows.size * 3)(
-      changed.map { band =>
-        val within = IRect.makeXYWH(band.left, band.top, band.width, band.height)
-        LayerImage.Band(painted.surface.makeImageSnapshot(within), band.top)
+    def within(band: DeviceArea, areas: List[DeviceArea]): List[DeviceArea] =
+      areas.map(DeviceAreas.intersect(_, band)).filterNot(_.isEmpty)
+    def few(some: List[DeviceArea]): Boolean = some.size * 4 <= rows.size * 3
+    for
+      areas <- frame.touched
+      if few(rows.filter(within(_, frame.moved).nonEmpty))
+      changed = rows.filter { band =>
+        val reached = within(band, areas)
+        reached.nonEmpty && !SurfacePixels.same(painted.surface, bands.getOrElse(band.top, base.image), reached)
       }
-    )
+      if few(changed)
+    yield changed.map { band =>
+      val copied = IRect.makeXYWH(band.left, band.top, band.width, band.height)
+      LayerImage.Band(painted.surface.makeImageSnapshot(copied), band.top)
+    }
 
   /** Names the run of frames that kept each other's pixels, for the renderer to key what it knows about them by: the
     * same object whichever surface a frame paints, and a new one once both start blank.
@@ -156,9 +162,11 @@ object LayerImageFrames:
       moves: List[RasterCopyPlan.Move],
       writes: Option[List[DeviceArea]]
   ):
-    /** Everything the frame touched, a move's rows where they came from and where they went included. */
-    def touched: Option[List[DeviceArea]] =
-      changed.map(_ ++ moves.flatMap(move => List(move.area, DeviceAreas.shifted(move.area, move.dyPx))))
+    /** The rows it moved, where they came from and where they went. */
+    def moved: List[DeviceArea] =
+      moves.flatMap(move => List(move.area, DeviceAreas.shifted(move.area, move.dyPx)))
+
+    def touched: Option[List[DeviceArea]] = changed.map(_ ++ moved)
 
   private object Missed:
     /** A frame's areas together with those of the frames before it, whose moves can no longer be followed. */
