@@ -39,7 +39,11 @@ object DiagnosticsEditRemap:
       else
         state.copy(
           diagnostics = if moved.isEmpty then state.diagnostics - uri else state.diagnostics.updated(uri, moved),
-          lastMoves = state.lastMoves.updated(uri, DiagnosticsMove(found, moved, carry.lines))
+          lastMoves = state.lastMoves.updated(uri, DiagnosticsMove(found, moved, carry.lines)),
+          spellBases = state.spellBases
+            .get(uri)
+            .filter(_.shown eq found)
+            .fold(state.spellBases - uri)(base => state.spellBases.updated(uri, base.copy(shown = moved)))
         )
     }
 
