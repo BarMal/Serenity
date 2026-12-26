@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 class SkiaDrawnOriginsCapSpec extends AnyFlatSpec with Matchers:
 
   private val faces     = new SkiaFontCache()
-  private val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
+  private val stretches = new SkiaShapedTextCache()
   private val fonts     = LineFonts(TestFontSpecs.logical("SansSerif", 14), Vector.empty)
 
   private val MaxDrawnChars = 1_048_576L
