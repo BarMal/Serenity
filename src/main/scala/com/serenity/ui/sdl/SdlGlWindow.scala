@@ -31,6 +31,19 @@ final class SdlGlWindow private (
   def post(use: Sdl => Unit): Unit =
     loop.execute(() => use(sdl))
 
+  /** Queues committed text as an input method would, from the calling thread: SDL's event queue takes events from any
+    * thread, so this returns without waiting for the SDL thread, and text sent while it is busy waits in the queue as
+    * real input does.
+    */
+  def pushText(text: String): IO[Unit] = IO(sdl.pushText(text)).flatMap(raised)
+
+  /** Queues a key press or release as the keyboard would, from the calling thread, as [[pushText]] does. */
+  def pushKey(down: Boolean, key: Int, modifiers: Int): IO[Unit] =
+    IO(sdl.pushKey(down, key, modifiers)).flatMap(raised)
+
+  private def raised(pushed: Either[SdlError, Unit]): IO[Unit] =
+    pushed.leftMap(error => new IllegalStateException(error.describe)).liftTo[IO]
+
   /** SDL's last error on the calling thread. */
   private[sdl] def lastError: String = sdl.lastError
 

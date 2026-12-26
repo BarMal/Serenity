@@ -1,5 +1,6 @@
 package com.serenity.ui.sdl
 
+import cats.effect.std.Queue
 import cats.effect.{Deferred, IO, Ref}
 import cats.syntax.all.*
 import com.serenity.input.{InputHandler, InputRouter, PendingInput}
@@ -9,7 +10,8 @@ import fs2.{Chunk, Stream}
 
 /** An [[InputHandler]] over the SDL event stream: what the events queued when the input loop asked become one batch,
   * translated by [[SdlInputTranslation]], with keystrokes left untranslated for the router as Swing's handler leaves
-  * them. The events are for one reader, as `SdlEventHub.events` is.
+  * them. The events are for one reader, as `SdlEventHub.events` is. An event the application [[submit]]s, as a menu
+  * would, joins them as an input of its own, and ends with them.
   */
 final class SdlInputHandler private (
     events: Stream[IO, SdlEvent.Stamped],
@@ -17,12 +19,19 @@ final class SdlInputHandler private (
     settings: SdlInputTranslation.Settings,
     timings: SdlInputTimings,
     state: Ref[IO, SdlInputTranslation.State],
-    stopped: Deferred[IO, Unit]
+    stopped: Deferred[IO, Unit],
+    submitted: Queue[IO, Event]
 ) extends InputHandler[IO]:
 
+  def submit(event: Event): IO[Unit] = submitted.offer(event)
+
   override def inputBatches: Stream[IO, Chunk[PendingInput]] =
-    events.chunks
-      .evalMap(batch => state.modify(translated(_, batch)))
+    val fromSdl = events.chunks.evalMap(batch => state.modify(translated(_, batch)))
+    val fromApplication = Stream
+      .fromQueueUnterminated(submitted)
+      .map(event => Vector(SdlInputTimings.Sent(PendingInput.Ready(event), timings.now)))
+    fromSdl
+      .mergeHaltL(fromApplication)
       .evalTap(sent => IO(timings.taken(sent)))
       .map(sent => Chunk.from(sent.map(_.input)))
       .filter(_.nonEmpty)
@@ -60,5 +69,9 @@ object SdlInputHandler:
     settings: SdlInputTranslation.Settings,
     timings: SdlInputTimings
   ): IO[SdlInputHandler] =
-    (Ref.of[IO, SdlInputTranslation.State](SdlInputTranslation.State.initial), Deferred[IO, Unit])
-      .mapN(new SdlInputHandler(events, router, settings, timings, _, _))
+    (
+      Ref.of[IO, SdlInputTranslation.State](SdlInputTranslation.State.initial),
+      Deferred[IO, Unit],
+      Queue.unbounded[IO, Event]
+    )
+      .mapN(new SdlInputHandler(events, router, settings, timings, _, _, _))

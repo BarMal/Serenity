@@ -90,7 +90,7 @@ class RendererTrialLaunchSpec extends AnyFlatSpec with Matchers:
       case line :: Nil =>
         val report = RendererTrial.read(line).getOrElse(fail(s"unreadable: $line"))
         report.requested shouldBe Candidate.SkiaRaster
-        report.backend shouldBe RenderBackend.SkiaRaster
+        report.drawnBy shouldBe RendererTrial.DrawnBy.Swing(RenderBackend.SkiaRaster)
         report.outcome should matchPattern { case Outcome.Failed(reason) if reason.contains("typing") => }
       case other => fail(s"expected exactly one trial line, got $other")
   }

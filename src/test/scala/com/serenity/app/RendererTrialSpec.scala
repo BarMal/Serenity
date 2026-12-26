@@ -1,7 +1,7 @@
 package com.serenity.app
 
 import com.serenity.app.RendererChoice.{Candidate, Outcome, Workload}
-import com.serenity.app.RendererTrial.Report
+import com.serenity.app.RendererTrial.{DrawnBy, Report}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,7 +16,7 @@ class RendererTrialSpec extends AnyFlatSpec with Matchers:
     renderApi: Option[String] = Some("OPENGL"),
     outcome: Outcome = measured,
     device: Option[String] = None
-  ) = Report(requested, backend, renderApi, outcome, device)
+  ) = Report(requested, DrawnBy.Swing(backend), renderApi, outcome, device)
 
   "RendererTrial.line" should "be one line that starts with the marker the coordinator looks for" in {
     val line = RendererTrial.line(report())
@@ -108,6 +108,20 @@ class RendererTrialSpec extends AnyFlatSpec with Matchers:
     RendererTrial.read(
       """RENDERER_TRIAL {"requested":"layer+image","backend":"skia","renderApi":"OPENGL","outcome":{"failed":"x"}}"""
     ) shouldBe Some(report(outcome = Outcome.Failed("x")))
+  }
+
+  it should "say a trial in the SDL window ran there, and name no Swing renderer, which drew nothing" in {
+    val sdl  = report().copy(drawnBy = DrawnBy.Sdl3)
+    val line = RendererTrial.line(sdl)
+    line should include("\"window\":\"sdl3\"")
+    line should not include "\"backend\""
+    RendererTrial.read(line) shouldBe Some(sdl)
+  }
+
+  it should "not take a trial in the SDL window as a measurement of a Swing mode" in {
+    RendererTrial.outcomeOf(RendererTrial.line(report().copy(drawnBy = DrawnBy.Sdl3)), Candidate.LayerImage) match
+      case Outcome.Failed(reason) => reason should include("sdl3")
+      case other                  => fail(s"expected a failure, got $other")
   }
 
   "RendererTrial.deviceOf" should "give the adapter a child reported, even from a failed run, and none otherwise" in {

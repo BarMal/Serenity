@@ -30,6 +30,7 @@ object RendererTrialChild:
       inApp: Option[IO[Window]] = None,
       inAppBursts: Option[IO[BurstWindow]] = None,
       device: IO[Option[String]] = IO.pure(None),
+      windowHost: WindowHostChoice = WindowHostChoice.Swing,
       canvasPixels: IO[Long] = IO.pure(0L),
       caretLine: IO[Option[Int]] = IO.pure(None)
   )
@@ -41,12 +42,8 @@ object RendererTrialChild:
     * keeps its session in a scratch folder and changes nothing on disk.
     */
   def refusal(options: LaunchOptions): Option[String] =
-    options.rendererTrial.flatMap(_ =>
-      if !options.safeMode then Some("--renderer-trial types into the editor, so it needs --safe-mode. Not starting.")
-      else
-        Option.when(options.windowHost != WindowHostChoice.Swing)(
-          "--renderer-trial measures the Swing window, so it cannot run with another --window-host. Not starting."
-        )
+    Option.when(options.rendererTrial.isDefined && !options.safeMode)(
+      "--renderer-trial types into the editor, so it needs --safe-mode. Not starting."
     )
 
   private def backendFor(candidate: Candidate): RenderBackend = candidate match
@@ -132,11 +129,14 @@ object RendererTrialChild:
       api     <- setup.renderApi.handleError(_ => None)
       device  <- setup.device.handleError(_ => None)
       report = RenderBackend.values.find(_.configKey == setup.backendKey) match
-        case Some(backend) => RendererTrial.Report(setup.candidate, backend, api, outcome, device)
+        case _ if setup.windowHost == WindowHostChoice.Sdl3 =>
+          RendererTrial.Report(setup.candidate, RendererTrial.DrawnBy.Sdl3, api, outcome, device)
+        case Some(backend) =>
+          RendererTrial.Report(setup.candidate, RendererTrial.DrawnBy.Swing(backend), api, outcome, device)
         case None =>
           RendererTrial.Report(
             setup.candidate,
-            backendFor(setup.candidate),
+            RendererTrial.DrawnBy.Swing(backendFor(setup.candidate)),
             api,
             Outcome.Failed(s"the window reported a backend this build does not know: ${setup.backendKey}"),
             device

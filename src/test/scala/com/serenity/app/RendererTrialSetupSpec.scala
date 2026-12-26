@@ -34,12 +34,16 @@ class RendererTrialSetupSpec extends AnyFlatSpec with Matchers:
     def canvasPixels: IO[Long]          = IO.pure(2_000_000L)
     def renderApi: IO[Option[String]]   = IO.pure(Some("OPENGL"))
     def device: IO[Option[String]]      = IO.pure(Some("llvmpipe"))
+    def windowHost: WindowHostChoice    = WindowHostChoice.Sdl3
 
   private val still: Screen = _ => IO.pure(Vector(0))
 
-  private def setUp(trial: Option[TrialHost]): RendererTrialChild.Setup =
+  private def setUp(
+    trial: Option[TrialHost],
+    clock: RendererTrialLaunch.ClockChoice = RendererTrialLaunch.ClockChoice.Best
+  ): RendererTrialChild.Setup =
     RendererTrialLaunch
-      .setup(Candidate.SkiaRaster, trial, "skia-raster", plan, 50.millis, FrameTimings())
+      .setup(Candidate.SkiaRaster, trial, "skia-raster", plan, 50.millis, FrameTimings(), clock)
       .unsafeRunSync()
 
   private def log: Ref[IO, List[String]] = Ref.unsafe(Nil)
@@ -54,10 +58,24 @@ class RendererTrialSetupSpec extends AnyFlatSpec with Matchers:
     ready.device.unsafeRunSync() shouldBe Some("llvmpipe")
   }
 
+  it should "time by the in-app clock alone when asked to, so two window systems are timed alike" in {
+    val ready = setUp(Some(FakeHost(Some(still), log)), RendererTrialLaunch.ClockChoice.InApp)
+    ready.window shouldBe None
+    ready.inApp shouldBe defined
+  }
+
+  "The clock a trial is asked for" should "be read from serenity.trial.clock, the best one by default" in {
+    RendererTrialLaunch.ClockChoice.from(Map("serenity.trial.clock" -> "in-app")) shouldBe
+      Right(RendererTrialLaunch.ClockChoice.InApp)
+    RendererTrialLaunch.ClockChoice.from(Map.empty) shouldBe Right(RendererTrialLaunch.ClockChoice.Best)
+    RendererTrialLaunch.ClockChoice.from(Map("serenity.trial.clock" -> "sundial")).isLeft shouldBe true
+  }
+
   "A trial on a host that cannot read its screen" should "time by the in-app clock alone" in {
     val ready = setUp(Some(FakeHost(None, log)))
     ready.window shouldBe None
     ready.inApp shouldBe defined
+    ready.windowHost shouldBe WindowHostChoice.Sdl3
   }
 
   it should "still clear the start-up notice and fit the window to the screen first" in {

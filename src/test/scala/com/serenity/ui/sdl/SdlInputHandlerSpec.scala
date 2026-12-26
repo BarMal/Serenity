@@ -50,7 +50,19 @@ class SdlInputHandlerSpec extends AnyFlatSpec with Matchers:
       timings
     ).unsafeRunSync()
 
-  "SdlInputHandler" should "hand over each batch of events as one batch of inputs, oldest first" in {
+  "SdlInputHandler" should "hand over a submitted event as an input, in a batch of its own" in {
+    val event   = InsertChar('x')
+    val subject = handler(Stream.sleep_[IO](300.millis))
+    val program =
+      for
+        reading <- subject.inputBatches.compile.toList.start
+        _       <- IO.sleep(50.millis) *> subject.submit(event)
+        batches <- reading.joinWithNever
+      yield batches
+    program.unsafeRunTimed(Observed) shouldBe Some(List(Chunk(PendingInput.Ready(event))))
+  }
+
+  it should "hand over each batch of events as one batch of inputs, oldest first" in {
     val subject = handler(batches(List(typed("ab"), typed("c")), List(typed("d"))))
 
     subject.inputBatches.compile.toList.unsafeRunTimed(Observed) shouldBe Some(
