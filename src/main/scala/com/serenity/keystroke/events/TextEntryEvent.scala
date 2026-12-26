@@ -97,3 +97,8 @@ case object RestoreDarling                 extends TextEntryEvent
 
 /** Pastes a clipboard-history entry picked from "Paste from History", leaving the clipboard itself as it was. */
 final case class PasteFromHistory(entry: ClipboardEntry) extends TextEntryEvent
+
+/** Pastes the Linux primary selection's text at the caret a middle click just placed (#3143), leaving the clipboard as
+  * it was.
+  */
+final case class PastePrimarySelection(text: String) extends TextEntryEvent

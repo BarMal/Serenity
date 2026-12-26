@@ -78,6 +78,23 @@ final private[manager] class MouseHitTesting(
       case _ =>
         IO.unit
 
+  /** Places the caret where a middle click pasting the primary selection landed (#3143), as a primary click would, and
+    * says whether it did: a click on an overlay, a floating surface, a scrollbar or anything but a buffer's text pastes
+    * nothing, so the text never lands under something the pointer was on.
+    */
+  def placeForPrimaryPaste(paste: PrimaryPaste, state: AppState): IO[Boolean] =
+    val click = paste.click.copy(button = MouseButton.Primary, clickCount = 1, shiftDown = false)
+    if scrollbar.claimsClick(click, state) ||
+        MouseHitTestGeometry.isInsideFloatingSurface(click, state, port.authoritativeScene) ||
+        TabBarMouseHitTesting.pointerTargetAt(state, click.col, click.row).nonEmpty
+    then IO.pure(false)
+    else
+      editorTargeting.resolveMouseTarget(click, state).flatMap {
+        case None => IO.pure(false)
+        case target @ Some(_) =>
+          commit(MouseHitTesting.editorClick(click, target, port.wrapCache)).as(true)
+      }
+
   private def clickBelowOverlays(click: MouseClick, state: AppState): IO[Unit] =
     if MouseHitTestGeometry.isInsideFloatingSurface(click, state, port.authoritativeScene) then IO.unit
     else

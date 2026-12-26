@@ -71,6 +71,7 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 | `editor.contextual_toolbar` | `true` | Show a toolbar of formatting controls for the current document |
 | `editor.contextual_toolbar_mode` | `icon-and-text` | How the toolbar's controls are shown: icon-only, text-only or icon-and-text |
 | `editor.wheel_scroll_lines` | `3` | Lines one mouse-wheel notch scrolls |
+| `editor.clipboard.primary_selection` | `true` | On Linux, selecting text copies it to the primary selection and a middle click pastes it there |
 | `explorer.open_mode` | `single-click` | Opening a file from the explorer: double-click, single-click, or preview (a single click opens a temporary tab the next one replaces) |
 | `editor.cursor.mode` | `blink` | Whether the cursor blinks or stays steady |
 | `editor.cursor.active_color` | `""` | Cursor colour in the focused pane, as #RRGGBB; empty uses the theme's |
