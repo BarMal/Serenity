@@ -104,8 +104,8 @@ class SkiaFontFallbackColdFrameSpec extends AnyFlatSpec with Matchers:
     (before, stateManager.getCurrentState.unsafeRunSync())
 
   "The fixture" should "use physical fonts, so nothing falls back by itself" in {
-    AwtFonts.isMonospacedFont(codeFont) shouldBe true
-    codeFont.canDisplay('中') shouldBe false
+    TestMeasure.measurer.isMonospaced(AwtFonts.spec(codeFont)) shouldBe true
+    TestMeasure.faces.faceFor(AwtFonts.spec(codeFont)).font.getTypeface.getUTF32Glyph('中'.toInt) shouldBe 0
   }
 
   "A frame over text that needs fallback fonts" should "differ from one drawn without the configured families" in {
