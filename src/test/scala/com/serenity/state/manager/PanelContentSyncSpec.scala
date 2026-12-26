@@ -175,7 +175,7 @@ class PanelContentSyncSpec extends AnyFlatSpec with Matchers:
     val arrived = before.copy(runtime =
       before.runtime.copy(languageService =
         languageService.copy(diagnosticsState =
-          languageService.diagnosticsState.copy(diagnostics = Map(uri -> List(lspDiagnostic)))
+          languageService.diagnosticsState.copy(diagnostics = Map(uri -> LineDiagnostics.of(List(lspDiagnostic))))
         )
       )
     )
@@ -195,7 +195,7 @@ class PanelContentSyncSpec extends AnyFlatSpec with Matchers:
     val arrived = before.copy(runtime =
       before.runtime.copy(languageService =
         languageService.copy(diagnosticsState =
-          languageService.diagnosticsState.copy(diagnostics = Map(uri -> List(lspDiagnostic)))
+          languageService.diagnosticsState.copy(diagnostics = Map(uri -> LineDiagnostics.of(List(lspDiagnostic))))
         )
       )
     )
