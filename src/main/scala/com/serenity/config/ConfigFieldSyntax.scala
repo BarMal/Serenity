@@ -75,10 +75,9 @@ private[config] object ConfigFieldSyntax:
     enumerated(
       text =>
         text.toLowerCase(Locale.ROOT) match
-          case "auto"                      => Some(TextScaleMode.Auto)
-          case "manual" | "custom"         => Some(TextScaleMode.Manual)
-          case "off" | "none" | "disabled" => Some(TextScaleMode.Off)
-          case _                           => None
+          case "auto" | "off" | "none" | "disabled" => Some(TextScaleMode.Auto)
+          case "manual" | "custom"                  => Some(TextScaleMode.Manual)
+          case _                                    => None
       ,
       _.configKey
     )

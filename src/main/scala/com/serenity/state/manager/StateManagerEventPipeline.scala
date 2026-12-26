@@ -316,8 +316,8 @@ final private[manager] class StateManagerEventPipeline(
 
   private def dismissOrConsumeFallbackHeader(event: Event, prevState: AppState): cats.effect.IO[Unit] =
     event match
-      case _: MousePress => cats.effect.IO.unit
-      case _             => modelCommit.commitState(FallbackHeaderReducer.dismissed(prevState), prevState)
+      case press: MousePress => mouseHitTesting.pressTakenElsewhere(press)
+      case _                 => modelCommit.commitState(FallbackHeaderReducer.dismissed(prevState), prevState)
 
   private def allowedWhileBlockingModal(event: Event): Boolean =
     event match
@@ -339,6 +339,8 @@ final private[manager] class StateManagerEventPipeline(
         applyReducerResult(FileEventReducer.reduce(fileEvent, prevState), prevState)
       case wheel: MouseWheel =>
         dispatchWheel(wheel, prevState)
+      case press: MousePress if prevState.hasBlockingModal =>
+        modalMouseHitTesting.handleModalMouseInput(press, prevState) >> mouseHitTesting.pressTakenElsewhere(press)
       case mouse: MouseInputEvent if prevState.hasBlockingModal =>
         modalMouseHitTesting.handleModalMouseInput(mouse, prevState)
       case click: MouseClick
