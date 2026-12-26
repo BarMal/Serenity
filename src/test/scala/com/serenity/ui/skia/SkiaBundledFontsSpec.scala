@@ -1,6 +1,5 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.nio.file.{Files, Path, Paths}
 
 import scala.jdk.CollectionConverters.*
@@ -26,11 +25,11 @@ class SkiaBundledFontsSpec extends AnyFlatSpec with Matchers:
         .sortBy(_.toString)
     }
 
-  private def familyOf(file: Path): String =
-    Font.createFont(Font.TRUETYPE_FONT, file.toFile).getFamily
+  private def familyOf(file: Path): Option[String] =
+    TestBundledTypefaces.load(s"/fonts/${file.getFileName}").map(_.getFamilyName)
 
   "Every bundled font" should "be found by Skia under its own family" in {
-    val unresolved = bundledFiles.filterNot(file => SkiaTypefaces.hasBundled(familyOf(file)))
+    val unresolved = bundledFiles.filterNot(file => familyOf(file).exists(SkiaTypefaces.hasBundled))
 
     unresolved.map(_.getFileName.toString) shouldBe Nil
   }
