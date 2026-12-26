@@ -209,9 +209,7 @@ object AppRuntime:
           scenePrefetch = caches => ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene)
         )
       )
-      Resource
-        .eval(logger.info("Starting Serenity text editor"))
-        .flatMap(_ => manager(logger, counting))
+      (Resource.eval(logger.info("Starting Serenity text editor")) *> manager(logger, counting))
         .map((resizeCallbackDispatcher, timerSupervisor, scrollCountNotice, _))
     }
     val themeManager = com.serenity.ui.theme.config.AppThemeManager.create
