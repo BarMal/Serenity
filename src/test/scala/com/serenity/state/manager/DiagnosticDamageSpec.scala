@@ -41,7 +41,9 @@ class DiagnosticDamageSpec extends AnyFlatSpec with Matchers with ScalaCheckProp
     val uri     = SpellChecker.diagnosticsUri(unmarked.persisted.buffers(bufferId))
     unmarked.copy(runtime =
       unmarked.runtime.copy(languageService =
-        service.copy(diagnosticsState = service.diagnosticsState.copy(diagnostics = Map(uri -> marks)))
+        service.copy(diagnosticsState =
+          service.diagnosticsState.copy(diagnostics = Map(uri -> LineDiagnostics.of(marks)))
+        )
       )
     )
 
@@ -85,10 +87,13 @@ class DiagnosticDamageSpec extends AnyFlatSpec with Matchers with ScalaCheckProp
     forAll(marks, marks, marks, marks) { (start, before, after, end) =>
       val was      = start ++ before ++ end
       val now      = start ++ after ++ end
-      val wasMarks = AnnotationLineIndex.from(Nil, was).diagnosticsByLine
-      val nowMarks = AnnotationLineIndex.from(Nil, now).diagnosticsByLine
+      val wasMarks = AnnotationLineIndex.from(Nil, LineDiagnostics.of(was)).diagnosticsByLine
+      val nowMarks = AnnotationLineIndex.from(Nil, LineDiagnostics.of(now)).diagnosticsByLine
       val differ   = (0 to 12).filter(line => wasMarks.get(line) != nowMarks.get(line)).toSet
 
       damage(was, now) shouldBe (if differ.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, differ))
-      AnnotationLineIndex.from(Nil, was).carriedTo(Nil, now, None).diagnosticsByLine shouldBe nowMarks
+      AnnotationLineIndex
+        .from(Nil, LineDiagnostics.of(was))
+        .carriedTo(Nil, LineDiagnostics.of(now))
+        .diagnosticsByLine shouldBe nowMarks
     }

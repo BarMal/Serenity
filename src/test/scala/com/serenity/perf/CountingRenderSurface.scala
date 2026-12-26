@@ -133,6 +133,8 @@ final class CountingRenderSurface(inner: RenderSurface, counts: DrawCounts)
     counts.increment(DrawKind.FallbackFamily)
     inner.text.withFallbackFamily(family, ligaturesOn)(draw)
 
+  override def withFontSpacing(draw: => Unit): Unit = inner.text.withFontSpacing(draw)
+
   def withLogicalPixelRow(cellRow: Int, pixelY: Int)(render: => Unit): Unit =
     counts.increment(DrawKind.LogicalPixelRow)
     inner.text.withLogicalPixelRow(cellRow, pixelY)(render)

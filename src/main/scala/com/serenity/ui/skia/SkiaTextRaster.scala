@@ -3,7 +3,7 @@ package com.serenity.ui.skia
 import scala.util.Using
 
 import com.serenity.ui.renderer.{FontSpec, FrameImage}
-import org.jetbrains.skia.{Font, Paint, Surface, TextLine}
+import org.jetbrains.skia.{Font, FontMgr, Paint, Surface, TextLine}
 
 /** One line of text drawn by Skia onto a transparent image just big enough for it, for window furniture that would
   * otherwise ask AWT to draw text: a title bar's title.
@@ -54,6 +54,15 @@ object SkiaTextRaster:
             if fits(middle) then longest(middle, failing) else longest(fitting, middle)
         val count = longest(0, starts.length - 1)
         (if count == 0 && !fits(0) then "" else text.substring(0, starts(count)) + Ellipsis, true)
+
+  /** The face `style` resolves to, by name and Skia's id for it, and the identity of Skia's default font manager, for a
+    * spec to say what a render used when it went wrong (#3170).
+    */
+  private[ui] def faceInUse(style: Style): String =
+    val face    = Option(fontFor(style).getTypeface)
+    val named   = face.fold("no face")(found => s"${found.getFamilyName}#${found.getUniqueId}")
+    val manager = System.identityHashCode(FontMgr.Companion.getDefault())
+    s"face=$named fontMgr=#$manager"
 
   private def fontFor(style: Style): Font =
     SkiaTypefaces.fontFor(
