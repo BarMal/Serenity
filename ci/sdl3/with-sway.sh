@@ -18,6 +18,18 @@ if [ -z "${socket:-}" ]; then
   echo "sway did not start" >&2; cat "$work/sway.log" >&2; kill "$sway_pid" 2>/dev/null; exit 1
 fi
 export WAYLAND_DISPLAY="$socket"
+# The layout specs type through a virtual keyboard of our own (ci/sdl3/vkbd); building it needs libwayland-dev and
+# libxkbcommon-dev, and a spec that wants it says so when it is missing.
+vkbd_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vkbd"
+if command -v cc >/dev/null && pkg-config --exists wayland-client xkbcommon 2>/dev/null; then
+  wayland-scanner client-header "$vkbd_dir/virtual-keyboard-unstable-v1.xml" "$work/virtual-keyboard-unstable-v1-client-protocol.h" &&
+    wayland-scanner private-code "$vkbd_dir/virtual-keyboard-unstable-v1.xml" "$work/virtual-keyboard-unstable-v1-protocol.c" &&
+    cc -O1 -I "$work" -o "$work/vkbd" "$vkbd_dir/vkbd.c" "$work/virtual-keyboard-unstable-v1-protocol.c" \
+      $(pkg-config --cflags --libs wayland-client xkbcommon) &&
+    export SERENITY_VKBD="$work/vkbd"
+fi
+# SDL composes dead keys with the compose table of LC_ALL, LC_CTYPE or LANG, and the "C" one composes nothing.
+if [ -z "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" ]; then export LC_CTYPE=C.UTF-8; fi
 export SWAYSOCK="$(ls "$XDG_RUNTIME_DIR"/sway-ipc.*.sock | head -1)"
 "$@"; status=$?
 kill "$sway_pid" 2>/dev/null; wait "$sway_pid" 2>/dev/null
