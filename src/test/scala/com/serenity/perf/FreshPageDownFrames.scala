@@ -109,13 +109,23 @@ private[perf] object FreshPageDownFrames:
   )(using IORuntime): Fixture =
     val ahead    = ObservedWrapAhead()
     val prepared = new LinkedBlockingQueue[AppState]()
+    val warmed   = new LinkedBlockingQueue[SceneAhead]()
     val (stateManager, buffer) = LaptopFrameBenchmarks.proseStateManager(
       cursorLine = CaretLine,
       grid = session.grid,
       wrapAhead = ahead.into,
       scenePrefetch =
         if prefetched then
-          caches => ScenePrefetch.observed(caches.wrappedLines, caches.authoritativeScene, prepared.put, warmer(caches))
+          caches =>
+            val warm = warmer(caches)
+            ScenePrefetch.observed(
+              caches.wrappedLines,
+              caches.authoritativeScene,
+              prepared.put,
+              (page, current) =>
+                warm(page, current)
+                warmed.put(page)
+            )
         else _ => WrapAhead.none
     )
     val frames = session.frames(stateManager.renderCaches)
@@ -124,10 +134,12 @@ private[perf] object FreshPageDownFrames:
     val before =
       if !prefetched then first
       else
+        warmed.clear()
         stateManager.applyEvent(MoveRight).unsafeRunSync()
         val stepped = currentState(stateManager)
         val _       = frames.render(stepped, DamageProducer.forTransition(first, stepped))
         awaitPrepared(prepared, stepped)
+        if Option(warmed.poll(10, TimeUnit.SECONDS)).isEmpty then sys.error("the next page was never warmed")
         stepped
     ahead.awaitLatest.unsafeRunSync()
     stateManager.applyEvent(PageDown).unsafeRunSync()

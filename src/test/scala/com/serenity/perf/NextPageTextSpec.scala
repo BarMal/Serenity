@@ -16,11 +16,13 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.manager.{DamageProducer, RenderCaches, SceneAhead}
 import com.serenity.state.models.{AppState, BufferId, Damage}
+import com.serenity.state.reducers.SystemEventReducer
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.skia.SkiaTextCaches
+import com.serenity.ui.theme.{SyntaxElement, TextStyle, ThemeColor}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -44,13 +46,14 @@ class NextPageTextSpec extends AnyFlatSpec with Matchers:
   /** A session that has drawn one page and is about to draw the next, whose text nothing has shaped yet. */
   final private class Paging(text: Int => String, prepare: (AppState, BufferId) => AppState = (state, _) => state):
 
-    private val (manager, buffer) =
+    private val (manager, id) =
       LaptopFrameBenchmarks.stateManagerHolding(
         Vector.tabulate(Lines)(text).mkString("\n"),
         cursorLine = 60,
         grid = grid
       )
 
+    val buffer: BufferId         = id
     val caches: RenderCaches     = manager.renderCaches
     val frames: PersistingFrames = framesOver(caches)
     manager.updateState(prepare(_, buffer)).unsafeRunSync()
@@ -65,6 +68,8 @@ class NextPageTextSpec extends AnyFlatSpec with Matchers:
     def warm(current: () => Boolean = () => true): Unit = NextPageText.warmer(caches)(ahead(), current)
 
     def shapings: Long = SkiaTextCaches.of(caches.backendCaches).shapedText.shapings
+
+    def lookups: Long = SkiaTextCaches.of(caches.backendCaches).shapedText.lookups
 
     def draw(): FramePixels = frames.render(after, DamageProducer.forTransition(before, after))
 
@@ -84,9 +89,22 @@ class NextPageTextSpec extends AnyFlatSpec with Matchers:
     state.persisted.buffers.get(id).fold(state) { buffer =>
       val document = buffer.document.copy(language = Some(language))
       state.copy(persisted =
-        state.persisted.copy(buffers = state.persisted.buffers.updated(id, buffer.copy(document = document)))
+        state.persisted.copy(
+          buffers = state.persisted.buffers.updated(id, buffer.copy(document = document)),
+          config = state.persisted.config.withSyntaxHighlighting(true)
+        )
       )
     }
+
+  /** A theme that sets keywords bold and comments italic, so tokens cut a row into stretches of different fonts. */
+  private def boldKeywords(state: AppState): AppState =
+    val theme                    = state.persisted.theme
+    def styled(style: TextStyle) = ThemeColor(theme.foreground, theme.background, style)
+    val syntax = theme.syntaxColors ++
+      Map(SyntaxElement.Keyword -> styled(TextStyle.bold), SyntaxElement.Comment -> styled(TextStyle.italic))
+    state.copy(persisted = state.persisted.copy(theme = theme.copy(syntaxColors = syntax)))
+
+  private def inScala(state: AppState, id: BufferId): AppState = boldKeywords(inLanguage(LanguageId.Scala)(state, id))
 
   private def withTokens(state: AppState, id: BufferId): AppState =
     val tokens = List
@@ -98,10 +116,10 @@ class NextPageTextSpec extends AnyFlatSpec with Matchers:
         )
       )
       .flatten
-    com.serenity.state.reducers.SystemEventReducer
+    SystemEventReducer
       .reduce(
         LspEvent.LspSemanticTokensReceived(s"buffer:${id.value}", SemanticTokenData.from(tokens)),
-        inLanguage(LanguageId.Scala)(state, id)
+        inScala(state, id)
       )
       .state
 
@@ -148,6 +166,40 @@ class NextPageTextSpec extends AnyFlatSpec with Matchers:
 
     stopped.shapings should be > before
     stopped.shapings should be < everything
+  }
+
+  it should "draw only the rows it has not already shaped when asked for the same page again" in {
+    val paging = Paging(prose)
+    val warmer = NextPageText.warmer(paging.caches)
+    val page   = paging.ahead()
+    warmer(page, () => true)
+    val looked = paging.lookups
+
+    warmer(page, () => true)
+
+    paging.lookups shouldBe looked
+  }
+
+  it should "shape a row again once its tokens style it differently" in {
+    val paging = Paging(prose, inScala)
+    val warmer = NextPageText.warmer(paging.caches)
+    warmer(paging.ahead(), () => true)
+    val plain = paging.shapings
+
+    warmer(paging.ahead(withTokens(paging.after, paging.buffer)), () => true)
+
+    paging.shapings should be > plain
+  }
+
+  it should "finish on the next call a page it was stopped in the middle of" in {
+    val paging = Paging(prose)
+    val warmer = NextPageText.warmer(paging.caches)
+    val asked  = AtomicInteger(0)
+    warmer(paging.ahead(), () => asked.getAndIncrement() < 2)
+
+    warmer(paging.ahead(), () => true)
+
+    paging.shapedByFrame() shouldBe 0L
   }
 
   it should "do nothing for a state already superseded" in {

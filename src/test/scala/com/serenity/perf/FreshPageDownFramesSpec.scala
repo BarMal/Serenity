@@ -48,14 +48,15 @@ class FreshPageDownFramesSpec extends AnyFlatSpec with Matchers:
     )
     def committed: AppState = manager.getCurrentState.unsafeRunSync()
     val _ = LaptopFrameBenchmarks.PersistingFrames(caches = manager.renderCaches).render(committed, Damage.Everything)
-    seen.clear()
-
     manager.applyEvent(MoveRight).unsafeRunSync()
-    val (page, current) = Option(seen.poll(30, TimeUnit.SECONDS)).getOrElse(fail("no page was handed on"))
-    val shownStill      = current()
+    // A page handed on for an earlier commit may still be in the queue, already called off.
+    val current = Iterator
+      .continually(
+        Option(seen.poll(30, TimeUnit.SECONDS)).getOrElse(fail("no page was handed on for the latest state"))
+      )
+      .collectFirst { case (_, current) if current() => current }
+      .getOrElse(fail("no page was handed on for the latest state"))
     manager.applyEvent(MoveRight).unsafeRunSync()
 
-    page.state should not be committed
-    shownStill shouldBe true
     current() shouldBe false
   }

@@ -13,15 +13,15 @@ object ThrowawayDrawing:
     * caches, so it brings its own ink shaders: a full [[SkiaInkCache]] closes the ones it holds, which a frame on
     * another thread could be painting with.
     */
-  def shaping(
+  def shaping[A](
     viewport: ViewportSize,
     metrics: CellMetrics,
     font: FontSpec,
     caches: SkiaTextCaches,
     styled: StyledFontCache
   )(
-    draw: SkiaRenderSurface => Unit
-  ): Unit =
+    draw: SkiaRenderSurface => A
+  ): A =
     val widthPx  = metrics.toPixelX(viewport.width)
     val heightPx = metrics.toPixelY(viewport.height)
     val recorder = new PictureRecorder()

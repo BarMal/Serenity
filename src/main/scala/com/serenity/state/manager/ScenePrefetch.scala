@@ -3,7 +3,7 @@ package com.serenity.state.manager
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicReference
 
-import scala.concurrent.duration.FiniteDuration
+import scala.concurrent.duration.*
 import scala.util.Try
 
 import com.serenity.keystroke.events.PageDown
@@ -22,8 +22,8 @@ import com.serenity.ui.layout.WrappedLineCache
   */
 object ScenePrefetch:
 
-  /** Prefetches into `scene`, for the inputs its latest frame drew with, wrapping through `wrapCache`, and hands each
-    * scene to `warm` once it is published.
+  /** Prefetches into `scene`, for the inputs its latest frame drew with, wrapping through `wrapCache`, and hands the
+    * latest one to `warm` once the user has paused ([[thenWarming]]).
     */
   def into(
     wrapCache: WrappedLineCache,
@@ -39,16 +39,51 @@ object ScenePrefetch:
     onPrepared: AppState => Unit,
     warm: SceneAhead.Warmer = SceneAhead.leaveAsLaidOut
   )(using Balance): WrapAhead =
-    val latest = new AtomicReference[Option[AppState]](None)
-    val prefetch = scheduled { state =>
-      predictedPageDown(state, wrapCache)
-        .flatMap(scene.prepareAhead)
-        .foreach(warm(_, () => latest.get.exists(_ eq state)))
-      onPrepared(state)
-    }
+    thenWarming(
+      state =>
+        val page = predictedPageDown(state, wrapCache).flatMap(scene.prepareAhead)
+        onPrepared(state)
+        page
+      ,
+      warm
+    )
+
+  /** How long commits stay quiet before a page laid out ahead is worked on further. Longer than
+    * [[WrapAhead.QuietPeriod]] so the frame the last commit asked for has been drawn: started at once after a page
+    * move, the work took cores from that frame, and a held PageDown's slowest frames were a sixth slower.
+    */
+  private val WarmingQuiet: FiniteDuration = 100.millis
+
+  /** Lays pages out with `layOut` as [[scheduled]] does, and hands the latest to `warm` once commits have been quiet
+    * for longer, so never while a key is held.
+    */
+  private[manager] def thenWarming[Page](
+    layOut: AppState => Option[Page],
+    warm: (Page, () => Boolean) => Unit,
+    timer: QuietTimer = QuietTimer.shared,
+    executor: Executor = ScrollCountExecutor.shared
+  ): WrapAhead =
+    val latest  = new AtomicReference[Option[AppState]](None)
+    val laidOut = new AtomicReference[Option[(AppState, Option[Page])]](None)
+    def pageFor(state: AppState): Option[Page] =
+      val page = layOut(state)
+      laidOut.set(Some(state -> page))
+      page
+    val layingOut = scheduled(state => pageFor(state): Unit, timer, executor)
+    val warming = WrapAhead.prefetching(
+      state =>
+        laidOut.get
+          .collect { case (done, page) if done eq state => page }
+          .getOrElse(pageFor(state))
+          .foreach(warm(_, () => latest.get.exists(_ eq state))),
+      timer,
+      executor,
+      WarmingQuiet
+    )
     state =>
       latest.set(Some(state))
-      prefetch.after(state)
+      layingOut.after(state)
+      warming.after(state)
 
   /** The state a PageDown at the focused editor pane would commit, reduced as that pane reduces it. */
   def predictedPageDown(state: AppState, wrapCache: WrappedLineCache)(using Balance): Option[AppState] =
