@@ -23,6 +23,13 @@ object FrameDiff:
     )
     differing(pixels(drawn), pixels(expected), width, height)
 
+  def differing(drawn: ArgbPixels, expected: ArgbPixels): Seq[(Int, Int)] =
+    require(
+      drawn.widthPx == expected.widthPx && drawn.heightPx == expected.heightPx,
+      s"frames differ in size: ${drawn.widthPx}x${drawn.heightPx} against ${expected.widthPx}x${expected.heightPx}"
+    )
+    differing(drawn.shared, expected.shared, drawn.widthPx, drawn.heightPx)
+
   /** The same for frames already read as `0xAARRGGBB` pixels, one row after another. */
   def differing(actual: Array[Int], expected: Array[Int], width: Int, height: Int): Seq[(Int, Int)] =
     val count = width * height

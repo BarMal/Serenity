@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.unused
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{FontSpec, RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.ui.skia.{PaintLog, SkiaRenderSurface, SkiaTextCaches, SkiaThumbInk}
@@ -49,6 +49,9 @@ trait FramePixels:
     * beside the planner's rects. A renderer that does not record them reports none.
     */
   def recordedPaint: List[Rectangle] = Nil
+
+  /** Every pixel as it is held, alpha included. */
+  final def pixels: ArgbPixels = ArgbPixels.adopting(widthPx, heightPx, rgbPixels)
 
   /** The frame as an image, for the dump a failed comparison writes. */
   final def toImage: BufferedImage = FramePixels.image(widthPx, heightPx, rgbPixels)
