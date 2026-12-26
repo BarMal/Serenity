@@ -213,8 +213,10 @@ object RendererPaneContent:
         case None =>
           RendererStartPage.renderEmptyPane(contentRect, state.persisted.theme, context)
 
+      // Browsing the command runner's settings leaves the document's caret standing still. A field takes it away.
       val cursorContext =
-        if state.hasCommandRunnerDomain then context.copy(cursorVisible = true)
+        if state.hasCommandRunnerDomain && context.caches.frameState.fieldCaret.isEmpty then
+          context.copy(cursorVisible = true)
         else context
       (buffer, bufferSnapshot) match
         case (Some(buf), _) if paintsColumns =>

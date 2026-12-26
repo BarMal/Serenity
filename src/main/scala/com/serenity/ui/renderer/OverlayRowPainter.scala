@@ -285,13 +285,27 @@ private[renderer] object OverlayRowPainter:
   ): Option[CursorPlacement] =
     row.layout match
       case OverlayRowLayout.Plain =>
-        Some(CursorPlacement(x, row.plainText.take(cursorColumn.max(0).min(row.plainText.length)), useMeasuredCursor))
+        Some(plainCursorPlacement(row, x + row.leadingPadding.max(0).min(width), cursorColumn, useMeasuredCursor))
       case OverlayRowLayout.Split =>
         splitCursorPlacement(row, x, width, cursorColumn)
       case OverlayRowLayout.Columns | OverlayRowLayout.PriorityColumns =>
         columnCursorPlacement(row, x, width, cursorColumn)
       case OverlayRowLayout.Distributed =>
         None
+
+  /** Each segment starts on the cell its text has in the row's, wherever the measured text before it ends, so the caret
+    * is measured from the start of the segment it is in.
+    */
+  private def plainCursorPlacement(
+    row: OverlayRow,
+    x: Int,
+    cursorColumn: Int,
+    useMeasuredCursor: Boolean
+  ): CursorPlacement =
+    val column = cursorColumn.max(0).min(row.plainText.length)
+    val starts = row.segments.scanLeft(0)((start, segment) => start + segment.text.length + 1).dropRight(1)
+    val start  = starts.takeWhile(_ <= column).lastOption.getOrElse(0)
+    CursorPlacement(x + start, row.plainText.slice(start, column), useMeasuredCursor)
 
   private def splitCursorPlacement(
     row: OverlayRow,
@@ -517,7 +531,9 @@ private[renderer] object OverlayRowPainter:
     val xPx          = math.max(minXPx, math.min(unclampedXPx, maxRightXPx - caretWidthPx))
     PixelRect(xPx, yPx, caretWidthPx, cellMetrics.lineHeight)
 
-  /** Where [[renderRow]] puts the row's caret on a surface that measures text, before any pixel translation. */
+  /** Where [[renderRow]] puts the row's caret, before any pixel translation: the cell it is in on a surface that does
+    * not measure text.
+    */
   def caretOf(
     row: OverlayRow,
     x: Int,
@@ -525,19 +541,30 @@ private[renderer] object OverlayRowPainter:
     width: Int,
     font: FontSpec,
     cellMetrics: CellMetrics,
-    advances: MeasuredTextAdvances
+    advances: MeasuredTextAdvances,
+    measuresText: Boolean
   ): Option[PixelRect] =
     val shown = scrolledRowView(row, width)
     for
       column    <- shown.row.cursorColumn
       placement <- cursorPlacement(shown.row, x, width, column, shown.useMeasuredCursor)
-    yield measuredCaret(
-      placement.x,
-      yPx,
-      placement.textBeforeCursor,
-      font,
-      cellMetrics,
-      advances,
-      cellMetrics.toPixelX(x),
-      cellMetrics.toPixelX(x + width)
-    )
+    yield
+      if measuresText then
+        measuredCaret(
+          placement.x,
+          yPx,
+          placement.textBeforeCursor,
+          font,
+          cellMetrics,
+          advances,
+          cellMetrics.toPixelX(x),
+          cellMetrics.toPixelX(x + width)
+        )
+      else
+        val column = placement.x + CellWrapping.cellsOf(placement.textBeforeCursor)
+        PixelRect(
+          cellMetrics.toPixelX(column.min(x + width - 1).max(x)),
+          cellMetrics.toPixelY(cellMetrics.toRow(yPx)),
+          cellMetrics.charWidth,
+          cellMetrics.lineHeight
+        )
