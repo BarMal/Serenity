@@ -1,13 +1,12 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import javax.swing.JPanel
 
 import scala.annotation.tailrec
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.CellMetrics
@@ -65,7 +64,7 @@ class LayerPrepareSpec extends AnyFlatSpec with Matchers:
     def frame(scale: Double = 1.0): Unit =
       val request = FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas).copy(deviceScale = DeviceScale(scale, scale)),
         site,
         image =>

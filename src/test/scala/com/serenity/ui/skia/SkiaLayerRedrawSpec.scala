@@ -1,12 +1,12 @@
 package com.serenity.ui.skia
 
-import java.awt.{Dimension, Font, GraphicsEnvironment}
+import java.awt.{Dimension, GraphicsEnvironment}
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.{JFrame, JPanel, SwingUtilities}
 
 import scala.annotation.tailrec
 
-import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
+import com.serenity.testkit.{DisplayExclusive, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest}
@@ -68,7 +68,7 @@ class SkiaLayerRedrawSpec extends AnyFlatSpec with Matchers:
       val caches = TestMeasure.renderCaches()
       val request = FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas),
         SwingPresentationSite(canvas),
         _ => (),

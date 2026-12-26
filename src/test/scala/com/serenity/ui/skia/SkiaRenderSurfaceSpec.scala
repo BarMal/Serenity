@@ -1,10 +1,10 @@
 package com.serenity.ui.skia
 
-import java.awt.{Color, Font}
+import java.awt.Color
 
 import com.serenity.SkiaPixels
 import com.serenity.diagnostics.{FrameCounter, FrameCounters}
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{StyledFontCache, SurfaceActivity}
@@ -25,8 +25,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   private val metrics     = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
   private val caches      = SkiaTextCaches.fresh()
   private val styledFonts = StyledFontCache()
-  private val awtFont     = new Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val font        = AwtFonts.spec(awtFont)
+  private val font        = TestFontSpecs.logical("Monospaced", 12)
   private val width       = 210
   private val height      = 130
   private val navy        = new Color(10, 20, 60)
@@ -324,7 +323,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       surface.text.drawRunPx(14f, 26, 100f, metrics.lineHeight, metrics.ascent, text)
     }
 
-    val advance             = caches.fonts.faceFor(AwtFonts.spec(awtFont)).font.measureTextWidth(text)
+    val advance             = caches.fonts.faceFor(font).font.measureTextWidth(text)
     val (left, _, right, _) = inkBox(canvas, Color.BLACK.getRGB).getOrElse(fail("expected ink"))
     // A glyph's ink can sit up to a pixel inside its advance box and antialiasing adds one more pixel each side.
     left should (be >= 13 and be <= 17)
@@ -441,7 +440,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
         styledFonts = styledFonts,
         activity = activity
       )
-      surface.text.withFallbackFamily(Font.SERIF, ligaturesOn) {
+      surface.text.withFallbackFamily("Serif", ligaturesOn) {
         surface.text.drawRunPx(14f, 26, 56f, metrics.lineHeight, metrics.ascent, "office")
       }
       val counters = FrameCounters()
@@ -472,15 +471,13 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   }
 
   "A run in a ligature font" should "report that its stretches are worth shaping and draw ranges that continue each other" in {
-    val ligated = awtFont.deriveFont(
-      java.util.Map.of(java.awt.font.TextAttribute.LIGATURES, java.awt.font.TextAttribute.LIGATURES_ON)
-    )
-    val target = Surface.Companion.makeRasterN32Premul(width, height)
+    val ligated = font.copy(ligatures = true)
+    val target  = Surface.Companion.makeRasterN32Premul(width, height)
     val surface =
       new SkiaRenderSurface(
         target.getCanvas,
         metrics,
-        AwtFonts.spec(ligated),
+        ligated,
         () => (),
         width,
         height,
@@ -495,7 +492,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       val s = new SkiaRenderSurface(
         over.getCanvas,
         metrics,
-        AwtFonts.spec(ligated),
+        ligated,
         () => (),
         width,
         height,
@@ -507,7 +504,7 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       s.flush()
       SkiaPixels.read(over)
 
-    val shaped  = caches.shapedText.stretchOf(stretch, caches.fonts.faceFor(AwtFonts.spec(ligated)).font)
+    val shaped  = caches.shapedText.stretchOf(stretch, caches.fonts.faceFor(ligated).font)
     val splitAt = 8
     val splitX  = shaped.leftEdgeOf(splitAt).getOrElse(fail("expected a glyph at the split"))
     val whole =
@@ -541,13 +538,13 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
 
   "SkiaFontCache" should "hand the same face for equal fonts and build each font once, whichever thread asks first" in {
     val cache = new SkiaFontCache()
-    val fonts = (0 until 6).map(size => new Font(Font.SANS_SERIF, Font.PLAIN, 10 + size)).toVector
+    val fonts = (0 until 6).map(size => TestFontSpecs.logical("SansSerif", (10 + size).toFloat)).toVector
     val pool  = java.util.concurrent.Executors.newFixedThreadPool(8)
     try
       val asked = (0 until 64).map { index =>
         pool.submit(
           new java.util.concurrent.Callable[SkiaFace]:
-            def call(): SkiaFace = cache.faceFor(AwtFonts.spec(fonts(index % fonts.size)))
+            def call(): SkiaFace = cache.faceFor(fonts(index % fonts.size))
         )
       }
       val faces = asked.map(_.get())
@@ -557,25 +554,22 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "size a face from the AWT font, with unhinted fractional metrics" in {
-    val face = new SkiaFontCache().faceFor(AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 17)))
+    val face = new SkiaFontCache().faceFor(TestFontSpecs.logical("Serif", 17))
 
     face.font.getSize shouldBe 17f
     face.strikethrough shouldBe None
   }
 
   it should "give a strikethrough font a rule to draw" in {
-    val struck = new Font(Font.SERIF, Font.PLAIN, 17)
-      .deriveFont(
-        java.util.Map.of(java.awt.font.TextAttribute.STRIKETHROUGH, java.awt.font.TextAttribute.STRIKETHROUGH_ON)
-      )
+    val struck = TestFontSpecs.logical("Serif", 17).copy(strikethrough = true)
 
-    new SkiaFontCache().faceFor(AwtFonts.spec(struck)).strikethrough should not be empty
+    new SkiaFontCache().faceFor(struck).strikethrough should not be empty
   }
 
   it should "forget its faces rather than grow without bound" in {
     val cache = new SkiaFontCache(maxFaces = 4)
 
-    (10 until 30).foreach(size => cache.faceFor(AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, size))))
+    (10 until 30).foreach(size => cache.faceFor(TestFontSpecs.logical("Serif", size.toFloat)))
 
     cache.size should be <= 4
   }

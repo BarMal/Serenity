@@ -1,10 +1,9 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
 import java.awt.image.BufferedImage
 
 import com.serenity.ReferenceFrames
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class GuiCellGridPaintSpec extends AnyFlatSpec with Matchers:
 
-  private val font     = Font(Font.MONOSPACED, Font.PLAIN, 14)
+  private val font     = TestFontSpecs.logical("Monospaced", 14)
   private val metrics  = TestMeasure.cellMetrics(font)
   private val cell     = metrics.charWidth
   private val red      = RenderColor.fromRgba(255, 0, 0)
