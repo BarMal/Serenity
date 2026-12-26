@@ -14,10 +14,10 @@ uses	src/main/scala/Main.scala	src/main/scala/com/serenity/app/MacDesktopIntegra
 uses	src/main/scala/Main.scala	src/main/scala/com/serenity/ui/terminal/AwtScreenInfo.scala
 uses	src/main/scala/Main.scala	src/main/scala/com/serenity/ui/terminal/SwingBenchmarkWindows.scala
 uses	src/main/scala/Main.scala	src/main/scala/com/serenity/ui/terminal/SwingFailureDialog.scala
-uses	src/main/scala/Main.scala	src/main/scala/com/serenity/ui/terminal/SwingWindowHost.scala
-uses	src/main/scala/Main.scala	src/main/scala/com/serenity/ui/terminal/WindowIconsAhead.scala
 uses	src/main/scala/com/serenity/app/AppRuntime.scala	src/main/scala/com/serenity/input/SystemClipboard.scala
 uses	src/main/scala/com/serenity/app/AppRuntimeRenderLoops.scala	src/main/scala/com/serenity/input/SystemClipboard.scala
+uses	src/main/scala/com/serenity/app/GuiWindowSelection.scala	src/main/scala/com/serenity/ui/terminal/SwingWindowHost.scala
+uses	src/main/scala/com/serenity/app/GuiWindowSelection.scala	src/main/scala/com/serenity/ui/terminal/WindowIconsAhead.scala
 uses	src/main/scala/com/serenity/app/RendererOptimizeProduction.scala	src/main/scala/com/serenity/ui/terminal/AwtScreenInfo.scala
 uses	src/main/scala/com/serenity/app/StartupWarmUp.scala	src/main/scala/com/serenity/input/SystemClipboard.scala
 uses	src/main/scala/com/serenity/app/SurfaceCatalogue.scala	src/main/scala/com/serenity/ui/skia/SkiaLayerSurfaceFactory.scala
