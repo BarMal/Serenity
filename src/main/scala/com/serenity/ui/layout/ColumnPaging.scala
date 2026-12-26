@@ -88,7 +88,8 @@ object ColumnPaging:
       usedPx: Int,
       placed: Int,
       full: Boolean,
-      boundaries: Vector[Resume] = Vector.empty
+      boundaries: Vector[Resume],
+      lineStarts: Vector[LineStart]
   )
 
   /** Where filling stood just after a column closed: about to read row `row` of line `line`, with `carried` (the
@@ -97,13 +98,33 @@ object ColumnPaging:
     */
   final case class Resume(line: Int, row: Int, carried: Vector[TextVisualLine], carriedPx: Int, placed: Int)
 
-  /** A page of `columnCount` columns from `start`, and where filling stood as each of its full columns closed. */
+  /** Where filling stood as it came to row `row` of line `line`: `done` columns closed, `current` in the open one. */
+  final case class LineStart(
+      line: Int,
+      row: Int,
+      done: Int,
+      current: Vector[TextVisualLine],
+      usedPx: Int,
+      placed: Int,
+      boundaries: Int
+  )
+
+  /** A page of `columnCount` columns from `start`, and where filling stood as each of its full columns closed and as it
+    * came to each line. `columns` are `filled`, opened and closed flush.
+    */
   final case class Page(
       start: ColumnStart,
       columnCount: Int,
-      columns: Vector[Vector[TextVisualLine]],
-      boundaries: Vector[Resume]
-  )
+      filled: Vector[Vector[TextVisualLine]],
+      boundaries: Vector[Resume],
+      lineStarts: Vector[LineStart]
+  ):
+    val columns: Vector[Vector[TextVisualLine]] = filled.map(flush)
+
+  /** The lines an edit changed: from `line` on, or with `lineOnly` that line alone, its text changed and every other
+    * line laying out as it did. `line` at `Int.MaxValue` means nothing changed.
+    */
+  final case class Dirty(line: Int, lineOnly: Boolean)
 
   final private[layout] case class Open(line: Int, row: Int, rows: Vector[TextVisualLine]):
     def start: ColumnStart = ColumnStart(line, row)
@@ -153,22 +174,34 @@ final class ColumnPager(
       wanted,
       math.max(0, start.line),
       math.max(0, start.row),
-      Fill(Vector.empty, Vector.empty, 0, 0, false)
+      Fill(Vector.empty, Vector.empty, 0, 0, false, Vector.empty, Vector.empty)
     )
 
-  /** `previous` laid out again for this document, whose lines before `firstDirtyLine` are the ones `previous` was laid
-    * out from, in text and in how their paragraphs lay out. A column closed reading only such lines is the column it
-    * was, so filling resumes where the last of them closed. With every line unchanged the page is `previous`.
+  /** `previous` laid out again for this document, whose lines before `dirty.line` are the ones `previous` was laid out
+    * from, in text and in how their paragraphs lay out. Filling resumes where it stood as it came to the last of the
+    * page's lines no later than `dirty.line`. When the edit changed that line alone, and its rows leave filling where
+    * it stood as it came to the next line, the rest of `previous` is what filling would lay out again, so it is kept.
     */
-  def repage(previous: Page, firstDirtyLine: Int): Page =
-    if firstDirtyLine == Int.MaxValue then previous
+  def repage(previous: Page, dirty: Dirty): Page =
+    if dirty.line == Int.MaxValue then previous
     else
-      val kept   = previous.boundaries.takeWhile(_.line < firstDirtyLine)
       val wanted = math.max(1, previous.columnCount)
-      kept.lastOption.fold(page(previous.start, previous.columnCount)) { resume =>
-        val resumed =
-          Fill(previous.columns.take(kept.length), resume.carried, resume.carriedPx, resume.placed, false, kept)
-        pageFrom(previous.start, wanted, resume.line, resume.row, resumed)
+      previous.lineStarts.takeWhile(_.line <= dirty.line).lastOption.fold(page(previous.start, previous.columnCount)) {
+        resume =>
+          val resumed = Fill(
+            previous.filled.take(resume.done),
+            resume.current,
+            resume.usedPx,
+            resume.placed,
+            false,
+            previous.boundaries.take(resume.boundaries),
+            previous.lineStarts.takeWhile(_.line < resume.line)
+          )
+          val rejoin =
+            if dirty.lineOnly && !isHeadingLine(dirty.line) then
+              previous.lineStarts.find(_.line == dirty.line + 1).map(Rejoin(previous, _))
+            else None
+          pageFrom(previous.start, wanted, resume.line, resume.row, resumed, rejoin)
       }
 
   /** This pager with `counting` told the line of every placement, for a spec to count what laying out reads. */
@@ -183,19 +216,52 @@ final class ColumnPager(
         place(line, maxRows)
     )
 
-  private def pageFrom(start: ColumnStart, wanted: Int, line: Int, row: Int, state: Fill): Page =
+  /** The rest of `previous` from `at`, which filling rejoins when it comes to `at`'s line standing where it stood. */
+  final private case class Rejoin(previous: Page, at: LineStart):
+
+    def joins(line: Int, row: Int, state: Fill): Boolean =
+      line == at.line && row == at.row && state.done.size == at.done && state.usedPx == at.usedPx &&
+        state.placed == at.placed && state.current.length == at.current.length
+
+    /** `state` finished with the rest of `previous`: the open column's rows after `at.current`, the columns after it,
+      * and where filling stood further on, with the open column's earlier rows as `state` holds them.
+      */
+    def rest(state: Fill): Fill =
+      val reopened = (current: Vector[TextVisualLine]) => state.current ++ current.drop(at.current.length)
+      val open     = previous.filled.lift(at.done).map(reopened)
+      val later = previous.lineStarts.dropWhile(_.line < at.line).map { lineStart =>
+        if lineStart.done == at.done then lineStart.copy(current = reopened(lineStart.current)) else lineStart
+      }
+      Fill(
+        state.done ++ open ++ previous.filled.drop(at.done + 1),
+        Vector.empty,
+        state.usedPx,
+        state.placed,
+        true,
+        state.boundaries ++ previous.boundaries.drop(at.boundaries),
+        state.lineStarts ++ later
+      )
+
+  private def pageFrom(
+    start: ColumnStart,
+    wanted: Int,
+    line: Int,
+    row: Int,
+    state: Fill,
+    rejoin: Option[Rejoin] = None
+  ): Page =
     val slots = frame.rowsPerColumn * wanted
 
     @tailrec def consume(line: Int, rows: Vector[TextVisualLine], index: Int, state: Fill): Fill =
       if state.full || index >= rows.length then state
       else if closesBefore(rows, index, state.usedPx, frame) then
         val (kept, carried) = state.current.splitAt(closingCut(state.current, isHeading))
-        val done            = state.done :+ flush(kept)
+        val done            = state.done :+ kept
         val carriedPx       = carried.foldLeft(0)((usedPx, row) => usedPx + taken(row, usedPx, frame))
         val full            = done.size >= wanted
         val boundaries =
           if full then state.boundaries else state.boundaries :+ Resume(line, index, carried, carriedPx, state.placed)
-        consume(line, rows, index, Fill(done, carried, carriedPx, state.placed, full, boundaries))
+        consume(line, rows, index, Fill(done, carried, carriedPx, state.placed, full, boundaries, state.lineStarts))
       else
         val row = rows(index)
         consume(
@@ -212,13 +278,27 @@ final class ColumnPager(
     @tailrec def lines(line: Int, row: Int, state: Fill): Fill =
       if state.full || line >= lineCount then state
       else
-        val rows = place(line, row + (slots - state.placed) + 1 + GlyphSpanMarginRows)
-        if row >= rows.length then lines(line + 1, row - rows.length, state)
-        else lines(line + 1, 0, consume(line, rows, row, state))
+        rejoin.filter(_.joins(line, row, state)) match
+          case Some(joined) => joined.rest(state)
+          case None =>
+            val arrived = state.copy(lineStarts =
+              state.lineStarts :+ LineStart(
+                line,
+                row,
+                state.done.size,
+                state.current,
+                state.usedPx,
+                state.placed,
+                state.boundaries.size
+              )
+            )
+            val rows = place(line, row + (slots - state.placed) + 1 + GlyphSpanMarginRows)
+            if row >= rows.length then lines(line + 1, row - rows.length, arrived)
+            else lines(line + 1, 0, consume(line, rows, row, arrived))
 
-    val end     = lines(line, row, state)
-    val columns = if end.full || end.current.isEmpty then end.done else end.done :+ flush(end.current)
-    Page(start, wanted, columns, end.boundaries)
+    val end    = lines(line, row, state)
+    val filled = if end.full || end.current.isEmpty then end.done else end.done :+ end.current
+    Page(start, wanted, filled, end.boundaries, end.lineStarts)
 
   private def isHeadingLine(line: Int): Boolean =
     richText.layoutRole(line) match

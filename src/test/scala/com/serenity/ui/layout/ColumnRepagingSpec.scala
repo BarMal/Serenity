@@ -149,7 +149,7 @@ class ColumnRepagingSpec extends AnyFlatSpec with Matchers:
     val editLine = before.boundaries.last.line + 1
     val resumeAt = before.boundaries.last.line
     val after    = edited(buffer, insertedAt(text, editLine, 2, "word "))
-    val repaged  = pager(after, counting = true).repage(before, firstDirtyLine = editLine)
+    val repaged  = pager(after, counting = true).repage(before, ColumnPaging.Dirty(editLine, lineOnly = false))
 
     repaged.columns shouldBe pager(after, counting = false).page(start, columns).columns
     repaged.columns.take(columns - 1) shouldBe before.columns.take(columns - 1)

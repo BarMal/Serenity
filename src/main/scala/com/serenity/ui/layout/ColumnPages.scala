@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 import com.serenity.rope.Rope
 import com.serenity.state.models.{Buffer, BufferId}
 import com.serenity.ui.fonts.FontFallback
-import com.serenity.ui.layout.ColumnPaging.{ColumnStart, Page}
+import com.serenity.ui.layout.ColumnPaging.{ColumnStart, Dirty, Page}
 import com.serenity.ui.layout.VisualLineIndexStore.StampRelation
 import com.serenity.ui.openings.OpeningSettings
 import com.serenity.ui.renderer.FontSpec
@@ -34,8 +34,9 @@ final private[layout] case class PageInputs(
   *
   * The lines an edit cannot reach are those before the first line the document's recorded change touches and before the
   * first line whose paragraph the layout no longer agrees on ([[VisualLineIndexStore.stampsRelate]]), which is what the
-  * edit-following line counts keep their measurements by. A change the document did not record lays the page out from
-  * nothing. With `crossCheck` every page is laid out from nothing as well, and a page that differs is counted.
+  * edit-following line counts keep their measurements by. A change within one line, with the layout agreeing on every
+  * paragraph, leaves every other line as it was. A change the document did not record lays the page out from nothing.
+  * With `crossCheck` every page is laid out from nothing as well, and a page that differs is counted.
   */
 final private[serenity] class ColumnPages(crossCheck: Boolean = false):
   import ColumnPages.Entry
@@ -57,7 +58,7 @@ final private[serenity] class ColumnPages(crossCheck: Boolean = false):
     val page = entries
       .get(buffer.id)
       .filter(entry => entry.inputs == inputs && entry.start == start && entry.columnCount == columnCount)
-      .fold(pager.page(start, columnCount))(entry => pager.repage(entry.page, firstDirtyLine(entry, buffer, stamp)))
+      .fold(pager.page(start, columnCount))(entry => pager.repage(entry.page, dirty(entry, buffer, stamp)))
     if crossCheck && page.columns != pager.page(start, columnCount).columns then differing.incrementAndGet(): Unit
     entries.put(
       buffer.id,
@@ -65,18 +66,23 @@ final private[serenity] class ColumnPages(crossCheck: Boolean = false):
     )
     page
 
-  private def firstDirtyLine(entry: Entry, buffer: Buffer, stamp: AnyRef): Int =
+  private def dirty(entry: Entry, buffer: Buffer, stamp: AnyRef): Dirty =
     val content = buffer.document.content
     val text =
-      if entry.content eq content then Int.MaxValue
+      if entry.content eq content then Dirty(Int.MaxValue, lineOnly = false)
       else
         buffer.document
           .changeSinceText(entry.version, entry.content)
-          .fold(0)(change => change.lineSpans(entry.content).headOption.fold(Int.MaxValue)(_.oldFirst))
+          .fold(Dirty(0, lineOnly = false)) { change =>
+            change.lineSpans(entry.content) match
+              case Vector(span) if span.oldFirst == span.oldLast && span.newFirst == span.newLast =>
+                Dirty(span.oldFirst, lineOnly = span.oldFirst == span.newFirst)
+              case spans => Dirty(spans.headOption.fold(Int.MaxValue)(_.oldFirst), lineOnly = false)
+          }
     VisualLineIndexStore.stampsRelate(entry.stamp, stamp) match
       case StampRelation.Same               => text
-      case StampRelation.AgreesBefore(line) => math.min(text, line)
-      case StampRelation.Unrelated          => 0
+      case StampRelation.AgreesBefore(line) => Dirty(math.min(text.line, line), lineOnly = false)
+      case StampRelation.Unrelated          => Dirty(0, lineOnly = false)
 
 private[serenity] object ColumnPages:
 
