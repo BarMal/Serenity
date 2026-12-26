@@ -1,9 +1,11 @@
 package com.serenity.lsp.model
 
+import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
 
-class SemanticTokenDataSpec extends AnyFlatSpec with Matchers:
+class SemanticTokenDataSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyChecks:
 
   private val legend = SemanticTokensLegend(List("keyword", "string", "comment"), List("declaration", "readonly"))
 
@@ -184,6 +186,13 @@ class SemanticTokenDataSpec extends AnyFlatSpec with Matchers:
       2 -> List(token(2, 0, 5))
     )
   }
+
+  it should "read a line's tokens as grouping them by line would, building no other line's" in
+    forAll(Gen.listOf(Gen.zip(Gen.choose(0, 40), Gen.choose(0, 30), Gen.choose(1, 6))), Gen.choose(-1, 42)) {
+      (spans, line) =>
+        val held = data(spans.sorted.map((tokenLine, start, length) => token(tokenLine, start, length))*)
+        held.onLine(line) shouldBe held.byLine.getOrElse(line, Nil)
+    }
 
   it should "be equal to another holding the same tokens, however it was packed" in {
     val decoded = SemanticTokenData.decode(IArray(0, 0, 3, 1, 0), legend)

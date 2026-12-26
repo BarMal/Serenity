@@ -1,7 +1,7 @@
 package com.serenity.state.models
 
 import com.serenity.lsp.client.DocumentUri
-import com.serenity.lsp.model.{SemanticToken, SemanticTokenData}
+import com.serenity.lsp.model.SemanticTokenData
 
 /** The most recent `textDocument/semanticTokens/full` result per document, keyed the same way as
   * [[DiagnosticsState.diagnostics]] (a document's real file [[DocumentUri]], since only buffers with an active LSP
@@ -35,7 +35,7 @@ enum SemanticTokensAvailability:
     */
   case Unavailable
 
-  /** This document's most recently received tokens, grouped by line. `byLine` can itself be empty -- "connected, but no
-    * visible line has a token" -- without that meaning `Unavailable`.
+  /** This document's most recently received tokens, read a line at a time with `tokens.onLine`. They can themselves be
+    * empty -- "connected, but no line has a token" -- without that meaning `Unavailable`.
     */
-  case Available(byLine: Map[Int, List[SemanticToken]])
+  case Available(tokens: SemanticTokenData)
