@@ -2,6 +2,9 @@ import sbtassembly.AssemblyPlugin.autoImport.*
 import sbtassembly.MergeStrategy
 import com.serenity.release.PackageVersion
 import com.serenity.build.TestShards
+import com.serenity.build.ScalafmtWarmup
+import org.scalafmt.interfaces.RepositoryCredential
+import sbt.librarymanagement.MavenRepository
 
 ThisBuild / scalaVersion := "3.9.0"
 
@@ -32,6 +35,19 @@ Global / onLoad := (Global / onLoad).value.andThen { state =>
   }
   state
 }
+
+// sbt-scalafmt and sbt-scalafix each fetch their tool (the scalafmt core, scalafix-cli) with their own coursier, apart
+// from sbt, the first time they run. On CI every build load fetches both first, so whichever job saves the sbt cache
+// saves what the style tasks need, and a Style run never has to fetch them from Maven Central (#2464). scalafix
+// --version takes sbt-scalafix's own fetch path without running a rule. A failure fails the load.
+lazy val scalafmtWarmup =
+  taskKey[Unit]("Resolve the scalafmt core the way sbt-scalafmt does, so CI's sbt cache holds it")
+lazy val styleToolWarmups = List("app/scalafmtWarmup", "app/scalafix --version")
+Global / onLoad := (Global / onLoad).value.andThen { state =>
+  if (sys.env.get("CI").contains("true")) styleToolWarmups ::: state else state
+}
+// On CI, a formatting failure names its cause instead of only "failed to download".
+Global / scalafmtDetailedError := sys.env.get("CI").contains("true")
 
 // Settings every project shares: compiler flags, the manifest and assembly rules, and the SBOM identity.
 lazy val commonSettings: Seq[Setting[?]] = Seq(
@@ -332,6 +348,23 @@ lazy val app = (project in file("modules/app"))
   .settings(commonSettings)
   .settings(appDependencies)
   .settings(
+    // The same repositories and credentials sbt-scalafmt 2.5.2 hands scalafmt-dynamic (its FormatSession). A failure
+    // fails the build: actions/cache saves after any job that succeeds, so going on would save an incomplete cache.
+    scalafmtWarmup := {
+      val log          = streams.value.log
+      val repositories = (Compile / fullResolvers).value.collect { case r: MavenRepository => r.root }
+      val credentialsForScalafmt = credentials.value.flatMap { c =>
+        scala.util
+          .Try(Credentials.toDirect(c))
+          .toOption
+          .map(d => new RepositoryCredential(d.host, d.userName, d.passwd))
+      }
+      val config = ((ThisBuild / baseDirectory).value / ".scalafmt.conf").toPath
+      ScalafmtWarmup.run(ScalafmtWarmup.getClass.getClassLoader, config, repositories, credentialsForScalafmt) match {
+        case Right(()) => log.info("scalafmt: core resolved ahead of formatting")
+        case Left(why) => sys.error(s"scalafmt: could not resolve the core ahead of formatting ($why)")
+      }
+    },
     name := "Serenity",
     // Every output keeps its path: Serenity.jar, serenity-perf.jar, test-reports, the SBOM and the package version.
     target                                 := (ThisBuild / baseDirectory).value / "target",

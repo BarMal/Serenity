@@ -107,13 +107,26 @@ final case class PaneRowInk(bands: Vector[PixelRect], spillOf: Int => Option[Row
   /** The rows of the columns under `region` whose ink could reach it: within [[reachPx]] of it, or the row next to it.
     */
   private def beside(region: PixelRect): Iterable[Int] =
-    val under = bands.indices.filter(row => PaneRowInk.sharesColumn(bands(row), region))
+    val under = rowsUnder(region)
     val above = under.findLast(bands(_).bottomPx <= region.yPx)
     val below = under.find(bands(_).yPx >= region.bottomPx)
     under.filter(row =>
       above.contains(row) || below.contains(row) ||
         (bands(row).yPx - reachPx < region.bottomPx && bands(row).bottomPx + reachPx > region.yPx)
     )
+
+  /** The rows in the columns under `region`, in order, as unboxed Ints: a frame asks this of every band for every
+    * region it repaints.
+    */
+  private def rowsUnder(region: PixelRect): scala.collection.immutable.ArraySeq[Int] =
+    val rows = scala.collection.mutable.ArrayBuilder.ofInt()
+    @annotation.tailrec
+    def scan(row: Int): Unit =
+      if row < bands.length then
+        if PaneRowInk.sharesColumn(bands(row), region) then rows += row
+        scan(row + 1)
+    scan(0)
+    scala.collection.immutable.ArraySeq.unsafeWrapArray(rows.result())
 
 object PaneRowInk:
 
