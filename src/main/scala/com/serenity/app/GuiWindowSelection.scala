@@ -14,7 +14,8 @@ import com.serenity.ui.terminal.{SwingWindowHost, WindowIconsAhead}
 object GuiWindowSelection:
 
   /** What a window is opened with, whichever window system it is. `report` is told what it could not do later on.
-    * `prepareSurface` is for the Swing window alone: the SDL one brings its own surface.
+    * `prepareSurface` and `named` (as in `WindowClass.takeFrom`) are for the Swing window alone: the SDL one brings its
+    * own surface and names itself.
     */
   final case class Opening(
       codeMetrics: CellMetrics,
@@ -23,7 +24,8 @@ object GuiWindowSelection:
       frameTimings: FrameTimings,
       title: String,
       report: String => IO[Unit],
-      prepareSurface: PresentationSite => Unit = _ => ()
+      prepareSurface: PresentationSite => Unit = _ => (),
+      named: Runnable => Thread = new Thread(_)
   )
 
   final class SdlWindowUnavailable(error: SdlError)
@@ -59,7 +61,8 @@ object GuiWindowSelection:
         opening.config.preferredWindowSize,
         opening.frameTimings,
         opening.title,
-        opening.prepareSurface
+        opening.prepareSurface,
+        opening.named
       )
       .map(host => GuiWindow(host, TargetFramePainter(host.target)))
 
