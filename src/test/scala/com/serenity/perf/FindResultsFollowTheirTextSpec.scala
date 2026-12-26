@@ -1,11 +1,12 @@
 package com.serenity.perf
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.keystroke.events.{Event, InsertChar, NewLine}
+import com.serenity.keystroke.events.{DeleteBackward, Event, FindNext, InsertChar, InsertText, NewLine}
 import com.serenity.rope.Balance
 import com.serenity.setCursorPosition
 import com.serenity.state.manager.StateManagerTestFacade.updateState
-import com.serenity.state.models.{AppState, BufferId, FindHighlights, FindResult, FindState}
+import com.serenity.state.models.{AppState, BufferId, CursorPosition, FindHighlights, FindResult, FindState}
+import com.serenity.state.reducers.ModalEventReducer
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -22,12 +23,24 @@ class FindResultsFollowTheirTextSpec extends AnyFlatSpec with Matchers:
     FindState("word", Vector(FindResult(0, 2), FindResult(1, 6), FindResult(3, 5)), currentIndex = 1)
 
   private def typed(line: Int, column: Int, events: Event*): (AppState, BufferId) =
-    val (stateManager, bufferId) = LaptopFrameBenchmarks.stateManagerHolding(text)
+    typedInto(text, Some(found), line, column, events*)
+
+  /** `events` applied from (`line`, `column`) to `content` holding `stored` with no find open: dismissed, or not yet
+    * opened in this buffer.
+    */
+  private def typedInto(
+    content: String,
+    stored: Option[FindState],
+    line: Int,
+    column: Int,
+    events: Event*
+  ): (AppState, BufferId) =
+    val (stateManager, bufferId) = LaptopFrameBenchmarks.stateManagerHolding(content)
     stateManager
       .updateState(state =>
         state.copy(persisted =
           state.persisted
-            .copy(buffers = state.persisted.buffers.updatedWith(bufferId)(_.map(_.copy(findState = Some(found)))))
+            .copy(buffers = state.persisted.buffers.updatedWith(bufferId)(_.map(_.copy(findState = stored))))
         )
       )
       .unsafeRunSync()
@@ -77,3 +90,33 @@ class FindResultsFollowTheirTextSpec extends AnyFlatSpec with Matchers:
     val (state, bufferId) = typed(1, 8, InsertChar('x'))
     highlighted(state, bufferId, Set(0, 1, 2, 3)) shouldBe List("word", "word")
   }
+
+  "F3 after find is dismissed" should "reach a match typed since the dismissal" in {
+    val (state, bufferId) = typedInto(text, Some(found), 2, 8, InsertText(" word"))
+    val stepped           = stepFrom(state, bufferId, CursorPosition(2, 0))
+    stepped.persisted.buffers(bufferId).editing.cursorPositions shouldBe List(CursorPosition(2, 9))
+  }
+
+  it should "find nothing, and paint nothing, once an edit deletes the last match" in {
+    val single = FindState("word", Vector(FindResult(0, 4)), currentIndex = 0)
+    val (state, bufferId) =
+      typedInto("one word\nend", Some(single), 0, 8, DeleteBackward, DeleteBackward, DeleteBackward, DeleteBackward)
+    val stepped = stepFrom(state, bufferId, CursorPosition(1, 0))
+    stepped.persisted.buffers(bufferId).editing.cursorPositions shouldBe List(CursorPosition(1, 0))
+    stepped.persisted.buffers(bufferId).findState shouldBe None
+    FindHighlights.paintedFindState(stepped, bufferId) shouldBe None
+  }
+
+  "An edit with find closed" should "schedule no search when the buffer holds no find results" in {
+    val (before, bufferId) = typedInto(text, None, 0, 0)
+    val (after, _)         = typedInto(text, None, 0, 0, InsertText("word "))
+    after.persisted.buffers(bufferId).findState shouldBe None
+    ModalEventReducer.findRefreshDue(before, after) shouldBe None
+  }
+
+  /** F3 from `caret` in a fresh manager holding `state`'s buffer: the state manager spec helpers set a caret only
+    * before events run, so the step is replayed from the edited text and the carried results.
+    */
+  private def stepFrom(state: AppState, bufferId: BufferId, caret: CursorPosition): AppState =
+    val buffer = state.persisted.buffers(bufferId)
+    typedInto(buffer.document.content.collect(), buffer.findState, caret.line, caret.column, FindNext)._1
