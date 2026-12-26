@@ -68,16 +68,6 @@ styled	Dialog	shadowed	Dialog	14.0	false	false	false	false	false	0.0	14.0
 styled	Dialog	size 22	Dialog	22.0	false	false	false	false	false	0.0	22.0
 styled	Dialog	size 0.2	Dialog	1.0	false	false	false	false	false	0.0	1.0
 styled	Dialog	bold, size 18	Dialog	18.0	true	false	false	false	false	0.0	18.0
-styled	missing family	normal	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	missing family	bold	Dialog	14.0	true	false	false	false	false	0.0	14.0
-styled	missing family	italic	Dialog	14.0	false	true	false	false	false	0.0	14.0
-styled	missing family	bold italic	Dialog	14.0	true	true	false	false	false	0.0	14.0
-styled	missing family	underlined	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	missing family	strikethrough	Dialog	14.0	false	false	false	true	false	0.0	14.0
-styled	missing family	shadowed	Dialog	14.0	false	false	false	false	false	0.0	14.0
-styled	missing family	size 22	Dialog	22.0	false	false	false	false	false	0.0	22.0
-styled	missing family	size 0.2	Dialog	1.0	false	false	false	false	false	0.0	1.0
-styled	missing family	bold, size 18	Dialog	18.0	true	false	false	false	false	0.0	18.0
 fallback	bundled-code, ligatures	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
 fallback	bundled-code, ligatures	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
 fallback	bundled-code, ligatures	Dialog / ligatures false	Dialog	14.0	false	false	true	false	false	0.0	14.0
@@ -134,11 +124,3 @@ fallback	Dialog	NoSuchFont / ligatures false	Dialog	14.0	false	false	false	false
 fallback	Dialog	NoSuchFont / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
 fallback	Dialog	Material Icons Round / ligatures false	Material Icons Round	14.0	false	false	false	false	false	0.0	14.0
 fallback	Dialog	Material Icons Round / ligatures true	Material Icons Round	14.0	false	false	true	false	false	0.0	14.0
-fallback	missing family	Noto Emoji / ligatures false	Noto Emoji	14.0	false	false	false	false	false	0.0	14.0
-fallback	missing family	Noto Emoji / ligatures true	Noto Emoji	14.0	false	false	true	false	false	0.0	14.0
-fallback	missing family	Dialog / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
-fallback	missing family	Dialog / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
-fallback	missing family	NoSuchFont / ligatures false	Dialog	14.0	false	false	false	false	false	0.0	14.0
-fallback	missing family	NoSuchFont / ligatures true	Dialog	14.0	false	false	true	false	false	0.0	14.0
-fallback	missing family	Material Icons Round / ligatures false	Material Icons Round	14.0	false	false	false	false	false	0.0	14.0
-fallback	missing family	Material Icons Round / ligatures true	Material Icons Round	14.0	false	false	true	false	false	0.0	14.0
