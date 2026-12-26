@@ -1,10 +1,8 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.MockRenderSurface
 import com.serenity.state.models.PaneId
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CalculatedLayout, LayoutRect, PixelRect}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
 class PreservedPixelsSpec extends AnyFlatSpec with Matchers:
 
   private val paneId = PaneId(0)
-  private val font   = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font   = TestFontSpecs.logical("Monospaced", 12)
   private val kept   = List(PixelRect(0, 0, 100, 20), PixelRect(0, 60, 100, 40))
 
   private def contextOver(surface: MockRenderSurface): RenderContext =
@@ -26,9 +24,9 @@ class PreservedPixelsSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, surface.width, surface.height)
       ),
-      codeFont = AwtFonts.spec(font),
-      textFont = AwtFonts.spec(font),
-      uiFont = AwtFonts.spec(font),
+      codeFont = font,
+      textFont = font,
+      uiFont = font,
       cellMetrics = metrics,
       uiMetrics = metrics
     )

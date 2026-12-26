@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
 import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 import java.util.concurrent.atomic.AtomicReference
@@ -10,7 +9,7 @@ import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, FrameDiff, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, FrameDiff, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -61,7 +60,7 @@ class SkiaFontFallbackColdFrameSpec extends AnyFlatSpec with Matchers:
     private val caches = skia.caches
     private val screen = ScreenIdentity(this)
 
-    def render(state: AppState, damage: Damage): BufferedImage =
+    def render(state: AppState, damage: Damage): ArgbPixels =
       val surface = skia.surface(screen)
       val _ = RendererFramePlanner.renderFrame(
         state,
@@ -79,22 +78,22 @@ class SkiaFontFallbackColdFrameSpec extends AnyFlatSpec with Matchers:
         damage,
         caches = caches
       )
-      skia.image
+      skia.pixels
 
-  private def coldFrame(state: AppState): BufferedImage = PersistingImage().render(state, Damage.Everything)
+  private def coldFrame(state: AppState): ArgbPixels = PersistingImage().render(state, Damage.Everything)
 
-  private def differences(a: BufferedImage, b: BufferedImage): Seq[(Int, Int)] =
+  private def differences(a: ArgbPixels, b: ArgbPixels): Seq[(Int, Int)] =
     FrameDiff.differing(a, b)
 
-  private def differing(a: BufferedImage, b: BufferedImage): Int = differences(a, b).size
+  private def differing(a: ArgbPixels, b: ArgbPixels): Int = differences(a, b).size
 
-  private def summary(found: Seq[(Int, Int)], drawn: BufferedImage, cold: BufferedImage): String =
+  private def summary(found: Seq[(Int, Int)], drawn: ArgbPixels, cold: ArgbPixels): String =
     if found.isEmpty then "no pixels differ"
     else
       val xs = found.map(_._1)
       val ys = found.map(_._2)
       val samples = found.distinctBy(_._2).take(6).map { (x, y) =>
-        f"($x,$y) drawn ${drawn.getRGB(x, y) & 0xffffff}%06x cold ${cold.getRGB(x, y) & 0xffffff}%06x"
+        f"($x,$y) drawn ${drawn.rgbAt(x, y)}%06x cold ${cold.rgbAt(x, y)}%06x"
       }
       s"${found.size} pixels differ, x ${xs.min}-${xs.max}, y ${ys.min}-${ys.max}; ${samples.mkString("; ")}"
 

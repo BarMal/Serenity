@@ -3,14 +3,14 @@ package com.serenity.ui.skia
 import java.awt.Font
 import java.util.concurrent.atomic.AtomicInteger
 
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.{AwtFonts, TestFontSpecs}
 import com.serenity.ui.renderer.{BackendCaches, CacheSlots}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 final class SharedTypefacesSpec extends AnyFlatSpec with Matchers:
 
-  private val font = AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14))
+  private val font = TestFontSpecs.logical("Serif", 14)
 
   private def countingHolder(resolved: AtomicInteger): SharedTypefaces =
     SharedTypefaces(key =>
@@ -81,7 +81,11 @@ final class SharedTypefacesSpec extends AnyFlatSpec with Matchers:
       limit = 1
     )
     val styles =
-      Vector(Font.PLAIN, Font.BOLD, Font.ITALIC).map(style => AwtFonts.spec(new Font(Font.SERIF, style, 14)))
+      Vector(
+        TestFontSpecs.logical("Serif", 14),
+        TestFontSpecs.logical("Serif", 14, bold = true),
+        TestFontSpecs.logical("Serif", 14, italic = true)
+      )
     val faces =
       styles.map(spec => new SkiaFontCache(resolveTypeface = holder.typefaceFor).faceFor(spec).font.getTypeface)
 
