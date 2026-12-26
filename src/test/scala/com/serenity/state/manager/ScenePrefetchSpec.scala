@@ -109,6 +109,64 @@ class ScenePrefetchSpec extends AnyFlatSpec with Matchers:
     prepared.toList shouldBe List(newer)
   }
 
+  private def warming() =
+    val laidOut  = mutable.ListBuffer.empty[AppState]
+    val warmed   = mutable.ListBuffer.empty[AppState]
+    val executor = ByHand()
+    val timer    = ByHandTimer()
+    val prefetch = ScenePrefetch.thenWarming(
+      state =>
+        laidOut += state
+        Some(state)
+      ,
+      (state, _) => warmed += state,
+      timer,
+      executor
+    )
+    (prefetch, laidOut, warmed, executor, timer)
+
+  "Work on a page laid out ahead" should "wait for quiet after a page move, so it never competes with that page's frame" in {
+    val (prefetch, laidOut, warmed, executor, timer) = warming()
+    prefetch.after(showing(0))
+    val paged = showing(20)
+
+    prefetch.after(paged)
+    executor.runAll()
+    laidOut.toList shouldBe List(paged)
+    warmed.toList shouldBe Nil
+
+    timer.fireAll()
+    executor.runAll()
+    warmed.toList shouldBe List(paged)
+  }
+
+  it should "never start while a key is held and each page replaces the last" in {
+    val (prefetch, _, warmed, executor, timer) = warming()
+    val pages                                  = List(0, 20, 40, 60).map(showing(_))
+
+    pages.foreach { page =>
+      prefetch.after(page)
+      executor.runAll()
+    }
+    warmed.toList shouldBe Nil
+
+    timer.fireAll()
+    executor.runAll()
+    warmed.toList shouldBe List(pages.last)
+  }
+
+  it should "use the page already laid out for that state rather than laying it out twice" in {
+    val (prefetch, laidOut, warmed, executor, timer) = warming()
+    val typed                                        = showing(0)
+
+    prefetch.after(typed)
+    timer.fireAll()
+    executor.runAll()
+
+    laidOut.toList shouldBe List(typed)
+    warmed.toList shouldBe List(typed)
+  }
+
   "The state a PageDown predicts" should "show the focused pane a page further on" in {
     val state     = showing(0)
     val predicted = ScenePrefetch.predictedPageDown(state, WrappedLineCache.Uncached)
