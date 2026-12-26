@@ -199,6 +199,32 @@ class TuiRuntimeSpec extends AnyFlatSpec with Matchers with Eventually:
     harness.written should include(cursorShown)
   }
 
+  // #3133: empty input quits before the main loop starts, and the loops with nothing to serve then cancel their quit
+  // waiters. One cancelled inside the effects shutdown's claim used to leave every other waiter, and the runtime,
+  // waiting for ever.
+  it should "end every time it quits before its main loop has started" in {
+    val hung = (1 to 100).count { run =>
+      val harness = staticInputTerminal(Array.emptyByteArray)
+      val fiber = TuiRuntime
+        .run(
+          shell = TerminalShell.forTerminal(harness.terminal),
+          appConfig = AppConfig.conventional,
+          openPath = None,
+          configPersistencePath = None,
+          hasDisplay = false,
+          sessionRootOverride = Some(TestTemp.directory(s"tui-runtime-early-quit-$run"))
+        )
+        .attempt
+        .void
+        .start
+        .unsafeRunSync()
+      val ended = fiber.joinWithNever.unsafeRunTimed(10.seconds).isDefined
+      if !ended then fiber.cancel.unsafeRunAndForget()
+      !ended
+    }
+    hung shouldBe 0
+  }
+
   // -- The screen the real runtime paints -------------------------------------------------------------------------
   //
   // The deterministic behaviour suite (TuiHarnessSpec and friends) drives the same wiring without AppRuntime's own
