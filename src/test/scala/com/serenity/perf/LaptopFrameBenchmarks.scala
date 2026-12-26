@@ -125,7 +125,7 @@ private[perf] object LaptopFrameBenchmarks:
       transitions
     ) ++ LigatureTypingBenchmarks.benchmarks ++ PinnedPanelBenchmarks.benchmarks ++ EreaderTypingBenchmarks.benchmarks ++ DiagnosticGutterBenchmarks.benchmarks ++ inputBenchmarks ++ typingBenchmarks ++
       LaptopPresentBenchmarks.benchmarks(presentWindow) ++ skiaInteractionBenchmarks(transitions) ++
-      FreshPageDownFrames.benchmarks
+      FreshPageDownFrames.benchmarks ++ GuiColdFrames.benchmarks
 
   private def renderBenchmarks: List[BenchmarkRunner.Benchmark] =
     lazy val caches     = TestMeasure.renderCaches()

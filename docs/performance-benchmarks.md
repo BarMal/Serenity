@@ -71,6 +71,12 @@ Scenarios cover:
   `panes.split*.page_down_frame` rows alternate two pages, so after their first pair both come from caches and they time
   a PageDown no user makes. It fails, rather than slows down, if the frame draws fewer than 30 rows or differs from a
   frame drawn from scratch. Judged by the nightly ABBA like the other `skia.` rows.
+- `skia.buffers.gui_cold_frame.open_{1,20}.{code,prose}`: the cold frames of `buffers.switch_cold_frame.*` as the
+  graphical app draws them. The graphical frontends count a long document's rows for its scrollbar on another thread
+  after the frame (`ScrollCounting.forFrontend`, deferred), while the test caches the `buffers.switch_cold_frame.*` rows
+  use count them inside the frame, as only the terminal does; that count was about half of a cold prose frame. Here the
+  count goes to an executor that never runs it, so the row times the frame alone. The `buffers.switch_cold_frame.*` rows
+  stay as the terminal's measure. Judged by the nightly ABBA like the other `skia.` rows.
 
 - `skia.compare.{skia_raster,java2d}.{system_monospace,bundled_ligature_font}.*` (#2575): the typing frame, the
   3-line scroll frame and a random-letter typing frame, each drawn by Skia's CPU raster surface
