@@ -34,10 +34,14 @@ object TextOverlayRenderer:
     config: AppConfig,
     font: FontSpec,
     cellMetrics: CellMetrics,
-    advances: MeasuredTextAdvances
+    advances: MeasuredTextAdvances,
+    measuresText: Boolean
   ): Option[PixelRect] =
-    val textInsetPx = SurfaceTextInset.px(config)
-    val offsetPx    = FloatingSurfaceGeometry.signedRowOffsetPixels(overlay.verticalOffsetRows, cellMetrics)
+    // A grid of cells draws no part of a cell, so it leaves both out.
+    val textInsetPx = if measuresText then SurfaceTextInset.px(config) else 0.0
+    val offsetPx =
+      if measuresText then FloatingSurfaceGeometry.signedRowOffsetPixels(overlay.verticalOffsetRows, cellMetrics)
+      else 0.0
     for
       composition <- overlay.composition
       box         <- composition.paintBoxes.findLast(_.cursorOffset.isDefined)
@@ -49,7 +53,8 @@ object TextOverlayRenderer:
         math.round(box.rect.width).toInt,
         font,
         cellMetrics,
-        advances
+        advances,
+        measuresText
       )
     yield caret.copy(
       xPx = caret.xPx + math.round(textInsetPx).toInt,
