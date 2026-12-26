@@ -4,8 +4,8 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 
 import com.serenity.rope.Rope
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.ui.layout.ColumnPaging.{ColumnStart, Page}
 import com.serenity.ui.fonts.FontFallback
+import com.serenity.ui.layout.ColumnPaging.{ColumnStart, Page}
 import com.serenity.ui.layout.VisualLineIndexStore.StampRelation
 import com.serenity.ui.openings.OpeningSettings
 import com.serenity.ui.renderer.FontSpec
