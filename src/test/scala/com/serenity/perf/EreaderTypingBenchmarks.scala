@@ -86,8 +86,8 @@ private[perf] object EreaderTypingBenchmarks:
   /** Typing as a writer types: every frame shows text no earlier frame showed, so no row of it was painted before. The
     * frames run through a ring of [[FreshKeystrokes]] keystrokes typed ahead, one after another, and back to the first
     * from the last; a row is long forgotten by the time the ring comes round to it again. [[typingBenchmark]]
-    * alternates two states, where every row a frame shows was painted two frames before, so a frame that leans on
-    * what it remembers of a row can look faster there than it is while typing (#3102).
+    * alternates two states, where every row a frame shows was painted two frames before, so a frame that leans on what
+    * it remembers of a row can look faster there than it is while typing (#3102).
     */
   private[perf] def freshTypingBenchmark(name: String, stateManager: => StateManager)(using
     IORuntime
