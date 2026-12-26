@@ -72,6 +72,11 @@ trait WindowHost:
   /** The window system's own clipboard, or `None` for one without: the application then picks the OS's. */
   def clipboard: Option[SystemClipboard[IO]] = None
 
+  /** The window system's own primary selection (#3143), offered beside its [[clipboard]] and used only with it, or
+    * `None` for one without.
+    */
+  def primarySelection: Option[SystemClipboard[IO]] = None
+
   /** How the window system opens a URL in the desktop's browser, or `None` for one without: the application then uses
     * the OS's own way.
     */

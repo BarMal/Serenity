@@ -12,6 +12,18 @@ object SdlClipboard:
   def apply(window: SdlGlWindow): SystemClipboard[IO] =
     of(window.onSdlThread(_.clipboardText), text => window.onSdlThread(_.setClipboardText(text)))
 
+  /** The desktop's primary selection through SDL (#3143), where [[hasPrimarySelection]]. */
+  def primary(window: SdlGlWindow): SystemClipboard[IO] =
+    of(window.onSdlThread(_.primarySelectionText), text => window.onSdlThread(_.setPrimarySelectionText(text)))
+
+  /** SDL reaches the desktop's primary selection on X11 and Wayland only. Under any other video driver it keeps a copy
+    * that only Serenity can read, which would be a second clipboard no other application shares.
+    */
+  def hasPrimarySelection(videoDriver: Option[String]): Boolean =
+    videoDriver.exists(PrimarySelectionDrivers.contains)
+
+  private val PrimarySelectionDrivers = Set("x11", "wayland")
+
   /** What SDL refuses, or an error a call throws, becomes [[ClipboardFailure.SystemUnavailable]] with the reason, so
     * the copy stays inside Serenity and the notice says why.
     */

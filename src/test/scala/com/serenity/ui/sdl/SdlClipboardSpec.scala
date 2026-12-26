@@ -28,3 +28,13 @@ class SdlClipboardSpec extends AnyFlatSpec with Matchers:
       SdlClipboard.of(IO.raiseError(new IllegalStateException("window closed")), _ => IO.unit.map(Right(_)))
     clipboard.readText.unsafeRunSync() shouldBe Left(ClipboardFailure.SystemUnavailable("window closed"))
   }
+
+  "SDL's primary selection" should "be the desktop's on X11 and Wayland" in {
+    SdlClipboard.hasPrimarySelection(Some("x11")) shouldBe true
+    SdlClipboard.hasPrimarySelection(Some("wayland")) shouldBe true
+  }
+
+  it should "be absent elsewhere, where SDL only keeps a copy Serenity alone can read" in
+    List(Some("windows"), Some("cocoa"), Some("offscreen"), Some("dummy"), None).foreach { driver =>
+      SdlClipboard.hasPrimarySelection(driver) shouldBe false
+    }

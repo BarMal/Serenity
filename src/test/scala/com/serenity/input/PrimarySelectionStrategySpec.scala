@@ -39,6 +39,22 @@ class PrimarySelectionStrategySpec extends AnyFlatSpec with Matchers:
     ClipboardStrategy.primaryFor(ClipboardStrategy.Awt) shouldBe None
   }
 
+  it should "use the window system's own when the clipboard is the window system's" in {
+    ClipboardStrategy.primaryFor(ClipboardStrategy.Host) shouldBe Some(ClipboardStrategy.Host)
+  }
+
+  it should "go with the clipboard to the window system on a Linux desktop with no clipboard tool" in {
+    val clipboard = ClipboardStrategy.forHost(
+      ClipboardHost.Window,
+      "Linux",
+      Map("XDG_SESSION_TYPE" -> "x11", "DISPLAY" -> ":0"),
+      isOnPath = _ => false,
+      windowHasClipboard = true
+    )
+    clipboard shouldBe ClipboardStrategy.Host
+    ClipboardStrategy.primaryFor(clipboard) shouldBe Some(ClipboardStrategy.Host)
+  }
+
   it should "have none for a terminal, whose own emulator keeps the primary selection" in {
     ClipboardStrategy.primaryFor(ClipboardStrategy.Osc52) shouldBe None
   }

@@ -15,12 +15,13 @@ import com.serenity.ui.renderer.SurfaceView
 
 /** An SDL window as a [[WindowHost]] (#2380). SDL has no menu bar, so the application shows its own; file dialogs are
   * SDL's, and where SDL cannot show one the application shows its own form. The clipboard is SDL's, where no other is
-  * preferred, and URLs open the OS's own way.
+  * preferred, with its primary selection where the desktop has one, and URLs open the OS's own way.
   */
 final class SdlWindowHost private (
     window: SdlGlWindow,
     val control: SdlWindowControl,
-    handler: Deferred[IO, SdlInputHandler]
+    handler: Deferred[IO, SdlInputHandler],
+    videoDriver: Option[String]
 ) extends WindowHost:
 
   def view: SurfaceView = control.surface
@@ -57,6 +58,9 @@ final class SdlWindowHost private (
 
   override def clipboard: Option[SystemClipboard[IO]] = Some(SdlClipboard(window))
 
+  override def primarySelection: Option[SystemClipboard[IO]] =
+    Option.when(SdlClipboard.hasPrimarySelection(videoDriver))(SdlClipboard.primary(window))
+
   override def urlOpener: Option[ExternalBrowser.Opener] = Some(SdlUrlOpener())
 
   def eventThread(task: Runnable): Unit = window.post(_ => task.run())
@@ -70,4 +74,7 @@ final class SdlWindowHost private (
 object SdlWindowHost:
 
   def apply(window: SdlGlWindow, control: SdlWindowControl): IO[SdlWindowHost] =
-    Deferred[IO, SdlInputHandler].map(new SdlWindowHost(window, control, _))
+    for
+      handler     <- Deferred[IO, SdlInputHandler]
+      videoDriver <- window.onSdlThread(_.currentVideoDriver)
+    yield new SdlWindowHost(window, control, handler, videoDriver)

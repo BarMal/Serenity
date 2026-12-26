@@ -8,9 +8,14 @@ final case class WindowClipboards(system: SystemClipboard[IO], primarySelection:
 
 object WindowClipboards:
 
-  /** `windowClipboard` is the window system's own clipboard, where it has one. */
-  def resource(windowClipboard: Option[SystemClipboard[IO]])(using Logger[IO]): Resource[IO, WindowClipboards] =
+  /** `windowClipboard` and `windowPrimary` are the window system's own clipboard and primary selection, where it has
+    * them.
+    */
+  def resource(
+    windowClipboard: Option[SystemClipboard[IO]],
+    windowPrimary: Option[SystemClipboard[IO]]
+  )(using Logger[IO]): Resource[IO, WindowClipboards] =
     for
       system           <- Resource.eval(SystemClipboards.forWindow(windowClipboard))
-      primarySelection <- PrimarySelectionLink.forWindow
+      primarySelection <- PrimarySelectionLink.forWindow(windowClipboard, windowPrimary)
     yield WindowClipboards(system, primarySelection)

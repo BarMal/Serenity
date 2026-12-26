@@ -32,3 +32,16 @@ class SdlClipboardNativeSpec extends AnyFlatSpec with Matchers:
       .unsafeRunSync()
     read shouldBe Right(Some("copied é中 ✓"))
   }
+
+  "The SDL host's primary selection" should "carry Unicode text out and back through the window's SDL thread" taggedAs SdlNativeTest in {
+    val read = SdlGlWindow
+      .open(sdl, SdlGlWindow.Settings("primary selection spec", 320, 240, Some("offscreen")))
+      .evalMap(opened => IO.fromEither(opened.leftMap(error => new AssertionError(error.describe))))
+      .use { window =>
+        val primary = SdlClipboard.primary(window)
+        primary.writeText("selected é中 ✓") >> primary.readText
+      }
+      .timeout(30.seconds)
+      .unsafeRunSync()
+    read shouldBe Right(Some("selected é中 ✓"))
+  }
