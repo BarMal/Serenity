@@ -317,8 +317,8 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
     renderOverlay(surface, overlay, Theme.light, AppConfig.default, cursorVisible = true, font, metrics)
 
-    surface.setFontCalls.map(_.getFamily) should contain(Font.SERIF)
-    surface.setFontCalls.last.getFamily shouldBe font.getFamily
+    surface.setFontCalls.map(_.family) should contain(Font.SERIF)
+    surface.setFontCalls.last.family shouldBe font.getFamily
   }
 
   it should "render an inline icon run with its icon font before the label" in {
@@ -347,8 +347,8 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
     surface.putStringCalls.map(_.s) should contain("\ue238")
     surface.putStringCalls.map(_.s) should contain("Bold")
-    surface.setFontCalls.map(_.getFamily) should contain(iconFontFamily)
-    surface.setFontCalls.last.getFamily shouldBe font.getFamily
+    surface.setFontCalls.map(_.family) should contain(iconFontFamily)
+    surface.setFontCalls.last.family shouldBe font.getFamily
   }
 
   it should "paint a SurfacePaintLayout.Distributed composition box the same way OverlaySegmentRowRenderer.renderCompactDistributedRow paints an equivalent OverlayRowLayout.Distributed row: per-segment allocated width plus an inter-segment separator glyph owned by neither segment" in {

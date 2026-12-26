@@ -238,7 +238,7 @@ final class SkiaRenderSurface(
     paintRun(xPx, yPx, bgWidthPx, lineHeightPx, ascentPx, from < until, clipGlyphToRun) {
       val face = fonts.faceFor(currentFontRef.get())
       val shaped =
-        activity.counting(shapedText)(shapedText.stretchOf(stretch, face.font))
+        activity.counting(shapedText)(shapedText.stretchOf(stretch, face.shaping))
       glyphsOn((yPx + ascentPx).toFloat).foreach(shaped.addInk(from, until, glyphInkOf(face), _))
       shaped.draw(canvas, from, until, xPx, (yPx + ascentPx).toFloat, glyphPaint())
     }
@@ -257,7 +257,7 @@ final class SkiaRenderSurface(
     val face = fonts.faceFor(currentFontRef.get())
     val ink  = glyphPaint()
     if SkiaShapedTextCache.worthShaping(currentFontRef.get(), s) then
-      val shaped = activity.counting(shapedText)(shapedText.stretchOf(s, face.font))
+      val shaped = activity.counting(shapedText)(shapedText.stretchOf(s, face.shaping))
       glyphsOn(baseline).foreach(shaped.addInk(from, until, glyphInkOf(face), _))
       shaped.draw(canvas, from, until, x, baseline, ink)
     else
@@ -302,7 +302,7 @@ final class SkiaRenderSurface(
         try
           if clipGlyphToRun then clipTo(boundedLeft, boundedTop, boundedWidth, boundedHeight)
           else clipTo(0, 0, cellGridWidthPx, cellGridHeightPx)
-          awayFromKept(boundedLeft.toFloat, boundedTop.toFloat, boundedRight.toFloat, boundedBottom.toFloat)(
+          awayFromKeptAcross(boundedTop.toFloat, boundedBottom.toFloat)(
             drawShadowed(boundedLeft, boundedTop, boundedWidth, boundedHeight)(drawGlyphs)
           )
         finally restoreTo(saved)

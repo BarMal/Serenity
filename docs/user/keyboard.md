@@ -98,7 +98,7 @@ changing the keys.
 
 ## Changing a binding
 
-In `~/.serenity/config.conf`, give the config key from the table a list of triggers:
+In `~/.serenity/config.conf`, give the config key from the table a list of triggers (the [settings reference](config-reference.md) lists every other key the file takes):
 
 ```
 hotkey.save = ["ctrl+shift+s"]

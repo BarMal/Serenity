@@ -173,7 +173,7 @@ from statistics import median
 results_dir, label = sys.argv[1], sys.argv[2]
 phases = [
     "input-to-paint", "render", "render-cursor", "input-queue", "input-apply", "render-wait", "paint",
-    "apply-decode", "apply-typed-step", "apply-event", "apply-typed-commit", "apply-damage",
+    "apply-decode", "apply-typed-step", "apply-event", "apply-placement", "apply-typed-commit", "apply-damage",
     "render-layout", "render-draw", "render-flush", "paint-cycle", "paint-hop",
 ]
 # What each phase's percentiles are over (FrameTimingState). A sub-stage compares with its parent only over the same
@@ -183,6 +183,7 @@ sampled_per = {
     "render-wait": "per frame after input", "render": "per full frame", "render-cursor": "per cursor frame",
     "render-layout": "per full frame", "render-draw": "per full frame", "render-flush": "per full frame",
     "apply-decode": "per input or event", "apply-typed-step": "per input or event", "apply-event": "per input or event",
+    "apply-placement": "per input or event",
     "apply-typed-commit": "per input or event", "apply-damage": "per dispatch",
     "paint": "per paint", "paint-cycle": "per paint", "paint-hop": "per paint",
 }

@@ -2,7 +2,7 @@ package com.serenity.ui.skia
 
 import com.serenity.SkiaFrames
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -11,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaTextCachesOwnershipSpec extends AnyFlatSpec with Matchers:
 
-  private val font     = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12)
   private val metrics  = TestMeasure.cellMetrics(font)
   private val widthPx  = 900
   private val heightPx = 40

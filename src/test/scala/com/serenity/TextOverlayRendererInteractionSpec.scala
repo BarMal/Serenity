@@ -1,11 +1,9 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.{ConfirmPrompt, Modal}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{
   CellMetrics,
@@ -37,7 +35,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
     theme: Theme,
     config: AppConfig,
     cursorVisible: Boolean,
-    font: Font,
+    font: FontSpec,
     metrics: CellMetrics
   ): Unit = TextOverlayRenderer.render(
     surface,
@@ -45,7 +43,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
     theme,
     config,
     cursorVisible,
-    AwtFonts.spec(font),
+    font,
     metrics,
     advances
   )
@@ -59,7 +57,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   "TextOverlayRenderer" should "paint close prompt controls from shared composition boxes" in {
     val surface = new MockRenderSurface(50, 14)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val metrics = TestMeasure.cellMetrics(font)
     val frame = LayoutRect(
       2,
@@ -87,7 +85,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "paint a box's tone as its foreground, unless the box is selected" in {
     val surface = new MockRenderSurface(30, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val metrics = CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)
     val frame   = LayoutRect(0, 0, 20, 6)
     val bounds  = LogicalPixelRect(1, 1, 18, 4)
@@ -127,7 +125,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "keep reflowed close prompt controls inside a constrained frame" in {
     val surface = new MockRenderSurface(40, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val metrics = TestMeasure.cellMetrics(font)
     val frame   = LayoutRect(2, 2, 30, 4)
     val overlay = TextOverlayView(
@@ -144,7 +142,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "render close workflow action choices when the frame reserves enough content rows" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 50, 5),
@@ -172,7 +170,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "position a fractional cursor gap at its logical-pixel origin" in {
     val surface = new MockRenderSurface(20, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val metrics = CellMetrics(charWidth = 8, lineHeight = 20, ascent = 15)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 1, 10, 3),
@@ -187,7 +185,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "use fractional logical-pixel row positions for every overlay row layout" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val metrics = CellMetrics(charWidth = 8, lineHeight = 20, ascent = 15)
     val layouts = List(
       OverlayRow("plain", layout = OverlayRowLayout.Plain),
@@ -220,7 +218,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   "TextOverlayRenderer" should "scroll a long editable split row horizontally to keep the caret visible" in {
     val surface = new MockRenderSurface(20, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val metrics = TestMeasure.cellMetrics(font)
     val rowText = "Editor Font Size: 1234567890"
     val overlay = TextOverlayView(
@@ -248,7 +246,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "place an editable split row caret after the inline value segment" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("SansSerif", 12f)
     val metrics = TestMeasure.cellMetrics(font)
     val query   = "iiiiWWWW"
     val rowText = s"Find $query"
@@ -274,7 +272,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
     val valueX = 1 + "Find ".length
     val caretXs =
-      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(query, AwtFonts.spec(font), TestMeasure.layoutMemos())
+      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(query, font, TestMeasure.layoutMemos())
     val expectedCursorX = metrics.toPixelX(valueX) + math.round(caretXs.last)
 
     surface.fillPixelRectCalls.last.xPx shouldBe expectedCursorX
@@ -282,7 +280,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "paint a plain editable row caret using the cursor colour" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("SansSerif", 12f)
     val metrics = TestMeasure.cellMetrics(font)
     val rowText = "search: iiiiWWWW"
     val overlay = TextOverlayView(
@@ -303,7 +301,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "place a plain editable row caret at the measured text end for proportional fonts" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("SansSerif", 12f)
     val metrics = TestMeasure.cellMetrics(font)
     val rowText = "search: iiiiWWWW"
     val overlay = TextOverlayView(
@@ -320,7 +318,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
     val caretXs =
       com.serenity.ui.layout.TextLayoutSnapshot
-        .caretXsForText(rowText, AwtFonts.spec(font), TestMeasure.layoutMemos())
+        .caretXsForText(rowText, font, TestMeasure.layoutMemos())
     val expectedCursorX = metrics.toPixelX(1) + math.round(caretXs.last)
 
     surface.fillPixelRectCalls.last.xPx shouldBe expectedCursorX
@@ -328,7 +326,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "render editable plain row text and caret with the same measured baseline" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("SansSerif", 12f)
     val metrics = TestMeasure.cellMetrics(font)
     val rowText = "search: iiiiWWWW"
     val overlay = TextOverlayView(
@@ -353,7 +351,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "keep measured row text and caret pixel writes inside the content rect" in {
     val surface = new MockRenderSurface(30, 8)
-    val font    = Font(Font.SANS_SERIF, Font.PLAIN, 18)
+    val font    = TestFontSpecs.logical("SansSerif", 18f)
     val metrics = TestMeasure.cellMetrics(font)
     val rowText = "WWWWWWWWWWWW"
     val overlay = TextOverlayView(
@@ -384,7 +382,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "keep editable command setting columns anchored when the value overflows" in {
     val surface = new MockRenderSurface(40, 6)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val metrics = TestMeasure.cellMetrics(font)
     val rowText = "Line Number Margin: Scale (0.0-4.0) 12345678901234567890"
     val overlay = TextOverlayView(
@@ -413,8 +411,8 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
   it should "place an editable command setting caret on the rendered value cell" in {
     val surface  = new MockRenderSurface(80, 8)
-    val gridFont = Font(Font.MONOSPACED, Font.PLAIN, 12)
-    val font     = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val gridFont = TestFontSpecs.logical("Monospaced", 12f)
+    val font     = TestFontSpecs.logical("SansSerif", 12f)
     val metrics  = TestMeasure.cellMetrics(gridFont)
     val value    = "250"
     val rowText  = s"Animation Duration: Duration in ms $value"
@@ -435,7 +433,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    surface.setFont(AwtFonts.spec(font))
+    surface.setFont(font)
     renderOverlay(surface, overlay, Theme.light, AppConfig.default, cursorVisible = true, font, metrics)
 
     val contentWidth = overlay.rect.width - 2
@@ -447,7 +445,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
     surface.getRow(1).slice(valueX, valueX + value.length) shouldBe value
     val caretXs =
-      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(value, AwtFonts.spec(font), TestMeasure.layoutMemos())
+      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(value, font, TestMeasure.layoutMemos())
     val rawCaretXPx     = metrics.toPixelX(valueX) + math.round(caretXs.last)
     val contentRightXPx = metrics.toPixelX(com.serenity.ui.layout.SurfaceFrameLayout(overlay.rect).contentRect.right)
     val caret           = surface.fillPixelRectCalls.last
