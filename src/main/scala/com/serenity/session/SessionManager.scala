@@ -137,12 +137,17 @@ class SessionManager(
   def loadSession(sessionId: SessionId)(using com.serenity.rope.Balance): IO[Option[AppState]] =
     opened(sessionId)(loadSessionFile)
 
-  /** The start page's facts about the current session, without restoring it. Like the restore it stands in for, it
-    * marks the session opened, and sets an unreadable one aside.
+  /** The start page's facts about the current session, without restoring it. It sets an unreadable session aside as the
+    * restore would, but writes nothing to the index: showing the start page is not resuming the session, so only a
+    * resume stamps it opened (owner, #2618).
     */
   def currentSessionSummary: IO[Option[SessionSummary]] =
     val summary = (state: SessionState) => IO.blocking(SessionSummary.of(state, SessionSummary.readable))
-    readIndex().flatMap(_.currentSessionId.fold(IO.none)(opened(_)(readSessionFile(_)(summary))))
+    readIndex().flatMap { index =>
+      index.currentSessionId
+        .flatMap(sessionId => index.sessions.find(_.id == sessionId))
+        .fold(IO.none)(metadata => readSessionFile(metadata.sessionFileName)(summary))
+    }
 
   private def opened[A](sessionId: SessionId)(read: String => IO[Option[A]]): IO[Option[A]] =
     readIndex().flatMap { index =>
