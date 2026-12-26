@@ -211,7 +211,12 @@ final class SkiaTextMeasurer(
 
   private def asciiTableOf(font: Font, length: Int): Option[AsciiAdvanceTable] =
     AsciiAdvanceTable.measuredBy(memos, faces.shapingKeyOf(font), length) {
-      AsciiAdvanceTable.read(font, shapeNow(_, _, 0.toByte, counted = false), pairKerning(_, _, _))
+      AsciiAdvanceTable.read(
+        font,
+        faces.ligaturesOf(font),
+        shapeNow(_, _, 0.toByte, counted = false),
+        pairKerning(_, _, _)
+      )
     }
 
   private def surrogateFreeStretches(chars: String): Vector[(Int, Int)] =

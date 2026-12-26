@@ -11,17 +11,20 @@ import org.jetbrains.skia.Font
   * characters whether the first is set in a glyph of its own and how far the second pulls it. A paragraph of such text
   * in a font that sets it glyph for glyph is then measured by reading the table, where shaping it would tell no more:
   * the table is read off the very shaping and pair measures a stretch is measured by, over every pair of characters.
-  * Text with a character or a pair the font does not set that way is left to the stretch's own measure.
+  * Text with a character or a pair the font does not set that way is left to the stretch's own measure, and so is text
+  * holding one of the font's `triggers`: a sequence its shaping reads across three or more characters, which no pair
+  * shows.
   */
 final private[skia] class AsciiAdvanceTable private[skia] (
     advance: Array[Float],
     alone: Array[Boolean],
     pairMeasurable: Array[Boolean],
-    pairKern: Array[Float]
+    pairKern: Array[Float],
+    triggers: AsciiTriggers
 ):
 
   /** Fills the measure of `chars` and says so, or leaves the arrays as they are when a character or a pair of them is
-    * not measurable from the table.
+    * not measurable from the table, or a trigger is among them.
     */
   def measure(
     chars: String,
@@ -51,7 +54,7 @@ final private[skia] class AsciiAdvanceTable private[skia] (
         if index < last then kernAfter(offset + index) = pairKern(pairAt(index))
         fill(index + 1)
 
-    val fits = allMeasurable(0)
+    val fits = allMeasurable(0) && !triggers.matchesIn(chars)
     if fits then fill(0)
     fits
 
@@ -116,8 +119,35 @@ private[skia] object AsciiAdvanceTable:
       index >= chars.length || (chars.charAt(index) >= First && chars.charAt(index) <= Last && scan(index + 1))
     scan(0)
 
+  /** A table that answers no stretch, so every stretch is shaped: what a face gets whose layout tables say pairs cannot
+    * answer for its ASCII with certainty ([[AsciiTriggerDerivation]]). Kept as the face's table, it ends the face's
+    * reads as a table would, where a failed read would be the same refusal reached by an exception.
+    */
+  val Refusing: AsciiAdvanceTable =
+    new AsciiAdvanceTable(
+      Array.fill(Span)(0f),
+      Array.fill(Span)(false),
+      Array.fill(Span * Span)(false),
+      Array.fill(Span * Span)(0f),
+      AsciiTriggers.none
+    )
+
+  /** The font's table, or [[Refusing]] for a face its layout tables refuse; the triggers are found first, so a refused
+    * face costs no shaping. `ligatures` is the font's spec, which says which features its shaping applies.
+    */
   def read(
     font: Font,
+    ligatures: Boolean,
+    shapeOf: (String, Font) => ShapedGlyphs,
+    pairKerning: (Font, Char, Char) => Float
+  ): AsciiAdvanceTable =
+    Option(font.getTypeface)
+      .flatMap(AsciiTriggerDerivation.ofTypeface(_, ligatures).toOption)
+      .fold(Refusing)(triggers => readPairs(font, triggers, shapeOf, pairKerning))
+
+  private def readPairs(
+    font: Font,
+    triggers: AsciiTriggers,
     shapeOf: (String, Font) => ShapedGlyphs,
     pairKerning: (Font, Char, Char) => Float
   ): AsciiAdvanceTable =
@@ -132,7 +162,8 @@ private[skia] object AsciiAdvanceTable:
       Array.tabulate(Span)(index => advances(firstOf(index))),
       Array.tabulate(Span)(index => measuredAlone(characters(index).toString, font, shapeOf, pairKerning)),
       Array.tabulate(Span * Span)(pair => measurable(pair * 2)),
-      Array.tabulate(Span * Span)(pair => kernAfter(pair * 2))
+      Array.tabulate(Span * Span)(pair => kernAfter(pair * 2)),
+      triggers
     )
 
   private def measuredAlone(
