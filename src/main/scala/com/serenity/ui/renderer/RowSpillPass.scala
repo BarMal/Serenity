@@ -27,6 +27,26 @@ private[renderer] object RowSpillPass:
       )
     }
 
+  /** What each pane needs of row ink this frame ([[RowInkMode]]), from the spills `owner`'s surface remembers. A pane
+    * the frame does not name in `dirtyRowsByPane` is painted whole.
+    */
+  def inkModesOf(
+    context: RenderContext,
+    owner: SurfaceContentIdentity,
+    panes: Map[PaneId, PaneFrameRecord],
+    dirtyRowsByPane: Map[PaneId, Set[Int]]
+  ): Map[PaneId, RowInkMode] =
+    val remembered = context.caches.frameState.rowSpillsFor(owner)
+    panes.map { (paneId, record) =>
+      val rows = record.rowRects.length
+      paneId -> RowInkMode.of(
+        rows,
+        dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet),
+        remembered.getOrElse(paneId, PaneSpills.Empty),
+        record.snapshot.visualLines.view.map(RowKey.of)
+      )
+    }
+
   /** The chrome the frame clears and paints again: every place chrome is painted, less the pixels the frame keeps. */
   def repaintedChrome(
     context: RenderContext,
@@ -76,22 +96,27 @@ private[renderer] object RowSpillPass:
           snapshot.visualLines
             .lift(row)
             .fold(Some(RowSpill.Inside))(line => measured.getOrElse(RowKey.of(line), Some(RowSpill.Inside)))
-        SpillRepair.of(ink, redrawn, paintedSpill).foreach { repair =>
-          context.caches.frameCounters.add(FrameCounter.SpillRepairs, 1L)
-          val rows = nothing.updated(paneId, repair.rows)
-          keptOff.repairing(repair.strip, state.persisted.theme.background) {
-            // The frame's own pass has counted these rows; a repair paints them again into a strip.
-            RendererPaneContent.renderEditorPanes(
-              state,
-              context,
-              renderPlan,
-              rows,
-              ChromeRepaint.Nothing,
-              countsRows = false
-            )
-            RendererChapterGhosts.render(state, context, renderPlan, rows)
+        // On a quiet pane every row was last painted inside its band, and bands abut, so a strip to repair needs a
+        // redrawn row that now paints past its own.
+        val untouched = plan.inkModes.get(paneId).contains(RowInkMode.Quiet) &&
+          redrawn.forall(row => paintedSpill(row).contains(RowSpill.Inside))
+        if !untouched then
+          SpillRepair.of(ink, redrawn, paintedSpill).foreach { repair =>
+            context.caches.frameCounters.add(FrameCounter.SpillRepairs, 1L)
+            val rows = nothing.updated(paneId, repair.rows)
+            keptOff.repairing(repair.strip, state.persisted.theme.background) {
+              // The frame's own pass has counted these rows; a repair paints them again into a strip.
+              RendererPaneContent.renderEditorPanes(
+                state,
+                context,
+                renderPlan,
+                rows,
+                ChromeRepaint.Nothing,
+                countsRows = false
+              )
+              RendererChapterGhosts.render(state, context, renderPlan, rows)
+            }
           }
-        }
     }
 
   /** Each pane's spills from now on ([[RowSpillMemory.next]]), for the rows it shows: every column's, for a pane laid

@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.nio.file.{Files, Path}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
@@ -20,7 +19,7 @@ import com.serenity.richtext.{
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, FrameDiff, FrameMismatchDump, PresentAreas, TestMeasure}
+import com.serenity.testkit.{FrameDiff, FrameMismatchDump, PresentAreas, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, FramePixels, SkiaFrames}
@@ -41,9 +40,9 @@ abstract class SkiaPageDownRichDocumentFramesSplit(part: Int, parts: Int) extend
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val textFont    = Font(Font.SERIF, Font.PLAIN, 14)
-  private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+  private val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+  private val textFont    = TestFontSpecs.logical("Serif", 14f)
+  private val uiFont      = TestFontSpecs.logical("SansSerif", codeFont.sizePt)
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
   private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
@@ -123,10 +122,10 @@ abstract class SkiaPageDownRichDocumentFramesSplit(part: Int, parts: Int) extend
           surface,
           window.viewport,
           caches.authoritativeScene
-            .forState(state, window.viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-          AwtFonts.spec(codeFont),
-          AwtFonts.spec(textFont),
-          AwtFonts.spec(uiFont),
+            .forState(state, window.viewport, codeFont, textFont),
+          codeFont,
+          textFont,
+          uiFont,
           cellMetrics,
           uiMetrics,
           None,

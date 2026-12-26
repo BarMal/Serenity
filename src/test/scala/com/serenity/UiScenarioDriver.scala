@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.Font
 import java.awt.image.BufferedImage
 import java.nio.file.{Files, Path}
 import java.util.concurrent.atomic.AtomicReference
@@ -12,7 +11,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{SharedDictionary, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
@@ -79,8 +78,8 @@ final class UiScenarioDriver private (
     artifactDirectory: Option[Path]
 ):
 
-  private val codeFont = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val uiFont   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val codeFont = TestFontSpecs.logical("Monospaced", 12f)
+  private val uiFont   = TestFontSpecs.logical("SansSerif", 12f)
 
   def dispatch(event: com.serenity.keystroke.events.Event): IO[Unit] =
     stateManager.applyEvent(event)
@@ -117,9 +116,9 @@ final class UiScenarioDriver private (
         cursorVisible = true,
         recordingSurface,
         environment.viewport,
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(uiFont),
+        codeFont,
+        codeFont,
+        uiFont,
         environment.cellMetrics,
         environment.cellMetrics,
         cursorColor = None,

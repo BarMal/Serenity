@@ -10,7 +10,8 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.manager.{StateManager, ViewportStateReducer}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, EditingStateFixtures, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{EditingStateFixtures, SharedDictionary, TestMeasure}
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextLayoutSnapshot
 import org.scalatest.flatspec.AnyFlatSpec
@@ -184,14 +185,14 @@ class ScrollingNavigationSpec extends AnyFlatSpec with Matchers:
       afterDeleteState <- sm.getCurrentState
     yield
       val buffer = afterDeleteState.persisted.buffers(bufferId)
-      val font = AwtFonts.previewTextFont(
+      val font = FontLoader.previewTextSpec(
         FontConfig(textFontFamily = "SansSerif", fontSize = 12.0f, enableLigatures = true)
       )
       val expectedLeftColumn = TextLayoutSnapshot.leftColumnForCursorVisibility(
         lineText = buffer.document.content.getLine(0).getOrElse(""),
         cursorColumn = 8,
         visibleWidthPx = TestMeasure.cellMetrics(font).charWidth * 4,
-        font = AwtFonts.spec(font),
+        font = font,
         wrapCache = TestMeasure.wrapCache()
       )
 

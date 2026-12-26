@@ -143,6 +143,24 @@ object PaneSpills:
   private[renderer] def reachOf(spills: Iterable[RowSpill]): Double =
     spills.foldLeft(0.0)((reach, spill) => reach.max(spill.abovePx).max(spill.belowPx))
 
+/** What a frame needs of the row-ink machinery for one pane (#2662): with every row it shows dirty nothing is kept;
+  * with every row it shows last painted inside its band, no kept row's ink reaches past its band, so no kept row needs
+  * painting beside a redrawn one and none needs repair unless a redrawn row now paints past its own; otherwise the full
+  * path.
+  */
+enum RowInkMode:
+  case AllDirty
+  case Quiet
+  case Reaching
+
+object RowInkMode:
+
+  /** `rows` is how many rows the pane shows, `shown` their keys. */
+  def of(rows: Int, dirty: Set[Int], spills: PaneSpills, shown: Iterable[RowKey]): RowInkMode =
+    if dirty.size >= rows then AllDirty
+    else if shown.forall(key => spills.byRow.get(key).contains(RowSpill.Inside)) then Quiet
+    else Reaching
+
 /** The spills a surface's rows were last painted with, carried from frame to frame: a kept row's pixels are those of
   * its last paint, so its spill is that paint's.
   */

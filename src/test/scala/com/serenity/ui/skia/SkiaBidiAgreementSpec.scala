@@ -1,9 +1,7 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
 import com.serenity.SkiaPixels
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 import org.jetbrains.skia.{Canvas, Paint, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -38,7 +36,7 @@ final class SkiaBidiAgreementSpec extends AnyFlatSpec with Matchers:
     SkiaPixels.read(surface).map(_ >>> 24)
 
   private def worstAlphaDifference(text: String, shift: Float): Int =
-    val spec    = AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14))
+    val spec    = TestFontSpecs.logical("Serif", 14f)
     val font    = faces.faceFor(spec).font
     val carets  = measurer.rawCaretXs(text, 0, LineFonts(spec, Vector.empty))
     val starts  = measurer.clusterStarts(text, spec)
@@ -65,7 +63,7 @@ final class SkiaBidiAgreementSpec extends AnyFlatSpec with Matchers:
 
   "An Arabic line, whose letters join and so cannot be drawn a cluster at a time," should "end where it is drawn" in {
     val text    = "ab \u0645\u0631\u062d\u0628\u0627 cd"
-    val spec    = AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14))
+    val spec    = TestFontSpecs.logical("Serif", 14f)
     val carets  = measurer.rawCaretXs(text, 0, LineFonts(spec, Vector.empty))
     val stretch = stretches.stretchOf(text, faces.faceFor(spec).font)
     val width   = math.ceil(carets.max).toInt + 2 * Margin
