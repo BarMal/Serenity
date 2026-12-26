@@ -8,7 +8,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, TestMeasure}
+import com.serenity.testkit.{ActivePane, ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -24,7 +24,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
   *   4. Viewport dynamically sizes based on terminal size
   *   5. Implementation is immutable and functional
   */
-class LineWrappingSpec extends AnyFlatSpec with Matchers:
+class LineWrappingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance(weightBalance = 3, heightBalance = 1, leafChunkSize = 30)
 
@@ -35,7 +35,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)
+      stateManager <- acquire(warmStateManager(logger))
 
       bufferId <- stateManager.createBuffer("", None)
       state    <- stateManager.getCurrentState
@@ -74,7 +74,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "handle cursor navigation across wrapped visual lines" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()
@@ -127,7 +127,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "adjust viewport size dynamically based on terminal size changes" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()
@@ -168,7 +168,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "handle multiple paragraphs with wrapped lines correctly" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()
@@ -216,7 +216,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "scroll viewport to keep cursor visible when navigating wrapped lines" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()
@@ -264,7 +264,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "dynamically update viewport dimensions based on terminal size" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("test content", None).unsafeRunSync()
@@ -314,7 +314,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "preserve exact cursor position during window resize operations" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()
@@ -368,7 +368,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "step one visual row at a time deep inside a paragraph far longer than a screenful" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()
@@ -437,7 +437,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "navigate up and down through visual lines correctly" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()
@@ -514,7 +514,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "jump straight to the previous logical line instead of stepping through visual rows when visual-line navigation is disabled" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()
@@ -554,7 +554,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "navigate across multiple buffer lines with wrapped content" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()
@@ -628,7 +628,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "move Home/End to the current visual row's own bounds when visual-line navigation is enabled" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()
@@ -687,7 +687,7 @@ class LineWrappingSpec extends AnyFlatSpec with Matchers:
   it should "still move Home/End to the logical line's bounds when visual-line navigation is disabled" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+    val stateManager = acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       .unsafeRunSync()
 
     val bufferId = stateManager.createBuffer("", None).unsafeRunSync()

@@ -8,22 +8,24 @@ import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
 /** A modal raised while the command runner is open owns focus until it closes, then hands it back to the runner. */
-class CommandRunnerModalFocusSpec extends AnyFlatSpec with Matchers:
+class CommandRunnerModalFocusSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
   private def withRunnerOpen(): (StateManager, SurfaceId) =
     val logger = LoggerFactory[IO].getLogger(using LoggerName("CommandRunnerModalFocusSpec"))
-    val sm = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    val sm = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    )
       .unsafeRunSync()
     sm.applyEvent(InsertChar('x')).unsafeRunSync()
     sm.applyEvent(ToggleCommandRunner).unsafeRunSync()

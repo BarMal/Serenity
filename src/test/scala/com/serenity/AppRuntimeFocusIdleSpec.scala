@@ -3,7 +3,7 @@ package com.serenity
 import scala.concurrent.duration.*
 
 import cats.effect.unsafe.implicits.global
-import cats.effect.{Deferred, IO, Ref}
+import cats.effect.{Deferred, IO, Ref, Resource}
 import com.serenity.app.{AppRuntime, AppRuntimeRenderLoops}
 import com.serenity.config.*
 import com.serenity.frontend.{FrontendCapabilities, FrontendRuntime, GuiFrontend, TuiFrontend}
@@ -15,7 +15,7 @@ import com.serenity.session.SessionManager
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.testkit.VirtualTime.runVirtual
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.ViewportSize
 import fs2.Stream
@@ -24,7 +24,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{Logger, LoggerFactory, LoggerName}
 
-class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
+class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -338,12 +338,14 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
     val focusCallbackHolder = new java.util.concurrent.atomic.AtomicReference[Option[Boolean => Unit]](None)
 
     val program = for
-      stateManager <- StateManager.apply(
-        LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeFocusWiringSpec")),
-        policy = SessionManager.SessionPolicy(saveOnAppClose = false),
-        initialConfig = fastConfig,
-        dictionaryCache = SharedDictionary.cacheFor(fastConfig),
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeFocusWiringSpec")),
+          policy = SessionManager.SessionPolicy(saveOnAppClose = false),
+          initialConfig = fastConfig,
+          dictionaryCache = SharedDictionary.cacheFor(fastConfig),
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       idleRenderCalls <- Ref.of[IO, Int](0)
       closeRequested  <- Deferred[IO, Unit]
@@ -369,7 +371,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
             ) => idleRenderCalls.update(_ + 1)
           ),
           appConfig = fastConfig,
-          makeStateManager = Some((_, _) => IO.pure(stateManager)),
+          makeStateManager = Some((_, _) => Resource.pure(stateManager)),
           awaitExternalQuit = closeRequested.get,
           registerResizeCallback = _ => (),
           registerFocusCallback = cb => focusCallbackHolder.set(Some(cb))

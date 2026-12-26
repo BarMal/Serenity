@@ -15,6 +15,7 @@ import com.serenity.state.effects.Lane
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{EditorEventReducer, PinnedPanelContentReducer}
 import com.serenity.state.undo.UndoState
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -24,7 +25,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * dispatcher in batches, as results applied only while their task is still the one the terminal panel shows, and
   * quitting cancels a running task instead of waiting for it.
   */
-class ProjectTaskLanesSpec extends AnyFlatSpec with Matchers:
+class ProjectTaskLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -99,7 +100,7 @@ class ProjectTaskLanesSpec extends AnyFlatSpec with Matchers:
       _         <- IO.blocking(Files.writeString(directory.resolve("Makefile"), "all:\n\ttrue\n"))
       state = focusedOn(directory.resolve("main.c"))
       modelRef   <- Ref.of[IO, Model](Model(state, UndoState()))
-      operations <- StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO])
+      operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
       batches    <- Ref.of[IO, List[String]](Nil)
       launches   <- Ref.of[IO, Int](0)
       lspQueue   <- LspEffectQueue.create

@@ -10,7 +10,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ActivePane, ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -18,23 +18,25 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class MouseClickCursorSpec extends AnyFlatSpec with Matchers:
+class MouseClickCursorSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
   private def makeStateManager() =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    StateManager
-      .apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        initialConfig = com.serenity.ChromeOn.config,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )(using
-        com.serenity.rope.Balance.default,
-        LoggerFactory[IO]
-      )
+    acquire(
+      StateManager
+        .apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          initialConfig = com.serenity.ChromeOn.config,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )(using
+          com.serenity.rope.Balance.default,
+          LoggerFactory[IO]
+        )
+    )
       .unsafeRunSync()
 
   // Layout at 80x24, showLineNumbers=true, showGutter=true:

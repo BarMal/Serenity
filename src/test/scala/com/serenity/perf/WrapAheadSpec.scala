@@ -10,7 +10,7 @@ import cats.effect.unsafe.IORuntime
 import com.serenity.keystroke.events.{InsertChar, PageDown, PageUp}
 import com.serenity.state.manager.{EditorGeometryProducer, QuietTimer, StateManager, WrapAhead}
 import com.serenity.state.models.{AppState, PaneId}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.layout.WrappedLineCache
 import com.serenity.{TestTemp, rope}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,7 +22,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
   * what made the first PageDown into unseen text the slowest key (#2489). Once input goes quiet, the window the next
   * page move asks for is laid out ahead, off the input path, into the wrap cache the move reads.
   */
-class WrapAheadSpec extends AnyFlatSpec with Matchers:
+class WrapAheadSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private val pane = PaneId(0)
 
@@ -124,13 +124,15 @@ class WrapAheadSpec extends AnyFlatSpec with Matchers:
     given rope.Balance       = rope.Balance.default
     val committed            = new AtomicReference[List[AppState]](Nil)
     val recording: WrapAhead = state => committed.updateAndGet(state :: _): Unit
-    val stateManager = StateManager
-      .apply(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(TestTemp.directory("serenity-wrap-ahead")),
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
-        wrapAhead = _ => recording
-      )
+    val stateManager = acquire(
+      StateManager
+        .apply(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(TestTemp.directory("serenity-wrap-ahead")),
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
+          wrapAhead = _ => recording
+        )
+    )
       .unsafeRunSync()
 
     stateManager.applyEvent(InsertChar('x')).unsafeRunSync()

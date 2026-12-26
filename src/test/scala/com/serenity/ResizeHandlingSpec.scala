@@ -7,14 +7,14 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, SharedDictionary}
+import com.serenity.testkit.{ActivePane, ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
+class ResizeHandlingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -32,11 +32,13 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
     // Create state manager with initial buffer and pane
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
-        com.serenity.rope.Balance.default,
-        LoggerFactory[IO]
-      )
+    val stateManager = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
+          com.serenity.rope.Balance.default,
+          LoggerFactory[IO]
+        )
+    )
       .unsafeRunSync()
     val bufferId = stateManager.createBuffer("Initial content", None).unsafeRunSync()
     stateManager.createPane(Some(bufferId)).unsafeRunSync()
@@ -179,11 +181,13 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
   it should "sync a newly assigned buffer to the current pane viewport" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
-        com.serenity.rope.Balance.default,
-        LoggerFactory[IO]
-      )
+    val stateManager = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
+          com.serenity.rope.Balance.default,
+          LoggerFactory[IO]
+        )
+    )
       .unsafeRunSync()
     val viewportSize = ViewportSize(120, 40)
     stateManager.applyEvent(ResizeEvent(viewportSize)).unsafeRunSync()
@@ -209,11 +213,13 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
   it should "handle text wrapping recalculation on resize" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
-        com.serenity.rope.Balance.default,
-        LoggerFactory[IO]
-      )
+    val stateManager = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
+          com.serenity.rope.Balance.default,
+          LoggerFactory[IO]
+        )
+    )
       .unsafeRunSync()
 
     // Create a long line of text that will wrap differently at different widths
@@ -256,11 +262,13 @@ class ResizeHandlingSpec extends AnyFlatSpec with Matchers:
   it should "detect resize from terminal input" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
-        com.serenity.rope.Balance.default,
-        LoggerFactory[IO]
-      )
+    val stateManager = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, initialConfig = ChromeOn.config)(using
+          com.serenity.rope.Balance.default,
+          LoggerFactory[IO]
+        )
+    )
       .unsafeRunSync()
 
     // Initial state - has default viewport dimensions

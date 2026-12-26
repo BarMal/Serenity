@@ -4,6 +4,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO}
+import com.serenity.TestTemp
 import com.serenity.app.AppRuntime
 import com.serenity.config.AppConfig
 import com.serenity.frontend.FrontendRuntime
@@ -12,7 +13,6 @@ import com.serenity.keystroke.KeyStrokeInfo
 import com.serenity.keystroke.events.Event
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.TestTemp
 import com.serenity.testkit.{SharedDictionary, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.ViewportSize

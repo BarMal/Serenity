@@ -17,7 +17,7 @@ import com.serenity.state.core.EditorState
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{PanelContent, PanelPosition}
 import com.serenity.ui.presets.UiPresetStore
@@ -31,7 +31,7 @@ import org.typelevel.log4cats.Logger
 /** File saves and loads run on `EffectLanes` and come back as versioned results (#1697 Wave 3: #1671, #1672): the
   * dispatcher never waits on the disk, and a result merges into whatever the state is when it arrives.
   */
-class FileIoLanesSpec extends AnyFlatSpec with Matchers with Eventually:
+class FileIoLanesSpec extends AnyFlatSpec with Matchers with Eventually with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -173,7 +173,7 @@ class FileIoLanesSpec extends AnyFlatSpec with Matchers with Eventually:
             sessionManager = sessionManager,
             sessionPersistence = new SessionPersistence(sessionManager, SessionManager.SessionPolicy())
           )
-        stateManager <- StateManager.fromRuntime(runtime)
+        stateManager <- acquire(StateManager.fromRuntime(runtime))
       yield Fixture(stateManager, gates, log, directory, logged)
     program.unsafeRunSync()
 

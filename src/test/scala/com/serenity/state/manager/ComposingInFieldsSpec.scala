@@ -6,7 +6,7 @@ import com.serenity.CommandPaletteProbe
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.LoggerFactory
@@ -15,7 +15,7 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 /** Text an input method is still composing over a focused field (#2349): it is held beside the field, whose own text,
   * and whatever is searched with it, changes only on commit.
   */
-class ComposingInFieldsSpec extends AnyFlatSpec with Matchers:
+class ComposingInFieldsSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -23,12 +23,14 @@ class ComposingInFieldsSpec extends AnyFlatSpec with Matchers:
   private val clauses = List(CompositionClause(0, 1, selected = true))
 
   private def after(events: Event*): AppState =
-    val manager = StateManager
-      .apply(
-        LoggerFactory[IO].getLoggerFromName("ComposingInFieldsSpec"),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+    val manager = acquire(
+      StateManager
+        .apply(
+          LoggerFactory[IO].getLoggerFromName("ComposingInFieldsSpec"),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
+    )
       .unsafeRunSync()
     events.foreach(event => manager.applyEvent(event).unsafeRunSync())
     manager.getCurrentState.unsafeRunSync()

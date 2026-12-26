@@ -9,7 +9,7 @@ import cats.effect.{Deferred, IO}
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.createBuffer
-import com.serenity.testkit.{TestMeasure, VirtualTime}
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure, VirtualTime}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -23,7 +23,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
   * EditRunSettlingSpec). Time here is `TestControl`'s: it moves only when the spec advances it, so neither outcome
   * depends on how fast the machine happens to be.
   */
-class UndoGroupingClockSpec extends AnyFlatSpec with Matchers:
+class UndoGroupingClockSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -34,10 +34,12 @@ class UndoGroupingClockSpec extends AnyFlatSpec with Matchers:
 
   private def editor: IO[StateManager] =
     for
-      stateManager <- StateManager(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(TestTemp.directory("undo-clock")),
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(TestTemp.directory("undo-clock")),
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       bufferId <- stateManager.createBuffer("lorem ipsum dolor sit amet", None)
       state    <- stateManager.getCurrentState

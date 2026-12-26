@@ -17,6 +17,7 @@ import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.EditorEventReducer
 import com.serenity.state.undo.UndoState
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.ui.presets.{UiPreset, UiPresetStore}
 import com.serenity.ui.theme.config.AppThemeManager
@@ -29,7 +30,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * decision and returns, the disk work runs FIFO on its lane, and a result that has to touch state again comes back
   * through the dispatcher only while it is still current.
   */
-class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
+class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -82,10 +83,12 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
       modelRef <- Ref.of[IO, Model](Model(initial, UndoState()))
       listed   <- Ref.of[IO, List[Path]](Nil)
       // Virtual time never finishes a real blocking directory read, so listings are recorded instead.
-      operations <- StateManagerOperationBoundary.create(
-        modelRef,
-        quietLogger,
-        listDirectory = path => listed.update(_ :+ path).as(Nil)
+      operations <- acquire(
+        StateManagerOperationBoundary.create(
+          modelRef,
+          quietLogger,
+          listDirectory = path => listed.update(_ :+ path).as(Nil)
+        )
       )
     yield Rig(modelRef, operations, listed)
 

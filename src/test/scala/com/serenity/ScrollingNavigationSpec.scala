@@ -10,7 +10,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.manager.{StateManager, ViewportStateReducer}
 import com.serenity.state.models.*
-import com.serenity.testkit.{EditingStateFixtures, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{EditingStateFixtures, ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextLayoutSnapshot
@@ -19,15 +19,17 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class ScrollingNavigationSpec extends AnyFlatSpec with Matchers:
+class ScrollingNavigationSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given balance: Balance = Balance(weightBalance = 3, heightBalance = 1, leafChunkSize = 30)
 
   private def makeStateManager(): StateManager =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default)(using balance, LoggerFactory[IO])
+    acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default)(using balance, LoggerFactory[IO])
+    )
       .unsafeRunSync()
 
   behavior of "Scrolling and Navigation in Editor Panes"
@@ -434,9 +436,11 @@ class ScrollingNavigationSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
 
-    val stateManager: StateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default)(using
-        com.serenity.rope.Balance.default,
-        LoggerFactory[IO]
-      )
+    val stateManager: StateManager = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default)(using
+          com.serenity.rope.Balance.default,
+          LoggerFactory[IO]
+        )
+    )
       .unsafeRunSync()

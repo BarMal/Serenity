@@ -8,7 +8,7 @@ import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.ToggleCommandRunner
 import com.serenity.rope.Balance
 import com.serenity.state.models.AppState
-import com.serenity.testkit.HangBound
+import com.serenity.testkit.{HangBound, ReleasesStateManagers}
 import com.serenity.ui.presets.{UiPreset, UiPresetStore}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 /** Opening the command palette commits the opening first (#1911): the preset index is read on its lane and comes back
   * as a result applied only while that palette is still the one waiting for it.
   */
-class CommandRunnerOpeningLoadsSpec extends AnyFlatSpec with Matchers:
+class CommandRunnerOpeningLoadsSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -35,7 +35,7 @@ class CommandRunnerOpeningLoadsSpec extends AnyFlatSpec with Matchers:
     for
       gate     <- Deferred[IO, Unit]
       listings <- Ref.of[IO, Int](0)
-      rig      <- CommandRunnerOpeningRig.create(new GatedPresetStore(gate, listings))
+      rig      <- acquire(CommandRunnerOpeningRig.create(new GatedPresetStore(gate, listings)))
     yield (rig, gate)
 
   "Opening the command palette" should "commit the opening without waiting for the preset index to be read" in {

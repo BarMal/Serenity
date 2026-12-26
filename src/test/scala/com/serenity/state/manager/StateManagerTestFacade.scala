@@ -2,7 +2,7 @@ package com.serenity.state.manager
 
 import java.nio.file.Path
 
-import cats.effect.{Deferred, IO, Ref}
+import cats.effect.{Deferred, IO, Ref, Resource}
 import com.serenity.TestTemp
 import com.serenity.command.{Command, CommandCategory, CommandIntent, SessionIntent}
 import com.serenity.config.{AppConfig, PreferredWindowSize}
@@ -29,7 +29,7 @@ object StateManagerTestFacade:
   def warmStateManager(logger: Logger[IO], initialConfig: AppConfig = com.serenity.ChromeOn.config)(using
     Balance,
     LoggerFactory[IO]
-  ): IO[StateManager] =
+  ): Resource[IO, StateManager] =
     StateManager.apply(
       logger,
       initialConfig = initialConfig,
@@ -41,23 +41,25 @@ object StateManagerTestFacade:
     * writes would reject -- a drifted id counter, focus on a missing surface. It is built through the same
     * `fromRuntime` seam other specs use to substitute infrastructure.
     */
-  def seededStateManager(seed: AppState => AppState)(using Balance): IO[StateManager] =
+  def seededStateManager(seed: AppState => AppState)(using Balance): Resource[IO, StateManager] =
     stateManagerOver(Model(seed(AppState.initial), UndoState()))
 
   /** A state manager whose reads and writes go through `fileManager` -- for scenarios that need a write to fail. */
-  def stateManagerWithFileManager(fileManager: FileManager)(using Balance): IO[StateManager] =
+  def stateManagerWithFileManager(fileManager: FileManager)(using Balance): Resource[IO, StateManager] =
     stateManagerOver(Model(AppState.initial, UndoState()), Some(fileManager))
 
   /** A state manager over a runtime `adjust` has changed -- a fake project-task launcher, a config file to watch. */
-  def adjustedStateManager(adjust: StateManagerRuntime => StateManagerRuntime)(using Balance): IO[StateManager] =
+  def adjustedStateManager(adjust: StateManagerRuntime => StateManagerRuntime)(using
+    Balance
+  ): Resource[IO, StateManager] =
     stateManagerOver(Model(AppState.initial, UndoState()), None, adjust)
 
   private def stateManagerOver(
     model: Model,
     fileManager: Option[FileManager] = None,
     adjust: StateManagerRuntime => StateManagerRuntime = identity
-  )(using Balance): IO[StateManager] =
-    for
+  )(using Balance): Resource[IO, StateManager] =
+    val prepared = for
       directory           <- IO.blocking(TestTemp.directory("seeded-state-manager"))
       modelRef            <- Ref.of[IO, Model](model)
       themeNamesRef       <- Ref.of[IO, List[String]](Nil)
@@ -82,10 +84,8 @@ object StateManagerTestFacade:
         fileDialog = None,
         dictionaryCache = SharedDictionary.default
       )
-      stateManager <- StateManager.fromRuntime(
-        adjust(fileManager.fold(runtime)(manager => runtime.copy(fileManager = manager)))
-      )
-    yield stateManager
+    yield adjust(fileManager.fold(runtime)(manager => runtime.copy(fileManager = manager)))
+    Resource.eval(prepared).flatMap(StateManager.fromRuntime(_))
 
   /** A fixture sets a buffer's `content` directly; this stamps the new text with the next `contentVersion`, as an edit
     * would, so the commit's content-version invariant still guards every real write.

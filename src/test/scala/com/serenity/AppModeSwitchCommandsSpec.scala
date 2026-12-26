@@ -15,7 +15,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.AppState
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -24,7 +24,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** The mode a workspace is in decides its typography, panels and tooling, yet it was reachable only by digging through
   * the settings tree (#2570). Both modes now have a command the palette finds by "mode".
   */
-class AppModeSwitchCommandsSpec extends AnyFlatSpec with Matchers:
+class AppModeSwitchCommandsSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -57,8 +57,10 @@ class AppModeSwitchCommandsSpec extends AnyFlatSpec with Matchers:
   it should "change the workspace's app mode when executed, in either direction" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    val stateManager = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    )
       .unsafeRunSync()
     def appMode = stateManager.getCurrentState.unsafeRunSync().persisted.config.appMode
     def run(id: String) =
@@ -90,8 +92,10 @@ class AppModeSwitchCommandsSpec extends AnyFlatSpec with Matchers:
   it should "take the workspace to the other mode, each time it runs" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    val stateManager = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    )
       .unsafeRunSync()
     def appMode = stateManager.getCurrentState.unsafeRunSync().persisted.config.appMode
     val toggle  = CommandRegistry.withToggleUI.findCommand("toggle-app-mode").get

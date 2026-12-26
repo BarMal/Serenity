@@ -16,8 +16,8 @@ import com.serenity.session.SessionManager
 import com.serenity.state.models.*
 import com.serenity.state.reducers.AppEffect
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.SharedDictionary
 import com.serenity.testkit.VirtualTime.runVirtual
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.theme.config.AppThemeManager
@@ -34,7 +34,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * read before its I/O. Anything written to the state while that effect is blocked is either lost to the commit or
   * interleaved with a dispatch that has not finished yet.
   */
-class StateManagerDispatchInboxSpec extends AnyFlatSpec with Matchers:
+class StateManagerDispatchInboxSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -59,7 +59,7 @@ class StateManagerDispatchInboxSpec extends AnyFlatSpec with Matchers:
       sharedStateRef = ModelViews.appRef(sharedModelRef)
       cacheRef   <- Ref.of[IO, Option[MouseTargetCache]](None)
       lspQueue   <- LspEffectQueue.create
-      operations <- StateManagerOperationBoundary.create(sharedModelRef, quietLogger)
+      operations <- acquire(StateManagerOperationBoundary.create(sharedModelRef, quietLogger))
       statePort = new EventStatePort:
         val logger              = quietLogger
         val mouseTargetCacheRef = cacheRef
@@ -199,7 +199,7 @@ class StateManagerDispatchInboxSpec extends AnyFlatSpec with Matchers:
           dictionaryCache = SharedDictionary.default
         )
         .copy(fileManager = new GatedSaveFileManager(written, release, revisionRead))
-      stateManager <- StateManager.fromRuntime(runtime)
+      stateManager <- acquire(StateManager.fromRuntime(runtime))
       _            <- stateManager.fileOpener.openFile(file)
       _            <- stateManager.applyEvent(InsertChar('!'))
       opened       <- stateManager.getCurrentState

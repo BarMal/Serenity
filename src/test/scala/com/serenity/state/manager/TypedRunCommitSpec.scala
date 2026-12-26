@@ -9,7 +9,7 @@ import com.serenity.lsp.model.{Diagnostic, LspPosition, LspRange}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.models.{BufferId, CursorPosition, EditingState, Focus, PaneId}
-import com.serenity.testkit.{SharedDictionary, SteppedClock, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, SteppedClock, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,7 +20,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 /** Each key of a typed run is prepared for commit as it is stepped, so the run's own commit -- which only adds the
   * centred viewport -- must neither apply a key's fix-ups a second time nor go unvalidated.
   */
-class TypedRunCommitSpec extends AnyFlatSpec with Matchers:
+class TypedRunCommitSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -33,11 +33,13 @@ class TypedRunCommitSpec extends AnyFlatSpec with Matchers:
   /** An editor on a two-line buffer, its caret at column 2 of the first line, holding one diagnostic at `flagged`. */
   private def editor(flagged: LspRange): IO[(StateManager, BufferId)] =
     for
-      stateManager <- StateManager(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(TestTemp.directory("typed-run-commit")),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(TestTemp.directory("typed-run-commit")),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       bufferId <- stateManager.createBuffer("0123456789abcdefghij\nsecond line\n", None)
       state    <- stateManager.getCurrentState

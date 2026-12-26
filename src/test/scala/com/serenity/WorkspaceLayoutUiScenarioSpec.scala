@@ -5,6 +5,7 @@ import com.serenity.command.{Command, CommandCategory, CommandIntent, ViewIntent
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
   * acceptance criteria that only had unit-level coverage before this (see `WorkspaceTreeSpec`,
   * `PaneWidthConstraintRegressionSpec`, `UIHotkeysAndPanelsSpec`), not a full state-pipeline-plus-renderer pass.
   */
-class WorkspaceLayoutUiScenarioSpec extends AnyFlatSpec with Matchers:
+class WorkspaceLayoutUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -22,7 +23,7 @@ class WorkspaceLayoutUiScenarioSpec extends AnyFlatSpec with Matchers:
     first.x < second.right && second.x < first.right && first.y < second.bottom && second.y < first.bottom
 
   "UiScenarioDriver" should "render the distraction-free default page with one editor leaf and no persistent chrome" in {
-    val driver = UiScenarioDriver.create("distraction-free-default").unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("distraction-free-default")).unsafeRunSync()
     val state  = driver.state.unsafeRunSync()
 
     state.persisted.layout.editorPanes.keySet shouldBe Set(PaneId(0))
@@ -38,7 +39,7 @@ class WorkspaceLayoutUiScenarioSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "lay out nested mixed-axis workspace panes without overlap, each rendering its own buffer" in {
-    val driver                       = UiScenarioDriver.create("nested-mixed-axis-panes").unsafeRunSync()
+    val driver                       = acquire(UiScenarioDriver.create("nested-mixed-axis-panes")).unsafeRunSync()
     val (left, top, bottom)          = (PaneId(0), PaneId(1), PaneId(2))
     val (leftBuf, topBuf, bottomBuf) = (BufferId(0), BufferId(1), BufferId(2))
     val tree = WorkspaceTree(
@@ -111,7 +112,7 @@ class WorkspaceLayoutUiScenarioSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "dock multiple panels on the same edge, both visible and non-overlapping" in {
-    val driver      = UiScenarioDriver.create("multiple-docked-panels-one-edge").unsafeRunSync()
+    val driver      = acquire(UiScenarioDriver.create("multiple-docked-panels-one-edge")).unsafeRunSync()
     val firstPanel  = SurfaceId("outline-panel")
     val secondPanel = SurfaceId("comments-panel")
 
@@ -144,7 +145,7 @@ class WorkspaceLayoutUiScenarioSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "maximise a docked panel to fill the workspace, then restore it to its docked size" in {
-    val driver = UiScenarioDriver.create("panel-maximize-restore").unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("panel-maximize-restore")).unsafeRunSync()
 
     driver.stateManager.pinPanel(PanelContent.Diagnostics(Nil), PanelPosition.Bottom, 8).unsafeRunSync()
     val pinnedSurfaceId = driver.state

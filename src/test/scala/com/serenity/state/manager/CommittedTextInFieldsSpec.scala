@@ -6,7 +6,7 @@ import com.serenity.CommandPaletteProbe
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.LoggerFactory
@@ -15,18 +15,20 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 /** Text that arrives whole -- an input method's commit, or a terminal's decoded text -- goes where the same characters
   * typed would go: into the focused field, or the document when the document has focus (#2349).
   */
-class CommittedTextInFieldsSpec extends AnyFlatSpec with Matchers:
+class CommittedTextInFieldsSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
   private def after(events: Event*): AppState =
-    val manager = StateManager
-      .apply(
-        LoggerFactory[IO].getLoggerFromName("CommittedTextInFieldsSpec"),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+    val manager = acquire(
+      StateManager
+        .apply(
+          LoggerFactory[IO].getLoggerFromName("CommittedTextInFieldsSpec"),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
+    )
       .unsafeRunSync()
     events.foreach(event => manager.applyEvent(event).unsafeRunSync())
     manager.getCurrentState.unsafeRunSync()

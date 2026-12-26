@@ -35,13 +35,15 @@ class LaunchBehaviourStartupSpec extends AnyFlatSpec with Matchers with StateMan
     stateManagerOver(root)
 
   private def stateManagerOver(root: Path): StateManager =
-    StateManager
-      .apply(
-        testLogger("LaunchBehaviourStartupSpec"),
-        sessionRootOverride = Some(root),
-        dictionaryCache = testkit.SharedDictionary.default,
-        layoutMeasurerFor = testkit.TestMeasure.layoutMeasurerFor
-      )
+    acquire(
+      StateManager
+        .apply(
+          testLogger("LaunchBehaviourStartupSpec"),
+          sessionRootOverride = Some(root),
+          dictionaryCache = testkit.SharedDictionary.default,
+          layoutMeasurerFor = testkit.TestMeasure.layoutMeasurerFor
+        )
+    )
       .unsafeRunSync()
 
   private def launched(

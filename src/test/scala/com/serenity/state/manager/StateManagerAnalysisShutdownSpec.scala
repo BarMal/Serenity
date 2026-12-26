@@ -10,7 +10,7 @@ import com.serenity.config.{AppConfig, SpellCheckConfig}
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.spellcheck.DictionaryLoader
 import com.serenity.state.models.*
-import com.serenity.testkit.AwaitCondition
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.NoOpLogger
@@ -18,7 +18,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
 /** Spell-check analysis is background work: a dictionary parse still running when the writer quits must not hold the
   * quit up. A parse cannot be interrupted, so cancelling the analysis lane must not wait for it.
   */
-class StateManagerAnalysisShutdownSpec extends AnyFlatSpec with Matchers:
+class StateManagerAnalysisShutdownSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -44,13 +44,15 @@ class StateManagerAnalysisShutdownSpec extends AnyFlatSpec with Matchers:
     val program =
       for
         modelRef <- ModelViews.modelOf(prose)
-        operations <- StateManagerOperationBoundary.create(
-          modelRef,
-          NoOpLogger.impl[IO],
-          loadDictionary = (config, cache) =>
-            parseStarted.countDown()
-            parseHeld.await()
-            DictionaryLoader.loadSnapshot(config, cache)
+        operations <- acquire(
+          StateManagerOperationBoundary.create(
+            modelRef,
+            NoOpLogger.impl[IO],
+            loadDictionary = (config, cache) =>
+              parseStarted.countDown()
+              parseHeld.await()
+              DictionaryLoader.loadSnapshot(config, cache)
+          )
         )
         _       <- operations.modelCommit.commitState(prose.copy(), prose)
         _       <- AwaitCondition.awaitValue(IO.blocking(parseStarted.getCount))(_ == 0L)

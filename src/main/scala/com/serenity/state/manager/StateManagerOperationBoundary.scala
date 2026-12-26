@@ -503,7 +503,8 @@ private[manager] object StateManagerOperationBoundary:
     }
 
   /** The lanes are released by [[StateManagerOperationBoundary.shutdownEffects]]: on the quit path, or by this
-    * resource's finaliser when its owner ends without quitting (#3133). Once a quit has run it, the finaliser only waits.
+    * resource's finaliser when its owner ends without quitting (#3133). Once a quit has run it, the finaliser only
+    * waits.
     */
   def create(
     modelRef: Ref[IO, Model],

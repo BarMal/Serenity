@@ -6,6 +6,7 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.{MouseClick, MouseWheel, PanelInputEvent}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
 /** End-to-end scenario for #1953: every row of a long explorer can be reached and picked, by wheel and by keyboard,
   * through the real state pipeline and the Java2D renderer.
   */
-class ExplorerScrollUiScenarioSpec extends AnyFlatSpec with Matchers:
+class ExplorerScrollUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -27,7 +28,7 @@ class ExplorerScrollUiScenarioSpec extends AnyFlatSpec with Matchers:
   )
 
   private def explorerDriver(name: String): UiScenarioDriver =
-    val driver = UiScenarioDriver.create(name).unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create(name)).unsafeRunSync()
     driver
       .updateState(state =>
         DockedPanelFixtures.dock(

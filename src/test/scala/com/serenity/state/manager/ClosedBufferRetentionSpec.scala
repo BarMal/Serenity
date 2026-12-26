@@ -15,7 +15,7 @@ import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.models.*
 import com.serenity.state.undo.{HistoryEntry, UndoState}
-import com.serenity.testkit.{AwaitCondition, SharedDictionary}
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.theme.config.AppThemeManager
@@ -27,7 +27,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * language server's diagnostics and semantic tokens. A reopened file is a new buffer under a fresh id, so none of that
   * could be reached again.
   */
-class ClosedBufferRetentionSpec extends AnyFlatSpec with Matchers:
+class ClosedBufferRetentionSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -112,7 +112,7 @@ class ClosedBufferRetentionSpec extends AnyFlatSpec with Matchers:
           fileDialog = None,
           dictionaryCache = SharedDictionary.default
         )
-        stateManager <- StateManager.fromRuntime(runtime)
+        stateManager <- acquire(StateManager.fromRuntime(runtime))
       yield Fixture(stateManager, directory)
     program.unsafeRunSync()
 

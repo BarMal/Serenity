@@ -9,13 +9,14 @@ import com.serenity.config.{AppConfig, SpellCheckConfig}
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.PeekStateReducer
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.PeekContent
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.NoOpLogger
 
 /** #1680: spell check with no dictionary to check against says so once, rather than silently doing nothing. */
-class StateManagerMissingDictionaryNoticeSpec extends AnyFlatSpec with Matchers:
+class StateManagerMissingDictionaryNoticeSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -60,7 +61,7 @@ class StateManagerMissingDictionaryNoticeSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       modelRef   <- ModelViews.modelOf(first)
-      operations <- StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO])
+      operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
       _          <- operations.modelCommit.commitState(first.copy(), first)
       shown      <- eventually(ModelViews.appRef(modelRef).get.map(noticeText))
       // `second` carries no notice of its own, so one showing after its analysis would be a second announcement.
@@ -82,7 +83,7 @@ class StateManagerMissingDictionaryNoticeSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       modelRef   <- ModelViews.modelOf(state)
-      operations <- StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO])
+      operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
       _          <- operations.modelCommit.commitState(state.copy(), state)
       _          <- operations.awaitEffects
       notice     <- ModelViews.appRef(modelRef).get.map(noticeText)
@@ -101,7 +102,7 @@ class StateManagerMissingDictionaryNoticeSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       modelRef   <- ModelViews.modelOf(state)
-      operations <- StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO])
+      operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
       _          <- operations.modelCommit.commitState(state.copy(), state)
       _          <- operations.awaitEffects
       notice     <- ModelViews.appRef(modelRef).get.map(noticeText)
@@ -122,7 +123,7 @@ class StateManagerMissingDictionaryNoticeSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       modelRef   <- ModelViews.modelOf(withPeek)
-      operations <- StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO])
+      operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
       _          <- operations.modelCommit.commitState(withPeek.copy(), withPeek)
       _          <- operations.awaitEffects
       during     <- ModelViews.appRef(modelRef).get.map(noticeText)

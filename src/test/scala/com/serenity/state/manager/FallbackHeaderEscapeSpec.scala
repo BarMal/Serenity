@@ -6,12 +6,13 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.seededStateManager
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{FallbackHeaderReducer, ModalStateReducer, PeekStateReducer}
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.{PeekContent, ViewportSize}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The fallback header takes Escape before anything else, and a click on it, and is left alone by every other key. */
-class FallbackHeaderEscapeSpec extends AnyFlatSpec with Matchers:
+class FallbackHeaderEscapeSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -19,10 +20,10 @@ class FallbackHeaderEscapeSpec extends AnyFlatSpec with Matchers:
   private val message  = "Skia could not load: no raster surface. Running in the terminal."
 
   private def withHeader(shape: AppState => AppState = identity): StateManager =
-    seededStateManager { initial =>
+    own(seededStateManager { initial =>
       val sized = initial.copy(runtime = initial.runtime.copy(viewportSize = Some(viewport)))
       FallbackHeaderReducer.shown(shape(sized), message)
-    }.unsafeRunSync()
+    })
 
   private def state(manager: StateManager): AppState = manager.getCurrentState.unsafeRunSync()
 
@@ -61,7 +62,7 @@ class FallbackHeaderEscapeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "do nothing to the surfaces when there is no header" in {
-    val manager = seededStateManager(identity).unsafeRunSync()
+    val manager = acquire(seededStateManager(identity)).unsafeRunSync()
     val before  = state(manager).runtime.uiSurfaces
 
     manager.applyEvent(Escape).unsafeRunSync()

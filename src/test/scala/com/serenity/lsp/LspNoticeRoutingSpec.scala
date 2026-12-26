@@ -9,7 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.*
 import com.serenity.state.reducers.NoticeReducer
-import com.serenity.testkit.{AwaitCondition, TestMeasure}
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -19,7 +19,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
   * as takes the keyboard once the focus-notice command is run, and the key that answers it comes back out of the LSP
   * effect stream.
   */
-class LspNoticeRoutingSpec extends AnyFlatSpec with Matchers:
+class LspNoticeRoutingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -34,11 +34,13 @@ class LspNoticeRoutingSpec extends AnyFlatSpec with Matchers:
 
   private def asked: StateManager =
     val manager =
-      StateManager
-        .apply(
-          LoggerFactory[IO].getLogger(using LoggerName("LspNoticeRoutingSpec")),
-          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-        )
+      acquire(
+        StateManager
+          .apply(
+            LoggerFactory[IO].getLogger(using LoggerName("LspNoticeRoutingSpec")),
+            layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+          )
+      )
         .unsafeRunSync()
     manager.lspEffectSource.notices.show(question).unsafeRunSync()
     awaitQuestion(manager)(_.nonEmpty)
@@ -146,11 +148,13 @@ class LspNoticeRoutingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "ignore the focus-notice command when there is no question" in {
-    val manager = StateManager
-      .apply(
-        LoggerFactory[IO].getLogger(using LoggerName("LspNoticeRoutingSpec")),
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+    val manager = acquire(
+      StateManager
+        .apply(
+          LoggerFactory[IO].getLogger(using LoggerName("LspNoticeRoutingSpec")),
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
+    )
       .unsafeRunSync()
 
     manager.applyEvent(RunCommand("focus-notice")).unsafeRunSync()

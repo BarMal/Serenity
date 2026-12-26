@@ -9,7 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.presets.{UiPreset, UiPresetStore}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,7 +17,7 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
 /** Issue #1682: the settings pages under Edit Preset X change preset X, never the live settings. */
-class StateManagerPresetSettingsRoutingSpec extends AnyFlatSpec with Matchers:
+class StateManagerPresetSettingsRoutingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -27,8 +27,10 @@ class StateManagerPresetSettingsRoutingSpec extends AnyFlatSpec with Matchers:
 
   private def managerWithStore(store: UiPresetStore): StateManager =
     val logger = LoggerFactory[IO].getLogger(using LoggerName("StateManagerPresetSettingsRoutingSpec"))
-    StateManager
-      .apply(logger, uiPresetStore = store, dictionaryCache = SharedDictionary.default)
+    acquire(
+      StateManager
+        .apply(logger, uiPresetStore = store, dictionaryCache = SharedDictionary.default)
+    )
       .unsafeRunSync()
 
   private def descendants(group: CommandSurfaceItem.GroupItem): List[CommandSurfaceItem] =

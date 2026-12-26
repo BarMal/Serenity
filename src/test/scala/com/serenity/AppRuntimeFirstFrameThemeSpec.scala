@@ -3,7 +3,7 @@ package com.serenity
 import scala.concurrent.duration.*
 
 import cats.effect.unsafe.implicits.global
-import cats.effect.{IO, Ref}
+import cats.effect.{IO, Ref, Resource}
 import cats.syntax.all.*
 import com.serenity.app.AppRuntime
 import com.serenity.config.{AppConfig, ThemeFollowConfig}
@@ -55,7 +55,7 @@ class AppRuntimeFirstFrameThemeSpec extends AnyFlatSpec with Matchers:
         ) => themes.update(_ :+ state.persisted.theme.name)
         val config = AppConfig.default.withThemeFollowConfig(ThemeFollowConfig(followSystem = followSystem))
         val manager = (logger: Logger[IO], _: ScrollCounting) =>
-          IO.blocking(TestTemp.directory("first-frame-theme")).flatMap { root =>
+          Resource.eval(IO.blocking(TestTemp.directory("first-frame-theme"))).flatMap { root =>
             StateManager(
               logger,
               sessionRootOverride = Some(root),

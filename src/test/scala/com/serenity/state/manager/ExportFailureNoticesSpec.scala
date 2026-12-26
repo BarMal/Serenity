@@ -11,7 +11,7 @@ import com.serenity.io.FileDialog
 import com.serenity.keystroke.events.InsertChar
 import com.serenity.rope.Balance
 import com.serenity.state.reducers.NoticeReducer
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import org.scalatest.Assertion
 import org.scalatest.concurrent.Eventually.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,7 +22,11 @@ import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 
 /** An export that writes no file says so on screen, not only in the log. */
-class ExportFailureNoticesSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks:
+class ExportFailureNoticesSpec
+    extends AnyFlatSpec
+    with Matchers
+    with TableDrivenPropertyChecks
+    with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -46,12 +50,14 @@ class ExportFailureNoticesSpec extends AnyFlatSpec with Matchers with TableDrive
   private def noticesAfter(command: String, dialog: Option[FileDialog], text: String = "x")(
     expected: List[String]
   ): Assertion =
-    val manager = StateManager
-      .apply(
-        LoggerFactory[IO].getLoggerFromName("ExportFailureNoticesSpec"),
-        fileDialog = dialog,
-        dictionaryCache = SharedDictionary.default
-      )
+    val manager = acquire(
+      StateManager
+        .apply(
+          LoggerFactory[IO].getLoggerFromName("ExportFailureNoticesSpec"),
+          fileDialog = dialog,
+          dictionaryCache = SharedDictionary.default
+        )
+    )
       .unsafeRunSync()
     text.foreach(char => manager.applyEvent(InsertChar(char)).unsafeRunSync())
     manager

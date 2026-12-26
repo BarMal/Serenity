@@ -17,8 +17,8 @@ import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
 import com.serenity.testkit.AwaitCondition.awaitValue
-import com.serenity.testkit.SharedDictionary
 import com.serenity.testkit.VirtualTime.runVirtual
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{DirEntry, DirectoryTreeData, PanelPosition, PanelTarget}
 import com.serenity.ui.presets.UiPresetStore
@@ -33,7 +33,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * a newer request supersedes an older one on the same lane, and a result that is no longer current when it reaches the
   * dispatcher is dropped.
   */
-class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
+class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -115,7 +115,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
           dictionaryCache = SharedDictionary.default
         )
         .copy(fileManager = new GatedFileManager(listings))
-      manager <- StateManager.fromRuntime(runtime)
+      manager <- acquire(StateManager.fromRuntime(runtime))
     yield manager
 
   private val root  = Path.of("/workspace/project")

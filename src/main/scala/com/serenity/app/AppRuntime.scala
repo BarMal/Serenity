@@ -191,30 +191,30 @@ object AppRuntime:
     ledger: ShutdownLedger
   ): IO[Unit] =
     val dictionaryCache = DictionaryCache()
-    // The state manager is the last resource acquired, so a runtime that ends without quitting -- cancelled, or failed
-    // at startup -- still shuts its effects down before the dispatcher and supervisor go (#3133).
-    (
+    // Acquired last, so a runtime that ends without quitting still shuts its effects down first (#3133).
+    val owned = (
       ShutdownTrace.traced("callback dispatcher")(Dispatcher.parallel[IO]),
       ShutdownTrace.traced("timer supervisor")(Supervisor[IO](await = false)),
       scrollCountNoticeResource
     ).tupled.flatMap { (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice) =>
-      val scrollCounting = ScrollCounting.forFrontend(frontend.capabilities, scrollCountExecutor, scrollCountNotice)
-      Resource.eval(logger.info("Starting Serenity text editor")).flatMap(_ =>
-        makeStateManager
-          .getOrElse((logger, counting) =>
-            StateManager.apply(
-              logger,
-              initialConfig = appConfig,
-              dictionaryCache = dictionaryCache,
-              scrollCounting = counting,
-              wrapAhead = WrapAhead.into,
-              scenePrefetch = caches => ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene)
-            )
-          )(logger, scrollCounting)
-          .map(stateManager => (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice, stateManager))
+      val counting = ScrollCounting.forFrontend(frontend.capabilities, scrollCountExecutor, scrollCountNotice)
+      val manager = makeStateManager.getOrElse((logger, counting) =>
+        StateManager(
+          logger,
+          initialConfig = appConfig,
+          dictionaryCache = dictionaryCache,
+          scrollCounting = counting,
+          wrapAhead = WrapAhead.into,
+          scenePrefetch = caches => ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene)
+        )
       )
-    }.use { case (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice, stateManager) =>
-      val themeManager = com.serenity.ui.theme.config.AppThemeManager.create
+      Resource
+        .eval(logger.info("Starting Serenity text editor"))
+        .flatMap(_ => manager(logger, counting))
+        .map((resizeCallbackDispatcher, timerSupervisor, scrollCountNotice, _))
+    }
+    val themeManager = com.serenity.ui.theme.config.AppThemeManager.create
+    owned.use { (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice, stateManager) =>
       for
         startupTheme <- AppStartup.startupTheme(stateManager.sessionStartupInfo, themeManager)
         _ <- AppStartup.initializeState(

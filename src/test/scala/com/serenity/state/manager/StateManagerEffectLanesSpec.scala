@@ -7,6 +7,7 @@ import com.serenity.config.AppConfig
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
@@ -18,7 +19,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * supersedes an older one on the same lane, and a result that is no longer current when it reaches the dispatcher is
   * dropped rather than applied.
   */
-class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
+class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -35,7 +36,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers:
   ): IO[(Ref[IO, AppState], StateManagerOperationBoundary)] =
     for
       modelRef   <- ModelViews.modelOf(state)
-      operations <- StateManagerOperationBoundary.create(modelRef, logger, beforeDocumentAnalysisStart)
+      operations <- acquire(StateManagerOperationBoundary.create(modelRef, logger, beforeDocumentAnalysisStart))
     yield (ModelViews.appRef(modelRef), operations)
 
   private def withEditorContent(state: AppState, content: String): AppState =

@@ -18,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
   * `ContextualToolbar`/`ContextualToolbarLayout` each test exercises directly.
   */
 trait ContextualToolbarTestSupport extends Matchers with StateManagerTestSupport:
-  self: org.scalatest.Assertions =>
+  self: org.scalatest.TestSuite =>
 
   final protected case class Point(x: Int, y: Int, pixelX: Int = 0, pixelY: Int = 0)
 

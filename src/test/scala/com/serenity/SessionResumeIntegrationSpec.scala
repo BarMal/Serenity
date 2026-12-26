@@ -44,11 +44,13 @@ class SessionResumeIntegrationSpec extends AnyFlatSpec with Matchers with StateM
       viewportSize = ViewportSize(80, 24)
 
       // ---- First launch: fresh start, new document, type content, save session ----
-      firstManager <- StateManager.apply(
-        testLogger("SessionResumeIntegrationSpec-first"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      firstManager <- acquire(
+        StateManager.apply(
+          testLogger("SessionResumeIntegrationSpec-first"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       firstInitial <- AppStartup.initializeState(
         firstManager,
@@ -81,11 +83,13 @@ class SessionResumeIntegrationSpec extends AnyFlatSpec with Matchers with StateM
       // ---- Close Serenity: nothing further happens on firstManager, simulating quit. ----
 
       // ---- Open again: a brand-new StateManager over the same session root, exactly like a fresh process launch. ----
-      secondManager <- StateManager.apply(
-        testLogger("SessionResumeIntegrationSpec-second"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      secondManager <- acquire(
+        StateManager.apply(
+          testLogger("SessionResumeIntegrationSpec-second"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       secondInitial <- AppStartup.initializeState(
         secondManager,
@@ -125,11 +129,13 @@ class SessionResumeIntegrationSpec extends AnyFlatSpec with Matchers with StateM
       viewportSize = ViewportSize(80, 24)
 
       // ---- First launch: create and save a session (no TUI mode -- Runtime is never persisted). ----
-      firstManager <- StateManager.apply(
-        testLogger("SessionResumeIntegrationSpec-runtime-first"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      firstManager <- acquire(
+        StateManager.apply(
+          testLogger("SessionResumeIntegrationSpec-runtime-first"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       firstInitial <- AppStartup.initializeState(
         firstManager,
@@ -147,11 +153,13 @@ class SessionResumeIntegrationSpec extends AnyFlatSpec with Matchers with StateM
       _ <- firstManager.executeCommand(saveSessionCommand)
 
       // ---- Second launch: TUI mode with ModifyOtherKeys tier -- both are "never persisted" and must survive restore. ----
-      secondManager <- StateManager.apply(
-        testLogger("SessionResumeIntegrationSpec-runtime-second"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      secondManager <- acquire(
+        StateManager.apply(
+          testLogger("SessionResumeIntegrationSpec-runtime-second"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       secondInitial <- AppStartup.initializeState(
         secondManager,

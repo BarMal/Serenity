@@ -6,14 +6,14 @@ import com.serenity.keystroke.events.{InsertChar, ResizeEvent, ToggleCommandRunn
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class CommandRunnerCursorBugSpec extends AnyFlatSpec with Matchers:
+class CommandRunnerCursorBugSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -24,10 +24,12 @@ class CommandRunnerCursorBugSpec extends AnyFlatSpec with Matchers:
   "renderCursorOnly behavior with Command Runner" should "not render editor cursor when command runner is focused" in {
     val logger = LoggerFactory[IO].getLogger(using LoggerName("Test"))
     val test = for
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
 
       // Set up initial state with some text and cursor position
@@ -73,10 +75,12 @@ class CommandRunnerCursorBugSpec extends AnyFlatSpec with Matchers:
   "Command Runner Positioning" should "render at consistent center position regardless of editor cursor location" in {
     val logger = LoggerFactory[IO].getLogger(using LoggerName("Test"))
     val test = for
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
 
       // Set terminal size for consistent testing

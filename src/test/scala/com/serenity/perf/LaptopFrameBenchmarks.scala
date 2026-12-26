@@ -22,7 +22,7 @@ import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.manager.{CursorViewport, DamageProducer, RenderCaches, StateManager, WrapAhead}
 import com.serenity.state.models.*
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{PerfAllocation, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
 import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererEntryPoints, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.terminal.SwingWindow
@@ -189,14 +189,17 @@ private[perf] object LaptopFrameBenchmarks:
   )(using IORuntime): (StateManager, BufferId) =
     given LoggerFactory[IO] = NoOpFactory[IO]
     val sessionRoot         = TestTemp.directory("serenity-laptop-benchmarks")
-    val stateManager = StateManager
-      .apply(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = dictionaryCache.getOrElse(WarmDictionary.cacheFor(config)),
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
-        wrapAhead = wrapAhead,
-        scenePrefetch = scenePrefetch
+    val stateManager = PerfAllocation
+      .unowned(
+        StateManager
+          .apply(
+            NoOpLogger[IO],
+            sessionRootOverride = Some(sessionRoot),
+            dictionaryCache = dictionaryCache.getOrElse(WarmDictionary.cacheFor(config)),
+            layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
+            wrapAhead = wrapAhead,
+            scenePrefetch = scenePrefetch
+          )
       )
       .unsafeRunSync()
     val proseBufferId = (for

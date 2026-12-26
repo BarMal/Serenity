@@ -8,13 +8,13 @@ import com.serenity.config.{AppConfig, SpellCheckConfig}
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.spellcheck.IncrementalSpellFixture
 import com.serenity.state.models.*
-import com.serenity.testkit.AwaitCondition
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.NoOpLogger
 
 /** Each analysis pass used to look for the dictionary files again, though they change far less often than the text. */
-class StateManagerDictionarySnapshotReuseSpec extends AnyFlatSpec with Matchers:
+class StateManagerDictionarySnapshotReuseSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -54,12 +54,14 @@ class StateManagerDictionarySnapshotReuseSpec extends AnyFlatSpec with Matchers:
     val program =
       for
         modelRef <- ModelViews.modelOf(first)
-        operations <- StateManagerOperationBoundary.create(
-          modelRef,
-          NoOpLogger.impl[IO],
-          loadDictionary = (_, _) =>
-            loads.incrementAndGet()
-            IncrementalSpellFixture.snapshot
+        operations <- acquire(
+          StateManagerOperationBoundary.create(
+            modelRef,
+            NoOpLogger.impl[IO],
+            loadDictionary = (_, _) =>
+              loads.incrementAndGet()
+              IncrementalSpellFixture.snapshot
+          )
         )
         _ <- operations.modelCommit.commitState(first.copy(), first)
         _ <- operations.modelCommit.commitState(typed, first)
@@ -80,12 +82,14 @@ class StateManagerDictionarySnapshotReuseSpec extends AnyFlatSpec with Matchers:
     val program =
       for
         modelRef <- ModelViews.modelOf(first)
-        operations <- StateManagerOperationBoundary.create(
-          modelRef,
-          NoOpLogger.impl[IO],
-          loadDictionary = (_, _) =>
-            loads.incrementAndGet()
-            IncrementalSpellFixture.snapshot
+        operations <- acquire(
+          StateManagerOperationBoundary.create(
+            modelRef,
+            NoOpLogger.impl[IO],
+            loadDictionary = (_, _) =>
+              loads.incrementAndGet()
+              IncrementalSpellFixture.snapshot
+          )
         )
         _ <- operations.modelCommit.commitState(first.copy(), first)
         _ <- operations.modelCommit.commitState(typed, first)
@@ -112,12 +116,14 @@ class StateManagerDictionarySnapshotReuseSpec extends AnyFlatSpec with Matchers:
     val program =
       for
         modelRef <- ModelViews.modelOf(first)
-        operations <- StateManagerOperationBoundary.create(
-          modelRef,
-          NoOpLogger.impl[IO],
-          loadDictionary = (_, _) =>
-            loads.incrementAndGet()
-            IncrementalSpellFixture.snapshot
+        operations <- acquire(
+          StateManagerOperationBoundary.create(
+            modelRef,
+            NoOpLogger.impl[IO],
+            loadDictionary = (_, _) =>
+              loads.incrementAndGet()
+              IncrementalSpellFixture.snapshot
+          )
         )
         _ <- operations.modelCommit.commitState(first.copy(), first)
         _ <- AwaitCondition.awaitValue(flaggedCount(operations))(_ == 1)

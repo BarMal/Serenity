@@ -12,7 +12,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.presets.{UiPreset, UiPresetStore}
 import com.serenity.ui.theme.Theme
 import org.scalatest.BeforeAndAfterAll
@@ -22,7 +22,7 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
 /** Giving a custom preset a theme, or taking it away, through the preset commands and the store behind them. */
-class StateManagerUiPresetThemeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
+class StateManagerUiPresetThemeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -42,13 +42,15 @@ class StateManagerUiPresetThemeSpec extends AnyFlatSpec with Matchers with Befor
     val path: Path = Files.createDirectories(root.resolve(name)).resolve("ui-presets.json")
     val store      = UiPresetStore(path)
 
-    val sm: StateManager = StateManager
-      .apply(
-        LoggerFactory[IO].getLogger(using LoggerName("StateManagerUiPresetThemeSpec")),
-        uiPresetStore = store,
-        sessionRootOverride = Some(Files.createDirectories(root.resolve(s"$name-session"))),
-        dictionaryCache = SharedDictionary.default
-      )
+    val sm: StateManager = acquire(
+      StateManager
+        .apply(
+          LoggerFactory[IO].getLogger(using LoggerName("StateManagerUiPresetThemeSpec")),
+          uiPresetStore = store,
+          sessionRootOverride = Some(Files.createDirectories(root.resolve(s"$name-session"))),
+          dictionaryCache = SharedDictionary.default
+        )
+    )
       .unsafeRunSync()
 
     (sm.applyEvent(RunCommand("open-settings")) >> sm.runtimeLifecycle.awaitEffects).unsafeRunSync()

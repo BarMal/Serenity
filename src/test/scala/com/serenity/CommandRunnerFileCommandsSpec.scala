@@ -12,7 +12,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.layout.*
 import org.scalatest.concurrent.Eventually.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -21,7 +21,7 @@ import org.scalatest.time.{Seconds, Span}
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class CommandRunnerFileCommandsSpec extends AnyFlatSpec with Matchers:
+class CommandRunnerFileCommandsSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
@@ -46,14 +46,16 @@ class CommandRunnerFileCommandsSpec extends AnyFlatSpec with Matchers:
   ): StateManager =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("CommandRunnerFileCommandsSpec"))
-    StateManager
-      .apply(
-        logger,
-        sessionRootOverride = sessionRootOverride,
-        configPersistencePath = configPersistencePath,
-        fileDialog = fileDialog,
-        dictionaryCache = SharedDictionary.default
-      )
+    acquire(
+      StateManager
+        .apply(
+          logger,
+          sessionRootOverride = sessionRootOverride,
+          configPersistencePath = configPersistencePath,
+          fileDialog = fileDialog,
+          dictionaryCache = SharedDictionary.default
+        )
+    )
       .unsafeRunSync()
 
   private def executeCommandThroughRunner(

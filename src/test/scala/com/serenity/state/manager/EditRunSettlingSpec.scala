@@ -17,7 +17,7 @@ import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{AppEffect, LspQueueEffect}
-import com.serenity.testkit.{SharedDictionary, StateDifference, TestMeasure, VirtualTime}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, StateDifference, TestMeasure, VirtualTime}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -29,7 +29,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
   * (#1879): centring, the language-server sync, the preview bump and the lane resubmissions all follow the run's final
   * state, which must be the state applying the same events one at a time reaches.
   */
-class EditRunSettlingSpec extends AnyFlatSpec with Matchers:
+class EditRunSettlingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -50,11 +50,13 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers:
 
   private def editor(config: AppConfig): IO[(StateManager, BufferId)] =
     for
-      stateManager <- StateManager(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(TestTemp.directory("edit-run")),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(TestTemp.directory("edit-run")),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _        <- stateManager.updateState(state => state.copy(persisted = state.persisted.copy(config = config)))
       bufferId <- stateManager.createBuffer(proseDocument, None)

@@ -41,11 +41,13 @@ class SessionCommandRecentsSpec extends AnyFlatSpec with Matchers with StateMana
     (stateManager.applyEvent(Enter) >> stateManager.runtimeLifecycle.awaitEffects).unsafeRunSync()
 
   private def stateManagerAt(root: Path): StateManager =
-    StateManager(
-      testLogger("SessionCommandRecentsSpec"),
-      sessionRootOverride = Some(root),
-      dictionaryCache = SharedDictionary.default,
-      layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+    acquire(
+      StateManager(
+        testLogger("SessionCommandRecentsSpec"),
+        sessionRootOverride = Some(root),
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
     ).unsafeRunSync()
 
   private def currentSessionFile(root: Path): Path =

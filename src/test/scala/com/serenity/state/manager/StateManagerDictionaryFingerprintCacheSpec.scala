@@ -7,6 +7,7 @@ import com.serenity.TestTemp
 import com.serenity.config.{AppConfig, SpellCheckConfig, SpellCheckDictionaryFingerprint}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -21,7 +22,7 @@ import org.scalatest.matchers.should.Matchers
   * window focus-gain backstop that also calls it. Each repeated commit hands over an equal copy, since re-committing
   * the very instance already committed skips the follow-up work altogether (#1845).
   */
-class StateManagerDictionaryFingerprintCacheSpec extends AnyFlatSpec with Matchers:
+class StateManagerDictionaryFingerprintCacheSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -62,10 +63,12 @@ class StateManagerDictionaryFingerprintCacheSpec extends AnyFlatSpec with Matche
       val program = for
         modelRef <- ModelViews.modelOf(state)
         calls    <- Ref.of[IO, Int](0)
-        operations <- StateManagerOperationBoundary.create(
-          modelRef,
-          org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
-          discoverDictionaryFingerprints = countingDiscovery(calls, IO.pure(fixedFingerprint(1L)))
+        operations <- acquire(
+          StateManagerOperationBoundary.create(
+            modelRef,
+            org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
+            discoverDictionaryFingerprints = countingDiscovery(calls, IO.pure(fixedFingerprint(1L)))
+          )
         )
         // Warms the cache -- this first commit is expected to pay for exactly one discovery.
         _                <- operations.modelCommit.commitState(state.copy(), state)
@@ -93,10 +96,12 @@ class StateManagerDictionaryFingerprintCacheSpec extends AnyFlatSpec with Matche
     val program = for
       modelRef <- ModelViews.modelOf(initialState)
       calls    <- Ref.of[IO, Int](0)
-      operations <- StateManagerOperationBoundary.create(
-        modelRef,
-        org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
-        discoverDictionaryFingerprints = countingDiscovery(calls, IO.pure(fixedFingerprint(1L)))
+      operations <- acquire(
+        StateManagerOperationBoundary.create(
+          modelRef,
+          org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
+          discoverDictionaryFingerprints = countingDiscovery(calls, IO.pure(fixedFingerprint(1L)))
+        )
       )
       _                <- operations.modelCommit.commitState(initialState.copy(), initialState)
       callsAfterFirst  <- calls.get
@@ -118,11 +123,13 @@ class StateManagerDictionaryFingerprintCacheSpec extends AnyFlatSpec with Matche
         calls              <- Ref.of[IO, Int](0)
         currentFingerprint <- Ref.of[IO, List[SpellCheckDictionaryFingerprint]](fixedFingerprint(1L))
         analysisStarts     <- Ref.of[IO, Int](0)
-        operations <- StateManagerOperationBoundary.create(
-          modelRef,
-          org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
-          beforeDocumentAnalysisStart = analysisStarts.update(_ + 1),
-          discoverDictionaryFingerprints = countingDiscovery(calls, currentFingerprint.get)
+        operations <- acquire(
+          StateManagerOperationBoundary.create(
+            modelRef,
+            org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
+            beforeDocumentAnalysisStart = analysisStarts.update(_ + 1),
+            discoverDictionaryFingerprints = countingDiscovery(calls, currentFingerprint.get)
+          )
         )
         // Warms the cache and starts the first analysis pass for the buffer's initial content.
         _                 <- operations.modelCommit.commitState(state.copy(), state)
@@ -169,8 +176,10 @@ class StateManagerDictionaryFingerprintCacheSpec extends AnyFlatSpec with Matche
         )
       )
       val program = for
-        modelRef    <- ModelViews.modelOf(state)
-        operations  <- StateManagerOperationBoundary.create(modelRef, org.typelevel.log4cats.noop.NoOpLogger.impl[IO])
+        modelRef <- ModelViews.modelOf(state)
+        operations <- acquire(
+          StateManagerOperationBoundary.create(modelRef, org.typelevel.log4cats.noop.NoOpLogger.impl[IO])
+        )
         directories <- operations.dictionaryWatchDirectories
         _           <- operations.shutdownEffects()
       yield directories.should(contain(configuredDirectory))
@@ -181,8 +190,10 @@ class StateManagerDictionaryFingerprintCacheSpec extends AnyFlatSpec with Matche
   it should "be empty once the spell-check config disabling it has committed" in {
     val disabledState = AppState.initial
     val program = for
-      modelRef    <- ModelViews.modelOf(disabledState)
-      operations  <- StateManagerOperationBoundary.create(modelRef, org.typelevel.log4cats.noop.NoOpLogger.impl[IO])
+      modelRef <- ModelViews.modelOf(disabledState)
+      operations <- acquire(
+        StateManagerOperationBoundary.create(modelRef, org.typelevel.log4cats.noop.NoOpLogger.impl[IO])
+      )
       directories <- operations.dictionaryWatchDirectories
       _           <- operations.shutdownEffects()
     yield directories.shouldBe(Set.empty)
