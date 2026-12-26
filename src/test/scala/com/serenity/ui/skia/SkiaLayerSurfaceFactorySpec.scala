@@ -8,7 +8,13 @@ import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, SurfaceContentIdentity}
+import com.serenity.ui.renderer.{
+  DeviceArea,
+  FrameImage,
+  FrameSurfaceFactory,
+  FrameSurfaceRequest,
+  SurfaceContentIdentity
+}
 import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skia.{Bitmap, Image, Picture}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -350,13 +356,14 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     SkiaTextCaches.heldBy(harness.caches.backendCaches) shouldBe true
   }
 
-  "A layer's image frames" should "copy only the rows a typing frame changed, though its clear leaves tall columns (#2489)" in {
+  "A layer's image frames" should "bring the layer only the rows a typing frame changed, though its clear leaves tall columns (#2489)" in {
     // The frame's clear covers everything the plan keeps nothing of, here the columns either side of the text rows,
     // as tall as the window, which reach every band with the pixels it already has.
     val canvas = new JPanel
     canvas.setSize(100, 60)
     val caches   = TestMeasure.renderCaches()
-    val factory  = new LayerSurfaceFactory(_ => new FakeHost, SkiaRasterSurfaceFactory, LayerFrames.Image)
+    val host     = new FakeHost
+    val factory  = new LayerSurfaceFactory(_ => host, SkiaRasterSurfaceFactory, LayerFrames.Image)
     val row      = PixelRect(12, 20, 76, 10)
     val reported = new AtomicReference(Option.empty[List[PixelRect]])
     def frame(paint: com.serenity.ui.renderer.RenderSurface => Unit): Unit =
@@ -375,7 +382,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
       )
       paint(surface)
       surface.flush()
-    val layer = caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames(bandRows = 10))
+    caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames(bandRows = 10))
     frame(_.pixels.fillPixelRect(0, 0, 100, 60, blue))
     reported.set(Some(List(row)))
     List(red, blue, red).foreach { typed =>
@@ -383,6 +390,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
         surface.clearViewportExcept(blue, List(PixelRect(12, 0, 76, 20), PixelRect(12, 30, 76, 30)))
         surface.pixels.fillPixelRect(row.xPx, row.yPx, row.widthPx, row.heightPx, typed)
       }
-      layer.copiedPixels shouldBe 100L * row.heightPx
+      val shown :: before :: _ = host.images.get: @unchecked
+      shown.bands.filterNot(before.bands.contains).map(_.area) shouldBe Vector(DeviceArea(0, 20, 100, 10))
     }
   }

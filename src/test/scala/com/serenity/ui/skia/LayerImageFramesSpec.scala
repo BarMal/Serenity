@@ -5,18 +5,14 @@ import org.jetbrains.skia.{Bitmap, Paint, Rect, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The images a window's layer is given of each frame's row bands (#2489): a band that is not new keeps the texture the
-  * GPU already has of it.
+/** The two surfaces a window's image frames are painted on (#2489): a frame never paints the surface whose snapshot is
+  * still published, which would make Skia copy all of it first. The window here is lower than one band of rows, so
+  * every frame that changes a pixel is published as such a snapshot; [[LayerImageBandsSpec]] has those that are not.
   */
 class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
 
   private val Red  = 0xffc81e1e
   private val Blue = 0xff1e1ec8
-
-  private val Width    = 100
-  private val Height   = 60
-  private val BandRows = 20
-  private val everyRow = DeviceArea(0, 0, Width, Height)
 
   private def fill(surface: Surface, area: DeviceArea, argb: Int): Unit =
     val paint = Paint()
@@ -31,148 +27,189 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
     try Bitmap.Companion.makeFromImage(image).getColor(x, y)
     finally image.close()
 
-  private def colorAt(frame: LayerImage, x: Int, y: Int): Int =
-    Bitmap.Companion.makeFromImage(LayerImages.joined(frame)).getColor(x, y)
+  private val left  = DeviceArea(0, 0, 20, 20)
+  private val right = DeviceArea(40, 0, 20, 20)
 
-  private def newFrames = new LayerImageFrames(BandRows)
-
-  /** Paints `area` and presents the frame as having changed `said`. */
-  private def frame(frames: LayerImageFrames, area: DeviceArea, argb: Int)(said: Option[List[DeviceArea]]): LayerImage =
-    fill(frames.surfaceFor(Width, Height, 1.0), area, argb)
-    frames.presented(said)
-
-  private def sharedBands(before: LayerImage, after: LayerImage): Vector[Boolean] =
-    before.bands.zip(after.bands).map((old, next) => old eq next)
-
-  private val inSecondBand = DeviceArea(30, 25, 10, 5)
-
-  "LayerImageFrames" should "publish the whole of a window's first frame, in bands that meet" in {
-    val first = frame(newFrames, everyRow, Red)(Some(List(everyRow)))
-    first.bands.map(band => (band.topPx, band.image.getWidth, band.image.getHeight)) shouldBe
-      Vector((0, 100, 20), (20, 100, 20), (40, 100, 20))
-    List((0, 0), (99, 19), (0, 20), (99, 59)).foreach((x, y) => colorAt(first, x, y) shouldBe Red)
+  "LayerImageFrames" should "paint consecutive frames on two surfaces in turn" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
+    frames.presented(Some(List(left)))
+    val second = frames.surfaceFor(100, 60, 1.0)
+    fill(second, right, Red)
+    frames.presented(Some(List(right)))
+    val third = frames.surfaceFor(100, 60, 1.0)
+    second should not be theSameInstanceAs(first)
+    third shouldBe theSameInstanceAs(first)
   }
 
-  it should "end the last band with the window" in {
-    val frames = newFrames
-    fill(frames.surfaceFor(Width, 50, 1.0), DeviceArea(0, 0, Width, 50), Red)
-    val first = frames.presented(None)
-    first.bands.map(band => (band.topPx, band.image.getHeight)) shouldBe Vector((0, 20), (20, 20), (40, 10))
+  it should "bring the surface it hands out up to what the last frame painted on the other one" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
+    frames.presented(Some(List(left)))
+    val second = frames.surfaceFor(100, 60, 1.0)
+    colorAt(second, 5, 5) shouldBe Red
+    fill(second, right, Blue)
+    frames.presented(Some(List(right)))
+    val third = frames.surfaceFor(100, 60, 1.0)
+    colorAt(third, 5, 5) shouldBe Red
+    colorAt(third, 45, 5) shouldBe Blue
   }
 
-  it should "publish a new image only of the band a frame changed" in {
-    val frames = newFrames
-    val first  = frame(frames, everyRow, Red)(Some(List(everyRow)))
-    val second = frame(frames, inSecondBand, Blue)(Some(List(inSecondBand)))
-    sharedBands(first, second) shouldBe Vector(true, false, true)
-    colorAt(second, 35, 27) shouldBe Blue
-    colorAt(second, 5, 27) shouldBe Red
-    frames.copiedPixels shouldBe Width.toLong * BandRows
+  it should "copy only what the last frame changed once both surfaces have started" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    fill(frames.surfaceFor(100, 60, 1.0), right, Red)
+    frames.presented(Some(List(right)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe 400L
   }
 
-  it should "publish both bands a change crosses" in {
-    val frames   = newFrames
-    val crossing = DeviceArea(0, 19, 4, 2)
-    val first    = frame(frames, everyRow, Red)(None)
-    val second   = frame(frames, crossing, Blue)(Some(List(crossing)))
-    sharedBands(first, second) shouldBe Vector(false, false, true)
+  it should "copy the last frame's changes as one area per run of rows they overlap in, however many there are" in {
+    // A frame records hundreds of painted rectangles; an exact copy plan over them cost more than the copy (#2489).
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    fill(frames.surfaceFor(100, 60, 1.0), DeviceArea(0, 0, 10, 10), Red)
+    val tiles = (0 until 500).toList.map(i => DeviceArea(i % 50, 40 + i % 5, 1, 1))
+    frames.presented(Some(DeviceArea(0, 0, 10, 10) :: DeviceArea(50, 5, 10, 10) :: tiles))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe (60L * 15) + (50L * 5)
   }
 
-  it should "keep a band whose pixels came out the same, however much of it was painted" in {
-    val frames  = newFrames
-    val first   = frame(frames, everyRow, Red)(Some(List(everyRow)))
-    val surface = frames.surfaceFor(Width, Height, 1.0)
-    fill(surface, everyRow, Red)
-    fill(surface, inSecondBand, Blue)
-    val second = frames.presented(Some(List(everyRow)))
-    sharedBands(first, second) shouldBe Vector(true, false, true)
-  }
-
-  it should "find a change of one pixel at either end of an area" in
-    List((0, 20), (99, 39)).foreach { (x, y) =>
-      val frames = newFrames
-      val first  = frame(frames, everyRow, Red)(None)
-      val second = frame(frames, DeviceArea(x, y, 1, 1), Blue)(Some(List(DeviceArea(0, 20, Width, 20))))
-      withClue(s"pixel $x,$y: ")(sharedBands(first, second) shouldBe Vector(true, false, true))
-      colorAt(second, x, y) shouldBe Blue
-    }
-
-  it should "take areas that reach outside the window as far as they are inside it" in {
-    val frames = newFrames
-    val first  = frame(frames, everyRow, Red)(None)
-    val second = frame(frames, DeviceArea(0, 50, Width, 10), Blue)(Some(List(DeviceArea(-10, 50, 500, 500))))
-    sharedBands(first, second) shouldBe Vector(true, true, false)
-  }
-
-  it should "publish every band anew when the frame's changes are not known" in {
-    val frames = newFrames
-    val first  = frame(frames, everyRow, Red)(None)
-    val second = frame(frames, inSecondBand, Blue)(None)
-    sharedBands(first, second) shouldBe Vector(false, false, false)
-    frames.copiedPixels shouldBe Width.toLong * Height
-  }
-
-  it should "publish every band anew after a frame that was never presented, whose paint no one reported" in {
-    val frames = newFrames
-    val first  = frame(frames, everyRow, Red)(None)
-    fill(frames.surfaceFor(Width, Height, 1.0), DeviceArea(0, 0, 10, 10), Blue)
-    val second = frame(frames, inSecondBand, Blue)(Some(List(inSecondBand)))
-    sharedBands(first, second) shouldBe Vector(false, false, false)
-    colorAt(second, 5, 5) shouldBe Blue
-    val third = frame(frames, inSecondBand, Red)(Some(List(inSecondBand)))
-    sharedBands(second, third) shouldBe Vector(true, false, true)
-  }
-
-  it should "leave a published frame as it was when later frames paint over the surface" in {
-    val frames = newFrames
-    val first  = frame(frames, everyRow, Red)(None)
-    frame(frames, everyRow, Blue)(Some(List(everyRow)))
-    colorAt(first, 35, 27) shouldBe Red
-  }
-
-  it should "keep a band's image open until the last frame showing it is closed" in {
-    val frames = newFrames
-    val first  = frame(frames, everyRow, Red)(None)
-    val second = frame(frames, inSecondBand, Blue)(Some(List(inSecondBand)))
-    val third  = frame(frames, everyRow, Blue)(Some(List(everyRow)))
-    first.close()
-    first.bands.map(_.image.isClosed) shouldBe Vector(false, true, false)
-    second.close()
-    second.bands.map(_.image.isClosed) shouldBe Vector(true, true, true)
-    third.bands.map(_.image.isClosed) shouldBe Vector(false, false, false)
-  }
-
-  it should "hand out the same surface for every frame of one size and scale, holding what the last one left" in {
-    val frames = newFrames
-    val first  = frames.surfaceFor(Width, Height, 1.0)
-    fill(first, inSecondBand, Red)
+  it should "copy the whole surface when the last frame's changes are not known" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
     frames.presented(None)
-    val second = frames.surfaceFor(Width, Height, 1.0)
-    second shouldBe theSameInstanceAs(first)
-    colorAt(second, 35, 27) shouldBe Red
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe 6000L
   }
 
-  it should "start blank, and publish everything, when the size or the scale changes" in {
-    val frames = newFrames
-    val first  = frame(frames, everyRow, Red)(None)
-    colorAt(frames.surfaceFor(120, Height, 1.0), 5, 5) shouldBe 0
-    val resized = frames.presented(Some(Nil))
-    resized.bands should have size 3
-    resized.bands.map(_.image.getWidth) shouldBe Vector(120, 120, 120)
-    colorAt(frames.surfaceFor(120, Height, 2.0), 5, 5) shouldBe 0
-    val rescaled = frames.presented(Some(Nil))
-    sharedBands(resized, rescaled) shouldBe Vector(false, false, false)
-    colorAt(first, 5, 5) shouldBe Red
+  it should "start the second surface from all of the first one" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe 6000L
   }
 
-  it should "name one content while the pixels are kept, and a new one when the surface starts blank" in {
-    val frames = newFrames
-    frames.surfaceFor(Width, Height, 1.0)
+  it should "hand out the same surface again, unchanged, after a frame that was never presented" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
+    val abandoned = frames.surfaceFor(100, 60, 1.0)
+    abandoned shouldBe theSameInstanceAs(first)
+    colorAt(abandoned, 5, 5) shouldBe Red
+  }
+
+  it should "start both surfaces blank when the size or the scale changes" in {
+    val frames = new LayerImageFrames
+    val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
+    frames.presented(Some(List(left)))
+    val resized = frames.surfaceFor(120, 60, 1.0)
+    resized.getWidth shouldBe 120
+    colorAt(resized, 5, 5) shouldBe 0
+    frames.presented(Some(Nil))
+    val rescaled = frames.surfaceFor(120, 60, 2.0)
+    colorAt(rescaled, 5, 5) shouldBe 0
+    frames.presented(Some(Nil))
+    colorAt(frames.surfaceFor(120, 60, 2.0), 5, 5) shouldBe 0
+  }
+
+  it should "name one content for both surfaces, so the renderer plans each frame from the last one shown" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
     val content = frames.content
-    frames.presented(None)
-    frames.surfaceFor(Width, Height, 1.0)
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(100, 60, 1.0)
     frames.content shouldBe theSameInstanceAs(content)
-    frames.presented(None)
-    frames.surfaceFor(120, Height, 1.0)
+    frames.presented(Some(List(right)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.content shouldBe theSameInstanceAs(content)
+  }
+
+  it should "name a new content when both surfaces start blank" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    val content = frames.content
+    frames.presented(Some(List(left)))
+    frames.surfaceFor(120, 60, 1.0)
     frames.content should not be theSameInstanceAs(content)
+  }
+
+  private def pixelsOf(surface: Surface): Array[Int] =
+    val image = surface.makeImageSnapshot()
+    try
+      val bitmap = Bitmap.Companion.makeFromImage(image)
+      Array.tabulate(surface.getWidth * surface.getHeight)(i =>
+        bitmap.getColor(i % surface.getWidth, i / surface.getWidth)
+      )
+    finally image.close()
+
+  /** Two surfaces started from a striped first frame, the second open: what a scroll is painted on. */
+  private def striped(frames: LayerImageFrames): (Surface, Surface) =
+    val first = frames.surfaceFor(100, 60, 1.0)
+    (0 until 6).foreach(band => fill(first, DeviceArea(0, band * 10, 100, 10), 0xff000000 | (band * 0x283c50)))
+    frames.presented(Some(List(DeviceArea(0, 0, 100, 60))))
+    (first, frames.surfaceFor(100, 60, 1.0))
+
+  private val scrolled = DeviceArea(0, 10, 100, 50)
+  private val exposed  = DeviceArea(0, 50, 100, 10)
+
+  it should "move the other surface's rows as the last frame moved its own, and copy only what it changed besides (#2489)" in {
+    val frames            = new LayerImageFrames
+    val (first, scroller) = striped(frames)
+    PixelMove.inPlace(scroller, scrolled, -10)
+    fill(scroller, exposed, Red)
+    frames.presented(
+      Some(List(DeviceArea(0, 0, 100, 60))),
+      moves = List(RasterCopyPlan.Move(scrolled, -10)),
+      writes = Some(List(exposed))
+    )
+    val next = frames.surfaceFor(100, 60, 1.0)
+    next shouldBe theSameInstanceAs(first)
+    pixelsOf(next).sameElements(pixelsOf(scroller)) shouldBe true
+    frames.copiedPixels shouldBe exposed.width.toLong * exposed.height
+  }
+
+  it should "follow a move back down over rows a move up took, as a scroll that reverses does" in {
+    val frames            = new LayerImageFrames
+    val (first, scroller) = striped(frames)
+    val down              = DeviceArea(0, 0, 100, 40)
+    PixelMove.inPlace(scroller, down, 20)
+    fill(scroller, DeviceArea(0, 0, 100, 20), Blue)
+    frames.presented(
+      Some(List(DeviceArea(0, 0, 100, 60))),
+      moves = List(RasterCopyPlan.Move(down, 20)),
+      writes = Some(List(DeviceArea(0, 0, 100, 20)))
+    )
+    pixelsOf(frames.surfaceFor(100, 60, 1.0)).sameElements(pixelsOf(scroller)) shouldBe true
+    frames.copiedPixels shouldBe 100L * 20
+  }
+
+  it should "copy a frame that moved rows as before when what it painted after the move is not known" in {
+    val frames        = new LayerImageFrames
+    val (_, scroller) = striped(frames)
+    PixelMove.inPlace(scroller, scrolled, -10)
+    fill(scroller, exposed, Red)
+    frames.presented(Some(List(DeviceArea(0, 0, 100, 60))), moves = List(RasterCopyPlan.Move(scrolled, -10)))
+    pixelsOf(frames.surfaceFor(100, 60, 1.0)).sameElements(pixelsOf(scroller)) shouldBe true
+    frames.copiedPixels shouldBe 6000L
+  }
+
+  it should "copy a frame's few changes as they are, so a column as tall as the surface does not take every row with it (#2489)" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    fill(frames.surfaceFor(100, 60, 1.0), DeviceArea(0, 0, 10, 60), Red)
+    val column = DeviceArea(0, 0, 10, 60)
+    val row    = DeviceArea(0, 30, 100, 10)
+    frames.presented(Some(List(column, row)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe (10L * 60) + (90L * 10)
   }

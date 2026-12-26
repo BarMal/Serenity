@@ -48,10 +48,10 @@ class LayerSurfaceFactory private[ui] (
       case SwingPresentationSite(canvas) => LayerSurfaceFactory.WindowLayer.of(canvas).prepare(canvas, buildHost)
       case _                             => ()
 
-  /** Paints the frame on the window's raster surface and publishes its pixels. A frame whose content persists starts
-    * from the pixels the last one left, so the renderer paints only what changed, as the raster arm does, and publishes
-    * new images only of the rows it changed ([[LayerImageFrames]]). Any other frame gets a surface of its own, closed
-    * once its snapshot is taken.
+  /** Paints the frame on one of the window's two raster surfaces and publishes its pixels. A frame whose content
+    * persists starts from the pixels the last one left, so the renderer paints only what changed, as the raster arm
+    * does, and the layer is given new images only of the rows that changed ([[LayerImageFrames]]). Any other frame gets
+    * a surface of its own, closed once its snapshot is taken.
     */
   private def paint(request: FrameSurfaceRequest, host: LayerHost): RenderSurface =
     val geometry = request.geometry
@@ -75,22 +75,27 @@ class LayerSurfaceFactory private[ui] (
       SkiaTextCaches.of(request.backendCaches),
       request.textCaches.styledFonts,
       onFlush = () =>
-        host.publishImage(
-          kept.fold(wholeOf(surface))(_.presented(changedAreas(request, changes, widthPx, heightPx)))
-        ),
+        host.publishImage(kept.fold(onlyFrameOf(surface)) { frames =>
+          val moves = changes.fold(Nil)(_.moves)
+          frames.presented(
+            changedAreas(request, changes, widthPx, heightPx),
+            moves,
+            changes.filter(_ => moves.nonEmpty).map(_.paint)
+          )
+        }),
       screen = Some(geometry.identity),
       changes = changes,
       keepsContent = kept.isDefined,
       contentOwner = kept.map(_.content)
     )
 
-  private def wholeOf(surface: Surface): LayerImage =
+  private def onlyFrameOf(surface: Surface): LayerImage =
     val image = surface.makeImageSnapshot()
     surface.close()
     LayerImage.whole(image)
 
-  /** Every device area the frame may have changed: what the renderer reported, everything the surface recorded
-    * painting, and the rows it moved, where they came from and where they went. `None` when the renderer could not say.
+  /** Every device area the frame changed besides the rows it moved, which [[LayerImageFrames]] is told of apart: what
+    * the renderer reported and everything the surface recorded painting. `None` when the renderer could not say.
     */
   private def changedAreas(
     request: FrameSurfaceRequest,
@@ -100,14 +105,15 @@ class LayerSurfaceFactory private[ui] (
   ): Option[List[DeviceArea]] =
     val scale = request.geometry.deviceScale
     request.changedRegion().map { reported =>
-      reported.map(DeviceArea.around(_, scale.x, scale.y, widthPx, heightPx)) ++ changes.fold(Nil)(paintOf) ++
-        changes.fold(Nil)(_.moves).flatMap(move => List(move.area, DeviceAreas.shifted(move.area, move.dyPx)))
+      reported.map(DeviceArea.around(_, scale.x, scale.y, widthPx, heightPx)) ++ changes.fold(Nil)(paintOf)
     }
 
-  /** What the surface recorded painting, or the runs of rows it reaches where that is too many areas to look at. */
+  /** What the surface recorded painting, as recorded when [[LayerImageFrames]] can plan over that many areas exactly,
+    * and as the row bands kept while recording when it cannot.
+    */
   private def paintOf(changes: ChangeRecorder): List[DeviceArea] =
     val records = changes.paintRecords
-    if records.sizeIs <= LayerImageFrames.ComparedAreas then records else changes.paintBands
+    if records.sizeIs <= LayerImageFrames.ExactPlanAreas then records else changes.paintBands
 
   private def record(request: FrameSurfaceRequest, host: LayerHost): RenderSurface =
     val geometry      = request.geometry
