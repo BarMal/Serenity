@@ -205,6 +205,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withPreferredWindowSize(PreferredWindowSize(1280, 800))
     .withWheelScrollLines(5)
     .withExplorerOpenMode(ExplorerOpenMode.Preview)
+    .withPrimarySelection(false)
     .withPanelEscapeTarget(AppMode.Code, PanelEscapeTarget.Previous)
     .withPanelEscapeTarget(AppMode.Prose, PanelEscapeTarget.Previous)
     .withHotkeyConfig(HotkeyConfig().withCommandBinding("toggle-line-numbers", "ctrl+alt+l"))

@@ -173,6 +173,7 @@ object AppRuntime:
     registerCloseCallback: (() => Unit) => Unit = _ => (),
     openPath: Option[Path] = None,
     systemClipboard: SystemClipboard[IO] = SystemClipboard.awt[IO],
+    primarySelection: PrimarySelectionLink = PrimarySelectionLink.none,
     frontend: Frontend = com.serenity.frontend.GuiFrontend,
     configNotice: Option[String] = None,
     recovery: StartupRecovery.Plan = StartupRecovery.Plan.normal,
@@ -301,7 +302,8 @@ object AppRuntime:
             markUserInput = markUserInput,
             damagePublishedFor = published => damagePublishedFor.set(Some(published)),
             observeBatch = observeTransition,
-            logEvent = (event, focus) => AppRuntimeLogging.logSelectiveEvents(event, focus, logger)
+            logEvent = (event, focus) => AppRuntimeLogging.logSelectiveEvents(event, focus, logger),
+            primarySelection = primarySelection
           )
         )
         inputLoop = runInputLoop(stateManager, inputHandler.inputBatches.through(inputFunnel))

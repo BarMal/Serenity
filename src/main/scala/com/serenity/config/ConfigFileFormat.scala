@@ -284,6 +284,10 @@ object ConfigFileFormat:
     ),
     field("editor.wheel_scroll_lines", "Lines one mouse-wheel notch scrolls"),
     field(
+      "editor.clipboard.primary_selection",
+      "On Linux, selecting text copies it to the primary selection and a middle click pastes it there"
+    ),
+    field(
       "explorer.open_mode",
       "Opening a file from the explorer: double-click, single-click, or preview (a single click opens a temporary " +
         "tab the next one replaces)"

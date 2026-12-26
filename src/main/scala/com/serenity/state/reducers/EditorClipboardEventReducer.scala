@@ -21,9 +21,12 @@ private[reducers] object EditorClipboardEventReducer:
       case Cut                     => reduceCut(ctx)
       case Paste                   => reducePaste(ctx)
       case PasteFromHistory(entry) => pasteEntry(ctx, entry)
-      case CutToDarlings           => reduceCutToDarlings(ctx)
-      case RestoreDarling          => reduceRestoreDarling(ctx)
-      case _                       => ReducerResult.noEffects(ctx.currentState)
+      case PastePrimarySelection(text) =>
+        if text.isEmpty then ReducerResult.noEffects(ctx.currentState)
+        else pasteEntry(ctx, ClipboardEntry(text, wholeLine = false))
+      case CutToDarlings  => reduceCutToDarlings(ctx)
+      case RestoreDarling => reduceRestoreDarling(ctx)
+      case _              => ReducerResult.noEffects(ctx.currentState)
 
   /** The selection, or with none every cursor's whole line, one per line. */
   private def copiedEntry(ctx: CursorEventContext): ClipboardEntry =

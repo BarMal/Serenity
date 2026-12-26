@@ -105,6 +105,10 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.inputConfig.wheelScrollLines,
       (config, value) => config.withWheelScrollLines(value)
     ),
+    field("editor.clipboard.primary_selection")(boolean)(
+      _.inputConfig.primarySelection,
+      (config, value) => config.withPrimarySelection(value)
+    ),
     field("explorer.open_mode")(
       enumerated(ExplorerOpenMode.fromConfigKey, _.configKey, text => ExplorerOpenMode.values.find(_.toString == text))
     )(_.inputConfig.explorerOpenMode, (config, value) => config.withExplorerOpenMode(value)),
