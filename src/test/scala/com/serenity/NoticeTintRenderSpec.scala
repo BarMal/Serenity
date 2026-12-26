@@ -22,7 +22,7 @@ class NoticeTintRenderSpec extends AnyFlatSpec with Matchers:
   private val metrics  = UiScenarioEnvironment().cellMetrics
 
   private def pixel(frame: ScenarioFrame, x: Int, y: Int): RenderColor =
-    RenderColor.fromArgb(frame.image.getRGB(x, y) | 0xff000000)
+    RenderColor.fromArgb(0xff000000 | frame.pixels.rgbAt(x, y))
 
   private def distance(a: RenderColor, b: RenderColor): Int =
     math.abs(a.red - b.red) + math.abs(a.green - b.green) + math.abs(a.blue - b.blue)

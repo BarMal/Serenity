@@ -15,7 +15,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, BufferId, Damage, PaneId}
 import com.serenity.state.reducers.EditorEventReducer
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.{MockRenderSurface, VerticalNavSupport}
@@ -141,7 +141,7 @@ private[perf] object DamageBenchmarks:
     * prints the share of the canvas the published rects cover.
     */
   private def caretMoveRepaint(name: String, placement: StatusLinePlacement): BenchmarkRunner.Benchmark =
-    val font = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font = TestFontSpecs.logical("Monospaced", 12f)
     // The canvas a mock surface clears is this many pixels: the cell AWT's metrics gave 12 pt Monospaced (7 x 15, ascent
     // 12, the same with the machine's fonts and CI's), kept as a constant so the benchmark's workload stays what it was.
     val metrics      = CellMetrics(charWidth = 7, lineHeight = 15, ascent = 12)
@@ -162,9 +162,9 @@ private[perf] object DamageBenchmarks:
           cursorVisible = false,
           surface,
           viewport,
-          AwtFonts.spec(font),
-          AwtFonts.spec(font),
-          AwtFonts.spec(font),
+          font,
+          font,
+          font,
           metrics,
           metrics,
           None,

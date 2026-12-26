@@ -14,7 +14,7 @@ import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.ScreenIdentity
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow, SdlKeyTranslation}
@@ -187,7 +187,7 @@ private[perf] object SdlKeyToSwapBenchmark:
       caches = stateManager.renderCaches
       settings = GlFrameSettings(
         metrics,
-        AwtFonts.spec(LaptopFrameBenchmarks.codeFont),
+        LaptopFrameBenchmarks.codeFont,
         geometry.logicalWidth,
         geometry.logicalHeight,
         geometry.scale,

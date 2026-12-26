@@ -71,21 +71,21 @@ class TestStepTests(unittest.TestCase):
     def test_master_builds_do_not_run_the_suite(self) -> None:
         step = _step(_job(_WORKFLOW, "build"), "Build runnable JAR")
         self.assertIn("if: github.ref == 'refs/heads/master'", step)
-        self.assertIn("sbt -v clean assembly writePackageVersion", step)
+        self.assertIn("sbt -v assembly writePackageVersion", step)
 
     def test_every_other_build_keeps_the_suite(self) -> None:
         step = _step(_job(_WORKFLOW, "build"), "Test and build runnable JAR")
         self.assertIn("if: github.ref != 'refs/heads/master'", step)
-        self.assertIn("sbt -v clean test assembly writePackageVersion", step)
+        self.assertIn("sbt -v test assembly writePackageVersion", step)
 
     def test_linux_runs_the_suite_under_a_virtual_display(self) -> None:
         step = _step(_job(_WORKFLOW, "build"), "Test and build runnable JAR")
         self.assertIn("apt-get install -y xvfb", step)
-        self.assertIn('xvfb-run -a -s "-screen 0 1920x1200x24" sbt -v clean test assembly writePackageVersion', step)
+        self.assertIn('xvfb-run -a -s "-screen 0 1920x1200x24" sbt -v test assembly writePackageVersion', step)
 
     def test_no_step_runs_the_suite_on_a_master_build(self) -> None:
         for step in _steps(_job(_WORKFLOW, "build")):
-            if "clean test" in step:
+            if "sbt -v test" in step:
                 self.assertIn("if: github.ref != 'refs/heads/master'", step)
 
 

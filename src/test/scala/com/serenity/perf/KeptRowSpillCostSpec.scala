@@ -1,7 +1,5 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.diagnostics.{FrameCounter, FrameCounts}
@@ -9,7 +7,7 @@ import com.serenity.keystroke.events.{DeleteBackward, InsertChar}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ArgbPixels, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -23,7 +21,7 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private def typingFrame(stateManager: StateManager): (FrameCounts, BufferedImage, BufferedImage) =
+  private def typingFrame(stateManager: StateManager): (FrameCounts, ArgbPixels, ArgbPixels) =
     val (before, after) = TypingTransition.of(stateManager)
     val damage          = DamageProducer.forTransition(before, after)
     damage should not be Damage.Everything
@@ -31,7 +29,7 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
     val _      = frames.render(before, Damage.Everything)
     val (counts, drawn) = frames.counting {
       val pixels = frames.render(after, damage)
-      (frames.lastFrame, pixels.toImage)
+      (frames.lastFrame, pixels.pixels)
     }
     (counts, drawn, fromScratch(after))
 
@@ -51,15 +49,14 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
       frames.lastFrame
     }
 
-  private def fromScratch(state: AppState): BufferedImage =
+  private def fromScratch(state: AppState): ArgbPixels =
     LaptopFrameBenchmarks
       .renderedFrame(state, TestMeasure.renderCaches(), LaptopFrameBenchmarks.frameImage(), cursorVisible = false)
-      .toImage
+      .pixels
 
-  private def differing(a: BufferedImage, b: BufferedImage): Int =
-    val width = a.getWidth
-    val pa    = a.getRGB(0, 0, width, a.getHeight, null, 0, width)
-    val pb    = b.getRGB(0, 0, width, b.getHeight, null, 0, width)
+  private def differing(a: ArgbPixels, b: ArgbPixels): Int =
+    val pa = a.argb.map(0xff000000 | _ & 0xffffff)
+    val pb = b.argb.map(0xff000000 | _ & 0xffffff)
     pa.indices.count(index => pa(index) != pb(index))
 
   // The rows each keystroke changes: the e-reader paragraph reflows into twelve rows across its columns; the
@@ -99,7 +96,7 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
       val _ = List(InsertChar('\u2502'), DeleteBackward).foldLeft(first) { (state, event) =>
         manager.applyEvent(event).unsafeRunSync()
         val next  = manager.getCurrentState.unsafeRunSync()
-        val drawn = frames.render(next, DamageProducer.forTransition(state, next)).toImage
+        val drawn = frames.render(next, DamageProducer.forTransition(state, next)).pixels
         withClue(s"after $event: ")(differing(drawn, fromScratch(next)) shouldBe 0)
         next
       }

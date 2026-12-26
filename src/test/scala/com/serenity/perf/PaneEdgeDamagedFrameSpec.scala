@@ -1,13 +1,11 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-
 import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.{PageDown, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{MacOsSeamQuarantine, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, MacOsSeamQuarantine, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -62,28 +60,28 @@ class PaneEdgeDamagedFrameSpec extends AnyFlatSpec with Matchers:
     )
   )
 
-  private def differingPixels(a: BufferedImage, b: BufferedImage): IndexedSeq[(Int, Int)] =
-    val width   = a.getWidth
-    val pixelsA = a.getRGB(0, 0, width, a.getHeight, null, 0, width)
-    val pixelsB = b.getRGB(0, 0, width, b.getHeight, null, 0, width)
+  private def differingPixels(a: ArgbPixels, b: ArgbPixels): IndexedSeq[(Int, Int)] =
+    val width   = a.widthPx
+    val pixelsA = a.argb.map(0xff000000 | _ & 0xffffff)
+    val pixelsB = b.argb.map(0xff000000 | _ & 0xffffff)
     pixelsA.indices.filter(index => pixelsA(index) != pixelsB(index)).map(index => (index % width, index / width))
 
-  private def argb(image: BufferedImage, x: Int, y: Int): String =
-    if x < 0 || y < 0 || x >= image.getWidth || y >= image.getHeight then "--------"
-    else f"${image.getRGB(x, y)}%08x"
+  private def argb(image: ArgbPixels, x: Int, y: Int): String =
+    if x < 0 || y < 0 || x >= image.widthPx || y >= image.heightPx then "--------"
+    else f"${0xff000000 | image.rgbAt(x, y)}%08x"
 
   /** What a mismatch needs to be understood on a machine nobody can reach (#2481): the metrics that place a device
     * pixel in a cell, the damage the frame drew, and both frames' pixels around the first mismatch.
     */
   private def diagnosis(
-    drawn: BufferedImage,
-    cold: BufferedImage,
+    drawn: ArgbPixels,
+    cold: ArgbPixels,
     differing: IndexedSeq[(Int, Int)],
     damage: Damage
   ): String =
     val metrics = LaptopFrameBenchmarks.cellMetrics
     val (x, y)  = differing.head
-    def around(image: BufferedImage): String =
+    def around(image: ArgbPixels): String =
       (y - 2 to y + 2).map(row => (x - 6 to x + 6).map(col => argb(image, col, row)).mkString(" ")).mkString("\n  ")
     s"""${differing.size} pixels differ on device rows ${differing.map(_._2).distinct.sorted.mkString(", ")}: ${differing.take(40).mkString(", ")}
        |os=${System.getProperty("os.name")} ${System.getProperty("os.arch")} scale=${LaptopFrameBenchmarks.DeviceScale}
@@ -119,8 +117,8 @@ class PaneEdgeDamagedFrameSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false
       )
 
-      val drawnImage = drawn.toImage
-      val coldImage  = cold.toImage
+      val drawnImage = drawn.pixels
+      val coldImage  = cold.pixels
       val differing  = differingPixels(drawnImage, coldImage)
       val clue       = if differing.isEmpty then "" else diagnosis(drawnImage, coldImage, differing, damage)
       if differing.nonEmpty then println(FrameDifferencePicture.of(scenario.name, drawnImage, coldImage, differing))

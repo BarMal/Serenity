@@ -1,8 +1,8 @@
 package com.serenity.ui.renderer
 
-import java.awt.{Color, Font}
+import java.awt.Color
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.terminal.AwtColours
 import com.serenity.ui.theme.TextStyle
@@ -20,7 +20,7 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
   protected def frames: FrameBackend
 
   private val metrics    = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
-  private val font       = new Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font       = TestFontSpecs.logical("Monospaced", 12)
   private val width      = 210
   private val height     = 130
   private val navy       = new Color(10, 20, 60)
