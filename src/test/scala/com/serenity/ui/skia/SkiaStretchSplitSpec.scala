@@ -1,10 +1,9 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.text.BreakIterator
 
 import com.serenity.SkiaPixels
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import org.jetbrains.skia.{Paint, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,14 +15,16 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaStretchSplitSpec extends AnyFlatSpec with Matchers:
 
-  private val font = new SkiaFontCache().faceFor(AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14))).font
+  private val font = new SkiaFontCache().faceFor(TestFontSpecs.logical("Serif", 14)).shaping
 
   private val leftToRightLines = List(
     "Latin"     -> "AVAWAY To the office, fi ffl waffle",
     "code"      -> "val x = a => b != c // note",
     "CJK"       -> "日本語のテキスト mixed 漢字 text",
     "combining" -> "é ạ̈ ô plain",
-    "emoji"     -> "hello 😀 👨‍👩‍👧 x"
+    "emoji"     -> "hello 😀 👨‍👩‍👧 x",
+    // A line of Skia's own with tabs, laid out as a line between each pair of tabs (#3123).
+    "tabbed" -> "é\tạ̈ ô\tplain α"
   )
 
   private def graphemeStarts(text: String): Vector[Int] =

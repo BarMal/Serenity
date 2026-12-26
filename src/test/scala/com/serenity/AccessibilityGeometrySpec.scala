@@ -1,6 +1,6 @@
 package com.serenity
 
-import java.awt.{Font, Point, Rectangle}
+import java.awt.{Point, Rectangle}
 import javax.accessibility.AccessibleText
 import javax.swing.{JComponent, JPanel}
 
@@ -8,7 +8,7 @@ import com.serenity.config.AppConfig
 import com.serenity.richtext.InlineAtom
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.accessibility.{
   AccessibilityRole,
   AccessibilitySnapshot,
@@ -26,7 +26,7 @@ import org.scalatest.matchers.should.Matchers
 class AccessibilityGeometrySpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
-  private val monoFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val monoFont    = TestFontSpecs.logical("Monospaced", 12f)
   private val cellMetrics = TestMeasure.cellMetrics(monoFont)
   private val viewport    = ViewportSize(60, 12)
   private val paneId      = PaneId(0)
@@ -53,7 +53,7 @@ class AccessibilityGeometrySpec extends AnyFlatSpec with Matchers:
     val scene = TestMeasure
       .renderCaches()
       .authoritativeScene
-      .forState(state, viewport, AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
+      .forState(state, viewport, monoFont, monoFont)
     FrameGeometry.of(state, scene, cellMetrics, measuresText = false)
 
   final private case class Shown(proxy: JComponent, reader: AccessibleText, geometry: FrameGeometry):

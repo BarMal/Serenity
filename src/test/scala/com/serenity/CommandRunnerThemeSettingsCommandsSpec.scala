@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.Font
 import java.nio.file.{Files, Path}
 
 import scala.concurrent.duration.*
@@ -269,7 +268,7 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers:
 
     val updatedState = stateManager.getCurrentState.unsafeRunSync()
     updatedState.commandRunnerSurface shouldBe None
-    updatedState.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe Font.SERIF
+    updatedState.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
     updatedState.persisted.config.surfaceConfig.showLineNumbers shouldBe false
     updatedState.persisted.config.statusLine.isPinned shouldBe false
     updatedState.persisted.config.surfaceConfig.showPaneHeaders shouldBe false

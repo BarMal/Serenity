@@ -4,7 +4,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.std.Queue
 import cats.effect.unsafe.implicits.global
-import cats.effect.{IO, Resource}
+import cats.effect.{IO, Ref, Resource}
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.client.{DocumentUri, LspConnection, WorkspaceRootUri}
 import com.serenity.lsp.config.LanguageId
@@ -30,10 +30,14 @@ class LspManagerSemanticTokensCrashSpec extends AnyFlatSpec with Matchers with L
         effects <- Queue.unbounded[IO, Option[LspEffect]]
         servers <- Queue.unbounded[IO, MockLspServer]
         events  <- Queue.unbounded[IO, Event]
+        // Set from the change made with the server down until a server starts again: only a refresh asks the provider
+        // for a server, and a restart starts one without asking.
+        serverDown        <- Ref[IO].of(false)
+        resolvesWhileDown <- Ref[IO].of(0)
         serverProcess =
           MockLspServer
             .resource(Map("initialize" -> Json.obj("capabilities" -> Json.obj())), logger)
-            .evalTap(servers.offer)
+            .evalTap(server => serverDown.set(false) >> servers.offer(server))
             .flatMap(server =>
               LspConnection.connect(LanguageId.Scala, server.clientIn, server.clientOut, workspace, logger)
             )
@@ -43,9 +47,13 @@ class LspManagerSemanticTokensCrashSpec extends AnyFlatSpec with Matchers with L
             fileUri: DocumentUri,
             onDiagnostics: (DocumentUri, List[Diagnostic]) => IO[Unit]
           ): IO[Option[LspManager.ResolvedConnection]] =
-            IO.pure(
-              Some(LspManager.ResolvedConnection(LspManager.ConnectionIdentity(workspace, scalaServer), serverProcess))
-            )
+            serverDown.get
+              .flatMap(down => IO.whenA(down)(resolvesWhileDown.update(_ + 1)))
+              .as(
+                Some(
+                  LspManager.ResolvedConnection(LspManager.ConnectionIdentity(workspace, scalaServer), serverProcess)
+                )
+              )
         result <- Resource
           .make(
             LspManager
@@ -61,20 +69,23 @@ class LspManagerSemanticTokensCrashSpec extends AnyFlatSpec with Matchers with L
           )(_.cancel)
           .use { _ =>
             for
-              _      <- effects.offer(Some(LspEffect.FileOpened(uri, LanguageId.Scala, RopeText("object Foo"))))
-              first  <- servers.take.timeout(20.seconds)
-              _      <- first.drainReceived(3)
-              _      <- effects.offer(Some(LspEffect.FileChanged(uri, LanguageId.Scala, RopeText("object Foo2"), 2)))
-              _      <- first.takeReceived
-              _      <- first.shutdown()
-              _      <- IO.sleep(300.millis)
-              _      <- effects.offer(Some(LspEffect.FileChanged(uri, LanguageId.Scala, RopeText("object Foo3"), 3)))
-              _      <- IO.sleep(1500.millis)
-              second <- servers.take.timeout(500.millis).attempt
-            yield second.isLeft
+              _     <- effects.offer(Some(LspEffect.FileOpened(uri, LanguageId.Scala, RopeText("object Foo"))))
+              first <- servers.take.timeout(20.seconds)
+              _     <- first.drainReceived(3)
+              _     <- effects.offer(Some(LspEffect.FileChanged(uri, LanguageId.Scala, RopeText("object Foo2"), 2)))
+              _     <- first.takeReceived
+              _     <- first.shutdown()
+              _     <- IO.sleep(300.millis)
+              _     <- serverDown.set(true)
+              _     <- effects.offer(Some(LspEffect.FileChanged(uri, LanguageId.Scala, RopeText("object Foo3"), 3)))
+              // The refresh the second change asked for was due 1 s after it.
+              _        <- IO.sleep(1500.millis)
+              resolves <- resolvesWhileDown.get
+            yield resolves
           }
       yield result
-    // The test is 2.3 s of fixed real sleeps (the 4 s backoff window is never waited out), which a slow runner does not
-    // stretch; only the startup around them does.
-    HangBound.within(program, 20.seconds).unsafeRunSync() shouldBe true
+    // Counting servers was not enough: a JVM stopped for 4.5 s (job 160259908457) let the policy's own restart land in
+    // any window of real time this test waits out, and the guard itself went untested, since the restart policy also
+    // refuses the refresh a server.
+    HangBound.within(program, 20.seconds).unsafeRunSync() shouldBe 0
   }

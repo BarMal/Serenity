@@ -1,7 +1,6 @@
 package com.serenity.perf
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 import java.nio.file.Paths
 import java.util.concurrent.atomic.AtomicReference
 
@@ -9,7 +8,7 @@ import cats.data.NonEmptyList
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, AppMode}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, FrameDiff, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, FrameDiff, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.theme.Theme
@@ -40,7 +39,7 @@ class SkiaGuiCellGridClusterSelectionSpec extends AnyFlatSpec with Matchers:
 
   private def s(codePoints: Int*): String = String(codePoints.toArray, 0, codePoints.length)
 
-  private def frame(text: String, selection: Option[(Int, Int)]): BufferedImage =
+  private def frame(text: String, selection: Option[(Int, Int)]): ArgbPixels =
     val config        = AppConfig.conventional.withAppMode(AppMode.Code)
     val (manager, id) = LaptopFrameBenchmarks.stateManagerHolding(text, config, grid = viewport)
     val base          = manager.getCurrentState.unsafeRunSync()
@@ -77,7 +76,7 @@ class SkiaGuiCellGridClusterSelectionSpec extends AnyFlatSpec with Matchers:
       Damage.Everything,
       caches = caches
     )
-    skia.image
+    skia.pixels
 
   private val clusters = Vector(
     "variation selector 16" -> s(0x2764, 0xfe0f),

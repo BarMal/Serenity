@@ -19,6 +19,7 @@ SPLITS = (
     "apply_decode",
     "apply_typed_step",
     "apply_event",
+    "apply_placement",
     "apply_typed_commit",
     "render_layout",
     "render_draw",

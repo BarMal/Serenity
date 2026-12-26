@@ -1,9 +1,7 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
 import com.serenity.SkiaPixels
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{RendererHighlights, ScreenIdentity, StyledFontCache}
@@ -18,7 +16,7 @@ class SkiaSquiggleSpec extends AnyFlatSpec with Matchers:
 
   private val metrics     = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
   private val styledFonts = StyledFontCache()
-  private val font        = AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12))
+  private val font        = TestFontSpecs.logical("Monospaced", 12)
   private val widthPx     = 80
   private val heightPx    = 41 * 6 + 4
   private val background  = RenderColor.fromArgb(0xfff4f1e8)

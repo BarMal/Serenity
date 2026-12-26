@@ -1,7 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import cats.effect.unsafe.implicits.global
@@ -11,7 +9,15 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, FrameDiff, FrameMismatchDump, FramePlanReport, PresentAreas, TestMeasure}
+import com.serenity.testkit.{
+  ArgbPixels,
+  FrameDiff,
+  FrameMismatchDump,
+  FramePlanReport,
+  PresentAreas,
+  TestFontSpecs,
+  TestMeasure
+}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, FrameBackend, FramePixels, SkiaFrames, setCursorPosition}
@@ -26,9 +32,9 @@ class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val textFont    = Font(Font.SERIF, Font.PLAIN, 14)
-  private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+  private val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+  private val textFont    = TestFontSpecs.logical("Serif", 14f)
+  private val uiFont      = TestFontSpecs.logical("SansSerif", codeFont.sizePt)
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
   private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
@@ -97,7 +103,7 @@ class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers:
     /** What the planner drew and kept for the latest frame. */
     def lastPlan: Option[FramePlan] = lastOutput.get.lastPlan.get
 
-    def render(state: AppState, damage: Damage): BufferedImage =
+    def render(state: AppState, damage: Damage): ArgbPixels =
       val image = images(drawn.getAndIncrement() % images.size)
       val surface = referenceFrames.surfaceOver(
         image,
@@ -119,10 +125,10 @@ class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers:
         surface,
         window.viewport,
         caches.authoritativeScene
-          .forState(state, window.viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+          .forState(state, window.viewport, codeFont, textFont),
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         None,
@@ -131,7 +137,7 @@ class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers:
         caches = caches
       )
       present(image, repaintRegion.get())
-      screenImage.toImage
+      screenImage.pixels
 
     private def present(image: FramePixels, region: Option[List[PixelRect]]): Unit =
       PresentAreas.of(region, image.recordedPaint, scale, image.widthPx, image.heightPx) match
@@ -144,7 +150,7 @@ class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers:
     */
   private def differing(
     window: Window,
-    drawn: BufferedImage,
+    drawn: ArgbPixels,
     state: AppState,
     scale: Double,
     plan: Option[FramePlan]
@@ -153,7 +159,7 @@ class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers:
       val cold  = Pooled(window, scale, persists = false, frames).render(state, Damage.Everything)
       val found = FrameDiff.differing(drawn, cold)
       if found.nonEmpty then
-        val coverage = FramePlanReport.coverage(plan, found, scale, drawn.getWidth, drawn.getHeight)
+        val coverage = FramePlanReport.coverage(plan, found, scale, drawn.widthPx, drawn.heightPx)
         println(
           FrameMismatchDump.write(
             s"heading spacing ${window.width}x${window.height} at ${scale}x",

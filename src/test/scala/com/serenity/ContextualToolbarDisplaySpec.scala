@@ -1,7 +1,5 @@
 package com.serenity
 
-import java.awt.Font
-
 import cats.effect.unsafe.implicits.global
 import com.serenity.command.*
 import com.serenity.config.{AppMode, ToolbarDisplayMode}
@@ -9,7 +7,7 @@ import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -193,7 +191,7 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
     stateManager.applyEvent(ToggleContextualToolbar).unsafeRunSync()
 
     val state   = stateManager.getCurrentState.unsafeRunSync()
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val surface = new MockRenderSurface(viewport.width, viewport.height)
 
     RendererEntryPoints.render(
@@ -201,8 +199,8 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       TestMeasure.cellMetrics(font),
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -218,7 +216,7 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       SurfaceRenderMode.Floating
     )
     resolved.rows.flatMap(_.segments).map(_.text) shouldBe ContextualToolbar.itemsFor(state).map(_.icon)
-    surface.setFontCalls.map(_.getFamily) should contain(FontLoader.ToolbarIconFontFamily)
+    surface.setFontCalls.map(_.family) should contain(FontLoader.ToolbarIconFontFamily)
   }
 
   it should "visually separate semantic formatting control groups" in {
@@ -259,7 +257,7 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
     stateManager.applyEvent(ToggleContextualToolbar).unsafeRunSync()
 
     val state   = stateManager.getCurrentState.unsafeRunSync()
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val surface = new MockRenderSurface(viewport.width, viewport.height)
 
     RendererEntryPoints.render(
@@ -267,8 +265,8 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       TestMeasure.cellMetrics(font),
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -279,7 +277,7 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       renderedText should include(item.icon)
       renderedText should include(ContextualToolbar.displayText(item, ToolbarDisplayMode.TextOnly))
     }
-    surface.setFontCalls.map(_.getFamily) should contain(
+    surface.setFontCalls.map(_.family) should contain(
       FontLoader.toolbarIconFontFamily.getOrElse(fail("Expected bundled toolbar icon font"))
     )
   }
@@ -322,15 +320,15 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
     val state = stateManager.getCurrentState.unsafeRunSync()
     toolbarContentWidth(state) shouldBe 59
 
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
     val surface = new MockRenderSurface(viewport.width, viewport.height)
     RendererEntryPoints.render(
       state,
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       TestMeasure.cellMetrics(font),
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
