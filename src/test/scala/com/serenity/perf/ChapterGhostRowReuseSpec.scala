@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.SkiaFrames
@@ -12,7 +11,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.state.reducers.EditorEventReducer
-import com.serenity.testkit.{FrameDiff, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, FrameDiff, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -76,7 +75,7 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
     private val screen = ScreenIdentity(this)
     caches.frameCounters.setEnabled(true)
 
-    def render(state: AppState, damage: Damage): (BufferedImage, FrameCounts) =
+    def render(state: AppState, damage: Damage): (ArgbPixels, FrameCounts) =
       val surface = SkiaFrames.surfaceOver(
         frame,
         cellMetrics,
@@ -104,10 +103,10 @@ class ChapterGhostRowReuseSpec extends AnyFlatSpec with Matchers:
         damage,
         caches = caches
       )
-      (frame.toImage, caches.frameCounters.lastFrame)
+      (frame.pixels, caches.frameCounters.lastFrame)
 
-  private def differing(drawn: BufferedImage, state: AppState): Seq[(Int, Int)] =
-    val cold = LaptopColdFrames.of(SkiaFrames, state, TestMeasure.renderCaches(), cursorVisible = false).toImage
+  private def differing(drawn: ArgbPixels, state: AppState): Seq[(Int, Int)] =
+    val cold = LaptopColdFrames.of(SkiaFrames, state, TestMeasure.renderCaches(), cursorVisible = false).pixels
     FrameDiff.differing(drawn, cold)
 
   private def summary(differences: Seq[(Int, Int)]): String =

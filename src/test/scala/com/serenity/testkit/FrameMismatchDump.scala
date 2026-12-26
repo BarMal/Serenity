@@ -1,6 +1,5 @@
 package com.serenity.testkit
 
-import java.awt.image.BufferedImage
 import java.nio.file.{Files, Path}
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -41,20 +40,6 @@ object FrameMismatchDump:
 
   def write(label: String, actual: ArgbPixels, expected: ArgbPixels, differing: Seq[(Int, Int)]): String =
     write(label, actual, expected, differing, None)
-
-  /** The same for frames held as AWT images, until their specs read pixels instead. */
-  def write(
-    label: String,
-    actual: BufferedImage,
-    expected: BufferedImage,
-    differing: Seq[(Int, Int)],
-    plan: Option[String] = None
-  ): String =
-    write(label, pixelsOf(actual), pixelsOf(expected), differing, plan)
-
-  private def pixelsOf(image: BufferedImage): ArgbPixels =
-    val (width, height) = (image.getWidth, image.getHeight)
-    ArgbPixels.adopting(width, height, image.getRGB(0, 0, width, height, null, 0, width))
 
   private def clusters(differing: Seq[(Int, Int)]): Seq[(Int, Int)] =
     differing.foldLeft(Vector.empty[(Int, Int)]) { (found, pixel) =>

@@ -1,12 +1,11 @@
 package com.serenity
 
-import java.awt.image.BufferedImage
 import java.io.File
-import javax.imageio.ImageIO
 
 import com.serenity.config.{AppConfig, HeadingsConfig}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun, RichTextStyle}
 import com.serenity.state.models.*
+import com.serenity.testkit.{ArgbPixels, PngEvidence}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -27,7 +26,7 @@ class NamedFamilyScreenshotSpec extends AnyFlatSpec with Matchers with Persisted
 
   private def run(family: Option[String]): RichTextRun = RichTextRun(Sentence, RichTextStyle(fontFamily = family))
 
-  private def frameOf(document: RichTextDocument, headings: HeadingsConfig): BufferedImage =
+  private def frameOf(document: RichTextDocument, headings: HeadingsConfig): ArgbPixels =
     val base   = stateOf(document.plainText, CursorPosition(0, 0))
     val buffer = base.persisted.buffers(bufferId)
     val rich   = buffer.copy(richText = RichTextState(richTextDocument = Some(document)))
@@ -37,17 +36,17 @@ class NamedFamilyScreenshotSpec extends AnyFlatSpec with Matchers with Persisted
         config = withMargins(AppConfig.conventional.withHeadingsConfig(headings).withoutStatusLine).withWordWrap(true)
       )
     )
-    Session(scale).draw(state, Damage.Everything)._1.toImage
+    Session(scale).draw(state, Damage.Everything)._1.pixels
 
-  private def save(name: String, image: BufferedImage): Unit =
+  private def save(name: String, image: ArgbPixels): Unit =
     sys.env.get("NAMED_FAMILY_SCREENSHOTS_DIR").foreach { dir =>
       new File(dir).mkdirs()
-      val _ = ImageIO.write(image, "png", new File(dir, s"$name.png"))
+      PngEvidence.write(new File(dir, s"$name.png").toPath, image)
     }
 
-  private def differ(left: BufferedImage, right: BufferedImage): Boolean =
-    (for y <- 0 until left.getHeight; x <- 0 until left.getWidth
-    yield (x, y)).exists((x, y) => left.getRGB(x, y) != right.getRGB(x, y))
+  private def differ(left: ArgbPixels, right: ArgbPixels): Boolean =
+    (for y <- 0 until left.heightPx; x <- 0 until left.widthPx
+    yield (x, y)).exists((x, y) => (0xff000000 | left.rgbAt(x, y)) != (0xff000000 | right.rgbAt(x, y)))
 
   private def headingsIn(families: Option[String]*): HeadingsConfig =
     families.zipWithIndex.foldLeft(HeadingsConfig()) {
@@ -97,7 +96,7 @@ class NamedFamilyScreenshotSpec extends AnyFlatSpec with Matchers with Persisted
     val image = frameOf(richDocument, HeadingsConfig())
     save("richtext-1-default_courier-prime_monaspace-neon_nosuchfont_serif", image)
 
-    image.getWidth should be > 0
+    image.widthPx should be > 0
   }
 
   it should "draw a missing family as the Dialog family, today's default for a family nothing supplies" in {

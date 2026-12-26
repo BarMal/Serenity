@@ -144,9 +144,9 @@ object PaneSpills:
     spills.foldLeft(0.0)((reach, spill) => reach.max(spill.abovePx).max(spill.belowPx))
 
 /** What a frame needs of the row-ink machinery for one pane (#2662): with every row it shows dirty nothing is kept;
-  * with every row it shows last painted inside its band, no kept row's ink reaches past its band, so no kept row needs
-  * painting beside a redrawn one and none needs repair unless a redrawn row now paints past its own; otherwise the full
-  * path.
+  * with every row the surface holds and every row it keeps last painted inside its band, no ink in the kept bands
+  * reaches past them, so no kept row needs painting beside a redrawn one and none needs repair unless a redrawn row now
+  * paints past its own; otherwise the full path.
   */
 enum RowInkMode:
   case AllDirty
@@ -155,11 +155,34 @@ enum RowInkMode:
 
 object RowInkMode:
 
-  /** `rows` is how many rows the pane shows, `shown` their keys. */
-  def of(rows: Int, dirty: Set[Int], spills: PaneSpills, shown: Iterable[RowKey]): RowInkMode =
+  /** `rows` is how many rows the pane shows, `shown` their keys, and `held` the keys of the rows whose pixels the
+    * surface holds, the frame before's. A row the frame redraws needs no spill of its own: typing gives the rows it
+    * rewraps keys no frame painted, and what it could leave behind is the ink of the row it replaces, which is in
+    * `held` (#3102).
+    */
+  def of(
+    rows: Int,
+    dirty: Set[Int],
+    spills: PaneSpills,
+    shown: Int => RowKey,
+    held: Option[Iterable[RowKey]]
+  ): RowInkMode =
+    def inside(key: RowKey): Boolean = spills.byRow.get(key).contains(RowSpill.Inside)
     if dirty.size >= rows then AllDirty
-    else if shown.forall(key => spills.byRow.get(key).contains(RowSpill.Inside)) then Quiet
+    else if held.exists(_.forall(inside)) && keptInside(0, rows, shown, dirty, inside) then Quiet
     else Reaching
+
+  @annotation.tailrec
+  private def keptInside(
+    row: Int,
+    rows: Int,
+    shown: Int => RowKey,
+    dirty: Set[Int],
+    inside: RowKey => Boolean
+  ): Boolean =
+    if row >= rows then true
+    else if inside(shown(row)) || dirty.contains(row) then keptInside(row + 1, rows, shown, dirty, inside)
+    else false
 
 /** The spills a surface's rows were last painted with, carried from frame to frame: a kept row's pixels are those of
   * its last paint, so its spill is that paint's.

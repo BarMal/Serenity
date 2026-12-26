@@ -9,11 +9,10 @@ import com.serenity.keystroke.events.{Event, InsertChar, PageDown, PageUp, Scrol
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestFontSpecs
+import com.serenity.testkit.{ArgbPixels, TestFontSpecs}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.FrameImage
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
-import com.serenity.ui.terminal.SwingWindow
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -81,7 +80,7 @@ class SkiaScrollAwareFramesSpec extends AnyFlatSpec with Matchers:
     SkiaPixels.read(surface).map(_ & 0xffffff)
 
   private def pixelsOf(window: PresentBenchmarks.Window, image: FrameImage): Array[Int] =
-    SwingWindow.awtImage(image).getRGB(0, 0, image.widthPx, image.heightPx, null, 0, image.widthPx).map(_ & 0xffffff)
+    ArgbPixels.ofOpaque(image).argb.map(_ & 0xffffff)
 
   /** Equal, or a failure that says where the two differ rather than printing both images. */
   private def sameAs(shown: Array[Int], surface: Array[Int], widthPx: Int): Unit =

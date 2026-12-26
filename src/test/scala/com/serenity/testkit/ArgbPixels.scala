@@ -2,6 +2,7 @@ package com.serenity.testkit
 
 import java.util.Arrays
 
+import com.serenity.ui.renderer.FrameImage
 import org.scalatest.matchers.{MatchResult, Matcher}
 
 /** A frame's device pixels as `0xAARRGGBB` ints, row by row from the top, for specs that compare or inspect pixels
@@ -56,6 +57,14 @@ object ArgbPixels:
 
   def apply(widthPx: Int, heightPx: Int, argb: Array[Int]): ArgbPixels =
     adopting(widthPx, heightPx, argb.clone())
+
+  /** The pixels a window shows for an opaque `frame`, alpha read as opaque, as AWT reads them. A translucent frame
+    * holds premultiplied colours, which AWT unpremultiplies with its own rounding, so it is refused rather than
+    * guessed.
+    */
+  def ofOpaque(frame: FrameImage): ArgbPixels =
+    require(frame.opaque, s"a translucent ${frame.widthPx}x${frame.heightPx} frame holds premultiplied colours")
+    adopting(frame.widthPx, frame.heightPx, frame.argb.take(frame.widthPx * frame.heightPx).map(0xff000000 | _))
 
   /** Takes `argb` itself rather than a copy: the caller made it for this frame and keeps no reference to it. */
   private[serenity] def adopting(widthPx: Int, heightPx: Int, argb: Array[Int]): ArgbPixels =

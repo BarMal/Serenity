@@ -1,20 +1,17 @@
 package com.serenity.ui.skia
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import javax.imageio.ImageIO
 
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Buffer, BufferId, EditorPane, Focus, PaneId, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, PngEvidence, TestMeasure}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{TextLayoutSnapshot, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.{FakeRenderTarget, RendererEntryPoints}
-import com.serenity.ui.terminal.SwingWindow
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -81,7 +78,7 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
     )
     (snapshot.lineHeightPx, rows)
 
-  private def frameAt(widthPx: Int, owner: RenderCaches): BufferedImage =
+  private def frameAt(widthPx: Int, owner: RenderCaches): ArgbPixels =
     val cell     = TestMeasure.cellMetrics(codeFont)
     val viewport = ViewportSize(widthPx / cell.charWidth, FrameHeightPx / cell.lineHeight)
     val target   = new FakeRenderTarget(cell, viewport, widthPx, FrameHeightPx, DeviceScale(1.0, 1.0))
@@ -99,7 +96,7 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
       surfaces = SkiaRasterSurfaceFactory
     )
     target.published.lastOption
-      .map(frame => SwingWindow.awtImage(frame.image))
+      .map(frame => ArgbPixels.ofOpaque(frame.image))
       .getOrElse(fail("the raster surface published no frame"))
 
   private def stateOf(viewport: ViewportSize): AppState =
@@ -145,20 +142,18 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
     val now = after.map(row => (row.bufferLine, row.startColumn, row.endColumn)).toSet
     before.count(row => !now.contains(row))
 
-  private def overlay(before: BufferedImage, after: BufferedImage): (BufferedImage, Int) =
-    val width  = math.max(before.getWidth, after.getWidth)
-    val height = math.max(before.getHeight, after.getHeight)
-    val image  = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
-    val changed = for
+  private def overlay(before: ArgbPixels, after: ArgbPixels): (ArgbPixels, Int) =
+    val width  = math.max(before.widthPx, after.widthPx)
+    val height = math.max(before.heightPx, after.heightPx)
+    val marked = for
       y <- 0 until height
       x <- 0 until width
     yield
-      def at(frame: BufferedImage) =
-        if x < frame.getWidth && y < frame.getHeight then frame.getRGB(x, y) & 0xffffff else 0xffffff
+      def at(frame: ArgbPixels) =
+        if x < frame.widthPx && y < frame.heightPx then frame.rgbAt(x, y) else 0xffffff
       val differs = at(before) != at(after)
-      image.setRGB(x, y, if differs then 0xff0000 else ((at(before) & 0xfefefe) >> 1) + 0x7f7f7f)
-      differs
-    (image, changed.count(identity))
+      (0xff000000 | (if differs then 0xff0000 else ((at(before) & 0xfefefe) >> 1) + 0x7f7f7f), differs)
+    (ArgbPixels.adopting(width, height, marked.map(_._1).toArray), marked.count(_._2))
 
   "The Inter fixture" should "be laid out and drawn at three pane widths, rows stacking to the pane's height" in {
     val _      = Files.createDirectories(Directory)
@@ -168,16 +163,16 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
       val (lineHeightPx, rows) = rowsAt(widthPx, owner)
       write(s"inter-$widthPx.tsv", table(lineHeightPx, rows))
       val frame = frameAt(widthPx, owner)
-      ImageIO.write(frame, "png", Directory.resolve(s"inter-$widthPx.png").toFile) shouldBe true
+      noException should be thrownBy PngEvidence.write(Directory.resolve(s"inter-$widthPx.png"), frame)
 
       rows.map(_.bufferLine).distinct shouldBe (0 until 40).toVector
       rows.filter(_.heightPx > 0).map(_.heightPx).distinct.size should be <= 1
 
       val comparison = before.filter(dir => Files.exists(dir.resolve(s"inter-$widthPx.tsv"))).map { dir =>
         val earlier           = readRows(dir.resolve(s"inter-$widthPx.tsv"))
-        val earlierFrame      = ImageIO.read(dir.resolve(s"inter-$widthPx.png").toFile)
+        val earlierFrame      = PngEvidence.read(dir.resolve(s"inter-$widthPx.png"))
         val (diff, changedPx) = overlay(earlierFrame, frame)
-        ImageIO.write(diff, "png", Directory.resolve(s"inter-$widthPx-diff.png").toFile) shouldBe true
+        noException should be thrownBy PngEvidence.write(Directory.resolve(s"inter-$widthPx-diff.png"), diff)
         s"\trowsBefore=${earlier.length}\trowsMoved=${movedRows(earlier, rows)}\tchangedPx=$changedPx"
       }
       val total = rows.map(row => if row.heightPx > 0 then row.heightPx else lineHeightPx).sum
