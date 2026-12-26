@@ -44,7 +44,7 @@ private[renderer] object RowSpillPass:
         rows,
         dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet),
         remembered.getOrElse(paneId, PaneSpills.Empty),
-        record.snapshot.visualLines.view.map(RowKey.of),
+        row => RowKey.of(record.snapshot.visualLines(row)),
         held.get(paneId).map(_.visualLines.view.map(RowKey.of))
       )
     }

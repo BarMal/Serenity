@@ -164,16 +164,25 @@ object RowInkMode:
     rows: Int,
     dirty: Set[Int],
     spills: PaneSpills,
-    shown: Iterable[RowKey],
+    shown: Int => RowKey,
     held: Option[Iterable[RowKey]]
   ): RowInkMode =
     def inside(key: RowKey): Boolean = spills.byRow.get(key).contains(RowSpill.Inside)
     if dirty.size >= rows then AllDirty
-    else if held.exists(_.forall(inside)) && keptInside(shown, dirty, inside) then Quiet
+    else if held.exists(_.forall(inside)) && keptInside(0, rows, shown, dirty, inside) then Quiet
     else Reaching
 
-  private def keptInside(shown: Iterable[RowKey], dirty: Set[Int], inside: RowKey => Boolean): Boolean =
-    shown.iterator.zipWithIndex.forall((key, row) => dirty.contains(row) || inside(key))
+  @annotation.tailrec
+  private def keptInside(
+    row: Int,
+    rows: Int,
+    shown: Int => RowKey,
+    dirty: Set[Int],
+    inside: RowKey => Boolean
+  ): Boolean =
+    if row >= rows then true
+    else if inside(shown(row)) || dirty.contains(row) then keptInside(row + 1, rows, shown, dirty, inside)
+    else false
 
 /** The spills a surface's rows were last painted with, carried from frame to frame: a kept row's pixels are those of
   * its last paint, so its spill is that paint's.
