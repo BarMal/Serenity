@@ -24,7 +24,8 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
     AppConfig.conventional,
     FrameTimings(),
     "selection spec",
-    _ => IO.unit
+    _ => IO.unit,
+    _ => ()
   )
 
   private def iconsWanted(choice: WindowHostChoice, windowed: Boolean): Boolean =

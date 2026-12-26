@@ -49,6 +49,10 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
 
   private val cells = CellMetrics(charWidth = 10, lineHeight = 20, ascent = 15)
 
+  /** The id SDL gave the window; a drop with [[SdlEvent.NoWindow]] is the desktop asking the application to open files.
+    */
+  private val OnWindow = 3
+
   private def harness: Harness =
     val commands = new Recording
     val hub      = SdlEventHub.create(GlWindowState(1600, 1200, 2.0)).unsafeRunSync()
@@ -89,11 +93,11 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   "Files dropped on an SDL window" should "be handed over together, in order, once the drop is complete" in {
     val window = harness
     val drops  = Drops(window.control)
-    val files  = List(SdlEvent.DropFile("/tmp/one.md"), SdlEvent.DropFile("/tmp/two words.md"))
+    val files  = List(SdlEvent.DropFile(OnWindow, "/tmp/one.md"), SdlEvent.DropFile(OnWindow, "/tmp/two words.md"))
 
-    run((SdlEvent.DropBegin :: files).traverse_(window.report(_)))
+    run((SdlEvent.DropBegin(OnWindow) :: files).traverse_(window.report(_)))
     drops.batches shouldBe empty
-    run(window.report(SdlEvent.DropComplete))
+    run(window.report(SdlEvent.DropComplete(OnWindow)))
     drops.batches shouldBe Vector(List(Path.of("/tmp/one.md"), Path.of("/tmp/two words.md")))
     drops.offers shouldBe 1
   }
@@ -102,7 +106,8 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     val window = harness
     val drops  = Drops(window.control)
     def drop(path: String) =
-      List(SdlEvent.DropBegin, SdlEvent.DropFile(path), SdlEvent.DropComplete).traverse_(window.report(_))
+      List(SdlEvent.DropBegin(OnWindow), SdlEvent.DropFile(OnWindow, path), SdlEvent.DropComplete(OnWindow))
+        .traverse_(window.report(_))
 
     run(drop("/tmp/one.md") *> drop("/tmp/two.md"))
     drops.batches shouldBe Vector(List(Path.of("/tmp/one.md")), List(Path.of("/tmp/two.md")))
@@ -112,7 +117,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     val window = harness
     val drops  = Drops(window.control)
 
-    run(window.report(SdlEvent.DropBegin) *> window.report(SdlEvent.DropComplete))
+    run(window.report(SdlEvent.DropBegin(OnWindow)) *> window.report(SdlEvent.DropComplete(OnWindow)))
     drops.batches shouldBe empty
   }
 
@@ -121,10 +126,10 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     val drops  = Drops(window.control)
     val events =
       List(
-        SdlEvent.DropBegin,
-        SdlEvent.DropFile("bad\u0000name"),
-        SdlEvent.DropFile("/tmp/one.md"),
-        SdlEvent.DropComplete
+        SdlEvent.DropBegin(OnWindow),
+        SdlEvent.DropFile(OnWindow, "bad\u0000name"),
+        SdlEvent.DropFile(OnWindow, "/tmp/one.md"),
+        SdlEvent.DropComplete(OnWindow)
       )
 
     run(events.traverse_(window.report(_)))
@@ -134,7 +139,62 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   they should "be ignored by a window nobody gave a handler" in {
     val window = harness
     noException should be thrownBy
-      run(List(SdlEvent.DropBegin, SdlEvent.DropFile("/tmp/one.md"), SdlEvent.DropComplete).traverse_(window.report(_)))
+      run(
+        List(SdlEvent.DropBegin(OnWindow), SdlEvent.DropFile(OnWindow, "/tmp/one.md"), SdlEvent.DropComplete(OnWindow))
+          .traverse_(window.report(_))
+      )
+  }
+
+  "Files the desktop asks the application to open" should "go to the desktop's opens, not to the window" in {
+    val window  = harness
+    val drops   = Drops(window.control)
+    val desktop = new AtomicReference(Vector.empty[List[Path]])
+    window.control.installDesktopOpens(paths =>
+      val _ = desktop.updateAndGet(_ :+ paths)
+    )
+    val open = List(
+      SdlEvent.DropFile(SdlEvent.NoWindow, "/Users/me/a.md"),
+      SdlEvent.DropFile(SdlEvent.NoWindow, "/Users/me/b.md"),
+      SdlEvent.DropComplete(SdlEvent.NoWindow)
+    )
+
+    run(open.traverse_(window.report(_)))
+    desktop.get shouldBe Vector(List(Path.of("/Users/me/a.md"), Path.of("/Users/me/b.md")))
+    drops.batches shouldBe empty
+    drops.offers shouldBe 0
+  }
+
+  they should "leave the files of a drag on the window as they were" in {
+    val window  = harness
+    val drops   = Drops(window.control)
+    val desktop = new AtomicReference(Vector.empty[List[Path]])
+    window.control.installDesktopOpens(paths =>
+      val _ = desktop.updateAndGet(_ :+ paths)
+    )
+    val interleaved = List(
+      SdlEvent.DropBegin(OnWindow),
+      SdlEvent.DropFile(OnWindow, "/tmp/dragged.md"),
+      SdlEvent.DropBegin(SdlEvent.NoWindow),
+      SdlEvent.DropFile(SdlEvent.NoWindow, "/Users/me/opened.md"),
+      SdlEvent.DropComplete(SdlEvent.NoWindow),
+      SdlEvent.DropFile(OnWindow, "/tmp/also dragged.md"),
+      SdlEvent.DropComplete(OnWindow)
+    )
+
+    run(interleaved.traverse_(window.report(_)))
+    desktop.get shouldBe Vector(List(Path.of("/Users/me/opened.md")))
+    drops.batches shouldBe Vector(List(Path.of("/tmp/dragged.md"), Path.of("/tmp/also dragged.md")))
+    drops.offers shouldBe 1
+  }
+
+  they should "be ignored when nobody takes the desktop's opens" in {
+    val window = harness
+    val drops  = Drops(window.control)
+    noException should be thrownBy run(
+      List(SdlEvent.DropFile(SdlEvent.NoWindow, "/Users/me/a.md"), SdlEvent.DropComplete(SdlEvent.NoWindow))
+        .traverse_(window.report(_))
+    )
+    drops.batches shouldBe empty
   }
 
   "An SDL window's control" should "set the title once however often the same one is offered" in {

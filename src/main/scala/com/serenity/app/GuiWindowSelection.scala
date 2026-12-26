@@ -1,6 +1,6 @@
 package com.serenity.app
 
-import java.nio.file.Files
+import java.nio.file.{Files, Path}
 
 import cats.effect.std.Dispatcher
 import cats.effect.{IO, Resource}
@@ -13,7 +13,8 @@ import com.serenity.ui.terminal.{SwingWindowHost, WindowIconsAhead}
 
 object GuiWindowSelection:
 
-  /** What a window is opened with, whichever window system it is. `report` is told what it could not do later on.
+  /** What a window is opened with, whichever window system it is. `report` is told what it could not do later on;
+    * `desktopOpens` takes the files the desktop asks to open through the window, which only SDL's window reports.
     * `prepareSurface` is for the Swing window alone: the SDL one brings its own surface.
     */
   final case class Opening(
@@ -23,6 +24,7 @@ object GuiWindowSelection:
       frameTimings: FrameTimings,
       title: String,
       report: String => IO[Unit],
+      desktopOpens: List[Path] => Unit,
       prepareSurface: PresentationSite => Unit = _ => ()
   )
 
@@ -73,6 +75,7 @@ object GuiWindowSelection:
           SdlGlWindow.Settings(opening.title, size.width, size.height, None, SdlSwapInterval.of(sys.props.toMap)),
           opening.codeMetrics,
           reason => dispatcher.unsafeRunAndForget(opening.report(reason)),
-          opening.frameTimings
+          opening.frameTimings,
+          opening.desktopOpens
         )
       )

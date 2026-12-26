@@ -49,7 +49,7 @@ final class Sdl private (
   /** Starts the video subsystem, on `videoDriver` when given (`wayland`, `dummy`, ...) and on SDL's choice otherwise.
     */
   def init(videoDriver: Option[String]): Either[SdlError, Unit] =
-    (videoDriver.map("SDL_VIDEO_DRIVER" -> _).toList ++ List(KnownAs, DrawsComposition))
+    (videoDriver.map("SDL_VIDEO_DRIVER" -> _).toList ++ List(KnownAs, DrawsComposition, OneCloseRequest))
       .traverse_((name, value) => setHint(name, value))
       .flatMap(_ => checked(Init)(handle(Init).invokeExact(SdlLayouts.InitVideo): Boolean))
 
@@ -59,6 +59,11 @@ final class Sdl private (
 
   /** The application shows the text being composed; the candidates stay the input method's own window. */
   private val DrawsComposition = "SDL_IME_IMPLEMENTED_UI" -> "composition"
+
+  /** SDL would follow the last window's close request with a quit, and the window takes both as a request to close. A
+    * quit from the system (macOS's Quit, the session ending) still arrives.
+    */
+  private val OneCloseRequest = "SDL_QUIT_ON_LAST_WINDOW_CLOSE" -> "0"
 
   private[sdl] def setHint(name: String, value: String): Either[SdlError, Unit] =
     scratch(area =>

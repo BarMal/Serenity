@@ -27,8 +27,23 @@ object DesktopEvents:
   /** A desktop that raises nothing: the one a launch has where AWT's `Desktop` has no events to give. */
   val none: DesktopEvents = _ => Resource.unit
 
-/** What the desktop raised, as streams. Both are single-consumer: whoever takes them owns them. */
-final case class DesktopHooks(openedFiles: Stream[IO, List[Path]], quitRequests: Stream[IO, QuitResponse]):
+  /** Chosen with the window host, before [[DesktopHooks.install]]: AWT's `Desktop` and SDL each take the application's
+    * events from the system, so only one may be started. AWT's raises events only on macOS. SDL's arrive through its
+    * window: a file the desktop asks to open as a drop on no window, given to [[DesktopHooks.windowOpens]], and a quit
+    * as a close request, which runs the same orderly quit and waits for no answer.
+    */
+  def forHost(host: WindowHostChoice, osName: String = System.getProperty("os.name", "")): DesktopEvents = host match
+    case WindowHostChoice.Swing => MacDesktopIntegration.forOs(osName)
+    case WindowHostChoice.Sdl3  => none
+
+/** What the desktop raised, as streams. Both are single-consumer: whoever takes them owns them. `windowOpens` adds to
+  * `openedFiles` the files a window reports the desktop asked to open.
+  */
+final case class DesktopHooks(
+    openedFiles: Stream[IO, List[Path]],
+    quitRequests: Stream[IO, QuitResponse],
+    windowOpens: List[Path] => Unit
+):
 
   /** The launch-time opens a role serves: a primary alongside the launches forwarded to it, an isolated launch alone. A
     * launch that stepped aside serves none -- see [[DesktopHooks.forwardQueued]].
@@ -44,7 +59,7 @@ object DesktopHooks:
   /** How long a launch that stepped aside waits for the desktop to deliver the file it was launched for. */
   val Grace: FiniteDuration = 500.millis
 
-  val none: DesktopHooks = DesktopHooks(Stream.empty, Stream.empty)
+  val none: DesktopHooks = DesktopHooks(Stream.empty, Stream.empty, _ => ())
 
   /** Windowed launches only: a terminal launch never touches `java.awt.Desktop`, which would start the AWT toolkit
     * under a terminal UI.
@@ -56,13 +71,9 @@ object DesktopHooks:
         dispatcher <- Dispatcher.sequential[IO]
         opened     <- Resource.eval(Queue.unbounded[IO, List[Path]])
         quits      <- Resource.eval(Queue.unbounded[IO, QuitResponse])
-        _ <- events.attach(
-          DesktopTarget(
-            paths => dispatcher.unsafeRunAndForget(opened.offer(paths)),
-            request => dispatcher.unsafeRunAndForget(quits.offer(request))
-          )
-        )
-      yield DesktopHooks(Stream.fromQueueUnterminated(opened), Stream.fromQueueUnterminated(quits))
+        open = (paths: List[Path]) => dispatcher.unsafeRunAndForget(opened.offer(paths))
+        _ <- events.attach(DesktopTarget(open, request => dispatcher.unsafeRunAndForget(quits.offer(request))))
+      yield DesktopHooks(Stream.fromQueueUnterminated(opened), Stream.fromQueueUnterminated(quits), open)
 
   /** A launch that stepped aside for the running instance: the desktop may still be about to deliver the file it was
     * launched for, so queued opens get `grace` to arrive, then go to the running instance.

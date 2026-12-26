@@ -145,3 +145,32 @@ class DesktopHooksSpec extends AnyFlatSpec with Matchers:
     yield (ran, seen)
     program.unsafeRunSync() shouldBe (1, List("perform"))
   }
+
+  "Files the desktop asks to open through the window" should "reach the launch's opened files like the desktop's own" in {
+    val program = DesktopHooks.install(FakeDesktop(), gui = true).use { hooks =>
+      IO(hooks.windowOpens(List(launched, another))) >> hooks.openedFiles.take(1).compile.toList
+    }
+    program.timeout(5.seconds).unsafeRunSync() shouldBe List(List(launched, another))
+  }
+
+  they should "go nowhere in terminal mode" in {
+    noException should be thrownBy DesktopHooks.none.windowOpens(List(launched))
+  }
+
+  "The desktop a launch listens to" should "be AWT's for the Swing window on macOS, and none elsewhere" in {
+    DesktopEvents.forHost(WindowHostChoice.Swing, "Mac OS X") shouldBe a[MacDesktopIntegration]
+    DesktopEvents.forHost(WindowHostChoice.Swing, "Linux") shouldBe DesktopEvents.none
+  }
+
+  it should "be only the window for SDL's, so AWT's Desktop never takes the application's events from SDL" in {
+    DesktopEvents.forHost(WindowHostChoice.Sdl3, "Mac OS X") should not be a[MacDesktopIntegration]
+    val desktop = DesktopEvents.forHost(WindowHostChoice.Sdl3)
+    val program = DesktopHooks.install(desktop, gui = true).use { hooks =>
+      for
+        _      <- IO(hooks.windowOpens(List(dropped)))
+        opened <- hooks.openedFiles.take(1).compile.toList
+        quits  <- hooks.quitRequests.interruptAfter(100.millis).compile.toList
+      yield (opened, quits)
+    }
+    program.timeout(5.seconds).unsafeRunSync() shouldBe (List(List(dropped)), Nil)
+  }

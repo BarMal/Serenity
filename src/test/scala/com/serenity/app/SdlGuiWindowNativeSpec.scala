@@ -58,7 +58,8 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
         reason =>
           val _ = reported.updateAndGet(_ :+ reason)
         ,
-        FrameTimings()
+        FrameTimings(),
+        _ => ()
       )
       .evalMap(opened => IO.fromEither(opened.leftMap(error => new AssertionError(error.describe))))
       .use(use)
@@ -156,7 +157,8 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
 
   it should "say why it cannot be opened, and leave nothing behind" taggedAs SdlNativeTest in {
     val settings = SdlGlWindow.Settings("host spec", 640, 480, Some("no such driver"))
-    val refused  = SdlGuiWindow.open(sdl, settings, cellMetrics, _ => (), FrameTimings()).use(IO.pure).unsafeRunSync()
+    val refused =
+      SdlGuiWindow.open(sdl, settings, cellMetrics, _ => (), FrameTimings(), _ => ()).use(IO.pure).unsafeRunSync()
     refused.left.map(_.describe).left.getOrElse("opened") should include("SDL_Init")
     withWindow()(window => IO(window.host.view.viewportSize))._1 shouldBe a[ViewportSize]
   }

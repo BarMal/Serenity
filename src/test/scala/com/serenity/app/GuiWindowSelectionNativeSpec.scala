@@ -29,7 +29,8 @@ class GuiWindowSelectionNativeSpec extends AnyFlatSpec with Matchers:
       config,
       FrameTimings(),
       "selection spec",
-      _ => IO.unit
+      _ => IO.unit,
+      _ => ()
     )
     GuiWindowSelection
       .open(WindowHostChoice.Sdl3, opening, () => Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)))

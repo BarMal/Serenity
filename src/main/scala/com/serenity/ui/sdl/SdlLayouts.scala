@@ -53,6 +53,7 @@ object SdlLayouts:
     "SDL_MouseWheelEvent.mouse_y"            -> 40L,
     "SDL_MouseWheelEvent.integer_x"          -> 44L,
     "SDL_MouseWheelEvent.integer_y"          -> 48L,
+    "SDL_DropEvent.windowID"                 -> 16L,
     "SDL_DropEvent.data"                     -> 40L,
     "SDL_Rect.x"                             -> 0L,
     "SDL_Rect.y"                             -> 4L,
