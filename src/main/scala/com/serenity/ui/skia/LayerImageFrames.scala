@@ -1,188 +1,152 @@
 package com.serenity.ui.skia
 
+import java.lang.foreign.MemorySegment
 import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.ui.renderer.DeviceArea
 import org.jetbrains.skia.impl.BufferUtil
-import org.jetbrains.skia.{BlendMode, ContentChangeMode, Paint, Pixmap, Surface}
+import org.jetbrains.skia.{IRect, Pixmap, Surface}
 
-/** The two raster surfaces a window's layer paints its image frames on, in turn. A frame publishes a snapshot of its
-  * surface for the event thread to draw; painting that surface again while the snapshot is alive makes Skia copy all of
-  * it first, 0.4 ms at 1024x736 and 3 to 8 ms at 3000x2000 (#2489). So each frame paints the other surface, once it has
-  * copied in what the last frame changed. If the event thread still holds that surface's old snapshot, Skia's own copy
-  * still runs: only the saving depends on timing, never the pixels.
+/** The raster surface a window's layer paints its image frames on, and the images of its row bands as last published. A
+  * frame gives the layer a new image only of the bands whose pixels it changed: each new image is a texture to upload,
+  * and one of the whole window at 2x took longer than everything else a typed key does on the GPU (#2489).
+  *
+  * The images are copies, so the event thread can draw a frame while the next one is painted.
   *
   * Kept apart from the raster arm's [[RasterFrames]], which also remembers the images it copied into, which a window
   * that falls back to the raster arm must not inherit.
   */
-final private[skia] class LayerImageFrames:
+final private[skia] class LayerImageFrames(bandRows: Int = LayerImageFrames.BandRows):
   import LayerImageFrames.*
 
   private val state = new AtomicReference(State.empty)
 
   private[skia] val phases = new PresentPhases
 
-  /** The surface for a frame of `widthPx` x `heightPx` device pixels, holding what the last presented frame showed. A
-    * frame that was opened and never presented hands out the same surface again, as it was left.
-    */
+  /** The surface for a frame of `widthPx` x `heightPx` device pixels, holding what the last frame left on it. */
   def surfaceFor(widthPx: Int, heightPx: Int, scale: Double): Surface =
     val current = state.get()
-    current.painting.filter(_.fits(widthPx, heightPx, scale)) match
-      case Some(open) =>
-        state.set(current.copy(abandoned = true))
-        open.surface
+    current.held.filter(_.fits(widthPx, heightPx, scale)) match
+      case Some(held) =>
+        state.set(current.copy(open = true, abandoned = current.open || current.abandoned))
+        held.surface
       case None =>
-        current.front.filter(_.fits(widthPx, heightPx, scale)) match
-          case Some(front) =>
-            val reused = current.back.filter(_.fits(widthPx, heightPx, scale))
-            val target = reused.getOrElse(Held.blank(widthPx, heightPx, scale))
-            val copied = reused.fold(copyAreas(front.surface, target.surface, None))(_ =>
-              catchUp(front.surface, target.surface, current.behind)
-            )
-            state.set(current.copy(back = None, painting = Some(target), copiedPixels = copied))
-            target.surface
-          case None =>
-            current.surfaces.foreach(_.close())
-            val fresh = Held.blank(widthPx, heightPx, scale)
-            state.set(State.empty.copy(painting = Some(fresh)))
-            fresh.surface
+        current.held.foreach(_.surface.close())
+        current.bands.foreach(_.release())
+        val held =
+          Held(Surface.Companion.makeRaster(RasterFrames.frameInfo(widthPx, heightPx)), widthPx, heightPx, scale)
+        state.set(State.empty.copy(held = Some(held), open = true))
+        held.surface
 
-  /** Ends the frame [[surfaceFor]] opened, whose snapshot is now published. `changed` is every device area the frame
-    * changed, `None` if that is not known; `moves` are the rows it moved before it painted, and `writes` what it
-    * painted after them (`None` if not known), as [[RasterCopyPlan.Filled]] has them. The surface the next frame paints
-    * is behind by exactly that frame.
+  /** Ends the frame [[surfaceFor]] opened. `changed` is every device area the frame may have changed, rows it moved
+    * included, or `None` if that is not known.
     */
-  def presented(
-    changed: Option[List[DeviceArea]],
-    moves: List[RasterCopyPlan.Move] = Nil,
-    writes: Option[List[DeviceArea]] = None
-  ): Unit =
-    val _ = state.updateAndGet(current =>
-      current.painting.fold(current)(painted =>
-        State(
-          front = Some(painted),
-          back = current.front,
-          behind = Option.unless(current.abandoned)(Behind(changed, moves, writes)),
-          painting = None,
-          abandoned = false,
-          copiedPixels = current.copiedPixels,
-          content = current.content
-        )
-      )
-    )
+  def presented(changed: Option[List[DeviceArea]]): LayerImage =
+    val current = state.get()
+    current.held.fold(LayerImage(Vector.empty)) { held =>
+      val known = changed.filterNot(_ => current.abandoned || current.bands.isEmpty)
+      val bands = phases.timed(PresentPhase.CopyOut) {
+        known.fold(everyBand(held))(areas => withChanges(held, current.bands, areas))
+      }
+      current.bands.zip(bands).foreach((before, after) => if before ne after then before.release())
+      val copied =
+        bands.filterNot(current.bands.contains).map(_.image).map(image => image.getWidth.toLong * image.getHeight)
+      state.set(current.copy(bands = bands, open = false, abandoned = false, copiedPixels = copied.sum))
+      LayerImage(bands.map(_.share()))
+    }
 
-  /** What both surfaces hold, for the renderer to key what it knows about the window's kept pixels by: the same object
-    * whichever surface a frame paints, and a new one once both start blank.
+  /** Names the surface's run of kept pixels, for the renderer to key what it knows about them by: a new one once the
+    * surface starts blank.
     */
   def content: AnyRef = state.get().content
 
-  /** How many device pixels the last surface handed out had to copy from the other one. */
+  /** How many device pixels the last presented frame copied into images of its own. */
   def copiedPixels: Long = state.get().copiedPixels
+
+  private def everyBand(held: Held): Vector[LayerImage.Band] =
+    (0 until held.heightPx by bandRows).map(copyOf(held, _)).toVector
+
+  private def copyOf(held: Held, topPx: Int): LayerImage.Band =
+    val rows = IRect.makeLTRB(0, topPx, held.widthPx, (topPx + bandRows).min(held.heightPx))
+    LayerImage.Band(held.surface.makeImageSnapshot(rows), topPx)
+
+  /** What a frame says it changed is generous: its clear repaints background over background in columns as tall as the
+    * window. So a band is compared where the frame reached it, and copied only if a pixel there differs.
+    */
+  private def withChanges(
+    held: Held,
+    bands: Vector[LayerImage.Band],
+    areas: List[DeviceArea]
+  ): Vector[LayerImage.Band] =
+    val whole  = DeviceArea(0, 0, held.widthPx, held.heightPx)
+    val inside = areas.map(DeviceAreas.intersect(_, whole)).filter(area => area.width > 0 && area.height > 0)
+    withPixels(held.surface.peekPixels(_)) { painted =>
+      bands.map { band =>
+        val reached = inside
+          .map(DeviceAreas.intersect(_, DeviceArea(0, band.topPx, held.widthPx, bandRows)))
+          .filter(_.height > 0)
+        if reached.isEmpty || unchanged(painted, band, reached) then band else copyOf(held, band.topPx)
+      }
+    }.getOrElse(everyBand(held))
+
+  private def unchanged(painted: Pixels, band: LayerImage.Band, areas: List[DeviceArea]): Boolean =
+    withPixels(band.image.peekPixels(_)) { published =>
+      areas.forall { area =>
+        (area.top until area.top + area.height).forall { row =>
+          painted.sameRow(row, published, row - band.topPx, area.left, area.width)
+        }
+      }
+    }.contains(true)
 
 object LayerImageFrames:
 
-  /** How many changed areas a frame's copy is planned over exactly before it falls back to row bands. A typing frame
-    * names a few dozen once covered paint is left out; an exact plan over hundreds cost more than its copy (#2947).
-    */
-  private[skia] val ExactPlanAreas = 128
+  /** How many painted areas a frame's bands are compared in one by one, rather than as the runs of rows they reach. */
+  private[skia] val ComparedAreas = 128
+
+  /** The rows of one band, about two lines of text at 2x: a typed key changes a line or two. */
+  private[skia] val BandRows = 64
 
   final private case class Held(surface: Surface, widthPx: Int, heightPx: Int, scale: Double):
     def fits(width: Int, height: Int, at: Double): Boolean = widthPx == width && heightPx == height && scale == at
 
-  private object Held:
-    def blank(widthPx: Int, heightPx: Int, scale: Double): Held =
-      Held(Surface.Companion.makeRaster(RasterFrames.frameInfo(widthPx, heightPx)), widthPx, heightPx, scale)
-
-  /** The frame the back surface missed: what it changed, the rows it moved, and what it painted after moving them. */
-  final private case class Behind(
-      changed: Option[List[DeviceArea]],
-      moves: List[RasterCopyPlan.Move],
-      writes: Option[List[DeviceArea]]
-  ):
-    /** Everything the frame touched, a move's rows where they came from and where they went included. */
-    def touched: Option[List[DeviceArea]] =
-      changed.map(_ ++ moves.flatMap(move => List(move.area, DeviceAreas.shifted(move.area, move.dyPx))))
-
-  /** `front` was presented last and its snapshot may still be drawn; `back` is the other surface, behind `front` by
-    * `behind` (`None`: by everything); `painting` is the one a frame has open, which an abandoned frame left as it was.
+  /** `bands` are the images of the last published frame. `open` is set while a frame is being painted, and `abandoned`
+    * once one was opened and never presented, so that what the surface holds beyond `bands` is not known.
     */
   final private case class State(
-      front: Option[Held],
-      back: Option[Held],
-      behind: Option[Behind],
-      painting: Option[Held],
+      held: Option[Held],
+      bands: Vector[LayerImage.Band],
+      open: Boolean,
       abandoned: Boolean,
       copiedPixels: Long,
       content: Content
-  ):
-    def surfaces: List[Surface] = (front.toList ++ back.toList ++ painting.toList).map(_.surface).distinct
+  )
 
-  /** The identity of one run of frames on surfaces that kept each other's pixels. */
+  /** The identity of one run of frames that kept each other's pixels. */
   final private class Content
 
   private object State:
-    def empty: State = State(None, None, None, None, abandoned = false, copiedPixels = 0L, content = new Content)
+    def empty: State =
+      State(None, Vector.empty, open = false, abandoned = false, copiedPixels = 0L, content = new Content)
 
-  /** Brings `to`, a frame behind `from`, up to it. A frame that moved rows has `to` move its own the same way and copy
-    * only what the frame changed besides, as the raster arm's image does ([[RasterCopyPlan.missedOne]]); any other
-    * frame, or one whose paint after the move is not known, has everything it touched copied.
-    */
-  private def catchUp(from: Surface, to: Surface, behind: Option[Behind]): Long =
-    val whole = DeviceArea(0, 0, to.getWidth, to.getHeight)
-    val plan =
-      behind.flatMap(frame =>
-        RasterCopyPlan.missedOne(RasterCopyPlan.Filled(to, frame.changed, frame.moves, frame.writes), whole)
-      )
-    plan.fold(copyAreas(from, to, behind.flatMap(_.touched))) { followed =>
-      followed.shifts.foreach(move => PixelMove.inPlace(to, move.area, move.dyPx))
-      copyListed(from, to, followed.copies)
-    }
+  final private class Pixels(memory: MemorySegment, rowBytes: Long, pixelBytes: Long):
 
-  /** Copies `areas` of `from` into the same place on `to` (all of it for `None`), row by row through both surfaces' own
-    * memory. `to` is told first, so Skia copies it out from under a snapshot that may still be drawn; reading `from`
-    * changes nothing, so its published snapshot is never copied.
-    *
-    * Up to [[ExactPlanAreas]] areas are merged exactly. Row bands, one area per run of rows the areas reach, are what a
-    * plan over hundreds of them could afford (#2947), but a typing frame's clear leaves columns as tall as the window,
-    * and the band they make is the whole surface (#2489).
-    */
-  private def copyAreas(from: Surface, to: Surface, areas: Option[List[DeviceArea]]): Long =
-    val whole = DeviceArea(0, 0, to.getWidth, to.getHeight)
-    val planned = areas.fold(List(whole)) { listed =>
-      val inside = listed.map(DeviceAreas.intersect(_, whole))
-      if inside.size <= ExactPlanAreas then RasterCopyPlan.disjoint(inside) else RowBands.of(inside).areas
-    }
-    copyListed(from, to, planned)
+    def sameRow(row: Int, other: Pixels, otherRow: Int, left: Int, width: Int): Boolean =
+      val from      = row * rowBytes + left * pixelBytes
+      val otherFrom = other.start(otherRow, left)
+      val bytes     = width * pixelBytes
+      MemorySegment.mismatch(memory, from, from + bytes, other.segment, otherFrom, otherFrom + bytes) == -1L
 
-  /** Copies `within`, areas that share no pixel and lie inside `to`, as [[copyAreas]] does. */
-  private def copyListed(from: Surface, to: Surface, within: List[DeviceArea]): Long =
-    val whole = DeviceArea(0, 0, to.getWidth, to.getHeight)
-    to.notifyContentWillChange(ContentChangeMode.RETAIN)
-    val source = Pixmap()
-    val target = Pixmap()
+    private def start(row: Int, left: Int): Long = row * rowBytes + left * pixelBytes
+    private def segment: MemorySegment           = memory
+
+  /** Gives `use` the memory `peek` finds, or nothing where the pixels are not in memory. */
+  private def withPixels[A](peek: Pixmap => Boolean)(use: Pixels => A): Option[A] =
+    val pixmap = Pixmap()
     try
-      if from.peekPixels(source) && to.peekPixels(target) && source.getRowBytes == target.getRowBytes then
-        val rowBytes = source.getRowBytes
-        val read     = BufferUtil.INSTANCE.getByteBufferFromPointer(source.getAddr, rowBytes * from.getHeight)
-        val write    = BufferUtil.INSTANCE.getByteBufferFromPointer(target.getAddr, rowBytes * to.getHeight)
-        val pixel    = source.getInfo.getBytesPerPixel
-        within.foreach { area =>
-          (area.top until area.top + area.height).foreach { y =>
-            val offset = y * rowBytes + area.left * pixel
-            val _      = write.put(offset, read, offset, area.width * pixel)
-          }
-        }
-        within.map(area => area.width.toLong * area.height).sum
-      else
-        val snapshot = from.makeImageSnapshot()
-        try to.getCanvas.drawImage(snapshot, 0f, 0f, RasterCopy)
-        finally snapshot.close()
-        whole.width.toLong * whole.height
-    finally
-      source.close()
-      target.close()
-
-  private val RasterCopy: Paint =
-    val paint = Paint()
-    paint.setBlendMode(BlendMode.SRC)
-    paint
+      Option.when(peek(pixmap)) {
+        val rowBytes = pixmap.getRowBytes
+        val info     = pixmap.getInfo
+        val memory   = BufferUtil.INSTANCE.getByteBufferFromPointer(pixmap.getAddr, rowBytes * info.getHeight)
+        use(Pixels(MemorySegment.ofBuffer(memory), rowBytes.toLong, info.getBytesPerPixel.toLong))
+      }
+    finally pixmap.close()

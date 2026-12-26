@@ -22,14 +22,14 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val published              = new AtomicInteger(0)
     val disposed               = new AtomicInteger(0)
     val pictures               = new AtomicReference(List.empty[Picture])
-    val images                 = new AtomicReference(List.empty[Image])
+    val images                 = new AtomicReference(List.empty[LayerImage])
     def baseAvailable: Boolean = published.get > 0
 
     def publish(picture: Picture): Unit =
       published.incrementAndGet()
       pictures.updateAndGet(picture :: _)
 
-    def publishImage(image: Image): Unit =
+    def publishImage(image: LayerImage): Unit =
       published.incrementAndGet()
       images.updateAndGet(image :: _)
 
@@ -202,8 +202,8 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     host.pictures.get shouldBe empty
     host.images.get should have size 2
     host.images.get.foreach { image =>
-      image.getWidth shouldBe 100
-      image.getHeight shouldBe 60
+      LayerImages.widthPx(image) shouldBe 100
+      LayerImages.heightPx(image) shouldBe 60
     }
     harness.attached.get should have size 1
     harness.shown.get shouldBe empty
@@ -213,7 +213,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val host    = new FakeHost
     val harness = new Harness(_ => host, frames = LayerFrames.Image)
     harness.frame()
-    val bitmap = Bitmap.Companion.makeFromImage(host.images.get.head)
+    val bitmap = Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head))
     bitmap.getColor(5, 5) shouldBe 0xffc81e1e
   }
 
@@ -224,7 +224,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     harness.frame()
     val List(second, first) = host.images.get
     first should not be theSameInstanceAs(second)
-    Bitmap.Companion.makeFromImage(first).getColor(5, 5) shouldBe 0xffc81e1e
+    Bitmap.Companion.makeFromImage(LayerImages.joined(first)).getColor(5, 5) shouldBe 0xffc81e1e
   }
 
   private val blue = RenderColor.fromRgba(30, 30, 200)
@@ -238,7 +238,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val harness = new Harness(_ => host, frames = LayerFrames.Image)
     harness.frameOf((0, 0, 20, 20), red)
     harness.frameOf((40, 0, 20, 20), blue)
-    val bitmap = Bitmap.Companion.makeFromImage(host.images.get.head)
+    val bitmap = Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head))
     bitmap.getColor(5, 5) shouldBe 0xffc81e1e
     bitmap.getColor(45, 5) shouldBe 0xff1e1ec8
   }
@@ -248,7 +248,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val harness = new Harness(_ => host, frames = LayerFrames.Image)
     val frames  = List(((0, 0, 20, 20), red), ((40, 0, 20, 20), blue), ((10, 30, 50, 10), red))
     frames.foreach { case (rect, color) => harness.frameOf(rect, color) }
-    pixelsOf(host.images.get.head) shouldBe harness.rasterPixels(frames)
+    pixelsOf(LayerImages.joined(host.images.get.head)) shouldBe harness.rasterPixels(frames)
   }
 
   it should "leave an earlier frame's image as it was when a later frame paints over the surface" in {
@@ -257,7 +257,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     harness.frameOf((0, 0, 20, 20), red)
     harness.frameOf((40, 0, 20, 20), blue)
     val List(_, first) = host.images.get
-    Bitmap.Companion.makeFromImage(first).getColor(45, 5) shouldBe 0
+    Bitmap.Companion.makeFromImage(LayerImages.joined(first)).getColor(45, 5) shouldBe 0
   }
 
   it should "offer the renderer the same content key from one frame to the next, so it may skip what is unchanged" in {
@@ -279,7 +279,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val harness = new Harness(_ => host, frames = LayerFrames.Image)
     harness.frameOf((0, 0, 20, 20), red, contentPersists = false)
     harness.frameOf((40, 0, 20, 20), blue, contentPersists = false)
-    Bitmap.Companion.makeFromImage(host.images.get.head).getColor(5, 5) shouldBe 0
+    Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head)).getColor(5, 5) shouldBe 0
   }
 
   it should "start from a blank surface when the device scale changes, and paint at the new scale" in {
@@ -287,14 +287,14 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val harness = new Harness(_ => host, frames = LayerFrames.Image)
     harness.frameOf((0, 0, 20, 20), red)
     harness.frameOf((40, 0, 20, 20), blue, scale = 2.0)
-    val bitmap = Bitmap.Companion.makeFromImage(host.images.get.head)
+    val bitmap = Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head))
     bitmap.getWidth shouldBe 200
     bitmap.getHeight shouldBe 120
     bitmap.getColor(5, 5) shouldBe 0
     bitmap.getColor(85, 5) shouldBe 0xff1e1ec8
     bitmap.getColor(125, 5) shouldBe 0
     harness.frameOf((0, 0, 20, 20), red, scale = 2.0)
-    val again = Bitmap.Companion.makeFromImage(host.images.get.head)
+    val again = Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head))
     again.getColor(5, 5) shouldBe 0xffc81e1e
     again.getColor(85, 5) shouldBe 0xff1e1ec8
   }
@@ -305,7 +305,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     harness.frameOf((0, 0, 20, 20), red)
     harness.canvas.setSize(120, 60)
     harness.frameOf((40, 0, 20, 20), blue)
-    val bitmap = Bitmap.Companion.makeFromImage(host.images.get.head)
+    val bitmap = Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head))
     bitmap.getWidth shouldBe 120
     bitmap.getColor(5, 5) shouldBe 0
     bitmap.getColor(45, 5) shouldBe 0xff1e1ec8
@@ -350,9 +350,9 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     SkiaTextCaches.heldBy(harness.caches.backendCaches) shouldBe true
   }
 
-  "A layer's image frames" should "not copy the whole surface after a typing frame whose clear leaves tall columns (#2489)" in {
+  "A layer's image frames" should "copy only the rows a typing frame changed, though its clear leaves tall columns (#2489)" in {
     // The frame's clear covers everything the plan keeps nothing of, here the columns either side of the text rows,
-    // as tall as the window; banded by rows, they reached every row and the copy was the whole surface.
+    // as tall as the window, which reach every band with the pixels it already has.
     val canvas = new JPanel
     canvas.setSize(100, 60)
     val caches   = TestMeasure.renderCaches()
@@ -375,15 +375,14 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
       )
       paint(surface)
       surface.flush()
+    val layer = caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames(bandRows = 10))
     frame(_.pixels.fillPixelRect(0, 0, 100, 60, blue))
     reported.set(Some(List(row)))
-    (1 to 3).foreach { _ =>
+    List(red, blue, red).foreach { typed =>
       frame { surface =>
         surface.clearViewportExcept(blue, List(PixelRect(12, 0, 76, 20), PixelRect(12, 30, 76, 30)))
-        surface.pixels.fillPixelRect(row.xPx, row.yPx, row.widthPx, row.heightPx, red)
+        surface.pixels.fillPixelRect(row.xPx, row.yPx, row.widthPx, row.heightPx, typed)
       }
+      layer.copiedPixels shouldBe 100L * row.heightPx
     }
-    frame(_ => ())
-    val copied = caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames).copiedPixels
-    copied should be < 100L * 60 / 2
   }

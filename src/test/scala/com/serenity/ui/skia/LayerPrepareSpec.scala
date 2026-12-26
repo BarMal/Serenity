@@ -12,7 +12,7 @@ import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest}
 import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
-import org.jetbrains.skia.{Image, Picture}
+import org.jetbrains.skia.Picture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -31,10 +31,10 @@ class LayerPrepareSpec extends AnyFlatSpec with Matchers:
       blockedWithin(thread, deadlineNanos)
 
   final private class FakeHost extends LayerHost:
-    val images                          = new AtomicReference(List.empty[Image])
+    val images                          = new AtomicReference(List.empty[LayerImage])
     def baseAvailable: Boolean          = images.get.nonEmpty
     def publish(picture: Picture): Unit = ()
-    def publishImage(image: Image): Unit =
+    def publishImage(image: LayerImage): Unit =
       val _ = images.updateAndGet(image :: _)
     def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
     def setCursor(cursor: java.awt.Cursor): Unit                                                                   = ()
@@ -136,5 +136,5 @@ class LayerPrepareSpec extends AnyFlatSpec with Matchers:
     harness.factory.prepare(harness.site)
     harness.canvas.setSize(140, 90)
     harness.frame(scale = 2.0)
-    host.images.get.map(image => (image.getWidth, image.getHeight)) shouldBe List((280, 180))
+    host.images.get.map(image => (LayerImages.widthPx(image), LayerImages.heightPx(image))) shouldBe List((280, 180))
   }
