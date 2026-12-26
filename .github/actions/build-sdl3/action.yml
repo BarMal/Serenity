@@ -31,6 +31,7 @@ runs:
           apt-get update -q
           apt-get install -y -q --no-install-recommends ca-certificates git cmake ninja-build gcc g++ pkg-config \
             libwayland-dev wayland-protocols libxkbcommon-dev libegl-dev libdecor-0-dev libdbus-1-dev libudev-dev binutils \
+            libx11-dev libxext-dev libxrandr-dev libxi-dev libxcursor-dev libxfixes-dev libxss-dev libxtst-dev \
             libibus-1.0-dev
           ci/sdl3/build-sdl3.sh /w/sdl3-work /w/sdl3-natives
           rm -rf /w/sdl3-work
