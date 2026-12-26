@@ -1,8 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.GlyphAdvances
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 import org.scalatest.flatspec.AnyFlatSpec
@@ -65,7 +63,7 @@ class SkiaShortStretchAdvancesSpec extends AnyFlatSpec with Matchers:
     (new SkiaTextMeasurer(faces, stretches, memos = memos), memos)
 
   private def fontsOf(family: String, ligatures: Boolean): LineFonts =
-    LineFonts(AwtFonts.spec(Font(family, Font.PLAIN, 14)).copy(ligatures = ligatures), Vector.empty)
+    LineFonts(FontLoader.logicalSpec(family, 14f).copy(ligatures = ligatures), Vector.empty)
 
   /** A measurer whose table for `fonts` has been read, as one is once a document has been measured in it. */
   private def withTable(fonts: LineFonts): (SkiaTextMeasurer, Boolean) =
