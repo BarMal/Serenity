@@ -1,0 +1,180 @@
+package com.serenity.ui.skia
+
+import scala.util.Random
+
+import com.serenity.SkiaPixels
+import org.jetbrains.skia.{Font, FontMgr, Paint, Surface}
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+/** Left-to-right text of any script is shaped in our own runs, as Skiko's `TextLine` costs 5 to 8 ms a call. `TextLine`
+  * is the reference: the glyphs land where it puts them and draw the same pixels.
+  */
+final class GraphemeRunsSpec extends AnyFlatSpec with Matchers:
+
+  private val Words = Vector(
+    "Russian"    -> "Привет, мир 12",
+    "Greek"      -> "Ελληνικά κείμενο",
+    "Korean"     -> "한국어 문장, abc",
+    "Thai"       -> "สวัสดีครับ น้ำ",
+    "Hindi"      -> "नमस्ते हिन्दी",
+    "Tamil"      -> "தமிழ் கொ",
+    "Bengali"    -> "বাংলা কো",
+    "Georgian"   -> "ქართული",
+    "Armenian"   -> "Հայերեն",
+    "Vietnamese" -> "Tie\u0302\u0301ng Vie\u0323\u0302t",
+    "emoji"      -> "hi \ud83d\ude42 x",
+    "skin tone"  -> "\ud83d\udc4d\ud83c\udffd ok",
+    "flag"       -> "\ud83c\uddec\ud83c\udde7 x",
+    "rare kanji" -> "\ud842\udfb7\u91ce\u5bb6",
+    "mixed"      -> "abc Привет 한국 \ud83d\ude42 end",
+    "indented"   -> "\tПривет\t한국"
+  )
+
+  private def characters(ranges: Range*): Vector[String] =
+    ranges.toVector.flatten.filter(Character.isDefined).map(Character.toString)
+
+  private val Tab = Vector("\t")
+
+  private val Alphabets: Vector[Vector[String]] = Vector(
+    characters(0x20 to 0x7e, 0xa1 to 0xac, 0xae to 0x24f),
+    characters(0x300 to 0x34e, 0x350 to 0x36f),
+    characters(0x370 to 0x3ff, 0x1f00 to 0x1fff),
+    characters(0x400 to 0x52f),
+    characters(0x531 to 0x58a),
+    characters(0x900 to 0x97f),
+    characters(0x980 to 0x9fe),
+    characters(0xb80 to 0xbff),
+    characters(0xe01 to 0xe5b),
+    characters(0xe81 to 0xedf),
+    characters(0x1000 to 0x109f),
+    characters(0x10a0 to 0x10ff),
+    characters(0x1100 to 0x115e, 0x1161 to 0x11ff),
+    characters(0x1200 to 0x137c),
+    characters(0x1780 to 0x17b3, 0x17b6 to 0x17dd),
+    characters(0x2010 to 0x2027, 0x2190 to 0x22ff),
+    characters(0x3041 to 0x30ff, 0x4e00 to 0x9fff by 101),
+    characters(0xac00 to 0xd7a3 by 37),
+    characters(0x1d400 to 0x1d7ff by 7),
+    characters(0x1f1e6 to 0x1f1ff, 0x1f3fb to 0x1f3ff, 0x1f600 to 0x1f64f, 0x2600 to 0x26ff),
+    Tab
+  )
+
+  /** Every alphabet alone, then mixtures of up to three, the same on every run. */
+  private def samples(count: Int): Vector[String] =
+    val random                          = new Random(7)
+    def oneOf[A](choices: Vector[A]): A = choices(random.nextInt(choices.size))
+    def text(alphabets: Vector[Vector[String]]): String =
+      Vector.fill(1 + random.nextInt(9))(oneOf(oneOf(alphabets))).mkString
+    Alphabets.flatMap(alphabet => Vector.fill(4)(text(Vector(alphabet)))) ++
+      Vector.fill(count)(text(Vector.fill(1 + random.nextInt(3))(oneOf(Alphabets))))
+
+  private def baseFonts: Vector[(String, Font)] =
+    val bundled = SkiaTypefaces.bundledTypefaces.filterNot(face => face.isBold || face.isItalic)
+    val installed = Vector("DejaVu Sans", "DejaVu Serif", "Liberation Serif", "Segoe UI", "Helvetica").flatMap { family =>
+      Option(FontMgr.Companion.getDefault().matchFamily(family)).filter(_.count() > 0).map(_.getTypeface(0))
+    }
+    (bundled ++ installed).toVector.map(face => face.getFamilyName -> new Font(face, 12f))
+
+  private def base: ShapingFont =
+    baseFonts.headOption.map((_, font) => ShapingFont(font, ligatures = true)).getOrElse(fail("no bundled font"))
+
+  private def pixels(stretch: SkiaShapedStretch, from: Int, until: Int): Array[Int] =
+    val surface = Surface.Companion.makeRasterN32Premul(420, 60)
+    val paint   = new Paint()
+    try
+      val _ = surface.getCanvas.clear(0xffffffff)
+      paint.setColor(0xff000000)
+      stretch.draw(surface.getCanvas, from, until, 12f, 35f, paint)
+      SkiaPixels.read(surface)
+    finally
+      paint.close()
+      surface.close()
+
+  private def graphemesOf(text: String, font: Font): Option[Array[Int]] =
+    GraphemeRuns.of(text, font, FallbackFonts.system).map(_.boundaries)
+
+  private def described(text: String): String =
+    text.codePoints().toArray.map(codePoint => f"U+$codePoint%04X").mkString(" ")
+
+  private def lightness(argb: Int): Int = argb & 0xff
+
+  /** Text between tabs used to be cut off at them, so there the new drawing may only have more ink. */
+  private def drawsAlike(text: String, routed: Array[Int], reference: Array[Int]): Boolean =
+    if text.contains('\t') then routed.indices.forall(at => lightness(routed(at)) <= lightness(reference(at)))
+    else java.util.Arrays.equals(routed, reference)
+
+  "Text shaped in grapheme runs" should "land and draw as TextLine has it, whatever scripts are mixed" in {
+    val failures =
+      for
+        (name, font) <- baseFonts
+        shaping   = ShapingFont(font, ligatures = true)
+        routed    = new SkiaShapedTextCache()
+        reference = new SkiaShapedTextCache()
+        text       <- samples(150) ++ Words.map(_._2)
+        boundaries <- graphemesOf(text, font).toList
+        mine = routed.stretchOf(text, shaping)
+        if mine.isInstanceOf[ClusterStretch]
+        theirs =
+          if text.contains('\t') then reference.shapeTabbedLine(text, shaping) else reference.shapeLine(text, shaping)
+        what <-
+          boundaries.find(at => mine.leftEdgeOf(at) != theirs.leftEdgeOf(at)).map(at => s"edge $at").toList ++
+            List(0, boundaries(1)).distinct
+              .filter(_ < text.length)
+              .filterNot(from => drawsAlike(text, pixels(mine, from, text.length), pixels(theirs, from, text.length)))
+              .map(from => s"pixels from $from")
+      yield s"$name / ${described(text)}: $what"
+
+    withClue(s"${failures.size} differences, first: ${failures.take(15).mkString("; ")}\n")(failures shouldBe empty)
+  }
+
+  it should "not go through TextLine for ordinary words, in any script an installed font has" in {
+    val shaping = base
+    val used = Words.filter((_, text) => graphemesOf(text, shaping.font).isDefined).filter { (_, text) =>
+      val cache = new SkiaShapedTextCache()
+      val _     = cache.stretchOf(text, shaping)
+      cache.lineShapings != 0L
+    }
+    used.map(_._1) shouldBe empty
+    graphemesOf("Привет", shaping.font) should not be empty
+  }
+
+  it should "keep a character inside a grapheme at the grapheme's own edge, at the end of the text too" in {
+    val stretch = new SkiaShapedTextCache().stretchOf("ae\u0301 e\u0301", base)
+
+    stretch.leftEdgeOf(2) shouldBe stretch.leftEdgeOf(1)
+    stretch.leftEdgeOf(5) shouldBe stretch.leftEdgeOf(4)
+    stretch.leftEdgeOf(6).zip(stretch.leftEdgeOf(4)).exists(_ > _) shouldBe true
+    stretch.leftEdgeOf(-1) shouldBe None
+    stretch.leftEdgeOf(7) shouldBe None
+  }
+
+  it should "say where its ink is" in {
+    val shaping = base
+    val word    = "Привет"
+    val stretch = new SkiaShapedTextCache().stretchOf(word, shaping)
+    val inkOf   = (font: Font) => InkTable.glyphs(font)
+
+    val tally = GlyphTally.standalone()
+    stretch.addInk(0, word.length, inkOf, tally)
+
+    val (top, bottom) = tally.span.getOrElse(fail("the ink was not placed"))
+    top should be < -5f
+    bottom should be >= 0f
+  }
+
+  it should "leave to TextLine what TextLine gives fonts of its own: joiners, selectors and isolates" in {
+    val shaping = base
+    val texts = Vector(
+      "joined emoji"       -> "\ud83d\udc69\u200d\ud83d\udc67 x",
+      "emoji with variant" -> "\u2764\ufe0f x",
+      "isolate"            -> "Привет\u2066b\u2069"
+    )
+    texts.foreach { (label, text) =>
+      withClue(label) {
+        val cache = new SkiaShapedTextCache()
+        val _     = cache.stretchOf(text, shaping)
+        cache.lineShapings shouldBe 1L
+      }
+    }
+  }
