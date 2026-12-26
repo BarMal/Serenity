@@ -14,7 +14,7 @@ STAGES = (
     "when_to_edt=0 edt_to_enqueue=1.00 queue=1.00 dispatch=1.00 apply=6.00 damage=1.00 frame_wait=1.00 "
     "pacing_wait=1.00 pre_render=1.00 render=12.00 publish_to_paint=1.00 paint=1.00 total=27.00"
 )
-SPLITS = "apply_decode=1.00 apply_typed_step=2.00 apply_typed_commit=3.00 render_layout=4.00 render_draw=5.00 render_flush=2.00"
+SPLITS = "apply_decode=1.00 apply_typed_step=2.00 apply_placement=2.50 apply_typed_commit=3.00 render_layout=4.00 render_draw=5.00 render_flush=2.00"
 
 
 def summary(lines):
@@ -35,8 +35,8 @@ class SplitTests(unittest.TestCase):
         self.assertEqual(status, 0)
         rows = text.splitlines()
         names = [row.split()[0] for row in rows[2:]]
-        self.assertEqual(names[-6:], ["apply_decode", "apply_typed_step", "apply_typed_commit", "render_layout",
-                                      "render_draw", "render_flush"])
+        self.assertEqual(names[-7:], ["apply_decode", "apply_typed_step", "apply_placement", "apply_typed_commit",
+                                      "render_layout", "render_draw", "render_flush"])
         shares = [float(row.split()[-1].rstrip("%")) for row in rows[2:] if row.split()[0] in
                   ("edt_to_enqueue", "queue", "dispatch", "apply", "damage", "frame_wait", "pacing_wait",
                    "pre_render", "render", "publish_to_paint", "paint")]

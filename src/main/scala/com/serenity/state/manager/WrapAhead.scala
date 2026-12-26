@@ -27,6 +27,12 @@ object WrapAhead:
 
   val none: WrapAhead = _ => ()
 
+  /** Both `first` and `second`, in that order, for every commit. */
+  def both(first: WrapAhead, second: WrapAhead): WrapAhead =
+    state =>
+      first.after(state)
+      second.after(state)
+
   /** How long the input stays quiet before the window is laid out: a burst of typing gives it no gap, typing at a
     * steady pace or paging does.
     */

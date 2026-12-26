@@ -1,10 +1,9 @@
 package com.serenity.ui.renderer
 
 import java.awt.font.FontRenderContext
-import java.awt.image.BufferedImage
 
 import com.serenity.ReferenceFrames
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
@@ -35,7 +34,7 @@ class BoldTextCellGridPaintSpec extends AnyFlatSpec with Matchers:
     )
   )
 
-  private def painted(text: String, style: TextStyle): BufferedImage =
+  private def painted(text: String, style: TextStyle): ArgbPixels =
     val reference =
       ReferenceFrames.over(40 * cell, 3 * metrics.lineHeight, metrics, primary, 40 * cell, 3 * metrics.lineHeight)
     val surface = reference.surface
@@ -52,13 +51,13 @@ class BoldTextCellGridPaintSpec extends AnyFlatSpec with Matchers:
       styledSegments = Some(List(StyledText(text, style, black, white))),
       fallback = fallback
     )
-    reference.image
+    reference.pixels
 
-  private def inkPixels(image: BufferedImage, fromCell: Int, untilCell: Int): Int =
+  private def inkPixels(image: ArgbPixels, fromCell: Int, untilCell: Int): Int =
     (for
       y <- metrics.lineHeight until 2 * metrics.lineHeight
       x <- fromCell * cell until untilCell * cell
-      if (image.getRGB(x, y) & 0xffffff) != 0xffffff
+      if image.rgbAt(x, y) != 0xffffff
     yield 1).size
 
   // Row cell 1 holds the first character of the text, so the last letter of `label + "a"` is on this cell.

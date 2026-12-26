@@ -1,7 +1,5 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
@@ -130,7 +128,7 @@ class UiPresetSpec extends AnyFlatSpec with Matchers:
     val compact = UiPreset.builtIn("Compact").getOrElse(fail("missing Compact preset"))
     val review  = UiPreset.builtIn("Review").getOrElse(fail("missing Review preset"))
 
-    writing.config.editorConfig.fontConfig.textFontFamily shouldBe Font.SERIF
+    writing.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
     writing.config.editorConfig.fontConfig.textFontSize should be > AppConfig.default.editorConfig.fontConfig.textFontSize
     writing.config.surfaceConfig.showLineNumbers shouldBe false
     writing.config.statusLine.isPinned shouldBe false
@@ -304,16 +302,16 @@ class UiPresetSpec extends AnyFlatSpec with Matchers:
       .getOrElse(fail("outline should be capturable"))
     val preset = UiPreset(
       name = "Drafting",
-      config = AppConfig.default.withFontConfig(FontConfig(textFontFamily = Font.SANS_SERIF, textFontSize = 12.0f)),
+      config = AppConfig.default.withFontConfig(FontConfig(textFontFamily = "SansSerif", textFontSize = 12.0f)),
       themeName = Some(Theme.dark.name),
       dockedPanels = List(SessionDockedPanel("panel-1", panel)),
       targetEditorPaneCount = Some(1)
     )
     val sourceConfig = AppConfig.default.withFontConfig(
       FontConfig(
-        codeFontFamily = Font.MONOSPACED,
-        textFontFamily = Font.SERIF,
-        uiFontFamily = Font.DIALOG,
+        codeFontFamily = "Monospaced",
+        textFontFamily = "Serif",
+        uiFontFamily = "Dialog",
         fontSize = 14.0f,
         textFontSize = 18.0f,
         uiFontSize = 13.0f,

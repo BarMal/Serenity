@@ -342,9 +342,15 @@ private[renderer] object RendererChromePlan:
       case None       => Repaint.all[Int]
 
   /** Paints the chrome `repaint` names, in the order a whole frame paints it. */
-  def paint(state: AppState, context: RenderContext, renderPlan: EditorPaneRenderPlan, repaint: ChromeRepaint): Unit =
+  def paint(
+    state: AppState,
+    context: RenderContext,
+    renderPlan: EditorPaneRenderPlan,
+    repaint: ChromeRepaint,
+    rails: FrameColumnRails
+  ): Unit =
     if repaint.spacers then RendererPaneSetup.renderSpacerColumns(state, context, renderPlan.layoutContract)
-    RendererGutter.renderLineNumbers(state, context, renderPlan, repaint.numberRows, repaint.railRows)
+    RendererGutter.renderLineNumbers(state, context, renderPlan, repaint.numberRows, rails, repaint.railRows)
     if repaint.statusRow then RendererGutter.renderGutter(state, context, renderPlan.layoutContract)
 
   /** The pixel bands `repaint` leaves alone, to be handed to `clearViewportExcept` so they survive the clear. */
@@ -353,7 +359,8 @@ private[renderer] object RendererChromePlan:
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     panes: Map[PaneId, PaneFrameRecord],
-    repaint: ChromeRepaint
+    repaint: ChromeRepaint,
+    rails: FrameColumnRails
   ): List[PixelRect] =
     val contract = renderPlan.layoutContract
     val editorPaneLayouts =
@@ -379,7 +386,7 @@ private[renderer] object RendererChromePlan:
     spacers ++ headers.map(toPixels) ++ statusRow.map(toPixels).map(withDescenderBleed(context)) ++
       roomsBelowRows(context, renderPlan, panes, rooms) ++
       keptLineNumberBands(state, context, renderPlan, panes, repaint) ++
-      keptColumnRailBands(state, context, renderPlan, repaint)
+      keptColumnRailBands(state, repaint, rails)
 
   /** A side spacer without the margin ([[BleedPx]]) beside the text: a glyph's antialiasing can land a pixel there, and
     * only the row's own redraw clears it. The margin beside a kept row is kept with the row's band; beside a row drawn
@@ -391,26 +398,17 @@ private[renderer] object RendererChromePlan:
     else spacer.copy(xPx = spacer.xPx + BleedPx, widthPx = (spacer.widthPx - BleedPx).max(0))
 
   /** The rail bands of every multi-column pane's rows that `repaint` leaves alone. */
-  private def keptColumnRailBands(
-    state: AppState,
-    context: RenderContext,
-    renderPlan: EditorPaneRenderPlan,
-    repaint: ChromeRepaint
-  ): List[PixelRect] =
+  private def keptColumnRailBands(state: AppState, repaint: ChromeRepaint, rails: FrameColumnRails): List[PixelRect] =
     if !RendererGutter.paintsColumnRails(state) then Nil
     else
       for
         paneId <- state.persisted.layout.editorPanes.keys.toList
-        layout <- renderPlan.paneLayouts.get(paneId).toList
-        columns = renderPlan.columnSnapshotsFor(paneId)
-        (placement, rows) <- columns.zip(ColumnPaneRows.localRepaints(columns, repaint.railRows(paneId)))
-        if placement.gutterWidthCells > 0
-        band <- ColumnRails.keptBands(
-          context,
-          ColumnRails.railRect(layout.contentRect, placement),
-          placement.snapshot,
-          rows
+        columns = rails.of(paneId)
+        (rail, rows) <- columns.toList.zip(
+          ColumnPaneRows.localRepaints(columns.map(_.placement), repaint.railRows(paneId))
         )
+        if rail.placement.gutterWidthCells > 0
+        band <- rail.keptBands(rows)
       yield band
 
   /** The line-number bands of each pane's rows that `repaint` leaves alone, in both counters. */

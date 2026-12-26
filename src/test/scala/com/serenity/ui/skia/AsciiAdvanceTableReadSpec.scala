@@ -21,7 +21,8 @@ class AsciiAdvanceTableReadSpec extends AnyFlatSpec with Matchers:
       Array.fill(Span)(7f),
       Array.fill(Span)(true),
       Array.fill(Span * Span)(true),
-      Array.fill(Span * Span)(0f)
+      Array.fill(Span * Span)(0f),
+      AsciiTriggers.none
     )
 
   /** The table once the font's read has finished, waiting on that read and nothing else. */
@@ -94,4 +95,14 @@ class AsciiAdvanceTableReadSpec extends AnyFlatSpec with Matchers:
 
     memos.asciiReads.get(font) shouldBe null
     reads.get shouldBe 0
+  }
+
+  "A face its layout tables refuse" should "keep a table that answers no stretch, so every stretch is shaped" in {
+    val stretches = Vector("a", "lorem ipsum", "the quick brown fox ju", "(1 + 2) * 3")
+    val advances  = new Array[Float](32)
+    val kernAfter = new Array[Float](32)
+    val measured  = new Array[Boolean](32)
+    stretches.map(AsciiAdvanceTable.Refusing.measure(_, 0, advances, kernAfter, measured)) shouldBe
+      Vector.fill(4)(false)
+    (advances.toVector, measured.toVector) shouldBe ((Vector.fill(32)(0f), Vector.fill(32)(false)))
   }

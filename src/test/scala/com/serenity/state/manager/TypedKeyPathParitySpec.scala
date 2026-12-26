@@ -149,7 +149,7 @@ class TypedKeyPathParitySpec extends AnyFlatSpec with Matchers:
         events.typedRunStep(event, model, nowNanos).map { typed =>
           accepted.add(typed); typed
         },
-      events.commitTypedRun,
+      events.commitTypedRun(_, _),
       TypedRuns.MaxKeys
     )
     events
