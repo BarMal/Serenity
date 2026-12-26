@@ -259,8 +259,7 @@ object LspManager:
                   yield change.change
                   LspDidChange.send(connection, uri, version, text, openDocuments, logger, known).flatMap {
                     case true =>
-                      openDocuments.update(_.served(uri, text, delta.map(_.toVersion))) >>
-                        previous.traverse_(semanticTokens.documentEdited(rawUri, _, text, known))
+                      openDocuments.update(_.served(uri, text, delta.map(_.toVersion)))
                     case false => IO.unit
                   }
                 } >> semanticTokens.refreshAfterQuiet(rawUri, languageId)

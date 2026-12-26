@@ -3,7 +3,7 @@ package com.serenity.keystroke.events
 import java.nio.file.Path
 
 import com.serenity.lsp.config.LanguageId
-import com.serenity.lsp.model.{Diagnostic, LspPosition, LspProgress, LspTextEdit, SemanticTokenData, TextChangeDiff}
+import com.serenity.lsp.model.{Diagnostic, LspPosition, LspProgress, LspTextEdit, SemanticTokenData}
 import com.serenity.state.models.CursorPosition
 
 enum LspEvent:
@@ -18,9 +18,6 @@ enum LspEvent:
   /** A range result: `tokens` replace those held for lines `firstLine` to `lastLine`, and no others. */
   case LspSemanticTokensRangeReceived(uri: String, firstLine: Int, lastLine: Int, tokens: SemanticTokenData)
 
-  /** The document changed by `change` since its tokens were computed; they move with the text until fresh ones arrive.
-    */
-  case LspSemanticTokensEdited(uri: String, change: TextChangeDiff.Change)
   case LspSemanticTokensUnavailable(uri: String)
 
   /** Work a server reports with `$/progress`, shown in the status line until it ends. */
