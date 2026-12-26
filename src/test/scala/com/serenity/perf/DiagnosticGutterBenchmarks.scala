@@ -1,5 +1,7 @@
 package com.serenity.perf
 
+import com.serenity.state.models.LineDiagnostics
+
 import cats.effect.unsafe.IORuntime
 import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
@@ -38,7 +40,9 @@ private[perf] object DiagnosticGutterBenchmarks:
         state.copy(runtime =
           state.runtime.copy(languageService =
             LanguageServiceState(diagnosticsState =
-              DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> diagnostics))
+              DiagnosticsState(diagnostics =
+                Map(SpellChecker.diagnosticsUri(buffer) -> LineDiagnostics.of(diagnostics))
+              )
             )
           )
         )

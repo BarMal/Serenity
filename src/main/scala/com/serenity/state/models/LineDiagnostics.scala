@@ -14,13 +14,19 @@ final class LineDiagnostics private (
     blocks: Vector[LineDiagnostics.Block],
     val blockLines: Int,
     maxSpan: Int,
-    val size: Int
-):
+    count: Int
+) extends scala.collection.immutable.Seq[Diagnostic]:
 
-  def isEmpty: Boolean = size == 0
+  override def isEmpty: Boolean = count == 0
 
   /** Every diagnostic, by the line it starts on. */
   lazy val all: List[Diagnostic] = blocks.iterator.flatMap(_.diagnostics).toList
+
+  private lazy val indexed: Vector[Diagnostic] = all.toVector
+
+  override def apply(index: Int): Diagnostic  = indexed(index)
+  override def length: Int                    = count
+  override def iterator: Iterator[Diagnostic] = all.iterator
 
   /** The diagnostics whose range covers `line`, as [[AnnotationLineIndex.diagnosticsBySpannedLine]] groups them. */
   def onLine(line: Int): List[Diagnostic] =
@@ -61,13 +67,15 @@ final class LineDiagnostics private (
                     carried.toList.flatMap(AnnotationLineIndex.spannedLines(_))
                   (carried.fold(kept)(kept :+ _), moved + 1, below, lines ++ spanned)
             }
-        val rest = blocks.drop(last + 1).map(_.shiftedBy(lineShift))
-        val regrouped =
-          blocks.take(first) ++ LineDiagnostics.blocksOf(kept.sortBy(_.range.start.line), blockLines) ++
-            LineDiagnostics.shiftedBlock(below, lineShift) ++ rest
-        val span = kept.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
-        val size = regrouped.foldLeft(0)(_ + _.count)
-        LineDiagnostics.Carry(new LineDiagnostics(regrouped, blockLines, span, size), lines, moved)
+        if moved == 0 && lineShift == 0 then LineDiagnostics.Carry(this, Set.empty, 0)
+        else
+          val rest = blocks.drop(last + 1).map(_.shiftedBy(lineShift))
+          val regrouped =
+            blocks.take(first) ++ LineDiagnostics.blocksOf(kept.sortBy(_.range.start.line), blockLines) ++
+              LineDiagnostics.shiftedBlock(below, lineShift) ++ rest
+          val span  = kept.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
+          val total = regrouped.foldLeft(0)(_ + _.count)
+          LineDiagnostics.Carry(new LineDiagnostics(regrouped, blockLines, span, total), lines, moved)
       case _ => LineDiagnostics.Carry(this, Set.empty, 0)
 
   /** The last block starting at or before `line`, or -1 when every block starts after it. */
@@ -101,6 +109,16 @@ object LineDiagnostics:
         sorted.foldLeft(0)((widest, diagnostic) => widest.max(spanOf(diagnostic))),
         sorted.size
       )
+
+  /** Each document's diagnostics as one list, by line. */
+  def lists[K](byDocument: Map[K, LineDiagnostics]): Map[K, List[Diagnostic]] =
+    byDocument.view.mapValues(_.all).toMap
+
+  /** `lists` kept by line, reusing the entry `held` has for any document whose list is the one that entry hands out, so
+    * a document whose diagnostics did not change keeps the same instance.
+    */
+  def byDocument[K](held: Map[K, LineDiagnostics], lists: Map[K, List[Diagnostic]]): Map[K, LineDiagnostics] =
+    lists.map((key, list) => key -> held.get(key).filter(_.all eq list).getOrElse(of(list)))
 
   /** Diagnostics starting from `startLine` on, stored as they were before their lines moved by `shift`, which is
     * applied to them when they are first read.

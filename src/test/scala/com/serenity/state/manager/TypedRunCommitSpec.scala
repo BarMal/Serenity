@@ -1,5 +1,7 @@
 package com.serenity.state.manager
 
+import com.serenity.state.models.LineDiagnostics
+
 import scala.concurrent.duration.*
 
 import cats.effect.IO
@@ -48,7 +50,9 @@ class TypedRunCommitSpec extends AnyFlatSpec with Matchers:
       _ <- stateManager.updateState { current =>
         val uri      = current.runtime.bufferIndexMemos.uriFor(current.persisted.buffers(bufferId))
         val language = current.runtime.languageService
-        val held     = language.diagnosticsState.copy(diagnostics = Map(uri -> List(Diagnostic(flagged, None, "flag"))))
+        val held = language.diagnosticsState.copy(diagnostics =
+          Map(uri -> LineDiagnostics.of(List(Diagnostic(flagged, None, "flag"))))
+        )
         current.copy(runtime = current.runtime.copy(languageService = language.copy(diagnosticsState = held)))
       }
     yield (stateManager, bufferId)

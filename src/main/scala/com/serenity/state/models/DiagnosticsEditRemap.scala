@@ -8,11 +8,6 @@ import com.serenity.rope.{Balance, ChangeSet, MapMode, Rope}
   */
 object DiagnosticsEditRemap:
 
-  // Carrying costs a pass over the document's diagnostics on every commit, which a document with thousands of them
-  // (a whole book in the wrong language) cannot afford per keystroke. Those are left where they stand: the next spell
-  // check finishes within a second of typing and publishes them already moved over the edits made meanwhile.
-  val MaxCarried: Int = 2000
-
   /** `next` with the diagnostics of every buffer whose text differs from its text in `previous` moved with the edit. A
     * commit that leaves the buffers map alone costs nothing, and an edit pays only for the buffer it touched.
     */
@@ -34,16 +29,17 @@ object DiagnosticsEditRemap:
 
   private def remappedFor(next: AppState, state: DiagnosticsState, before: Buffer, after: Buffer): DiagnosticsState =
     val uri = next.runtime.bufferIndexMemos.uriFor(after)
-    state.diagnostics.get(uri).filter(_.lengthIs <= MaxCarried).fold(state) { found =>
+    state.diagnostics.get(uri).fold(state) { found =>
       val change = after.document
         .changeFrom(before.document)
         .getOrElse(ChangeSet.fromDiff(before.document.content, after.document.content)(using Balance.default))
-      val (moved, lines) = throughWithLines(found, change, before.document.content, after.document.content)
+      val carry = found.carried(change, before.document.content, after.document.content)
+      val moved = carry.diagnostics
       if moved eq found then state
       else
         state.copy(
           diagnostics = if moved.isEmpty then state.diagnostics - uri else state.diagnostics.updated(uri, moved),
-          lastMoves = state.lastMoves.updated(uri, DiagnosticsMove(found, moved, lines))
+          lastMoves = state.lastMoves.updated(uri, DiagnosticsMove(found, moved, carry.lines))
         )
     }
 

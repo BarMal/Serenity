@@ -173,7 +173,7 @@ private[manager] object PanelContentSync:
       .flatMap(buffer =>
         state.runtime.languageService.diagnosticsState.diagnostics.get(state.runtime.bufferIndexMemos.uriFor(buffer))
       )
-      .getOrElse(Nil)
+      .fold(Nil)(_.all)
 
   private def asPanelDiagnostic(diagnostic: LspDiagnostic): Diagnostic =
     Diagnostic(
