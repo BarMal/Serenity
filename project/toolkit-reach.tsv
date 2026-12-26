@@ -25,7 +25,9 @@ uses	src/main/scala/com/serenity/input/ClipboardEventSync.scala	src/main/scala/c
 uses	src/main/scala/com/serenity/input/ExternalToolClipboard.scala	src/main/scala/com/serenity/input/SystemClipboard.scala
 uses	src/main/scala/com/serenity/input/InProcessClipboard.scala	src/main/scala/com/serenity/input/SystemClipboard.scala
 uses	src/main/scala/com/serenity/input/Osc52Clipboard.scala	src/main/scala/com/serenity/input/SystemClipboard.scala
+uses	src/main/scala/com/serenity/input/PrimarySelectionLink.scala	src/main/scala/com/serenity/input/SystemClipboard.scala
 uses	src/main/scala/com/serenity/input/SystemClipboards.scala	src/main/scala/com/serenity/input/SystemClipboard.scala
+uses	src/main/scala/com/serenity/input/WindowClipboards.scala	src/main/scala/com/serenity/input/SystemClipboard.scala
 uses	src/main/scala/com/serenity/state/manager/StateManagerCapabilityPorts.scala	src/main/scala/com/serenity/io/ExternalBrowser.scala
 uses	src/main/scala/com/serenity/ui/benchmark/RenderBenchmarkRunner.scala	src/main/scala/com/serenity/ui/skia/SkiaLayerSurfaceFactory.scala
 uses	src/main/scala/com/serenity/ui/tui/TerminalInputHandler.scala	src/main/scala/com/serenity/input/SystemClipboard.scala

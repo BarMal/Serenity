@@ -207,7 +207,8 @@ private[serenity] object AppRuntimeRenderLoops:
       markUserInput: IO[Unit] = IO.unit,
       damagePublishedFor: AppState => IO[Unit] = _ => IO.unit,
       observeBatch: (AppState, AppState) => IO[Unit] = (_, _) => IO.unit,
-      logEvent: (Event, com.serenity.state.models.Focus) => IO[Unit] = (_, _) => IO.unit
+      logEvent: (Event, com.serenity.state.models.Focus) => IO[Unit] = (_, _) => IO.unit,
+      primarySelection: PrimarySelectionLink = PrimarySelectionLink.none
   )
 
   /** Applies each batch in as few dispatches as its clipboard events allow, and reports its damage once. */
@@ -267,6 +268,7 @@ private[serenity] object AppRuntimeRenderLoops:
         context.systemClipboard,
         context.stateManager
       )
+      _ <- context.primarySelection.offerChanged(batch.before.app, batch.after.app)
       _ <- batch.isolated.fold(IO.unit)(applyIsolated(context, steps, _))
       _ <- IO.whenA(batch.remaining.nonEmpty)(dispatchInputs(context, steps, batch.remaining))
     yield ()
@@ -302,12 +304,14 @@ private[serenity] object AppRuntimeRenderLoops:
         Some(commit)
       )
 
-  private def applyIsolated(context: InputBatchContext, steps: EventBatchSteps[PendingInput], event: Event)(using
+  private def applyIsolated(context: InputBatchContext, steps: EventBatchSteps[PendingInput], isolated: Event)(using
     com.serenity.rope.Balance
   ): IO[Unit] =
-    ClipboardEventSync.beforeEvent(event, context.stateManager, context.systemClipboard) >>
-      dispatchInputs(context, steps.copy(isolate = _ => false), List(PendingInput.Ready(event))) >>
-      ClipboardEventSync.afterEvent(event, context.stateManager, context.systemClipboard)
+    ClipboardEventSync.withPrimarySelection(isolated, context.stateManager, context.primarySelection).flatMap { event =>
+      ClipboardEventSync.beforeEvent(event, context.stateManager, context.systemClipboard) >>
+        dispatchInputs(context, steps.copy(isolate = _ => false), List(PendingInput.Ready(event))) >>
+        ClipboardEventSync.afterEvent(event, context.stateManager, context.systemClipboard)
+    }
 
   private def isPointerInput(input: PendingInput): Boolean =
     input match

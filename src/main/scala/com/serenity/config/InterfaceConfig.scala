@@ -107,7 +107,9 @@ final case class InputConfig(
     wheelScrollLines: Int = 3,
     panelEscapeReturnsTo: PerMode[PanelEscapeTarget] = PerMode.both(PanelEscapeTarget.Editor),
     summon: SummonConfig = SummonConfig(),
-    explorerOpenMode: ExplorerOpenMode = ExplorerOpenMode.SingleClick
+    explorerOpenMode: ExplorerOpenMode = ExplorerOpenMode.SingleClick,
+    // Linux only (#3143): selecting copies to the primary selection and a middle click pastes it.
+    primarySelection: Boolean = true
 ):
 
   def normalized: InputConfig =

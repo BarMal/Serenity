@@ -36,6 +36,17 @@ final case class MousePress(
     button: MouseButton = MouseButton.Primary
 ) extends MouseInputEvent
 
+/** A middle click carrying the Linux primary selection's text, read before the click is applied (#3143): the caret goes
+  * where it lands and the text is pasted there.
+  */
+final case class PrimaryPaste(click: MouseClick, text: String) extends MouseInputEvent:
+  def col: Int            = click.col
+  def row: Int            = click.row
+  def pixelX: Option[Int] = click.pixelX
+  def pixelY: Option[Int] = click.pixelY
+  def shiftDown: Boolean  = click.shiftDown
+  def button: MouseButton = click.button
+
 final case class MouseDrag(
     col: Int,
     row: Int,

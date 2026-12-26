@@ -273,7 +273,7 @@ object EditorEventReducer:
         case SelectNextOccurrence | SkipOccurrence | SelectAllOccurrences =>
           EditorOccurrenceEventReducer.reduce(event, ctx)
 
-        case Copy | Cut | Paste | CutToDarlings | RestoreDarling | PasteFromHistory(_) =>
+        case Copy | Cut | Paste | CutToDarlings | RestoreDarling | PasteFromHistory(_) | PastePrimarySelection(_) =>
           EditorClipboardEventReducer.reduce(event, ctx)
 
         case _ =>

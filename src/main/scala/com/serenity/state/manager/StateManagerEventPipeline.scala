@@ -345,6 +345,12 @@ final private[manager] class StateManagerEventPipeline(
           if modalMouseHitTesting.focusedFloatingModalWorkflow(prevState).nonEmpty &&
             modalMouseHitTesting.modalHitAt(click, prevState).nonEmpty =>
         modalMouseHitTesting.handleModalMouseInput(click, prevState)
+      case paste: PrimaryPaste =>
+        mouseHitTesting.placeForPrimaryPaste(paste, prevState).flatMap { placed =>
+          cats.effect.IO.whenA(placed)(
+            modelCommit.currentState.flatMap(dispatchEvent(PastePrimarySelection(paste.text), _))
+          )
+        }
       case click: MouseClick =>
         afterOutsideModalDismissed(click, prevState)(mouseHitTesting.handleMouseClick(click, _))
       case press: MousePress =>

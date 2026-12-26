@@ -35,7 +35,8 @@ private[reducers] object OpaqueBlockGuard:
     event match
       case InsertChar(_) | InsertText(_) | TabKey | ReverseTabKey | NewLine | Enter | DeleteBackward | DeleteForward |
           DeleteWordBackward | DeleteWordForward | DeleteToLineStart | DeleteToLineEnd | Cut | CutToDarlings |
-          RestoreDarling | Paste | PasteFromHistory(_) | ToggleLineComment | ToggleBlockComment =>
+          RestoreDarling | Paste | PasteFromHistory(_) | PastePrimarySelection(_) | ToggleLineComment |
+          ToggleBlockComment =>
         true
       case _ => false
 

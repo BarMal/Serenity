@@ -35,6 +35,16 @@ object ClipboardStrategy:
         case ClipboardHost.Terminal => Osc52
     )
 
+  /** Where a window keeps the primary selection (#3143), given where its clipboard goes: through the same tool on an
+    * X11 or Wayland desktop, inside Serenity on one with no tool, and nowhere on macOS and Windows, which have none. A
+    * terminal's emulator keeps its own.
+    */
+  def primaryFor(clipboard: ClipboardStrategy): Option[ClipboardStrategy] =
+    clipboard match
+      case ExternalTool(tool) if tool.primaryCommands.nonEmpty => Some(clipboard)
+      case InProcess                                           => Some(InProcess)
+      case ExternalTool(_) | Awt | Osc52                       => None
+
   /** Prefer a clipboard shared with the rest of the system over anything terminal-local: AWT reuse when a display is
     * reachable, OSC 52 when the terminal shell exposes a writer, an external CLI tool next, and an in-process clipboard
     * scoped to this run of Serenity as the last resort.

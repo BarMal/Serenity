@@ -39,9 +39,23 @@ object ExternalToolClipboard:
     apply(tool, runnerOver(service))
 
   private[input] def apply(tool: ExternalClipboardTool, runner: ProcessRunner): SystemClipboard[IO] =
+    over(tool, ClipboardCommands(tool.writeCommand, tool.readCommand), runner)
+
+  /** The tool's primary selection, for a tool that has one. */
+  def primary(tool: ExternalClipboardTool, service: ProcessService): Option[SystemClipboard[IO]] =
+    primary(tool, runnerOver(service))
+
+  private[input] def primary(tool: ExternalClipboardTool, runner: ProcessRunner): Option[SystemClipboard[IO]] =
+    tool.primaryCommands.map(over(tool, _, runner))
+
+  private def over(
+    tool: ExternalClipboardTool,
+    commands: ClipboardCommands,
+    runner: ProcessRunner
+  ): SystemClipboard[IO] =
     SystemClipboard(
-      readText = run(runner, tool, tool.readCommand, None).map(_.map(Option(_))),
-      writeText = text => run(runner, tool, tool.writeCommand, Some(text)).map(_.map(_ => ()))
+      readText = run(runner, tool, commands.read, None).map(_.map(Option(_))),
+      writeText = text => run(runner, tool, commands.write, Some(text)).map(_.map(_ => ()))
     )
 
   private def run(

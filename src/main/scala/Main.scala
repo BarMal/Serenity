@@ -25,7 +25,7 @@ import com.serenity.diagnostics.{
   TuiConsoleLogFilter
 }
 import com.serenity.frontend.{Frontend, FrontendRuntime, GuiFrontend}
-import com.serenity.input.{FileDropHandler, ImeDiagnostics, SystemClipboards}
+import com.serenity.input.{FileDropHandler, ImeDiagnostics, WindowClipboards}
 import com.serenity.io.FileDialogSelection
 import com.serenity.rope.Balance
 import com.serenity.session.{SessionDecodes, SessionManager}
@@ -538,11 +538,12 @@ object Main extends IOApp:
               eventThread = Some(host.eventThread)
             )
 
-            installFileDrop >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> SystemClipboards
-              .forWindow(using logger)
-              .flatMap(windowClipboard =>
+            installFileDrop >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> WindowClipboards
+              .resource(using logger)
+              .use(clipboards =>
                 AppRuntime.run(
-                  systemClipboard = windowClipboard,
+                  systemClipboard = clipboards.system,
+                  primarySelection = clipboards.primarySelection,
                   initialViewportSize = host.view.viewportSize,
                   checkResize = IO(host.control.doResizeIfNecessary()),
                   runtime = frontendRuntime,
