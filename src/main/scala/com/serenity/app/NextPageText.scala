@@ -62,8 +62,8 @@ object NextPageText:
 
   private def rowOf(state: AppState, buffer: Buffer, line: TextVisualLine): Row =
     val tokens = state.semanticTokensAvailability(buffer.id) match
-      case Some(SemanticTokensAvailability.Available(byLine)) if state.syntaxHighlightingEnabled =>
-        byLine.getOrElse(line.bufferLine, Nil)
+      case Some(SemanticTokensAvailability.Available(tokens)) if state.syntaxHighlightingEnabled =>
+        tokens.onLine(line.bufferLine)
       case _ => Nil
     Row(line.text, tokens)
 
