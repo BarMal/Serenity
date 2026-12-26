@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
@@ -23,9 +22,9 @@ import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.manager.{CursorViewport, DamageProducer, RenderCaches, StateManager, WrapAhead}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
-import com.serenity.ui.renderer.{FrameOutput, RendererEntryPoints, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererEntryPoints, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.{
   ChromeOn,
@@ -62,8 +61,8 @@ private[perf] object LaptopFrameBenchmarks:
   val MaxTypingRowsDrawn = 6L
   val MaxScrollRowsDrawn = 12L
 
-  private[perf] val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private[perf] val textFont    = Font(Font.SERIF, Font.PLAIN, 14)
+  private[perf] val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+  private[perf] val textFont    = TestFontSpecs.logical("Serif", 14f)
   private[perf] val cellMetrics = TestMeasure.cellMetrics(codeFont)
   private[perf] val viewport =
     ViewportSize(LogicalWidthPx / cellMetrics.charWidth, LogicalHeightPx / cellMetrics.lineHeight)
@@ -107,8 +106,8 @@ private[perf] object LaptopFrameBenchmarks:
       cursorVisible,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
+      codeFont,
+      textFont,
       cellMetrics,
       None,
       caches
@@ -364,7 +363,7 @@ private[perf] object LaptopFrameBenchmarks:
       )
     )
 
-  private val uiFont    = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+  private val uiFont    = TestFontSpecs.logical("SansSerif", codeFont.sizePt)
   private val uiMetrics = TestMeasure.cellMetrics(uiFont)
 
   /** A window's frame loop over one persisting image of `backend`: one screen, and every frame told what the transition
@@ -372,8 +371,8 @@ private[perf] object LaptopFrameBenchmarks:
     * Like the app's base frames it leaves the caret out; the window fills carets over the presented frame.
     */
   final private[perf] class PersistingFrames(
-      codeFont: Font = LaptopFrameBenchmarks.codeFont,
-      textFont: Font = LaptopFrameBenchmarks.textFont,
+      codeFont: FontSpec = LaptopFrameBenchmarks.codeFont,
+      textFont: FontSpec = LaptopFrameBenchmarks.textFont,
       cellMetrics: CellMetrics = LaptopFrameBenchmarks.cellMetrics,
       viewport: ViewportSize = LaptopFrameBenchmarks.viewport,
       backend: FrameBackend = SkiaFrames,
@@ -410,10 +409,10 @@ private[perf] object LaptopFrameBenchmarks:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         None,

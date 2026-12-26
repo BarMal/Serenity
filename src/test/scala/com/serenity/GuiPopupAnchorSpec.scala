@@ -4,7 +4,7 @@ import com.serenity.config.{AppConfig, HeadingsConfig}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{TextRowMetrics, ViewportSize}
 import com.serenity.ui.renderer.{EditorPaneRenderPlan, RendererFramePlanner}
@@ -22,8 +22,8 @@ class GuiPopupAnchorSpec extends AnyFlatSpec with Matchers:
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
   private val fonts    = FontLoader.FontConfig()
-  private val codeFont = AwtFonts.previewCodeFont(fonts)
-  private val textFont = AwtFonts.previewTextFont(fonts)
+  private val codeFont = FontLoader.previewCodeSpec(fonts)
+  private val textFont = FontLoader.previewTextSpec(fonts)
   private val metrics  = TestMeasure.cellMetrics(codeFont)
   private val logicalW = 900
   private val logicalH = 600
@@ -92,10 +92,10 @@ class GuiPopupAnchorSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(codeFont),
+        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
+        codeFont,
+        textFont,
+        codeFont,
         metrics,
         metrics,
         None,
