@@ -369,6 +369,25 @@ jobs:
           ls -l dist/Serenity/lib/app/serenity.aot
           echo "Image after training: $(du -sh dist/Serenity | cut -f1) on disk, $(tar czf - dist/Serenity | wc -c) bytes gzipped"
 
+      # The menu entry goes in before the zip is made, so the zip has it too. The package keeps each file's time: a jar with
+      # a new one would have its start-up cache refused (#2025).
+      - name: Add the Linux menu entry and build the Debian package
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/build_deb.py menu-entry dist/Serenity
+          python3 scripts/build_deb.py package dist/Serenity --arch "$(dpkg --print-architecture)" \
+            --out "dist/Serenity-${{ matrix.artifact_suffix }}.deb"
+          ls -l dist/*.deb
+
+      - name: Check the Debian package
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: xvfb-run -a -s "-screen 0 1280x800x24" scripts/check-deb.sh "dist/Serenity-${{ matrix.artifact_suffix }}.deb"
+
       # The cache goes into the bundle before it is signed: a signature seals every file, so nothing may be written
       # into the bundle afterwards (#2522, item 1c). The runtime has no bin/java, so the script trains in two steps.
       - name: Train macOS AOT cache
@@ -523,6 +542,15 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Upload Debian package artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Serenity-deb-${{ matrix.artifact_suffix }}
+          path: dist/Serenity-${{ matrix.artifact_suffix }}.deb
+          if-no-files-found: error
+          retention-days: 1
+
       # CycloneDX SBOM of the runtime classpath the jar is assembled from (#2017). A release without one is not
       # published; the rolling nightly tolerates a failure here so a plugin or network hiccup cannot stall it.
       - name: Generate SBOM
@@ -578,10 +606,12 @@ jobs:
             if [ "${CROSS_OS_CI,,}" = "off" ]; then
               echo "- Serenity-linux-x64.jar: runnable JVM fat JAR with the Linux Skia natives only"
               echo "- Serenity-linux-x64.zip: Linux app image"
+              echo "- Serenity-linux-x64.deb: package for Debian and Ubuntu, with a menu entry"
               echo "- Linux only for now: any Windows or macOS assets attached to this release are from an earlier build"
             else
               echo "- Serenity-linux-x64.jar, Serenity-windows-x64.jar, Serenity-macos-arm64.jar: runnable JVM fat JARs, each with the Skia natives of its own OS only"
               echo "- Serenity-linux-x64.zip: Linux app image"
+              echo "- Serenity-linux-x64.deb: package for Debian and Ubuntu, with a menu entry"
               echo "- Serenity-windows-x64.zip: Windows app image"
               echo "- Serenity-macos-arm64.zip: macOS Apple Silicon app image"
             fi
@@ -771,11 +801,12 @@ jobs:
           # With CROSS_OS_CI at "off" (Linux only, #2618) only the Linux assets were built; older Windows and macOS
           # assets on the release are left as they are.
           if [ "${CROSS_OS_CI,,}" = "off" ]; then
-            ASSETS=(Serenity-linux-x64.jar Serenity-linux-x64.zip)
+            ASSETS=(Serenity-linux-x64.jar Serenity-linux-x64.zip Serenity-linux-x64.deb)
           else
             ASSETS=(
               Serenity-linux-x64.jar Serenity-windows-x64.jar Serenity-macos-arm64.jar
               Serenity-linux-x64.zip Serenity-windows-x64.zip Serenity-macos-arm64.zip
+              Serenity-linux-x64.deb
             )
           fi
           if [ -f Serenity.cdx.json ]; then
@@ -831,11 +862,12 @@ jobs:
             CHANNEL_FLAGS=(--prerelease)
           fi
           if [ "${CROSS_OS_CI,,}" = "off" ]; then
-            RELEASE_ASSETS=(dist/Serenity-linux-x64.jar dist/Serenity-linux-x64.zip)
+            RELEASE_ASSETS=(dist/Serenity-linux-x64.jar dist/Serenity-linux-x64.zip dist/Serenity-linux-x64.deb)
           else
             RELEASE_ASSETS=(
               dist/Serenity-linux-x64.jar dist/Serenity-windows-x64.jar dist/Serenity-macos-arm64.jar
               dist/Serenity-linux-x64.zip dist/Serenity-windows-x64.zip dist/Serenity-macos-arm64.zip
+              dist/Serenity-linux-x64.deb
             )
           fi
           gh release create "$GITHUB_REF_NAME" \
@@ -861,11 +893,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           PUBLISH_SHA="$(git rev-parse HEAD)"
           if [ "${CROSS_OS_CI,,}" = "off" ]; then
-            ASSETS=(dist/Serenity-linux-x64.jar dist/Serenity-linux-x64.zip)
+            ASSETS=(dist/Serenity-linux-x64.jar dist/Serenity-linux-x64.zip dist/Serenity-linux-x64.deb)
           else
             ASSETS=(
               dist/Serenity-linux-x64.jar dist/Serenity-windows-x64.jar dist/Serenity-macos-arm64.jar
               dist/Serenity-linux-x64.zip dist/Serenity-windows-x64.zip dist/Serenity-macos-arm64.zip
+              dist/Serenity-linux-x64.deb
             )
           fi
           if [ -f dist/Serenity.cdx.json ]; then

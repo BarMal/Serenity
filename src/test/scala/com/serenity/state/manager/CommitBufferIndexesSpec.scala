@@ -5,7 +5,14 @@ import java.nio.file.Paths
 import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange, SemanticToken, SemanticTokenData}
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.spellcheck.SpellChecker
-import com.serenity.state.models.{AppState, BufferId, DiagnosticsState, LanguageServiceState, SemanticTokensState}
+import com.serenity.state.models.{
+  AppState,
+  BufferId,
+  DiagnosticsState,
+  LanguageServiceState,
+  LineDiagnostics,
+  SemanticTokensState
+}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -45,7 +52,7 @@ class CommitBufferIndexesSpec extends AnyFlatSpec with Matchers:
       persisted = initial.persisted.copy(buffers = Map(BufferId(0) -> fileBacked)),
       runtime = initial.runtime.copy(languageService =
         LanguageServiceState(
-          diagnosticsState = DiagnosticsState(diagnostics = Map(uri -> List(diagnostic(0)))),
+          diagnosticsState = DiagnosticsState(diagnostics = Map(uri -> LineDiagnostics.of(List(diagnostic(0))))),
           semanticTokensState = SemanticTokensState(byUri =
             Map(uri -> SemanticTokenData.from(List(SemanticToken(0, 0, 3, "keyword", Set.empty))))
           )
@@ -72,7 +79,9 @@ class CommitBufferIndexesSpec extends AnyFlatSpec with Matchers:
       .copy(runtime =
         typed.runtime.copy(languageService =
           typed.runtime.languageService
-            .copy(diagnosticsState = DiagnosticsState(diagnostics = Map(uri -> List(diagnostic(3)))))
+            .copy(diagnosticsState =
+              DiagnosticsState(diagnostics = Map(uri -> LineDiagnostics.of(List(diagnostic(3)))))
+            )
         )
       )
       .withBufferIndexesRefreshed

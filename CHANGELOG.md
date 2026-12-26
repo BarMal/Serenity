@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 2026-12-26
+
+- Linux builds now come as a `.deb` for Debian and Ubuntu beside the zip. It adds Serenity to the applications menu, puts `serenity` on the terminal's path, and offers Serenity under "Open with" for `.md`, `.txt`, `.docx`, `.odt` and `.rtf` files. The zip has the same menu entry, added by running its `install-menu-entry.sh` (#2025).
+
 ### 2026-12-23
 
 - The window opens a little sooner on Linux and Windows (about 15–30 ms in our Linux measurements). Serenity no longer asks Java's desktop integration for Finder-style open-file and quit events there, which only macOS raises; on Linux the question alone started GTK during startup.

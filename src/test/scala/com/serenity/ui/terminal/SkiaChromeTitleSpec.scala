@@ -49,7 +49,8 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
   private def painted(component: JComponent): (BufferedImage, Vector[String]) =
     val image    = new BufferedImage(component.getWidth, component.getHeight, BufferedImage.TYPE_INT_RGB)
     val graphics = TextCallRecordingGraphics.over(image)
-    try component.paint(graphics)
+    // Not `paint`: it goes through a buffer every component in the JVM shares, and another spec may be painting into it.
+    try component.print(graphics)
     finally graphics.dispose()
     (image, graphics.textCalls)
 
@@ -104,12 +105,16 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "paint new text when the title changes" in {
-    val setup  = Setup("Ab")
-    val before = inkOf(painted(setup.title)._1).getOrElse(fail("no ink"))
+    val setup       = Setup("Ab")
+    val before      = inkOf(painted(setup.title)._1).getOrElse(fail("no ink"))
+    val shownBefore = setup.title.shownForDiagnosis
     setup.title.showText("Ab and a good deal more")
     val after = inkOf(painted(setup.title)._1).getOrElse(fail("no ink"))
 
-    after.width should be > before.width * 4
+    withClue(
+      s"before: ink ${before.left}..${before.right} x ${before.top}..${before.bottom}, $shownBefore; " +
+        s"after: ink ${after.left}..${after.right} x ${after.top}..${after.bottom}, ${setup.title.shownForDiagnosis}: "
+    )(after.width should be > before.width * 4)
   }
 
   it should "paint in the new colour when the palette changes" in {

@@ -10,6 +10,7 @@ on:
       - build.sbt
       - project/**
       - .jvmopts
+      - packaging/**
       - scripts/**
       - src/main/resources/icons/**
       - .github/workflows/desktop-*.yml
@@ -29,8 +30,8 @@ jobs:
     name: Build ${{ matrix.artifact_suffix }}
     if: "!startsWith(github.head_ref, 'claude/') && (github.event_name != 'pull_request' || !github.event.pull_request.draft)"
     runs-on: ${{ matrix.os }}
-    # Guess: one successful run (41626282949, 4.7 min on linux-x64) is too few for a p90, so the 10 min floor stands in for 2x.
-    timeout-minutes: 10
+    # Guess: one successful run (41626282949, 4.7 min on linux-x64) is too few for a p90, and the Debian package has been added since.
+    timeout-minutes: 20
     # Each OS image and jar carries only its own Skiko natives (#2028); build.sbt reads this to pick the runtime jar.
     env:
       SERENITY_SKIKO_TARGET: ${{ matrix.artifact_suffix }}
@@ -211,6 +212,25 @@ jobs:
           ls -l dist/Serenity/lib/app/serenity.aot
           echo "Image after training: $(du -sh dist/Serenity | cut -f1) on disk, $(tar czf - dist/Serenity | wc -c) bytes gzipped"
 
+      # The menu entry goes in before the zip is made, so the zip has it too. The package keeps each file's time: a jar with
+      # a new one would have its start-up cache refused (#2025).
+      - name: Add the Linux menu entry and build the Debian package
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/build_deb.py menu-entry dist/Serenity
+          python3 scripts/build_deb.py package dist/Serenity --arch "$(dpkg --print-architecture)" \
+            --out "dist/Serenity-${{ matrix.artifact_suffix }}.deb"
+          ls -l dist/*.deb
+
+      - name: Check the Debian package
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: xvfb-run -a -s "-screen 0 1280x800x24" scripts/check-deb.sh "dist/Serenity-${{ matrix.artifact_suffix }}.deb"
+
       - name: Test the window-wait helper
         if: runner.os == 'Windows'
         shell: pwsh
@@ -317,5 +337,14 @@ jobs:
         with:
           name: Serenity-${{ matrix.artifact_suffix }}
           path: dist/Serenity-${{ matrix.artifact_suffix }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload Debian package artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Serenity-deb-${{ matrix.artifact_suffix }}
+          path: dist/Serenity-${{ matrix.artifact_suffix }}.deb
           if-no-files-found: error
           retention-days: 1

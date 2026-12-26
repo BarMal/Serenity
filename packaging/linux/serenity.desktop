@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Serenity
+GenericName=Text Editor
+Comment=A calm text editor for writers and for code
+Exec=serenity %F
+Icon=serenity
+Terminal=false
+Categories=Utility;TextEditor;
+Keywords=markdown;manuscript;notes;write;code;
+MimeType=text/markdown;text/plain;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;application/rtf;text/rtf;
+StartupWMClass=serenity
