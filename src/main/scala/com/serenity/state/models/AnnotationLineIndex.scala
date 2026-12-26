@@ -36,28 +36,27 @@ private[models] object CommentTree:
 /** Scene-owned annotation lookup keyed by buffer line. */
 final case class AnnotationLineIndex(
     comments: Vector[DocumentComment],
-    diagnosticsByLine: Map[Int, List[Diagnostic]],
-    diagnostics: List[Diagnostic] = Nil
+    lineDiagnostics: LineDiagnostics
 )(private[models] val tree: CommentTree):
 
-  /** This index for `nextComments` and `nextDiagnostics`. An edit moves only the diagnostics near it, so the lines of
-    * the ones that changed are regrouped and every other line is kept, instead of grouping the whole list again.
+  def diagnostics: List[Diagnostic] = lineDiagnostics.all
+
+  /** Each line's diagnostics, every line of the document: for a caller that wants them all. */
+  def diagnosticsByLine: Map[Int, List[Diagnostic]] = AnnotationLineIndex.diagnosticsBySpannedLine(diagnostics)
+
+  /** The diagnostics on each of `lines` that has any. */
+  def diagnosticsOnLines(lines: Set[Int]): Map[Int, List[Diagnostic]] =
+    lines.iterator.flatMap(line => Some(lineDiagnostics.onLine(line)).filter(_.nonEmpty).map(line -> _)).toMap
+
+  /** This index for `nextComments` and `nextDiagnostics`, which are kept by line already: an edit that moved them
+    * leaves nothing to regroup.
     */
-  def carriedTo(
-    nextComments: List[DocumentComment],
-    nextDiagnostics: List[Diagnostic],
-    move: Option[DiagnosticsMove]
-  ): AnnotationLineIndex =
-    val lines             = AnnotationLineIndex.changedLines(diagnostics, nextDiagnostics, move)
-    val touching          = nextDiagnostics.filter(AnnotationLineIndex.spannedLines(_).exists(lines.contains))
-    val regrouped         = AnnotationLineIndex.diagnosticsBySpannedLine(touching)
+  def carriedTo(nextComments: List[DocumentComment], nextDiagnostics: LineDiagnostics): AnnotationLineIndex =
     val nextCommentVector = nextComments.toVector
     val sameComments      = nextCommentVector == comments
-    AnnotationLineIndex(
-      if sameComments then comments else nextCommentVector,
-      (diagnosticsByLine -- lines) ++ regrouped.filter((line, _) => lines.contains(line)),
-      nextDiagnostics
-    )(if sameComments then tree else CommentTree(nextCommentVector))
+    AnnotationLineIndex(if sameComments then comments else nextCommentVector, nextDiagnostics)(
+      if sameComments then tree else CommentTree(nextCommentVector)
+    )
 
   def commentsByLine(visibleLines: Set[Int]): Map[Int, List[DocumentComment]] =
     if visibleLines.isEmpty then Map.empty
@@ -83,21 +82,23 @@ final case class AnnotationLineIndex(
 
 object AnnotationLineIndex:
 
-  def from(comments: List[DocumentComment], diagnostics: List[Diagnostic]): AnnotationLineIndex =
+  def from(comments: List[DocumentComment], diagnostics: LineDiagnostics): AnnotationLineIndex =
     val commentVector = comments.toVector
-    AnnotationLineIndex(commentVector, diagnosticsBySpannedLine(diagnostics), diagnostics)(CommentTree(commentVector))
+    AnnotationLineIndex(commentVector, diagnostics)(CommentTree(commentVector))
 
   /** The lines that carry other diagnostics in `after` than in `before`, or the same ones in another order. An edit's
     * own `move` is taken at its word, and may name a line more.
     */
   def changedLines(
-    before: List[Diagnostic],
-    after: List[Diagnostic],
+    before: LineDiagnostics,
+    after: LineDiagnostics,
     move: Option[DiagnosticsMove] = None
   ): Set[Int] =
-    move
-      .filter(known => (known.before eq before) && (known.after eq after))
-      .fold(differingLines(before, after))(_.lines)
+    if before eq after then Set.empty
+    else
+      move
+        .filter(known => (known.before eq before) && (known.after eq after))
+        .fold(differingLines(before.all, after.all))(_.lines)
 
   /** Most of a check's findings are the ones it found last time, so only those between the shared start and the shared
     * end are grouped.

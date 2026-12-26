@@ -428,7 +428,7 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
       runtime = AppState.initial.runtime.copy(
         languageService = AppState.initial.runtime.languageService.copy(diagnosticsState =
           AppState.initial.runtime.languageService.diagnosticsState.copy(
-            diagnostics = Map(uri -> diagnostics),
+            diagnostics = Map(uri -> LineDiagnostics.of(diagnostics)),
             spellCheckCache = Map(uri -> SpellCheckCacheEntry(fingerprint, diagnostics))
           )
         )
@@ -437,7 +437,7 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
 
     val refreshed = SpellChecker.refreshDiagnostics(state, DictionaryLoader.loadSnapshot(config, DictionaryCache()))
 
-    refreshed.runtime.languageService.diagnosticsState.diagnostics.getOrElse(uri, Nil) shouldBe diagnostics
+    refreshed.runtime.languageService.diagnosticsState.diagnostics.get(uri).toList.flatMap(_.all) shouldBe diagnostics
     refreshed.runtime.languageService.diagnosticsState.spellCheckCache.get(uri).map(_.fingerprint) shouldBe Some(
       fingerprint
     )
@@ -461,7 +461,7 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
       runtime = AppState.initial.runtime.copy(
         languageService = AppState.initial.runtime.languageService.copy(diagnosticsState =
           AppState.initial.runtime.languageService.diagnosticsState.copy(
-            diagnostics = Map(uri -> staleDiagnostics),
+            diagnostics = Map(uri -> LineDiagnostics.of(staleDiagnostics)),
             spellCheckCache = Map(
               uri -> SpellCheckCacheEntry(SpellCheckFingerprint.from(staleBuffer, config, Nil), staleDiagnostics)
             )
@@ -496,7 +496,11 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
       )
     )
     val staleDiagnostics = SpellChecker.refreshDiagnostics(staleState, DictionaryLoader.loadSnapshot(config, cache))
-    staleDiagnostics.runtime.languageService.diagnosticsState.diagnostics.getOrElse(uri, Nil).map(_.message) shouldBe
+    staleDiagnostics.runtime.languageService.diagnosticsState.diagnostics
+      .get(uri)
+      .toList
+      .flatMap(_.all)
+      .map(_.message) shouldBe
       List("Possible spelling issue: added")
 
     Files.writeString(dictionary, "2\nhello\nadded\n", StandardCharsets.UTF_8)
@@ -526,7 +530,11 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
       )
     )
     val staleDiagnostics = SpellChecker.refreshDiagnostics(staleState, DictionaryLoader.loadSnapshot(config, cache))
-    staleDiagnostics.runtime.languageService.diagnosticsState.diagnostics.getOrElse(uri, Nil).map(_.message) shouldBe
+    staleDiagnostics.runtime.languageService.diagnosticsState.diagnostics
+      .get(uri)
+      .toList
+      .flatMap(_.all)
+      .map(_.message) shouldBe
       List("Possible spelling issue: drafting")
 
     Files.writeString(

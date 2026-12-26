@@ -274,11 +274,11 @@ object DamageProducer:
     val beforeDiagnostics =
       before.runtime.languageService.diagnosticsState.diagnostics.getOrElse(
         SpellChecker.diagnosticsUri(beforeBuffer),
-        Nil
+        LineDiagnostics.empty
       )
     val afterUri = SpellChecker.diagnosticsUri(afterBuffer)
     val afterDiagnostics =
-      after.runtime.languageService.diagnosticsState.diagnostics.getOrElse(afterUri, Nil)
+      after.runtime.languageService.diagnosticsState.diagnostics.getOrElse(afterUri, LineDiagnostics.empty)
     // Edits carry diagnostics along with the text, so most are the same on both sides; only the changed ones need
     // their rows repainted.
     val lines = AnnotationLineIndex

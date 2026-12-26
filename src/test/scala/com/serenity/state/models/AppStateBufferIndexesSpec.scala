@@ -37,7 +37,7 @@ class AppStateBufferIndexesSpec extends AnyFlatSpec with Matchers:
       persisted = initial.persisted.copy(buffers = Map(bufferId -> fileBacked)),
       runtime = initial.runtime.copy(languageService =
         LanguageServiceState(
-          diagnosticsState = DiagnosticsState(diagnostics = Map(uri -> List(diagnostic(0)))),
+          diagnosticsState = DiagnosticsState(diagnostics = Map(uri -> LineDiagnostics.of(List(diagnostic(0))))),
           semanticTokensState = SemanticTokensState(byUri =
             Map(uri -> SemanticTokenData.from(List(SemanticToken(0, 0, 3, "keyword", Set.empty))))
           )
@@ -73,7 +73,9 @@ class AppStateBufferIndexesSpec extends AnyFlatSpec with Matchers:
     val language  = committed.runtime.languageService
     val rediagnosed = committed.copy(runtime =
       committed.runtime.copy(languageService =
-        language.copy(diagnosticsState = DiagnosticsState(diagnostics = Map(uri -> List(diagnostic(3)))))
+        language.copy(diagnosticsState =
+          DiagnosticsState(diagnostics = Map(uri -> LineDiagnostics.of(List(diagnostic(3)))))
+        )
       )
     )
 
@@ -102,7 +104,7 @@ class AppStateBufferIndexesSpec extends AnyFlatSpec with Matchers:
       language =>
         language.copy(
           diagnosticsState = language.diagnosticsState.copy(diagnostics =
-            language.diagnosticsState.diagnostics.updated(otherUri, List(diagnostic(1)))
+            language.diagnosticsState.diagnostics.updated(otherUri, LineDiagnostics.of(List(diagnostic(1))))
           ),
           semanticTokensState = language.semanticTokensState.copy(byUri =
             language.semanticTokensState.byUri

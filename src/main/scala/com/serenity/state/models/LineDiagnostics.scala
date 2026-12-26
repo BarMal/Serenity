@@ -1,0 +1,196 @@
+package com.serenity.state.models
+
+import scala.annotation.tailrec
+
+import com.serenity.lsp.model.{Diagnostic, LspPosition, LspRange}
+import com.serenity.rope.{ChangeSet, Rope}
+
+/** A document's diagnostics in blocks by the line each starts on (#1924). An edit moves the diagnostics that can reach
+  * the lines it touches, as [[DiagnosticsEditRemap]] moves them; the ones below those lines move as whole blocks, by a
+  * shift each block applies when it is next read, so an Enter near the top of a long document costs the blocks below it
+  * and not their diagnostics.
+  */
+final class LineDiagnostics private (
+    blocks: Vector[LineDiagnostics.Block],
+    val blockLines: Int,
+    maxSpan: Int,
+    count: Int
+) extends scala.collection.immutable.Seq[Diagnostic]:
+
+  override def isEmpty: Boolean = count == 0
+
+  /** Every diagnostic, by the line it starts on. */
+  lazy val all: List[Diagnostic] = blocks.iterator.flatMap(_.diagnostics).toList
+
+  private lazy val indexed: Vector[Diagnostic] = all.toVector
+
+  override def apply(index: Int): Diagnostic  = indexed(index)
+  override def length: Int                    = count
+  override def iterator: Iterator[Diagnostic] = all.iterator
+
+  /** The diagnostics whose range covers `line`, as [[AnnotationLineIndex.diagnosticsBySpannedLine]] groups them. */
+  def onLine(line: Int): List[Diagnostic] =
+    val last = blockAtOrBefore(line)
+    if last < 0 then Nil
+    else
+      (blockAtOrBefore(line - maxSpan).max(0) to last).iterator
+        .flatMap(index => blocks(index).diagnostics)
+        .filter(diagnostic =>
+          diagnostic.range.start.line <= line && line <= AnnotationLineIndex.lastSpannedLine(diagnostic)
+        )
+        .toList
+
+  /** These diagnostics carried through `change`, which turned `before` into `after`. */
+  def carried(change: ChangeSet, before: Rope, after: Rope): LineDiagnostics.Carry =
+    change.oldEnvelope match
+      case Some((from, to)) if !isEmpty =>
+        val (startLine, startColumn)   = before.offsetToLineColumn(from)
+        val (endLine, endColumn)       = before.offsetToLineColumn(to)
+        val lineShift                  = after.newlineCount - before.newlineCount
+        val (newEndLine, newEndColumn) = after.offsetToLineColumn(to + after.weight - before.weight)
+        // Text after the edit is unchanged, so a position past it keeps its distance from the edit's end: no offset
+        // conversion through the ropes, which a paragraph of prose with dozens of marks after the caret would pay each.
+        def pastEdit(position: LspPosition): Boolean =
+          position.line > endLine || (position.line == endLine && position.character > endColumn)
+        def shiftedPastEdit(position: LspPosition): LspPosition =
+          if position.line > endLine then LspPosition(position.line + lineShift, position.character)
+          else LspPosition(newEndLine, newEndColumn + position.character - endColumn)
+        def carriedThrough(diagnostic: Diagnostic): Option[Diagnostic] =
+          val range = diagnostic.range
+          if pastEdit(range.start) then
+            Some(diagnostic.copy(range = LspRange(shiftedPastEdit(range.start), shiftedPastEdit(range.end))))
+          else DiagnosticsEditRemap.moved(diagnostic, change, before, after)
+        def untouched(diagnostic: Diagnostic): Boolean =
+          val range = diagnostic.range
+          range.start == range.end || range.end.line < startLine ||
+          (range.end.line == startLine && range.end.character <= startColumn)
+        val reachLine = startLine - maxSpan
+        val first     = blockAtOrBefore(reachLine).max(0)
+        val last      = blockAtOrBefore(endLine)
+        val reach     = if last < first then Vector.empty else blocks.slice(first, last + 1)
+        // Only diagnostics starting from `reachLine` through `endLine` can be touched; the ones before stay and the
+        // ones after move by the line shift. A block holds 64 lines, which in prose can be thousands of diagnostics,
+        // so each block is cut at those lines by binary search rather than walked.
+        val cuts   = reach.map(block => (block, block.indexFrom(reachLine), block.indexFrom(endLine + 1)))
+        val window = cuts.flatMap((block, from, until) => block.between(from, until))
+        val moved  = window.count(!untouched(_))
+        if moved == 0 && lineShift == 0 then LineDiagnostics.Carry(this, Set.empty, 0, window.length)
+        else
+          val kept = window.iterator.flatMap { diagnostic =>
+            if untouched(diagnostic) then Iterator.single(diagnostic) else carriedThrough(diagnostic).iterator
+          }.toVector
+          def lineAfter(line: Int): Int = if line > endLine then line + lineShift else newEndLine
+          val lines = window.iterator
+            .filterNot(untouched)
+            .flatMap { was =>
+              val after =
+                if pastEdit(was.range.start) then
+                  lineAfter(was.range.start.line) to lineAfter(AnnotationLineIndex.lastSpannedLine(was))
+                else carriedThrough(was).fold(Range(0, 0))(AnnotationLineIndex.spannedLines)
+              AnnotationLineIndex.spannedLines(was).iterator ++ after.iterator
+            }
+            .toSet
+          val untouchedBefore = cuts.flatMap((block, from, _) => block.slice(0, from))
+          val below = cuts.flatMap((block, _, until) => block.slice(until, block.count).map(_.shiftedBy(lineShift)))
+          val rest  = blocks.drop(last + 1).map(_.shiftedBy(lineShift))
+          val regrouped =
+            blocks.take(first) ++ untouchedBefore ++
+              LineDiagnostics.blocksOf(kept.sortBy(_.range.start.line), blockLines) ++ below ++ rest
+          val span  = kept.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
+          val total = regrouped.foldLeft(0)(_ + _.count)
+          LineDiagnostics.Carry(new LineDiagnostics(regrouped, blockLines, span, total), lines, moved, window.length)
+      case _ => LineDiagnostics.Carry(this, Set.empty, 0)
+
+  /** The last block starting at or before `line`, or -1 when every block starts after it. */
+  private def blockAtOrBefore(line: Int): Int =
+    @tailrec
+    def search(low: Int, high: Int, found: Int): Int =
+      if low > high then found
+      else
+        val middle = (low + high) >>> 1
+        if blocks(middle).startLine <= line then search(middle + 1, high, middle) else search(low, middle - 1, found)
+    search(0, blocks.length - 1, -1)
+
+object LineDiagnostics:
+
+  /** What carrying diagnostics through an edit gave: the diagnostics, the lines whose diagnostics it moved one by one
+    * (before the edit and after it), how many it moved one by one, and how many it read to decide that -- the ones
+    * starting on the lines the edit can reach, whatever else shares their blocks.
+    */
+  final case class Carry(diagnostics: LineDiagnostics, lines: Set[Int], remapped: Int, examined: Int = 0)
+
+  private val DefaultBlockLines = 64
+
+  val empty: LineDiagnostics = new LineDiagnostics(Vector.empty, DefaultBlockLines, 0, 0)
+
+  def of(diagnostics: List[Diagnostic], blockLines: Int = DefaultBlockLines): LineDiagnostics =
+    if diagnostics.isEmpty then new LineDiagnostics(Vector.empty, blockLines, 0, 0)
+    else
+      val sorted = diagnostics.toVector.sortBy(_.range.start.line)
+      new LineDiagnostics(
+        blocksOf(sorted, blockLines),
+        blockLines,
+        sorted.foldLeft(0)((widest, diagnostic) => widest.max(spanOf(diagnostic))),
+        sorted.size
+      )
+
+  /** Each document's diagnostics as one list, by line. */
+  def lists[K](byDocument: Map[K, LineDiagnostics]): Map[K, List[Diagnostic]] =
+    byDocument.view.mapValues(_.all).toMap
+
+  /** `lists` kept by line, reusing the entry `held` has for any document whose list is the one that entry hands out, so
+    * a document whose diagnostics did not change keeps the same instance.
+    */
+  def byDocument[K](held: Map[K, LineDiagnostics], lists: Map[K, List[Diagnostic]]): Map[K, LineDiagnostics] =
+    lists.map((key, list) => key -> held.get(key).filter(_.all eq list).getOrElse(of(list)))
+
+  /** Diagnostics starting from `startLine` on, stored as they were before their lines moved by `shift`, which is
+    * applied to them when they are first read.
+    */
+  final private[models] class Block(val startLine: Int, shift: Int, stored: Vector[Diagnostic]):
+    lazy val diagnostics: Vector[Diagnostic] = if shift == 0 then stored else stored.map(shifted(_, shift))
+    def count: Int                           = stored.length
+    def shiftedBy(lines: Int): Block = if lines == 0 then this else Block(startLine + lines, shift + lines, stored)
+
+    /** The index of the first diagnostic starting on `line` or later, found without reading the diagnostics. */
+    def indexFrom(line: Int): Int =
+      @tailrec
+      def search(low: Int, high: Int): Int =
+        if low >= high then low
+        else
+          val middle = (low + high) >>> 1
+          if stored(middle).range.start.line + shift < line then search(middle + 1, high) else search(low, middle)
+      search(0, stored.length)
+
+    /** The diagnostics from `from` until `until`, shifting only those. */
+    def between(from: Int, until: Int): Iterator[Diagnostic] =
+      val read = stored.iterator.slice(from, until)
+      if shift == 0 then read else read.map(shifted(_, shift))
+
+    /** The diagnostics from `from` until `until`, as a block of their own, or none when that is empty. */
+    def slice(from: Int, until: Int): Option[Block] =
+      Option.when(from < until)(Block(stored(from).range.start.line + shift, shift, stored.slice(from, until)))
+
+  private def spanOf(diagnostic: Diagnostic): Int =
+    AnnotationLineIndex.lastSpannedLine(diagnostic) - diagnostic.range.start.line
+
+  /** `sorted` (by start line) in blocks of at most `blockLines` lines each. */
+  private def blocksOf(sorted: Vector[Diagnostic], blockLines: Int): Vector[Block] =
+    @tailrec
+    def grouped(rest: Vector[Diagnostic], done: Vector[Block]): Vector[Block] =
+      rest.headOption match
+        case None => done
+        case Some(first) =>
+          val firstLine     = first.range.start.line
+          val (taken, more) = rest.span(_.range.start.line < firstLine + blockLines)
+          grouped(more, done :+ Block(firstLine, 0, taken))
+    grouped(sorted, Vector.empty)
+
+  private def shifted(diagnostic: Diagnostic, lines: Int): Diagnostic =
+    val range = diagnostic.range
+    diagnostic.copy(range =
+      LspRange(
+        LspPosition(range.start.line + lines, range.start.character),
+        LspPosition(range.end.line + lines, range.end.character)
+      )
+    )

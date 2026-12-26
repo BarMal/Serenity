@@ -77,7 +77,7 @@ class VisibleAnnotationsEquivalenceSpec extends AnyFlatSpec with Matchers:
       ),
       runtime = base.runtime.copy(
         languageService = LanguageServiceState(diagnosticsState =
-          DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> diagnostics))
+          DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> LineDiagnostics.of(diagnostics)))
         ),
         notesPane = keyword.map(_ => NotesPane(PaneId(5), paneId)),
         keywordHighlightsVisible = keyword.nonEmpty,
@@ -127,7 +127,7 @@ class VisibleAnnotationsEquivalenceSpec extends AnyFlatSpec with Matchers:
           plan.columnSnapshotsFor(paneId).flatMap(_.snapshot.visualLines.map(_.bufferLine))
       }
       .toSet
-    val cached   = state.annotationIndex(bufferId).getOrElse(AnnotationLineIndex.from(Nil, Nil))
+    val cached   = state.annotationIndex(bufferId).getOrElse(AnnotationLineIndex.from(Nil, LineDiagnostics.empty))
     val comments = cached.commentsByLine(visibleLines)
     val shown =
       if state.runtime.resolvedCommentsVisible then comments
