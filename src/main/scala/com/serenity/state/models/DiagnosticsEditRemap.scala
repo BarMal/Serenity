@@ -91,7 +91,7 @@ object DiagnosticsEditRemap:
           (carried, lines)
       case _ => (diagnostics, Set.empty)
 
-  private def moved(diagnostic: Diagnostic, change: ChangeSet, before: Rope, after: Rope): Option[Diagnostic] =
+  private[models] def moved(diagnostic: Diagnostic, change: ChangeSet, before: Rope, after: Rope): Option[Diagnostic] =
     val range = diagnostic.range
     if range.start == range.end then Some(diagnostic)
     else
