@@ -13,8 +13,12 @@ import com.serenity.ui.renderer.FontSpec
   */
 final private[serenity] class LayoutMemos(
     certificateBuilder: Executor = ScrollCountExecutor.shared,
-    measurerSource: () => Option[TextMeasurer] = () => None
+    measurerSource: () => Option[TextMeasurer] = () => None,
+    columnPagesCrossCheck: Boolean = false
 ):
+
+  /** The page each buffer's columns were last laid out as ([[ColumnPages]]). */
+  private[serenity] val columnPages: ColumnPages = ColumnPages(columnPagesCrossCheck)
 
   /** What layout measures with for the owner of these memos, asked for only when something measures. None is the cell
     * grid.

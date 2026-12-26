@@ -78,10 +78,15 @@ final class SkiaFontCache(
   private val typefaces = new ConcurrentHashMap[SkiaTypefaces.TypefaceKey, Typeface]()
   private val lock      = new Object
 
-  private val glyphInks = new java.util.concurrent.ConcurrentHashMap[Font, InkTable]()
+  private val glyphInks = new ConcurrentHashMap[ShapingMemos.FontKey, InkTable]()
 
   /** The ink of each glyph of `font`, which a fallback font in a shaped stretch is measured with. */
-  def glyphInkOf(font: Font): InkTable = glyphInks.computeIfAbsent(font, InkTable.glyphs(_))
+  def glyphInkOf(font: Font): InkTable =
+    val key = ShapingMemos.FontKey.of(font, ligatures = false)
+    Option(glyphInks.get(key)).getOrElse {
+      if glyphInks.size >= maxFaces then glyphInks.clear()
+      glyphInks.computeIfAbsent(key, _ => InkTable.glyphs(font))
+    }
 
   def faceFor(font: FontSpec): SkiaFace =
     Option(faces.get(font)).getOrElse {
@@ -98,6 +103,8 @@ final class SkiaFontCache(
     }
 
   def size: Int = faces.size
+
+  private[skia] def fallbackInkTables: Int = glyphInks.size
 
   def cellMetrics(font: FontSpec): CellMetrics = faceFor(font).cellMetrics
 
