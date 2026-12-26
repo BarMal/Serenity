@@ -215,6 +215,7 @@ jobs:
             scripts.test_summarize_test_durations \
             scripts.test_summarize_test_failures \
             scripts.test_ttfw \
+            scripts.test_workflow_no_sbt_clean \
             scripts.test_workflow_sbt_project_scope \
             scripts.test_workflow_timeouts \
             -v
@@ -250,7 +251,7 @@ jobs:
 
       # Tests run inside sbt's own JVM (no `fork`), so SBT_OPTS reaches them. GC and safepoint logs plus the stall
       # sampler's file (StallSampler) let a test that overshot its budget (#2016) be matched to a whole-JVM stall by
-      # wall-clock time. Written outside target/ because `clean` deletes that directory.
+      # wall-clock time. Written to jvm-diag/, outside sbt's target/, which "Upload JVM stall diagnostics" collects.
       - name: Enable JVM stall diagnostics
         shell: bash
         run: |
@@ -272,7 +273,7 @@ jobs:
         # on this step only: the excluded specs below are named through `testOnly`, which the shard filter would thin out.
         env:
           SERENITY_TEST_SHARD: ${{ matrix.shard }}/2
-        run: xvfb-run -a -s "-screen 0 1920x1200x24" bash .github/scripts/run-tests-with-hang-dump.sh ci/sbt/retry-on-fetch-failure.sh sbt -v clean test
+        run: xvfb-run -a -s "-screen 0 1920x1200x24" bash .github/scripts/run-tests-with-hang-dump.sh ci/sbt/retry-on-fetch-failure.sh sbt -v test
 
       # The console log names only the failing suites (see the -u note in build.sbt), so the failing tests and their
       # messages go into the step summary and one annotation each (#2557).
