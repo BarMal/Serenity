@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.Font
 import java.nio.file.Path
 
 import cats.effect.IO
@@ -302,6 +301,6 @@ class StateManagerUiPresetManagementSpec extends AnyFlatSpec with Matchers:
     val state = sm.getCurrentState.unsafeRunSync()
 
     store.find("Writing").unsafeRunSync() shouldBe None
-    state.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe Font.SERIF
+    state.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
     state.pinnedSurfaces shouldBe Nil
   }

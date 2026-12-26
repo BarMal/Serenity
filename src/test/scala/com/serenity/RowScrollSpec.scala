@@ -18,10 +18,10 @@ class RowScrollSpec extends AnyFlatSpec with Matchers with PersistedFrameFixture
 
   private def withFixtureFonts(state: AppState): AppState =
     val fonts = state.persisted.config.editorConfig.fontConfig.copy(
-      codeFontFamily = codeFont.getFamily,
-      fontSize = codeFont.getSize2D,
-      textFontFamily = textFont.getFamily,
-      textFontSize = textFont.getSize2D
+      codeFontFamily = codeFont.family,
+      fontSize = codeFont.sizePt,
+      textFontFamily = textFont.family,
+      textFontSize = textFont.sizePt
     )
     state.copy(persisted = state.persisted.copy(config = state.persisted.config.withFontConfig(fonts)))
 

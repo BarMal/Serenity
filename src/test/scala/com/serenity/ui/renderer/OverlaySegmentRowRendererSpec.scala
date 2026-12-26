@@ -1,9 +1,7 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.MockRenderSurface
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{OverlayRow, OverlaySegment, OverlayTone}
 import com.serenity.ui.theme.Theme
@@ -17,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
 class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
 
   private val theme = Theme.dark
-  private val font  = new Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font  = TestFontSpecs.logical("Monospaced", 12)
   private val fg    = RenderColor.White
   private val bg    = RenderColor.Black
 
@@ -36,7 +34,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.getRow(0).trim shouldBe "no segments here"
@@ -57,7 +55,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     // 'a' is centered in a 4-wide cell [0,4): leftPad = (4-1)/2 = 1.
@@ -84,7 +82,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     // Compact layout starts at x + leadingPadding (0 here), not the equal-cell layout's centering.
@@ -104,7 +102,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.setFontCalls.map(_.isItalic) shouldBe List(true, false)
@@ -123,7 +121,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.setFontCalls shouldBe Nil
@@ -146,7 +144,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.getRow(0).take(6) shouldBe "  ab c"
@@ -171,7 +169,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.getChar(0, 0) shouldBe 'a'
@@ -182,7 +180,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s   = surface()
     val row = OverlayRow(plainText = "unused", segments = List(OverlaySegment("Find"), OverlaySegment("3/12")))
 
-    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, AwtFonts.spec(font))
+    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, font)
 
     s.getRow(0).take(4) shouldBe "Find"
     s.getRow(0).substring(16, 20) shouldBe "3/12"
@@ -196,7 +194,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       segments = List(OverlaySegment("Replace:"), OverlaySegment("term"))
     )
 
-    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, AwtFonts.spec(font))
+    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, font)
 
     // The editable layout places the right segment immediately after the left one (+1 gap), not right-anchored.
     s.getRow(0).take(8) shouldBe "Replace:"
@@ -207,7 +205,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     val s   = surface()
     val row = OverlayRow(plainText = "single column", segments = List(OverlaySegment("single column")))
 
-    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, AwtFonts.spec(font))
+    OverlaySegmentRowRenderer.renderSplitRow(s, x = 0, y = 0, width = 20, row, theme, fg, bg, font)
 
     s.getRow(0).trim shouldBe "single column"
   }
@@ -225,7 +223,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.getRow(0).take(8) shouldBe "one two "
@@ -245,7 +243,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.getFg(0, 0) shouldBe withAlphaOf(theme.highlighted.foreground, fg)
@@ -266,7 +264,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.getFg(0, 0) shouldBe withAlphaOf(theme.error.foreground, fg)
@@ -287,7 +285,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.getFg(0, 0) shouldBe withAlphaOf(theme.muted, fg)
@@ -308,7 +306,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.getFg(0, 0) shouldBe withAlphaOf(theme.accent, fg)
@@ -337,7 +335,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.getFg(0, 0) shouldBe withAlphaOf(customFg, fg)
@@ -358,7 +356,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     s.getRow(0).trim shouldBe ""

@@ -2,7 +2,7 @@ package com.serenity.perf
 
 import java.awt.geom.AffineTransform
 import java.awt.image.ColorModel
-import java.awt.{Font, GraphicsConfiguration, GraphicsDevice, GraphicsEnvironment, Rectangle}
+import java.awt.{GraphicsConfiguration, GraphicsDevice, GraphicsEnvironment, Rectangle}
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JPanel
@@ -16,9 +16,10 @@ import com.serenity.keystroke.events.ScrollDown
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{
+  FontSpec,
   FrameImage,
   FrameOutput,
   FrameSurfaceFactory,
@@ -43,8 +44,8 @@ private[perf] object PresentBenchmarks:
   given Balance = Balance.default
 
   private val codeFont  = LaptopFrameBenchmarks.codeFont
-  private val textFont  = Font(Font.SERIF, Font.PLAIN, 14)
-  private val uiFont    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val textFont  = TestFontSpecs.logical("Serif", 14f)
+  private val uiFont    = TestFontSpecs.logical("SansSerif", 12f)
   private val metrics   = TestMeasure.cellMetrics(codeFont)
   private val uiMetrics = TestMeasure.cellMetrics(uiFont)
 
@@ -62,7 +63,7 @@ private[perf] object PresentBenchmarks:
     def getBounds: Rectangle                     = underlying.getBounds
 
   /** The fonts a window draws with; the cell metrics follow the code font. */
-  final private[perf] case class Fonts(code: Font, text: Font):
+  final private[perf] case class Fonts(code: FontSpec, text: FontSpec):
     val metrics: CellMetrics = TestMeasure.cellMetrics(code)
 
   private[perf] object Fonts:
@@ -113,7 +114,7 @@ private[perf] object PresentBenchmarks:
       val surface = factory.create(
         FrameSurfaceRequest(
           fonts.metrics,
-          AwtFonts.spec(fonts.code),
+          fonts.code,
           SwingCanvasGeometry.of(canvas),
           SwingPresentationSite(canvas),
           image =>
@@ -131,10 +132,10 @@ private[perf] object PresentBenchmarks:
         cursorVisible = false,
         surface,
         grid,
-        caches.authoritativeScene.forState(state, grid, AwtFonts.spec(fonts.code), AwtFonts.spec(fonts.text)),
-        AwtFonts.spec(fonts.code),
-        AwtFonts.spec(fonts.text),
-        AwtFonts.spec(uiFont),
+        caches.authoritativeScene.forState(state, grid, fonts.code, fonts.text),
+        fonts.code,
+        fonts.text,
+        uiFont,
         fonts.metrics,
         uiMetrics,
         None,

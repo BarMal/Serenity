@@ -1,11 +1,9 @@
 package com.serenity.perf
 
-import java.awt.Font
-
 import com.serenity.config.{AppConfig, DockedCornerStyle}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, TabListEntry, UiSurface}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{LayoutRect, TabBarLayoutSettings, TabBarSurfaceComposition}
 import com.serenity.ui.renderer.{MeasuredTextAdvances, TextOverlayRenderer, TextOverlayView}
 import com.serenity.ui.theme.Theme
@@ -20,7 +18,7 @@ private[perf] object TabStripBenchmarks:
 
   private val widthPx  = 1200
   private val heightPx = 60
-  private val font     = Font(Font.MONOSPACED, Font.PLAIN, 14)
+  private val font     = TestFontSpecs.logical("Monospaced", 14f)
   private val cells    = TestMeasure.cellMetrics(font)
   private val columns  = widthPx / cells.charWidth
   private val rect     = LayoutRect(0, 0, columns, 1)
@@ -48,7 +46,7 @@ private[perf] object TabStripBenchmarks:
       surfaceId = Some(UiSurface.TabBarSurfaceId)
     )
     () =>
-      TextOverlayRenderer.render(surface, overlay, Theme.light, config, false, AwtFonts.spec(font), cells, advances)
+      TextOverlayRenderer.render(surface, overlay, Theme.light, config, false, font, cells, advances)
       painted.frame
 
   private def layout(count: Int): () => Int =

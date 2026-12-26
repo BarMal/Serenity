@@ -1,16 +1,16 @@
 package com.serenity.ui.skia
 
-import java.awt.{Color, Font}
+import java.awt.Color
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JPanel
 
 import com.serenity.SkiaPixels
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest, RenderSurface}
 import com.serenity.ui.terminal.SwingWindow.ReusableImagePool
-import com.serenity.ui.terminal.{AwtColours, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
+import com.serenity.ui.terminal.{AwtColours, SwingCanvasGeometry, SwingPresentationSite}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -38,7 +38,7 @@ class SkiaScrollOverpaintSpec extends AnyFlatSpec with Matchers:
     private def request: FrameSurfaceRequest =
       FrameSurfaceRequest(
         metrics,
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas),
         SwingPresentationSite(canvas),
         image =>
@@ -59,10 +59,7 @@ class SkiaScrollOverpaintSpec extends AnyFlatSpec with Matchers:
         .map(_ & 0xffffff)
 
   private def pixelsOf(image: FrameImage): Array[Int] =
-    SwingWindow
-      .awtImage(image)
-      .getRGB(0, 0, image.widthPx, image.heightPx, null, 0, image.widthPx)
-      .map(_ & 0xffffff)
+    ArgbPixels.ofOpaque(image).argb.map(_ & 0xffffff)
 
   /** Paints a frame: the rows it moves, then `paint`; the damage it reports is the rows it moved to and `painted`. */
   private def frame(window: Window, moves: List[(PixelRect, Int)], painted: List[PixelRect])(

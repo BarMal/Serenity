@@ -25,7 +25,7 @@ final class SkiaTextMeasurer(
     memos: ShapingMemos = new ShapingMemos()
 ) extends TextMeasurer:
 
-  def this(faces: SkiaFontCache) = this(faces, new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf))
+  def this(faces: SkiaFontCache) = this(faces, new SkiaShapedTextCache())
 
   import SkiaTextMeasurer.*
   import ShapingMemos.{AdvancesKey, CutKey, PairKey, ShapedKey, SpaceCutKey}
@@ -52,23 +52,17 @@ final class SkiaTextMeasurer(
 
   def metricsKey: MetricsKey = MetricsKey("skia", Vector.empty)
 
-  private def skia(font: FontSpec): Font = faces.faceFor(font).font
+  private def skia(font: FontSpec): ShapingFont = faces.faceFor(font).shaping
 
   def cellMetrics(font: FontSpec): CellMetrics = faces.cellMetrics(font)
 
   def glyphCoverage(primary: FontSpec, fallback: FontFallback): GlyphCoverage =
-    SkiaGlyphCoverage.ofChain(primary, fallback, skia(_).getTypeface, bidiFallbacks)
+    SkiaGlyphCoverage.ofChain(primary, fallback, skia(_).font.getTypeface, bidiFallbacks)
 
   def measuresProportionally(font: FontSpec): Boolean =
-    !isMonospaced(font) || font.ligatures || hasFractionalAdvanceDrift(font)
+    !isMonospaced(font) || font.ligatures || faces.faceFor(font).driftsFromCell
 
-  def isMonospaced(font: FontSpec): Boolean =
-    val face = skia(font)
-    List("i", "m", "W").map(sample => math.round(face.measureTextWidth(sample))).distinct.sizeIs == 1
-
-  private def hasFractionalAdvanceDrift(font: FontSpec): Boolean =
-    val measured = skia(font).measureTextWidth(DriftSample)
-    math.abs(measured - cellMetrics(font).charWidth.toFloat * DriftSample.length) > 0.5f
+  def isMonospaced(font: FontSpec): Boolean = faces.faceFor(font).monospaced
 
   def itemise(text: String, from: Int, until: Int, startColumn: Int, fonts: LineFonts): Vector[FontRun] =
     fontsOver(fonts, startColumn + from, startColumn + until)
@@ -82,12 +76,12 @@ final class SkiaTextMeasurer(
     )
 
   def glyphWidthPx(font: FontSpec, text: String): Float =
-    if text.isEmpty then 0.0f else skia(font).measureTextWidth(text)
+    if text.isEmpty then 0.0f else skia(font).font.measureTextWidth(text)
 
   def inkBounds(font: FontSpec, text: String): InkBounds =
     if text.isEmpty then InkBounds.Empty
     else
-      val box = skia(font).measureText(text, inkPaint)
+      val box = skia(font).font.measureText(text, inkPaint)
       InkBounds(box.getLeft, box.getTop, box.getRight, box.getBottom)
 
   def shape(text: String, startColumn: Int, run: FontRun, level: Byte): ShapedRun =
@@ -190,7 +184,7 @@ final class SkiaTextMeasurer(
     */
   private def measureRun(
     chars: String,
-    font: Font,
+    font: ShapingFont,
     offset: Int,
     advances: Array[Float],
     kernAfter: Array[Float],
@@ -206,18 +200,23 @@ final class SkiaTextMeasurer(
     else
       StretchAdvances.measure(
         chars,
-        font,
+        font.font,
         offset,
         advances,
         kernAfter,
         measurable,
-        shaped(_, _, 0.toByte),
-        pairKerning(_, _, _)
+        (text, _) => shaped(text, font, 0.toByte),
+        (_, first, second) => pairKerning(font, first, second)
       )
 
-  private def asciiTableOf(font: Font, length: Int): Option[AsciiAdvanceTable] =
-    AsciiAdvanceTable.measuredBy(memos, faces.shapingKeyOf(font), length) {
-      AsciiAdvanceTable.read(font, shapeNow(_, _, 0.toByte, counted = false), pairKerning(_, _, _))
+  private def asciiTableOf(font: ShapingFont, length: Int): Option[AsciiAdvanceTable] =
+    AsciiAdvanceTable.measuredBy(memos, font.key, length) {
+      AsciiAdvanceTable.read(
+        font.font,
+        font.ligatures,
+        (text, _) => shapeNow(text, font, 0.toByte, counted = false),
+        (_, first, second) => pairKerning(font, first, second)
+      )
     }
 
   private def surrogateFreeStretches(chars: String): Vector[(Int, Int)] =
@@ -228,18 +227,18 @@ final class SkiaTextMeasurer(
   /** How far `first` pulls `second` closer (negative) when the two are shaped alone, read once per face and pair: a
     * width read off a long run carries rounding that differs from run to run.
     */
-  private def pairKerning(font: Font, first: Char, second: Char): Float =
+  private def pairKerning(font: ShapingFont, first: Char, second: Char): Float =
     if memos.pairs.size >= MaxPairs then memos.pairs.clear()
     memos.pairs
       .computeIfAbsent(
-        PairKey(faces.shapingKeyOf(font), first, second),
+        PairKey(font.key, first, second),
         _ =>
           val text      = s"$first$second"
           val collector = shaped(text, font, 0.toByte)
-          val glyphs    = font.getStringGlyphs(text)
+          val glyphs    = font.font.getStringGlyphs(text)
           val kerning =
             if collector.glyphs.length == 2 && collector.glyphs.sameElements(glyphs) then
-              collector.xs(1) - font.getWidths(glyphs)(0)
+              collector.xs(1) - font.font.getWidths(glyphs)(0)
             else 0.0f
           java.lang.Float.valueOf(kerning)
       )
@@ -259,7 +258,7 @@ final class SkiaTextMeasurer(
     * positions the whole has (a contextual alternate changes a glyph without moving it). Never inside a surrogate pair,
     * a combining mark or a joiner.
     */
-  private def isShapingCut(text: String, cut: Int, font: Font): Boolean =
+  private def isShapingCut(text: String, cut: Int, font: ShapingFont): Boolean =
     val splitsCluster =
       (Character.isHighSurrogate(text(cut - 1)) && Character.isLowSurrogate(text(cut))) ||
         CharWidth.isCombiningMark(text.codePointAt(cut)) || Character.getType(text(cut)) == Character.FORMAT ||
@@ -274,13 +273,13 @@ final class SkiaTextMeasurer(
     * a document are all different and would each be shaped. A font that does substitute may do so by rules reaching
     * past the pair, so its cuts are decided in their window.
     */
-  private def latinSpaceCutHolds(text: String, cut: Int, font: Font): Boolean =
-    val key = faces.shapingKeyOf(font)
+  private def latinSpaceCutHolds(text: String, cut: Int, font: ShapingFont): Boolean =
+    val key = font.key
     remembered(memos.spaceCuts, SpaceCutKey(key, text(cut)))(shapingCutHolds(s" ${text(cut)}", 1, font)) &&
     (!remembered(memos.substitutes, key)(substitutesInProbe(font)) || windowCutHolds(text, cut, font))
 
-  private def substitutesInProbe(font: Font): Boolean =
-    val nominal = font.getUTF32Glyphs(SubstitutionProbeText.toCharArray.map(_.toInt))
+  private def substitutesInProbe(font: ShapingFont): Boolean =
+    val nominal = font.font.getUTF32Glyphs(SubstitutionProbeText.toCharArray.map(_.toInt))
     !java.util.Arrays.equals(shapeNow(SubstitutionProbeText, font, 0.toByte).glyphs, nominal)
 
   private def remembered[K <: AnyRef](memo: java.util.concurrent.ConcurrentMap[K, java.lang.Boolean], key: K)(
@@ -293,15 +292,15 @@ final class SkiaTextMeasurer(
       decision
     }
 
-  private def windowCutHolds(text: String, cut: Int, font: Font): Boolean =
+  private def windowCutHolds(text: String, cut: Int, font: ShapingFont): Boolean =
     if text.length > MaxCachedCutChars then shapingCutHolds(text, cut, font)
-    else remembered(memos.cuts, CutKey(text, cut, faces.shapingKeyOf(font)))(shapingCutHolds(text, cut, font))
+    else remembered(memos.cuts, CutKey(text, cut, font.key))(shapingCutHolds(text, cut, font))
 
   /** What was decided for a text, a cut in it and a font: the text around a cut is a few characters, and the same few
     * recur across a document, so the three shapings a decision costs are made once and, being of no use to anything
     * else, not kept.
     */
-  private def shapingCutHolds(text: String, cut: Int, font: Font): Boolean =
+  private def shapingCutHolds(text: String, cut: Int, font: ShapingFont): Boolean =
     val whole = shaped(text, font, 0.toByte)
     val head  = shapeNow(text.substring(0, cut), font, 0.toByte)
     val tail  = shapeNow(text.substring(cut), font, 0.toByte)
@@ -343,7 +342,7 @@ final class SkiaTextMeasurer(
     * advance. Only text shaped here by Latin runs is told apart; a mark, a glyph inside a cluster and the first glyph
     * feel no pull.
     */
-  private def shapedCaretsAndPulls(text: String, font: Font): (Array[Float], Array[Float]) =
+  private def shapedCaretsAndPulls(text: String, font: ShapingFont): (Array[Float], Array[Float]) =
     if text.isEmpty then (Array(0.0f), Array(0.0f))
     else if SkiaShapedTextCache.shapedByLatinRuns(text) then
       val origins = shapedOrigins(text, font)
@@ -359,7 +358,7 @@ final class SkiaTextMeasurer(
     * ligature's say, share its glyphs: they are spread evenly from the cluster's x to the next one's, so each takes a
     * stop of its own and a part of the glyph can be selected, as AWT places them.
     */
-  private def shapedCarets(text: String, font: Font): Array[Float] =
+  private def shapedCarets(text: String, font: ShapingFont): Array[Float] =
     if text.isEmpty then Array(0.0f)
     else
       val (starts, end) = clusterOrigins(text, font)
@@ -374,7 +373,7 @@ final class SkiaTextMeasurer(
     * render surface hands to Skiko's `TextLine` (emoji sequences, combining marks, other scripts) is measured from that
     * stretch, so the origins are where it draws; Latin text is shaped here the way the surface shapes it.
     */
-  private def clusterOrigins(text: String, font: Font): (Array[Float], Float) =
+  private def clusterOrigins(text: String, font: ShapingFont): (Array[Float], Float) =
     if SkiaShapedTextCache.shapedByLatinRuns(text) then
       val origins = shapedOrigins(text, font)
       (origins.starts, origins.end)
@@ -386,12 +385,12 @@ final class SkiaTextMeasurer(
   /** One shaping of Latin `text`: where each character's cluster starts (NaN inside one), the trailing edge, and the
     * pull of each character's own glyph as [[shapedCaretsAndPulls]] reads it.
     */
-  private def shapedOrigins(text: String, font: Font): ShapedOrigins =
+  private def shapedOrigins(text: String, font: ShapingFont): ShapedOrigins =
     val collector = shaped(text, font, 0.toByte)
     val starts    = new Array[Float](text.length)
     java.util.Arrays.fill(starts, Float.NaN)
     val pulls   = new Array[Float](text.length + 1)
-    val nominal = font.getWidths(collector.glyphs)
+    val nominal = font.font.getWidths(collector.glyphs)
     // A loop rather than a fold, whose Float reach would be boxed for every glyph.
     @annotation.tailrec
     def scan(glyph: Int, reach: Float): Unit =
@@ -411,9 +410,9 @@ final class SkiaTextMeasurer(
     * one, NaN for a character inside a cluster, and the trailing edge, which is the advance of the whole line. Nothing
     * pulls a character in such text, so a row that ends before it feels no kerning from it.
     */
-  private def bidiOrigins(text: String, font: Font): ShapedOrigins =
+  private def bidiOrigins(text: String, font: ShapingFont): ShapedOrigins =
     val collector = shaped(text, font, 0.toByte)
-    val fonts     = BidiShaping.fontsOf(BidiShaping.fontRuns(text, font, bidiFallbacks))
+    val fonts     = BidiShaping.fontsOf(BidiShaping.fontRuns(text, font.font, bidiFallbacks))
     val nominal = collector.glyphs.indices.map { glyph =>
       val cluster = collector.clusters(glyph)
       fonts(math.max(0, math.min(cluster, fonts.length - 1))).getWidths(Array(collector.glyphs(glyph)))(0)
@@ -433,17 +432,17 @@ final class SkiaTextMeasurer(
     * costs milliseconds, and a wrap measures the same rows again and again. What is kept is JVM arrays, so it costs no
     * native memory; long text and an over-full memo are shaped afresh, so it stays bounded.
     */
-  private def drawnOrigins(text: String, font: Font): (Array[Float], Float) =
+  private def drawnOrigins(text: String, font: ShapingFont): (Array[Float], Float) =
     if text.length > MaxCachedChars then shapedByDrawing(text, font)
     else
-      val key = ShapedKey(text, faces.shapingKeyOf(font), 0.toByte)
+      val key = ShapedKey(text, font.key, 0.toByte)
       Option(memos.drawn.get(key)).getOrElse {
         val origins = shapedByDrawing(text, font)
         memos.rememberDrawn(key, origins, MaxCachedDrawn)
         origins
       }
 
-  private def shapedByDrawing(text: String, font: Font): (Array[Float], Float) =
+  private def shapedByDrawing(text: String, font: ShapingFont): (Array[Float], Float) =
     val edges = stretches.reading(text, font)(stretch =>
       (0 to text.length).map(index => stretch.leftEdgeOf(index).getOrElse(0.0f))
     )
@@ -455,10 +454,10 @@ final class SkiaTextMeasurer(
   /** The shaping of `text` in `font`, made once however many windows ask for it: what a shaping holds is JVM arrays, so
     * keeping them costs no native memory. Long text and an over-full cache are shaped afresh, so it stays bounded.
     */
-  private def shaped(text: String, font: Font, level: Byte): ShapedGlyphs =
+  private def shaped(text: String, font: ShapingFont, level: Byte): ShapedGlyphs =
     if text.length > MaxCachedChars then shapeNow(text, font, level)
     else
-      val key = ShapedKey(text, faces.shapingKeyOf(font), level)
+      val key = ShapedKey(text, font.key, level)
       Option(memos.shapings.get(key)).getOrElse {
         val collector = shapeNow(text, font, level)
         if memos.shapings.size >= MaxCachedShapings || memos.shapedChars.get + text.length > MaxCachedShapingChars then
@@ -469,7 +468,7 @@ final class SkiaTextMeasurer(
         collector
       }
 
-  private def shapeNow(text: String, font: Font, level: Byte, counted: Boolean = true): ShapedGlyphs =
+  private def shapeNow(text: String, font: ShapingFont, level: Byte, counted: Boolean = true): ShapedGlyphs =
     val collector = new GlyphCollector()
     // One run in the one font, as the draw path shapes Latin text (`shapeLatin`). The overload that finds the runs
     // itself builds ICU and font fallback iterators on every call, milliseconds however short the text, and resolves a
@@ -483,14 +482,14 @@ final class SkiaTextMeasurer(
       try
         val _ = shaper.shape(
           managed,
-          (if asBidi then BidiShaping.skiaFontRuns(BidiShaping.fontRuns(text, font, bidiFallbacks)).iterator
-           else Iterator.single(org.jetbrains.skia.shaper.FontRun(end, font))).asJava,
+          (if asBidi then BidiShaping.skiaFontRuns(BidiShaping.fontRuns(text, font.font, bidiFallbacks)).iterator
+           else Iterator.single(org.jetbrains.skia.shaper.FontRun(end, font.font))).asJava,
           (if asBidi then BidiShaping.levelRuns(text).iterator
            else Iterator.single(BidiRun(end, level.toInt))).asJava,
           (if asBidi then BidiShaping.scriptRuns(text).iterator
            else Iterator.single(ScriptRun(end, scriptOf(text)))).asJava,
           Iterator.single(LanguageRun(end, "en")).asJava,
-          ShapingFeatures.optionsFor(faces.ligaturesOf(font)),
+          font.options,
           Float.MaxValue,
           collector
         )
@@ -537,8 +536,6 @@ object SkiaTextMeasurer:
 
   /** What a window's layout is wired to measure with: the measurer of the owner's own faces and stretches. */
   def forLayout(owner: BackendCaches): Option[TextMeasurer] = Some(of(owner))
-
-  private val DriftSample = "iiiiiiiiiiii"
 
   /** Positions of the same text shaped whole and in two parts that differ by less than this are the same positions. */
   private val CutTolerancePx = 0.001f
