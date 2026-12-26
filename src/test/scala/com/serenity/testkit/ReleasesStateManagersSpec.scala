@@ -1,5 +1,7 @@
 package com.serenity.testkit
 
+import scala.concurrent.duration.*
+
 import cats.effect.unsafe.implicits.global
 import cats.effect.{IO, Ref, Resource}
 import org.scalatest.events.{Event, TestFailed, TestSucceeded}
@@ -19,7 +21,7 @@ class ReleasesStateManagersSpec extends AnyFlatSpec with Matchers:
   "A test that fails" should "still release what it acquired" in {
     val released = Ref.unsafe[IO, Vector[String]](Vector.empty)
     val events   = runQuietly(new FailingTest(released))
-    events.collect { case failed: TestFailed => failed.testName } shouldBe Vector("fail after acquiring")
+    events.collect { case failed: TestFailed => failed.testName } shouldBe Vector("it should fail after acquiring")
     released.get.unsafeRunSync() shouldBe Vector("test")
   }
 
@@ -36,9 +38,18 @@ class ReleasesStateManagersSpec extends AnyFlatSpec with Matchers:
     released.get.unsafeRunSync() shouldBe Vector("test", "suite")
   }
 
+  "A resource acquired under virtual time" should "be released inside the virtual program" in {
+    val released = Ref.unsafe[IO, Vector[String]](Vector.empty)
+    val events   = runQuietly(new VirtualTest(released))
+    events.count(_.isInstanceOf[TestSucceeded]) shouldBe 1
+    released.get.unsafeRunSync() shouldBe Vector("virtual release ran on virtual time")
+  }
+
   "A release that fails" should "fail a test that otherwise passed" in {
     val events = runQuietly(new FailingRelease)
-    events.collect { case failed: TestFailed => failed.testName } shouldBe Vector("pass but leave a failing release")
+    events.collect { case failed: TestFailed => failed.testName } shouldBe Vector(
+      "it should pass but leave a failing release"
+    )
   }
 
 object ReleasesStateManagersSpec:
@@ -63,6 +74,16 @@ object ReleasesStateManagersSpec:
   final private class SuiteScoped(released: Ref[IO, Vector[String]]) extends AnyFlatSpec with ReleasesStateManagers:
     own(recorded(released, "suite"))
     "it" should "run with the suite's resource held" in own(recorded(released, "test"))
+
+  /** The release sleeps, as a lane drain does: only the virtual clock can wake it, so a release run after the program
+    * -- on a runtime nothing schedules any more -- would never finish.
+    */
+  final private class VirtualTest(released: Ref[IO, Vector[String]]) extends AnyFlatSpec with ReleasesStateManagers:
+    "it" should "release before the virtual program ends" in runVirtualOwning(
+      acquire(
+        Resource.make(IO.unit)(_ => IO.sleep(1.hour) >> released.update(_ :+ "virtual release ran on virtual time"))
+      )
+    )
 
   final private class FailingRelease extends AnyFlatSpec with ReleasesStateManagers:
     "it" should "pass but leave a failing release" in

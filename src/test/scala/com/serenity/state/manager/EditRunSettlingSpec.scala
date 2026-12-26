@@ -17,7 +17,7 @@ import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{AppEffect, LspQueueEffect}
-import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, StateDifference, TestMeasure, VirtualTime}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, StateDifference, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -159,7 +159,7 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
         )
       }
     yield (differ ++ afterDiffer).flatten
-    VirtualTime.runVirtual(program)
+    runVirtualOwning(program)
 
   private type Shown = Option[(String, EditingState, Viewport)]
 
@@ -186,7 +186,7 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
       )
 
   "A batch of deletions" should "settle as one run" in {
-    val run = VirtualTime.runVirtual(for
+    val run = runVirtualOwning(for
       (stateManager, _) <- editor(wrapped)
       run               <- settledRuns(stateManager, heldBackspace)
     yield run)
@@ -194,7 +194,7 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
   }
 
   "A batch mixing typed keys, deletions, line breaks and caret steps" should "settle as one run" in {
-    val run = VirtualTime.runVirtual(for
+    val run = runVirtualOwning(for
       (stateManager, _) <- editor(wrapped)
       run               <- settledRuns(stateManager, editing)
     yield run)
@@ -205,7 +205,7 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
     val events = typed(10, 4L) ++ List[Event](PageDown) ++ List.fill[Event](10)(DeleteBackward) ++ List[Event](
       MoveToEnd
     ) ++ typed(5, 5L)
-    val run = VirtualTime.runVirtual(for
+    val run = runVirtualOwning(for
       (stateManager, _) <- editor(wrapped)
       run               <- settledRuns(stateManager, events)
     yield run)

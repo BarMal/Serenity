@@ -220,7 +220,7 @@ class AppRuntimeInputBatchSpec extends AnyFlatSpec with Matchers with ReleasesSt
       result <- timeline.get
     yield result
 
-    com.serenity.testkit.VirtualTime.runVirtual(program) shouldBe Vector(
+    runVirtualOwning(program) shouldBe Vector(
       "InsertChar(a)",
       "InsertChar(b)",
       "InsertChar(c)",

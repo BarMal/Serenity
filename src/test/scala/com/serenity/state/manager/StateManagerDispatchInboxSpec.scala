@@ -16,7 +16,6 @@ import com.serenity.session.SessionManager
 import com.serenity.state.models.*
 import com.serenity.state.reducers.AppEffect
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.presets.UiPresetStore
@@ -141,7 +140,7 @@ class StateManagerDispatchInboxSpec extends AnyFlatSpec with Matchers with Relea
         after <- harness.stateRef.get
       yield findMatches(after)
 
-    runVirtual(program) shouldBe Some(Vector(FindResult(0, 0)))
+    runVirtualOwning(program) shouldBe Some(Vector(FindResult(0, 0)))
   }
 
   /** Saves the buffer to disk for real, then holds the save open -- after the disk write, before the state records the

@@ -12,7 +12,6 @@ import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage, TypingActivity}
-import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import fs2.{Chunk, Stream}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -35,7 +34,7 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers with ReleasesStateM
   private val settled: AppState = AppState.initial
 
   private def withTimer[A](use: (TypingQuietTimer, Ref[IO, Int]) => IO[A]): A =
-    runVirtual(
+    runVirtualOwning(
       Supervisor[IO](await = false).use { supervisor =>
         for
           expiries <- Ref.of[IO, Int](0)
@@ -89,7 +88,7 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers with ReleasesStateM
 
   it should "start no fiber for a keystroke, however many extend the window (#1928)" in {
     val (fibers, expiries) =
-      runVirtual(
+      runVirtualOwning(
         Supervisor[IO](await = false).use { inner =>
           for
             started  <- Ref.of[IO, Int](0)
@@ -137,7 +136,7 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers with ReleasesStateM
 
   it should "end a real typing burst through the state manager once the window has passed" in {
     val burstEnded =
-      runVirtual(
+      runVirtualOwning(
         Supervisor[IO](await = false)
           .use { supervisor =>
             for
@@ -186,7 +185,7 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers with ReleasesStateM
 
   it should "emit that repaint damage when a real typing burst expires through the state manager" in {
     val emitted =
-      runVirtual(
+      runVirtualOwning(
         Supervisor[IO](await = false)
           .use { supervisor =>
             for
@@ -218,7 +217,7 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers with ReleasesStateM
 
   it should "end a typing burst applied as an input batch, whose commits the commit observer never sees" in {
     val (during, after, observed) =
-      runVirtual(
+      runVirtualOwning(
         Supervisor[IO](await = false)
           .use { supervisor =>
             for

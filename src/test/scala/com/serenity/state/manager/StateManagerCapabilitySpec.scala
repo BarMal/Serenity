@@ -16,7 +16,6 @@ import com.serenity.state.models.*
 import com.serenity.state.reducers.*
 import com.serenity.state.undo.UndoState
 import com.serenity.testkit.ReleasesStateManagers
-import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.renderer.RenderController
@@ -254,7 +253,7 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers with Releases
       after      <- ModelViews.appRef(modelRef).get
     yield after.runtime.languageService.diagnosticsState.diagnostics shouldBe empty
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "skip document analysis scheduling when spell checking is disabled" in {

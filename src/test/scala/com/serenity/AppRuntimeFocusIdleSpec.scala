@@ -14,7 +14,6 @@ import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.ViewportSize
@@ -183,7 +182,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers with ReleasesSta
       earlyRace shouldBe Right(())
       lateRace.isLeft shouldBe true
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "sleep for the cursor idle interval, not block, while the window is focused" in {
@@ -198,7 +197,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers with ReleasesSta
       )
     yield result shouldBe Left(())
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   private val tuiFrontend = TuiFrontend(com.serenity.keystroke.KeyboardFidelityTier.Full)
@@ -221,7 +220,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers with ReleasesSta
       )
     yield result shouldBe Right(())
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "never wake the idle tick in GUI steady mode -- a solid caret has nothing to redraw (#1886)" in {
@@ -237,7 +236,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers with ReleasesSta
       )
     yield result shouldBe Right(())
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "skip idle cursor rendering entirely while unfocused, then resume once focus returns" in {
@@ -284,7 +283,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers with ReleasesSta
       callsWhileUnfocused shouldBe 0
       callsAfterFocus should be > 0
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "never render an idle cursor frame in TUI blink mode -- zero idle wakeups, terminal owns the caret" in {
@@ -328,7 +327,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers with ReleasesSta
       _     <- fiber.cancel
     yield calls shouldBe 0
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "pause idle cursor rendering while unfocused and resume once focus returns, via registerFocusCallback wiring" in {
@@ -394,7 +393,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers with ReleasesSta
       callsWhileUnfocused shouldBe 0
       callsAfterRefocus should be > 0
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "recover idle cursor render failures with phase and state diagnostics" in {
@@ -451,5 +450,5 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers with ReleasesSta
       failure.get.message should include("activeBuffer=none")
       failure.flatMap(_.error).map(_.getMessage) should contain("idle render failed")
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }

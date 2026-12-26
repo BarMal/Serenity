@@ -3,7 +3,7 @@ package com.serenity.testkit
 import scala.util.{Failure, Success, Try}
 
 import cats.effect.unsafe.implicits.global
-import cats.effect.{IO, Ref, Resource}
+import cats.effect.{IO, IOLocal, Ref, Resource}
 import cats.syntax.all.*
 import org.scalatest.{Args, Exceptional, Failed, Outcome, Status, TestSuite, TestSuiteMixin}
 
@@ -14,6 +14,9 @@ import org.scalatest.{Args, Exceptional, Failed, Outcome, Status, TestSuite, Tes
   *
   * The test runs on the thread ScalaTest gave it, never shifted to a pool: `TestHangBoundReporter` interrupts that
   * thread when a test overruns.
+  *
+  * A program under virtual time runs through [[runVirtualOwning]]: what it acquires lives on the virtual runtime, whose
+  * fibers stop being scheduled once the program ends, so it must be released inside the program, not after the test.
   */
 trait ReleasesStateManagers extends TestSuiteMixin:
   this: TestSuite =>
@@ -21,14 +24,27 @@ trait ReleasesStateManagers extends TestSuiteMixin:
   private val inTest        = Ref.unsafe[IO, Boolean](false)
   private val testReleases  = Ref.unsafe[IO, List[IO[Unit]]](Nil)
   private val suiteReleases = Ref.unsafe[IO, List[IO[Unit]]](Nil)
+  private val virtualScope  = IOLocal[Option[Ref[IO, List[IO[Unit]]]]](None).unsafeRunSync()
 
   /** Acquires `resource` for the running test, or for the whole suite when called from the suite body. */
   protected def acquire[A](resource: Resource[IO, A]): IO[A] =
     IO.uncancelable { _ =>
       resource.allocated.flatMap { (value, release) =>
-        inTest.get.flatMap(during => (if during then testReleases else suiteReleases).update(release :: _)).as(value)
+        virtualScope.get
+          .flatMap(_.fold(inTest.get.map(during => if during then testReleases else suiteReleases))(IO.pure))
+          .flatMap(_.update(release :: _))
+          .as(value)
       }
     }
+
+  /** Runs `program` under virtual time, releasing what it acquired before the program ends. */
+  protected def runVirtualOwning[A](program: IO[A]): A =
+    VirtualTime.runVirtual(
+      Ref.of[IO, List[IO[Unit]]](Nil).flatMap { scope =>
+        virtualScope.set(Some(scope)) >>
+          program.guarantee(releaseAll(scope).flatMap(_.fold(IO.unit)(IO.raiseError)))
+      }
+    )
 
   protected def own[A](resource: Resource[IO, A]): A = acquire(resource).unsafeRunSync()
 

@@ -6,7 +6,6 @@ import cats.effect.IO
 import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.manager.StateManager
-import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -34,7 +33,7 @@ class IntervalSaveStreamSpec extends AnyFlatSpec with Matchers with ReleasesStat
       emitted <- stateManager.runtimeLifecycle.intervalSaveStream.take(1).compile.toList
     yield emitted shouldBe List.empty
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }
 
   it should "emit on the configured interval when saveInterval is set" in {
@@ -55,5 +54,5 @@ class IntervalSaveStreamSpec extends AnyFlatSpec with Matchers with ReleasesStat
       _ <- stateManager.runtimeLifecycle.intervalSaveStream.take(2).compile.drain
     yield succeed
 
-    runVirtual(program)
+    runVirtualOwning(program)
   }

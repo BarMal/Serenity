@@ -16,7 +16,6 @@ import com.serenity.state.models.*
 import com.serenity.state.reducers.{EditorEventReducer, PinnedPanelContentReducer}
 import com.serenity.state.undo.UndoState
 import com.serenity.testkit.ReleasesStateManagers
-import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.NoOpLogger
@@ -143,7 +142,7 @@ class ProjectTaskLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateM
         running        <- rig.stateRef.get.map(_.runtime.projectTasks.running)
       yield (command, started, firstBatch, secondBatch, finished, batches, running)
 
-    val (command, started, firstBatch, secondBatch, finished, batches, running) = runVirtual(program)
+    val (command, started, firstBatch, secondBatch, finished, batches, running) = runVirtualOwning(program)
     started shouldBe Some(ProjectTaskTerminal.started(command))
     firstBatch shouldBe Some(ProjectTaskTerminal.running(command, "ab"))
     secondBatch shouldBe Some(ProjectTaskTerminal.running(command, "abc"))
@@ -167,7 +166,7 @@ class ProjectTaskLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateM
         _       <- rig.cancel
       yield (keystrokeTimes, typed, batches)
 
-    val (keystrokeTimes, typed, batches) = runVirtual(program)
+    val (keystrokeTimes, typed, batches) = runVirtualOwning(program)
     keystrokeTimes.forall(_ == Duration.Zero) shouldBe true
     typed shouldBe "abcdefghij"
     batches.size should be <= 11
@@ -206,7 +205,7 @@ class ProjectTaskLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateM
         _          <- rig.cancel
       yield (command, showingOld, afterCancel, showingNew)
 
-    val (command, showingOld, afterCancel, showingNew) = runVirtual(program)
+    val (command, showingOld, afterCancel, showingNew) = runVirtualOwning(program)
     showingOld shouldBe Some(ProjectTaskTerminal.running(command, "old"))
     afterCancel shouldBe Some("Project task cancelled.")
     showingNew shouldBe Some(ProjectTaskTerminal.running(command, "new"))
@@ -225,7 +224,7 @@ class ProjectTaskLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateM
         _        <- rig.cancel
       yield (refused, launches)
 
-    runVirtual(program) shouldBe (
+    runVirtualOwning(program) shouldBe (
       Some("A project task is already running. Use Cancel Project Task before starting another."),
       1
     )
@@ -239,7 +238,7 @@ class ProjectTaskLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateM
         text     <- rig.terminalText
       yield text
 
-    runVirtual(program) shouldBe Some("No project task is running.")
+    runVirtualOwning(program) shouldBe Some("No project task is running.")
   }
 
   it should "be cancelled by quitting, which does not wait for it to finish" in {
@@ -254,7 +253,7 @@ class ProjectTaskLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateM
         destroyed <- cancelled.tryGet
       yield (quitTime, destroyed)
 
-    val (quitTime, destroyed) = runVirtual(program)
+    val (quitTime, destroyed) = runVirtualOwning(program)
     destroyed shouldBe Some(())
     quitTime should be < 1.second
   }

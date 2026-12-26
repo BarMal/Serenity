@@ -8,7 +8,6 @@ import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.*
 import com.serenity.testkit.ReleasesStateManagers
-import com.serenity.testkit.VirtualTime.runVirtual
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -105,7 +104,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers with Release
         settled                <- stateRef.get.map(findModal)
       yield (midBurst, settled)
 
-    runVirtual(program) shouldBe (
+    runVirtualOwning(program) shouldBe (
       Some(Modal.Find(TextField.of("needle"), Vector.empty, 0)),
       Some(Modal.Find(TextField.of("needle"), Vector(FindResult(0, 0), FindResult(0, 14)), 0))
     )
@@ -122,7 +121,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers with Release
         after                  <- stateRef.get
       yield (findModal(after), after.persisted.buffers(editorBufferId).findState)
 
-    runVirtual(program) shouldBe (Some(Modal.Find(TextField.of("noodle"), Vector.empty, 0)), None)
+    runVirtualOwning(program) shouldBe (Some(Modal.Find(TextField.of("noodle"), Vector.empty, 0)), None)
   }
 
   private val misspelling = "qzxvbnw"
@@ -157,7 +156,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers with Release
         settled                <- stateRef.get.map(spellingDiagnosticStarts)
       yield (whenFirstWouldApply, settled)
 
-    runVirtual(program) shouldBe (Nil, List((0, 6)))
+    runVirtualOwning(program) shouldBe (Nil, List((0, 6)))
   }
 
   it should "start no analysis once effects have shut down" in {
@@ -173,7 +172,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers with Release
         diagnostics            <- stateRef.get.map(spellingDiagnosticStarts)
       yield (started, diagnostics)
 
-    runVirtual(program) shouldBe (0, Nil)
+    runVirtualOwning(program) shouldBe (0, Nil)
   }
 
   "Shutting down effects" should "cancel running lane work and turn later requests into no-ops" in {
@@ -195,7 +194,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers with Release
           .attempt
       yield (wasCanceled, search)
 
-    runVirtual(program) shouldBe (Some(()), Right(()))
+    runVirtualOwning(program) shouldBe (Some(()), Right(()))
   }
 
   "A failed lane job" should "be reported to the manager's logger" in {
@@ -211,7 +210,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers with Release
         messages <- logged.get
       yield messages
 
-    runVirtual(program).exists(_.contains("search exploded")) shouldBe true
+    runVirtualOwning(program).exists(_.contains("search exploded")) shouldBe true
   }
 
   /** Records `error` lines, with the throwable's message appended; every other level is a no-op. */
