@@ -6,7 +6,7 @@ a comment above each setting saying the same as this page. A setting you leave o
 
 | Key | Default | Description |
 |---|---|---|
-| `config.version` | `4` | The format version of this file; Serenity writes it and upgrades older files |
+| `config.version` | `5` | The format version of this file; Serenity writes it and upgrades older files |
 
 Workspace
 
@@ -71,6 +71,7 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 | `editor.contextual_toolbar` | `true` | Show a toolbar of formatting controls for the current document |
 | `editor.contextual_toolbar_mode` | `icon-and-text` | How the toolbar's controls are shown: icon-only, text-only or icon-and-text |
 | `editor.wheel_scroll_lines` | `3` | Lines one mouse-wheel notch scrolls |
+| `editor.clipboard.primary_selection` | `true` | On Linux, selecting text copies it to the primary selection and a middle click pastes it there |
 | `explorer.open_mode` | `single-click` | Opening a file from the explorer: double-click, single-click, or preview (a single click opens a temporary tab the next one replaces) |
 | `editor.cursor.mode` | `blink` | Whether the cursor blinks or stays steady |
 | `editor.cursor.active_color` | `""` | Cursor colour in the focused pane, as #RRGGBB; empty uses the theme's |
@@ -122,7 +123,7 @@ Typography: the prose font is for documents, the code font for code, the UI font
 | `typography.code.ligatures` | `true` | Join character pairs the code font has ligatures for |
 | `typography.ui.ligatures` | `false` | Join character pairs the UI font has ligatures for |
 | `typography.fallback.families` | `[]` | Fonts tried, in order, for characters the code, prose or UI font has no glyph for (CJK, Arabic, symbols); the system's own fonts follow. Family names, e.g. ["Noto Sans CJK JP"] |
-| `typography.scale.mode` | `auto` | How all text adapts to the display: auto, manual (uses scale.factor) or off |
+| `typography.scale.mode` | `auto` | How all text adapts to the display: auto or manual (uses scale.factor) |
 | `typography.scale.factor` | `1.0` | The text scale manual mode uses (0.5-4.0) |
 
 Export and print typography, separate from the screen; auto takes the preset's value

@@ -27,7 +27,7 @@ class GuiCellGridDisplayWidthSpec extends AnyFlatSpec with Matchers:
     )
 
   "GUI font metrics" should "allow a glyph to take more than one cell" in {
-    AwtFonts.isMonospacedFont(font) shouldBe true
+    TestMeasure.measurer.isMonospaced(AwtFonts.spec(font)) shouldBe true
     TestMeasure.cellMetrics(font).displayWidthAware shouldBe true
   }
 
