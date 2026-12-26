@@ -8,14 +8,14 @@ import com.serenity.command.menu.MenuDispatch
 import com.serenity.config.MenuBarMode
 import com.serenity.frontend.FrontendRuntime
 import com.serenity.input.{InputHandler, InputRouter, SystemClipboard}
-import com.serenity.io.{FileDialog, FileDialogSelection}
+import com.serenity.io.{ExternalBrowser, FileDialog, FileDialogSelection}
 import com.serenity.keystroke.events.Event
 import com.serenity.ui.host.{InputSettings, WindowHost}
 import com.serenity.ui.renderer.SurfaceView
 
 /** An SDL window as a [[WindowHost]] (#2380). SDL has no menu bar, so the application shows its own; file dialogs are
   * SDL's, and where SDL cannot show one the application shows its own form. The clipboard is SDL's, where no other is
-  * preferred.
+  * preferred, and URLs open the OS's own way.
   */
 final class SdlWindowHost private (
     window: SdlGlWindow,
@@ -56,6 +56,8 @@ final class SdlWindowHost private (
   def fileDialog(selection: FileDialogSelection.Decision): Option[FileDialog] = Some(SdlFileDialogs(window))
 
   override def clipboard: Option[SystemClipboard[IO]] = Some(SdlClipboard(window))
+
+  override def urlOpener: Option[ExternalBrowser.Opener] = Some(SdlUrlOpener())
 
   def eventThread(task: Runnable): Unit = window.post(_ => task.run())
 

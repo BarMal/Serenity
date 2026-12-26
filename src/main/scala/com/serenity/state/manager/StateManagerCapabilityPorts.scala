@@ -110,8 +110,11 @@ private[manager] trait EffectFilePort:
   // #1623: saves over a file that changed on disk since it was read, skipping the stale-save check.
   def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]
 
+  /** How URLs reach the desktop browser: the window host's own way where it has one. */
+  def urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse
+
   /** Hands a URL to the desktop browser; fails where there is no browser to hand it to. */
-  def openExternalUrl(uri: java.net.URI): IO[Unit] = com.serenity.io.ExternalBrowser.browse(uri)
+  def openExternalUrl(uri: java.net.URI): IO[Unit] = urlOpener(uri)
 
 private[manager] trait EffectSessionPort:
   def sessionPersistence: SessionPersistence
