@@ -109,10 +109,10 @@ class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers:
     (before, stateManager.getCurrentState.unsafeRunSync())
 
   "The fixture" should "use a physical monospaced font that lacks the wide characters, on whole cells" in {
-    AwtFonts.isMonospacedFont(codeFont) shouldBe true
-    codeFont.canDisplay('中') shouldBe false
-    codeFont.getStringBounds("iiiiiiiiiiii", java.awt.font.FontRenderContext(null, true, true)).getWidth shouldBe
-      (12.0 * cellMetrics.charWidth) +- 0.5
+    TestMeasure.measurer.isMonospaced(AwtFonts.spec(codeFont)) shouldBe true
+    TestMeasure.faces.faceFor(AwtFonts.spec(codeFont)).font.getTypeface.getUTF32Glyph('中'.toInt) shouldBe 0
+    TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(codeFont), "iiiiiiiiiiii") shouldBe
+      (12.0f * cellMetrics.charWidth) +- 0.5f
   }
 
   "A frame over text that needs fallback fonts" should "differ from one drawn without the configured families" in {

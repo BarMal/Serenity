@@ -7,7 +7,7 @@ import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -291,11 +291,12 @@ class ContextualToolbarDisplaySpec extends AnyFlatSpec with Matchers with Contex
       ContextualToolbar.markdownItems.map(_.icon) ++
         ContextualToolbar.codeItems.map(_.icon) ++
         ContextualToolbar.itemsFor(stateManager.getCurrentState.unsafeRunSync()).map(_.icon)
-    val font = AwtFonts.toolbarIconFont(24.0f).getOrElse(fail("Expected bundled Material Icons Round font"))
-
+    val typeface = com.serenity.ui.skia.TestBundledTypefaces
+      .load("/fonts/MaterialIconsRound-Regular.otf")
+      .getOrElse(fail("Expected bundled Material Icons Round font"))
     glyphs.foreach { glyph =>
-      withClue(s"Font '${font.getFontName}' cannot display toolbar glyph '$glyph': ") {
-        font.canDisplayUpTo(glyph) shouldBe -1
+      withClue(s"Font '${typeface.getFamilyName}' has no glyph for toolbar glyph '$glyph': ") {
+        glyph.codePoints.toArray.filter(typeface.getUTF32Glyph(_) == 0) shouldBe empty
       }
     }
   }
