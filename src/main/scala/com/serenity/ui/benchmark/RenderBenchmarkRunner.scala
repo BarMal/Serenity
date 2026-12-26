@@ -2,9 +2,8 @@ package com.serenity.ui.benchmark
 
 import java.util.concurrent.atomic.AtomicLong
 
-import scala.util.Try
-
-import cats.syntax.either.*
+import cats.effect.IO
+import cats.syntax.all.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.ui.display.RefreshRate
@@ -61,18 +60,33 @@ object RenderBenchmarkRunner:
     startup: String = "",
     rasterFactory: Option[FrameSurfaceFactory] = None,
     refresh: RefreshRate = RefreshRate.Assumed60
-  ): BenchmarkReport =
+  ): IO[BenchmarkReport] =
     given Balance = Balance.default
-    val fonts     = loadFonts()
-    val skia = skiaProbe.map(_ => measure(options, windows, "Skia layer", skiaFactory, fonts, refresh, measurerFor))
-    val raster = rasterFactory.fold("no raster arm was asked for".asLeft[Measured]) { factory =>
-      skiaProbe.left
-        .map(cause => s"Skia is not available: $cause")
-        .flatMap(_ =>
-          Try(measure(options, windows, "Skia raster", factory, fonts, refresh, measurerFor)).toEither.left
-            .map(failure => s"the raster arm failed: ${Option(failure.getMessage).getOrElse(failure.toString)}")
-        )
-    }
+    for
+      fonts <- IO.blocking(loadFonts())
+      skia <- skiaProbe.traverse(_ =>
+        measure(options, windows, windows.gpuArm, skiaFactory, fonts, refresh, measurerFor)
+      )
+      raster <- rasterFactory.fold(IO.pure("no raster arm was asked for".asLeft[Measured])) { factory =>
+        skiaProbe.left
+          .map(cause => s"Skia is not available: $cause")
+          .flatTraverse(_ =>
+            measure(options, windows, "Skia raster", factory, fonts, refresh, measurerFor).attempt.map(
+              _.left.map(failure => s"the raster arm failed: ${Option(failure.getMessage).getOrElse(failure.toString)}")
+            )
+          )
+      }
+    yield report(windows, options, refresh, fonts, startup, skia, raster)
+
+  private def report(
+    windows: BenchmarkWindows,
+    options: RenderBenchmarkOptions,
+    refresh: RefreshRate,
+    fonts: BenchmarkFonts,
+    startup: String,
+    skia: Either[String, Measured],
+    raster: Either[String, Measured]
+  ): BenchmarkReport =
     val api = skia.flatMap(
       _.renderApi.toRight("the layer could not be made, so the window painted with its fallback surface")
     )
@@ -117,7 +131,7 @@ object RenderBenchmarkRunner:
   private def drawnFonts(fonts: BenchmarkFonts): Vector[(String, FontSpec)] =
     Vector("code" -> fonts.code, "text" -> fonts.text, "ui" -> fonts.ui)
 
-  private def loadFonts(): BenchmarkFonts =
+  private[ui] def loadFonts(): BenchmarkFonts =
     val config = FontLoader.FontConfig()
     val spec =
       (FontLoader.previewCodeSpec(config), FontLoader.previewTextSpec(config), FontLoader.previewUiSpec(config))
@@ -132,52 +146,60 @@ object RenderBenchmarkRunner:
     fonts: BenchmarkFonts,
     refresh: RefreshRate,
     measurerFor: BackendCaches => Option[TextMeasurer]
+  )(using Balance): IO[Measured] =
+    windows
+      .open(name, factory, WindowPx(options.widthPx, options.heightPx), fonts)
+      .use(window => IO.blocking(measureIn(window, options, name, refresh, measurerFor)))
+
+  private def measureIn(
+    window: BenchmarkWindow,
+    options: RenderBenchmarkOptions,
+    name: String,
+    refresh: RefreshRate,
+    measurerFor: BackendCaches => Option[TextMeasurer]
   )(using Balance): Measured =
-    val window = windows.open(name, factory, WindowPx(options.widthPx, options.heightPx), fonts)
-    try
-      val viewportLines = window.viewportSize.height
-      val asked         = WindowPx(options.widthPx, options.heightPx)
-      // The first scenario draws for seconds, by which time the window manager has had its say; the size the window
-      // reports before then can still be the one it was made with.
-      val (results, drawn) = Scenario.values.toList match
-        case first :: rest =>
-          val firstResult =
-            timeScenario(window, first, options, viewportLines, asked, refresh, measurerFor)
-          val kept = window.currentSize
-          (
-            (first -> firstResult) :: rest.map(scenario =>
-              scenario -> timeScenario(
-                window,
-                scenario,
-                options,
-                viewportLines,
-                kept,
-                refresh,
-                measurerFor
-              )
-            ),
-            kept
-          )
-        case Nil => (Nil, asked)
-      val timed    = results.collect { case (scenario, Right(result)) => scenario -> result }.toMap
-      val notTimed = results.collect { case (scenario, Left(reason)) => scenario -> reason }.toMap
-      val stats    = timed.view.mapValues(_.stats).toMap
-      val facts    = window.facts
-      Measured(
-        name,
-        drawn,
-        window.canvasPixels,
-        notTimed,
-        stats,
-        window.deviceScale,
-        facts.renderApi,
-        facts.layers,
-        facts.draws,
-        timed.get(Scenario.ColdFullFrame).flatMap(_.coldPhases),
-        timed.get(Scenario.ColdFullFrame).flatMap(_.coldSplit),
-        timed.flatMap((scenario, result) => result.shapeTraffic.map(scenario -> _))
-      )
-    finally window.close()
+    val viewportLines = window.viewportSize.height
+    val asked         = WindowPx(options.widthPx, options.heightPx)
+    // The first scenario draws for seconds, by which time the window manager has had its say; the size the window
+    // reports before then can still be the one it was made with.
+    val (results, drawn) = Scenario.values.toList match
+      case first :: rest =>
+        val firstResult =
+          timeScenario(window, first, options, viewportLines, asked, refresh, measurerFor)
+        val kept = window.currentSize
+        (
+          (first -> firstResult) :: rest.map(scenario =>
+            scenario -> timeScenario(
+              window,
+              scenario,
+              options,
+              viewportLines,
+              kept,
+              refresh,
+              measurerFor
+            )
+          ),
+          kept
+        )
+      case Nil => (Nil, asked)
+    val timed    = results.collect { case (scenario, Right(result)) => scenario -> result }.toMap
+    val notTimed = results.collect { case (scenario, Left(reason)) => scenario -> reason }.toMap
+    val stats    = timed.view.mapValues(_.stats).toMap
+    val facts    = window.facts
+    Measured(
+      name,
+      drawn,
+      window.canvasPixels,
+      notTimed,
+      stats,
+      window.deviceScale,
+      facts.renderApi,
+      facts.layers,
+      facts.draws,
+      timed.get(Scenario.ColdFullFrame).flatMap(_.coldPhases),
+      timed.get(Scenario.ColdFullFrame).flatMap(_.coldSplit),
+      timed.flatMap((scenario, result) => result.shapeTraffic.map(scenario -> _))
+    )
 
   private def timeScenario(
     window: BenchmarkWindow,

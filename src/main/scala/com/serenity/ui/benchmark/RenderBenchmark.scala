@@ -27,25 +27,25 @@ object RenderBenchmark:
     measurerFor: BackendCaches => Option[TextMeasurer],
     startup: String = "",
     screens: ScreenInfo,
-    windows: BenchmarkWindows
+    windowSystem: Either[String, BenchmarkWindows]
   ): IO[ExitCode] =
-    screens.defaultScreen.flatMap {
+    screens.defaultScreen.map(_.map(screen => windowSystem.map(screen -> _))).flatMap {
       case None =>
         IO(out.println("The render benchmark opens real windows and needs a display; none is available."))
           .as(ExitCode.Error)
-      case Some(screen) =>
+      case Some(Left(reason)) =>
+        IO(out.println(s"The render benchmark cannot open its windows: $reason")).as(ExitCode.Error)
+      case Some(Right((screen, windows))) =>
         for
           probe <- SkiaProbe.run
-          report <- IO.blocking(
-            RenderBenchmarkRunner.run(
-              options,
-              measurerFor,
-              windows,
-              skiaProbe = skiaProbe(probe),
-              startup = startup,
-              rasterFactory = Some(SkiaRasterSurfaceFactory),
-              refresh = screen.refresh
-            )
+          report <- RenderBenchmarkRunner.run(
+            options,
+            measurerFor,
+            windows,
+            skiaProbe = skiaProbe(probe),
+            startup = startup,
+            rasterFactory = Option.when(windows.rasterArm)(SkiaRasterSurfaceFactory),
+            refresh = screen.refresh
           )
           _ <- IO.blocking(keep(report, outputDirectory, out))
         yield ExitCode.Success
