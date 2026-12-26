@@ -37,13 +37,15 @@ private[renderer] object RowSpillPass:
     dirtyRowsByPane: Map[PaneId, Set[Int]]
   ): Map[PaneId, RowInkMode] =
     val remembered = context.caches.frameState.rowSpillsFor(owner)
+    val held       = context.caches.frameState.previousSnapshotsFor(owner)
     panes.map { (paneId, record) =>
       val rows = record.rowRects.length
       paneId -> RowInkMode.of(
         rows,
         dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet),
         remembered.getOrElse(paneId, PaneSpills.Empty),
-        record.snapshot.visualLines.view.map(RowKey.of)
+        record.snapshot.visualLines.view.map(RowKey.of),
+        held.get(paneId).map(_.visualLines.view.map(RowKey.of))
       )
     }
 
