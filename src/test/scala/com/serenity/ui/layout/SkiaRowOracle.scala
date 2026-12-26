@@ -23,9 +23,10 @@ trait SkiaRowOracle:
     */
   protected def skiaWidthOf(text: String, font: Font): Option[Float] =
     Some {
-      val face = skiaFaces.faceFor(AwtFonts.spec(font)).font
+      val skiaFace = skiaFaces.faceFor(AwtFonts.spec(font))
+      val face     = skiaFace.font
       val options =
-        if skiaFaces.ligaturesOf(face) then ShapingOptions.Companion.getDEFAULT()
+        if skiaFace.ligatures then ShapingOptions.Companion.getDEFAULT()
         else
           ShapingOptions.Companion
             .getDEFAULT()

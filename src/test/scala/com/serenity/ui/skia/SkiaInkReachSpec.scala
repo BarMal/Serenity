@@ -1,8 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.{PanelOutlineDrawing, StyledFontCache, VerticalInk}
@@ -15,12 +13,12 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaInkReachSpec extends AnyFlatSpec with Matchers:
 
-  private val metrics = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
-  private val awtFont = new Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val caches  = SkiaTextCaches.fresh()
-  private val width   = 200
-  private val height  = 80
-  private val ink     = RenderColor.fromRgba(20, 20, 20)
+  private val metrics  = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
+  private val fontSpec = TestFontSpecs.logical("Monospaced", 12)
+  private val caches   = SkiaTextCaches.fresh()
+  private val width    = 200
+  private val height   = 80
+  private val ink      = RenderColor.fromRgba(20, 20, 20)
 
   private def surface(scale: Double = 2.0): SkiaRenderSurface =
     SkiaRenderSurface.retaining(
@@ -29,7 +27,7 @@ class SkiaInkReachSpec extends AnyFlatSpec with Matchers:
         SkiaRenderSurface.deviceDimension(height, scale)
       ),
       metrics,
-      AwtFonts.spec(awtFont),
+      fontSpec,
       width,
       height,
       scale,
@@ -42,7 +40,7 @@ class SkiaInkReachSpec extends AnyFlatSpec with Matchers:
 
   /** Where Skia itself puts the ink of `text` in the surface's font, drawn on `baseline`. */
   private def glyphBox(text: String, baseline: Int): (Float, Float) =
-    val box = caches.fonts.faceFor(AwtFonts.spec(awtFont)).font.measureText(text, new Paint())
+    val box = caches.fonts.faceFor(fontSpec).font.measureText(text, new Paint())
     (baseline + box.getTop, baseline + box.getBottom)
 
   "Painting nothing" should "reach nowhere" in {

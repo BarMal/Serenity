@@ -1,12 +1,10 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.MockRenderSurface
 import com.serenity.config.{AppConfig, HeadingsConfig}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.state.models.{AppState, TextCaretStop, TextVisualLine}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.TextLayoutSnapshot
 import com.serenity.ui.theme.{DropCapColour, HeadingColour, SyntaxElement, TextStyle}
@@ -147,7 +145,7 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
       val (snapshot, visualLine) = dropCapSnapshot("Hello world")
       val state                  = AppState.empty
       val surface                = MockRenderSurface(200, 40)
-      val font                   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+      val font                   = TestFontSpecs.logical("SansSerif", 12)
 
       val (drawLine, drawSegments) = DropCapRenderer.adjustHomeLineDraw(
         snapshot = snapshot,
@@ -155,7 +153,7 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
         styledSegments = None,
         measured = true,
         surface = surface,
-        baseFont = AwtFonts.spec(font),
+        baseFont = font,
         theme = state.persisted.theme,
         glyphColour = state.persisted.theme.highlighted.foreground,
         xOriginPx = 0.0f,
@@ -174,7 +172,7 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
     val (snapshot, visualLine) = dropCapSnapshot("Hello world")
     val state                  = AppState.empty
     val surface                = MockRenderSurface(200, 40)
-    val font                   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font                   = TestFontSpecs.logical("SansSerif", 12)
     val segments = Some(
       List(
         com.serenity.ui.theme.StyledText("Hello", TextStyle.normal, RenderColor.fromRgba(255, 0, 0), RenderColor.Black),
@@ -188,7 +186,7 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
       styledSegments = segments,
       measured = true,
       surface = surface,
-      baseFont = AwtFonts.spec(font),
+      baseFont = font,
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,
@@ -206,7 +204,7 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
     val (snapshot, visualLine) = dropCapSnapshot("Hello world")
     val state                  = AppState.empty
     val surface                = MockRenderSurface(200, 40)
-    val font                   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font                   = TestFontSpecs.logical("SansSerif", 12)
     val chosen                 = RenderColor.fromRgba(200, 80, 30)
 
     DropCapRenderer.adjustHomeLineDraw(
@@ -215,7 +213,7 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = AwtFonts.spec(font),
+      baseFont = font,
       theme = state.persisted.theme,
       glyphColour = chosen,
       xOriginPx = 0.0f,
@@ -231,7 +229,7 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
     val (snapshot, visualLine) = dropCapSnapshot("Hello world")
     val state                  = AppState.empty
     val surface                = MockRenderSurface(200, 40)
-    val font                   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font                   = TestFontSpecs.logical("SansSerif", 12)
 
     val (drawLine, drawSegments) = DropCapRenderer.adjustHomeLineDraw(
       snapshot = snapshot,
@@ -239,7 +237,7 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = false,
       surface = surface,
-      baseFont = AwtFonts.spec(font),
+      baseFont = font,
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,
@@ -258,7 +256,7 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
     val snapshot                  = dropCapSnap.copy(richTextDocument = Some(document))
     val state                     = AppState.empty
     val surface                   = MockRenderSurface(200, 40)
-    val font                      = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font                      = TestFontSpecs.logical("SansSerif", 12)
 
     val (drawLine, _) = DropCapRenderer.adjustHomeLineDraw(
       snapshot = snapshot,
@@ -266,7 +264,7 @@ class DropCapRendererSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = AwtFonts.spec(font),
+      baseFont = font,
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,

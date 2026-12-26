@@ -64,12 +64,7 @@ final class SwingTrialDriver(host: SwingWindowHost, screens: ScreenInfo) extends
         case _: Step.Type =>
           TrialRegions.typing(origin, width, height, cell, window.latestGeometry.flatMap(_.caret))
         case Step.PageDown =>
-          Region(
-            origin._1 + width / 4,
-            origin._2 + height / 3,
-            (width / 2).min(40 * cell.charWidth),
-            3 * cell.lineHeight
-          )
+          TrialRegions.pageDown(origin, width, height, cell)
         case Step.FullRedraw(Redraw.ThemeToggle) =>
           Region(origin._1 + width / 2, origin._2 + height / 2, 8, 8)
         case Step.FullRedraw(Redraw.Resize) =>

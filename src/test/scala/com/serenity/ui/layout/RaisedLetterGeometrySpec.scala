@@ -167,9 +167,9 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
       memos = TestMeasure.layoutMemos()
     )
     surface.flush()
-    val image           = reference.image
-    def changed(y: Int) = (0 until image.getWidth).count(x => (image.getRGB(x, y) & 0xffffff) != untouched)
-    ((0 until topPx).map(changed).sum, (topPx until image.getHeight).map(changed).sum)
+    val pixels          = reference.pixels
+    def changed(y: Int) = (0 until pixels.widthPx).count(x => pixels.rgbAt(x, y) != untouched)
+    ((0 until topPx).map(changed).sum, (topPx until pixels.heightPx).map(changed).sum)
 
   private def startX(line: TextVisualLine): Float = line.xForColumn(line.startColumn).get
 

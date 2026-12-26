@@ -1,23 +1,23 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JPanel
 
 import scala.util.Random
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.state.models.PointerShape
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
-import org.jetbrains.skia.{Bitmap, Image, Picture}
+import org.jetbrains.skia.{Bitmap, Picture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The image frames a window's layer publishes must be pixel for pixel what the raster arm shows after the same frames,
-  * however its two surfaces take turns (#2489): typing, scrolling and paging (rows moved), a theme change (everything
+  * whichever of its row bands are new (#2489): typing, scrolling and paging (rows moved), a theme change (everything
   * repainted), frames that keep nothing, and size and scale changes, in sequences of odd and even length, with the
   * frame's changed region reported or not.
   */
@@ -31,13 +31,13 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
   final private case class Frame(ops: List[Op], persists: Boolean, reported: Boolean, width: Int, scale: Double)
 
   final private class ImageHost extends LayerHost:
-    val images                          = new AtomicReference(List.empty[Image])
+    val images                          = new AtomicReference(List.empty[LayerImage])
     def baseAvailable: Boolean          = images.get.nonEmpty
     def publish(picture: Picture): Unit = picture.close()
-    def publishImage(image: Image): Unit =
+    def publishImage(image: LayerImage): Unit =
       val _ = images.updateAndGet(image :: _)
     def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
-    def setCursor(cursor: java.awt.Cursor): Unit                                                                   = ()
+    def setCursor(shape: PointerShape): Unit                                                                       = ()
     def dispose(): Unit                                                                                            = ()
     def onRendered(callback: () => Unit): Unit                                                                     = ()
     def renderApi: String = "FAKE"
@@ -49,6 +49,9 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     val canvas = new JPanel
     val caches = TestMeasure.renderCaches()
     val shown  = new AtomicReference(Option.empty[FrameImage])
+
+    // Bands as low as these give the small window many, which end inside rects and between device rows of a logical one.
+    caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames(bandRows = 7))
 
     def contentKey(frame: Frame): Option[com.serenity.ui.renderer.SurfaceContentIdentity] =
       canvas.setSize(frame.width, Height)
@@ -68,7 +71,7 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     private def request(frame: Frame): FrameSurfaceRequest =
       FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas).copy(deviceScale = DeviceScale(frame.scale, frame.scale)),
         SwingPresentationSite(canvas),
         image => shown.set(Some(image)),
@@ -84,7 +87,8 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     case Op.Move(_, _)    => Nil // moved rows are known only from the surface's own record, the strictest case
     case Op.Repaint(_)    => List(PixelRect(0, 0, width, Height))
 
-  private def layerPixels(image: Image): Array[Int] =
+  private def layerPixels(frame: LayerImage): Array[Int] =
+    val image  = LayerImages.joined(frame)
     val bitmap = Bitmap.Companion.makeFromImage(image)
     Array.tabulate(image.getWidth * image.getHeight)(i =>
       bitmap.getColor(i % image.getWidth, i / image.getWidth) & 0xffffff
@@ -131,7 +135,10 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
           val published = host.images.get.headOption.getOrElse(fail(s"seed $seed frame $index published nothing"))
           val expected  = raster.shown.get.getOrElse(fail(s"seed $seed frame $index: the raster arm showed nothing"))
           withClue(s"seed $seed, frame $index ($frame): ") {
-            (published.getWidth, published.getHeight) shouldBe (expected.widthPx, expected.heightPx)
+            (LayerImages.widthPx(published), LayerImages.heightPx(published)) shouldBe (
+              expected.widthPx,
+              expected.heightPx
+            )
             layerPixels(published).sameElements(rasterPixels(expected)) shouldBe true
           }
       }
