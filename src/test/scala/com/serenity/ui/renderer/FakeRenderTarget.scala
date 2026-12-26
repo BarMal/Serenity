@@ -14,7 +14,8 @@ final class FakeRenderTarget(
     val viewportSize: ViewportSize,
     logicalWidthPx: Int,
     logicalHeightPx: Int,
-    scale: DeviceScale
+    scale: DeviceScale,
+    keepsItsImage: Boolean = false
 ) extends RenderTarget:
 
   final case class Published(image: FrameImage, dirtyRects: Option[List[PixelRect]])
@@ -40,7 +41,8 @@ final class FakeRenderTarget(
     SurfaceGeometry(logicalWidthPx, logicalHeightPx, scale, ScreenIdentity(identityToken))
 
   def acquireBaseImage(width: Int, height: Int, opaque: Boolean): FrameImage =
-    val image = FrameImage(width, height, opaque)
+    val kept  = acquired.get().lastOption.filter(last => keepsItsImage && last.width == width && last.height == height)
+    val image = kept.fold(FrameImage(width, height, opaque))(_.image)
     val _     = acquired.updateAndGet(_ :+ Acquired(width, height, opaque, image))
     image
 
