@@ -553,7 +553,8 @@ object Main extends IOApp:
                       policy = SessionManager.SessionPolicy.interactive,
                       wrapAhead = com.serenity.state.manager.WrapAhead.into,
                       scenePrefetch = caches =>
-                        com.serenity.state.manager.ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene),
+                        com.serenity.state.manager.ScenePrefetch
+                          .into(caches.wrappedLines, caches.authoritativeScene, NextPageText.warmer(caches)),
                       sessionRootOverride = session.rootOverride,
                       endInputMethodComposition = IO(host.control.endInputMethodComposition()),
                       onFontConfigChanged = showFonts,
