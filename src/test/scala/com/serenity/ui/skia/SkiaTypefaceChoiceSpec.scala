@@ -4,6 +4,7 @@ import java.awt.Font
 
 import com.serenity.testkit.AwtFonts
 import com.serenity.ui.fonts.LogicalFontFamilies
+import com.serenity.ui.renderer.FontSpec
 import org.jetbrains.skia.{Font as SkFont, FontMgr, FontStyleSet, Typeface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -68,19 +69,18 @@ class SkiaTypefaceChoiceSpec extends AnyFlatSpec with Matchers:
     }
 
   "A bundled family the system does not have" should "be drawn in its bundled face, not in what the font manager answers an unknown name with" in {
-    val resource = Option(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf"))
-    assume(resource.isDefined, "the bundled Monaspace Neon is not on the classpath")
-    val awt = resource.map(url =>
-      Font.createFont(Font.TRUETYPE_FONT, java.nio.file.Paths.get(url.toURI).toFile).deriveFont(Font.PLAIN, 14.0f)
-    )
-    val named = awt.map(_.getFamily)
+    val named = TestBundledTypefaces.load("/fonts/MonaspaceNeon-Regular.otf").map(_.getFamilyName)
+    assume(named.isDefined, "the bundled Monaspace Neon is not on the classpath")
     assume(
       named.exists(name =>
         Option(FontMgr.Companion.getDefault().matchFamily(name)).forall(set => !listsFamily(set, name))
       ),
       "this machine has Monaspace Neon installed"
     )
-    val chosen = awt.map(font => SkiaTypefaces.fontFor(AwtFonts.spec(font)).getTypeface.getFamilyName)
+    val chosen =
+      named.map(family =>
+        SkiaTypefaces.fontFor(FontSpec(family, family, 14.0f, false, false, false, false)).getTypeface.getFamilyName
+      )
     chosen.map(_.toLowerCase) should contain("monaspace neon")
   }
 

@@ -21,7 +21,7 @@ import org.scalatest.matchers.should.Matchers
   * error | 0 warning | 0 info" whole, so its first content row is that text's ink, which as one run is as wide as the
   * font says and, on the cell grid, is a good deal wider.
   */
-abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
+abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers with SkiaRowOracle:
 
   given Balance = Balance.default
 
@@ -112,10 +112,10 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
     val fill  = all.groupBy(identity).maxBy(_._2.size)._1
     (left until right).filter(x => rows.exists(y => rgb(s.frame, x, y) != fill)).toVector
 
-  /** The width the entry point's default UI font gives `text` set as one run. */
+  /** The width Skia's shaper gives `text` set as one run in the entry point's default UI font. */
   private def naturalAdvance(text: String): Double =
     val uiFont = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
-    uiFont.getStringBounds(text, java.awt.font.FontRenderContext(null, true, true)).getWidth
+    skiaWidthOf(text, uiFont).getOrElse(fail("Skia gives no width")).toDouble
 
   "A docked panel's text" should "be as wide as the same words set as one run, not spread over the cell grid" in {
     val s = scene
@@ -131,10 +131,10 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
     val inkWidth  = columns.max - columns.min + 1
     val natural   = naturalAdvance(message)
     val gridWidth = message.length * metrics.charWidth
-    // Skia's own font is a little narrower than AWT's, so the ink only has to land nearer the run than the grid, and
-    // not so narrow that the text is cut.
+    // Ink and advance differ by the end glyphs' side bearings and antialiasing, either way: 174 against 173.9 px at
+    // scale 1, 346 against 347.8 at scale 2.
     withClue(s"'$message' is $inkWidth px of ink; as one run it is $natural px, on the cell grid $gridWidth px: ") {
-      inkWidth.toDouble should (be >= 0.7 * natural and be < (natural + gridWidth) / 2)
+      inkWidth.toDouble should (be >= 0.97 * natural and be < (natural + gridWidth) / 2)
     }
   }
 

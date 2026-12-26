@@ -20,14 +20,13 @@ import org.scalatest.matchers.should.Matchers
   */
 class LigatureCorpusOracleSpec extends AnyFlatSpec with Matchers with OptionValues:
 
-  private val frc    = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val config = FontLoader.FontConfig()
 
   private def ligatureFont(sizePt: Float): Font =
     AwtFonts.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = true))
 
   private def widthsAround(text: String, font: Font): List[Int] =
-    val total = font.createGlyphVector(frc, text).getGlyphPosition(text.length).getX.toFloat
+    val total = TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(font), text)
     List(math.floor(total).toInt - 1, math.floor(total).toInt, math.ceil(total).toInt, math.ceil(total).toInt + 1)
       .map(math.max(1, _))
       .distinct

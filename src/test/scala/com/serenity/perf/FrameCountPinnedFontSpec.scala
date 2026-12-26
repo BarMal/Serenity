@@ -8,22 +8,24 @@ import org.scalatest.matchers.should.Matchers
 
 final class FrameCountPinnedFontSpec extends AnyFlatSpec with Matchers:
 
-  "The frame-count scenarios' Skia caches" should "draw the pinned Inter from the bundled subset, whatever the machine has installed" in {
-    val awt = BundledInterFont.plain(14f)
+  // The family the bundled subset's own name table gives (name ID 1), so neither test reads it back through Skia.
+  private val bundledInterFamily = Some("Inter")
 
-    FrameCountScenarios.pinnedInterFamily shouldBe Right(awt.getFamily)
+  "The frame-count scenarios' Skia caches" should "draw the pinned Inter from the bundled subset, whatever the machine has installed" in {
+    FrameCountScenarios.pinnedInterFamily.toOption shouldBe bundledInterFamily
   }
 
   it should "give Skia that family for the AWT font the scenarios lay out with" in {
     val owner = TestMeasure.renderCaches()
     val _     = FrameCountScenarios.pinnedInterCaches(owner)
 
-    SkiaTextCaches
-      .of(owner.backendCaches)
-      .fonts
-      .faceFor(AwtFonts.spec(BundledInterFont.plain(14f)))
-      .font
-      .getTypeface
-      .getFamilyName shouldBe
-      BundledInterFont.plain(14f).getFamily
+    Some(
+      SkiaTextCaches
+        .of(owner.backendCaches)
+        .fonts
+        .faceFor(AwtFonts.spec(BundledInterFont.plain(14f)))
+        .font
+        .getTypeface
+        .getFamilyName
+    ) shouldBe bundledInterFamily
   }

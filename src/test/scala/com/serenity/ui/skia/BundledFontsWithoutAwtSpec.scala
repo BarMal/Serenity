@@ -1,6 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.{Font, GraphicsEnvironment}
+import java.awt.GraphicsEnvironment
 
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.{FontDerivation, FontLoader}
@@ -16,8 +16,8 @@ import org.scalatest.matchers.should.Matchers
   */
 class BundledFontsWithoutAwtSpec extends AnyFlatSpec with Matchers:
 
-  private def resource(name: String): Font =
-    Font.createFont(Font.TRUETYPE_FONT, getClass.getResourceAsStream(s"/fonts/$name"))
+  private def familyOf(name: String): Option[String] =
+    TestBundledTypefaces.load(s"/fonts/$name").map(_.getFamilyName)
 
   private def installedInSkia(family: String): Boolean =
     Option(FontMgr.Companion.getDefault().matchFamily(family)).exists(_.count() > 0)
@@ -25,12 +25,10 @@ class BundledFontsWithoutAwtSpec extends AnyFlatSpec with Matchers:
   private val base = FontSpec("Serif", "Serif", 14f, false, false, false, false)
 
   "The bundled family names" should "be the families of the files they come from" in {
-    FontLoader.emojiFontFamily shouldBe Some(resource("NotoEmoji-Regular.ttf").getFamily)
-    FontLoader.emojiFontFamily shouldBe Some(resource("NotoEmoji-Bold.ttf").getFamily)
-    FontLoader.toolbarIconFontFamily shouldBe Some(resource("MaterialIconsRound-Regular.otf").getFamily)
-    FontLoader.previewCodeSpec(FontConfig()).family shouldBe resource(
-      "MonaspaceNeonVarVF[wght,wdth,slnt].ttf"
-    ).getFamily
+    FontLoader.emojiFontFamily shouldBe familyOf("NotoEmoji-Regular.ttf")
+    FontLoader.emojiFontFamily shouldBe familyOf("NotoEmoji-Bold.ttf")
+    FontLoader.toolbarIconFontFamily shouldBe familyOf("MaterialIconsRound-Regular.otf")
+    Some(FontLoader.previewCodeSpec(FontConfig()).family) shouldBe familyOf("MonaspaceNeonVarVF[wght,wdth,slnt].ttf")
   }
 
   "Asking for the bundled families" should "register nothing with AWT" in {

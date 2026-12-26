@@ -12,7 +12,6 @@ import org.scalatest.matchers.should.Matchers
   */
 class GuiCellGridDisplayWidthSpec extends AnyFlatSpec with Matchers:
 
-  private val frc      = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val font     = Font(Font.MONOSPACED, Font.PLAIN, 14)
   private val cellPx   = TestMeasure.cellMetrics(font).charWidth
   private val cellGrid = true
@@ -28,7 +27,7 @@ class GuiCellGridDisplayWidthSpec extends AnyFlatSpec with Matchers:
     )
 
   "GUI font metrics" should "allow a glyph to take more than one cell" in {
-    AwtFonts.isMonospacedFont(font) shouldBe true
+    TestMeasure.measurer.isMonospaced(AwtFonts.spec(font)) shouldBe true
     TestMeasure.cellMetrics(font).displayWidthAware shouldBe true
   }
 

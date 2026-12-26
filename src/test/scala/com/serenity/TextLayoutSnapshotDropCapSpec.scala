@@ -37,7 +37,6 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
         )
       val font    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
       val metrics = TestMeasure.cellMetrics(font)
-      val frc     = com.serenity.testkit.TestMeasure.awtFontRenderContext
 
       val snapshot = TextLayoutSnapshot.fromBuffer(
         buffer,
@@ -56,8 +55,7 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
           memos = TestMeasure.layoutMemos()
         )
         .getOrElse(fail("expected a drop cap glyph"))
-      val inkRightPx =
-        math.ceil(AwtFonts.font(glyph.font).createGlyphVector(frc, glyph.text).getVisualBounds.getMaxX).toFloat
+      val inkRightPx       = math.ceil(TestMeasure.skiaInk(glyph.font, glyph.text).getRight.toDouble).toFloat
       val expectedIndentPx = inkRightPx + DropCapLayout.DefaultGapEm * font.getSize2D
 
       snapshot.visualLines.length should be >= 3
