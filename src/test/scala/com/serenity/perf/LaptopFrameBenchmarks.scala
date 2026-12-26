@@ -24,7 +24,14 @@ import com.serenity.state.manager.{CursorViewport, DamageProducer, RenderCaches,
 import com.serenity.state.models.*
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
-import com.serenity.ui.renderer.{FontSpec, FrameOutput, RendererEntryPoints, RendererFramePlanner, ScreenIdentity}
+import com.serenity.ui.renderer.{
+  FontSpec,
+  FrameOutput,
+  FramePlan,
+  RendererEntryPoints,
+  RendererFramePlanner,
+  ScreenIdentity
+}
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.{
   ChromeOn,
@@ -382,6 +389,10 @@ private[perf] object LaptopFrameBenchmarks:
     private val frame =
       backend.newFrame(math.ceil(LogicalWidthPx * DeviceScale).toInt, math.ceil(LogicalHeightPx * DeviceScale).toInt)
     private val screen = ScreenIdentity(this)
+    private val output = AtomicReference(FrameOutput(screen, new AtomicReference(None)))
+
+    /** What the planner drew and kept for the latest frame. */
+    def lastPlan: Option[FramePlan] = output.get.lastPlan.get
 
     /** What the latest frame counted, once [[counting]] has switched the counters on. */
     def lastFrame: FrameCounts = caches.frameCounters.lastFrame
@@ -416,7 +427,7 @@ private[perf] object LaptopFrameBenchmarks:
         cellMetrics,
         uiMetrics,
         None,
-        Some(FrameOutput(screen, new AtomicReference(None))),
+        Some(output.updateAndGet(_ => FrameOutput(screen, new AtomicReference(None)))),
         damage,
         caches = caches
       )

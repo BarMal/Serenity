@@ -7,6 +7,7 @@ import com.serenity.keystroke.events.PageDown
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{AppState, BufferId, Damage, Viewport}
+import com.serenity.ui.renderer.FramePlan
 
 /** A PageDown frame onto a page this session has not drawn. Every call gets a prose session that has drawn its first
   * page with its own render caches and wrapped the next page ahead, as an editor left open for a moment does, and times
@@ -32,6 +33,8 @@ private[perf] object FreshPageDownFrames:
       bufferId: BufferId
   ):
     def draw(): FramePixels = frames.render(after, damage)
+
+    def lastPlan: Option[FramePlan] = frames.lastPlan
 
     def drawCountingRows(): (FramePixels, Long) =
       // Read inside the counting window: closing it resets the counts.
