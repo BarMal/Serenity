@@ -154,3 +154,21 @@ final class SkiaFontCacheSpec extends AnyFlatSpec with Matchers:
 
     resolver.calls.get shouldBe 3
   }
+
+  // Skiko hashes a font by its native address, and a fallback font is made anew for each line shaped with one.
+  it should "measure the ink of a fallback font once, however many times that font is made" in {
+    val cache    = new SkiaFontCache()
+    val typeface = cache.faceFor(AwtFonts.spec(serif(Font.PLAIN, 14))).font.getTypeface
+    val tables   = List.fill(3)(cache.glyphInkOf(new org.jetbrains.skia.Font(typeface, 14f)))
+
+    tables.forall(_ eq tables.head) shouldBe true
+    (cache.glyphInkOf(new org.jetbrains.skia.Font(typeface, 15f)) eq tables.head) shouldBe false
+  }
+
+  it should "keep no more ink tables than faces" in {
+    val cache    = new SkiaFontCache(maxFaces = 4)
+    val typeface = cache.faceFor(AwtFonts.spec(serif(Font.PLAIN, 14))).font.getTypeface
+    (10 to 30).foreach(size => cache.glyphInkOf(new org.jetbrains.skia.Font(typeface, size.toFloat)))
+
+    cache.fallbackInkTables should (be > 0 and be <= 4)
+  }

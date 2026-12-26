@@ -76,6 +76,13 @@ for n in $(seq 1 60); do
   printf 'Note %d: a paragraph of prose long enough to wrap across a line of a typical window, as notes do.\n\n' "$n" >>"$note"
 done
 
+# A returning user's launch reads their config file, and the first parse, the migration steps and the hotkey and summon
+# settling it drives are a large part of start-up. A home without one trains none of that, so every run starts from the
+# same checked-in file: a whole file as the app writes it, one version old, with a hotkey and the summon keys changed.
+# Every setting that changes what the editor does or draws stays at its default: training on a non-default one (word
+# wrap off, say) trains that path in place of the default every launch without a config file takes.
+training_config="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/aot-training-config.conf"
+
 # Lets --startup-probe type here outside safe mode (StartupProbe.IsolatedHomeMarker).
 touch "$home/.serenity-startup-probe-home"
 
@@ -84,6 +91,8 @@ touch "$home/.serenity-startup-probe-home"
 training_run() {
   local name="$1" options="$2" launch="$3" status=0
   shift 3
+  mkdir -p "$home/.serenity"
+  cp "$training_config" "$home/.serenity/config.conf"
   (cd "$work_dir" && unset XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_CACHE_HOME &&
     export HOME="$home" USERPROFILE="$home" JAVA_TOOL_OPTIONS="-Duser.home=$home${options:+ $options}" &&
     run_limited "$limit" "$launcher" "$launch" "$@") \
