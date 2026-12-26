@@ -16,7 +16,8 @@ object GuiWindowSelection:
   /** What a window is opened with, whichever window system it is. `report` is told what it could not do later on;
     * `desktopOpens` takes the files the desktop asks to open through the window, which only SDL's window reports.
     * `surfaces` is the Swing window's alone, and only it builds them: the SDL window draws on its own GL surface, and
-    * building the Skia layer factory would load Swing.
+    * building the Skia layer factory would load Swing. `named` (as in `WindowClass.takeFrom`) is the Swing window's
+    * too: the SDL one names itself.
     */
   final case class Opening(
       codeMetrics: CellMetrics,
@@ -26,7 +27,8 @@ object GuiWindowSelection:
       title: String,
       report: String => IO[Unit],
       desktopOpens: List[Path] => Unit,
-      surfaces: () => FrameSurfaceFactory
+      surfaces: () => FrameSurfaceFactory,
+      named: Runnable => Thread = new Thread(_)
   )
 
   final class SdlWindowUnavailable(error: SdlError)
@@ -72,7 +74,8 @@ object GuiWindowSelection:
             opening.config.preferredWindowSize,
             opening.frameTimings,
             opening.title,
-            surfaces.prepare
+            surfaces.prepare,
+            opening.named
           )
           .map(host => GuiWindow(host, TargetFramePainter(host.target, surfaces)))
       )

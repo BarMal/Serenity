@@ -145,7 +145,9 @@ class ModeSwitchLifecycleSpec extends AnyFlatSpec with Matchers with StateManage
     def reported: List[Diagnostic] =
       val state = editor.state
       state.runtime.languageService.diagnosticsState.diagnostics
-        .getOrElse(state.runtime.bufferIndexMemos.uriFor(state.persisted.buffers(id)), Nil)
+        .get(state.runtime.bufferIndexMemos.uriFor(state.persisted.buffers(id)))
+        .toList
+        .flatMap(_.all)
         .filter(_.source.contains("metals"))
 
     editor.switchTo(AppMode.Prose)
@@ -269,7 +271,8 @@ class ModeSwitchLifecycleSpec extends AnyFlatSpec with Matchers with StateManage
     state.copy(runtime =
       state.runtime.copy(languageService =
         languageService.copy(
-          diagnosticsState = languageService.diagnosticsState.copy(diagnostics = Map(uri -> List(serverComplaint))),
+          diagnosticsState =
+            languageService.diagnosticsState.copy(diagnostics = Map(uri -> LineDiagnostics.of(List(serverComplaint)))),
           semanticTokensState = languageService.semanticTokensState.copy(unavailableUris = Set(uri)),
           progress = Map(LanguageId.Scala -> List(com.serenity.lsp.model.LspProgressTask("t", "Indexing", None, None)))
         )
