@@ -7,7 +7,7 @@ import com.serenity.app.TrialHost
 import com.serenity.config.MenuBarMode
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.frontend.FrontendRuntime
-import com.serenity.input.{ImeDiagnostics, InputHandler, InputRouter}
+import com.serenity.input.{ImeDiagnostics, InputHandler, InputRouter, SystemClipboard}
 import com.serenity.io.{FileDialog, FileDialogSelection}
 import com.serenity.keystroke.events.Event
 import com.serenity.ui.layout.CellMetrics
@@ -68,6 +68,9 @@ trait WindowHost:
     * forms.
     */
   def fileDialog(selection: FileDialogSelection.Decision): Option[FileDialog]
+
+  /** The window system's own clipboard, or `None` for one without: the application then picks the OS's. */
+  def clipboard: Option[SystemClipboard[IO]] = None
 
   /** Runs a task on the thread the window system delivers its events on. */
   def eventThread(task: Runnable): Unit

@@ -38,3 +38,53 @@ class ClipboardStrategyForHostSpec extends AnyFlatSpec with Matchers:
     ClipboardStrategy.forHost(ClipboardHost.Terminal, "Linux", x11, nothingOnPath) shouldBe ClipboardStrategy.Osc52
     ClipboardStrategy.forHost(ClipboardHost.Terminal, "Linux", noDisplay, everything) shouldBe ClipboardStrategy.Osc52
   }
+
+  "A window whose window system has its own clipboard" should "use it on Windows, so no AWT loads" in {
+    ClipboardStrategy.forHost(
+      ClipboardHost.Window,
+      "Windows 11",
+      noDisplay,
+      nothingOnPath,
+      windowHasClipboard = true
+    ) shouldBe ClipboardStrategy.Host
+  }
+
+  // Do not "simplify" this to the window's own clipboard first: wl-copy, xclip and xsel keep serving a copy after
+  // Serenity exits, while the copy a window holds goes when the window closes.
+  it should "still prefer the Linux session's tool, which keeps the copy after Serenity exits" in {
+    ClipboardStrategy.forHost(ClipboardHost.Window, "Linux", wayland, everything, windowHasClipboard = true) shouldBe
+      ClipboardStrategy.ExternalTool(ExternalClipboardTool.WlClipboard)
+    ClipboardStrategy.forHost(ClipboardHost.Window, "Linux", x11, everything, windowHasClipboard = true) shouldBe
+      ClipboardStrategy.ExternalTool(ExternalClipboardTool.Xclip)
+  }
+
+  it should "use it on Linux when no clipboard tool is installed, instead of keeping copies inside Serenity" in {
+    ClipboardStrategy.forHost(ClipboardHost.Window, "Linux", x11, nothingOnPath, windowHasClipboard = true) shouldBe
+      ClipboardStrategy.Host
+    ClipboardStrategy.forHost(ClipboardHost.Window, "Linux", wayland, nothingOnPath, windowHasClipboard = true) shouldBe
+      ClipboardStrategy.Host
+  }
+
+  it should "keep pbcopy and pbpaste on macOS" in {
+    ClipboardStrategy.forHost(
+      ClipboardHost.Window,
+      "Mac OS X",
+      noDisplay,
+      nothingOnPath,
+      windowHasClipboard = true
+    ) shouldBe
+      ClipboardStrategy.ExternalTool(ExternalClipboardTool.Pbcopy)
+  }
+
+  "A terminal" should "not take a window's clipboard, which it has none of" in {
+    ClipboardStrategy.forHost(ClipboardHost.Terminal, "Linux", x11, nothingOnPath, windowHasClipboard = true) shouldBe
+      ClipboardStrategy.Osc52
+    ClipboardStrategy.forHost(
+      ClipboardHost.Terminal,
+      "Windows 11",
+      noDisplay,
+      nothingOnPath,
+      windowHasClipboard = true
+    ) shouldBe
+      ClipboardStrategy.Awt
+  }

@@ -536,7 +536,7 @@ object Main extends IOApp:
             )
 
             installFileDrop >> logger.info(fileDialogSelection.logLine(fileDialog)) >> SystemClipboards
-              .forWindow(using logger)
+              .forWindow(host.clipboard)(using logger)
               .flatMap(windowClipboard =>
                 AppRuntime.run(
                   systemClipboard = windowClipboard,
