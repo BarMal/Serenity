@@ -82,7 +82,8 @@ The repository variable `CROSS_OS_CI` is the one switch (Settings, Secrets and v
 value but `off` (in any letter case: `OFF` works too), every job runs as usual. At `off` (#2618) the Windows and macOS jobs are skipped:
 
 - Cross-OS Tests: its four jobs are skipped, so the required checks `Test (windows)` and `Test (macos)` report skipped,
-  which branch protection counts as passing.
+  which branch protection counts as passing. The nightly (scheduled) run is the exception: it still runs them, so
+  Windows and macOS keep a result on master to verify work against.
 - The merge train gates on `ci.yml` alone (`scripts/merge_train.py`, `required_workflows`) and no longer dispatches or
   waits for Cross-OS Tests; Auto Squash Merge stops requiring the two Cross-OS checks.
 - Desktop Package Check, Ligature Oracle, Skia Natives Probe and the macOS and Windows Skiko builds run Linux only.

@@ -4,7 +4,7 @@
     python3 -m unittest scripts.test_linux_only_ci -v
 
 Unset (or anything but "off") means every job runs exactly as before. "off" means Linux only: the Windows and macOS jobs
-are skipped, the merge train and Auto Squash Merge stop waiting for them, and Desktop Publish builds and publishes the
+are skipped (Cross-OS Tests' nightly excepted), the merge train and Auto Squash Merge stop waiting for them, and Desktop Publish builds and publishes the
 Linux jar and zip. The jobs themselves are not deleted, so deleting the variable turns them all back on.
 """
 
@@ -23,6 +23,8 @@ _WORKFLOWS = _ROOT / ".github" / "workflows"
 _OFF = "vars.CROSS_OS_CI != 'off'"
 _ARM_ASSETS = ("Serenity-linux-arm64.jar", "Serenity-linux-arm64.zip", "Serenity-linux-arm64.deb")
 _LINUX_ASSETS = ("Serenity-linux-x64.jar", "Serenity-linux-x64.zip", "Serenity-linux-x64.deb")
+# Cross-OS Tests still runs nightly with the switch off, so Windows and macOS keep a result to verify against (#2618).
+_OFF_BUT_NIGHTLY = f"({_OFF} || github.event_name == 'schedule')"
 
 
 def _workflow(name: str) -> str:
@@ -110,10 +112,13 @@ def _matrix_choice(job: str) -> tuple[list[dict[str, str]], list[dict[str, str]]
 class CrossOsTestsTests(unittest.TestCase):
     _text = _workflow("cross-os-tests.yml")
 
-    def test_every_windows_and_macos_job_is_skipped_when_the_switch_is_off(self) -> None:
+    def test_every_windows_and_macos_job_is_skipped_when_the_switch_is_off_except_on_the_nightly(self) -> None:
         for name in ("shards-windows", "shards-macos", "test-windows", "test-macos"):
             with self.subTest(job=name):
-                self.assertIn(f"&& {_OFF}\n", _job(self._text, name) + "\n")
+                self.assertIn(f"&& {_OFF_BUT_NIGHTLY}\n", _job(self._text, name) + "\n")
+
+    def test_the_nightly_is_the_scheduled_run(self) -> None:
+        self.assertRegex(self._text, r"\n  schedule:\n    - cron: '[^']+'\n")
 
     def test_the_wake_job_is_not_switched_off_so_a_train_still_hears_a_run_finish(self) -> None:
         self.assertNotIn("CROSS_OS_CI", _job(self._text, "wake-train"))
