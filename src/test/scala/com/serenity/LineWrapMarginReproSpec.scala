@@ -1,14 +1,13 @@
 package com.serenity
 
-import java.awt.Font
-
 import cats.effect.IO
 import com.serenity.config.{AppConfig, TextAreaInsets}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -22,8 +21,8 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
   given Balance    = Balance.default
   given Logger[IO] = Slf4jLogger.getLogger[IO]
 
-  private val codeFont = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val textFont = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val codeFont = TestFontSpecs.logical("Monospaced", 12f)
+  private val textFont = TestFontSpecs.logical("SansSerif", 12f)
 
   private def renderAndInspect(
     insets: TextAreaInsets,
@@ -74,8 +73,8 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
+      codeFont,
+      textFont,
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -90,7 +89,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
   private def rowWidthPx(runs: List[MockRenderSurface#DrawRunPxCall], usesTextFont: Boolean): Float =
     val measureFont = if usesTextFont then textFont else codeFont
     TextLayoutSnapshot
-      .caretXsForText(runs.map(_.s).mkString, AwtFonts.spec(measureFont), TestMeasure.layoutMemos())
+      .caretXsForText(runs.map(_.s).mkString, measureFont, TestMeasure.layoutMemos())
       .lastOption
       .getOrElse(0.0f)
 
@@ -143,7 +142,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
   "TextLayoutSnapshot.gridWrapWidthPx" should "size the wrap width from the code font, not the buffer font" in {
     val config    = AppConfig.default.editorConfig.fontConfig
     val columns   = 40
-    val codeWidth = TestMeasure.cellMetrics(AwtFonts.previewFontForRole(config, TypographyRole.Code)).charWidth
+    val codeWidth = TestMeasure.cellMetrics(FontLoader.previewSpecForRole(config, TypographyRole.Code)).charWidth
     TextLayoutSnapshot.gridWrapWidthPx(columns, config, TestMeasure.layoutMemos()) shouldBe columns * codeWidth
   }
 
@@ -190,7 +189,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
       // The caret's true wrapped row: measured at the width the renderer wraps at (the code-font grid width), with
       // the buffer's own prose font for glyph advances.
       val proseFont =
-        AwtFonts.previewFontForRole(state.persisted.config.editorConfig.fontConfig, syncedBuffer.typographyRole)
+        FontLoader.previewSpecForRole(state.persisted.config.editorConfig.fontConfig, syncedBuffer.typographyRole)
       val gridWrapWidthPx =
         TextLayoutSnapshot.gridWrapWidthPx(
           syncedBuffer.viewport.visibleColumns,
@@ -202,7 +201,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
           content,
           cursor.column,
           gridWrapWidthPx,
-          AwtFonts.spec(proseFont),
+          proseFont,
           wrapCache = TestMeasure.wrapCache()
         )
 
@@ -220,7 +219,7 @@ class LineWrapMarginReproSpec extends AnyFlatSpec with Matchers:
           content,
           0,
           gridWrapWidthPx,
-          AwtFonts.spec(proseFont),
+          proseFont,
           wrapCache = TestMeasure.wrapCache()
         )
         .length

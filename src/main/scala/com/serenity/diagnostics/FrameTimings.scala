@@ -3,7 +3,7 @@ package com.serenity.diagnostics
 import java.util.Locale
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
-import cats.effect.IO
+import cats.effect.{IO, Outcome}
 
 /** Where a frame's time goes, in pipeline order: an input waiting for the input loop, being applied to the state,
   * waiting for the render loop, the frontend syncing window state, drawing, waiting for the toolkit to paint, and the
@@ -15,12 +15,14 @@ enum FramePhase(val label: String):
   case InputApply extends FramePhase("input-apply")
 
   /** The stages an input's application splits into, one sample per input or event, not per frame: reading the input as
-    * an event, stepping a typed key, applying any other event (its reducing and committing together), committing a run
-    * of typed keys, and publishing the damage a dispatch leaves.
+    * an event, stepping a typed key, applying any other event (its reducing and committing together), placing the
+    * viewport against the caret of a run of typed keys, committing that run, and publishing the damage a dispatch
+    * leaves.
     */
   case ApplyDecode      extends FramePhase("apply-decode")
   case ApplyTypedStep   extends FramePhase("apply-typed-step")
   case ApplyEvent       extends FramePhase("apply-event")
+  case ApplyPlacement   extends FramePhase("apply-placement")
   case ApplyTypedCommit extends FramePhase("apply-typed-commit")
   case ApplyDamage      extends FramePhase("apply-damage")
   case RenderWait       extends FramePhase("render-wait")
@@ -319,13 +321,22 @@ final class FrameTimings(
     update((current, _) => current.record(phase, nanos))
     LatencySplit.ofPhase(phase).foreach(keyLatency.applyStageMeasured(_, nanos))
 
-  /** Syncs window state and draws in a single hop onto the paint thread: each hop is a wait the frame pays for. */
-  def timedFrame(kind: FrameKind, paintEc: scala.concurrent.ExecutionContext)(
-    sync: IO[Unit],
-    draw: IO[Unit]
+  /** Syncs window state and draws in a single hop onto the paint thread: each hop is a wait the frame pays for. What
+    * only follows from the frame comes `afterwards`, so the pixels do not wait for it, whether or not drawing
+    * succeeded; it is given what the sync saw, which the window may have moved on from by then.
+    */
+  def timedFrame[Synced](kind: FrameKind, paintEc: scala.concurrent.ExecutionContext)(
+    sync: IO[Synced],
+    draw: IO[Unit],
+    afterwards: Synced => IO[Unit]
   ): IO[Unit] =
+    val finished = IO(renderFinished(kind))
+    val synced = timedIO(FramePhase.Sync)(sync).guaranteeCase {
+      case Outcome.Succeeded(_) => IO.unit
+      case _                    => finished
+    }
     IO(renderStarted()) >>
-      (timedIO(FramePhase.Sync)(sync) >> draw).evalOn(paintEc).guarantee(IO(renderFinished(kind)))
+      synced.flatMap(seen => draw.guarantee(finished).guarantee(afterwards(seen))).evalOn(paintEc)
 
   /** The summary of everything since the previous drain, starting a new window. */
   def drain(): FrameTimingSummary =
