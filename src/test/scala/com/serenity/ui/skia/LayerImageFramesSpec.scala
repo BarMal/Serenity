@@ -5,8 +5,9 @@ import org.jetbrains.skia.{Bitmap, Paint, Rect, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The two surfaces a window's image frames are painted on in turn (#2489): a frame never paints the surface whose
-  * snapshot is still published, which would make Skia copy all of it first.
+/** The two surfaces a window's image frames are painted on (#2489): a frame never paints the surface whose snapshot is
+  * still published, which would make Skia copy all of it first. The window here is lower than one band of rows, so
+  * every frame that changes a pixel is published as such a snapshot; [[LayerImageBandsSpec]] has those that are not.
   */
 class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
 
@@ -32,8 +33,10 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
   "LayerImageFrames" should "paint consecutive frames on two surfaces in turn" in {
     val frames = new LayerImageFrames
     val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
     frames.presented(Some(List(left)))
     val second = frames.surfaceFor(100, 60, 1.0)
+    fill(second, right, Red)
     frames.presented(Some(List(right)))
     val third = frames.surfaceFor(100, 60, 1.0)
     second should not be theSameInstanceAs(first)
@@ -58,7 +61,7 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
     val frames = new LayerImageFrames
     frames.surfaceFor(100, 60, 1.0)
     frames.presented(Some(List(left)))
-    frames.surfaceFor(100, 60, 1.0)
+    fill(frames.surfaceFor(100, 60, 1.0), right, Red)
     frames.presented(Some(List(right)))
     frames.surfaceFor(100, 60, 1.0)
     frames.copiedPixels shouldBe 400L
@@ -69,7 +72,7 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
     val frames = new LayerImageFrames
     frames.surfaceFor(100, 60, 1.0)
     frames.presented(Some(List(left)))
-    frames.surfaceFor(100, 60, 1.0)
+    fill(frames.surfaceFor(100, 60, 1.0), DeviceArea(0, 0, 10, 10), Red)
     val tiles = (0 until 500).toList.map(i => DeviceArea(i % 50, 40 + i % 5, 1, 1))
     frames.presented(Some(DeviceArea(0, 0, 10, 10) :: DeviceArea(50, 5, 10, 10) :: tiles))
     frames.surfaceFor(100, 60, 1.0)
@@ -203,7 +206,7 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
     val frames = new LayerImageFrames
     frames.surfaceFor(100, 60, 1.0)
     frames.presented(Some(List(left)))
-    frames.surfaceFor(100, 60, 1.0)
+    fill(frames.surfaceFor(100, 60, 1.0), DeviceArea(0, 0, 10, 60), Red)
     val column = DeviceArea(0, 0, 10, 60)
     val row    = DeviceArea(0, 30, 100, 10)
     frames.presented(Some(List(column, row)))

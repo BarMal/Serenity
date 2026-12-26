@@ -304,7 +304,7 @@ final private[serenity] class AuthoritativeUiScene(
     buildScene: UiSceneBuilder.Build,
     counting: ScrollCounting = ScrollCounting.Inline
 ):
-  import AuthoritativeUiScene.{SceneFontKey, SceneKey}
+  import AuthoritativeUiScene.{FrameInputs, SceneFontKey, SceneKey}
 
   private val layoutKeyCache = new MouseTargetLayoutKeyCache
 
@@ -331,6 +331,9 @@ final private[serenity] class AuthoritativeUiScene(
 
   private val inFlight = new ConcurrentHashMap[SceneKey, CompletableFuture[Option[UiSceneSnapshot]]]()
 
+  /** What the latest frame laid its scene out with: a scene laid out ahead must have the key a frame will look up. */
+  private val lastFrame = new java.util.concurrent.atomic.AtomicReference[Option[FrameInputs]](None)
+
   /** `cellMetrics` is the "pixel" unit this scene's cell-based (non-measured) `TextLayoutSnapshot`s are built in --
     * `None` (every caller but the render entry points below) keeps this scene's long-standing behaviour of re-deriving
     * it from `codeFont`/each buffer's own font. A caller with its own notion of what a pixel means here -- `Renderer`,
@@ -349,6 +352,37 @@ final private[serenity] class AuthoritativeUiScene(
     textFont: FontSpec,
     cellMetrics: Option[CellMetrics] = None
   ): UiSceneSnapshot =
+    lastFrame.set(Some(FrameInputs(viewportSize, codeFont, textFont, cellMetrics)))
+    sceneFor(state, viewportSize, codeFont, textFont, cellMetrics)
+
+  /** Lays out, off the frame, the scene a frame drawn as the latest one was would be handed for `state`, and publishes
+    * it under its own key; nothing before a frame has been drawn. Unlike [[forState]] it tells the scroll counting
+    * nothing and leaves the layout-key memo alone, so a state no frame goes on to show changes nothing a frame shows.
+    */
+  def prepareAhead(state: AppState): Unit =
+    lastFrame.get.foreach { frame =>
+      val key =
+        sceneKey(
+          state,
+          MouseTargetLayoutKey.compute(state, frame.viewportSize),
+          frame.codeFont,
+          frame.textFont,
+          frame.cellMetrics
+        )
+      if publishedScene(key).isEmpty then
+        val _ = buildOnce(
+          key,
+          () => buildScene(state, frame.viewportSize, frame.codeFont, frame.textFont, frame.cellMetrics)
+        )
+    }
+
+  private def sceneKey(
+    state: AppState,
+    layout: MouseTargetLayoutKey,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    cellMetrics: Option[CellMetrics]
+  ): SceneKey =
     val paneFonts = state.persisted.layout.orderedPaneIds.flatMap { paneId =>
       state.persisted.layout.editorPanes
         .get(paneId)
@@ -359,7 +393,16 @@ final private[serenity] class AuthoritativeUiScene(
           paneId -> SceneFontKey(font.family, font.bold, font.italic, font.sizePt)
         }
     }
-    val key = SceneKey(layoutKeyFor(state, viewportSize), paneFonts, cellMetrics)
+    SceneKey(layout, paneFonts, cellMetrics)
+
+  private def sceneFor(
+    state: AppState,
+    viewportSize: ViewportSize,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    cellMetrics: Option[CellMetrics]
+  ): UiSceneSnapshot =
+    val key = sceneKey(state, layoutKeyFor(state, viewportSize), codeFont, textFont, cellMetrics)
     settled(
       state.persisted.layout.activeEditorPaneId,
       publishedScene(key)
@@ -426,7 +469,7 @@ final private[serenity] class AuthoritativeUiScene(
     * wrapped prose lands on the wrong character (#1215-class mismatch).
     */
   def forState(state: AppState, viewportSize: ViewportSize): UiSceneSnapshot =
-    forState(
+    sceneFor(
       state,
       viewportSize,
       FontLoader.previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code),
@@ -437,6 +480,13 @@ final private[serenity] class AuthoritativeUiScene(
 private[serenity] object AuthoritativeUiScene:
 
   final private case class SceneFontKey(family: String, bold: Boolean, italic: Boolean, size: Float)
+
+  final private case class FrameInputs(
+      viewportSize: ViewportSize,
+      codeFont: FontSpec,
+      textFont: FontSpec,
+      cellMetrics: Option[CellMetrics]
+  )
 
   final private case class SceneKey(
       layout: MouseTargetLayoutKey,

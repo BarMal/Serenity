@@ -161,12 +161,12 @@ class SkiaLayerHostSpec extends AnyFlatSpec with Matchers:
 
   it should "show a published image exactly as the raster rasteriser draws it, and close the ones it replaced" in
     withWindow { window =>
-      def painted: org.jetbrains.skia.Image =
+      def painted: LayerImage =
         val surface = Surface.Companion.makeRasterN32Premul(width, height)
         scene(surface.getCanvas)
         val image = surface.makeImageSnapshot()
         surface.close()
-        image
+        LayerImage.whole(image)
       window.host.publishImage(painted)
       window.host.publishImage(painted)
       eventually("the first frame")(window.host.renderCount > 0)
