@@ -41,7 +41,8 @@ class ModeTransitionSpec extends AnyFlatSpec with Matchers:
     initial.copy(runtime =
       initial.runtime.copy(
         languageService = LanguageServiceState(
-          diagnosticsState = DiagnosticsState(diagnostics = Map(uri -> List(serverComplaint, misspelling))),
+          diagnosticsState =
+            DiagnosticsState(diagnostics = Map(uri -> LineDiagnostics.of(List(serverComplaint, misspelling)))),
           semanticTokensState = SemanticTokensState(unavailableUris = Set(uri)),
           progress = Map(LanguageId.Scala -> List(LspProgressTask("t", "Indexing", None, None)))
         ),
