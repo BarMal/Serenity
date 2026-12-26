@@ -37,7 +37,7 @@ object SystemClipboards:
     service: ProcessService
   )(using Logger[IO]): IO[SystemClipboard[IO]] =
     strategy match
-      case ClipboardStrategy.Awt                => IO.pure(SystemClipboard.awt[IO])
+      case ClipboardStrategy.Awt                => IO.pure(AwtClipboard[IO])
       case ClipboardStrategy.ExternalTool(tool) => IO.pure(ExternalToolClipboard(tool, service))
       case ClipboardStrategy.InProcess          => IO.pure(SystemClipboard.unavailable[IO](ClipboardFailure.NoTool))
       case ClipboardStrategy.Osc52 =>

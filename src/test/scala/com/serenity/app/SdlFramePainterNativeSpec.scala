@@ -48,14 +48,13 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
   /** What the Swing window is given to fill over the frame of `state`, which the GL window has to show too. */
   private def swingWindowOf(state: AppState): FakeRenderTarget =
     val fake = new FakeRenderTarget(cellMetrics, viewport, logicalW, logicalH, DeviceScale(1.0, 1.0))
-    TargetFramePainter(fake).paintFull(
+    TargetFramePainter(fake, SkiaRasterSurfaceFactory).paintFull(
       state,
       cursorVisible = true,
       None,
       display,
       Damage.Everything,
-      TestMeasure.renderCaches(),
-      SkiaRasterSurfaceFactory
+      TestMeasure.renderCaches()
     )
     fake
 
@@ -95,10 +94,10 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
     )
 
     def full(state: AppState, cursorVisible: Boolean, damage: Damage = Damage.Everything): Unit =
-      painter.paintFull(state, cursorVisible, None, display, damage, caches, SkiaRasterSurfaceFactory)
+      painter.paintFull(state, cursorVisible, None, display, damage, caches)
 
     def cursor(state: AppState, cursorVisible: Boolean): Unit =
-      painter.paintCursor(state, cursorVisible, None, display, Damage.Nothing, caches, SkiaRasterSurfaceFactory)
+      painter.paintCursor(state, cursorVisible, None, display, Damage.Nothing, caches)
 
     /** The window becomes this size as soon as the next paint has looked at it. */
     def resizeDuringNextPaint(widthPx: Int, heightPx: Int): Unit = resizing.set(Some(viewOf(widthPx, heightPx)))

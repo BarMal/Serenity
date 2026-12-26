@@ -46,13 +46,15 @@ object GraphicsStartup:
         s"Serenity could not open its window because Skia could not load: ${decision.skiaFailure.getOrElse(decision.reason)}"
       )
 
-  /** What the launch puts on screen. */
+  /** What the launch puts on screen. A window carries its surface factory unbuilt: only a window that paints with it,
+    * Swing's, builds it.
+    */
   enum Display:
-    case Window(surfaces: FrameSurfaceFactory)
+    case Window(surfaces: () => FrameSurfaceFactory)
     case Terminal
 
     /** Every display is routed to one of the two, so a new one cannot be left out. */
-    def route[A](window: FrameSurfaceFactory => A, terminal: => A): A =
+    def route[A](window: (() => FrameSurfaceFactory) => A, terminal: => A): A =
       this match
         case Window(surfaces) => window(surfaces)
         case Terminal         => terminal

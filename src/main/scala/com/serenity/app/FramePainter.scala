@@ -16,8 +16,7 @@ trait FramePainter:
     cursorColor: Option[RenderColor],
     display: RuntimeDisplayState.Snapshot,
     damage: Damage,
-    caches: RenderCaches,
-    surfaces: FrameSurfaceFactory
+    caches: RenderCaches
   ): Unit
 
   /** Repaints only the cursor overlay, falling back to a whole frame when there is no base frame to paint it over. */
@@ -27,12 +26,11 @@ trait FramePainter:
     cursorColor: Option[RenderColor],
     display: RuntimeDisplayState.Snapshot,
     damage: Damage,
-    caches: RenderCaches,
-    surfaces: FrameSurfaceFactory
+    caches: RenderCaches
   ): Unit
 
-/** Paints into a [[RenderTarget]] the way the Swing window always has. */
-final case class TargetFramePainter(target: RenderTarget) extends FramePainter:
+/** Paints into a [[RenderTarget]] the way the Swing window always has, drawing through `surfaces`. */
+final case class TargetFramePainter(target: RenderTarget, surfaces: FrameSurfaceFactory) extends FramePainter:
 
   def paintFull(
     state: AppState,
@@ -40,8 +38,7 @@ final case class TargetFramePainter(target: RenderTarget) extends FramePainter:
     cursorColor: Option[RenderColor],
     display: RuntimeDisplayState.Snapshot,
     damage: Damage,
-    caches: RenderCaches,
-    surfaces: FrameSurfaceFactory
+    caches: RenderCaches
   ): Unit =
     GuiFramePainting.paintFullFrame(state, cursorVisible, cursorColor, target, display, damage, caches, surfaces)
 
@@ -51,7 +48,6 @@ final case class TargetFramePainter(target: RenderTarget) extends FramePainter:
     cursorColor: Option[RenderColor],
     display: RuntimeDisplayState.Snapshot,
     damage: Damage,
-    caches: RenderCaches,
-    surfaces: FrameSurfaceFactory
+    caches: RenderCaches
   ): Unit =
     GuiFramePainting.paintCursorFrame(state, cursorVisible, cursorColor, target, display, damage, caches, surfaces)
