@@ -421,6 +421,7 @@ private[manager] class StateManagerComposition(
   val runtimeLifecycle: RuntimeLifecycle = RuntimeLifecycle(
     // Quitting lets queued persistence finish before the runtime tears down (see `shutdownEffects`).
     awaitQuit = quitSignal.get >> operations.shutdownEffects(),
+    awaitShutDown = quitSignal.get >> operations.awaitEffectsShutDown,
     requestQuit = workflow.requestQuit,
     awaitEffects = operations.awaitEffects,
     forceQuit = forceQuit,

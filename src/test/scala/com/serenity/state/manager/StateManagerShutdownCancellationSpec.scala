@@ -33,3 +33,15 @@ class StateManagerShutdownCancellationSpec extends AnyFlatSpec with Matchers:
     }
     firstHungRound shouldBe None
   }
+
+  // The runtime's loops stop once the effects have shut down; waiting for that must not ask for it, or every loop that
+  // gave up waiting would be one more caller racing to start it.
+  "waiting for the effects shutdown" should "not start it" in {
+    val program = for
+      operations <- boundary
+      early      <- operations.awaitEffectsShutDown.timeout(300.millis).attempt
+      _          <- operations.shutdownEffects()
+      late       <- operations.awaitEffectsShutDown.timeout(10.seconds).attempt
+    yield (early.isLeft, late.isRight)
+    program.unsafeRunSync() shouldBe (true, true)
+  }
