@@ -23,7 +23,8 @@ private[renderer] object RendererRepaintRegion:
     panes: Map[PaneId, PaneFrameRecord],
     damage: Damage,
     dirtyRows: (PaneId, PaneFrameRecord) => Set[Int],
-    scrollbarTracks: List[PixelRect]
+    scrollbarTracks: List[PixelRect],
+    rails: FrameColumnRails
   ): List[PixelRect] =
     val contract = renderPlan.layoutContract
     val rowRects = panes.toList.flatMap {
@@ -38,7 +39,7 @@ private[renderer] object RendererRepaintRegion:
         dirty.toList.flatMap { row =>
           record.rowRects.lift(row).map(RendererChromePlan.withBleed(context)).toList ++
             lineNumberRows.flatMap(_.lift(row))
-        } ++ columnRailRects(context, renderPlan, paneId, dirty)
+        } ++ columnRailRects(rails.of(paneId), dirty)
     }
     val statusRow = contract.gutterRect.filter(_ => Damage.touchesChrome(damage))
     val toPixels  = RendererChromePlan.pixelRectOf(context.cellMetrics)
@@ -51,19 +52,9 @@ private[renderer] object RendererRepaintRegion:
     )
 
   /** The rail bands of a multi-column pane's dirty rows, and the band under each column's last row. */
-  private def columnRailRects(
-    context: RenderContext,
-    renderPlan: EditorPaneRenderPlan,
-    paneId: PaneId,
-    dirtyRows: Set[Int]
-  ): List[PixelRect] =
-    val columns = renderPlan.columnSnapshotsFor(paneId)
+  private def columnRailRects(rails: Vector[ColumnRail], dirtyRows: Set[Int]): List[PixelRect] =
     for
-      layout            <- renderPlan.paneLayouts.get(paneId).toList
-      (placement, rows) <- columns.zip(ColumnPaneRows.localRows(columns, Some(dirtyRows)))
-      if placement.gutterWidthCells > 0
-      rail  = ColumnRails.railRect(layout.contentRect, placement)
-      bands = ColumnRails.rowBands(context, rail, placement.snapshot)
-      band <- rows.toList.flatMap(_.toList).flatMap(bands.lift) ++
-        ColumnRails.unownedBands(context, rail, placement.snapshot)
+      (rail, rows) <- rails.toList.zip(ColumnPaneRows.localRows(rails.map(_.placement), Some(dirtyRows)))
+      if rail.placement.gutterWidthCells > 0
+      band <- rows.toList.flatMap(_.toList).flatMap(rail.rowBands.lift) ++ rail.unownedBands
     yield band

@@ -32,7 +32,8 @@ object TestBundledTypefaces:
   private def resolveWithFixtures(key: SkiaTypefaces.TypefaceKey): Typeface =
     fixtures.getOrElse(key.family.toLowerCase, SkiaTypefaces.typefaceFor(key))
 
-  def cacheWithInter(): SkiaFontCache = new SkiaFontCache(resolveTypeface = typefaces.typefaceFor)
+  def cacheWithInter(maxFaces: Int = SkiaFontCache.DefaultMaxFaces): SkiaFontCache =
+    new SkiaFontCache(maxFaces = maxFaces, resolveTypeface = typefaces.typefaceFor)
 
   /** Gives `owner` the Skia text caches its surfaces and measurer use with the fixture fonts resolvable; must come
     * before anything draws or measures for it.

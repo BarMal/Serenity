@@ -2,7 +2,7 @@ package com.serenity.ui.skia
 
 import java.awt.Font
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
 import com.serenity.text.fallback.{FallbackItemiser, FallbackRun, FontSlot}
 import com.serenity.ui.fonts.FontFallback
 import org.jetbrains.skia.Typeface
@@ -82,7 +82,7 @@ class SkiaGlyphCoverageSpec extends AnyFlatSpec with Matchers:
   }
 
   "The measurer's glyph coverage" should "chain the primary, the configured families, the emoji face and Dialog" in {
-    val primary  = AwtFonts.spec(Font(Font.MONOSPACED, Font.PLAIN, 14))
+    val primary  = TestFontSpecs.logical("Monospaced", 14)
     val coverage = TestMeasure.measurer.glyphCoverage(primary, FontFallback(Vector.empty, Some("Noto Emoji")))
     coverage.slotCount shouldBe 3
     coverage.emojiSlot shouldBe Some(FontSlot(1))
@@ -91,7 +91,7 @@ class SkiaGlyphCoverageSpec extends AnyFlatSpec with Matchers:
 
   it should "let a logical-family primary reach the system's fonts, as its AWT composite did" in {
     val logical =
-      TestMeasure.measurer.glyphCoverage(AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 14)), FontFallback.Default)
+      TestMeasure.measurer.glyphCoverage(TestFontSpecs.logical("SansSerif", 14), FontFallback.Default)
     val bundledCode = Font.createFont(
       Font.TRUETYPE_FONT,
       java.nio.file.Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile

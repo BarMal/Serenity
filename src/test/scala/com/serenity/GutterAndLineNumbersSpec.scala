@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.Font
 import java.nio.file.Paths
 
 import cats.effect.IO
@@ -9,8 +8,9 @@ import com.serenity.config.{InterfaceDensity, StatusLineColors, StatusLinePlacem
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ActivePane, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -414,11 +414,11 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     val viewport = ViewportSize(40, 12)
     val layout   = LayoutEngine.calculateLayout(state, viewport)
     val lineRect = ActivePane.of(state, layout).lineNumberRect.getOrElse(fail("Expected line number rect"))
-    val font     = AwtFonts.previewCodeFont(FontConfig(fontSize = 12.0f))
+    val font     = FontLoader.previewCodeSpec(FontConfig(fontSize = 12.0f))
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       ActivePane.textRect(state, layout).width * TestMeasure.cellMetrics(font).charWidth,
-      AwtFonts.spec(font),
+      font,
       wrapCache = TestMeasure.wrapCache()
     )
     val secondLineVisualRow =
@@ -617,9 +617,9 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
     )
     val surface     = new MockRenderSurface(80, 12)
     val viewport    = ViewportSize(80, 12)
-    val codeFont    = new Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
     val textFont    = codeFont
-    val uiFont      = new Font(Font.SANS_SERIF, Font.PLAIN, 18)
+    val uiFont      = TestFontSpecs.logical("SansSerif", 18f)
     val cellMetrics = CellMetrics(charWidth = 8, lineHeight = 16, ascent = 11)
     val uiMetrics   = TestMeasure.cellMetrics(uiFont)
     val gutter      = LayoutEngine.calculateLayout(state, viewport).gutterRect.getOrElse(fail("Expected gutter rect"))
@@ -629,9 +629,9 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      codeFont,
+      textFont,
+      uiFont,
       cellMetrics,
       uiMetrics,
       None,
@@ -651,7 +651,7 @@ class GutterAndLineNumbersSpec extends AnyFlatSpec with Matchers:
         widthPx = gutter.width * cellMetrics.charWidth.toFloat,
         heightPx = gutterHeightPx
       ),
-      font = AwtFonts.spec(uiFont),
+      font = uiFont,
       lineHeightPx = math.max(1, math.min(uiMetrics.lineHeight, gutterHeightPx - 2)),
       ascentPx = math.max(1, math.min(uiMetrics.ascent, math.min(uiMetrics.lineHeight, gutterHeightPx - 2))),
       horizontal = TextHorizontalAlignment.Left,

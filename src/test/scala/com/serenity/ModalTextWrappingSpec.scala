@@ -1,11 +1,9 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.{AppConfig, LayoutPin, UiLayout}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.accessibility.{AccessibilityRole, AccessibilitySnapshot}
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.{MeasuredTextAdvances, RendererEntryPoints}
@@ -231,11 +229,11 @@ class ModalTextWrappingSpec extends AnyFlatSpec with Matchers:
   }
 
   "Pixel wrapping" should "keep every row of a dialog within the content's pixel width" in {
-    val font     = Font(Font.SANS_SERIF, Font.PLAIN, 14)
+    val font     = TestFontSpecs.logical("SansSerif", 14f)
     val advances = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, TestMeasure.layoutMemos())
     val measure: TextMeasure.Pixels = TextMeasure.Pixels(
-      AwtFonts.spec(font),
-      TestMeasure.cellMetrics(Font(Font.MONOSPACED, Font.PLAIN, 14)).charWidth,
+      font,
+      TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 14f)).charWidth,
       0.0,
       advances
     )
@@ -245,7 +243,7 @@ class ModalTextWrappingSpec extends AnyFlatSpec with Matchers:
       val (frame, plan) = framed(modal, width, measure)
       val rows          = textRows(plan).flatMap(_.text)
       rows.foreach { row =>
-        advances.advanceOf(row, AwtFonts.spec(font)) should be <=
+        advances.advanceOf(row, font) should be <=
           ((width - 2) * measure.cellPx).toFloat
       }
       words(rows) shouldBe words(overridePrompt.title :: overridePrompt.message)
