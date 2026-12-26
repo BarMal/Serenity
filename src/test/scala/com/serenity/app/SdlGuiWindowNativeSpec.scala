@@ -15,7 +15,7 @@ import com.serenity.io.FileDialogSelection
 import com.serenity.keystroke.events.{Escape, Event, InsertChar, PageDown}
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.state.models.{CursorPosition, Damage}
-import com.serenity.testkit.{AwtFonts, RecordingLogger, SdlNativeTest, TestMeasure}
+import com.serenity.testkit.{RecordingLogger, SdlNativeTest, TestMeasure}
 import com.serenity.ui.host.InputSettings
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
@@ -39,9 +39,9 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
 
   private val display =
     RuntimeDisplayState.Snapshot(
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      codeFont,
+      textFont,
+      uiFont,
       cellMetrics,
       cellMetrics,
       cellMetrics

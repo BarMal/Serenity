@@ -1,16 +1,23 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.JPanel
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.state.models.PointerShape
+import com.serenity.testkit.{ArgbPixels, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, SurfaceContentIdentity}
-import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
+import com.serenity.ui.renderer.{
+  DeviceArea,
+  FrameImage,
+  FrameSurfaceFactory,
+  FrameSurfaceRequest,
+  LayerPresenter,
+  SurfaceContentIdentity
+}
+import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skia.{Bitmap, Image, Picture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,19 +30,19 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val published              = new AtomicInteger(0)
     val disposed               = new AtomicInteger(0)
     val pictures               = new AtomicReference(List.empty[Picture])
-    val images                 = new AtomicReference(List.empty[Image])
+    val images                 = new AtomicReference(List.empty[LayerImage])
     def baseAvailable: Boolean = published.get > 0
 
     def publish(picture: Picture): Unit =
       published.incrementAndGet()
       pictures.updateAndGet(picture :: _)
 
-    def publishImage(image: Image): Unit =
+    def publishImage(image: LayerImage): Unit =
       published.incrementAndGet()
       images.updateAndGet(image :: _)
 
     def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
-    def setCursor(cursor: java.awt.Cursor): Unit                                                                   = ()
+    def setCursor(shape: PointerShape): Unit                                                                       = ()
     def dispose(): Unit                        = disposed.incrementAndGet()
     def onRendered(callback: () => Unit): Unit = ()
     def renderApi: String                      = "FAKE"
@@ -55,7 +62,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     private def request(caches: RenderCaches, contentPersists: Boolean = true, scale: Double = 1.0) =
       FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas).copy(deviceScale = DeviceScale(scale, scale)),
         SwingPresentationSite(canvas),
         image =>
@@ -98,7 +105,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
           val surface = SkiaRasterSurfaceFactory.create(
             FrameSurfaceRequest(
               CellMetrics(8, 16, 12),
-              AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+              TestFontSpecs.logical("Monospaced", 12),
               SwingCanvasGeometry.of(canvas),
               SwingPresentationSite(canvas),
               _ => (),
@@ -111,7 +118,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
           surface.pixels.fillPixelRect(x, y, w, h, color)
           surface.flush()
       }
-      SwingWindow.awtImage(image).getRGB(0, 0, 100, 60, null, 0, 100).map(_ & 0xffffff)
+      ArgbPixels.ofOpaque(image).argb.map(_ & 0xffffff)
 
     def frame(): Unit = frameWith(caches)
 
@@ -203,8 +210,8 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     host.pictures.get shouldBe empty
     host.images.get should have size 2
     host.images.get.foreach { image =>
-      image.getWidth shouldBe 100
-      image.getHeight shouldBe 60
+      LayerImages.widthPx(image) shouldBe 100
+      LayerImages.heightPx(image) shouldBe 60
     }
     harness.attached.get should have size 1
     harness.shown.get shouldBe empty
@@ -214,7 +221,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val host    = new FakeHost
     val harness = new Harness(_ => host, frames = LayerFrames.Image)
     harness.frame()
-    val bitmap = Bitmap.Companion.makeFromImage(host.images.get.head)
+    val bitmap = Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head))
     bitmap.getColor(5, 5) shouldBe 0xffc81e1e
   }
 
@@ -225,7 +232,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     harness.frame()
     val List(second, first) = host.images.get
     first should not be theSameInstanceAs(second)
-    Bitmap.Companion.makeFromImage(first).getColor(5, 5) shouldBe 0xffc81e1e
+    Bitmap.Companion.makeFromImage(LayerImages.joined(first)).getColor(5, 5) shouldBe 0xffc81e1e
   }
 
   private val blue = RenderColor.fromRgba(30, 30, 200)
@@ -239,7 +246,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val harness = new Harness(_ => host, frames = LayerFrames.Image)
     harness.frameOf((0, 0, 20, 20), red)
     harness.frameOf((40, 0, 20, 20), blue)
-    val bitmap = Bitmap.Companion.makeFromImage(host.images.get.head)
+    val bitmap = Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head))
     bitmap.getColor(5, 5) shouldBe 0xffc81e1e
     bitmap.getColor(45, 5) shouldBe 0xff1e1ec8
   }
@@ -249,7 +256,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val harness = new Harness(_ => host, frames = LayerFrames.Image)
     val frames  = List(((0, 0, 20, 20), red), ((40, 0, 20, 20), blue), ((10, 30, 50, 10), red))
     frames.foreach { case (rect, color) => harness.frameOf(rect, color) }
-    pixelsOf(host.images.get.head) shouldBe harness.rasterPixels(frames)
+    pixelsOf(LayerImages.joined(host.images.get.head)) shouldBe harness.rasterPixels(frames)
   }
 
   it should "leave an earlier frame's image as it was when a later frame paints over the surface" in {
@@ -258,7 +265,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     harness.frameOf((0, 0, 20, 20), red)
     harness.frameOf((40, 0, 20, 20), blue)
     val List(_, first) = host.images.get
-    Bitmap.Companion.makeFromImage(first).getColor(45, 5) shouldBe 0
+    Bitmap.Companion.makeFromImage(LayerImages.joined(first)).getColor(45, 5) shouldBe 0
   }
 
   it should "offer the renderer the same content key from one frame to the next, so it may skip what is unchanged" in {
@@ -280,7 +287,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val harness = new Harness(_ => host, frames = LayerFrames.Image)
     harness.frameOf((0, 0, 20, 20), red, contentPersists = false)
     harness.frameOf((40, 0, 20, 20), blue, contentPersists = false)
-    Bitmap.Companion.makeFromImage(host.images.get.head).getColor(5, 5) shouldBe 0
+    Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head)).getColor(5, 5) shouldBe 0
   }
 
   it should "start from a blank surface when the device scale changes, and paint at the new scale" in {
@@ -288,14 +295,14 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     val harness = new Harness(_ => host, frames = LayerFrames.Image)
     harness.frameOf((0, 0, 20, 20), red)
     harness.frameOf((40, 0, 20, 20), blue, scale = 2.0)
-    val bitmap = Bitmap.Companion.makeFromImage(host.images.get.head)
+    val bitmap = Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head))
     bitmap.getWidth shouldBe 200
     bitmap.getHeight shouldBe 120
     bitmap.getColor(5, 5) shouldBe 0
     bitmap.getColor(85, 5) shouldBe 0xff1e1ec8
     bitmap.getColor(125, 5) shouldBe 0
     harness.frameOf((0, 0, 20, 20), red, scale = 2.0)
-    val again = Bitmap.Companion.makeFromImage(host.images.get.head)
+    val again = Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head))
     again.getColor(5, 5) shouldBe 0xffc81e1e
     again.getColor(85, 5) shouldBe 0xff1e1ec8
   }
@@ -306,7 +313,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     harness.frameOf((0, 0, 20, 20), red)
     harness.canvas.setSize(120, 60)
     harness.frameOf((40, 0, 20, 20), blue)
-    val bitmap = Bitmap.Companion.makeFromImage(host.images.get.head)
+    val bitmap = Bitmap.Companion.makeFromImage(LayerImages.joined(host.images.get.head))
     bitmap.getWidth shouldBe 120
     bitmap.getColor(5, 5) shouldBe 0
     bitmap.getColor(45, 5) shouldBe 0xff1e1ec8
@@ -351,20 +358,21 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     SkiaTextCaches.heldBy(harness.caches.backendCaches) shouldBe true
   }
 
-  "A layer's image frames" should "not copy the whole surface after a typing frame whose clear leaves tall columns (#2489)" in {
+  "A layer's image frames" should "bring the layer only the rows a typing frame changed, though its clear leaves tall columns (#2489)" in {
     // The frame's clear covers everything the plan keeps nothing of, here the columns either side of the text rows,
-    // as tall as the window; banded by rows, they reached every row and the copy was the whole surface.
+    // as tall as the window, which reach every band with the pixels it already has.
     val canvas = new JPanel
     canvas.setSize(100, 60)
     val caches   = TestMeasure.renderCaches()
-    val factory  = new LayerSurfaceFactory(_ => new FakeHost, SkiaRasterSurfaceFactory, LayerFrames.Image)
+    val host     = new FakeHost
+    val factory  = new LayerSurfaceFactory(_ => host, SkiaRasterSurfaceFactory, LayerFrames.Image)
     val row      = PixelRect(12, 20, 76, 10)
     val reported = new AtomicReference(Option.empty[List[PixelRect]])
     def frame(paint: com.serenity.ui.renderer.RenderSurface => Unit): Unit =
       val surface = factory.create(
         FrameSurfaceRequest(
           CellMetrics(8, 16, 12),
-          AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+          TestFontSpecs.logical("Monospaced", 12),
           SwingCanvasGeometry.of(canvas),
           SwingPresentationSite(canvas),
           _ => (),
@@ -376,15 +384,15 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
       )
       paint(surface)
       surface.flush()
+    caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames(bandRows = 10))
     frame(_.pixels.fillPixelRect(0, 0, 100, 60, blue))
     reported.set(Some(List(row)))
-    (1 to 3).foreach { _ =>
+    List(red, blue, red).foreach { typed =>
       frame { surface =>
         surface.clearViewportExcept(blue, List(PixelRect(12, 0, 76, 20), PixelRect(12, 30, 76, 30)))
-        surface.pixels.fillPixelRect(row.xPx, row.yPx, row.widthPx, row.heightPx, red)
+        surface.pixels.fillPixelRect(row.xPx, row.yPx, row.widthPx, row.heightPx, typed)
       }
+      val shown :: before :: _ = host.images.get: @unchecked
+      shown.bands.filterNot(before.bands.contains).map(_.area) shouldBe Vector(DeviceArea(0, 20, 100, 10))
     }
-    frame(_ => ())
-    val copied = caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames).copiedPixels
-    copied should be < 100L * 60 / 2
   }

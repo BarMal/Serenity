@@ -1,9 +1,7 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
-import cats.effect.IO
 import cats.effect.unsafe.IORuntime
 import com.serenity.FramePixels
 import com.serenity.keystroke.events.InsertChar
@@ -11,10 +9,11 @@ import com.serenity.perf.LaptopFrameBenchmarks.{LogicalHeightPx, LogicalWidthPx}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
-import org.typelevel.log4cats.noop.NoOpLogger
+import com.serenity.ui.renderer.FontSpec
 
 /** `skia.laptop.render.typing_frame_2x` with a ligature font, and with a letter the frame has never seen on every call.
   *
@@ -27,9 +26,9 @@ private[perf] object LigatureTypingBenchmarks:
   given Balance = Balance.default
 
   /** The bundled code font as the app loads it, ligatures on, for both the code and the text font of the frame. */
-  private def ligatureFont(using IORuntime): Font =
-    AwtFonts
-      .loadCodeFont(FontConfig(fontSize = LaptopFrameBenchmarks.codeFont.getSize2D))(using NoOpLogger[IO])
+  private def ligatureFont(using IORuntime): FontSpec =
+    FontLoader
+      .loadCodeSpec(FontConfig(fontSize = LaptopFrameBenchmarks.codeFont.sizePt))
       .unsafeRunSync()
 
   def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
@@ -54,7 +53,7 @@ private[perf] object LigatureTypingBenchmarks:
           3,
           BenchmarkIterationCounts.RandomTyping,
           () =>
-            assert(AwtFonts.ligaturesEnabled(font), "the benchmark font has no ligatures on")
+            assert(font.ligatures, "the benchmark font has no ligatures on")
             assert(LaptopFrameBenchmarks.hasPixels(typeAndShow()), "typing a letter drew nothing")
           ,
           () => typeAndShow(),

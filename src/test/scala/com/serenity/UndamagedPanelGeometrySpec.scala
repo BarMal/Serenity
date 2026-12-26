@@ -1,9 +1,9 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
+import com.serenity.testkit.TestFontSpecs
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,8 +16,8 @@ abstract class UndamagedPanelGeometrySpec(codeSize: Int, windowHeight: Int)
     with Matchers
     with PersistedFrameFixture:
 
-  override protected lazy val codeFont: Font = Font(Font.MONOSPACED, Font.PLAIN, codeSize)
-  override protected lazy val logicalH: Int  = windowHeight
+  override protected lazy val codeFont: FontSpec = TestFontSpecs.logical("Monospaced", codeSize.toFloat)
+  override protected lazy val logicalH: Int      = windowHeight
 
   private val second = BufferId(2)
 

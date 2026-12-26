@@ -1,7 +1,6 @@
 package com.serenity.perf
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import cats.effect.unsafe.implicits.global
@@ -13,7 +12,15 @@ import com.serenity.richtext.RichTextDocument
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, executeCommand, switchToPane, updateState}
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, FrameDiff, FrameMismatchDump, FramePlanReport, PresentAreas, TestMeasure}
+import com.serenity.testkit.{
+  ArgbPixels,
+  AwtFonts,
+  FrameDiff,
+  FrameMismatchDump,
+  FramePlanReport,
+  PresentAreas,
+  TestMeasure
+}
 import com.serenity.ui.layout.{BundledInterFont, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity, ThumbPaint}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
@@ -73,7 +80,7 @@ trait ColdFrameHarness:
     /** What the planner drew and kept for the latest frame. */
     def lastPlan: Option[FramePlan] = lastOutput.get.lastPlan.get
 
-    def render(state: AppState, damage: Damage): BufferedImage = renderFrame(state, damage).toImage
+    def render(state: AppState, damage: Damage): ArgbPixels = renderFrame(state, damage).pixels
 
     /** Draws the frame and returns the pixels the window shows: the screen, which later frames draw over, with the
       * frame's scrollbar thumbs filled over it as a window fills them when it presents a frame.
@@ -131,9 +138,9 @@ trait ColdFrameHarness:
   /** Draws the cold frame of `state` into lent images, with caches made for this frame alone, and runs `use` on it
     * before the images go back; the frame is valid only inside `use`.
     */
-  protected def coldFrameWith[A](state: AppState, scale: Double)(use: BufferedImage => A): A =
+  protected def coldFrameWith[A](state: AppState, scale: Double)(use: ArgbPixels => A): A =
     coldFramePixelsWith(state, scale)(pixels =>
-      use(FramePixels.image(deviceWidthPx(scale), deviceHeightPx(scale), pixels))
+      use(ArgbPixels.adopting(deviceWidthPx(scale), deviceHeightPx(scale), pixels))
     )
 
   /** The same, read as pixels, which builds no image. */
@@ -146,7 +153,7 @@ trait ColdFrameHarness:
       )
     }
 
-  protected def differing(drawn: BufferedImage, state: AppState, scale: Double): Seq[(Int, Int)] =
+  protected def differing(drawn: ArgbPixels, state: AppState, scale: Double): Seq[(Int, Int)] =
     coldFrameWith(state, scale)(cold => FrameDiff.differing(drawn, cold))
 
   protected def differingPixels(drawn: Array[Int], state: AppState, scale: Double): Seq[(Int, Int)] =
@@ -168,13 +175,13 @@ trait ColdFrameHarness:
   protected def failureReport(
     step: Int,
     label: String,
-    drawn: BufferedImage,
-    cold: BufferedImage,
+    drawn: ArgbPixels,
+    cold: ArgbPixels,
     diff: Seq[(Int, Int)],
     plan: Option[FramePlan],
     scale: Double
   ): String =
-    val coverage = FramePlanReport.coverage(plan, diff, scale, drawn.getWidth, drawn.getHeight)
+    val coverage = FramePlanReport.coverage(plan, diff, scale, drawn.widthPx, drawn.heightPx)
     s"${failureLine(step, label, diff, plan)}\n${FrameMismatchDump.write(s"step $step $label", drawn, cold, diff, Some(coverage))}"
 
   final protected class Session(document: RichTextDocument, scale: Double, config: AppConfig = baseConfig):
@@ -264,15 +271,15 @@ trait ColdFrameHarness:
           val report =
             if full then
               val (width, height) = (deviceWidthPx(scale), deviceHeightPx(scale))
-              val drawnImage      = FramePixels.image(width, height, drawn)
-              val coldImage       = FramePixels.image(width, height, cold)
-              failureReport(n, label, drawnImage, coldImage, diff, frames.lastPlan, scale)
+              val drawnPixels     = ArgbPixels.adopting(width, height, drawn)
+              val coldPixels      = ArgbPixels.adopting(width, height, cold)
+              failureReport(n, label, drawnPixels, coldPixels, diff, frames.lastPlan, scale)
             else failureLine(n, label, diff, frames.lastPlan)
           failures.updateAndGet(_ :+ report)
       }
 
     /** What a cold frame draws for the state as it now stands. */
-    def coldFrame(): BufferedImage =
+    def coldFrame(): ArgbPixels =
       built.incrementAndGet()
       Pooled(scale, persists = false).render(shown.get, Damage.Everything)
 
@@ -285,9 +292,9 @@ trait ColdFrameHarness:
     def planOfLastFrame: Option[FramePlan] = frames.lastPlan
 
     /** What the window shows after the latest step. */
-    def screen: BufferedImage =
+    def screen: ArgbPixels =
       built.incrementAndGet()
-      FramePixels.image(deviceWidthPx(scale), deviceHeightPx(scale), onScreen.get)
+      ArgbPixels(deviceWidthPx(scale), deviceHeightPx(scale), onScreen.get)
 
     /** How many images this session has built; a step builds none. */
     def imagesBuilt: Int = built.get

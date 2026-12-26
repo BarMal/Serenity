@@ -1,8 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,9 +14,9 @@ class SkiaRuleMetricsSpec extends AnyFlatSpec with Matchers:
   private val faces = TestBundledTypefaces.cacheWithInter()
 
   private val specs = Vector(
-    "bundled Inter" -> AwtFonts.spec(new Font("Inter", Font.PLAIN, 14)),
-    "DejaVu Sans"   -> AwtFonts.spec(new Font("DejaVu Sans", Font.PLAIN, 12)),
-    "Monospaced"    -> AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 13))
+    "bundled Inter" -> FontLoader.logicalSpec("Inter", 14f),
+    "DejaVu Sans"   -> FontLoader.logicalSpec("DejaVu Sans", 12f),
+    "Monospaced"    -> FontLoader.logicalSpec("Monospaced", 13f)
   )
 
   private def struck(spec: FontSpec): FontSpec = spec.copy(strikethrough = true)
