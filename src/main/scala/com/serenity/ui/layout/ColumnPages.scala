@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 import com.serenity.rope.Rope
 import com.serenity.state.models.{Buffer, BufferId}
 import com.serenity.ui.fonts.FontFallback
-import com.serenity.ui.layout.ColumnPaging.{ColumnStart, Page}
+import com.serenity.ui.layout.ColumnPaging.{ColumnStart, DirtyFrom, Page}
 import com.serenity.ui.layout.VisualLineIndexStore.StampRelation
 import com.serenity.ui.openings.OpeningSettings
 import com.serenity.ui.renderer.FontSpec
@@ -57,7 +57,7 @@ final private[serenity] class ColumnPages(crossCheck: Boolean = false):
     val page = entries
       .get(buffer.id)
       .filter(entry => entry.inputs == inputs && entry.start == start && entry.columnCount == columnCount)
-      .fold(pager.page(start, columnCount))(entry => pager.repage(entry.page, firstDirtyLine(entry, buffer, stamp)))
+      .fold(pager.page(start, columnCount))(entry => pager.repage(entry.page, dirtyFrom(entry, buffer, stamp, pager)))
     if crossCheck && page.columns != pager.page(start, columnCount).columns then differing.incrementAndGet(): Unit
     entries.put(
       buffer.id,
@@ -65,18 +65,30 @@ final private[serenity] class ColumnPages(crossCheck: Boolean = false):
     )
     page
 
-  private def firstDirtyLine(entry: Entry, buffer: Buffer, stamp: AnyRef): Int =
-    val content = buffer.document.content
-    val text =
-      if entry.content eq content then Int.MaxValue
-      else
-        buffer.document
-          .changeSinceText(entry.version, entry.content)
-          .fold(0)(change => change.lineSpans(entry.content).headOption.fold(Int.MaxValue)(_.oldFirst))
+  private def dirtyFrom(entry: Entry, buffer: Buffer, stamp: AnyRef, pager: ColumnPager): DirtyFrom =
+    val text = textDirtyFrom(entry, buffer, pager)
     VisualLineIndexStore.stampsRelate(entry.stamp, stamp) match
-      case StampRelation.Same               => text
-      case StampRelation.AgreesBefore(line) => math.min(text, line)
-      case StampRelation.Unrelated          => 0
+      case StampRelation.Same                                   => text
+      case StampRelation.AgreesBefore(line) if line > text.line => text
+      case StampRelation.AgreesBefore(line)                     => DirtyFrom(math.min(text.line, line), 0)
+      case StampRelation.Unrelated                              => DirtyFrom(0, 0)
+
+  /** Where the document's recorded change starts, with the rows of its first line that the line's last wrap shows the
+    * change leaves alone.
+    */
+  private def textDirtyFrom(entry: Entry, buffer: Buffer, pager: ColumnPager): DirtyFrom =
+    if entry.content eq buffer.document.content then DirtyFrom(Int.MaxValue, 0)
+    else
+      buffer.document.changeSinceText(entry.version, entry.content).fold(DirtyFrom(0, 0)) { change =>
+        change.parts.headOption.fold(DirtyFrom(Int.MaxValue, 0)) { first =>
+          val (line, column) = entry.content.offsetToLineColumn(first.from)
+          val rowsKept = entry.content
+            .getLine(line)
+            .flatMap(oldText => pager.unchangedRowsBefore(line, oldText, column))
+            .getOrElse(0)
+          DirtyFrom(line, rowsKept)
+        }
+      }
 
 private[serenity] object ColumnPages:
 

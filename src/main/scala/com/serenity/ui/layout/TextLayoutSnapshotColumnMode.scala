@@ -114,6 +114,18 @@ object TextLayoutSnapshotColumnMode:
           maxRows,
           richText,
           wrapCache
+        ),
+      (line, oldText, column) =>
+        LineLayout.unchangedRowsBefore(
+          line,
+          oldText,
+          width,
+          font,
+          measuredLayout,
+          cellMetrics,
+          richText,
+          wrapCache,
+          column
         )
     )
 

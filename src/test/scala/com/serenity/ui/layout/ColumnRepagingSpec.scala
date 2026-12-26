@@ -244,3 +244,53 @@ class ColumnRepagingSpec extends AnyFlatSpec with Matchers:
     val kept    = math.max(0, oldRows.zip(newRows).takeWhile(_ == _).size - 1)
     pager(after).repage(before, ColumnPaging.DirtyFrom(topLine + 1, kept)).columns shouldBe fresh.columns
   }
+
+  "The pages a layout keeps" should "keep the columns closed on rows of the edited paragraph its wrap left alone" in {
+    val placedLines = java.util.concurrent.ConcurrentLinkedQueue[Int]()
+    val cache       = TestMeasure.wrapCache()
+    val pages       = ColumnPages()
+    val dirtyLine   = topLine + 1
+    def pager(of: Buffer) = TextLayoutSnapshotColumnMode.pagerFor(
+      of,
+      width,
+      font,
+      of.viewport.visibleLines,
+      Some(CellMetrics.cellUnit),
+      forceCellLayout = true,
+      wrapCache = cache
+    )
+    def pageOf(of: Buffer, laidOutBy: ColumnPager) =
+      pages.pageFor(
+        of,
+        inputs,
+        VisualLineIndexStore.stampOf(laidOutBy.richText),
+        laidOutBy,
+        ColumnStart(topLine, 0),
+        columns
+      )
+    val buffer = bufferOf(longParagraphText)
+    val before = pageOf(buffer, pager(buffer))
+    before.boundaries.headOption.map(_.line) shouldBe Some(dirtyLine)
+    val after = edited(buffer, insertedAt(longParagraphText, dirtyLine, 600, "typed "))
+
+    val repaged = pageOf(after, pager(after).countingPlacements(line => placedLines.add(line): Unit))
+
+    repaged.columns shouldBe pager(after).page(ColumnStart(topLine, 0), columns).columns
+    import scala.jdk.CollectionConverters.*
+    withClue("lines placed from the page's start: ")(placedLines.asScala.filter(_ < dirtyLine) shouldBe empty)
+  }
+
+  private val inputs = PageInputs(
+    width,
+    font,
+    Some(CellMetrics.cellUnit),
+    forceCellLayout = true,
+    proseScale = 1.0f,
+    dropCapsEnabled = true,
+    tabSize = 4,
+    headings = com.serenity.ui.theme.HeadingSettings.default,
+    openings = com.serenity.ui.openings.OpeningSettings.default,
+    dropCapGapEm = DropCapLayout.DefaultGapEm,
+    fallback = com.serenity.ui.fonts.FontFallback.Default,
+    visibleLines = 10
+  )

@@ -116,6 +116,8 @@ object ColumnPaging:
 /** The columns of one buffer at one layout: where each starts, and the rows each holds. `place(line, maxRows)` gives
   * the placed rows of a logical line, the first `maxRows` of them at most; `heightIndex` builds, from a line's pixel
   * total, the index that lets whole lines that fit be skipped without being read.
+  * `unchangedRows(line, oldText, column)` is how many leading placed rows of `oldText`, as line `line` laid out, an
+  * edit at `column` of it leaves as they were, when that is known.
   *
   * Both questions -- where the next column starts, and which rows a column holds -- are answered by the same
   * [[ColumnPaging]] rule, so painting a page and anchoring the viewport to it cannot disagree.
@@ -125,7 +127,8 @@ final class ColumnPager(
     lineCount: Int,
     frame: ColumnPaging.Frame,
     heightIndex: (Int => Int) => VisualRowCounts,
-    place: (Int, Int) => Vector[TextVisualLine]
+    place: (Int, Int) => Vector[TextVisualLine],
+    unchangedRows: (Int, String, Int) => Option[Int] = (_, _, _) => None
 ):
   import ColumnPaging.*
 
@@ -182,6 +185,11 @@ final class ColumnPager(
         pageFrom(previous.start, wanted, resume.line, resume.row, resumed)
       }
 
+  /** How many leading rows of line `line`, laid out as `oldText`, an edit starting at `column` of it leaves as they
+    * were; `None` when that is not known.
+    */
+  def unchangedRowsBefore(line: Int, oldText: String, column: Int): Option[Int] = unchangedRows(line, oldText, column)
+
   /** This pager with `counting` told the line of every placement, for a spec to count what laying out reads. */
   private[layout] def countingPlacements(counting: Int => Unit): ColumnPager =
     ColumnPager(
@@ -192,6 +200,8 @@ final class ColumnPager(
       (line, maxRows) =>
         counting(line)
         place(line, maxRows)
+      ,
+      unchangedRows
     )
 
   private def pageFrom(start: ColumnStart, wanted: Int, line: Int, row: Int, state: Fill): Page =
