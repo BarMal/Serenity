@@ -169,18 +169,6 @@ object PixelRect:
     val bottom = rect.bottomPx.min(bounds.bottomPx)
     Option.when(left < right && top < bottom)(PixelRect(left, top, right - left, bottom - top))
 
-  /** `pieces`, disjoint, with those of the same width that abut vertically merged into one. */
-  def joinedVertically(pieces: List[PixelRect]): List[PixelRect] =
-    pieces
-      .groupBy(piece => (piece.xPx, piece.widthPx))
-      .values
-      .flatMap(_.sortBy(_.yPx).foldLeft(List.empty[PixelRect]) {
-        case (above :: earlier, piece) if above.bottomPx == piece.yPx =>
-          above.copy(heightPx = above.heightPx + piece.heightPx) :: earlier
-        case (joined, piece) => piece :: joined
-      })
-      .toList
-
   /** The stretches of `left` to `right` that the holes crossing the height `top` leave bare, as left and right edges,
     * alternating. A hole crosses the heights from its top to just above its bottom.
     */
