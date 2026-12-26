@@ -195,7 +195,8 @@ class DamageProducerStateChangesSpec extends AnyFlatSpec with Matchers:
         before.runtime.languageService.copy(diagnosticsState =
           before.runtime.languageService.diagnosticsState
             .copy(diagnostics =
-              before.runtime.languageService.diagnosticsState.diagnostics.updated(uri, List(diagnostic))
+              before.runtime.languageService.diagnosticsState.diagnostics
+                .updated(uri, LineDiagnostics.of(List(diagnostic)))
             )
         )
       )

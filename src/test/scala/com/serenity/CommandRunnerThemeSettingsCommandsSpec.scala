@@ -83,7 +83,7 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers:
   ): List[String] =
     def readMessages: IO[List[String]] =
       stateManager.getCurrentState.map(
-        _.runtime.languageService.diagnosticsState.diagnostics.getOrElse(uri, Nil).map(_.message)
+        _.runtime.languageService.diagnosticsState.diagnostics.get(uri).toList.flatMap(_.all).map(_.message)
       )
 
     def loop(remaining: Int): IO[List[String]] =

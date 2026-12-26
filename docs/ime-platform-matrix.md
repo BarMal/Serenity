@@ -1,7 +1,6 @@
 # IME platform matrix
 
-Evidence-gathering for issue #2008 (no IME pre-edit, so CJK users cannot type). Nothing in the editor consumes
-input-method events yet; this page says what to measure on each platform before the composition model is built on it.
+How each platform's input methods behave with the editor (#2008, #2349), and how to measure it.
 
 ## Turning the diagnostic on
 
@@ -45,16 +44,19 @@ Fill in one column per platform. Record the JDK version and vendor.
 
 | Question | macOS | Windows | Linux IBus | Linux Fcitx |
 | --- | --- | --- | --- | --- |
-| Does `KEY_TYPED` carry committed text? | | | No: one input-method event per commit, inserted once | |
-| Which XIM style does the JDK pick? (X11 only) | n/a | n/a | On-the-spot (pre-edit callbacks) | |
-| Does `endComposition` commit or discard? | | | Discards. Focus loss does too, but the event that says so only arrives with the next key | |
-| Does the platform stop drawing its own pre-edit once `InputMethodRequests` is non-null? | | | Yes, if it is non-null when the canvas takes focus | |
-| Which `REQ` methods are called, and how often? | | | None, so the candidate window sits at the window's bottom left | |
-| Is the committed astral character delivered as one event or as two surrogate halves? | | | One event | |
-| Does a commit after a cursor move arrive with a fresh `INPUT_METHOD_TEXT_CHANGED`? | | | Yes; the text goes where the composition began | |
+| Does `KEY_TYPED` carry committed text? | | | No: one input-method event per commit, inserted once | No: one input-method event per commit, inserted once |
+| Which XIM style does the JDK pick? (X11 only) | n/a | n/a | On-the-spot (pre-edit callbacks) | On-the-spot, once Fcitx is set to offer it (below) |
+| Does `endComposition` commit or discard? | | | Discards. Focus loss does too, but the event that says so only arrives with the next key | Not measured. Focus loss and switching engine commit |
+| Does the platform stop drawing its own pre-edit once `InputMethodRequests` is non-null? | | | Yes, if it is non-null when the canvas takes focus | Yes, with the setting below |
+| Which `REQ` methods are called, and how often? | | | None, so the candidate window sits at the window's bottom left | None, so the candidate window sits at the window's bottom left |
+| Is the committed astral character delivered as one event or as two surrogate halves? | | | One event | Not measured |
+| Does a commit after a cursor move arrive with a fresh `INPUT_METHOD_TEXT_CHANGED`? | | | Yes; the text goes where the composition began | Yes; the text goes where the composition began |
 
 The Linux IBus column was run on 2026-12-22: IBus 1.5.29 under Xvfb and openbox, OpenJDK 25.0.5.1 (Ubuntu), engines
 `kkc` (Japanese) and `libpinyin`, scale 1. HiDPI and tiling compositors are not covered.
+
+The Linux Fcitx column was run on 2026-12-26: Fcitx 5.1.7 under Xvfb and openbox, OpenJDK 25.0.5.1 (Ubuntu), engines
+KKC (Japanese) and Pinyin, scales 1 and 2, which behaved the same. Tiling compositors are not covered.
 
 ## Open questions
 
@@ -76,3 +78,7 @@ The issue's acceptance run is IBus on the X11 toolkit (`SERENITY_TOOLKIT`).
 With IBus 1.5.29's default settings, `libpinyin` text that has been committed stays drawn as pre-edit until the next
 composition starts. IBus's X11 bridge never says the pre-edit is over, and a plain Xlib client sees the same. Starting the
 daemon with `IBUS_ENABLE_SYNC_MODE=2` avoids it; `kkc` is not affected.
+
+Fcitx 5 does not offer the on-the-spot style by default, so it draws the text being composed in a box of its own below
+the window's bottom left corner. To compose inline, turn on **Use On The Spot Style** in the settings of Fcitx's X Input
+Method addon (`UseOnTheSpot=True` in `~/.config/fcitx5/conf/xim.conf`) and restart Fcitx.

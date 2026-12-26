@@ -89,7 +89,9 @@ object SpellChecker:
     * method itself never touches the filesystem, so it is safe to call from inside `Ref.update`.
     */
   def refreshDiagnostics(state: AppState, dictionary: DictionarySnapshot): AppState =
-    val preserved = state.runtime.languageService.diagnosticsState.diagnostics.view
+    val preserved = LineDiagnostics
+      .lists(state.runtime.languageService.diagnosticsState.diagnostics)
+      .view
       .mapValues(_.filterNot(isSpellCheckDiagnostic))
       .filter(_._2.nonEmpty)
       .toMap
@@ -128,7 +130,11 @@ object SpellChecker:
     state.copy(runtime =
       state.runtime.copy(languageService =
         state.runtime.languageService.copy(diagnosticsState =
-          state.runtime.languageService.diagnosticsState.copy(diagnostics = refreshed, spellCheckCache = cache)
+          state.runtime.languageService.diagnosticsState.copy(
+            diagnostics =
+              LineDiagnostics.byDocument(state.runtime.languageService.diagnosticsState.diagnostics, refreshed),
+            spellCheckCache = cache
+          )
         )
       )
     )
@@ -213,7 +219,7 @@ object SpellChecker:
         .map(uri -> _)
     }
     val diagnostics = (held.diagnostics.keySet ++ now.keySet).iterator.flatMap { uri =>
-      val shown = held.diagnostics.getOrElse(uri, Nil)
+      val shown = held.diagnostics.get(uri).fold(List.empty[Diagnostic])(_.all)
       val spell =
         if !now.contains(uri) then Nil
         else published.get(uri).fold(shown.filter(isSpellCheckDiagnostic))(_._1)
@@ -227,7 +233,10 @@ object SpellChecker:
     current.copy(runtime =
       current.runtime.copy(languageService =
         current.runtime.languageService.copy(diagnosticsState =
-          held.copy(diagnostics = withoutIgnoredWords(current, diagnostics), spellCheckCache = cache)
+          held.copy(
+            diagnostics = LineDiagnostics.byDocument(held.diagnostics, withoutIgnoredWords(current, diagnostics)),
+            spellCheckCache = cache
+          )
         )
       )
     )
@@ -307,7 +316,12 @@ object SpellChecker:
     state.copy(runtime =
       state.runtime.copy(languageService =
         state.runtime.languageService.copy(diagnosticsState =
-          diagnosticsState.copy(diagnostics = withoutIgnoredWords(state, diagnosticsState.diagnostics))
+          diagnosticsState.copy(diagnostics =
+            LineDiagnostics.byDocument(
+              diagnosticsState.diagnostics,
+              withoutIgnoredWords(state, LineDiagnostics.lists(diagnosticsState.diagnostics))
+            )
+          )
         )
       )
     )
@@ -414,6 +428,10 @@ object SpellChecker:
     diagnostic.source.contains(Source)
 
   /** `diagnostics` with everything but spell-check's own dropped, and the documents left with none. */
-  def onlySpellCheck(diagnostics: Map[DocumentUri, List[Diagnostic]]): Map[DocumentUri, List[Diagnostic]] =
-    diagnostics.view.mapValues(_.filter(isSpellCheckDiagnostic)).filter(_._2.nonEmpty).toMap
+  def onlySpellCheck(diagnostics: Map[DocumentUri, LineDiagnostics]): Map[DocumentUri, LineDiagnostics] =
+    LineDiagnostics.byDocument(
+      diagnostics,
+      LineDiagnostics.lists(diagnostics).view.mapValues(_.filter(isSpellCheckDiagnostic)).filter(_._2.nonEmpty).toMap
+    )
+
 end SpellChecker

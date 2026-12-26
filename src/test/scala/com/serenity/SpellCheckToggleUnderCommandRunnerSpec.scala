@@ -97,7 +97,9 @@ class SpellCheckToggleUnderCommandRunnerSpec extends AnyFlatSpec with Matchers:
     state.copy(runtime =
       state.runtime.copy(languageService =
         LanguageServiceState(diagnosticsState =
-          DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> List(misspelling)))
+          DiagnosticsState(diagnostics =
+            Map(SpellChecker.diagnosticsUri(buffer) -> LineDiagnostics.of(List(misspelling)))
+          )
         )
       )
     )

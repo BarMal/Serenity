@@ -84,8 +84,7 @@ object SystemEventReducer:
     event match
       case LspEvent.LspDiagnosticsReceived(rawUri, diagnostics) =>
         withOpenDocumentData(rawUri, state) { (uri, languageService) =>
-          val held = languageService.diagnosticsState
-          languageService.copy(diagnosticsState = held.copy(diagnostics = held.diagnostics + (uri -> diagnostics)))
+          languageService.copy(diagnosticsState = languageService.diagnosticsState.published(uri, diagnostics))
         }
 
       case LspEvent.LspHoverReceived(text, anchor) =>
