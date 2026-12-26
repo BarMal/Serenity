@@ -33,8 +33,8 @@ object NextPageText:
   /** The rows of the last page drawn, and what all of them were drawn with. */
   final private case class Drawn(codeFont: FontSpec, textFont: FontSpec, theme: Theme, rows: Set[Row])
 
-  /** Fills `caches` with the focused pane's text; nothing for an owner that measures none, as a terminal's does. Typing
-    * leaves most of the next page as it was, so each call draws only the rows the last page drawn did not have.
+  /** Fills `caches` with the focused pane's text; nothing for an owner that never drew with Skia, as a terminal's.
+    * Typing leaves most of the next page as it was, so each call draws only the rows the last page drawn did not have.
     */
   def warmer(caches: RenderCaches): SceneAhead.Warmer =
     val last = new AtomicReference[Option[Drawn]](None)
@@ -42,7 +42,7 @@ object NextPageText:
       for
         case Focus.EditorPane(paneId) <- Some(page.state.persisted.focus)
         buffer <- bufferIn(page.state, paneId)
-        if caches.measurer.isDefined && current()
+        if SkiaTextCaches.heldBy(caches.backendCaches) && current()
       do
         val lines = rowsOf(page, paneId)
         val rows  = lines.map(rowOf(page.state, buffer, _))

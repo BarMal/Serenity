@@ -228,10 +228,13 @@ class NextPageTextSpec extends AnyFlatSpec with Matchers:
     ) shouldBe empty
   }
 
-  it should "do nothing for an owner that measures no text" in {
-    val paging = Paging(prose)
+  it should "make no Skia caches for an owner that never drew with Skia" in {
+    val paging   = Paging(prose)
+    val terminal = RenderCaches.create()
 
-    noException should be thrownBy NextPageText.warmer(RenderCaches.create())(paging.ahead(), () => true)
+    NextPageText.warmer(terminal)(paging.ahead(), () => true)
+
+    SkiaTextCaches.heldBy(terminal.backendCaches) shouldBe false
   }
 
   it should "leave the pixels of a frame drawn at the same time alone" in {
