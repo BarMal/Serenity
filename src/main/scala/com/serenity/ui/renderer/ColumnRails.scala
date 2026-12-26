@@ -1,5 +1,6 @@
 package com.serenity.ui.renderer
 
+import com.serenity.state.models.PaneId
 import com.serenity.ui.layout.*
 
 /** The pixels of a multi-column pane's line-number rails, which a frame repaints a row band at a time.
@@ -28,20 +29,37 @@ private[renderer] object ColumnRails:
       row.copy(yPx = from, heightPx = (until - from).max(0))
     }
 
-  /** The bands of the rows `rows` leaves alone. */
-  def keptBands(
+/** One e-reader column's line-number rail in a frame. Its bands are built when first read, then read again by each part
+  * of the frame that asks: the planner's kept and repainted bands and the painter's.
+  */
+final class ColumnRail(
     context: RenderContext,
-    rail: LayoutRect,
-    snapshot: TextLayoutSnapshot,
-    rows: Repaint[Int]
-  ): List[PixelRect] =
-    if rows.everything then Nil
-    else
-      rowBands(context, rail, snapshot).toList.zipWithIndex.collect { case (band, row) if !rows.includes(row) => band }
+    contentRect: LayoutRect,
+    val placement: ColumnSnapshotPlacement
+):
+  val rect: LayoutRect = ColumnRails.railRect(contentRect, placement)
+
+  lazy val rowBands: Vector[PixelRect] = ColumnRails.rowBands(context, rect, placement.snapshot)
 
   /** The rail pixels no row owns. */
-  def unownedBands(context: RenderContext, rail: LayoutRect, snapshot: TextLayoutSnapshot): List[PixelRect] =
-    PixelRect.uncoveredWithin(
-      RendererChromePlan.pixelRectOf(context.cellMetrics)(rail),
-      rowBands(context, rail, snapshot).toList
-    )
+  lazy val unownedBands: List[PixelRect] =
+    PixelRect.uncoveredWithin(RendererChromePlan.pixelRectOf(context.cellMetrics)(rect), rowBands.toList)
+
+  /** The bands of the rows `rows` leaves alone. */
+  def keptBands(rows: Repaint[Int]): List[PixelRect] =
+    if rows.everything then Nil
+    else rowBands.toList.zipWithIndex.collect { case (band, row) if !rows.includes(row) => band }
+
+/** Every multi-column pane's [[ColumnRail]]s for one frame, in the order of the pane's column placements. */
+final case class FrameColumnRails(byPane: Map[PaneId, Vector[ColumnRail]]):
+  def of(paneId: PaneId): Vector[ColumnRail] = byPane.getOrElse(paneId, Vector.empty)
+
+object FrameColumnRails:
+  val empty: FrameColumnRails = FrameColumnRails(Map.empty)
+
+  def of(context: RenderContext, renderPlan: EditorPaneRenderPlan): FrameColumnRails =
+    FrameColumnRails(renderPlan.columnSnapshots.flatMap { (paneId, placements) =>
+      renderPlan.paneLayouts
+        .get(paneId)
+        .map(layout => paneId -> placements.map(ColumnRail(context, layout.contentRect, _)))
+    })

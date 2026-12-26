@@ -64,7 +64,12 @@ class FrameColumnRailsSpec extends AnyFlatSpec with Matchers:
     (context, RendererPaneSetup.prepareEditorPaneRenderPlan(state, context, scene))
 
   /** `ColumnRails.keptBands` before the frame shared its bands. */
-  private def referenceKept(context: RenderContext, rail: LayoutRect, snapshot: TextLayoutSnapshot, rows: Repaint[Int]) =
+  private def referenceKept(
+    context: RenderContext,
+    rail: LayoutRect,
+    snapshot: TextLayoutSnapshot,
+    rows: Repaint[Int]
+  ) =
     if rows.everything then Nil
     else
       ColumnRails.rowBands(context, rail, snapshot).toList.zipWithIndex.collect {
