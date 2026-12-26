@@ -16,7 +16,6 @@ object FontLoader:
   enum TextScaleMode(val configKey: String):
     case Auto   extends TextScaleMode("auto")
     case Manual extends TextScaleMode("manual")
-    case Off    extends TextScaleMode("off")
 
   final case class FontConfig(
       codeFontFamily: String = BundledCodeFontFamily,
@@ -81,8 +80,6 @@ object FontLoader:
           copy(textScaleMultiplier = 1.0)
         case TextScaleMode.Manual =>
           copy(textScaleMultiplier = FontConfig.clampTextScale(textScaleMultiplier))
-        case TextScaleMode.Off =>
-          copy(textScaleMultiplier = 1.0)
 
     private def scaledPointSize(size: Float): Float =
       (size.toDouble * FontConfig.clampTextScale(textScaleMultiplier)).toFloat
