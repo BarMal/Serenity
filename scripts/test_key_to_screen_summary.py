@@ -352,6 +352,13 @@ class SteadyTypingTests(unittest.TestCase):
         self.assertEqual(arm.rows["render"], (10.0, 10.0))
         self.assertEqual(arm.rows["render_other"], (2.5, 2.5))
 
+    def test_keeps_a_frames_hand_over_out_of_what_render_spent_elsewhere(self):
+        lines = [line.replace(" render_flush=0.50 ms", " render_flush=0.50 render_hand_over=1.50 ms")
+                 for line in steady_run([20.0])]
+        [arm] = self.steady({"a": lines})
+        self.assertEqual(arm.rows["render_hand_over"], (1.5, 1.5))
+        self.assertEqual(arm.rows["render_other"], (1.0, 1.0))
+
     def test_reduces_several_runs_by_their_median(self):
         [arm] = self.steady({name: steady_run([total]) for name, total in (("a", 10.0), ("b", 30.0), ("c", 11.0))})
         self.assertEqual(arm.rows["key"], (11.0, 11.0))

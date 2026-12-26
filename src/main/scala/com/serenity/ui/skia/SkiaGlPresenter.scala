@@ -6,7 +6,7 @@ import scala.concurrent.{Future, Promise}
 import scala.util.Try
 
 import cats.effect.{IO, Resource}
-import com.serenity.diagnostics.{FrameTimings, PaintSource}
+import com.serenity.diagnostics.{FramePhaseClock, FrameTimings, PaintSource}
 import com.serenity.ui.renderer.{CaretPaint, RenderSurface, ThumbPaint}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlThread, SdlGlWindow}
 import org.jetbrains.skia.{BlendMode, Paint}
@@ -39,22 +39,26 @@ final class SkiaGlPresenter private (
   private val framesDrawn    = new AtomicInteger(0)
   private val closed         = new AtomicBoolean(false)
 
-  /** Queues `render` to draw a frame onto the persistent surface. Completes when it has run, with why it could not. */
-  def draw(settings: GlFrameSettings)(render: RenderSurface => Unit): Future[Either[String, Unit]] =
+  /** Queues `render` to draw a frame onto the persistent surface. Completes when it has run, with why it could not.
+    * `phases` is told what the render thread spent on it.
+    */
+  def draw(settings: GlFrameSettings, phases: FramePhaseClock = new FramePhaseClock)(
+    render: RenderSurface => Unit
+  ): Future[Either[String, Unit]] =
     if closed.get then Future.successful(Left(SkiaGlPresenter.Closed))
+    else onRenderThread(_ => phases.onDrawThread(drawNow(settings)(render)))
+
+  private def drawNow(settings: GlFrameSettings)(render: RenderSurface => Unit): Either[String, Unit] =
+    if closed.get then Left(SkiaGlPresenter.Closed)
     else
-      onRenderThread { _ =>
-        if closed.get then Left(SkiaGlPresenter.Closed)
-        else
-          val result = frames.draw(settings)(render)
-          result.foreach { _ =>
-            val _        = framesDrawn.incrementAndGet()
-            val widthPx  = SkiaRenderSurface.deviceDimension(settings.logicalWidthPx, settings.deviceScale)
-            val heightPx = SkiaRenderSurface.deviceDimension(settings.logicalHeightPx, settings.deviceScale)
-            targets.ensure(widthPx, heightPx, settings.deviceScale).foreach(made => drawn.set(Some((settings, made))))
-          }
-          result
+      val result = frames.draw(settings)(render)
+      result.foreach { _ =>
+        val _        = framesDrawn.incrementAndGet()
+        val widthPx  = SkiaRenderSurface.deviceDimension(settings.logicalWidthPx, settings.deviceScale)
+        val heightPx = SkiaRenderSurface.deviceDimension(settings.logicalHeightPx, settings.deviceScale)
+        targets.ensure(widthPx, heightPx, settings.deviceScale).foreach(made => drawn.set(Some((settings, made))))
       }
+      result
 
   /** Asks for the latest drawn frame to be put on the window; nothing is drawn before the first frame. */
   def requestPresent(): Unit =

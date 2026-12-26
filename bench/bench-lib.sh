@@ -174,7 +174,7 @@ results_dir, label = sys.argv[1], sys.argv[2]
 phases = [
     "input-to-paint", "render", "render-cursor", "input-queue", "input-apply", "render-wait", "paint",
     "apply-decode", "apply-typed-step", "apply-event", "apply-placement", "apply-typed-commit", "apply-damage",
-    "render-layout", "render-draw", "render-flush", "paint-cycle", "paint-hop",
+    "render-layout", "render-draw", "render-flush", "render-hand-over", "paint-cycle", "paint-hop",
 ]
 # What each phase's percentiles are over (FrameTimingState). A sub-stage compares with its parent only over the same
 # population, so the table says which; a cursor-only frame is its own phase and not a `render` sample (#2794).
@@ -182,6 +182,7 @@ sampled_per = {
     "input-to-paint": "per input", "input-queue": "per dispatch", "input-apply": "per dispatch",
     "render-wait": "per frame after input", "render": "per full frame", "render-cursor": "per cursor frame",
     "render-layout": "per full frame", "render-draw": "per full frame", "render-flush": "per full frame",
+    "render-hand-over": "per full frame",
     "apply-decode": "per input or event", "apply-typed-step": "per input or event", "apply-event": "per input or event",
     "apply-placement": "per input or event",
     "apply-typed-commit": "per input or event", "apply-damage": "per dispatch",

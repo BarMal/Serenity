@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.IO
 import com.serenity.PersistedFrameFixture
-import com.serenity.diagnostics.{FramePhase, FrameTimings, PaintSource}
+import com.serenity.diagnostics.{FramePhase, FramePhaseClock, FrameTimings, PaintSource}
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, CursorPosition, Damage}
 import com.serenity.testkit.{SdlNativeTest, TestMeasure}
@@ -250,6 +250,16 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       summary.paints shouldBe Map(PaintSource.Swap -> 2)
       summary.phases(FramePhase.PaintWait).count shouldBe 2
       summary.phases(FramePhase.Paint).count shouldBe 2
+    }
+
+  "The hand-over of a frame to the render thread" should "be clocked apart from its layout, draw and flush" taggedAs SdlNativeTest in
+    painting(Nil) { window =>
+      val started = System.nanoTime()
+      window.full(state, cursorVisible = true)
+      val took  = System.nanoTime() - started
+      val split = FramePhaseClock.split(FramePhaseClock.Snapshot(0L, 0L), window.caches.framePhases.snapshot)
+      split(FramePhase.RenderHandOver) should be > 0L
+      split.values.sum should be <= took
     }
 
   "A frame that cannot be drawn" should "be reported, and the window left as it was" taggedAs SdlNativeTest in {

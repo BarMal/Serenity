@@ -44,8 +44,12 @@ enum FramePhase(val label: String):
   case RenderLayout extends FramePhase("render-layout")
   case RenderDraw   extends FramePhase("render-draw")
   case RenderFlush  extends FramePhase("render-flush")
-  case PaintWait    extends FramePhase("paint-wait")
-  case Paint        extends FramePhase("paint")
+
+  /** Getting a frame to the thread that draws it and the answer back, for a window that draws on a thread of its own.
+    */
+  case RenderHandOver extends FramePhase("render-hand-over")
+  case PaintWait      extends FramePhase("paint-wait")
+  case Paint          extends FramePhase("paint")
 
   /** What a layer's `Paint` splits into, when the layer says how its draw ended: Skiko's draw cycle (the replay, the
     * flush and the swap), and the hop of the cycle's end to the event thread, where the paint is stamped as ended.

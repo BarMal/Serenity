@@ -45,7 +45,7 @@ final class SdlFramePainter(
   ): Unit =
     val view    = currentView()
     val overlay = new AtomicReference(FrameOverlay.Empty)
-    val drawing = presenter.draw(settings(view, display, caches)) { surface =>
+    def drawing = presenter.draw(settings(view, display, caches), caches.framePhases) { surface =>
       overlay.set(
         RendererCursorOverlay.renderWithOverlay(
           state,
@@ -62,8 +62,8 @@ final class SdlFramePainter(
         )
       )
     }
-    Await
-      .result(drawing, Duration.Inf)
+    caches.framePhases
+      .awaitDrawn(Await.result(drawing, Duration.Inf))
       .fold(
         report,
         _ => show(state, overlay.get.carets, cursorVisible, caches)(presenter.showOverlay(overlay.get.thumbs, _))

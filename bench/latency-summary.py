@@ -24,6 +24,7 @@ SPLITS = (
     "render_layout",
     "render_draw",
     "render_flush",
+    "render_hand_over",
     "paint_cycle",
     "paint_hop",
 )
