@@ -1,11 +1,11 @@
 package com.serenity.ui.skia
 
-import java.awt.{Color, Font}
+import java.awt.Color
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JPanel
 
 import com.serenity.SkiaPixels
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest, RenderSurface}
@@ -38,7 +38,7 @@ class SkiaScrollOverpaintSpec extends AnyFlatSpec with Matchers:
     private def request: FrameSurfaceRequest =
       FrameSurfaceRequest(
         metrics,
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas),
         SwingPresentationSite(canvas),
         image =>

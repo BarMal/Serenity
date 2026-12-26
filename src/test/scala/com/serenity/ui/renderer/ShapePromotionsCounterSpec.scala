@@ -1,7 +1,7 @@
 package com.serenity.ui.renderer
 
 import com.serenity.diagnostics.{FrameCounter, FrameCounters}
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.skia.{SkiaFontCache, SkiaShapedTextCache}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -43,7 +43,7 @@ class ShapePromotionsCounterSpec extends AnyFlatSpec with Matchers:
     val activity = SurfaceActivity()
     val cache    = new SkiaShapedTextCache(capacityPerGeneration = 1)
     val font = new SkiaFontCache()
-      .faceFor(AwtFonts.spec(new java.awt.Font(java.awt.Font.SERIF, java.awt.Font.PLAIN, 14)))
+      .faceFor(TestFontSpecs.logical("Serif", 14))
       .font
     val _ = cache.stretchOf("a", font)
     val _ = cache.stretchOf("b", font)

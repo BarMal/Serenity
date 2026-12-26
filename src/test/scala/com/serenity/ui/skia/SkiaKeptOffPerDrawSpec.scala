@@ -1,8 +1,8 @@
 package com.serenity.ui.skia
 
-import java.awt.{Color, Font}
+import java.awt.Color
 
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.RenderSurface
 import com.serenity.ui.terminal.AwtColours
@@ -18,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
 class SkiaKeptOffPerDrawSpec extends AnyFlatSpec with Matchers:
 
   private val metrics  = CellMetrics(charWidth = 7, lineHeight = 14, ascent = 11)
-  private val font     = new Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12)
   private val width    = 120
   private val height   = 80
   private val page     = AwtColours.fromAwt(Color.WHITE)

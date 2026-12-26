@@ -1,12 +1,11 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JPanel
 
 import scala.util.Random
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
@@ -68,7 +67,7 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     private def request(frame: Frame): FrameSurfaceRequest =
       FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas).copy(deviceScale = DeviceScale(frame.scale, frame.scale)),
         SwingPresentationSite(canvas),
         image => shown.set(Some(image)),

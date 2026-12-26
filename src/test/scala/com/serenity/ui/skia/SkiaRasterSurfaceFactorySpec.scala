@@ -1,11 +1,10 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JPanel
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest, RenderSurface}
@@ -39,7 +38,7 @@ class SkiaRasterSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     private def request: FrameSurfaceRequest =
       FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas),
         SwingPresentationSite(canvas),
         image =>

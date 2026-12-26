@@ -1,11 +1,10 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.JPanel
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
@@ -55,7 +54,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
     private def request(caches: RenderCaches, contentPersists: Boolean = true, scale: Double = 1.0) =
       FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas).copy(deviceScale = DeviceScale(scale, scale)),
         SwingPresentationSite(canvas),
         image =>
@@ -98,7 +97,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
           val surface = SkiaRasterSurfaceFactory.create(
             FrameSurfaceRequest(
               CellMetrics(8, 16, 12),
-              AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+              TestFontSpecs.logical("Monospaced", 12),
               SwingCanvasGeometry.of(canvas),
               SwingPresentationSite(canvas),
               _ => (),
@@ -364,7 +363,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
       val surface = factory.create(
         FrameSurfaceRequest(
           CellMetrics(8, 16, 12),
-          AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+          TestFontSpecs.logical("Monospaced", 12),
           SwingCanvasGeometry.of(canvas),
           SwingPresentationSite(canvas),
           _ => (),

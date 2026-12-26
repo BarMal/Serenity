@@ -60,15 +60,9 @@ final class SkiaTextMeasurer(
     SkiaGlyphCoverage.ofChain(primary, fallback, skia(_).getTypeface, bidiFallbacks)
 
   def measuresProportionally(font: FontSpec): Boolean =
-    !isMonospaced(font) || font.ligatures || hasFractionalAdvanceDrift(font)
+    !isMonospaced(font) || font.ligatures || faces.faceFor(font).driftsFromCell
 
-  def isMonospaced(font: FontSpec): Boolean =
-    val face = skia(font)
-    List("i", "m", "W").map(sample => math.round(face.measureTextWidth(sample))).distinct.sizeIs == 1
-
-  private def hasFractionalAdvanceDrift(font: FontSpec): Boolean =
-    val measured = skia(font).measureTextWidth(DriftSample)
-    math.abs(measured - cellMetrics(font).charWidth.toFloat * DriftSample.length) > 0.5f
+  def isMonospaced(font: FontSpec): Boolean = faces.faceFor(font).monospaced
 
   def itemise(text: String, from: Int, until: Int, startColumn: Int, fonts: LineFonts): Vector[FontRun] =
     fontsOver(fonts, startColumn + from, startColumn + until)
@@ -537,8 +531,6 @@ object SkiaTextMeasurer:
 
   /** What a window's layout is wired to measure with: the measurer of the owner's own faces and stretches. */
   def forLayout(owner: BackendCaches): Option[TextMeasurer] = Some(of(owner))
-
-  private val DriftSample = "iiiiiiiiiiii"
 
   /** Positions of the same text shaped whole and in two parts that differ by less than this are the same positions. */
   private val CutTolerancePx = 0.001f
