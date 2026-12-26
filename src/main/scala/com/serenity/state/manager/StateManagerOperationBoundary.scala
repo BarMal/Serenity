@@ -248,6 +248,9 @@ final private[manager] class StateManagerOperationBoundary private (
   def shutdownEffects(): IO[Unit] =
     beforeEffectsShutdown >> effectsShutdownRequested.complete(()).void >> effectsShutDown.get
 
+  /** Completes once the effects have shut down, without asking for it. */
+  def awaitEffectsShutDown: IO[Unit] = effectsShutDown.get
+
   /** Returns once every lane job accepted so far has settled and every result it handed the dispatcher has been
     * applied, including follow-up work those results queued. Never call from code on the dispatcher.
     */
