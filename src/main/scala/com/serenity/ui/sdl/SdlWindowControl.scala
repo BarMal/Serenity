@@ -37,6 +37,7 @@ final class SdlWindowControl private[sdl] (
   private val lastTitle        = new AtomicReference[Option[String]](None)
   private val lastCursor       = new AtomicReference[Option[SdlLayouts.SystemCursor]](None)
   private val lastTextInput    = new AtomicReference[Option[PixelRect]](None)
+  private val paintedCaret     = new AtomicReference[Option[Int]](None)
   private val onCloseRequested = new AtomicReference[Option[() => Unit]](None)
   private val onResize         = new AtomicReference[Option[() => Unit]](None)
   private val onFocusChange    = new AtomicReference[Option[Boolean => Unit]](None)
@@ -78,6 +79,13 @@ final class SdlWindowControl private[sdl] (
   def textInputAt(caret: PixelRect): Unit =
     if !lastTextInput.getAndSet(Some(caret)).contains(caret) then
       commands.setTextInputArea(SdlRect(caret.xPx, caret.yPx, caret.widthPx, caret.heightPx))
+
+  /** The line of the caret the window last showed, for the renderer trial to tell a page-down that moved nothing from a
+    * slow one (#3044); `None` before a frame or while the keyboard is outside the document.
+    */
+  def paintedCaretLine: Option[Int] = paintedCaret.get
+
+  def caretPainted(line: Option[Int]): Unit = paintedCaret.set(line)
 
   def currentPreferredWindowSize: PreferredWindowSize =
     val now = shown.get.extent

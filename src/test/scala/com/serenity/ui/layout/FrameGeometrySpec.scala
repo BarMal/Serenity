@@ -65,3 +65,17 @@ class FrameGeometrySpec extends AnyFlatSpec with Matchers:
       .positionAt(paneId, 40, 20) shouldBe TextGeometry.positionAt(geometry.scene, paneId, 40, 20, cellMetrics, false)
     geometry.textRects(paneId, from, to) should not be empty
   }
+
+  "FrameGeometry.focusedCaret" should "be the focused pane and its primary caret, read from the state alone (#3044)" in {
+    FrameGeometry.focusedCaret(stateWith(CursorPosition(1, 3), Focus.EditorPane(paneId))) shouldBe
+      Some(paneId -> CursorPosition(1, 3))
+  }
+
+  it should "be what the frame's geometry holds" in {
+    val state = stateWith(CursorPosition(1, 3), Focus.EditorPane(paneId))
+    geometryOf(state).focusedCaret shouldBe FrameGeometry.focusedCaret(state)
+  }
+
+  it should "be nothing while the keyboard is outside the document" in {
+    FrameGeometry.focusedCaret(stateWith(CursorPosition(1, 3), Focus.Modal)) shouldBe None
+  }
