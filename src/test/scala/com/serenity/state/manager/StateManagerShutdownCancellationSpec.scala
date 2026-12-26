@@ -20,15 +20,16 @@ class StateManagerShutdownCancellationSpec extends AnyFlatSpec with Matchers:
     ModelViews.modelOf(AppState.empty).flatMap(StateManagerOperationBoundary.create(_, NoOpLogger.impl[IO]))
 
   "the effects shutdown" should "finish while most of many concurrent callers are cancelled" in {
-    // An idle manager shuts down in milliseconds; a second is a hang, not a slow runner.
-    val hung = (1 to 100).count { _ =>
+    // The bug is a hang for ever, so the bound only has to be finite; it is generous so a loaded runner cannot trip
+    // it, and the search stops at the first hang so a regression fails well inside the test-hang bound.
+    val firstHungRound = (1 to 100).find { _ =>
       val program = for
         operations <- boundary
         doomed     <- (1 to 7).toList.traverse(_ => operations.shutdownEffects().start)
         _          <- doomed.traverse_(_.cancel)
-        last       <- operations.shutdownEffects().timeout(1.second).attempt
+        last       <- operations.shutdownEffects().timeout(30.seconds).attempt
       yield last.isLeft
       program.unsafeRunSync()
     }
-    hung shouldBe 0
+    firstHungRound shouldBe None
   }
