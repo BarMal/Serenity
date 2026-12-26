@@ -156,16 +156,26 @@ class StartPageSummarySpec extends AnyFlatSpec with Matchers with OptionValues w
     bothAgree(IO.blocking(TestTemp.directory("start-page-summary-none"))) shouldBe None
   }
 
-  it should "stamp the session as opened, as the restore does" in {
+  // Showing the start page is not resuming the session; only a resume stamps it opened (owner, #2618).
+  it should "leave the session's opened and updated stamps, and which session is current, as they were" in {
+    def index(root: Path) = IO.blocking(Files.readString(root.resolve("session-index.json")))
     val program = for
       root   <- saved()(work => stateWith(List(onDisk(0, file(work, "Notes.md", "notes"), "notes")), Some(0)))()
-      before <- managerAt(root).listSessions()
+      before <- index(root)
       _      <- viaSummary(root)
-      after  <- managerAt(root).listSessions()
-    yield
-      before.head.lastOpenedAtEpochMillis shouldBe None
-      after.head.lastOpenedAtEpochMillis shouldBe defined
-      after.head.updatedAtEpochMillis should be >= before.head.updatedAtEpochMillis
+      after  <- index(root)
+    yield after shouldBe before
+
+    program.unsafeRunSync()
+  }
+
+  "resuming the session after the start page summed it up" should "stamp it opened" in {
+    val program = for
+      root  <- saved()(work => stateWith(List(onDisk(0, file(work, "Notes.md", "notes"), "notes")), Some(0)))()
+      _     <- viaSummary(root)
+      _     <- viaRestore(root)
+      after <- managerAt(root).listSessions()
+    yield after.head.lastOpenedAtEpochMillis shouldBe defined
 
     program.unsafeRunSync()
   }
