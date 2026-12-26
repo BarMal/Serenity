@@ -1,10 +1,10 @@
 package com.serenity.ui.renderer
 
-import java.awt.{Color, Font}
+import java.awt.Color
 
 import com.serenity.SkiaFrames
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.terminal.AwtColours
 import com.serenity.ui.theme.TextStyle
@@ -16,7 +16,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaStyledFontCacheSpec extends AnyFlatSpec with Matchers:
 
-  private val base = new Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val base = TestFontSpecs.logical("Monospaced", 12)
 
   private val styles = List(
     TextStyle.bold,
@@ -24,7 +24,7 @@ class SkiaStyledFontCacheSpec extends AnyFlatSpec with Matchers:
     TextStyle.underlined,
     TextStyle.boldItalic,
     TextStyle(fontSize = Some(20.0f)),
-    TextStyle(fontFamily = Some(Font.SERIF), isStrikethrough = true)
+    TextStyle(fontFamily = Some("Serif"), isStrikethrough = true)
   )
 
   private val metrics = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)

@@ -29,9 +29,9 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
       val first       = driver.renderFrame("first").unsafeRunSync()
       val second      = driver.renderFrame("second").unsafeRunSync()
 
-      first.image.getWidth shouldBe (environment.viewport.width * environment.cellMetrics.charWidth * scale).toInt
-      first.image.getHeight shouldBe (environment.viewport.height * environment.cellMetrics.lineHeight * scale).toInt
-      first.image.getRGB(0, 0) shouldBe second.image.getRGB(0, 0)
+      first.pixels.widthPx shouldBe (environment.viewport.width * environment.cellMetrics.charWidth * scale).toInt
+      first.pixels.heightPx shouldBe (environment.viewport.height * environment.cellMetrics.lineHeight * scale).toInt
+      (0xff000000 | first.pixels.rgbAt(0, 0)) shouldBe (0xff000000 | second.pixels.rgbAt(0, 0))
       driver.state.unsafeRunSync().persisted.theme shouldBe (if theme == "light" then Theme.light else Theme.dark)
   }
 
@@ -179,8 +179,8 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
     expectedSurfaceCount: Int = 0,
     expectedBorderColor: Option[RenderColor] = None
   ): Unit =
-    frame.image.getWidth shouldBe environment.viewport.width * environment.cellMetrics.charWidth
-    frame.image.getHeight shouldBe environment.viewport.height * environment.cellMetrics.lineHeight
+    frame.pixels.widthPx shouldBe environment.viewport.width * environment.cellMetrics.charWidth
+    frame.pixels.heightPx shouldBe environment.viewport.height * environment.cellMetrics.lineHeight
     frame.evidence.drawnText should not be empty
     frame.evidence.paintedRegions.map(_.foreground).toSet should contain allElementsOf expectedForegrounds
     frame.evidence.paintedRegions.map(_.background).toSet should contain allElementsOf expectedBackgrounds

@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
 import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 import java.util.concurrent.atomic.AtomicReference
@@ -11,7 +10,7 @@ import com.serenity.config.{AppConfig, AppMode}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -56,7 +55,7 @@ class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers:
     private val caches = skia.caches
     private val screen = ScreenIdentity(this)
 
-    def render(state: AppState, damage: Damage): BufferedImage =
+    def render(state: AppState, damage: Damage): ArgbPixels =
       val surface = skia.surface(screen)
       val _ = RendererFramePlanner.renderFrame(
         state,
@@ -74,9 +73,9 @@ class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers:
         damage,
         caches = caches
       )
-      skia.image
+      skia.pixels
 
-  private def coldFrame(state: AppState): BufferedImage = PersistingImage().render(state, Damage.Everything)
+  private def coldFrame(state: AppState): ArgbPixels = PersistingImage().render(state, Damage.Everything)
 
   /** The leftmost strip is the line-number gutter. Over plain ASCII text, on pristine master, an incremental frame
     * already differs there from a cold one by 16 pixels (x 7-16, y 131-167), so it is not compared: this spec is about
@@ -84,22 +83,22 @@ class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers:
     */
   private val gutterPx = 20
 
-  private def differences(a: BufferedImage, b: BufferedImage): Seq[(Int, Int)] =
+  private def differences(a: ArgbPixels, b: ArgbPixels): Seq[(Int, Int)] =
     for
-      x <- gutterPx until a.getWidth
-      y <- 0 until a.getHeight
-      if (a.getRGB(x, y) & 0xffffff) != (b.getRGB(x, y) & 0xffffff)
+      x <- gutterPx until a.widthPx
+      y <- 0 until a.heightPx
+      if a.rgbAt(x, y) != b.rgbAt(x, y)
     yield (x, y)
 
-  private def differing(a: BufferedImage, b: BufferedImage): Int = differences(a, b).size
+  private def differing(a: ArgbPixels, b: ArgbPixels): Int = differences(a, b).size
 
-  private def summary(found: Seq[(Int, Int)], drawn: BufferedImage, cold: BufferedImage): String =
+  private def summary(found: Seq[(Int, Int)], drawn: ArgbPixels, cold: ArgbPixels): String =
     if found.isEmpty then "no pixels differ"
     else
       val xs = found.map(_._1)
       val ys = found.map(_._2)
       val samples = found.distinctBy(_._2).take(6).map { (x, y) =>
-        f"($x,$y) drawn ${drawn.getRGB(x, y) & 0xffffff}%06x cold ${cold.getRGB(x, y) & 0xffffff}%06x"
+        f"($x,$y) drawn ${drawn.rgbAt(x, y)}%06x cold ${cold.rgbAt(x, y)}%06x"
       }
       s"${found.size} pixels differ, x ${xs.min}-${xs.max}, y ${ys.min}-${ys.max}; ${samples.mkString("; ")}"
 
