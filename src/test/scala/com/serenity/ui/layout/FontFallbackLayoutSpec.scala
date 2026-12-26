@@ -16,8 +16,6 @@ import org.scalatest.matchers.should.Matchers
   */
 class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
 
-  private val frc = com.serenity.testkit.TestMeasure.awtFontRenderContext
-
   private def registered(resource: String): Font =
     val font = Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(resource).toURI).toFile)
     val _    = GraphicsEnvironment.getLocalGraphicsEnvironment.registerFont(font)
@@ -72,7 +70,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "grow the row to fit the taller fallback glyphs in a proportional font" in {
-    AwtFonts.isMonospacedFont(proseFont) shouldBe false
+    TestMeasure.measurer.isMonospaced(AwtFonts.spec(proseFont)) shouldBe false
     val plain  = rowOf("ab", proseFont)
     val mixed  = rowOf("a中b", proseFont)
     val tallPx = math.ceil(1.8 * sizePx).toInt
@@ -182,7 +180,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a fixed line pitch however tall the fallback glyphs are" in {
-    AwtFonts.isMonospacedFont(codeFont) shouldBe true
+    TestMeasure.measurer.isMonospaced(AwtFonts.spec(codeFont)) shouldBe true
     val plain = rowOf("ab", codeFont)
     val mixed = rowOf("a中b", codeFont)
     mixed.heightPx shouldBe plain.heightPx
