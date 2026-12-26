@@ -396,12 +396,22 @@ object OverlayViewModel:
           )
         )
       case SurfaceContent.TabBar(entries, activeBufferId) =>
+        val key = TabStripKey(
+          entries,
+          activeBufferId,
+          rect,
+          state.persisted.config,
+          state.runtime.capabilities.isCellGrid,
+          state.runtime.pointerGesture.hoveredTab
+        )
         Some(
-          TabBarSurfaceComposition.forTabBar(
-            entries,
-            activeBufferId,
-            rect,
-            TabBarLayoutSettings.of(state, measures = tabBarMeasures)
+          tabBarMeasures.strip(key)(
+            TabBarSurfaceComposition.forTabBar(
+              entries,
+              activeBufferId,
+              rect,
+              TabBarLayoutSettings.of(state, measures = tabBarMeasures)
+            )
           )
         )
       case SurfaceContent.ContextualToolbar(toolbarState) =>
