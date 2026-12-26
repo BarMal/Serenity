@@ -94,5 +94,5 @@ class RenderColorSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyC
     surface.pixels.fillPixelRect(0, 0, 4, 4, teal)
 
     surface.getBackgroundColor shouldBe teal
-    reference.image.getRGB(1, 1) shouldBe 0xff336699
+    (0xff000000 | reference.pixels.rgbAt(1, 1)) shouldBe 0xff336699
   }

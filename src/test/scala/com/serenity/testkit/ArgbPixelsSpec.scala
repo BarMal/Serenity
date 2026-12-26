@@ -1,5 +1,7 @@
 package com.serenity.testkit
 
+import java.awt.image.BufferedImage
+
 import com.serenity.SkiaFrames
 import com.serenity.testkit.ArgbPixels.haveSamePixelsAs
 import org.scalatest.flatspec.AnyFlatSpec
@@ -100,13 +102,14 @@ class ArgbPixelsSpec extends AnyFlatSpec with Matchers:
     an[IllegalArgumentException] should be thrownBy frame(4, 3)((_, _) => 0).region(3, 0, 2, 1)
   }
 
-  "A drawn Skia frame's pixels" should "read as its toImage does through rgbAt, and keep the alpha it holds" in {
+  "A drawn Skia frame's pixels" should "read as an RGB image of them does through rgbAt, and keep the alpha it holds" in {
     val drawn = SkiaFrames.newFrame(9, 7)
     drawn.stamp(2, 3, 0x336699)
     drawn.stamp(8, 6, 0xfedcba)
     val pixels = drawn.pixels
-    val image  = drawn.toImage
     val raw    = drawn.rgbPixels
+    val image  = new BufferedImage(9, 7, BufferedImage.TYPE_INT_RGB)
+    image.setRGB(0, 0, 9, 7, raw, 0, 9)
     for
       y <- 0 until 7
       x <- 0 until 9
@@ -116,4 +119,23 @@ class ArgbPixelsSpec extends AnyFlatSpec with Matchers:
       }
     // An untouched pixel of a fresh raster is transparent, which the RGB image cannot say.
     (pixels.argbAt(0, 0), pixels.argbAt(2, 3)) shouldBe ((0x00000000, 0xff336699))
+  }
+
+  "An opaque frame image's pixels" should "read as AWT reads the image a window shows, whatever alpha it holds" in {
+    val frame = com.serenity.ui.renderer.FrameImage(3, 2, opaque = true)
+    Array(0xff336699, 0x00123456, 0x80fedcba, 0xff000000, 0x7f000001, 0x00ffffff).copyToArray(frame.argb)
+    val shown = com.serenity.ui.terminal.SwingWindow.awtImage(frame).getRGB(0, 0, 3, 2, null, 0, 3)
+    ArgbPixels.ofOpaque(frame) shouldBe ArgbPixels(3, 2, shown)
+  }
+
+  they should "not change when the frame's pixels are written afterwards" in {
+    val frame  = com.serenity.ui.renderer.FrameImage(1, 1, opaque = true)
+    val pixels = ArgbPixels.ofOpaque(frame)
+    frame.argb(0) = 0xffabcdef
+    pixels.argbAt(0, 0) shouldBe 0xff000000
+  }
+
+  "A translucent frame image" should "be refused, as its colours are premultiplied" in {
+    an[IllegalArgumentException] should be thrownBy
+      ArgbPixels.ofOpaque(com.serenity.ui.renderer.FrameImage(1, 1, opaque = false))
   }

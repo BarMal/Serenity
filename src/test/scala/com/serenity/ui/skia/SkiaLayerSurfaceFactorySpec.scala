@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.JPanel
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
@@ -110,7 +110,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
           surface.pixels.fillPixelRect(x, y, w, h, color)
           surface.flush()
       }
-      SwingWindow.awtImage(image).getRGB(0, 0, 100, 60, null, 0, 100).map(_ & 0xffffff)
+      ArgbPixels.ofOpaque(image).argb.map(_ & 0xffffff)
 
     def frame(): Unit = frameWith(caches)
 
