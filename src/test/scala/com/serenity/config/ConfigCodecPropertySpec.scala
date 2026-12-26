@@ -5,6 +5,8 @@ import java.nio.file.Files
 import com.serenity.TestTemp
 import com.serenity.testkit.ConfigGenerators
 import com.typesafe.config.ConfigFactory
+import org.scalacheck.Gen
+import org.scalacheck.rng.Seed
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
@@ -110,17 +112,24 @@ class ConfigCodecPropertySpec extends AnyFlatSpec with Matchers with ScalaCheckP
         case other => List(path -> other)
     walk("", config).toMap
 
-  /** `count` generated configs. The generator discards some draws, so each is retried; a draw that never comes fails
-    * the test, because an empty sample would pass the check below without examining a single field.
+  /** `count` generated configs, the same ones every run: the check below is about the generator, so a random sample
+    * only added a small chance of failing for nothing, with no seed to reproduce it by (#3158). The generator discards
+    * some draws, so each config tries seeds in turn; a config that never comes fails the test, because an empty sample
+    * would pass the check below without examining a single field.
     */
   private def sampledConfigs(count: Int, attemptsPerConfig: Int = 50): List[AppConfig] =
-    List.fill(count) {
-      Iterator
-        .continually(ConfigGenerators.genAppConfig.sample)
-        .take(attemptsPerConfig)
-        .collectFirst { case Some(config) => config }
+    List.tabulate(count) { index =>
+      (0 until attemptsPerConfig).iterator
+        .flatMap(attempt =>
+          ConfigGenerators.genAppConfig(Gen.Parameters.default, Seed(index.toLong * attemptsPerConfig + attempt))
+        )
+        .nextOption()
         .getOrElse(fail(s"the configuration generator gave nothing in $attemptsPerConfig attempts"))
     }
+
+  "the configuration sample" should "be the same on every run, so the check below cannot fail by chance (#3158)" in {
+    sampledConfigs(40) shouldBe sampledConfigs(40)
+  }
 
   "the configuration generator" should "vary every field, so the properties below cover all of them" in {
     val samples = sampledConfigs(40).map(leafValues)
