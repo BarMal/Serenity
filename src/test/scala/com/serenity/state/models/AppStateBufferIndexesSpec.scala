@@ -142,7 +142,7 @@ class AppStateBufferIndexesSpec extends AnyFlatSpec with Matchers:
       withSemanticTokens(empty, SemanticTokensState(unavailableUris = Set(uri))).withBufferIndexesRefreshed
 
     tokens(pending) shouldBe SemanticTokensAvailability.Pending
-    tokens(empty) shouldBe SemanticTokensAvailability.Available(Map.empty)
+    tokens(empty) shouldBe SemanticTokensAvailability.Available(SemanticTokenData.empty)
     tokens(absent) shouldBe SemanticTokensAvailability.Unavailable
     tokens(withSemanticTokens(absent, SemanticTokensState()).withBufferIndexesRefreshed) shouldBe
       SemanticTokensAvailability.Pending

@@ -57,7 +57,7 @@ object BufferIndexes:
         inputs => List(inputs.tokens.getOrElse(if inputs.unavailable then NoTokensComing else AwaitingTokens)),
       compute = inputs =>
         inputs.tokens match
-          case Some(tokens) => SemanticTokensAvailability.Available(tokens.byLine)
+          case Some(tokens) => SemanticTokensAvailability.Available(tokens)
           case None =>
             if inputs.unavailable then SemanticTokensAvailability.Unavailable
             else SemanticTokensAvailability.Pending

@@ -46,8 +46,8 @@ class SemanticTokensEditReducerSpec extends AnyFlatSpec with Matchers:
 
   private def byLine(state: AppState): Map[Int, List[SemanticToken]] =
     state.semanticTokensAvailability(bufferId) match
-      case Some(SemanticTokensAvailability.Available(lines)) => lines
-      case other                                             => fail(s"expected Available, got $other")
+      case Some(SemanticTokensAvailability.Available(held)) => held.byLine
+      case other                                            => fail(s"expected Available, got $other")
 
   "SystemEventReducer" should "move highlighted lines down with the text when a newline is inserted above them" in {
     val highlighted = reduce(

@@ -343,7 +343,7 @@ object RendererPaneContent:
               // not flash the muted "unavailable" style a confirmed `Unavailable` gets; it renders exactly like a
               // connected document whose visible lines just don't have tokens yet.
               val lineSemanticTokens = annotations.semanticTokensAvailability match
-                case SemanticTokensAvailability.Available(byLine) => Some(byLine.getOrElse(visualLine.bufferLine, Nil))
+                case SemanticTokensAvailability.Available(tokens) => Some(tokens.onLine(visualLine.bufferLine))
                 case SemanticTokensAvailability.Pending           => Some(Nil)
                 case SemanticTokensAvailability.Unavailable       => None
               val styledSegments = RendererLineSegments.forLine(

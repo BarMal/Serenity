@@ -30,6 +30,7 @@ private[perf] object EditRemapBenchmarks:
       multiCursorTyping(),
       typingWithAnnotations(),
       semanticTokensThroughEnter(),
+      semanticTokensKeyPath(),
       findWithManyMatches(),
       offsetConversions()
     )
@@ -106,6 +107,32 @@ private[perf] object EditRemapBenchmarks:
             .exists(moved => moved.size == Tokens && moved.tokens.lastOption.exists(_.line == Tokens / 5))
         ),
       () => carried
+    )
+
+  /** The token work a keystroke's commit does before its frame in a document holding 10,000 semantic tokens, five to a
+    * line: carrying them through the edit and refreshing the buffer's index of them, as `prepareCommit` runs both.
+    */
+  private def semanticTokensKeyPath(): BenchmarkRunner.Benchmark =
+    val base   = withCursorsOnConsecutiveLines(document, count = 1, fromLine = 1_000, column = 4)
+    val uri    = base.runtime.bufferIndexMemos.uriFor(buffer(base))
+    val tokens = List.tabulate(10_000)(index => SemanticToken(index / 5, index % 5 * 4, 3, "variable", Set.empty))
+    val held   = base.runtime.languageService.semanticTokensState
+    val state = base
+      .copy(runtime =
+        base.runtime.copy(languageService =
+          base.runtime.languageService
+            .copy(semanticTokensState = held.copy(byUri = held.byUri.updated(uri, SemanticTokenData.from(tokens))))
+        )
+      )
+      .withBufferIndexesRefreshed
+    val keyed     = typed(state)
+    def committed = SemanticTokensEditRemap.carried(state, keyed).withBufferIndexesRefreshed
+    BenchmarkRunner.Benchmark(
+      "edit_remap.semantic_tokens_key_10k",
+      3,
+      BenchmarkIterationCounts.Reducer,
+      () => assert(committed.semanticTokensAvailability(BufferId(1)).exists(_ != SemanticTokensAvailability.Pending)),
+      () => committed
     )
 
   private def findWithManyMatches(): BenchmarkRunner.Benchmark =

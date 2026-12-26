@@ -24,6 +24,17 @@ final class SemanticTokenData private (val legend: SemanticTokensLegend, packed:
 
   def byLine: Map[Int, List[SemanticToken]] = tokens.groupBy(_.line)
 
+  /** The tokens on `line`, in position order, found by a binary search: no other line's tokens are built. */
+  def onLine(line: Int): List[SemanticToken] =
+    @tailrec def firstAtOrAfter(low: Int, high: Int): Int =
+      if low >= high then low
+      else
+        val middle = (low + high) >>> 1
+        if this.line(middle) < line then firstAtOrAfter(middle + 1, high) else firstAtOrAfter(low, middle)
+    val first = firstAtOrAfter(0, size)
+    val end   = Iterator.from(first).find(index => index >= size || this.line(index) != line).getOrElse(size)
+    List.tabulate(end - first)(offset => tokenAt(first + offset))
+
   /** These tokens after the text changed by `change`, so they keep colouring the same characters until the server
     * answers for the new text. A token before the edit stays, one after it moves with the text, and one the edit lies
     * within on a single line grows or shrinks with it; a token the edit cuts across is dropped.
