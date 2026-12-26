@@ -21,6 +21,7 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parent.parent
 _WORKFLOWS = _ROOT / ".github" / "workflows"
 _OFF = "vars.CROSS_OS_CI != 'off'"
+_ARM_ASSETS = ("Serenity-linux-arm64.jar", "Serenity-linux-arm64.zip", "Serenity-linux-arm64.deb")
 _LINUX_ASSETS = ("Serenity-linux-x64.jar", "Serenity-linux-x64.zip", "Serenity-linux-x64.deb")
 # Cross-OS Tests still runs nightly with the switch off, so Windows and macOS keep a result to verify against (#2618).
 _OFF_BUT_NIGHTLY = f"({_OFF} || github.event_name == 'schedule')"
@@ -126,9 +127,11 @@ class CrossOsTestsTests(unittest.TestCase):
 class OtherOsJobsTests(unittest.TestCase):
     def test_the_package_check_builds_only_linux_when_off_and_the_three_os_matrix_otherwise(self) -> None:
         off, on = _matrix_choice(_job(_workflow("desktop-release.yml"), "build"))
-        self.assertEqual(["ubuntu-latest"], [entry["os"] for entry in off])
-        self.assertEqual(["ubuntu-latest", "windows-latest", "macos-latest"], [entry["os"] for entry in on])
-        self.assertEqual(["linux-x64", "windows-x64", "macos-arm64"], [entry["artifact_suffix"] for entry in on])
+        self.assertEqual(["ubuntu-latest", "ubuntu-24.04-arm"], [entry["os"] for entry in off])
+        self.assertEqual(
+            ["ubuntu-latest", "ubuntu-24.04-arm", "windows-latest", "macos-latest"], [entry["os"] for entry in on]
+        )
+        self.assertEqual(["linux-x64", "linux-arm64", "windows-x64", "macos-arm64"], [entry["artifact_suffix"] for entry in on])
 
     def test_the_ligature_oracle_keeps_its_linux_leg_when_off(self) -> None:
         off, on = _matrix_choice(_job(_workflow("ligature-oracle.yml"), "ligature-oracle"))
@@ -183,10 +186,17 @@ class DesktopPublishTests(unittest.TestCase):
 
     def test_the_build_matrix_is_linux_only_when_off(self) -> None:
         off, on = _matrix_choice(_job(self._text, "build"))
-        self.assertEqual([{"os": "ubuntu-latest", "artifact_suffix": "linux-x64"}], off)
         self.assertEqual(
             [
                 {"os": "ubuntu-latest", "artifact_suffix": "linux-x64"},
+                {"os": "ubuntu-24.04-arm", "artifact_suffix": "linux-arm64"},
+            ],
+            off,
+        )
+        self.assertEqual(
+            [
+                {"os": "ubuntu-latest", "artifact_suffix": "linux-x64"},
+                {"os": "ubuntu-24.04-arm", "artifact_suffix": "linux-arm64"},
                 {"os": "windows-latest", "artifact_suffix": "windows-x64"},
                 {"os": "macos-latest", "artifact_suffix": "macos-arm64"},
             ],
@@ -229,7 +239,7 @@ class DesktopPublishTests(unittest.TestCase):
         dist.mkdir(exist_ok=True)
         for name in (*_LINUX_ASSETS, "Serenity.cdx.json"):
             (dist / name).write_bytes(b"x")
-        return _bash(script, Path(tmp), CROSS_OS_CI="off", GH_TOKEN="t", **{"GITHUB_REF_TYPE": "branch", **env})
+        return _bash(script, Path(tmp), GH_TOKEN="t", **{"CROSS_OS_CI": "off", "GITHUB_REF_TYPE": "branch", **env})
 
     def test_the_old_windows_and_macos_checksums_are_carried_into_the_nightly_when_off(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -275,12 +285,12 @@ class DesktopPublishTests(unittest.TestCase):
             for name in (
                 "Serenity-linux-x64.jar", "Serenity-windows-x64.jar", "Serenity-macos-arm64.jar",
                 "Serenity-linux-x64.zip", "Serenity-windows-x64.zip", "Serenity-macos-arm64.zip",
-                "Serenity-linux-x64.deb",
+                "Serenity-linux-x64.deb", *_ARM_ASSETS,
             ):
                 (dist / name).write_bytes(b"x")
             result = _bash(script, Path(tmp), CROSS_OS_CI="", GITHUB_REF_TYPE="branch")
             self.assertEqual(0, result.returncode, result.stderr)
-            self.assertEqual(7, len((dist / "SHA256SUMS").read_text().splitlines()))
+            self.assertEqual(10, len((dist / "SHA256SUMS").read_text().splitlines()))
             self.assertFalse((Path(tmp) / "gh.log").exists())
 
     def test_the_checksums_still_need_every_platform_when_the_switch_is_not_off(self) -> None:
@@ -294,6 +304,60 @@ class DesktopPublishTests(unittest.TestCase):
                 result = _bash(script, Path(tmp), CROSS_OS_CI=value, GITHUB_REF_TYPE="branch")
                 self.assertNotEqual(0, result.returncode)
                 self.assertIn("Serenity-windows-x64.jar", result.stderr)
+
+    def _listed(self, tmp: str) -> list[str]:
+        return [line.split()[-1] for line in (Path(tmp) / "dist" / "SHA256SUMS").read_text().splitlines()]
+
+    def test_a_nightly_lists_the_arm64_build_when_there_is_one(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "dist").mkdir()
+            for name in _ARM_ASSETS:
+                (Path(tmp) / "dist" / name).write_bytes(b"x")
+            result = self._write_sums_off(tmp)
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual([*_LINUX_ASSETS, *_ARM_ASSETS, "Serenity.cdx.json"], self._listed(tmp))
+
+    def test_a_nightly_whose_arm64_build_failed_keeps_the_checksums_of_the_arm64_files_still_attached(self) -> None:
+        for switch in ("off", ""):
+            with self.subTest(CROSS_OS_CI=switch), tempfile.TemporaryDirectory() as tmp:
+                old = {name: "5" * 64 for name in _ARM_ASSETS}
+                (Path(tmp) / "previous-sums").write_text("".join(f"{h}  {n}\n" for n, h in old.items()))
+                (Path(tmp) / "release.json").write_text(
+                    json.dumps({"assets": [{"name": n, "digest": f"sha256:{h}"} for n, h in old.items()]})
+                )
+                (Path(tmp) / "dist").mkdir()
+                for name in (
+                    "Serenity-windows-x64.jar", "Serenity-macos-arm64.jar",
+                    "Serenity-windows-x64.zip", "Serenity-macos-arm64.zip",
+                ):
+                    (Path(tmp) / "dist" / name).write_bytes(b"x")
+                result = self._write_sums_off(tmp, CROSS_OS_CI=switch)
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual(set(_ARM_ASSETS), set(_ARM_ASSETS) & set(self._listed(tmp)))
+                self.assertNotIn("arm64.deb", (Path(tmp) / "attest-subjects.sha256").read_text())
+
+    def test_a_versioned_release_leaves_the_arm64_build_out(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "dist").mkdir()
+            for name in _ARM_ASSETS:
+                (Path(tmp) / "dist" / name).write_bytes(b"x")
+            result = self._write_sums_off(tmp, GITHUB_REF_TYPE="tag")
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual([*_LINUX_ASSETS, "Serenity.cdx.json"], self._listed(tmp))
+        self.assertNotIn("linux-arm64", _step(_job(self._text, "publish"), "Publish versioned release"))
+
+    def test_a_failed_arm64_build_does_not_hold_the_nightly_back(self) -> None:
+        build = _job(self._text, "build")
+        self.assertIn("    continue-on-error: ${{ matrix.artifact_suffix == 'linux-arm64' }}\n", build)
+        self.assertIn("Serenity-linux-arm64", _step(_job(self._text, "publish"), "Publish nightly desktop build"))
+
+    def test_what_a_release_has_one_of_comes_from_the_x64_build_alone(self) -> None:
+        build = _job(self._text, "build")
+        for name in (
+            "Generate SBOM", "Upload SBOM artifact", "Generate release notes", "Upload release notes artifact",
+        ):
+            with self.subTest(step=name):
+                self.assertRegex(_step(build, name), r"if: matrix\.artifact_suffix == 'linux-x64'")
 
     def test_existing_windows_and_macos_assets_are_never_deleted(self) -> None:
         self.assertNotIn("gh release delete-asset", self._text)
