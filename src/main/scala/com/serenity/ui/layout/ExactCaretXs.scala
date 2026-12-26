@@ -32,7 +32,11 @@ private[layout] object ExactCaretXs:
     val laidOut =
       if resolver.hasHidden then visibleStops(text, absoluteStartColumn, resolver, measuring.measurer)
       else stopsOf(text, spansOf(resolver, absoluteStartColumn, text.length, _ => true), measuring.measurer)
-    withExtraAdvances(snappedToCells(laidOut, text, absoluteStartColumn, resolver), absoluteStartColumn, resolver)
+    val placed =
+      withExtraAdvances(snappedToCells(laidOut, text, absoluteStartColumn, resolver), absoluteStartColumn, resolver)
+    // Last, so the stops are counted in the x the row draws at, after hidden columns, padding and wide cells.
+    val (carets, edges) = MeasuredTabStops.applied(text, placed.carets, placed.edges, resolver, measuring.measurer)
+    Stops(carets, edges)
 
   /** `stops` with each wide character of a code line set to two cells and each one-cell fallback character to one
     * ([[WideCells]]), the edges after it moved to match.
