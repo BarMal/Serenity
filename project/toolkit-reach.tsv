@@ -10,6 +10,7 @@ names	src/main/scala/com/serenity/ui/accessibility/SwingAccessibilityBridge.scal
 names	src/main/scala/com/serenity/ui/skia/LayerRedraw.scala	-
 names	src/main/scala/com/serenity/ui/skia/SkiaLayerHost.scala	-
 names	src/main/scala/com/serenity/ui/skia/SkiaLayerSurfaceFactory.scala	-
+uses	src/main/scala/Main.scala	src/main/scala/com/serenity/io/ExternalBrowser.scala
 uses	src/main/scala/com/serenity/app/AppRuntime.scala	src/main/scala/com/serenity/input/AwtClipboard.scala
 uses	src/main/scala/com/serenity/app/DesktopHooks.scala	src/main/scala/com/serenity/app/MacDesktopIntegration.scala
 uses	src/main/scala/com/serenity/app/GuiWindowSelection.scala	src/main/scala/com/serenity/ui/terminal/SwingWindowHost.scala
@@ -19,5 +20,11 @@ uses	src/main/scala/com/serenity/app/RendererOptimizeProduction.scala	src/main/s
 uses	src/main/scala/com/serenity/app/StartupFailureDialog.scala	src/main/scala/com/serenity/ui/terminal/SwingFailureDialog.scala
 uses	src/main/scala/com/serenity/app/SurfaceCatalogue.scala	src/main/scala/com/serenity/ui/skia/SkiaLayerSurfaceFactory.scala
 uses	src/main/scala/com/serenity/input/SystemClipboards.scala	src/main/scala/com/serenity/input/AwtClipboard.scala
+uses	src/main/scala/com/serenity/state/manager/StateManager.scala	src/main/scala/com/serenity/io/ExternalBrowser.scala
 uses	src/main/scala/com/serenity/state/manager/StateManagerCapabilityPorts.scala	src/main/scala/com/serenity/io/ExternalBrowser.scala
+uses	src/main/scala/com/serenity/state/manager/StateManagerComposition.scala	src/main/scala/com/serenity/io/ExternalBrowser.scala
+uses	src/main/scala/com/serenity/state/manager/StateManagerRuntime.scala	src/main/scala/com/serenity/io/ExternalBrowser.scala
 uses	src/main/scala/com/serenity/ui/benchmark/RenderBenchmarkRunner.scala	src/main/scala/com/serenity/ui/skia/SkiaLayerSurfaceFactory.scala
+uses	src/main/scala/com/serenity/ui/host/WindowHost.scala	src/main/scala/com/serenity/io/ExternalBrowser.scala
+uses	src/main/scala/com/serenity/ui/sdl/SdlUrlOpener.scala	src/main/scala/com/serenity/io/ExternalBrowser.scala
+uses	src/main/scala/com/serenity/ui/sdl/SdlWindowHost.scala	src/main/scala/com/serenity/io/ExternalBrowser.scala
