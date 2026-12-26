@@ -5,6 +5,8 @@ the `minimal` layout, the default. The `conventional` layout is the chrome earli
 `config.conf`, pick Layout under Interface Layout in the palette's settings, or run Toggle Layout from the command
 palette (`Ctrl+P`) to switch. The change applies at once, in the window and in the terminal, with no restart.
 
+Every setting named on this page is listed, with its default, in the [settings reference](config-reference.md).
+
 ## What each layout starts from
 
 | Setting             | `minimal` | `conventional` | Summon it in `minimal`                                        |

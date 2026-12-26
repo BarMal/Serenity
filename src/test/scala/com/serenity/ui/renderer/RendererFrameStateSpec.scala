@@ -1,11 +1,10 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.MockRenderSurface
 import com.serenity.state.models.{BufferId, Damage, PaneId, SurfaceId}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -30,11 +29,11 @@ class RendererFrameStateSpec extends AnyFlatSpec with Matchers:
 
   private val someInputs = RenderInputs(
     ViewportSize(80, 24),
-    AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
-    AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
-    AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
-    TestMeasure.cellMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
-    TestMeasure.cellMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+    TestFontSpecs.logical("Monospaced", 12),
+    TestFontSpecs.logical("Monospaced", 12),
+    TestFontSpecs.logical("Monospaced", 12),
+    TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12)),
+    TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12)),
     cursorVisible = true,
     cursorColor = None
   )

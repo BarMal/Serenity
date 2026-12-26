@@ -120,7 +120,7 @@ jobs:
         shell: bash
         env:
           SERENITY_NIGHTLY: 'true'
-        run: sbt -v clean assembly writePackageVersion
+        run: sbt -v assembly writePackageVersion
 
       # Tag builds and other-branch dispatches run the suite here. NullRenderSurfaceSpec builds a benchmark window whose
       # scaled GraphicsConfiguration reads the default screen device, which throws HeadlessException without a display,
@@ -136,9 +136,9 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then
             sudo apt-get update
             sudo apt-get install -y xvfb
-            xvfb-run -a -s "-screen 0 1920x1200x24" sbt -v clean test assembly writePackageVersion
+            xvfb-run -a -s "-screen 0 1920x1200x24" sbt -v test assembly writePackageVersion
           else
-            sbt -v clean test assembly writePackageVersion
+            sbt -v test assembly writePackageVersion
           fi
 
       - name: Verify tag, package version and BuildInfo agree
@@ -621,7 +621,8 @@ jobs:
 
   # Times the Linux image the build job just packaged and trained, so start-up is tracked between nights (bench/startup.py,
   # #2422): warm (AOT cache), cold (cache moved aside), normal (no --safe-mode, a fresh home) and returning (a home whose
-  # session an untimed launch saved). It measures the commit the gate's Cross-OS nightly tested, not master's head. The
+  # session an untimed launch saved), each of the last two again with a user's config.conf (--configured; the plain rows
+  # keep a home with no config). It measures the commit the gate's Cross-OS nightly tested, not master's head. The
   # publish does not wait for it, so a start-up failure never holds back a nightly. Report-only: a runner's night-to-night
   # spread has not been measured yet, so nothing here gates. scripts/startup_history.py keeps the nights and the trend.
   startup:
@@ -665,7 +666,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xvfb-run -a -s "-screen 0 1280x800x24" python3 bench/startup.py image/Serenity/bin/Serenity 10 --normal --session --csv startup.csv
+          xvfb-run -a -s "-screen 0 1280x800x24" python3 bench/startup.py image/Serenity/bin/Serenity 10 --normal --session --configured --csv startup.csv
           cat startup.csv
 
       # The history travels in each night's startup-nightly artifact. The newest earlier run that kept one carries every
@@ -676,15 +677,36 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop-publish.yml/runs?branch=master&status=success&per_page=30" --jq '.workflow_runs[].id'); do
-            artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name == "startup-nightly" and (.expired | not))][0].id // empty')"
-            [ -n "$artifact" ] || continue
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > previous.zip
-            if unzip -o -q previous.zip history.csv -d previous 2>/dev/null; then
+          # Each call is checked on its own: inside `for run in $(...)` a failed listing would read as no earlier runs, and
+          # under set -e an unchecked failure would end the step before the report keeps tonight's numbers.
+          if ! runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop-publish.yml/runs?branch=master&status=success&per_page=30" --jq '.workflow_runs[].id')"; then
+            echo "::error::Listing the earlier Desktop Publish runs failed."
+            runs=""
+          fi
+          echo "Earlier successful runs: $(wc -w <<<"$runs")."
+          for run in $runs; do
+            if ! artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name == "startup-nightly" and (.expired | not))][0].id // empty')"; then
+              echo "::error::Listing run $run's artifacts failed."
+              continue
+            fi
+            if [ -z "$artifact" ]; then
+              echo "Run $run: no startup-nightly artifact."
+              continue
+            fi
+            if ! gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > previous.zip; then
+              echo "::error::Downloading run $run's artifact $artifact failed."
+              continue
+            fi
+            echo "Run $run: artifact $artifact, $(wc -c < previous.zip) bytes."
+            if unzip -o -q previous.zip history.csv -d previous; then
               echo "History from run $run."
               break
             fi
+            echo "Run $run: no history.csv in its artifact."
           done
+          if [ ! -f previous/history.csv ]; then
+            echo "::warning::No earlier start-up history was found; tonight's history starts afresh."
+          fi
 
       - name: Report start-up
         env:

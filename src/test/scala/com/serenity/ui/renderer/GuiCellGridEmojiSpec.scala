@@ -1,11 +1,10 @@
 package com.serenity.ui.renderer
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 import java.nio.file.Paths
 
 import com.serenity.ReferenceFrames
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
 import com.serenity.ui.layout.CharWidth
@@ -32,7 +31,7 @@ class GuiCellGridEmojiSpec extends AnyFlatSpec with Matchers:
   private val cell     = metrics.charWidth
   private val fallback = FontFallback(Vector.empty, FontLoader.emojiFontFamily)
 
-  private def painted(text: String, style: TextStyle): BufferedImage =
+  private def painted(text: String, style: TextStyle): ArgbPixels =
     val reference =
       ReferenceFrames.over(40 * cell, 3 * metrics.lineHeight, metrics, primary, 40 * cell, 3 * metrics.lineHeight)
     val surface = reference.surface
@@ -49,11 +48,11 @@ class GuiCellGridEmojiSpec extends AnyFlatSpec with Matchers:
       styledSegments = Some(List(StyledText(text, style, black, white))),
       fallback = Some(CellFallback(AwtFonts.spec(primary), fallback, TestMeasure.wrapCache()))
     )
-    reference.image
+    reference.pixels
 
-  private def isInk(image: BufferedImage, x: Int, y: Int): Boolean = (image.getRGB(x, y) & 0xffffff) != 0xffffff
+  private def isInk(image: ArgbPixels, x: Int, y: Int): Boolean = image.rgbAt(x, y) != 0xffffff
 
-  private def inkPixels(image: BufferedImage, fromCell: Int, untilCell: Int): Int =
+  private def inkPixels(image: ArgbPixels, fromCell: Int, untilCell: Int): Int =
     (for
       y <- metrics.lineHeight until 2 * metrics.lineHeight
       x <- fromCell * cell until untilCell * cell

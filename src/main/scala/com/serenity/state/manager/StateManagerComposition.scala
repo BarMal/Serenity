@@ -343,7 +343,7 @@ private[manager] class StateManagerComposition(
           steps,
           modelCommit.model,
           events.applyEventOnDispatcher,
-          TypedRuns(events.typedRunStep, events.commitTypedRun, TypedRuns.MaxKeys),
+          TypedRuns(events.typedRunStep, events.commitTypedRun(_, _, steps.stages), TypedRuns.MaxKeys),
           published
         )
       )

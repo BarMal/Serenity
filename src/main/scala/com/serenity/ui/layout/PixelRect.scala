@@ -75,7 +75,7 @@ object PixelRect:
     * rows hands in a hole per kept row, and a pass over all of them for every band was bands times holes.
     */
   def uncoveredWithin(bounds: PixelRect, holes: List[PixelRect]): List[PixelRect] =
-    val clipped = holes.iterator.flatMap(clippedTo(bounds)).toArray
+    val clipped = joinedColumnRuns(clippedAll(bounds, holes))
     val edges   = rowEdges(bounds, clipped)
     val bands = Iterator.range(0, edges.length - 1).foldLeft(List.empty[Band]) { (bands, row) =>
       val top = edges(row)
@@ -84,6 +84,52 @@ object PixelRect:
     bands.reverse.flatMap { band =>
       band.spans.grouped(2).map(span => PixelRect(span(0), band.top, span(1) - span(0), band.bottom - band.top))
     }
+
+  /** `rects` with each stack of one x and width that overlap or abut joined into one, in no particular order: a frame
+    * keeping rows hands in a rect per row, and every rect and every edge between two is another pass for whatever reads
+    * them. The pixels covered are the same.
+    */
+  def joinedColumnRuns(rects: Array[PixelRect]): Array[PixelRect] =
+    if rects.length < 2 then rects
+    else
+      val sorted = rects.sorted(using ByColumn)
+      val runs   = scala.collection.mutable.ArrayBuilder.make[PixelRect]
+      @annotation.tailrec
+      def join(index: Int, run: PixelRect): Unit =
+        if index == sorted.length then runs += run
+        else
+          val rect = sorted(index)
+          if rect.xPx == run.xPx && rect.widthPx == run.widthPx && rect.yPx <= run.bottomPx then
+            join(index + 1, run.copy(heightPx = math.max(run.bottomPx, rect.bottomPx) - run.yPx))
+          else
+            runs += run
+            join(index + 1, rect)
+      join(1, sorted(0))
+      runs.result()
+
+  /** By left edge, then width, then top, comparing the Ints themselves: a tuple key is built afresh for every
+    * comparison.
+    */
+  private object ByColumn extends Ordering[PixelRect]:
+
+    def compare(a: PixelRect, b: PixelRect): Int =
+      val byLeft = Integer.compare(a.xPx, b.xPx)
+      if byLeft != 0 then byLeft
+      else
+        val byWidth = Integer.compare(a.widthPx, b.widthPx)
+        if byWidth != 0 then byWidth else Integer.compare(a.yPx, b.yPx)
+
+  /** The parts of `holes` inside `bounds`, as [[clippedTo]] gives them, without an `Option` for each. */
+  private def clippedAll(bounds: PixelRect, holes: List[PixelRect]): Array[PixelRect] =
+    val clipped = scala.collection.mutable.ArrayBuilder.make[PixelRect]
+    holes.foreach { hole =>
+      val left   = hole.xPx.max(bounds.xPx)
+      val top    = hole.yPx.max(bounds.yPx)
+      val right  = hole.rightPx.min(bounds.rightPx)
+      val bottom = hole.bottomPx.min(bounds.bottomPx)
+      if left < right && top < bottom then clipped += PixelRect(left, top, right - left, bottom - top)
+    }
+    clipped.result()
 
   /** The heights `bounds` and its `clipped` holes start or end at, each once, top to bottom. */
   private def rowEdges(bounds: PixelRect, clipped: Array[PixelRect]): Array[Int] =
@@ -139,14 +185,7 @@ object PixelRect:
     * alternating. A hole crosses the heights from its top to just above its bottom.
     */
   private def spansAcross(left: Int, right: Int, holes: Array[PixelRect], top: Int): Array[Int] =
-    def crosses(hole: PixelRect): Boolean = hole.yPx <= top && hole.bottomPx > top
-    val keys                              = new Array[Long](holes.count(crosses))
-    val _ = holes.foldLeft(0) { (filled, hole) =>
-      if crosses(hole) then
-        keys(filled) = spanKey(hole.xPx, hole.rightPx)
-        filled + 1
-      else filled
-    }
+    val keys = coveredAt(holes, top)
     java.util.Arrays.sort(keys)
     val spans = scala.collection.mutable.ArrayBuilder.ofInt()
     @annotation.tailrec
@@ -163,6 +202,12 @@ object PixelRect:
       spans += cursor
       spans += right
     spans.result()
+
+  /** The [[spanKey]] of each hole crossing the height `top`: from its top to just above its bottom. */
+  private def coveredAt(holes: Array[PixelRect], top: Int): Array[Long] =
+    val keys = scala.collection.mutable.ArrayBuilder.ofLong()
+    holes.foreach(hole => if hole.yPx <= top && hole.bottomPx > top then keys += spanKey(hole.xPx, hole.rightPx))
+    keys.result()
 
   /** Orders by left, then right, as a pair of Ints would, without boxing one. */
   private def spanKey(left: Int, right: Int): Long = (left.toLong << 32) | (right.toLong - Int.MinValue)

@@ -14,7 +14,9 @@ final case class FramePlan(
     keptPanels: Set[SurfaceId] = Set.empty,
     keptBands: List[PixelRect] = Nil,
     rowInk: Map[PaneId, PaneRowInk] = Map.empty,
-    repaintedChrome: List[PixelRect] = Nil
+    repaintedChrome: List[PixelRect] = Nil,
+    inkModes: Map[PaneId, RowInkMode] = Map.empty,
+    columnRails: FrameColumnRails = FrameColumnRails.empty
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan
@@ -183,19 +185,20 @@ object RendererFramePlanner:
     )
     PanelPainting.forgetStale(state, panels, context.surface, context.caches)
     val chrome     = framePlan.map(_.chrome).getOrElse(ChromeRepaint.Whole)
+    val rails      = framePlan.fold(FrameColumnRails.of(context, editorRenderPlan))(_.columnRails)
     val keptOff    = PreservedPixels.of(context, framePlan)
     val dirtyByRow = keptOff.rowsToPaint(framePlan.map(_.dirtyRowsByPane).getOrElse(Map.empty))
     val paintByLayer: Map[LayerId, () => Unit] = Map(
-      ChromeLayerId -> { () => keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome)) },
+      ChromeLayerId -> { () => keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome, rails)) },
       EditorContentLayerId -> { () =>
         val spills = RowSpillPass.owner(context, framePlan).map(_ -> PaintedRowSpills())
         keptOff {
           RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome, spills.map(_._2))
-          RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow)
+          RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow, spills.map(_._2))
         }
         spills.foreach { (owner, painted) =>
           framePlan.foreach(plan => RowSpillPass.repair(state, context, editorRenderPlan, plan, keptOff, painted))
-          RowSpillPass.remember(context, owner, editorRenderPlan, painted)
+          RowSpillPass.remember(context, owner, editorRenderPlan, painted, framePlan.fold(Map.empty)(_.inkModes))
         }
       },
       PinnedPanelsLayerId   -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, panels) },
@@ -281,6 +284,7 @@ object RendererFramePlanner:
     val plan = context.surface.persistentContentKey
       .map { persistenceKey =>
         val panes   = RendererPaneSetup.paneRecordsFor(state, context, renderPlan)
+        val rails   = FrameColumnRails.of(context, renderPlan)
         val paneIds = panes.keySet
         val allPanesReusable =
           renderPlan.paneLayouts.keySet.forall(panes.contains) &&
@@ -344,16 +348,23 @@ object RendererFramePlanner:
         val keptRows = panes.toList.flatMap {
           case (paneId, record) =>
             val dirty = dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet)
-            record.rowRects.indices
-              .filterNot(dirty.contains)
-              .map(record.rowRects)
-              .map(RendererChromePlan.withBleed(context))
+            val bleed = RendererChromePlan.withBleed(context)
+            record.rowRects.indices.collect { case row if !dirty.contains(row) => bleed(record.rowRects(row)) }
         }
-        val preserved       = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome)
-        val repaintedChrome = RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
+        val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome, rails)
+        val inkModes  = RowSpillPass.inkModesOf(context, persistenceKey, panes, dirtyRowsByPane)
+        // Only a kept row whose ink reaches past its band is painted beside repainted chrome; a pane painted whole
+        // keeps no row.
+        val repaintedChrome =
+          if !inkModes.values.exists(_ == RowInkMode.Reaching) then Nil
+          else RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
         val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
 
-        val rowInk = RowSpillPass.inkOf(context, persistenceKey, panes, ghostPaneIds)
+        val rowInk = RowSpillPass.inkOf(
+          context,
+          persistenceKey,
+          panes.filter((paneId, _) => !inkModes.get(paneId).contains(RowInkMode.AllDirty))
+        )
 
         val blits = redraws.values.flatMap(_.blits).toList
         val keptPanels =
@@ -399,7 +410,8 @@ object RendererFramePlanner:
               panes,
               screenDamageSincePublish,
               dirtyRowsFor(screenDamageSincePublish, _, _, screenSnapshots, persistenceKey, context.caches, widened),
-              RendererScrollbars.strips(context, renderPlan, screenScrollbars) ++ screenVacated
+              RendererScrollbars.strips(context, renderPlan, screenScrollbars) ++ screenVacated,
+              rails
             )
           }
 
@@ -412,7 +424,9 @@ object RendererFramePlanner:
           repaintRegion = repaintRegion,
           keptPanels = keptPanels,
           rowInk = rowInk,
-          repaintedChrome = repaintedChrome
+          repaintedChrome = repaintedChrome,
+          inkModes = inkModes,
+          columnRails = rails
         )
       }
 

@@ -3,10 +3,10 @@ package com.serenity.perf
 import cats.effect.unsafe.implicits.global
 import com.serenity.MockRenderSurface
 import com.serenity.rope.Balance
+import com.serenity.testkit.ArgbPixels
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
-import com.serenity.ui.terminal.SwingWindow
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -31,7 +31,7 @@ class CountingRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     )
     Vector.fill(frames) {
       val image = cycle.next()
-      SwingWindow.awtImage(image).getRGB(0, 0, image.widthPx, image.heightPx, null, 0, image.widthPx)
+      ArgbPixels.ofOpaque(image).argb
     }
 
   "A counting surface" should "count a scripted sequence and forward every call" in {

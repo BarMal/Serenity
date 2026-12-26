@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
@@ -9,7 +8,7 @@ import com.serenity.keystroke.events.ScrollDown
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
@@ -36,8 +35,8 @@ private[perf] object SkiaGlFrameBenchmarks:
   private val LogicalHeightPx = LaptopFrameBenchmarks.LogicalHeightPx
   private val DeviceScale     = LaptopFrameBenchmarks.DeviceScale
   private val codeFont        = LaptopFrameBenchmarks.codeFont
-  private val textFont        = Font(Font.SERIF, Font.PLAIN, 14)
-  private val uiFont          = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val textFont        = TestFontSpecs.logical("Serif", 14f)
+  private val uiFont          = TestFontSpecs.logical("SansSerif", 12f)
 
   /** A way to draw one frame of `state` with `damage`, the same renderer call whatever it draws onto. */
   trait Frames:
@@ -58,7 +57,7 @@ private[perf] object SkiaGlFrameBenchmarks:
     def render(state: AppState, damage: Damage): Unit =
       draw { surface =>
         val scene = caches.framePhases.layout(
-          caches.authoritativeScene.forState(state, grid, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
+          caches.authoritativeScene.forState(state, grid, codeFont, textFont)
         )
         val _ = caches.framePhases.draw(
           RendererFramePlanner.renderFrame(
@@ -67,9 +66,9 @@ private[perf] object SkiaGlFrameBenchmarks:
             surface,
             grid,
             scene,
-            AwtFonts.spec(codeFont),
-            AwtFonts.spec(textFont),
-            AwtFonts.spec(uiFont),
+            codeFont,
+            textFont,
+            uiFont,
             metrics,
             uiMetrics,
             None,
@@ -89,7 +88,7 @@ private[perf] object SkiaGlFrameBenchmarks:
     val caches = TestMeasure.renderCaches()
     val settings = GlFrameSettings(
       metrics,
-      AwtFonts.spec(codeFont),
+      codeFont,
       LogicalWidthPx,
       LogicalHeightPx,
       DeviceScale,

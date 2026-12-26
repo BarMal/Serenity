@@ -1,11 +1,10 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-import java.io.File
-import javax.imageio.ImageIO
+import java.nio.file.Path
 
 import com.serenity.keystroke.events.{DeleteBackward, InsertChar, MoveDown, MoveUp}
 import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun}
+import com.serenity.testkit.{ArgbPixels, PngEvidence}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -58,8 +57,8 @@ class DropCapAlignmentFrameSpec extends AnyFlatSpec with Matchers with ColdFrame
         session.mismatches shouldBe empty
       }
 
-  private def save(name: String, image: BufferedImage): Unit =
-    shots.foreach(dir => ImageIO.write(image, "png", File(dir, s"$name.png")))
+  private def save(name: String, frame: ArgbPixels): Unit =
+    shots.foreach(dir => PngEvidence.write(Path.of(dir, s"$name.png"), frame))
 
   for
     scale     <- scales
@@ -68,5 +67,5 @@ class DropCapAlignmentFrameSpec extends AnyFlatSpec with Matchers with ColdFrame
     s"A $alignment-aligned 3-line drop cap paragraph at ${scale}x" should "be drawn inside the pane" in {
       val frame = Session(document(alignment, 3), scale, baseConfig).coldFrame()
       save(s"${alignment.toString.toLowerCase}-${scale.toInt}x", frame)
-      frame.getWidth should be > 0
+      frame.widthPx should be > 0
     }

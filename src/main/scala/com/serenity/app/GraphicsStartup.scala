@@ -1,8 +1,17 @@
 package com.serenity.app
 
 import cats.effect.IO
+import cats.syntax.all.*
 import com.serenity.app.RenderBackendSelection.{Decision, Inputs, Probe}
-import com.serenity.config.{RenderBackendPeek, RenderBackendSetting, RenderStartupSettings, SkiaFrames, WaylandRender}
+import com.serenity.config.{
+  ConfigLocation,
+  LaunchConfigRead,
+  RenderBackendPeek,
+  RenderBackendSetting,
+  RenderStartupSettings,
+  SkiaFrames,
+  WaylandRender
+}
 import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.{LayerFrames, SkiaProbe}
@@ -73,7 +82,15 @@ object GraphicsStartup:
     * probe passes, and the raster surface, which it picks only on Wayland when `ui.render.wayland` asks for
     * `skia-raster`.
     */
-  def current(launch: Launch): IO[Resolved] =
+  /** The launch's one read of the config file, started before the toolkit is chosen so that the full load runs beside
+    * the window's set-up. Safe mode never reads the user's config, and a terminal launch does not read it this early:
+    * the load can log, and a terminal's log routing is not in place until the launch starts (#1215).
+    */
+  def configReadAhead(launch: Launch): IO[Option[LaunchConfigRead]] =
+    if launch.windowed && !launch.safeMode then LaunchConfigRead.start(ConfigLocation.default).map(Some(_))
+    else IO.none
+
+  def current(launch: Launch, configured: IO[RenderStartupSettings] = RenderBackendPeek.read()): IO[Resolved] =
     // A window's fonts resolve logical families through fontconfig on Linux, four child processes that run beside the
     // rest of this set-up rather than ahead of the first frame (#2422). Never joined: it ends by itself.
     IO.whenA(launch.windowed)(LogicalFontFamilies.warmUp().start.void) >> ToolkitSelection.currentEnvironment
@@ -82,7 +99,7 @@ object GraphicsStartup:
           launch,
           environment,
           SurfaceCatalogue.Available,
-          RenderBackendPeek.read(),
+          configured,
           IO.defer(SkiaProbe.run)
         )
       )
@@ -126,10 +143,11 @@ object GraphicsStartup:
       else
         // Safe mode never reads the user's config, so it paints with the defaults.
         val settings = if launch.safeMode then IO.pure(RenderBackendPeek.Defaults) else configured
-        settings.flatMap(chosen =>
-          settleWindowed(launch, environment, base, chosen, probe)
-            .map((toolkit, decision) => (toolkit, decision, (chosen.skiaVsync, chosen.skiaFrames)))
-        )
+        // The probe does not depend on the settings, so it loads Skia's natives while they are read.
+        (settings, probe).parTupled.map { (chosen, probed) =>
+          val (toolkit, decision) = settleWindowed(launch, environment, base, chosen, probed)
+          (toolkit, decision, (chosen.skiaVsync, chosen.skiaFrames))
+        }
     settled.flatMap {
       case (toolkit, decision, (vsync, frames)) =>
         displayFor(launch, decision, catalogue)
@@ -152,8 +170,8 @@ object GraphicsStartup:
     environment: ToolkitSelection.Environment,
     base: ToolkitSelection.Decision,
     settings: RenderStartupSettings,
-    probe: IO[Probe]
-  ): IO[(ToolkitSelection.Decision, Decision)] =
+    probed: Probe
+  ): (ToolkitSelection.Decision, Decision) =
     val wayland    = RenderBackendSelection.requestedWayland(settings.wayland, environment.env, launch.waylandRender)
     val x11Display = environment.env.get("DISPLAY").exists(_.trim.nonEmpty)
     def inputsFor(toolkit: ToolkitSelection.Decision, probed: Probe): Inputs =
@@ -173,11 +191,9 @@ object GraphicsStartup:
       )(ToolkitSelection.choose(environment.copy(xwaylandForSkia = true)))
       .filter(forced => effectiveToolkit(environment, forced) != ToolkitSelection.Choice.Wayland)
     val candidate = forcedX11.getOrElse(base)
-    probe.map { probed =>
-      val decision = RenderBackendSelection.choose(inputsFor(candidate, probed))
-      // The X11 toolkit is only worth having if Skia runs on it.
-      if decision.backend == RenderBackend.Skia then (candidate, decision) else (base, decision)
-    }
+    val decision  = RenderBackendSelection.choose(inputsFor(candidate, probed))
+    // The X11 toolkit is only worth having if Skia runs on it.
+    if decision.backend == RenderBackend.Skia then (candidate, decision) else (base, decision)
 
   /** A toolkit named on the command line is in force whatever [[ToolkitSelection]] decided. */
   private def effectiveToolkit(

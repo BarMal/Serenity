@@ -258,3 +258,50 @@ class RendererWorkloadSpec extends AnyFlatSpec with Matchers:
   it should "give no figures when every burst timed out" in {
     RendererWorkload.burstStats(BurstPlan(count = 2), Vector(None, None)) shouldBe None
   }
+
+  /** A document `pages` page-downs long: each page-down moves the caret a page, until the last page holds it still. */
+  final private class ShortDocument(pages: Int):
+    private val line  = Ref.unsafe[IO, Int](0)
+    private val inner = new RecordingWindow()
+
+    val window: RendererWorkload.Window = step =>
+      IO.whenA(step == Step.PageDown)(line.update(at => (at + 40).min(pages * 40))) *> inner.window.perform(step)
+
+    val caretLine: IO[Option[Int]] = line.get.map(Some(_))
+
+    def performed: IO[Vector[(Step, FiniteDuration)]] = inner.performed
+
+  "RendererWorkload.run with a caret to read" should "stop at the first page-down that leaves the caret where it was (#3044)" in {
+    val document = new ShortDocument(pages = 1)
+    val (performed, result) = runVirtual(
+      RendererWorkload
+        .run(plan, document.window, caretLine = document.caretLine)
+        .flatMap(result => document.performed.map(_ -> result))
+    )
+    performed.map(_._1) shouldBe RendererWorkload.script(plan).take(plan.typedChars + 2)
+    result.documentStoppedAfter shouldBe Some(1)
+  }
+
+  it should "run the whole script over a document long enough for every page-down" in {
+    val document = new ShortDocument(pages = plan.pageDowns)
+    val result   = runVirtual(RendererWorkload.run(plan, document.window, caretLine = document.caretLine))
+    result.documentStoppedAfter shouldBe None
+    result.fullRedraw.latenciesMs should have size plan.fullRedraws.toLong
+  }
+
+  it should "not judge the document when the window cannot say where the caret is" in {
+    val recording = new RecordingWindow()
+    val result    = runVirtual(RendererWorkload.run(plan, recording.window, caretLine = IO.pure(None)))
+    result.documentStoppedAfter shouldBe None
+    result.pageDown.latenciesMs should have size plan.pageDowns.toLong
+  }
+
+  "RendererWorkload.outcome" should "fail a document too short to page down, saying how to give it a longer one" in {
+    val samples = Samples(Vector(5.0), timedOut = 0)
+    val result  = Result(samples, samples, Samples(Vector.empty, 0), documentStoppedAfter = Some(1))
+    RendererWorkload.outcome(result, scale = 1.0, clockResolutionMs = 1.0) match
+      case Outcome.Failed(reason) =>
+        reason should (include("1 of 3") or include("after 1"))
+        reason should (include("too short") and include("--open"))
+      case other => fail(s"expected a failure, got $other")
+  }

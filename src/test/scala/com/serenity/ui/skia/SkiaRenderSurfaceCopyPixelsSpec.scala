@@ -1,9 +1,9 @@
 package com.serenity.ui.skia
 
-import java.awt.{Color, Font}
+import java.awt.Color
 
 import com.serenity.SkiaPixels
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.StyledFontCache
 import com.serenity.ui.terminal.AwtColours
@@ -24,7 +24,7 @@ class SkiaRenderSurfaceCopyPixelsSpec extends AnyFlatSpec with Matchers:
       SkiaRenderSurface.retaining(
         surface,
         CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10),
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         width,
         height,
         1.0,

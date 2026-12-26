@@ -71,21 +71,21 @@ class TestStepTests(unittest.TestCase):
     def test_master_builds_do_not_run_the_suite(self) -> None:
         step = _step(_job(_WORKFLOW, "build"), "Build runnable JAR")
         self.assertIn("if: github.ref == 'refs/heads/master'", step)
-        self.assertIn("sbt -v clean assembly writePackageVersion", step)
+        self.assertIn("sbt -v assembly writePackageVersion", step)
 
     def test_every_other_build_keeps_the_suite(self) -> None:
         step = _step(_job(_WORKFLOW, "build"), "Test and build runnable JAR")
         self.assertIn("if: github.ref != 'refs/heads/master'", step)
-        self.assertIn("sbt -v clean test assembly writePackageVersion", step)
+        self.assertIn("sbt -v test assembly writePackageVersion", step)
 
     def test_linux_runs_the_suite_under_a_virtual_display(self) -> None:
         step = _step(_job(_WORKFLOW, "build"), "Test and build runnable JAR")
         self.assertIn("apt-get install -y xvfb", step)
-        self.assertIn('xvfb-run -a -s "-screen 0 1920x1200x24" sbt -v clean test assembly writePackageVersion', step)
+        self.assertIn('xvfb-run -a -s "-screen 0 1920x1200x24" sbt -v test assembly writePackageVersion', step)
 
     def test_no_step_runs_the_suite_on_a_master_build(self) -> None:
         for step in _steps(_job(_WORKFLOW, "build")):
-            if "clean test" in step:
+            if "sbt -v test" in step:
                 self.assertIn("if: github.ref != 'refs/heads/master'", step)
 
 
@@ -175,7 +175,7 @@ class StartupJobTests(unittest.TestCase):
         self.assertIn("ci/apt/ensure-xvfb.sh", self.job)
         self.assertRegex(
             run, r"xvfb-run -a -s \"-screen 0 1280x800x24\" python3 bench/startup\.py image/Serenity/bin/Serenity \d+ "
-            r"--normal --session --csv startup\.csv"
+            r"--normal --session --configured --csv startup\.csv"
         )
 
     def test_the_system_font_cache_is_built_before_timing(self) -> None:
@@ -192,6 +192,27 @@ class StartupJobTests(unittest.TestCase):
         self.assertIn("startup-nightly", fetch)
         self.assertIn("history.csv", fetch)
         self.assertLess(self.job.index("- name: Fetch the start-up history"), self.job.index("- name: Report start-up"))
+
+    # The 2026-12-25 night found no history and said nothing about why: a failed run listing vanished inside
+    # `for run in $(...)` and unzip's error went to /dev/null.
+    # A failed call is an error on the run but must not fail the step: the report after it keeps the night's numbers.
+    def test_a_failed_api_call_is_an_error_that_keeps_the_night(self) -> None:
+        fetch = _step(self.job, "Fetch the start-up history")
+        self.assertNotIn("in $(gh api", fetch)
+        self.assertIn('if ! runs="$(gh api', fetch)
+        self.assertIn('if ! artifact="$(gh api', fetch)
+        self.assertIn("if ! gh api", fetch)
+        self.assertGreaterEqual(fetch.count("::error::"), 3)
+
+    def test_the_fetch_logs_what_each_earlier_run_gave(self) -> None:
+        fetch = _step(self.job, "Fetch the start-up history")
+        self.assertNotIn("2>/dev/null", fetch)
+        self.assertIn("no startup-nightly artifact", fetch)
+        self.assertIn("no history.csv in its artifact", fetch)
+
+    def test_a_night_that_starts_the_history_afresh_warns(self) -> None:
+        fetch = _step(self.job, "Fetch the start-up history")
+        self.assertIn("::warning::", fetch)
 
     def test_the_report_appends_tonight_for_the_commit_measured_and_fills_the_summary(self) -> None:
         report = _step(self.job, "Report start-up")
