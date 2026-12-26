@@ -183,7 +183,8 @@ object RendererCursorOverlay:
     cursorColor: Option[RenderColor],
     caches: RenderCaches = RenderCaches.create()
   ): Boolean =
-    val viewportSize = target.viewportSize
+    val frame        = SurfaceView.sizedOnce(target)
+    val viewportSize = frame.viewportSize
     // A GUI surface (Swing, AWT fonts) always measures text -- no cellMetrics override needed, see the render() entry
     // point in RendererEntryPoints.
     RendererEntryPoints.withSceneIfNeeded(
@@ -191,11 +192,11 @@ object RendererCursorOverlay:
       caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont)
     )(_ => false) { authoritativeScene =>
       // A GUI surface measures text, as above.
-      target.onFrameGeometry(FrameGeometry.of(state, authoritativeScene, target.metrics, measuresText = true))
+      target.onFrameGeometry(FrameGeometry.of(state, authoritativeScene, frame.metrics, measuresText = true))
       // No base content is redrawn by this call, so the base frame contributes nothing to the repaint bound --
       // only the cursor's own old and new pixel rects can have changed on screen.
       target.onCursorOverlayReady(Some(Nil)) {
-        val surface = CaretRecordingSurface.forGeometry(target.caretCanvases, target.metrics, codeFont, target.geometry)
+        val surface = CaretRecordingSurface.forGeometry(target.caretCanvases, frame.metrics, codeFont, frame.geometry)
         val (layout, renderPlan) = resolveCursorRenderPlan(
           state,
           authoritativeScene,
@@ -206,7 +207,7 @@ object RendererCursorOverlay:
           codeFont,
           textFont,
           uiFont,
-          target.metrics,
+          frame.metrics,
           uiMetrics,
           caches
         )
@@ -220,7 +221,7 @@ object RendererCursorOverlay:
           codeFont,
           textFont,
           uiFont,
-          target.metrics,
+          frame.metrics,
           uiMetrics,
           caches
         )
@@ -347,18 +348,19 @@ object RendererCursorOverlay:
     caches: RenderCaches = RenderCaches.create(),
     surfaces: FrameSurfaceFactory
   ): Boolean =
-    val viewportSize = target.viewportSize
+    val frame        = SurfaceView.sizedOnce(target)
+    val viewportSize = frame.viewportSize
     // The window fills the carets over the presented frame, so this base frame is repainted whole every time; the
     // record is still kept up to date so the next frame knows what the screen is showing.
     val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
-    val output        = Some(FrameOutput(target.geometry.identity, repaintRegion))
+    val output        = Some(FrameOutput(frame.geometry.identity, repaintRegion))
     // The pooled acquirer is what lets this frame reuse the pixels of the last frame drawn into the same image; the
     // carets are filled over it separately, so the base frame here is pure pane content and chrome.
     val surface = surfaces.create(
       FrameSurfaceRequest(
-        target.metrics,
+        frame.metrics,
         codeFont,
-        target.geometry,
+        frame.geometry,
         target.presentationSite,
         target.onBaseImageReady,
         target.acquireBaseImage,
@@ -380,7 +382,7 @@ object RendererCursorOverlay:
         surface,
         viewportSize,
         uiFont,
-        target.metrics,
+        frame.metrics,
         uiMetrics,
         output,
         caches
@@ -405,7 +407,7 @@ object RendererCursorOverlay:
               codeFont,
               textFont,
               uiFont,
-              target.metrics,
+              frame.metrics,
               uiMetrics,
               cursorColor = None,
               output,
@@ -419,12 +421,12 @@ object RendererCursorOverlay:
           target.onThumbs(Nil)
           target.onCursorOverlayReady(None)(Nil)
         } { renderPlan =>
-          target.onFrameGeometry(FrameGeometry.of(state, scene, target.metrics, surface.text.measuresText))
+          target.onFrameGeometry(FrameGeometry.of(state, scene, frame.metrics, surface.text.measuresText))
           target.onFieldCaret(caches.frameState.fieldCaret)
           target.onThumbs(renderPlan.thumbs)
           target.onCursorOverlayReady(repaintRegion.get()) {
             val cursorSurface =
-              CaretRecordingSurface.forGeometry(target.caretCanvases, target.metrics, codeFont, target.geometry)
+              CaretRecordingSurface.forGeometry(target.caretCanvases, frame.metrics, codeFont, frame.geometry)
             val _ = paintCursorsOnly(
               state,
               cursorSurface,
@@ -435,7 +437,7 @@ object RendererCursorOverlay:
               codeFont,
               textFont,
               uiFont,
-              target.metrics,
+              frame.metrics,
               uiMetrics,
               caches
             )
