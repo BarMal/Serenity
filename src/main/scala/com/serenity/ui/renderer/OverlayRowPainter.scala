@@ -139,90 +139,93 @@ private[renderer] object OverlayRowPainter:
     val rowRightXPx = cellMetrics.toPixelX(x + width)
 
     val glyphs = if surface.text.measuresText then withoutPreedit(rowView.row) else rowView.row
-    glyphs.layout match
-      case OverlayRowLayout.Plain =>
-        // `leadingPadding` indents a Plain row (e.g. the settings-surface group-preview rows) by shrinking its
-        // available width and shifting its start column, rather than baking literal spaces into `plainText` --
-        // consistent with how `renderCompactDistributedRow` already honors it for the toolbar's row shape.
-        val pad           = glyphs.leadingPadding.max(0).min(width)
-        val indentedX     = x + pad
-        val indentedWidth = width - pad
-        if glyphs.segments.nonEmpty then
-          OverlaySegmentRowRenderer.renderInlineSegments(
+    // The caret and the pre-edit are measured in the font's own spacing, so what is typed has to be drawn in it.
+    surface.text.withFontSpacing {
+      glyphs.layout match
+        case OverlayRowLayout.Plain =>
+          // `leadingPadding` indents a Plain row (e.g. the settings-surface group-preview rows) by shrinking its
+          // available width and shifting its start column, rather than baking literal spaces into `plainText` --
+          // consistent with how `renderCompactDistributedRow` already honors it for the toolbar's row shape.
+          val pad           = glyphs.leadingPadding.max(0).min(width)
+          val indentedX     = x + pad
+          val indentedWidth = width - pad
+          if glyphs.segments.nonEmpty then
+            OverlaySegmentRowRenderer.renderInlineSegments(
+              surface,
+              indentedX,
+              y,
+              indentedWidth,
+              glyphs,
+              theme,
+              rowForeground,
+              rowBackground,
+              font
+            )
+          else if rowView.useMeasuredCursor && shouldUseMeasuredCursor(surface) then
+            renderMeasuredPlainRow(
+              surface,
+              indentedX,
+              pixelY.getOrElse(cellMetrics.toPixelY(y)),
+              indentedWidth,
+              glyphs.plainText,
+              font,
+              cellMetrics,
+              advances,
+              rowRightXPx
+            )
+          else CharacterRenderer.renderStringPlain(surface, indentedX, y, glyphs.plainText.take(indentedWidth))
+        case OverlayRowLayout.Distributed =>
+          OverlaySegmentRowRenderer.renderDistributedRow(
             surface,
-            indentedX,
+            x,
             y,
-            indentedWidth,
+            width,
+            glyphs,
+            theme,
+            rowForeground,
+            rowBackground,
+            font,
+            cellMetrics.charWidth,
+            Some(advances),
+            Some(cellMetrics)
+          )
+        case OverlayRowLayout.Split =>
+          OverlaySegmentRowRenderer.renderSplitRow(
+            surface,
+            x,
+            y,
+            width,
             glyphs,
             theme,
             rowForeground,
             rowBackground,
             font
           )
-        else if rowView.useMeasuredCursor && shouldUseMeasuredCursor(surface) then
-          renderMeasuredPlainRow(
+        case OverlayRowLayout.Columns =>
+          OverlayColumnRowRenderer.renderColumnRow(
             surface,
-            indentedX,
-            pixelY.getOrElse(cellMetrics.toPixelY(y)),
-            indentedWidth,
-            glyphs.plainText,
-            font,
-            cellMetrics,
-            advances,
-            rowRightXPx
+            x,
+            y,
+            width,
+            glyphs,
+            theme,
+            rowForeground,
+            rowBackground,
+            font
           )
-        else CharacterRenderer.renderStringPlain(surface, indentedX, y, glyphs.plainText.take(indentedWidth))
-      case OverlayRowLayout.Distributed =>
-        OverlaySegmentRowRenderer.renderDistributedRow(
-          surface,
-          x,
-          y,
-          width,
-          glyphs,
-          theme,
-          rowForeground,
-          rowBackground,
-          font,
-          cellMetrics.charWidth,
-          Some(advances),
-          Some(cellMetrics)
-        )
-      case OverlayRowLayout.Split =>
-        OverlaySegmentRowRenderer.renderSplitRow(
-          surface,
-          x,
-          y,
-          width,
-          glyphs,
-          theme,
-          rowForeground,
-          rowBackground,
-          font
-        )
-      case OverlayRowLayout.Columns =>
-        OverlayColumnRowRenderer.renderColumnRow(
-          surface,
-          x,
-          y,
-          width,
-          glyphs,
-          theme,
-          rowForeground,
-          rowBackground,
-          font
-        )
-      case OverlayRowLayout.PriorityColumns =>
-        OverlayColumnRowRenderer.renderPriorityColumnRow(
-          surface,
-          x,
-          y,
-          width,
-          glyphs,
-          theme,
-          rowForeground,
-          rowBackground,
-          font
-        )
+        case OverlayRowLayout.PriorityColumns =>
+          OverlayColumnRowRenderer.renderPriorityColumnRow(
+            surface,
+            x,
+            y,
+            width,
+            glyphs,
+            theme,
+            rowForeground,
+            rowBackground,
+            font
+          )
+    }
 
     if surface.text.measuresText then
       rowView.row.preedit.foreach(

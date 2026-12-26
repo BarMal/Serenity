@@ -231,7 +231,7 @@ private[perf] object RenderBenchmarks:
         Some("benchmark")
       )
     }
-    DiagnosticsState(diagnostics = Map(DocumentUri("file:///benchmark.scala") -> diagnostics))
+    DiagnosticsState(diagnostics = Map(DocumentUri("file:///benchmark.scala") -> LineDiagnostics.of(diagnostics)))
 
   private lazy val reusableFrames = Map(
     1.0 -> SkiaFrames.newFrame(frameWidthPx, frameHeightPx),

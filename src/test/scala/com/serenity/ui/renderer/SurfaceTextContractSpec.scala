@@ -140,5 +140,28 @@ abstract class SurfaceTextContractBehaviour extends AnyFlatSpec with Matchers:
     wide shouldBe lone
   }
 
+  it should "stand as the font sets it when asked for the font's own spacing, on a background as wide as before" in {
+    val blue            = AwtColours.fromAwt(new Color(0, 0, 200))
+    val (spaced, byRow) = blank()
+    byRow.setBackgroundColor(blue)
+    byRow.text.withFontSpacing(byRow.putString(2, 2, "中中a"))
+
+    val (measured, byPixel) = blank()
+    byPixel.setBackgroundColor(blue)
+    byPixel.text.drawRunPx(14f, 26, 5f * metrics.charWidth, metrics.lineHeight, metrics.ascent, "中中a")
+
+    pixelsOf(spaced, 0, width, 0, height) shouldBe pixelsOf(measured, 0, width, 0, height)
+  }
+
+  "A string with no wide character" should "be drawn to the pixel as before when asked for the font's own spacing" in
+    List("Find office WAVE iiii 0123", "Ünïcödé — “quoted”", "Привет").foreach { text =>
+      val (plain, asBefore) = blank()
+      asBefore.putString(2, 2, text)
+      val (spaced, surface) = blank()
+      surface.text.withFontSpacing(surface.putString(2, 2, text))
+
+      withClue(text)(pixelsOf(spaced, 0, width, 0, height) shouldBe pixelsOf(plain, 0, width, 0, height))
+    }
+
 class SkiaSurfaceTextContractSpec extends SurfaceTextContractBehaviour:
   override protected def frames: FrameBackend = SkiaFrames

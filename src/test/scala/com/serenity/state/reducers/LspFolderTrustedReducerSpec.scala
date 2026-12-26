@@ -80,8 +80,8 @@ class LspFolderTrustedReducerSpec extends AnyFlatSpec with Matchers:
         held.runtime.languageService.copy(diagnosticsState =
           DiagnosticsState(diagnostics =
             Map(
-              DocumentUri(inside.toUri.toString)  -> List(diagnostic),
-              DocumentUri(outside.toUri.toString) -> List(diagnostic)
+              DocumentUri(inside.toUri.toString)  -> LineDiagnostics.of(List(diagnostic)),
+              DocumentUri(outside.toUri.toString) -> LineDiagnostics.of(List(diagnostic))
             )
           )
         )

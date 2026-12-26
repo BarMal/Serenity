@@ -241,7 +241,6 @@ com.serenity.ui.tui.TerminalEditorChromeBackdropSpec	1	0.137
 com.serenity.SwingWindowPresentSpec	1	0.135
 com.serenity.app.instance.InstanceMessengerSpec	1	0.134
 com.serenity.ui.benchmark.RenderBenchmarkOptionsSpec	1	0.132
-com.serenity.ui.skia.MeasuredEqualsDrawnSpec	1	0.131
 com.serenity.MultiFileTabSpec	1	0.129
 com.serenity.testkit.SharedDictionarySpec	1	0.129
 com.serenity.AccessibilityModelSpec	1	0.127
@@ -538,7 +537,6 @@ com.serenity.lsp.LspProtocolReferenceRenameSpec	1	0.011
 com.serenity.state.models.AppStateBufferIndexesSpec	1	0.011
 com.serenity.state.reducers.DirectionalFocusSpec	1	0.011
 com.serenity.ui.layout.DropCapGlyphSpec	1	0.011
-com.serenity.ui.layout.GlyphCaretCrossCheckSpec	1	0.011
 com.serenity.ui.tui.TerminalNoticePromptSpec	1	0.011
 com.serenity.ModalReplaceWorkflowReducerSpec	1	0.01
 com.serenity.RendererCellFallbackSpec	1	0.01
@@ -1480,5 +1478,3 @@ com.serenity.ui.display.RefreshRateSpec	2	0.001
 com.serenity.ui.layout.ScrollLimitsSpec	2	0.001
 com.serenity.ui.skia.SkiaPhysicalFamilySpec	2	0.001
 com.serenity.ui.widget.ListScrollSpec	2	0.001
-com.serenity.ui.skia.FontDerivationParitySpec	1	0.5
-com.serenity.ui.skia.MonospacedParitySpec	1	0.5
