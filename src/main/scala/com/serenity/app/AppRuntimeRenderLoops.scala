@@ -222,6 +222,7 @@ private[serenity] object AppRuntimeRenderLoops:
       case ApplyStage.Decode      => FramePhase.ApplyDecode
       case ApplyStage.TypedStep   => FramePhase.ApplyTypedStep
       case ApplyStage.Event       => FramePhase.ApplyEvent
+      case ApplyStage.Placement   => FramePhase.ApplyPlacement
       case ApplyStage.TypedCommit => FramePhase.ApplyTypedCommit
     new ApplyStages:
       def sync[A](stage: ApplyStage)(work: => A): A    = timings.timed(phase(stage))(work)
