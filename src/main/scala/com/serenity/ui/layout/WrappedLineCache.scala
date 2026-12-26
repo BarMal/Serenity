@@ -48,6 +48,11 @@ sealed abstract class WrappedLineCache:
   /** Forgets the row counts kept for `key`, so the next count of that buffer measures every line again. */
   private[layout] def dropVisualRowCounts(key: VisualRowKey): Unit
 
+  /** How many leading rows of the wrap held for `key` an edit starting at `editStart` of its text leaves unchanged, or
+    * `None` when no complete wrap an incremental rewrap could resume is held for it.
+    */
+  private[layout] def unchangedRowsBefore(key: WrappedLineKey, editStart: Int): Option[Int]
+
   /** How many pixels the rows of each logical line stack to, in the same edit-following index as [[visualRowCounts]]:
     * what column paging fills a column by, and what a row-mode pane's last screen, scrollbar and pages measure.
     */
@@ -200,6 +205,8 @@ object WrappedLineCache:
       VisualRowCounts.walking(content.lineCount, measure)
 
     private[layout] def dropVisualRowCounts(key: VisualRowKey): Unit = ()
+
+    private[layout] def unchangedRowsBefore(key: WrappedLineKey, editStart: Int): Option[Int] = None
 
     private[layout] def bandHeights(
       key: BandHeightKey,
@@ -395,6 +402,13 @@ object WrappedLineCache:
       visualRows.counts(key, content, measure, stamp, revision)
 
     private[layout] def dropVisualRowCounts(key: VisualRowKey): Unit = visualRows.forget(key)
+
+    private[layout] def unchangedRowsBefore(key: WrappedLineKey, editStart: Int): Option[Int] =
+      lookup(key)
+        .filter(_.complete)
+        .flatMap(entry =>
+          entry.trace.map(trace => IncrementalWrap.rowsKeptBefore(trace.reaches, entry.rows.length, editStart))
+        )
 
     private[layout] def bandHeights(
       key: BandHeightKey,

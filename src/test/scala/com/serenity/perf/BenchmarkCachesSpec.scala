@@ -115,7 +115,7 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
     val bench      = new BenchmarkCaches(TestMeasure.layoutMeasurerFor, new ByHand)
     val shared     = bench.shared()
     val sharedSkia = SkiaTextCaches.of(shared.backendCaches)
-    val face       = sharedSkia.fonts.faceFor(TestFontSpecs.logical("Serif", 14f)).font
+    val face       = sharedSkia.fonts.faceFor(TestFontSpecs.logical("Serif", 14f)).shaping
     val _          = sharedSkia.shapedText.stretchOf("a cold frame shapes this", face)
     sharedSkia.shapedText.shapings shouldBe 1L
 

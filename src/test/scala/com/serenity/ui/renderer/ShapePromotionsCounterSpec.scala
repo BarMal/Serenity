@@ -44,7 +44,7 @@ class ShapePromotionsCounterSpec extends AnyFlatSpec with Matchers:
     val cache    = new SkiaShapedTextCache(capacityPerGeneration = 1)
     val font = new SkiaFontCache()
       .faceFor(TestFontSpecs.logical("Serif", 14))
-      .font
+      .shaping
     val _ = cache.stretchOf("a", font)
     val _ = cache.stretchOf("b", font)
 

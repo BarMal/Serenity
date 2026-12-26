@@ -23,7 +23,7 @@ class SkiaAsciiAdvancesSpec extends AnyFlatSpec with Matchers:
 
   private def measurerOver(ligatures: Boolean): (SkiaTextMeasurer, String => LineFonts, ShapingMemos) =
     val faces     = TestBundledTypefaces.cacheWithInter()
-    val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
+    val stretches = new SkiaShapedTextCache()
     val memos     = new ShapingMemos()
     val measurer  = new SkiaTextMeasurer(faces, stretches, memos = memos)
     (

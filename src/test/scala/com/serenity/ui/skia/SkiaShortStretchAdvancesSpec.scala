@@ -60,7 +60,7 @@ class SkiaShortStretchAdvancesSpec extends AnyFlatSpec with Matchers:
 
   private def measurer(): (SkiaTextMeasurer, ShapingMemos) =
     val faces     = TestBundledTypefaces.cacheWithInter()
-    val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
+    val stretches = new SkiaShapedTextCache()
     val memos     = new ShapingMemos()
     (new SkiaTextMeasurer(faces, stretches, memos = memos), memos)
 

@@ -8,12 +8,24 @@ import scala.util.Try
 import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.FontSpec
+import org.jetbrains.skia.shaper.ShapingOptions
 import org.jetbrains.skia.{Font, FontEdging, FontHinting, FontMgr, FontStyleSet, FontVariation, Typeface}
 
-/** What painting with one AWT font needs from Skia: the Skia font, and the strikethrough the AWT font asks for, which
-  * Skia draws as a rule rather than a font attribute.
+/** A Skia font and whether it is shaped with its ligatures. The setting travels with the font into every shaping and
+  * every shaping memo's key, so it cannot be lost when the face that made it is evicted, and two equal Skia fonts asked
+  * for differently are never mistaken for one another (#3123).
   */
-final case class SkiaFace(font: Font, underline: TextRule, strikethrough: Option[TextRule]):
+final case class ShapingFont(font: Font, ligatures: Boolean):
+  lazy val key: ShapingMemos.FontKey = ShapingMemos.FontKey.of(font, ligatures)
+
+  def options: ShapingOptions = ShapingFeatures.optionsFor(ligatures)
+
+/** What painting with one AWT font needs from Skia: the Skia font, whether it is shaped with ligatures, and the
+  * strikethrough the AWT font asks for, which Skia draws as a rule rather than a font attribute.
+  */
+final case class SkiaFace(font: Font, ligatures: Boolean, underline: TextRule, strikethrough: Option[TextRule]):
+  lazy val shaping: ShapingFont = ShapingFont(font, ligatures)
+
   lazy val glyphInk: InkTable     = InkTable.glyphs(font)
   lazy val characterInk: InkTable = InkTable.characters(font, glyphInk)
 
@@ -63,8 +75,6 @@ final class SkiaFontCache(
   import SkiaFontCache.*
 
   private val faces     = new ConcurrentHashMap[FontSpec, SkiaFace]()
-  private val ligatures = new ConcurrentHashMap[Font, Boolean]()
-  private val keys      = new ConcurrentHashMap[Font, ShapingMemos.FontKey]()
   private val typefaces = new ConcurrentHashMap[SkiaTypefaces.TypefaceKey, Typeface]()
   private val lock      = new Object
 
@@ -79,12 +89,8 @@ final class SkiaFontCache(
         Option(faces.get(font)).getOrElse {
           if faces.size >= maxFaces then
             faces.clear()
-            ligatures.clear()
-            keys.clear()
             typefaces.clear()
           val face = build(font)
-          val _    = ligatures.put(face.font, font.ligatures)
-          val _    = keys.put(face.font, ShapingMemos.FontKey.of(face.font, font.ligatures))
           val _    = faces.put(font, face)
           face
         }
@@ -95,20 +101,17 @@ final class SkiaFontCache(
 
   def cellMetrics(font: FontSpec): CellMetrics = faceFor(font).cellMetrics
 
-  /** Whether text is shaped with `font`'s ligatures on: what the spec it was built for says, and on for any other font.
-    */
-  def ligaturesOf(font: Font): Boolean = Option(ligatures.get(font)).forall(identity)
-
-  /** What a shaping reads of `font`, by value, so owners that made equal fonts find each other's shapings. */
-  private[skia] def shapingKeyOf(font: Font): ShapingMemos.FontKey =
-    Option(keys.get(font)).getOrElse(ShapingMemos.FontKey.of(font, ligaturesOf(font)))
-
   private def build(font: FontSpec): SkiaFace =
     val started = System.nanoTime()
     val skia    = SkiaTypefaces.fontFor(font, typefaceOf)
     val _       = skia.measureTextWidth(WarmUpText)
     val face =
-      SkiaFace(skia, TextRules.underlineOf(skia), Option.when(font.strikethrough)(TextRules.strikethroughOf(skia)))
+      SkiaFace(
+        skia,
+        font.ligatures,
+        TextRules.underlineOf(skia),
+        Option.when(font.strikethrough)(TextRules.strikethroughOf(skia))
+      )
     warmup.faceBuilt(System.nanoTime() - started)
     face
 

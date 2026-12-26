@@ -198,7 +198,7 @@ object RendererFramePlanner:
         }
         spills.foreach { (owner, painted) =>
           framePlan.foreach(plan => RowSpillPass.repair(state, context, editorRenderPlan, plan, keptOff, painted))
-          RowSpillPass.remember(context, owner, editorRenderPlan, painted)
+          RowSpillPass.remember(context, owner, editorRenderPlan, painted, framePlan.fold(Map.empty)(_.inkModes))
         }
       },
       PinnedPanelsLayerId   -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, panels) },

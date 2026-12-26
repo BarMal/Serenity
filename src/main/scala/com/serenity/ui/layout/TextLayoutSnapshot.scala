@@ -412,16 +412,7 @@ object TextLayoutSnapshot:
     if maxVisualLines <= 0 then Vector.empty
     else
       val spec =
-        WrappedLineKey(
-          line,
-          panelWidthPx,
-          resolver,
-          measuredLayout,
-          cellMetrics,
-          baseColumn,
-          paragraphRole,
-          dropCap.indentPx
-        )
+        wrappedLineKey(line, panelWidthPx, resolver, measuredLayout, cellMetrics, baseColumn, paragraphRole, dropCap)
       val memos = wrapCache.layoutMemos
       val rows = wrapCache.wrapped(spec, maxVisualLines)(
         limit => wrapRows(spec, limit, memos),
@@ -432,6 +423,28 @@ object TextLayoutSnapshot:
           DropCapLayout.placed(rows(index), bufferLine, paragraphRole, index, dropCap)
         )
       if rows.length < maxVisualLines then DropCapLayout.reservingGlyphHeight(placedRows, paragraphRole) else placedRows
+
+  /** The key [[wrapLogicalLine]] caches a wrap of `line` under. */
+  private[layout] def wrappedLineKey(
+    line: String,
+    panelWidthPx: Int,
+    resolver: LineFontResolver,
+    measuredLayout: Boolean,
+    cellMetrics: CellMetrics,
+    baseColumn: Int,
+    paragraphRole: ParagraphRole,
+    dropCap: DropCapLayout.Reserve
+  ): WrappedLineKey =
+    WrappedLineKey(
+      line,
+      panelWidthPx,
+      resolver,
+      measuredLayout,
+      cellMetrics,
+      baseColumn,
+      paragraphRole,
+      dropCap.indentPx
+    )
 
   private[layout] def wrapRows(spec: WrappedLineKey, maxVisualLines: Int, memos: LayoutMemos): RowWrap =
     import spec.{baseColumn, cellMetrics, measuredLayout, resolver, text}
