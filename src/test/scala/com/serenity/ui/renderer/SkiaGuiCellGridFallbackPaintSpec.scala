@@ -1,11 +1,10 @@
 package com.serenity.ui.renderer
 
-import java.awt.image.BufferedImage
 import java.awt.{Font, GraphicsEnvironment}
 import java.nio.file.Paths
 
 import com.serenity.SkiaFrames
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.skia.SkiaTestFonts
@@ -34,7 +33,7 @@ class SkiaGuiCellGridFallbackPaintSpec extends AnyFlatSpec with Matchers:
   private val cell     = metrics.charWidth
   private val fallback = FontFallback(Vector(subset.getFamily))
 
-  private def painted(text: String, chain: Option[FontFallback]): BufferedImage =
+  private def painted(text: String, chain: Option[FontFallback]): ArgbPixels =
     val caches = TestMeasure.renderCaches()
     require(SkiaTestFonts.install(caches.backendCaches, "/fonts/SerenityFallbackTest.ttf").isRight)
     val frame = SkiaFrames.newFrame(40 * cell, 3 * metrics.lineHeight)
@@ -53,17 +52,17 @@ class SkiaGuiCellGridFallbackPaintSpec extends AnyFlatSpec with Matchers:
       styledSegments = Some(List(StyledText(text, TextStyle.normal, black, white))),
       fallback = chain.map(CellFallback(AwtFonts.spec(primary), _, TestMeasure.wrapCache()))
     )
-    frame.toImage
+    frame.pixels
 
-  private def isInk(image: BufferedImage, x: Int, y: Int): Boolean = (image.getRGB(x, y) & 0xffffff) != 0xffffff
+  private def isInk(image: ArgbPixels, x: Int, y: Int): Boolean = image.rgbAt(x, y) != 0xffffff
 
-  private def inkColumns(image: BufferedImage, fromCell: Int, untilCell: Int): Vector[Int] =
+  private def inkColumns(image: ArgbPixels, fromCell: Int, untilCell: Int): Vector[Int] =
     (fromCell * cell until untilCell * cell)
       .filter(x => (metrics.lineHeight until 2 * metrics.lineHeight).exists(isInk(image, x, _)))
       .toVector
 
   /** The share of the bounding box of the ink in `[fromCell, untilCell)` that is inked. */
-  private def fillRatio(image: BufferedImage, fromCell: Int, untilCell: Int): Double =
+  private def fillRatio(image: ArgbPixels, fromCell: Int, untilCell: Int): Double =
     val inked = for
       y <- metrics.lineHeight until 2 * metrics.lineHeight
       x <- fromCell * cell until untilCell * cell
@@ -75,7 +74,7 @@ class SkiaGuiCellGridFallbackPaintSpec extends AnyFlatSpec with Matchers:
       val height = inked.map(_._2).max - inked.map(_._2).min + 1
       inked.size.toDouble / (width * height)
 
-  private def inkWidth(image: BufferedImage, fromCell: Int, untilCell: Int): Int =
+  private def inkWidth(image: ArgbPixels, fromCell: Int, untilCell: Int): Int =
     val columns = inkColumns(image, fromCell, untilCell)
     if columns.isEmpty then 0 else columns.last - columns.head + 1
 

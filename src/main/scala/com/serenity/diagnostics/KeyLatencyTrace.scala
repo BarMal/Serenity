@@ -23,15 +23,16 @@ enum LatencyStage(val label: String):
   case Paint          extends LatencyStage("paint")
 
 /** The parts of a stage a keystroke waited through, which are inside the stages above rather than after them: what its
-  * batch spent applying (reading the input, stepping a typed key, applying another event, committing a run), and what
-  * its frame spent on layout, drawing and flushing. A keystroke waits for the whole batch and the whole frame it is in,
-  * so each carries that batch's and that frame's figures. A layer's paint splits into Skiko's draw cycle and the hop of
-  * its end to the event thread, which add up to the keystroke's own `paint`.
+  * batch spent applying (reading the input, stepping a typed key, applying another event, placing the caret, committing
+  * a run), and what its frame spent on layout, drawing and flushing. A keystroke waits for the whole batch and the
+  * whole frame it is in, so each carries that batch's and that frame's figures. A layer's paint splits into Skiko's
+  * draw cycle and the hop of its end to the event thread, which add up to the keystroke's own `paint`.
   */
 enum LatencySplit(val label: String):
   case ApplyDecode      extends LatencySplit("apply_decode")
   case ApplyTypedStep   extends LatencySplit("apply_typed_step")
   case ApplyEvent       extends LatencySplit("apply_event")
+  case ApplyPlacement   extends LatencySplit("apply_placement")
   case ApplyTypedCommit extends LatencySplit("apply_typed_commit")
   case RenderLayout     extends LatencySplit("render_layout")
   case RenderDraw       extends LatencySplit("render_draw")
@@ -48,6 +49,7 @@ object LatencySplit:
     case FramePhase.ApplyDecode      => Some(ApplyDecode)
     case FramePhase.ApplyTypedStep   => Some(ApplyTypedStep)
     case FramePhase.ApplyEvent       => Some(ApplyEvent)
+    case FramePhase.ApplyPlacement   => Some(ApplyPlacement)
     case FramePhase.ApplyTypedCommit => Some(ApplyTypedCommit)
     case FramePhase.RenderLayout     => Some(RenderLayout)
     case FramePhase.RenderDraw       => Some(RenderDraw)

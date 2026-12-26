@@ -48,11 +48,10 @@ class LayerSurfaceFactory private[ui] (
       case SwingPresentationSite(canvas) => LayerSurfaceFactory.WindowLayer.of(canvas).prepare(canvas, buildHost)
       case _                             => ()
 
-  /** Paints the frame on one of the window's two raster surfaces and publishes a snapshot of it. A frame whose content
+  /** Paints the frame on one of the window's two raster surfaces and publishes its pixels. A frame whose content
     * persists starts from the pixels the last one left, so the renderer paints only what changed, as the raster arm
-    * does; it paints the surface whose snapshot is not the one published, so the event thread can draw frame N while
-    * frame N+1 is painted without Skia copying the whole surface first ([[LayerImageFrames]]). Any other frame gets a
-    * surface of its own, closed once the snapshot is taken.
+    * does, and the layer is given new images only of the rows that changed ([[LayerImageFrames]]). Any other frame gets
+    * a surface of its own, closed once its snapshot is taken.
     */
   private def paint(request: FrameSurfaceRequest, host: LayerHost): RenderSurface =
     val geometry = request.geometry
@@ -76,22 +75,24 @@ class LayerSurfaceFactory private[ui] (
       SkiaTextCaches.of(request.backendCaches),
       request.textCaches.styledFonts,
       onFlush = () =>
-        val image = surface.makeImageSnapshot()
-        kept.fold(surface.close()) { frames =>
+        host.publishImage(kept.fold(onlyFrameOf(surface)) { frames =>
           val moves = changes.fold(Nil)(_.moves)
           frames.presented(
             changedAreas(request, changes, widthPx, heightPx),
             moves,
             changes.filter(_ => moves.nonEmpty).map(_.paint)
           )
-        }
-        host.publishImage(image)
-      ,
+        }),
       screen = Some(geometry.identity),
       changes = changes,
       keepsContent = kept.isDefined,
       contentOwner = kept.map(_.content)
     )
+
+  private def onlyFrameOf(surface: Surface): LayerImage =
+    val image = surface.makeImageSnapshot()
+    surface.close()
+    LayerImage.whole(image)
 
   /** Every device area the frame changed besides the rows it moved, which [[LayerImageFrames]] is told of apart: what
     * the renderer reported and everything the surface recorded painting. `None` when the renderer could not say.

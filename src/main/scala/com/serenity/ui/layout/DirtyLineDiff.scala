@@ -38,7 +38,7 @@ object DirtyLineDiff:
             ).flatten.minOption
           val changed = current.visualLines.indices.filter { row =>
             reflowFrom.exists(row >= _) ||
-            !previousSnapshot.visualLines.lift(row).contains(current.visualLines(row)) ||
+            !sameAt(previousSnapshot.visualLines, row, current.visualLines(row)) ||
             richParagraphEdited(previousSnapshot, current, current.visualLines(row).bufferLine) ||
             openingGovernorEdited(previousSnapshot, current, current.visualLines(row).bufferLine)
           }.toSet
@@ -68,7 +68,7 @@ object DirtyLineDiff:
         else
           closedOverGlyphs(
             layoutDirty ++ current.visualLines.indices.filter { row =>
-              !previousRowKeys.lift(row).contains(currentRowKeys(row))
+              !sameAt(previousRowKeys, row, currentRowKeys(row))
             },
             previousSnapshot,
             current
@@ -92,6 +92,10 @@ object DirtyLineDiff:
     DropCapLayout
       .closedOverGlyphs(DropCapLayout.closedOverGlyphs(rows, previous), current)
       .filter(row => row < current.visualLines.length)
+
+  // Read for every row of every diff, several times a frame; `lift` would allocate an Option per row.
+  private def sameAt[A](previous: Vector[A], row: Int, current: A): Boolean =
+    row < previous.length && previous(row) == current
 
   private def allRows(snapshot: TextLayoutSnapshot): Set[Int] =
     snapshot.visualLines.indices.toSet
@@ -140,7 +144,7 @@ object DirtyLineDiff:
     */
   private def extentReflowStart(previous: TextLayoutSnapshot, current: TextLayoutSnapshot): Option[Int] =
     current.visualLines.indices.find { row =>
-      previous.visualLines.lift(row).exists(old => extentOf(old) != extentOf(current.visualLines(row)))
+      row < previous.visualLines.length && extentOf(previous.visualLines(row)) != extentOf(current.visualLines(row))
     }
 
   /** The first row from which a multi-column page's columns break differently: rows from there on sit in another column
@@ -185,4 +189,5 @@ object DirtyLineDiff:
       current.roles.context.virtualDropCaps.map(_.signature) &&
       sameRichParagraphCount(previous, current) &&
       previous.markdownInline.mode == current.markdownInline.mode &&
-      previous.markdownInline.padsAlike(current.markdownInline, current.visualLines.map(_.bufferLine).distinct)
+      // A view: padsAlike reads the lines only when the two views' tables are not the same instance.
+      previous.markdownInline.padsAlike(current.markdownInline, current.visualLines.view.map(_.bufferLine).distinct)

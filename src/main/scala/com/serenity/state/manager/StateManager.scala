@@ -243,6 +243,8 @@ object StateManager:
     layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
     sharedBackendCaches: CacheSlots = new CacheSlots,
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
+    // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
+    scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     sessionDecodes: SessionDecodes = SessionDecodes(),
     urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse
   )(using Balance, LoggerFactory[IO]): IO[StateManager] =
@@ -300,7 +302,10 @@ object StateManager:
         sessionDecodes = sessionDecodes,
         urlOpener = urlOpener
       )
-      stateManager <- fromRuntime(runtime, wrapAhead(runtime.renderCaches.wrappedLines))
+      stateManager <- fromRuntime(
+        runtime,
+        WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
+      )
     yield stateManager
 
   /** Assembles a state manager over an already-built runtime -- the seam specs use to substitute infrastructure such as

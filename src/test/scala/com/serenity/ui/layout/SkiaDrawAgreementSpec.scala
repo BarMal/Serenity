@@ -16,7 +16,7 @@ import org.scalatest.matchers.should.Matchers
 class SkiaDrawAgreementSpec extends AnyFlatSpec with Matchers:
 
   private val faces     = TestBundledTypefaces.cacheWithInter()
-  private val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
+  private val stretches = new SkiaShapedTextCache()
   private val measurer  = new SkiaTextMeasurer(faces, stretches)
 
   private val Height       = 48
@@ -43,7 +43,7 @@ class SkiaDrawAgreementSpec extends AnyFlatSpec with Matchers:
     val fonts  = LineFonts(AwtFonts.spec(pinned.font), Vector.empty)
     val text   = line.text
     val carets = measurer.rawCaretXs(text, 0, fonts)
-    val skia   = faces.faceFor(AwtFonts.spec(pinned.font)).font
+    val skia   = faces.faceFor(AwtFonts.spec(pinned.font)).shaping
     val shaped = stretches.stretchOf(text, skia)
     val starts = measurer.clusterStarts(text, fonts.base)
     val ends   = starts.drop(1) :+ text.length

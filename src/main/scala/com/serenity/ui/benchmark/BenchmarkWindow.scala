@@ -6,8 +6,7 @@ import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.ScreenInfo
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{FontSpec, FrameSurfaceFactory}
-import com.serenity.ui.terminal.LayerDrawStats
+import com.serenity.ui.renderer.{FontSpec, FrameSurfaceFactory, LayerDrawStats}
 
 /** The fonts the benchmark's document is drawn with. */
 final case class BenchmarkFonts(

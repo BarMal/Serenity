@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.Font
 import java.nio.file.Path
 
 import cats.effect.unsafe.implicits.global
@@ -175,7 +174,7 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers:
 
     val state = sm.getCurrentState.unsafeRunSync()
 
-    state.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe Font.SERIF
+    state.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
     state.persisted.config.surfaceConfig.showLineNumbers shouldBe false
     state.persisted.config.statusLine.isPinned shouldBe false
     state.persisted.layout.editorPanes should have size 1
@@ -309,7 +308,7 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers:
       bottom = Gutter.Percent(0.04)
     )
     config.statusLine.segments should contain(StatusSegment.WordGoal)
-    config.editorConfig.fontConfig.textFontFamily shouldBe Font.SERIF
+    config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
   }
 
   it should "apply the built-in documentation preset to the active empty buffer" in {
