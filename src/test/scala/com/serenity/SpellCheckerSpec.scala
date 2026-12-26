@@ -565,7 +565,7 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
       staleState.copy(persisted = staleState.persisted.copy(buffers = Map(bufferId -> currentBuffer)))
     val dictionary = DictionaryLoader.loadSnapshot(config, DictionaryCache())
     val expected   = SpellChecker.analysisFingerprints(staleState, dictionary.fingerprints)
-    val analyzed   = SpellChecker.refreshDiagnostics(staleState, dictionary)
+    val analyzed   = SpellChecker.analyzedEntries(staleState, dictionary)
 
     val published = SpellChecker.applyIfCurrent(currentState, analyzed, expected, dictionary.fingerprints)
 

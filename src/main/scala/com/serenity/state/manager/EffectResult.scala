@@ -20,6 +20,7 @@ import com.serenity.state.models.{
   FindSearchRequest,
   ListPicker,
   SessionListPurpose,
+  SpellCheckCacheEntry,
   SpellCheckFingerprint,
   SurfaceId
 }
@@ -49,7 +50,7 @@ private[manager] enum EffectResult:
   case OutlineRefreshed(bufferId: BufferId, contentVersion: Long, symbols: List[Symbol])
 
   case DocumentAnalysisCompleted(
-      analyzed: AppState,
+      analyzed: Map[DocumentUri, SpellCheckCacheEntry],
       expected: Map[DocumentUri, SpellCheckFingerprint],
       dictionaryFingerprints: List[SpellCheckDictionaryFingerprint]
   )

@@ -89,55 +89,46 @@ object SpellChecker:
     * method itself never touches the filesystem, so it is safe to call from inside `Ref.update`.
     */
   def refreshDiagnostics(state: AppState, dictionary: DictionarySnapshot): AppState =
+    val held    = state.runtime.languageService.diagnosticsState
+    val entries = analyzedEntries(state, dictionary)
     val preserved = LineDiagnostics
-      .lists(state.runtime.languageService.diagnosticsState.diagnostics)
+      .lists(held.diagnostics)
       .view
       .mapValues(_.filterNot(isSpellCheckDiagnostic))
       .filter(_._2.nonEmpty)
       .toMap
-
-    val ignores = state.runtime.languageService.diagnosticsState.spellIgnores
-    val (refreshed, cache) =
-      state.persisted.buffers.values.foldLeft((preserved, Map.empty[DocumentUri, SpellCheckCacheEntry])) {
-        case ((diagnostics, cache), buffer) =>
-          val uri = diagnosticsUri(buffer)
-          if shouldCheck(buffer, state.persisted.config) then
-            val fingerprint = SpellCheckFingerprint.from(
-              buffer,
-              state.persisted.config.languageToolsConfig.spellCheck,
-              dictionary.fingerprints
-            )
-            val entry = state.runtime.languageService.diagnosticsState.spellCheckCache
-              .get(uri)
-              .filter(_.fingerprint == fingerprint)
-              .getOrElse(
-                analyzedEntry(
-                  buffer,
-                  state.persisted.config.languageToolsConfig.spellCheck,
-                  fingerprint,
-                  state.runtime.languageService.diagnosticsState.spellCheckCache.get(uri),
-                  dictionary.context
-                )
-              )
-            val visible = withoutIgnored(buffer, uri, entry.diagnostics, ignores)
-            val nextDiagnostics =
-              if visible.isEmpty then diagnostics
-              else diagnostics + (uri -> visible)
-            nextDiagnostics -> (cache + (uri -> entry))
-          else diagnostics -> cache
-      }
-
+    val buffers = buffersByUri(state)
+    val refreshed = entries.foldLeft(preserved) {
+      case (diagnostics, (uri, entry)) =>
+        val visible =
+          buffers.get(uri).fold(entry.diagnostics)(withoutIgnored(_, uri, entry.diagnostics, held.spellIgnores))
+        if visible.isEmpty then diagnostics else diagnostics + (uri -> visible)
+    }
     state.copy(runtime =
       state.runtime.copy(languageService =
         state.runtime.languageService.copy(diagnosticsState =
-          state.runtime.languageService.diagnosticsState.copy(
-            diagnostics =
-              LineDiagnostics.byDocument(state.runtime.languageService.diagnosticsState.diagnostics, refreshed),
-            spellCheckCache = cache
-          )
+          held.copy(diagnostics = LineDiagnostics.byDocument(held.diagnostics, refreshed), spellCheckCache = entries)
         )
       )
     )
+
+  /** What a check of `state` against `dictionary` finds, buffer by buffer: the analysis alone, which is all
+    * [[applyIfCurrent]] reads from a check run off the dispatcher. An entry still current for its buffer is kept.
+    */
+  def analyzedEntries(state: AppState, dictionary: DictionarySnapshot): Map[DocumentUri, SpellCheckCacheEntry] =
+    val cached = state.runtime.languageService.diagnosticsState.spellCheckCache
+    state.persisted.buffers.values.iterator
+      .filter(buffer => shouldCheck(buffer, state.persisted.config))
+      .map { buffer =>
+        val uri         = diagnosticsUri(buffer)
+        val spellCheck  = state.persisted.config.languageToolsConfig.spellCheck
+        val fingerprint = SpellCheckFingerprint.from(buffer, spellCheck, dictionary.fingerprints)
+        uri -> cached
+          .get(uri)
+          .filter(_.fingerprint == fingerprint)
+          .getOrElse(analyzedEntry(buffer, spellCheck, fingerprint, cached.get(uri), dictionary.context))
+      }
+      .toMap
 
   /** `buffer`'s diagnostics, starting from `previous` -- what was found when it was last checked -- when only the text
     * has changed since. The same words are flagged as in [[analyzeText]] over the whole text, but a one-character edit
@@ -173,10 +164,6 @@ object SpellChecker:
         Some(buffer.document.contentVersion)
       )
 
-  /** Pure: `dictionaryFingerprints` must be discovered once (via `SpellCheckConfig.discoverDictionaryFingerprints` or
-    * `DictionaryLoader.loadSnapshot`, both `IO.blocking`) and passed in -- this method never reads the filesystem, so
-    * it is safe to call from inside `Ref.update` when comparing against a state commit's expected fingerprints.
-    */
   /** Whether any buffer would be checked, so an analysis needs a dictionary at all. */
   def needsDictionary(state: AppState): Boolean =
     state.persisted.buffers.values.exists(buffer => shouldCheck(buffer, state.persisted.config))
@@ -201,14 +188,13 @@ object SpellChecker:
     */
   def applyIfCurrent(
     current: AppState,
-    analyzed: AppState,
+    analyzedCache: Map[DocumentUri, SpellCheckCacheEntry],
     expected: Map[DocumentUri, SpellCheckFingerprint],
     dictionaryFingerprints: List[SpellCheckDictionaryFingerprint]
   ): AppState =
-    val now           = analysisFingerprints(current, dictionaryFingerprints)
-    val held          = current.runtime.languageService.diagnosticsState
-    val analyzedCache = analyzed.runtime.languageService.diagnosticsState.spellCheckCache
-    val buffers       = if now == expected then Map.empty else buffersByUri(current)
+    val now     = analysisFingerprints(current, dictionaryFingerprints)
+    val held    = current.runtime.languageService.diagnosticsState
+    val buffers = if now == expected then Map.empty else buffersByUri(current)
     val published: Map[DocumentUri, (List[Diagnostic], SpellCheckCacheEntry)] = now.flatMap { (uri, fingerprint) =>
       analyzedCache
         .get(uri)
