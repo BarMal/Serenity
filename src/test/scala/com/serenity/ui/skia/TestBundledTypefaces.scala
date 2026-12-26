@@ -15,7 +15,8 @@ object TestBundledTypefaces:
     "/fonts/SerenityProseTest.ttf"
   )
 
-  private def load(resource: String): Option[Typeface] =
+  /** The face Skia reads from the font file at `resource` itself, with no font manager lookup in between. */
+  def load(resource: String): Option[Typeface] =
     Option(getClass.getResourceAsStream(resource)).flatMap { stream =>
       try
         val bytes = stream.readAllBytes()

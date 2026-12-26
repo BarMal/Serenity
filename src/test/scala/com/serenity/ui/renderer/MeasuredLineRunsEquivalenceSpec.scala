@@ -93,7 +93,7 @@ class MeasuredLineRunsEquivalenceSpec extends AnyPropSpec with ScalaCheckPropert
   }
 
 /** The measured-line renderer as it stood before runs were built by `MeasuredLineRuns`, unchanged apart from taking its
-  * optional inputs positionally.
+  * optional inputs positionally and ending a run at each tab, as measured rows' tab stops need.
   */
 private object OriginalMeasuredLine:
 
@@ -213,7 +213,10 @@ private object OriginalMeasuredLine:
             case None =>
               val run = MeasuredRun(localIndex, foreground, background, style, StringBuilder(grapheme), graphemeEnd)
               (completed, Some(run), graphemeEnd)
-            case Some(run) if foreground == run.foreground && background == run.background && style == run.style =>
+            // The one change since: a tab ends its run, so the text after it is drawn at its tab stop (owner, #2618).
+            case Some(run)
+                if foreground == run.foreground && background == run.background && style == run.style &&
+                  !run.text.endsWith("\t") =>
               run.text.append(grapheme)
               (completed, Some(run.copy(endLocalIndex = graphemeEnd)), graphemeEnd)
             case Some(run) =>
