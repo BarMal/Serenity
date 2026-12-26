@@ -3,6 +3,7 @@ package com.serenity.ui.layout
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong, AtomicReference}
 
 import com.serenity.config.AppConfig
+import com.serenity.state.models.{BufferId, TabListEntry}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 
@@ -37,6 +38,17 @@ final class TabBarMeasures(measurer: () => Option[TextMeasurer] = () => None):
       advance
     }
 
+  private val laidOut = new AtomicReference[Option[(TabStripKey, ResolvedSurfaceComposition)]](None)
+
+  /** `layOut`'s strip, reused while the next frame's strip is laid out from the same [[TabStripKey]]. */
+  def strip(key: TabStripKey)(layOut: => ResolvedSurfaceComposition): ResolvedSurfaceComposition =
+    laidOut.get() match
+      case Some((previous, strip)) if previous.sameAs(key) => strip
+      case _ =>
+        val strip = layOut
+        laidOut.set(Some(key -> strip))
+        strip
+
   /** How many times the width was measured, as opposed to remembered. */
   def measurements: Long = measured.get()
 
@@ -58,3 +70,19 @@ object TabBarMeasures:
     * keystroke cannot grow the cache without bound.
     */
   val TitleCapacity: Int = 256
+
+/** What the tab strip is laid out from ([[TabBarSurfaceComposition.forTabBar]] with [[TabBarLayoutSettings.of]]): the
+  * tabs and the active one, the strip's cells, the tab under the pointer, whether the frontend draws in cells, and the
+  * settings, compared by identity since the state replaces them rather than edits them.
+  */
+final class TabStripKey(
+    val entries: List[TabListEntry],
+    val activeBufferId: Option[BufferId],
+    val rect: LayoutRect,
+    val config: AppConfig,
+    val cellGrid: Boolean,
+    val hoveredTab: Option[BufferId]
+):
+  def sameAs(other: TabStripKey): Boolean =
+    (config eq other.config) && cellGrid == other.cellGrid && rect == other.rect &&
+      activeBufferId == other.activeBufferId && hoveredTab == other.hoveredTab && entries == other.entries
