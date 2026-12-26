@@ -1,19 +1,19 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import javax.swing.JPanel
 
 import scala.annotation.tailrec
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.state.models.PointerShape
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest}
-import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
-import org.jetbrains.skia.{Image, Picture}
+import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, LayerPresenter}
+import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
+import org.jetbrains.skia.Picture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -32,13 +32,13 @@ class LayerPrepareSpec extends AnyFlatSpec with Matchers:
       blockedWithin(thread, deadlineNanos)
 
   final private class FakeHost extends LayerHost:
-    val images                          = new AtomicReference(List.empty[Image])
+    val images                          = new AtomicReference(List.empty[LayerImage])
     def baseAvailable: Boolean          = images.get.nonEmpty
     def publish(picture: Picture): Unit = ()
-    def publishImage(image: Image): Unit =
+    def publishImage(image: LayerImage): Unit =
       val _ = images.updateAndGet(image :: _)
     def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
-    def setCursor(cursor: java.awt.Cursor): Unit                                                                   = ()
+    def setCursor(shape: PointerShape): Unit                                                                       = ()
     def dispose(): Unit                                                                                            = ()
     def onRendered(callback: () => Unit): Unit                                                                     = ()
     def renderApi: String = "FAKE"
@@ -65,7 +65,7 @@ class LayerPrepareSpec extends AnyFlatSpec with Matchers:
     def frame(scale: Double = 1.0): Unit =
       val request = FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas).copy(deviceScale = DeviceScale(scale, scale)),
         site,
         image =>
@@ -137,5 +137,5 @@ class LayerPrepareSpec extends AnyFlatSpec with Matchers:
     harness.factory.prepare(harness.site)
     harness.canvas.setSize(140, 90)
     harness.frame(scale = 2.0)
-    host.images.get.map(image => (image.getWidth, image.getHeight)) shouldBe List((280, 180))
+    host.images.get.map(image => (LayerImages.widthPx(image), LayerImages.heightPx(image))) shouldBe List((280, 180))
   }

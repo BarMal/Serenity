@@ -74,7 +74,52 @@ private[perf] object EreaderTypingBenchmarks:
       typingBenchmark(
         "laptop.render.typing_frame_2x.chapter_ghosts.skia_raster",
         ghostedStateManager(singleColumnConfig)
+      ) ::
+      freshTypingBenchmark(
+        "laptop.render.typing_frame_2x.ereader_railed_fresh_text.skia_raster",
+        LaptopFrameBenchmarks.proseStateManager(config = config)._1
       ) :: Nil
+
+  /** Keystrokes typed ahead into the paragraph for [[freshTypingBenchmark]]'s ring of frames. */
+  private val FreshKeystrokes = 256
+
+  /** Typing as a writer types: every frame shows text no earlier frame showed, so no row of it was painted before. The
+    * frames run through a ring of [[FreshKeystrokes]] keystrokes typed ahead, one after another, and back to the first
+    * from the last; a row is long forgotten by the time the ring comes round to it again. [[typingBenchmark]]
+    * alternates two states, where every row a frame shows was painted two frames before, so a frame that leans on what
+    * it remembers of a row can look faster there than it is while typing (#3102).
+    */
+  private[perf] def freshTypingBenchmark(name: String, stateManager: => StateManager)(using
+    IORuntime
+  ): BenchmarkRunner.Benchmark =
+    lazy val states     = FreshTyping.statesOf(stateManager, FreshKeystrokes)
+    lazy val steps      = FreshTyping.ring(states)
+    lazy val frames     = LaptopFrameBenchmarks.PersistingFrames()
+    lazy val firstFrame = frames.render(states.last, Damage.Everything)
+
+    def next(): FramePixels =
+      val (state, damage) = steps.next()
+      frames.render(state, damage)
+
+    def rowsDrawn(): Long =
+      frames.counting {
+        val _ = next()
+        frames.lastFrame(FrameCounter.RowsDrawn)
+      }
+
+    BenchmarkRunner.Benchmark.building((states, steps, frames, firstFrame))(
+      BenchmarkRunner.Benchmark(
+        name,
+        2,
+        12,
+        () =>
+          assert(LaptopFrameBenchmarks.hasPixels(next()), "typing frame drew nothing")
+          val drawn = rowsDrawn()
+          assert(drawn <= MaxRowsDrawn, s"the typing frame redrew $drawn rows, more than the $MaxRowsDrawn allowed")
+        ,
+        () => next()
+      )
+    )
 
   private[perf] def typingBenchmark(name: String, stateManager: => StateManager)(using
     IORuntime

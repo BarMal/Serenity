@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.unsafe.implicits.global
@@ -10,7 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.{AppState, BufferId, Damage}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity, ThumbPaint}
+import com.serenity.ui.renderer.{FontSpec, RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -101,7 +100,7 @@ class PersistingFramesBackendSpec extends AnyFlatSpec with Matchers:
       def surfaceOver(
         frame: FramePixels,
         metrics: CellMetrics,
-        font: Font,
+        font: FontSpec,
         logicalWidthPx: Int,
         logicalHeightPx: Int,
         scale: Double,

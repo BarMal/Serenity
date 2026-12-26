@@ -1,11 +1,9 @@
 package com.serenity.perf
 
-import java.awt.Font
-
 import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{TextLayoutSnapshot, WrappedLineCache}
 
 /** Snapshot builds over a warm wrap cache: the per-frame and per-navigation cost of laying out prose whose wraps are
@@ -18,8 +16,8 @@ private[perf] object LayoutSnapshotBenchmarks:
 
   given Balance = Balance.default
 
-  private val proseFont = Font(Font.SERIF, Font.PLAIN, 14)
-  private val plainFont = Font(Font.MONOSPACED, Font.PLAIN, 14)
+  private val proseFont = TestFontSpecs.logical("Serif", 14f)
+  private val plainFont = TestFontSpecs.logical("Monospaced", 14f)
   private val words =
     Vector("alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet")
   private val panelWidth = 900
@@ -67,7 +65,7 @@ private[perf] object LayoutSnapshotBenchmarks:
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleLines = visibleLines, visibleColumns = 100))
     lazy val cache = TestMeasure.wrapCache()
     def build(): TextLayoutSnapshot =
-      TextLayoutSnapshot.fromBuffer(source, panelWidth, AwtFonts.spec(plainFont), wrapCache = cache)
+      TextLayoutSnapshot.fromBuffer(source, panelWidth, plainFont, wrapCache = cache)
     BenchmarkRunner.Benchmark.building((source, cache))(
       BenchmarkRunner.Benchmark(
         name,
@@ -93,13 +91,13 @@ private[perf] object LayoutSnapshotBenchmarks:
     lazy val plain = buffer(document(paragraphs = 40, leadingBlankLines = 0))
     lazy val moved = buffer(document(paragraphs = 40, leadingBlankLines = 1))
     def build(source: Buffer): TextLayoutSnapshot =
-      TextLayoutSnapshot.fromBuffer(source, panelWidth, AwtFonts.spec(proseFont), wrapCache = cache)
+      TextLayoutSnapshot.fromBuffer(source, panelWidth, proseFont, wrapCache = cache)
     lazy val expectedRows = build(plain).visualLines.size
     lazy val headings     = buffer(headingDocument(paragraphs = 60))
     // Every wrap is measured afresh; what the owner has read off the font stays, as a process-wide cache once kept it.
     lazy val measuring = WrappedLineCache.measuring(TestMeasure.layoutMemos())
     def buildUncached(source: Buffer): TextLayoutSnapshot =
-      TextLayoutSnapshot.fromBuffer(source, panelWidth, AwtFonts.spec(proseFont), wrapCache = measuring)
+      TextLayoutSnapshot.fromBuffer(source, panelWidth, proseFont, wrapCache = measuring)
 
     BenchmarkRunner.Benchmark.sharing((cache, plain, moved, expectedRows, headings, measuring))(
       List(
