@@ -70,6 +70,7 @@ final class SwingWindowHost private (val window: SwingWindow, menuInput: Deferre
 
 object SwingWindowHost:
 
+  /** `named` is as in [[WindowClass.takeFrom]]. */
   def resource(
     metrics: CellMetrics,
     chromeMetrics: CellMetrics,
@@ -77,10 +78,12 @@ object SwingWindowHost:
     preferredWindowSize: Option[PreferredWindowSize],
     frameTimings: FrameTimings,
     title: String,
-    prepareSurface: PresentationSite => Unit = _ => ()
+    prepareSurface: PresentationSite => Unit = _ => (),
+    named: Runnable => Thread = new Thread(_)
   ): Resource[IO, WindowHost] =
-    SwingWindow
-      .resource(metrics, chromeMetrics, chromeMode, preferredWindowSize, frameTimings, title)
+    Resource
+      .eval(WindowClass.takeFrom(named))
+      .flatMap(_ => SwingWindow.resource(metrics, chromeMetrics, chromeMode, preferredWindowSize, frameTimings, title))
       // As soon as the window is shown, beside the rest of start-up: the first frame finds the surface made.
       .evalTap(window => IO.blocking(prepareSurface(window.presentationSite)).attempt.start)
       .evalMap(window =>

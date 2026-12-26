@@ -70,7 +70,8 @@ class DiagnosticsEditRemapSpec extends AnyFlatSpec with Matchers:
     val withLsp = before.copy(runtime =
       before.runtime.copy(languageService =
         before.runtime.languageService.copy(diagnosticsState =
-          before.runtime.languageService.diagnosticsState.copy(diagnostics = Map(uri -> List(diagnostic)))
+          before.runtime.languageService.diagnosticsState
+            .copy(diagnostics = Map(uri -> LineDiagnostics.of(List(diagnostic))))
         )
       )
     )
@@ -114,30 +115,36 @@ class DiagnosticsEditRemapSpec extends AnyFlatSpec with Matchers:
       Diagnostic(range(line, from, from + 3), Some(DiagnosticSeverity.Warning), "w", Some("spell-check"), None)
     val before  = List(flag(0, 0), flag(0, 10), flag(1, 0), flag(2, 5))
     val after   = List(flag(0, 0), flag(0, 11), flag(1, 0), flag(2, 5))
-    val carried = AnnotationLineIndex.from(Nil, before).carriedTo(Nil, after, None)
-    carried.diagnosticsByLine shouldBe AnnotationLineIndex.from(Nil, after).diagnosticsByLine
+    val carried = AnnotationLineIndex.from(Nil, LineDiagnostics.of(before)).carriedTo(Nil, LineDiagnostics.of(after))
+    carried.diagnosticsByLine shouldBe AnnotationLineIndex.from(Nil, LineDiagnostics.of(after)).diagnosticsByLine
   }
 
   it should "equal the index built from scratch after a diagnostic was dropped" in {
     def flag(line: Int): Diagnostic =
       Diagnostic(range(line, 0, 3), Some(DiagnosticSeverity.Warning), "w", Some("spell-check"), None)
     val carried =
-      AnnotationLineIndex.from(Nil, List(flag(0), flag(1), flag(2))).carriedTo(Nil, List(flag(0), flag(2)), None)
-    carried.diagnosticsByLine shouldBe AnnotationLineIndex.from(Nil, List(flag(0), flag(2))).diagnosticsByLine
+      AnnotationLineIndex
+        .from(Nil, LineDiagnostics.of(List(flag(0), flag(1), flag(2))))
+        .carriedTo(Nil, LineDiagnostics.of(List(flag(0), flag(2))))
+    carried.diagnosticsByLine shouldBe AnnotationLineIndex
+      .from(Nil, LineDiagnostics.of(List(flag(0), flag(2))))
+      .diagnosticsByLine
   }
 
-  "carried" should "leave a document with more diagnostics than it can afford to carry where they stand" in {
+  "carried" should "carry every diagnostic of a document with thousands of them, as it carries a few" in {
     val before = stateWith(Rope(text))
-    val crowd = List.fill(DiagnosticsEditRemap.MaxCarried + 1)(
+    val crowd = List.fill(2001)(
       Diagnostic(range(1, 0, 3), Some(DiagnosticSeverity.Warning), "w", Some("spell-check"), None)
     )
     val crowded = before.copy(runtime =
       before.runtime.copy(languageService =
         before.runtime.languageService.copy(diagnosticsState =
-          before.runtime.languageService.diagnosticsState.copy(diagnostics = Map(DocumentUri("buffer:1") -> crowd))
+          before.runtime.languageService.diagnosticsState
+            .copy(diagnostics = Map(DocumentUri("buffer:1") -> LineDiagnostics.of(crowd)))
         )
       )
     )
     val after = DiagnosticsEditRemap.carried(crowded, editedState(crowded, 0, 0, "\n"))
-    published(after) should be theSameInstanceAs crowd
+    published(after) should have size 2001
+    published(after).map(_.range).distinct shouldBe List(range(2, 0, 3))
   }

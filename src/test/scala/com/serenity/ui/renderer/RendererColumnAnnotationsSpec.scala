@@ -65,7 +65,9 @@ class RendererColumnAnnotationsSpec extends AnyFlatSpec with Matchers:
       ),
       runtime = base.runtime.copy(languageService =
         LanguageServiceState(diagnosticsState =
-          DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> List(diagnosticOn(annotatedLine))))
+          DiagnosticsState(diagnostics =
+            Map(SpellChecker.diagnosticsUri(buffer) -> LineDiagnostics.of(List(diagnosticOn(annotatedLine))))
+          )
         )
       )
     )

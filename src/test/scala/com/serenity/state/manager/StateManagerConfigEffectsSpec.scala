@@ -125,7 +125,8 @@ class StateManagerConfigEffectsSpec extends AnyFlatSpec with Matchers with Confi
       ),
       runtime = AppState.initial.runtime.copy(
         languageService = AppState.initial.runtime.languageService.copy(diagnosticsState =
-          AppState.initial.runtime.languageService.diagnosticsState.copy(diagnostics = Map(uri -> diagnostics))
+          AppState.initial.runtime.languageService.diagnosticsState
+            .copy(diagnostics = Map(uri -> LineDiagnostics.of(diagnostics)))
         )
       )
     )
@@ -171,7 +172,8 @@ class StateManagerConfigEffectsSpec extends AnyFlatSpec with Matchers with Confi
       ),
       runtime = AppState.initial.runtime.copy(
         languageService = AppState.initial.runtime.languageService.copy(diagnosticsState =
-          AppState.initial.runtime.languageService.diagnosticsState.copy(diagnostics = Map(uri -> staleDiagnostic))
+          AppState.initial.runtime.languageService.diagnosticsState
+            .copy(diagnostics = Map(uri -> LineDiagnostics.of(staleDiagnostic)))
         )
       )
     )
