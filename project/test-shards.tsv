@@ -1398,7 +1398,6 @@ com.serenity.RichTextFontSizeCommandSpec	2	0.004
 com.serenity.SurfaceContentResolverReferencePanelsSpec	2	0.004
 com.serenity.app.BuildLogLinesSpec	2	0.004
 com.serenity.command.PresetSettingsEditSpec	2	0.004
-com.serenity.input.ClipboardStrategySpec	2	0.004
 com.serenity.lsp.LspClientHooksSpec	2	0.004
 com.serenity.rope.RopeDiffSpec	2	0.004
 com.serenity.spellcheck.CompoundRelevantFlagsSpec	2	0.004

@@ -34,6 +34,24 @@ object ArchitectureChecks {
     * Reducers are pure state transitions. Reaching into AWT or the layout engine from one is what
     * docs/coding-standards.md forbids and what issue #862 exists to undo; this stops it coming back.
     */
+  /** The clipboard and browser reach the OS without AWT: native tools, Win32 through FFM, and OSC 52. The startup-failure
+    * dialog's copy is exempt: that dialog is itself Swing, so its AWT clipboard adds no dependency (#2660 replaces it).
+    */
+  val AwtFreeFiles: Seq[String] =
+    Seq(
+      "ClipboardEventSync",
+      "ClipboardFailure",
+      "ClipboardStrategy",
+      "ExternalClipboardTool",
+      "ExternalToolClipboard",
+      "InProcessClipboard",
+      "Osc52Clipboard",
+      "SystemClipboard",
+      "SystemClipboards",
+      "WindowsClipboard"
+    ).map(name => s"com/serenity/input/$name.scala") ++
+      Seq("ExternalBrowser", "WindowsShell").map(name => s"com/serenity/io/$name.scala")
+
   val ForbiddenImports: Seq[ImportRule] = Seq(
     ImportRule(
       "com/serenity/state/reducers",
@@ -223,6 +241,13 @@ object ArchitectureChecks {
       "com/serenity/markdown",
       Seq("java.awt", "javax.swing", "javax.imageio", "org.xhtmlrenderer"),
       "the Markdown preview is rows of text in a docked panel: it draws no image, opens no window and loads no AWT",
+      mainOnly = true
+    )
+  ) ++ AwtFreeFiles.map(file =>
+    ImportRule(
+      file,
+      Seq("java.awt"),
+      "the clipboard and browser reach the OS without AWT; use SystemClipboards or ExternalBrowser",
       mainOnly = true
     )
   ) ++ RenderColorOnlyPackages.map(pkg =>
@@ -841,6 +866,13 @@ object ArchitectureChecks {
       ),
       expectCaught = true,
       path = "main/scala/com/serenity/diagnostics/Sample.scala"
+    )
+
+    check(
+      "the AWT clipboard in a clipboard file",
+      Vector("package com.serenity.input", "import java.awt.Toolkit"),
+      expectCaught = true,
+      path = "main/scala/com/serenity/input/SystemClipboard.scala"
     )
 
     check(

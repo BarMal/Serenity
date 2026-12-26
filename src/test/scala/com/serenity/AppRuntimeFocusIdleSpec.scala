@@ -7,7 +7,7 @@ import cats.effect.{Deferred, IO, Ref}
 import com.serenity.app.{AppRuntime, AppRuntimeRenderLoops}
 import com.serenity.config.*
 import com.serenity.frontend.{FrontendCapabilities, FrontendRuntime, GuiFrontend, TuiFrontend}
-import com.serenity.input.InputHandler
+import com.serenity.input.{InputHandler, SystemClipboard}
 import com.serenity.keystroke.KeyStrokeInfo
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
@@ -349,6 +349,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       closeRequested  <- Deferred[IO, Unit]
       fiber <- AppRuntime
         .run(
+          systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
           initialViewportSize = ViewportSize(120, 40),
           checkResize = IO.pure(None),
           runtime = FrontendRuntime(
@@ -402,6 +403,7 @@ class AppRuntimeFocusIdleSpec extends AnyFlatSpec with Matchers:
       result <- IO.race(
         AppRuntime
           .run(
+            systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
             initialViewportSize = ViewportSize(120, 40),
             checkResize = IO.pure(None),
             runtime = FrontendRuntime(

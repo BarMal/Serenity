@@ -9,7 +9,7 @@ import cats.effect.{Deferred, IO}
 import com.serenity.app.AppRuntime
 import com.serenity.config.*
 import com.serenity.frontend.{Frontend, FrontendRuntime, GuiFrontend, TuiFrontend}
-import com.serenity.input.InputHandler
+import com.serenity.input.{InputHandler, SystemClipboard}
 import com.serenity.keystroke.events.*
 import com.serenity.keystroke.{KeyStrokeInfo, KeyboardFidelityTier}
 import com.serenity.rope.Balance
@@ -100,6 +100,7 @@ class ScrollCountLaunchSpec extends AnyFlatSpec with Matchers:
           done <- HangBound
             .within(
               AppRuntime.run(
+                systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
                 initialViewportSize = viewport,
                 checkResize = IO.pure(None),
                 runtime = runtime,
