@@ -58,6 +58,15 @@ final private[terminal] class SkiaChromeTitle(
         val _      = g.drawImage(image, (getWidth - width) / 2, (getHeight - height) / 2, width, height, null)
     }
 
+  /** What the title shows now and the face it resolves to, for a spec's failure message (#3170). */
+  private[terminal] def shownForDiagnosis: String =
+    val shown = shownRef.get().fold("nothing shown") { shown =>
+      val image = shown.image.fold("no image")(drawn => s"${drawn.getWidth}x${drawn.getHeight}")
+      s"text='${shown.wanted.text}' sizePx=${shown.wanted.style.sizePx} scale=${shown.wanted.scale} " +
+        s"roomPx=${shown.wanted.roomPx} image=$image truncated=${shown.truncated}"
+    }
+    s"$shown ${SkiaTextRaster.faceInUse(wanted.style)}"
+
   private def wanted: Wanted =
     val scale   = deviceScale
     val current = font()
