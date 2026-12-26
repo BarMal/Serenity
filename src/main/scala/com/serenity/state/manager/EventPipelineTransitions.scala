@@ -1,6 +1,7 @@
 package com.serenity.state.manager
 
 import com.serenity.keystroke.events.{
+  DeletionEvent,
   Event,
   ImeCancelled,
   ImeCommit,
@@ -11,7 +12,7 @@ import com.serenity.keystroke.events.{
   TextEntryEvent
 }
 import com.serenity.rope.Balance
-import com.serenity.state.models.{AppState, Focus, Runtime}
+import com.serenity.state.models.{AppState, Focus, Runtime, WordInProgress}
 import com.serenity.state.reducers.{AppEventReducer, ReducerResult, SettingsPreviewReducer, SystemEventReducer}
 import com.serenity.ui.layout.{SplitAxis, WrappedLineCache}
 
@@ -65,9 +66,11 @@ private[manager] object EventPipelineTransitions:
     event match
       case _: (ImeComposing | ImeCancelled.type) => state
       case _: (InsertChar | InsertText | ImeCommit) =>
-        state.copy(runtime = stamped(state.runtime.observeTyping(nowNanos)))
-      case _: TextEntryEvent => if inEditor then state.copy(runtime = stamped(state.runtime)) else state
-      case _                 => state
+        val observed = state.copy(runtime = stamped(state.runtime.observeTyping(nowNanos)))
+        if inEditor then WordInProgress.typed(observed) else observed
+      case _: DeletionEvent if inEditor => WordInProgress.deleting(state.copy(runtime = stamped(state.runtime)))
+      case _: TextEntryEvent            => if inEditor then state.copy(runtime = stamped(state.runtime)) else state
+      case _                            => state
 
   /** Focus after a dismissed surface: whatever held it before the surface took it -- the active editor pane if nothing
     * did -- or, when no pane is left, a fresh empty buffer in a new pane, all in the dismissal's own commit.

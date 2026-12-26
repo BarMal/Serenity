@@ -1,7 +1,5 @@
 package com.serenity.ui.renderer
 
-import java.awt.font.FontRenderContext
-
 import com.serenity.ReferenceFrames
 import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
@@ -64,8 +62,7 @@ class BoldTextCellGridPaintSpec extends AnyFlatSpec with Matchers:
   private val lastCell = label.length + 1
 
   "The bundled code font at this size" should "be laid out on whole cells" in {
-    val advance = primary.createGlyphVector(FontRenderContext(null, true, true), "M").getGlyphMetrics(0).getAdvance
-    cell.toFloat shouldBe advance +- 0.05f
+    cell.toFloat shouldBe TestMeasure.glyphAdvancePx(AwtFonts.spec(primary)) +- 0.05f
   }
 
   "A bold run on the cell grid" should "put no ink past the last cell it takes" in {

@@ -110,7 +110,7 @@ private[layout] object LineLayout:
         slice,
         startColumn,
         startColumn + slice.length,
-        inputs.resolver,
+        scrolledTabOrigin(inputs.resolver, rawLine, startColumn, slice, measuredLayout, cellMetrics, wrapCache),
         measuredLayout,
         cellMetrics,
         wrapCache.layoutMemos
@@ -225,7 +225,8 @@ private[layout] object LineLayout:
         )(markdownAwareResolver(font, richText, lineIndex, lineLength, lineText, measured, _))
       val paragraphRole = richText.layoutRole(lineIndex)
       LineLayoutInputs(
-        withFallback(styled, font, richText, lineText, fallbackText, fallbackFirstColumn, wrapCache, measured),
+        withFallback(styled, font, richText, lineText, fallbackText, fallbackFirstColumn, wrapCache, measured)
+          .copy(tabSize = richText.tabSize),
         paragraphRole,
         DropCapLayout.reserve(
           font,
@@ -253,6 +254,24 @@ private[layout] object LineLayout:
         DropCapLayout.Reserve.none,
         headingLevelOf(paragraphRole, markdownRuns)
       )
+    }
+
+  /** An unwrapped line scrolled past its start is measured from its first visible column, so its tab stops are told how
+    * far along the line that column sits, and stay where they are as the line scrolls.
+    */
+  private def scrolledTabOrigin(
+    resolver: LineFontResolver,
+    rawLine: String,
+    startColumn: Int,
+    slice: String,
+    measuredLayout: Boolean,
+    cellMetrics: CellMetrics,
+    wrapCache: WrappedLineCache
+  ): LineFontResolver =
+    val measuring = wrapCache.layoutMemos.measuring(measuredLayout)
+    measuring.filter(_ => startColumn > 0 && slice.indexOf('\t') >= 0).fold(resolver) { _ =>
+      val prefix = TextCaretMeasurement.caretXs(rawLine.substring(0, startColumn), 0, resolver, measuring, cellMetrics)
+      resolver.copy(tabOriginPx = prefix(prefix.length - 1))
     }
 
   /** On a cell grid only which columns are hidden, and a table row's column widths, matter: every visible column takes
