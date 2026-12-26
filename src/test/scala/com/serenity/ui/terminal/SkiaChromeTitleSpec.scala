@@ -49,7 +49,8 @@ class SkiaChromeTitleSpec extends AnyFlatSpec with Matchers:
   private def painted(component: JComponent): (BufferedImage, Vector[String]) =
     val image    = new BufferedImage(component.getWidth, component.getHeight, BufferedImage.TYPE_INT_RGB)
     val graphics = TextCallRecordingGraphics.over(image)
-    try component.paint(graphics)
+    // Not `paint`: it goes through a buffer every component in the JVM shares, and another spec may be painting into it.
+    try component.print(graphics)
     finally graphics.dispose()
     (image, graphics.textCalls)
 
