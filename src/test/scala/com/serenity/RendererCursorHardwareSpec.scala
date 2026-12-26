@@ -2,7 +2,7 @@ package com.serenity
 
 import com.serenity.config.CursorMode
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.{HardwareCursor, HardwareCursorStyle}
 import com.serenity.ui.theme.Theme
@@ -19,7 +19,7 @@ class RendererCursorHardwareSpec extends AnyFlatSpec with Matchers:
   private val paneId      = PaneId(0)
   private val bufferId    = BufferId(1)
   private val viewport    = ViewportSize(80, 24)
-  private val codeFont    = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+  private val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
 
   final private class FakeHardwareCursor extends HardwareCursor:
@@ -60,9 +60,9 @@ class RendererCursorHardwareSpec extends AnyFlatSpec with Matchers:
       cursorVisible = cursorVisible,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
+      codeFont,
+      codeFont,
+      codeFont,
       cellMetrics,
       cellMetrics,
       None,

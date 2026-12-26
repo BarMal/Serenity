@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicReference
 
@@ -10,7 +9,8 @@ import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, FrameDiff, TestMeasure}
+import com.serenity.testkit.{FrameDiff, TestFontSpecs, TestMeasure}
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.{ChromeOn, SkiaFrames}
@@ -25,15 +25,15 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+  private val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+  private val uiFont      = TestFontSpecs.logical("SansSerif", codeFont.sizePt)
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
   private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(1500 / cellMetrics.charWidth, 1000 / cellMetrics.lineHeight)
 
   private val fontConfig =
-    ChromeOn.config.editorConfig.fontConfig.copy(textFontFamily = Font.SERIF, textFontSize = 14f)
-  private val textFont = AwtFonts.previewTextFont(fontConfig)
+    ChromeOn.config.editorConfig.fontConfig.copy(textFontFamily = "Serif", textFontSize = 14f)
+  private val textFont = FontLoader.previewTextSpec(fontConfig)
 
   private val columnConfig =
     ChromeOn.config
@@ -67,10 +67,10 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         None,
@@ -103,7 +103,7 @@ class ColumnPaneRowReuseSpec extends AnyFlatSpec with Matchers:
     val scene = TestMeasure
       .renderCaches()
       .authoritativeScene
-      .forState(before, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
+      .forState(before, viewport, codeFont, textFont)
     val paneId = before.persisted.layout.editorPanes.keys.head
 
     scene.columnSnapshotsFor(paneId).size should be > 1

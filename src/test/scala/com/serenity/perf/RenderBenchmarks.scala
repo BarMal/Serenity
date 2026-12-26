@@ -1,7 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
-
 import com.serenity.config.{AppConfig, MarkdownViewMode}
 import com.serenity.lsp.client.DocumentUri
 import com.serenity.lsp.config.LanguageId
@@ -16,7 +14,7 @@ import com.serenity.perf.BenchmarkFixtures.{
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, TextLayoutSnapshot, WrappedLineCache}
 import com.serenity.ui.renderer.{CharacterRenderer, RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
@@ -31,9 +29,9 @@ private[perf] object RenderBenchmarks:
 
   given Balance = Balance.default
 
-  private val monoFont         = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val textFont         = Font(Font.SERIF, Font.PLAIN, 14)
-  private val uiFont           = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val monoFont         = TestFontSpecs.logical("Monospaced", 12f)
+  private val textFont         = TestFontSpecs.logical("Serif", 14f)
+  private val uiFont           = TestFontSpecs.logical("SansSerif", 12f)
   val cellMetrics: CellMetrics = TestMeasure.cellMetrics(monoFont)
   val uiMetrics: CellMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewportSize     = BenchmarkFixtures.viewportSize
@@ -47,7 +45,7 @@ private[perf] object RenderBenchmarks:
     TextLayoutSnapshot.visualLineForText(
       "Wi" * 8_000,
       bufferLine = 0,
-      AwtFonts.spec(textFont),
+      textFont,
       renderCaches.wrappedLines.layoutMemos,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -135,7 +133,7 @@ private[perf] object RenderBenchmarks:
           val _ = com.serenity.ui.layout.TextLayoutSnapshot.fromBuffer(
             buffer,
             panelWidthPx = frameWidthPx,
-            AwtFonts.spec(monoFont),
+            monoFont,
             wordWrapEnabled = false,
             wrapCache = unremembered
           )
@@ -179,7 +177,7 @@ private[perf] object RenderBenchmarks:
         TextLayoutSnapshot.fromBuffer(
           buffer,
           panelWidthPx = frameWidthPx,
-          AwtFonts.spec(monoFont),
+          monoFont,
           wordWrapEnabled = false,
           wrapCache = TestMeasure.wrapCache()
         )
@@ -257,8 +255,8 @@ private[perf] object RenderBenchmarks:
       cursorVisible = true,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(textFont),
+      monoFont,
+      textFont,
       cellMetrics,
       None,
       caches
@@ -299,9 +297,9 @@ private[perf] object RenderBenchmarks:
       state,
       cursorVisible = false,
       window,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      monoFont,
+      textFont,
+      uiFont,
       uiMetrics,
       cursorColor = None,
       repaintOnFlush = false,
@@ -314,9 +312,9 @@ private[perf] object RenderBenchmarks:
       state,
       cursorVisible = true,
       window,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      monoFont,
+      textFont,
+      uiFont,
       uiMetrics,
       None,
       caches = caches
