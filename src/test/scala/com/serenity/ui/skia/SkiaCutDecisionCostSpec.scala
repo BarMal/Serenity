@@ -1,8 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.ui.fonts.FontLoader
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -26,7 +24,7 @@ class SkiaCutDecisionCostSpec extends AnyFlatSpec with Matchers:
     val faces     = TestBundledTypefaces.cacheWithInter()
     val stretches = new SkiaShapedTextCache()
     val measurer  = new SkiaTextMeasurer(faces, stretches, memos = new ShapingMemos())
-    val spec      = AwtFonts.spec(Font(fontName, Font.PLAIN, 14)).copy(ligatures = ligatures)
+    val spec      = FontLoader.logicalSpec(fontName, 14f).copy(ligatures = ligatures)
     val windows   = proseWindows(7L)
     val before    = measurer.shaperRuns
     windows.foreach((text, cut) => measurer.isShapingCut(text, cut, spec))
@@ -49,7 +47,7 @@ class SkiaCutDecisionCostSpec extends AnyFlatSpec with Matchers:
       val faces     = TestBundledTypefaces.cacheWithInter()
       val stretches = new SkiaShapedTextCache()
       val measurer  = new SkiaTextMeasurer(faces, stretches, memos = new ShapingMemos())
-      val spec      = AwtFonts.spec(Font(family, Font.PLAIN, 14)).copy(ligatures = false)
+      val spec      = FontLoader.logicalSpec(family, 14f)
 
       val _ = measurer.isShapingCut("first cut here", 6, spec)
 

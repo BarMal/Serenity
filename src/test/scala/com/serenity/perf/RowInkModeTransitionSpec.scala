@@ -72,3 +72,24 @@ class RowInkModeTransitionSpec extends AnyFlatSpec with Matchers:
       withClue(s"after keystroke $index ('$letter'), ${differing.size} pixels differ: ")(differing shouldBe empty)
     }
   }
+
+  "Each damaged frame as a newly typed row's ink reaches the kept rows beside it" should
+    "equal a frame drawn from scratch, pixel for pixel" in {
+      val fixture = SplitPaneFixture.open(2)
+      val frames  = LaptopFrameBenchmarks.PersistingFrames()
+      val _       = frames.render(fixture.current, Damage.Everything)
+      // Typed into the paragraph rather than on a new line: a new line moves every line after it, and the spelling marks
+      // of moved lines stay where they were until the document is analysed again, which no frame plan decides.
+      val typed: List[(String, Event)] =
+        " gjy\u2502qp\u2502 gjy".toList.map(c => s"'$c' typed" -> InsertChar(c))
+      typed.foreach { (name, key) =>
+        val (before, after) = fixture.transition(key)
+        val drawn           = frames.render(after, DamageProducer.forTransition(before, after)).pixels
+        val cold = LaptopFrameBenchmarks
+          .renderedFrame(after, TestMeasure.renderCaches(), LaptopFrameBenchmarks.frameImage(), cursorVisible = false)
+          .pixels
+        val differing = differingPixels(drawn, cold)
+        if differing.nonEmpty then println(FrameDifferencePicture.of(name, drawn, cold, differing))
+        withClue(s"after $name, ${differing.size} pixels differ: ")(differing shouldBe empty)
+      }
+    }

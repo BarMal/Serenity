@@ -46,7 +46,7 @@ final private class GlyphStretch(
 ) extends SkiaShapedStretch:
 
   private val MaxRanges = 64
-  private val whole     = blobOf(glyphs.indices)
+  private val whole     = blobOf(allGlyphs)
   private val ranges    = new ConcurrentHashMap[Long, Option[TextBlob]]()
 
   def leftEdgeOf(charIndex: Int): Option[Float] =
@@ -94,33 +94,32 @@ final private class GlyphStretch(
     ranges.values.forEach(_.foreach(_.close()))
     ranges.clear()
 
+  private def allGlyphs: Array[Int] = Array.range(0, glyphs.length)
+
   private def rangeOf(from: Int, until: Int): Option[TextBlob] =
-    val selected = glyphs.indices.filter(glyph => clusters(glyph) >= from && clusters(glyph) < until)
+    val selected = allGlyphs.filter(glyph => clusters(glyph) >= from && clusters(glyph) < until)
     blobOf(selected, selected.foldLeft(Float.MaxValue)((left, glyph) => left.min(xs(glyph))))
 
-  private def blobOf(selected: Seq[Int], leftmost: Float = 0f): Option[TextBlob] =
+  /** Glyph indices in an array: every new row of text makes a blob of all of its glyphs, and boxing each glyph,
+    * position and index doubled the time that takes.
+    */
+  private def blobOf(selected: Array[Int], leftmost: Float = 0f): Option[TextBlob] =
     Option.when(selected.nonEmpty) {
-      val fonts = selected.map(glyph => fontOfChar(clusters(glyph)))
-      if fonts.forall(_ eq font) then
-        TextBlob.Companion.makeFromPosH(
-          selected.map(glyphs(_)).toArray,
-          selected.map(xs(_) - leftmost).toArray,
-          0f,
-          font
-        )
-      else mixedBlob(selected, fonts, leftmost)
+      if selected.forall(glyph => fontOfChar(clusters(glyph)) eq font) then
+        TextBlob.Companion.makeFromPosH(selected.map(glyphs(_)), selected.map(xs(_) - leftmost), 0f, font)
+      else mixedBlob(selected, leftmost)
     }
 
   /** The glyphs of fallback fonts beside the base font's, one run of the blob for each stretch in one font. */
   @SuppressWarnings(Array("org.wartremover.warts.Null"))
-  private def mixedBlob(selected: Seq[Int], fonts: Seq[Font], leftmost: Float): TextBlob =
+  private def mixedBlob(selected: Array[Int], leftmost: Float): TextBlob =
     val builder = new TextBlobBuilder()
-    val groups = selected.zip(fonts).foldLeft(Vector.empty[(Font, Vector[Int])]) {
-      case (groups, (glyph, glyphFont)) =>
-        groups.lastOption match
-          case Some((previous, members)) if previous eq glyphFont =>
-            groups.dropRight(1) :+ ((previous, members :+ glyph))
-          case _ => groups :+ ((glyphFont, Vector(glyph)))
+    val groups = selected.foldLeft(Vector.empty[(Font, Vector[Int])]) { (groups, glyph) =>
+      val glyphFont = fontOfChar(clusters(glyph))
+      groups.lastOption match
+        case Some((previous, members)) if previous eq glyphFont =>
+          groups.dropRight(1) :+ ((previous, members :+ glyph))
+        case _ => groups :+ ((glyphFont, Vector(glyph)))
     }
     groups.foreach { (groupFont, members) =>
       val _ = builder.appendRunPosH(
