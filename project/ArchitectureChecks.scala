@@ -101,7 +101,7 @@ object ArchitectureChecks {
     // a Swing component is the Swing window's own business, so a second window system (SDL3) can plug in beside it.
     ImportRule(
       "com/serenity/ui/renderer",
-      Seq("javax.swing", "java.awt"),
+      Seq("javax.swing", "java.awt", "com.serenity.ui.terminal"),
       "the renderer paints into a RenderTarget and reads its size and scale from it (#2380): a Swing component " +
         "belongs to the Swing window in ui.terminal, and its frames, colours and rects are FrameImage, RenderColor " +
         "and PixelRect (#2660)",
@@ -171,7 +171,7 @@ object ArchitectureChecks {
     ),
     ImportRule(
       "com/serenity/ui/benchmark",
-      Seq("java.awt", "javax.swing"),
+      Seq("java.awt", "javax.swing", "com.serenity.ui.terminal"),
       "the trial and benchmark tools drive whichever window host is measured (#2660 J): the Swing window's driver, " +
         "screen reader and benchmark windows live in ui.terminal, behind TrialHost and BenchmarkWindows",
       mainOnly = true
@@ -728,6 +728,26 @@ object ArchitectureChecks {
       ),
       expectCaught = true,
       path = "main/scala/com/serenity/ui/renderer/Sample.scala"
+    )
+
+    check(
+      "the Swing window's package named from the renderer, which would bring in the AWT that package may name",
+      Vector(
+        "package com.serenity.ui.renderer",
+        "import com.serenity.ui.terminal.SwingPresentationSite"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/renderer/Sample.scala"
+    )
+
+    check(
+      "the Swing window's package named from the benchmark tools",
+      Vector(
+        "package com.serenity.ui.benchmark",
+        "import com.serenity.ui.terminal.SwingWindow"
+      ),
+      expectCaught = true,
+      path = "main/scala/com/serenity/ui/benchmark/Sample.scala"
     )
 
     check(

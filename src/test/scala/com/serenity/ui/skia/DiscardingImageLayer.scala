@@ -1,8 +1,8 @@
 package com.serenity.ui.skia
 
-import java.awt.Cursor
 import java.util.concurrent.atomic.AtomicReference
 
+import com.serenity.state.models.PointerShape
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.terminal.SwingWindow
 import org.jetbrains.skia.{Bitmap, Picture}
@@ -23,7 +23,7 @@ private[serenity] object DiscardingImageLayer:
     def publishImage(image: LayerImage): Unit = latest.getAndSet(Some(image)).foreach(_.close())
 
     def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
-    def setCursor(cursor: Cursor): Unit                                                                            = ()
+    def setCursor(shape: PointerShape): Unit                                                                       = ()
     def dispose(): Unit                        = latest.getAndSet(None).foreach(_.close())
     def onRendered(callback: () => Unit): Unit = ()
     def renderApi: String                      = "DISCARDING"

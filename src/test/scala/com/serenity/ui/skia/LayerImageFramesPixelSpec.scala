@@ -5,6 +5,7 @@ import javax.swing.JPanel
 
 import scala.util.Random
 
+import com.serenity.state.models.PointerShape
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
@@ -36,7 +37,7 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     def publishImage(image: LayerImage): Unit =
       val _ = images.updateAndGet(image :: _)
     def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
-    def setCursor(cursor: java.awt.Cursor): Unit                                                                   = ()
+    def setCursor(shape: PointerShape): Unit                                                                       = ()
     def dispose(): Unit                                                                                            = ()
     def onRendered(callback: () => Unit): Unit                                                                     = ()
     def renderApi: String = "FAKE"

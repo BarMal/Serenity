@@ -8,8 +8,8 @@ import scala.util.Try
 
 import cats.syntax.all.*
 import com.serenity.ui.renderer.{FontSpec, ShapeTraffic}
-import org.jetbrains.skia.shaper.{BidiRun, FontRun, LanguageRun, RunHandler, RunInfo, ScriptRun, Shaper}
-import org.jetbrains.skia.{Canvas, Font, Paint, Point, TextBlob, TextBlobBuilder, TextLine}
+import org.jetbrains.skia.shaper.{BidiRun, FontRun, LanguageRun, ScriptRun, Shaper}
+import org.jetbrains.skia.{Canvas, Font, Paint, TextBlob, TextBlobBuilder, TextLine}
 
 /** Text shaped once in one Skia font, from which any range of it can be drawn without shaping it again. The Skia
   * stretch of shaped text: a range keeps the glyphs of its characters where whole-text shaping put them, so a range
@@ -151,6 +151,54 @@ final private class LineStretch(line: TextLine, textLength: Int) extends SkiaSha
   def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit = onto.unknown()
 
   private[skia] def release(): Unit = line.close()
+
+/** Text with tabs laid out as a line for each stretch between them, each tab `tabAdvance` wide: `lines` are each
+  * stretch's start, end and line, `edges` every character's left edge and the text's end.
+  */
+final private class TabbedLineStretch private (lines: Vector[(Int, Int, TextLine)], edges: Array[Float])
+    extends SkiaShapedStretch:
+
+  def leftEdgeOf(charIndex: Int): Option[Float] =
+    Option.when(charIndex >= 0 && charIndex < edges.length)(edges(charIndex))
+
+  def draw(canvas: Canvas, from: Int, until: Int, x: Float, baseline: Float, paint: Paint): Unit =
+    val origin = edges(from.max(0).min(edges.length - 1))
+    lines.foreach { (start, end, line) =>
+      val first = from.max(start)
+      val last  = until.min(end)
+      if first < last then
+        val left  = line.getCoordAtOffset(first - start)
+        val right = line.getCoordAtOffset(last - start)
+        val drawX = x + edges(first) - origin
+        RangeClip.around(canvas, drawX, baseline, line.getAscent.abs, right - left) {
+          val _ = canvas.drawTextLine(line, drawX - left, baseline, paint)
+        }
+    }
+
+  /** Skia's own shaper chose the glyphs, which the lines do not hand out. */
+  def addInk(from: Int, until: Int, inkOf: Font => InkTable, onto: GlyphTally): Unit = onto.unknown()
+
+  private[skia] def release(): Unit = lines.foreach((_, _, line) => line.close())
+
+private object TabbedLineStretch:
+
+  def apply(text: String, tabAdvance: Float, lineOf: String => TextLine): TabbedLineStretch =
+    val edges = new Array[Float](text.length + 1)
+    val lines = Vector.newBuilder[(Int, Int, TextLine)]
+    @annotation.tailrec
+    def lay(index: Int, x: Float): Unit =
+      if index >= text.length then edges(text.length) = x
+      else if text.charAt(index) == '\t' then
+        edges(index) = x
+        lay(index + 1, x + tabAdvance)
+      else
+        val end  = Some(text.indexOf('\t', index)).filter(_ >= 0).getOrElse(text.length)
+        val line = lineOf(text.substring(index, end))
+        (index until end).foreach(at => edges(at) = x + line.getCoordAtOffset(at - index))
+        lines += ((index, end, line))
+        lay(end, x + line.getCoordAtOffset(end - index))
+    lay(0, 0f)
+    new TabbedLineStretch(lines.result(), edges)
 
 /** A range of a line that cannot be sliced is the whole line drawn so the range starts at `x`, clipped to the range. */
 private[skia] object RangeClip:
@@ -336,7 +384,10 @@ final class SkiaShapedTextCache(
   private def shape(text: String, font: ShapingFont): SkiaShapedStretch =
     if text.forall(_ < FirstCharNeedingScriptRuns) then shapeLatin(text, font)
     else if BidiShaping.shapesAsRuns(text) then shapeBidi(text, font)
-    else shapeWithRuns(text, font).getOrElse(shapeLine(text, font))
+    else
+      shapeWithRuns(text, font).getOrElse(
+        if text.contains('\t') then shapeTabbedLine(text, font) else shapeLine(text, font)
+      )
 
   /** Text of plain characters and a few simple symbols, shaped with the font runs `TextLine` would choose; `None` when
     * it is not such text, a character has no font, or the shaper does not give one glyph a character.
@@ -363,6 +414,17 @@ final class SkiaShapedTextCache(
   private[skia] def shapeLine(text: String, font: ShapingFont): SkiaShapedStretch =
     val _ = lineN.incrementAndGet()
     new LineStretch(TextLine.Companion.make(text, font.font, font.options), text.length)
+
+  /** A line with tabs, shaped as a line for each stretch between them with each tab at the advance the base font's own
+    * shaping gives it: Skia's line sends a tab to a fallback font, wider than every other path draws it (#3123).
+    */
+  private def shapeTabbedLine(text: String, font: ShapingFont): SkiaShapedStretch =
+    val tab = shapeLatin("\t\t", font)
+    val advance =
+      try tab.leftEdgeOf(1).getOrElse(0f)
+      finally tab.release()
+    val _ = lineN.incrementAndGet()
+    TabbedLineStretch(text, advance, piece => TextLine.Companion.make(piece, font.font, font.options))
 
   /** Text that reads right to left somewhere, shaped in bidi and script runs so its glyphs come out in visual order,
     * each character in the font that has it: the base font where it can, a fallback font where it cannot.
@@ -469,123 +531,3 @@ private[skia] object BidiShaping:
       .filter(index => index == tags.length - 1 || tags(index + 1) != tags(index))
       .toVector
       .map(index => ScriptRun(index + 1, tags(index)))
-
-/** Collects the glyph ids, x positions and source clusters of each shaped run, left to right. */
-final private class GlyphCollector extends RunHandler:
-  private val glyphIds     = scala.collection.mutable.ArrayBuilder.ofShort()
-  private val glyphXs      = scala.collection.mutable.ArrayBuilder.ofFloat()
-  private val glyphYs      = scala.collection.mutable.ArrayBuilder.ofFloat()
-  private val glyphLevels  = scala.collection.mutable.ArrayBuilder.ofByte()
-  private val glyphCluster = scala.collection.mutable.ArrayBuilder.ofInt()
-  private val penX         = new Array[Float](1)
-
-  /** Whether any glyph sat off the baseline, and the bidi level of the first glyph with whether another differed: what
-    * decides, as the glyphs come, whether the shaping needs an offset or a level per glyph.
-    */
-  private val offBaseline  = new Array[Boolean](1)
-  private val firstLevel   = Array(-1)
-  private val levelsDiffer = new Array[Boolean](1)
-
-  /** The advance of everything committed so far. */
-  def width: Float = penX(0)
-
-  lazy val glyphs: Array[Short] = glyphIds.result()
-  lazy val xs: Array[Float]     = glyphXs.result()
-  lazy val ys: Array[Float]     = glyphYs.result()
-
-  /** The bidi level of the run each glyph was shaped in; odd levels read right to left. */
-  lazy val levels: Array[Byte]  = glyphLevels.result()
-  lazy val clusters: Array[Int] = glyphCluster.result()
-
-  /** What the shaping came to, without the builders that gathered it: a builder keeps the over-sized buffer it grew
-    * into, so a collector held in a memo holds every glyph twice.
-    */
-  def frozen: ShapedGlyphs =
-    ShapedGlyphs.of(
-      glyphs,
-      xs,
-      ys,
-      levels,
-      clusters,
-      width,
-      offBaseline(0),
-      levelsDiffer(0),
-      math.max(firstLevel(0), 0).toByte
-    )
-
-  def beginLine(): Unit            = ()
-  def runInfo(info: RunInfo): Unit = freeFontCopy(info)
-  def commitRunInfo(): Unit        = ()
-  def commitLine(): Unit           = ()
-
-  def runOffset(info: RunInfo): Point =
-    freeFontCopy(info)
-    Point(penX(0), 0f)
-
-  def commitRun(info: RunInfo, runGlyphs: Array[Short], positions: Array[Point], runClusters: Array[Int]): Unit =
-    glyphIds.addAll(runGlyphs)
-    positions.foreach { position =>
-      glyphXs.addOne(position.getX)
-      glyphYs.addOne(position.getY)
-      if position.getY != 0.0f then offBaseline(0) = true
-    }
-    glyphCluster.addAll(runClusters)
-    val level = info.getBidiLevel
-    if runGlyphs.nonEmpty then
-      if firstLevel(0) < 0 then firstLevel(0) = level else if firstLevel(0) != level then levelsDiffer(0) = true
-    runGlyphs.foreach(_ => glyphLevels.addOne(level.toByte))
-    penX(0) += info.getAdvanceX
-    freeFontCopy(info)
-
-  /** Skiko copies the run's font for each callback and only forgets the pointer afterwards, so the copy, and the
-    * reference it holds to its typeface, would never be freed (`RunInfo::toJava`). The pointer is cleared so that
-    * nothing can reach the freed font.
-    */
-  private def freeFontCopy(info: RunInfo): Unit =
-    val copy = info.get_fontPtr()
-    if copy != 0L then
-      info.set_fontPtr(0L)
-      new Font(copy).close()
-
-/** One shaping's glyphs, their x positions and source clusters, and its advance. A y offset or bidi level that is the
-  * same for every glyph, as it is for almost all text, is not held per glyph: `offsets` and `mixedLevels` are empty
-  * then.
-  */
-final private[skia] case class ShapedGlyphs(
-    glyphs: Array[Short],
-    xs: Array[Float],
-    clusters: Array[Int],
-    width: Float,
-    offsets: Array[Float],
-    mixedLevels: Array[Byte],
-    level: Byte
-):
-
-  def yOf(glyph: Int): Float    = if offsets.isEmpty then 0.0f else offsets(glyph)
-  def levelOf(glyph: Int): Byte = if mixedLevels.isEmpty then level else mixedLevels(glyph)
-
-private[skia] object ShapedGlyphs:
-
-  private val NoOffsets = new Array[Float](0)
-  private val NoLevels  = new Array[Byte](0)
-
-  def of(
-    glyphs: Array[Short],
-    xs: Array[Float],
-    ys: Array[Float],
-    levels: Array[Byte],
-    clusters: Array[Int],
-    width: Float,
-    offBaseline: Boolean,
-    levelsDiffer: Boolean,
-    level: Byte
-  ): ShapedGlyphs =
-    ShapedGlyphs(
-      glyphs,
-      xs,
-      clusters,
-      width,
-      if offBaseline then ys else NoOffsets,
-      if levelsDiffer then levels else NoLevels,
-      level
-    )
