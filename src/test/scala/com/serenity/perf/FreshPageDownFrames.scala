@@ -67,7 +67,10 @@ private[perf] object FreshPageDownFrames:
     val (stateManager, buffer) = LaptopFrameBenchmarks.proseStateManager(
       cursorLine = CaretLine,
       wrapAhead = ahead.into,
-      scenePrefetch = if prefetched then caches => ScenePrefetch.observed(caches, prepared.put) else _ => WrapAhead.none
+      scenePrefetch =
+        if prefetched then
+          caches => ScenePrefetch.observed(caches.wrappedLines, caches.authoritativeScene, prepared.put)
+        else _ => WrapAhead.none
     )
     val frames = LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches)
     val first  = currentState(stateManager)

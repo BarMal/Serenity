@@ -208,7 +208,7 @@ object AppRuntime:
             dictionaryCache = dictionaryCache,
             scrollCounting = counting,
             wrapAhead = WrapAhead.into,
-            scenePrefetch = ScenePrefetch.into
+            scenePrefetch = caches => ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene)
           )
         )(logger, scrollCounting)
         startupTheme <- AppStartup.startupTheme(stateManager.sessionStartupInfo, themeManager)

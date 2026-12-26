@@ -22,13 +22,16 @@ import com.serenity.ui.layout.WrappedLineCache
   */
 object ScenePrefetch:
 
-  /** Prefetches into `caches`' scene, for the inputs its latest frame drew with. */
-  def into(caches: RenderCaches)(using Balance): WrapAhead = observed(caches, _ => ())
+  /** Prefetches into `scene`, for the inputs its latest frame drew with, wrapping through `wrapCache`. */
+  def into(wrapCache: WrappedLineCache, scene: AuthoritativeUiScene)(using Balance): WrapAhead =
+    observed(wrapCache, scene, _ => ())
 
   /** As [[into]], telling `onPrepared` of each state a scene was laid out ahead from, once it has been. */
-  def observed(caches: RenderCaches, onPrepared: AppState => Unit)(using Balance): WrapAhead =
+  def observed(wrapCache: WrappedLineCache, scene: AuthoritativeUiScene, onPrepared: AppState => Unit)(using
+    Balance
+  ): WrapAhead =
     scheduled { state =>
-      predictedPageDown(state, caches.wrappedLines).foreach(caches.authoritativeScene.prepareAhead)
+      predictedPageDown(state, wrapCache).foreach(scene.prepareAhead)
       onPrepared(state)
     }
 
