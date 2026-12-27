@@ -3,14 +3,14 @@ package com.serenity
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.manager.StateManager
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class SinglePaneRenderingSpec extends AnyFlatSpec with Matchers:
+class SinglePaneRenderingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   behavior of "Single Pane Rendering Layout"
 
@@ -20,10 +20,12 @@ class SinglePaneRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       state <- stateManager.getCurrentState
     yield
@@ -57,10 +59,12 @@ class SinglePaneRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       initialState     <- stateManager.getCurrentState
       _                <- stateManager.applyEvent(com.serenity.keystroke.events.NewTab)

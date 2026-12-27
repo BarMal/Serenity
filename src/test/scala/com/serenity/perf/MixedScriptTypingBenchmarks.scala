@@ -11,9 +11,10 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
 
-/** `skia.laptop.render.typing_frame_2x` in lines that mix Latin, Cyrillic, Korean and emoji, with new text on every
-  * call: one call is the keystroke through the `StateManager` and the damaged frame it reports. Such text was shaped
-  * through Skiko's `TextLine`, at 5 to 8 ms for each new piece of it (#3181).
+/** `skia.laptop.render.typing_frame_2x` in lines that mix Latin, Cyrillic, Korean and emoji, and in lines of Latin with
+  * joined emoji and variants, with new text on every call: one call is the keystroke through the `StateManager` and the
+  * damaged frame it reports. Such text was shaped through Skiko's `TextLine`, at 5 to 8 ms for each new piece of it
+  * (#3181).
   *
   * {{{xvfb-run -a sbt "app/Test/runMain com.serenity.perf.MixedScriptTypingBenchmarks"}}}
   */
@@ -21,7 +22,7 @@ private[perf] object MixedScriptTypingBenchmarks:
 
   given Balance = Balance.default
 
-  private val Words = Vector(
+  private val MixedScripts = Vector(
     "lorem",
     "ipsum",
     "dolor",
@@ -39,12 +40,24 @@ private[perf] object MixedScriptTypingBenchmarks:
     "\ud83c\udf89"
   )
 
+  /** A family, two hearts, a rainbow flag and a keycap: characters joined or varied by ones that show nothing. */
+  private val JoinedEmoji = Vector(
+    "lorem",
+    "ipsum",
+    "dolor",
+    "\ud83d\udc69\u200d\ud83d\udc67",
+    "\u2764\ufe0f",
+    "\u2764\ufe0f\u200d\ud83d\udd25",
+    "\ud83c\udff3\ufe0f\u200d\ud83c\udf08",
+    "1\ufe0f\u20e3"
+  )
+
   private val WordsPerParagraph = 40
 
-  private[perf] def prose(paragraphs: Int): String =
+  private def prose(words: Vector[String], paragraphs: Int): String =
     val random = new Random(11)
     Vector
-      .fill(paragraphs)(Vector.fill(WordsPerParagraph)(Words(random.nextInt(Words.size))).mkString(" "))
+      .fill(paragraphs)(Vector.fill(WordsPerParagraph)(words(random.nextInt(words.size))).mkString(" "))
       .mkString("\n")
 
   private def letters: Iterator[Char] =
@@ -57,8 +70,12 @@ private[perf] object MixedScriptTypingBenchmarks:
     }
 
   def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+    typing("laptop.render.typing_frame_2x.mixed_scripts.skia_raster", MixedScripts) ++
+      typing("laptop.render.typing_frame_2x.joined_emoji.skia_raster", JoinedEmoji)
+
+  private def typing(name: String, words: Vector[String])(using IORuntime): List[BenchmarkRunner.Benchmark] =
     lazy val (stateManager, _) =
-      LaptopFrameBenchmarks.stateManagerHolding(prose(paragraphs = 300), cursorLine = 150, cursorColumn = 40)
+      LaptopFrameBenchmarks.stateManagerHolding(prose(words, paragraphs = 300), cursorLine = 150, cursorColumn = 40)
     def current: AppState = stateManager.getCurrentState.unsafeRunSync()
     lazy val frames       = LaptopFrameBenchmarks.PersistingFrames()
     lazy val shown        = AtomicReference(current)
@@ -72,7 +89,7 @@ private[perf] object MixedScriptTypingBenchmarks:
     BenchmarkRunner.Benchmark.sharing((stateManager, frames, shown, firstFrame))(
       List(
         BenchmarkRunner.Benchmark(
-          "laptop.render.typing_frame_2x.mixed_scripts.skia_raster",
+          name,
           3,
           BenchmarkIterationCounts.RandomTyping,
           () =>

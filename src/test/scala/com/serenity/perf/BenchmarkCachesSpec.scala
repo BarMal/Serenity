@@ -8,7 +8,7 @@ import scala.collection.mutable
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.benchmark.BenchmarkCaches
 import com.serenity.ui.skia.SkiaTextCaches
 import org.scalatest.flatspec.AnyFlatSpec
@@ -39,7 +39,7 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
 
   private def hasBar(caches: RenderCaches, state: AppState): Boolean =
     caches.authoritativeScene
-      .forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
+      .forState(state, viewport, codeFont, textFont)
       .paneScrolls
       .nonEmpty
 

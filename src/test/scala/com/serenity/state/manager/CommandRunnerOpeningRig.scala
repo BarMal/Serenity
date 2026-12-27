@@ -1,6 +1,6 @@
 package com.serenity.state.manager
 
-import cats.effect.{IO, Ref}
+import cats.effect.{IO, Ref, Resource}
 import com.serenity.command.CommandSurfaceItem
 import com.serenity.project.ProjectPresence
 import com.serenity.rope.Balance
@@ -27,10 +27,10 @@ private[manager] object CommandRunnerOpeningRig:
   def create(
     uiPresetStore: UiPresetStore,
     detectProjectPresence: AppState => IO[ProjectPresence] = _ => IO.pure(ProjectPresence.Unchecked)
-  )(using Balance): IO[CommandRunnerOpeningRig] =
+  )(using Balance): Resource[IO, CommandRunnerOpeningRig] =
     for
-      modelRef <- Ref.of[IO, Model](Model(AppState.initial, UndoState()))
-      cacheRef <- Ref.of[IO, Option[MouseTargetCache]](None)
+      modelRef <- Resource.eval(Ref.of[IO, Model](Model(AppState.initial, UndoState())))
+      cacheRef <- Resource.eval(Ref.of[IO, Option[MouseTargetCache]](None))
       quiet = NoOpLogger.impl[IO]
       operations <- StateManagerOperationBoundary.create(modelRef, quiet, dictionaryCache = SharedDictionary.default)
       statePort = new EventStatePort:
@@ -63,5 +63,5 @@ private[manager] object CommandRunnerOpeningRig:
         detectProjectPresence
       )
       // As `StateManager.apply` does: the reads a just-opened picker or settings view fills in run off the commit.
-      _ <- operations.installRunnerOpenedLoads(pipeline.requestRunnerLoads)
+      _ <- Resource.eval(operations.installRunnerOpenedLoads(pipeline.requestRunnerLoads))
     yield CommandRunnerOpeningRig(pipeline, operations, modelRef)

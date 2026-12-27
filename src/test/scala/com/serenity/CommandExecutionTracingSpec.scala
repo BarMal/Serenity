@@ -6,7 +6,7 @@ import com.serenity.command.*
 import com.serenity.keystroke.events.{Enter, InsertChar, ToggleCommandRunner}
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.{LoggerFactory, SelfAwareStructuredLogger}
@@ -16,7 +16,7 @@ import org.typelevel.log4cats.{LoggerFactory, SelfAwareStructuredLogger}
   * `interpretCommand` chokepoint both paths call). Every command execution must emit exactly one enriched `[COMMAND]`
   * line naming the command and its intent, regardless of entry path.
   */
-class CommandExecutionTracingSpec extends AnyFlatSpec with Matchers:
+class CommandExecutionTracingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
@@ -61,8 +61,10 @@ class CommandExecutionTracingSpec extends AnyFlatSpec with Matchers:
     val logger              = RecordingLogger(recorded)
     given LoggerFactory[IO] = RecordingLoggerFactory(logger)
     (
-      StateManager
-        .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+      acquire(
+        StateManager
+          .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+      )
         .unsafeRunSync(),
       recorded
     )

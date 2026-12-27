@@ -250,7 +250,7 @@ object StateManager:
     // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     sessionDecodes: SessionDecodes = SessionDecodes()
-  )(using Balance, LoggerFactory[IO]): IO[StateManager] =
+  )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
       RenderCaches.create(
@@ -259,7 +259,7 @@ object StateManager:
         measurerFor = layoutMeasurerFor,
         sharedBackendCaches = sharedBackendCaches
       )
-    for
+    val prepared = for
       resolvedSessionRootOverride <- resolveSessionRootOverride(sessionRootOverride)
       themeNames                  <- themeManager.listAvailableThemes.handleErrorWith(_ => IO.pure(Nil))
       initialState = AppState.initial(initialConfig)
@@ -304,18 +304,22 @@ object StateManager:
         appearanceDetector = appearanceDetector,
         sessionDecodes = sessionDecodes
       )
-      stateManager <- fromRuntime(
-        runtime,
-        WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
+    yield runtime
+    Resource
+      .eval(prepared)
+      .flatMap(runtime =>
+        fromRuntime(
+          runtime,
+          WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
+        )
       )
-    yield stateManager
 
   /** Assembles a state manager over an already-built runtime -- the seam specs use to substitute infrastructure such as
     * a gated `FileManager`.
     */
   private[manager] def fromRuntime(runtime: StateManagerRuntime, wrapAhead: WrapAhead = WrapAhead.none)(using
     Balance
-  ): IO[StateManager] =
+  ): Resource[IO, StateManager] =
     StateManagerOperationBoundary
       .create(
         runtime.modelRef,
@@ -331,7 +335,7 @@ object StateManager:
         dictionaryCache = runtime.dictionaryCache,
         wrapAhead = wrapAhead
       )
-      .flatMap { operations =>
+      .evalMap { operations =>
         val manager = new StateManagerImpl(runtime, operations)
         (operations.installAutoSave(manager.composition.autoSave.saveBuffer) >>
           operations.installRunnerOpenedLoads(manager.composition.events.requestRunnerLoads)).as(manager)
