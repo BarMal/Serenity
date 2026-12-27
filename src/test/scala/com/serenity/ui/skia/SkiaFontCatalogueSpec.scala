@@ -1,7 +1,7 @@
 package com.serenity.ui.skia
 
 import com.serenity.ui.fonts.{FontFamilyCatalog, FontLoader, LogicalFontFamilies}
-import org.jetbrains.skia.FontMgr
+import org.jetbrains.skia.{Font, FontMgr, Rect}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -55,9 +55,16 @@ final class SkiaFontCatalogueSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave out a family that cannot draw plain Latin text" in {
-    val every = (catalogue.monospace ++ catalogue.text).map(_.toLowerCase)
-    every.filter(_.contains("emoji")).filterNot(_.startsWith("noto emoji")) shouldBe Nil
+    val blank = roles.flatMap((_, families) => families).distinct.flatMap { family =>
+      val face    = SkiaTypefaces.typefaceFor(SkiaTypefaces.TypefaceKey(family, bold = false, italic = false))
+      val font    = new Font(face, 20f)
+      val missing = "AaGgQqZz09".filter(char => font.getUTF32Glyph(char.toInt) == 0 || inkOf(font, char).isEmpty)
+      Option.when(missing.nonEmpty)(family -> missing)
+    }
+    blank shouldBe Nil
   }
+
+  private def inkOf(font: Font, char: Char): Rect = font.measureText(char.toString, null)
 
   private def isLogicalOrBundled(family: String): Boolean =
     LogicalFontFamilies.Logical.contains(family) || family == FontLoader.BundledCodeFontFamily
