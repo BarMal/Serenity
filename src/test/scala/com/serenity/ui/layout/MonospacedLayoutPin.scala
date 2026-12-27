@@ -5,7 +5,7 @@ import java.nio.file.{Files, Paths}
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.TextMeasureCorpus.PinnedFont
 
 /** The layout of a fixed multi-line fixture in the bundled monospaced fonts, as the AWT measurement laid it out before
@@ -43,7 +43,7 @@ private[layout] object MonospacedLayoutPin:
     TextLayoutSnapshot.fromBuffer(
       buffer.copy(viewport = Viewport(visibleLines = 1000, visibleColumns = 1000)),
       panelWidthPx = widthPx,
-      AwtFonts.spec(pinned.font),
+      pinned.spec,
       wordWrapEnabled = widthPx != WidthsPx.last,
       wrapCache = TestMeasure.wrapCache(),
       fallback = pinned.fallback
