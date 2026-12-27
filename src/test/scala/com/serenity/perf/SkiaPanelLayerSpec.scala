@@ -8,7 +8,7 @@ import com.serenity.keystroke.events.InsertChar
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.*
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{PanelPosition, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity, SurfaceSizing}
 import com.serenity.{DockedPanelFixtures, SkiaFrames}
@@ -19,7 +19,7 @@ import org.scalatest.matchers.should.Matchers
   * model of the overlays is built once; a panel whose pixels the frame kept is not painted again, so an idle frame
   * draws no runs; and a typing frame draws fewer runs than the first.
   */
-class SkiaPanelLayerSpec extends AnyFlatSpec with Matchers:
+class SkiaPanelLayerSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

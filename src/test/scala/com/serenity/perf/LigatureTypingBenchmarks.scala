@@ -9,7 +9,7 @@ import com.serenity.perf.LaptopFrameBenchmarks.{LogicalHeightPx, LogicalWidthPx}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{StateManagerOwner, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
@@ -31,7 +31,7 @@ private[perf] object LigatureTypingBenchmarks:
       .loadCodeSpec(FontConfig(fontSize = LaptopFrameBenchmarks.codeFont.sizePt))
       .unsafeRunSync()
 
-  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     lazy val font              = ligatureFont
     lazy val metrics           = TestMeasure.cellMetrics(font)
     lazy val grid              = ViewportSize(LogicalWidthPx / metrics.charWidth, LogicalHeightPx / metrics.lineHeight)

@@ -42,6 +42,8 @@ import com.serenity.ui.benchmark.RenderBenchmarkOptions
   * @param renderBenchmark
   *   `--render-benchmark`: time the Skia layer on one scripted document, print and write the report, and quit without
   *   starting the editor. `None` unless the flag is given.
+  * @param startPageFirst
+  *   Not a flag: set for a launch that [[StartupProbe.startsOnStartPage]].
   */
 final case class LaunchOptions(
     openPaths: List[Path] = Nil,
@@ -61,10 +63,12 @@ final case class LaunchOptions(
     optimizeRenderer: Boolean = false,
     thorough: Boolean = false,
     apply: Boolean = false,
-    rendererTrial: Option[Candidate] = None
+    rendererTrial: Option[Candidate] = None,
+    startPageFirst: Boolean = false
 ):
-  def openPath: Option[Path]     = openPaths.headOption
-  def extraOpenPaths: List[Path] = openPaths.drop(1)
+  /** The file the first frame shows, and those that open behind that frame. */
+  def openPath: Option[Path]     = if startPageFirst then None else openPaths.headOption
+  def extraOpenPaths: List[Path] = if startPageFirst then openPaths else openPaths.drop(1)
 
   /** Runs that quit themselves, so closing their window ends the run outright rather than asking about unsaved work. */
   def endsItself: Boolean = smokeTest || startupProbe || rendererTrial.isDefined

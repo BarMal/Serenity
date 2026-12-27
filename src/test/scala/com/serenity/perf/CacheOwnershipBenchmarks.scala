@@ -9,7 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Buffer, BufferId, CursorPosition, EditingState, PaneId}
 import com.serenity.state.reducers.EditorEventReducer
-import com.serenity.testkit.{TestFonts, TestMeasure}
+import com.serenity.testkit.{StateManagerOwner, TestFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{
   ColdFontProbes,
@@ -41,7 +41,7 @@ private[perf] object CacheOwnershipBenchmarks:
   private val Warmups    = 3
   private val Iterations = 20
 
-  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     anchorWrapBenchmarks ++ coldFontBenchmarks ++ twoRuntimeBenchmarks
 
   private val paneId   = PaneId(0)
@@ -192,7 +192,7 @@ private[perf] object CacheOwnershipBenchmarks:
   /** Both runtimes start from the same document. The second types the first's letter (`same_text`) or the same letter
     * upper-cased (`different_text`), so its edited line is one the first has just wrapped, or one nobody has.
     */
-  private def twoRuntimeBenchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  private def twoRuntimeBenchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     List(
       twoRuntimes("laptop.input.state_manager.two_runtimes.same_text", identity),
       twoRuntimes("laptop.input.state_manager.two_runtimes.different_text", distinctFrom)
@@ -202,7 +202,7 @@ private[perf] object CacheOwnershipBenchmarks:
 
   private def twoRuntimes(name: String, secondRuntimeLetter: Char => Char)(using
     IORuntime
-  ): BenchmarkRunner.Benchmark =
+  )(using StateManagerOwner): BenchmarkRunner.Benchmark =
     lazy val (first, firstBuffer)   = LaptopFrameBenchmarks.proseStateManager()
     lazy val (second, secondBuffer) = LaptopFrameBenchmarks.proseStateManager()
     def weight(manager: StateManager, id: BufferId): Option[Int] =

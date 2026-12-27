@@ -128,16 +128,28 @@ object ArchivableLambdas {
         }
     }
 
-  /** Writes `in` to `out` entry by entry, in order, with each class's lambda sites rewritten and every other byte as it
-    * was.
+  /** A change to the classes of one module beside its lambdas: `entries` are the jar entries it applies to, all of
+    * which the jar must have.
     */
-  def rewriteJar(in: File, out: File): Counts = {
+  final case class Patch(entries: Set[String], change: Array[Byte] => Array[Byte])
+
+  object Patch {
+    val none: Patch = Patch(Set.empty, identity)
+  }
+
+  /** Writes `in` to `out` entry by entry, in order, with `patch` applied, each class's lambda sites rewritten and every
+    * other byte as it was.
+    */
+  def rewriteJar(in: File, out: File, patch: Patch = Patch.none): Counts = {
     val source = new JarFile(in)
     try {
+      val missing = patch.entries.filter(source.getEntry(_) == null)
+      if (missing.nonEmpty) sys.error(s"${in.getName} has no ${missing.toList.sorted.mkString(", ")} to change")
       val target = new JarOutputStream(Files.newOutputStream(out.toPath))
       try
         source.entries().asScala.foldLeft(Counts.Zero) { (counts, entry) =>
-          val bytes = read(source, entry)
+          val original = read(source, entry)
+          val bytes    = if (patch.entries(entry.getName)) patch.change(original) else original
           val (written, found) =
             if (entry.getName.endsWith(".class") && !entry.getName.startsWith("META-INF/")) rewriteClass(bytes)
             else (bytes, Counts.Zero)
@@ -186,14 +198,15 @@ object ArchivableLambdas {
 
   /** Rewrites, under `work`, each jar of a module whose registry licence is [[rewritable]] and each of `ownDirectories`
     * (Serenity's own classes); every other entry is kept as the same file. A jar of a module the registry does not know
-    * is refused, so a new dependency cannot be rewritten before its licence is read.
+    * is refused, so a new dependency cannot be rewritten before its licence is read. `patches` are by module.
     */
   def rewriteClasspath(
     classpath: Seq[sbt.Attributed[File]],
     registry: Map[String, String],
     ownDirectories: Set[File],
     work: File,
-    unknownModules: UnknownModules = UnknownModules.Refused
+    unknownModules: UnknownModules = UnknownModules.Refused,
+    patches: Map[String, Patch] = Map.empty
   ): Either[String, Plan] =
     classpath.zipWithIndex.foldLeft[Either[String, Plan]](Right(Plan(Seq.empty, Seq.empty, Counts.Zero))) {
       case (Left(reason), _) => Left(reason)
@@ -221,7 +234,7 @@ object ArchivableLambdas {
                 case Right(licence) if rewritable(licence) =>
                   work.mkdirs()
                   val copy = new File(work, s"$index-${file.getName}")
-                  rewritten(copy, rewriteJar(file, copy), Some(key))
+                  rewritten(copy, rewriteJar(file, copy, patches.getOrElse(key, Patch.none)), Some(key))
                 case Right(_) => kept
               }
             case _ => kept
@@ -274,10 +287,12 @@ object ArchivableLambdas {
         fields.collectFirst { case JField(`name`, JString(value)) => value }.getOrElse("")
       def marked(component: JValue): JValue = component match {
         case JObject(fields) if wanted(s"${text(fields, "group")}:${text(fields, "name")}") =>
+          val key   = s"${text(fields, "group")}:${text(fields, "name")}"
+          val notes = if (key == QuietCatsEffect.Module) s"$PedigreeNotes; ${QuietCatsEffect.Notice}" else PedigreeNotes
           val pedigree = JObject(
             Array(
               JField("patches", JArray(Array[JValue](JObject(Array(JField("type", JString("unofficial"))))))),
-              JField("notes", JString(PedigreeNotes))
+              JField("notes", JString(notes))
             )
           )
           val kept = fields.filterNot(field => field.field == "modified" || field.field == "pedigree")
