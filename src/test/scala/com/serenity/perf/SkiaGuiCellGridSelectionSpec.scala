@@ -1,14 +1,12 @@
 package com.serenity.perf
 
-import java.awt.{Font, GraphicsEnvironment}
-import java.nio.file.Paths
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.data.NonEmptyList
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, AppMode}
 import com.serenity.state.models.*
-import com.serenity.testkit.{ArgbPixels, AwtFonts, ReleasesStateManagers, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, ReleasesStateManagers, TestFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
@@ -29,20 +27,12 @@ class SkiaGuiCellGridSelectionSpec extends AnyFlatSpec with Matchers with Releas
   private val logicalH = 200
   private val theme    = Theme.dark
 
-  private val subset =
-    Font.createFont(
-      Font.TRUETYPE_FONT,
-      Paths.get(getClass.getResource("/fonts/SerenityFallbackTest.ttf").toURI).toFile
-    )
-
-  private val _ = GraphicsEnvironment.getLocalGraphicsEnvironment.registerFont(subset)
+  private val fallbackFamily = BundledFontSpecs.fallbackTest(12f).family
 
   private val codeFont =
-    Font
-      .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/CourierPrime-Regular.ttf").toURI).toFile)
-      .deriveFont(10.0f)
+    BundledFontSpecs.courierPrime(10.0f)
 
-  private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val uiFont      = TestFonts.sansSerif(12f)
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
   private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(logicalW / cellMetrics.charWidth, logicalH / cellMetrics.lineHeight)
@@ -51,7 +41,7 @@ class SkiaGuiCellGridSelectionSpec extends AnyFlatSpec with Matchers with Releas
     val config =
       AppConfig.conventional
         .withAppMode(AppMode.Code)
-        .withFontConfig(FontConfig(fallbackFamilies = List(subset.getFamily)))
+        .withFontConfig(FontConfig(fallbackFamilies = List(fallbackFamily)))
     val (manager, id) = LaptopFrameBenchmarks.stateManagerHolding("ab中cd", config, grid = viewport)
     val base          = manager.getCurrentState.unsafeRunSync()
     val cursor =
@@ -76,10 +66,10 @@ class SkiaGuiCellGridSelectionSpec extends AnyFlatSpec with Matchers with Releas
       cursorVisible = false,
       surface,
       viewport,
-      caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(codeFont)),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(uiFont),
+      caches.authoritativeScene.forState(state, viewport, codeFont, codeFont),
+      codeFont,
+      codeFont,
+      uiFont,
       cellMetrics,
       uiMetrics,
       None,
@@ -103,7 +93,7 @@ class SkiaGuiCellGridSelectionSpec extends AnyFlatSpec with Matchers with Releas
       "ab中cd",
       0,
       10_000,
-      AwtFonts.spec(codeFont),
+      codeFont,
       richText = com.serenity.ui.layout.RichTextContext.plain,
       wrapCache = TestMeasure.wrapCache()
     )
