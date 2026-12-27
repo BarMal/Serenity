@@ -6,7 +6,7 @@ import cats.data.NonEmptyList
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, AppMode}
 import com.serenity.state.models.*
-import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, TestFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, ReleasesStateManagers, TestFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
@@ -19,7 +19,7 @@ import org.scalatest.matchers.should.Matchers
   * measured it in. The fallback is a test subset font whose 中 is a solid box, so a glyph drawn in the primary font's
   * `.notdef` instead shows far less ink than the same glyph unselected.
   */
-class SkiaFontFallbackSelectionSpec extends AnyFlatSpec with Matchers:
+class SkiaFontFallbackSelectionSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

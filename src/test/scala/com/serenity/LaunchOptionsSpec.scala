@@ -53,6 +53,13 @@ class LaunchOptionsSpec extends AnyFlatSpec with Matchers:
     options.extraOpenPaths shouldBe List(Path.of("b.md"))
   }
 
+  it should "open every file behind the first frame when the start page comes first" in {
+    val options = parsed(List("a.md", "b.md")).copy(startPageFirst = true)
+
+    options.openPath shouldBe None
+    options.extraOpenPaths shouldBe List(Path.of("a.md"), Path.of("b.md"))
+  }
+
   it should "reject an unrecognised flag rather than silently discarding the arguments after it" in {
     // Previously this returned openPath = None: the unknown flag was not filtered, landed at the head of the
     // match, and took `notes.md` down with it. Silently opening nothing looks like a broken editor (#1280).

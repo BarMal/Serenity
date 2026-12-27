@@ -9,6 +9,7 @@ import com.serenity.lsp.client.LspFramer
 import com.serenity.perf.BenchmarkFixtures.largeSingleLineJson
 import com.serenity.project.{ProjectTaskDetector, ProjectTaskKind, ProjectTaskTerminal}
 import com.serenity.rope.{Balance, Rope}
+import com.serenity.testkit.StateManagerOwner
 import com.serenity.ui.terminal.SwingWindow
 import io.circe.Json
 
@@ -31,7 +32,7 @@ object PerformanceBenchmarks:
   /** The suite's names, in the order it runs. Declaring a benchmark builds no window and no fixture, so this needs
     * neither.
     */
-  private[perf] def names: List[String] =
+  private[perf] def names: List[String] = StateManagerOwner.scoped {
     import cats.effect.unsafe.implicits.global
 
     suite(
@@ -39,13 +40,15 @@ object PerformanceBenchmarks:
       unavailable("the present window"),
       unavailable("the project task fixture")
     ).map(_.name)
+  }
 
   private def unavailable[A](what: String): A = sys.error(s"$what exists only while the suite runs")
 
   /** Hands the whole suite, in the order it runs, to `use` inside the windows it needs. Each benchmark builds its
-    * fixture when it is run.
+    * fixture when it is run, and every state manager the run built is released once `use` returns, never inside a timed
+    * window.
     */
-  private[perf] def withSuite[A](use: List[BenchmarkRunner.Benchmark] => A): A =
+  private[perf] def withSuite[A](use: List[BenchmarkRunner.Benchmark] => A): A = StateManagerOwner.scoped {
     import cats.effect.unsafe.implicits.global
 
     SwingWindow
@@ -58,10 +61,11 @@ object PerformanceBenchmarks:
       .flatMap(windows => projectTaskFixtureResource.map(projectRoot => windows -> projectRoot))
       .use { case ((window, presentWindow), projectRoot) => IO(use(suite(window, presentWindow, projectRoot))) }
       .unsafeRunSync()
+  }
 
   private def suite(window: => SwingWindow, presentWindow: => SwingWindow, projectRoot: => Path)(using
     IORuntime
-  ): List[BenchmarkRunner.Benchmark] =
+  )(using StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     val all = benchmarks(window, projectRoot) ++ LaptopFrameBenchmarks.benchmarks(presentWindow) ++
       CacheOwnershipBenchmarks.benchmarks ++ RichDocumentOpenBenchmarks.benchmarks ++ ScalingBenchmarks.benchmarks() ++
       IndexWalkBenchmarks.benchmarks() ++ SkiaFrameBenchmarks.benchmarks ++ LayoutSnapshotBenchmarks.warmSnapshots() ++
@@ -72,7 +76,9 @@ object PerformanceBenchmarks:
     require(unlisted.isEmpty, s"AllThreadsRows names no benchmark: ${unlisted.mkString(", ")}")
     AllThreadsRows(all)
 
-  private def benchmarks(cursorWindow: => SwingWindow, projectRoot: => Path): List[BenchmarkRunner.Benchmark] =
+  private def benchmarks(cursorWindow: => SwingWindow, projectRoot: => Path)(using
+    StateManagerOwner
+  ): List[BenchmarkRunner.Benchmark] =
     ropeBenchmarks() ++
       RenderBenchmarks.frameBenchmarks(cursorWindow) ++
       LayoutSnapshotBenchmarks.benchmarks() ++

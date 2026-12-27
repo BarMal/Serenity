@@ -11,7 +11,15 @@ import com.serenity.richtext.RichTextDocument
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, executeCommand, switchToPane, updateState}
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{ArgbPixels, FrameDiff, FrameMismatchDump, FramePlanReport, PresentAreas, TestMeasure}
+import com.serenity.testkit.{
+  ArgbPixels,
+  FrameDiff,
+  FrameMismatchDump,
+  FramePlanReport,
+  PresentAreas,
+  ReleasesStateManagers,
+  TestMeasure
+}
 import com.serenity.ui.layout.{BundledInterFont, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FontSpec, FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity, ThumbPaint}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
@@ -21,7 +29,8 @@ import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition, s
   * [[PageDownRichDocumentFramesSpec]]; every font is one the repository ships, so the wraps, and the rows a frame
   * draws, do not depend on what the platform maps a logical family to.
   */
-trait ColdFrameHarness:
+trait ColdFrameHarness extends ReleasesStateManagers:
+  this: org.scalatest.TestSuite =>
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
@@ -198,15 +207,16 @@ trait ColdFrameHarness:
         )
       )
       .unsafeRunSync()
-    private val frames    = Pooled(scale)
-    private val paneId    = stateManager.getCurrentState.unsafeRunSync().persisted.layout.editorPanes.keys.head
-    private val shown     = AtomicReference(stateManager.getCurrentState.unsafeRunSync())
-    private val failures  = AtomicReference(Vector.empty[String])
-    private val stepCount = AtomicInteger(0)
-    private val reported  = AtomicInteger(0)
-    private val onScreen  = AtomicReference(frames.renderFrame(shown.get, Damage.Everything).rgbPixels)
-    private val priorPlan = AtomicReference(Option.empty[FramePlan])
-    private val built     = AtomicInteger(0)
+    private val frames       = Pooled(scale)
+    private val paneId       = stateManager.getCurrentState.unsafeRunSync().persisted.layout.editorPanes.keys.head
+    private val shown        = AtomicReference(stateManager.getCurrentState.unsafeRunSync())
+    private val failures     = AtomicReference(Vector.empty[String])
+    private val stepCount    = AtomicInteger(0)
+    private val reported     = AtomicInteger(0)
+    private val onScreen     = AtomicReference(frames.renderFrame(shown.get, Damage.Everything).rgbPixels)
+    private val priorPlan    = AtomicReference(Option.empty[FramePlan])
+    private val built        = AtomicInteger(0)
+    private val layoutCaches = TestMeasure.renderCaches()
 
     def placeCursor(line: Int, column: Int): Unit =
       val before = shown.get
@@ -341,3 +351,13 @@ trait ColdFrameHarness:
     def mismatches: List[String] = failures.get.take(4).toList
 
     def rowsDrawnByLastFrame: Long = frames.rowsDrawn
+
+    /** The buffer line and text of each row the pane shows now, as its layout wraps them, read through caches of its
+      * own so the frames stay as they would be drawn without it.
+      */
+    def rowTexts: Vector[(Int, String)] =
+      layoutCaches.authoritativeScene
+        .forState(shown.get, viewport, codeFont, textFont)
+        .textSnapshots
+        .get(paneId)
+        .fold(Vector.empty)(_.visualLines.map(line => line.bufferLine -> line.text))

@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -24,7 +25,7 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
     val regex = pattern.r
     mainFiles
       .filter(path => regex.findFirstIn(Files.readString(path)).isDefined)
-      .map(path => Main.relativize(path).toString)
+      .map(path => SourcePaths.relative(Main, path))
 
   "Main" should "hold no AWT shaping stack: no shaped-text cache, shaped stretch, glyph-advance table or font probes" in {
     filesMentioning("""\b(ShapedTextCache|ShapedStretch|GlyphAdvance|FontProbes)\b""") shouldBe Nil
@@ -106,7 +107,7 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
         (wildcardImport.findFirstIn(source).isDefined && namesFont.findFirstIn(source).isDefined)
     mainFiles
       .filter(path => holdsAwtFont(Files.readString(path)))
-      .map(path => Main.relativize(path).toString) shouldBe List(
+      .map(path => SourcePaths.relative(Main, path)) shouldBe List(
       // The Swing window chrome's title label: it goes with the Swing host when SDL3 replaces it (#2660 item 4).
       "com/serenity/ui/terminal/ChromeControls.scala",
       "com/serenity/ui/terminal/SwingWindowChromeSupport.scala"
