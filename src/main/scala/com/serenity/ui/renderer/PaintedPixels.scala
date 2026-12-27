@@ -21,14 +21,14 @@ import com.serenity.ui.layout.PixelRect
   * nothing. A surface is painted by one thread at a time, which is what lets the edges of the last run be a contained
   * scratch array.
   */
-final private[ui] class PaintedPixels:
+final private[ui] class PaintedPixels(spare: TouchedPixels.Spare):
   import PaintedPixels.*
 
   private val clean       = AtomicReference[Option[CleanBackground]](None)
   private val translation = AtomicReference(Translation.Zero)
   private val translucent = AtomicBoolean(false)
   private val lastRun     = new Array[Int](4)
-  private val touchedArea = TouchedPixels()
+  private val touchedArea = TouchedPixels(spare)
   private val within      = AtomicReference[Option[PixelRect]](None)
 
   def setTranslucent(isTranslucent: Boolean): Unit = translucent.set(isTranslucent)
@@ -73,6 +73,11 @@ final private[ui] class PaintedPixels:
     touchedArea.add(moved.left(xPx), moved.top(yPx), moved.right(xPx + widthPx), moved.bottom(yPx + heightPx))
 
   def forgetClear(): Unit = clean.set(None)
+
+  /** The frame is finished. */
+  def release(): Unit =
+    forgetClear()
+    touchedArea.release()
 
   /** Fills what a run over `left, top, right, bottom` (in the current translation) needs of its `background` before its
     * glyphs, and says whether it needed any. Pixels still holding the cleared colour need none: no other draw, nor the

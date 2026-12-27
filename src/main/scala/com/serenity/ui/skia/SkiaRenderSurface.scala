@@ -110,7 +110,7 @@ final class SkiaRenderSurface(
   private val logicalPixelRowOverride = AtomicReference[Option[(Int, Int)]](None)
 
   private val translation   = AtomicReference((0.0, 0.0))
-  protected val painted     = PaintedPixels()
+  protected val painted     = PaintedPixels(caches.touchedPixels)
   private val underlineRef  = AtomicBoolean(false)
   private val shadowRef     = AtomicBoolean(false)
   private val fontSpacing   = AtomicBoolean(false)
@@ -208,8 +208,7 @@ final class SkiaRenderSurface(
     else
       setBackgroundColor(color)
       val uncovered       = PixelRect.uncoveredWithin(viewportPx, preserved)
-      val smoothed        = preserved.filterNot(rows.toSet)
-      val (pieces, split) = SplitPixelClear.areas(uncovered, smoothed, deviceScaleX, deviceScaleY)
+      val (pieces, split) = SplitPixelClear.areas(uncovered, preserved.diff(rows), deviceScaleX, deviceScaleY)
       pieces.foreach((x, y, width, height) => fillBackground(background, x, y, width, height))
       painted.cleared(background, uncovered, clipped = userClipDepth.get() > 0)
       split.foreach(pixels => painted.touched(pixels.xPx, pixels.yPx, pixels.widthPx, pixels.heightPx))
@@ -518,6 +517,7 @@ final class SkiaRenderSurface(
 
   def flush(): Unit =
     restoreTo(baseSaveCount)
+    painted.release()
     onFlush()
 
 object SkiaRenderSurface:

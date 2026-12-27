@@ -13,7 +13,7 @@ class PaintedPixelsSpec extends AnyFlatSpec with Matchers:
   private val ink   = RenderColor.fromArgb(0xfff0f0f0)
 
   private def cleared(areas: PixelRect*): PaintedPixels =
-    val painted = PaintedPixels()
+    val painted = PaintedPixels(TouchedPixels.Spare())
     painted.cleared(paper, areas.toList, clipped = false)
     painted
 
@@ -64,6 +64,31 @@ class PaintedPixelsSpec extends AnyFlatSpec with Matchers:
     painted.filled(0, 20, 200, 41, paper) shouldBe Some((20, 41))
     painted.touched(0, 60, 300, 300)
     painted.filled(0, 20, 200, 40, paper) shouldBe None
+  }
+
+  "A finished frame" should "leave its map to the next, which starts clean" in {
+    val spare  = TouchedPixels.Spare()
+    val bounds = List(PixelRect(0, 0, 200, 100))
+    val first  = PaintedPixels(spare)
+    first.cleared(paper, bounds, clipped = false)
+    first.touched(0, 0, 200, 100)
+    first.release()
+    first.filled(10, 20, 150, 40, paper) shouldBe Some((20, 40))
+
+    spare.isEmpty shouldBe false
+    val second = PaintedPixels(spare)
+    second.cleared(paper, bounds, clipped = false)
+    spare.isEmpty shouldBe true
+    second.filled(10, 20, 150, 40, paper) shouldBe None
+  }
+
+  "Two frames drawn at once" should "each keep what was painted on them" in {
+    val spare          = TouchedPixels.Spare()
+    val (outer, inner) = (PaintedPixels(spare), PaintedPixels(spare))
+    List(outer, inner).foreach(_.cleared(paper, List(PixelRect(0, 0, 200, 100)), clipped = false))
+    outer.touched(0, 30, 10, 1)
+    inner.release()
+    outer.filled(0, 20, 150, 40, paper) shouldBe Some((30, 31))
   }
 
   "A strip cleared again" should "be as after a clear for what is painted into it, however much was painted there" in {
