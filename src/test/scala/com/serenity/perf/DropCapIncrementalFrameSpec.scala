@@ -95,7 +95,10 @@ class DropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with ColdFra
   private def withoutDropCaps(document: RichTextDocument): RichTextDocument =
     RichTextDocument(document.paragraphs.map(_.copy(role = ParagraphRole.Body)))
 
-  private def rowsDrawnTyping(document: RichTextDocument, line: Int, column: Int, spellLands: Boolean = false): Long =
+  /** What one typed key's frame drew: the rows it counted and, for a failure's clue, what its plan made dirty. */
+  final private case class TypedFrame(rows: Long, clue: String)
+
+  private def typedFrame(document: RichTextDocument, line: Int, column: Int, spellLands: Boolean = false): TypedFrame =
     val session = Session(document, scale = 1.0)
     session.markModified()
     session.placeCursor(line, column)
@@ -105,7 +108,18 @@ class DropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with ColdFra
       )
     else session(InsertChar('x'), s"type at line $line, column $column")
     session.mismatches shouldBe empty
-    session.rowsDrawnByLastFrame
+    val plan = session.planOfLastFrame
+    val dirty =
+      plan.fold("no plan")(_.dirtyRowsByPane.toList.map((pane, rows) => s"$pane: ${rows.toList.sorted}").mkString("; "))
+    val ink    = plan.fold("")(_.inkModes.toList.map((pane, mode) => s"$pane: $mode").mkString("; "))
+    val counts = session.lastFrameCounts.values.filter(_._2 != 0).toList.map((counter, n) => s"$counter=$n").sorted
+    TypedFrame(
+      session.rowsDrawnByLastFrame,
+      s"${session.rowsDrawnByLastFrame} rows drawn; dirty $dirty; ink $ink; counts ${counts.mkString(" ")}"
+    )
+
+  private def rowsDrawnTyping(document: RichTextDocument, line: Int, column: Int, spellLands: Boolean = false): Long =
+    typedFrame(document, line, column, spellLands).rows
 
   private lazy val spellSnapshot =
     DictionaryLoader.loadSnapshot(baseConfig.languageToolsConfig.spellCheck, WarmDictionary.cacheFor(baseConfig))
@@ -116,8 +130,11 @@ class DropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with ColdFra
         val capped   = novel(lines, wordCount = 90)
         val uncapped = withoutDropCaps(capped)
         List(20, 100, 220, 330, 500).foreach { column =>
-          val extra = rowsDrawnTyping(capped, 0, column) - rowsDrawnTyping(uncapped, 0, column)
-          withClue(s"typing at column $column: ")(extra should be <= lines.toLong)
+          val (withCap, withoutCap) = (typedFrame(capped, 0, column), typedFrame(uncapped, 0, column))
+          val extra                 = withCap.rows - withoutCap.rows
+          withClue(s"typing at column $column (capped: ${withCap.clue}; uncapped: ${withoutCap.clue}): ")(
+            extra should be <= lines.toLong
+          )
         }
       }
 
@@ -127,10 +144,12 @@ class DropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with ColdFra
         val capped   = novel(lines, wordCount = 90)
         val uncapped = withoutDropCaps(capped)
         List(20, 100, 220, 330, 500).foreach { column =>
-          val extra =
-            rowsDrawnTyping(capped, 0, column, spellLands = true) -
-              rowsDrawnTyping(uncapped, 0, column, spellLands = true)
-          withClue(s"typing at column $column: ")(extra should be <= lines.toLong)
+          val (withCap, withoutCap) =
+            (typedFrame(capped, 0, column, spellLands = true), typedFrame(uncapped, 0, column, spellLands = true))
+          val extra = withCap.rows - withoutCap.rows
+          withClue(s"typing at column $column (capped: ${withCap.clue}; uncapped: ${withoutCap.clue}): ")(
+            extra should be <= lines.toLong
+          )
         }
       }
 
