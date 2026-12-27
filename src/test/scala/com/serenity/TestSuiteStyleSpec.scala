@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -14,7 +15,7 @@ class TestSuiteStyleSpec extends AnyFlatSpec with Matchers:
 
   "Normal test suites" should "avoid debug-era names and direct console output" in {
     val violations = scalaTestSources.flatMap { path =>
-      val relative = testRoot.relativize(path).toString.replace('\\', '/')
+      val relative = SourcePaths.relative(testRoot, path)
       val content  = Files.readString(path)
 
       List(
@@ -37,7 +38,7 @@ class TestSuiteStyleSpec extends AnyFlatSpec with Matchers:
 
   it should "block a thread with a wall-clock sleep only where the sleep is the behaviour under test" in {
     val sleepers = scalaTestSources.flatMap { path =>
-      val relative = testRoot.relativize(path).toString.replace('\\', '/')
+      val relative = SourcePaths.relative(testRoot, path)
       Option.when(ThreadSleepPattern.findFirstIn(Files.readString(path)).nonEmpty)(relative)
     }.toSet
 
@@ -55,7 +56,7 @@ class TestSuiteStyleSpec extends AnyFlatSpec with Matchers:
   it should "hold DisplayExclusive in every spec that shows a real window" in {
     val unguarded = specSourcesWithPerf.flatMap { path =>
       val content  = Files.readString(path)
-      val relative = testRoot.relativize(path).toString.replace('\\', '/')
+      val relative = SourcePaths.relative(testRoot, path)
       Option.when(showsRealWindow(content) && !holdsDisplayExclusive(content))(relative)
     }
 
@@ -121,7 +122,7 @@ class TestSuiteStyleSpec extends AnyFlatSpec with Matchers:
         .asScala
         .filter(path => Files.isRegularFile(path))
         .filter(path => path.toString.endsWith(".scala"))
-        .filterNot(path => testRoot.relativize(path).toString.replace('\\', '/').startsWith("perf/"))
+        .filterNot(path => SourcePaths.relative(testRoot, path).startsWith("perf/"))
         .toList
     }
 
