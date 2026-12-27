@@ -3,7 +3,7 @@ package com.serenity
 import com.serenity.state.models.*
 import com.serenity.testkit.{ActivePane, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.renderer.RendererEntryPoints
+import com.serenity.ui.renderer.{FontSpec, RendererEntryPoints}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,9 +19,11 @@ class LineNumberShortRowsSpec extends AnyFlatSpec with Matchers:
 
   private val viewport  = ViewportSize(80, 24)
   private val codeFont  = TestFontSpecs.logical("Monospaced", 12f)
-  private val proseFont = TestFontSpecs.logical("SansSerif", 9f)
-  private val proseRow  = TestMeasure.cellMetrics(proseFont).lineHeight
-  private val cells     = TestMeasure.cellMetrics(codeFont)
+  private val shortProse = TestFontSpecs.logical("SansSerif", 9f)
+  private val tallProse  = TestFontSpecs.logical("SansSerif", 16f)
+  private val cells      = TestMeasure.cellMetrics(codeFont)
+
+  private def rowOf(prose: FontSpec): Int = TestMeasure.cellMetrics(prose).lineHeight
 
   private def proseState(lineCount: Int, topLine: Int): AppState =
     val buffer = Buffer
@@ -41,7 +43,7 @@ class LineNumberShortRowsSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-  private def render(state: AppState): MockRenderSurface =
+  private def render(state: AppState, proseFont: FontSpec): MockRenderSurface =
     val surface = new MockRenderSurface(80, 24)
     RendererEntryPoints.render(
       state,
@@ -69,21 +71,33 @@ class LineNumberShortRowsSpec extends AnyFlatSpec with Matchers:
 
   "A pane whose rows are shorter than its cells" should "number every row it shows" in {
     val state                 = proseState(lineCount = 200, topLine = 0)
-    val (shownLines, numbers) = drawn(render(state))
+    val (shownLines, numbers) = drawn(render(state, shortProse))
 
-    withClue(s"rows of ${proseRow}px on cells of ${cells.lineHeight}px: ") {
+    withClue(s"rows of ${rowOf(shortProse)}px on cells of ${cells.lineHeight}px: ") {
       shownLines.size should be > counterCells(state)
-      numbers should contain allElementsOf shownLines
+      numbers shouldBe shownLines
     }
   }
 
   it should "number every row it shows once scrolled down a line" in {
     val state                 = proseState(lineCount = 200, topLine = 1)
-    val (shownLines, numbers) = drawn(render(state))
+    val (shownLines, numbers) = drawn(render(state, shortProse))
 
-    withClue(s"rows of ${proseRow}px on cells of ${cells.lineHeight}px: ") {
+    withClue(s"rows of ${rowOf(shortProse)}px on cells of ${cells.lineHeight}px: ") {
       shownLines.min shouldBe 2
       shownLines.size should be > counterCells(state)
-      numbers should contain allElementsOf shownLines
+      numbers shouldBe shownLines
     }
   }
+
+  "A pane whose rows are taller than its cells" should "number exactly the rows it shows" in
+    List(0, 1).foreach { topLine =>
+      val state                 = proseState(lineCount = 200, topLine = topLine)
+      val (shownLines, numbers) = drawn(render(state, tallProse))
+
+      withClue(s"rows of ${rowOf(tallProse)}px on cells of ${cells.lineHeight}px, top line $topLine: ") {
+        shownLines.min shouldBe topLine + 1
+        shownLines.size should be < counterCells(state)
+        numbers shouldBe shownLines
+      }
+    }
