@@ -95,13 +95,18 @@ class DropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with ColdFra
   private def withoutDropCaps(document: RichTextDocument): RichTextDocument =
     RichTextDocument(document.paragraphs.map(_.copy(role = ParagraphRole.Body)))
 
-  /** What one typed key's frame drew: the rows it counted and, for a failure's clue, what its plan made dirty. */
-  final private case class TypedFrame(rows: Long, clue: String)
+  /** What one typed key's frame drew: the rows it counted, how many rows show other text after it (the typed row, and
+    * every row a word moved onto when it rewrapped the paragraph, which any layout must redraw) and, for a failure's
+    * clue, what its plan made dirty.
+    */
+  final private case class TypedFrame(rows: Long, rewritten: Int, clue: String):
+    def beyondText: Long = rows - rewritten
 
   private def typedFrame(document: RichTextDocument, line: Int, column: Int, spellLands: Boolean = false): TypedFrame =
     val session = Session(document, scale = 1.0)
     session.markModified()
     session.placeCursor(line, column)
+    val before = session.rowTexts
     if spellLands then
       session.landingBefore(InsertChar('x'), s"a spell check lands, then type at line $line, column $column")(
         SpellChecker.refreshDiagnostics(_, spellSnapshot)
@@ -111,11 +116,14 @@ class DropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with ColdFra
     val plan = session.planOfLastFrame
     val dirty =
       plan.fold("no plan")(_.dirtyRowsByPane.toList.map((pane, rows) => s"$pane: ${rows.toList.sorted}").mkString("; "))
-    val ink    = plan.fold("")(_.inkModes.toList.map((pane, mode) => s"$pane: $mode").mkString("; "))
-    val counts = session.lastFrameCounts.values.filter(_._2 != 0).toList.map((counter, n) => s"$counter=$n").sorted
+    val ink       = plan.fold("")(_.inkModes.toList.map((pane, mode) => s"$pane: $mode").mkString("; "))
+    val counts    = session.lastFrameCounts.values.filter(_._2 != 0).toList.map((counter, n) => s"$counter=$n").sorted
+    val after     = session.rowTexts
+    val rewritten = after.indices.count(row => !before.lift(row).contains(after(row)))
     TypedFrame(
       session.rowsDrawnByLastFrame,
-      s"${session.rowsDrawnByLastFrame} rows drawn; dirty $dirty; ink $ink; counts ${counts.mkString(" ")}"
+      rewritten,
+      s"${session.rowsDrawnByLastFrame} rows drawn, $rewritten rewritten; dirty $dirty; ink $ink; counts ${counts.mkString(" ")}"
     )
 
   private def rowsDrawnTyping(document: RichTextDocument, line: Int, column: Int, spellLands: Boolean = false): Long =
@@ -126,12 +134,12 @@ class DropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with ColdFra
 
   for lines <- List(2, 3, 6) do
     s"Typing in a $lines-line drop cap paragraph" should
-      "draw no more than the glyph's rows beyond what the same paragraph without the cap draws" in {
+      "draw no more than the glyph's rows beyond what the same paragraph without the cap draws, past the rows whose text changed" in {
         val capped   = novel(lines, wordCount = 90)
         val uncapped = withoutDropCaps(capped)
         List(20, 100, 220, 330, 500).foreach { column =>
           val (withCap, withoutCap) = (typedFrame(capped, 0, column), typedFrame(uncapped, 0, column))
-          val extra                 = withCap.rows - withoutCap.rows
+          val extra                 = withCap.beyondText - withoutCap.beyondText
           withClue(s"typing at column $column (capped: ${withCap.clue}; uncapped: ${withoutCap.clue}): ")(
             extra should be <= lines.toLong
           )
@@ -140,13 +148,13 @@ class DropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with ColdFra
 
   for lines <- List(2, 3, 6) do
     s"Typing in a $lines-line drop cap paragraph as a spell check lands" should
-      "draw no more than the glyph's rows beyond what the same paragraph without the cap draws" in {
+      "draw no more than the glyph's rows beyond what the same paragraph without the cap draws, past the rows whose text changed" in {
         val capped   = novel(lines, wordCount = 90)
         val uncapped = withoutDropCaps(capped)
         List(20, 100, 220, 330, 500).foreach { column =>
           val (withCap, withoutCap) =
             (typedFrame(capped, 0, column, spellLands = true), typedFrame(uncapped, 0, column, spellLands = true))
-          val extra = withCap.rows - withoutCap.rows
+          val extra = withCap.beyondText - withoutCap.beyondText
           withClue(s"typing at column $column (capped: ${withCap.clue}; uncapped: ${withoutCap.clue}): ")(
             extra should be <= lines.toLong
           )

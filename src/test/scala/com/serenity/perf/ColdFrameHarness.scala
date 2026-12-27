@@ -198,14 +198,15 @@ trait ColdFrameHarness:
         )
       )
       .unsafeRunSync()
-    private val frames    = Pooled(scale)
-    private val paneId    = stateManager.getCurrentState.unsafeRunSync().persisted.layout.editorPanes.keys.head
-    private val shown     = AtomicReference(stateManager.getCurrentState.unsafeRunSync())
-    private val failures  = AtomicReference(Vector.empty[String])
-    private val stepCount = AtomicInteger(0)
-    private val reported  = AtomicInteger(0)
-    private val onScreen  = AtomicReference(frames.renderFrame(shown.get, Damage.Everything).rgbPixels)
-    private val built     = AtomicInteger(0)
+    private val frames       = Pooled(scale)
+    private val paneId       = stateManager.getCurrentState.unsafeRunSync().persisted.layout.editorPanes.keys.head
+    private val shown        = AtomicReference(stateManager.getCurrentState.unsafeRunSync())
+    private val failures     = AtomicReference(Vector.empty[String])
+    private val stepCount    = AtomicInteger(0)
+    private val reported     = AtomicInteger(0)
+    private val onScreen     = AtomicReference(frames.renderFrame(shown.get, Damage.Everything).rgbPixels)
+    private val built        = AtomicInteger(0)
+    private val layoutCaches = TestMeasure.renderCaches()
 
     def placeCursor(line: Int, column: Int): Unit =
       val before = shown.get
@@ -311,3 +312,13 @@ trait ColdFrameHarness:
     def mismatches: List[String] = failures.get.take(4).toList
 
     def rowsDrawnByLastFrame: Long = frames.rowsDrawn
+
+    /** The buffer line and text of each row the pane shows now, as its layout wraps them, read through caches of its
+      * own so the frames stay as they would be drawn without it.
+      */
+    def rowTexts: Vector[(Int, String)] =
+      layoutCaches.authoritativeScene
+        .forState(shown.get, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
+        .textSnapshots
+        .get(paneId)
+        .fold(Vector.empty)(_.visualLines.map(line => line.bufferLine -> line.text))
