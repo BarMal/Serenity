@@ -236,6 +236,16 @@ final class RendererFrameState(initialCapacity: Int):
   def rememberRowGhosts(key: SurfaceContentIdentity, ghosts: Map[PaneId, Vector[Option[String]]]): Unit =
     previousRowGhosts.put(key, ghosts)
 
+  /** What each surface's line numbers looked like when it was last planned: a number repaints only when its look
+    * changes.
+    */
+  private val lineNumberLooks = new BoundedRefCache[SurfaceContentIdentity, LineNumberLooks](cacheCapacity)
+
+  def lineNumberLooksFor(key: SurfaceContentIdentity): Option[LineNumberLooks] = lineNumberLooks.get(key)
+
+  def rememberLineNumberLooks(key: SurfaceContentIdentity, looks: LineNumberLooks): Unit =
+    lineNumberLooks.put(key, looks)
+
   /** How far each row a surface holds spilled past its band when those pixels were painted ([[RowSpillMemory]]). */
   private val rowSpills =
     new BoundedRefCache[SurfaceContentIdentity, Map[PaneId, PaneSpills]](cacheCapacity)
@@ -274,6 +284,7 @@ final class RendererFrameState(initialCapacity: Int):
   def forgetPreviousFrameState(key: SurfaceContentIdentity): Unit =
     previousSnapshots.remove(key)
     previousRowGhosts.remove(key)
+    lineNumberLooks.remove(key)
     rowSpills.remove(key)
     previousFloatingSurfaceRects.remove(key)
 

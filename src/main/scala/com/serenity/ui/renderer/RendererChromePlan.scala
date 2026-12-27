@@ -91,19 +91,26 @@ private[renderer] object RendererChromePlan:
       rowsOverflow: Boolean,
       surfaceOverChrome: Boolean,
       lastRowMoved: Map[PaneId, Set[Int]],
-      staleSlack: Set[PaneId] = Set.empty
+      staleSlack: Set[PaneId] = Set.empty,
+      numberChanges: Option[PaneId => Option[Set[Int]]] = None,
+      columnRails: Boolean = true
   )
 
   /** The chrome this frame repaints: [[repaintFor]] over [[Signals]] read off the frame's panes and surfaces. */
   def plan(
+    state: AppState,
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     panes: Map[PaneId, PaneFrameRecord],
     persistenceKey: SurfaceContentIdentity,
     damage: Damage,
     dirtyRowsByPane: Map[PaneId, Set[Int]],
-    geometryChanged: Boolean
+    geometryChanged: Boolean,
+    movedPanes: Set[PaneId]
   ): ChromeRepaint =
+    val looks  = LineNumberLooks.of(state, context, renderPlan, dirtyRowsByPane)
+    val before = context.caches.frameState.lineNumberLooksFor(persistenceKey)
+    context.caches.frameState.rememberLineNumberLooks(persistenceKey, looks.over(before, movedPanes))
     repaintFor(
       renderPlan.layoutContract,
       damage,
@@ -113,7 +120,9 @@ private[renderer] object RendererChromePlan:
         rowsOverflow(context, renderPlan, panes, persistenceKey),
         surfacesMayTouch(context, renderPlan, persistenceKey, damage, chromeRegions(context, renderPlan, panes)),
         lastRowsIfRowCountChanged(context, panes, persistenceKey),
-        staleRoomBelowRows(context, renderPlan, panes, persistenceKey)
+        staleRoomBelowRows(context, renderPlan, panes, persistenceKey),
+        Some(paneId => looks.changedRows(before, paneId)),
+        RendererGutter.paintsColumnRails(state)
       )
     )
 
@@ -144,10 +153,13 @@ private[renderer] object RendererChromePlan:
              else
                lineNumberRowsToRepaint(
                  dirtyRowsByPane.get(paneId),
-                 signals.lastRowMoved.getOrElse(paneId, Set.empty)
+                 signals.lastRowMoved.getOrElse(paneId, Set.empty),
+                 signals.numberChanges.filterNot(_ => signals.rowsOverflow).map(_(paneId))
                ))
         }.toMap,
-        columnRails = dirtyRowsByPane.map((paneId, rows) => paneId -> Repaint.only(rows)),
+        columnRails =
+          if signals.columnRails then dirtyRowsByPane.map((paneId, rows) => paneId -> Repaint.only(rows))
+          else Map.empty,
         slack = Repaint.only(signals.staleSlack)
       )
 
@@ -333,13 +345,32 @@ private[renderer] object RendererChromePlan:
           .exists(layout => RendererPaneSetup.overflowingRows(layout.contentRect, context, snapshot).nonEmpty)
       }
 
-  /** A line number sits beside its row and repaints with it. A pane the frame redraws without row records (a markdown
-    * lens, an empty buffer) has no rows to pair them with, so its numbers repaint whole.
+  /** A line number repaints with its row, and only if its look changed (`changed`, where the frame compared looks;
+    * `None` inside it when nothing to compare with is known, which repaints every dirty row's number). A row the frame
+    * moves rather than redraws carries its number with it, and a redrawn row whose number looks the same keeps it. A
+    * pane the frame redraws without row records (a markdown lens, an empty buffer) has no rows to pair them with, so
+    * its numbers repaint whole.
     */
-  private def lineNumberRowsToRepaint(dirtyRows: Option[Set[Int]], lastRowMoved: Set[Int]): Repaint[Int] =
+  private def lineNumberRowsToRepaint(
+    dirtyRows: Option[Set[Int]],
+    lastRowMoved: Set[Int],
+    changed: Option[Option[Set[Int]]]
+  ): Repaint[Int] =
     dirtyRows match
-      case Some(rows) => Repaint.only(rows ++ lastRowMoved)
       case None       => Repaint.all[Int]
+      case Some(rows) => Repaint.only(changed.flatten.fold(rows)(closedOver(rows, _)) ++ lastRowMoved)
+
+  /** The dirty rows whose number changed, with the dirty rows between two of them -- keeping a number that looks the
+    * same between two that are repainted only breaks the counter's fill into more pieces -- and the dirty row below
+    * each: a repainted number's ink spills into the top of the band below, which a kept band would hold as it was.
+    */
+  private def closedOver(dirty: Set[Int], changed: Set[Int]): Set[Int] =
+    val repainted = dirty.intersect(changed).toVector.sorted
+    val filled = repainted
+      .zip(repainted.drop(1))
+      .flatMap((above, below) => Option.when((above to below).forall(dirty.contains))(above to below).toList.flatten)
+      .toSet ++ repainted
+    filled ++ filled.map(_ + 1).filter(dirty.contains)
 
   /** Paints the chrome `repaint` names, in the order a whole frame paints it. */
   def paint(
@@ -350,7 +381,12 @@ private[renderer] object RendererChromePlan:
     rails: FrameColumnRails
   ): Unit =
     if repaint.spacers then RendererPaneSetup.renderSpacerColumns(state, context, renderPlan.layoutContract)
-    RendererGutter.renderLineNumbers(state, context, renderPlan, repaint.numberRows, rails, repaint.railRows)
+    // A counter with no row to repaint paints nothing, as every band of it is kept; walking its rows costs as much as
+    // painting them, so it is skipped.
+    val numbersToPaint = RendererGutter.paintsColumnRails(state) ||
+      renderPlan.layoutContract.panesInOrder.exists((paneId, _) => repaint.numberRows(paneId).nonEmpty)
+    if numbersToPaint then
+      RendererGutter.renderLineNumbers(state, context, renderPlan, repaint.numberRows, rails, repaint.railRows)
     if repaint.statusRow then RendererGutter.renderGutter(state, context, renderPlan.layoutContract)
 
   /** The pixel bands `repaint` leaves alone, to be handed to `clearViewportExcept` so they survive the clear. */
