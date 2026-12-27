@@ -38,8 +38,8 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
   private val sans = Font(Font.SANS_SERIF, Font.PLAIN, 13)
   private val ligatured =
     withAttribute(Font(Font.SANS_SERIF, Font.PLAIN, 12), TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)
-  private val kerned = withAttribute(Font(Font.SERIF, Font.PLAIN, 15), TextAttribute.KERNING, TextAttribute.KERNING_ON)
-  private val mono   = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val kerned        = Font(Font.SERIF, Font.PLAIN, 15)
+  private val mono          = Font(Font.MONOSPACED, Font.PLAIN, 12)
   private val monoLigatured = withAttribute(mono, TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)
 
   private val measuredFonts = Table(

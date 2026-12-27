@@ -17,7 +17,6 @@ class MarkdownInlineBufferLayoutSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val frc       = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val serif     = TestFontSpecs.logical("Serif", 16f)
   private val boldSerif = TestFontSpecs.logical("Serif", 16f, bold = true)
 
