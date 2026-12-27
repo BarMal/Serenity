@@ -25,9 +25,9 @@ class ClipboardStrategyForHostSpec extends AnyFlatSpec with Matchers:
         ClipboardStrategy.ExternalTool(ExternalClipboardTool.Pbcopy)
     }
 
-  it should "keep the system clipboard on Windows" in
+  it should "use the Win32 clipboard on Windows" in
     ClipboardHost.values.foreach { host =>
-      ClipboardStrategy.forHost(host, "Windows 11", noDisplay, nothingOnPath) shouldBe ClipboardStrategy.Awt
+      ClipboardStrategy.forHost(host, "Windows 11", noDisplay, nothingOnPath) shouldBe ClipboardStrategy.Win32
     }
 
   it should "keep a Linux window's copies inside Serenity when no clipboard tool is installed" in {
