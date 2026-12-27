@@ -37,17 +37,18 @@ object DiagnosticsEditRemap:
       val moved = carry.diagnostics
       if moved eq found then state
       else
-        state.copy(
-          diagnostics = if moved.isEmpty then state.diagnostics - uri else state.diagnostics.updated(uri, moved),
-          lastMoves = state.lastMoves.updated(
+        state
+          .recordingMove(
             uri,
             DiagnosticsMove(found, moved, carry.lines, Some(carry.retouched), carry.shiftedFrom)
-          ),
-          spellBases = state.spellBases
-            .get(uri)
-            .filter(_.shown eq found)
-            .fold(state.spellBases - uri)(base => state.spellBases.updated(uri, base.copy(shown = moved)))
-        )
+          )
+          .copy(
+            diagnostics = if moved.isEmpty then state.diagnostics - uri else state.diagnostics.updated(uri, moved),
+            spellBases = state.spellBases
+              .get(uri)
+              .filter(_.shown eq found)
+              .fold(state.spellBases - uri)(base => state.spellBases.updated(uri, base.copy(shown = moved)))
+          )
     }
 
   def through(diagnostics: List[Diagnostic], change: ChangeSet, before: Rope, after: Rope): List[Diagnostic] =
