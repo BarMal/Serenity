@@ -480,6 +480,36 @@ object ArchitectureChecks {
       }
     }
 
+  /** #3133: a spec owns a `Resource` only through `ReleasesStateManagers`, which releases what a test allocated once
+    * the test ends, failing or not. An `.allocated` anywhere else in `test/` is a resource nothing is bound to release:
+    * a state manager left holding its effect lanes and their fibers for the rest of the run.
+    */
+  val ResourceOwnerFile: String = "test/scala/com/serenity/testkit/ReleasesStateManagers.scala"
+
+  val ResourceAllocationAllowed: Map[String, String] = Map(
+    "test/scala/com/serenity/ui/renderer/PaintExecutionContextSpec.scala" ->
+      "releases the executor itself, at once, because the release is what it observes",
+    "test/scala/com/serenity/lsp/LspConnectionHungServerSpec.scala" ->
+      "releases the connection itself and times the release, which is what it bounds",
+    "test/scala/com/serenity/lsp/LspConnectionRealSocketIntegrationSpec.scala" ->
+      "releases the connection itself once the server has seen its first request",
+    "test/scala/com/serenity/testkit/PerfAllocation.scala" ->
+      "perf builders' unowned managers until part 2 of #3133 gives them owners; removed with it"
+  )
+
+  private val ResourceAllocation = """\.allocated(?:Case)?\b""".r
+
+  private def resourceOwnershipViolations(path: String, lines: Vector[String]): Seq[Violation] =
+    if (!path.startsWith("test/") || path == ResourceOwnerFile || ResourceAllocationAllowed.contains(path)) Nil
+    else {
+      val hits = lines.count { line =>
+        val text = line.trim
+        !text.startsWith("//") && !text.startsWith("*") && ResourceAllocation.findFirstIn(line).isDefined
+      }
+      if (hits == 0) Nil
+      else Seq(Violation(path, "resource ownership: `.allocated` outside ReleasesStateManagers (#3133)", hits))
+    }
+
   /** The process service is a leaf: it may be used from anywhere, so it must not depend on the code that uses it. */
   private def processLeafViolations(path: String, lines: Vector[String]): Seq[Violation] =
     if (!path.startsWith("main/scala/com/serenity/process/")) Nil
@@ -538,6 +568,7 @@ object ArchitectureChecks {
       fileViolation ++ methodViolations(path, lines) ++ importViolations(path, lines) ++ callViolations(path, lines) ++
         stateOwnershipViolations(path, lines) ++ documentContentViolations(path, lines) ++
         processOwnershipViolations(path, lines) ++ processLeafViolations(path, lines) ++
+        resourceOwnershipViolations(path, lines) ++
         controlByteViolations(path, lines)
     }
     structural ++ purityViolations(files.map { case (path, lines) => PurityChecks.parse(path, lines) })
@@ -627,8 +658,26 @@ object ArchitectureChecks {
     * have no test dependency of their own -- run from the `architectureChecksSelfTest` sbt task, which
     * `architectureCheck` depends on, so CI fails immediately if `importViolations`'s matching is ever narrowed back.
     */
+  private def resourceOwnershipSelfTest(): Unit = {
+    val spec = "test/scala/com/serenity/SampleSpec.scala"
+    def caught(description: String, path: String, line: String, expected: Boolean): Unit = {
+      val found = resourceOwnershipViolations(path, Vector(line)).nonEmpty
+      require(
+        found == expected,
+        s"ArchitectureChecks self-test failed ($description): expected `.allocated` to be " +
+          s"${if (expected) "caught" else "ignored"}"
+      )
+    }
+    caught("a spec allocating a resource", spec, "    val (manager, release) = resource.allocated.unsafeRunSync()", true)
+    caught("a spec allocating with its outcome", spec, "    resource.allocatedCase.flatMap(_._2(ExitCase.Succeeded))", true)
+    caught("the owner trait", ResourceOwnerFile, "    resource.allocated.flatMap(register)", false)
+    caught("a field that only starts with the word", spec, "    allocations.map(_.allocatedWidth)", false)
+    caught("main code, which other rules govern", "main/scala/com/serenity/Sample.scala", "  lanes.allocated", false)
+  }
+
   def selfTest(): Unit = {
     PurityChecks.selfTest()
+    resourceOwnershipSelfTest()
     def check(
         description: String,
         lines: Vector[String],

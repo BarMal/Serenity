@@ -17,7 +17,7 @@ import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.EditorEventReducer
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.VirtualTime.runVirtual
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.presets.{UiPreset, UiPresetStore}
 import com.serenity.ui.theme.config.AppThemeManager
 import org.scalatest.flatspec.AnyFlatSpec
@@ -29,7 +29,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * decision and returns, the disk work runs FIFO on its lane, and a result that has to touch state again comes back
   * through the dispatcher only while it is still current.
   */
-class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
+class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -82,10 +82,12 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
       modelRef <- Ref.of[IO, Model](Model(initial, UndoState()))
       listed   <- Ref.of[IO, List[Path]](Nil)
       // Virtual time never finishes a real blocking directory read, so listings are recorded instead.
-      operations <- StateManagerOperationBoundary.create(
-        modelRef,
-        quietLogger,
-        listDirectory = path => listed.update(_ :+ path).as(Nil)
+      operations <- acquire(
+        StateManagerOperationBoundary.create(
+          modelRef,
+          quietLogger,
+          listDirectory = path => listed.update(_ :+ path).as(Nil)
+        )
       )
     yield Rig(modelRef, operations, listed)
 
@@ -194,7 +196,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         afterRelease  <- written.get
       yield (committed, beforeRelease, afterRelease.map(_.inputConfig.wheelScrollLines))
 
-    runVirtual(program) shouldBe (5, Nil, List(5))
+    runVirtualOwning(program) shouldBe (5, Nil, List(5))
   }
 
   it should "write a change made while an earlier write is still running after it, in order" in {
@@ -214,7 +216,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         landed <- written.get
       yield landed.map(_.inputConfig.wheelScrollLines)
 
-    runVirtual(program) shouldBe List(7, 9)
+    runVirtualOwning(program) shouldBe List(7, 9)
   }
 
   it should "not write a config the file already holds" in {
@@ -233,7 +235,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         landed <- written.get
       yield landed.map(_.inputConfig.wheelScrollLines)
 
-    runVirtual(program) shouldBe List(7, 8)
+    runVirtualOwning(program) shouldBe List(7, 8)
   }
 
   it should "persist a keybinding change on the config lane, in the one write that follows a settings change" in {
@@ -257,7 +259,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         (config.inputConfig.wheelScrollLines, config.inputConfig.hotkeyConfig.bindingsFor(HotkeyAction.Quit))
       )
 
-    val landed = runVirtual(program)
+    val landed = runVirtualOwning(program)
     landed.map(_._1) shouldBe List(7)
     landed.lastOption.map(_._2) shouldBe Some(HotkeyTrigger.parse("ctrl+shift+q").toList)
   }
@@ -281,7 +283,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         statusAfter  <- rig.stateRef.get.map(runnerStatus)
       yield (typed, savedBefore, statusBefore, savedAfter, statusAfter)
 
-    runVirtual(program) shouldBe ("x", Nil, None, List("Slow"), Some("Preset saved. Configure Slow."))
+    runVirtualOwning(program) shouldBe ("x", Nil, None, List("Slow"), Some("Preset saved. Configure Slow."))
   }
 
   "A failing preset write" should "surface the same error on the command runner as before" in {
@@ -297,7 +299,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         status       <- rig.stateRef.get.map(runnerStatus)
       yield status
 
-    runVirtual(program) shouldBe Some("Could not save Doomed: disk full")
+    runVirtualOwning(program) shouldBe Some("Could not save Doomed: disk full")
   }
 
   "A preset apply result" should "be dropped once a later apply has been requested" in {
@@ -320,7 +322,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         after                <- rig.stateRef.get
       yield (persisted.size, listed, after.runtime.pendingUiPresetApply)
 
-    runVirtual(program) shouldBe (1, List(Path.of(".")), None)
+    runVirtualOwning(program) shouldBe (1, List(Path.of(".")), None)
   }
 
   "Shutting down effects" should "finish at once when no persistence work is pending" in {
@@ -333,7 +335,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         ended   <- IO.monotonic
       yield ended - started
 
-    runVirtual(program) shouldBe Duration.Zero
+    runVirtualOwning(program) shouldBe Duration.Zero
   }
 
   it should "cancel switch-latest work rather than wait for it" in {
@@ -346,7 +348,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         ended   <- IO.monotonic
       yield ended - started
 
-    runVirtual(program) shouldBe Duration.Zero
+    runVirtualOwning(program) shouldBe Duration.Zero
   }
 
   it should "let a pending config write finish before releasing the lanes" in {
@@ -367,7 +369,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         landed   <- written.get
       yield (finished, landed.map(_.inputConfig.wheelScrollLines))
 
-    runVirtual(program) shouldBe (false, List(7))
+    runVirtualOwning(program) shouldBe (false, List(7))
   }
 
   it should "give up on a write that never finishes after the grace period" in {
@@ -385,5 +387,5 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers:
         late   <- rig.operations.submitEffect(PersistenceLanes.Config, written.update(_ :+ AppConfig.default)).attempt
       yield (landed, late)
 
-    runVirtual(program) shouldBe (Nil, Right(()))
+    runVirtualOwning(program) shouldBe (Nil, Right(()))
   }

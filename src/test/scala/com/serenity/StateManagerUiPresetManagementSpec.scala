@@ -11,7 +11,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.presets.{UiPreset, UiPresetStore}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
@@ -19,7 +19,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class StateManagerUiPresetManagementSpec extends AnyFlatSpec with Matchers:
+class StateManagerUiPresetManagementSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -31,15 +31,17 @@ class StateManagerUiPresetManagementSpec extends AnyFlatSpec with Matchers:
     sessionRoot: Option[Path] = None
   ): StateManager =
     val logger = LoggerFactory[IO].getLogger(using LoggerName("StateManagerUiPresetManagementSpec"))
-    StateManager
-      .apply(
-        logger,
-        uiPresetStore = store,
-        windowSizeProvider = windowSize,
-        onPreferredWindowSizeChanged = onWindowSizeChanged,
-        sessionRootOverride = sessionRoot,
-        dictionaryCache = SharedDictionary.default
-      )
+    acquire(
+      StateManager
+        .apply(
+          logger,
+          uiPresetStore = store,
+          windowSizeProvider = windowSize,
+          onPreferredWindowSizeChanged = onWindowSizeChanged,
+          sessionRootOverride = sessionRoot,
+          dictionaryCache = SharedDictionary.default
+        )
+    )
       .unsafeRunSync()
 
   private def commandRunnerState(sm: StateManager): com.serenity.command.CommandRunner =
