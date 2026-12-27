@@ -12,7 +12,8 @@ object LineAnnotationsCarry:
   /** `held` -- `before`'s diagnostics on the visible lines -- updated to `now`'s: the lines whose diagnostics changed
     * are looked up again (`onLine`), and every other line keeps what it had. `None` when that would be wrong: an edit
     * that shifted the lines below it moves their marks without naming those lines, so every line keyed below the shift
-    * would keep marks that are no longer there.
+    * would keep marks that are no longer there. Also `None` without a move of the edit's own: finding the changed lines
+    * would mean diffing every mark in the document, which costs more than looking up the visible lines again.
     */
   def diagnosticsCarried(
     held: Map[Int, List[Diagnostic]],
@@ -33,7 +34,7 @@ object LineAnnotationsCarry:
     onLine: Int => List[Diagnostic]
   ): Option[Map[Int, List[Diagnostic]]] =
     val ownMove = move.filter(known => (known.before eq before) && (known.after eq now))
-    Option.when(ownMove.forall(_.shiftedFrom.isEmpty)) {
+    Option.when((before eq now) || ownMove.exists(_.shiftedFrom.isEmpty)) {
       AnnotationLineIndex.changedLines(before, now, ownMove).filter(visible).foldLeft(held) { (carried, line) =>
         val found = onLine(line)
         if found.isEmpty then carried - line else carried.updated(line, found)
