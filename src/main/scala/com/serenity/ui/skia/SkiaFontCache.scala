@@ -186,7 +186,7 @@ private[skia] object SkiaTypefaces:
     font.setHinting(FontHinting.NONE)
     font.setEdging(FontEdging.ANTI_ALIAS)
     font.setEmboldened(bold && !resolved.isBold)
-    if italic && !resolved.isItalic then font.setSkewX(ObliqueSkew)
+    if italic && !FaceSlant.of(resolved) then font.setSkewX(ObliqueSkew)
     font
 
   /** Skia's own oblique slant, applied when the typeface has no italic of its own. */
@@ -231,7 +231,7 @@ private[skia] object SkiaTypefaces:
 
   /** The installed face of `family` closest to the requested style. `FontStyle` is a Kotlin value class as of Skiko
     * 0.153, so its factory methods carry compiler-mangled names that Scala cannot call stably; the style set's faces
-    * report `isBold` and `isItalic` plainly.
+    * report `isBold` plainly, and [[FaceSlant]] reads whether they slant.
     */
   private def systemTypeface(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
     Option(FontMgr.Companion.getDefault().matchFamily(family)).flatMap(closest(_, bold, italic))
@@ -246,7 +246,8 @@ private[skia] object SkiaTypefaces:
     val candidates = (0 until set.count()).iterator
       .flatMap(index => Option(set.getTypeface(index)))
       .map(face =>
-        FaceChoice.Candidate(face, SkiaFontWeight.of(face), face.isItalic, face.getFamilyName, mapsBasicLatin(face))
+        FaceChoice
+          .Candidate(face, SkiaFontWeight.of(face), FaceSlant.of(face), face.getFamilyName, mapsBasicLatin(face))
       )
       .toVector
     FaceChoice.choose(candidates, bold, italic)

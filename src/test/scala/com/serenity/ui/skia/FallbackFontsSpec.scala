@@ -30,7 +30,9 @@ class FallbackFontsSpec extends AnyFlatSpec with Matchers:
       answer(character)
     }
 
-    def count: Int = characters.get.size
+    def questions: Vector[Int] = characters.get
+
+    def count: Int = questions.size
 
   private def systemFont(character: Int): Option[Typeface] = FallbackFonts.system.typefaceFor(base, character)
 
@@ -78,6 +80,21 @@ class FallbackFontsSpec extends AnyFlatSpec with Matchers:
       characters.map(character => character -> fonts.typefaceFor(base, character).map(_.getFamilyName)).toMap
 
     answers(order) shouldBe answers(order.reverse)
+  }
+
+  it should "answer only inside the script's main block: outside it Windows prefers other fonts, even to one that has both" in {
+    val stand = bundled("Courier Prime")
+    val main  = List(0x4e8c -> 0x4e00, 0xac01 -> 0xac00, 0x3044 -> 0x3042, 0x30a4 -> 0x30a2)
+    val outside =
+      List(0xffa1, 0xffdc, 0xff71, 0x1100, 0x3131, 0x31f0, 0x3400, 0x20bb7)
+
+    def askedFor(character: Int): Vector[Int] =
+      val asked = new Asked(_ => Some(stand))
+      val _     = asked.fonts.typefaceFor(base, character)
+      asked.questions
+
+    main.foreach((character, common) => askedFor(character).headOption shouldBe Some(common))
+    outside.foreach(character => withClue(f"U+$character%04X: ")(askedFor(character) shouldBe Vector(character)))
   }
 
   it should "not answer for symbols and emoji, which no one script claims" in {

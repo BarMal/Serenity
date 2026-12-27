@@ -11,8 +11,9 @@ import org.jetbrains.skia.{Font, FontMgr, Typeface}
   * font manager's `matchFamilyStyleCharacter` with the base font's style and no family, so the manager's own default
   * family decides (asking for the base font's family picks a different font, e.g. FreeSerif for DejaVu Serif).
   *
-  * A question takes 0.3 to 0.5 ms, so for the scripts with thousands of characters the font of the script's commonest
-  * one answers for all it has. That is the font the manager prefers for the script, whichever character is met first.
+  * A question takes 0.3 to 0.5 ms, so for the blocks with thousands of characters, and kana, the font of the commonest
+  * one answers for all it has. That is the font the manager prefers for the block, whichever character is met first. It
+  * is not the one it prefers for the script's characters elsewhere: Windows has another for halfwidth Korean.
   *
   * Each answer is remembered for the life of this owner, so a font installed after a character was first met is not
   * seen until the owner is made again; `TextLine` would see it at once.
@@ -36,7 +37,7 @@ final class FallbackFonts private (matcher: Option[FallbackFonts.Matcher], byScr
     }
 
   private def scriptFont(find: Matcher, base: Typeface, character: Int): Option[Typeface] =
-    Option.when(byScript)(commonest.get(Character.UnicodeScript.of(character))).flatten.flatMap { common =>
+    Option.when(byScript)(commonestBeside(character)).flatten.flatMap { common =>
       val key = (base.getUniqueId, common)
       Option(ofScript.get(key))
         .getOrElse {
@@ -67,13 +68,16 @@ object FallbackFonts:
 
   private val MaxRemembered = 4096
 
-  /** A character every font of the script has. */
-  private val commonest: Map[Character.UnicodeScript, Int] = Map(
-    Character.UnicodeScript.HAN      -> 0x4e00,
-    Character.UnicodeScript.HANGUL   -> 0xac00,
-    Character.UnicodeScript.HIRAGANA -> 0x3042,
-    Character.UnicodeScript.KATAKANA -> 0x30a2
+  /** A character every font of the block has. */
+  private val commonest: Map[Character.UnicodeBlock, Int] = Map(
+    Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS -> 0x4e00,
+    Character.UnicodeBlock.HANGUL_SYLLABLES       -> 0xac00,
+    Character.UnicodeBlock.HIRAGANA               -> 0x3042,
+    Character.UnicodeBlock.KATAKANA               -> 0x30a2
   )
+
+  private def commonestBeside(character: Int): Option[Int] =
+    Option(Character.UnicodeBlock.of(character)).flatMap(commonest.get)
 
   /** With no match call, every character with a missing glyph is left to `TextLine`. */
   def unavailable: FallbackFonts = new FallbackFonts(None)
