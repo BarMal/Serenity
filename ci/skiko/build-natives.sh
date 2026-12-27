@@ -135,11 +135,17 @@ archive_skia() {
   ls -l "$zips"
 }
 
+# The windows-2022 image has no unzip; Skia's own build scripts already need Python there. Skiko's Linux build image is
+# not known to have Python, and has unzip.
+unpack_zip() {
+  if [ "$os" = windows ]; then python3 -m zipfile -e "$1" "$2"; else unzip -q -o "$1" -d "$2"; fi
+}
+
 # Skiko takes the archives as one directory. On Windows its own unzip step drops the "lib" prefix some libraries carry.
 unpack_skia() {
   rm -rf "$skia_dir"
   mkdir -p "$skia_dir"
-  for zip in "$zips"/Skia-*.zip; do unzip -q -o "$zip" -d "$skia_dir"; done
+  for zip in "$zips"/Skia-*.zip; do unpack_zip "$zip" "$skia_dir"; done
   if [ "$os" = windows ]; then
     for lib in "$skia_dir"/out/Release-windows-*/lib*.lib; do
       [ -e "$lib" ] || continue
