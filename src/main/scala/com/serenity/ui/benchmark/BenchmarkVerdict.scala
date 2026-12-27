@@ -1,8 +1,8 @@
 package com.serenity.ui.benchmark
 
 import com.serenity.ui.display.RefreshRate
+import com.serenity.ui.renderer.LayerDrawStats
 import com.serenity.ui.skia.FallbackAgreement
-import com.serenity.ui.terminal.LayerDrawStats
 
 /** The machine and window a run was made on, and the render API Skia actually used: `Left` with the cause when the
   * layer could not be made at all. `toolkit` is the AWT toolkit class that drew and `startup` the launch's toolkit and

@@ -103,9 +103,9 @@ final private[skia] class LayerImageFrames(bandRows: Int = LayerImageFrames.Band
 
   /** New images of the bands whose pixels differ from those shown, or `None` once most of the window does.
     *
-    * What a frame says it changed is generous: its clear repaints background over background in columns as tall as the
-    * window. So a band is compared where the frame reached it. A frame that moved most rows, as a scroll does, is not
-    * worth comparing.
+    * What a frame says it changed is generous: its clear and its redrawn rows cover pixels that come out the same. So a
+    * band is compared where the frame reached it. A frame that moved most rows, as a scroll does, is not worth
+    * comparing.
     */
   private def changedBands(
     painted: Held,
@@ -223,8 +223,8 @@ object LayerImageFrames:
     * changes nothing, so its published snapshot is never copied.
     *
     * Up to [[ExactPlanAreas]] areas are merged exactly. Row bands, one area per run of rows the areas reach, are what a
-    * plan over hundreds of them could afford (#2947), but a typing frame's clear leaves columns as tall as the window,
-    * and the band they make is the whole surface (#2489).
+    * plan over hundreds of them could afford (#2947), but a band also takes in everything between the areas it joins,
+    * so it can copy far more than they cover (#2489).
     */
   private def copyAreas(from: Surface, to: Surface, areas: Option[List[DeviceArea]]): Long =
     val whole = DeviceArea(0, 0, to.getWidth, to.getHeight)

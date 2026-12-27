@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
 class SkiaShapedTextPromotionsSpec extends AnyFlatSpec with Matchers:
 
   private val fontSpec = TestFontSpecs.logical("Monospaced", 12)
-  private val font     = new SkiaFontCache().faceFor(fontSpec).font
+  private val font     = new SkiaFontCache().faceFor(fontSpec).shaping
 
   private def lookups(cache: SkiaShapedTextCache, texts: String*): Unit =
     texts.foreach(text => cache.stretchOf(text, font))

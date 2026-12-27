@@ -49,7 +49,9 @@ private[layout] object TextCaretMeasurement:
       wideCellPx: Float = 0.0f,
       fallbackFamilies: Vector[String] = Vector.empty,
       // A read-mode table row on a cell grid: wrapped within its columns rather than as a run (see TableRowWrap).
-      table: Option[TableCells] = None
+      table: Option[TableCells] = None,
+      // Where a measured slice that starts mid-line sits from the line's start, so its tab stops stay put as it scrolls.
+      tabOriginPx: Float = 0.0f
   ):
     val hasHidden: Boolean = runs.exists(_.hidden)
 
@@ -272,8 +274,9 @@ private[layout] object TextCaretMeasurement:
           Some(GlyphAdvances.measure(text, 0, text.length, absoluteStartColumn, resolver, measuring.measurer))
         else None
       advances.filter(_.isMeasurable(0, text.length)) match
-        case Some(measured) => measured.caretsFrom(0, text.length)
-        case None           => ExactCaretXs.layoutCaretXs(text, absoluteStartColumn, resolver, measuring)
+        case Some(measured) =>
+          MeasuredTabStops.appliedToCarets(text, measured.caretsFrom(0, text.length), resolver, measuring.measurer)
+        case None => ExactCaretXs.layoutCaretXs(text, absoluteStartColumn, resolver, measuring)
 
   /** How many characters of a row fit, plus -- when they came from summed advances -- the candidate's raw carets, so
     * the chosen row reuses them instead of being measured a second time. A kerned character's caret already holds the

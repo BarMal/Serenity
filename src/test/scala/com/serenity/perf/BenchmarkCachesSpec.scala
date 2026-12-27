@@ -8,7 +8,7 @@ import scala.collection.mutable
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, ReleasesStateManagers, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.benchmark.BenchmarkCaches
 import com.serenity.ui.skia.SkiaTextCaches
 import org.scalatest.flatspec.AnyFlatSpec
@@ -39,7 +39,7 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
 
   private def hasBar(caches: RenderCaches, state: AppState): Boolean =
     caches.authoritativeScene
-      .forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
+      .forState(state, viewport, codeFont, textFont)
       .paneScrolls
       .nonEmpty
 
@@ -115,7 +115,7 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
     val bench      = new BenchmarkCaches(TestMeasure.layoutMeasurerFor, new ByHand)
     val shared     = bench.shared()
     val sharedSkia = SkiaTextCaches.of(shared.backendCaches)
-    val face       = sharedSkia.fonts.faceFor(TestFontSpecs.logical("Serif", 14f)).font
+    val face       = sharedSkia.fonts.faceFor(TestFontSpecs.logical("Serif", 14f)).shaping
     val _          = sharedSkia.shapedText.stretchOf("a cold frame shapes this", face)
     sharedSkia.shapedText.shapings shouldBe 1L
 

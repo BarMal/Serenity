@@ -4,6 +4,7 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import javax.swing.JPanel
 
 import com.serenity.state.manager.RenderCaches
+import com.serenity.state.models.PointerShape
 import com.serenity.testkit.{ArgbPixels, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
@@ -13,9 +14,10 @@ import com.serenity.ui.renderer.{
   FrameImage,
   FrameSurfaceFactory,
   FrameSurfaceRequest,
+  LayerPresenter,
   SurfaceContentIdentity
 }
-import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
+import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skia.{Bitmap, Image, Picture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -40,7 +42,7 @@ class SkiaLayerSurfaceFactorySpec extends AnyFlatSpec with Matchers:
       images.updateAndGet(image :: _)
 
     def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
-    def setCursor(cursor: java.awt.Cursor): Unit                                                                   = ()
+    def setCursor(shape: PointerShape): Unit                                                                       = ()
     def dispose(): Unit                        = disposed.incrementAndGet()
     def onRendered(callback: () => Unit): Unit = ()
     def renderApi: String                      = "FAKE"

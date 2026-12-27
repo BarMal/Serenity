@@ -54,11 +54,20 @@ object DamageProducer:
     }
     val damage = bufferDamage |+| compositionDamage(before, after) |+| chromeDamage(before, after) |+|
       fullRenderDamage(before, after) |+|
-      paneChromeDamage(before, after) |+| statusLineDamage(before, after) |+| tabBarDamage(before, after)
+      paneChromeDamage(before, after) |+| statusLineDamage(before, after) |+| tabBarDamage(before, after) |+|
+      wordInProgressDamage(before, after)
     // Every combine regroups all the facts it holds, so a transition that grabs no thumb does not pay for one.
     scrollbarDamage(before, after) match
       case Damage.Nothing => damage
       case grabbed        => damage |+| grabbed
+
+  /** A word held back from its spell-check mark, or let go, is drawn differently with neither its text nor the marks
+    * changed, and may sit on another row of a wrapped paragraph than the caret, whose cells alone a move repaints.
+    */
+  private def wordInProgressDamage(before: AppState, after: AppState): Damage =
+    val (was, now) = (WordInProgress.held(before), WordInProgress.held(after))
+    if was == now then Damage.Nothing
+    else (was.toList ++ now.toList).map(word => Damage.BufferRows(word.bufferId, Set(word.line)): Damage).combineAll
 
   /** The pre-edit is drawn into the text, so the buffer shows differently when one begins, changes or ends (#2008) -
     * though none of its own state does. Whole-buffer, since a pre-edit can reflow the rows below it. One composed over
@@ -274,20 +283,19 @@ object DamageProducer:
     val beforeDiagnostics =
       before.runtime.languageService.diagnosticsState.diagnostics.getOrElse(
         SpellChecker.diagnosticsUri(beforeBuffer),
-        Nil
+        LineDiagnostics.empty
       )
     val afterUri = SpellChecker.diagnosticsUri(afterBuffer)
     val afterDiagnostics =
-      after.runtime.languageService.diagnosticsState.diagnostics.getOrElse(afterUri, Nil)
+      after.runtime.languageService.diagnosticsState.diagnostics.getOrElse(afterUri, LineDiagnostics.empty)
+    val move = after.runtime.languageService.diagnosticsState.lastMoves
+      .get(afterUri)
+      .filter(known => (known.before eq beforeDiagnostics) && (known.after eq afterDiagnostics))
     // Edits carry diagnostics along with the text, so most are the same on both sides; only the changed ones need
-    // their rows repainted.
-    val lines = AnnotationLineIndex
-      .changedLines(
-        beforeDiagnostics,
-        afterDiagnostics,
-        after.runtime.languageService.diagnosticsState.lastMoves.get(afterUri)
-      )
-    if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
+    // their rows repainted, and an edit that moved the ones below it by a line names every line from there down.
+    val lines = AnnotationLineIndex.changedLines(beforeDiagnostics, afterDiagnostics, move)
+    val rows  = if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
+    move.flatMap(_.shiftedFrom).fold(rows)(line => rows |+| Damage.BufferRowsFrom(bufferId, line))
 
   /** A language reclassification changes every row's syntax highlighting, not just the rows an edit touched, so this
     * reports every row rather than trying to reason about which rows actually recolor.

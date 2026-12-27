@@ -1,8 +1,6 @@
 package com.serenity.ui.layout
 
 import java.awt.Font
-import java.awt.font.FontRenderContext
-import java.awt.geom.AffineTransform
 
 import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.TextCaretMeasurement.{ColumnFontRun, LineFontResolver}
@@ -10,8 +8,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class MeasurementMemoizationSpec extends AnyFlatSpec with Matchers:
-
-  private val frc = FontRenderContext(AffineTransform(), true, true)
 
   "MeasurementMemo" should "measure each key once and bound its size" in {
     val memo = MeasurementMemo[Int, Int](maxEntries = 2)(_ * 2)
@@ -58,11 +54,11 @@ class MeasurementMemoizationSpec extends AnyFlatSpec with Matchers:
   }
 
   "DropCapWidths" should "measure a glyph once per font and render context" in {
-    val font     = new Font(Font.SERIF, Font.BOLD, 53)
+    val font     = TestFontSpecs.logical("Serif", 53f, bold = true)
     val measured = DropCapWidths(TestMeasure.measurer.glyphWidthPx)
-    val widths   = Vector.fill(20)(measured(AwtFonts.spec(font), "W"))
+    val widths   = Vector.fill(20)(measured(font, "W"))
     measured.measurements shouldBe 1L
-    widths.distinct shouldBe Vector(font.getStringBounds("W", frc).getWidth.toFloat)
+    widths.distinct shouldBe Vector(TestMeasure.faces.faceFor(font).font.measureTextWidth("W"))
   }
 
   it should "stay zero for an empty glyph without measuring" in {

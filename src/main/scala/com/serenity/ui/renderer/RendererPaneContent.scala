@@ -213,8 +213,10 @@ object RendererPaneContent:
         case None =>
           RendererStartPage.renderEmptyPane(contentRect, state.persisted.theme, context)
 
+      // Browsing the command runner's settings leaves the document's caret standing still. A field takes it away.
       val cursorContext =
-        if state.hasCommandRunnerDomain then context.copy(cursorVisible = true)
+        if state.hasCommandRunnerDomain && context.caches.frameState.fieldCaret.isEmpty then
+          context.copy(cursorVisible = true)
         else context
       (buffer, bufferSnapshot) match
         case (Some(buf), _) if paintsColumns =>
@@ -343,7 +345,7 @@ object RendererPaneContent:
               // not flash the muted "unavailable" style a confirmed `Unavailable` gets; it renders exactly like a
               // connected document whose visible lines just don't have tokens yet.
               val lineSemanticTokens = annotations.semanticTokensAvailability match
-                case SemanticTokensAvailability.Available(byLine) => Some(byLine.getOrElse(visualLine.bufferLine, Nil))
+                case SemanticTokensAvailability.Available(tokens) => Some(tokens.onLine(visualLine.bufferLine))
                 case SemanticTokensAvailability.Pending           => Some(Nil)
                 case SemanticTokensAvailability.Unavailable       => None
               val styledSegments = RendererLineSegments.forLine(

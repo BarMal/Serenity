@@ -80,7 +80,7 @@ class SpellingActionsSpec extends AnyFlatSpec with Matchers:
 
   it should "apply a dismissal made while an analysis was running to the result of that analysis" in {
     val state    = editor("wrold and wrld")
-    val analysed = state
+    val analysed = state.runtime.languageService.diagnosticsState.spellCheckCache
     val ignored  = SpellingIgnoreReducer.ignoreEverywhere(state, "wrold")
     val expected = SpellChecker.analysisFingerprints(state, Nil)
 

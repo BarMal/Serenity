@@ -53,7 +53,7 @@ class DiagnosticRenderingSpec extends AnyFlatSpec with Matchers with ReleasesSta
       runtime = initial.runtime.copy(
         languageService = initial.runtime.languageService.copy(diagnosticsState =
           initial.runtime.languageService.diagnosticsState
-            .copy(diagnostics = Map(DocumentUri(uri) -> List(diag(0, DiagnosticSeverity.Error))))
+            .copy(diagnostics = Map(DocumentUri(uri) -> LineDiagnostics.of(List(diag(0, DiagnosticSeverity.Error)))))
         )
       )
     )
@@ -73,7 +73,7 @@ class DiagnosticRenderingSpec extends AnyFlatSpec with Matchers with ReleasesSta
       runtime = initial.runtime.copy(
         languageService = initial.runtime.languageService.copy(diagnosticsState =
           initial.runtime.languageService.diagnosticsState
-            .copy(diagnostics = Map(DocumentUri(uri) -> List(diag(0, DiagnosticSeverity.Error))))
+            .copy(diagnostics = Map(DocumentUri(uri) -> LineDiagnostics.of(List(diag(0, DiagnosticSeverity.Error)))))
         )
       )
     )

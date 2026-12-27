@@ -24,15 +24,9 @@ class SkiaShapedTextPaintSpec extends AnyFlatSpec with Matchers:
   private val metrics = CellMetrics(charWidth = 8, lineHeight = 24, ascent = 18)
 
   private val font = new Font(Font.SERIF, Font.PLAIN, 14).deriveFont(
-    java.util.Map.of[TextAttribute, Object](
-      TextAttribute.LIGATURES,
-      TextAttribute.LIGATURES_ON,
-      TextAttribute.KERNING,
-      TextAttribute.KERNING_ON
-    )
+    java.util.Map.of[TextAttribute, Object](TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)
   )
 
-  private val frc         = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val widthPx     = 600
   private val heightPx    = 60
   private val deviceScale = 2.0

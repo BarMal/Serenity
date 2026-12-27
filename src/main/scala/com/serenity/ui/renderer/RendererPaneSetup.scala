@@ -1,6 +1,7 @@
 package com.serenity.ui.renderer
 
 import com.serenity.document.{KeywordHighlight, KeywordHighlights}
+import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
@@ -129,6 +130,7 @@ object RendererPaneSetup:
       state.persisted.buffers,
       state.runtime.bufferIndexMemos,
       state.runtime.languageService,
+      state.runtime.wordInProgress,
       java.lang.Boolean.valueOf(state.runtime.chapterGhostsVisible),
       state.runtime.notesPane,
       java.lang.Boolean.valueOf(state.runtime.keywordHighlightsVisible),
@@ -161,25 +163,25 @@ object RendererPaneSetup:
       .distinct
       .flatMap { bufferId =>
         state.persisted.buffers.get(bufferId).map { buffer =>
-          val index        = state.annotationIndex(bufferId).getOrElse(AnnotationLineIndex.from(Nil, Nil))
-          val terms        = KeywordHighlights.paintedTerms(state, bufferId)
+          val index = state.annotationIndex(bufferId).getOrElse(AnnotationLineIndex.from(Nil, LineDiagnostics.empty))
+          val terms = KeywordHighlights.paintedTerms(state, bufferId)
           val showResolved = state.runtime.resolvedCommentsVisible
           // A buffer with nothing to place on its lines never needs to know which lines are shown.
           val onLines =
-            if index.comments.isEmpty && index.diagnosticsByLine.isEmpty && terms.isEmpty then LineAnnotations.Empty
+            if index.comments.isEmpty && index.lineDiagnostics.isEmpty && terms.isEmpty then LineAnnotations.Empty
             else
               val key = LineAnnotationsKey(
-                VisibleLineRanges.of(shownSnapshots(bufferId)),
+                shownSnapshots(bufferId),
                 index,
                 showResolved,
                 terms,
                 buffer.document.content
               )
               context.caches.frameState.lineAnnotationsFor(context.surface, bufferId, key) {
-                val visibleLines = key.lines.toSet
+                val visibleLines = key.shown.iterator.flatMap(_.visualLines.iterator.map(_.bufferLine)).toSet
                 LineAnnotations(
                   shownComments(index.commentsByLine(visibleLines), showResolved),
-                  visibleAnnotationLines(visibleLines, index.diagnosticsByLine),
+                  index.diagnosticsOnLines(visibleLines),
                   KeywordHighlights.onLines(buffer.document.content, terms, visibleLines)
                 )
               }
@@ -191,7 +193,7 @@ object RendererPaneSetup:
             else Map.empty[Int, String]
           bufferId -> BufferRenderAnnotations(
             onLines.commentsByLine,
-            onLines.diagnosticsByLine,
+            SpellChecker.withoutWordInProgress(state, bufferId, onLines.diagnosticsByLine),
             semanticTokensAvailability,
             ghostsByLine,
             onLines.keywordsByLine

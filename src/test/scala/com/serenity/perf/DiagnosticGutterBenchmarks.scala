@@ -8,12 +8,13 @@ import com.serenity.rope.Balance
 import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.updateState
-import com.serenity.state.models.{BufferId, DiagnosticsState, LanguageServiceState}
+import com.serenity.state.models.{BufferId, DiagnosticsState, LanguageServiceState, LineDiagnostics}
 import com.serenity.testkit.StateManagerOwner
 
 /** `skia.laptop.render.typing_frame_2x` over a buffer with an error on every line, so the gutter holds a `!` marker
   * beside every visible row. The keystroke edits one row; the markers of the rest are kept, so a frame that redraws
-  * them all pays for rows it did not touch. Once with a cell-grid counter (code) and once with a measured one (prose).
+  * them all pays for rows it did not touch. Once with a cell-grid counter (code) and once with a measured one (prose);
+  * and once over prose with a spell-check mark on every word, where the word being typed is held back from its mark.
   */
 private[perf] object DiagnosticGutterBenchmarks:
 
@@ -39,7 +40,42 @@ private[perf] object DiagnosticGutterBenchmarks:
         state.copy(runtime =
           state.runtime.copy(languageService =
             LanguageServiceState(diagnosticsState =
-              DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> diagnostics))
+              DiagnosticsState(diagnostics =
+                Map(SpellChecker.diagnosticsUri(buffer) -> LineDiagnostics.of(diagnostics))
+              )
+            )
+          )
+        )
+      }
+      .unsafeRunSync()
+    stateManager
+
+  /** A spell-check mark on every word of the first `lines` lines, as a document full of unknown words shows. */
+  private def withSpellMarkOnEveryWord(stateManager: StateManager, bufferId: BufferId, lines: Int)(using
+    IORuntime
+  ): StateManager =
+    stateManager
+      .updateState { state =>
+        val buffer  = state.persisted.buffers(bufferId)
+        val content = buffer.document.content
+        val marks = (0 until lines.min(content.newlineCount + 1)).toList.flatMap { line =>
+          "[A-Za-z]+".r
+            .findAllMatchIn(content.getLine(line).getOrElse(""))
+            .map(word =>
+              Diagnostic(
+                range = LspRange(LspPosition(line, word.start), LspPosition(line, word.end)),
+                severity = Some(DiagnosticSeverity.Information),
+                message = "Possible spelling issue",
+                source = Some(SpellChecker.Source),
+                code = Some(SpellChecker.UnknownWordCode)
+              )
+            )
+            .toList
+        }
+        state.copy(runtime =
+          state.runtime.copy(languageService =
+            LanguageServiceState(diagnosticsState =
+              DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> LineDiagnostics.of(marks)))
             )
           )
         )
@@ -64,6 +100,7 @@ private[perf] object DiagnosticGutterBenchmarks:
   def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     lazy val (prose, proseId) =
       LaptopFrameBenchmarks.proseStateManager(config = AppConfig.conventional.withLineNumbers(true))
+    lazy val (spelled, spelledId) = LaptopFrameBenchmarks.proseStateManager(config = AppConfig.conventional)
     lazy val (code, codeId) =
       LaptopFrameBenchmarks.stateManagerHolding(
         BenchmarkFixtures.loremIpsumProse(300),
@@ -79,5 +116,9 @@ private[perf] object DiagnosticGutterBenchmarks:
       EreaderTypingBenchmarks.typingBenchmark(
         "laptop.render.typing_frame_2x.diagnostics_gutter_cells.skia_raster",
         withErrorOnEveryLine(asScala(code, codeId), codeId, lines = 300)
+      ),
+      EreaderTypingBenchmarks.typingBenchmark(
+        "laptop.render.typing_frame_2x.spell_marks_every_word.skia_raster",
+        withSpellMarkOnEveryWord(spelled, spelledId, lines = 300)
       )
     )

@@ -8,7 +8,7 @@ import com.serenity.keystroke.events.{Event, ImeCommit, InsertChar, InsertText, 
 import com.serenity.lsp.model.{Diagnostic, LspPosition, LspRange}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
-import com.serenity.state.models.{BufferId, CursorPosition, EditingState, Focus, PaneId}
+import com.serenity.state.models.{BufferId, CursorPosition, EditingState, Focus, LineDiagnostics, PaneId}
 import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, SteppedClock, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
@@ -50,7 +50,9 @@ class TypedRunCommitSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
       _ <- stateManager.updateState { current =>
         val uri      = current.runtime.bufferIndexMemos.uriFor(current.persisted.buffers(bufferId))
         val language = current.runtime.languageService
-        val held     = language.diagnosticsState.copy(diagnostics = Map(uri -> List(Diagnostic(flagged, None, "flag"))))
+        val held = language.diagnosticsState.copy(diagnostics =
+          Map(uri -> LineDiagnostics.of(List(Diagnostic(flagged, None, "flag"))))
+        )
         current.copy(runtime = current.runtime.copy(languageService = language.copy(diagnosticsState = held)))
       }
     yield (stateManager, bufferId)

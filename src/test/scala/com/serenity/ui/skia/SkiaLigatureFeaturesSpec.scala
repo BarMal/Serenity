@@ -23,7 +23,7 @@ final class SkiaLigatureFeaturesSpec extends AnyFlatSpec with Matchers:
 
   private def drawnClusters(spec: FontSpec): Int =
     val caches = SkiaTextCaches.fresh()
-    val drawn  = caches.shapedText.stretchOf(Dots, caches.fonts.faceFor(spec).font)
+    val drawn  = caches.shapedText.stretchOf(Dots, caches.fonts.faceFor(spec).shaping)
     Dots.indices.count(index => drawn.leftEdgeOf(index).isDefined)
 
   "A font with ligatures off" should "measure one cluster for each character" in {
@@ -45,7 +45,7 @@ final class SkiaLigatureFeaturesSpec extends AnyFlatSpec with Matchers:
   it should "set the letters of text that Skiko's line shaper sets, flags included, as it sets them beside Latin text" in {
     val serif  = TestFontSpecs.logical("Serif", 17, italic = true)
     val caches = SkiaTextCaches.fresh()
-    val face   = caches.fonts.faceFor(serif).font
+    val face   = caches.fonts.faceFor(serif).shaping
     val edge   = (text: String) => caches.shapedText.stretchOf(text, face).leftEdgeOf(5)
     edge("flags \uD83C\uDDEC\uD83C\uDDE7").zip(edge("flags xx")).foreach((flag, latin) => flag shouldBe latin +- 0.01f)
   }

@@ -17,8 +17,11 @@ object SwingFailureDialog:
   private val CopyReport = "Copy Report"
   private val Close      = "Close"
 
-  def show(notice: StartupFailure.Notice): IO[Unit] =
-    IO(GraphicsEnvironment.isHeadless).flatMap(headless => if headless then IO.unit else askUntilClosed(notice))
+  /** `named` is as in [[WindowClass.takeFrom]]. */
+  def show(named: Runnable => Thread, notice: StartupFailure.Notice): IO[Unit] =
+    IO(GraphicsEnvironment.isHeadless).flatMap(headless =>
+      if headless then IO.unit else WindowClass.takeFrom(named) >> askUntilClosed(notice)
+    )
 
   private def askUntilClosed(notice: StartupFailure.Notice): IO[Unit] =
     IO.blocking(choose(notice)).flatMap {

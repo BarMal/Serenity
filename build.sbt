@@ -139,6 +139,10 @@ lazy val moduleGraph = taskKey[Unit]("Report the semanticdb file and module depe
 lazy val moduleGraphCheck =
   taskKey[Unit]("Fail if a module depends upward on a layer above it and the edge is not baselined")
 lazy val writeModuleGraphBaseline = taskKey[Unit]("Regenerate the module-graph baseline from the current tree")
+lazy val toolkitReachFile = settingKey[File]("The ways left from outside the Swing window to AWT and Swing (#2660)")
+lazy val toolkitReachCheck =
+  taskKey[Unit]("Fail if a file outside the Swing window reaches AWT or Swing in a way that is not listed (#2660)")
+lazy val writeToolkitReach = taskKey[Unit]("Regenerate the list of ways left to AWT and Swing")
 
 lazy val archivableLambdasOn = settingKey[Boolean](
   "Whether the packaged jar's lambdas are made ones the AOT cache can keep (#2422): SERENITY_ARCHIVABLE_LAMBDAS=on|off"
@@ -761,7 +765,38 @@ lazy val app = (project in file("modules/app"))
       IO.write(target.value / "module-graph.txt", report)
       streams.value.log.info(report)
     },
+    toolkitReachFile := (ThisBuild / baseDirectory).value / "project" / "toolkit-reach.tsv",
+    toolkitReachCheck := {
+      ToolkitReach.selfTest()
+      (Compile / compile).value
+      val documents = ModuleGraph.readDocuments(
+        crossTarget.value / "meta" / "META-INF" / "semanticdb",
+        (ThisBuild / baseDirectory).value
+      )
+      ToolkitReach.check(documents, ToolkitReach.read(toolkitReachFile.value)) match {
+        case None => streams.value.log.info("toolkitReachCheck: no new way to AWT or Swing")
+        case Some(report) =>
+          sys.error(
+            s"""toolkitReachCheck failed.
+               |
+               |$report
+               |
+               |Take the type out of the Swing window's reach (a value of our own, converted in ui/terminal), or if you
+               |deliberately accept it, run `sbt writeToolkitReach` and explain the new line in review.""".stripMargin
+          )
+      }
+    },
+    writeToolkitReach := {
+      (Compile / compile).value
+      val documents = ModuleGraph.readDocuments(
+        crossTarget.value / "meta" / "META-INF" / "semanticdb",
+        (ThisBuild / baseDirectory).value
+      )
+      val count = ToolkitReach.write(toolkitReachFile.value, documents)
+      streams.value.log.info(s"$count ways to AWT or Swing written to ${toolkitReachFile.value}")
+    },
     moduleGraphCheck := {
+      toolkitReachCheck.value
       moduleGraphSelfTest.value
       (Compile / compile).value
       val documents = ModuleGraph.readDocuments(

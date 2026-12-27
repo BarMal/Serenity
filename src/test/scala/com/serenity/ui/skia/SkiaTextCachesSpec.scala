@@ -65,8 +65,8 @@ class SkiaTextCachesSpec extends AnyFlatSpec with Matchers:
     caches.warmup.snapshot.faceNanos should be > 0L
     caches.warmup.snapshot.shapings shouldBe 0
 
-    val _ = caches.shapedText.stretchOf("Hello", face.font)
-    val _ = caches.shapedText.stretchOf("Hello", face.font)
+    val _ = caches.shapedText.stretchOf("Hello", face.shaping)
+    val _ = caches.shapedText.stretchOf("Hello", face.shaping)
     caches.warmup.snapshot.shapings shouldBe 1
     caches.warmup.snapshot.shapingNanos should be > 0L
   }

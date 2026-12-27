@@ -137,9 +137,14 @@ object RendererFramePlanner:
             prepared.renderPlan.columnSnapshots
           )
         )
-        val panels     = FramePanels.of(state, context, finalizedScene)
-        val scrollbars = RendererScrollbars.visualsFor(state, context, editorRenderPlan, panels)
-        val framePlan  = planFrame(state, context, editorRenderPlan, viewportSize, output, damage, panels, scrollbars)
+        val fieldHadCaret = caches.frameState.fieldCaret.isDefined
+        val panels        = FramePanels.of(state, context, finalizedScene)
+        val scrollbars    = RendererScrollbars.visualsFor(state, context, editorRenderPlan, panels)
+        // The caret passes between the document and a field inside one panel, which reports only that panel's damage.
+        val caretMoved  = fieldHadCaret != caches.frameState.fieldCaret.isDefined
+        val frameDamage = if caretMoved then Damage.Everything else damage
+        val framePlan =
+          planFrame(state, context, editorRenderPlan, viewportSize, output, frameDamage, panels, scrollbars)
         // Recorded *after* `planFrame` (and thus `dirtyRowsFor`) has read this surface's snapshots for this frame, so
         // this frame's own snapshots become "previous" only for the frame after it -- see
         // `previousSnapshots`' doc comment.
@@ -151,7 +156,7 @@ object RendererFramePlanner:
           case _ =>
             surface.clearViewport(state.persisted.theme.background)
         val framePanels = panels.keeping(framePlan.fold(Set.empty[SurfaceId])(_.keptPanels))
-        paintFrameLayers(state, context, editorRenderPlan, finalizedScene, framePlan, damage, framePanels)
+        paintFrameLayers(state, context, editorRenderPlan, finalizedScene, framePlan, frameDamage, framePanels)
         RendererScrollbars.paintTerminal(state, context, editorRenderPlan, panels)
         commitFramePlan(framePlan, output)
         FrameCounting.planned(caches.frameCounters, framePlan, viewportSize, cellMetrics)
@@ -198,7 +203,7 @@ object RendererFramePlanner:
         }
         spills.foreach { (owner, painted) =>
           framePlan.foreach(plan => RowSpillPass.repair(state, context, editorRenderPlan, plan, keptOff, painted))
-          RowSpillPass.remember(context, owner, editorRenderPlan, painted)
+          RowSpillPass.remember(context, owner, editorRenderPlan, painted, framePlan.fold(Map.empty)(_.inkModes))
         }
       },
       PinnedPanelsLayerId   -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, panels) },
@@ -353,13 +358,18 @@ object RendererFramePlanner:
         }
         val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome, rails)
         val inkModes  = RowSpillPass.inkModesOf(context, persistenceKey, panes, dirtyRowsByPane)
-        // Only a kept row whose ink reaches past its band is painted beside repainted chrome.
+        // Only a kept row whose ink reaches past its band is painted beside repainted chrome; a pane painted whole
+        // keeps no row.
         val repaintedChrome =
-          if inkModes.values.forall(_ == RowInkMode.Quiet) then Nil
+          if !inkModes.values.exists(_ == RowInkMode.Reaching) then Nil
           else RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
         val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
 
-        val rowInk = RowSpillPass.inkOf(context, persistenceKey, panes)
+        val rowInk = RowSpillPass.inkOf(
+          context,
+          persistenceKey,
+          panes.filter((paneId, _) => !inkModes.get(paneId).contains(RowInkMode.AllDirty))
+        )
 
         val blits = redraws.values.flatMap(_.blits).toList
         val keptPanels =
@@ -477,7 +487,7 @@ object RendererFramePlanner:
     if everyRow || Damage.isEverything(damage) then record.rowBufferLines.indices.toSet
     else
       val lineRows = record.rowBufferLines.zipWithIndex.collect {
-        case (bufferLine, row) if facts.lines.contains(bufferLine) => row
+        case (bufferLine, row) if facts.lines.contains(bufferLine) || facts.fromLine.exists(_ <= bufferLine) => row
       }.toSet
       val dirty = lineRows ++ rowsUnderSpans(record, facts.spans)
       DropCapLayout.closedOverGlyphs(

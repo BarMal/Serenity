@@ -9,8 +9,9 @@ import javax.swing.{JPanel, SwingUtilities}
 
 import scala.util.Try
 
-import com.serenity.ui.renderer.ThumbPaint
-import com.serenity.ui.terminal.{LayerDrawStats, SwingWindow}
+import com.serenity.state.models.PointerShape
+import com.serenity.ui.renderer.{CaretPaint, LayerDrawStats, ThumbPaint}
+import com.serenity.ui.terminal.PointerCursorSync
 import org.jetbrains.skia.{Canvas, Paint, Picture, PixelGeometry}
 import org.jetbrains.skiko.{
   GraphicsApi,
@@ -45,7 +46,7 @@ final class SkiaLayerHost private (
 ) extends LayerHost:
 
   private val slot         = new PictureSlot[LayerFrame](_.close())
-  private val carets       = new AtomicReference(List.empty[SwingWindow.CaretPaint])
+  private val carets       = new AtomicReference(List.empty[CaretPaint])
   private val thumbs       = new AtomicReference(List.empty[ThumbPaint])
   private val published    = new AtomicBoolean(false)
   private val renders      = new AtomicInteger(0)
@@ -176,16 +177,18 @@ final class SkiaLayerHost private (
     onPublish.get().foreach(_.apply())
     redraw.afterPublish()
 
-  def showOverlay(shownThumbs: List[ThumbPaint], shown: List[SwingWindow.CaretPaint]): Unit =
+  def showOverlay(shownThumbs: List[ThumbPaint], shown: List[CaretPaint]): Unit =
     thumbs.set(shownThumbs)
     showCarets(shown)
 
-  def showCarets(shown: List[SwingWindow.CaretPaint]): Unit =
+  def showCarets(shown: List[CaretPaint]): Unit =
     carets.set(shown)
     val _ = caretSetAt.compareAndSet(0L, System.nanoTime())
     redraw.afterCaretsChanged()
 
-  def setCursor(cursor: Cursor): Unit = SkiaLayerHost.onEventThread(layer.setCursor(cursor))
+  def setCursor(shape: PointerShape): Unit =
+    val cursor = Cursor.getPredefinedCursor(PointerCursorSync.awtCursorType(shape))
+    SkiaLayerHost.onEventThread(layer.setCursor(cursor))
 
   def dispose(): Unit =
     SkiaLayerHost.onEventThread {

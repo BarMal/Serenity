@@ -9,8 +9,8 @@ import scala.annotation.tailrec
 import com.serenity.testkit.{DisplayExclusive, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest}
-import com.serenity.ui.terminal.{LayerPresenter, SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
+import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest, LayerPresenter}
+import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
 import org.jetbrains.skiko.SkiaLayer
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

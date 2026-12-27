@@ -20,6 +20,7 @@ import com.serenity.ui.renderer.{
   CaretCanvases,
   CaretPaint,
   FrameImage,
+  LayerPresenter,
   PresentationSite,
   RenderTarget,
   SurfaceGeometry,
@@ -145,9 +146,8 @@ class SwingWindow(
 
   private val pointerCursorSync = new PointerCursorSync(shape =>
     val apply: Runnable = () =>
-      val cursor = Cursor.getPredefinedCursor(PointerCursorSync.awtCursorType(shape))
-      canvas.setCursor(cursor)
-      layerPresenterRef.get().foreach(_.setCursor(cursor))
+      canvas.setCursor(Cursor.getPredefinedCursor(PointerCursorSync.awtCursorType(shape)))
+      layerPresenterRef.get().foreach(_.setCursor(shape))
     if SwingUtilities.isEventDispatchThread then apply.run()
     else SwingUtilities.invokeLater(apply)
   )

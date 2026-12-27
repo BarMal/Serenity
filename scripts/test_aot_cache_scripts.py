@@ -34,7 +34,9 @@ if [[ -n "${FAKE_RUN_LOG:-}" ]]; then
   for arg in "$@"; do [[ -f "$arg" ]] && documents="$documents ${arg##*.}"; done
   session=no
   [[ -n "$home" && -f "$home/.serenity/sessions/session.json" ]] && session=yes
-  echo "options=$options args=$* documents=$documents session=$session" >> "$FAKE_RUN_LOG"
+  config=none
+  [[ -n "$home" && -f "$home/.serenity/config.conf" ]] && config="$(cksum < "$home/.serenity/config.conf" | cut -d' ' -f1)"
+  echo "options=$options args=$* documents=$documents session=$session config=$config" >> "$FAKE_RUN_LOG"
 fi
 if [[ -n "$home" && "$options" != *-XX:AOT* && "${FAKE_SAVES_NO_SESSION:-}" != 1 ]]; then
   mkdir -p "$home/.serenity/sessions" && echo "{}" > "$home/.serenity/sessions/session.json"
@@ -57,6 +59,10 @@ elif [[ "$options" =~ -XX:AOTMode=create ]]; then
 elif [[ -f "$cache" && ! "$appdir/Serenity.jar" -nt "$cache" && "${FAKE_IGNORES_CACHE:-}" != 1 ]]; then
   [[ "$options" == *-Xlog:aot* ]] && echo "[0.010s][info][aot] Opened AOT cache $cache."
   [[ "${FAKE_ERRORS_ON_VALID:-}" == 1 ]] && echo "[0.011s][error][aot] something went wrong"
+  if [[ "${FAKE_REJECTS_CACHE:-}" == 1 ]]; then
+    echo "[0.047s][warning][aot] This file is not the one used while building the AOT cache: 'Serenity.jar', timestamp has changed"
+    echo "[0.050s][error  ][aot] Unable to map shared spaces"
+  fi
 else
   [[ "${FAKE_FAILS_WITHOUT_CACHE:-}" == 1 ]] && { echo "Error occurred during initialization of VM"; exit 1; }
 fi
@@ -222,6 +228,13 @@ class TrainingRunTest(unittest.TestCase):
         homes = {run.split("-Duser.home=")[1].split()[0] for run in self._runs() if "-Duser.home=" in run}
         self.assertEqual(len(homes), 1)
         self.assertNotEqual(homes.pop(), str(Path.home()))
+
+    def test_every_run_reads_the_checked_in_training_config(self) -> None:
+        fixture = _SCRIPTS / "aot-training-config.conf"
+        expected = subprocess.run(["cksum"], stdin=fixture.open("rb"), capture_output=True, check=True)
+        checksum = expected.stdout.decode().split()[0]
+        runs = self._runs()
+        self.assertEqual([run.split("config=")[1] for run in runs], [checksum] * len(runs))
 
     def test_fails_when_the_launch_before_training_saves_no_session(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -401,6 +414,13 @@ class CheckAotCacheTest(unittest.TestCase):
             result = _run("check-aot-cache.sh", _make_image(directory, with_cache=True), FAKE_ERRORS_ON_VALID="1")
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("[error][aot]", result.stderr)
+
+    def test_fails_when_the_jvm_opens_the_cache_and_then_rejects_it(self) -> None:
+        # JDK 25's own lines: once it has logged a warning, it pads every level to that width.
+        with tempfile.TemporaryDirectory() as directory:
+            result = _run("check-aot-cache.sh", _make_image(directory, with_cache=True), FAKE_REJECTS_CACHE="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("[error  ][aot]", result.stderr)
 
     def test_fails_when_a_missing_cache_stops_the_app_starting(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

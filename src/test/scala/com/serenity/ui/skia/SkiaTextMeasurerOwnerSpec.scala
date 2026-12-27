@@ -30,7 +30,7 @@ final class SkiaTextMeasurerOwnerSpec extends AnyFlatSpec with Matchers:
   it should "read the stretches the owner's surface draws, and shape nothing more" in {
     val owner  = new BackendCaches
     val caches = SkiaTextCaches.of(owner)
-    val _      = caches.shapedText.stretchOf("café 😀", caches.fonts.faceFor(font).font)
+    val _      = caches.shapedText.stretchOf("café 😀", caches.fonts.faceFor(font).shaping)
     val shaped = caches.shapedText.shapings
 
     val _ = SkiaTextMeasurer.of(owner).exactCaretXs("café 😀", 0, LineFonts(font, Vector.empty))

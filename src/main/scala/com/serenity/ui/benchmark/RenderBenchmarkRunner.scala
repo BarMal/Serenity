@@ -10,9 +10,8 @@ import com.serenity.state.manager.RenderCaches
 import com.serenity.ui.display.RefreshRate
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.TextMeasurer
-import com.serenity.ui.renderer.{BackendCaches, FontSpec, FrameSurfaceFactory}
+import com.serenity.ui.renderer.{BackendCaches, FontSpec, FrameSurfaceFactory, LayerDrawStats}
 import com.serenity.ui.skia.{FallbackAgreement, SkiaTextCaches, SynchronousSkiaLayerSurfaceFactory, WarmupStats}
-import com.serenity.ui.terminal.LayerDrawStats
 
 /** Times the same scripted document on the Skia layer, and optionally on the Skia CPU raster, each in a real window of
   * its own, opened by the [[BenchmarkWindows]] of whichever window system is benchmarked.

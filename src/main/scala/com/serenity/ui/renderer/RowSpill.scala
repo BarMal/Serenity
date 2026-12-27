@@ -133,8 +133,10 @@ object PaneRowInk:
   /** Whether two rects share some x: one above the other, not in columns side by side. */
   private[renderer] def sharesColumn(a: PixelRect, b: PixelRect): Boolean = a.xPx < b.rightPx && b.xPx < a.rightPx
 
-/** What a pane's rows spilled when they were last painted, by row, and as far as any of them reaches. */
-final case class PaneSpills(byRow: Map[RowKey, RowSpill], reachPx: Double):
+/** What a pane's rows spilled when they were last painted, by row, and as far as any of them reaches; and whether every
+  * row the last frame showed has its ink inside its band ([[RowSpillMemory.settled]]).
+  */
+final case class PaneSpills(byRow: Map[RowKey, RowSpill], reachPx: Double, shownInside: Boolean = false):
   def spillOf(key: RowKey): Option[RowSpill] = byRow.get(key)
 
 object PaneSpills:
@@ -144,9 +146,9 @@ object PaneSpills:
     spills.foldLeft(0.0)((reach, spill) => reach.max(spill.abovePx).max(spill.belowPx))
 
 /** What a frame needs of the row-ink machinery for one pane (#2662): with every row it shows dirty nothing is kept;
-  * with every row the surface holds and every row it keeps last painted inside its band, no ink in the kept bands
-  * reaches past them, so no kept row needs painting beside a redrawn one and none needs repair unless a redrawn row now
-  * paints past its own; otherwise the full path.
+  * with every row the surface holds last painted inside its band, no ink in the kept bands reaches past them (a kept
+  * row's pixels are a held row's), so no kept row needs painting beside a redrawn one and none needs repair unless a
+  * redrawn row now paints past its own; otherwise the full path.
   */
 enum RowInkMode:
   case AllDirty
@@ -155,34 +157,13 @@ enum RowInkMode:
 
 object RowInkMode:
 
-  /** `rows` is how many rows the pane shows, `shown` their keys, and `held` the keys of the rows whose pixels the
-    * surface holds, the frame before's. A row the frame redraws needs no spill of its own: typing gives the rows it
-    * rewraps keys no frame painted, and what it could leave behind is the ink of the row it replaces, which is in
-    * `held` (#3102).
+  /** `rows` is how many rows the pane shows; `heldInside` whether every row of the frame whose pixels the surface holds
+    * has its ink inside its band, as that frame was remembered.
     */
-  def of(
-    rows: Int,
-    dirty: Set[Int],
-    spills: PaneSpills,
-    shown: Int => RowKey,
-    held: Option[Iterable[RowKey]]
-  ): RowInkMode =
-    def inside(key: RowKey): Boolean = spills.byRow.get(key).contains(RowSpill.Inside)
+  def of(rows: Int, dirty: Set[Int], heldInside: Boolean): RowInkMode =
     if dirty.size >= rows then AllDirty
-    else if held.exists(_.forall(inside)) && keptInside(0, rows, shown, dirty, inside) then Quiet
+    else if heldInside then Quiet
     else Reaching
-
-  @annotation.tailrec
-  private def keptInside(
-    row: Int,
-    rows: Int,
-    shown: Int => RowKey,
-    dirty: Set[Int],
-    inside: RowKey => Boolean
-  ): Boolean =
-    if row >= rows then true
-    else if inside(shown(row)) || dirty.contains(row) then keptInside(row + 1, rows, shown, dirty, inside)
-    else false
 
 /** The spills a surface's rows were last painted with, carried from frame to frame: a kept row's pixels are those of
   * its last paint, so its spill is that paint's.
@@ -191,6 +172,22 @@ object RowSpillMemory:
 
   /** Rows a pane may have remembered, beyond those it shows, before the ones it no longer shows are dropped. */
   private val Slack = 64
+
+  /** `after` (the spills after a frame, [[next]]) with whether every row the frame showed now has its ink inside its
+    * band. A frame planned quiet kept only rows whose pixels were held ones inside their bands, and one with every row
+    * dirty kept none, so either leaves every row inside when every row it painted measured inside. A frame on the full
+    * path may have kept rows whose ink reaches, so its rows are read one by one; that is how a pane becomes quiet.
+    */
+  def settled(
+    after: PaneSpills,
+    mode: RowInkMode,
+    shown: => Iterable[RowKey],
+    painted: Map[RowKey, Option[RowSpill]]
+  ): PaneSpills =
+    val inside = mode match
+      case RowInkMode.Quiet | RowInkMode.AllDirty => painted.valuesIterator.forall(_.contains(RowSpill.Inside))
+      case RowInkMode.Reaching                    => shown.forall(key => after.byRow.get(key).contains(RowSpill.Inside))
+    after.copy(shownInside = inside)
 
   /** The spills after a frame: what `painted` measured, where it could, and otherwise what was remembered. A row
     * painted with ink that could not be placed is forgotten. Rows that are not `current` are dropped once there are

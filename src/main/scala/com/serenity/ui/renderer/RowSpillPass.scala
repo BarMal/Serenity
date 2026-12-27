@@ -39,13 +39,10 @@ private[renderer] object RowSpillPass:
     val remembered = context.caches.frameState.rowSpillsFor(owner)
     val held       = context.caches.frameState.previousSnapshotsFor(owner)
     panes.map { (paneId, record) =>
-      val rows = record.rowRects.length
       paneId -> RowInkMode.of(
-        rows,
+        record.rowRects.length,
         dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet),
-        remembered.getOrElse(paneId, PaneSpills.Empty),
-        row => RowKey.of(record.snapshot.visualLines(row)),
-        held.get(paneId).map(_.visualLines.view.map(RowKey.of))
+        heldInside = held.contains(paneId) && remembered.get(paneId).exists(_.shownInside)
       )
     }
 
@@ -128,16 +125,20 @@ private[renderer] object RowSpillPass:
     context: RenderContext,
     owner: SurfaceContentIdentity,
     renderPlan: EditorPaneRenderPlan,
-    painted: PaintedRowSpills
+    painted: PaintedRowSpills,
+    inkModes: Map[PaneId, RowInkMode]
   ): Unit =
     val previous = context.caches.frameState.rowSpillsFor(owner)
     val measured = painted.byPane
     val next = renderPlan.recordSnapshots.map { (paneId, snapshot) =>
-      paneId -> RowSpillMemory.next(
+      val paneMeasured = measured.getOrElse(paneId, Map.empty)
+      val shown        = snapshot.visualLines.view.map(RowKey.of)
+      val after = RowSpillMemory.next(
         previous.getOrElse(paneId, PaneSpills.Empty),
-        snapshot.visualLines.map(RowKey.of),
+        shown,
         snapshot.visualLines.length,
-        measured.getOrElse(paneId, Map.empty)
+        paneMeasured
       )
+      paneId -> RowSpillMemory.settled(after, inkModes.getOrElse(paneId, RowInkMode.Reaching), shown, paneMeasured)
     }
     context.caches.frameState.rememberRowSpills(owner, next)

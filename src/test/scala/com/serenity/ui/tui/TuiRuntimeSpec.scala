@@ -58,6 +58,10 @@ class TuiRuntimeSpec extends AnyFlatSpec with Matchers with Eventually:
           }
           .mkString("\n\n")
         logger.error(s"fiber did not complete within $timeout -- dumping thread stacks:\n\n$dump").unsafeRunSync()
+        // A hung runtime left running keeps its terminal and lanes busy under every later spec in this JVM.
+        fiber.cancel
+          .timeoutTo(5.seconds, logger.error("the hung fiber did not finish cancelling within 5 seconds"))
+          .unsafeRunSync()
         None
 
   final private class StaticHarness(val terminal: Terminal, private val out: ByteArrayOutputStream):

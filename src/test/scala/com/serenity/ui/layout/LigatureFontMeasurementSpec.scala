@@ -1,12 +1,9 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.models.{TextCaretStop, TextVisualLine}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.TextCaretMeasurement.singleFontResolver
 import com.serenity.ui.skia.{SkiaTextMeasurer, TestBundledTypefaces}
@@ -155,15 +152,12 @@ class LigatureFontMeasurementSpec extends AnyFlatSpec with Matchers:
     measurer.shaperRuns shouldBe 1L
   }
 
-  private def withFeatures(font: Font, features: (TextAttribute, AnyRef)*): Font =
-    font.deriveFont(java.util.Map.copyOf(java.util.Map.ofEntries(features.map((k, v) => java.util.Map.entry(k, v))*)))
-
   "A kerned proportional font" should "keep the characters its kerning moves on the per-row path" in {
-    val kerned = withFeatures(Font(Font.SERIF, Font.PLAIN, 15), TextAttribute.KERNING -> TextAttribute.KERNING_ON)
+    val kerned = TestFontSpecs.logical("Serif", 15f)
     val line   = "AVAVAVA WAWAWA To Ty Yo"
 
     val advances =
-      GlyphAdvances.measure(line, 0, line.length, 0, singleFontResolver(AwtFonts.spec(kerned)), TestMeasure.measurer)
+      GlyphAdvances.measure(line, 0, line.length, 0, singleFontResolver(kerned), TestMeasure.measurer)
 
     advances.isContextFree(0, line.length) shouldBe false
   }

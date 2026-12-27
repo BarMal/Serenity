@@ -25,16 +25,16 @@ final class PreservedPixels private (
     * chrome the frame paints again is painted too, under the clip, whether or not the frame copies rows: a redrawn band
     * is cleared, so it has lost the ink its kept neighbour put there (a glyph's tail a pixel past its row), and the
     * clip keeps that repaint off the pixels that are kept. Which kept rows reach a redrawn one is
-    * [[PaneRowInk.rowsToPaint]]'s, and none on a quiet pane ([[RowInkMode]]); a pane the plan has no rows for has each
-    * redrawn row's neighbours painted. A surface that cannot clip paints `dirtyRows`, as those rows would be painted
-    * over pixels that are kept.
+    * [[PaneRowInk.rowsToPaint]]'s, and none on a quiet pane or one painted whole ([[RowInkMode]]); a pane the plan has
+    * no rows for has each redrawn row's neighbours painted. A surface that cannot clip paints `dirtyRows`, as those
+    * rows would be painted over pixels that are kept.
     */
   def rowsToPaint(dirtyRows: Map[PaneId, Set[Int]]): Map[PaneId, Set[Int]] =
     if clipping.isEmpty then dirtyRows
     else
       dirtyRows.map { (paneId, dirty) =>
         paneId -> (
-          if inkModes.get(paneId).contains(RowInkMode.Quiet) then dirty
+          if inkModes.get(paneId).exists(_ != RowInkMode.Reaching) then dirty
           else rowInk.get(paneId).fold(DirtyLineDiff.dilate(dirty, Int.MaxValue))(_.rowsToPaint(dirty, repaintedChrome))
         )
       }

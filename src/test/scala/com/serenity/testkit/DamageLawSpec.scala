@@ -29,6 +29,10 @@ class DamageLawSpec extends AnyFunSuite with FunSuiteDiscipline with Configurati
         from <- Gen.choose(0, 10)
         to   <- Gen.option(Gen.choose(from, from + 10))
       yield Damage.BufferCells(BufferId(id), row, from, to): Damage,
+      for
+        id   <- Gen.choose(0, 2)
+        line <- Gen.choose(0, 5)
+      yield Damage.BufferRowsFrom(BufferId(id), line): Damage,
       Gen.choose(0, 2).map(id => Damage.PaneChrome(PaneId(id)): Damage),
       Gen.choose(0, 2).map(id => Damage.Surface(SurfaceId(s"surface-$id")): Damage),
       Gen.const(Damage.Chrome: Damage),
@@ -50,6 +54,13 @@ class DamageLawSpec extends AnyFunSuite with FunSuiteDiscipline with Configurati
     ((Damage.Nothing: Damage) |+| rows) shouldBe rows
     (rows |+| (Damage.Nothing: Damage)) shouldBe rows
     ((Damage.Nothing: Damage) |+| (Damage.Nothing: Damage)) shouldBe Damage.Nothing
+  }
+
+  test("BufferRowsFrom for the same buffer keeps the earlier line, and BufferAll covers it") {
+    val later: Damage   = Damage.BufferRowsFrom(BufferId(0), 7)
+    val earlier: Damage = Damage.BufferRowsFrom(BufferId(0), 3)
+    (later |+| earlier) shouldBe Damage.BufferRowsFrom(BufferId(0), 3)
+    (later |+| Damage.BufferAll(BufferId(0))) shouldBe Damage.BufferAll(BufferId(0))
   }
 
   test("BufferRows for the same buffer unions rather than nests") {
