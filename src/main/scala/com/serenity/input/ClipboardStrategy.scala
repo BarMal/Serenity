@@ -44,7 +44,7 @@ object ClipboardStrategy:
     clipboard match
       case ExternalTool(tool) if tool.primaryCommands.nonEmpty => Some(clipboard)
       case InProcess                                           => Some(InProcess)
-      case ExternalTool(_) | Awt | Osc52                       => None
+      case ExternalTool(_) | Awt | Win32 | Osc52               => None
 
   /** Prefer a clipboard shared with the rest of the system over anything terminal-local: AWT reuse when a display is
     * reachable, OSC 52 when the terminal shell exposes a writer, an external CLI tool next, and an in-process clipboard
