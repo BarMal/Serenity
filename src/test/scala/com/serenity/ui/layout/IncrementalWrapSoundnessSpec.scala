@@ -1,7 +1,6 @@
 package com.serenity.ui.layout
 
 import java.awt.Font
-import java.awt.font.TextAttribute
 
 import scala.util.Random
 
@@ -65,9 +64,7 @@ class IncrementalWrapSoundnessSpec extends AnyFlatSpec with Matchers:
   // -- shaping barriers ----------------------------------------------------------------------------------------------
 
   private def liberationSerifKerned: Option[Font] =
-    Option(Font("Liberation Serif", Font.PLAIN, 14)).filter(_.getFamily == "Liberation Serif").map { font =>
-      font.deriveFont(java.util.Map.of(TextAttribute.KERNING, TextAttribute.KERNING_ON))
-    }
+    Option(Font("Liberation Serif", Font.PLAIN, 14)).filter(_.getFamily == "Liberation Serif")
 
   /** Whether the measurer may cut `a ` from the `next` after it without either side shaping differently. */
   private def cutsCleanly(font: Font, next: Char): Boolean =

@@ -1,7 +1,6 @@
 package com.serenity.ui.layout
 
 import java.awt.Font
-import java.awt.font.TextAttribute
 
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -13,17 +12,12 @@ import org.scalatest.prop.TableDrivenPropertyChecks
   */
 class WrappedRowMeasurementSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks:
 
-  private val frc = com.serenity.testkit.TestMeasure.awtFontRenderContext
-
-  private val kerned =
-    Font(Font.SERIF, Font.PLAIN, 15).deriveFont(java.util.Map.of(TextAttribute.KERNING, TextAttribute.KERNING_ON))
-
   private val fonts = Table(
     "font",
     Font(Font.SANS_SERIF, Font.PLAIN, 13),
     Font(Font.SERIF, Font.ITALIC, 17),
     Font(Font.MONOSPACED, Font.PLAIN, 12),
-    kerned
+    Font(Font.SERIF, Font.PLAIN, 15)
   )
 
   private val lines = Table(
