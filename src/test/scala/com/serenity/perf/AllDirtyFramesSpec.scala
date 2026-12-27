@@ -6,6 +6,7 @@ import com.serenity.keystroke.events.{InsertChar, PageDown, PageUp}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage, PaneId}
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.renderer.{FramePlan, RowInkMode}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
   * frame does none of the row-ink work kept rows call for. Every such frame, and the frames after it, must still equal
   * a frame drawn from scratch.
   */
-class AllDirtyFramesSpec extends AnyFlatSpec with Matchers:
+class AllDirtyFramesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private given IORuntime = IORuntime.global
   private given Balance   = Balance.default

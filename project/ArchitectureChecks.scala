@@ -492,9 +492,7 @@ object ArchitectureChecks {
     "test/scala/com/serenity/lsp/LspConnectionHungServerSpec.scala" ->
       "releases the connection itself and times the release, which is what it bounds",
     "test/scala/com/serenity/lsp/LspConnectionRealSocketIntegrationSpec.scala" ->
-      "releases the connection itself once the server has seen its first request",
-    "test/scala/com/serenity/testkit/PerfAllocation.scala" ->
-      "perf builders' unowned managers until part 2 of #3133 gives them owners; removed with it"
+      "releases the connection itself once the server has seen its first request"
   )
 
   private val ResourceAllocation = """\.allocated(?:Case)?\b""".r
@@ -673,6 +671,10 @@ object ArchitectureChecks {
     caught("the owner trait", ResourceOwnerFile, "    resource.allocated.flatMap(register)", false)
     caught("a field that only starts with the word", spec, "    allocations.map(_.allocatedWidth)", false)
     caught("main code, which other rules govern", "main/scala/com/serenity/Sample.scala", "  lanes.allocated", false)
+    require(
+      !ResourceAllocationAllowed.keys.exists(_.endsWith("PerfAllocation.scala")),
+      "ArchitectureChecks self-test failed: the perf builders own their managers now (#3150), so PerfAllocation keeps no allowance"
+    )
   }
 
   def selfTest(): Unit = {
