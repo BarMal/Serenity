@@ -1,11 +1,12 @@
 package com.serenity.app
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 
 import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import com.serenity.TestTemp
 import com.serenity.app.RendererChoice.Candidate
 import com.serenity.process.{ProcessLauncher, ProcessService}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -33,7 +34,7 @@ class ProcessSpawnerSpec extends AnyFlatSpec with Matchers:
         "--renderer=skia-raster",
         "--renderer-trial=skia-raster",
         "--open",
-        "/tmp/serenity-trial-doc.txt"
+        document.toString
       )
   }
 
@@ -61,14 +62,31 @@ class ProcessSpawnerSpec extends AnyFlatSpec with Matchers:
 
   private def spawner(command: List[String], timeout: FiniteDuration) = ProcessSpawner(service, _ => command, timeout)
 
+  /** A child that runs this JDK on a one-file Java program, so it behaves the same on every OS. A shell would not: on a
+    * Windows runner the first `bash` on the path is WSL's launcher, which prints that no distribution is installed.
+    */
+  private def javaChild(name: String, body: String): List[String] =
+    val source = TestTemp.directory("process-spawner-child").resolve(s"$name.java")
+    Files.writeString(
+      source,
+      s"public class $name { public static void main(String[] args) throws Exception { $body } }"
+    )
+    List(ProcessSpawner.currentRuntime.java, source.toString)
+
   "ProcessSpawner" should "answer what the child printed" in {
-    val text = spawner(List("bash", "-c", "echo one; echo two"), 10.seconds).run(Candidate.SkiaRaster).unsafeRunSync()
+    val text = spawner(
+      javaChild("PrintsTwoLines", """System.out.println("one"); System.out.println("two");"""),
+      30.seconds
+    ).run(Candidate.SkiaRaster).unsafeRunSync()
     text should (include("one") and include("two"))
   }
 
   it should "fail, and stop the child, when it outlives its timeout" in {
     val started = System.nanoTime()
-    val outcome = spawner(List("bash", "-c", "sleep 60"), 1.second).run(Candidate.SkiaRaster).attempt.unsafeRunSync()
+    val outcome = spawner(javaChild("OutlivesItsTimeout", "Thread.sleep(60_000);"), 1.second)
+      .run(Candidate.SkiaRaster)
+      .attempt
+      .unsafeRunSync()
     outcome.left.map(_.getMessage).left.getOrElse("") should include("did not finish")
     ((System.nanoTime() - started) / 1_000_000_000L) should be < 30L
   }
