@@ -40,28 +40,24 @@ object DamageProducer:
     after: AppState
   )(using Balance): Damage =
     val granularity = after.persisted.config.surfaceConfig.renderDamageGranularity
-    val bufferDamage = after.persisted.buffers.foldLeft(Damage.Nothing: Damage) {
-      case (acc, (bufferId, afterBuffer)) =>
-        before.persisted.buffers.get(bufferId) match
-          case None => acc
-          case Some(beforeBuffer) =>
-            acc |+| bufferDamageFor(
-              bufferId,
-              before,
-              after,
-              beforeBuffer,
-              afterBuffer,
-              granularity
-            )
+    val bufferDamage = after.persisted.buffers.iterator.flatMap { (bufferId, afterBuffer) =>
+      before.persisted.buffers
+        .get(bufferId)
+        .map(beforeBuffer => bufferDamageFor(bufferId, before, after, beforeBuffer, afterBuffer, granularity))
     }
-    val damage = bufferDamage |+| compositionDamage(before, after) |+| chromeDamage(before, after) |+|
-      fullRenderDamage(before, after) |+|
-      paneChromeDamage(before, after) |+| statusLineDamage(before, after) |+| tabBarDamage(before, after) |+|
-      wordInProgressDamage(before, after)
-    // Every combine regroups all the facts it holds, so a transition that grabs no thumb does not pay for one.
-    scrollbarDamage(before, after) match
-      case Damage.Nothing => damage
-      case grabbed        => damage |+| grabbed
+    // Every combine regroups all the facts it holds, so the parts are gathered and regrouped once.
+    Monoid[Damage].combineAll(
+      bufferDamage ++ Iterator(
+        compositionDamage(before, after),
+        chromeDamage(before, after),
+        fullRenderDamage(before, after),
+        paneChromeDamage(before, after),
+        statusLineDamage(before, after),
+        tabBarDamage(before, after),
+        wordInProgressDamage(before, after),
+        scrollbarDamage(before, after)
+      )
+    )
 
   /** A word held back from its spell-check mark, or let go, is drawn differently with neither its text nor the marks
     * changed, and may sit on another row of a wrapped paragraph than the caret, whose cells alone a move repaints. The
@@ -123,16 +119,20 @@ object DamageProducer:
   )(using Balance): Damage =
     val content = contentDamage(bufferId, beforeBuffer, afterBuffer, granularity) |+|
       openingsDamage(bufferId, before, after, beforeBuffer, afterBuffer)
-    content |+|
-      cursorDamage(bufferId, beforeBuffer, afterBuffer, Damage.damagedLines(bufferId, content)) |+|
-      selectionDamage(bufferId, beforeBuffer, afterBuffer) |+|
-      findMatchDamage(bufferId, before, after) |+|
-      commentDamage(bufferId, beforeBuffer, afterBuffer) |+|
-      keywordHighlightDamage(bufferId, before, after) |+|
-      diagnosticDamage(bufferId, before, after, beforeBuffer, afterBuffer) |+|
-      languageDamage(bufferId, beforeBuffer, afterBuffer) |+|
-      viewportDamage(bufferId, beforeBuffer, afterBuffer) |+|
-      focusDimmingDamage(bufferId, after, beforeBuffer, afterBuffer)
+    Monoid[Damage].combineAll(
+      List(
+        content,
+        cursorDamage(bufferId, beforeBuffer, afterBuffer, Damage.damagedLines(bufferId, content)),
+        selectionDamage(bufferId, beforeBuffer, afterBuffer),
+        findMatchDamage(bufferId, before, after),
+        commentDamage(bufferId, beforeBuffer, afterBuffer),
+        keywordHighlightDamage(bufferId, before, after),
+        diagnosticDamage(bufferId, before, after, beforeBuffer, afterBuffer),
+        languageDamage(bufferId, beforeBuffer, afterBuffer),
+        viewportDamage(bufferId, beforeBuffer, afterBuffer),
+        focusDimmingDamage(bufferId, after, beforeBuffer, afterBuffer)
+      )
+    )
 
   private def contentDamage(
     bufferId: BufferId,
