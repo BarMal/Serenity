@@ -5,6 +5,7 @@ import java.nio.file.{Files, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -23,7 +24,7 @@ class SkiaTypefaceHolderWiredSpec extends AnyFlatSpec with Matchers:
         .asScala
         .filter(path => Files.isRegularFile(path) && path.toString.endsWith(".scala"))
         .filter(path => Files.readString(path).contains(text))
-        .map(path => root.relativize(path).toString)
+        .map(path => SourcePaths.relative(root, path))
         .toList
         .sorted
     }
