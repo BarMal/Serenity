@@ -105,11 +105,12 @@ private[renderer] object RendererChromePlan:
     persistenceKey: SurfaceContentIdentity,
     damage: Damage,
     dirtyRowsByPane: Map[PaneId, Set[Int]],
-    geometryChanged: Boolean
+    geometryChanged: Boolean,
+    movedPanes: Set[PaneId]
   ): ChromeRepaint =
-    val looks  = LineNumberLooks.of(state, context, renderPlan)
+    val looks  = LineNumberLooks.of(state, context, renderPlan, dirtyRowsByPane)
     val before = context.caches.frameState.lineNumberLooksFor(persistenceKey)
-    context.caches.frameState.rememberLineNumberLooks(persistenceKey, looks)
+    context.caches.frameState.rememberLineNumberLooks(persistenceKey, looks.over(before, movedPanes))
     repaintFor(
       renderPlan.layoutContract,
       damage,

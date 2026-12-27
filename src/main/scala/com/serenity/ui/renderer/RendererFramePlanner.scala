@@ -351,7 +351,8 @@ object RendererFramePlanner:
           persistenceKey,
           effectiveDamage,
           dirtyRowsByPane,
-          geometryChanged
+          geometryChanged,
+          redraws.collect { case (paneId, redraw) if redraw.blits.nonEmpty => paneId }.toSet
         )
         val keptRows = panes.toList.flatMap {
           case (paneId, record) =>
