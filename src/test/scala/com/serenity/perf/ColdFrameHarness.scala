@@ -64,6 +64,9 @@ trait ColdFrameHarness extends ReleasesStateManagers:
   /** The renderer the frames are drawn with. A spec pins another only for a gap the suite records. */
   protected def referenceFrames: FrameBackend = SkiaFrames
 
+  /** The caches of one window, or of one cold frame. A spec that draws in a font of its own installs it here. */
+  protected def newCaches(): RenderCaches = TestMeasure.renderCaches()
+
   private def imagePoolSize(persists: Boolean): Int = if persists then 2 else 1
 
   private def deviceWidthPx(scale: Double): Int  = math.ceil(windowWidth * scale).toInt
@@ -71,7 +74,7 @@ trait ColdFrameHarness extends ReleasesStateManagers:
 
   final protected class Pooled(scale: Double, persists: Boolean, frames: FrameImages, caches: RenderCaches):
 
-    def this(scale: Double, persists: Boolean = true, caches: RenderCaches = TestMeasure.renderCaches()) =
+    def this(scale: Double, persists: Boolean = true, caches: RenderCaches = newCaches()) =
       this(
         scale,
         persists,
@@ -156,7 +159,7 @@ trait ColdFrameHarness extends ReleasesStateManagers:
   protected def coldFramePixelsWith[A](state: AppState, scale: Double)(use: Array[Int] => A): A =
     oracleImages.lend(deviceWidthPx(scale), deviceHeightPx(scale), imagePoolSize(persists = false)) { frames =>
       use(
-        Pooled(scale, persists = false, frames, TestMeasure.renderCaches())
+        Pooled(scale, persists = false, frames, newCaches())
           .renderFrame(state, Damage.Everything)
           .rgbPixels
       )

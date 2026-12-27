@@ -89,20 +89,15 @@ object LineNumberLooks:
       for
         wanted   <- rows.get(paneId)
         snapshot <- renderPlan.snapshots.get(paneId)
-        layout   <- renderPlan.paneLayouts.get(paneId)
+        _        <- renderPlan.paneLayouts.get(paneId)
       yield
         val diagnostics = state.persisted.layout.editorPanes
           .get(paneId)
           .flatMap(_.bufferId)
           .flatMap(renderPlan.annotations.get)
           .fold(Map.empty[Int, List[Diagnostic]])(_.diagnosticsByLine)
-        val rowCount = snapshot.visualLines.length
-        val sides = pane.lineNumberRect.toList.map(rect => rect -> layout.lineNumberRowSlots(rowCount)) ++
-          pane.rightLineNumberRect.toList.map(rect => rect -> layout.rightLineNumberRowSlots(rowCount))
-        paneId -> sides.map { (rect, slots) =>
-          val looked = if wanted.isEmpty then Nil else slots
-          rowLooks(state, context, paneId, snapshot, rect, looked, wanted, diagnostics, wordWrap)
-        }
+        val sides = pane.lineNumberRect.toList ++ pane.rightLineNumberRect.toList
+        paneId -> sides.map(rect => rowLooks(state, context, paneId, snapshot, rect, wanted, diagnostics, wordWrap))
     }.toMap
     LineNumberLooks(style, panes)
 
@@ -112,23 +107,22 @@ object LineNumberLooks:
     paneId: PaneId,
     snapshot: TextLayoutSnapshot,
     counter: LayoutRect,
-    slots: List[SurfaceContentRowSlot],
     wanted: Set[Int],
     diagnostics: Map[Int, List[Diagnostic]],
     wordWrap: Boolean
   ): Map[Int, Option[LineNumberLook]] =
     lazy val rowMetrics = RendererPaneContent.textRowMetrics(counter, context, snapshot)
     lazy val bands      = RendererGutter.counterRowBands(state, context, paneId, snapshot, counter)
-    val shown = slots.flatMap {
-      case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), rowY)
-          if wanted.contains(index) && rowMetrics.lineFits(index) =>
+    lazy val counted    = RendererGutter.numberedRows(rowMetrics, snapshot.visualLines.length)
+    val shown = (if wanted.isEmpty then Nil else counted).flatMap {
+      case (index, screenRow) if wanted.contains(index) =>
         snapshot.visualLines.lift(index).map { visualLine =>
           val numbered = !wordWrap || visualLine.startColumn == 0
           val marked   = if numbered then diagnostics.getOrElse(visualLine.bufferLine, Nil) else Nil
           index -> LineNumberLook(
             if numbered then (visualLine.bufferLine + 1).toString else ContinuationLabel,
             bands.lift(index).getOrElse(PixelRect(0, 0, 0, 0)),
-            rowY + rowMetrics.blankRowsAbove(index),
+            screenRow,
             rowMetrics.lineTopPx(index),
             snapshot.lineHeightPx,
             snapshot.ascentPx,
@@ -137,4 +131,4 @@ object LineNumberLooks:
         }
       case _ => None
     }.toMap
-    if slots.isEmpty then Map.empty else wanted.iterator.map(row => row -> shown.get(row)).toMap
+    if wanted.isEmpty || counted.isEmpty then Map.empty else wanted.iterator.map(row => row -> shown.get(row)).toMap

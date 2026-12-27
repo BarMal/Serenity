@@ -110,7 +110,7 @@ final class SkiaRenderSurface(
   private val logicalPixelRowOverride = AtomicReference[Option[(Int, Int)]](None)
 
   private val translation   = AtomicReference((0.0, 0.0))
-  private val painted       = PaintedPixels()
+  protected val painted     = PaintedPixels(caches.touchedPixels)
   private val underlineRef  = AtomicBoolean(false)
   private val shadowRef     = AtomicBoolean(false)
   private val fontSpacing   = AtomicBoolean(false)
@@ -193,24 +193,25 @@ final class SkiaRenderSurface(
       fill.setBlendMode(BlendMode.SRC_OVER)
     else paintRect(rect(px.toFloat, py.toFloat, pw.toFloat, ph.toFloat), filled(color))
 
+  private val viewportPx = PixelRect(0, 0, effectiveWidthPx, effectiveHeightPx)
+
+  private val fillRows: PaintedPixels.Fill = (left, top, right, bottom) =>
+    fillBackground(background, left, top, right - left, bottom - top)
+
   override def clearViewport(color: RenderColor): Unit =
     setBackgroundColor(color)
     fillBackground(background, 0, 0, effectiveWidthPx, effectiveHeightPx)
-    painted.cleared(
-      background,
-      scala.collection.immutable.List(PixelRect(0, 0, effectiveWidthPx, effectiveHeightPx)),
-      clipped = userClipDepth.get() > 0
-    )
+    painted.cleared(background, List(viewportPx), clipped = userClipDepth.get() > 0)
 
-  override def clearViewportExcept(color: RenderColor, preserved: scala.collection.immutable.List[PixelRect]): Unit =
+  override def clearViewportExcept(color: RenderColor, preserved: List[PixelRect], rows: List[PixelRect]): Unit =
     if preserved.isEmpty then clearViewport(color)
     else
       setBackgroundColor(color)
-      val fill            = background
-      val uncovered       = PixelRect.uncoveredWithin(PixelRect(0, 0, effectiveWidthPx, effectiveHeightPx), preserved)
-      val (pieces, exact) = SplitPixelClear.areas(uncovered, preserved, deviceScaleX, deviceScaleY)
-      pieces.foreach((x, y, width, height) => fillBackground(fill, x, y, width, height))
-      if exact then painted.cleared(fill, uncovered, clipped = userClipDepth.get() > 0) else painted.forgetClear()
+      val uncovered       = PixelRect.uncoveredWithin(viewportPx, preserved)
+      val (pieces, split) = SplitPixelClear.areas(uncovered, preserved.diff(rows), deviceScaleX, deviceScaleY)
+      pieces.foreach((x, y, width, height) => fillBackground(background, x, y, width, height))
+      painted.cleared(background, uncovered, clipped = userClipDepth.get() > 0)
+      split.foreach(pixels => painted.touched(pixels.xPx, pixels.yPx, pixels.widthPx, pixels.heightPx))
 
   override def drawRunPx(
     xPx: Float,
@@ -299,8 +300,7 @@ final class SkiaRenderSurface(
       activity.runDrawn()
       val boundedWidth  = boundedRight - boundedLeft
       val boundedHeight = boundedBottom - boundedTop
-      if painted.needsBackground(boundedLeft, boundedTop, boundedRight, boundedBottom, background) then
-        fillBackground(background, boundedLeft, boundedTop, boundedWidth, boundedHeight)
+      if painted.fillUnclean(boundedLeft, boundedTop, boundedRight, boundedBottom, background)(fillRows) then
         painted.ranOver(boundedLeft, boundedTop, boundedRight, boundedBottom)
       if hasText then
         recordText(boundedLeft.toDouble, yPx.toDouble, boundedWidth.toDouble, lineHeightPx)
@@ -517,6 +517,7 @@ final class SkiaRenderSurface(
 
   def flush(): Unit =
     restoreTo(baseSaveCount)
+    painted.release()
     onFlush()
 
 object SkiaRenderSurface:

@@ -237,5 +237,6 @@ ui/renderer/ShapedTextCache.scala	base
 ui/renderer/StyledFontCache.scala	base
 ui/renderer/SurfaceActivity.scala	base
 ui/renderer/SurfaceTextInset.scala	layout
+ui/renderer/TouchedPixels.scala	base
 ui/widget/ListScroll.scala	base
 ui/widget/Progress.scala	base

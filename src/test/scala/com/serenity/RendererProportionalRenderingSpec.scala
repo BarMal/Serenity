@@ -1,13 +1,10 @@
 package com.serenity
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
 import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{EditingStateFixtures, TestFonts, TestMeasure}
 import com.serenity.ui.layout.{Layout, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -21,8 +18,8 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val propFont     = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val monoFont     = TestFonts.monospaced(12f)
+  private val propFont     = TestFonts.sansSerif(12f)
   private val monoMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(80, 24)
 
@@ -55,8 +52,8 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -74,8 +71,8 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -85,10 +82,8 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "use drawRunPx for a ligature-enabled code font that requires measured layout" in {
-    val state         = buildState("->")
-    val ligatureAttrs = new java.util.HashMap[TextAttribute, Any]()
-    ligatureAttrs.put(TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)
-    val ligatureFont   = monoFont.deriveFont(ligatureAttrs)
+    val state          = buildState("->")
+    val ligatureFont   = monoFont.copy(ligatures = true)
     val ligatureMetric = TestMeasure.cellMetrics(ligatureFont)
     val surface        = new MockRenderSurface(viewportSize.width, viewportSize.height)
 
@@ -97,8 +92,8 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(ligatureFont),
-      AwtFonts.spec(propFont),
+      ligatureFont,
+      propFont,
       ligatureMetric,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -115,8 +110,8 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -126,7 +121,7 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       .fromBuffer(
         state.persisted.buffers(BufferId(1)),
         panelWidthPx = 400,
-        AwtFonts.spec(propFont),
+        propFont,
         wrapCache = TestMeasure.wrapCache()
       )
       .ascentPx
@@ -166,8 +161,8 @@ class RendererProportionalRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()

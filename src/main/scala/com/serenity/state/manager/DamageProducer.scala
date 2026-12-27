@@ -314,9 +314,8 @@ object DamageProducer:
     val afterUri = SpellChecker.diagnosticsUri(afterBuffer)
     val afterDiagnostics =
       after.runtime.languageService.diagnosticsState.diagnostics.getOrElse(afterUri, LineDiagnostics.empty)
-    val move = after.runtime.languageService.diagnosticsState.lastMoves
-      .get(afterUri)
-      .filter(known => (known.before eq beforeDiagnostics) && (known.after eq afterDiagnostics))
+    val move =
+      after.runtime.languageService.diagnosticsState.moveBetween(afterUri, beforeDiagnostics, afterDiagnostics)
     // An edit's carry names the marks it reshaped; one that only moved with its text draws where it did against that
     // text, which the frame's layout diff already repaints wherever that text moved. An edit that moved the marks below
     // it by a line names every line from there down (#3182): a row there can look as it did on an older image while

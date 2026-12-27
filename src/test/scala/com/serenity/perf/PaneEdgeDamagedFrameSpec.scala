@@ -5,7 +5,7 @@ import com.serenity.keystroke.events.{PageDown, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{ArgbPixels, MacOsSeamQuarantine, ReleasesStateManagers, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -21,8 +21,7 @@ class PaneEdgeDamagedFrameSpec extends AnyFlatSpec with Matchers with ReleasesSt
       name: String,
       panes: Int,
       step: SplitPaneFixture => (AppState, AppState),
-      document: Int => String = SplitPaneFixture.prose,
-      quarantinedOnMacOs: Boolean = false
+      document: Int => String = SplitPaneFixture.prose
   )
 
   private val scenarios = List(
@@ -42,15 +41,13 @@ class PaneEdgeDamagedFrameSpec extends AnyFlatSpec with Matchers with ReleasesSt
       "four panes of box-drawing lines, a one-line scroll",
       4,
       _.transition(ScrollDown(1)),
-      SplitPaneFixture.boxDrawingLines,
-      quarantinedOnMacOs = true
+      SplitPaneFixture.boxDrawingLines
     ),
     Scenario(
       "two panes of box-drawing lines, a one-line scroll",
       2,
       _.transition(ScrollDown(1)),
-      SplitPaneFixture.boxDrawingLines,
-      quarantinedOnMacOs = true
+      SplitPaneFixture.boxDrawingLines
     ),
     Scenario(
       "two panes whose lines overhang the left edge, a one-line scroll",
@@ -93,16 +90,8 @@ class PaneEdgeDamagedFrameSpec extends AnyFlatSpec with Matchers with ReleasesSt
        |  ${around(cold)}
        |""".stripMargin
 
-  "The macOS quarantine" should "cover only the two box-drawing scenarios, whatever the platform" in {
-    scenarios.filter(_.quarantinedOnMacOs).map(_.name) shouldBe List(
-      "four panes of box-drawing lines, a one-line scroll",
-      "two panes of box-drawing lines, a one-line scroll"
-    )
-  }
-
   scenarios.foreach { scenario =>
     s"A damaged frame of ${scenario.name}" should "equal a frame drawn from scratch, pixel for pixel" in {
-      if scenario.quarantinedOnMacOs then assume(!MacOsSeamQuarantine.appliesHere, MacOsSeamQuarantine.Reason)
       val (before, after) = scenario.step(SplitPaneFixture.open(scenario.panes, scenario.document))
       val damage          = DamageProducer.forTransition(before, after)
       damage should not be Damage.Everything
