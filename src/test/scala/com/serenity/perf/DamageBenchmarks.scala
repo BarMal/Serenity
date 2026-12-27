@@ -4,6 +4,7 @@ import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{RenderDamageGranularity, StatusLinePlacement}
 import com.serenity.keystroke.events.{InsertChar, MoveDown, MoveRight, ScrollDown}
 import com.serenity.lsp.config.LanguageId
+import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange}
 import com.serenity.perf.BenchmarkFixtures.{
   deepViewport,
   editorState,
@@ -12,6 +13,7 @@ import com.serenity.perf.BenchmarkFixtures.{
   withCursorsOnConsecutiveLines
 }
 import com.serenity.rope.Balance
+import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, BufferId, Damage, PaneId}
 import com.serenity.state.reducers.EditorEventReducer
@@ -240,6 +242,40 @@ private[perf] object DamageBenchmarks:
       verifyRows = damage => assert(Damage.coarsenToRows(BufferId(1), damage).size <= 2, damage.toString.take(200)),
       verifyCells = damage => assert(Damage.coarsenToRows(BufferId(1), damage).size <= 2, damage.toString.take(200))
     ) :+ caretMoveRepaint("damage.caret_move.repaint_region", StatusLinePlacement.Off) :+
-      caretMoveRepaint("damage.caret_move.repaint_region.pinned_status", StatusLinePlacement.Pinned)
+      caretMoveRepaint("damage.caret_move.repaint_region.pinned_status", StatusLinePlacement.Pinned) :+
+      diagnosticsPublish()
+
+  /** The damage of a publish that marks the first word of each of 5,000 lines: no edit carried them, so the marks that
+    * came are what is drawn differently.
+    */
+  private def diagnosticsPublish(): BenchmarkRunner.Benchmark =
+    val marked     = 5_000
+    lazy val state = editorState(largeMultilineDocument(marked), None)
+    lazy val published =
+      val buffer = state.persisted.buffers(BufferId(1))
+      val uri    = state.runtime.bufferIndexMemos.uriFor(buffer)
+      val marks = (0 until marked).toList.map(line =>
+        Diagnostic(
+          LspRange(LspPosition(line, 0), LspPosition(line, 4)),
+          Some(DiagnosticSeverity.Information),
+          "Possible spelling issue",
+          source = Some(SpellChecker.Source),
+          code = Some(SpellChecker.UnknownWordCode)
+        )
+      )
+      val held = state.runtime.languageService.diagnosticsState
+      state.copy(runtime =
+        state.runtime.copy(languageService =
+          state.runtime.languageService.copy(diagnosticsState = held.published(uri, marks))
+        )
+      )
+    def damage = DamageProducer.forTransition(state, published)
+    BenchmarkRunner.Benchmark(
+      "damage.diagnostics_publish_5k",
+      3,
+      BenchmarkIterationCounts.Damage,
+      () => assert(Damage.damagesLine(BufferId(1), damage, marked - 1), "the last marked line was not damaged"),
+      () => damage
+    )
 
 end DamageBenchmarks

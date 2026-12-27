@@ -12,7 +12,6 @@ import com.serenity.perf.BenchmarkFixtures.{
 }
 import com.serenity.rope.{Balance, ChangeSet, Rope}
 import com.serenity.spellcheck.{DictionaryLoader, SpellChecker}
-import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.state.reducers.EditorEventReducer
 
@@ -38,8 +37,7 @@ private[perf] object EditRemapBenchmarks:
       semanticTokensKeyPath(),
       findWithManyMatches(),
       offsetConversions(),
-      diagnosticsThroughEnter(),
-      diagnosticsPublishDamage()
+      diagnosticsThroughEnter()
     ) ++ spellCheckLaneAfterKey() ++ spellCheckPublishAfterKey()
 
   def main(args: Array[String]): Unit =
@@ -92,40 +90,6 @@ private[perf] object EditRemapBenchmarks:
         assert(moved.onLine(Diagnosed).nonEmpty, "the last line's diagnostic did not move down with its line")
       ,
       () => carried
-    )
-
-  /** The damage of a publish that marks the first word of each of 5,000 lines: no edit carried them, so every mark that
-    * came is damaged on its own cells.
-    */
-  private def diagnosticsPublishDamage(): BenchmarkRunner.Benchmark =
-    val state = editorState(largeMultilineDocument(Annotated), None)
-    val uri   = state.runtime.bufferIndexMemos.uriFor(buffer(state))
-    val marks = (0 until Annotated).toList.map(line =>
-      Diagnostic(
-        LspRange(LspPosition(line, 0), LspPosition(line, 4)),
-        Some(DiagnosticSeverity.Information),
-        "Possible spelling issue",
-        source = Some(SpellChecker.Source),
-        code = Some(SpellChecker.UnknownWordCode)
-      )
-    )
-    val held = state.runtime.languageService.diagnosticsState
-    val published = state.copy(runtime =
-      state.runtime.copy(languageService =
-        state.runtime.languageService.copy(diagnosticsState = held.published(uri, marks))
-      )
-    )
-    def damage = DamageProducer.forTransition(state, published)
-    BenchmarkRunner.Benchmark(
-      "edit_remap.diagnostics_publish_damage_5k",
-      3,
-      BenchmarkIterationCounts.Reducer,
-      () =>
-        assert(
-          Damage.damagesLine(buffer(state).id, damage, Annotated - 1),
-          "the last marked line was not damaged"
-        ),
-      () => damage
     )
 
   private def multiCursorTyping(): BenchmarkRunner.Benchmark =
