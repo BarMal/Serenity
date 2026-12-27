@@ -5,6 +5,7 @@
 ### 2026-12-27
 
 - The packaged app opens its first frame about 40 to 55 ms sooner on a launch that shows the start page, roughly 9% in our Linux measurements. The start-up cache it ships with now knows the start page as well as an open document (#2422).
+- Chinese, Japanese and Korean documents open and page several times faster the first time their characters are shown. In our Linux measurements a long Chinese document opened in about 0.2 seconds instead of 1.1 (#2445).
 
 ### 2026-12-26
 
