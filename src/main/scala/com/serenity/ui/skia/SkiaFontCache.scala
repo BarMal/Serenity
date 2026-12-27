@@ -9,7 +9,7 @@ import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.FontSpec
 import org.jetbrains.skia.shaper.ShapingOptions
-import org.jetbrains.skia.{Font, FontEdging, FontHinting, FontMgr, FontStyleSet, FontVariation, Typeface}
+import org.jetbrains.skia.{Font, FontEdging, FontHinting, FontMgr, FontStyleSet, FontVariation, Graphics, Typeface}
 
 /** A Skia font and whether it is shaped with its ligatures. The setting travels with the font into every shaping and
   * every shaping memo's key, so it cannot be lost when the face that made it is evicted, and two equal Skia fonts asked
@@ -74,6 +74,8 @@ final class SkiaFontCache(
 ):
   import SkiaFontCache.*
 
+  Graphics.Companion.setFontCacheLimit(GlyphMaskBytes)
+
   private val faces     = new ConcurrentHashMap[FontSpec, SkiaFace]()
   private val typefaces = new ConcurrentHashMap[SkiaTypefaces.TypefaceKey, Typeface]()
   private val lock      = new Object
@@ -131,6 +133,12 @@ final class SkiaFontCache(
     }
 
 object SkiaFontCache:
+
+  /** Room for the glyphs Skia has rasterised, for the whole process. Its own 2 MB holds fewer than the characters of
+    * one Chinese document at 2x, so a page rasterised again what the page before it had. Only glyphs drawn take any of
+    * it.
+    */
+  private val GlyphMaskBytes = 16 * 1024 * 1024
 
   val DefaultMaxFaces: Int = 256
 
