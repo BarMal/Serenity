@@ -21,6 +21,13 @@ enum Damage:
     */
   case BufferAll(bufferId: BufferId)
 
+  /** Every row of buffer line `line` and of every line after it (#3182). An edit that adds or removes a line moves what
+    * sits below it onto other lines, and a frame drawn onto an image that last showed an older frame cannot tell from
+    * text alone which of those rows changed. Its size does not grow with the lines below, so an Enter at the top of a
+    * long document costs no more than one at the end.
+    */
+  case BufferRowsFrom(bufferId: BufferId, line: Int)
+
   /** One buffer's viewport moved: its visible rows now show other lines, though no row's own pixels changed. A consumer
     * that matches rows by identity can reuse them where they land; to every other consumer it damages every row, as
     * [[BufferAll]] does, and [[rowFactsFor]] reports it so.
@@ -72,13 +79,21 @@ object Damage:
     * `scrollOnly` says `everyRow` holds because the viewport moved and for no other reason: rows whose line the other
     * facts leave alone are unchanged wherever they now sit, for a caller that can find where that is.
     */
-  final case class BufferRowFacts(everyRow: Boolean, lines: Set[Int], spans: List[BufferCells], scrollOnly: Boolean)
+  final case class BufferRowFacts(
+      everyRow: Boolean,
+      lines: Set[Int],
+      spans: List[BufferCells],
+      scrollOnly: Boolean,
+      fromLine: Option[Int] = None
+  )
 
   def rowFactsFor(bufferId: BufferId, damage: Damage): BufferRowFacts =
     val facts = flatten(damage).foldLeft(BufferRowFacts(everyRow = false, Set.empty, Nil, scrollOnly = false)) {
-      case (facts, BufferAll(id)) if id == bufferId                    => facts.copy(everyRow = true)
-      case (facts, BufferScrolled(id)) if id == bufferId               => facts.copy(scrollOnly = true)
-      case (facts, BufferRows(id, rows)) if id == bufferId             => facts.copy(lines = facts.lines ++ rows)
+      case (facts, BufferAll(id)) if id == bufferId        => facts.copy(everyRow = true)
+      case (facts, BufferScrolled(id)) if id == bufferId   => facts.copy(scrollOnly = true)
+      case (facts, BufferRows(id, rows)) if id == bufferId => facts.copy(lines = facts.lines ++ rows)
+      case (facts, BufferRowsFrom(id, line)) if id == bufferId =>
+        facts.copy(fromLine = Some(facts.fromLine.fold(line)(_.min(line))))
       case (facts, cells @ BufferCells(id, _, _, _)) if id == bufferId => facts.copy(spans = cells :: facts.spans)
       case (facts, _)                                                  => facts
     }
@@ -90,6 +105,14 @@ object Damage:
 
   def damagedLines(bufferId: BufferId, damage: Damage): Set[Int] =
     rowFactsFor(bufferId, damage).lines
+
+  /** Whether `damage` repaints buffer line `line` of `bufferId`, in whatever form it says so. */
+  def damagesLine(bufferId: BufferId, damage: Damage, line: Int): Boolean =
+    isEverything(damage) || {
+      val facts = rowFactsFor(bufferId, damage)
+      facts.everyRow || facts.lines.contains(line) || facts.spans.exists(_.row == line) ||
+      facts.fromLine.exists(_ <= line)
+    }
 
   def damagedSpans(bufferId: BufferId, damage: Damage): Set[BufferCells] =
     rowFactsFor(bufferId, damage).spans.toSet
@@ -108,8 +131,8 @@ object Damage:
     */
   def isBufferRowsOnly(damage: Damage): Boolean =
     flatten(damage).forall {
-      case BufferRows(_, _) | BufferCells(_, _, _, _) | BufferAll(_) | BufferScrolled(_) => true
-      case _                                                                             => false
+      case BufferRows(_, _) | BufferCells(_, _, _, _) | BufferAll(_) | BufferRowsFrom(_, _) | BufferScrolled(_) => true
+      case _                                                                                                    => false
     }
 
   /** As [[isBufferRowsOnly]], also allowing [[Chrome]], [[PaneChrome]], [[Scrollbar]] and the tab strip's [[Surface]]:
@@ -119,8 +142,8 @@ object Damage:
     */
   def isBufferRowsOrChromeOnly(damage: Damage): Boolean =
     flatten(damage).forall {
-      case BufferRows(_, _) | BufferCells(_, _, _, _) | BufferAll(_) | BufferScrolled(_) | Chrome | PaneChrome(_) |
-          Scrollbar(_) =>
+      case BufferRows(_, _) | BufferCells(_, _, _, _) | BufferAll(_) | BufferRowsFrom(_, _) | BufferScrolled(_) |
+          Chrome | PaneChrome(_) | Scrollbar(_) =>
         true
       case Surface(id) => id == UiSurface.TabBarSurfaceId
       case _           => false
@@ -178,6 +201,13 @@ object Damage:
 
       val scrolled: Set[BufferId] = items.collect { case BufferScrolled(id) if !everyRow.contains(id) => id }
 
+      val rowsFrom: Map[BufferId, Int] =
+        items.foldLeft(Map.empty[BufferId, Int]) {
+          case (acc, BufferRowsFrom(id, line)) if !everyRow.contains(id) =>
+            acc.updated(id, acc.get(id).fold(line)(_.min(line)))
+          case (acc, _) => acc
+        }
+
       val bufferRows: Map[BufferId, Set[Int]] =
         items.foldLeft(Map.empty[BufferId, Set[Int]]) {
           case (acc, BufferRows(id, rows)) if !everyRow.contains(id) =>
@@ -202,6 +232,7 @@ object Damage:
         chromeAndSurfaces ++
           everyRow.map(BufferAll.apply) ++
           scrolled.map(BufferScrolled.apply) ++
+          rowsFrom.map { case (id, line) => BufferRowsFrom(id, line) } ++
           bufferRows.map { case (id, rows) => BufferRows(id, rows) } ++
           cellsNotSubsumedByRows.valuesIterator.flatMap(mergeSpans)
 

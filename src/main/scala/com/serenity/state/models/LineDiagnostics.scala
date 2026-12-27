@@ -98,7 +98,18 @@ final class LineDiagnostics private (
               LineDiagnostics.blocksOf(kept.sortBy(_.range.start.line), blockLines) ++ below ++ rest
           val span  = kept.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
           val total = regrouped.foldLeft(0)(_ + _.count)
-          LineDiagnostics.Carry(new LineDiagnostics(regrouped, blockLines, span, total), lines, moved, window.length)
+          // Marks below the edit move by the line shift as whole blocks, so no line of theirs is listed; the lines they
+          // pass over are named as one range instead (#3182).
+          val shiftedFrom = Option.when(lineShift != 0 && (below.nonEmpty || rest.nonEmpty))(
+            endLine + 1 + lineShift.min(0)
+          )
+          LineDiagnostics.Carry(
+            new LineDiagnostics(regrouped, blockLines, span, total),
+            lines,
+            moved,
+            window.length,
+            shiftedFrom
+          )
       case _ => LineDiagnostics.Carry(this, Set.empty, 0)
 
   /** These diagnostics with the ones starting on lines `first` to `last` replaced by `replacement`, all of which start
@@ -139,7 +150,13 @@ object LineDiagnostics:
     * (before the edit and after it), how many it moved one by one, and how many it read to decide that -- the ones
     * starting on the lines the edit can reach, whatever else shares their blocks.
     */
-  final case class Carry(diagnostics: LineDiagnostics, lines: Set[Int], remapped: Int, examined: Int = 0)
+  final case class Carry(
+      diagnostics: LineDiagnostics,
+      lines: Set[Int],
+      remapped: Int,
+      examined: Int = 0,
+      shiftedFrom: Option[Int] = None
+  )
 
   private val DefaultBlockLines = 64
 

@@ -22,7 +22,12 @@ final case class DiagnosticsState(
 /** What the last edit did to one document's diagnostics, for whoever compares the lists before and after it: the rows
   * it changed are known without walking either list.
   */
-final case class DiagnosticsMove(before: LineDiagnostics, after: LineDiagnostics, lines: Set[Int])
+final case class DiagnosticsMove(
+    before: LineDiagnostics,
+    after: LineDiagnostics,
+    lines: Set[Int],
+    shiftedFrom: Option[Int] = None
+)
 
 /** What a document shows when only a spell check put it there: `shown`, the instance its last publish gave it, carried
   * through the edits since, and the text `analysedContent` that publish's analysis read. A check that continued from
