@@ -4,7 +4,7 @@
 
 ### 2026-12-26
 
-- Typing and paging are faster in text that isn't plain Latin: Cyrillic, Greek, Korean, Thai, Indic scripts, accents typed as separate characters, and emoji. In our Linux measurements a typed letter in a line mixing Latin, Cyrillic, Korean and emoji took about 21 ms to draw instead of 61 ms. Joined emoji and variants like ❤️ are faster too. Such text also uses less memory (#3181).
+- Typing and paging are faster in text that isn't plain Latin: Cyrillic, Greek, Korean, Thai, Indic scripts, accents typed as separate characters, and emoji. In our Linux measurements a typed letter in a line mixing Latin, Cyrillic, Korean and emoji took about 21 ms to draw instead of 61 ms. Joined emoji and variants like ❤️ are faster to draw the first time. Such text also uses less memory (#3181).
 - A focused field such as Find, the command palette or a setting's value now shows a caret of its own, and the document's caret hides until you return to it. In the terminal, the terminal's own cursor moves to the field. The input method's candidates now open at the right place in the settings search.
 - The nightly now has builds for 64-bit ARM Linux: a `.deb`, a zip and a runnable jar. They have not been tried on real ARM hardware yet (#2025).
 - Linux builds now come as a `.deb` for Debian and Ubuntu beside the zip. It adds Serenity to the applications menu, puts `serenity` on the terminal's path, and offers Serenity under "Open with" for `.md`, `.txt`, `.docx`, `.odt` and `.rtf` files. The zip has the same menu entry, added by running its `install-menu-entry.sh` (#2025).
