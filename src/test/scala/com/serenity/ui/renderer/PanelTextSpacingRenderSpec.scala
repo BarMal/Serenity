@@ -6,7 +6,7 @@ import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.{PngEvidence, TestFonts, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, PngEvidence, TestFonts, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.presets.UiPreset
 import com.serenity.ui.theme.Theme
@@ -33,10 +33,8 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers with 
   private val paneId   = PaneId(0)
   private val message  = "0 error | 0 warning | 0 info"
 
-  // The bundled Monaspace Neon as AWT named the file's face (see TextMeasureCorpusFontsSpec).
-  private def codeFont =
-    FontSpec("Monaspace Neon", "Monaspace Neon Regular", 14.0f * scale, false, false, false, false)
-  private def metrics = TestMeasure.cellMetrics(codeFont)
+  private def codeFont = BundledFontSpecs.monaspaceNeon(14.0f * scale)
+  private def metrics  = TestMeasure.cellMetrics(codeFont)
 
   private def state: AppState =
     val buffer = Buffer.fromString(bufferId, "The quick brown fox jumps over the lazy dog.\n" * 20)

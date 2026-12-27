@@ -1,7 +1,5 @@
 package com.serenity.perf
 
-import java.awt.{Font, GraphicsEnvironment}
-import java.nio.file.Paths
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.unsafe.implicits.global
@@ -10,7 +8,7 @@ import com.serenity.config.{AppConfig, AppMode}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, TestFonts, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,20 +22,11 @@ class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  private def physical(resource: String, sizePx: Float): Font =
-    Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(resource).toURI).toFile).deriveFont(sizePx)
+  private val fallbackFamily = BundledFontSpecs.fallbackTest(12f).family
 
-  private val fallbackFamily =
-    val font = Font.createFont(
-      Font.TRUETYPE_FONT,
-      Paths.get(getClass.getResource("/fonts/SerenityFallbackTest.ttf").toURI).toFile
-    )
-    val _ = GraphicsEnvironment.getLocalGraphicsEnvironment.registerFont(font)
-    font.getFamily
-
-  private val codeFont    = physical("/fonts/CourierPrime-Regular.ttf", 10.0f)
+  private val codeFont    = BundledFontSpecs.courierPrime(10.0f)
   private val textFont    = codeFont
-  private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val uiFont      = TestFonts.sansSerif(12f)
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
   private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(1500 / cellMetrics.charWidth, 1000 / cellMetrics.lineHeight)
@@ -62,10 +51,10 @@ class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         None,
@@ -109,9 +98,9 @@ class SkiaGuiCellGridColdFrameSpec extends AnyFlatSpec with Matchers:
     (before, stateManager.getCurrentState.unsafeRunSync())
 
   "The fixture" should "use a physical monospaced font that lacks the wide characters, on whole cells" in {
-    TestMeasure.measurer.isMonospaced(AwtFonts.spec(codeFont)) shouldBe true
-    TestMeasure.faces.faceFor(AwtFonts.spec(codeFont)).font.getTypeface.getUTF32Glyph('中'.toInt) shouldBe 0
-    TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(codeFont), "iiiiiiiiiiii") shouldBe
+    TestMeasure.measurer.isMonospaced(codeFont) shouldBe true
+    TestMeasure.faces.faceFor(codeFont).font.getTypeface.getUTF32Glyph('中'.toInt) shouldBe 0
+    TestMeasure.measurer.glyphWidthPx(codeFont, "iiiiiiiiiiii") shouldBe
       (12.0f * cellMetrics.charWidth) +- 0.5f
   }
 
