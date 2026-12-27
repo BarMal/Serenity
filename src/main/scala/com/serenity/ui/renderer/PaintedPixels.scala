@@ -12,9 +12,14 @@ import com.serenity.ui.layout.PixelRect
   * moved back to those before it is compared, and anything the tracking cannot place -- a pixel copy, a layer composite
   * -- forgets the clear altogether, which only ever costs a redundant fill, never a missing one.
   *
+  * What was painted is kept pixel by pixel ([[TouchedPixels]]), because leaving a fill out is not only cheaper: the
+  * fill would wipe the ink the row above hangs into this one. Whether it is left out may depend only on what was
+  * painted there, never on what was painted elsewhere, or a frame that redraws one row and a frame that draws them all
+  * differ (#2634).
+  *
   * Every draw reports here and every run asks here, many times a frame, so the calls take plain ints and allocate
-  * nothing. A surface is painted by one thread at a time; the edges of the last run and of everything else painted are
-  * contained scratch arrays for that reason.
+  * nothing. A surface is painted by one thread at a time, which is what lets the edges of the last run be a contained
+  * scratch array.
   */
 final private[ui] class PaintedPixels:
   import PaintedPixels.*
@@ -23,7 +28,8 @@ final private[ui] class PaintedPixels:
   private val translation = AtomicReference(Translation.Zero)
   private val translucent = AtomicBoolean(false)
   private val lastRun     = new Array[Int](4)
-  private val touchedBox  = new Array[Int](4)
+  private val touchedArea = TouchedPixels()
+  private val within      = AtomicReference[Option[PixelRect]](None)
 
   def setTranslucent(isTranslucent: Boolean): Unit = translucent.set(isTranslucent)
 
@@ -40,42 +46,57 @@ final private[ui] class PaintedPixels:
     val everythingCleared = translation.get().isZero && !translucent.get() && !clipped
     clean.set(if everythingCleared then CleanBackground.cleared(color, cleared) else None)
     reset(lastRun)
-    reset(touchedBox)
+    touchedArea.reset(cleared)
+
+  /** `strip` was cleared to `color`, and `render` paints into it alone: there it finds what a frame that has just
+    * cleared everything does. What `render` paints is clipped to the strip, so only the strip's share of a run counts.
+    */
+  def repainting(color: RenderColor, strip: PixelRect)(render: => Unit): Unit =
+    CleanBackground.cleared(color, List(strip)).filter(_ => translation.get().isZero && !translucent.get()) match
+      case None =>
+        touched(strip.xPx, strip.yPx, strip.widthPx, strip.heightPx)
+        render
+      case fresh =>
+        val before = clean.getAndSet(fresh)
+        val outer  = within.getAndSet(Some(strip))
+        reset(lastRun)
+        touchedArea.forget(strip)
+        try render
+        finally
+          within.set(outer)
+          clean.set(before)
+          touched(strip.xPx, strip.yPx, strip.widthPx, strip.heightPx)
 
   /** Something other than a run painted `xPx, yPx, widthPx, heightPx` (in the current translation). */
   def touched(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int): Unit =
-    val moved  = translation.get()
-    val left   = moved.left(xPx)
-    val top    = moved.top(yPx)
-    val right  = moved.right(xPx + widthPx)
-    val bottom = moved.bottom(yPx + heightPx)
-    if touchedBox(0) >= touchedBox(2) then store(touchedBox, left, top, right, bottom)
-    else
-      store(
-        touchedBox,
-        math.min(touchedBox(0), left),
-        math.min(touchedBox(1), top),
-        math.max(touchedBox(2), right),
-        math.max(touchedBox(3), bottom)
-      )
+    val moved = translation.get()
+    touchedArea.add(moved.left(xPx), moved.top(yPx), moved.right(xPx + widthPx), moved.bottom(yPx + heightPx))
 
   def forgetClear(): Unit = clean.set(None)
 
-  /** A run's fill over `left, top, right, bottom` (in the current translation) is redundant only over pixels still
-    * holding the cleared colour: no other draw, nor the run painted just before (whose edge pixels a fractional
-    * position can share), has reached them, and nothing translucent is in force to make a second fill differ from the
-    * first.
+  /** Fills what a run over `left, top, right, bottom` (in the current translation) needs of its `background` before its
+    * glyphs, and says whether it needed any. Pixels still holding the cleared colour need none: no other draw, nor the
+    * run painted just before (whose edge pixels a fractional position can share), has reached them, and nothing
+    * translucent is in force to make a second fill differ from the first. Of the others only the pixel rows are filled
+    * that hold one, across the run, so ink hanging into the run from beside it is wiped where something was painted and
+    * nowhere else.
     */
-  def needsBackground(left: Int, top: Int, right: Int, bottom: Int, background: RenderColor): Boolean =
+  def fillUnclean(left: Int, top: Int, right: Int, bottom: Int, background: RenderColor)(fill: Fill): Boolean =
     val moved = translation.get()
-    val l     = moved.left(left)
-    val t     = moved.top(top)
-    val r     = moved.right(right)
-    val b     = moved.bottom(bottom)
-    translucent.get() || overlaps(lastRun, l, t, r, b) || overlaps(touchedBox, l, t, r, b) ||
-    (clean.get() match
-      case Some(untouched) => !untouched.covers(l, t, r, b, background)
-      case None            => true)
+    val strip = within.get()
+    val l     = strip.fold(moved.left(left))(_.xPx.max(moved.left(left)))
+    val t     = strip.fold(moved.top(top))(_.yPx.max(moved.top(top)))
+    val r     = strip.fold(moved.right(right))(_.rightPx.min(moved.right(right)))
+    val b     = strip.fold(moved.bottom(bottom))(_.bottomPx.min(moved.bottom(bottom)))
+    val cleanSlate =
+      !translucent.get() && !overlaps(lastRun, l, t, r, b) &&
+        clean.get().exists(_.covers(l, t, r, b, background))
+    val first = if cleanSlate then touchedArea.firstRow(l, t, r, b) else t
+    if first >= b then false
+    else
+      if cleanSlate && moved.isZero then fill(left, first, right, touchedArea.lastRow(l, t, r, b) + 1)
+      else fill(left, top, right, bottom)
+      true
 
   def ranOver(left: Int, top: Int, right: Int, bottom: Int): Unit =
     val moved = translation.get()
@@ -93,6 +114,10 @@ final private[ui] class PaintedPixels:
     edges(0) < right && left < edges(2) && edges(1) < bottom && top < edges(3)
 
 object PaintedPixels:
+
+  /** Paints a run's background over `left, top, right, bottom`. */
+  trait Fill:
+    def apply(left: Int, top: Int, right: Int, bottom: Int): Unit
 
   /** How far the graphics has been moved from the origin the clears and runs are expressed against. */
   final private case class Translation(xPx: Double, yPx: Double):

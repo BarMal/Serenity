@@ -237,8 +237,12 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
 
   def getBackgroundColor: RenderColor = delegate.getBackgroundColor
 
-  override def clearViewportExcept(color: RenderColor, preserved: scala.collection.immutable.List[PixelRect]): Unit =
-    delegate.clearViewportExcept(color, preserved)
+  override def clearViewportExcept(
+    color: RenderColor,
+    preserved: scala.collection.immutable.List[PixelRect],
+    rows: scala.collection.immutable.List[PixelRect]
+  ): Unit =
+    delegate.clearViewportExcept(color, preserved, rows)
 
   def putString(x: Int, y: Int, text: String): Unit =
     recordText(text, LayoutRect(x, y, text.length.max(1), 1))
@@ -316,6 +320,10 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
 
       def withRectClip(x: Int, y: Int, width: Int, height: Int)(render: => Unit): Unit =
         delegateOutlines.withRectClip(x, y, width, height)(render)
+
+      override def withClearedPixels(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)(
+        render: => Unit
+      ): Unit = delegateOutlines.withClearedPixels(xPx, yPx, widthPx, heightPx, color)(render)
 
       override def withPixelClip(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int)(render: => Unit): Unit =
         delegateOutlines.withPixelClip(xPx, yPx, widthPx, heightPx)(render)

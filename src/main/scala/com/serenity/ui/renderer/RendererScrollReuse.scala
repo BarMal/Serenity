@@ -29,7 +29,7 @@ private[renderer] object RendererScrollReuse:
     */
   def clearKeeping(surface: RenderSurface, background: RenderColor, plan: FramePlan): Unit =
     plan.blits.foreach(blit => surface.pixelCopying.foreach(_.copyPixels(blit.from, blit.dyPx)))
-    surface.clearViewportExcept(background, plan.preserved)
+    surface.clearViewportExcept(background, plan.preserved, plan.preserved.filter(plan.keptBands.toSet))
 
   /** Whether this frame may copy rows at all. An overlay over the editor leaves its own pixels in the rows beneath it,
     * which a copy would carry to where they do not belong, and a modal dims the whole frame the same way; damage to a

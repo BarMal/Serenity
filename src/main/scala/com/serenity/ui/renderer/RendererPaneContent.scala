@@ -33,7 +33,9 @@ object RendererPaneContent:
     orderedPanes.foreach { (paneId, pane) =>
       renderPlan.paneLayouts.get(paneId) match
         case Some(paneLayout) =>
-          aboveBottomOf(paneLayout.contentRect, context) {
+          val room =
+            renderPlan.snapshots.get(paneId).flatMap(RendererChromePlan.roomBelowRows(context, renderPlan, paneId, _))
+          aboveBottomOf(paneLayout.contentRect, room, context) {
             renderEditorPane(
               pane,
               paneLayout,
@@ -59,10 +61,17 @@ object RendererPaneContent:
     * glyphs land on the status row, which a frame that repaints chrome clears and one that does not leaves covered, so
     * the same document drew two ways depending on the frame before. Only the bottom is bounded here; the sides of what
     * a pane paints inside its content are [[withinColumns]]'s.
+    *
+    * `room`, what is left of the content under the last row when that is too little for another, is background a frame
+    * may keep ([[RendererChromePlan.roomBelowRows]]), so the last row's ink is cut off above it too (#2634).
     */
-  private def aboveBottomOf(contentRect: LayoutRect, context: RenderContext)(paint: => Unit): Unit =
-    context.surface.panelOutlines match
-      case Some(clipping) if contentRect.bottom < context.surface.viewportHeight =>
+  private def aboveBottomOf(contentRect: LayoutRect, room: Option[PixelRect], context: RenderContext)(
+    paint: => Unit
+  ): Unit =
+    (context.surface.panelOutlines, room) match
+      case (Some(clipping), Some(below)) =>
+        clipping.withPixelClip(0, 0, UnboundedPx, below.yPx)(paint)
+      case (Some(clipping), None) if contentRect.bottom < context.surface.viewportHeight =>
         clipping.withRectClip(0, 0, context.surface.viewportWidth, contentRect.bottom)(paint)
       case _ => paint
 

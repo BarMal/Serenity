@@ -4,6 +4,7 @@
 
 ### 2026-12-27
 
+- Characters taller than their line, such as the vertical lines of box drawings in some fonts, no longer lose or keep a sliver at a line's edge depending on which line was redrawn last. They now join up from line to line the same way after typing, scrolling and paging (#2634).
 - The packaged app opens its first frame about 40 to 55 ms sooner on a launch that shows the start page, roughly 9% in our Linux measurements. The start-up cache it ships with now knows the start page as well as an open document (#2422).
 - The packaged app opens its first frame about 45 to 50 ms sooner, roughly 8% in our Linux measurements. A library it is built on no longer starts the JVM's management server at launch for metrics nothing reads; attaching a profiler still starts it (#2422).
 - Chinese, Japanese and Korean documents open and page several times faster the first time their characters are shown. In our Linux measurements a long Chinese document opened in about 0.2 seconds instead of 1.1 (#2445).

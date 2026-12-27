@@ -46,7 +46,9 @@ private[renderer] object RowSpillPass:
       )
     }
 
-  /** The chrome the frame clears and paints again: every place chrome is painted, less the pixels the frame keeps. */
+  /** What the frame clears beside its rows: every place chrome is painted when it paints any, and the part of each pane
+    * its rows do not fill, less the pixels the frame keeps.
+    */
   def repaintedChrome(
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
@@ -54,14 +56,27 @@ private[renderer] object RowSpillPass:
     chrome: ChromeRepaint,
     preserved: List[PixelRect]
   ): List[PixelRect] =
-    if !chrome.paintsAny then Nil
-    else
-      val untouched = PreservedPixels.joinedRows(preserved)
-      RendererChromePlan
-        .regions(context, renderPlan, panes)
-        .flatMap(region =>
-          untouched.foldLeft(List(region))((pieces, hole) => pieces.flatMap(PreservedPixels.outside(_, hole)))
-        )
+    val untouched = PreservedPixels.joinedRows(preserved)
+    val painted   = if chrome.paintsAny then RendererChromePlan.regions(context, renderPlan, panes) else Nil
+    (painted ++ panes.flatMap((paneId, record) => emptyBelow(context, renderPlan, paneId, record))).flatMap(region =>
+      untouched.foldLeft(List(region))((pieces, hole) => pieces.flatMap(PreservedPixels.outside(_, hole)))
+    )
+
+  /** From the last row of each of a pane's columns to the bottom of its content. */
+  private def emptyBelow(
+    context: RenderContext,
+    renderPlan: EditorPaneRenderPlan,
+    paneId: PaneId,
+    record: PaneFrameRecord
+  ): List[PixelRect] =
+    renderPlan.paneLayouts.get(paneId).toList.flatMap { layout =>
+      val contentBottomPx = context.cellMetrics.toPixelY(layout.contentRect.bottom)
+      record.rowRects
+        .groupMapReduce(_.xPx)(identity)((a, b) => if a.bottomPx >= b.bottomPx then a else b)
+        .values
+        .filter(_.bottomPx < contentBottomPx)
+        .map(last => last.copy(yPx = last.bottomPx, heightPx = contentBottomPx - last.bottomPx))
+    }
 
   /** The pixels whose rows' spills are worth recording: those of a surface that keeps them from frame to frame and can
     * keep a frame's painting off them, which is what lets a later frame leave a row that spills nothing unpainted.
@@ -85,7 +100,8 @@ private[renderer] object RowSpillPass:
   ): Unit =
     val nothing   = plan.rowInk.keys.map(_ -> Set.empty[Int]).toMap
     val snapshots = renderPlan.recordSnapshots
-    plan.rowInk.foreach { (paneId, ink) =>
+    val onScreen  = context.caches.frameState.rowSpillsShownOn(context.surface.screenIdentity)
+    plan.rowInk.foreach { (paneId, held) =>
       for
         redrawn  <- plan.dirtyRowsByPane.get(paneId)
         snapshot <- snapshots.get(paneId)
@@ -95,10 +111,14 @@ private[renderer] object RowSpillPass:
           snapshot.visualLines
             .lift(row)
             .fold(Some(RowSpill.Inside))(line => measured.getOrElse(RowKey.of(line), Some(RowSpill.Inside)))
+        val shown = onScreen.getOrElse(paneId, PaneSpills.Empty)
+        def shownSpill(row: Int): RowSpill =
+          snapshot.visualLines.lift(row).flatMap(line => shown.spillOf(RowKey.of(line))).getOrElse(RowSpill.Inside)
+        val ink = held.copy(spillOf = row => held.spillOf(row).map(_.furthest(shownSpill(row))))
         // On a quiet pane every row was last painted inside its band, and bands abut, so a strip to repair needs a
-        // redrawn row that now paints past its own.
+        // redrawn row that now paints past its own, or that the screen shows doing so.
         val untouched = plan.inkModes.get(paneId).contains(RowInkMode.Quiet) &&
-          redrawn.forall(row => paintedSpill(row).contains(RowSpill.Inside))
+          redrawn.forall(row => paintedSpill(row).contains(RowSpill.Inside) && shownSpill(row) == RowSpill.Inside)
         if !untouched then
           SpillRepair.of(ink, redrawn, paintedSpill).foreach { repair =>
             context.caches.frameCounters.add(FrameCounter.SpillRepairs, 1L)
@@ -142,3 +162,4 @@ private[renderer] object RowSpillPass:
       paneId -> RowSpillMemory.settled(after, inkModes.getOrElse(paneId, RowInkMode.Reaching), shown, paneMeasured)
     }
     context.caches.frameState.rememberRowSpills(owner, next)
+    context.caches.frameState.rememberRowSpillsShown(context.surface.screenIdentity, next)
