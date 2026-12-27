@@ -21,6 +21,12 @@ final class TestFontSpecsSpec extends AnyFlatSpec with Matchers:
       (Font.BOLD | Font.ITALIC, true, true)
     )
 
+  /** AWT's reading with the face name it gives a logical family set aside: that name is AWT's platform naming
+    * ("Monospaced.plain" on Linux and Windows, "Monospaced" on macOS), and Skia resolves a logical family by family and
+    * style alone, so every field Skia reads is still compared.
+    */
+  private def readByAwt(font: Font, like: FontSpec): FontSpec = AwtFonts.spec(font).copy(faceName = like.faceName)
+
   "A logical spec" should "be what AWT reads from a font of that logical family, style and whole size" in {
     for
       family                <- Families
@@ -28,13 +34,14 @@ final class TestFontSpecsSpec extends AnyFlatSpec with Matchers:
       size                  <- List(9, 12, 14, 20)
     do
       withClue(s"$family style $style size $size: ")(
-        TestFontSpecs.logical(family, size.toFloat, bold, italic) shouldBe AwtFonts.spec(new Font(family, style, size))
+        TestFontSpecs.logical(family, size.toFloat, bold, italic) shouldBe
+          readByAwt(new Font(family, style, size), TestFontSpecs.logical(family, size.toFloat, bold, italic))
       )
   }
 
   it should "be what AWT reads from a logical font derived to a fractional size" in {
     TestFontSpecs.logical("Monospaced", 13.5f) shouldBe
-      AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12).deriveFont(13.5f))
+      readByAwt(new Font(Font.MONOSPACED, Font.PLAIN, 12).deriveFont(13.5f), TestFontSpecs.logical("Monospaced", 13.5f))
   }
 
   it should "carry no text attributes" in {
