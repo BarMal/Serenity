@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
 import java.nio.file.{Files, Paths}
 
 import scala.util.Random
@@ -8,8 +7,9 @@ import scala.util.Random
 import com.serenity.richtext.{RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.testkit.{TestFonts, TestMeasure}
+import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -24,8 +24,8 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
   private val config   = FontLoader.FontConfig()
   private val bufferId = BufferId(1)
 
-  private def codeFont(sizePt: Float, ligatures: Boolean): Font =
-    AwtFonts.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = ligatures))
+  private def codeFont(sizePt: Float, ligatures: Boolean): FontSpec =
+    FontLoader.previewCodeSpec(config.copy(fontSize = sizePt, enableLigatures = ligatures))
 
   private val sizes = List(11.0f, 12.0f, 13.0f, 14.0f, 15.0f, 16.0f, 18.0f)
 
@@ -45,30 +45,36 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
         )
       }
 
-  private def metricsOf(font: Font): CellMetrics = TestMeasure.cellMetrics(font)
+  private def metricsOf(font: FontSpec): CellMetrics = TestMeasure.cellMetrics(font)
 
   /** What the wrap itself says: the count `VisualRowCounts.forBuffer` takes for a line it does not shortcut. */
-  private def wrapped(text: String, widthPx: Int, font: Font): Int =
+  private def wrapped(text: String, widthPx: Int, font: FontSpec): Int =
     TextLayoutSnapshot
       .boundedVisualLinesForText(
         text,
         0,
         widthPx,
-        AwtFonts.spec(font),
+        font,
         cellMetricsOverride = Some(metricsOf(font)),
         wrapCache = TestMeasure.wrapCache()
       )
       .length
       .max(1)
 
-  private def counted(buffer: Buffer, widthPx: Int, font: Font, cache: WrappedLineCache, forceCells: Boolean = false) =
+  private def counted(
+    buffer: Buffer,
+    widthPx: Int,
+    font: FontSpec,
+    cache: WrappedLineCache,
+    forceCells: Boolean = false
+  ) =
     val rows =
-      VisualRowCounts.forBuffer(buffer, widthPx, AwtFonts.spec(font), Some(metricsOf(font)), forceCells, cache)
+      VisualRowCounts.forBuffer(buffer, widthPx, font, Some(metricsOf(font)), forceCells, cache)
     Vector.tabulate(buffer.document.content.lineCount)(rows.rowsIn)
 
   /** Widths either side of a line's own width, so the margin the wrap keeps from the edge is crossed both ways. */
-  private def widthsAround(text: String, font: Font): List[Int] =
-    val total = TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(font), text)
+  private def widthsAround(text: String, font: FontSpec): List[Int] =
+    val total = TestMeasure.measurer.glyphWidthPx(font, text)
     List(math.floor(total).toInt - 1, math.floor(total).toInt, math.ceil(total).toInt, math.ceil(total).toInt + 1)
       .map(math.max(1, _))
       .distinct
@@ -151,7 +157,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       buffer,
       1472,
-      AwtFonts.spec(font),
+      font,
       Some(metricsOf(font)),
       false,
       TestMeasure.wrapCache(),
@@ -172,7 +178,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
   }
 
   "The proportional text font" should "wrap every line" in {
-    val font   = AwtFonts.previewTextFont(config)
+    val font   = FontLoader.previewTextSpec(config)
     val buffer = Buffer.fromString(bufferId, Vector.tabulate(40)(line => s"short line $line").mkString("\n"))
     val cache  = TestMeasure.wrapCache()
 
@@ -221,22 +227,19 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
         .mkString(" ")
     }
 
-  private def proportionalFonts: List[(String, Font)] =
-    val plainOf = List(Font.SERIF, Font.SANS_SERIF)
-    val withKern = (font: Font) =>
-      font.deriveFont(java.util.Map.of(java.awt.font.TextAttribute.KERNING, java.awt.font.TextAttribute.KERNING_ON))
-    val textNoLig = (size: Float) => AwtFonts.previewTextFont(config.copy(fontSize = size, textLigatures = false))
-    plainOf.flatMap(family =>
-      List(12.0f, 14.0f, 18.0f).map(size =>
-        s"$family $size pt" -> Font(family, Font.PLAIN, size.toInt).deriveFont(size)
-      )
-    ) ++
+  private def proportionalFonts: List[(String, FontSpec)] =
+    val plainOf = List[(String, Float => FontSpec)](
+      LogicalFontFamilies.Serif     -> (size => TestFonts.serif(size)),
+      LogicalFontFamilies.SansSerif -> (size => TestFonts.sansSerif(size))
+    )
+    val textNoLig = (size: Float) => FontLoader.previewTextSpec(config.copy(fontSize = size, textLigatures = false))
+    plainOf.flatMap((family, at) => List(12.0f, 14.0f, 18.0f).map(size => s"$family $size pt" -> at(size))) ++
       List(12.0f, 16.0f).map(size => s"previewTextFont ligatures off $size pt" -> textNoLig(size)) ++
-      plainOf.map(family => s"$family 14 pt, kerning on" -> withKern(Font(family, Font.PLAIN, 14).deriveFont(14.0f)))
+      plainOf.map((family, at) => s"$family 14 pt, kerning on" -> at(14.0f))
 
   "A proportional font" should "count every line as the wrap does, with a table or without, at widths either side of the line's own" in {
     val tabled = proportionalFonts.collect {
-      case (label, font) if NominalAdvances.of(AwtFonts.spec(font), TestMeasure.measurer).isDefined => label
+      case (label, font) if NominalAdvances.of(font, TestMeasure.measurer).isDefined => label
     }
     // Which fonts the guard reaches depends on the platform's font stack. The CI console does not show `info`, so the
     // list also goes beside the test reports, which each operating system uploads.
@@ -257,5 +260,5 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
 
   it should "have no table when kerning is asked for" in
     proportionalFonts.filter(_._1.endsWith("kerning on")).foreach { (label, font) =>
-      withClue(s"$label: ")(NominalAdvances.of(AwtFonts.spec(font), TestMeasure.measurer) shouldBe None)
+      withClue(s"$label: ")(NominalAdvances.of(font, TestMeasure.measurer) shouldBe None)
     }

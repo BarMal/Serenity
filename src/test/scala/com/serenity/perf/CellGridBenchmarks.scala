@@ -3,7 +3,7 @@ package com.serenity.perf
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, AppMode, DockedCornerStyle}
 import com.serenity.state.models.AppState
-import com.serenity.testkit.{AwtFonts, StateManagerOwner, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, StateManagerOwner, TestMeasure}
 import com.serenity.ui.layout.{RichTextContext, TextLayoutSnapshot, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.{ChromeOn, FramePixels, SkiaFrames}
@@ -20,7 +20,7 @@ private[perf] object CellGridBenchmarks:
   private val Lines         = 40
   private val width         = 1200
   private val height        = 800
-  private lazy val codeFont = BenchmarkFonts.courierPrimeRegular().deriveFont(10.0f)
+  private lazy val codeFont = BundledFontSpecs.courierPrime(10.0f)
   private lazy val cells    = TestMeasure.cellMetrics(codeFont)
   private lazy val viewport = ViewportSize(width / cells.charWidth, height / cells.lineHeight)
 
@@ -62,8 +62,8 @@ private[perf] object CellGridBenchmarks:
         false,
         surface,
         viewport,
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(codeFont),
+        codeFont,
+        codeFont,
         cells,
         None,
         caches
@@ -85,7 +85,7 @@ private[perf] object CellGridBenchmarks:
               content,
               0,
               width,
-              AwtFonts.spec(codeFont),
+              codeFont,
               forceCellLayout = true,
               richText = RichTextContext.plain,
               wrapCache = TestMeasure.wrapCache()
