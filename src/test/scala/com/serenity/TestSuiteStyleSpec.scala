@@ -130,6 +130,7 @@ class TestSuiteStyleSpec extends AnyFlatSpec with Matchers:
   private val ChildProcessMains =
     Set(
       "crash/KillRecoveryChild.scala",
+      "app/ProcessSpawnerChild.scala",
       "app/SkiaLazinessChild.scala",
       "app/ToolkitSelectionChild.scala",
       "diagnostics/ShutdownBoundChild.scala",
