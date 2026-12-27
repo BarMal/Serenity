@@ -11,7 +11,9 @@ import com.serenity.ui.layout.TextLayoutSnapshot
 /** The buffer lines a buffer's panes show, as sorted runs of consecutive lines, compared by value: a frame that shows
   * the same lines as the one before finds the annotations worked out for them ([[LineAnnotationsKey]]).
   */
-final case class VisibleLineRanges(runs: Vector[Range.Inclusive])
+final case class VisibleLineRanges(runs: Vector[Range.Inclusive]):
+
+  def contains(line: Int): Boolean = runs.exists(_.contains(line))
 
 object VisibleLineRanges:
 
