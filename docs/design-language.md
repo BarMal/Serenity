@@ -141,34 +141,92 @@ cursor system would collide with these, so there is one system:
 - **Edge anchors.** A locked item can be docked to an anchor along a window edge (corners and edge midpoints).
   Corner placement of floating surfaces already exists [14].
 - **Cursor-line dock.** Small contextual items can be docked to the cursor line, where they form the readout.
-- **Floating or flush.** A docked element is either an inset island with every corner rounded, or flush against the
+- **Islands or flush.** A docked element is either an inset island with every corner rounded, or flush against the
   window. `ui.docked_corner_style` already offers `floating` and `flush` [15].
 - **What reserves space.** A docked panel with a list (outline, problems, explorer) reserves its own space. A small
   docked item (status, tabs) sits over the document.
 
-**Open:** the default docked style. The recommendation on the table is islands for small items and flush blocks for
-lists, with the preset able to choose either.
+**Decided:** islands throughout are the default, for small items and for list panels alike. Flush blocks remain
+available through the preset, for a conventional layout. `ui.docked_corner_style` defaults to `flush` today [15], so
+this changes a default.
 
 ## The command palette
 
-- **Slim by default.** It opens as a single search bar. Results appear beneath only once the user types.
-- **Hide.** A hide control collapses the palette to a small chip that keeps the query and results, so the content
-  beneath can be checked; showing it restores the state. Settings uses the same control. **Open:** its key.
+- **Slim and wide by default.** It opens as a single search bar at the palette's usual width. Results appear beneath
+  only once the user types.
+- **Hide with the palette key.** The palette key is `Ctrl+P` (`Cmd+P` on macOS) [20]. Pressed while the palette is
+  open, it collapses the palette to a small chip that keeps the query and results, so the content beneath can be
+  checked; pressed again, it restores them. `Esc` closes the palette and discards the query. Settings hides and shows
+  the same way.
 - **Placement is configurable:** a fixed spot or at the cursor. `ui.command_runner.cursor_peek.placement` is the
   existing prototype of cursor placement [16].
-- **Inline variant.** A narrow bar directly under the cursor, with one-line results and no descriptions, for people
-  who know the command's name.
-
-**Open:** whether the wide slim bar or the inline bar is the default.
+- **Inline variant, as an option.** The entry field sits exactly where the cursor is, on the cursor's own line and
+  starting at the caret, drawn over the rest of that line. Results are one line each, beneath it, with no
+  descriptions. Nothing in the document moves.
 
 This supersedes neither #2570 item 8 nor #2577; it is the visual and behavioural target those issues should be
 reconciled with.
 
-## One surface anatomy
+## Components
 
-Every picker, menu and panel is built from the same parts, in this order: **prompt, section heading, row, key cap,
-footer**. A row has one geometry everywhere: title, optional one-line description, right-aligned state or shortcut.
-Controls are drawn components in the GUI, not text glyphs.
+Surfaces are not designed one by one. Every surface is composed from one set of components, so a surface that has not
+been designed yet is specified by listing its parts.
+
+### The set
+
+| Component | Purpose | Notes |
+| --- | --- | --- |
+| **Surface** | The container of everything floating or docked | Takes its elevation, radius and material from its presence state |
+| **Field** | One line of text entry: prompt, find, rename, a setting's value | Prompt glyph, text, optional trailing count or control |
+| **Section heading** | Names a group of rows | Small label type; never selectable |
+| **Row** | One selectable item | Title, optional one-line description, right-aligned state or key caps; one height per density |
+| **Tree row** | A row with depth | A row plus indent and a disclosure control |
+| **Key cap** | Shows a key | Never a button |
+| **Chip** | A short, quiet readout or a collapsed surface | The cursor readout and the hidden palette are chips |
+| **Button** | One action | Text, or icon with a text label available to assistive technology |
+| **Toggle, checkbox, segmented control** | A setting's value | Drawn in the GUI; glyphs in the TUI |
+| **Tab** | One of several documents or views | |
+| **Divider** | Separates regions inside a surface | One hairline; never doubled with a border |
+| **Footer** | Key hints and counts for the surface | Muted; optional |
+| **Scrollbar** | Position in a list or document | Thin; visible on scroll or hover |
+| **Notice** | A message that needs no answer | Carries a status colour and an optional action |
+| **Empty state** | What a list says when it has nothing | One muted line; never a blank surface |
+
+The existing widgets (`Controls`, `Dropdown`, `SelectableList`, `MultiSelectList`, `TextField`, `TreeView`,
+`Progress`) are the starting point [21].
+
+### States
+
+Every interactive component has the same states, drawn the same way everywhere: **rest, hover, pressed, selected,
+focused, disabled**. Hover, pressed and disabled colours exist today [22]. Selected and focused are different roles
+and never share a colour (see Tokens). Focus is always visible without relying on colour alone.
+
+### Rules
+
+1. **One row geometry.** A list anywhere in the app uses Row or Tree row. No surface defines its own.
+2. **One order.** Inside a surface the parts run field, section heading, rows, footer.
+3. **No surface-specific colours.** A component reads theme roles only.
+4. **Text never truncates silently.** A title that does not fit ends in an ellipsis and is available in full on focus.
+5. **Density changes spacing, not structure.**
+6. **A new surface needs no new component** unless this table is extended first.
+
+### Surfaces as compositions
+
+| Surface | Composition |
+| --- | --- |
+| Command palette | Surface, field, section headings, rows, footer |
+| Find and replace | Surface, two fields, buttons, a chip for the match count |
+| Explorer | Surface, section heading, tree rows, empty state |
+| Outline | Surface, section heading, tree rows |
+| Diagnostics | Surface, section headings by file, rows with a status colour |
+| Settings | Surface, field for search, section headings, rows whose trailing part is a toggle, segmented control or field |
+| Context menu | Surface, grouped rows with dividers, key caps |
+| Shortcuts help | Surface, section headings, rows with key caps |
+| Tab strip | Surface, tabs |
+| Status | Surface, chips |
+| Cursor stack | Chips at rest; surfaces with one row each when expanded |
+| Start page | Section headings, rows, key caps; no surface |
+| Notices | Surface, notice |
 
 ## Tokens
 
@@ -185,12 +243,65 @@ Controls are drawn components in the GUI, not text glyphs.
 
 ## Motion
 
-- **Only presence changes move:** summon, dismiss, expand, collapse, dock. Nothing moves while the user types or
-  reads.
-- **Default 180 ms** in, about two thirds of that out, a short travel of about 8 px, decelerating, no bounce.
-- **Configurable** duration, and off entirely. The operating system's reduce-motion setting turns it off [1].
-- **Implementation contract** from the performance plan: time-based, sampled by the renderer at paint time, no state
-  commit per frame, damage limited to the moving layer [1].
+Motion is subtle and polished, and it must not cost the performance work anything. It is designed around the
+constraints at the top of this document.
+
+### What moves
+
+Only presence changes move. Nothing moves while the user types, reads or scrolls.
+
+| Transition | Motion |
+| --- | --- |
+| A surface appears | Fades in and travels about 8 px toward its resting place |
+| A surface disappears | Fades out over a shorter time, with half the travel |
+| The cursor stack expands or collapses | Items fade and travel in sequence, about 30 ms apart |
+| A surface hides to a chip, or returns | Fades and scales slightly toward the chip |
+| An item docks or undocks | Moves from its old place to its new one |
+| Peek becomes locked | Surface opacity and the document dim cross-fade |
+| The theme or setup changes | Optional cross-fade; off by default |
+
+### Timing
+
+- **Three durations:** fast 120 ms, base 180 ms, slow 260 ms. Appearing uses base; disappearing uses fast; docking
+  uses slow.
+- **Decelerating, no bounce, no overshoot.**
+- **Interruptible.** A transition reversed midway continues from where it is, not from the start.
+
+### Performance rules
+
+1. **Presentation only.** State changes commit at once. A transition is a runtime-only presentation value, never
+   part of application state, and input never waits for one [1].
+2. **Time-based and sampled at paint.** The renderer asks each transition for its value at the current time. There is
+   no tick and no state commit per frame [1].
+3. **Nothing runs at rest.** Frames are requested only while a transition is active. An idle window schedules no
+   work.
+4. **Only opacity and transform.** A transition changes the alpha, position or scale of an already-painted layer. It
+   never causes layout, text measurement or a repaint of the layer's content.
+5. **Damage is bounded.** A frame of a transition damages only the union of the layer's old and new bounds [1].
+6. **Late frames are dropped, not queued.** A transition that misses its budget shows its end state.
+7. **The document is never animated.** Text, caret movement and scrolling are outside this section. Caret glide and
+   smooth scroll are separate proposals [1].
+8. **It must be measured.** Each transition lands with a benchmark, and the typing and scrolling benchmarks must not
+   regress.
+
+### Order of delivery
+
+1. **Fades first.** Layer alpha is the one compositing parameter that exists today [5], so opacity-only appear and
+   disappear can be built before anything else.
+2. **Travel, scale and docking moves** need a layer to own its own buffer, which is the same seam as blur and shadows
+   [5].
+
+> Caution, here be imagine dragons: that fades are cheap with today's compositor is an inference from the layer
+> model's description, not a measurement. It needs a spike on the target laptop before it is relied on.
+
+### Settings
+
+- **Level:** off, reduced (fades only, no travel), or full. The operating system's reduce-motion setting selects
+  reduced or off [1].
+- **Speed:** a multiplier on the three durations.
+- **Per transition:** each row of the table above can be turned off.
+- The preset carries these. `motion.*` and `ui.motion.*` are removed keys and cannot be reused [4]; a new namespace
+  such as `ui.transitions.*` is proposed.
 - The TUI does not animate.
 
 ## Materials
@@ -212,17 +323,11 @@ are wanted as built-ins:
 | **Harbour** | Dark navy, an evolution of the current dark theme, teal structure with an amber caret |
 | **Graphite** | Neutral dark, code-first, warm accent |
 
-**Open:** the full built-in set. The proposal on the table is these three in light and dark, plus high-contrast light
-and dark.
+**Open:** the full built-in set.
 
 ## Open decisions
 
-1. Default docked style: islands, flush blocks, or islands for small items and blocks for lists.
-2. Default palette: wide slim bar or inline bar.
-3. The key that hides and shows the palette and settings.
-4. The built-in colour themes.
-5. Surfaces not yet designed against this language: find and replace, explorer, diagnostics panel, split panes, start
-   page, settings.
+1. The built-in colour themes.
 
 ## Appendix: rough patches found in the shipped app
 
@@ -263,3 +368,6 @@ notices, modals, high-contrast, HiDPI.
 - [17] `src/main/scala/com/serenity/ui/theme/Theme.scala`
 - [18] `src/main/scala/com/serenity/ui/layout/CornerRounding.scala`
 - [19] `src/main/scala/com/serenity/ui/layout/SpacingScale.scala`
+- [20] `docs/user/keyboard.md`
+- [21] `src/main/scala/com/serenity/ui/widget/`
+- [22] `src/main/scala/com/serenity/ui/theme/InteractionStates.scala`
