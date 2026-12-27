@@ -323,15 +323,23 @@ object DamageProducer:
     // holding another line's marks.
     // Without a carry of its own -- a publish, or a publish and an edit in one transition -- the marks that came or went
     // are what is drawn differently; a mark that stayed stays drawn, and the text an edit moved is the layout diff's.
+    // Past a screenful of them, cells buy nothing a row would not, and each later combine would regroup them all.
     def rangesDamage(ranges: Iterable[LspRange]): Damage =
-      Monoid[Damage].combineAll(ranges.iterator.map(rangeDamage(bufferId, _)))
+      if ranges.sizeIs > afterBuffer.viewport.visibleLines then
+        Damage.BufferRows(bufferId, ranges.iterator.flatMap(range => range.start.line to range.end.line).toSet)
+      else Monoid[Damage].combineAll(ranges.iterator.map(rangeDamage(bufferId, _)))
     val reshaped = move match
       case Some(known) =>
         known.retouched.fold(if known.lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, known.lines))(
           rangesDamage
         )
       case None =>
-        rangesDamage(AnnotationLineIndex.changedDiagnostics(beforeDiagnostics, afterDiagnostics).map(_.range))
+        AnnotationLineIndex
+          .changedDiagnosticsOrLines(beforeDiagnostics, afterDiagnostics, afterBuffer.viewport.visibleLines)
+          .fold(
+            lines => if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines),
+            changed => rangesDamage(changed.map(_.range))
+          )
     move.flatMap(_.shiftedFrom).fold(reshaped)(line => reshaped |+| Damage.BufferRowsFrom(bufferId, line))
 
   private def rangeDamage(bufferId: BufferId, range: LspRange): Damage =

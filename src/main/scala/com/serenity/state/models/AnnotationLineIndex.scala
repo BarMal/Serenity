@@ -107,31 +107,57 @@ object AnnotationLineIndex:
   def changedDiagnostics(before: LineDiagnostics, after: LineDiagnostics): List[Diagnostic] =
     if before eq after then Nil
     else
-      val (was, now) = pastSharedStart(before.all, after.all)
-      val sharedEnd =
-        if was.isEmpty || now.isEmpty then 0
-        else was.reverseIterator.zip(now.reverseIterator).takeWhile(_ == _).size
-      val earlier = was.dropRight(sharedEnd)
-      val later   = now.dropRight(sharedEnd)
-      def counted(diagnostics: List[Diagnostic]): Map[Diagnostic, Int] =
-        diagnostics.groupMapReduce(identity)(_ => 1)(_ + _)
-      val (wasCount, nowCount) = (counted(earlier), counted(later))
-      (wasCount.keySet ++ nowCount.keySet).iterator.flatMap { diagnostic =>
-        val difference = wasCount.getOrElse(diagnostic, 0) - nowCount.getOrElse(diagnostic, 0)
-        Iterator.fill(difference.abs)(diagnostic)
-      }.toList
+      val (earlier, later) = differingMiddle(before.all, after.all)
+      counted(earlier, later)
+
+  /** As [[changedDiagnostics]] while they differ on no more than `limit` lines, and past that those lines, as
+    * [[changedLines]] finds them. The lines are grouped first, which is cheaper than counting every diagnostic: a
+    * diagnostic that came or went changes every line it covers, so only those on the lines that differ are counted.
+    */
+  def changedDiagnosticsOrLines(
+    before: LineDiagnostics,
+    after: LineDiagnostics,
+    limit: Int
+  ): Either[Set[Int], List[Diagnostic]] =
+    if before eq after then Right(Nil)
+    else
+      val (earlier, later) = differingMiddle(before.all, after.all)
+      val lines            = linesDiffering(earlier, later)
+      if lines.sizeIs > limit then Left(lines)
+      else
+        def onThem(diagnostic: Diagnostic): Boolean = spannedLines(diagnostic).exists(lines.contains)
+        Right(counted(earlier.filter(onThem), later.filter(onThem)))
+
+  private def counted(earlier: List[Diagnostic], later: List[Diagnostic]): List[Diagnostic] =
+    def counts(diagnostics: List[Diagnostic]): Map[Diagnostic, Int] =
+      diagnostics.groupMapReduce(identity)(_ => 1)(_ + _)
+    val (wasCount, nowCount) = (counts(earlier), counts(later))
+    (wasCount.keySet ++ nowCount.keySet).iterator.flatMap { diagnostic =>
+      val difference = wasCount.getOrElse(diagnostic, 0) - nowCount.getOrElse(diagnostic, 0)
+      Iterator.fill(difference.abs)(diagnostic)
+    }.toList
 
   /** Most of a check's findings are the ones it found last time, so only those between the shared start and the shared
     * end are grouped.
     */
   private def differingLines(before: List[Diagnostic], after: List[Diagnostic]): Set[Int] =
+    val (earlier, later) = differingMiddle(before, after)
+    linesDiffering(earlier, later)
+
+  private def linesDiffering(earlier: List[Diagnostic], later: List[Diagnostic]): Set[Int] =
+    val (was, now) = (diagnosticsBySpannedLine(earlier), diagnosticsBySpannedLine(later))
+    (was.keySet ++ now.keySet).filter(line => was.get(line) != now.get(line))
+
+  /** `before` and `after` without the diagnostics they share at their start and at their end. */
+  private def differingMiddle(
+    before: List[Diagnostic],
+    after: List[Diagnostic]
+  ): (List[Diagnostic], List[Diagnostic]) =
     val (was, now) = pastSharedStart(before, after)
     val sharedEnd =
       if was.isEmpty || now.isEmpty then 0
       else was.reverseIterator.zip(now.reverseIterator).takeWhile(_ == _).size
-    val earlier = diagnosticsBySpannedLine(was.dropRight(sharedEnd))
-    val later   = diagnosticsBySpannedLine(now.dropRight(sharedEnd))
-    (earlier.keySet ++ later.keySet).filter(line => earlier.get(line) != later.get(line))
+    (was.dropRight(sharedEnd), now.dropRight(sharedEnd))
 
   @tailrec
   private def pastSharedStart(

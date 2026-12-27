@@ -94,8 +94,8 @@ private[perf] object EditRemapBenchmarks:
       () => carried
     )
 
-  /** The damage of a publish that marks the first word of each of 5,000 lines: no edit carried them, so every mark
-    * that came is damaged on its own cells.
+  /** The damage of a publish that marks the first word of each of 5,000 lines: no edit carried them, so every mark that
+    * came is damaged on its own cells.
     */
   private def diagnosticsPublishDamage(): BenchmarkRunner.Benchmark =
     val state = editorState(largeMultilineDocument(Annotated), None)
@@ -124,8 +124,7 @@ private[perf] object EditRemapBenchmarks:
         assert(
           Damage.damagesLine(buffer(state).id, damage, Annotated - 1),
           "the last marked line was not damaged"
-        )
-      ,
+        ),
       () => damage
     )
 
