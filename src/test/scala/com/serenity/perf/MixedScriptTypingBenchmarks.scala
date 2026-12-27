@@ -10,6 +10,7 @@ import com.serenity.keystroke.events.InsertChar
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
+import com.serenity.testkit.StateManagerOwner
 
 /** `skia.laptop.render.typing_frame_2x` in lines that mix Latin, Cyrillic, Korean and emoji, and in lines of Latin with
   * joined emoji and variants, with new text on every call: one call is the keystroke through the `StateManager` and the
@@ -69,11 +70,14 @@ private[perf] object MixedScriptTypingBenchmarks:
       case _     => ('\uac00' + random.nextInt(11172)).toChar
     }
 
-  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     typing("laptop.render.typing_frame_2x.mixed_scripts.skia_raster", MixedScripts) ++
       typing("laptop.render.typing_frame_2x.joined_emoji.skia_raster", JoinedEmoji)
 
-  private def typing(name: String, words: Vector[String])(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  private def typing(name: String, words: Vector[String])(using
+    IORuntime,
+    StateManagerOwner
+  ): List[BenchmarkRunner.Benchmark] =
     lazy val (stateManager, _) =
       LaptopFrameBenchmarks.stateManagerHolding(prose(words, paragraphs = 300), cursorLine = 150, cursorColumn = 40)
     def current: AppState = stateManager.getCurrentState.unsafeRunSync()
@@ -104,6 +108,7 @@ private[perf] object MixedScriptTypingBenchmarks:
     )
 
   def main(args: Array[String]): Unit = BenchmarkMain.run {
-    given IORuntime = IORuntime.global
-    BenchmarkRunner.printResults(BenchmarkRunner.runMatching(args.toList, AllThreadsRows(benchmarks)))
+    StateManagerOwner.scoped:
+      given IORuntime = IORuntime.global
+      BenchmarkRunner.printResults(BenchmarkRunner.runMatching(args.toList, AllThreadsRows(benchmarks)))
   }

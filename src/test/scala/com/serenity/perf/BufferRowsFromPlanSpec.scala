@@ -4,13 +4,14 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.Enter
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, BufferId, Damage}
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The rows a frame repaints for [[Damage.BufferRowsFrom]] (#3182): every row shown from its line down, and none above;
   * on an image whose frame has just reflowed below an Enter, those rows are dirty already, so it adds none.
   */
-class BufferRowsFromPlanSpec extends AnyFlatSpec with Matchers:
+class BufferRowsFromPlanSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
