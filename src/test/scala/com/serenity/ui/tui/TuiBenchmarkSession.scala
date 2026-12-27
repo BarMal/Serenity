@@ -9,7 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.createBuffer
 import com.serenity.state.manager.{DamageProducer, RenderCaches, StateManager}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{PerfAllocation, SharedDictionary}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.{TestTemp, setBufferForPane}
 import org.typelevel.log4cats.LoggerFactory
@@ -34,13 +34,15 @@ object TuiBenchmarkSession:
     val config              = TuiEnvironment.DefaultConfig.withWordWrap(true)
     val stateManager =
       (for
-        manager <- TuiRuntime.makeStateManager(
-          config.withHotkeyConfig(config.inputConfig.hotkeyConfig.forTerminalUse),
-          sessionRootOverride = Some(TestTemp.directory("serenity-tui-benchmarks")),
-          configPersistencePath = None,
-          projectTasksEnabled = false,
-          dictionaryCache = SharedDictionary.cacheFor(config)
-        )(NoOpLogger[IO])
+        manager <- PerfAllocation.unowned(
+          TuiRuntime.makeStateManager(
+            config.withHotkeyConfig(config.inputConfig.hotkeyConfig.forTerminalUse),
+            sessionRootOverride = Some(TestTemp.directory("serenity-tui-benchmarks")),
+            configPersistencePath = None,
+            projectTasksEnabled = false,
+            dictionaryCache = SharedDictionary.cacheFor(config)
+          )(NoOpLogger[IO])
+        )
         buffer <- manager.createBuffer(text, None)
         state  <- manager.getCurrentState
         _      <- manager.setBufferForPane(state.persisted.layout.editorPanes.keys.head, buffer)

@@ -42,7 +42,11 @@ object DiagnosticsEditRemap:
           lastMoves = state.lastMoves.updated(
             uri,
             DiagnosticsMove(found, moved, carry.lines, Some(carry.retouched), carry.shiftedFrom)
-          )
+          ),
+          spellBases = state.spellBases
+            .get(uri)
+            .filter(_.shown eq found)
+            .fold(state.spellBases - uri)(base => state.spellBases.updated(uri, base.copy(shown = moved)))
         )
     }
 

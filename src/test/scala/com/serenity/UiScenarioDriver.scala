@@ -3,7 +3,7 @@ package com.serenity
 import java.nio.file.{Files, Path}
 import java.util.concurrent.atomic.AtomicReference
 
-import cats.effect.IO
+import cats.effect.{IO, Resource}
 import com.serenity.config.ConfigManagerTestSupport
 import com.serenity.keystroke.events.ResizeEvent
 import com.serenity.rope.Balance
@@ -342,14 +342,17 @@ object UiScenarioDriver:
     uiPresetStore: Option[UiPresetStore] = None,
     isolatedConfig: Boolean = false,
     sessionRoot: Option[Path] = None
-  )(using Balance): IO[UiScenarioDriver] =
+  )(using Balance): Resource[IO, UiScenarioDriver] =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger
-    for
+    val configured = for
       configuredSessionRoot <- sessionRoot.fold(IO.blocking(TestTemp.directory(s"$name-ui-scenario")))(IO.pure)
       configuredInitialConfig <-
         if isolatedConfig then IO.blocking(ConfigManagerTestSupport.loadConfig(Some(isolatedConfigPath.toString)))
         else IO.pure(initialConfig)
+    yield (configuredSessionRoot, configuredInitialConfig)
+    for
+      (configuredSessionRoot, configuredInitialConfig) <- Resource.eval(configured)
       manager <- StateManager(
         logger,
         onFontConfigChanged = (_: FontConfig) => IO.unit,
@@ -359,7 +362,7 @@ object UiScenarioDriver:
         dictionaryCache = SharedDictionary.cacheFor(configuredInitialConfig),
         layoutMeasurerFor = TestMeasure.layoutMeasurerFor
       )
-      driver <- over(manager, environment, artifactDirectory)
+      driver <- Resource.eval(over(manager, environment, artifactDirectory))
     yield driver
 
   /** A driver over a state manager built elsewhere -- one with substituted infrastructure, such as storage that refuses

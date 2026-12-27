@@ -413,8 +413,8 @@ final class SkiaShapedTextCache(
       }
     }
 
-  /** Text of any other left-to-right script, shaped with the runs `TextLine` would choose; `None` when it has invisible
-    * joiners or selectors, which `TextLine` gives fonts of their own, or a character has no font.
+  /** Text of any other left-to-right script, shaped with the runs `TextLine` would choose; `None` for the text
+    * [[GraphemeRuns]] refuses.
     */
   private def shapeByGrapheme(text: String, font: ShapingFont): Option[SkiaShapedStretch] =
     GraphemeRuns.of(text, font.font, fallbacks).flatMap { runs =>
@@ -422,7 +422,7 @@ final class SkiaShapedTextCache(
       shaper.shape(
         text,
         runs.fonts.map((end, runFont) => FontRun(end, runFont)).iterator.asJava,
-        Iterator.single(BidiRun(text.length, 0)).asJava,
+        runs.levels.map((end, level) => BidiRun(end, level)).iterator.asJava,
         runs.scripts.map((end, script) => ScriptRun(end, script)).iterator.asJava,
         Iterator.single(LanguageRun(text.length, "en")).asJava,
         font.options,
@@ -535,9 +535,12 @@ private[skia] object BidiShaping:
   def skiaFontRuns(runs: Vector[(Int, Font)]): Vector[FontRun] =
     runs.scanLeft(0)(_ + _._1).drop(1).zip(runs).map((end, run) => FontRun(end, run._2))
 
-  def levelRuns(text: String): Vector[BidiRun] =
+  def levelRuns(text: String): Vector[BidiRun] = levels(text).map((end, level) => BidiRun(end, level))
+
+  /** Each bidi run's end and level. */
+  def levels(text: String): Vector[(Int, Int)] =
     val bidi = java.text.Bidi(text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT)
-    Vector.tabulate(bidi.getRunCount)(run => BidiRun(bidi.getRunLimit(run), bidi.getRunLevel(run)))
+    Vector.tabulate(bidi.getRunCount)(run => (bidi.getRunLimit(run), bidi.getRunLevel(run)))
 
   /** A script run for each stretch of one script; what has no script of its own (spaces, digits, punctuation) takes the
     * script before it, or the one after it at the start of the text.

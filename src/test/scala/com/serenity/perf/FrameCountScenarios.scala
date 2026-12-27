@@ -10,7 +10,7 @@ import com.serenity.keystroke.events.{Event, PageDown, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.benchmark.ShapingTraffic
 import com.serenity.ui.layout.{BundledInterFont, ViewportSize}
 import com.serenity.ui.renderer.{FontSpec, FrameOutput, RenderSurface, RendererFramePlanner, ScreenIdentity}
@@ -31,11 +31,11 @@ private[perf] object FrameCountScenarios:
   val LogicalWidthPx  = 1500
   val LogicalHeightPx = 1000
 
-  private val codeFont                     = BundledInterFont.plain(12f)
-  private val textFont                     = BundledInterFont.plain(14f)
-  private val uiFont                       = BundledInterFont.plain(12f)
+  private val codeFont                     = BundledInterFont.spec(12f)
+  private val textFont                     = BundledInterFont.spec(14f)
+  private val uiFont                       = BundledInterFont.spec(12f)
   private[perf] val cellMetrics            = TestMeasure.cellMetrics(codeFont)
-  private[perf] def codeFontSpec: FontSpec = AwtFonts.spec(codeFont)
+  private[perf] def codeFontSpec: FontSpec = codeFont
   private val uiMetrics                    = TestMeasure.cellMetrics(uiFont)
   private val viewport = ViewportSize(LogicalWidthPx / cellMetrics.charWidth, LogicalHeightPx / cellMetrics.lineHeight)
 
@@ -44,7 +44,6 @@ private[perf] object FrameCountScenarios:
     * counts.
     */
   private val pinnedConfig: AppConfig =
-    val _ = BundledInterFont.registered
     ChromeOn.config.withFontConfig(
       ChromeOn.config.editorConfig.fontConfig.copy(
         codeFontFamily = "Inter",
@@ -91,10 +90,10 @@ private[perf] object FrameCountScenarios:
       cursorVisible = false,
       surface,
       viewport,
-      caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
+      codeFont,
+      textFont,
+      uiFont,
       cellMetrics,
       uiMetrics,
       None,
@@ -148,10 +147,10 @@ private[perf] object FrameCountScenarios:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         None,
