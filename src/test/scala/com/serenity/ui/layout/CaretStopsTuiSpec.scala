@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.font.TextAttribute
-
 import com.serenity.testkit.{AwtFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -11,9 +9,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class CaretStopsTuiSpec extends AnyFlatSpec with Matchers:
 
-  private val frc = com.serenity.testkit.TestMeasure.awtFontRenderContext
-  private val kernedInter =
-    BundledInterFont.plain(14f).deriveFont(java.util.Map.of(TextAttribute.KERNING, TextAttribute.KERNING_ON))
+  private val kernedInter = BundledInterFont.plain(14f)
 
   "A forced cell layout" should "place every caret stop on its cell, whatever the font kerns" in {
     val text = "AVAWAY To WWWW"

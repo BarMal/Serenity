@@ -1,8 +1,6 @@
 package com.serenity.ui.layout
 
 import java.awt.Font
-import java.awt.font.FontRenderContext
-import java.awt.geom.AffineTransform
 
 import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.TextCaretMeasurement.{ColumnFontRun, LineFontResolver}
@@ -10,8 +8,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class MeasurementMemoizationSpec extends AnyFlatSpec with Matchers:
-
-  private val frc = FontRenderContext(AffineTransform(), true, true)
 
   "MeasurementMemo" should "measure each key once and bound its size" in {
     val memo = MeasurementMemo[Int, Int](maxEntries = 2)(_ * 2)
