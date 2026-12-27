@@ -60,21 +60,22 @@ class SkiaOneClipPerRunSpec extends AnyFlatSpec with Matchers:
       x >= rect.xPx * scale && x < rect.rightPx * scale && y >= rect.yPx * scale && y < rect.bottomPx * scale
     )
 
-  /** How far each pixel outside `kept` is from the same draw with nothing kept off, and whether the kept ones hold. */
+  /** How many pixels outside `kept` differ from the same draw with nothing kept off, and whether the kept ones hold. */
   private def compared(clipped: FramePixels, free: FramePixels, kept: List[PixelRect], scale: Double): (Int, Boolean) =
     val inside               = insideKept(kept, scale)
     val pixels               = for y <- 0 until clipped.heightPx; x <- 0 until clipped.widthPx yield (x, y)
     val (keptPixels, others) = pixels.partition(inside(_, _))
-    val furthest = others.map { (x, y) =>
-      val (a, b) = (clipped.rgbAt(x, y), free.rgbAt(x, y))
-      List(0, 8, 16).map(shift => ((a >> shift & 0xff) - (b >> shift & 0xff)).abs).max
-    }.max
-    (furthest, keptPixels.forall((x, y) => (clipped.rgbAt(x, y) & 0xffffff) == 0x123456))
+    val differing            = others.count((x, y) => clipped.rgbAt(x, y) != free.rgbAt(x, y))
+    (differing, keptPixels.forall((x, y) => (clipped.rgbAt(x, y) & 0xffffff) == 0x123456))
 
-  /** A run whose glyphs reach over a kept row above its baseline and one below it, inset from both sides, and the
-    * pieces its glyphs were drawn in, beside those of its background.
+  /** What a run looks like beside kept rows: `differing` pixels off them are not what an unclipped run shows, against
+    * `differingInPieces` for one drawn again in each rectangle they leave; `held` when the rows are as they were; and
+    * the `pieces` its glyphs were drawn in, beside those of its background.
     */
-  private def runOverKeptRows(devicePx: Int, scale: Double, shadowed: Boolean): (Int, Boolean, Long) =
+  final private case class Beside(differing: Int, differingInPieces: Int, held: Boolean, pieces: Long)
+
+  /** A run whose glyphs reach over a kept row above its baseline and one below it, inset from both sides. */
+  private def runOverKeptRows(devicePx: Int, scale: Double, shadowed: Boolean): Beside =
     val fontPx = (devicePx / scale).toFloat
     val unit   = (fontPx / 4).toInt.max(4) / 4 * 4
     val width  = unit * 12
@@ -88,11 +89,19 @@ class SkiaOneClipPerRunSpec extends AnyFlatSpec with Matchers:
       surface.setForegroundColor(ink)
       if shadowed then surface.enableStyle(TextStyle(isShadowed = true))
       surface.text.drawRunPx(unit / 2 + 0.3f, unit, (width - unit).toFloat, unit * 6, unit * 4, text)
-    val clipped          = drawn(width, height, scale, fontPx, kept, keepOff = true)(paint("Agyj"))
-    val free             = drawn(width, height, scale, fontPx, kept, keepOff = false)(paint("Agyj"))
-    val background       = drawn(width, height, scale, fontPx, kept, keepOff = true)(paint(""))
-    val (furthest, held) = compared(clipped.frame, free.frame, kept, scale)
-    (furthest, held, clipped.clipPieces - background.clipPieces)
+    def inPieces(surface: RenderSurface): Unit =
+      PixelRect.uncoveredWithin(PixelRect(0, 0, width, height), kept).foreach { piece =>
+        surface.panelOutlines
+          .getOrElse(fail("expected panel outlines"))
+          .withPixelClip(piece.xPx, piece.yPx, piece.widthPx, piece.heightPx)(paint("Agyj")(surface))
+      }
+    val clipped                = drawn(width, height, scale, fontPx, kept, keepOff = true)(paint("Agyj"))
+    val background             = drawn(width, height, scale, fontPx, kept, keepOff = true)(paint(""))
+    val free                   = drawn(width, height, scale, fontPx, kept, keepOff = false)(paint("Agyj"))
+    val pieces                 = drawn(width, height, scale, fontPx, kept, keepOff = false)(inPieces)
+    val (differing, held)      = compared(clipped.frame, free.frame, kept, scale)
+    val (differingInPieces, _) = compared(pieces.frame, free.frame, kept, scale)
+    Beside(differing, differingInPieces, held, clipped.clipPieces - background.clipPieces)
 
   for
     scale    <- List(1.0, 1.25, 2.0)
@@ -101,17 +110,20 @@ class SkiaOneClipPerRunSpec extends AnyFlatSpec with Matchers:
     s"A text run${if shadowed then " with a shadow" else ""} over kept rows at ${scale}x" should
       "be drawn once, and show off them exactly what it shows with nothing kept" in
       List(16, 40, TallestMaskPx).foreach { devicePx =>
-        withClue(s"$devicePx px: ")(runOverKeptRows(devicePx, scale, shadowed) shouldBe ((0, true, 1L)))
+        val run = runOverKeptRows(devicePx, scale, shadowed)
+        withClue(s"$devicePx px: ")((run.differing, run.held, run.pieces) shouldBe ((0, true, 1L)))
       }
 
-    it should s"be drawn once and leave them alone when its glyphs are outlines${if shadowed then ", shadow and all"
-      else ""}" in {
-      val (furthest, held, pieces) = runOverKeptRows(TallestMaskPx + 40, scale, shadowed)
-
-      (held, pieces) shouldBe ((true, 1L))
-      // An outline's edge is antialiased as it is drawn, and Skia rounds that differently under a clip of any shape.
-      furthest should be <= 48
-    }
+    // An outline's edge is antialiased as it is drawn, and Skia rounds that differently under a clip of any shape.
+    it should s"be no further from that than a run drawn in pieces when its glyphs are outlines${if shadowed then ", shadow and all" else ""}" in
+      List(TallestMaskPx + 1, TallestMaskPx + 40).foreach { devicePx =>
+        val run = runOverKeptRows(devicePx, scale, shadowed)
+        withClue(s"$devicePx px, $run: ") {
+          (run.held, run.pieces) shouldBe ((true, 1L))
+          run.differingInPieces should be > 0
+          run.differing should be <= run.differingInPieces
+        }
+      }
 
   /** A squiggle in a box of rows 20 to 22, with a kept row that starts at `keptTop`. */
   private def squiggleAbove(keptTop: Int, scale: Double): (Int, Boolean, Long) =
@@ -119,8 +131,8 @@ class SkiaOneClipPerRunSpec extends AnyFlatSpec with Matchers:
     def paint(surface: RenderSurface) = surface.pixels.fillSquiggle(8, 40, 20, 2, 40, ink)
     val clipped                       = drawn(80, 60, scale, 12f, kept, keepOff = true)(paint)
     val free                          = drawn(80, 60, scale, 12f, kept, keepOff = false)(paint)
-    val (furthest, held)              = compared(clipped.frame, free.frame, kept, scale)
-    (furthest, held, clipped.clipPieces)
+    val (differing, held)             = compared(clipped.frame, free.frame, kept, scale)
+    (differing, held, clipped.clipPieces)
 
   for scale <- List(1.0, 2.0) do
     s"A squiggle at ${scale}x" should "not be clipped when its box ends where a kept row starts" in {
