@@ -90,6 +90,13 @@ final class LineDiagnostics private (
               AnnotationLineIndex.spannedLines(was).iterator ++ after.iterator
             }
             .toSet
+          // A mark wholly past the edit moves with the text it marks, so it draws where it did against that text; the
+          // rest of the ones the edit touched were reshaped, cut or removed, and are drawn differently where they were
+          // and where they are.
+          val retouched = window.iterator
+            .filterNot(diagnostic => untouched(diagnostic) || pastEdit(diagnostic.range.start))
+            .flatMap(was => Iterator.single(was.range) ++ carriedThrough(was).map(_.range).iterator)
+            .toVector
           val untouchedBefore = cuts.flatMap((block, from, _) => block.slice(0, from))
           val below = cuts.flatMap((block, _, until) => block.slice(until, block.count).map(_.shiftedBy(lineShift)))
           val rest  = blocks.drop(last + 1).map(_.shiftedBy(lineShift))
@@ -108,6 +115,7 @@ final class LineDiagnostics private (
             lines,
             moved,
             window.length,
+            retouched,
             shiftedFrom
           )
       case _ => LineDiagnostics.Carry(this, Set.empty, 0)
@@ -155,6 +163,7 @@ object LineDiagnostics:
       lines: Set[Int],
       remapped: Int,
       examined: Int = 0,
+      retouched: Vector[LspRange] = Vector.empty,
       shiftedFrom: Option[Int] = None
   )
 

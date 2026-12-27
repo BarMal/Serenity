@@ -20,6 +20,15 @@ private[skia] object DeviceAreas:
       if !common.isEmpty
     yield common
 
+  def overlap(a: DeviceArea, b: DeviceArea): Boolean =
+    a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
+
+  /** The parts of `areas` inside `bounds`. Most of a frame's areas lie outside most bands and tiles, so one that does
+    * costs no more than finding that out.
+    */
+  def inside(bounds: DeviceArea, areas: List[DeviceArea]): List[DeviceArea] =
+    areas.collect { case area if overlap(area, bounds) => intersect(area, bounds) }
+
   /** The pixels of `from` that none of `removed` holds. */
   def subtract(from: List[DeviceArea], removed: List[DeviceArea]): List[DeviceArea] =
     removed.foldLeft(from.filterNot(_.isEmpty))((remaining, gone) => remaining.flatMap(minus(_, gone)))

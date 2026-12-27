@@ -2,7 +2,7 @@ package com.serenity.ui.renderer
 
 import com.serenity.diagnostics.FrameCounter
 import com.serenity.state.models.{AppState, PaneId}
-import com.serenity.ui.layout.PixelRect
+import com.serenity.ui.layout.{PixelRect, RowLooks}
 
 /** The frame's side of row ink (#2662, #2882): what each pane's rows spilled when last painted, what the frame paints
   * again beside them, the strips a redrawn row's changed ink leaves on kept rows, and what to remember for next time.
@@ -26,6 +26,38 @@ private[renderer] object RowSpillPass:
         spills.reachPx
       )
     }
+
+  /** Credits each row the frame keeps with the spill of the row at its index whose pixels the surface holds, where it
+    * draws what that row drew ([[RowLooks]]) under another key: a key typed earlier in a paragraph moves the rest of it
+    * along the line, and the band's pixels are the held row's. Run before [[inkModesOf]] and [[inkOf]] read the spills,
+    * and kept by [[remember]], so the frame that moves the rows sees their ink as the next one does.
+    */
+  def carryAlongMovedRows(
+    context: RenderContext,
+    owner: SurfaceContentIdentity,
+    panes: Map[PaneId, PaneFrameRecord],
+    dirtyRowsByPane: Map[PaneId, Set[Int]]
+  ): Unit =
+    val remembered = context.caches.frameState.rowSpillsFor(owner)
+    val held       = context.caches.frameState.previousSnapshotsFor(owner)
+    val carried = panes.flatMap { (paneId, record) =>
+      held.get(paneId).flatMap { previous =>
+        val spills = remembered.getOrElse(paneId, PaneSpills.Empty)
+        val dirty  = dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet)
+        val now    = record.snapshot.visualLines
+        val was    = previous.visualLines
+        val moved = now.indices.iterator
+          .filter(row => row < was.length && !dirty.contains(row))
+          .flatMap { row =>
+            val (heldKey, key) = (RowKey.of(was(row)), RowKey.of(now(row)))
+            if heldKey == key || !RowLooks.same(was(row), now(row)) then None
+            else spills.spillOf(heldKey).map(key -> _)
+          }
+          .toMap
+        Option.when(moved.nonEmpty)(paneId -> spills.copy(byRow = spills.byRow ++ moved))
+      }
+    }
+    if carried.nonEmpty then context.caches.frameState.rememberRowSpills(owner, remembered ++ carried)
 
   /** What each pane needs of row ink this frame ([[RowInkMode]]), from the spills `owner`'s surface remembers. A pane
     * the frame does not name in `dirtyRowsByPane` is painted whole.
@@ -112,13 +144,20 @@ private[renderer] object RowSpillPass:
             .lift(row)
             .fold(Some(RowSpill.Inside))(line => measured.getOrElse(RowKey.of(line), Some(RowSpill.Inside)))
         val shown = onScreen.getOrElse(paneId, PaneSpills.Empty)
-        def shownSpill(row: Int): RowSpill =
-          snapshot.visualLines.lift(row).flatMap(line => shown.spillOf(RowKey.of(line))).getOrElse(RowSpill.Inside)
-        val ink = held.copy(spillOf = row => held.spillOf(row).map(_.furthest(shownSpill(row))))
+        // A row the screen showed under another key, as typing moves the rest of a paragraph along, is unknown there.
+        def shownSpill(row: Int): Option[RowSpill] =
+          if shown.shownInside then Some(RowSpill.Inside)
+          else snapshot.visualLines.lift(row).flatMap(line => shown.spillOf(RowKey.of(line)))
+        def lastSpill(row: Int): Option[RowSpill] =
+          if redrawn.contains(row) then held.spillOf(row).flatMap(own => shownSpill(row).map(own.furthest))
+          else held.spillOf(row)
+        val ink = held.copy(spillOf = lastSpill)
         // On a quiet pane every row was last painted inside its band, and bands abut, so a strip to repair needs a
         // redrawn row that now paints past its own, or that the screen shows doing so.
         val untouched = plan.inkModes.get(paneId).contains(RowInkMode.Quiet) &&
-          redrawn.forall(row => paintedSpill(row).contains(RowSpill.Inside) && shownSpill(row) == RowSpill.Inside)
+          redrawn.forall(row =>
+            paintedSpill(row).contains(RowSpill.Inside) && shownSpill(row).contains(RowSpill.Inside)
+          )
         if !untouched then
           SpillRepair.of(ink, redrawn, paintedSpill).foreach { repair =>
             context.caches.frameCounters.add(FrameCounter.SpillRepairs, 1L)

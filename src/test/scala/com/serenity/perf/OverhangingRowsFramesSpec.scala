@@ -121,6 +121,17 @@ class OverhangingRowsFramesSpec extends AnyFlatSpec with Matchers with ColdFrame
       }
     }
 
+  it should "follow the rows of a wrapped paragraph as typing moves them along" in {
+    val wrapped: Char => String =
+      bar => List.fill(3)((1 to 60).map(n => s"$bar$bar word$n").mkString(" ")).mkString("\n")
+    eachCase(wrapped) { session =>
+      session.placeCursor(0, 4)
+      "abcdefghijkl".foreach(letter => session.apply(InsertChar(letter), s"$letter typed"))
+      session.apply(InsertChar(Down), "a bar typed")
+      (1 to 6).foreach(n => session.apply(DeleteBackward, s"deleted $n"))
+    }
+  }
+
   it should "look as in a frame from scratch when both rows are redrawn, and when every row moves" in
     eachCase(solid) { session =>
       session.markModified()

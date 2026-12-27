@@ -12,6 +12,7 @@ import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
+import com.serenity.ui.fonts.FontFamilyCatalog
 import com.serenity.ui.presets.{UiPreset, UiPresetStore}
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
@@ -210,9 +211,22 @@ class StateManagerUiPresetManagementSpec extends AnyFlatSpec with Matchers with 
   }
 
   it should "reject unavailable preset resources without changing the workspace" in {
-    val path    = TestTemp.directory("state-manager-ui-preset-unavailable-resources").resolve("ui-presets.json")
-    val store   = UiPresetStore(path)
-    val sm      = managerWithStore(store)
+    val path  = TestTemp.directory("state-manager-ui-preset-unavailable-resources").resolve("ui-presets.json")
+    val store = UiPresetStore(path)
+    val sm    = managerWithStore(store)
+    val fonts = AppConfig.default.editorConfig.fontConfig
+    // Off Linux the default catalogue cannot list the machine's families, so it holds none missing; name them outright.
+    val machineFamilies =
+      FontFamilyCatalog(
+        monospace = List(fonts.codeFontFamily),
+        text = List(fonts.textFontFamily),
+        ui = List(fonts.uiFontFamily)
+      )
+    sm.updateState(state =>
+      state.copy(runtime =
+        state.runtime.copy(capabilities = state.runtime.capabilities.copy(fontFamilies = machineFamilies))
+      )
+    ).unsafeRunSync()
     val initial = sm.getCurrentState.unsafeRunSync()
     store
       .upsert(UiPreset("Missing Theme", AppConfig.default.withLineNumbers(false), Some("not-installed"), Nil))
