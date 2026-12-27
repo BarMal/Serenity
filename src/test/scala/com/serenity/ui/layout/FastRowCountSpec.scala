@@ -227,15 +227,17 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
         .mkString(" ")
     }
 
+  private val logicalProportional = List[(String, Float => FontSpec)](
+    LogicalFontFamilies.Serif     -> (size => TestFonts.serif(size)),
+    LogicalFontFamilies.SansSerif -> (size => TestFonts.sansSerif(size))
+  )
+
   private def proportionalFonts: List[(String, FontSpec)] =
-    val plainOf = List[(String, Float => FontSpec)](
-      LogicalFontFamilies.Serif     -> (size => TestFonts.serif(size)),
-      LogicalFontFamilies.SansSerif -> (size => TestFonts.sansSerif(size))
-    )
     val textNoLig = (size: Float) => FontLoader.previewTextSpec(config.copy(fontSize = size, textLigatures = false))
-    plainOf.flatMap((family, at) => List(12.0f, 14.0f, 18.0f).map(size => s"$family $size pt" -> at(size))) ++
-      List(12.0f, 16.0f).map(size => s"previewTextFont ligatures off $size pt" -> textNoLig(size)) ++
-      plainOf.map((family, at) => s"$family 14 pt, kerning on" -> at(14.0f))
+    logicalProportional.flatMap((family, at) =>
+      List(12.0f, 14.0f, 18.0f).map(size => s"$family $size pt" -> at(size))
+    ) ++
+      List(12.0f, 16.0f).map(size => s"previewTextFont ligatures off $size pt" -> textNoLig(size))
 
   "A proportional font" should "count every line as the wrap does, with a table or without, at widths either side of the line's own" in {
     val tabled = proportionalFonts.collect {
@@ -258,7 +260,7 @@ class FastRowCountSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "have no table when kerning is asked for" in
-    proportionalFonts.filter(_._1.endsWith("kerning on")).foreach { (label, font) =>
-      withClue(s"$label: ")(NominalAdvances.of(font, TestMeasure.measurer) shouldBe None)
+  it should "have no table for the logical Serif and SansSerif faces at 14 pt" in
+    logicalProportional.foreach { (family, at) =>
+      withClue(s"$family 14 pt: ")(NominalAdvances.of(at(14.0f), TestMeasure.measurer) shouldBe None)
     }
