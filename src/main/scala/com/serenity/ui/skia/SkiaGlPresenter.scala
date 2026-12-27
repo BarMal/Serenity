@@ -7,14 +7,14 @@ import scala.util.Try
 
 import cats.effect.{IO, Resource}
 import com.serenity.diagnostics.{FramePhaseClock, FrameTimings, PaintSource}
-import com.serenity.ui.renderer.{CaretPaint, RenderSurface, ThumbPaint}
-import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlThread, SdlGlWindow}
-import org.jetbrains.skia.{BlendMode, Paint}
+import com.serenity.ui.renderer.{CaretPaint, DeviceArea, RenderSurface, ThumbPaint}
+import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlThread, SdlGlWindow, SdlWindow, WindowBuffers}
+import org.jetbrains.skia.{BlendMode, Canvas, Paint, Rect}
 
 /** Draws frames onto a GL window and puts them on screen (#2380). Frames are drawn by the renderer straight onto a
-  * persistent offscreen surface ([[SkiaGlFrames]]); presenting draws that whole surface onto the window's framebuffer,
-  * since a swap leaves the back buffer undefined, fills the scrollbar thumbs and the carets over it, and swaps. Neither
-  * is ever part of the persistent frame, so a blink presents again without drawing a frame.
+  * persistent offscreen surface ([[SkiaGlFrames]]); presenting copies onto the window's framebuffer what that buffer
+  * lacks ([[PresentLedger]]), fills the scrollbar thumbs and the carets over it, and swaps. Neither is ever part of the
+  * persistent frame, so a blink presents again without drawing a frame.
   *
   * Everything here runs on the window's render thread ([[SdlGlWindow.renderThread]]), in the order the calls were made
   * from whatever thread makes them, so the window's SDL thread goes on taking events while a frame is drawn. Drawing is
@@ -27,13 +27,17 @@ final class SkiaGlPresenter private (
     targets: SkiaGlTargets,
     frames: SkiaGlFrames,
     beforeSwap: Sdl => Unit,
-    timings: FrameTimings
+    timings: FrameTimings,
+    buffers: WindowBuffers
 ):
+  import SkiaGlPresenter.*
 
   private val carets         = new AtomicReference(List.empty[CaretPaint])
   private val thumbs         = new AtomicReference(List.empty[ThumbPaint])
   private val listener       = new AtomicReference(Option.empty[() => Unit])
   private val drawn          = new AtomicReference(Option.empty[(GlFrameSettings, SkiaGlTargets.Made)])
+  private val undrawn        = new AtomicReference(WindowChange.Whole: WindowChange)
+  private val shown          = new AtomicReference(Shown.nothing)
   private val queuedPresents = new AtomicInteger(0)
   private val presented      = new AtomicInteger(0)
   private val framesDrawn    = new AtomicInteger(0)
@@ -51,12 +55,13 @@ final class SkiaGlPresenter private (
   private def drawNow(settings: GlFrameSettings)(render: RenderSurface => Unit): Either[String, Unit] =
     if closed.get then Left(SkiaGlPresenter.Closed)
     else
-      val result = frames.draw(settings)(render)
-      result.foreach { _ =>
+      val result = frames.drawNoting(settings)(render)
+      // A frame that failed may have drawn some of itself.
+      val _ = undrawn.updateAndGet(_.and(result.getOrElse(WindowChange.Whole)))
+      result.map { _ =>
         val _ = framesDrawn.incrementAndGet()
         targets.ensure(settings).foreach(made => drawn.set(Some((settings, made))))
       }
-      result
 
   /** Asks for the latest drawn frame to be put on the window; nothing is drawn before the first frame. */
   def requestPresent(): Unit =
@@ -106,22 +111,67 @@ final class SkiaGlPresenter private (
     drawn.get.foreach { (settings, made) =>
       val started = timings.paintStarted(PaintSource.Swap)
       val canvas  = made.window.getCanvas
-      val copy    = new Paint()
-      copy.setBlendMode(BlendMode.SRC)
-      val overWidth  = (made.window.getWidth - made.offscreen.getWidth).max(0)
-      val overHeight = (made.window.getHeight - made.offscreen.getHeight).max(0)
-      if overWidth > 0 || overHeight > 0 then made.offscreen.draw(canvas, overWidth, overHeight, copy)
-      made.offscreen.draw(canvas, 0, 0, copy)
-      copy.close()
+      val overlay = overlayAreas(settings.deviceScale)
+      val change  = changeSince(shown.get, made, overlay)
+      val ledger  = shown.get.ledger.swapping(change)
+      copyFrame(made, canvas, copiesFor(ledger.lackedAt(buffers.age), made))
       SkiaThumbInk.draw(canvas, thumbs.get(), settings.deviceScale, settings.deviceScale)
       SkiaCaretInk.draw(canvas, carets.get(), settings.deviceScale.toFloat)
       context.direct.flushAndSubmit(made.window, false)
       beforeSwap(sdl)
       val swapStarted = System.nanoTime()
-      val _           = sdl.glSwapWindow(gl.window)
+      val swapped     = buffers.swap(areasOf(copiesFor(change, made)), made.window.getHeight)
+      shown.set(if swapped.isRight then Shown(Some(made), overlay, ledger) else Shown.nothing)
+      undrawn.set(WindowChange.Nothing)
       timings.paintFinished(started, PaintSource.Swap, swapNanos = Some(System.nanoTime() - swapStarted))
       val _ = presented.incrementAndGet()
       listener.get.foreach(_())
+    }
+
+  /** What the swap about to be made changes: what frames drew since the last one, and the overlay taken off and put on.
+    * A window with new surfaces has never shown them.
+    */
+  private def changeSince(last: Shown, made: SkiaGlTargets.Made, overlay: List[DeviceArea]): WindowChange =
+    if last.made.exists(_ eq made) then undrawn.get.and(WindowChange.Areas(last.overlay ++ overlay))
+    else WindowChange.Whole
+
+  /** `change` as copies; a frame smaller than its window is always copied whole, its edges carried over what is left.
+    */
+  private def copiesFor(change: WindowChange, made: SkiaGlTargets.Made): WindowChange =
+    val (width, height) = (made.window.getWidth, made.window.getHeight)
+    if made.offscreen.getWidth != width || made.offscreen.getHeight != height then WindowChange.Whole
+    else WindowChange.asCopies(change, width, height)
+
+  private def copyFrame(made: SkiaGlTargets.Made, canvas: Canvas, copies: WindowChange): Unit =
+    val copy = new Paint()
+    copy.setBlendMode(BlendMode.SRC)
+    try
+      copies match
+        case WindowChange.Areas(areas) =>
+          areas.foreach { area =>
+            val saved = canvas.save()
+            val _ = canvas.clipRect(
+              Rect.Companion.makeXYWH(area.left.toFloat, area.top.toFloat, area.width.toFloat, area.height.toFloat),
+              false
+            )
+            made.offscreen.draw(canvas, 0, 0, copy)
+            val _ = canvas.restoreToCount(saved)
+          }
+        case WindowChange.Whole =>
+          val overWidth  = (made.window.getWidth - made.offscreen.getWidth).max(0)
+          val overHeight = (made.window.getHeight - made.offscreen.getHeight).max(0)
+          if overWidth > 0 || overHeight > 0 then made.offscreen.draw(canvas, overWidth, overHeight, copy)
+          made.offscreen.draw(canvas, 0, 0, copy)
+    finally copy.close()
+
+  /** The device pixels the thumbs and carets shown now can reach; a styled caret's edges are smoothed over one more. */
+  private def overlayAreas(scale: Double): List[DeviceArea] =
+    thumbs.get().map(_.deviceRect(scale, scale)) ++ carets.get().map { caret =>
+      val left   = math.floor(caret.rect.xPx * scale).toInt - 1
+      val top    = math.floor(caret.rect.yPx * scale).toInt - 1
+      val right  = math.ceil(caret.rect.rightPx * scale).toInt + 1
+      val bottom = math.ceil(caret.rect.bottomPx * scale).toInt + 1
+      DeviceArea(left, top, right - left, bottom - top)
     }
 
   /** Closes the surfaces, then the context; later frames and presents are refused. Harmless a second time. */
@@ -134,15 +184,32 @@ object SkiaGlPresenter:
 
   private val Closed = "the presenter is closed"
 
+  /** What the window has been shown: the surfaces it came from, the overlay over it, and what recent swaps changed. */
+  final private case class Shown(
+      made: Option[SkiaGlTargets.Made],
+      overlay: List[DeviceArea],
+      ledger: PresentLedger
+  )
+
+  private object Shown:
+    val nothing: Shown = Shown(None, Nil, PresentLedger.empty)
+
+  private def areasOf(change: WindowChange): Option[List[DeviceArea]] =
+    change match
+      case WindowChange.Areas(areas) => Some(areas)
+      case WindowChange.Whole        => None
+
   /** A presenter for `window`, or why Skia would not make a GL context for it (the cue for the raster fallback). It
     * takes the window's GL context onto a render thread of its own; releasing it closes its surfaces and Skia context
     * there and gives the GL context back. `beforeSwap` runs on the render thread just before each swap, which is the
-    * last moment the framebuffer holds the frame; it is for a spec to read it.
+    * last moment the framebuffer holds the frame; it is for a spec to read it. `buffers` are the window's, asked for on
+    * the render thread.
     */
   def open(
     window: SdlGlWindow,
     beforeSwap: Sdl => Unit = _ => (),
-    timings: FrameTimings = FrameTimings()
+    timings: FrameTimings = FrameTimings(),
+    buffers: (Sdl, SdlWindow) => WindowBuffers = WindowBuffers.of
   ): Resource[IO, Either[SdlError, SkiaGlPresenter]] =
     window.renderThread.flatMap(
       _.fold(
@@ -152,7 +219,15 @@ object SkiaGlPresenter:
             gl.run { sdl =>
               SkiaGlContext.open(sdl).map { context =>
                 val targets = SkiaGlTargets(context)
-                new SkiaGlPresenter(gl, context, targets, SkiaGlFrames(context, targets), beforeSwap, timings)
+                new SkiaGlPresenter(
+                  gl,
+                  context,
+                  targets,
+                  SkiaGlFrames(context, targets),
+                  beforeSwap,
+                  timings,
+                  buffers(sdl, gl.window)
+                )
               }
             }
           )(_.fold(_ => IO.unit, presenter => gl.run(_ => presenter.shutDown())))

@@ -1,6 +1,7 @@
 package com.serenity.perf
 
 import java.lang.foreign.{FunctionDescriptor, Linker}
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.*
 
@@ -11,14 +12,18 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.testkit.TestMeasure
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.ScreenIdentity
-import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
+import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
+import com.serenity.ui.renderer.{CaretPaint, ScreenIdentity}
+import com.serenity.ui.sdl.{Sdl, SdlGlWindow, SdlWindow, WindowBuffers}
 import com.serenity.ui.skia.GlFrameSettings
 
 /** What a whole SDL3 frame costs on a real compositor (#2380): the presenter's draw, present (copy, carets,
-  * `flushAndSubmit`) and swap, one frame at a time, for the typing, idle and cold frames of [[SkiaGlFrameBenchmarks]],
-  * with the swap interval at 1 and at 0 and with and without a `glFinish` after the draw and before the swap.
+  * `flushAndSubmit`) and swap, one frame at a time, for the typing, idle and cold frames of [[SkiaGlFrameBenchmarks]]
+  * and for a caret's blink, which only presents, with the swap interval at 1 and at 0 and with and without a `glFinish`
+  * after the draw and before the swap. Each runs with presents that copy what the window's buffer lacks
+  * (`present=partial`) and with ones that copy the whole frame (`present=whole`); `buffer_age` says which ages the
+  * driver told during the partial ones, and where it told none the two are the same.
   *
   * It has no input path, no OS input hop and no pacing loop, so `draw_to_rendered` is the render-plus-present-plus-swap
   * floor of a frame, not a key-to-screen time: set it beside the in-app `render` and `publish_to_paint + paint` rows,
@@ -57,6 +62,22 @@ private[perf] object SkiaGlPresentBenchmarks:
   private val GrantedAttempts    = 250
   private val SwapIntervals      = List(1, 0)
   private val FinishSettings     = List(false, true)
+  private val BlinkingCaret      = CaretPaint(PixelRect(200, 200, 2, 20), RenderColor.fromArgb(0xffff8000))
+
+  /** How presents are made: from what is known of the window's buffers, or as if nothing were. */
+  private enum Presents(val label: String):
+    case Partial extends Presents("partial")
+    case Whole   extends Presents("whole")
+
+  /** `buffers`, remembering every age it told. */
+  final private class WatchedBuffers(buffers: WindowBuffers, told: AtomicReference[Set[Int]]) extends WindowBuffers:
+
+    def age: Option[Int] =
+      val known = buffers.age
+      val _     = told.updateAndGet(_ ++ known)
+      known
+
+    export buffers.swap
 
   /** `glFinish`, found through SDL on the SDL thread and called on it. */
   private def glFinish(window: SdlGlWindow): IO[Option[() => Unit]] =
@@ -91,18 +112,21 @@ private[perf] object SkiaGlPresentBenchmarks:
     val forward  = DamageProducer.forTransition(before, after)
     val backward = DamageProducer.forTransition(after, before)
     val steps    = Iterator.continually(List(after -> forward, before -> backward)).flatten
+    val blinks   = Iterator.continually(List(List(BlinkingCaret), Nil)).flatten
     renderer.render(before, Damage.Everything)
     List(
       "typing" -> frames.measure(WarmupFrames, TypedFrames) { () =>
         val (state, damage) = steps.next()
         renderer.render(state, damage)
       },
-      "idle" -> frames.measure(WarmupFrames, TypedFrames)(() => renderer.render(after, Damage.Nothing)),
-      "cold" -> frames.measure(2, ColdFrames)(() => renderer.render(after, Damage.Everything))
+      "idle"  -> frames.measure(WarmupFrames, TypedFrames)(() => renderer.render(after, Damage.Nothing)),
+      "blink" -> frames.measure(WarmupFrames, TypedFrames)(() => frames.carets(blinks.next())),
+      "cold"  -> frames.measure(2, ColdFrames)(() => renderer.render(after, Damage.Everything))
     )
 
   private def runFinishSetting(
     window: SdlGlWindow,
+    presents: Presents,
     finish: Option[() => Unit],
     settings: RenderCaches => GlFrameSettings,
     metrics: CellMetrics,
@@ -111,21 +135,26 @@ private[perf] object SkiaGlPresentBenchmarks:
     after: AppState
   ): IO[List[String]] =
     val caches = RenderCaches.create()
-    SdlPresentedFrames.open(window, settings(caches), finish).use {
+    val ages   = new AtomicReference(Set.empty[Int])
+    val buffers: (Sdl, SdlWindow) => WindowBuffers = presents match
+      case Presents.Partial => (sdl, handle) => WatchedBuffers(WindowBuffers.of(sdl, handle), ages)
+      case Presents.Whole   => WindowBuffers.unknown
+    SdlPresentedFrames.open(window, settings(caches), finish, buffers = buffers).use {
       case Left(error) => IO.raiseError(new IllegalStateException(s"no presenter: ${error.describe}"))
       case Right(frames) =>
         val renderer = SkiaGlFrameBenchmarks.Renderer(metrics, grid, render => frames.frame(render), caches)
-        SwapIntervals.flatTraverse { interval =>
+        val rows = SwapIntervals.flatTraverse { interval =>
           frames.setSwapInterval(interval).map {
             case Left(error) => List(s"swap interval $interval refused: ${error.describe}")
             case Right(()) =>
               cells(frames, renderer, before, after).map { (transition, stamps) =>
-                val label = s"swap_interval=$interval finish=${finish.isDefined} $transition"
+                val label = s"present=${presents.label} swap_interval=$interval finish=${finish.isDefined} $transition"
                 val note  = if stamps.forall(_.isOrdered) then "" else "  [stamps out of order]"
                 PresentRows.of(stamps).describe(label) + note
               }
           }
         }
+        rows.map(_ :+ s"present=${presents.label} buffer_age=${ages.get.toList.sorted.mkString("{", ",", "}")}")
     }
 
   /** The size the window is expected to come to once it has been asked for, what to say if it did not, and what was
@@ -243,6 +272,10 @@ private[perf] object SkiaGlPresentBenchmarks:
         SdlPresentWindow.sizeNote(expected.logical, pixels, scale, expected.fix).toList
       rows <- FinishSettings.flatTraverse { finish =>
         if finish && finishCall.isEmpty then IO.pure(List("finish=true skipped: glFinish not found"))
-        else runFinishSetting(window, Option.when(finish)(finishCall).flatten, settings, metrics, grid, before, after)
+        else
+          val wait = Option.when(finish)(finishCall).flatten
+          Presents.values.toList.flatTraverse(
+            runFinishSetting(window, _, wait, settings, metrics, grid, before, after)
+          )
       }
     yield header ++ rows

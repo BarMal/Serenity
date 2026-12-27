@@ -5,6 +5,7 @@ import scala.util.Try
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.{
   BackendCaches,
+  DeviceArea,
   DevicePixels,
   FontSpec,
   RenderSurface,
@@ -46,7 +47,20 @@ final class SkiaGlFrames private (context: SkiaGlContext, targets: SkiaGlTargets
     * size, or `render` failing. A frame that failed has drawn whatever it drew before; the next frame still draws.
     */
   def draw(settings: GlFrameSettings)(render: RenderSurface => Unit): Either[String, Unit] =
+    drawNoting(settings)(render).map(_ => ())
+
+  /** [[draw]], with what the frame changed on the surface. */
+  private[skia] def drawNoting(settings: GlFrameSettings)(
+    render: RenderSurface => Unit
+  ): Either[String, WindowChange] =
     targets.ensure(settings).flatMap { made =>
+      val changes = ChangeRecorder(
+        settings.deviceScale,
+        settings.deviceScale,
+        made.offscreen.getWidth,
+        made.offscreen.getHeight,
+        new PresentPhases
+      )
       val surface = SkiaRenderSurface.retaining(
         made.offscreen,
         settings.metrics,
@@ -56,15 +70,23 @@ final class SkiaGlFrames private (context: SkiaGlContext, targets: SkiaGlTargets
         settings.deviceScale,
         SkiaTextCaches.of(settings.backendCaches),
         settings.textCaches.styledFonts,
-        screen = Some(settings.screen)
+        screen = Some(settings.screen),
+        changes = Some(changes)
       )
       Try {
         render(surface)
         surface.flush()
       }.toEither.left
         .map(failure => Option(failure.getMessage).getOrElse(failure.getClass.getName))
-        .map(_ => context.direct.flushAndSubmit(made.offscreen, false))
+        .map { _ =>
+          context.direct.flushAndSubmit(made.offscreen, false)
+          WindowChange.Areas(changes.moves.map(movedOver) ++ changes.paintRecords)
+        }
     }
+
+  /** Where rows were moved to; where they came from, a frame paints whatever it leaves there. */
+  private def movedOver(move: RasterCopyPlan.Move): DeviceArea =
+    move.area.copy(top = move.area.top + move.dyPx)
 
 object SkiaGlFrames:
 

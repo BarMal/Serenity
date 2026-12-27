@@ -34,6 +34,17 @@ final class GlProbe(sdl: Sdl):
   def renderer: String =
     (getString.invokeExact(GlRenderer): MemorySegment).reinterpret(256).getString(0)
 
+  /** Every pixel of the bottom left `width` by `height` of the framebuffer being drawn to, four bytes each, from the
+    * bottom row up.
+    */
+  def pixels(width: Int, height: Int): Array[Byte] =
+    val area = Arena.ofConfined()
+    try
+      val out = area.allocate(width.toLong * height * 4, 4)
+      readPixels.invokeExact(0, 0, width, height, GlRgba, GlUnsigned, out): Unit
+      out.toArray(ValueLayout.JAVA_BYTE)
+    finally area.close()
+
   /** The RGBA bytes of the pixel at (`x`, `y`) in the framebuffer being drawn to. */
   def pixel(x: Int, y: Int): Vector[Int] =
     val area = Arena.ofConfined()

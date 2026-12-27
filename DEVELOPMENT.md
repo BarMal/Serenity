@@ -433,8 +433,10 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   answers each GL function from `SDL_GL_GetProcAddress`, so no native library of ours is involved. Skiko's natives
   still need `libGL.so.1` and `libX11` installed.
 - `SkiaGlPresenter` (phase 4, in `ui/skia`) draws a GL window's frames straight onto the surface. The renderer draws onto a persistent offscreen GPU `Surface` (`SkiaGlTargets`, `SkiaGlFrames`), so it can
-  draw only what changed; a present draws that whole surface onto the window's framebuffer (a swap leaves the back
-  buffer undefined), fills the carets over it, and swaps. Everything runs on the window's SDL thread in the order the
+  draw only what changed; a present copies onto the window's framebuffer what that buffer lacks, fills the carets over
+  it, and swaps. `WindowBuffers` tells how many swaps ago the buffer was last shown (`EGL_EXT_buffer_age`) and
+  `PresentLedger` what every swap since then changed; where the age is not known, or the window has just changed size,
+  the whole surface is copied. On Wayland without vsync the swap also tells the compositor what changed. Everything runs on the window's SDL thread in the order the
   calls were made (`SdlGlWindow.post`); drawing is never skipped, and a run of present requests that has not started
   is one present. A resize or a scale change makes new surfaces, which is the renderer's cue for a cold frame. A GPU
   surface has no CPU pixels to move in place, so the scroll move (`copyPixels`) draws a snapshot of the rows at their
