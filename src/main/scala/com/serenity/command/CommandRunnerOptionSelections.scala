@@ -204,7 +204,6 @@ object CommandRunnerOptionSelections:
     mode match
       case TextScaleMode.Auto   => 0
       case TextScaleMode.Manual => 1
-      case TextScaleMode.Off    => 2
 
   private def ligaturesIndex(enabled: Boolean): Int =
     if enabled then 0 else 1
