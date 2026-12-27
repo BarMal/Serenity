@@ -5,7 +5,7 @@ import com.serenity.keystroke.events.{PageDown, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{ArgbPixels, MacOsSeamQuarantine, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, MacOsSeamQuarantine, ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
   * for the same state, pixel for pixel. Two panes scrolled one line left a 5-column band at the shared edge that
   * differed (#2481); the rest of the frame matched.
   */
-class PaneEdgeDamagedFrameSpec extends AnyFlatSpec with Matchers:
+class PaneEdgeDamagedFrameSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

@@ -7,7 +7,7 @@ import com.serenity.keystroke.events.{DeleteBackward, InsertChar}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{ArgbPixels, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -17,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
   * pane showing a chapter ghost. Their rows' ink is recorded like any other pane's, so a keystroke draws only the rows
   * it changes, and the frame still equals one drawn from scratch.
   */
-class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
+class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -60,12 +60,13 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers:
     pa.indices.count(index => pa(index) != pb(index))
 
   // The rows each keystroke changes: the e-reader paragraph reflows into twelve rows across its columns; the
-  // single-column prose keystroke changes its own row and the two its paragraph rewraps.
+  // single-column prose keystroke changes its own row, and the rows its paragraph moves along the line draw as they
+  // did and are kept.
   private val cases: List[(String, () => StateManager, Long)] = List(
     "an e-reader pane laid out in columns"                                                        ->
       (() => LaptopFrameBenchmarks.proseStateManager(config = EreaderTypingBenchmarks.config)._1) -> 12L,
     "a pane showing a chapter ghost"                                                                  ->
-      (() => EreaderTypingBenchmarks.ghostedStateManager(EreaderTypingBenchmarks.singleColumnConfig)) -> 3L
+      (() => EreaderTypingBenchmarks.ghostedStateManager(EreaderTypingBenchmarks.singleColumnConfig)) -> 1L
   ).map { case ((name, manager), rows) => (name, manager, rows) }
 
   cases.foreach { (name, manager, changedRows) =>

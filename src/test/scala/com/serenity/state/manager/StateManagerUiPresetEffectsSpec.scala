@@ -356,8 +356,20 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "reject applying a preset that requires an unavailable font" in {
-    val fixture    = harness(commandPaletteState())
-    val fontConfig = FontLoader.FontConfig().copy(textFontFamily = "Definitely-Not-An-Installed-Font-XYZ")
+    val defaults = FontLoader.FontConfig()
+    val state    = commandPaletteState()
+    // Off Linux the default catalogue cannot list the machine's families, so it holds none missing; name them outright.
+    val machineFamilies = FontFamilyCatalog(
+      monospace = List(defaults.codeFontFamily),
+      text = List(defaults.textFontFamily),
+      ui = List(defaults.uiFontFamily)
+    )
+    val fixture = harness(
+      state.copy(runtime =
+        state.runtime.copy(capabilities = state.runtime.capabilities.copy(fontFamilies = machineFamilies))
+      )
+    )
+    val fontConfig = defaults.copy(textFontFamily = "Definitely-Not-An-Installed-Font-XYZ")
     val preset = UiPreset(
       name = "Custom",
       config = AppConfig.default.withFontConfig(fontConfig),

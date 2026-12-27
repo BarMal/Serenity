@@ -4,6 +4,10 @@
 
 ### 2026-12-27
 
+- On Windows, italic text in the built-in Monaspace font slants again; it was drawn upright. Halfwidth Korean letters there use the font Windows prefers for them, instead of the one it uses for ordinary Korean text.
+- Scrolling is smoother in the default window on Linux, most of all on high-resolution screens. A scroll used to send the whole window to the graphics card again; it now moves what is already there and sends only the rows that are new. In our Linux measurements without a graphics card, drawing a scrolled 4K frame took about 4 ms instead of 11 (#2489).
+- The packaged app opens its first frame about 40 to 55 ms sooner on a launch that shows the start page, roughly 9% in our Linux measurements. The start-up cache it ships with now knows the start page as well as an open document (#2422).
+- The packaged app opens its first frame about 45 to 50 ms sooner, roughly 8% in our Linux measurements. A library it is built on no longer starts the JVM's management server at launch for metrics nothing reads; attaching a profiler still starts it (#2422).
 - Chinese, Japanese and Korean documents open and page several times faster the first time their characters are shown. In our Linux measurements a long Chinese document opened in about 0.2 seconds instead of 1.1 (#2445).
 
 ### 2026-12-26

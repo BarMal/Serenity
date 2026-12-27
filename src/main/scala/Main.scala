@@ -316,7 +316,10 @@ object Main extends IOApp:
         Option((configNotice.toList ++ reviewNotice ++ instanceNotice ++ opens.notice).mkString(" ")).filter(_.nonEmpty)
       )
       // The first file opens as part of startup; the folder and the other files open as a later launch's would.
-      startupOptions = launchOptions.copy(openPaths = opens.files)
+      startupOptions = launchOptions.copy(
+        openPaths = opens.files,
+        startPageFirst = StartupProbe.startsOnStartPage(launchOptions, sys.props.toMap)
+      )
       _ <- SafeMode.sessionRootFor(plan).use { scratchRoot =>
         val session = SessionChoice(
           scratchRoot.orElse(role.sessionRootOverride),

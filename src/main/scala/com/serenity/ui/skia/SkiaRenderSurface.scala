@@ -308,7 +308,7 @@ final class SkiaRenderSurface(
         try
           if clipGlyphToRun then clipTo(boundedLeft, boundedTop, boundedWidth, boundedHeight)
           else clipTo(0, 0, cellGridWidthPx, cellGridHeightPx)
-          awayFromKeptAcross(boundedTop.toFloat, boundedBottom.toFloat)(
+          textAwayFromKept(boundedTop.toFloat, boundedBottom.toFloat)(
             drawShadowed(boundedLeft, boundedTop, boundedWidth, boundedHeight)(drawGlyphs)
           )
         finally restoreTo(saved)
@@ -487,7 +487,7 @@ final class SkiaRenderSurface(
     RendererHighlights.squiggleBounds(startXPx, widthPx, topPx, amplitude, clipBottomPx).foreach { box =>
       painted.touched(box.xPx, box.yPx, box.widthPx, box.heightPx)
       recordPaint(box.xPx.toDouble, box.yPx.toDouble, box.widthPx.toDouble, box.heightPx.toDouble)
-      awayFromKept(box.xPx.toFloat, box.yPx.toFloat, box.rightPx.toFloat, box.bottomPx.toFloat)(
+      awayFromKeptInside(box)(
         caches.squiggles.draw(canvas, amplitude, blended(color.argb), startXPx, topPx, box.rightPx, box.bottomPx)
       )
     }
