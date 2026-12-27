@@ -65,9 +65,17 @@ private[perf] object SkiaGlPresentBenchmarks:
   private val BlinkingCaret      = CaretPaint(PixelRect(200, 200, 2, 20), RenderColor.fromArgb(0xffff8000))
 
   /** How presents are made: from what is known of the window's buffers, or as if nothing were. */
-  private enum Presents(val label: String):
+  private[perf] enum Presents(val label: String):
     case Partial extends Presents("partial")
     case Whole   extends Presents("whole")
+
+  /** One run of every row of one kind of present; a pass whose rows are not reported only warms the JVM up. */
+  final private[perf] case class Pass(presents: Presents, number: Option[Int])
+
+  /** Both kinds once unreported, then twice with the order turned round, so that neither gains from running later. */
+  private[perf] val Passes: List[Pass] =
+    val order = Presents.values.toList
+    order.map(Pass(_, None)) ++ order.map(Pass(_, Some(1))) ++ order.reverse.map(Pass(_, Some(2)))
 
   /** `buffers`, remembering every age it told. */
   final private class WatchedBuffers(buffers: WindowBuffers, told: AtomicReference[Set[Int]]) extends WindowBuffers:
@@ -126,7 +134,7 @@ private[perf] object SkiaGlPresentBenchmarks:
 
   private def runFinishSetting(
     window: SdlGlWindow,
-    presents: Presents,
+    pass: Pass,
     finish: Option[() => Unit],
     settings: RenderCaches => GlFrameSettings,
     metrics: CellMetrics,
@@ -136,7 +144,8 @@ private[perf] object SkiaGlPresentBenchmarks:
   ): IO[List[String]] =
     val caches = RenderCaches.create()
     val ages   = new AtomicReference(Set.empty[Int])
-    val buffers: (Sdl, SdlWindow) => WindowBuffers = presents match
+    val name   = s"present=${pass.presents.label}" + pass.number.fold("")(number => s" pass=$number")
+    val buffers: (Sdl, SdlWindow) => WindowBuffers = pass.presents match
       case Presents.Partial => (sdl, handle) => WatchedBuffers(WindowBuffers.of(sdl, handle), ages)
       case Presents.Whole   => WindowBuffers.unknown
     SdlPresentedFrames.open(window, settings(caches), finish, buffers = buffers).use {
@@ -148,13 +157,13 @@ private[perf] object SkiaGlPresentBenchmarks:
             case Left(error) => List(s"swap interval $interval refused: ${error.describe}")
             case Right(()) =>
               cells(frames, renderer, before, after).map { (transition, stamps) =>
-                val label = s"present=${presents.label} swap_interval=$interval finish=${finish.isDefined} $transition"
+                val label = s"$name swap_interval=$interval finish=${finish.isDefined} $transition"
                 val note  = if stamps.forall(_.isOrdered) then "" else "  [stamps out of order]"
                 PresentRows.of(stamps).describe(label) + note
               }
           }
         }
-        rows.map(_ :+ s"present=${presents.label} buffer_age=${ages.get.toList.sorted.mkString("{", ",", "}")}")
+        rows.map(_ :+ s"$name buffer_age=${ages.get.toList.sorted.mkString("{", ",", "}")}")
     }
 
   /** The size the window is expected to come to once it has been asked for, what to say if it did not, and what was
@@ -274,8 +283,9 @@ private[perf] object SkiaGlPresentBenchmarks:
         if finish && finishCall.isEmpty then IO.pure(List("finish=true skipped: glFinish not found"))
         else
           val wait = Option.when(finish)(finishCall).flatten
-          Presents.values.toList.flatTraverse(
-            runFinishSetting(window, _, wait, settings, metrics, grid, before, after)
+          Passes.flatTraverse(pass =>
+            runFinishSetting(window, pass, wait, settings, metrics, grid, before, after)
+              .map(rows => if pass.number.isDefined then rows else Nil)
           )
       }
     yield header ++ rows
