@@ -1,13 +1,12 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
 import java.nio.file.{Files, Paths}
 
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.{AwtFonts, PngEvidence, TestMeasure}
+import com.serenity.testkit.{PngEvidence, TestFonts, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.presets.UiPreset
 import com.serenity.ui.theme.Theme
@@ -34,14 +33,10 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers with 
   private val paneId   = PaneId(0)
   private val message  = "0 error | 0 warning | 0 info"
 
-  private val baseFont =
-    Font.createFont(
-      Font.TRUETYPE_FONT,
-      Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile
-    )
-
-  private def codeFont = baseFont.deriveFont(Font.PLAIN, 14.0f * scale)
-  private def metrics  = TestMeasure.cellMetrics(codeFont)
+  // The bundled Monaspace Neon as AWT named the file's face (see TextMeasureCorpusFontsSpec).
+  private def codeFont =
+    FontSpec("Monaspace Neon", "Monaspace Neon Regular", 14.0f * scale, false, false, false, false)
+  private def metrics = TestMeasure.cellMetrics(codeFont)
 
   private def state: AppState =
     val buffer = Buffer.fromString(bufferId, "The quick brown fox jumps over the lazy dog.\n" * 20)
@@ -87,8 +82,8 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers with 
       cursorVisible = true,
       surface,
       ViewportSize(columns, rowCount),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
+      codeFont,
+      codeFont,
       metrics,
       None,
       caches
@@ -114,7 +109,7 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers with 
 
   /** The width Skia's shaper gives `text` set as one run in the entry point's default UI font. */
   private def naturalAdvance(text: String): Double =
-    val uiFont = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+    val uiFont = TestFonts.sansSerif(codeFont.sizePt)
     skiaWidthOf(text, uiFont).getOrElse(fail("Skia gives no width")).toDouble
 
   "A docked panel's text" should "be as wide as the same words set as one run, not spread over the cell grid" in {

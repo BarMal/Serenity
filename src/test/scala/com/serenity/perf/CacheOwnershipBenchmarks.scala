@@ -1,7 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
-import java.awt.font.FontRenderContext
 import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.unsafe.IORuntime
@@ -11,7 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Buffer, BufferId, CursorPosition, EditingState, PaneId}
 import com.serenity.state.reducers.EditorEventReducer
-import com.serenity.testkit.{AwtFonts, StateManagerOwner, TestMeasure}
+import com.serenity.testkit.{StateManagerOwner, TestFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{
   ColdFontProbes,
@@ -21,6 +19,7 @@ import com.serenity.ui.layout.{
   TextLayoutSnapshot,
   WrappedLineCache
 }
+import com.serenity.ui.renderer.FontSpec
 
 /** Scenarios that make a move of a process-wide cache into state a runtime owns measurable: what such a move costs when
   * the cache is cold, and what two runtimes in one process stop sharing.
@@ -107,31 +106,30 @@ private[perf] object CacheOwnershipBenchmarks:
     )
 
   /** Gives every call a font whose size no earlier call used, so no cache keyed by font can answer. */
-  final private class FreshFonts(base: Font):
-    private val issued = AtomicInteger(0)
-    def next(): Font   = base.deriveFont(base.getSize2D + issued.incrementAndGet() * 0.001f)
+  final private class FreshFonts(base: FontSpec):
+    private val issued   = AtomicInteger(0)
+    def next(): FontSpec = base.atSize(base.sizePt + issued.incrementAndGet() * 0.001f)
 
-  private val proseBase = Font(Font.SERIF, Font.PLAIN, 14)
-  private val codeBase  = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val proseBase = TestFonts.serif(14f)
+  private val codeBase  = TestFonts.monospaced(12f)
 
   /** `verify` compares the cold answer with the cached one for the same font, so a row that stops reaching its probe
     * through a cache fails here rather than timing something else.
     */
-  private def coldProbe[A](name: String, base: Font)(probe: (Font, FontRenderContext) => A)(
+  private def coldProbe[A](name: String, base: FontSpec)(probe: FontSpec => A)(
     sane: A => Boolean
   ): BenchmarkRunner.Benchmark =
     val fonts = FreshFonts(base)
-    val frc   = com.serenity.testkit.TestMeasure.awtFontRenderContext
     BenchmarkRunner.Benchmark(
       name,
       Warmups,
       Iterations,
       () =>
         val font = fonts.next()
-        val cold = probe(font, frc)
-        assert(sane(cold) && probe(font, frc) == cold, s"$name: cold and cached answers differ or are empty")
+        val cold = probe(font)
+        assert(sane(cold) && probe(font) == cold, s"$name: cold and cached answers differ or are empty")
       ,
-      () => probe(fonts.next(), frc),
+      () => probe(fonts.next()),
       fixedSampleCount = true
     )
 
@@ -183,11 +181,11 @@ private[perf] object CacheOwnershipBenchmarks:
       )
     )
 
-  private def snapshotOf(buffer: Buffer, font: Font): TextLayoutSnapshot =
+  private def snapshotOf(buffer: Buffer, font: FontSpec): TextLayoutSnapshot =
     TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 900,
-      font = AwtFonts.spec(font),
+      font = font,
       wrapCache = WrappedLineCache.measuring(TestMeasure.layoutMemos())
     )
 

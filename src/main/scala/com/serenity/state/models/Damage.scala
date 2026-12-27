@@ -58,6 +58,10 @@ object Damage:
     def combine(x: Damage, y: Damage): Damage =
       normalize(flatten(x) ++ flatten(y))
 
+    // Folding with combine normalizes everything gathered so far at every step, so many leaves cost their square.
+    override def combineAll(as: IterableOnce[Damage]): Damage =
+      normalize(as.iterator.flatMap(flatten).toSet)
+
   /** The rows of `bufferId` that `damage` marks dirty. Coarsening cell-level damage to whole rows is a total function,
     * so this is the one place granularity gets thrown away -- callers that want cell precision read the `Damage` value
     * directly instead of going through this projection.
