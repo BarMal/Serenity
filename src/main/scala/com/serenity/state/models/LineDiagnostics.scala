@@ -98,8 +98,41 @@ final class LineDiagnostics private (
               LineDiagnostics.blocksOf(kept.sortBy(_.range.start.line), blockLines) ++ below ++ rest
           val span  = kept.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
           val total = regrouped.foldLeft(0)(_ + _.count)
-          LineDiagnostics.Carry(new LineDiagnostics(regrouped, blockLines, span, total), lines, moved, window.length)
+          // Marks below the edit move by the line shift as whole blocks, so no line of theirs is listed; the lines they
+          // pass over are named as one range instead (#3182).
+          val shiftedFrom = Option.when(lineShift != 0 && (below.nonEmpty || rest.nonEmpty))(
+            endLine + 1 + lineShift.min(0)
+          )
+          LineDiagnostics.Carry(
+            new LineDiagnostics(regrouped, blockLines, span, total),
+            lines,
+            moved,
+            window.length,
+            shiftedFrom
+          )
       case _ => LineDiagnostics.Carry(this, Set.empty, 0)
+
+  /** These diagnostics with the ones starting on lines `first` to `last` replaced by `replacement`, all of which start
+    * on those lines. Only the blocks holding those lines are cut; `examined` counts the diagnostics that were there.
+    */
+  def replacingLines(first: Int, last: Int, replacement: List[Diagnostic]): LineDiagnostics.Carry =
+    val from     = blockAtOrBefore(first).max(0)
+    val until    = blockAtOrBefore(last)
+    val reach    = if until < from then Vector.empty else blocks.slice(from, until + 1)
+    val cuts     = reach.map(block => (block, block.indexFrom(first), block.indexFrom(last + 1)))
+    val examined = cuts.foldLeft(0) { case (sum, (_, start, end)) => sum + end - start }
+    val inserted = LineDiagnostics.blocksOf(replacement.toVector.sortBy(_.range.start.line), blockLines)
+    val regrouped =
+      blocks.take(from) ++ cuts.flatMap((block, start, _) => block.slice(0, start)) ++ inserted ++
+        cuts.flatMap((block, _, end) => block.slice(end, block.count)) ++ blocks.drop(until + 1)
+    val span  = replacement.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
+    val total = regrouped.foldLeft(0)(_ + _.count)
+    LineDiagnostics.Carry(
+      new LineDiagnostics(regrouped, blockLines, span, total),
+      (first to last).toSet,
+      replacement.length,
+      examined
+    )
 
   /** The last block starting at or before `line`, or -1 when every block starts after it. */
   private def blockAtOrBefore(line: Int): Int =
@@ -117,7 +150,13 @@ object LineDiagnostics:
     * (before the edit and after it), how many it moved one by one, and how many it read to decide that -- the ones
     * starting on the lines the edit can reach, whatever else shares their blocks.
     */
-  final case class Carry(diagnostics: LineDiagnostics, lines: Set[Int], remapped: Int, examined: Int = 0)
+  final case class Carry(
+      diagnostics: LineDiagnostics,
+      lines: Set[Int],
+      remapped: Int,
+      examined: Int = 0,
+      shiftedFrom: Option[Int] = None
+  )
 
   private val DefaultBlockLines = 64
 

@@ -28,7 +28,12 @@ final class GraphemeRunsSpec extends AnyFlatSpec with Matchers:
     "flag"       -> "\ud83c\uddec\ud83c\udde7 x",
     "rare kanji" -> "\ud842\udfb7\u91ce\u5bb6",
     "mixed"      -> "abc Привет 한국 \ud83d\ude42 end",
-    "indented"   -> "\tПривет\t한국"
+    "indented"   -> "\tПривет\t한국",
+    "family"     -> "a \ud83d\udc69\u200d\ud83d\udc67 b",
+    "heart"      -> "\u2764\ufe0f and \u2764\ufe0e",
+    "keycap"     -> "1\ufe0f\u20e3 x",
+    "rainbow"    -> "\ud83c\udff3\ufe0f\u200d\ud83c\udf08",
+    "isolate"    -> "Привет \u2066b\u2069, ok"
   )
 
   private def characters(ranges: Range*): Vector[String] =
@@ -57,6 +62,19 @@ final class GraphemeRunsSpec extends AnyFlatSpec with Matchers:
     characters(0xac00 to 0xd7a3 by 37),
     characters(0x1d400 to 0x1d7ff by 7),
     characters(0x1f1e6 to 0x1f1ff, 0x1f3fb to 0x1f3ff, 0x1f600 to 0x1f64f, 0x2600 to 0x26ff),
+    characters(
+      0xad to 0xad,
+      0x200b to 0x200d,
+      0x2060 to 0x2060,
+      0x2066 to 0x2066,
+      0x2068 to 0x2069,
+      0x20e3 to 0x20e3,
+      0xfe0e to 0xfe0f,
+      0xfeff to 0xfeff,
+      0x1f466 to 0x1f469,
+      0x2764 to 0x2764,
+      0x30 to 0x32
+    ),
     Tab
   )
 
@@ -163,18 +181,32 @@ final class GraphemeRunsSpec extends AnyFlatSpec with Matchers:
     bottom should be >= 0f
   }
 
-  it should "leave to TextLine what TextLine gives fonts of its own: joiners, selectors and isolates" in {
-    val shaping = base
+  it should "not go through TextLine for joined emoji, variants and keycaps in the emoji font" in {
+    val emojiFont = SkiaTypefaces.bundledTypefaces
+      .find(_.getFamilyName == "Noto Emoji")
+      .map(face => ShapingFont(new Font(face, 12f), ligatures = true))
+      .getOrElse(fail("the bundled Noto Emoji is missing"))
+    List("\ud83d\udc69\u200d\ud83d\udc67", "\u2764\ufe0f", "\ud83c\udff3\ufe0f\u200d\ud83c\udf08", "1\ufe0f\u20e3")
+      .foreach { text =>
+        withClue(described(text)) {
+          val cache = new SkiaShapedTextCache()
+          val _     = cache.stretchOf(text, emojiFont)
+          cache.lineShapings shouldBe 0L
+        }
+      }
+  }
+
+  it should "leave to TextLine a grapheme no one font has, a mark on a tab, and a part that reads right to left" in {
+    val noFallback = FallbackFonts.matching((_, _) => None)
     val texts = Vector(
-      "joined emoji"       -> "\ud83d\udc69\u200d\ud83d\udc67 x",
-      "emoji with variant" -> "\u2764\ufe0f x",
-      "isolate"            -> "Привет\u2066b\u2069"
+      "joined emoji"  -> "\ud83d\udc69\u200d\ud83d\udc67 x",
+      "mark on a tab" -> "П\t\u0301x",
+      "right to left" -> "П \u2067b\u2069"
     )
     texts.foreach { (label, text) =>
-      withClue(label) {
-        val cache = new SkiaShapedTextCache()
-        val _     = cache.stretchOf(text, shaping)
-        cache.lineShapings shouldBe 1L
-      }
+      withClue(label)(GraphemeRuns.of(text, base.font, noFallback).isDefined shouldBe false)
     }
+    val cache = new SkiaShapedTextCache(fallbacks = noFallback)
+    val _     = cache.stretchOf("\ud83d\udc69\u200d\ud83d\udc67 x", base)
+    cache.lineShapings shouldBe 1L
   }

@@ -11,7 +11,8 @@ final case class DiagnosticsState(
     diagnostics: Map[DocumentUri, LineDiagnostics] = Map.empty,
     spellCheckCache: Map[DocumentUri, SpellCheckCacheEntry] = Map.empty,
     spellIgnores: SpellIgnores = SpellIgnores.empty,
-    lastMoves: Map[DocumentUri, DiagnosticsMove] = Map.empty
+    lastMoves: Map[DocumentUri, DiagnosticsMove] = Map.empty,
+    spellBases: Map[DocumentUri, SpellBase] = Map.empty
 ):
 
   /** These diagnostics with `uri`'s replaced by what a server or check just published for it. */
@@ -21,4 +22,16 @@ final case class DiagnosticsState(
 /** What the last edit did to one document's diagnostics, for whoever compares the lists before and after it: the rows
   * it changed are known without walking either list.
   */
-final case class DiagnosticsMove(before: LineDiagnostics, after: LineDiagnostics, lines: Set[Int])
+final case class DiagnosticsMove(
+    before: LineDiagnostics,
+    after: LineDiagnostics,
+    lines: Set[Int],
+    shiftedFrom: Option[Int] = None
+)
+
+/** What a document shows when only a spell check put it there: `shown`, the instance its last publish gave it, carried
+  * through the edits since, and the text `analysedContent` that publish's analysis read. A check that continued from
+  * that analysis need only replace the lines it read again; anything else that wrote the document's diagnostics leaves
+  * a different instance, and the next publish rebuilds them whole.
+  */
+final case class SpellBase(shown: LineDiagnostics, analysedContent: com.serenity.rope.Rope)

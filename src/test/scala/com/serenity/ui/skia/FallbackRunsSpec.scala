@@ -200,7 +200,7 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
     cache.lineShapings shouldBe 0L
   }
 
-  it should "keep joiners, isolates and variants on TextLine" in {
+  it should "leave joiners, isolates and variants to TextLine when no font is found for them" in {
     val outside = Vector(
       "joiner in a row"    -> "a‍b",
       "bidi isolate"       -> "a⁦b⁩",
@@ -209,7 +209,7 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
     val font = lacking
     outside.foreach { (label, string) =>
       withClue(label) {
-        val cache = new SkiaShapedTextCache()
+        val cache = new SkiaShapedTextCache(fallbacks = FallbackFonts.matching((_, _) => None))
         cache.stretchOf(string, ShapingFont(font, ligatures = true))
         cache.lineShapings shouldBe 1L
       }
