@@ -11,31 +11,32 @@ import com.serenity.richtext.RichTextDocument
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, executeCommand, switchToPane, updateState}
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{
-  ArgbPixels,
-  FrameDiff,
-  FrameMismatchDump,
-  FramePlanReport,
-  PresentAreas,
-  TestFonts,
-  TestMeasure
-}
+import com.serenity.testkit.{ArgbPixels, FrameDiff, FrameMismatchDump, FramePlanReport, PresentAreas, TestMeasure}
 import com.serenity.ui.layout.{BundledInterFont, PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity, ThumbPaint}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity, ThumbPaint}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
 
 /** Draws a document through the window's incremental path, one image of a pool at a time, and compares each frame with
   * a cold frame of the same state. The window shows only the rects each frame names, as in
-  * [[PageDownRichDocumentFramesSpec]]; the font is pinned so the wraps do not depend on what the platform maps a
-  * logical family to.
+  * [[PageDownRichDocumentFramesSpec]]; every font is one the repository ships, so the wraps, and the rows a frame
+  * draws, do not depend on what the platform maps a logical family to.
   */
 trait ColdFrameHarness:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  protected val codeFont    = TestFonts.monospaced(12f)
+  protected val codeFont = FontSpec(
+    "Monaspace Neon",
+    "Monaspace Neon Regular",
+    12f,
+    bold = false,
+    italic = false,
+    ligatures = false,
+    strikethrough = false
+  )
+
   protected val textFont    = BundledInterFont.spec(15f)
-  protected val uiFont      = TestFonts.sansSerif(codeFont.sizePt)
+  protected val uiFont      = BundledInterFont.spec(codeFont.sizePt)
   protected val cellMetrics = TestMeasure.cellMetrics(codeFont)
   protected val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
