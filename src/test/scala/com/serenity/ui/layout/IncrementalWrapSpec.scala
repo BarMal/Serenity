@@ -42,7 +42,7 @@ class IncrementalWrapSpec extends AnyFlatSpec with Matchers:
 
   "an incremental re-wrap" should "equal the cold wrap for random single edits" in {
     val rnd = Random(20260412L)
-    val resumed = (0 until Cases).map { _ =>
+    val (bundled, resumed) = (0 until Cases).map { _ =>
       val layout  = layouts(rnd.nextInt(layouts.length))
       val width   = widthPx(rnd, layout)
       val exotic  = exoticCase(rnd)
@@ -51,12 +51,15 @@ class IncrementalWrapSpec extends AnyFlatSpec with Matchers:
       val rows    = wrap(before, cache, layout, width)
       val changed = edit(rnd, before, rows, exotic).applyTo(before)
       check(cache, changed, layout, width)
-      if exotic then 0L else incrementalWraps(cache)
-    }
+      (layout.bundled, if exotic then 0L else incrementalWraps(cache))
+    }.unzip
+    val onBundledFonts = bundled.zip(resumed).collect { case (true, count) => count }
     info(
       s"$Cases single edits compared with the cold wrap; ${resumed.sum} of the plain-prose ones resumed incrementally"
     )
-    resumed.sum should be > (Cases * 8L / 10)
+    // How many resume depends on where the rows break, so the count is held to on the fonts every machine has.
+    onBundledFonts.size should be > Cases / 5
+    onBundledFonts.sum should be > (onBundledFonts.size * 8L / 10)
   }
 
   it should "equal the cold wrap along chains of edits, each applied to the previous incremental result" in {
