@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 2026-12-27
+
+- Chinese, Japanese and Korean documents open and page several times faster the first time their characters are shown. In our Linux measurements a long Chinese document opened in about 0.2 seconds instead of 1.1 (#2445).
+
 ### 2026-12-26
 
 - Typing and paging are faster in text that isn't plain Latin: Cyrillic, Greek, Korean, Thai, Indic scripts, accents typed as separate characters, and most emoji. In our Linux measurements a typed letter in a line mixing Latin, Cyrillic, Korean and emoji took about 21 ms to draw instead of 61 ms. Such text also uses less memory (#3181).
