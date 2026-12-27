@@ -273,6 +273,12 @@ object RendererGutter:
   private def fillPixelRect(surface: RenderSurface, rect: PixelRect): Unit =
     surface.text.drawRunPx(rect.xPx.toFloat, rect.yPx, rect.widthPx.toFloat, rect.heightPx, 0, "")
 
+  /** The visual rows a counter numbers, each with the screen row its number sits on: every row whose text the pane
+    * shows. A prose font whose line is shorter than the grid's cell shows more rows than the counter has cells.
+    */
+  private[renderer] def numberedRows(rowMetrics: TextRowMetrics, rowCount: Int): List[(Int, Int)] =
+    (0 until rowCount).iterator.takeWhile(rowMetrics.lineFits).map(index => index -> rowMetrics.screenRow(index)).toList
+
   private def renderLineNumberRows(
     state: AppState,
     context: RenderContext,
@@ -297,37 +303,27 @@ object RendererGutter:
                 buf        <- buffer
               yield RendererPaneSetup.snapshotForBuffer(buf, paneLayout.contentRect, state, context)
             }
-        val rowCount = snapshot.map(_.visualLines.length).getOrElse(0)
-        val rowSlots =
-          renderPlan.paneLayouts
-            .get(paneId)
-            .toList
-            .flatMap(layout =>
-              if dividerOnLeft then layout.rightLineNumberRowSlots(rowCount) else layout.lineNumberRowSlots(rowCount)
-            )
-        snapshot.toList.flatMap { snapshot =>
+        snapshot.toList.filter(_ => renderPlan.paneLayouts.contains(paneId)).flatMap { snapshot =>
           val rowMetrics   = RendererPaneContent.textRowMetrics(lineRect, context, snapshot)
           val measuredFont = measuredLineNumberFont(buffer, snapshot, context, lineRect)
-          rowSlots.toList.flatMap {
-            case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), rowY) if rowMetrics.lineFits(index) =>
-              snapshot.visualLines.lift(index).toList.flatMap { visualLine =>
-                renderLineNumberRow(
-                  state,
-                  context,
-                  renderPlan,
-                  lineRect,
-                  surface,
-                  pane,
-                  measuredFont,
-                  snapshot,
-                  rowMetrics.lineTopPx(index),
-                  visualLine,
-                  rowY + rowMetrics.blankRowsAbove(index),
-                  dividerOnLeft,
-                  paintsNumber = rows.includes(index)
-                )
-              }
-            case _ => Nil
+          numberedRows(rowMetrics, snapshot.visualLines.length).flatMap { (index, screenRow) =>
+            snapshot.visualLines.lift(index).toList.flatMap { visualLine =>
+              renderLineNumberRow(
+                state,
+                context,
+                renderPlan,
+                lineRect,
+                surface,
+                pane,
+                measuredFont,
+                snapshot,
+                rowMetrics.lineTopPx(index),
+                visualLine,
+                screenRow,
+                dividerOnLeft,
+                paintsNumber = rows.includes(index)
+              )
+            }
           }
         }
       }
