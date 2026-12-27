@@ -30,7 +30,8 @@ class TypingPaintProfileSpec extends AnyFlatSpec with Matchers:
         600,
         1.0,
         variant.config,
-        variant.english
+        variant.english,
+        variant.onMark
       )
     counts.reset()
     val rowsDrawn = (0 until Frames).map { _ =>
@@ -74,8 +75,12 @@ class TypingPaintProfileSpec extends AnyFlatSpec with Matchers:
     draws("english") should be <= 36.0
   }
 
-  it should "draw far fewer squiggles in English prose than in lorem ipsum, and still some" in {
-    draws("english_no_spellcheck") should be < draws("english")
+  // A typed row with no mark on it draws no squiggle: spell check adds nothing to its frame but the gutter's mark, which
+  // is repainted only when it changes. Typing on a row that holds a misspelt word must still draw that word's mark, so
+  // that frame draws more than the same keystroke with spell check off.
+  it should "draw far fewer squiggles in English prose than in lorem ipsum, and still the typed row's" in {
+    draws("english") should be >= draws("english_no_spellcheck")
+    draws("english_on_mark") should be > draws("english_on_mark_no_spellcheck")
     draws("english") should be < draws("full")
     draws("english") - draws("english_no_spellcheck") should be < (draws("full") - draws("no_spellcheck")) / 4
   }
