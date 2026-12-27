@@ -15,9 +15,9 @@ import org.scalatest.matchers.should.Matchers
   */
 class LogicalFamiliesWithoutAwtSpec extends AnyFlatSpec with Matchers:
 
-  private val Forbidden = List("java.awt.", "sun.awt.", "javax.swing.")
+  private val Forbidden = List("java.awt.", "sun.awt.", "javax.swing.", "org.jetbrains.skia.", "org.jetbrains.skiko.")
 
-  "Resolving the logical families" should "load no AWT or Swing class" in {
+  "Resolving the logical families and listing the terminal's" should "load no AWT, Swing or Skia class" in {
     val javaBin = Paths.get(System.getProperty("java.home"), "bin", "java").toString
     val process = new ProcessBuilder(
       List(
@@ -36,6 +36,7 @@ class LogicalFamiliesWithoutAwtSpec extends AnyFlatSpec with Matchers:
     exited shouldBe true
     process.exitValue() shouldBe 0
     output.count(_.startsWith("resolved ")) shouldBe LogicalFontFamilies.Logical.size
+    output.count(_.startsWith("listed ")) shouldBe 1
     output.filter(line => Forbidden.exists(prefix => line.contains(s" $prefix") || line.contains(s"[$prefix"))) shouldBe
       Nil
   }

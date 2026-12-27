@@ -5,7 +5,7 @@ import java.nio.file.Files
 import scala.concurrent.duration.*
 
 import cats.effect.unsafe.implicits.global
-import cats.effect.{Deferred, IO, Ref}
+import cats.effect.{Deferred, IO, Ref, Resource}
 import com.serenity.app.{AppRuntime, AppRuntimeRenderLoops}
 import com.serenity.config.*
 import com.serenity.frontend.FrontendRuntime
@@ -248,7 +248,7 @@ class AppRuntimeLifecycleSpec extends AnyFlatSpec with Matchers:
       ),
       appConfig = AppConfig.default,
       makeStateManager = Some((logger, _) =>
-        IO.blocking(TestTemp.file("serenity-session-root", ".tmp")).flatMap { fileRoot =>
+        Resource.eval(IO.blocking(TestTemp.file("serenity-session-root", ".tmp"))).flatMap { fileRoot =>
           StateManager.apply(
             logger,
             policy = SessionManager.SessionPolicy(saveOnAppClose = true),

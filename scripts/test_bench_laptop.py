@@ -345,7 +345,7 @@ class StatsTests(unittest.TestCase):
         stages = " | ".join(
             f"{phase} p50=1.50 p95=3.00 max=4.00 n=9 ms"
             for phase in (
-                "apply-decode", "apply-typed-step", "apply-event", "apply-typed-commit", "apply-damage",
+                "apply-decode", "apply-typed-step", "apply-event", "apply-placement", "apply-typed-commit", "apply-damage",
                 "render-layout", "render-draw", "render-flush",
             )
         )
@@ -353,7 +353,7 @@ class StatsTests(unittest.TestCase):
             write(os.path.join(results, "x-run1.txt"), f"=== [FRAME] lines ===\n{FRAME} | {stages}\n")
             result = lib(f'compute_stats "{results}" x')
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            for phase in ("apply-decode", "apply-typed-commit", "render-layout", "render-draw", "render-flush"):
+            for phase in ("apply-decode", "apply-placement", "apply-typed-commit", "render-layout", "render-draw", "render-flush"):
                 self.assertIn(phase, result.stdout)
 
 

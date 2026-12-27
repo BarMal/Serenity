@@ -21,6 +21,8 @@ private[perf] object AllThreadsRows:
       "laptop.present.swing_fresh_frame_synced_1500x1000",
       "laptop.present.swing_paint_caret_1500x1000",
       "laptop.render.typing_frame_2x.ligature_font.skia_raster",
+      "laptop.render.typing_frame_2x.mixed_scripts.skia_raster",
+      "laptop.render.typing_frame_2x.joined_emoji.skia_raster",
       "index.walk",
       "tui.input"
     )

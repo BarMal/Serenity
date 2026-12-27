@@ -85,10 +85,26 @@ object RendererCursorOverlay:
       uiMetrics,
       caches
     )
-    val cursorRects = RendererPaneContent.renderEditorCursors(state0, context, renderPlan)
+    val cursorRects = fieldCaretOf(state0, caches).fold(
+      RendererPaneContent.renderEditorCursors(state0, context, renderPlan)
+    )(caret => if cursorVisible then paintFieldCaret(state0, context, caret) else Nil)
     presentHardwareCursor(surface, cursorVisible, cursorRects, cellMetrics, state0.persisted.config.cursorMode)
     surface.flush()
     cursorRects
+
+  /** The focused field's caret. It takes the place of the document's, as that is where typing goes. */
+  private def fieldCaretOf(state: AppState, caches: RenderCaches): Option[PixelRect] =
+    state.focusedSurfaceId.flatMap(_ => caches.frameState.fieldCaret)
+
+  private def paintFieldCaret(state: AppState, context: RenderContext, caret: PixelRect): List[PixelRect] =
+    val color = RendererCursorGlyphs.cursorColorFor(
+      state.persisted.config,
+      state.persisted.theme,
+      context,
+      isPrimaryCursor = true
+    )
+    context.surface.pixels.fillCaret(caret.xPx, caret.yPx, caret.widthPx, caret.heightPx, color, CaretStyle.Plain)
+    List(caret)
 
   /** #1170: on a surface that can delegate the caret to a real hardware/terminal cursor, position and style it from the
     * primary caret's rect instead of leaving it to be painted as surface content. A surface with no hardware cursor to
@@ -183,17 +199,20 @@ object RendererCursorOverlay:
     cursorColor: Option[RenderColor],
     caches: RenderCaches = RenderCaches.create()
   ): Boolean =
-    val viewportSize = target.viewportSize
+    val frame        = SurfaceView.sizedOnce(target)
+    val viewportSize = frame.viewportSize
     // A GUI surface (Swing, AWT fonts) always measures text -- no cellMetrics override needed, see the render() entry
     // point in RendererEntryPoints.
     RendererEntryPoints.withSceneIfNeeded(
       state,
       caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont)
     )(_ => false) { authoritativeScene =>
+      // A GUI surface measures text, as above.
+      target.onFrameGeometry(FrameGeometry.of(state, authoritativeScene, frame.metrics, measuresText = true))
       // No base content is redrawn by this call, so the base frame contributes nothing to the repaint bound --
       // only the cursor's own old and new pixel rects can have changed on screen.
       target.onCursorOverlayReady(Some(Nil)) {
-        val surface = CaretRecordingSurface.forGeometry(target.caretCanvases, target.metrics, codeFont, target.geometry)
+        val surface = CaretRecordingSurface.forGeometry(target.caretCanvases, frame.metrics, codeFont, frame.geometry)
         val (layout, renderPlan) = resolveCursorRenderPlan(
           state,
           authoritativeScene,
@@ -204,7 +223,7 @@ object RendererCursorOverlay:
           codeFont,
           textFont,
           uiFont,
-          target.metrics,
+          frame.metrics,
           uiMetrics,
           caches
         )
@@ -218,7 +237,7 @@ object RendererCursorOverlay:
           codeFont,
           textFont,
           uiFont,
-          target.metrics,
+          frame.metrics,
           uiMetrics,
           caches
         )
@@ -230,7 +249,8 @@ object RendererCursorOverlay:
     * cursor directly on top of the same surface and flushes again. Unlike the Swing form, whose window fills the carets
     * over the presented frame so blinking never has to redraw the base, this issues two flushes -- fine for any
     * `RenderSurface`, and inexpensive on a damage-diffed one, where the second flush only ever touches the handful of
-    * cells the cursor occupies.
+    * cells the cursor occupies. The scrollbar thumbs are filled in beneath the cursor only on a surface that keeps
+    * nothing between frames: one that keeps its pixels is presented by a window, which fills them over it.
     */
   def renderWithCursorOverlay(
     state: AppState,
@@ -312,6 +332,7 @@ object RendererCursorOverlay:
           caches = caches
         )
         .fold(false) { renderPlan =>
+          if surface.persistentContentKey.isEmpty then fillThumbs(surface, renderPlan.thumbs)
           val _ = paintCursorsOnly(
             state,
             surface,
@@ -343,18 +364,19 @@ object RendererCursorOverlay:
     caches: RenderCaches = RenderCaches.create(),
     surfaces: FrameSurfaceFactory
   ): Boolean =
-    val viewportSize = target.viewportSize
+    val frame        = SurfaceView.sizedOnce(target)
+    val viewportSize = frame.viewportSize
     // The window fills the carets over the presented frame, so this base frame is repainted whole every time; the
     // record is still kept up to date so the next frame knows what the screen is showing.
     val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
-    val output        = Some(FrameOutput(target.geometry.identity, repaintRegion))
+    val output        = Some(FrameOutput(frame.geometry.identity, repaintRegion))
     // The pooled acquirer is what lets this frame reuse the pixels of the last frame drawn into the same image; the
     // carets are filled over it separately, so the base frame here is pure pane content and chrome.
     val surface = surfaces.create(
       FrameSurfaceRequest(
-        target.metrics,
+        frame.metrics,
         codeFont,
-        target.geometry,
+        frame.geometry,
         target.presentationSite,
         target.onBaseImageReady,
         target.acquireBaseImage,
@@ -376,7 +398,7 @@ object RendererCursorOverlay:
         surface,
         viewportSize,
         uiFont,
-        target.metrics,
+        frame.metrics,
         uiMetrics,
         output,
         caches
@@ -385,6 +407,8 @@ object RendererCursorOverlay:
       // itself -- only onCursorOverlayReady does. The editor branch below reaches it naturally via its cursor
       // composite step; the startup page has no cursor to draw, but still needs this call to actually get painted.
       // A start page also has no persisted content to reason about, so this always forces a full repaint.
+      target.onFieldCaret(caches.frameState.fieldCaret)
+      target.onThumbs(Nil)
       target.onCursorOverlayReady(None)(Nil)
     } { scene =>
       caches.framePhases
@@ -399,7 +423,7 @@ object RendererCursorOverlay:
               codeFont,
               textFont,
               uiFont,
-              target.metrics,
+              frame.metrics,
               uiMetrics,
               cursorColor = None,
               output,
@@ -409,10 +433,16 @@ object RendererCursorOverlay:
         )
         // No plan means the start page was drawn under a blocking prompt: no caret and nothing to reuse, but the
         // window must still repaint it, or the frame stays unseen until something else does.
-        .fold(target.onCursorOverlayReady(None)(Nil)) { renderPlan =>
+        .fold {
+          target.onThumbs(Nil)
+          target.onCursorOverlayReady(None)(Nil)
+        } { renderPlan =>
+          target.onFrameGeometry(FrameGeometry.of(state, scene, frame.metrics, surface.text.measuresText))
+          target.onFieldCaret(caches.frameState.fieldCaret)
+          target.onThumbs(renderPlan.thumbs)
           target.onCursorOverlayReady(repaintRegion.get()) {
             val cursorSurface =
-              CaretRecordingSurface.forGeometry(target.caretCanvases, target.metrics, codeFont, target.geometry)
+              CaretRecordingSurface.forGeometry(target.caretCanvases, frame.metrics, codeFont, frame.geometry)
             val _ = paintCursorsOnly(
               state,
               cursorSurface,
@@ -423,7 +453,7 @@ object RendererCursorOverlay:
               codeFont,
               textFont,
               uiFont,
-              target.metrics,
+              frame.metrics,
               uiMetrics,
               caches
             )
@@ -431,6 +461,12 @@ object RendererCursorOverlay:
           }
         }
     }
+
+  /** A surface no window presents keeps nothing from frame to frame, so its thumbs can be filled into it. */
+  private def fillThumbs(surface: RenderSurface, thumbs: List[ThumbPaint]): Unit =
+    thumbs.foreach(thumb =>
+      surface.pixels.fillPixelRect(thumb.rect.xPx, thumb.rect.yPx, thumb.rect.widthPx, thumb.rect.heightPx, thumb.color)
+    )
 
   private def caretPaints(surface: CaretRecordingSurface): List[CaretPaint] =
     surface.recordedFills.map(fill => CaretPaint.styled(fill.rect, fill.color, fill.style))

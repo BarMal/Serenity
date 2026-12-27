@@ -20,7 +20,22 @@ final case class StopPolicy(grace: FiniteDuration, forceWait: FiniteDuration)
 object StopPolicy:
   val Default: StopPolicy = StopPolicy(2.seconds, 1.second)
 
-final case class ProcessSpec(command: List[String], owner: ProcessOwner, stop: StopPolicy = StopPolicy.Default)
+/** Whether a run waits for the command's standard output. Discard it for a command that leaves a child holding it open,
+  * as `xclip` does, or the run waits on that child instead of the command.
+  */
+enum OutputHandling:
+  case Capture
+  case Discard
+
+/** `environment` is added to the editor's own; `stdin`, when given, is written as UTF-8 and then closed. */
+final case class ProcessSpec(
+    command: List[String],
+    owner: ProcessOwner,
+    stop: StopPolicy = StopPolicy.Default,
+    environment: Map[String, String] = Map.empty,
+    stdin: Option[String] = None,
+    output: OutputHandling = OutputHandling.Capture
+)
 
 final case class ProcessResult(exitCode: Int, output: String)
 

@@ -38,9 +38,10 @@ class ConfigManagerWindowInterfaceConfigSpec extends AnyFlatSpec with Matchers w
 
     config.windowChromeMode shouldBe WindowChromeMode.Auto
     ConfigManager.configToString(config) should include(
-      "# Window chrome: auto uses themed chrome on Linux; native preserves OS snap/window animations; native-themed uses Windows system chrome colours; custom is themed and applies after restart"
+      "# Window chrome: auto uses themed chrome on Linux; native preserves OS snap and window animations; native-themed uses\n" +
+        "# Windows system chrome colours; custom is themed and applies after restart\n" +
+        "window.chrome = auto"
     )
-    ConfigManager.configToString(config) should include("window.chrome = auto")
   }
 
   it should "report invalid window config values through the window schema" in {

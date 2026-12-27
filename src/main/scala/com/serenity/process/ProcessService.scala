@@ -42,6 +42,7 @@ object ProcessService:
           val process = entry.process
           val gather =
             for
+              _      <- spec.stdin.traverse_(text => writeAndClose(process, text))
               _      <- process.discardStderr.start
               reader <- process.readStdout.start
               code   <- process.exitCode
@@ -52,6 +53,12 @@ object ProcessService:
         .handleErrorWith { error =>
           logger.warn(s"${spec.owner.name}: could not run ${spec.command.mkString(" ")}: ${error.getMessage}").as(None)
         }
+
+    private def writeAndClose(process: RunningProcess, text: String): IO[Unit] =
+      IO.blocking {
+        process.stdin.write(text.getBytes(StandardCharsets.UTF_8))
+        process.stdin.close()
+      }
 
     private def owned(spec: ProcessSpec): Resource[IO, Entry] =
       Resource.make(begin(spec, detached = false))(entry => stop(entry) *> forget(entry.info.pid))

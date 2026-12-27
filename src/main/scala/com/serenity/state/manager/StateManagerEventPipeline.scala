@@ -219,7 +219,7 @@ final private[manager] class StateManagerEventPipeline(
     Trace.timed(eventLabel) {
       cats.effect.IO.monotonic.product(modelCommit.model).flatMap { (now, model) =>
         typedRunStep(event, model, now.toNanos) match
-          case Some(typed) => commitTypedRun(model, typed)
+          case Some(typed) => commitTypedRun(model, typed).flatten
           case None        => dispatchGeneral(event, eventLabel, now.toNanos, model.app)
       }
     }
@@ -285,17 +285,26 @@ final private[manager] class StateManagerEventPipeline(
             case FocusScopes.PeekKeyOutcome.Consumed(_) => None
       case _ => None
 
-  /** Commits a run [[typedRunStep]] folded from `start`, with the cursor placed once for all of its keys. */
-  private[manager] def commitTypedRun(start: Model, typed: Model): cats.effect.IO[Unit] =
-    val centred =
+  /** Commits a run [[typedRunStep]] folded from `start`, with the cursor placed once for all of its keys, and hands
+    * back the commit's follow-up work and the run's LSP changes for the caller to run: none of it draws anything.
+    */
+  private[manager] def commitTypedRun(
+    start: Model,
+    typed: Model,
+    stages: ApplyStages = ApplyStages.none
+  ): cats.effect.IO[cats.effect.IO[Unit]] =
+    val centred = stages.sync(ApplyStage.Placement)(
       typed.copy(app =
         ViewportResolution.resolve(
           ViewportResolution.markFollow(start.app, typed.app, ViewportResolution.focusedEditorBuffer(start.app)),
           wrappedLines
         )
       )
-    modelCommit.commitValidated(start.app)(_ => centred) >>
-      lspDocumentSync.enqueueChangedLspDocuments(start.app)
+    )
+    // Each key was prepared over the one before it as it was stepped, so the commit is prepared over the last of them.
+    modelCommit
+      .commitPreparedDeferringFollowUps(typed.app, start.app)(_ => centred)
+      .map(_ >> lspDocumentSync.enqueueChangedLspDocuments(start.app))
 
   /** Escape and a mouse event on the header's row are the header's, ahead of the modal gate and any peek. */
   private def takenByFallbackHeader(event: Event): Boolean =
@@ -307,8 +316,8 @@ final private[manager] class StateManagerEventPipeline(
 
   private def dismissOrConsumeFallbackHeader(event: Event, prevState: AppState): cats.effect.IO[Unit] =
     event match
-      case _: MousePress => cats.effect.IO.unit
-      case _             => modelCommit.commitState(FallbackHeaderReducer.dismissed(prevState), prevState)
+      case press: MousePress => mouseHitTesting.pressTakenElsewhere(press)
+      case _                 => modelCommit.commitState(FallbackHeaderReducer.dismissed(prevState), prevState)
 
   private def allowedWhileBlockingModal(event: Event): Boolean =
     event match
@@ -330,12 +339,20 @@ final private[manager] class StateManagerEventPipeline(
         applyReducerResult(FileEventReducer.reduce(fileEvent, prevState), prevState)
       case wheel: MouseWheel =>
         dispatchWheel(wheel, prevState)
+      case press: MousePress if prevState.hasBlockingModal =>
+        modalMouseHitTesting.handleModalMouseInput(press, prevState) >> mouseHitTesting.pressTakenElsewhere(press)
       case mouse: MouseInputEvent if prevState.hasBlockingModal =>
         modalMouseHitTesting.handleModalMouseInput(mouse, prevState)
       case click: MouseClick
           if modalMouseHitTesting.focusedFloatingModalWorkflow(prevState).nonEmpty &&
             modalMouseHitTesting.modalHitAt(click, prevState).nonEmpty =>
         modalMouseHitTesting.handleModalMouseInput(click, prevState)
+      case paste: PrimaryPaste =>
+        mouseHitTesting.placeForPrimaryPaste(paste, prevState).flatMap { placed =>
+          cats.effect.IO.whenA(placed)(
+            modelCommit.currentState.flatMap(dispatchEvent(PastePrimarySelection(paste.text), _))
+          )
+        }
       case click: MouseClick =>
         afterOutsideModalDismissed(click, prevState)(mouseHitTesting.handleMouseClick(click, _))
       case press: MousePress =>
@@ -384,6 +401,11 @@ final private[manager] class StateManagerEventPipeline(
   private def dispatchToFocusedHandler(event: Event, base: AppState, prevState: AppState): cats.effect.IO[Unit] =
     base.persisted.focus match
       case Focus.EditorPane(paneId) => dispatchToEditorPane(event, paneId, base, prevState)
+      case focus if FocusScopes.composing(event).isDefined && keepsTyping(focus, "a", base) =>
+        modelCommit.commitState(
+          FocusScopes.composing(event).fold(base)(FocusScopes.withFieldComposing(_, base)),
+          prevState
+        )
       case focus if FocusScopes.wholeText(event).exists(keepsTyping(focus, _, base)) =>
         modelCommit.commitState(FocusScopes.withCompositionEnded(event, base), prevState) >>
           FocusScopes.wholeText(event).toList.flatten.traverse_(char => applyEventOnDispatcher(InsertChar(char)))

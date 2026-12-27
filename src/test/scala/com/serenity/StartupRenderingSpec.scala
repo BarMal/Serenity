@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.IO
@@ -11,7 +10,7 @@ import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.{RendererEntryPoints, RendererStartPage}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -19,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class StartupRenderingSpec extends AnyFlatSpec with Matchers:
+class StartupRenderingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance(weightBalance = 3, heightBalance = 1, leafChunkSize = 30)
 
@@ -30,9 +29,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       state <- AppStartup.startPageState(
-        stateManager.sessionService,
         stateManager.sessionStartupInfo,
         com.serenity.ui.theme.Theme.dark,
         ViewportSize(100, 30)
@@ -57,9 +55,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       state <- AppStartup.startPageState(
-        stateManager.sessionService,
         stateManager.sessionStartupInfo,
         com.serenity.ui.theme.Theme.dark,
         ViewportSize(100, 30)
@@ -87,9 +84,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       state <- AppStartup.startPageState(
-        stateManager.sessionService,
         stateManager.sessionStartupInfo,
         com.serenity.ui.theme.Theme.dark,
         ViewportSize(100, 30)
@@ -113,8 +109,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       val startPage         = state.startPageSurface.get.content.asInstanceOf[SurfaceContent.StartPage].page
       val fullExpectedLines = startPage.renderLines
       val expectedLines     = fullExpectedLines.filter(_.nonEmpty)
-      val codeFont          = Font(Font.MONOSPACED, Font.PLAIN, 12)
-      val uiFont            = Font(Font.SANS_SERIF, Font.PLAIN, 12).deriveFont(codeFont.getSize2D)
+      val codeFont          = TestFontSpecs.logical("Monospaced", 12f)
+      val uiFont            = TestFontSpecs.logical("SansSerif", codeFont.sizePt)
       val codeMetrics       = TestMeasure.cellMetrics(codeFont)
       val uiMetrics         = TestMeasure.cellMetrics(uiFont)
       val lineHeightPx      = math.max(codeMetrics.lineHeight, uiMetrics.lineHeight)
@@ -138,17 +134,16 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       state <- AppStartup.startPageState(
-        stateManager.sessionService,
         stateManager.sessionStartupInfo,
         com.serenity.ui.theme.Theme.dark,
         ViewportSize(100, 30)
       )
     yield
       val surface     = new MockRenderSurface(100, 30)
-      val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-      val uiFont      = Font(Font.SERIF, Font.PLAIN, 12)
+      val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+      val uiFont      = TestFontSpecs.logical("Serif", 12f)
       val codeMetrics = TestMeasure.cellMetrics(codeFont)
       val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
@@ -157,9 +152,9 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(uiFont),
+        codeFont,
+        codeFont,
+        uiFont,
         codeMetrics,
         uiMetrics,
         None,
@@ -170,7 +165,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       val titleRun = surface.drawRunPxCalls.find(_.s == title).getOrElse(fail("expected measured title draw call"))
       val textWidth =
         com.serenity.testkit.TestMeasure.measurer
-          .glyphWidthPx(com.serenity.testkit.AwtFonts.spec(uiFont), title)
+          .glyphWidthPx(uiFont, title)
           .toDouble
       val expectedX = ((100 * codeMetrics.charWidth) - textWidth) / 2.0
 
@@ -184,17 +179,16 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       state <- AppStartup.startPageState(
-        stateManager.sessionService,
         stateManager.sessionStartupInfo,
         com.serenity.ui.theme.Theme.dark,
         ViewportSize(100, 30)
       )
     yield
       val surface     = new MockRenderSurface(100, 30)
-      val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-      val uiFont      = Font(Font.SANS_SERIF, Font.BOLD, 20)
+      val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+      val uiFont      = TestFontSpecs.logical("SansSerif", 20f, bold = true)
       val codeMetrics = TestMeasure.cellMetrics(codeFont)
       val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
@@ -203,9 +197,9 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(uiFont),
+        codeFont,
+        codeFont,
+        uiFont,
         codeMetrics,
         uiMetrics,
         None,
@@ -226,17 +220,16 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       state <- AppStartup.startPageState(
-        stateManager.sessionService,
         stateManager.sessionStartupInfo,
         com.serenity.ui.theme.Theme.dark,
         ViewportSize(100, 30)
       )
     yield
       val surface     = new MockRenderSurface(100, 30)
-      val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-      val uiFont      = Font(Font.SANS_SERIF, Font.BOLD, 20)
+      val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+      val uiFont      = TestFontSpecs.logical("SansSerif", 20f, bold = true)
       val codeMetrics = TestMeasure.cellMetrics(codeFont)
       val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
@@ -245,9 +238,9 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         cursorVisible = true,
         surface,
         ViewportSize(100, 30),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(uiFont),
+        codeFont,
+        codeFont,
+        uiFont,
         codeMetrics,
         uiMetrics,
         None,
@@ -292,8 +285,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       )
     )
     val surface     = new MockRenderSurface(80, 24)
-    val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-    val textFont    = Font(Font.SERIF, Font.PLAIN, 12)
+    val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+    val textFont    = TestFontSpecs.logical("Serif", 12f)
     val codeMetrics = TestMeasure.cellMetrics(codeFont)
     val textMetrics = TestMeasure.cellMetrics(textFont)
 
@@ -302,8 +295,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = AwtFonts.spec(codeFont),
-      textFont = AwtFonts.spec(textFont),
+      codeFont = codeFont,
+      textFont = textFont,
       cellMetrics = codeMetrics,
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -323,7 +316,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
         contentRect.width.toFloat * codeMetrics.charWidth,
         codeMetrics.lineHeight
       ),
-      AwtFonts.spec(textFont),
+      textFont,
       codeMetrics.lineHeight,
       textMetrics.ascent,
       com.serenity.ui.layout.TextHorizontalAlignment.Center,
@@ -359,8 +352,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       )
     )
     val surface     = new MockRenderSurface(80, 24)
-    val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-    val textFont    = Font(Font.SANS_SERIF, Font.PLAIN, 20)
+    val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+    val textFont    = TestFontSpecs.logical("SansSerif", 20f)
     val codeMetrics = TestMeasure.cellMetrics(codeFont)
     val textMetrics = TestMeasure.cellMetrics(textFont)
 
@@ -369,8 +362,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = AwtFonts.spec(codeFont),
-      textFont = AwtFonts.spec(textFont),
+      codeFont = codeFont,
+      textFont = textFont,
       cellMetrics = codeMetrics,
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -405,8 +398,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       )
     )
     val surface     = new MockRenderSurface(80, 24)
-    val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-    val textFont    = Font(Font.SANS_SERIF, Font.PLAIN, 20)
+    val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+    val textFont    = TestFontSpecs.logical("SansSerif", 20f)
     val codeMetrics = TestMeasure.cellMetrics(codeFont)
     val textMetrics = TestMeasure.cellMetrics(textFont)
 
@@ -415,8 +408,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = AwtFonts.spec(codeFont),
-      textFont = AwtFonts.spec(textFont),
+      codeFont = codeFont,
+      textFont = textFont,
       cellMetrics = codeMetrics,
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -440,8 +433,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
   it should "space welcome text by the measured text line height" in {
     val state       = AppState.initial
     val surface     = new MockRenderSurface(80, 24)
-    val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-    val textFont    = Font(Font.SANS_SERIF, Font.PLAIN, 20)
+    val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+    val textFont    = TestFontSpecs.logical("SansSerif", 20f)
     val codeMetrics = TestMeasure.cellMetrics(codeFont)
     val textMetrics = TestMeasure.cellMetrics(textFont)
 
@@ -450,8 +443,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(80, 24),
-      codeFont = AwtFonts.spec(codeFont),
-      textFont = AwtFonts.spec(textFont),
+      codeFont = codeFont,
+      textFont = textFont,
       cellMetrics = codeMetrics,
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -490,7 +483,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       bufferId     <- stateManager.createBuffer("Welcome to Serenity!", None)
       state        <- stateManager.getCurrentState
       paneId = state.persisted.layout.editorPanes.keys.head
@@ -510,7 +503,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       bufferId     <- stateManager.createBuffer("Hello", None)
       state        <- stateManager.getCurrentState
       paneId = state.persisted.layout.editorPanes.keys.head
@@ -533,7 +526,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       bufferId     <- stateManager.createBuffer("", None)
       state        <- stateManager.getCurrentState
       paneId = state.persisted.layout.editorPanes.keys.head
@@ -556,7 +549,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       bufferId     <- stateManager.createBuffer("", None)
       state        <- stateManager.getCurrentState
       paneId = state.persisted.layout.editorPanes.keys.head
@@ -582,7 +575,7 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers:
 
     val program = for
       logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO])
+      stateManager <- acquire(warmStateManager(logger)(using com.serenity.rope.Balance.default, LoggerFactory[IO]))
       bufferId     <- stateManager.createBuffer("", None)
       state        <- stateManager.getCurrentState
       paneId = state.persisted.layout.editorPanes.keys.head

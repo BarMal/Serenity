@@ -21,3 +21,14 @@ final case class Composition(
     clauses: List[CompositionClause],
     caret: Option[Int]
 )
+
+/** Text an input method is composing over the focused surface rather than the document (#2349). It is held beside the
+  * surface, whose field and whatever is searched with it change only when the text is committed. `caret` is an offset
+  * into `text`.
+  */
+final case class FieldPreedit(
+    surfaceId: SurfaceId,
+    text: String,
+    clauses: List[CompositionClause],
+    caret: Option[Int]
+)

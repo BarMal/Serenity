@@ -50,5 +50,37 @@ class ExplicitGcTest(unittest.TestCase):
         self.assertIn(_OPTION, shipped)
 
 
+_JIT_OPTION = "-XX:CICompilerCount=2"
+
+
+class CompilerThreadsTest(unittest.TestCase):
+    """The first frame runs interpreted, so a third JIT compiler thread only takes CPU from it while startup is CPU-bound.
+    On 4 cores two threads made the window ready 54-72 ms sooner, with warm typing and big-file scrolling unchanged
+    (#2422)."""
+
+    def test_every_package_passes_the_cap_to_jpackage_once(self) -> None:
+        for workflow in _PACKAGE_WORKFLOWS:
+            with self.subTest(workflow=workflow):
+                text = (_WORKFLOWS / workflow).read_text()
+                argument = f"--java-options '{_JIT_OPTION}'"
+                self.assertEqual(text.count(argument), 1)
+                self.assertLess(text.index(argument), text.index(_JPACKAGE))
+
+    def test_the_cap_is_given_to_every_os(self) -> None:
+        for workflow in _PACKAGE_WORKFLOWS:
+            with self.subTest(workflow=workflow):
+                lines = [line.strip() for line in (_WORKFLOWS / workflow).read_text().splitlines()]
+                heap_policy = lines.index("--java-options '-XX:+UseG1GC'")
+                cap = lines.index(f"--java-options '{_JIT_OPTION}'")
+                self.assertLess(heap_policy, cap)
+                for line in lines[heap_policy:cap]:
+                    self.assertTrue(line.startswith("--java-options "), line)
+
+    def test_the_footprint_script_measures_with_the_cap(self) -> None:
+        script = (_ROOT / "scripts" / "measure-footprint.sh").read_text()
+        shipped = next(line for line in script.splitlines() if "-XX:G1PeriodicGCInterval=60000" in line)
+        self.assertIn(_JIT_OPTION, shipped)
+
+
 if __name__ == "__main__":
     unittest.main()

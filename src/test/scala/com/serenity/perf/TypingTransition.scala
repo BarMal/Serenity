@@ -1,7 +1,7 @@
 package com.serenity.perf
 
 import cats.effect.unsafe.IORuntime
-import com.serenity.keystroke.events.InsertChar
+import com.serenity.keystroke.events.{DeleteBackward, InsertChar}
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.AppState
 
@@ -16,3 +16,13 @@ private[perf] object TypingTransition:
     val before = stateManager.getCurrentState.unsafeRunSync()
     stateManager.applyEvent(InsertChar('y')).unsafeRunSync()
     (before, stateManager.getCurrentState.unsafeRunSync())
+
+  /** As [[of]], and then the key taken back with Backspace: the state before the key, after it, and after the deletion,
+    * whose text, caret and diagnostics stand where the first's do. Each is committed as typing commits it, so the
+    * deletion carries what it moves, as a writer's does; a frame stepping straight back to the state before the key
+    * would compare two states no edit joins.
+    */
+  def typedAndDeleted(stateManager: StateManager)(using IORuntime): (AppState, AppState, AppState) =
+    val (before, typed) = of(stateManager)
+    stateManager.applyEvent(DeleteBackward).unsafeRunSync()
+    (before, typed, stateManager.getCurrentState.unsafeRunSync())

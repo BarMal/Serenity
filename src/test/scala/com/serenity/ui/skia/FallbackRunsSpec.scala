@@ -107,8 +107,8 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
       (context, wrap) <- Contexts
       string = text(cp, wrap)
       found <-
-        val routed    = routedCache.stretchOf(string, font)
-        val reference = referenceCache.shapeLine(string, font)
+        val routed    = routedCache.stretchOf(string, ShapingFont(font, ligatures = true))
+        val reference = referenceCache.shapeLine(string, ShapingFont(font, ligatures = true))
         differences(routed, reference, string.length).map(what => f"$fontName / U+$cp%04X / $context: $what")
     yield found
 
@@ -179,7 +179,7 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
       string = text(cp, wrap)
       if FallbackRuns.runsFor(string, font, FallbackFonts.system).isDefined
       cache = new SkiaShapedTextCache()
-      _     = cache.stretchOf(string, font)
+      _     = cache.stretchOf(string, ShapingFont(font, ligatures = true))
       if cache.lineShapings != 0L
     yield f"$fontName / U+$cp%04X / $context"
 
@@ -195,24 +195,22 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
     assume(installed, "no installed font has U+2502 on this machine")
 
     val cache = new SkiaShapedTextCache()
-    cache.stretchOf("  \u2502  ", font)
+    cache.stretchOf("  \u2502  ", ShapingFont(font, ligatures = true))
 
     cache.lineShapings shouldBe 0L
   }
 
-  it should "keep text outside the allowlist on TextLine" in {
+  it should "leave joiners, isolates and variants to TextLine when no font is found for them" in {
     val outside = Vector(
-      "combining mark"     -> "é x",
       "joiner in a row"    -> "a‍b",
       "bidi isolate"       -> "a⁦b⁩",
-      "Hangul"             -> "한국어 x",
       "emoji with variant" -> "❤️ x"
     )
     val font = lacking
     outside.foreach { (label, string) =>
       withClue(label) {
-        val cache = new SkiaShapedTextCache()
-        cache.stretchOf(string, font)
+        val cache = new SkiaShapedTextCache(fallbacks = FallbackFonts.matching((_, _) => None))
+        cache.stretchOf(string, ShapingFont(font, ligatures = true))
         cache.lineShapings shouldBe 1L
       }
     }
@@ -223,7 +221,7 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
     List("Arabic" -> "ال x", "Hebrew" -> "\u05e9\u05dc\u05d5\u05dd x").foreach { (label, string) =>
       withClue(label) {
         val cache  = new SkiaShapedTextCache()
-        val shaped = cache.stretchOf(string, font)
+        val shaped = cache.stretchOf(string, ShapingFont(font, ligatures = true))
 
         cache.lineShapings shouldBe 0L
         shaped.leftEdgeOf(0) should not be empty
@@ -236,10 +234,14 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
     val string = "  │  "
     val cache  = new SkiaShapedTextCache(fallbacks = FallbackFonts.unavailable)
 
-    val routed = cache.stretchOf(string, font)
+    val routed = cache.stretchOf(string, ShapingFont(font, ligatures = true))
 
     cache.lineShapings shouldBe 1L
-    differences(routed, new SkiaShapedTextCache().shapeLine(string, font), string.length) shouldBe empty
+    differences(
+      routed,
+      new SkiaShapedTextCache().shapeLine(string, ShapingFont(font, ligatures = true)),
+      string.length
+    ) shouldBe empty
   }
 
   it should "fall back to TextLine when no installed font has the character" in {
@@ -247,7 +249,7 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
     val string = "  │  "
     val cache  = new SkiaShapedTextCache(fallbacks = FallbackFonts.matching((_, _) => None))
 
-    cache.stretchOf(string, font)
+    cache.stretchOf(string, ShapingFont(font, ligatures = true))
 
     cache.lineShapings shouldBe 1L
   }
@@ -260,7 +262,7 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
       FallbackFonts.system.typefaceFor(base, cp)
     })
 
-    List("│", "a│b", "  │  ", "││").foreach(string => cache.stretchOf(string, font))
+    List("│", "a│b", "  │  ", "││").foreach(string => cache.stretchOf(string, ShapingFont(font, ligatures = true)))
 
     asked.get shouldBe 1
     cache.lineShapings shouldBe 0L

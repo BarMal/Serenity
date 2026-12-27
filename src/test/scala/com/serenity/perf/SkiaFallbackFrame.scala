@@ -1,11 +1,10 @@
 package com.serenity.perf
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 
 import com.serenity.SkiaFrames
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ArgbPixels, TestMeasure}
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity, SurfaceSizing}
 import com.serenity.ui.skia.SkiaTestFonts
@@ -45,7 +44,7 @@ final class SkiaFallbackFrame(
       Some(screen)
     )
 
-  def image: BufferedImage = frame.toImage
+  def pixels: ArgbPixels = frame.pixels
 
 object SkiaFallbackFrame:
   val FontResource = "/fonts/SerenityFallbackTest.ttf"

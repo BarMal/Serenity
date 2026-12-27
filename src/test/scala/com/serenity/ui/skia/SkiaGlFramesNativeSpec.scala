@@ -2,7 +2,7 @@ package com.serenity.ui.skia
 
 import java.util.concurrent.atomic.AtomicReference
 
-import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
+import com.serenity.testkit.{SdlNativeTest, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect, RoundedCorners}
 import com.serenity.ui.renderer.{BackendCaches, CornerUnderlay, RenderSurface, ScreenIdentity, SurfaceContentIdentity}
@@ -20,7 +20,7 @@ class SkiaGlFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindow
   private val blue = RenderColor.fromArgb(0xff0000ff)
 
   private val metrics = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
-  private val font    = AwtFonts.spec(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12))
+  private val font    = TestFontSpecs.logical("Monospaced", 12)
 
   private def settings(width: Int, height: Int, backend: BackendCaches, screen: ScreenIdentity) =
     GlFrameSettings(metrics, font, width, height, 1.0, TestMeasure.renderCaches().surfaceText, backend, screen)

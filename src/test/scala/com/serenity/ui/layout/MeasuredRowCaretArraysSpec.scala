@@ -1,9 +1,7 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.state.models.{MeasuredRow, TextCaretStop}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -12,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class MeasuredRowCaretArraysSpec extends AnyFlatSpec with Matchers:
 
-  private val font = Font(Font.SANS_SERIF, Font.PLAIN, 13)
+  private val font = TestFontSpecs.logical("SansSerif", 13f)
 
   private def sameArray(first: Any, second: Any): Boolean = first.asInstanceOf[AnyRef] eq second.asInstanceOf[AnyRef]
 
@@ -22,7 +20,7 @@ class MeasuredRowCaretArraysSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         120,
-        AwtFonts.spec(font),
+        font,
         baseColumn = baseColumn,
         wrapCache = TestMeasure.wrapCache()
       )

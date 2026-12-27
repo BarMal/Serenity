@@ -100,12 +100,14 @@ class ModeSwitchProjectTaskSpec extends AnyFlatSpec with Matchers with StateMana
       (for
         started   <- Deferred[IO, Unit]
         cancelled <- Deferred[IO, Unit]
-        manager <- adjustedStateManager(
-          _.copy(
-            runProjectTask =
-              (_, _) => started.complete(()) >> IO.never[ProjectTaskResult].onCancel(cancelled.complete(()).void),
-            configPersistencePath = Some(directory.resolve("config.conf")),
-            configOnDisk = Some(AppConfig.default)
+        manager <- acquire(
+          adjustedStateManager(
+            _.copy(
+              runProjectTask =
+                (_, _) => started.complete(()) >> IO.never[ProjectTaskResult].onCancel(cancelled.complete(()).void),
+              configPersistencePath = Some(directory.resolve("config.conf")),
+              configOnDisk = Some(AppConfig.default)
+            )
           )
         )
         _ <- manager.setBufferFilePath(BufferId(0), directory.resolve("main.c"))

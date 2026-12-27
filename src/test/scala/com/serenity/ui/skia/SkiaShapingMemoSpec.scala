@@ -1,9 +1,8 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.lang.reflect.Modifier
 
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,10 +13,10 @@ import org.scalatest.matchers.should.Matchers
 class SkiaShapingMemoSpec extends AnyFlatSpec with Matchers:
 
   private val faces     = new SkiaFontCache()
-  private val stretches = new SkiaShapedTextCache(ligaturesOf = faces.ligaturesOf)
+  private val stretches = new SkiaShapedTextCache()
   private val memos     = new ShapingMemos()
   private val measurer  = new SkiaTextMeasurer(faces, stretches, memos = memos)
-  private val fonts     = LineFonts(AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 14)), Vector.empty)
+  private val fonts     = LineFonts(TestFontSpecs.logical("SansSerif", 14), Vector.empty)
 
   private def memoOf(measurer: SkiaTextMeasurer): java.util.Map[?, ?] = memos.shapings
 

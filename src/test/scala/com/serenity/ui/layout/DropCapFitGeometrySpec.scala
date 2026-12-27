@@ -1,15 +1,13 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.MockRenderSurface
 import com.serenity.config.AppConfig
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontDerivation
-import com.serenity.ui.renderer.DropCapRenderer
+import com.serenity.ui.renderer.{DropCapRenderer, FontSpec}
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -26,7 +24,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
     "he quick brown fox jumps over the lazy dog while the afternoon sun settles over the hills and the river runs " +
       "slow beneath the old stone bridge, and nobody on the road says a word about the weather. "
 
-  final private case class Sample(snapshot: TextLayoutSnapshot, font: Font, lines: Int)
+  final private case class Sample(snapshot: TextLayoutSnapshot, font: FontSpec, lines: Int)
 
   private def sample(
     letter: String,
@@ -35,7 +33,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
     copies: Int = 3,
     gapEm: Float = 0.25f
   ): Sample =
-    val font     = BundledInterFont.plain(sizePx)
+    val font     = BundledInterFont.spec(sizePx)
     val text     = letter + (prose * copies)
     val document = RichTextDocument(List(RichTextParagraph.plain(text, role = ParagraphRole.dropCap(lines))))
     val buffer = Buffer
@@ -47,7 +45,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = (sizePx * 40).toInt,
-      AwtFonts.spec(font),
+      font,
       proseScale = sizePx / 14.0f,
       dropCapGapEm = gapEm,
       wrapCache = TestMeasure.wrapCache()
@@ -73,7 +71,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = AwtFonts.spec(sample.font),
+      baseFont = sample.font,
       theme = theme,
       glyphColour = theme.highlighted.foreground,
       xOriginPx = 0.0f,
@@ -82,7 +80,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
     )
     val call       = surface.drawRunPxCalls.head
     val glyphStyle = surface.styleCalls.collectFirst { case surface.StyleCall("enable", style) => style }.get
-    val glyphFont  = AwtFonts.font(FontDerivation.styled(AwtFonts.spec(sample.font), glyphStyle))
+    val glyphFont  = FontDerivation.styled(sample.font, glyphStyle)
     val ink        = TestMeasure.skiaInk(glyphFont, letter)
     val baseline   = (call.yPx + call.ascentPx).toFloat
     Drawn(
@@ -93,7 +91,7 @@ class DropCapFitGeometrySpec extends AnyFlatSpec with Matchers:
       drawLine
     )
 
-  private def capHeightOf(font: Font): Float =
+  private def capHeightOf(font: FontSpec): Float =
     -TestMeasure.skiaInk(font, "H").getTop
 
   private def topOfRow(snapshot: TextLayoutSnapshot, row: Int): Int = snapshot.rowHeightsPx.take(row).sum

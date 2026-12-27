@@ -1,6 +1,13 @@
 package com.serenity.perf
 
+import scala.util.Random
+
+import com.serenity.config.SpellCheckConfig
 import com.serenity.keystroke.events.{DeleteBackward, Enter, InsertChar}
+import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange}
+import com.serenity.richtext.{RichTextDocument, RichTextParagraph, RichTextRun}
+import com.serenity.spellcheck.SpellChecker
+import com.serenity.state.models.AppState
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -41,3 +48,73 @@ class StaleBackBufferFrameSpec extends AnyFlatSpec with Matchers with StaleBackB
         }
         session.mismatches shouldBe empty
       }
+
+  // #3182: a mark landing just before an Enter sits on the line the Enter pushes down; the delete that follows joins the
+  // lines and moves it back up by a line, onto the row the image two frames old shows with the same text and no mark.
+  private val shiftConfig = baseConfig.withSpellCheck(SpellCheckConfig(enabled = false))
+
+  private def markedLine(line: Int)(state: AppState): AppState =
+    state.activeBuffer.fold(state) { buffer =>
+      val mark = Diagnostic(
+        LspRange(LspPosition(line, 0), LspPosition(line, 3)),
+        Some(DiagnosticSeverity.Information),
+        "Possible spelling issue",
+        source = Some(SpellChecker.Source),
+        code = Some(SpellChecker.UnknownWordCode)
+      )
+      val held = state.runtime.languageService.diagnosticsState
+      state.copy(runtime =
+        state.runtime.copy(languageService =
+          state.runtime.languageService
+            .copy(diagnosticsState = held.published(SpellChecker.diagnosticsUri(buffer), List(mark)))
+        )
+      )
+    }
+
+  "A mark landing before an Enter, then a delete that joins the lines back," should
+    "draw what a cold frame draws at every step" in {
+      val lines = List("one", "two", "three", "Mm word", "Mm word", "six", "seven")
+      val session = Session(
+        RichTextDocument(lines.map(line => RichTextParagraph(List(RichTextRun(line))))),
+        1.0,
+        shiftConfig
+      )
+      session.markModified()
+      session.placeCursor(0, 0)
+      session.landingBefore(Enter, "a mark lands on line 3, then Enter")(markedLine(3))
+      session(DeleteBackward, "delete, joining the lines")
+      session(InsertChar(' '), "type a space")
+      session.mismatches shouldBe empty
+    }
+
+  "Seed 5's edits at 1.0x with a mark landing before the 90th" should "draw what a cold frame draws at every step" in {
+    val random  = Random(5)
+    val session = Session(prose, 1.0, shiftConfig)
+    session.markModified()
+    (1 to 12).foldLeft(0) { (edits, round) =>
+      session.placeCursor(0, 20 + random.nextInt(260))
+      (1 to 8).foldLeft(edits) { (count, _) =>
+        val (event, label) = randomEdit(random)
+        if count + 1 == 90 then session.landingBefore(event, s"round $round: a mark lands, then $label")(markedLine(3))
+        else session(event, s"round $round: $label")
+        count + 1
+      }
+    }
+    session.mismatches shouldBe empty
+  }
+
+  "Spell-check results landing frame after frame, each on an image two frames old," should
+    "draw what a cold frame draws at every step" in {
+      val lines = List("one", "two Mm", "three", "Mm word", "Mm word", "six Mm", "seven")
+      val session = Session(
+        RichTextDocument(lines.map(line => RichTextParagraph(List(RichTextRun(line))))),
+        1.0,
+        shiftConfig
+      )
+      session.markModified()
+      session.change("a mark lands on line 3")(markedLine(3))
+      session.change("it goes, and one lands on line 4")(markedLine(4))
+      session.change("that goes, and one lands on line 1")(markedLine(1))
+      session.change("that goes too, and line 3's comes back")(markedLine(3))
+      session.mismatches shouldBe empty
+    }

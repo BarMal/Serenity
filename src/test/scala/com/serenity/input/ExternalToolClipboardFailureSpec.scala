@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 class ExternalToolClipboardFailureSpec extends AnyFlatSpec with Matchers:
 
   private def runner(result: IO[ExternalToolClipboard.ProcessOutput]): ExternalToolClipboard.ProcessRunner =
-    (_, _) => result
+    (_, _, _) => result
 
   "ExternalToolClipboard" should "report a tool that exits with an error status, naming it" in {
     val clipboard =

@@ -26,6 +26,9 @@ enum FrameCounter(val label: String):
   /** Times the frame worked out its overlay view model, which one frame should do once. */
   case OverlayModelBuilds extends FrameCounter("overlay-models")
 
+  /** Strips of kept rows the frame cleared and painted again because a redrawn row's ink changed in them (#2882). */
+  case SpillRepairs extends FrameCounter("spill-repairs")
+
   /** 1 on a frame that repainted any chrome, so its mean over a window is the share of frames that did. */
   case ChromePainted extends FrameCounter("chrome-painted")
 

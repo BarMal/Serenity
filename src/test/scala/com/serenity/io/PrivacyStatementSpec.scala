@@ -9,6 +9,7 @@ import scala.util.Using
 import cats.effect.unsafe.implicits.global
 import com.serenity.TestTemp
 import com.serenity.command.{CommandIntent, CommandRegistry, FileIntent}
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -59,7 +60,7 @@ class PrivacyStatementSpec extends AnyFlatSpec with Matchers:
       // A Unix domain socket to the local compositor, like InstanceMessenger's: no network is involved.
       "com/serenity/app/WaylandSocket.scala",
       // Reads the `file:` URIs a drag carries into paths; java.net.URI is only a parser here and nothing connects.
-      "com/serenity/input/DroppedPaths.scala",
+      "com/serenity/input/UriList.scala",
       // Parses the `file:` URIs a build server sends over a local process's stdin/stdout (#2522 B1); nothing connects.
       "com/serenity/bsp/BspProtocol.scala",
       "com/serenity/io/ExternalBrowser.scala",
@@ -74,7 +75,7 @@ class PrivacyStatementSpec extends AnyFlatSpec with Matchers:
     val offenders = Using
       .resource(Files.walk(root))(_.iterator.asScala.toList)
       .filter(_.toString.endsWith(".scala"))
-      .map(path => root.relativize(path).toString.replace('\\', '/') -> Files.readString(path))
+      .map(path => SourcePaths.relative(root, path) -> Files.readString(path))
       .collect { case (name, source) if networking.findFirstIn(source).isDefined && !allowlist.contains(name) => name }
 
     offenders shouldBe empty

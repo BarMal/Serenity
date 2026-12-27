@@ -101,7 +101,9 @@ final private[terminal] class ChromeTitleBar(
     titleBarSize: () => Dimension,
     onToggleMaximize: () => Unit,
     onActivate: SwingWindow.ChromeControlKind => Unit,
-    title: String
+    initialTitle: String,
+    renderTitleAhead: Runnable => Unit = SkiaChromeTitle.OffEventThread,
+    onEventThread: Runnable => Unit = SwingUtilities.invokeLater(_)
 ):
   private def makeCtrlBtn(kind: SwingWindow.ChromeControlKind): ChromeControlButton =
     new ChromeControlButton(kind, chromePaletteRef, buttonSize, onActivate)
@@ -121,16 +123,18 @@ final private[terminal] class ChromeTitleBar(
     setBackground(chromePaletteRef.get().titleBackground)
     setPreferredSize(spacerSize())
 
-  val titleLabel: JLabel = new JLabel(title, SwingConstants.CENTER)
-  SwingWindow.setAccessibleNameIfAvailable(titleLabel, title)
-  titleLabel.setForeground(chromePaletteRef.get().titleForeground)
-  titleLabel.setFont(controlFont())
+  val title: SkiaChromeTitle =
+    new SkiaChromeTitle(initialTitle, () => chromePaletteRef.get(), () => titleFont, renderTitleAhead, onEventThread)
 
-  /** Shows `text` as the window's title: in the frame, for the system to draw, and in the label custom chrome draws. */
+  // The name, not getFamily: getFamily resolves AWT's own font, the setup the Skia title exists to keep off startup.
+  private def titleFont: SkiaChromeTitle.TitleFont =
+    val font = controlFont()
+    SkiaChromeTitle.TitleFont(font.getName, font.getSize2D)
+
+  /** Shows `text` as the window's title: in the frame, for the system to draw, and in the title custom chrome draws. */
   def showTitle(text: String): Unit =
     frame().setTitle(text)
-    titleLabel.setText(text)
-    SwingWindow.setAccessibleNameIfAvailable(titleLabel, text)
+    title.showText(text)
 
   private val dragAdapter = new MouseAdapter:
     final private case class DragAnchor(x: Int, y: Int)
@@ -175,8 +179,8 @@ final private[terminal] class ChromeTitleBar(
     case SwingWindow.ChromeControlPlacement.Right =>
       panel.add(titleSpacer, BorderLayout.WEST)
       panel.add(controlPanel, BorderLayout.EAST)
-  panel.add(titleLabel, BorderLayout.CENTER)
+  panel.add(title, BorderLayout.CENTER)
   panel.addMouseListener(dragAdapter)
   panel.addMouseMotionListener(dragAdapter)
-  titleLabel.addMouseListener(dragAdapter)
-  titleLabel.addMouseMotionListener(dragAdapter)
+  title.addMouseListener(dragAdapter)
+  title.addMouseMotionListener(dragAdapter)

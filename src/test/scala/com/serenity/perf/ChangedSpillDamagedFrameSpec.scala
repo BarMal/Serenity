@@ -1,13 +1,11 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-
 import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.{DeleteBackward, Event, InsertChar}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ArgbPixels, ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -15,14 +13,14 @@ import org.scalatest.matchers.should.Matchers
   * it: the ink it no longer reaches there gone, and the ink it now reaches there drawn (#2882). Box-drawing verticals
   * fill their row's height, so their antialiased ink reaches a device pixel into the rows above and below.
   */
-class ChangedSpillDamagedFrameSpec extends AnyFlatSpec with Matchers:
+class ChangedSpillDamagedFrameSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
-  private def differingPixels(a: BufferedImage, b: BufferedImage): IndexedSeq[(Int, Int)] =
-    val width   = a.getWidth
-    val pixelsA = a.getRGB(0, 0, width, a.getHeight, null, 0, width)
-    val pixelsB = b.getRGB(0, 0, width, b.getHeight, null, 0, width)
+  private def differingPixels(a: ArgbPixels, b: ArgbPixels): IndexedSeq[(Int, Int)] =
+    val width   = a.widthPx
+    val pixelsA = a.argb.map(0xff000000 | _ & 0xffffff)
+    val pixelsB = b.argb.map(0xff000000 | _ & 0xffffff)
     pixelsA.indices.filter(index => pixelsA(index) != pixelsB(index)).map(index => (index % width, index / width))
 
   // Each edit follows one already made, so the buffer is modified before it and its pane's header stays as it was.
@@ -46,10 +44,10 @@ class ChangedSpillDamagedFrameSpec extends AnyFlatSpec with Matchers:
 
       val frames = LaptopFrameBenchmarks.PersistingFrames()
       val _      = frames.render(before, Damage.Everything)
-      val drawn  = frames.render(after, damage).toImage
+      val drawn  = frames.render(after, damage).pixels
       val cold = LaptopFrameBenchmarks
         .renderedFrame(after, TestMeasure.renderCaches(), LaptopFrameBenchmarks.frameImage(), cursorVisible = false)
-        .toImage
+        .pixels
 
       val differing = differingPixels(drawn, cold)
       if differing.nonEmpty then println(FrameDifferencePicture.of(name, drawn, cold, differing))

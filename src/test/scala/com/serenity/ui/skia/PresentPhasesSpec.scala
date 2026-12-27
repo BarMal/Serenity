@@ -1,8 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{DeviceArea, FrameImage, StyledFontCache}
 import org.jetbrains.skia.Surface
@@ -81,7 +79,7 @@ class PresentPhasesSpec extends AnyFlatSpec with Matchers:
     val surface = SkiaRenderSurface.retaining(
       Surface.Companion.makeRasterN32Premul(width, height),
       metrics,
-      AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+      TestFontSpecs.logical("Monospaced", 12),
       width,
       height,
       1.0,

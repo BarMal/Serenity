@@ -3,6 +3,7 @@ package com.serenity.ui.layout
 import com.serenity.markdown.MarkdownInlineSpans
 import com.serenity.richtext.RichTextDocument
 import com.serenity.state.models.{IndentationSettings, MeasuredRow}
+import com.serenity.text.PrimitiveArrays
 import com.serenity.text.fallback.FontSlot
 import com.serenity.ui.openings.ParagraphRoles
 import com.serenity.ui.renderer.FontSpec
@@ -48,7 +49,9 @@ private[layout] object TextCaretMeasurement:
       wideCellPx: Float = 0.0f,
       fallbackFamilies: Vector[String] = Vector.empty,
       // A read-mode table row on a cell grid: wrapped within its columns rather than as a run (see TableRowWrap).
-      table: Option[TableCells] = None
+      table: Option[TableCells] = None,
+      // Where a measured slice that starts mid-line sits from the line's start, so its tab stops stay put as it scrolls.
+      tabOriginPx: Float = 0.0f
   ):
     val hasHidden: Boolean = runs.exists(_.hidden)
 
@@ -271,8 +274,9 @@ private[layout] object TextCaretMeasurement:
           Some(GlyphAdvances.measure(text, 0, text.length, absoluteStartColumn, resolver, measuring.measurer))
         else None
       advances.filter(_.isMeasurable(0, text.length)) match
-        case Some(measured) => measured.caretsFrom(0, text.length)
-        case None           => ExactCaretXs.layoutCaretXs(text, absoluteStartColumn, resolver, measuring)
+        case Some(measured) =>
+          MeasuredTabStops.appliedToCarets(text, measured.caretsFrom(0, text.length), resolver, measuring.measurer)
+        case None => ExactCaretXs.layoutCaretXs(text, absoluteStartColumn, resolver, measuring)
 
   /** How many characters of a row fit, plus -- when they came from summed advances -- the candidate's raw carets, so
     * the chosen row reuses them instead of being measured a second time. A kerned character's caret already holds the
@@ -367,7 +371,7 @@ private[layout] object TextCaretMeasurement:
       val stops = ExactCaretXs.layoutStops(line.substring(from, from + limit), absoluteStartColumn, resolver, measuring)
       // A row fits when its own trailing edge does, which no kerning with the next row's first character moves.
       val edges      = normalizeCollapsedCarets(stops.edges, resolver, absoluteStartColumn)
-      val firstOver  = edges.indexWhere(_ > width)
+      val firstOver  = PrimitiveArrays.indexWhere(edges)(_ > width)
       val maxFitting = if firstOver < 0 then limit else math.max(0, firstOver - 1)
       if limit >= remainingLength || edges(limit) > width || maxFitting < limit then SegmentFit(math.max(1, maxFitting))
       else loop(math.min(remainingLength, math.max(limit + 1, limit * 2)))

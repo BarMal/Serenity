@@ -1,13 +1,11 @@
 package com.serenity
 
-import java.awt.Font
-
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.command.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ActivePane, TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.presets.UiPreset
@@ -26,8 +24,8 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
 
-  private val codeFont = AwtFonts
-    .loadCodeFont(FontLoader.FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, enableLigatures = true))
+  private val codeFont = FontLoader
+    .loadCodeSpec(FontLoader.FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, enableLigatures = true))
     .unsafeRunSync()
 
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
@@ -95,8 +93,8 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       cursorVisible = true,
       surface,
       ViewportSize(100, 30),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 12)),
+      codeFont,
+      TestFontSpecs.logical("SansSerif", 12f),
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -119,7 +117,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
     surface.getBg(overlay.x, overlay.y) shouldBe state.persisted.theme.panel.background
     surface.getBg(commandContentRect.x, commandContentRect.y + 1) shouldBe state.persisted.theme.highlighted.background
 
-    val uiFont     = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+    val uiFont     = TestFontSpecs.logical("SansSerif", codeFont.sizePt)
     val searchText = "search: op"
     val searchRun  = surface.drawRunPxCalls.find(_.s == searchText).getOrElse(fail("Expected measured search text"))
     searchRun.xPx shouldBe cellMetrics.toPixelX(commandContentRect.x).toFloat
@@ -127,7 +125,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
 
     val searchCursorXPx = cellMetrics.toPixelX(commandContentRect.x) +
       math.round(
-        TextLayoutSnapshot.caretXsForText(searchText, AwtFonts.spec(uiFont), TestMeasure.layoutMemos()).last
+        TextLayoutSnapshot.caretXsForText(searchText, uiFont, TestMeasure.layoutMemos()).last
       )
     val searchCursorYPx = cellMetrics.toPixelY(commandContentRect.y)
     surface.fillPixelRectCalls.exists(call =>

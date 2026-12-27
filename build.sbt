@@ -2,6 +2,9 @@ import sbtassembly.AssemblyPlugin.autoImport.*
 import sbtassembly.MergeStrategy
 import com.serenity.release.PackageVersion
 import com.serenity.build.TestShards
+import com.serenity.build.ScalafmtWarmup
+import org.scalafmt.interfaces.RepositoryCredential
+import sbt.librarymanagement.MavenRepository
 
 ThisBuild / scalaVersion := "3.9.0"
 
@@ -32,6 +35,19 @@ Global / onLoad := (Global / onLoad).value.andThen { state =>
   }
   state
 }
+
+// sbt-scalafmt and sbt-scalafix each fetch their tool (the scalafmt core, scalafix-cli) with their own coursier, apart
+// from sbt, the first time they run. On CI every build load fetches both first, so whichever job saves the sbt cache
+// saves what the style tasks need, and a Style run never has to fetch them from Maven Central (#2464). scalafix
+// --version takes sbt-scalafix's own fetch path without running a rule. A failure fails the load.
+lazy val scalafmtWarmup =
+  taskKey[Unit]("Resolve the scalafmt core the way sbt-scalafmt does, so CI's sbt cache holds it")
+lazy val styleToolWarmups = List("app/scalafmtWarmup", "app/scalafix --version")
+Global / onLoad := (Global / onLoad).value.andThen { state =>
+  if (sys.env.get("CI").contains("true")) styleToolWarmups ::: state else state
+}
+// On CI, a formatting failure names its cause instead of only "failed to download".
+Global / scalafmtDetailedError := sys.env.get("CI").contains("true")
 
 // Settings every project shares: compiler flags, the manifest and assembly rules, and the SBOM identity.
 lazy val commonSettings: Seq[Setting[?]] = Seq(
@@ -123,6 +139,29 @@ lazy val moduleGraph = taskKey[Unit]("Report the semanticdb file and module depe
 lazy val moduleGraphCheck =
   taskKey[Unit]("Fail if a module depends upward on a layer above it and the edge is not baselined")
 lazy val writeModuleGraphBaseline = taskKey[Unit]("Regenerate the module-graph baseline from the current tree")
+lazy val toolkitReachFile = settingKey[File]("The ways left from outside the Swing window to AWT and Swing (#2660)")
+lazy val toolkitReachCheck =
+  taskKey[Unit]("Fail if a file outside the Swing window reaches AWT or Swing in a way that is not listed (#2660)")
+lazy val writeToolkitReach = taskKey[Unit]("Regenerate the list of ways left to AWT and Swing")
+
+lazy val archivableLambdasOn = settingKey[Boolean](
+  "Whether the packaged jar's lambdas are made ones the AOT cache can keep (#2422): SERENITY_ARCHIVABLE_LAMBDAS=on|off"
+)
+
+lazy val archivableLambdasPlan =
+  taskKey[ArchivableLambdas.Plan]("The runtime classpath with its lambdas made archivable where licences allow (#2422)")
+lazy val archivableModules =
+  taskKey[Seq[String]]("The third-party modules the packaged jar ships rewritten, for the notices and the SBOM (#2422)")
+
+lazy val archivableLambdasTest = inputKey[Unit](
+  "Run test suites on a copy of the test classpath whose lambdas archivableLambdas has made plain (#2422); " +
+    "arguments are ScalaTest Runner selectors, such as -w com.serenity.ui.skia"
+)
+
+lazy val archivableLambdasSelfTest =
+  taskKey[Unit](
+    "Regression guard for ArchivableLambdas: which lambda call sites it makes plain, and that they still run"
+  )
 
 lazy val architectureChecksSelfTest = taskKey[Unit](
   "Regression guard for ArchitectureChecks itself: confirms forbidden fully-qualified references are still caught (#1676)"
@@ -215,9 +254,9 @@ lazy val appDependencies: Seq[Setting[?]] = Seq(
     "net.java.dev.jna" % "jna-platform"    % "5.19.1"
   ),
   libraryDependencies ++= Seq(
-    "org.commonmark"    % "commonmark"                     % commonMarkVersion,
-    "org.commonmark"    % "commonmark-ext-gfm-tables"      % commonMarkVersion,
-    "org.commonmark"    % "commonmark-ext-task-list-items" % commonMarkVersion
+    "org.commonmark" % "commonmark"                     % commonMarkVersion,
+    "org.commonmark" % "commonmark-ext-gfm-tables"      % commonMarkVersion,
+    "org.commonmark" % "commonmark-ext-task-list-items" % commonMarkVersion
   ),
   libraryDependencies += ("org.w3c" % "epubcheck" % "5.4.0" % Test).exclude("xerces", "xercesImpl"),
   externalResolvers += "Serenity Skiko natives" at skikoNativesRepository,
@@ -319,6 +358,23 @@ lazy val app = (project in file("modules/app"))
   .settings(commonSettings)
   .settings(appDependencies)
   .settings(
+    // The same repositories and credentials sbt-scalafmt 2.5.2 hands scalafmt-dynamic (its FormatSession). A failure
+    // fails the build: actions/cache saves after any job that succeeds, so going on would save an incomplete cache.
+    scalafmtWarmup := {
+      val log          = streams.value.log
+      val repositories = (Compile / fullResolvers).value.collect { case r: MavenRepository => r.root }
+      val credentialsForScalafmt = credentials.value.flatMap { c =>
+        scala.util
+          .Try(Credentials.toDirect(c))
+          .toOption
+          .map(d => new RepositoryCredential(d.host, d.userName, d.passwd))
+      }
+      val config = ((ThisBuild / baseDirectory).value / ".scalafmt.conf").toPath
+      ScalafmtWarmup.run(ScalafmtWarmup.getClass.getClassLoader, config, repositories, credentialsForScalafmt) match {
+        case Right(()) => log.info("scalafmt: core resolved ahead of formatting")
+        case Left(why) => sys.error(s"scalafmt: could not resolve the core ahead of formatting ($why)")
+      }
+    },
     name := "Serenity",
     // Every output keeps its path: Serenity.jar, serenity-perf.jar, test-reports, the SBOM and the package version.
     target                                 := (ThisBuild / baseDirectory).value / "target",
@@ -424,7 +480,8 @@ lazy val app = (project in file("modules/app"))
     thirdPartyNotices := ThirdPartyNotices
       .render(
         (ThisBuild / baseDirectory).value.toPath,
-        ThirdPartyNotices.runtimeModulesOf((Runtime / managedClasspath).value)
+        ThirdPartyNotices.runtimeModulesOf((Runtime / managedClasspath).value),
+        archivableModules.value.toSet
       )
       .fold(sys.error(_), identity),
     // Packaged under META-INF/serenity so the licence reaches the classpath, the assembled JAR and the About
@@ -443,6 +500,12 @@ lazy val app = (project in file("modules/app"))
         file,
         ThirdPartyNotices.runtimeModulesOf((Runtime / managedClasspath).value).map(_.key).distinct.sorted.mkString("\n")
       )
+      Seq(file)
+    }.taskValue,
+    // The modules the packaged jar ships rewritten, which the SBOM's pedigree and the notices must name exactly.
+    Test / resourceGenerators += Def.task {
+      val file = (Test / resourceManaged).value / "licences" / "rewritten-modules.txt"
+      IO.write(file, archivableModules.value.sorted.mkString("\n"))
       Seq(file)
     }.taskValue,
     // The SBOM the release ships, handed to SbomSpec so it can check it against the notices' module list.
@@ -573,8 +636,102 @@ lazy val app = (project in file("modules/app"))
       ArchitectureChecks.selfTest()
       streams.value.log.info("architectureChecksSelfTest: ratchet's own matching still catches FQN evasion")
     },
+    archivableLambdasOn := (sys.env.get("SERENITY_ARCHIVABLE_LAMBDAS").map(_.trim.toLowerCase) match {
+      case None | Some("") | Some("on") => true
+      case Some("off")                  => false
+      case Some(other)                  => sys.error(s"SERENITY_ARCHIVABLE_LAMBDAS is '$other'; use on or off")
+    }),
+    archivableModules := {
+      val registry = ArchivableLambdas.registry((ThisBuild / baseDirectory).value / "third-party" / "modules.tsv")
+      if (!archivableLambdasOn.value) Seq.empty
+      else ArchivableLambdas.changedModules((Runtime / managedClasspath).value, registry).fold(sys.error(_), identity)
+    },
+    archivableLambdasPlan := {
+      archivableLambdasSelfTest.value
+      val log       = streams.value.log
+      val classpath = (Runtime / fullClasspath).value
+      if (!archivableLambdasOn.value) {
+        log.warn("archivableLambdas: SERENITY_ARCHIVABLE_LAMBDAS=off, so the jar keeps Scala's own lambdas")
+        ArchivableLambdas.Plan(classpath, Seq.empty, ArchivableLambdas.Counts.Zero)
+      } else {
+        val work = target.value / "archivable-lambdas"
+        IO.delete(work)
+        val registry = ArchivableLambdas.registry((ThisBuild / baseDirectory).value / "third-party" / "modules.tsv")
+        val plan = ArchivableLambdas
+          .rewriteClasspath(
+            classpath,
+            registry,
+            Set((Compile / classDirectory).value),
+            work,
+            patches = Map(QuietCatsEffect.Module -> QuietCatsEffect.patch)
+          )
+          .fold(sys.error(_), identity)
+        log.info(
+          s"archivableLambdas: ${plan.counts.converted} lambda sites made plain, ${plan.counts.kept} kept, " +
+            s"${plan.counts.unreadable} classes unreadable; modules changed: ${plan.changed.mkString(", ")}"
+        )
+        plan
+      }
+    },
+    // The jar is assembled from the rewritten classpath, so every package built from it, and its AOT cache, has lambdas
+    // the cache can keep; each module's classes are rewritten in its own jar, so the notices can say which changed.
+    assembly / fullClasspath := archivableLambdasPlan.value.classpath,
+    // The SBOM names each rewritten module as modified, with a pedigree saying how, keeping its upstream identity.
+    makeBom := {
+      val bom = makeBom.value
+      IO.write(bom, ArchivableLambdas.withPedigree(IO.read(bom), archivableModules.value))
+      bom
+    },
+    archivableLambdasTest := {
+      val selectors = Def.spaceDelimited("<runner selectors>").parsed
+      archivableLambdasSelfTest.value
+      val log       = streams.value.log
+      val classpath = (Test / fullClasspath).value
+      val testDir   = (Test / classDirectory).value
+      val work      = target.value / "archivable-lambdas-test"
+      IO.delete(work)
+      val registry = ArchivableLambdas.registry((ThisBuild / baseDirectory).value / "third-party" / "modules.tsv")
+      val plan = ArchivableLambdas
+        .rewriteClasspath(
+          classpath,
+          registry,
+          Set((Compile / classDirectory).value, testDir),
+          work,
+          ArchivableLambdas.UnknownModules.Kept
+        )
+        .fold(sys.error(_), identity)
+      log.info(
+        s"archivableLambdasTest: ${plan.counts.converted} lambda sites made plain; modules changed: " +
+          plan.changed.mkString(", ")
+      )
+      val runPath = plan.classpath
+        .zip(classpath)
+        .collectFirst { case (copy, entry) if entry.data == testDir => copy.data }
+        .getOrElse(sys.error(s"archivableLambdasTest: $testDir is not on the test classpath"))
+      val javaBin = javaHome.value.map(_ / "bin" / "java").getOrElse(file("java")).getPath
+      val forked = scala.sys.process
+        .Process(
+          Seq(javaBin, "-Xss16m", "-Xmx3g") ++ (Test / javaOptions).value ++ Seq(
+            "-cp",
+            plan.classpath.map(_.data.getPath).mkString(java.io.File.pathSeparator),
+            "org.scalatest.tools.Runner",
+            "-oW",
+            "-R",
+            runPath.getPath
+          ) ++ selectors,
+          // Specs read sources and fixtures by paths from the repository root, where sbt runs them.
+          (ThisBuild / baseDirectory).value
+        )
+        .!
+      if (forked != 0) sys.error(s"archivableLambdasTest: suites failed on the rewritten classpath (exit $forked)")
+    },
+    archivableLambdasSelfTest := {
+      ArchivableLambdasSelfTest.run()
+      streams.value.log.info("archivableLambdasSelfTest: plain where only serializability is lost, kept elsewhere")
+    },
     architectureCheck := {
       architectureChecksSelfTest.value
+      archivableLambdasSelfTest.value
       val log = streams.value.log
       ArchitectureChecks.check((ThisBuild / baseDirectory).value / "src", architectureBaselineFile.value) match {
         case None =>
@@ -620,7 +777,38 @@ lazy val app = (project in file("modules/app"))
       IO.write(target.value / "module-graph.txt", report)
       streams.value.log.info(report)
     },
+    toolkitReachFile := (ThisBuild / baseDirectory).value / "project" / "toolkit-reach.tsv",
+    toolkitReachCheck := {
+      ToolkitReach.selfTest()
+      (Compile / compile).value
+      val documents = ModuleGraph.readDocuments(
+        crossTarget.value / "meta" / "META-INF" / "semanticdb",
+        (ThisBuild / baseDirectory).value
+      )
+      ToolkitReach.check(documents, ToolkitReach.read(toolkitReachFile.value)) match {
+        case None => streams.value.log.info("toolkitReachCheck: no new way to AWT or Swing")
+        case Some(report) =>
+          sys.error(
+            s"""toolkitReachCheck failed.
+               |
+               |$report
+               |
+               |Take the type out of the Swing window's reach (a value of our own, converted in ui/terminal), or if you
+               |deliberately accept it, run `sbt writeToolkitReach` and explain the new line in review.""".stripMargin
+          )
+      }
+    },
+    writeToolkitReach := {
+      (Compile / compile).value
+      val documents = ModuleGraph.readDocuments(
+        crossTarget.value / "meta" / "META-INF" / "semanticdb",
+        (ThisBuild / baseDirectory).value
+      )
+      val count = ToolkitReach.write(toolkitReachFile.value, documents)
+      streams.value.log.info(s"$count ways to AWT or Swing written to ${toolkitReachFile.value}")
+    },
     moduleGraphCheck := {
+      toolkitReachCheck.value
       moduleGraphSelfTest.value
       (Compile / compile).value
       val documents = ModuleGraph.readDocuments(
@@ -683,7 +871,7 @@ lazy val app = (project in file("modules/app"))
       )
       .value,
     headlessAwtTest := (Test / testOnly)
-      .toTask(" com.serenity.ui.display.DisplayScaleSpec -- -n com.serenity.testkit.HeadlessAwtTest")
+      .toTask(" com.serenity.ui.terminal.AwtScreenInfoSpec -- -n com.serenity.testkit.HeadlessAwtTest")
       .value
   )
 
@@ -694,8 +882,10 @@ lazy val root = (project in file("."))
   .aggregate(app)
   .disablePlugins(sbtassembly.AssemblyPlugin, com.github.sbt.sbom.BomSbtPlugin)
   .settings(
-    name   := "serenity-root",
-    target := (ThisBuild / baseDirectory).value / "target" / "root",
+    name := "serenity-root",
+    // Beside the app's target, not inside it: the app's `clean` deletes all of target/ but its own streams, and `clean`
+    // runs both projects' cleaning at once, so the root's streams vanished while it was writing them.
+    target := (ThisBuild / baseDirectory).value / "target-root",
     // It sits at the repository root, where sbt would otherwise find src/ and compile it a second time, without the
     // dependencies.
     Compile / unmanagedSourceDirectories   := Nil,

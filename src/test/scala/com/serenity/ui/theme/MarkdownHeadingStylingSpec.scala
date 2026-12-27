@@ -1,7 +1,5 @@
 package com.serenity.ui.theme
 
-import java.awt.Font
-
 import com.serenity.config.HeadingsConfig
 import com.serenity.markdown.MarkdownBlockSpans
 import com.serenity.markdown.MarkdownInlineSpans.Style
@@ -73,7 +71,7 @@ class MarkdownHeadingStylingSpec extends AnyFlatSpec with Matchers:
     val style =
       MarkdownInlineStyling.textStyle(code, baseIsMonospaced = false, baseFontSize = base, HeadingSettings.default)
 
-    style.fontFamily shouldBe Some(Font.MONOSPACED)
+    style.fontFamily shouldBe Some("Monospaced")
     sizeOf(style) shouldBe (sizeOf(previewStyle(1)) +- 0.001f)
   }
 

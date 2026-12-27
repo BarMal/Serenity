@@ -16,7 +16,14 @@ object ProcessLauncher:
   object system extends ProcessLauncher:
 
     def start(spec: ProcessSpec): IO[RunningProcess] =
-      IO.blocking(new JdkProcess(new ProcessBuilder(spec.command*).start()))
+      IO.blocking {
+        val builder = new ProcessBuilder(spec.command*)
+        builder.environment().putAll(spec.environment.asJava)
+        spec.output match
+          case OutputHandling.Discard => builder.redirectOutput(ProcessBuilder.Redirect.DISCARD): Unit
+          case OutputHandling.Capture => ()
+        new JdkProcess(builder.start())
+      }
 
   final private class JdkControl(handle: ProcessHandle) extends ProcessControl:
     def pid: Long                 = handle.pid

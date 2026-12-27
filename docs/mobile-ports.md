@@ -114,7 +114,7 @@ refactoring during mobile UI work.
 
 [9] [`src/main/scala/com/serenity/ui/skia/SkiaRenderSurface.scala`](../src/main/scala/com/serenity/ui/skia/SkiaRenderSurface.scala)
 
-[10] [`src/main/scala/com/serenity/input/SwingInputHandler.scala`](../src/main/scala/com/serenity/input/SwingInputHandler.scala)
+[10] [`src/main/scala/com/serenity/ui/terminal/SwingInputHandler.scala`](../src/main/scala/com/serenity/ui/terminal/SwingInputHandler.scala)
 
 [11] [Scala Native user guide](https://scala-native.org/en/stable/user/)
 

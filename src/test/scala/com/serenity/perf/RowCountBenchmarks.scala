@@ -1,10 +1,8 @@
 package com.serenity.perf
 
-import java.awt.Font
-
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.layout.{VisualRowCounts, WrappedLineCache}
 
 /** Counting the visual rows of every line of a 1200-line document of prose and code, the document the render benchmark
@@ -21,7 +19,7 @@ private[perf] object RowCountBenchmarks:
 
   given Balance = Balance.default
 
-  private val font      = Font(Font.SERIF, Font.PLAIN, 14)
+  private val font      = TestFontSpecs.logical("Serif", 14f)
   private val narrowPx  = 1472
   private val widePx    = 1760
   private val lineCount = 1200
@@ -37,7 +35,7 @@ private[perf] object RowCountBenchmarks:
   )
 
   private def totalRows(cache: WrappedLineCache, widthPx: Int): Int =
-    val rows = VisualRowCounts.forBuffer(buffer, widthPx, AwtFonts.spec(font), None, false, cache)
+    val rows = VisualRowCounts.forBuffer(buffer, widthPx, font, None, false, cache)
     Vector.tabulate(lineCount)(rows.rowsIn).sum
 
   private def cold(): Int = totalRows(WrappedLineCache.bounded(), narrowPx)

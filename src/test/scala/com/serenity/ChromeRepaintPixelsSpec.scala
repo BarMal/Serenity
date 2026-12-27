@@ -90,7 +90,19 @@ abstract class ChromeRepaintPixelsBehaviour extends AnyFlatSpec with Matchers wi
     withClue("line number of a row the edit did not touch: ")(survives(drawn, farRow) shouldBe true)
     withClue("pane header: ")(survives(drawn, headerMark) shouldBe true)
     withClue("spacer: ")(survives(drawn, spacerMark) shouldBe true)
-    withClue("line number of the edited row: ")(survives(drawn, editedRow) shouldBe false)
+    withClue("line number of the edited row, whose look did not change: ")(survives(drawn, editedRow) shouldBe true)
+
+    // Kept, the edited row's number still reads as a frame drawn from scratch does, but for the stamped pixels.
+    val (left, right) =
+      (deviceX(cellMetrics.toPixelX(gutter.x)), deviceX(cellMetrics.toPixelX(gutter.x + gutter.width)))
+    val (top, bottom) =
+      (deviceY(cellMetrics.toPixelY(gutter.y + 10)), deviceY(cellMetrics.toPixelY(gutter.y + 11)))
+    val stamped = Set(farRow, editedRow)
+    withClue("the edited row's line number against a frame drawn from scratch: ")(
+      differingPixels(drawn, cold(after)).filter((x, y) =>
+        x >= left && x < right && y >= top && y < bottom && !stamped.contains((x, y))
+      ) shouldBe empty
+    )
   }
 
   it should "leave the room below the last row unpainted" in {
@@ -124,8 +136,8 @@ abstract class ChromeRepaintPixelsBehaviour extends AnyFlatSpec with Matchers wi
     differingInRoom(drawn, cold(second), plan, scale) shouldBe empty
   }
 
-  it should "equal a frame drawn from scratch at the fractional device scales of a Windows display" in
-    List(1.25, 1.5, 1.75).foreach { windowScale =>
+  it should "equal a frame drawn from scratch at integer and fractional device scales" in
+    List(1.0, 1.25, 1.5, 1.75, 2.0).foreach { windowScale =>
       val first   = stateOf(proseLines.mkString("\n"), CursorPosition(4, 5))
       val second  = typedAt(first, proseLines, line = 4, text = "x")
       val session = Session(windowScale)

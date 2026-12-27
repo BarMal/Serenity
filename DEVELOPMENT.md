@@ -59,6 +59,17 @@ local loop above) rather than the 15–26 minute full run:
 sbt -v assembly architectureCheck
 ```
 
+If you do need the full suite on a machine with 16 GB of memory, note that a plain `sbt test` there peaks at 11–13 GB and
+has been killed for running out. Either of these stays under 10 GB:
+
+```bash
+# With jemalloc (Debian and Ubuntu package libjemalloc2; the path is for x86-64): about 8 GB
+LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2 sbt test
+
+# Or in CI's two halves, one after the other: 9–10 GB each
+SERENITY_TEST_SHARD=1/2 sbt test && SERENITY_TEST_SHARD=2/2 sbt test
+```
+
 Run formatting and Scalafix before committing when changing Scala code:
 
 ```bash
@@ -71,7 +82,8 @@ The repository variable `CROSS_OS_CI` is the one switch (Settings, Secrets and v
 value but `off` (in any letter case: `OFF` works too), every job runs as usual. At `off` (#2618) the Windows and macOS jobs are skipped:
 
 - Cross-OS Tests: its four jobs are skipped, so the required checks `Test (windows)` and `Test (macos)` report skipped,
-  which branch protection counts as passing.
+  which branch protection counts as passing. The nightly (scheduled) run is the exception: it still runs them, so
+  Windows and macOS keep a result on master to verify work against.
 - The merge train gates on `ci.yml` alone (`scripts/merge_train.py`, `required_workflows`) and no longer dispatches or
   waits for Cross-OS Tests; Auto Squash Merge stops requiring the two Cross-OS checks.
 - Desktop Package Check, Ligature Oracle, Skia Natives Probe and the macOS and Windows Skiko builds run Linux only.
@@ -330,9 +342,11 @@ compressed on Linux) instead of the AppCDS flags. Windows used to write an AppCD
 run was the slow one (3.38 s against 1.99 s, #2407); the cache is written at build time, so every run is a warm one.
 The scripts take all three layouts (`bin/Serenity` + `lib/app` on Linux, `Serenity.exe` + `app` on Windows, where they
 run under Git Bash, and the macOS bundle above). On Linux it starts about 12% faster (first painted frame: 1406 ms against 1606 ms on a CI runner,
-#2380). `scripts/train-aot-cache.sh` writes it from one `--smoke-test` run of the finished image
-(`-XX:AOTCacheOutput`) and then adds `-XX:AOTCache=$APPDIR/serenity.aot` to `Serenity.cfg`; the cache has to exist
-before the option is added, and the JVM refuses `-XX:AOTCache` together with `-XX:SharedArchiveFile`, so an image gets
+#2380). `scripts/train-aot-cache.sh` records one launch of the finished image that draws the start page of a restored
+session, then opens a document and types into it (`--startup-probe` with `-Dserenity.probe.practice=<keys>`), assembles the cache from that recording
+in a second launch, and then adds `-XX:AOTCache=$APPDIR/serenity.aot` to `Serenity.cfg`. The typing is there because the
+cache keeps the JVM's profiles of the code that ran: without them a keystroke stays in slowly compiled code for
+thousands of keys. The cache has to exist before the option is added, and the JVM refuses `-XX:AOTCache` together with `-XX:SharedArchiveFile`, so an image gets
 one or the other. The cache records the jar's size and modification time. If the jar no longer matches (a hand-patched
 image), the JVM rejects the cache for good, prints `[error][aot]` lines and starts about 1.5 s slower than AppCDS would;
 it does not regenerate. `scripts/check-aot-cache.sh` runs in the package workflows and proves that a valid cache is
@@ -354,6 +368,12 @@ drawn, which G1 otherwise serves with a full stop-the-world collection: 90-152 m
 6-8 ms pauses as a concurrent cycle (#2845, measured on JDK 21). `scripts/test_launcher_java_options.py` pins the option.
 A manifest cannot carry it, so `java -jar Serenity.jar` and `sbt app/run` keep the full collections unless the option is
 given on the command line.
+
+The launcher also caps the JIT at two compiler threads (`-XX:CICompilerCount=2`). The first frame runs interpreted (it
+is no slower under `-Xint`) while start-up keeps every core busy, so a third compiler only competes with it. On 4 cores
+the window was ready 54-72 ms sooner, with warm typing and big-file scrolling unchanged (#2422). The AOT training runs
+the packaged launcher, so it trains with the same options. A machine with many more cores gains less; compare there
+before relying on the number.
 
 What the app actually holds, and what each flag does to it, is measured in [docs/memory-footprint.md](docs/memory-footprint.md);
 `scripts/measure-footprint.sh` reproduces it against an assembled jar.
@@ -420,7 +440,8 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   compositor is needed; the GL specs on `offscreen` need Mesa's EGL (`libegl1 libgl1 libgl1-mesa-dri libgles2`; Skiko's natives link `libGL.so.1`), and run on its
   software rasteriser when there is no GPU.
 - `SdlGlWindow` is the window host with a GL context (phase 3): window, EGL context, event pump, resize and scale,
-  clear and swap, all on one dedicated thread. Where SDL cannot make a context (the `dummy` driver, a machine without
+  clear and swap, all on one dedicated thread. `SdlEventLoop` is that thread: it waits inside SDL, so a key is seen as
+  it arrives, and a task posted from another thread wakes the wait with an event of its own. Where SDL cannot make a context (the `dummy` driver, a machine without
   EGL) `SdlGlWindow.open` returns SDL's reason and leaves nothing behind; `PresentPath` turns that into
   `RasterFallback`, which is Skia's CPU raster into the window surface and a later phase. Nothing selects any of this yet.
 - Skiko's GL entry point, `DirectContext.makeGL`, looks for a GLX context and fails on this EGL one. Phase 4 builds
@@ -673,8 +694,9 @@ parts, each a file under `com.serenity.app` with a spec beside it:
   region differs. `clockResolutionMs` is the quickest of 50 grabs of that region, so a verdict is never finer than the
   clock. Needs a display (X11 or XWayland); Linux only for now.
 
-To run one trial by hand: `serenity --safe-mode --renderer=skia-raster --renderer-trial=skia-raster --open <long file>`
-prints its `RENDERER_TRIAL` line.
+To run one trial by hand: `serenity --safe-mode --renderer=skia-raster --renderer-trial=skia-raster` prints its
+`RENDERER_TRIAL` line. Without `--open` the trial scrolls a generated `TrialDocument`, as the coordinator's children do;
+`--open <file>` measures that file instead, which must be long enough to page down 20 times.
 
 
 ## Codex CLI

@@ -5,8 +5,9 @@ import org.jetbrains.skia.{Bitmap, Paint, Rect, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The two surfaces a window's image frames are painted on in turn (#2489): a frame never paints the surface whose
-  * snapshot is still published, which would make Skia copy all of it first.
+/** The two surfaces a window's image frames are painted on (#2489): a frame never paints the surface whose snapshot is
+  * still published, which would make Skia copy all of it first. The window here is lower than one band of rows, so
+  * every frame that changes a pixel is published as such a snapshot; [[LayerImageBandsSpec]] has those that are not.
   */
 class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
 
@@ -32,8 +33,10 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
   "LayerImageFrames" should "paint consecutive frames on two surfaces in turn" in {
     val frames = new LayerImageFrames
     val first  = frames.surfaceFor(100, 60, 1.0)
+    fill(first, left, Red)
     frames.presented(Some(List(left)))
     val second = frames.surfaceFor(100, 60, 1.0)
+    fill(second, right, Red)
     frames.presented(Some(List(right)))
     val third = frames.surfaceFor(100, 60, 1.0)
     second should not be theSameInstanceAs(first)
@@ -58,7 +61,7 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
     val frames = new LayerImageFrames
     frames.surfaceFor(100, 60, 1.0)
     frames.presented(Some(List(left)))
-    frames.surfaceFor(100, 60, 1.0)
+    fill(frames.surfaceFor(100, 60, 1.0), right, Red)
     frames.presented(Some(List(right)))
     frames.surfaceFor(100, 60, 1.0)
     frames.copiedPixels shouldBe 400L
@@ -69,7 +72,7 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
     val frames = new LayerImageFrames
     frames.surfaceFor(100, 60, 1.0)
     frames.presented(Some(List(left)))
-    frames.surfaceFor(100, 60, 1.0)
+    fill(frames.surfaceFor(100, 60, 1.0), DeviceArea(0, 0, 10, 10), Red)
     val tiles = (0 until 500).toList.map(i => DeviceArea(i % 50, 40 + i % 5, 1, 1))
     frames.presented(Some(DeviceArea(0, 0, 10, 10) :: DeviceArea(50, 5, 10, 10) :: tiles))
     frames.surfaceFor(100, 60, 1.0)
@@ -137,4 +140,76 @@ class LayerImageFramesSpec extends AnyFlatSpec with Matchers:
     frames.presented(Some(List(left)))
     frames.surfaceFor(120, 60, 1.0)
     frames.content should not be theSameInstanceAs(content)
+  }
+
+  private def pixelsOf(surface: Surface): Array[Int] =
+    val image = surface.makeImageSnapshot()
+    try
+      val bitmap = Bitmap.Companion.makeFromImage(image)
+      Array.tabulate(surface.getWidth * surface.getHeight)(i =>
+        bitmap.getColor(i % surface.getWidth, i / surface.getWidth)
+      )
+    finally image.close()
+
+  /** Two surfaces started from a striped first frame, the second open: what a scroll is painted on. */
+  private def striped(frames: LayerImageFrames): (Surface, Surface) =
+    val first = frames.surfaceFor(100, 60, 1.0)
+    (0 until 6).foreach(band => fill(first, DeviceArea(0, band * 10, 100, 10), 0xff000000 | (band * 0x283c50)))
+    frames.presented(Some(List(DeviceArea(0, 0, 100, 60))))
+    (first, frames.surfaceFor(100, 60, 1.0))
+
+  private val scrolled = DeviceArea(0, 10, 100, 50)
+  private val exposed  = DeviceArea(0, 50, 100, 10)
+
+  it should "move the other surface's rows as the last frame moved its own, and copy only what it changed besides (#2489)" in {
+    val frames            = new LayerImageFrames
+    val (first, scroller) = striped(frames)
+    PixelMove.inPlace(scroller, scrolled, -10)
+    fill(scroller, exposed, Red)
+    frames.presented(
+      Some(List(DeviceArea(0, 0, 100, 60))),
+      moves = List(RasterCopyPlan.Move(scrolled, -10)),
+      writes = Some(List(exposed))
+    )
+    val next = frames.surfaceFor(100, 60, 1.0)
+    next shouldBe theSameInstanceAs(first)
+    pixelsOf(next).sameElements(pixelsOf(scroller)) shouldBe true
+    frames.copiedPixels shouldBe exposed.width.toLong * exposed.height
+  }
+
+  it should "follow a move back down over rows a move up took, as a scroll that reverses does" in {
+    val frames            = new LayerImageFrames
+    val (first, scroller) = striped(frames)
+    val down              = DeviceArea(0, 0, 100, 40)
+    PixelMove.inPlace(scroller, down, 20)
+    fill(scroller, DeviceArea(0, 0, 100, 20), Blue)
+    frames.presented(
+      Some(List(DeviceArea(0, 0, 100, 60))),
+      moves = List(RasterCopyPlan.Move(down, 20)),
+      writes = Some(List(DeviceArea(0, 0, 100, 20)))
+    )
+    pixelsOf(frames.surfaceFor(100, 60, 1.0)).sameElements(pixelsOf(scroller)) shouldBe true
+    frames.copiedPixels shouldBe 100L * 20
+  }
+
+  it should "copy a frame that moved rows as before when what it painted after the move is not known" in {
+    val frames        = new LayerImageFrames
+    val (_, scroller) = striped(frames)
+    PixelMove.inPlace(scroller, scrolled, -10)
+    fill(scroller, exposed, Red)
+    frames.presented(Some(List(DeviceArea(0, 0, 100, 60))), moves = List(RasterCopyPlan.Move(scrolled, -10)))
+    pixelsOf(frames.surfaceFor(100, 60, 1.0)).sameElements(pixelsOf(scroller)) shouldBe true
+    frames.copiedPixels shouldBe 6000L
+  }
+
+  it should "copy a frame's few changes as they are, so a column as tall as the surface does not take every row with it (#2489)" in {
+    val frames = new LayerImageFrames
+    frames.surfaceFor(100, 60, 1.0)
+    frames.presented(Some(List(left)))
+    fill(frames.surfaceFor(100, 60, 1.0), DeviceArea(0, 0, 10, 60), Red)
+    val column = DeviceArea(0, 0, 10, 60)
+    val row    = DeviceArea(0, 30, 100, 10)
+    frames.presented(Some(List(column, row)))
+    frames.surfaceFor(100, 60, 1.0)
+    frames.copiedPixels shouldBe (10L * 60) + (90L * 10)
   }

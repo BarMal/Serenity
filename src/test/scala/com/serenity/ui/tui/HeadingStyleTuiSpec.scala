@@ -1,6 +1,5 @@
 package com.serenity.ui.tui
 
-import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.TestWorkspaceTrees
@@ -11,7 +10,7 @@ import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, Layout, ViewportSize}
 import com.serenity.ui.renderer.{RendererCursorOverlay, RendererEntryPoints}
@@ -27,7 +26,7 @@ class HeadingStyleTuiSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font     = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12f)
   private val viewport = ViewportSize(60, 24)
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
@@ -48,7 +47,7 @@ class HeadingStyleTuiSpec extends AnyFlatSpec with Matchers:
   private def render(state: AppState, caches: RenderCaches = TestMeasure.renderCaches(), cursor: Boolean = false) =
     val writer  = new StringWriter()
     val surface = new TerminalRenderSurface(viewport.width, viewport.height, writer, CellMetrics.cellUnit)
-    val spec    = AwtFonts.spec(font)
+    val spec    = font
     RendererEntryPoints.render(
       state,
       cursor,

@@ -1,7 +1,6 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-
+import com.serenity.testkit.ArgbPixels
 import com.serenity.ui.layout.{CellMetrics, LayoutRect}
 import com.serenity.ui.renderer.EditorPaneRenderPlan
 
@@ -12,12 +11,12 @@ private[perf] object FrameDifferencePicture:
 
   private val Reach = 6
 
-  def of(label: String, drawn: BufferedImage, cold: BufferedImage, differences: Seq[(Int, Int)]): String =
+  def of(label: String, drawn: ArgbPixels, cold: ArgbPixels, differences: Seq[(Int, Int)]): String =
     differences.headOption.fold("") { (cx, cy) =>
-      def digit(image: BufferedImage, x: Int, y: Int): Char =
-        if x < 0 || y < 0 || x >= image.getWidth || y >= image.getHeight then '.'
+      def digit(image: ArgbPixels, x: Int, y: Int): Char =
+        if x < 0 || y < 0 || x >= image.widthPx || y >= image.heightPx then '.'
         else
-          val rgb  = image.getRGB(x, y)
+          val rgb  = image.rgbAt(x, y)
           val luma = (((rgb >> 16) & 0xff) * 3 + ((rgb >> 8) & 0xff) * 6 + (rgb & 0xff)) / 10
           ('0' + luma * 10 / 256).toChar
       val rows = (cy - Reach to cy + Reach).map { y =>
@@ -29,7 +28,7 @@ private[perf] object FrameDifferencePicture:
       }
       val samples = differences
         .take(6)
-        .map((x, y) => f"($x,$y) drawn=${drawn.getRGB(x, y) & 0xffffff}%06x cold=${cold.getRGB(x, y) & 0xffffff}%06x")
+        .map((x, y) => f"($x,$y) drawn=${drawn.rgbAt(x, y)}%06x cold=${cold.rgbAt(x, y)}%06x")
       s"$label: first difference at ($cx,$cy); ${samples.mkString("; ")}; drawn | cold | differing\n${rows.mkString("\n")}"
     }
 

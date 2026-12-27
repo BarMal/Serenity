@@ -49,8 +49,9 @@ class DiagnosticDimmingCompositionSpec extends AnyFlatSpec with Matchers:
       ),
       runtime = AppState.initial.runtime.copy(
         languageService = LanguageServiceState(
-          diagnosticsState =
-            DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> List(diagnostic)))
+          diagnosticsState = DiagnosticsState(diagnostics =
+            Map(SpellChecker.diagnosticsUri(buffer) -> LineDiagnostics.of(List(diagnostic)))
+          )
         )
       )
     )

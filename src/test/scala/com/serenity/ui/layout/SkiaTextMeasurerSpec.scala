@@ -1,8 +1,6 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.{SkiaFontCache, SkiaTextMeasurer}
 
@@ -18,15 +16,15 @@ class SkiaTextMeasurerSpec extends TextMeasurerContract:
   protected def measurers: Vector[TextMeasurer] = Vector(first, second)
 
   protected def fonts: Vector[FontSpec] =
-    TextMeasureCorpus.fonts.map(pinned => AwtFonts.spec(pinned.font)) :+
-      AwtFonts.spec(Font(Font.SANS_SERIF, Font.PLAIN, 13))
+    TextMeasureCorpus.fonts.map(pinned => pinned.spec) :+
+      TestFontSpecs.logical("SansSerif", 13f)
 
   property(
     "Skiko's font metrics are still answered, and a 14 pt font's cell has an ascent inside a plausible line height"
   ) {
     SkiaTextMeasurer.hasVerticalMetrics shouldBe true
     TextMeasureCorpus.fonts.foreach { pinned =>
-      val cell = first.cellMetrics(AwtFonts.spec(pinned.font))
+      val cell = first.cellMetrics(pinned.spec)
       withClue(pinned.label) {
         cell.lineHeight should (be > 8 and be < 40)
         cell.ascent should (be >= 1 and be < cell.lineHeight)

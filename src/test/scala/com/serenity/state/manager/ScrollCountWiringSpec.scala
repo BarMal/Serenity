@@ -13,7 +13,7 @@ import com.serenity.config.AppConfig
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -22,7 +22,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 /** How the app hands a pane's row count to a background worker and learns that it is done (#2445): the notice that
   * reaches the render loop, the frontends that count late, and the state manager whose caches do.
   */
-class ScrollCountWiringSpec extends AnyFlatSpec with Matchers:
+class ScrollCountWiringSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance                                              = Balance.default
   given org.typelevel.log4cats.LoggerFactory[cats.effect.IO] = NoOpFactory[cats.effect.IO]
@@ -181,13 +181,15 @@ class ScrollCountWiringSpec extends AnyFlatSpec with Matchers:
   "A state manager made with late counting" should "build scenes whose bar waits for its rows" in {
     val executor = new ByHand
     val config   = AppConfig.conventional
-    val manager = StateManager
-      .apply(
-        NoOpLogger[cats.effect.IO],
-        initialConfig = config,
-        dictionaryCache = SharedDictionary.cacheFor(config),
-        scrollCounting = ScrollCounting.deferred(executor, _ => ())
-      )
+    val manager = acquire(
+      StateManager
+        .apply(
+          NoOpLogger[cats.effect.IO],
+          initialConfig = config,
+          dictionaryCache = SharedDictionary.cacheFor(config),
+          scrollCounting = ScrollCounting.deferred(executor, _ => ())
+        )
+    )
       .unsafeRunSync()
 
     manager.renderCaches.authoritativeScene.forState(longDocument, viewportSize).paneScrolls shouldBe empty

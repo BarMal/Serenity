@@ -30,6 +30,8 @@ final case class Runtime(
     focusHistory: List[Focus] = List.empty,
     navigation: NavigationHistory = NavigationHistory(),
     typingActivity: TypingActivity = TypingActivity.idle,
+    // Never persisted: the word being typed, held back from its spell-check mark until the caret leaves it.
+    wordInProgress: WordInProgress = WordInProgress.Idle,
     editClock: EditClock = EditClock(),
     // Theme discovery/loading state (issue #1693): grouped into its own sub-record since the available
     // theme names and the most recently requested theme are written together from
@@ -93,10 +95,12 @@ final case class Runtime(
     composition: Option[Composition] = None,
     // The input method started a composition where the editor takes no text, and was told to end it: its composing
     // events are ignored until it commits or cancels.
-    compositionRefused: Boolean = false
+    compositionRefused: Boolean = false,
+    // Never persisted: the same for a focused field. See `AppState.focusedFieldPreedit`.
+    fieldPreedit: Option[FieldPreedit] = None
 ):
 
-  def compositionEnded: Runtime = copy(composition = None, compositionRefused = false)
+  def compositionEnded: Runtime = copy(composition = None, compositionRefused = false, fieldPreedit = None)
 
   /** A typed character restarts the quiet window for cursor-adjacent surfaces. */
   def observeTyping(nowNanos: Long): Runtime =

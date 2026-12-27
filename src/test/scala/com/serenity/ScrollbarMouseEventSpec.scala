@@ -5,7 +5,9 @@ import com.serenity.keystroke.events.*
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.manager.{AuthoritativeUiScene, StateManager}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.state.reducers.{FallbackHeaderReducer, ModalStateReducer}
+import com.serenity.testkit.TestMeasure
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -25,7 +27,7 @@ class ScrollbarMouseEventSpec extends AnyFlatSpec with Matchers with StateManage
     def send(event: Event): Unit = stateManager.applyEvent(event).unsafeRunSync()
 
     private def metrics: CellMetrics =
-      TestMeasure.cellMetrics(AwtFonts.previewCodeFont(state.persisted.config.editorConfig.fontConfig))
+      TestMeasure.cellMetrics(FontLoader.previewCodeSpec(state.persisted.config.editorConfig.fontConfig))
     private def pane: EditorPaneLayout = scene.paneLayouts.getOrElse(PaneId(0), fail("expected the pane"))
     def extent: ScrollExtent           = scene.paneScrolls.getOrElse(PaneId(0), fail("expected a scroll")).extent
     private def strip: PixelRect       = ScrollbarLayout.strip(pane.contentRect, metrics)
@@ -70,6 +72,33 @@ class ScrollbarMouseEventSpec extends AnyFlatSpec with Matchers with StateManage
 
     rig.buffer.viewport.topLine shouldBe 0
     rig.buffer.editing.cursorPositions shouldBe caret
+  }
+
+  "A drag after a press the fallback header took" should "not carry on the thumb drag of the press before it" in {
+    val rig   = openLongDocument()
+    val thumb = rig.thumb
+    rig.send(rig.pressAlongTrack(thumb.offsetPx + 8))
+    rig.stateManager.updateState(FallbackHeaderReducer.shown(_, "Running in the terminal.")).unsafeRunSync()
+
+    rig.send(MousePress(10, 0))
+    rig.send(rig.dragAlongTrack(rig.trackPx))
+
+    rig.buffer.viewport.topLine shouldBe 0
+  }
+
+  "A drag after a press a blocking modal took" should "not carry on the thumb drag of the press before it" in {
+    val rig   = openLongDocument()
+    val thumb = rig.thumb
+    rig.send(rig.pressAlongTrack(thumb.offsetPx + 8))
+    rig.stateManager
+      .updateState(ModalStateReducer.show(Modal.Confirm(ConfirmPrompt.startupNotice("Hello")), _).state)
+      .unsafeRunSync()
+
+    rig.send(MousePress(10, 10))
+    rig.stateManager.updateState(ModalStateReducer.dismiss(_).state).unsafeRunSync()
+    rig.send(rig.dragAlongTrack(rig.trackPx))
+
+    rig.buffer.viewport.topLine shouldBe 0
   }
 
   "A press on the thumb" should "take hold of it, and a press in the text let it go" in {

@@ -1,13 +1,12 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.SkiaFrames
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -16,13 +15,13 @@ import org.scalatest.matchers.should.Matchers
 /** What a typing frame presents to the window, through the planner's own repaint region -- the rects `SwingWindow`
   * publishes -- for the keystroke `skia.laptop.render.typing_frame_2x` times (#1839).
   */
-class TypingFramePresentSpec extends AnyFlatSpec with Matchers:
+class TypingFramePresentSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val textFont    = Font(Font.SERIF, Font.PLAIN, 14)
-  private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+  private val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
+  private val textFont    = TestFontSpecs.logical("Serif", 14f)
+  private val uiFont      = TestFontSpecs.logical("SansSerif", codeFont.sizePt)
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
   private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(1500 / cellMetrics.charWidth, 1000 / cellMetrics.lineHeight)
@@ -52,10 +51,10 @@ class TypingFramePresentSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         None,

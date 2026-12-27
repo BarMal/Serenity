@@ -1,12 +1,10 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.{AppConfig, MarkdownViewMode}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
@@ -19,8 +17,8 @@ class MarkdownInlineRenderingSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val codeFont = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val textFont = Font(Font.SANS_SERIF, Font.PLAIN, 14)
+  private val codeFont = TestFontSpecs.logical("Monospaced", 12f)
+  private val textFont = TestFontSpecs.logical("SansSerif", 14f)
 
   private def editorState(source: String, mode: MarkdownViewMode, cursor: CursorPosition): AppState =
     val bufferId = BufferId(1)
@@ -52,8 +50,8 @@ class MarkdownInlineRenderingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(100, 20),
-      codeFont = AwtFonts.spec(codeFont),
-      textFont = AwtFonts.spec(textFont),
+      codeFont = codeFont,
+      textFont = textFont,
       cellMetrics = TestMeasure.cellMetrics(codeFont),
       cursorColor = None,
       TestMeasure.renderCaches()

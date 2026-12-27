@@ -1,9 +1,7 @@
 package com.serenity.ui.theme
 
-import java.awt.Font
-
 import com.serenity.richtext.*
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
@@ -46,7 +44,7 @@ class RichTextShadowStylingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "measure with the same font whether or not it is shadowed" in {
-    val base = AwtFonts.spec(Font(Font.MONOSPACED, Font.PLAIN, 12))
+    val base = TestFontSpecs.logical("Monospaced", 12f)
 
     FontDerivation.styled(base, TextStyle(isShadowed = true, isBold = true)) shouldBe
       FontDerivation.styled(base, TextStyle(isBold = true))

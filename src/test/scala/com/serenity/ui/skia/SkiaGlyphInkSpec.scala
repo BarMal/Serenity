@@ -1,9 +1,9 @@
 package com.serenity.ui.skia
 
-import java.awt.{Color, Font}
+import java.awt.Color
 
 import com.serenity.SkiaPixels
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.StyledFontCache
 import com.serenity.ui.terminal.AwtColours
@@ -17,12 +17,12 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaGlyphInkSpec extends AnyFlatSpec with Matchers:
 
-  private val metrics = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
-  private val awtFont = new Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val caches  = SkiaTextCaches.fresh()
-  private val text    = "Skia draws every glyph: fi fl AV, 0123456789"
-  private val width   = 330
-  private val height  = 40
+  private val metrics  = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
+  private val fontSpec = TestFontSpecs.logical("Monospaced", 12)
+  private val caches   = SkiaTextCaches.fresh()
+  private val text     = "Skia draws every glyph: fi fl AV, 0123456789"
+  private val width    = 330
+  private val height   = 40
 
   private def drawnBySurface(ink: Color, background: Color): Array[Int] =
     val surface = Surface.Companion.makeRasterN32Premul(width, height)
@@ -30,7 +30,7 @@ class SkiaGlyphInkSpec extends AnyFlatSpec with Matchers:
       SkiaRenderSurface.retaining(
         surface,
         metrics,
-        AwtFonts.spec(awtFont),
+        fontSpec,
         width,
         height,
         1.0,
@@ -50,7 +50,7 @@ class SkiaGlyphInkSpec extends AnyFlatSpec with Matchers:
     val paint = Paint()
     paint.setAntiAlias(true)
     paint.setColor(ink.getRGB)
-    val _ = surface.getCanvas.drawString(text, 5f, 20f, caches.fonts.faceFor(AwtFonts.spec(awtFont)).font, paint)
+    val _ = surface.getCanvas.drawString(text, 5f, 20f, caches.fonts.faceFor(fontSpec).font, paint)
     SkiaPixels.read(surface)
 
   private def channels(argb: Int): List[Int] = List(argb >>> 16 & 0xff, argb >>> 8 & 0xff, argb & 0xff)

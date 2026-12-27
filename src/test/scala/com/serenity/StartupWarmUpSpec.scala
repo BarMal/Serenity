@@ -18,7 +18,7 @@ import com.serenity.rope.Balance
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, AppStateValidation, Damage, Focus}
-import com.serenity.testkit.{HangBound, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{HangBound, ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
@@ -26,7 +26,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 
-class StartupWarmUpSpec extends AnyFlatSpec with Matchers:
+class StartupWarmUpSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -174,11 +174,13 @@ class StartupWarmUpSpec extends AnyFlatSpec with Matchers:
     val sessionRoot = TestTemp.directory("serenity-warm-up-spec-session")
     val scratchRoot = TestTemp.directory("serenity-warm-up-spec-scratch")
     val program = for
-      user <- StateManager.apply(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      user <- acquire(
+        StateManager.apply(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _ <- user.applyEvent(ResizeEvent(viewport))
       _ <- "draft".toList.traverse_(char => user.applyEvent(InsertChar(char)))

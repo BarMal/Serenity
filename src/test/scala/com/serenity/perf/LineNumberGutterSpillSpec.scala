@@ -1,9 +1,8 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-
 import com.serenity.keystroke.events.{ScrollDown, ScrollUp}
 import com.serenity.richtext.{RichTextDocument, RichTextParagraph, RichTextRun}
+import com.serenity.testkit.ArgbPixels
 import com.serenity.ui.color.RenderColor.argb
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -22,14 +21,12 @@ class LineNumberGutterSpillSpec extends AnyFlatSpec with Matchers with ColdFrame
       RichTextParagraph(List(RichTextRun((1 to 40).map(word => s"p${n}word$word").mkString(" "))))
     })
 
-  private def rgb(image: BufferedImage, x: Int, y: Int): Int = image.getRGB(x, y) & 0xffffff
-
   /** Columns just right of the divider's rightmost pixel, one character cell wide, in the spacer before the text. */
-  private def spacerColumns(frame: BufferedImage, dividerColour: Int, scale: Double): Range =
+  private def spacerColumns(frame: ArgbPixels, dividerColour: Int, scale: Double): Range =
     val dividerRight = (for
-      x <- 0 until frame.getWidth
-      y <- 0 until frame.getHeight
-      if rgb(frame, x, y) == dividerColour
+      x <- 0 until frame.widthPx
+      y <- 0 until frame.heightPx
+      if frame.rgbAt(x, y) == dividerColour
     yield x).maxOption.getOrElse(-1)
     (dividerRight + 1) until (dividerRight + 1 + math.floor(cellMetrics.charWidth * scale).toInt)
 
@@ -53,7 +50,7 @@ class LineNumberGutterSpillSpec extends AnyFlatSpec with Matchers with ColdFrame
       val spilled = for
         x <- spacer
         y <- 0 until statusLineTop.toInt
-        if rgb(frame, x, y) == gutter
+        if frame.rgbAt(x, y) == gutter
       yield (x, y)
       spacer should not be empty
       spilled shouldBe empty

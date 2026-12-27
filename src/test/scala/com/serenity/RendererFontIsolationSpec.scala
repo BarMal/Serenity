@@ -1,13 +1,11 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.command.{CommandRegistry, CommandRunner}
 import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -18,9 +16,9 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 14)
-  private val textFont    = Font(Font.SANS_SERIF, Font.PLAIN, 14)
-  private val uiFont      = Font(Font.SANS_SERIF, Font.BOLD, 16)
+  private val codeFont    = TestFontSpecs.logical("Monospaced", 14f)
+  private val textFont    = TestFontSpecs.logical("SansSerif", 14f)
+  private val uiFont      = TestFontSpecs.logical("SansSerif", 16f, bold = true)
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
 
   private val paneId    = PaneId(0)
@@ -78,8 +76,8 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
+      codeFont,
+      textFont,
       cellMetrics,
       Some(cursorColor),
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -95,7 +93,7 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         buffer,
         panelWidthPx,
-        AwtFonts.spec(textFont),
+        textFont,
         wrapCache = TestMeasure.wrapCache()
       )
     val textWidthPx = textSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no text visual line"))
@@ -106,7 +104,7 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         buffer,
         panelWidthPx,
-        AwtFonts.spec(codeFont),
+        codeFont,
         wrapCache = TestMeasure.wrapCache()
       )
     val codeWidthPx  = codeSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no code visual line"))
@@ -133,8 +131,8 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
+      codeFont,
+      textFont,
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -153,9 +151,9 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      codeFont,
+      textFont,
+      uiFont,
       cellMetrics,
       TestMeasure.cellMetrics(uiFont),
       None,
@@ -176,15 +174,15 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
+      codeFont,
+      textFont,
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
     )
 
-    surface.setFontCalls.last.getFamily shouldBe Font.SANS_SERIF
-    surface.setFontCalls.last.getFamily should not be codeFont.getFamily
+    surface.setFontCalls.last.family shouldBe "SansSerif"
+    surface.setFontCalls.last.family should not be codeFont.family
   }
 
   it should "use the text font for a plain-text buffer layout even when the command runner is active" in {
@@ -198,8 +196,8 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
+      codeFont,
+      textFont,
       cellMetrics,
       Some(cursorColor),
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -215,7 +213,7 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         buffer,
         panelWidthPx,
-        AwtFonts.spec(textFont),
+        textFont,
         wrapCache = TestMeasure.wrapCache()
       )
     val textWidthPx = textSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no text visual line"))
@@ -226,7 +224,7 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         buffer,
         panelWidthPx,
-        AwtFonts.spec(codeFont),
+        codeFont,
         wrapCache = TestMeasure.wrapCache()
       )
     val codeWidthPx  = codeSnapshot.visualLines.headOption.map(_.widthPx).getOrElse(fail("no code visual line"))

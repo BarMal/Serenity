@@ -102,6 +102,37 @@ class SdlGlWindowSpec extends AnyFlatSpec with Matchers:
     second shouldBe None
   }
 
+  it should "take an event another thread queues while it waits, and wait again" taggedAs SdlNativeTest in {
+    val seen = onOffscreen { window =>
+      window.events
+        .collect { case SdlEvent.Stamped(SdlEvent.Key(_, _, _, code, _), _) => code }
+        .take(20)
+        .compile
+        .toList
+        .background
+        .use(reading =>
+          (1 to 20).toList.traverse_(code => IO.sleep(5.millis) *> IO.blocking(sdl.pushKey(down = true, code, 0))) *>
+            reading.flatMap(_.embedNever)
+        )
+        .timeout(10.seconds)
+    }
+    seen shouldBe (1 to 20).toList
+  }
+
+  it should "keep its own wake-ups out of the events" taggedAs SdlNativeTest in {
+    val events = onOffscreen { window =>
+      (1 to 20).toList.traverse_(_ => window.onSdlThread(_ => ())) *>
+        window.onSdlThread(_.pushKey(down = true, 0x61, 0)) *>
+        window.events
+          .map(_.event)
+          .takeThrough { case _: SdlEvent.Key => false; case _ => true }
+          .compile
+          .toList
+          .timeout(5.seconds)
+    }
+    events.collect { case unknown: SdlEvent.Unknown => unknown } shouldBe empty
+  }
+
   it should "have text input active once it is open" taggedAs SdlNativeTest in {
     onOffscreen(window => window.onSdlThread(_.textInputActive(window.handle))) shouldBe true
   }

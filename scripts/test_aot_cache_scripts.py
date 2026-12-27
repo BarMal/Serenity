@@ -27,10 +27,19 @@ else appdir="$here/../app"; fi
 appdir="$(cd "$appdir" && pwd)"
 cache="$appdir/serenity.aot"
 options="${JAVA_TOOL_OPTIONS:-}"
+home=""
+[[ "$options" =~ -Duser[.]home=([^[:space:]]+) ]] && home="${BASH_REMATCH[1]}"
 if [[ -n "${FAKE_RUN_LOG:-}" ]]; then
   documents=""
   for arg in "$@"; do [[ -f "$arg" ]] && documents="$documents ${arg##*.}"; done
-  echo "options=$options args=$* documents=$documents" >> "$FAKE_RUN_LOG"
+  session=no
+  [[ -n "$home" && -f "$home/.serenity/sessions/session.json" ]] && session=yes
+  config=none
+  [[ -n "$home" && -f "$home/.serenity/config.conf" ]] && config="$(cksum < "$home/.serenity/config.conf" | cut -d' ' -f1)"
+  echo "options=$options args=$* documents=$documents session=$session config=$config" >> "$FAKE_RUN_LOG"
+fi
+if [[ -n "$home" && "$options" != *-XX:AOT* && "${FAKE_SAVES_NO_SESSION:-}" != 1 ]]; then
+  mkdir -p "$home/.serenity/sessions" && echo "{}" > "$home/.serenity/sessions/session.json"
 fi
 [[ "${FAKE_HANGS:-}" == 1 ]] && sleep 30
 if [[ "$options" =~ -XX:AOTCacheOutput=([^[:space:]]+) ]]; then
@@ -50,10 +59,21 @@ elif [[ "$options" =~ -XX:AOTMode=create ]]; then
 elif [[ -f "$cache" && ! "$appdir/Serenity.jar" -nt "$cache" && "${FAKE_IGNORES_CACHE:-}" != 1 ]]; then
   [[ "$options" == *-Xlog:aot* ]] && echo "[0.010s][info][aot] Opened AOT cache $cache."
   [[ "${FAKE_ERRORS_ON_VALID:-}" == 1 ]] && echo "[0.011s][error][aot] something went wrong"
+  if [[ "${FAKE_REJECTS_CACHE:-}" == 1 ]]; then
+    echo "[0.047s][warning][aot] This file is not the one used while building the AOT cache: 'Serenity.jar', timestamp has changed"
+    echo "[0.050s][error  ][aot] Unable to map shared spaces"
+  fi
 else
   [[ "${FAKE_FAILS_WITHOUT_CACHE:-}" == 1 ]] && { echo "Error occurred during initialization of VM"; exit 1; }
 fi
 echo SERENITY_SMOKE_READY
+if [[ " $* " == *" --startup-probe "* ]]; then
+  [[ -n "$home" && -f "$home/.serenity-startup-probe-home" ]] || { echo "not a marked home"; exit 7; }
+  echo SERENITY_PROBE_INTERACTIVE
+  if [[ "$options" =~ -Dserenity[.]probe[.]practice=([0-9]+) && "${FAKE_STOPS_TYPING:-}" != 1 ]]; then
+    echo "SERENITY_PROBE_PRACTISED ${BASH_REMATCH[1]}"
+  fi
+fi
 exit "${FAKE_EXIT:-0}"
 """
 
@@ -171,17 +191,58 @@ class TrainingRunTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             return log.read_text().splitlines()
 
-    def test_trains_a_linux_image_in_two_steps(self) -> None:
+    def test_trains_a_linux_image_in_two_steps_after_a_launch_that_saves_a_session(self) -> None:
         runs = self._runs()
-        self.assertEqual(len(runs), 2)
-        self.assertIn("-XX:AOTMode=record", runs[0])
-        self.assertIn("-XX:AOTMode=create", runs[1])
+        self.assertEqual(len(runs), 3)
+        self.assertNotIn("-XX:AOT", runs[0])
+        self.assertIn("-XX:AOTMode=record", runs[1])
+        self.assertIn("-XX:AOTMode=create", runs[2])
         self.assertNotIn("AOTCacheOutput", "".join(runs))
 
-    def test_the_recording_run_opens_a_code_document_in_safe_mode(self) -> None:
-        record = self._runs()[0]
-        self.assertIn("--safe-mode", record)
+    def test_the_recording_run_restores_a_saved_session_and_opens_a_code_document_outside_safe_mode(self) -> None:
+        prime, record = self._runs()[:2]
+        self.assertIn("documents= md scala", prime)
+        self.assertIn("session=no", prime)
+        self.assertNotIn("--safe-mode", record)
         self.assertIn("documents= scala", record)
+        self.assertIn("session=yes", record)
+
+    def test_the_recording_run_practises_typing_and_the_others_do_not(self) -> None:
+        prime, record, create = self._runs()
+        self.assertIn("--startup-probe", record)
+        self.assertIn("--gui", record)
+        self.assertRegex(record, r"-Dserenity\.probe\.practice=[1-9][0-9]{2,}")
+        for run in (prime, create):
+            self.assertIn("--smoke-test", run)
+            self.assertNotIn("serenity.probe.practice", run)
+
+    def test_fails_when_the_recording_run_did_not_type_its_keys(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = _make_image(directory)
+            result = _run("train-aot-cache.sh", image, FAKE_STOPS_TYPING="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("typed", result.stderr)
+            self.assertFalse((_appdir(image) / "serenity.aot").exists())
+
+    def test_every_run_has_a_home_of_its_own(self) -> None:
+        homes = {run.split("-Duser.home=")[1].split()[0] for run in self._runs() if "-Duser.home=" in run}
+        self.assertEqual(len(homes), 1)
+        self.assertNotEqual(homes.pop(), str(Path.home()))
+
+    def test_every_run_reads_the_checked_in_training_config(self) -> None:
+        fixture = _SCRIPTS / "aot-training-config.conf"
+        expected = subprocess.run(["cksum"], stdin=fixture.open("rb"), capture_output=True, check=True)
+        checksum = expected.stdout.decode().split()[0]
+        runs = self._runs()
+        self.assertEqual([run.split("config=")[1] for run in runs], [checksum] * len(runs))
+
+    def test_fails_when_the_launch_before_training_saves_no_session(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = _make_image(directory)
+            result = _run("train-aot-cache.sh", image, FAKE_SAVES_NO_SESSION="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("saved no session", result.stderr)
+            self.assertFalse((_appdir(image) / "serenity.aot").exists())
 
 
 class WindowsLayoutTest(unittest.TestCase):
@@ -353,6 +414,13 @@ class CheckAotCacheTest(unittest.TestCase):
             result = _run("check-aot-cache.sh", _make_image(directory, with_cache=True), FAKE_ERRORS_ON_VALID="1")
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("[error][aot]", result.stderr)
+
+    def test_fails_when_the_jvm_opens_the_cache_and_then_rejects_it(self) -> None:
+        # JDK 25's own lines: once it has logged a warning, it pads every level to that width.
+        with tempfile.TemporaryDirectory() as directory:
+            result = _run("check-aot-cache.sh", _make_image(directory, with_cache=True), FAKE_REJECTS_CACHE="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("[error  ][aot]", result.stderr)
 
     def test_fails_when_a_missing_cache_stops_the_app_starting(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

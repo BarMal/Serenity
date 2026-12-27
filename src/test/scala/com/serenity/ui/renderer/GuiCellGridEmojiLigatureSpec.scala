@@ -2,11 +2,10 @@ package com.serenity.ui.renderer
 
 import java.awt.Font
 import java.awt.font.TextAttribute
-import java.awt.image.BufferedImage
 import java.nio.file.Paths
 
 import com.serenity.ReferenceFrames
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
 import com.serenity.ui.layout.TextLayoutSnapshot
@@ -41,7 +40,7 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
 
   private def s(codePoints: Int*): String = String(codePoints.toArray, 0, codePoints.length)
 
-  private def painted(text: String, style: TextStyle, primary: Font): BufferedImage =
+  private def painted(text: String, style: TextStyle, primary: Font): ArgbPixels =
     val reference =
       ReferenceFrames.over(40 * cell, 3 * metrics.lineHeight, metrics, primary, 40 * cell, 3 * metrics.lineHeight)
     val surface = reference.surface
@@ -58,9 +57,9 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
       styledSegments = Some(List(StyledText(text, style, black, white))),
       fallback = Some(CellFallback(AwtFonts.spec(primary), fallback, TestMeasure.wrapCache()))
     )
-    reference.image
+    reference.pixels
 
-  private def repainted(text: String, primary: Font): BufferedImage =
+  private def repainted(text: String, primary: Font): ArgbPixels =
     val reference =
       ReferenceFrames.over(40 * cell, 3 * metrics.lineHeight, metrics, primary, 40 * cell, 3 * metrics.lineHeight)
     val surface = reference.surface
@@ -89,18 +88,18 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
       cellPx = cell,
       fallback = Some(CellFallback(AwtFonts.spec(primary), fallback, TestMeasure.wrapCache()))
     )
-    reference.image
+    reference.pixels
 
-  private def inkPixels(image: BufferedImage, fromCell: Int, untilCell: Int): Int =
+  private def inkPixels(image: ArgbPixels, fromCell: Int, untilCell: Int): Int =
     (for
       y <- metrics.lineHeight until 2 * metrics.lineHeight
       x <- fromCell * cell until untilCell * cell
-      if (image.getRGB(x, y) & 0xffffff) != 0xffffff
+      if image.rgbAt(x, y) != 0xffffff
     yield 1).size
 
-  private def sameInk(left: BufferedImage, right: BufferedImage): Boolean =
-    (for y <- 0 until left.getHeight; x <- 0 until left.getWidth
-    yield left.getRGB(x, y) == right.getRGB(x, y)).forall(identity)
+  private def sameInk(left: ArgbPixels, right: ArgbPixels): Boolean =
+    (for y <- 0 until left.heightPx; x <- 0 until left.widthPx
+    yield (0xff000000 | left.rgbAt(x, y)) == (0xff000000 | right.rgbAt(x, y))).forall(identity)
 
   private val flag    = s(0x1f1fa, 0x1f1f8)
   private val tone    = s(0x1f44d, 0x1f3fd)

@@ -2,6 +2,7 @@ package com.serenity.perf
 
 import com.serenity.keystroke.events.InsertChar
 import com.serenity.richtext.{RichTextDocument, RichTextParagraph, RichTextRun}
+import com.serenity.testkit.ArgbPixels
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -14,6 +15,13 @@ class ColdFrameHarnessFailureSpec extends AnyFlatSpec with Matchers with ColdFra
     )
   )
 
+  private def withBlueFlipped(frame: ArgbPixels, x: Int, y: Int): ArgbPixels =
+    ArgbPixels.adopting(
+      frame.widthPx,
+      frame.heightPx,
+      frame.argb.updated(y * frame.widthPx + x, frame.argbAt(x, y) ^ 0x000001)
+    )
+
   "A step's plan" should "name the rows an edit made the planner draw" in {
     val session = Session(document, 1.0)
     session(InsertChar('Q'), "edit")
@@ -24,9 +32,8 @@ class ColdFrameHarnessFailureSpec extends AnyFlatSpec with Matchers with ColdFra
     val session = Session(document, 1.0)
     session(InsertChar('Q'), "edit")
     session.mismatches shouldBe empty
-    val shown = session.screen
-    shown.setRGB(5, 2, shown.getRGB(5, 2) ^ 0x000001)
-    val diff = differing(shown, session.currentState, 1.0)
+    val shown = withBlueFlipped(session.screen, 5, 2)
+    val diff  = differing(shown, session.currentState, 1.0)
     diff shouldBe Seq((5, 2))
     val failure = failureLine(1, "edit", diff, session.planOfLastFrame)
     failure should include("step 1 (edit)")
@@ -39,9 +46,8 @@ class ColdFrameHarnessFailureSpec extends AnyFlatSpec with Matchers with ColdFra
   "The report for a deliberately mismatching frame" should "give the colours, the repaint rects and which pixels fell outside them" in {
     val session = Session(document, 1.0)
     session(InsertChar('Q'), "edit")
-    val shown = session.screen
-    shown.setRGB(5, 2, shown.getRGB(5, 2) ^ 0x000001)
-    val diff = differing(shown, session.currentState, 1.0)
+    val shown = withBlueFlipped(session.screen, 5, 2)
+    val diff  = differing(shown, session.currentState, 1.0)
     val report = coldFrameWith(session.currentState, 1.0) { cold =>
       failureReport(1, "edit", shown, cold, diff, session.planOfLastFrame, 1.0)
     }

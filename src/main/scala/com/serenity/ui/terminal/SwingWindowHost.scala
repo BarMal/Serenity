@@ -4,18 +4,19 @@ import javax.swing.SwingUtilities
 
 import cats.effect.{Deferred, IO, Resource}
 import cats.syntax.all.*
+import com.serenity.app.TrialHost
 import com.serenity.command.CommandId
 import com.serenity.command.menu.MenuDispatch
 import com.serenity.config.{MenuBarMode, PreferredWindowSize, WindowChromeMode}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.frontend.FrontendRuntime
-import com.serenity.input.{InputHandler, InputRouter, SwingInputHandler}
+import com.serenity.input.{InputHandler, InputRouter}
 import com.serenity.io.{FileDialog, FileDialogSelection, SwingFileDialog}
 import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
 import com.serenity.ui.host.{InputSettings, WindowControl, WindowHost}
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.RenderTarget
+import com.serenity.ui.renderer.{PresentationSite, RenderTarget}
 
 /** The Swing window as a [[WindowHost]]: the window is both the render target and the control, and the AWT listeners,
   * menu bar and dialogs hang off its canvas. The menu bar needs the input handler the runtime builds later, so the
@@ -53,6 +54,8 @@ final class SwingWindowHost private (val window: SwingWindow, menuInput: Deferre
   override def toggleTheme: IO[Unit] =
     menuInput.get.flatMap(handler => IO(handler.submit(MenuDispatch.eventFor(CommandId("toggle-theme")))))
 
+  override def trial: Option[TrialHost] = Some(SwingTrialHost(this))
+
   def menus(mode: MenuBarMode): Option[FrontendRuntime.MenuHost => Resource[IO, Unit]] =
     Option.when(SwingMenuBar.enabledFor(System.getProperty("os.name", ""), mode))(
       SwingMenuBar.resource(window, menuInput.get, mode)
@@ -67,16 +70,22 @@ final class SwingWindowHost private (val window: SwingWindow, menuInput: Deferre
 
 object SwingWindowHost:
 
+  /** `named` is as in [[WindowClass.takeFrom]]. */
   def resource(
     metrics: CellMetrics,
     chromeMetrics: CellMetrics,
     chromeMode: WindowChromeMode,
     preferredWindowSize: Option[PreferredWindowSize],
     frameTimings: FrameTimings,
-    title: String
+    title: String,
+    prepareSurface: PresentationSite => Unit = _ => (),
+    named: Runnable => Thread = new Thread(_)
   ): Resource[IO, WindowHost] =
-    SwingWindow
-      .resource(metrics, chromeMetrics, chromeMode, preferredWindowSize, frameTimings, title)
+    Resource
+      .eval(WindowClass.takeFrom(named))
+      .flatMap(_ => SwingWindow.resource(metrics, chromeMetrics, chromeMode, preferredWindowSize, frameTimings, title))
+      // As soon as the window is shown, beside the rest of start-up: the first frame finds the surface made.
+      .evalTap(window => IO.blocking(prepareSurface(window.presentationSite)).attempt.start)
       .evalMap(window =>
         Deferred[IO, SwingInputHandler[IO, Event]].map(menuInput => new SwingWindowHost(window, menuInput))
       )

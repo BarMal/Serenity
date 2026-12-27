@@ -9,9 +9,11 @@ import javax.swing.{JPanel, SwingUtilities}
 
 import scala.util.Try
 
-import com.serenity.ui.terminal.{LayerDrawStats, SwingWindow}
+import com.serenity.state.models.PointerShape
+import com.serenity.ui.renderer.{CaretPaint, LayerDrawStats, ThumbPaint}
+import com.serenity.ui.terminal.PointerCursorSync
 import org.jetbrains.skia.gpu.ganesh.ContextExtensionsKt
-import org.jetbrains.skia.{Canvas, Image, Paint, Picture, PixelGeometry}
+import org.jetbrains.skia.{Canvas, Paint, Picture, PixelGeometry}
 import org.jetbrains.skiko.{
   GraphicsApi,
   OS,
@@ -45,7 +47,8 @@ final class SkiaLayerHost private (
 ) extends LayerHost:
 
   private val slot         = new PictureSlot[LayerFrame](_.close())
-  private val carets       = new AtomicReference(List.empty[SwingWindow.CaretPaint])
+  private val carets       = new AtomicReference(List.empty[CaretPaint])
+  private val thumbs       = new AtomicReference(List.empty[ThumbPaint])
   private val published    = new AtomicBoolean(false)
   private val renders      = new AtomicInteger(0)
   private val publishes    = new AtomicInteger(0)
@@ -102,11 +105,12 @@ final class SkiaLayerHost private (
     val hasContext = Option(ContextExtensionsKt.getRecordingContext(surface)).isDefined
     val drawn = slot.drawLatest {
       case LayerFrame.Recorded(picture) => SkiaLayerHost.addPicture(surface, picture)
-      case LayerFrame.Rasterized(image) => val _ = surface.drawImage(image, 0f, 0f)
+      case LayerFrame.Rasterized(image) => image.draw(surface)
     }
     if drawn then shown.set(version)
     val replayedAt = System.nanoTime()
     val scale      = layer.getContentScale
+    SkiaThumbInk.draw(surface, thumbs.get(), scale.toDouble, scale.toDouble)
     SkiaCaretInk.draw(surface, carets.get(), scale)
     val inked = System.nanoTime()
     val synced = syncGpu && Option(ContextExtensionsKt.getRecordingContext(surface)).fold(false) { context =>
@@ -164,7 +168,7 @@ final class SkiaLayerHost private (
     val _ = pictureBytes.addAndGet(picture.getApproximateBytesUsed.toLong)
     offer(LayerFrame.Recorded(picture))
 
-  def publishImage(image: Image): Unit = offer(LayerFrame.Rasterized(image))
+  def publishImage(image: LayerImage): Unit = offer(LayerFrame.Rasterized(image))
 
   private def offer(frame: LayerFrame): Unit =
     val _ = awaiting.compareAndSet(0L, System.nanoTime())
@@ -174,12 +178,18 @@ final class SkiaLayerHost private (
     onPublish.get().foreach(_.apply())
     redraw.afterPublish()
 
-  def showCarets(shown: List[SwingWindow.CaretPaint]): Unit =
+  def showOverlay(shownThumbs: List[ThumbPaint], shown: List[CaretPaint]): Unit =
+    thumbs.set(shownThumbs)
+    showCarets(shown)
+
+  def showCarets(shown: List[CaretPaint]): Unit =
     carets.set(shown)
     val _ = caretSetAt.compareAndSet(0L, System.nanoTime())
     redraw.afterCaretsChanged()
 
-  def setCursor(cursor: Cursor): Unit = SkiaLayerHost.onEventThread(layer.setCursor(cursor))
+  def setCursor(shape: PointerShape): Unit =
+    val cursor = Cursor.getPredefinedCursor(PointerCursorSync.awtCursorType(shape))
+    SkiaLayerHost.onEventThread(layer.setCursor(cursor))
 
   def dispose(): Unit =
     SkiaLayerHost.onEventThread {
@@ -201,7 +211,7 @@ object SkiaLayerHost:
 
   private enum LayerFrame:
     case Recorded(picture: Picture)
-    case Rasterized(image: Image)
+    case Rasterized(image: LayerImage)
 
     def close(): Unit = this match
       case Recorded(picture) => picture.close()

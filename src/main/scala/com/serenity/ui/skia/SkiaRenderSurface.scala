@@ -13,8 +13,8 @@ import com.serenity.ui.renderer.{
   PanelOutlineDrawing,
   PixelCopying,
   PixelDrawing,
-  PixelLifting,
   RenderSurface,
+  RendererHighlights,
   ScreenIdentity,
   StyledFontCache,
   SurfaceActivity,
@@ -77,20 +77,6 @@ final class SkiaRenderSurface(
   override def pixelCopying: Option[PixelCopying] =
     retainedSurface.filter(_ => isWhole(deviceScaleX) && isWhole(deviceScaleY)).map(_ => this)
 
-  private val lifting =
-    retainedSurface.map(kept =>
-      SkiaPixelLifting(
-        kept,
-        deviceScaleX,
-        deviceScaleY,
-        area =>
-          painted.forgetClear()
-          changes.foreach(_.painted(area))
-      )
-    )
-
-  override def pixelLifting: Option[PixelLifting] = lifting
-
   private val phases = changes.fold(new PresentPhases)(_.phases)
 
   override def screenIdentity: ScreenIdentity = screenIdentityOverride.getOrElse(super.screenIdentity)
@@ -127,6 +113,7 @@ final class SkiaRenderSurface(
   private val painted       = PaintedPixels()
   private val underlineRef  = AtomicBoolean(false)
   private val shadowRef     = AtomicBoolean(false)
+  private val fontSpacing   = AtomicBoolean(false)
   private val userClipDepth = AtomicInteger(0)
   private val pixelMover =
     SkiaPixelMover(canvas, retainedSurface, changes, phases, deviceScaleX, deviceScaleY, userClipDepth)
@@ -198,7 +185,7 @@ final class SkiaRenderSurface(
     * the "use the desktop's own backdrop" sentinel, #1240), which a source-over fill would leave untouched. A surface
     * with no alpha of its own shows black through a transparent pixel, so it gets that black.
     */
-  private def fillBackground(color: RenderColor, px: Int, py: Int, pw: Int, ph: Int): Unit =
+  private def fillBackground(color: RenderColor, px: Double, py: Double, pw: Double, ph: Double): Unit =
     if color.alpha == 0 then
       fill.setBlendMode(BlendMode.SRC)
       fill.setColor(if opaque then OpaqueBlack else 0)
@@ -219,10 +206,11 @@ final class SkiaRenderSurface(
     if preserved.isEmpty then clearViewport(color)
     else
       setBackgroundColor(color)
-      val fill      = background
-      val uncovered = PixelRect.uncoveredWithin(PixelRect(0, 0, effectiveWidthPx, effectiveHeightPx), preserved)
-      uncovered.foreach(area => fillBackground(fill, area.xPx, area.yPx, area.widthPx, area.heightPx))
-      painted.cleared(fill, uncovered, clipped = userClipDepth.get() > 0)
+      val fill            = background
+      val uncovered       = PixelRect.uncoveredWithin(PixelRect(0, 0, effectiveWidthPx, effectiveHeightPx), preserved)
+      val (pieces, exact) = SplitPixelClear.areas(uncovered, preserved, deviceScaleX, deviceScaleY)
+      pieces.foreach((x, y, width, height) => fillBackground(fill, x, y, width, height))
+      if exact then painted.cleared(fill, uncovered, clipped = userClipDepth.get() > 0) else painted.forgetClear()
 
   override def drawRunPx(
     xPx: Float,
@@ -251,7 +239,7 @@ final class SkiaRenderSurface(
     paintRun(xPx, yPx, bgWidthPx, lineHeightPx, ascentPx, from < until, clipGlyphToRun) {
       val face = fonts.faceFor(currentFontRef.get())
       val shaped =
-        activity.counting(shapedText)(shapedText.stretchOf(stretch, face.font))
+        activity.counting(shapedText)(shapedText.stretchOf(stretch, face.shaping))
       glyphsOn((yPx + ascentPx).toFloat).foreach(shaped.addInk(from, until, glyphInkOf(face), _))
       shaped.draw(canvas, from, until, xPx, (yPx + ascentPx).toFloat, glyphPaint())
     }
@@ -262,6 +250,11 @@ final class SkiaRenderSurface(
     try draw
     finally currentFontRef.set(surfaceFont)
 
+  override def withFontSpacing(draw: => Unit): Unit =
+    val before = fontSpacing.getAndSet(true)
+    try draw
+    finally fontSpacing.set(before)
+
   override def shapesStretchesOf(text: String): Boolean =
     SkiaShapedTextCache.worthShaping(baseFontRef.get(), text)
 
@@ -270,7 +263,7 @@ final class SkiaRenderSurface(
     val face = fonts.faceFor(currentFontRef.get())
     val ink  = glyphPaint()
     if SkiaShapedTextCache.worthShaping(currentFontRef.get(), s) then
-      val shaped = activity.counting(shapedText)(shapedText.stretchOf(s, face.font))
+      val shaped = activity.counting(shapedText)(shapedText.stretchOf(s, face.shaping))
       glyphsOn(baseline).foreach(shaped.addInk(from, until, glyphInkOf(face), _))
       shaped.draw(canvas, from, until, x, baseline, ink)
     else
@@ -315,7 +308,7 @@ final class SkiaRenderSurface(
         try
           if clipGlyphToRun then clipTo(boundedLeft, boundedTop, boundedWidth, boundedHeight)
           else clipTo(0, 0, cellGridWidthPx, cellGridHeightPx)
-          awayFromKept(boundedLeft.toFloat, boundedTop.toFloat, boundedRight.toFloat, boundedBottom.toFloat)(
+          textAwayFromKept(boundedTop.toFloat, boundedBottom.toFloat)(
             drawShadowed(boundedLeft, boundedTop, boundedWidth, boundedHeight)(drawGlyphs)
           )
         finally restoreTo(saved)
@@ -362,7 +355,7 @@ final class SkiaRenderSurface(
       painted.touched(px, py, width, metrics.lineHeight)
       recordText(px.toDouble, py.toDouble, width.toDouble, metrics.lineHeight)
       awayFromKept(px.toFloat, py.toFloat, (px + width).toFloat, (py + metrics.lineHeight).toFloat):
-        CellRuns.pieces(s).foreach { (cell, piece) =>
+        (if fontSpacing.get() then Vector((0, s)) else CellRuns.pieces(s)).foreach { (cell, piece) =>
           drawText(piece, 0, piece.length, (px + cell * metrics.charWidth).toFloat, (py + metrics.ascent).toFloat)
         }
       drawRules(px, width, py + metrics.ascent)
@@ -474,26 +467,42 @@ final class SkiaRenderSurface(
 
   /** One path of all the rects and one draw into Skia, not a native call each. The frame's record still gets each. */
   override def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
-    if rects.length >= 4 then
-      (0 until rects.length by 4).foreach { i =>
-        val widthPx  = rects(i + 2).max(1)
-        val heightPx = rects(i + 3).max(1)
-        painted.touched(rects(i), rects(i + 1), widthPx, heightPx)
-        recordPaint(rects(i).toDouble, rects(i + 1).toDouble, widthPx.toDouble, heightPx.toDouble)
-      }
-      val (left, top, right, bottom) =
-        (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
-          case ((l, t, r, b), i) =>
-            (
-              l.min(rects(i)),
-              t.min(rects(i + 1)),
-              r.max(rects(i) + rects(i + 2).max(1)),
-              b.max(rects(i + 1) + rects(i + 3).max(1))
-            )
-        }
-      awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
-        RectPath.fill(canvas, rects, filled(color))
+    if rects.length >= 4 then drawRecorded(rects)((_, _) => RectPath.fill(canvas, rects, filled(color)))
+
+  /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the box they
+    * span.
+    */
+  override def fillSquiggle(
+    startXPx: Int,
+    widthPx: Int,
+    topPx: Int,
+    amplitude: Int,
+    clipBottomPx: Int,
+    color: RenderColor
+  ): Unit =
+    // Booked as the one box its segments span, worked out without making them, not a record per segment: the records
+    // were change-recorder entries nothing merges, as many as the squiggle is wide and tall, so a face with more
+    // descent cost a typing frame of misspelled prose four times as many (#2884). Recording more than was painted is
+    // the safe direction.
+    RendererHighlights.squiggleBounds(startXPx, widthPx, topPx, amplitude, clipBottomPx).foreach { box =>
+      painted.touched(box.xPx, box.yPx, box.widthPx, box.heightPx)
+      recordPaint(box.xPx.toDouble, box.yPx.toDouble, box.widthPx.toDouble, box.heightPx.toDouble)
+      awayFromKeptInside(box)(
+        caches.squiggles.draw(canvas, amplitude, blended(color.argb), startXPx, topPx, box.rightPx, box.bottomPx)
       )
+    }
+
+  /** Records `rects` as painted, one-pixel minimum, then runs `draw` with their right and bottom, off kept pixels. */
+  private def drawRecorded(rects: IArray[Int])(draw: (Int, Int) => Unit): Unit =
+    val (left, top, right, bottom) =
+      (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
+        case ((l, t, r, b), i) =>
+          val (x, y, w, h) = (rects(i), rects(i + 1), rects(i + 2).max(1), rects(i + 3).max(1))
+          painted.touched(x, y, w, h)
+          recordPaint(x.toDouble, y.toDouble, w.toDouble, h.toDouble)
+          (l.min(x), t.min(y), r.max(x + w), b.max(y + h))
+      }
+    awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(draw(right, bottom))
 
   override def copyPixels(from: PixelRect, dyPx: Int): Unit =
     painted.forgetClear()

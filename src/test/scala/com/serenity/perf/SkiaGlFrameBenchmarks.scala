@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
@@ -9,7 +8,7 @@ import com.serenity.keystroke.events.ScrollDown
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
@@ -36,8 +35,8 @@ private[perf] object SkiaGlFrameBenchmarks:
   private val LogicalHeightPx = LaptopFrameBenchmarks.LogicalHeightPx
   private val DeviceScale     = LaptopFrameBenchmarks.DeviceScale
   private val codeFont        = LaptopFrameBenchmarks.codeFont
-  private val textFont        = Font(Font.SERIF, Font.PLAIN, 14)
-  private val uiFont          = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val textFont        = TestFontSpecs.logical("Serif", 14f)
+  private val uiFont          = TestFontSpecs.logical("SansSerif", 12f)
 
   /** A way to draw one frame of `state` with `damage`, the same renderer call whatever it draws onto. */
   trait Frames:
@@ -58,7 +57,7 @@ private[perf] object SkiaGlFrameBenchmarks:
     def render(state: AppState, damage: Damage): Unit =
       draw { surface =>
         val scene = caches.framePhases.layout(
-          caches.authoritativeScene.forState(state, grid, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
+          caches.authoritativeScene.forState(state, grid, codeFont, textFont)
         )
         val _ = caches.framePhases.draw(
           RendererFramePlanner.renderFrame(
@@ -67,9 +66,9 @@ private[perf] object SkiaGlFrameBenchmarks:
             surface,
             grid,
             scene,
-            AwtFonts.spec(codeFont),
-            AwtFonts.spec(textFont),
-            AwtFonts.spec(uiFont),
+            codeFont,
+            textFont,
+            uiFont,
             metrics,
             uiMetrics,
             None,
@@ -89,7 +88,7 @@ private[perf] object SkiaGlFrameBenchmarks:
     val caches = TestMeasure.renderCaches()
     val settings = GlFrameSettings(
       metrics,
-      AwtFonts.spec(codeFont),
+      codeFont,
       LogicalWidthPx,
       LogicalHeightPx,
       DeviceScale,
@@ -177,7 +176,7 @@ private[perf] object SkiaGlFrameBenchmarks:
       )
     ) ++ scrollRow
 
-  private def benchmarks(context: SkiaGlContext)(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  private def benchmarks(context: SkiaGlContext)(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     val metrics           = TestMeasure.cellMetrics(codeFont)
     val grid              = ViewportSize(LogicalWidthPx / metrics.charWidth, LogicalHeightPx / metrics.lineHeight)
     val (stateManager, _) = LaptopFrameBenchmarks.proseStateManager(grid = grid)
@@ -191,23 +190,24 @@ private[perf] object SkiaGlFrameBenchmarks:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      import cats.effect.unsafe.implicits.global
-      val sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)) match
-        case Right(loaded) => loaded
-        case Left(error)   => sys.error(s"libSDL3 did not load: ${error.describe}")
-      val driver = sys.props.getOrElse("serenity.sdl3.driver", "offscreen")
-      val (renderer, results) = SdlGlWindow
-        .open(sdl, SdlGlWindow.Settings("skia gl frame benchmarks", 96, 64, Some(driver)))
-        .use {
-          case Right(window) =>
-            window.renderer.product(window.onSdlThread { owner =>
-              SkiaGlContext.open(owner) match
-                case Right(context) =>
-                  try BenchmarkRunner.runMatching(args.toList, benchmarks(context))
-                  finally context.close()
-                case Left(error) => sys.error(s"no Skia GL context: ${error.describe}")
-            })
-          case Left(error) => IO.raiseError(new IllegalStateException(s"no GL window: ${error.describe}"))
-        }
-        .unsafeRunSync()
-      BenchmarkRunner.printResults(results, List("gl_renderer" -> renderer))
+      StateManagerOwner.scoped:
+        import cats.effect.unsafe.implicits.global
+        val sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)) match
+          case Right(loaded) => loaded
+          case Left(error)   => sys.error(s"libSDL3 did not load: ${error.describe}")
+        val driver = sys.props.getOrElse("serenity.sdl3.driver", "offscreen")
+        val (renderer, results) = SdlGlWindow
+          .open(sdl, SdlGlWindow.Settings("skia gl frame benchmarks", 96, 64, Some(driver)))
+          .use {
+            case Right(window) =>
+              window.renderer.product(window.onSdlThread { owner =>
+                SkiaGlContext.open(owner) match
+                  case Right(context) =>
+                    try BenchmarkRunner.runMatching(args.toList, benchmarks(context))
+                    finally context.close()
+                  case Left(error) => sys.error(s"no Skia GL context: ${error.describe}")
+              })
+            case Left(error) => IO.raiseError(new IllegalStateException(s"no GL window: ${error.describe}"))
+          }
+          .unsafeRunSync()
+        BenchmarkRunner.printResults(results, List("gl_renderer" -> renderer))

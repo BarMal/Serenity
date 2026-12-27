@@ -1,37 +1,33 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
+import com.serenity.ui.renderer.FontSpec
 
-/** The fonts and lines whose AWT measurement [[TextMeasureBaseline]] pins. Every font is a bundled file, so the glyphs
-  * and their metrics are the same on every host that loads them; a glyph none of them holds still falls back to the
+/** The fonts and lines whose measurement [[TextMeasureBaseline]] pins. Every font is a bundled file, so the glyphs and
+  * their metrics are the same on every host that loads them; a glyph none of them holds still falls back to the
   * system's `Dialog`, which the corpus keeps to a few combining marks.
   */
 private[layout] object TextMeasureCorpus:
 
-  final case class PinnedFont(label: String, font: Font, fallback: FontFallback)
+  final case class PinnedFont(label: String, spec: FontSpec, fallback: FontFallback)
 
   final case class Line(id: String, text: String)
 
   private val SizePt = 14f
 
-  private def bundled(resource: String): Font =
-    val stream = getClass.getResourceAsStream(resource)
-    try Font.createFont(Font.TRUETYPE_FONT, stream).deriveFont(SizePt)
-    finally stream.close()
+  /** A bundled face as AWT names it, plain, as `Font.createFont` reads every file whatever its weight. */
+  private def bundled(family: String, face: String): FontSpec =
+    FontSpec(family, face, SizePt, bold = false, italic = false, ligatures = false, strikethrough = false)
 
-  private def ligatured(font: Font): Font =
-    font.deriveFont(java.util.Map.of(TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON))
+  private def ligatured(font: FontSpec): FontSpec = font.copy(ligatures = true)
 
   private lazy val fallback = FontFallback(emojiFamily = FontLoader.emojiFontFamily)
 
   lazy val fonts: Vector[PinnedFont] =
-    val courier   = bundled("/fonts/CourierPrime-Regular.ttf")
-    val bold      = bundled("/fonts/CourierPrime-Bold.ttf")
-    val monaspace = bundled("/fonts/MonaspaceNeon-Regular.otf")
-    val inter     = bundled("/fonts/Inter-Regular-Subset.ttf")
+    val courier   = bundled("Courier Prime", "Courier Prime Regular")
+    val bold      = bundled("Courier Prime", "Courier Prime Bold")
+    val monaspace = bundled("Monaspace Neon", "Monaspace Neon Regular")
+    val inter     = bundled("Inter", "Inter Regular")
     Vector(
       PinnedFont("courier_prime", courier, fallback),
       PinnedFont("courier_prime_bold", bold, fallback),

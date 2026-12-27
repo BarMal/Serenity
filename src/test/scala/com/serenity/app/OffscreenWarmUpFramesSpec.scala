@@ -1,6 +1,5 @@
 package com.serenity.app
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
@@ -8,7 +7,7 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.FakeRenderTarget
@@ -24,15 +23,15 @@ class OffscreenWarmUpFramesSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val viewport = ViewportSize(80, 24)
-  private val font     = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12f)
   private val metrics  = TestMeasure.cellMetrics(font)
   private val widthPx  = viewport.width * metrics.charWidth
   private val heightPx = viewport.height * metrics.lineHeight
 
   private val display = RuntimeDisplayState.Snapshot(
-    AwtFonts.spec(font),
-    AwtFonts.spec(font),
-    AwtFonts.spec(font),
+    font,
+    font,
+    font,
     metrics,
     metrics,
     metrics

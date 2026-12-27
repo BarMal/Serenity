@@ -2,11 +2,37 @@
 
 ## [Unreleased]
 
+### 2026-12-27
+
+- On Windows, italic text in the built-in Monaspace font slants again; it was drawn upright. Halfwidth Korean letters there use the font Windows prefers for them, instead of the one it uses for ordinary Korean text.
+- Scrolling is smoother in the default window on Linux, most of all on high-resolution screens. A scroll used to send the whole window to the graphics card again; it now moves what is already there and sends only the rows that are new. In our Linux measurements without a graphics card, drawing a scrolled 4K frame took about 4 ms instead of 11 (#2489).
+- The packaged app opens its first frame about 40 to 55 ms sooner on a launch that shows the start page, roughly 9% in our Linux measurements. The start-up cache it ships with now knows the start page as well as an open document (#2422).
+- The packaged app opens its first frame about 45 to 50 ms sooner, roughly 8% in our Linux measurements. A library it is built on no longer starts the JVM's management server at launch for metrics nothing reads; attaching a profiler still starts it (#2422).
+- Chinese, Japanese and Korean documents open and page several times faster the first time their characters are shown. In our Linux measurements a long Chinese document opened in about 0.2 seconds instead of 1.1 (#2445).
+
+### 2026-12-26
+
+- Typing and paging are faster in text that isn't plain Latin: Cyrillic, Greek, Korean, Thai, Indic scripts, accents typed as separate characters, and emoji. In our Linux measurements a typed letter in a line mixing Latin, Cyrillic, Korean and emoji took about 21 ms to draw instead of 61 ms. Joined emoji and variants like ❤️ are faster to draw the first time. Such text also uses less memory (#3181).
+- A focused field such as Find, the command palette or a setting's value now shows a caret of its own, and the document's caret hides until you return to it. In the terminal, the terminal's own cursor moves to the field. The input method's candidates now open at the right place in the settings search.
+- The nightly now has builds for 64-bit ARM Linux: a `.deb`, a zip and a runnable jar. They have not been tried on real ARM hardware yet (#2025).
+- Linux builds now come as a `.deb` for Debian and Ubuntu beside the zip. It adds Serenity to the applications menu, puts `serenity` on the terminal's path, and offers Serenity under "Open with" for `.md`, `.txt`, `.docx`, `.odt` and `.rtf` files. The zip has the same menu entry, added by running its `install-menu-entry.sh` (#2025).
+- The text scale setting offers Auto and Manual. Off drew exactly as Auto has since the screen's scale came to be applied once, so it is gone. A config file or saved session that says `typography.scale.mode = off` (or `none`, `disabled`) opens with automatic text, and the config file is rewritten to say `auto`, with a note saying why (#2389).
+
+### 2026-12-23
+
+- The window opens a little sooner on Linux and Windows (about 15–30 ms in our Linux measurements). Serenity no longer asks Java's desktop integration for Finder-style open-file and quit events there, which only macOS raises; on Linux the question alone started GTK during startup.
+- Committing text from an input method over a selection in the document now replaces the selection, as typing does. The selected text used to stay (#2349).
+- The terminal interface no longer uses Java's font system to list fonts. On Linux the lists come from fontconfig. On macOS and Windows a terminal session lists only the fonts Serenity ships and the generic families; the window still lists every installed font. The font settings only affect the window (#2660).
+- Applying a UI preset is no longer refused for a missing font where the terminal interface cannot tell which fonts are installed.
+
 ### 2026-12-22
 
+- Automatic text scale no longer makes text and the interface twice too big on a high-resolution screen (scale 2 or more). The screen's scale was applied twice, once by the renderer and once to the font sizes, so a menu could fill the window. Text now follows the screen's scale once, as it already did with `typography.scale.mode = off` (#2389).
+- Copy and paste no longer fail silently. When the system clipboard refuses a copy, the text stays in Serenity's own clipboard and a notice says why; a paste it refuses pastes what was last copied in Serenity, with the same notice. On Linux, Serenity now reaches the clipboard through `wl-clipboard` (Wayland) or `xclip`/`xsel` (X11), and with none installed the notice names them; on macOS it uses `pbcopy`/`pbpaste`, so text beyond ASCII survives. Copying through `xclip` in the terminal UI no longer hangs until another app takes the clipboard.
 - Automatic text scale now stays automatic. Saving any setting on a high-resolution screen, or applying a UI preset, could fix the text at that screen's scale (or the preset's), so it was the wrong size on another screen. `typography.scale.mode` set to `auto` or `off` is now taken at its word, and the screen's own scale is no longer written to the config file. If an earlier version already changed yours to `manual`, choose Auto again in the settings.
 - Fixed a slow memory leak while text is drawn: each newly shaped piece of text left about 100 bytes behind that were never freed.
 - Release and nightly downloads now carry signed build provenance: `gh attestation verify <file> --repo BarMal/Serenity` confirms which workflow run and commit built a file (#2417).
+- Text you are composing with an input method now shows underlined inside the command palette, Find, settings and dialog fields, as it does in the document, and the input method's candidate window is told to open at that field (#2349).
 
 ### 2026-12-18
 

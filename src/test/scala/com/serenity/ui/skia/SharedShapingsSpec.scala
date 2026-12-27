@@ -1,9 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 import com.serenity.ui.renderer.{BackendCaches, CacheSlots}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -15,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
 class SharedShapingsSpec extends AnyFlatSpec with Matchers:
 
   private val text  = "The quick brown fox jumps over the lazy dog, twice over and then once again."
-  private val plain = LineFonts(AwtFonts.spec(Font(Font.SERIF, Font.PLAIN, 14)), Vector.empty)
+  private val plain = LineFonts(TestFontSpecs.logical("Serif", 14), Vector.empty)
 
   private def measurerOver(slots: CacheSlots): SkiaTextMeasurer = SkiaTextMeasurer.of(BackendCaches(slots))
 
@@ -55,11 +52,9 @@ class SharedShapingsSpec extends AnyFlatSpec with Matchers:
   }
 
   "A shared memo" should "keep the shaping with ligatures apart from the shaping without them" in {
-    val ligated =
-      Font(Font.SERIF, Font.PLAIN, 14).deriveFont(java.util.Map.of(TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON))
-    val unligated = Font(Font.SERIF, Font.PLAIN, 14)
-    val on        = LineFonts(AwtFonts.spec(ligated), Vector.empty)
-    val off       = LineFonts(AwtFonts.spec(unligated), Vector.empty)
+    val unligated = TestFontSpecs.logical("Serif", 14)
+    val on        = LineFonts(unligated.copy(ligatures = true), Vector.empty)
+    val off       = LineFonts(unligated, Vector.empty)
     val ffi       = "office affinity, difficult files"
     val slots     = CacheSlots()
 

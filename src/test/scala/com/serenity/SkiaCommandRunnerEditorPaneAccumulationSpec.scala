@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.IO
@@ -11,7 +10,7 @@ import com.serenity.perf.FrameImages
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
@@ -38,12 +37,12 @@ class SkiaCommandRunnerEditorPaneAccumulationSpec extends AnyFlatSpec with Match
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
 
-  private val codeFont = AwtFonts
-    .loadCodeFont(FontLoader.FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, enableLigatures = true))
+  private val codeFont = FontLoader
+    .loadCodeSpec(FontLoader.FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, enableLigatures = true))
     .unsafeRunSync()
 
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
-  private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+  private val uiFont      = TestFontSpecs.logical("SansSerif", codeFont.sizePt)
   private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
   // A deliberately non-grid-aligned logical size (not a whole multiple of the cell size) plus a fractional device
@@ -119,9 +118,9 @@ class SkiaCommandRunnerEditorPaneAccumulationSpec extends AnyFlatSpec with Match
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(uiFont),
+      codeFont,
+      codeFont,
+      uiFont,
       cellMetrics,
       uiMetrics,
       None,

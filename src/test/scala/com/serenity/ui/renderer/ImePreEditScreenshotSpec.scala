@@ -1,15 +1,13 @@
 package com.serenity.ui.renderer
 
 import java.awt.Font
-import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Paths
-import javax.imageio.ImageIO
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, PngEvidence, TestMeasure}
 import com.serenity.ui.layout.{Layout, ViewportSize}
 import com.serenity.ui.theme.Theme
 import com.serenity.{ChromeOn, ReferenceFrames}
@@ -65,7 +63,7 @@ class ImePreEditScreenshotSpec extends AnyFlatSpec with Matchers:
   private def composing(text: String, clauses: List[CompositionClause], caret: Option[Int] = None): Composition =
     Composition(PaneId(0), bufferId, CursorPosition(0, 10), 0L, text, clauses, caret)
 
-  private def paint(state: AppState): BufferedImage =
+  private def paint(state: AppState): ArgbPixels =
     val reference = ReferenceFrames.over(widthPx, heightPx, metrics, codeFont, widthPx, heightPx)
     val surface   = reference.surface
     RendererEntryPoints.render(
@@ -80,16 +78,16 @@ class ImePreEditScreenshotSpec extends AnyFlatSpec with Matchers:
       TestMeasure.renderCaches()
     )
     surface.flush()
-    reference.image
+    reference.pixels
 
-  private def save(name: String, image: BufferedImage): Unit =
+  private def save(name: String, image: ArgbPixels): Unit =
     sys.env.get("IME_SCREENSHOTS_DIR").foreach { dir =>
       new File(dir).mkdirs()
-      val _ = ImageIO.write(image, "png", new File(dir, s"$name.png"))
+      PngEvidence.write(new File(dir, s"$name.png").toPath, image)
     }
 
-  private def pixelsOf(image: BufferedImage, argb: Int): Int =
-    (for y <- 0 until image.getHeight; x <- 0 until image.getWidth yield image.getRGB(x, y)).count(_ == argb)
+  private def pixelsOf(image: ArgbPixels, argb: Int): Int =
+    (for y <- 0 until image.heightPx; x <- 0 until image.widthPx yield 0xff000000 | image.rgbAt(x, y)).count(_ == argb)
 
   private val selection = Theme.light.selection.background.argb
 
@@ -107,9 +105,9 @@ class ImePreEditScreenshotSpec extends AnyFlatSpec with Matchers:
     save("1-unconverted", after)
     save("0-no-composition", before)
 
-    after.getRGB(0, 0) shouldBe before.getRGB(0, 0)
+    (0xff000000 | after.rgbAt(0, 0)) shouldBe (0xff000000 | before.rgbAt(0, 0))
     (for y <- 0 until heightPx; x <- 0 until widthPx
-    yield (x, y)).exists((x, y) => after.getRGB(x, y) != before.getRGB(x, y)) shouldBe true
+    yield (x, y)).exists((x, y) => (0xff000000 | after.rgbAt(x, y)) != (0xff000000 | before.rgbAt(x, y))) shouldBe true
   }
 
   it should "put the clause being converted on the selection background" in {
@@ -126,10 +124,10 @@ class ImePreEditScreenshotSpec extends AnyFlatSpec with Matchers:
     save("3-text-moved", after)
 
     // The pixel columns of the last glyph on the text row (below the header, above the status line).
-    def lastInkColumn(image: BufferedImage): Int =
+    def lastInkColumn(image: ArgbPixels): Int =
       val rows = metrics.lineHeight until 2 * metrics.lineHeight
       (0 until widthPx).reverse
-        .find(x => rows.exists(y => image.getRGB(x, y) != image.getRGB(widthPx - 1, y)))
+        .find(x => rows.exists(y => (0xff000000 | image.rgbAt(x, y)) != (0xff000000 | image.rgbAt(widthPx - 1, y))))
         .getOrElse(0)
 
     lastInkColumn(after) should be > lastInkColumn(before)

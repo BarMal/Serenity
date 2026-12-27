@@ -1,7 +1,7 @@
 package com.serenity
 
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.{RendererCursorOverlay, RendererEntryPoints}
 import com.serenity.ui.theme.Theme
@@ -20,7 +20,7 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
   private val paneId      = PaneId(0)
   private val bufferId    = BufferId(1)
   private val viewport    = ViewportSize(80, 24)
-  private val codeFont    = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+  private val codeFont    = TestFontSpecs.logical("Monospaced", 12f)
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
 
   private def editorState: AppState =
@@ -69,8 +69,8 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
+      codeFont,
+      codeFont,
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -82,9 +82,9 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
+      codeFont,
+      codeFont,
+      codeFont,
       cellMetrics,
       cellMetrics,
       None,
@@ -103,9 +103,9 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
+      codeFont,
+      codeFont,
+      codeFont,
       cellMetrics,
       cellMetrics,
       None,
@@ -123,9 +123,9 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
       editorState,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
+      codeFont,
+      codeFont,
+      codeFont,
       cellMetrics,
       cellMetrics,
       None,
@@ -144,9 +144,9 @@ class RendererCursorOverlaySurfaceGenericSpec extends AnyFlatSpec with Matchers:
       startPageState,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
+      codeFont,
+      codeFont,
+      codeFont,
       cellMetrics,
       cellMetrics,
       None,

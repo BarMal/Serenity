@@ -181,7 +181,7 @@ class DamageProducerStateChangesSpec extends AnyFlatSpec with Matchers:
     DamageProducer.forTransition(before, after) shouldBe Damage.BufferRows(bufferId, Set(1, 2))
   }
 
-  it should "report the spanned rows when an LSP diagnostic is added for the buffer's URI" in {
+  it should "report the cells an LSP diagnostic added for the buffer's URI covers" in {
     val before = stateWithContent("first\nsecond\nthird\nfourth")
     val uri    = SpellChecker.diagnosticsUri(before.persisted.buffers(bufferId))
     val diagnostic = Diagnostic(
@@ -195,13 +195,14 @@ class DamageProducerStateChangesSpec extends AnyFlatSpec with Matchers:
         before.runtime.languageService.copy(diagnosticsState =
           before.runtime.languageService.diagnosticsState
             .copy(diagnostics =
-              before.runtime.languageService.diagnosticsState.diagnostics.updated(uri, List(diagnostic))
+              before.runtime.languageService.diagnosticsState.diagnostics
+                .updated(uri, LineDiagnostics.of(List(diagnostic)))
             )
         )
       )
     )
 
-    DamageProducer.forTransition(before, after) shouldBe Damage.BufferRows(bufferId, Set(2))
+    DamageProducer.forTransition(before, after) shouldBe Damage.BufferCells(bufferId, 2, 0, Some(5))
   }
 
   it should "report every row (plus Chrome, since the status row shows the language) on a language change" in {

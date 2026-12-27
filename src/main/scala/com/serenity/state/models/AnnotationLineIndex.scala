@@ -36,34 +36,27 @@ private[models] object CommentTree:
 /** Scene-owned annotation lookup keyed by buffer line. */
 final case class AnnotationLineIndex(
     comments: Vector[DocumentComment],
-    diagnosticsByLine: Map[Int, List[Diagnostic]],
-    diagnostics: List[Diagnostic] = Nil
+    lineDiagnostics: LineDiagnostics
 )(private[models] val tree: CommentTree):
 
-  /** This index for `nextComments` and `nextDiagnostics`. An edit moves only the diagnostics near it, so the lines of
-    * the ones that changed are regrouped and every other line is kept, instead of grouping the whole list again.
-    */
-  def carriedTo(
-    nextComments: List[DocumentComment],
-    nextDiagnostics: List[Diagnostic],
-    move: Option[DiagnosticsMove]
-  ): AnnotationLineIndex =
-    AnnotationLineIndex.changedLines(diagnostics, nextDiagnostics, move) match
-      case Some(lines) =>
-        val regrouped         = AnnotationLineIndex.diagnosticsBySpannedLine(nextDiagnostics.filter(touches(_, lines)))
-        val nextCommentVector = nextComments.toVector
-        val sameComments      = nextCommentVector == comments
-        AnnotationLineIndex(
-          if sameComments then comments else nextCommentVector,
-          (diagnosticsByLine -- lines) ++ regrouped.filter((line, _) => lines.contains(line)),
-          nextDiagnostics
-        )(if sameComments then tree else CommentTree(nextCommentVector))
-      case None => AnnotationLineIndex.from(nextComments, nextDiagnostics)
+  def diagnostics: List[Diagnostic] = lineDiagnostics.all
 
-  private def touches(diagnostic: Diagnostic, lines: Set[Int]): Boolean =
-    val first = diagnostic.range.start.line
-    val last  = AnnotationLineIndex.lastSpannedLine(diagnostic)
-    lines.exists(line => line >= first && line <= last)
+  /** Each line's diagnostics, every line of the document: for a caller that wants them all. */
+  def diagnosticsByLine: Map[Int, List[Diagnostic]] = AnnotationLineIndex.diagnosticsBySpannedLine(diagnostics)
+
+  /** The diagnostics on each of `lines` that has any. */
+  def diagnosticsOnLines(lines: Set[Int]): Map[Int, List[Diagnostic]] =
+    lines.iterator.flatMap(line => Some(lineDiagnostics.onLine(line)).filter(_.nonEmpty).map(line -> _)).toMap
+
+  /** This index for `nextComments` and `nextDiagnostics`, which are kept by line already: an edit that moved them
+    * leaves nothing to regroup.
+    */
+  def carriedTo(nextComments: List[DocumentComment], nextDiagnostics: LineDiagnostics): AnnotationLineIndex =
+    val nextCommentVector = nextComments.toVector
+    val sameComments      = nextCommentVector == comments
+    AnnotationLineIndex(if sameComments then comments else nextCommentVector, nextDiagnostics)(
+      if sameComments then tree else CommentTree(nextCommentVector)
+    )
 
   def commentsByLine(visibleLines: Set[Int]): Map[Int, List[DocumentComment]] =
     if visibleLines.isEmpty then Map.empty
@@ -89,34 +82,93 @@ final case class AnnotationLineIndex(
 
 object AnnotationLineIndex:
 
-  def from(comments: List[DocumentComment], diagnostics: List[Diagnostic]): AnnotationLineIndex =
+  def from(comments: List[DocumentComment], diagnostics: LineDiagnostics): AnnotationLineIndex =
     val commentVector = comments.toVector
-    AnnotationLineIndex(commentVector, diagnosticsBySpannedLine(diagnostics), diagnostics)(CommentTree(commentVector))
+    AnnotationLineIndex(commentVector, diagnostics)(CommentTree(commentVector))
 
-  /** The lines of the diagnostics that differ between two lists of the same length, compared position by position, as
-    * an edit leaves them: `None` when the lists cannot be compared that way. Lists sharing a tail are not walked past
-    * it.
+  /** The lines that carry other diagnostics in `after` than in `before`, or the same ones in another order. An edit's
+    * own `move` is taken at its word, and may name a line more.
     */
   def changedLines(
-    before: List[Diagnostic],
-    after: List[Diagnostic],
+    before: LineDiagnostics,
+    after: LineDiagnostics,
     move: Option[DiagnosticsMove] = None
-  ): Option[Set[Int]] =
-    move.filter(known => (known.before eq before) && (known.after eq after)).map(_.lines).orElse(walked(before, after))
+  ): Set[Int] =
+    if before eq after then Set.empty
+    else
+      move
+        .filter(known => (known.before eq before) && (known.after eq after))
+        .fold(differingLines(before.all, after.all))(_.lines)
 
-  private def walked(before: List[Diagnostic], after: List[Diagnostic]): Option[Set[Int]] =
-    @tailrec
-    def walk(was: List[Diagnostic], now: List[Diagnostic], changed: Set[Int]): Option[Set[Int]] =
-      if was eq now then Some(changed)
+  /** The diagnostics in one of `before` and `after` and not the other, as many times as one holds them more often: what
+    * a publish drew differently. Most of a check's findings are the ones it found last time, so only those between the
+    * shared start and the shared end are counted.
+    */
+  def changedDiagnostics(before: LineDiagnostics, after: LineDiagnostics): List[Diagnostic] =
+    if before eq after then Nil
+    else
+      val (earlier, later) = differingMiddle(before.all, after.all)
+      counted(earlier, later)
+
+  /** As [[changedDiagnostics]] while they differ on no more than `limit` lines, and past that those lines, as
+    * [[changedLines]] finds them. The lines are grouped first, which is cheaper than counting every diagnostic: a
+    * diagnostic that came or went changes every line it covers, so only those on the lines that differ are counted.
+    */
+  def changedDiagnosticsOrLines(
+    before: LineDiagnostics,
+    after: LineDiagnostics,
+    limit: Int
+  ): Either[Set[Int], List[Diagnostic]] =
+    if before eq after then Right(Nil)
+    else
+      val (earlier, later) = differingMiddle(before.all, after.all)
+      val lines            = linesDiffering(earlier, later)
+      if lines.sizeIs > limit then Left(lines)
       else
-        (was, now) match
-          case (earlier :: earlierRest, later :: laterRest) =>
-            val next =
-              if (earlier eq later) || earlier == later then changed
-              else changed ++ spannedLines(earlier) ++ spannedLines(later)
-            walk(earlierRest, laterRest, next)
-          case _ => None
-    walk(before, after, Set.empty)
+        def onThem(diagnostic: Diagnostic): Boolean = spannedLines(diagnostic).exists(lines.contains)
+        Right(counted(earlier.filter(onThem), later.filter(onThem)))
+
+  private def counted(earlier: List[Diagnostic], later: List[Diagnostic]): List[Diagnostic] =
+    def counts(diagnostics: List[Diagnostic]): Map[Diagnostic, Int] =
+      diagnostics.groupMapReduce(identity)(_ => 1)(_ + _)
+    val (wasCount, nowCount) = (counts(earlier), counts(later))
+    (wasCount.keySet ++ nowCount.keySet).iterator.flatMap { diagnostic =>
+      val difference = wasCount.getOrElse(diagnostic, 0) - nowCount.getOrElse(diagnostic, 0)
+      Iterator.fill(difference.abs)(diagnostic)
+    }.toList
+
+  /** Most of a check's findings are the ones it found last time, so only those between the shared start and the shared
+    * end are grouped.
+    */
+  private def differingLines(before: List[Diagnostic], after: List[Diagnostic]): Set[Int] =
+    val (earlier, later) = differingMiddle(before, after)
+    linesDiffering(earlier, later)
+
+  private def linesDiffering(earlier: List[Diagnostic], later: List[Diagnostic]): Set[Int] =
+    val (was, now) = (diagnosticsBySpannedLine(earlier), diagnosticsBySpannedLine(later))
+    (was.keySet ++ now.keySet).filter(line => was.get(line) != now.get(line))
+
+  /** `before` and `after` without the diagnostics they share at their start and at their end. */
+  private def differingMiddle(
+    before: List[Diagnostic],
+    after: List[Diagnostic]
+  ): (List[Diagnostic], List[Diagnostic]) =
+    val (was, now) = pastSharedStart(before, after)
+    val sharedEnd =
+      if was.isEmpty || now.isEmpty then 0
+      else was.reverseIterator.zip(now.reverseIterator).takeWhile(_ == _).size
+    (was.dropRight(sharedEnd), now.dropRight(sharedEnd))
+
+  @tailrec
+  private def pastSharedStart(
+    before: List[Diagnostic],
+    after: List[Diagnostic]
+  ): (List[Diagnostic], List[Diagnostic]) =
+    if before eq after then (Nil, Nil)
+    else
+      (before, after) match
+        case (was :: earlier, now :: later) if was == now => pastSharedStart(earlier, later)
+        case _                                            => (before, after)
 
   /** Each diagnostic under every line its range covers. A range that ends at the very start of a line does not cover
     * that line, as in the LSP where an end position is exclusive.

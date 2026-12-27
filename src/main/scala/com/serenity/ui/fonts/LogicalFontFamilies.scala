@@ -5,6 +5,8 @@ import java.util.concurrent.{CompletableFuture, TimeUnit}
 
 import scala.util.Try
 
+import cats.effect.IO
+
 /** The physical family each of AWT's logical font names stands for on Linux, so the font layout measures with and the
   * font a surface draws with are the same face. AWT's logical fonts are composites it resolves in its own way, and a
   * surface that is not AWT cannot ask which face that is; naming one family for both makes measured equal drawn.
@@ -89,6 +91,16 @@ object LogicalFontFamilies:
       Fontconfig.bestFamily
     )
 
+  /** Makes `resolver` ahead of its first use, which then finds it made or waits for it. A failure is left for that use
+    * to meet as it would have: a lazy value that fails to make stays unmade, and is made again when next asked for.
+    */
+  def warmUp(resolver: => LogicalFontFamilies = system): IO[Unit] =
+    IO.blocking(resolver).void.handleError(_ => ())
+
+  /** This machine's families that can draw Latin text, where fontconfig decides the fonts. */
+  private[fonts] def listedByFontconfig: Option[List[Fontconfig.Listed]] =
+    if isLinux(System.getProperty("os.name", "")) then Fontconfig.latinFamilies() else None
+
   val Serif: String       = "Serif"
   val SansSerif: String   = "SansSerif"
   val Monospaced: String  = "Monospaced"
@@ -115,6 +127,31 @@ object Fontconfig:
   /** Every name an installed family goes by, as `fc-list` reports it. */
   def installedFamilies(): Set[String] =
     run("fc-list", ":", "family").fold(Set.empty)(parseFamilies)
+
+  /** An installed family, and whether its glyphs all have one width. */
+  final case class Listed(family: String, fixedPitch: Boolean)
+
+  // `FC_MONO`; `FC_CHARCELL`, 110, is fixed too, while `FC_DUAL`, 90, has two widths.
+  private val FixedSpacing = 100
+
+  /** Each installed family that covers English, under its first name. */
+  def latinFamilies(): Option[List[Listed]] =
+    run("fc-list", "-f", "%{family[0]}\t%{spacing}\n", ":lang=en").map(parseListed)
+
+  /** A line a font: its family, a tab, and its spacing when it states one. A family with any fixed-pitch font is one.
+    */
+  def parseListed(output: String): List[Listed] =
+    output.linesIterator
+      .map(_.split('\t').map(_.trim))
+      .collect {
+        case fields if fields.headOption.exists(_.nonEmpty) =>
+          Listed(fields(0), fields.lift(1).flatMap(_.toIntOption).exists(_ >= FixedSpacing))
+      }
+      .toList
+      .groupMapReduce(_.family)(_.fixedPitch)(_ || _)
+      .map(Listed(_, _))
+      .toList
+      .sortBy(_.family)
 
   /** The output is read while the tool runs, so a long list cannot fill the pipe and stall it past the timeout. */
   private def run(command: String*): Option[String] =

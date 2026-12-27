@@ -1,9 +1,10 @@
 package com.serenity.state.manager
 
+import cats.Monoid
 import cats.syntax.all.*
 import com.serenity.config.{AppConfig, RenderDamageGranularity}
 import com.serenity.document.KeywordHighlights
-import com.serenity.lsp.model.Diagnostic
+import com.serenity.lsp.model.LspRange
 import com.serenity.rope.{Balance, RopeDiff}
 import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.models.*
@@ -39,38 +40,68 @@ object DamageProducer:
     after: AppState
   )(using Balance): Damage =
     val granularity = after.persisted.config.surfaceConfig.renderDamageGranularity
-    val bufferDamage = after.persisted.buffers.foldLeft(Damage.Nothing: Damage) {
-      case (acc, (bufferId, afterBuffer)) =>
-        before.persisted.buffers.get(bufferId) match
-          case None => acc
-          case Some(beforeBuffer) =>
-            acc |+| bufferDamageFor(
-              bufferId,
-              before,
-              after,
-              beforeBuffer,
-              afterBuffer,
-              granularity
-            )
+    val bufferDamage = after.persisted.buffers.iterator.flatMap { (bufferId, afterBuffer) =>
+      before.persisted.buffers
+        .get(bufferId)
+        .map(beforeBuffer => bufferDamageFor(bufferId, before, after, beforeBuffer, afterBuffer, granularity))
     }
-    val damage = bufferDamage |+| compositionDamage(before, after) |+| chromeDamage(before, after) |+|
-      fullRenderDamage(before, after) |+|
-      paneChromeDamage(before, after) |+| statusLineDamage(before, after) |+| tabBarDamage(before, after)
-    // Every combine regroups all the facts it holds, so a transition that grabs no thumb does not pay for one.
-    scrollbarDamage(before, after) match
-      case Damage.Nothing => damage
-      case grabbed        => damage |+| grabbed
+    // Every combine regroups all the facts it holds, so the parts are gathered and regrouped once.
+    Monoid[Damage].combineAll(
+      bufferDamage ++ Iterator(
+        compositionDamage(before, after),
+        chromeDamage(before, after),
+        fullRenderDamage(before, after),
+        paneChromeDamage(before, after),
+        statusLineDamage(before, after),
+        tabBarDamage(before, after),
+        wordInProgressDamage(before, after),
+        scrollbarDamage(before, after)
+      )
+    )
+
+  /** A word held back from its spell-check mark, or let go, is drawn differently with neither its text nor the marks
+    * changed, and may sit on another row of a wrapped paragraph than the caret, whose cells alone a move repaints. The
+    * cells are the word's and those of any spell mark on it, not its whole line: a word typed into a paragraph that
+    * wraps into many rows changes its hold on every key.
+    */
+  private def wordInProgressDamage(before: AppState, after: AppState): Damage =
+    val (was, now) = (WordInProgress.held(before), WordInProgress.held(after))
+    if was == now then Damage.Nothing
+    else
+      (was.map(heldCells(before, _)).toList ++ now.map(heldCells(after, _)).toList).foldLeft(Damage.Nothing: Damage)(
+        _ |+| _
+      )
+
+  private def heldCells(state: AppState, word: HeldWord): Damage =
+    val marks = state.persisted.buffers
+      .get(word.bufferId)
+      .flatMap(buffer =>
+        state.runtime.languageService.diagnosticsState.diagnostics.get(SpellChecker.diagnosticsUri(buffer))
+      )
+      .fold(List.empty[LspRange])(
+        _.onLine(word.line)
+          .filter(mark =>
+            mark.range.start.line == word.line && mark.range.end.line == word.line &&
+              mark.range.start.character < word.end && mark.range.end.character > word.start
+          )
+          .map(_.range)
+      )
+    marks.foldLeft(
+      Damage.BufferCells(word.bufferId, word.line, word.start, Some(word.end.max(word.start + 1))): Damage
+    )((damage, range) => damage |+| rangeDamage(word.bufferId, range))
 
   /** The pre-edit is drawn into the text, so the buffer shows differently when one begins, changes or ends (#2008) -
-    * though none of its own state does. Whole-buffer, since a pre-edit can reflow the rows below it.
+    * though none of its own state does. Whole-buffer, since a pre-edit can reflow the rows below it. One composed over
+    * a field is drawn into that field's surface (#2349).
     */
   private def compositionDamage(before: AppState, after: AppState): Damage =
-    if before.runtime.composition == after.runtime.composition then Damage.Nothing
-    else
-      List(before, after)
-        .flatMap(_.runtime.composition)
-        .map(composition => Damage.BufferAll(composition.bufferId): Damage)
-        .combineAll
+    val inDocument =
+      if before.runtime.composition == after.runtime.composition then Nil
+      else List(before, after).flatMap(_.runtime.composition).map(shown => Damage.BufferAll(shown.bufferId): Damage)
+    val inField =
+      if before.runtime.fieldPreedit == after.runtime.fieldPreedit then Nil
+      else List(before, after).flatMap(_.runtime.fieldPreedit).map(shown => Damage.Surface(shown.surfaceId): Damage)
+    (inDocument ++ inField).combineAll
 
   /** Everything about one buffer's own state that can dirty its visible rows without necessarily touching its rope
     * content -- cursor and selection movement, comment/diagnostic annotation changes, and a language reclassification
@@ -88,16 +119,20 @@ object DamageProducer:
   )(using Balance): Damage =
     val content = contentDamage(bufferId, beforeBuffer, afterBuffer, granularity) |+|
       openingsDamage(bufferId, before, after, beforeBuffer, afterBuffer)
-    content |+|
-      cursorDamage(bufferId, beforeBuffer, afterBuffer, Damage.damagedLines(bufferId, content)) |+|
-      selectionDamage(bufferId, beforeBuffer, afterBuffer) |+|
-      findMatchDamage(bufferId, before, after) |+|
-      commentDamage(bufferId, beforeBuffer, afterBuffer) |+|
-      keywordHighlightDamage(bufferId, before, after) |+|
-      diagnosticDamage(bufferId, before, after, beforeBuffer, afterBuffer) |+|
-      languageDamage(bufferId, beforeBuffer, afterBuffer) |+|
-      viewportDamage(bufferId, beforeBuffer, afterBuffer) |+|
-      focusDimmingDamage(bufferId, after, beforeBuffer, afterBuffer)
+    Monoid[Damage].combineAll(
+      List(
+        content,
+        cursorDamage(bufferId, beforeBuffer, afterBuffer, Damage.damagedLines(bufferId, content)),
+        selectionDamage(bufferId, beforeBuffer, afterBuffer),
+        findMatchDamage(bufferId, before, after),
+        commentDamage(bufferId, beforeBuffer, afterBuffer),
+        keywordHighlightDamage(bufferId, before, after),
+        diagnosticDamage(bufferId, before, after, beforeBuffer, afterBuffer),
+        languageDamage(bufferId, beforeBuffer, afterBuffer),
+        viewportDamage(bufferId, beforeBuffer, afterBuffer),
+        focusDimmingDamage(bufferId, after, beforeBuffer, afterBuffer)
+      )
+    )
 
   private def contentDamage(
     bufferId: BufferId,
@@ -165,11 +200,12 @@ object DamageProducer:
       case Some(change) => change.newEnvelope
       case None         => RopeDiff.changedOffsetRange(before.content, after.content)
 
-  /** Column-precise damage for an edit confined to one row of a monospaced buffer under `Cells` granularity. `None`
-    * whenever that doesn't hold, so the caller falls back to row-level damage -- multi-row edits (including a merged
-    * offset range spanning several multi-cursor edits) lose per-row precision by construction, and a buffer using
-    * measured/proportional layout (`Buffer.typographyRole.usesTextFont`) can reshape glyphs across a clipped column
-    * boundary, which is the correctness constraint #997 documents for this setting.
+  /** The cells an edit confined to one buffer line changed: in a monospaced buffer under `Cells` granularity, and in
+    * any buffer laid out in proportional text (`Buffer.typographyRole.usesTextFont`). `None` otherwise, and for an edit
+    * across lines, so the caller names whole lines. A frame reads cells as the rows they fall on and never clips to
+    * their columns, so a proportional edit that reshapes the glyphs around it is redrawn whole on its rows; the rows
+    * its rewrap moves are the ones the frame's layout diff finds changed. Naming the whole line instead redraws every
+    * row of a paragraph that wraps into many.
     */
   private def cellDamage(
     bufferId: BufferId,
@@ -179,7 +215,7 @@ object DamageProducer:
     granularity: RenderDamageGranularity
   ): Option[Damage] =
     Option
-      .when(granularity == RenderDamageGranularity.Cells && !after.typographyRole.usesTextFont) {
+      .when(granularity == RenderDamageGranularity.Cells || after.typographyRole.usesTextFont) {
         val weight                   = after.document.content.weight
         val clampedStart             = math.max(0, math.min(start, weight))
         val lastOffset               = math.max(clampedStart, math.min(end, weight) - 1)
@@ -273,24 +309,48 @@ object DamageProducer:
     val beforeDiagnostics =
       before.runtime.languageService.diagnosticsState.diagnostics.getOrElse(
         SpellChecker.diagnosticsUri(beforeBuffer),
-        Nil
+        LineDiagnostics.empty
       )
     val afterUri = SpellChecker.diagnosticsUri(afterBuffer)
     val afterDiagnostics =
-      after.runtime.languageService.diagnosticsState.diagnostics.getOrElse(afterUri, Nil)
-    // Edits carry diagnostics along with the text, so most are the same on both sides; only the changed ones need
-    // their rows repainted.
-    val lines = AnnotationLineIndex
-      .changedLines(
-        beforeDiagnostics,
-        afterDiagnostics,
-        after.runtime.languageService.diagnosticsState.lastMoves.get(afterUri)
-      )
-      .getOrElse(diagnosticLines(beforeDiagnostics) ++ diagnosticLines(afterDiagnostics))
-    if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
+      after.runtime.languageService.diagnosticsState.diagnostics.getOrElse(afterUri, LineDiagnostics.empty)
+    val move = after.runtime.languageService.diagnosticsState.lastMoves
+      .get(afterUri)
+      .filter(known => (known.before eq beforeDiagnostics) && (known.after eq afterDiagnostics))
+    // An edit's carry names the marks it reshaped; one that only moved with its text draws where it did against that
+    // text, which the frame's layout diff already repaints wherever that text moved. An edit that moved the marks below
+    // it by a line names every line from there down (#3182): a row there can look as it did on an older image while
+    // holding another line's marks.
+    // Without a carry of its own -- a publish, or a publish and an edit in one transition -- the marks that came or went
+    // are what is drawn differently; a mark that stayed stays drawn, and the text an edit moved is the layout diff's.
+    // Past a screenful of them, cells buy nothing a row would not, and each later combine would regroup them all.
+    def rangesDamage(ranges: Iterable[LspRange]): Damage =
+      if ranges.sizeIs > afterBuffer.viewport.visibleLines then
+        Damage.BufferRows(bufferId, ranges.iterator.flatMap(range => range.start.line to range.end.line).toSet)
+      else Monoid[Damage].combineAll(ranges.iterator.map(rangeDamage(bufferId, _)))
+    val reshaped = move match
+      case Some(known) =>
+        known.retouched.fold(if known.lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, known.lines))(
+          rangesDamage
+        )
+      case None =>
+        AnnotationLineIndex
+          .changedDiagnosticsOrLines(beforeDiagnostics, afterDiagnostics, afterBuffer.viewport.visibleLines)
+          .fold(
+            lines => if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines),
+            changed => rangesDamage(changed.map(_.range))
+          )
+    move.flatMap(_.shiftedFrom).fold(reshaped)(line => reshaped |+| Damage.BufferRowsFrom(bufferId, line))
 
-  private def diagnosticLines(diagnostics: List[Diagnostic]): Set[Int] =
-    diagnostics.iterator.flatMap(diagnostic => diagnostic.range.start.line to diagnostic.range.end.line).toSet
+  private def rangeDamage(bufferId: BufferId, range: LspRange): Damage =
+    if range.start.line == range.end.line then
+      Damage.BufferCells(
+        bufferId,
+        range.start.line,
+        range.start.character,
+        Some(range.end.character.max(range.start.character + 1))
+      )
+    else Damage.BufferRows(bufferId, (range.start.line to range.end.line).toSet)
 
   /** A language reclassification changes every row's syntax highlighting, not just the rows an edit touched, so this
     * reports every row rather than trying to reason about which rows actually recolor.

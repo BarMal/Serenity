@@ -195,7 +195,7 @@ object OverlayColumnRowRenderer:
       else (math.min(22, safeWidth / 3), math.min(18, safeWidth / 4))
     (labelWidth, math.max(0, safeWidth - labelWidth - valueWidth - 2), valueWidth)
 
-  private def fourColumnWidths(width: Int): (Int, Int, Int, Int) =
+  def fourColumnWidths(width: Int): (Int, Int, Int, Int) =
     val safeWidth       = math.max(0, width)
     val labelWidth      = math.min(28, math.max(8, (safeWidth * 2) / 5))
     val valueWidth      = math.min(12, math.max(0, safeWidth / 5))

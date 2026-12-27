@@ -62,3 +62,18 @@ class SbomSpec extends AnyFlatSpec with Matchers:
     sbom.hcursor.downField("serialNumber").succeeded shouldBe false
     sbom.hcursor.downField("metadata").downField("timestamp").succeeded shouldBe false
   }
+
+  it should "mark exactly the modules the packaged jar ships rewritten, keeping their upstream identity (#2422)" in {
+    val rewritten = resourceText("/licences/rewritten-modules.txt").linesIterator.filter(_.nonEmpty).toSet
+    val marked    = components.filter(_.hcursor.downField("pedigree").succeeded)
+
+    rewritten should not be empty
+    marked.map(component => s"${text(component, "group")}:${text(component, "name")}").toSet shouldBe rewritten
+    marked.foreach { component =>
+      component.hcursor.get[Boolean]("modified") shouldBe Right(true)
+      text(component, "purl") should startWith("pkg:maven/")
+      val pedigree = component.hcursor.downField("pedigree")
+      pedigree.downField("patches").as[List[Json]].getOrElse(Nil).map(text(_, "type")) should contain("unofficial")
+      pedigree.get[String]("notes").getOrElse("") should include("LambdaMetafactory.altMetafactory")
+    }
+  }

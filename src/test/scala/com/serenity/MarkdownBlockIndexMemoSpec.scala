@@ -1,11 +1,9 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.markdown.MarkdownBlockIndexMemo
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
@@ -54,7 +52,7 @@ class MarkdownBlockIndexMemoSpec extends AnyFlatSpec with Matchers:
 
   "TextStyle.styledFont" should "strike through the font of struck text" in {
     val font =
-      FontDerivation.styled(AwtFonts.spec(Font(Font.SERIF, Font.PLAIN, 16)), TextStyle(isStrikethrough = true))
+      FontDerivation.styled(TestFontSpecs.logical("Serif", 16f), TextStyle(isStrikethrough = true))
 
     font.strikethrough shouldBe true
     TextStyle.normal.combine(TextStyle(isStrikethrough = true)).isStrikethrough shouldBe true

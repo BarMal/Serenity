@@ -1,9 +1,8 @@
 package com.serenity
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{
@@ -65,16 +64,16 @@ class MockRenderSurface(
   private val currentFg          = AtomicReference[RenderColor](RenderColor.White)
   private val currentBg          = AtomicReference[RenderColor](RenderColor.Black)
   private val currentAlpha       = AtomicReference[Float](1.0f)
-  private val currentFont        = AtomicReference[Option[Font]](None)
-  private val setFontCallsBuffer = scala.collection.mutable.ListBuffer.empty[Font]
+  private val currentFont        = AtomicReference[Option[FontSpec]](None)
+  private val setFontCallsBuffer = scala.collection.mutable.ListBuffer.empty[FontSpec]
   final case class StyleCall(action: String, style: TextStyle)
   private val styleCallsBuffer = scala.collection.mutable.ListBuffer.empty[StyleCall]
 
   override def setFont(font: FontSpec): Unit =
-    currentFont.set(Some(AwtFonts.font(font)))
-    setFontCallsBuffer += AwtFonts.font(font)
+    currentFont.set(Some(font))
+    setFontCallsBuffer += font
 
-  def setFontCalls: List[Font] = setFontCallsBuffer.toList
+  def setFontCalls: List[FontSpec] = setFontCallsBuffer.toList
 
   override def persistentContentKey: Option[SurfaceContentIdentity] =
     Option.when(persistentContent)(SurfaceContentIdentity(this))
@@ -82,7 +81,7 @@ class MockRenderSurface(
   override def clearViewportExcept(color: RenderColor, preserved: scala.collection.immutable.List[PixelRect]): Unit =
     if preserved.isEmpty then clearViewport(color)
     else
-      val metrics = TestMeasure.cellMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12))
+      val metrics = TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12f))
       setBackgroundColor(color)
       for y <- 0 until height; x <- 0 until width do
         val cellLeftPx = x * metrics.charWidth
@@ -142,7 +141,7 @@ class MockRenderSurface(
       s: String,
       foreground: RenderColor,
       background: RenderColor,
-      font: Option[Font],
+      font: Option[FontSpec],
       clipGlyphToRun: Boolean,
       activeStyle: TextStyle,
       translationXPx: Double
@@ -181,7 +180,7 @@ class MockRenderSurface(
       currentStyle.get(),
       currentPixelTranslation.get().xPx
     )
-    val font    = currentFont.get().getOrElse(new Font(Font.MONOSPACED, Font.PLAIN, 12))
+    val font    = currentFont.get().getOrElse(TestFontSpecs.logical("Monospaced", 12f))
     val metrics = TestMeasure.cellMetrics(font)
     val startX  = math.floor(xPx / TestMeasure.glyphAdvancePx(font).toDouble + AdvanceSlack).toInt
     val endX    = math.max(startX + s.length, startX + 1)
@@ -217,7 +216,7 @@ class MockRenderSurface(
 
   private def pixelYForRow(row: Int): Int =
     pixelRowOverride.get().collect { case (cellRow, pixelY) if cellRow == row => pixelY }.getOrElse {
-      TestMeasure.cellMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12)).toPixelY(row)
+      TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12f)).toPixelY(row)
     }
 
   final case class StrokeRectCall(x: Int, y: Int, w: Int, h: Int, color: RenderColor, strokeWidth: Float)
@@ -276,7 +275,7 @@ class MockRenderSurface(
 
   def getBg(x: Int, y: Int): RenderColor =
     if y >= 0 && y < height && x >= 0 && x < width then
-      val metrics = TestMeasure.cellMetrics(new Font(Font.MONOSPACED, Font.PLAIN, 12))
+      val metrics = TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12f))
       fillPixelRectCallsBuffer
         .findLast { call =>
           x * metrics.charWidth >= call.xPx && x * metrics.charWidth < call.xPx + call.widthPx &&

@@ -1,12 +1,11 @@
 package com.serenity
 
-import java.awt.Font
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import com.serenity.config.StatusLinePlacement
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{LayoutRect, PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.{EditorPaneRenderPlan, FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.theme.Theme
@@ -25,7 +24,7 @@ class RendererRepaintRectsSpec extends AnyFlatSpec with Matchers:
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
   private val viewport = ViewportSize(120, 40)
-  private val font     = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12f)
   private val metrics  = TestMeasure.cellMetrics(font)
   private val widthPx  = viewport.width * metrics.charWidth
   private val heightPx = viewport.height * metrics.lineHeight
@@ -129,10 +128,10 @@ class RendererRepaintRectsSpec extends AnyFlatSpec with Matchers:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(font), AwtFonts.spec(font)),
-        AwtFonts.spec(font),
-        AwtFonts.spec(font),
-        AwtFonts.spec(font),
+        caches.authoritativeScene.forState(state, viewport, font, font),
+        font,
+        font,
+        font,
         metrics,
         metrics,
         None,

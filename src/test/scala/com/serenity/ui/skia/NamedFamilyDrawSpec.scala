@@ -1,8 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
@@ -13,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class NamedFamilyDrawSpec extends AnyFlatSpec with Matchers:
 
-  private val base = AwtFonts.spec(Font(Font.SERIF, Font.PLAIN, 14))
+  private val base = TestFontSpecs.logical("Serif", 14)
 
   private def drawn(family: String): org.jetbrains.skia.Typeface =
     SkiaTypefaces.fontFor(FontDerivation.styled(base, TextStyle(fontFamily = Some(family)))).getTypeface

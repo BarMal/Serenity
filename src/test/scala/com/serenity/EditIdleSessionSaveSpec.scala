@@ -29,12 +29,14 @@ class EditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateManage
 
   private def startEditor(sessionRoot: Path, policy: SessionManager.SessionPolicy): IO[StateManager] =
     for
-      editor <- StateManager(
-        testLogger("EditIdleSessionSaveSpec"),
-        policy,
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      editor <- acquire(
+        StateManager(
+          testLogger("EditIdleSessionSaveSpec"),
+          policy,
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _ <- AppStartup.initializeState(
         editor,
@@ -57,11 +59,13 @@ class EditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateManage
     SessionManager.create(sessionRoot, AppThemeManager.create, readerLogger, policy).loadSession().map(bufferTexts)
 
   private def restartedTexts(sessionRoot: Path): IO[List[String]] =
-    StateManager(
-      testLogger("EditIdleSessionSaveSpec-restart"),
-      sessionRootOverride = Some(sessionRoot),
-      dictionaryCache = SharedDictionary.default,
-      layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+    acquire(
+      StateManager(
+        testLogger("EditIdleSessionSaveSpec-restart"),
+        sessionRootOverride = Some(sessionRoot),
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
     )
       .flatMap(_.sessionService.loadSession)
       .map(bufferTexts)
