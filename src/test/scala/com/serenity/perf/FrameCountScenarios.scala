@@ -43,7 +43,7 @@ private[perf] object FrameCountScenarios:
     * bundled Inter as well: with the logical `SansSerif` a machine's fonts decide the rows a scroll moves, and so the
     * counts.
     */
-  private val pinnedConfig: AppConfig =
+  private[perf] val pinnedConfig: AppConfig =
     ChromeOn.config.withFontConfig(
       ChromeOn.config.editorConfig.fontConfig.copy(
         codeFontFamily = "Inter",

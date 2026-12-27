@@ -117,7 +117,7 @@ class LayerImageBandsSpec extends AnyFlatSpec with Matchers:
     colorAt(first, 35, 23) shouldBe Red
   }
 
-  it should "be one new image once it moved most of the window's rows, without looking whether they differ" in {
+  it should "be one new image once it moved most of the window's rows, if what it painted after is not known" in {
     val (frames, first) = started()
     frames.surfaceFor(Width, Height, 1.0)
     val scrolled = frames.presented(Some(Nil), moves = List(RasterCopyPlan.Move(DeviceArea(0, 10, Width, 70), -10)))
@@ -125,6 +125,78 @@ class LayerImageBandsSpec extends AnyFlatSpec with Matchers:
     val nudged = frames.presented(Some(Nil), moves = List(RasterCopyPlan.Move(DeviceArea(0, 10, Width, 20), -10)))
     uploaded(first, scrolled) shouldBe wholeWindow
     uploaded(scrolled, nudged) shouldBe Nil
+  }
+
+  /** A frame that moved `area` by `dyPx` and then painted `ink`, as a scroll does. */
+  private def scrolled(frames: LayerImageFrames, area: DeviceArea, dyPx: Int)(ink: (DeviceArea, Int)*): LayerImage =
+    val surface = frames.surfaceFor(Width, Height, 1.0)
+    PixelMove.inPlace(surface, area, dyPx)
+    ink.foreach((painted, argb) => fill(surface, painted, argb))
+    frames.presented(
+      Some(List(everyRow)),
+      moves = List(RasterCopyPlan.Move(area, dyPx)),
+      writes = Some(ink.map(_._1).toList)
+    )
+
+  private val belowFirstBand = DeviceArea(0, 10, Width, 70)
+  private val lastBand       = DeviceArea(0, 70, Width, 10)
+
+  it should "bring only the rows a scroll uncovered, and show the ones it moved from images it had" in {
+    val (frames, _) = started()
+    val marked      = frameOf(frames, Some(List(inThirdBand)))(inThirdBand -> Blue)
+    val once        = scrolled(frames, belowFirstBand, -10)(lastBand -> Blue)
+    val twice       = scrolled(frames, belowFirstBand, -10)(lastBand -> Red)
+    uploaded(marked, once) shouldBe List((70, BandRows))
+    uploaded(once, twice) shouldBe List((70, BandRows))
+    List((35, 13), (5, 13), (35, 23), (5, 75)).map(colorAt(once, _, _)) shouldBe List(Blue, Red, Red, Blue)
+    List((35, 3), (35, 13), (5, 65), (5, 75)).map(colorAt(twice, _, _)) shouldBe List(Blue, Red, Blue, Red)
+  }
+
+  it should "leave the columns beside the ones a scroll moved where they were" in {
+    val (frames, _) = started()
+    val besideAll   = DeviceArea(0, 30, Width, 2)
+    val marked      = frameOf(frames, Some(List(besideAll)))(besideAll -> Blue)
+    val after       = scrolled(frames, DeviceArea(20, 0, 60, 70), 10)(DeviceArea(20, 0, 60, 10) -> Red)
+    uploaded(marked, after) shouldBe Nil
+    List((10, 31), (50, 31), (90, 31), (10, 41), (50, 41), (90, 41)).map(colorAt(after, _, _)) shouldBe
+      List(Blue, Red, Blue, Red, Blue, Red)
+  }
+
+  it should "bring the band an edit changed in the frame that scrolled" in {
+    val (frames, first) = started()
+    val after           = scrolled(frames, belowFirstBand, -10)(lastBand -> Blue, inThirdBand -> Blue)
+    uploaded(first, after) shouldBe List((20, BandRows), (70, BandRows))
+    List((35, 23), (5, 23), (5, 75)).map(colorAt(after, _, _)) shouldBe List(Blue, Red, Blue)
+  }
+
+  it should "be one new image after a scroll further than the window is tall" in {
+    val (frames, first) = started()
+    val after           = scrolled(frames, everyRow, -Height)(everyRow -> Blue)
+    uploaded(first, after) shouldBe wholeWindow
+    colorAt(after, 5, 5) shouldBe Blue
+  }
+
+  it should "never hold more than two windows' worth of images, however far it scrolls" in {
+    val (frames, first) = started()
+    val shown = (1 to 40).scanLeft(first)((_, step) =>
+      scrolled(frames, belowFirstBand, -7)(DeviceArea(0, 73, Width, 7) -> (if step % 2 == 0 then Red else Blue))
+    )
+    shown.map(_.bands.map(_.image.getHeight).sum).max should be <= 2 * Height
+    val whole = shown.zip(shown.drop(1)).count((before, next) => uploaded(before, next) == wholeWindow)
+    whole should be > 0
+    whole should be < 10
+  }
+
+  it should "close an image once the rows it showed have scrolled off every frame still shown" in {
+    val (frames, first) = started()
+    val marked          = frameOf(frames, Some(List(DeviceArea(0, 0, 5, 5))))(DeviceArea(0, 0, 5, 5) -> Blue)
+    val topBand         = marked.bands.filterNot(first.bands.contains)
+    val after           = scrolled(frames, belowFirstBand, -10)(lastBand -> Blue)
+    topBand should have size 1
+    topBand.map(_.image.isClosed) shouldBe Vector(false)
+    marked.close()
+    topBand.map(_.image.isClosed) shouldBe Vector(true)
+    colorAt(after, 2, 2) shouldBe Red
   }
 
   it should "be one new image when what it changed is not known" in {
