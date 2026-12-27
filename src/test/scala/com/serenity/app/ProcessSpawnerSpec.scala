@@ -1,12 +1,12 @@
 package com.serenity.app
 
-import java.nio.file.{Files, Path}
+import java.nio.charset.StandardCharsets
+import java.nio.file.Path
 
 import scala.concurrent.duration.*
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.TestTemp
 import com.serenity.app.RendererChoice.Candidate
 import com.serenity.process.{ProcessLauncher, ProcessService}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -62,20 +62,18 @@ class ProcessSpawnerSpec extends AnyFlatSpec with Matchers:
 
   private def spawner(command: List[String], timeout: FiniteDuration) = ProcessSpawner(service, _ => command, timeout)
 
-  /** A child that runs this JDK on a one-file Java program, so it behaves the same on every OS. A shell would not: on a
-    * Windows runner the first `bash` on the path is WSL's launcher, which prints that no distribution is installed.
-    */
-  private def javaChild(name: String, body: String): List[String] =
-    val source = TestTemp.directory("process-spawner-child").resolve(s"$name.java")
-    Files.writeString(
-      source,
-      s"public class $name { public static void main(String[] args) throws Exception { $body } }"
-    )
-    List(ProcessSpawner.currentRuntime.java, source.toString)
+  private def child(mode: String): List[String] =
+    List(ProcessSpawner.currentRuntime.java, "-cp", testClasspath, "com.serenity.app.ProcessSpawnerChild", mode)
+
+  private lazy val testClasspath: String =
+    val stream = Option(getClass.getResourceAsStream("/crash/test-classpath.txt"))
+      .getOrElse(fail("build.sbt did not generate crash/test-classpath.txt"))
+    try new String(stream.readAllBytes(), StandardCharsets.UTF_8).trim
+    finally stream.close()
 
   "ProcessSpawner" should "answer what the child printed" in {
     val text = spawner(
-      javaChild("PrintsTwoLines", """System.out.println("one"); System.out.println("two");"""),
+      child("print-two-lines"),
       30.seconds
     ).run(Candidate.SkiaRaster).unsafeRunSync()
     text should (include("one") and include("two"))
@@ -83,7 +81,7 @@ class ProcessSpawnerSpec extends AnyFlatSpec with Matchers:
 
   it should "fail, and stop the child, when it outlives its timeout" in {
     val started = System.nanoTime()
-    val outcome = spawner(javaChild("OutlivesItsTimeout", "Thread.sleep(60_000);"), 1.second)
+    val outcome = spawner(child("never-finish"), 1.second)
       .run(Candidate.SkiaRaster)
       .attempt
       .unsafeRunSync()
