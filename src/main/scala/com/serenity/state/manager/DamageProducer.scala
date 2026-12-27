@@ -1,5 +1,6 @@
 package com.serenity.state.manager
 
+import cats.Monoid
 import cats.syntax.all.*
 import com.serenity.config.{AppConfig, RenderDamageGranularity}
 import com.serenity.document.KeywordHighlights
@@ -323,7 +324,7 @@ object DamageProducer:
     // Without a carry of its own -- a publish, or a publish and an edit in one transition -- the marks that came or went
     // are what is drawn differently; a mark that stayed stays drawn, and the text an edit moved is the layout diff's.
     def rangesDamage(ranges: Iterable[LspRange]): Damage =
-      ranges.foldLeft(Damage.Nothing: Damage)((damage, range) => damage |+| rangeDamage(bufferId, range))
+      Monoid[Damage].combineAll(ranges.iterator.map(rangeDamage(bufferId, _)))
     val reshaped = move match
       case Some(known) =>
         known.retouched.fold(if known.lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, known.lines))(
