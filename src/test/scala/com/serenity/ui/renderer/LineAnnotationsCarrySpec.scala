@@ -138,3 +138,18 @@ class LineAnnotationsCarrySpec extends AnyFlatSpec with Matchers:
       visible
     ) shouldBe None
   }
+
+  "A republish with no move of its own" should "be looked up on the visible lines, not diffed across the document" in {
+    val random = new Random(13L)
+    val before = markedWords(prose, random)
+    val now    = markedWords(prose, random)
+
+    LineAnnotationsCarry.diagnosticsCarried(lookedUp(before), before, now, None, visible) shouldBe None
+  }
+
+  "Diagnostics that did not change" should "be kept as they were" in {
+    val before = markedWords(prose, new Random(17L))
+
+    LineAnnotationsCarry.diagnosticsCarried(lookedUp(before), before, before, None, visible) shouldBe
+      Some(lookedUp(before))
+  }
