@@ -488,7 +488,7 @@ object RendererFramePlanner:
     if everyRow || Damage.isEverything(damage) then record.rowBufferLines.indices.toSet
     else
       val lineRows = record.rowBufferLines.zipWithIndex.collect {
-        case (bufferLine, row) if facts.lines.contains(bufferLine) => row
+        case (bufferLine, row) if facts.lines.contains(bufferLine) || facts.fromLine.exists(_ <= bufferLine) => row
       }.toSet
       val dirty = lineRows ++ rowsUnderSpans(record, facts.spans)
       DropCapLayout.closedOverGlyphs(

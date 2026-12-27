@@ -25,5 +25,6 @@ final case class DiagnosticsMove(
     before: LineDiagnostics,
     after: LineDiagnostics,
     lines: Set[Int],
-    retouched: Option[Vector[LspRange]] = None
+    retouched: Option[Vector[LspRange]] = None,
+    shiftedFrom: Option[Int] = None
 )

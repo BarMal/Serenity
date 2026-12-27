@@ -105,12 +105,18 @@ final class LineDiagnostics private (
               LineDiagnostics.blocksOf(kept.sortBy(_.range.start.line), blockLines) ++ below ++ rest
           val span  = kept.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
           val total = regrouped.foldLeft(0)(_ + _.count)
+          // Marks below the edit move by the line shift as whole blocks, so no line of theirs is listed; the lines they
+          // pass over are named as one range instead (#3182).
+          val shiftedFrom = Option.when(lineShift != 0 && (below.nonEmpty || rest.nonEmpty))(
+            endLine + 1 + lineShift.min(0)
+          )
           LineDiagnostics.Carry(
             new LineDiagnostics(regrouped, blockLines, span, total),
             lines,
             moved,
             window.length,
-            retouched
+            retouched,
+            shiftedFrom
           )
       case _ => LineDiagnostics.Carry(this, Set.empty, 0)
 
@@ -135,7 +141,8 @@ object LineDiagnostics:
       lines: Set[Int],
       remapped: Int,
       examined: Int = 0,
-      retouched: Vector[LspRange] = Vector.empty
+      retouched: Vector[LspRange] = Vector.empty,
+      shiftedFrom: Option[Int] = None
   )
 
   private val DefaultBlockLines = 64

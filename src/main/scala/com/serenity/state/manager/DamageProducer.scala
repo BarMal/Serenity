@@ -317,14 +317,15 @@ object DamageProducer:
       .get(afterUri)
       .filter(known => (known.before eq beforeDiagnostics) && (known.after eq afterDiagnostics))
     // An edit's carry names the marks it reshaped; one that only moved with its text draws where it did against that
-    // text, which the frame's layout diff already repaints wherever that text moved.
-    move.flatMap(_.retouched) match
+    // text, which the frame's layout diff already repaints wherever that text moved. An edit that moved the marks below
+    // it by a line names every line from there down (#3182): a row there can look as it did on an older image while
+    // holding another line's marks.
+    val reshaped = move.flatMap(_.retouched) match
       case Some(ranges) => ranges.map(rangeDamage(bufferId, _)).foldLeft(Damage.Nothing: Damage)(_ |+| _)
-      case None         =>
-        // Edits carry diagnostics along with the text, so most are the same on both sides; only the changed ones need
-        // their rows repainted.
+      case None =>
         val lines = AnnotationLineIndex.changedLines(beforeDiagnostics, afterDiagnostics, move)
         if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
+    move.flatMap(_.shiftedFrom).fold(reshaped)(line => reshaped |+| Damage.BufferRowsFrom(bufferId, line))
 
   private def rangeDamage(bufferId: BufferId, range: LspRange): Damage =
     if range.start.line == range.end.line then

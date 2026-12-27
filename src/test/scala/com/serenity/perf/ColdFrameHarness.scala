@@ -253,6 +253,15 @@ trait ColdFrameHarness:
       }
 
     /** Replaces the whole state the way a setting change would, then compares the frame it draws with a cold one. */
+    /** `update` committed as a background result lands, then `event`, drawn in one frame: a result that arrives just
+      * before a key, as a busy JVM's spell lane can deliver one.
+      */
+    def landingBefore(event: Event, label: String)(update: AppState => AppState): Unit =
+      step(label) {
+        stateManager.updateState(update).unsafeRunSync()
+        stateManager.applyEvent(event).unsafeRunSync()
+      }
+
     def change(label: String)(update: AppState => AppState): Unit =
       step(label)(stateManager.updateState(update).unsafeRunSync())
 
