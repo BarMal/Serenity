@@ -192,36 +192,92 @@ object SpellChecker:
     expected: Map[DocumentUri, SpellCheckFingerprint],
     dictionaryFingerprints: List[SpellCheckDictionaryFingerprint]
   ): AppState =
-    val now     = analysisFingerprints(current, dictionaryFingerprints)
-    val held    = current.runtime.languageService.diagnosticsState
-    val buffers = if now == expected then Map.empty else buffersByUri(current)
-    val published: Map[DocumentUri, (List[Diagnostic], SpellCheckCacheEntry)] = now.flatMap { (uri, fingerprint) =>
-      analyzedCache
-        .get(uri)
-        .flatMap(entry =>
-          if expected.get(uri).contains(fingerprint) then Some(entry.diagnostics -> entry)
-          else movedToCurrent(entry, fingerprint, buffers.get(uri))
-        )
-        .map(uri -> _)
-    }
-    val diagnostics = (held.diagnostics.keySet ++ now.keySet).iterator.flatMap { uri =>
+    published(current, analyzedCache, expected, dictionaryFingerprints, windowed = true)
+
+  /** [[applyIfCurrent]] rebuilding every document's diagnostics whole: what a windowed publish must equal. */
+  private[spellcheck] def fullyPublished(
+    current: AppState,
+    analyzedCache: Map[DocumentUri, SpellCheckCacheEntry],
+    expected: Map[DocumentUri, SpellCheckFingerprint],
+    dictionaryFingerprints: List[SpellCheckDictionaryFingerprint]
+  ): AppState =
+    published(current, analyzedCache, expected, dictionaryFingerprints, windowed = false)
+
+  private def published(
+    current: AppState,
+    analyzedCache: Map[DocumentUri, SpellCheckCacheEntry],
+    expected: Map[DocumentUri, SpellCheckFingerprint],
+    dictionaryFingerprints: List[SpellCheckDictionaryFingerprint],
+    windowed: Boolean
+  ): AppState =
+    val now       = analysisFingerprints(current, dictionaryFingerprints)
+    val held      = current.runtime.languageService.diagnosticsState
+    val buffers   = if now == expected then Map.empty else buffersByUri(current)
+    val unignored = held.spellIgnores == SpellIgnores.empty
+    val windows: Map[DocumentUri, (LineDiagnostics.Carry, SpellCheckCacheEntry)] =
+      if !windowed || !unignored then Map.empty
+      else
+        now.flatMap { (uri, fingerprint) =>
+          for
+            entry <- analyzedCache.get(uri)
+            shown <- held.diagnostics.get(uri)
+            base  <- held.spellBases.get(uri)
+            if base.shown eq shown
+            carry <- WindowedSpellPublish.published(
+              shown,
+              base,
+              entry,
+              if expected.get(uri).contains(fingerprint) then Some(None)
+              else sinceCheck(entry, fingerprint, buffers.get(uri)).map(Some(_))
+            )
+          yield uri -> (carry, entry)
+        }
+    val published: Map[DocumentUri, (List[Diagnostic], SpellCheckCacheEntry)] =
+      (now -- windows.keySet).flatMap { (uri, fingerprint) =>
+        analyzedCache
+          .get(uri)
+          .flatMap(entry =>
+            if expected.get(uri).contains(fingerprint) then Some(entry.diagnostics -> entry)
+            else movedToCurrent(entry, fingerprint, buffers.get(uri))
+          )
+          .map(uri -> _)
+      }
+    val rebuilt = ((held.diagnostics.keySet ++ now.keySet) -- windows.keySet).iterator.map { uri =>
       val shown = held.diagnostics.get(uri).fold(List.empty[Diagnostic])(_.all)
       val spell =
         if !now.contains(uri) then Nil
         else published.get(uri).fold(shown.filter(isSpellCheckDiagnostic))(_._1)
       val others = if shown.forall(isSpellCheckDiagnostic) then Nil else shown.filterNot(isSpellCheckDiagnostic)
-      val all    = if others.isEmpty then spell else others ++ spell
-      Option.when(all.nonEmpty)(uri -> all)
+      uri -> (if others.isEmpty then spell else others ++ spell, others.isEmpty)
     }.toMap
+    val diagnostics = LineDiagnostics.byDocument(
+      held.diagnostics,
+      withoutIgnoredWords(current, rebuilt.view.mapValues(_._1).filter(_._2.nonEmpty).toMap)
+    ) ++ windows.collect { case (uri, (carry, _)) if carry.diagnostics.nonEmpty => uri -> carry.diagnostics }
+    val publishedEntries = published.view.mapValues(_._2).toMap ++ windows.view.mapValues(_._2)
     val cache = now.keysIterator.flatMap { uri =>
-      published.get(uri).map(_._2).orElse(held.spellCheckCache.get(uri)).map(uri -> _)
+      publishedEntries.get(uri).orElse(held.spellCheckCache.get(uri)).map(uri -> _)
     }.toMap
+    val bases = publishedEntries.flatMap { (uri, entry) =>
+      for
+        analysis <- entry.analysis
+        shown    <- diagnostics.get(uri)
+        if unignored && (windows.contains(uri) || rebuilt.get(uri).exists(_._2)) &&
+          WindowedSpellPublish.onlyWords(entry, analysis)
+      yield uri -> SpellBase(shown, analysis.content)
+    }
+    val moves = windows.collect {
+      case (uri, (carry, _)) if carry.diagnostics ne held.diagnostics(uri) =>
+        uri -> DiagnosticsMove(held.diagnostics(uri), carry.diagnostics, carry.lines)
+    }
     current.copy(runtime =
       current.runtime.copy(languageService =
         current.runtime.languageService.copy(diagnosticsState =
           held.copy(
-            diagnostics = LineDiagnostics.byDocument(held.diagnostics, withoutIgnoredWords(current, diagnostics)),
-            spellCheckCache = cache
+            diagnostics = diagnostics,
+            spellCheckCache = cache,
+            lastMoves = held.lastMoves ++ moves,
+            spellBases = bases
           )
         )
       )
@@ -236,13 +292,23 @@ object SpellChecker:
     fingerprint: SpellCheckFingerprint,
     buffer: Option[Buffer]
   ): Option[(List[Diagnostic], SpellCheckCacheEntry)] =
+    sinceCheck(entry, fingerprint, buffer).map(edit =>
+      DiagnosticsEditRemap.through(entry.diagnostics, edit.change, edit.before, edit.after) -> entry
+    )
+
+  /** The edit that turned the text `entry` checked into `buffer`'s, when only its text has changed since. */
+  private def sinceCheck(
+    entry: SpellCheckCacheEntry,
+    fingerprint: SpellCheckFingerprint,
+    buffer: Option[Buffer]
+  ): Option[WindowedSpellPublish.Edit] =
     for
       current  <- buffer
       version  <- entry.contentVersion
       analysed <- entry.analysis
       if entry.fingerprint.sameDictionaryAndConfig(fingerprint)
       change <- current.document.changeSinceText(version, analysed.content)
-    yield DiagnosticsEditRemap.through(entry.diagnostics, change, analysed.content, current.document.content) -> entry
+    yield WindowedSpellPublish.Edit(change, analysed.content, current.document.content)
 
   /** The word covered by an active spell-check diagnostic at the cursor (#1531), read back from the buffer's current
     * content at the diagnostic's own range rather than reparsed from the diagnostic message. `None` when there is no
