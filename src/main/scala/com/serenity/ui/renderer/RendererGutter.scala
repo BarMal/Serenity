@@ -187,7 +187,8 @@ object RendererGutter:
     if rows.everything then Nil
     else
       counterRowBands(state, context, paneId, snapshot, lineRect).toList.zipWithIndex.collect {
-        case (band, row) if !rows.includes(row) => band.copy(xPx = band.xPx - reach, widthPx = band.widthPx + 2 * reach)
+        case (band, row) if !rows.includes(row) && band.heightPx > 0 =>
+          band.copy(xPx = band.xPx - reach, widthPx = band.widthPx + 2 * reach)
       }
 
   /** The top [[InkSpillPx]] of each band of `lineRect` that `rows` keeps directly below a band it repaints: the ink a
@@ -207,7 +208,7 @@ object RendererGutter:
       val reach = math.ceil(SurfaceTextInset.px(state.persisted.config)).toInt
       val bands = counterRowBands(state, context, paneId, snapshot, lineRect)
       bands.indices.toList.collect {
-        case row if row > 0 && !rows.includes(row) && rows.includes(row - 1) =>
+        case row if row > 0 && !rows.includes(row) && rows.includes(row - 1) && bands(row).heightPx > 0 =>
           val band = bands(row)
           band.copy(
             xPx = band.xPx - reach,
@@ -218,7 +219,7 @@ object RendererGutter:
 
   /** The pixels each of `snapshot`'s rows owns in the counter: from where its number is drawn to where the next row's
     * is, so the ink a label spills into the gap beside it stays with it. The first row owns the counter above it, the
-    * last the counter below.
+    * last the counter below; a row the pane has no room for owns none.
     *
     * Where a number is drawn is the row's own band when the label is measured and its cell row on the grid when it is
     * not -- the two differ whenever the snapshot's line height is not the cell height.
@@ -240,13 +241,7 @@ object RendererGutter:
     val bands =
       if measured then RendererPaneSetup.paneRowRects(lineRect, context, snapshot)
       else cellRowBands(context, snapshot, lineRect)
-    val bounds = RendererChromePlan.pixelRectOf(context.cellMetrics)(lineRect)
-    bands.indices.toVector.map { index =>
-      val band   = bands(index)
-      val top    = if index == 0 then bounds.yPx.min(band.yPx) else band.yPx
-      val bottom = bands.lift(index + 1).fold(bounds.bottomPx.max(band.bottomPx))(_.yPx.max(band.bottomPx))
-      band.copy(yPx = top, heightPx = (bottom - top).max(0))
-    }
+    ColumnRails.tiled(bands, RendererChromePlan.pixelRectOf(context.cellMetrics)(lineRect), lastOwnsRest = true)
 
   private def cellRowBands(
     context: RenderContext,
