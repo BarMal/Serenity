@@ -38,6 +38,7 @@ private[perf] object DamageBenchmarks:
       shortLine: (AppState, AppState),
       multiCursor: (AppState, AppState),
       markdown: (AppState, AppState),
+      markdownEdit: (Int, Int),
       scroll: (AppState, AppState),
       largeDocumentCaretMove: (AppState, AppState)
   )
@@ -73,8 +74,9 @@ private[perf] object DamageBenchmarks:
     val multiCursorAfter = EditorEventReducer.reduce(InsertChar('x'), PaneId(0), multiCursorBefore).state
 
     val markdownDoc = largeMarkdownDocument(sections = 200).mkString("\n")
+    val markdownAt  = markdownDoc.length / 2
     val (markdownBefore, markdownAfter) =
-      editedContentPair(markdownDoc, insertAt = markdownDoc.length / 2, insertion = "y")
+      editedContentPair(markdownDoc, insertAt = markdownAt, insertion = "y")
     def asMarkdown(state: AppState): AppState =
       state.copy(persisted =
         state.persisted.copy(buffers =
@@ -100,9 +102,12 @@ private[perf] object DamageBenchmarks:
       shortLine = editedContentPair("hi", insertAt = 1, insertion = "y"),
       multiCursor = (multiCursorBefore, multiCursorAfter),
       markdown = (asMarkdown(markdownBefore), asMarkdown(markdownAfter)),
+      markdownEdit = markdownBefore.persisted.buffers(BufferId(1)).document.content.offsetToLineColumn(markdownAt),
       scroll = (scrollDeep, scrollAfter),
       largeDocumentCaretMove = (largeDocument, movedDown)
     )
+
+  private def markdownCell(at: (Int, Int)): Damage = Damage.BufferCells(BufferId(1), at._1, at._2, Some(at._2 + 1))
 
   private def pair(
     name: String,
@@ -221,10 +226,10 @@ private[perf] object DamageBenchmarks:
       "markdown",
       s.markdown._1,
       s.markdown._2,
-      // MarkdownSource uses the text font (measured layout), so Cells must fall back to row granularity regardless of
-      // the setting -- this is the "must show Cells correctly degrading to row behaviour" scenario #997 asks for.
-      verifyRows = damage => assert(damage.isInstanceOf[Damage.BufferRows]),
-      verifyCells = damage => assert(damage.isInstanceOf[Damage.BufferRows])
+      // MarkdownSource uses the text font (measured layout), whose edits name the cells they changed under either
+      // setting: a frame reads cells as the rows they fall on, so a proportional edit is redrawn whole on its row.
+      verifyRows = damage => assert(damage == markdownCell(s.markdownEdit), s"markdown edit damaged $damage"),
+      verifyCells = damage => assert(damage == markdownCell(s.markdownEdit), s"markdown edit damaged $damage")
     ) ++ pair(
       "scroll",
       s.scroll._1,
