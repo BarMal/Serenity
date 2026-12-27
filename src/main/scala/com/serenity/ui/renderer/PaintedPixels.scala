@@ -29,7 +29,7 @@ final private[ui] class PaintedPixels(spare: TouchedPixels.Spare):
   private val translucent = AtomicBoolean(false)
   private val lastRun     = new Array[Int](4)
   private val touchedArea = TouchedPixels(spare)
-  private val within      = AtomicReference[Option[PixelRect]](None)
+  private val within      = AtomicReference(Everywhere)
 
   def setTranslucent(isTranslucent: Boolean): Unit = translucent.set(isTranslucent)
 
@@ -58,7 +58,7 @@ final private[ui] class PaintedPixels(spare: TouchedPixels.Spare):
         render
       case fresh =>
         val before = clean.getAndSet(fresh)
-        val outer  = within.getAndSet(Some(strip))
+        val outer  = within.getAndSet(strip)
         reset(lastRun)
         touchedArea.forget(strip)
         try render
@@ -89,13 +89,14 @@ final private[ui] class PaintedPixels(spare: TouchedPixels.Spare):
   def fillUnclean(left: Int, top: Int, right: Int, bottom: Int, background: RenderColor)(fill: Fill): Boolean =
     val moved = translation.get()
     val strip = within.get()
-    val l     = strip.fold(moved.left(left))(_.xPx.max(moved.left(left)))
-    val t     = strip.fold(moved.top(top))(_.yPx.max(moved.top(top)))
-    val r     = strip.fold(moved.right(right))(_.rightPx.min(moved.right(right)))
-    val b     = strip.fold(moved.bottom(bottom))(_.bottomPx.min(moved.bottom(bottom)))
-    val cleanSlate =
-      !translucent.get() && !overlaps(lastRun, l, t, r, b) &&
-        clean.get().exists(_.covers(l, t, r, b, background))
+    val l     = moved.left(left).max(strip.xPx)
+    val t     = moved.top(top).max(strip.yPx)
+    val r     = moved.right(right).min(strip.rightPx)
+    val b     = moved.bottom(bottom).min(strip.bottomPx)
+    val cleanSlate = !translucent.get() && !overlaps(lastRun, l, t, r, b) &&
+      (clean.get() match
+        case Some(cleared) => cleared.covers(l, t, r, b, background)
+        case None          => false)
     val first = if cleanSlate then touchedArea.firstRow(l, t, r, b) else t
     if first >= b then false
     else
@@ -119,6 +120,9 @@ final private[ui] class PaintedPixels(spare: TouchedPixels.Spare):
     edges(0) < right && left < edges(2) && edges(1) < bottom && top < edges(3)
 
 object PaintedPixels:
+
+  /** Wider than any frame, yet with edges that still fit an Int. */
+  private val Everywhere = PixelRect(-(1 << 29), -(1 << 29), 1 << 30, 1 << 30)
 
   /** Paints a run's background over `left, top, right, bottom`. */
   trait Fill:
