@@ -1,7 +1,7 @@
 package com.serenity.ui.skia
 
-import org.jetbrains.skia.shaper.{RunHandler, RunInfo}
 import org.jetbrains.skia.Point
+import org.jetbrains.skia.shaper.{RunHandler, RunInfo}
 
 /** Collects the glyph ids, x positions and source clusters of each shaped run, left to right. */
 final private class GlyphCollector extends RunHandler:
