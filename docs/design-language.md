@@ -1,7 +1,7 @@
 # Design Language
 
 Status: agreed direction from the December 2026 design workshop with the repo owner. Nothing here is implemented yet.
-Sections marked **Open** are not decided. Setting names in this document are proposals unless they cite the default
+Setting names in this document are proposals unless they cite the default
 config.
 
 ## Goal
@@ -323,11 +323,8 @@ are wanted as built-ins:
 | **Harbour** | Dark navy, an evolution of the current dark theme, teal structure with an amber caret |
 | **Graphite** | Neutral dark, code-first, warm accent |
 
-**Open:** the full built-in set.
-
-## Open decisions
-
-1. The built-in colour themes.
+**Decided:** eight built-in themes. Paper, Harbour and Graphite each ship in a light and a dark form, plus
+high-contrast light and high-contrast dark. Every theme sets every colour role and is contrast-checked.
 
 ## Appendix: rough patches found in the shipped app
 
