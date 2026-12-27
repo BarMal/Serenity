@@ -1,12 +1,13 @@
 package com.serenity.perf
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import cats.effect.unsafe.IORuntime
 import com.serenity.document.DocumentOutline
 import com.serenity.keystroke.events.{Event, ModalInsertChar, ModalSubmit, OpenGotoLine, PageDown, PageUp, RunCommand}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.{Balance, ChangeSet, Rope}
+import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.manager.{StateManager, WrapAhead}
 import com.serenity.state.models.{AppState, Buffer, BufferId, Damage, PaneId}
@@ -31,7 +32,8 @@ private[perf] object NovelBenchmarks:
   private val OutlineEdits = 64
 
   def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
-    openFirstFrame() :: LaptopFrameBenchmarks.typingBenchmark(
+    val openings = Openings()
+    openFirstFrame(openings) :: openSquigglesSettled(openings) :: LaptopFrameBenchmarks.typingBenchmark(
       "novel.typing.mid_chapter",
       session(NovelManuscript.midChapterLine(TypingChapter))
     ) :: EreaderTypingBenchmarks.typingBenchmark(
@@ -56,10 +58,8 @@ private[perf] object NovelBenchmarks:
       IORuntime
   ):
 
-    /** The manuscript opened into the pane, its first frame drawn, and its first analyses (the spell pass among them)
-      * run to the end.
-      */
-    def open(): (AppState, BufferId, FramePixels) =
+    /** The manuscript opened into the pane and its first frame drawn: what the writer sees first. */
+    def firstFrame(): (AppState, BufferId, FramePixels) =
       val (opened, id) = (for
         id    <- stateManager.createBuffer(NovelManuscript.markdown, None)
         _     <- stateManager.updateState(BenchmarkFixtures.inLanguage(id, Some(LanguageId.Markdown)))
@@ -68,30 +68,70 @@ private[perf] object NovelBenchmarks:
         _      <- stateManager.setBufferForPane(paneId, id)
         opened <- stateManager.getCurrentState
       yield opened -> id).unsafeRunSync()
-      val pixels = frames.render(opened, Damage.Everything)
-      stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
-      (opened, id, pixels)
+      (opened, id, frames.render(opened, Damage.Everything))
 
-  private def openFirstFrame()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
-    BenchmarkRunner.Benchmark.fresh("novel.open.first_frame", 2, 8) {
+    /** Every analysis the opening started, the spell pass among them, run to the end. */
+    def settle(): Unit = stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
+
+    /** The state once [[settle]] returns. */
+    def settled(): AppState =
+      settle()
+      stateManager.getCurrentState.unsafeRunSync()
+
+  /** Fresh openings, each built only once the last one's analyses have settled, so no timed opening shares the machine
+    * with an earlier one's spell pass.
+    */
+  final private class Openings(using IORuntime, StateManagerOwner):
+    private val unsettled = AtomicReference(Option.empty[Opening])
+
+    def next(): Opening =
+      unsettled.getAndSet(None).foreach(_.settle())
       val (stateManager, _) = LaptopFrameBenchmarks.stateManagerHolding("")
-      Opening(stateManager, LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches))
-    }(
-      verify = opening =>
-        val (state, id, pixels) = opening.open()
-        val shown               = state.persisted.buffers.get(id)
-        val firstLine           = shown.flatMap(_.document.content.getLine(0))
-        assert(
-          state.persisted.layout.editorPanes.values.exists(_.bufferId.contains(id)),
-          "the manuscript is not in the pane"
-        )
-        assert(
-          shown.exists(_.viewport.topLine == 0) && firstLine.contains(NovelManuscript.chapterHeading(1)),
-          s"the first frame does not show chapter 1's heading: top line ${shown.map(_.viewport.topLine)}, $firstLine"
-        )
-        assert(LaptopFrameBenchmarks.hasPixels(pixels), "the first frame drew nothing")
+      val fresh = Opening(stateManager, LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches))
+      unsettled.set(Some(fresh))
+      fresh
+
+  private def assertShowsChapterOne(state: AppState, id: BufferId, pixels: FramePixels): Unit =
+    val shown     = state.persisted.buffers.get(id)
+    val firstLine = shown.flatMap(_.document.content.getLine(0))
+    assert(
+      state.persisted.layout.editorPanes.values.exists(_.bufferId.contains(id)),
+      "the manuscript is not in the pane"
+    )
+    assert(
+      shown.exists(_.viewport.topLine == 0) && firstLine.contains(NovelManuscript.chapterHeading(1)),
+      s"the first frame does not show chapter 1's heading: top line ${shown.map(_.viewport.topLine)}, $firstLine"
+    )
+    assert(LaptopFrameBenchmarks.hasPixels(pixels), "the first frame drew nothing")
+
+  /** The first frame alone: the analyses the opening starts run on after it. */
+  private def openFirstFrame(openings: Openings)(using IORuntime): BenchmarkRunner.Benchmark =
+    BenchmarkRunner.Benchmark.fresh("novel.open.first_frame", 2, 8)(openings.next())(
+      verify = fresh =>
+        val (state, id, pixels) = fresh.firstFrame()
+        assertShowsChapterOne(state, id, pixels)
       ,
-      run = _.open()
+      run = _.firstFrame()
+    )
+
+  /** Opening through to the squiggles: the first frame and then the spell pass the writer waits on for them. */
+  private def openSquigglesSettled(openings: Openings)(using IORuntime): BenchmarkRunner.Benchmark =
+    BenchmarkRunner.Benchmark.fresh("novel.open.squiggles_settled", 2, 8)(openings.next())(
+      verify = fresh =>
+        val (state, id, pixels) = fresh.firstFrame()
+        assertShowsChapterOne(state, id, pixels)
+        val settled = fresh.settled()
+        val marks = settled.persisted.buffers
+          .get(id)
+          .flatMap(buffer =>
+            settled.runtime.languageService.diagnosticsState.diagnostics.get(SpellChecker.diagnosticsUri(buffer))
+          )
+          .fold(0)(_.length)
+        assert(marks > 0, "the spell pass marked none of the manuscript's misspellings")
+      ,
+      run = fresh =>
+        val _ = fresh.firstFrame()
+        fresh.settled()
     )
 
   private def navigation()(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =

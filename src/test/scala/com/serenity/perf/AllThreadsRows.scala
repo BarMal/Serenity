@@ -26,6 +26,7 @@ private[perf] object AllThreadsRows:
       "index.walk",
       "tui.input",
       "novel.open.first_frame",
+      "novel.open.squiggles_settled",
       "novel.typing.mid_chapter",
       "novel.page_down",
       "novel.jump",

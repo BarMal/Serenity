@@ -51,7 +51,7 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
       "index.walk.warm.100k",
       "tui.input.typing_keystroke.200x60"
     )
-    inSuite should have size 25
+    inSuite should have size 26
   }
 
   it should "flag the novel rows that drive a state manager" in {
@@ -60,6 +60,7 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
       .filter(name => AllThreadsRows(List(declared(name))).head.allThreads)
     novel should contain theSameElementsAs List(
       "novel.open.first_frame",
+      "novel.open.squiggles_settled",
       "novel.typing.mid_chapter",
       "novel.page_down",
       "novel.jump.far_chapter",
