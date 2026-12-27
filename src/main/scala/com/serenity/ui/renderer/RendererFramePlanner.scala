@@ -194,7 +194,9 @@ object RendererFramePlanner:
     val keptOff    = PreservedPixels.of(context, framePlan)
     val dirtyByRow = keptOff.rowsToPaint(framePlan.map(_.dirtyRowsByPane).getOrElse(Map.empty))
     val paintByLayer: Map[LayerId, () => Unit] = Map(
-      ChromeLayerId -> { () => keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome, rails)) },
+      ChromeLayerId -> { () =>
+        if chrome.paintsAny then keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome, rails))
+      },
       EditorContentLayerId -> { () =>
         val spills = RowSpillPass.owner(context, framePlan).map(_ -> PaintedRowSpills())
         keptOff {
@@ -342,6 +344,7 @@ object RendererFramePlanner:
         val dirtyRowsByPane = redraws.map((paneId, redraw) => paneId -> redraw.dirtyRows)
 
         val chrome = RendererChromePlan.plan(
+          state,
           context,
           renderPlan,
           panes,

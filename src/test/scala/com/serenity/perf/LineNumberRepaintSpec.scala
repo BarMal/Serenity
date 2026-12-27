@@ -1,5 +1,6 @@
 package com.serenity.perf
 
+import com.serenity.config.SpellCheckConfig
 import com.serenity.diagnostics.FrameCounter
 import com.serenity.keystroke.events.{Enter, InsertChar, ScrollRight}
 import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange}
@@ -16,7 +17,11 @@ import org.scalatest.matchers.should.Matchers
   */
 class LineNumberRepaintSpec extends AnyFlatSpec with Matchers with ColdFrameHarness:
 
-  private val numbered = baseConfig.withLineNumbers(true)
+  /** Spell checking is off: its marks arrive a frame or two after a key, and a number repaints when they do. */
+  private val numbered = baseConfig.withLineNumbers(true).withSpellCheck(SpellCheckConfig(enabled = false))
+
+  /** Without the status row, whose caret position changes with every key, a key need change no chrome at all. */
+  private val numbersAlone = numbered.withoutStatusLine
 
   private def document(paragraphs: Seq[String]): RichTextDocument =
     RichTextDocument(paragraphs.toList.map(text => RichTextParagraph(List(RichTextRun(text)))))
@@ -43,40 +48,47 @@ class LineNumberRepaintSpec extends AnyFlatSpec with Matchers with ColdFrameHarn
     )
 
   private def withDiagnostics(lines: List[Int])(state: AppState): AppState =
-    val buffer  = state.persisted.buffers.values.head
-    val service = state.runtime.languageService
-    val held    = service.diagnosticsState
-    state.copy(runtime =
-      state.runtime.copy(languageService =
-        service.copy(diagnosticsState =
-          held.copy(diagnostics =
-            held.diagnostics.updated(SpellChecker.diagnosticsUri(buffer), LineDiagnostics.of(lines.map(diagnosticOn)))
+    state.persisted.layout.editorPanes.values.headOption
+      .flatMap(_.bufferId)
+      .flatMap(state.persisted.buffers.get)
+      .fold(state) { buffer =>
+        val service = state.runtime.languageService
+        val held    = service.diagnosticsState
+        val marked  = LineDiagnostics.of(lines.map(diagnosticOn))
+        state.copy(runtime =
+          state.runtime.copy(languageService =
+            service.copy(diagnosticsState =
+              held.copy(diagnostics = held.diagnostics.updated(SpellChecker.diagnosticsUri(buffer), marked))
+            )
           )
         )
-      )
-    )
+      }
 
   "A key that changes no line number" should "repaint no number and paint no chrome" in {
-    val session = Session(shortLines, 1.0, numbered)
+    val session = Session(shortLines, 1.0, numbersAlone)
     session.markModified()
     session.placeCursor(5, 3)
 
     session(InsertChar('x'), "type in a short line")
 
-    numberRows(session).nonEmpty shouldBe false
-    session.lastFrameCounts(FrameCounter.ChromePainted) shouldBe 0L
+    withClue(s"chrome ${session.planOfLastFrame.map(_.chrome)}: ")(numberRows(session).nonEmpty shouldBe false)
+    withClue(s"chrome ${session.planOfLastFrame.map(_.chrome)}: ") {
+      session.lastFrameCounts(FrameCounter.ChromePainted) shouldBe 0L
+    }
     session.mismatches shouldBe empty
   }
 
   it should "keep every number while a wrapped paragraph takes a letter without rewrapping" in {
-    val session = Session(wrappedProse, 1.0, numbered)
+    val session = Session(wrappedProse, 1.0, numbersAlone)
     session.markModified()
     session.placeCursor(1, 0)
 
     session(InsertChar('x'), "type at a paragraph's start")
 
     numberRows(session).nonEmpty shouldBe false
-    session.lastFrameCounts(FrameCounter.ChromePainted) shouldBe 0L
+    withClue(s"chrome ${session.planOfLastFrame.map(_.chrome)}: ") {
+      session.lastFrameCounts(FrameCounter.ChromePainted) shouldBe 0L
+    }
     session.mismatches shouldBe empty
   }
 
@@ -115,14 +127,20 @@ class LineNumberRepaintSpec extends AnyFlatSpec with Matchers with ColdFrameHarn
     session.mismatches shouldBe empty
   }
 
-  "A diagnostic coming and going on a line" should "repaint that line's number and marker" in {
+  "A diagnostic coming and going on a line" should "repaint that line's number on each image that showed it" in {
     val session = Session(shortLines, 1.0, numbered)
     session.markModified()
 
     session.change("a diagnostic on line 7")(withDiagnostics(List(6)))
-    numberRows(session).includes(6) shouldBe true
+    withClue(s"chrome ${session.planOfLastFrame.map(_.chrome)}: ")(numberRows(session).includes(6) shouldBe true)
+
+    // Each of the window's two images remembers its own numbers, so the one that drew the marker repaints it when it
+    // comes round again, whichever of the next two frames that is.
     session.change("the diagnostic gone")(withDiagnostics(Nil))
-    numberRows(session).includes(6) shouldBe true
+    val first = numberRows(session)
+    session.change("the other image shown")(identity)
+    val second = numberRows(session)
+    withClue(s"first $first, second $second: ")((first.includes(6) || second.includes(6)) shouldBe true)
 
     session.mismatches shouldBe empty
   }
