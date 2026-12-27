@@ -380,7 +380,12 @@ private[renderer] object RendererChromePlan:
     rails: FrameColumnRails
   ): Unit =
     if repaint.spacers then RendererPaneSetup.renderSpacerColumns(state, context, renderPlan.layoutContract)
-    RendererGutter.renderLineNumbers(state, context, renderPlan, repaint.numberRows, rails, repaint.railRows)
+    // A counter with no row to repaint paints nothing, as every band of it is kept; walking its rows costs as much as
+    // painting them, so it is skipped.
+    val numbersToPaint = RendererGutter.paintsColumnRails(state) ||
+      renderPlan.layoutContract.panesInOrder.exists((paneId, _) => repaint.numberRows(paneId).nonEmpty)
+    if numbersToPaint then
+      RendererGutter.renderLineNumbers(state, context, renderPlan, repaint.numberRows, rails, repaint.railRows)
     if repaint.statusRow then RendererGutter.renderGutter(state, context, renderPlan.layoutContract)
 
   /** The pixel bands `repaint` leaves alone, to be handed to `clearViewportExcept` so they survive the clear. */
