@@ -37,7 +37,12 @@ class SpellCheckerPublicationSpec extends AnyFlatSpec with Matchers:
     val expected = SpellChecker.analysisFingerprints(waiting, Nil)
     val current  = withInsertedAtStart(waiting, "hello\n")
 
-    val result = SpellChecker.applyIfCurrent(current, analysed, expected, Nil)
+    val result = SpellChecker.applyIfCurrent(
+      current,
+      analysed.runtime.languageService.diagnosticsState.spellCheckCache,
+      expected,
+      Nil
+    )
 
     published(result).map(_.range) shouldBe List(LspRange(LspPosition(2, 0), LspPosition(2, 3)))
   }
@@ -48,7 +53,12 @@ class SpellCheckerPublicationSpec extends AnyFlatSpec with Matchers:
     val expected = SpellChecker.analysisFingerprints(waiting, Nil)
     val current  = withInsertedAtStart(waiting, "hello\n")
 
-    val result = SpellChecker.applyIfCurrent(current, analysed, expected, Nil)
+    val result = SpellChecker.applyIfCurrent(
+      current,
+      analysed.runtime.languageService.diagnosticsState.spellCheckCache,
+      expected,
+      Nil
+    )
 
     val cache = result.runtime.languageService.diagnosticsState.spellCheckCache
     cache.values.flatMap(_.analysis).map(_.content.collect()).toList shouldBe List(text)
@@ -59,7 +69,12 @@ class SpellCheckerPublicationSpec extends AnyFlatSpec with Matchers:
     val waiting  = unanalysed(analysed)
     val expected = SpellChecker.analysisFingerprints(waiting, Nil)
 
-    val result = SpellChecker.applyIfCurrent(waiting, analysed, expected, Nil)
+    val result = SpellChecker.applyIfCurrent(
+      waiting,
+      analysed.runtime.languageService.diagnosticsState.spellCheckCache,
+      expected,
+      Nil
+    )
 
     published(result) shouldBe published(analysed)
   }
@@ -83,4 +98,27 @@ class SpellCheckerPublicationSpec extends AnyFlatSpec with Matchers:
     def entry(state: AppState) = state.runtime.languageService.diagnosticsState.spellCheckCache(otherUri)
 
     entry(second) should be theSameInstanceAs entry(first)
+  }
+
+  private val words = Vector("the", "cat", "teh", "dgo", "sat", "on", "wrld", "mat", "\n", "\n\n", "hello", "xq")
+
+  "A check run off the dispatcher" should "publish what refreshing the state it checked would" in {
+    val rnd                        = scala.util.Random(20261226L)
+    def textOf(count: Int): String = Vector.fill(count)(words(rnd.nextInt(words.length))).mkString(" ")
+    (0 until 200).foreach { _ =>
+      val start = stateWith(Rope(textOf(1 + rnd.nextInt(40))))
+      val edits = Vector.fill(1 + rnd.nextInt(4))(textOf(rnd.nextInt(6)))
+      val current = edits.foldLeft(start) { (state, inserted) =>
+        val content = state.persisted.buffers(bufferId).document.content
+        val at      = rnd.nextInt(content.weight + 1)
+        edited(state, Rope(content.sliceString(0, at) + inserted + content.sliceString(at, content.weight)))
+      }
+      val entries  = SpellChecker.analyzedEntries(current, snapshot)
+      val expected = SpellChecker.analysisFingerprints(current, Nil)
+
+      withClue(s"${current.persisted.buffers(bufferId).document.content.collect()}: ")(
+        published(SpellChecker.applyIfCurrent(current, entries, expected, Nil)) shouldBe
+          published(SpellChecker.refreshDiagnostics(current, snapshot))
+      )
+    }
   }

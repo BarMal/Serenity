@@ -204,6 +204,7 @@ trait ColdFrameHarness:
     private val stepCount = AtomicInteger(0)
     private val reported  = AtomicInteger(0)
     private val onScreen  = AtomicReference(frames.renderFrame(shown.get, Damage.Everything).rgbPixels)
+    private val priorPlan = AtomicReference(Option.empty[FramePlan])
     private val built     = AtomicInteger(0)
 
     def placeCursor(line: Int, column: Int): Unit =
@@ -257,6 +258,7 @@ trait ColdFrameHarness:
 
     private def step(label: String)(act: => Unit): Unit =
       val before = shown.get
+      priorPlan.set(frames.lastPlan)
       act
       val after = stateManager.getCurrentState.unsafeRunSync()
       shown.set(after)
@@ -274,8 +276,36 @@ trait ColdFrameHarness:
               val coldPixels      = ArgbPixels.adopting(width, height, cold)
               failureReport(n, label, drawnPixels, coldPixels, diff, frames.lastPlan, scale)
             else failureLine(n, label, diff, frames.lastPlan)
-          failures.updateAndGet(_ :+ report)
+          failures.updateAndGet(_ :+ s"$report\n${transitionClue(before, after)}")
       }
+
+    /** What a failing step's transition carried that the frame's damage reads (#3182): each buffer's diagnostic lines
+      * that differ between `before` and `after`, whether the edit's recorded move was the one taken, the frame before's
+      * plan (what the back buffer last had drawn), and the diagnostic lines that effects still pending would change.
+      * Waiting for those effects happens on the failing path only.
+      */
+    private def transitionClue(before: AppState, after: AppState): String =
+      def diagnosticsOf(state: AppState, buffer: Buffer) =
+        state.runtime.languageService.diagnosticsState.diagnostics
+          .getOrElse(com.serenity.spellcheck.SpellChecker.diagnosticsUri(buffer), LineDiagnostics.empty)
+      val perBuffer = after.persisted.buffers.values.toList.map { buffer =>
+        val was     = before.persisted.buffers.get(buffer.id).fold(LineDiagnostics.empty)(diagnosticsOf(before, _))
+        val now     = diagnosticsOf(after, buffer)
+        val uri     = com.serenity.spellcheck.SpellChecker.diagnosticsUri(buffer)
+        val move    = after.runtime.languageService.diagnosticsState.lastMoves.get(uri)
+        val trusted = move.exists(known => (known.before eq was) && (known.after eq now))
+        val changed = AnnotationLineIndex.changedLines(was, now, move).toList.sorted
+        s"buffer ${buffer.id}: ${now.all.size} diagnostics, lines changed ${changed.mkString(",")}; move taken $trusted" +
+          s" (move lines ${move.fold("none")(_.lines.toList.sorted.mkString(","))})"
+      }
+      stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
+      val settled = stateManager.getCurrentState.unsafeRunSync()
+      val pending = after.persisted.buffers.values.toList.map { buffer =>
+        val lines = AnnotationLineIndex.changedLines(diagnosticsOf(after, buffer), diagnosticsOf(settled, buffer))
+        s"buffer ${buffer.id}: ${lines.toList.sorted.mkString(",")}"
+      }
+      s"transition: ${perBuffer.mkString("; ")}; frame before: ${FramePlanReport.describe(priorPlan.get)};" +
+        s" lines pending effects change: ${pending.mkString("; ")}"
 
     /** What a cold frame draws for the state as it now stands. */
     def coldFrame(): ArgbPixels =

@@ -200,12 +200,10 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
     cache.lineShapings shouldBe 0L
   }
 
-  it should "keep text outside the allowlist on TextLine" in {
+  it should "keep joiners, isolates and variants on TextLine" in {
     val outside = Vector(
-      "combining mark"     -> "é x",
       "joiner in a row"    -> "a‍b",
       "bidi isolate"       -> "a⁦b⁩",
-      "Hangul"             -> "한국어 x",
       "emoji with variant" -> "❤️ x"
     )
     val font = lacking

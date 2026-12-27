@@ -1,0 +1,92 @@
+package com.serenity.perf
+
+import java.util.concurrent.atomic.AtomicReference
+
+import scala.util.Random
+
+import cats.effect.unsafe.IORuntime
+import com.serenity.FramePixels
+import com.serenity.keystroke.events.InsertChar
+import com.serenity.rope.Balance
+import com.serenity.state.manager.DamageProducer
+import com.serenity.state.models.{AppState, Damage}
+
+/** `skia.laptop.render.typing_frame_2x` in lines that mix Latin, Cyrillic, Korean and emoji, with new text on every
+  * call: one call is the keystroke through the `StateManager` and the damaged frame it reports. Such text was shaped
+  * through Skiko's `TextLine`, at 5 to 8 ms for each new piece of it (#3181).
+  *
+  * {{{xvfb-run -a sbt "app/Test/runMain com.serenity.perf.MixedScriptTypingBenchmarks"}}}
+  */
+private[perf] object MixedScriptTypingBenchmarks:
+
+  given Balance = Balance.default
+
+  private val Words = Vector(
+    "lorem",
+    "ipsum",
+    "dolor",
+    "sit",
+    "привет",
+    "сегодня",
+    "работа",
+    "город",
+    "한국어",
+    "문장은",
+    "오늘",
+    "편집기",
+    "\ud83d\ude42",
+    "\ud83d\ude80",
+    "\ud83c\udf89"
+  )
+
+  private val WordsPerParagraph = 40
+
+  private[perf] def prose(paragraphs: Int): String =
+    val random = new Random(11)
+    Vector
+      .fill(paragraphs)(Vector.fill(WordsPerParagraph)(Words(random.nextInt(Words.size))).mkString(" "))
+      .mkString("\n")
+
+  private def letters: Iterator[Char] =
+    val random = new Random(42)
+    Iterator.continually(random.nextInt(7)).map {
+      case 0     => ' '
+      case 1 | 2 => ('a' + random.nextInt(26)).toChar
+      case 3 | 4 => ('\u0430' + random.nextInt(32)).toChar
+      case _     => ('\uac00' + random.nextInt(11172)).toChar
+    }
+
+  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+    lazy val (stateManager, _) =
+      LaptopFrameBenchmarks.stateManagerHolding(prose(paragraphs = 300), cursorLine = 150, cursorColumn = 40)
+    def current: AppState = stateManager.getCurrentState.unsafeRunSync()
+    lazy val frames       = LaptopFrameBenchmarks.PersistingFrames()
+    lazy val shown        = AtomicReference(current)
+    lazy val firstFrame   = frames.render(shown.get, Damage.Everything)
+    val typed             = letters
+    def typeAndShow(): FramePixels =
+      stateManager.applyEvent(InsertChar(typed.next())).unsafeRunSync()
+      val after  = current
+      val before = shown.getAndSet(after)
+      frames.render(after, DamageProducer.forTransition(before, after))
+    BenchmarkRunner.Benchmark.sharing((stateManager, frames, shown, firstFrame))(
+      List(
+        BenchmarkRunner.Benchmark(
+          "laptop.render.typing_frame_2x.mixed_scripts.skia_raster",
+          3,
+          BenchmarkIterationCounts.RandomTyping,
+          () =>
+            val before = current
+            assert(LaptopFrameBenchmarks.hasPixels(typeAndShow()), "typing a letter drew nothing")
+            assert(current.persisted.buffers != before.persisted.buffers, "typing a letter changed nothing")
+          ,
+          () => typeAndShow(),
+          fixedSampleCount = true
+        )
+      )
+    )
+
+  def main(args: Array[String]): Unit = BenchmarkMain.run {
+    given IORuntime = IORuntime.global
+    BenchmarkRunner.printResults(BenchmarkRunner.runMatching(args.toList, AllThreadsRows(benchmarks)))
+  }

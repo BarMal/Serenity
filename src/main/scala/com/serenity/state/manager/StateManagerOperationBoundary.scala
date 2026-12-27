@@ -405,7 +405,7 @@ final private[manager] class StateManagerOperationBoundary private (
           if !SpellChecker.needsDictionary(snapshot) then
             postResult(
               EffectResult.DocumentAnalysisCompleted(
-                SpellChecker.refreshDiagnostics(snapshot, DictionarySnapshot.unloaded),
+                SpellChecker.analyzedEntries(snapshot, DictionarySnapshot.unloaded),
                 Map.empty,
                 Nil
               )
@@ -413,7 +413,7 @@ final private[manager] class StateManagerOperationBoundary private (
           else
             heldDictionary.snapshotFor(spellCheckConfig).flatMap { dictionary =>
               val expected = SpellChecker.analysisFingerprints(snapshot, dictionary.fingerprints)
-              val analyzed = SpellChecker.refreshDiagnostics(snapshot, dictionary)
+              val analyzed = SpellChecker.analyzedEntries(snapshot, dictionary)
               announceMissingDictionary(
                 Option
                   .when(spellCheckConfig.enabled && hasProseToCheck(snapshot))(dictionary.context.missingDictionary)
@@ -488,6 +488,7 @@ private[manager] object StateManagerOperationBoundary:
       .map(NotesPaneSync.synced(_, fallbackState))
       .map(PanelArrangement.resyncedIn)
       .map(DiagnosticsEditRemap.carried(fallbackState, _))
+      .map(WordInProgress.settled(fallbackState, _))
       .map(FindResultsEditRemap.carried(fallbackState, _))
       .map(SemanticTokensEditRemap.carried(fallbackState, _))
       .map(_.withBufferIndexesRefreshed)
