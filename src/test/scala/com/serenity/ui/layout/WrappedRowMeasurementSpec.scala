@@ -1,8 +1,6 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.TableDrivenPropertyChecks
@@ -14,10 +12,10 @@ class WrappedRowMeasurementSpec extends AnyFlatSpec with Matchers with TableDriv
 
   private val fonts = Table(
     "font",
-    Font(Font.SANS_SERIF, Font.PLAIN, 13),
-    Font(Font.SERIF, Font.ITALIC, 17),
-    Font(Font.MONOSPACED, Font.PLAIN, 12),
-    Font(Font.SERIF, Font.PLAIN, 15)
+    TestFonts.sansSerif(13f),
+    TestFonts.serif(17f, italic = true),
+    TestFonts.monospaced(12f),
+    TestFonts.serif(15f)
   )
 
   private val lines = Table(
@@ -42,7 +40,7 @@ class WrappedRowMeasurementSpec extends AnyFlatSpec with Matchers with TableDriv
               line,
               4,
               widthPx,
-              AwtFonts.spec(font),
+              font,
               wrapCache = TestMeasure.wrapCache()
             )
           rows.map(_.text).mkString shouldBe line
@@ -50,7 +48,7 @@ class WrappedRowMeasurementSpec extends AnyFlatSpec with Matchers with TableDriv
             row shouldBe TextLayoutSnapshot.visualLineForText(
               row.text,
               4,
-              AwtFonts.spec(font),
+              font,
               TestMeasure.layoutMemos(),
               startColumn = row.startColumn,
               wrapCache = TestMeasure.wrapCache()
