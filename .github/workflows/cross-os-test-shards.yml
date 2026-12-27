@@ -26,6 +26,11 @@ on:
         required: false
         type: string
         default: ''
+      specs:
+        description: Suite names to run alone in one probe job instead of the sharded suite; empty runs the shards
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -75,6 +80,7 @@ jobs:
   test-shard:
     name: Test (${{ inputs.label }}, shard ${{ matrix.shard }}/2)
     needs: compile
+    if: inputs.specs == ''
     runs-on: ${{ inputs.os }}
     timeout-minutes: 60
     strategy:
@@ -189,3 +195,66 @@ jobs:
           path: jvm-diag/**
           if-no-files-found: ignore
           retention-days: 7
+
+  # The named suites alone, on the classes the compile job built. Unsharded: SERENITY_TEST_SHARD filters testOnly too
+  # (build.sbt's Test / testOptions), so a shard would drop part of what was asked for.
+  probe:
+    name: Probe (${{ inputs.label }})
+    needs: compile
+    if: inputs.specs != ''
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
+
+      - name: Set up sbt launcher
+        uses: sbt/setup-sbt@v1
+
+      - name: Download the build output
+        uses: actions/download-artifact@v8
+        with:
+          name: compiled-${{ inputs.label }}
+
+      - name: Restore the build output
+        shell: bash
+        run: |
+          tar xf compiled.tar
+          rm compiled.tar
+
+      # The suite names reach the shell through the environment, never spliced into the script.
+      - name: Run the named suites
+        shell: bash
+        env:
+          HANG_MINUTES: '52'
+          SPECS: ${{ inputs.specs }}
+          EXTRA_JVM_OPTS: ${{ inputs.jvm_opts }}
+        run: |
+          export SBT_OPTS="$EXTRA_JVM_OPTS"
+          bash .github/scripts/run-tests-with-hang-dump.sh sbt -v "app/testOnly $SPECS"
+
+      - name: Summarise test failures
+        if: always()
+        shell: bash
+        run: |
+          PYTHON="$(command -v python3 || command -v python)"
+          "$PYTHON" scripts/summarize_test_failures.py target/test-reports --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-${{ inputs.label }}-probe
+          path: target/test-reports/**
+          if-no-files-found: ignore
+          retention-days: 14
