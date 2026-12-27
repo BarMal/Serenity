@@ -1,9 +1,8 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.state.models.TextVisualLine
-import com.serenity.testkit.AwtFonts
+import com.serenity.ui.fonts.LogicalFontFamilies
+import com.serenity.ui.renderer.FontSpec
 import org.jetbrains.skia.shaper.ShapingOptions
 import org.jetbrains.skia.{FontFeature, TextLine}
 import org.scalatest.Assertion
@@ -21,9 +20,9 @@ trait SkiaRowOracle:
     * the faces the measurer lays out with (a logical family such as `SansSerif` can resolve to another physical font in
     * another font cache: a row measured in Inter and checked in IPAGothic came 3.4 px apart).
     */
-  protected def skiaWidthOf(text: String, font: Font): Option[Float] =
+  protected def skiaWidthOf(text: String, font: FontSpec): Option[Float] =
     Some {
-      val skiaFace = skiaFaces.faceFor(AwtFonts.spec(font))
+      val skiaFace = skiaFaces.faceFor(font)
       val face     = skiaFace.font
       val options =
         if skiaFace.ligatures then ShapingOptions.Companion.getDEFAULT()
@@ -35,6 +34,20 @@ trait SkiaRowOracle:
       try line.getWidth
       finally line.close()
     }
+
+  /** How many glyphs Skia's own shaper gives `text` in `font`'s face, with the ligature features on or off: where a
+    * ligature forms, fewer with them on.
+    */
+  protected def skiaGlyphCount(text: String, font: FontSpec, ligatures: Boolean): Int =
+    val options =
+      if ligatures then ShapingOptions.Companion.getDEFAULT()
+      else
+        ShapingOptions.Companion
+          .getDEFAULT()
+          .withFeatures(Array("liga", "clig", "calt").map(new FontFeature(_, false)))
+    val line = TextLine.Companion.make(text, skiaFaces.faceFor(font).font, options)
+    try line.getGlyphs.length
+    finally line.close()
 
   /** Emoji and CJK take their glyphs from fallback fonts that AWT's per-row measurement sized and cut differently, so
     * their rows are checked against Skia and the AWT oracle stays for every other line.
@@ -61,7 +74,7 @@ trait SkiaRowOracle:
     * of the font's advance, as the terminal does ([[WideCells]]), whichever font draws its glyph; so the row's own
     * shaped width is not what is compared, but the caret distance across every wide cluster is.
     */
-  protected def assertWideClustersTakeTwoCells(row: TextVisualLine, line: String, font: Font): Assertion =
+  protected def assertWideClustersTakeTwoCells(row: TextVisualLine, line: String, font: FontSpec): Assertion =
     val twoCells = 2 * skiaWidthOf("M", font).getOrElse(0.0f)
     val breaks   = java.text.BreakIterator.getCharacterInstance
     breaks.setText(row.text)
@@ -74,7 +87,7 @@ trait SkiaRowOracle:
     }
     succeed
 
-  protected def assertSkiaRows(rows: Vector[TextVisualLine], line: String, widthPx: Int, font: Font): Assertion =
+  protected def assertSkiaRows(rows: Vector[TextVisualLine], line: String, widthPx: Int, font: FontSpec): Assertion =
     rows.map(_.text).mkString shouldBe line
     val boundaries = graphemeBoundaries(line)
     // A tab is a cell of the layout's own, which a shaped line has no notion of, so rows holding one are not compared.
@@ -84,7 +97,7 @@ trait SkiaRowOracle:
       )
       .foreach { row =>
         withClue(s"row '${row.text}' of $font at $widthPx px: ") {
-          if font.getFamily == Font.MONOSPACED then assertWideClustersTakeTwoCells(row, line, font)
+          if font.family == LogicalFontFamilies.Monospaced then assertWideClustersTakeTwoCells(row, line, font)
           else skiaWidthOf(row.text, font).foreach(expected => row.widthPx shouldBe expected +- SkiaWidthTolerancePx)
           if widthPx >= 40 then row.widthPx should be <= widthPx + SkiaWidthTolerancePx
         }
@@ -99,7 +112,7 @@ trait SkiaRowOracle:
     breaks.setText(line)
     Iterator.iterate(breaks.first())(_ => breaks.next()).takeWhile(_ != java.text.BreakIterator.DONE).toSet
 
-  protected def assertSkiaCarets(carets: Vector[Float], line: String, font: Font): Assertion =
+  protected def assertSkiaCarets(carets: Vector[Float], line: String, font: FontSpec): Assertion =
     carets.length shouldBe line.length + 1
     carets.headOption shouldBe Some(0.0f)
     carets.zip(carets.drop(1)).foreach((from, to) => to should be >= from)

@@ -1,7 +1,6 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.{FontRenderContext, TextAttribute}
+import java.awt.font.FontRenderContext
 
 import com.serenity.richtext.{
   InlineMark,
@@ -14,8 +13,10 @@ import com.serenity.richtext.{
 }
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestFonts, TestMeasure}
+import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.layout.TextCaretMeasurement.{resolverForLine, singleFontResolver}
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.RichTextStyling
 import org.scalatest.Assertion
 import org.scalatest.flatspec.AnyFlatSpec
@@ -29,28 +30,23 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
 
   given Balance = Balance.default
 
-  private val frc       = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val tolerance = 0.02f
 
-  private def withAttribute(font: Font, attribute: TextAttribute, value: AnyRef): Font =
-    font.deriveFont(java.util.Map.of(attribute, value))
-
-  private val sans = Font(Font.SANS_SERIF, Font.PLAIN, 13)
-  private val ligatured =
-    withAttribute(Font(Font.SANS_SERIF, Font.PLAIN, 12), TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)
-  private val kerned        = Font(Font.SERIF, Font.PLAIN, 15)
-  private val mono          = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val monoLigatured = withAttribute(mono, TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)
+  private val sans          = TestFonts.sansSerif(13f)
+  private val ligatured     = TestFonts.sansSerif(12f).copy(ligatures = true)
+  private val kerned        = TestFonts.serif(15f)
+  private val mono          = TestFonts.monospaced(12f)
+  private val monoLigatured = mono.copy(ligatures = true)
 
   private val measuredFonts = Table(
     "font",
     sans,
     ligatured,
     kerned,
-    Font(Font.SERIF, Font.ITALIC, 17),
-    Font(Font.DIALOG, Font.PLAIN, 1).deriveFont(14.95f),
-    Font(Font.SERIF, Font.BOLD, 1).deriveFont(9.3f),
-    withAttribute(mono, TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)
+    TestFonts.serif(17f, italic = true),
+    TestFontSpecs.logical(LogicalFontFamilies.Dialog, 14.95f),
+    TestFonts.serif(9.3f, bold = true),
+    monoLigatured
   )
 
   private val prose =
@@ -101,7 +97,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
   private def legacyLine(
     text: String,
     widthPx: Int,
-    font: Font,
+    font: FontSpec,
     cellMetrics: CellMetrics,
     measured: Boolean,
     maxVisualLines: Int = Int.MaxValue
@@ -110,8 +106,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       text,
       3,
       widthPx,
-      LineLayout.plainResolver(text, 0, AwtFonts.spec(font), measured),
-      frc,
+      LineLayout.plainResolver(text, 0, font, measured),
       measured,
       cellMetrics,
       maxVisualLines = maxVisualLines
@@ -119,7 +114,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
 
   "Per-paragraph measurement" should "wrap measured plain text exactly where per-row measurement did" in
     forAll(measuredFonts) { font =>
-      TextLayoutSnapshot.shouldUseMeasuredLayout(AwtFonts.spec(font), TestMeasure.layoutMemos()) shouldBe true
+      TextLayoutSnapshot.shouldUseMeasuredLayout(font, TestMeasure.layoutMemos()) shouldBe true
       forAll(corpus) { line =>
         widths.foreach { widthPx =>
           withClue(s"$font at $widthPx px: ") {
@@ -128,7 +123,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
                 line,
                 3,
                 widthPx,
-                AwtFonts.spec(font),
+                font,
                 wrapCache = TestMeasure.wrapCache()
               )
             if fallsBackInSkia(line) then assertSkiaRows(rows, line, widthPx, font)
@@ -141,15 +136,14 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
   it should "measure single segments as per-row measurement did" in
     forAll(measuredFonts) { font =>
       forAll(corpus) { line =>
-        val xs = TextLayoutSnapshot.caretXsForText(line, AwtFonts.spec(font), TestMeasure.layoutMemos())
+        val xs = TextLayoutSnapshot.caretXsForText(line, font, TestMeasure.layoutMemos())
         if fallsBackInSkia(line) then assertSkiaCarets(xs, line, font)
         else
           val legacy =
             LegacyLineMeasurement.caretXs(
               line,
               0,
-              singleFontResolver(AwtFonts.spec(font)),
-              frc,
+              singleFontResolver(font),
               true,
               TestMeasure.cellMetrics(font)
             )
@@ -160,7 +154,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
               TextLayoutSnapshot.visualLineForText(
                 line,
                 2,
-                AwtFonts.spec(font),
+                font,
                 TestMeasure.layoutMemos(),
                 startColumn = 5,
                 wrapCache = TestMeasure.wrapCache()
@@ -172,8 +166,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
                 2,
                 5,
                 5 + line.length,
-                LineLayout.plainResolver(line, 5, AwtFonts.spec(font), measuredLayout = true),
-                frc,
+                LineLayout.plainResolver(line, 5, font, measuredLayout = true),
                 true,
                 TestMeasure.cellMetrics(font)
               )
@@ -190,25 +183,24 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
     prose
   )
 
-  private def assertShapedLatinMatchesPerRowMeasurement(font: Font): Assertion =
-    TextLayoutSnapshot.shouldUseMeasuredLayout(AwtFonts.spec(font), TestMeasure.layoutMemos()) shouldBe true
+  private def assertShapedLatinMatchesPerRowMeasurement(font: FontSpec): Assertion =
+    TextLayoutSnapshot.shouldUseMeasuredLayout(font, TestMeasure.layoutMemos()) shouldBe true
     forAll(shapedLatinCorpus) { line =>
       widths.foreach { widthPx =>
         withClue(s"$font at $widthPx px: ") {
           assertSameRows(
             TextLayoutSnapshot
-              .boundedVisualLinesForText(line, 3, widthPx, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache()),
+              .boundedVisualLinesForText(line, 3, widthPx, font, wrapCache = TestMeasure.wrapCache()),
             legacyLine(line, widthPx, font, TestMeasure.cellMetrics(font), measured = true)
           )
         }
       }
-      val xs = TextLayoutSnapshot.caretXsForText(line, AwtFonts.spec(font), TestMeasure.layoutMemos())
+      val xs = TextLayoutSnapshot.caretXsForText(line, font, TestMeasure.layoutMemos())
       val legacy =
         LegacyLineMeasurement.caretXs(
           line,
           0,
-          singleFontResolver(AwtFonts.spec(font)),
-          frc,
+          singleFontResolver(font),
           true,
           TestMeasure.cellMetrics(font)
         )
@@ -218,10 +210,10 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
     succeed
 
   it should "measure arrows and ligatures of a substituting font as per-row measurement did, without the ligatures attribute" in
-    assertShapedLatinMatchesPerRowMeasurement(BundledInterFont.plain(13f))
+    assertShapedLatinMatchesPerRowMeasurement(BundledInterFont.spec(13f))
 
   it should "measure arrows and ligatures of a substituting font as per-row measurement did, with the ligatures attribute" in
-    assertShapedLatinMatchesPerRowMeasurement(BundledInterFont.ligatured(13f))
+    assertShapedLatinMatchesPerRowMeasurement(BundledInterFont.ligaturedSpec(13f))
 
   it should "wrap cell layouts, uniform and display-width aware, exactly as before" in {
     val cellLayouts =
@@ -234,7 +226,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
               line,
               3,
               widthPx,
-              AwtFonts.spec(mono),
+              mono,
               cellMetricsOverride = Some(cellMetrics),
               forceCellLayout = true,
               wrapCache = TestMeasure.wrapCache()
@@ -257,7 +249,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
               long,
               3,
               widthPx,
-              AwtFonts.spec(font),
+              font,
               maxVisualLines = limit,
               wrapCache = TestMeasure.wrapCache()
             ),
@@ -267,7 +259,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       }
       assertSameRows(
         TextLayoutSnapshot
-          .boundedVisualLinesForText(long, 3, 1200, AwtFonts.spec(font), wrapCache = TestMeasure.wrapCache()),
+          .boundedVisualLinesForText(long, 3, 1200, font, wrapCache = TestMeasure.wrapCache()),
         legacyLine(long, 1200, font, TestMeasure.cellMetrics(font), measured = true)
       )
     }
@@ -290,7 +282,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       role = ParagraphRole.dropCap(lines = 3)
     ),
     RichTextParagraph(
-      List(run("Serif family run " * 4, RichTextStyle(fontFamily = Some(Font.SERIF)))),
+      List(run("Serif family run " * 4, RichTextStyle(fontFamily = Some(LogicalFontFamilies.Serif)))),
       ParagraphAlignment.Right
     ),
     RichTextParagraph(
@@ -311,7 +303,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
   private def legacyBufferRows(
     buffer: Buffer,
     widthPx: Int,
-    font: Font,
+    font: FontSpec,
     proseScale: Float,
     dropCapsEnabled: Boolean
   ): Vector[TextVisualLine] =
@@ -322,7 +314,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       val glyphPx =
         DropCapLayout
           .reserve(
-            AwtFonts.spec(font),
+            font,
             document,
             lineIndex,
             role,
@@ -335,8 +327,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
         line,
         lineIndex,
         widthPx,
-        resolverForLine(AwtFonts.spec(font), document, lineIndex, line.length, proseScale),
-        frc,
+        resolverForLine(font, document, lineIndex, line.length, proseScale),
         measuredLayout = true,
         TestMeasure.cellMetrics(font),
         paragraphRole = role,
@@ -364,7 +355,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
                 TextLayoutSnapshot.fromBuffer(
                   richBuffer(),
                   widthPx,
-                  AwtFonts.spec(font),
+                  font,
                   proseScale = proseScale,
                   dropCapsEnabled = dropCaps,
                   wrapCache = TestMeasure.wrapCache()
@@ -382,7 +373,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       val chunks = TextLayoutSnapshot.columnChunksForBuffer(
         buffer,
         160,
-        AwtFonts.spec(font),
+        font,
         columnCount = 3,
         wrapCache = TestMeasure.wrapCache()
       )
@@ -392,9 +383,9 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       assertSameRows(rows, legacyBufferRows(buffer, 160, font, 1.0f, dropCapsEnabled = true).take(rows.length))
     }
 
-  private def contextFree(text: String, font: Font): Vector[Boolean] =
+  private def contextFree(text: String, font: FontSpec): Vector[Boolean] =
     val advances =
-      GlyphAdvances.measure(text, 0, text.length, 0, singleFontResolver(AwtFonts.spec(font)), TestMeasure.measurer)
+      GlyphAdvances.measure(text, 0, text.length, 0, singleFontResolver(font), TestMeasure.measurer)
     text.indices.toVector.map(index => advances.isContextFree(index, index + 1))
 
   "Glyph advances" should "treat plain text and tabs as context-free" in {
@@ -416,9 +407,8 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
 
   it should "need per-row measurement wherever a ligature forms" in {
     val text    = "fi fl"
-    val chars   = text.toCharArray
-    val nominal = ligatured.createGlyphVector(frc, chars).getNumGlyphs
-    val shaped  = ligatured.layoutGlyphVector(frc, chars, 0, chars.length, Font.LAYOUT_LEFT_TO_RIGHT).getNumGlyphs
+    val nominal = skiaGlyphCount(text, ligatured, ligatures = false)
+    val shaped  = skiaGlyphCount(text, ligatured, ligatures = true)
     val flags   = contextFree(text, ligatured)
     if shaped < nominal then flags.contains(false) shouldBe true else flags.forall(identity) shouldBe true
     contextFree(text, sans).forall(identity) shouldBe true
