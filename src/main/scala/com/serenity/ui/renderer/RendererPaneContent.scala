@@ -14,7 +14,7 @@ import com.serenity.ui.layout.*
   * copy of this arithmetic anywhere is a renderer that draws half a row out of step with the text.
   */
 object RendererPaneContent:
-  import PaneContentClip.{aboveBottomOf, withinColumns}
+  import PaneContentClip.{aboveBottomOf, reachesBelowRows, withinColumns}
 
   def renderEditorPanes(
     state: AppState,
@@ -34,8 +34,10 @@ object RendererPaneContent:
     orderedPanes.foreach { (paneId, pane) =>
       renderPlan.paneLayouts.get(paneId) match
         case Some(paneLayout) =>
-          val room =
-            renderPlan.snapshots.get(paneId).flatMap(RendererChromePlan.roomBelowRows(context, renderPlan, paneId, _))
+          val room = renderPlan.snapshots
+            .get(paneId)
+            .filter(snapshot => reachesBelowRows(snapshot.visualLines.length, dirtyRowsByPane.get(paneId)))
+            .flatMap(RendererChromePlan.roomBelowRows(context, renderPlan, paneId, _))
           aboveBottomOf(paneLayout.contentRect, room, context) {
             renderEditorPane(
               pane,

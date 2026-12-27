@@ -25,6 +25,13 @@ private[renderer] object PaneContentClip:
         clipping.withRectClip(0, 0, context.surface.viewportWidth, contentRect.bottom)(paint)
       case _ => paint
 
+  /** Whether painting `painted` of a pane's `rows` (all of them when `None`) can put ink below the last: only a row
+    * within a line of it does, as the surface takes every ink to reach no further when it keeps rows clear of it. A
+    * typing frame further up is spared the clip.
+    */
+  def reachesBelowRows(rows: Int, painted: Option[Set[Int]]): Boolean =
+    painted.forall(_.exists(_ >= rows - 2))
+
   /** Bounds the sides of what a pane paints inside its content (#2481). A frame that redraws only some rows keeps each
     * kept row's band, which reaches [[RendererChromePlan.BleedPx]] past the content on a side nothing abuts and not at
     * all on a side another pane abuts; ink beyond that is cleared and not redrawn, where a frame from scratch would
