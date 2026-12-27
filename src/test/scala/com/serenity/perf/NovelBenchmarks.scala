@@ -62,7 +62,7 @@ private[perf] object NovelBenchmarks:
     def open(): (AppState, BufferId, FramePixels) =
       val (opened, id) = (for
         id    <- stateManager.createBuffer(NovelManuscript.markdown, None)
-        _     <- stateManager.updateState(LaptopFrameBenchmarks.inLanguage(id, Some(LanguageId.Markdown)))
+        _     <- stateManager.updateState(BenchmarkFixtures.inLanguage(id, Some(LanguageId.Markdown)))
         state <- stateManager.getCurrentState
         paneId = state.persisted.layout.activeEditorPaneId.getOrElse(PaneId(0))
         _      <- stateManager.setBufferForPane(paneId, id)

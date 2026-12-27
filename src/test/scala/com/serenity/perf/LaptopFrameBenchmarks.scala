@@ -211,7 +211,7 @@ private[perf] object LaptopFrameBenchmarks:
     val proseBufferId = (for
       _       <- stateManager.updateState(state => state.copy(persisted = state.persisted.copy(config = config)))
       created <- stateManager.createBuffer(text, None)
-      _       <- stateManager.updateState(inLanguage(created, language))
+      _       <- stateManager.updateState(BenchmarkFixtures.inLanguage(created, language))
       state   <- stateManager.getCurrentState
       paneId = state.persisted.layout.editorPanes.keys.head
       _ <- stateManager.setBufferForPane(paneId, created)
@@ -222,14 +222,6 @@ private[perf] object LaptopFrameBenchmarks:
       _ <- stateManager.runtimeLifecycle.awaitEffects
     yield created).unsafeRunSync()
     (stateManager, proseBufferId)
-
-  /** `state` with buffer `id` read as `language`, as opening a file of that kind reads it. */
-  private[perf] def inLanguage(id: BufferId, language: Option[LanguageId])(state: AppState): AppState =
-    state.persisted.buffers.get(id).filter(_ => language.nonEmpty) match
-      case Some(buffer) =>
-        val read = buffer.copy(document = buffer.document.copy(language = language))
-        state.copy(persisted = state.persisted.copy(buffers = state.persisted.buffers.updated(id, read)))
-      case None => state
 
   private[perf] def scrolledToCursor(id: BufferId)(state: AppState): AppState =
     state.persisted.buffers.get(id).flatMap(buffer => buffer.editing.cursorPositions.headOption.map(buffer -> _)) match
