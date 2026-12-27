@@ -420,9 +420,16 @@ private[renderer] object RendererChromePlan:
     }
     val rooms = panes.keys.filterNot(repaint.slack.includes).toSet
     spacers ++ headers.map(toPixels) ++ statusRow.map(toPixels).map(withDescenderBleed(context)) ++
-      roomsBelowRows(context, renderPlan, panes, rooms) ++
+      roomsBelowRows(context, renderPlan, panes, rooms).map(clearOfRowsAbove(context)).filter(_.heightPx > 0) ++
       keptLineNumberBands(state, context, renderPlan, panes, repaint) ++
       keptColumnRailBands(state, repaint, rails)
+
+  /** The room below a pane's last row without the pixels it may share with that row at a scale that is not whole: the
+    * row owns them, and the room is background that a clear gives back.
+    */
+  private def clearOfRowsAbove(context: RenderContext)(room: PixelRect): PixelRect =
+    if context.surface.devicePixelScaleY.isWhole then room
+    else room.copy(yPx = room.yPx + 1, heightPx = room.heightPx - 1)
 
   /** A side spacer without the margin ([[BleedPx]]) beside the text: a glyph's antialiasing can land a pixel there, and
     * only the row's own redraw clears it. The margin beside a kept row is kept with the row's band; beside a row drawn

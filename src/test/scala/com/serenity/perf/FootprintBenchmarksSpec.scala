@@ -4,12 +4,16 @@ import com.serenity.testkit.HeapMeasurementTest
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+/** The figures are measured by [[FootprintChild]] in a JVM of its own, so no other suite's objects fall between a
+  * build's two heap readings; this suite holds wherever it runs.
+  */
 class FootprintBenchmarksSpec extends AnyFlatSpec with Matchers:
 
+  private lazy val measured: FootprintChild.Measured = FootprintChild.measured().fold(fail(_), identity)
+
   private def retained(name: String): Long =
-    val scenario = FootprintBenchmarks.scenarios.find(_.name == name)
-    withClue(s"scenario $name: ")(scenario should not be empty)
-    scenario.flatMap(FootprintBenchmarks.measure(_).retainedBytes).getOrElse(-1L)
+    withClue(s"scenario $name: ")(measured.retained.keySet should contain(name))
+    measured.retained.getOrElse(name, -1L)
 
   "the footprint scenarios" should "cover the editor states the app actually holds" taggedAs HeapMeasurementTest in {
     FootprintBenchmarks.scenarios.map(_.name) shouldBe List(
@@ -60,8 +64,7 @@ class FootprintBenchmarksSpec extends AnyFlatSpec with Matchers:
   }
 
   "a measurement" should "report no time columns and a retained value in its CSV row" taggedAs HeapMeasurementTest in {
-    val result = FootprintBenchmarks.measure(FootprintBenchmarks.scenarios.head)
-    val fields = BenchmarkRunner.csvRow(result).split(",", -1)
+    val fields = measured.firstRow.split(",", -1)
     fields(0) shouldBe "footprint.empty_editor"
     fields.length shouldBe 13
     fields(10).toLong should be >= 0L
@@ -69,11 +72,7 @@ class FootprintBenchmarksSpec extends AnyFlatSpec with Matchers:
   }
 
   "retainedBytes" should "see the size of a held array and ignore garbage built along the way" taggedAs HeapMeasurementTest in {
-    val bytes = HeapFootprint.retainedBytes { () =>
-      val _ = Array.fill(200)(new Array[Byte](1_000))
-      new Array[Byte](4_000_000)
-    }
-    bytes should (be >= 3_900_000L and be <= 4_400_000L)
+    measured.heldArrayBytes should (be >= 3_900_000L and be <= 4_400_000L)
   }
 
 end FootprintBenchmarksSpec

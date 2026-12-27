@@ -83,7 +83,7 @@ value but `off` (in any letter case: `OFF` works too), every job runs as usual. 
 
 - Cross-OS Tests: its four jobs are skipped, so the required checks `Test (windows)` and `Test (macos)` report skipped,
   which branch protection counts as passing. The nightly (scheduled) run is the exception: it still runs them, so
-  Windows and macOS keep a result on master to verify work against.
+  Windows and macOS keep a result on master to verify work against. A probe dispatch (below) runs too.
 - The merge train gates on `ci.yml` alone (`scripts/merge_train.py`, `required_workflows`) and no longer dispatches or
   waits for Cross-OS Tests; Auto Squash Merge stops requiring the two Cross-OS checks.
 - Desktop Package Check, Ligature Oracle, Skia Natives Probe and the macOS and Windows Skiko builds run Linux only.
@@ -94,6 +94,18 @@ value but `off` (in any letter case: `OFF` works too), every job runs as usual. 
   disagrees is replaced by the recorded digest and the run says so in a warning.
 
 Delete the variable to turn everything back on; no job was removed. A change to a workflow file is merged by hand.
+
+### Probing named suites on Windows and macOS
+
+To confirm a cross-OS fix before the nightly, dispatch Cross-OS Tests with `specs` set to the suites, space-separated:
+
+```bash
+gh workflow run cross-os-tests.yml --ref <branch> -f specs="com.serenity.app.ProcessSpawnerSpec com.serenity.StateManagerUiPresetManagementSpec"
+```
+
+Each OS compiles once and runs only those suites (`app/testOnly`, unsharded) in one `Probe (<os>)` job, whose failures go in
+the step summary and whose reports upload as `test-reports-<os>-probe`. The sharded suite does not run, and a probe runs
+whatever `CROSS_OS_CI` says, since it is an explicit request; the full suite stays nightly-only while it is `off`.
 
 ### Build layout
 

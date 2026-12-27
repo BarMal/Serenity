@@ -268,17 +268,14 @@ object SpellChecker:
     }
     val moves = windows.collect {
       case (uri, (carry, _)) if carry.diagnostics ne held.diagnostics(uri) =>
-        uri -> DiagnosticsMove(held.diagnostics(uri), carry.diagnostics, carry.lines)
+        uri -> DiagnosticsMove(held.diagnostics(uri), carry.diagnostics, carry.lines, Some(carry.retouched))
     }
     current.copy(runtime =
       current.runtime.copy(languageService =
         current.runtime.languageService.copy(diagnosticsState =
-          held.copy(
-            diagnostics = diagnostics,
-            spellCheckCache = cache,
-            lastMoves = held.lastMoves ++ moves,
-            spellBases = bases
-          )
+          moves
+            .foldLeft(held)((recorded, uriMove) => recorded.recordingMove(uriMove._1, uriMove._2))
+            .copy(diagnostics = diagnostics, spellCheckCache = cache, spellBases = bases)
         )
       )
     )

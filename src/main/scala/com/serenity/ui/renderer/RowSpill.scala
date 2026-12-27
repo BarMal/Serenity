@@ -26,7 +26,9 @@ enum VerticalInk:
 /** How far past the top and the bottom of its band a painted row's ink reaches, in logical pixels: the ink a frame that
   * clears the band beside it has to put back (#2662).
   */
-final case class RowSpill(abovePx: Double, belowPx: Double)
+final case class RowSpill(abovePx: Double, belowPx: Double):
+  def furthest(other: RowSpill): RowSpill =
+    RowSpill(abovePx.max(other.abovePx), belowPx.max(other.belowPx))
 
 object RowSpill:
 
@@ -236,7 +238,7 @@ final class PaintedRowSpills:
           for
             before <- earlier
             added  <- spill
-          yield RowSpill(before.abovePx.max(added.abovePx), before.belowPx.max(added.belowPx))
+          yield before.furthest(added)
         )
       byPane.updated(paneId, rows.updated(key, merged))
     }: Unit
