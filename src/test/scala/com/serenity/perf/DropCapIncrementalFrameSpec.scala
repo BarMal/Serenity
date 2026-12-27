@@ -2,6 +2,7 @@ package com.serenity.perf
 
 import com.serenity.keystroke.events.{InsertChar, MoveDown, MoveUp, PageDown, PageUp, ScrollDown, ScrollUp}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun}
+import com.serenity.spellcheck.{DictionaryLoader, SpellChecker}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -94,13 +95,20 @@ class DropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with ColdFra
   private def withoutDropCaps(document: RichTextDocument): RichTextDocument =
     RichTextDocument(document.paragraphs.map(_.copy(role = ParagraphRole.Body)))
 
-  private def rowsDrawnTyping(document: RichTextDocument, line: Int, column: Int): Long =
+  private def rowsDrawnTyping(document: RichTextDocument, line: Int, column: Int, spellLands: Boolean = false): Long =
     val session = Session(document, scale = 1.0)
     session.markModified()
     session.placeCursor(line, column)
-    session(InsertChar('x'), s"type at line $line, column $column")
+    if spellLands then
+      session.landingBefore(InsertChar('x'), s"a spell check lands, then type at line $line, column $column")(
+        SpellChecker.refreshDiagnostics(_, spellSnapshot)
+      )
+    else session(InsertChar('x'), s"type at line $line, column $column")
     session.mismatches shouldBe empty
     session.rowsDrawnByLastFrame
+
+  private lazy val spellSnapshot =
+    DictionaryLoader.loadSnapshot(baseConfig.languageToolsConfig.spellCheck, WarmDictionary.cacheFor(baseConfig))
 
   for lines <- List(2, 3, 6) do
     s"Typing in a $lines-line drop cap paragraph" should
@@ -109,6 +117,19 @@ class DropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with ColdFra
         val uncapped = withoutDropCaps(capped)
         List(20, 100, 220, 330, 500).foreach { column =>
           val extra = rowsDrawnTyping(capped, 0, column) - rowsDrawnTyping(uncapped, 0, column)
+          withClue(s"typing at column $column: ")(extra should be <= lines.toLong)
+        }
+      }
+
+  for lines <- List(2, 3, 6) do
+    s"Typing in a $lines-line drop cap paragraph as a spell check lands" should
+      "draw no more than the glyph's rows beyond what the same paragraph without the cap draws" in {
+        val capped   = novel(lines, wordCount = 90)
+        val uncapped = withoutDropCaps(capped)
+        List(20, 100, 220, 330, 500).foreach { column =>
+          val extra =
+            rowsDrawnTyping(capped, 0, column, spellLands = true) -
+              rowsDrawnTyping(uncapped, 0, column, spellLands = true)
           withClue(s"typing at column $column: ")(extra should be <= lines.toLong)
         }
       }

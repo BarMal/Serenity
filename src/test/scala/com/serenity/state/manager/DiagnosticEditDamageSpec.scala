@@ -85,7 +85,7 @@ class DiagnosticEditDamageSpec extends AnyFlatSpec with Matchers:
     Damage.damagedSpans(bufferId, damageOf(after)) should contain(Damage.BufferCells(bufferId, 0, 8, Some(11)))
   }
 
-  "Marks changed by anything but an edit" should "still damage their whole lines" in {
+  "Marks changed by anything but an edit" should "damage the cells of the marks that came or went" in {
     val held = marked.runtime.languageService.diagnosticsState
     val uri  = SpellChecker.diagnosticsUri(marked.persisted.buffers(bufferId))
     val published = marked.copy(runtime =
@@ -93,5 +93,5 @@ class DiagnosticEditDamageSpec extends AnyFlatSpec with Matchers:
         marked.runtime.languageService.copy(diagnosticsState = held.published(uri, marks.drop(1)))
       )
     )
-    DamageProducer.forTransition(marked, published) shouldBe Damage.BufferRows(bufferId, Set(0))
+    DamageProducer.forTransition(marked, published) shouldBe Damage.BufferCells(bufferId, 0, 8, Some(11))
   }

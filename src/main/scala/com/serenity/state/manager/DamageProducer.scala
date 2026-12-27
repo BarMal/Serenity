@@ -320,11 +320,17 @@ object DamageProducer:
     // text, which the frame's layout diff already repaints wherever that text moved. An edit that moved the marks below
     // it by a line names every line from there down (#3182): a row there can look as it did on an older image while
     // holding another line's marks.
-    val reshaped = move.flatMap(_.retouched) match
-      case Some(ranges) => ranges.map(rangeDamage(bufferId, _)).foldLeft(Damage.Nothing: Damage)(_ |+| _)
+    // Without a carry of its own -- a publish, or a publish and an edit in one transition -- the marks that came or went
+    // are what is drawn differently; a mark that stayed stays drawn, and the text an edit moved is the layout diff's.
+    def rangesDamage(ranges: Iterable[LspRange]): Damage =
+      ranges.foldLeft(Damage.Nothing: Damage)((damage, range) => damage |+| rangeDamage(bufferId, range))
+    val reshaped = move match
+      case Some(known) =>
+        known.retouched.fold(if known.lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, known.lines))(
+          rangesDamage
+        )
       case None =>
-        val lines = AnnotationLineIndex.changedLines(beforeDiagnostics, afterDiagnostics, move)
-        if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
+        rangesDamage(AnnotationLineIndex.changedDiagnostics(beforeDiagnostics, afterDiagnostics).map(_.range))
     move.flatMap(_.shiftedFrom).fold(reshaped)(line => reshaped |+| Damage.BufferRowsFrom(bufferId, line))
 
   private def rangeDamage(bufferId: BufferId, range: LspRange): Damage =

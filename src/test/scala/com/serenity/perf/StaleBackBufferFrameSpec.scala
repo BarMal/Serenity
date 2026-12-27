@@ -102,3 +102,19 @@ class StaleBackBufferFrameSpec extends AnyFlatSpec with Matchers with StaleBackB
     }
     session.mismatches shouldBe empty
   }
+
+  "Spell-check results landing frame after frame, each on an image two frames old," should
+    "draw what a cold frame draws at every step" in {
+      val lines = List("one", "two Mm", "three", "Mm word", "Mm word", "six Mm", "seven")
+      val session = Session(
+        RichTextDocument(lines.map(line => RichTextParagraph(List(RichTextRun(line))))),
+        1.0,
+        shiftConfig
+      )
+      session.markModified()
+      session.change("a mark lands on line 3")(markedLine(3))
+      session.change("it goes, and one lands on line 4")(markedLine(4))
+      session.change("that goes, and one lands on line 1")(markedLine(1))
+      session.change("that goes too, and line 3's comes back")(markedLine(3))
+      session.mismatches shouldBe empty
+    }

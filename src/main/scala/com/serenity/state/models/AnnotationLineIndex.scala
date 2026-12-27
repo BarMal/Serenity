@@ -100,6 +100,27 @@ object AnnotationLineIndex:
         .filter(known => (known.before eq before) && (known.after eq after))
         .fold(differingLines(before.all, after.all))(_.lines)
 
+  /** The diagnostics in one of `before` and `after` and not the other, as many times as one holds them more often: what
+    * a publish drew differently. Most of a check's findings are the ones it found last time, so only those between the
+    * shared start and the shared end are counted.
+    */
+  def changedDiagnostics(before: LineDiagnostics, after: LineDiagnostics): List[Diagnostic] =
+    if before eq after then Nil
+    else
+      val (was, now) = pastSharedStart(before.all, after.all)
+      val sharedEnd =
+        if was.isEmpty || now.isEmpty then 0
+        else was.reverseIterator.zip(now.reverseIterator).takeWhile(_ == _).size
+      val earlier = was.dropRight(sharedEnd)
+      val later   = now.dropRight(sharedEnd)
+      def counted(diagnostics: List[Diagnostic]): Map[Diagnostic, Int] =
+        diagnostics.groupMapReduce(identity)(_ => 1)(_ + _)
+      val (wasCount, nowCount) = (counted(earlier), counted(later))
+      (wasCount.keySet ++ nowCount.keySet).iterator.flatMap { diagnostic =>
+        val difference = wasCount.getOrElse(diagnostic, 0) - nowCount.getOrElse(diagnostic, 0)
+        Iterator.fill(difference.abs)(diagnostic)
+      }.toList
+
   /** Most of a check's findings are the ones it found last time, so only those between the shared start and the shared
     * end are grouped.
     */
