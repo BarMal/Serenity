@@ -480,6 +480,26 @@ object SpellChecker:
     diagnostic.source.contains(Source)
 
   /** `diagnostics` with everything but spell-check's own dropped, and the documents left with none. */
+  /** `byLine`, the diagnostics drawn on `bufferId`'s lines, less the spell-check marks on the word being typed, which
+    * are held back until the caret leaves it. The very map comes back when nothing is held there.
+    */
+  def withoutWordInProgress(
+    state: AppState,
+    bufferId: BufferId,
+    byLine: Map[Int, List[Diagnostic]]
+  ): Map[Int, List[Diagnostic]] =
+    WordInProgress.held(state).filter(_.bufferId == bufferId).fold(byLine) { word =>
+      def onWord(diagnostic: Diagnostic): Boolean =
+        isSpellCheckDiagnostic(diagnostic) && diagnostic.range.start.line == word.line &&
+          diagnostic.range.start.character < word.end && diagnostic.range.end.character > word.start
+      byLine.get(word.line).fold(byLine) { marks =>
+        val shown = marks.filterNot(onWord)
+        if shown.isEmpty then byLine - word.line
+        else if shown eq marks then byLine
+        else byLine.updated(word.line, shown)
+      }
+    }
+
   def onlySpellCheck(diagnostics: Map[DocumentUri, LineDiagnostics]): Map[DocumentUri, LineDiagnostics] =
     LineDiagnostics.byDocument(
       diagnostics,

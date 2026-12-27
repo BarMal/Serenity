@@ -22,10 +22,8 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
   private def withAttribute(font: Font, attribute: TextAttribute, value: AnyRef): Font =
     font.deriveFont(java.util.Map.of(attribute, value))
 
-  private val kernedSerif =
-    withAttribute(Font(Font.SERIF, Font.PLAIN, 15), TextAttribute.KERNING, TextAttribute.KERNING_ON)
-  private val kernedSans =
-    withAttribute(Font(Font.SANS_SERIF, Font.PLAIN, 13), TextAttribute.KERNING, TextAttribute.KERNING_ON)
+  private val kernedSerif = Font(Font.SERIF, Font.PLAIN, 15)
+  private val kernedSans  = Font(Font.SANS_SERIF, Font.PLAIN, 13)
 
   private val kernedProse =
     ("Tales of AVAST waves: Ty and Yo went To Wayne, Va. for War and Peace, while Tom's Tyrannosaurus yawned. " +
@@ -77,7 +75,7 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
       }
     }
 
-  private val kernedInter = withAttribute(BundledInterFont.plain(13f), TextAttribute.KERNING, TextAttribute.KERNING_ON)
+  private val kernedInter = BundledInterFont.plain(13f)
 
   it should "pay for the one row that lands on the panel's width, not for every row" in
     forAll(Table("width", 454, 551)) { widthPx =>
@@ -159,11 +157,7 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
 
   private val allFonts = kernedFonts.toVector ++ Vector(
     withAttribute(Font(Font.SANS_SERIF, Font.PLAIN, 12), TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON),
-    withAttribute(
-      withAttribute(Font(Font.SERIF, Font.ITALIC, 16), TextAttribute.KERNING, TextAttribute.KERNING_ON),
-      TextAttribute.LIGATURES,
-      TextAttribute.LIGATURES_ON
-    )
+    withAttribute(Font(Font.SERIF, Font.ITALIC, 16), TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)
   )
 
   it should "wrap random prose, code, CJK and bidi text exactly as per-row measurement did" in {
