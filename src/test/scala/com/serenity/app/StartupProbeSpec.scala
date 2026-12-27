@@ -175,6 +175,14 @@ class StartupProbeSpec extends AnyFlatSpec with Matchers:
     waitedBeforeTyping(Map.empty) should be < 300.millis
   }
 
+  "StartupProbe.startsOnStartPage" should "draw the start page before the document of a launch that practises typing" in {
+    val practising = Map(StartupProbe.PracticeProperty -> "500")
+
+    StartupProbe.startsOnStartPage(LaunchOptions(startupProbe = true), practising) shouldBe true
+    StartupProbe.startsOnStartPage(LaunchOptions(startupProbe = true), Map.empty) shouldBe false
+    StartupProbe.startsOnStartPage(LaunchOptions(), practising) shouldBe false
+  }
+
   "StartupProbe" should "use marker lines that differ from the smoke test's, so each is found on its own" in {
     val lines =
       Set(StartupProbe.interactiveLine, StartupProbe.timedOutLine, StartupProbe.failedLine, SmokeTest.readyLine)
