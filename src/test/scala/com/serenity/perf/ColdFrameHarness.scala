@@ -18,26 +18,34 @@ import com.serenity.testkit.{
   FramePlanReport,
   PresentAreas,
   ReleasesStateManagers,
-  TestFonts,
   TestMeasure
 }
 import com.serenity.ui.layout.{BundledInterFont, PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity, ThumbPaint}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity, ThumbPaint}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
 
 /** Draws a document through the window's incremental path, one image of a pool at a time, and compares each frame with
   * a cold frame of the same state. The window shows only the rects each frame names, as in
-  * [[PageDownRichDocumentFramesSpec]]; the font is pinned so the wraps do not depend on what the platform maps a
-  * logical family to.
+  * [[PageDownRichDocumentFramesSpec]]; every font is one the repository ships, so the wraps, and the rows a frame
+  * draws, do not depend on what the platform maps a logical family to.
   */
 trait ColdFrameHarness extends ReleasesStateManagers:
   this: org.scalatest.TestSuite =>
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  protected val codeFont    = TestFonts.monospaced(12f)
+  protected val codeFont = FontSpec(
+    "Monaspace Neon",
+    "Monaspace Neon Regular",
+    12f,
+    bold = false,
+    italic = false,
+    ligatures = false,
+    strikethrough = false
+  )
+
   protected val textFont    = BundledInterFont.spec(15f)
-  protected val uiFont      = TestFonts.sansSerif(codeFont.sizePt)
+  protected val uiFont      = BundledInterFont.spec(codeFont.sizePt)
   protected val cellMetrics = TestMeasure.cellMetrics(codeFont)
   protected val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
