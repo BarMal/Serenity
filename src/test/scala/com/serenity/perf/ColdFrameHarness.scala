@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import cats.effect.unsafe.implicits.global
@@ -14,11 +13,11 @@ import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
 import com.serenity.testkit.{
   ArgbPixels,
-  AwtFonts,
   FrameDiff,
   FrameMismatchDump,
   FramePlanReport,
   PresentAreas,
+  TestFonts,
   TestMeasure
 }
 import com.serenity.ui.layout.{BundledInterFont, PixelRect, ViewportSize}
@@ -34,9 +33,9 @@ trait ColdFrameHarness:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  protected val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  protected val textFont    = BundledInterFont.plain(15f)
-  protected val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+  protected val codeFont    = TestFonts.monospaced(12f)
+  protected val textFont    = BundledInterFont.spec(15f)
+  protected val uiFont      = TestFonts.sansSerif(codeFont.sizePt)
   protected val cellMetrics = TestMeasure.cellMetrics(codeFont)
   protected val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
@@ -106,10 +105,10 @@ trait ColdFrameHarness:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         None,
