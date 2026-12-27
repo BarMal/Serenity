@@ -12,6 +12,9 @@ object RendererGutter:
   /** How far, in logical pixels, a label's ink can spill past the band of its row. */
   private val InkSpillPx = 2
 
+  private def inkBottomPx(lineTopPx: Int, snapshot: TextLayoutSnapshot): Int =
+    lineTopPx + snapshot.lineHeightPx + InkSpillPx
+
   /** Paints each pane's line numbers on the rows `rows` names for it. The other rows' bands are left alone: a
     * persisting surface still holds their numbers, and a number repaints only with its own row.
     */
@@ -94,14 +97,17 @@ object RendererGutter:
             (visualLine.bufferLine + 1).toString.reverse.padTo(numberWidth, ' ').reverse + " "
           else ContinuationMark.text(context, railRect.width)
         if RendererPaneSetup.usesMeasuredDrawing(snapshot, context) then
-          surface.text.drawLabelPx(
-            context.cellMetrics.toPixelX(railRect.x).toFloat,
-            rowMetrics.lineTopPx(rowIndex),
-            railRect.width * context.cellMetrics.charWidth.toFloat,
-            snapshot.lineHeightPx,
-            snapshot.ascentPx,
-            text
-          )
+          val topPx = rowMetrics.lineTopPx(rowIndex)
+          PaneContentClip.aboveBottomOfColumn(railRect, inkBottomPx(topPx, snapshot), context) {
+            surface.text.drawLabelPx(
+              context.cellMetrics.toPixelX(railRect.x).toFloat,
+              topPx,
+              railRect.width * context.cellMetrics.charWidth.toFloat,
+              snapshot.lineHeightPx,
+              snapshot.ascentPx,
+              text
+            )
+          }
         else surface.putString(railRect.x, rowMetrics.screenRow(rowIndex), text)
         if !shouldRenderLineNumberForVisualLine(visualLine, wordWrapEnabled) then
           val measured = RendererPaneSetup.usesMeasuredDrawing(snapshot, context)
@@ -170,7 +176,7 @@ object RendererGutter:
     // A marker the divider did not paint over is still on a persisting surface, as the digits beside it are.
     diagnosticRows
       .filter(marker => kept.isEmpty || dividerRepaints.exists(_.intersection(marker.bandPx).isDefined))
-      .foreach(renderDiagnosticIndicator(surface, lineRect, _, state, dividerOnLeft))
+      .foreach(renderDiagnosticIndicator(context, lineRect, _, state, dividerOnLeft))
 
   /** The bands of `lineRect` whose rows `rows` leaves alone, each reaching the inset past the counter on both sides: a
     * measured label is drawn shifted by that much and fills its background there.
@@ -374,15 +380,17 @@ object RendererGutter:
                 lineRect.width * context.cellMetrics.charWidth.toFloat - math.max(0.0, marginInsetPx).toFloat,
                 lineNumberText
               )
-          surface.pixels.withPixelTranslation(marginInsetPx, 0.0) {
-            surface.text.drawLabelPx(
-              run.xPx,
-              lineTopPx,
-              run.widthPx,
-              snapshot.lineHeightPx,
-              snapshot.ascentPx,
-              run.text
-            )
+          PaneContentClip.aboveBottomOfColumn(lineRect, inkBottomPx(lineTopPx, snapshot), context) {
+            surface.pixels.withPixelTranslation(marginInsetPx, 0.0) {
+              surface.text.drawLabelPx(
+                run.xPx,
+                lineTopPx,
+                run.widthPx,
+                snapshot.lineHeightPx,
+                snapshot.ascentPx,
+                run.text
+              )
+            }
           }
           surface.text.setFont(context.uiFont)
         case None => surface.putString(lineRect.x, rowY, lineNumberText)
@@ -473,13 +481,14 @@ object RendererGutter:
   )
 
   private def renderDiagnosticIndicator(
-    surface: RenderSurface,
+    context: RenderContext,
     lineRect: LayoutRect,
     marker: DiagnosticMarker,
     state: AppState,
     dividerOnLeft: Boolean
   ): Unit =
     if marker.diagnostics.nonEmpty then
+      val surface   = context.surface
       val worstCode = marker.diagnostics.flatMap(_.severity).map(_.code).minOption
       val color = worstCode match
         case Some(1) => state.persisted.theme.error.foreground
@@ -489,7 +498,11 @@ object RendererGutter:
       surface.setBackgroundColor(gutterBackground(state))
       val markerX      = if dividerOnLeft then lineRect.x else lineRect.x + lineRect.width - 1
       def draw(): Unit = surface.putString(markerX, marker.rowY, "!")
-      marker.lineTopPx.fold(draw())(top => surface.text.withLogicalPixelRow(marker.rowY, top)(draw()))
+      marker.lineTopPx.fold(draw()) { top =>
+        PaneContentClip.aboveBottomOfColumn(lineRect, marker.bandPx.bottomPx + InkSpillPx, context)(
+          surface.text.withLogicalPixelRow(marker.rowY, top)(draw())
+        )
+      }
 
   private def gutterBackground(state: AppState): RenderColor =
     state.persisted.theme.panel.background

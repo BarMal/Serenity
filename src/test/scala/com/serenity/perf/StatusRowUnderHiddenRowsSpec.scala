@@ -1,7 +1,7 @@
 package com.serenity.perf
 
-import com.serenity.config.{AppConfig, HeadingsConfig}
-import com.serenity.keystroke.events.{PageDown, PageUp}
+import com.serenity.config.{AppConfig, HeadingsConfig, StatusLinePlacement}
+import com.serenity.keystroke.events.{InsertChar, PageDown, PageUp}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -39,5 +39,15 @@ class StatusRowUnderHiddenRowsSpec extends AnyFlatSpec with Matchers with ColdFr
         val session = Session(document, scale, spaced(above))
         (1 to 8).foreach(page => session.apply(PageDown, s"page down $page"))
         (1 to 8).foreach(page => session.apply(PageUp, s"page up $page"))
+        withClue(s"$above of a line above each heading: ")(session.mismatches shouldBe Nil)
+      }
+
+    s"The last line number at ${scale}x" should "be cut off at the pane's bottom edge in every frame" in
+      spacesAbove.foreach { above =>
+        val session = Session(document, scale, spaced(above).withStatusLinePlacement(StatusLinePlacement.Off))
+        session.placeCursor(1, 3)
+        "typed".foreach(letter => session.apply(InsertChar(letter), s"$letter typed"))
+        (1 to 4).foreach(page => session.apply(PageDown, s"page down $page"))
+        "again".foreach(letter => session.apply(InsertChar(letter), s"$letter typed"))
         withClue(s"$above of a line above each heading: ")(session.mismatches shouldBe Nil)
       }
