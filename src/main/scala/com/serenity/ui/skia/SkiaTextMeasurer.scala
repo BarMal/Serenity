@@ -369,9 +369,9 @@ final class SkiaTextMeasurer(
     val (starts, _) = clusterOrigins(text, skia(font))
     starts.indices.filter(index => !starts(index).isNaN).toVector
 
-  /** The x at which each character's cluster begins, NaN for a character inside one, and the trailing edge. Text the
-    * render surface hands to Skiko's `TextLine` (emoji sequences, combining marks, other scripts) is measured from that
-    * stretch, so the origins are where it draws; Latin text is shaped here the way the surface shapes it.
+  /** The x at which each character's cluster begins, NaN for a character inside one, and the trailing edge. Text of
+    * other scripts, combining marks and emoji is measured from the stretch the render surface draws, so the origins are
+    * where it draws; Latin text is shaped here the way the surface shapes it.
     */
   private def clusterOrigins(text: String, font: ShapingFont): (Array[Float], Float) =
     if SkiaShapedTextCache.shapedByLatinRuns(text) then
@@ -428,9 +428,9 @@ final class SkiaTextMeasurer(
     }
     ShapedOrigins(starts, collector.width, new Array[Float](text.length + 1))
 
-  /** Where `TextLine` puts each character of `text`, made once however many candidate rows ask: shaping a line this way
-    * costs milliseconds, and a wrap measures the same rows again and again. What is kept is JVM arrays, so it costs no
-    * native memory; long text and an over-full memo are shaped afresh, so it stays bounded.
+  /** Where the drawn stretch puts each character of `text`, made once however many candidate rows ask: one shaped by
+    * `TextLine` costs milliseconds, and a wrap measures the same rows again and again. What is kept is JVM arrays, so
+    * it costs no native memory; long text and an over-full memo are shaped afresh, so it stays bounded.
     */
   private def drawnOrigins(text: String, font: ShapingFont): (Array[Float], Float) =
     if text.length > MaxCachedChars then shapedByDrawing(text, font)

@@ -77,7 +77,7 @@ private[skia] object FallbackRuns:
   ).map(_.toInt)
 
   /** Spaces and punctuation go with the run before them when its font has them; anything else prefers the base font. */
-  private def staysInRun(c: Char): Boolean =
+  private[skia] def staysInRun(c: Char): Boolean =
     val kind = Character.getType(c)
     kind == Character.SPACE_SEPARATOR || Punctuation(kind)
 
