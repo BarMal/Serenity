@@ -1,12 +1,10 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{EditingStateFixtures, TestFonts, TestMeasure}
 import com.serenity.ui.layout.{Layout, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -20,8 +18,8 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val propFont     = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val monoFont     = TestFonts.monospaced(12f)
+  private val propFont     = TestFonts.sansSerif(12f)
   private val monoMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(80, 24)
 
@@ -68,8 +66,8 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -89,8 +87,8 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -110,8 +108,8 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -135,8 +133,8 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -159,8 +157,8 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -179,8 +177,8 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -200,8 +198,8 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewportSize,
-      AwtFonts.spec(monoFont),
-      AwtFonts.spec(propFont),
+      monoFont,
+      propFont,
       monoMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()

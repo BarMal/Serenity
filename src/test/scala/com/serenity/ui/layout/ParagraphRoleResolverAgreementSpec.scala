@@ -1,12 +1,10 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.MockRenderSurface
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.openings.{ChapterOpenings, EffectiveRole, OpeningContext, ParagraphRoles}
 import com.serenity.ui.renderer.DropCapRenderer
 import com.serenity.ui.theme.RichTextStyling
@@ -19,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
 
   given Balance    = Balance.default
-  private val font = Font(Font.SANS_SERIF, Font.PLAIN, 13)
+  private val font = TestFonts.sansSerif(13f)
   private val prose =
     "The quick brown fox jumps over the lazy dog, again and again, until the row finally has to wrap somewhere. " * 3
 
@@ -47,7 +45,7 @@ class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
       buffer,
       buffer.document.content.lineCount,
       240,
-      AwtFonts.spec(font),
+      font,
       measuredLayout = true,
       TestMeasure.cellMetrics(font),
       Int.MaxValue,
@@ -67,7 +65,7 @@ class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
 
   "the line layout" should "reserve the glyph's width for a paragraph the resolver declares a drop cap" in {
     val inputs = LineLayout.lineLayoutInputs(
-      AwtFonts.spec(font),
+      font,
       measuredLayout = true,
       context(bodyAsCap),
       lineIndex = 0,
@@ -117,7 +115,7 @@ class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = AwtFonts.spec(font),
+      baseFont = font,
       theme = state.persisted.theme,
       glyphColour = state.persisted.theme.highlighted.foreground,
       xOriginPx = 0.0f,
