@@ -34,7 +34,7 @@ class GutterDiagnosticMarkerRepaintSpec extends AnyFlatSpec with Matchers with P
     state.copy(runtime =
       state.runtime.copy(languageService =
         LanguageServiceState(diagnosticsState =
-          DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> diagnostics))
+          DiagnosticsState(diagnostics = Map(SpellChecker.diagnosticsUri(buffer) -> LineDiagnostics.of(diagnostics)))
         )
       )
     )
@@ -74,7 +74,7 @@ class GutterDiagnosticMarkerRepaintSpec extends AnyFlatSpec with Matchers with P
     val (drawn, _) = session.draw(after, DamageProducer.forTransition(before, after))
 
     withClue("marker of a row the edit did not touch: ")(survives(drawn, farRow) shouldBe true)
-    withClue("marker of the edited row: ")(survives(drawn, editedRow) shouldBe false)
+    withClue("marker of the edited row, whose look did not change: ")(survives(drawn, editedRow) shouldBe true)
   }
 
   it should "equal a frame drawn from scratch where the counter is a cell grid" in {

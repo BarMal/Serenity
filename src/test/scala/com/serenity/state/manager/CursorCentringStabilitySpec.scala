@@ -6,7 +6,8 @@ import com.serenity.keystroke.events.{InsertChar, ResizeEvent}
 import com.serenity.rope.Balance
 import com.serenity.state.components.{ComponentResult, EditorPaneComponent}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
   LayoutEngine,
   ViewportSize,
@@ -94,15 +95,15 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     val b      = buffer(state)
     val cursor = b.editing.cursorPositions.head
     val config = state.persisted.config.editorConfig.fontConfig
-    val font   = com.serenity.testkit.AwtFonts.previewFontForRole(config, b.typographyRole)
+    val font   = FontLoader.previewSpecForRole(config, b.typographyRole)
     val width = com.serenity.ui.layout.TextLayoutSnapshot
       .gridWrapWidthPx(viewport.visibleColumns, config, TestMeasure.layoutMemos())
-    val rows = VisualRowCounts.forBuffer(b, width, AwtFonts.spec(font), None, false, TestMeasure.wrapCache())
+    val rows = VisualRowCounts.forBuffer(b, width, font, None, false, TestMeasure.wrapCache())
     val cursorRow = com.serenity.ui.layout.TextLayoutSnapshot.visualLineIndexForCursor(
       b.document.content.getLine(cursor.line).getOrElse(""),
       cursor.column,
       width,
-      AwtFonts.spec(font),
+      font,
       rowAffinity = cursor.rowAffinity,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -147,8 +148,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
     val scene = caches.authoritativeScene.forState(
       state,
       size,
-      AwtFonts.spec(AwtFonts.previewCodeFont(config)),
-      AwtFonts.spec(AwtFonts.previewTextFont(config))
+      FontLoader.previewCodeSpec(config),
+      FontLoader.previewTextSpec(config)
     )
     val b        = buffer(state)
     val snapshot = scene.textSnapshot(paneId).getOrElse(fail("no text snapshot"))
@@ -219,8 +220,8 @@ class CursorCentringStabilitySpec extends AnyFlatSpec with Matchers:
       .forState(
         state,
         state.runtime.viewportSize.getOrElse(fail("no viewport size")),
-        AwtFonts.spec(AwtFonts.previewCodeFont(config)),
-        AwtFonts.spec(AwtFonts.previewTextFont(config))
+        FontLoader.previewCodeSpec(config),
+        FontLoader.previewTextSpec(config)
       )
       .textSnapshot(paneId)
       .getOrElse(fail("no text snapshot"))

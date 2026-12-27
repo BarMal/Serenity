@@ -1,13 +1,12 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
 import java.nio.file.Path
 
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
 import com.serenity.{MockRenderSurface, TestWorkspaceTrees}
@@ -23,7 +22,7 @@ class SegmentTitleFitCallSitesSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font     = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12)
   private val metrics  = TestMeasure.cellMetrics(font)
   private val viewport = ViewportSize(60, 12)
   private val paneId   = PaneId(0)
@@ -61,8 +60,8 @@ class SegmentTitleFitCallSitesSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       metrics,
       None,
       caches

@@ -1,13 +1,13 @@
 package com.serenity.testkit
 
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
-import java.util.concurrent.{Executors, TimeUnit}
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.{Executors, ScheduledExecutorService, TimeUnit}
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
-import org.scalatest.Reporter
+import org.scalatest.ResourcefulReporter
 import org.scalatest.events.{
   Event,
   SuiteAborted,
@@ -126,7 +126,7 @@ final class TestHangBoundReporter(
     overdue: TestHangBound.Overdue,
     grace: FiniteDuration,
     period: Option[FiniteDuration]
-) extends Reporter:
+) extends ResourcefulReporter:
 
   def this() = this(
     TestHangBound.boundFor,
@@ -172,7 +172,13 @@ final class TestHangBoundReporter(
     * that failure must still take the test off the overdue list (#2559).
     */
   private val endedUnreported = AtomicReference(Map.empty[Key, Running])
-  private val ticking         = AtomicBoolean(false)
+  private val checker         = AtomicReference(Option.empty[ScheduledExecutorService])
+
+  /** Held while a test is marked interrupted and its interrupt recorded, and while one stops being watched: a result
+    * that arrives mid-interrupt would otherwise be recorded first, emitting its line before the interrupt's and, for a
+    * failure, leaving the test overdue (#3032).
+    */
+  private val transition = Object()
 
   override def apply(event: Event): Unit = event match
     case started: TestStarting =>
@@ -200,7 +206,13 @@ final class TestHangBoundReporter(
     case done: SuiteAborted   => ended((key, _) => key.suiteId == done.suiteId, Ending.Failed)
     case _                    => ()
 
-  def isWatching: Boolean = running.get.nonEmpty
+  /** False only once every test it stopped watching has had its line emitted: stopping and emitting share `transition`,
+    * and a caller that reads what was emitted once this is false must not find a line still to come.
+    */
+  def isWatching: Boolean = transition.synchronized(running.get.nonEmpty)
+
+  /** Stops the checks; ScalaTest disposes a reporter when the run ends. */
+  def dispose(): Unit = checker.getAndSet(None).foreach(_.shutdownNow())
 
   private enum Ending:
     case Failed, WithoutFailing
@@ -217,6 +229,9 @@ final class TestHangBoundReporter(
     if ending == Ending.Failed then before.filter(which(_, _)).values.foreach(test => overdue.failed(test.pastBound))
 
   private def stopWatching(ended: (Key, Running) => Boolean, ending: Ending): Map[Key, Running] =
+    transition.synchronized(stoppedWatching(ended, ending))
+
+  private def stoppedWatching(ended: (Key, Running) => Boolean, ending: Ending): Map[Key, Running] =
     val before  = running.getAndUpdate(_.filterNot(ended(_, _)))
     val stopped = before.filter(ended(_, _))
     val now     = nanoTime()
@@ -235,21 +250,25 @@ final class TestHangBoundReporter(
 
   private def startTicking(): Unit =
     period.foreach { every =>
-      if ticking.compareAndSet(false, true) then
+      if checker.get.isEmpty then
         val scheduler = Executors.newSingleThreadScheduledExecutor { task =>
-          val thread = Thread(task, "test-hang-bound")
+          val thread = Thread(task, TestHangBoundReporter.CheckerThread)
           thread.setDaemon(true)
           thread
         }
-        scheduler.scheduleWithFixedDelay(
-          () =>
-            Try(check()); ()
-          ,
-          every.toMillis,
-          every.toMillis,
-          TimeUnit.MILLISECONDS
-        )
-        ()
+        if checker.compareAndSet(None, Some(scheduler)) then
+          scheduler.scheduleWithFixedDelay(
+            () =>
+              Try(check()); ()
+            ,
+            every.toMillis,
+            every.toMillis,
+            TimeUnit.MILLISECONDS
+          )
+          ()
+        else
+          // Another event started the checks first.
+          val _ = scheduler.shutdownNow()
     }
 
   /** Looks at every test now running: interrupts the overdue, aborts the run for one that outlived its interrupt. */
@@ -269,17 +288,20 @@ final class TestHangBoundReporter(
     }
 
   private def interruptOverdue(key: Key, test: Running, unpaused: FiniteDuration, now: Long): Unit =
-    val since  = Interrupt(now, alive(test.thread))
-    val marked = running.updateAndGet(_.updatedWith(key)(_.map(_.copy(interrupted = Some(since)))))
-    if marked.contains(key) then
-      overdue.interrupted(test.pastBound)
-      emit(
-        report(
-          s"[TEST-HANG] ${test.label} has run for ${unpaused.toSeconds} s without the JVM paused, past its " +
-            s"${boundFor(test.suiteClassName).toSeconds} s bound; interrupting ${test.thread}"
+    val since = Interrupt(now, alive(test.thread))
+    val recorded = transition.synchronized {
+      val marked = running.updateAndGet(_.updatedWith(key)(_.map(_.copy(interrupted = Some(since)))))
+      if marked.contains(key) then
+        overdue.interrupted(test.pastBound)
+        emit(
+          report(
+            s"[TEST-HANG] ${test.label} has run for ${unpaused.toSeconds} s without the JVM paused, past its " +
+              s"${boundFor(test.suiteClassName).toSeconds} s bound; interrupting ${test.thread}"
+          )
         )
-      )
-      interrupt(test.thread)
+      marked.contains(key)
+    }
+    if recorded then interrupt(test.thread)
 
   private def abortStuck(test: Running): Unit =
     val cause = s"[TEST-HANG] ${test.label} is still running ${grace.toSeconds} s after it was interrupted"
@@ -287,3 +309,6 @@ final class TestHangBoundReporter(
     abort(cause)
 
 end TestHangBoundReporter
+
+object TestHangBoundReporter:
+  val CheckerThread = "test-hang-bound"

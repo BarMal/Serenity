@@ -8,14 +8,14 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
 /** A clipboard that fails is never silent: the text stays in Serenity's own clipboard, and a notice says why. */
-class ClipboardFailureNoticeSpec extends AnyFlatSpec with Matchers:
+class ClipboardFailureNoticeSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -26,11 +26,13 @@ class ClipboardFailureNoticeSpec extends AnyFlatSpec with Matchers:
     SystemClipboard(readText = IO.pure(Left(failure)), writeText = _ => IO.pure(Left(failure)))
 
   private def freshManager(): StateManager =
-    StateManager
-      .apply(
-        LoggerFactory[IO].getLogger(using LoggerName("ClipboardFailureNoticeSpec")),
-        dictionaryCache = SharedDictionary.default
-      )
+    acquire(
+      StateManager
+        .apply(
+          LoggerFactory[IO].getLogger(using LoggerName("ClipboardFailureNoticeSpec")),
+          dictionaryCache = SharedDictionary.default
+        )
+    )
       .unsafeRunSync()
 
   private def notices(manager: StateManager): List[Notice] =

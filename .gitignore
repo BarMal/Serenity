@@ -1,5 +1,6 @@
 # Scala and SBT
 target/
+target-root/
 project/project/
 project/target/
 project/.ivy/

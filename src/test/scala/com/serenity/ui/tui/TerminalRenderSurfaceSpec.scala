@@ -6,7 +6,7 @@ import com.serenity.ChromeOn
 import com.serenity.config.CursorMode
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, NamedColours}
+import com.serenity.testkit.{NamedColours, TestFontSpecs}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.{HardwareCursorShape, HardwareCursorStyle, RendererCursorOverlay, RendererEntryPoints}
@@ -301,16 +301,16 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     "delegate the caret to the terminal's own cursor instead of painting it as cell content, in blink mode" in {
       val (rs, writer) = surface(width = 80, height = 24)
       val state        = editorState(cursorMode = CursorMode.Blink)
-      val font         = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+      val font         = TestFontSpecs.logical("Monospaced", 12f)
       val cellMetrics  = CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)
 
       RendererCursorOverlay.renderWithCursorOverlay(
         state,
         rs,
         ViewportSize(80, 24),
-        AwtFonts.spec(font),
-        AwtFonts.spec(font),
-        AwtFonts.spec(font),
+        font,
+        font,
+        font,
         cellMetrics,
         cellMetrics,
         None,
@@ -328,16 +328,16 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   it should "present the terminal cursor at the editing position on a content frame" in {
     val (rs, writer) = surface(width = 80, height = 24)
     val state        = editorState(cursorMode = CursorMode.Blink)
-    val font         = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font         = TestFontSpecs.logical("Monospaced", 12f)
     val cellMetrics  = CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)
 
     RendererCursorOverlay.renderWithCursorOverlay(
       state,
       rs,
       ViewportSize(80, 24),
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
+      font,
       cellMetrics,
       cellMetrics,
       None,
@@ -394,7 +394,7 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
   "RendererCursorOverlay.renderWithCursorOverlay (surface-generic)" should
     "place the CUP escape at the cursor's real cell column on a line longer than a few characters" in {
       val (rs, writer) = surface(width = 80, height = 24)
-      val font         = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+      val font         = TestFontSpecs.logical("Monospaced", 12f)
       val cellMetrics  = CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)
       val paneId       = PaneId(0)
       val bufferId     = BufferId(1)
@@ -424,9 +424,9 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
         state,
         rs,
         ViewportSize(80, 24),
-        AwtFonts.spec(font),
-        AwtFonts.spec(font),
-        AwtFonts.spec(font),
+        font,
+        font,
+        font,
         cellMetrics,
         cellMetrics,
         None,
@@ -442,7 +442,7 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
 
   it should "place the CUP escape at the cursor's real cell row across multiple lines" in {
     val (rs, writer) = surface(width = 80, height = 24)
-    val font         = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font         = TestFontSpecs.logical("Monospaced", 12f)
     val cellMetrics  = CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)
     val paneId       = PaneId(0)
     val bufferId     = BufferId(1)
@@ -475,9 +475,9 @@ class TerminalRenderSurfaceSpec extends AnyFlatSpec with Matchers:
       state,
       rs,
       ViewportSize(80, 24),
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
+      font,
       cellMetrics,
       cellMetrics,
       None,

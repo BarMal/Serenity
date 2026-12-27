@@ -1,6 +1,6 @@
 package com.serenity.ui.theme.config
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 
 import cats.effect.IO
 import com.serenity.ui.color.RenderColor
@@ -149,8 +149,12 @@ class ConfigurableThemeManager(loader: ThemeConfigLoader):
         val userFile     = loader.getUserThemesDirectory.resolve(s"$themeName.conf")
         val resourcePath = s"${loader.getDefaultThemesResourcePath}/$themeName.conf"
 
-        loadThemeFromFile(userFile)
-          .handleErrorWith(_ => loadThemeFromResource(resourcePath))
+        val bundled =
+          com.serenity.ui.theme.DefaultThemes.bundled(themeName).fold(loadThemeFromResource(resourcePath))(IO.pure)
+
+        // A theme file of the same name in the user's folder wins over the bundled one; one that cannot be read does not.
+        IO.blocking(Files.exists(userFile))
+          .flatMap(exists => if exists then loadThemeFromFile(userFile).handleErrorWith(_ => bundled) else bundled)
           .handleErrorWith(error =>
             IO.raiseError(
               new RuntimeException(s"Theme '$themeName' not found in internal, user directory, or resources", error)

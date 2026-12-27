@@ -73,7 +73,7 @@ class JobLayoutTests(unittest.TestCase):
     def test_the_excluded_specs_run_after_the_suite_on_its_compiled_classes(self) -> None:
         job = _job("test")
         steps = _steps(job)
-        suite = next(i for i, step in enumerate(steps) if "clean test" in step)
+        suite = next(i for i, step in enumerate(steps) if "sbt -v test" in step)
         for command in ("sbt -v realBoundaryTest", "sbt -v heapMeasurementTest"):
             with self.subTest(command=command):
                 step = _step_running(job, command)

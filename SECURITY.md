@@ -12,7 +12,8 @@ Reports are answered as soon as they can be, but there is no promised response o
 
 ## Supported versions
 
-Only the latest release is supported. Fixes are not backported to older releases.
+Only the current `desktop-latest` build is supported. It is the only release, and each nightly build replaces it; a fix
+ships in the next build, and older builds are not patched.
 
 ## Scope
 
@@ -29,3 +30,6 @@ Out of scope:
 
 A weekly workflow (`.github/workflows/security-scan.yml`) checks the shipped runtime dependencies, and the Java
 runtime bundled in each published app image, against the [OSV](https://osv.dev) database and fails on any advisory at CVSS 7.0 or above, or without a score.
+It also fails when the Skia that Serenity's Skiko build pins is more than two milestones behind the Skia of the newest
+Skiko release. As of 2026-12-26 that is the scan's only failure (Skia m153 against m158); it clears with the Skiko
+0.158 upgrade ([#2916](https://github.com/BarMal/Serenity/pull/2916)). Open findings are tracked in a single issue the scan opens and updates.

@@ -9,7 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.*
 import com.serenity.state.reducers.SystemEventReducer
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.Location
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class DiagnosticRenderingSpec extends AnyFlatSpec with Matchers:
+class DiagnosticRenderingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -53,7 +53,7 @@ class DiagnosticRenderingSpec extends AnyFlatSpec with Matchers:
       runtime = initial.runtime.copy(
         languageService = initial.runtime.languageService.copy(diagnosticsState =
           initial.runtime.languageService.diagnosticsState
-            .copy(diagnostics = Map(DocumentUri(uri) -> List(diag(0, DiagnosticSeverity.Error))))
+            .copy(diagnostics = Map(DocumentUri(uri) -> LineDiagnostics.of(List(diag(0, DiagnosticSeverity.Error)))))
         )
       )
     )
@@ -73,7 +73,7 @@ class DiagnosticRenderingSpec extends AnyFlatSpec with Matchers:
       runtime = initial.runtime.copy(
         languageService = initial.runtime.languageService.copy(diagnosticsState =
           initial.runtime.languageService.diagnosticsState
-            .copy(diagnostics = Map(DocumentUri(uri) -> List(diag(0, DiagnosticSeverity.Error))))
+            .copy(diagnostics = Map(DocumentUri(uri) -> LineDiagnostics.of(List(diag(0, DiagnosticSeverity.Error)))))
         )
       )
     )
@@ -145,8 +145,10 @@ class DiagnosticRenderingSpec extends AnyFlatSpec with Matchers:
 
   "StateManager" should "apply LspDiagnosticsReceived and update diagnostics in AppState" in {
     val logger = LoggerFactory[IO].getLogger(using LoggerName("DiagnosticRenderingSpec"))
-    val sm = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    val sm = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    )
       .unsafeRunSync()
 
     val uri   = openBufferUri

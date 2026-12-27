@@ -44,38 +44,55 @@ private[serenity] object AppRuntimeRenderLoops:
     renderCaches: com.serenity.state.manager.RenderCaches,
     lastInput: Ref[IO, Option[FiniteDuration]] = Ref.unsafe[IO, Option[FiniteDuration]](None)
   )(using Logger[IO]): Stream[IO, Unit] =
-    (blinkTicks(loadModel, windowFocused, cursorIdleInterval, lastInput) ++
-      Stream.emit(IdleTick.HoldSolid) ++ Stream.never[IO])
-      .interruptWhen(fastModeSignal.discrete)
-      .evalMap {
-        case IdleTick.Blink(visible) =>
-          runIdleRenderStep(
-            currentStateForDiagnostics,
-            loadModel,
-            pendingPaintDamage,
-            checkResizeAndHandle,
-            cursorVisible,
-            renderCursorOnly,
-            requestFastRender,
-            cursorIdleInterval,
-            renderCaches,
-            Some(visible)
-          )
-        case IdleTick.HoldSolid =>
-          holdCaretSolid(
-            currentStateForDiagnostics,
-            loadModel,
-            pendingPaintDamage,
-            cursorVisible,
-            renderCursorOnly,
-            requestFastRender,
-            renderCaches
-          )
+    def paint(tick: IdleTick): IO[Unit] = tick match
+      case IdleTick.Blink(visible) =>
+        runIdleRenderStep(
+          currentStateForDiagnostics,
+          loadModel,
+          pendingPaintDamage,
+          checkResizeAndHandle,
+          cursorVisible,
+          renderCursorOnly,
+          requestFastRender,
+          cursorIdleInterval,
+          renderCaches,
+          Some(visible)
+        )
+      case IdleTick.HoldSolid =>
+        holdCaretSolid(
+          currentStateForDiagnostics,
+          loadModel,
+          pendingPaintDamage,
+          cursorVisible,
+          renderCursorOnly,
+          requestFastRender,
+          renderCaches
+        )
+
+    def idle(ticks: BlinkTicks): IO[Unit] =
+      ticks.next.flatMap {
+        case Some((tick, later)) => paint(tick) >> idle(later)
+        case None                => paint(IdleTick.HoldSolid) >> IO.never
       }
+
+    // Every keystroke ends this phase, so the whole of it is raced against the signal once: interrupting a stream took
+    // longer to wake the render loop.
+    Stream.exec(
+      fastModeSignal.get.ifM(
+        IO.unit,
+        IO.race(
+          fastModeSignal.waitUntil(identity),
+          blinkTicks(loadModel, windowFocused, cursorIdleInterval, lastInput).flatMap(idle)
+        ).void
+      )
+    )
 
   private enum IdleTick:
     case Blink(visible: Boolean)
     case HoldSolid
+
+  /** Waits for the next blink and gives it with those after it, or nothing once the caret has blinked its time. */
+  final private case class BlinkTicks(next: IO[Option[(IdleTick, BlinkTicks)]])
 
   /** The blink ticks still to come, each carrying the visibility the schedule gives it. A tick that fell inside a fast
     * frame is emitted as soon as the phase resumes, and a new input or focus gain restarts the count.
@@ -85,8 +102,8 @@ private[serenity] object AppRuntimeRenderLoops:
     windowFocused: SignallingRef[IO, Boolean],
     cursorIdleInterval: AppConfig => Option[FiniteDuration],
     lastInput: Ref[IO, Option[FiniteDuration]]
-  ): Stream[IO, IdleTick] =
-    Stream.eval(IO.monotonic).flatMap { phaseStart =>
+  ): IO[BlinkTicks] =
+    IO.monotonic.map { phaseStart =>
       val inputAt = lastInput.get.map(_.getOrElse(phaseStart))
 
       def lastTickOf(seen: Option[(FiniteDuration, Long)], at: FiniteDuration): Long =
@@ -115,7 +132,9 @@ private[serenity] object AppRuntimeRenderLoops:
               else IO.pure(None)
         yield next
 
-      Stream.unfoldEval(Option.empty[(FiniteDuration, Long)])(nextBlink)
+      def from(seen: Option[(FiniteDuration, Long)]): BlinkTicks =
+        BlinkTicks(nextBlink(seen).map(_.map((tick, now) => tick -> from(now))))
+      from(None)
     }
 
   /** Paints the caret visible if the last blink left it hidden, so it stays solid while the phase waits. Like a blink
@@ -188,7 +207,8 @@ private[serenity] object AppRuntimeRenderLoops:
       markUserInput: IO[Unit] = IO.unit,
       damagePublishedFor: AppState => IO[Unit] = _ => IO.unit,
       observeBatch: (AppState, AppState) => IO[Unit] = (_, _) => IO.unit,
-      logEvent: (Event, com.serenity.state.models.Focus) => IO[Unit] = (_, _) => IO.unit
+      logEvent: (Event, com.serenity.state.models.Focus) => IO[Unit] = (_, _) => IO.unit,
+      primarySelection: PrimarySelectionLink = PrimarySelectionLink.none
   )
 
   /** Applies each batch in as few dispatches as its clipboard events allow, and reports its damage once. */
@@ -222,13 +242,15 @@ private[serenity] object AppRuntimeRenderLoops:
       case ApplyStage.Decode      => FramePhase.ApplyDecode
       case ApplyStage.TypedStep   => FramePhase.ApplyTypedStep
       case ApplyStage.Event       => FramePhase.ApplyEvent
+      case ApplyStage.Placement   => FramePhase.ApplyPlacement
       case ApplyStage.TypedCommit => FramePhase.ApplyTypedCommit
     new ApplyStages:
       def sync[A](stage: ApplyStage)(work: => A): A    = timings.timed(phase(stage))(work)
       def io[A](stage: ApplyStage)(work: IO[A]): IO[A] = timings.timedIO(phase(stage))(work)
 
   /** Each dispatch's damage is published as soon as it lands, so the oldest input of a long batch shows in the next
-    * frame instead of waiting for the inputs queued behind it.
+    * frame instead of waiting for the inputs queued behind it -- or for the follow-up work of the typed run that ends
+    * the batch, which runs once the damage is out.
     */
   private def dispatchInputs(
     context: InputBatchContext,
@@ -237,9 +259,7 @@ private[serenity] object AppRuntimeRenderLoops:
   )(using com.serenity.rope.Balance): IO[Unit] =
     for
       _     <- IO(context.frameTimings.inputApplyStarted())
-      batch <- context.stateManager.applyEventBatch(inputs, steps)
-      _     <- IO(context.frameTimings.inputApplyFinished())
-      _     <- IO(traceAppliedKeys(context.frameTimings.keyLatency, inputs, batch.remaining))
+      batch <- context.stateManager.applyEventBatch(inputs, steps, published(context, inputs))
       _     <- batch.applied.traverse_(context.logEvent(_, batch.after.app.persisted.focus))
       _     <- context.observeBatch(batch.before.app, batch.after.app)
       _ <- ClipboardEventSync.exportIfCopied(
@@ -248,15 +268,23 @@ private[serenity] object AppRuntimeRenderLoops:
         context.systemClipboard,
         context.stateManager
       )
-      _ <- IO.whenA(batch.applied.nonEmpty)(
+      _ <- context.primarySelection.offerChanged(batch.before.app, batch.after.app)
+      _ <- batch.isolated.fold(IO.unit)(applyIsolated(context, steps, _))
+      _ <- IO.whenA(batch.remaining.nonEmpty)(dispatchInputs(context, steps, batch.remaining))
+    yield ()
+
+  /** What a batch hands the frame as soon as it is applied, ahead of the follow-up work of its last typed run. */
+  private def published(context: InputBatchContext, inputs: List[PendingInput])(
+    batch: EventBatch[PendingInput]
+  )(using com.serenity.rope.Balance): IO[Unit] =
+    IO(context.frameTimings.inputApplyFinished()) >>
+      IO(traceAppliedKeys(context.frameTimings.keyLatency, inputs, batch.remaining, batch.after.commits)) >>
+      IO.whenA(batch.applied.nonEmpty)(
         context.frameTimings.timedIO(FramePhase.ApplyDamage)(
           context.emitDamage(DamageProducer.forTransition(batch.before.app, batch.after.app)) >>
             context.damagePublishedFor(batch.after.app)
         ) >> IO(context.frameTimings.keyLatency.damageEmitted())
       )
-      _ <- batch.isolated.fold(IO.unit)(applyIsolated(context, steps, _))
-      _ <- IO.whenA(batch.remaining.nonEmpty)(dispatchInputs(context, steps, batch.remaining))
-    yield ()
 
   /** Counts the isolated input as applied with its slice, as it leaves `remaining` there, so later keystrokes keep
     * their place in arrival order.
@@ -264,20 +292,26 @@ private[serenity] object AppRuntimeRenderLoops:
   private def traceAppliedKeys(
     trace: KeyLatencyTrace,
     inputs: List[PendingInput],
-    remaining: List[PendingInput]
+    remaining: List[PendingInput],
+    commit: Long
   ): Unit =
     if trace.isEnabled then
-      trace.keysApplied(inputs.take(inputs.size - remaining.size).count {
-        case PendingInput.Keystroke(_) => true
-        case PendingInput.Ready(_)     => false
-      })
+      trace.keysApplied(
+        inputs.take(inputs.size - remaining.size).count {
+          case PendingInput.Keystroke(_) => true
+          case PendingInput.Ready(_)     => false
+        },
+        Some(commit)
+      )
 
-  private def applyIsolated(context: InputBatchContext, steps: EventBatchSteps[PendingInput], event: Event)(using
+  private def applyIsolated(context: InputBatchContext, steps: EventBatchSteps[PendingInput], isolated: Event)(using
     com.serenity.rope.Balance
   ): IO[Unit] =
-    ClipboardEventSync.beforeEvent(event, context.stateManager, context.systemClipboard) >>
-      dispatchInputs(context, steps.copy(isolate = _ => false), List(PendingInput.Ready(event))) >>
-      ClipboardEventSync.afterEvent(event, context.stateManager, context.systemClipboard)
+    ClipboardEventSync.withPrimarySelection(isolated, context.stateManager, context.primarySelection).flatMap { event =>
+      ClipboardEventSync.beforeEvent(event, context.stateManager, context.systemClipboard) >>
+        dispatchInputs(context, steps.copy(isolate = _ => false), List(PendingInput.Ready(event))) >>
+        ClipboardEventSync.afterEvent(event, context.stateManager, context.systemClipboard)
+    }
 
   private def isPointerInput(input: PendingInput): Boolean =
     input match
@@ -367,12 +401,11 @@ private[serenity] object AppRuntimeRenderLoops:
           // Cleared before the read, never after: a key is applied and then its damage emitted, so damage emitted
           // before this clear is in the model read next, and damage emitted after it stays set and owes another frame.
           _ <- pendingDamage.set(Damage.Nothing)
-          // Before the read, so a keystroke whose damage lands during it is credited to the next frame, never to one
-          // that may not show it.
-          _ <- IO(keyLatency.frameModelRead())
           model <- withRuntimeDiagnostics("render loop", "fast.state", currentStateForDiagnostics)(
             stateManager.getModel
           )
+          // The commit it read decides which keystrokes this frame shows, whenever they were stamped (#3039).
+          _         <- IO(keyLatency.frameModelRead(Some(model.commits)))
           covered   <- damagePublishedFor.get
           published <- pendingPaintDamage.getAndSet(Damage.Nothing)
           previous  <- lastDrawnState.getAndSet(Some(model.app))

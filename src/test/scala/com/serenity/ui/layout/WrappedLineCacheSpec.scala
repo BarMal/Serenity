@@ -1,8 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
 import com.serenity.richtext.{
   InlineMark,
   ParagraphRole,
@@ -13,7 +10,8 @@ import com.serenity.richtext.{
 }
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.TableDrivenPropertyChecks
@@ -22,9 +20,9 @@ class WrappedLineCacheSpec extends AnyFlatSpec with Matchers with TableDrivenPro
 
   given Balance = Balance.default
 
-  private val sans  = Font(Font.SANS_SERIF, Font.PLAIN, 13)
-  private val serif = Font(Font.SERIF, Font.PLAIN, 14)
-  private val mono  = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val sans  = TestFontSpecs.logical("SansSerif", 13f)
+  private val serif = TestFontSpecs.logical("Serif", 14f)
+  private val mono  = TestFontSpecs.logical("Monospaced", 12f)
   private val prose =
     "The quick brown fox jumps over the lazy dog while the wrap width keeps folding this sentence onto new rows."
 
@@ -32,7 +30,7 @@ class WrappedLineCacheSpec extends AnyFlatSpec with Matchers with TableDrivenPro
     text: String,
     cache: WrappedLineCache,
     widthPx: Int = 180,
-    font: Font = sans,
+    font: FontSpec = sans,
     bufferLine: Int = 0,
     maxVisualLines: Int = Int.MaxValue,
     cellMetrics: Option[CellMetrics] = None,
@@ -42,7 +40,7 @@ class WrappedLineCacheSpec extends AnyFlatSpec with Matchers with TableDrivenPro
       text,
       bufferLine,
       widthPx,
-      AwtFonts.spec(font),
+      font,
       maxVisualLines = maxVisualLines,
       cellMetricsOverride = cellMetrics,
       forceCellLayout = forceCellLayout,
@@ -68,7 +66,7 @@ class WrappedLineCacheSpec extends AnyFlatSpec with Matchers with TableDrivenPro
     )
 
   private def snapshot(buffer: Buffer, cache: WrappedLineCache, widthPx: Int = 200): TextLayoutSnapshot =
-    TextLayoutSnapshot.fromBuffer(buffer, widthPx, AwtFonts.spec(serif), wrapCache = cache)
+    TextLayoutSnapshot.fromBuffer(buffer, widthPx, serif, wrapCache = cache)
 
   "WrappedLineCache" should "serve a plain line identical to an uncached wrap" in {
     val cache    = TestMeasure.wrapCache()
@@ -97,15 +95,15 @@ class WrappedLineCacheSpec extends AnyFlatSpec with Matchers with TableDrivenPro
   it should "miss whenever any ingredient of the wrap changes" in {
     val cache = TestMeasure.wrapCache()
     // Layout reads the font's own ingredients, not a render context (Skia has none): ligatures and slant are two.
-    val withLigatures = sans.deriveFont(java.util.Map.of(TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON))
-    val italic        = sans.deriveFont(Font.ITALIC)
+    val withLigatures = sans.copy(ligatures = true)
+    val italic        = TestFontSpecs.logical("SansSerif", 13f, italic = true)
     val variants: List[() => Vector[TextVisualLine]] = List(
       () => wrap(prose, cache),
       () => wrap(prose + "!", cache),
       () => wrap(prose, cache, widthPx = 181),
       () => wrap(prose, cache, font = serif),
-      () => wrap(prose, cache, font = sans.deriveFont(14.0f)),
-      () => wrap(prose, cache, font = sans.deriveFont(Font.BOLD)),
+      () => wrap(prose, cache, font = sans.atSize(14.0f)),
+      () => wrap(prose, cache, font = TestFontSpecs.logical("SansSerif", 13f, bold = true)),
       () => wrap(prose, cache, font = withLigatures),
       () => wrap(prose, cache, font = italic),
       () => wrap(prose, cache, font = mono, forceCellLayout = true),

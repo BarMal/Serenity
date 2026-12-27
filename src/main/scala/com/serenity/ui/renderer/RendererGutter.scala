@@ -20,13 +20,14 @@ object RendererGutter:
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     rows: PaneId => Repaint[Int],
+    rails: FrameColumnRails,
     railRows: PaneId => Repaint[Int] = _ => Repaint.all[Int]
   ): Unit =
     if state.chrome.lineNumbers then
       // Multi-column e-reader layout (issue #1338, Phase 2 / slice 2): a column-mode page has no single shared
       // pane-level rail (`LayoutEngine` reserves none in that case); each column carries its own rail on its left edge,
       // painted inline against that column's own chunk of rows.
-      if paintsColumnRails(state) then renderPerColumnRails(state, context, renderPlan, railRows)
+      if paintsColumnRails(state) then renderPerColumnRails(state, context, rails, railRows)
       else
         context.surface.text.setFont(context.uiFont)
         renderPlan.layoutContract.panesInOrder.foreach { (paneId, pane) =>
@@ -51,32 +52,28 @@ object RendererGutter:
   private def renderPerColumnRails(
     state: AppState,
     context: RenderContext,
-    renderPlan: EditorPaneRenderPlan,
+    rails: FrameColumnRails,
     railRows: PaneId => Repaint[Int]
   ): Unit =
     context.surface.text.setFont(context.uiFont)
     state.persisted.layout.editorPanes.foreach {
       case (paneId, _) =>
-        renderPlan.paneLayouts.get(paneId).foreach { paneLayout =>
-          val columns = renderPlan.columnSnapshotsFor(paneId)
-          columns.zip(ColumnPaneRows.localRepaints(columns, railRows(paneId))).foreach { (placement, rows) =>
-            if placement.gutterWidthCells > 0 then
-              renderColumnRail(state, context, paneLayout.contentRect, placement, rows)
-          }
+        val columns = rails.of(paneId)
+        columns.zip(ColumnPaneRows.localRepaints(columns.map(_.placement), railRows(paneId))).foreach { (rail, rows) =>
+          if rail.placement.gutterWidthCells > 0 then renderColumnRail(state, context, rail, rows)
         }
     }
 
   private def renderColumnRail(
     state: AppState,
     context: RenderContext,
-    contentRect: LayoutRect,
-    placement: ColumnSnapshotPlacement,
+    rail: ColumnRail,
     rows: Repaint[Int]
   ): Unit =
     val surface  = context.surface
-    val railRect = ColumnRails.railRect(contentRect, placement)
-    val snapshot = placement.snapshot
-    val kept     = ColumnRails.keptBands(context, railRect, snapshot, rows)
+    val railRect = rail.rect
+    val snapshot = rail.placement.snapshot
+    val kept     = rail.keptBands(rows)
     val cells    = context.cellMetrics
 
     surface.setBackgroundColor(gutterBackground(state))
@@ -276,6 +273,12 @@ object RendererGutter:
   private def fillPixelRect(surface: RenderSurface, rect: PixelRect): Unit =
     surface.text.drawRunPx(rect.xPx.toFloat, rect.yPx, rect.widthPx.toFloat, rect.heightPx, 0, "")
 
+  /** The visual rows a counter numbers, each with the screen row its number sits on: every row whose text the pane
+    * shows. A prose font whose line is shorter than the grid's cell shows more rows than the counter has cells.
+    */
+  private[renderer] def numberedRows(rowMetrics: TextRowMetrics, rowCount: Int): List[(Int, Int)] =
+    (0 until rowCount).iterator.takeWhile(rowMetrics.lineFits).map(index => index -> rowMetrics.screenRow(index)).toList
+
   private def renderLineNumberRows(
     state: AppState,
     context: RenderContext,
@@ -300,37 +303,27 @@ object RendererGutter:
                 buf        <- buffer
               yield RendererPaneSetup.snapshotForBuffer(buf, paneLayout.contentRect, state, context)
             }
-        val rowCount = snapshot.map(_.visualLines.length).getOrElse(0)
-        val rowSlots =
-          renderPlan.paneLayouts
-            .get(paneId)
-            .toList
-            .flatMap(layout =>
-              if dividerOnLeft then layout.rightLineNumberRowSlots(rowCount) else layout.lineNumberRowSlots(rowCount)
-            )
-        snapshot.toList.flatMap { snapshot =>
+        snapshot.toList.filter(_ => renderPlan.paneLayouts.contains(paneId)).flatMap { snapshot =>
           val rowMetrics   = RendererPaneContent.textRowMetrics(lineRect, context, snapshot)
           val measuredFont = measuredLineNumberFont(buffer, snapshot, context, lineRect)
-          rowSlots.toList.flatMap {
-            case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), rowY) if rowMetrics.lineFits(index) =>
-              snapshot.visualLines.lift(index).toList.flatMap { visualLine =>
-                renderLineNumberRow(
-                  state,
-                  context,
-                  renderPlan,
-                  lineRect,
-                  surface,
-                  pane,
-                  measuredFont,
-                  snapshot,
-                  rowMetrics.lineTopPx(index),
-                  visualLine,
-                  rowY + rowMetrics.blankRowsAbove(index),
-                  dividerOnLeft,
-                  paintsNumber = rows.includes(index)
-                )
-              }
-            case _ => Nil
+          numberedRows(rowMetrics, snapshot.visualLines.length).flatMap { (index, screenRow) =>
+            snapshot.visualLines.lift(index).toList.flatMap { visualLine =>
+              renderLineNumberRow(
+                state,
+                context,
+                renderPlan,
+                lineRect,
+                surface,
+                pane,
+                measuredFont,
+                snapshot,
+                rowMetrics.lineTopPx(index),
+                visualLine,
+                screenRow,
+                dividerOnLeft,
+                paintsNumber = rows.includes(index)
+              )
+            }
           }
         }
       }

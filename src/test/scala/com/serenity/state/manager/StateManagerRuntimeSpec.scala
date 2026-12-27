@@ -19,7 +19,7 @@ import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.{AppState, BufferId, SurfaceContent}
 import com.serenity.state.reducers.{AppEffect, LspQueueEffect}
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.theme.config.AppThemeManager
@@ -28,7 +28,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class StateManagerRuntimeSpec extends AnyFlatSpec with Matchers:
+class StateManagerRuntimeSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -53,7 +53,6 @@ class StateManagerRuntimeSpec extends AnyFlatSpec with Matchers:
       lspQueue = lspQueue,
       mouseTargetCacheRef = mouseTargetCacheRef,
       onFontConfigChanged = (_: FontConfig) => IO.unit,
-      deviceTextScaleProvider = IO.pure(1.0),
       configPersistencePath = None,
       uiPresetStore = UiPresetStore.default,
       windowSizeProvider = IO.pure(Some(PreferredWindowSize(1000, 700))),
@@ -73,7 +72,6 @@ class StateManagerRuntimeSpec extends AnyFlatSpec with Matchers:
       runtime.mouseTargetCacheRef,
       runtime.onFontConfigChanged,
       runtime.endInputMethodComposition,
-      runtime.deviceTextScaleProvider,
       runtime.configPersistencePath,
       runtime.uiPresetStore,
       runtime.windowSizeProvider,
@@ -119,7 +117,7 @@ class StateManagerRuntimeSpec extends AnyFlatSpec with Matchers:
               (task.started.complete(()) >> IO.never[ProjectTaskResult]).onCancel(task.destroyed.complete(()).void)
             )
           )
-      operations <- StateManagerOperationBoundary.create(modelRef, runtime.logger)
+      operations <- acquire(StateManagerOperationBoundary.create(modelRef, runtime.logger))
     yield (compose(runtime.copy(runProjectTask = launcher), operations), operations)
 
   private def projectCommand(intent: ProjectIntent): Command =
@@ -157,7 +155,6 @@ class StateManagerRuntimeSpec extends AnyFlatSpec with Matchers:
         lspQueue = lspQueue,
         mouseTargetCacheRef = mouseTargetCacheRef,
         onFontConfigChanged = (_: FontConfig) => IO.unit,
-        deviceTextScaleProvider = IO.pure(1.0),
         configPersistencePath = None,
         uiPresetStore = UiPresetStore.default,
         windowSizeProvider = IO.pure(Some(PreferredWindowSize(1000, 700))),

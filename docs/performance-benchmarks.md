@@ -58,12 +58,29 @@ Scenarios cover:
 - `laptop.input.state_manager.typing_random_letters`: seeded-random letters (about one in six a space) typed at the
   prose cursor, so nearly every keystroke misses the wrap cache that `continuous_typing`'s cyclic a..z and
   `type_and_delete`'s re-typed text hit.
+- `laptop.render.typing_frame_2x.{mixed_scripts,joined_emoji}.skia_raster` (#3181): a keystroke and its damaged frame,
+  with a new letter every call, in lines mixing Latin, Cyrillic, Korean and emoji, and in Latin lines full of joined
+  emoji and variants. Run alone with
+  `xvfb-run -a sbt "app/Test/runMain com.serenity.perf.MixedScriptTypingBenchmarks"`.
 - `laptop.input.state_manager.first_page_down_cold` (#2575): the first PageDown of a session over the
   300-paragraph prose, once the page it needs has been wrapped ahead (#2489). Every sample pages a new `StateManager`, built off the
   clock (`BenchmarkRunner.Benchmark.fresh`), so it sees what `page_down_up`'s already wrapped pages cannot. It fails,
   rather than slows down, if the page was not wrapped ahead. Report-only: the nightly ABBA collects its noise first.
 - `laptop.input.state_manager.typing_long_paragraph`: the same typing into one 4000-character paragraph with no
   newlines, to show per-keystroke cost against paragraph length.
+- `skia.laptop.render.page_down_fresh_2x`: the frame a PageDown draws onto a page its render caches have not drawn, on
+  Skia's CPU raster surface at 2x. Every sample gets a new prose session (built off the clock with
+  `BenchmarkRunner.Benchmark.fresh`) that has drawn its first page with its own render caches and wrapped the next page
+  ahead, as an editor left open for a moment has, then times drawing the page PageDown lands on. The
+  `panes.split*.page_down_frame` rows alternate two pages, so after their first pair both come from caches and they time
+  a PageDown no user makes. It fails, rather than slows down, if the frame draws fewer than 30 rows or differs from a
+  frame drawn from scratch. Judged by the nightly ABBA like the other `skia.` rows.
+- `skia.buffers.gui_cold_frame.open_{1,20}.{code,prose}`: the cold frames of `buffers.switch_cold_frame.*` as the
+  graphical app draws them. The graphical frontends count a long document's rows for its scrollbar on another thread
+  after the frame (`ScrollCounting.forFrontend`, deferred), while the test caches the `buffers.switch_cold_frame.*` rows
+  use count them inside the frame, as only the terminal does; that count was about half of a cold prose frame. Here the
+  count goes to an executor that never runs it, so the row times the frame alone. The `buffers.switch_cold_frame.*` rows
+  stay as the terminal's measure. Judged by the nightly ABBA like the other `skia.` rows.
 
 - `skia.compare.{skia_raster,java2d}.{system_monospace,bundled_ligature_font}.*` (#2575): the typing frame, the
   3-line scroll frame and a random-letter typing frame, each drawn by Skia's CPU raster surface
@@ -191,11 +208,11 @@ The run-to-run spread on the sub-millisecond boundary rows is up to about 12%, s
 | flat start | 5 rounds within 10% and at least 10,000 warm-up invocations: stop | 10,000 is the C2 figure in `BenchmarkRunner`'s own warm-up comment; the 10% is a choice |
 | steadiness window | the last 40 rounds (4 s), first-half median against second-half median within 20% | replay of 24 cold JVMs: 19 of 24 landed within 1.25x of their final plateau (the 2 s / 5% window of `settle`: 9 of 24) |
 | per-row cap | 3 s | a choice; the measured ramp to plateau averaged 5.9 s, so the cap, not the window, ends most ramping rows (27 or 28 per run) |
-| per-run cap | 90 s, spent in suite order | a choice; spent in every one of nine instrumented runs after the first 36 to 44 rows |
+| per-run budget | one per-row cap (3 s) and one round (100 ms) for each row the run holds, spent in suite order; the round covers a row stopping at the end of the round that passes its cap | a flat 90 s ran out mid-shard once the suite was split: at row 48 of shard 2/3 and row 45 of 3/3, so the rows after it were timed cold, e.g. `laptop.render.typing_frame_floating_2x.skia_raster` at 3.8 to 5.0 ms against 2.5 ms warmed (#2988) |
 
-`-Dserenity.bench.warmup.rowCapSeconds=` and `runCapSeconds=` change the caps for a study, and `-Dserenity.bench.warmup=off` turns the extension off. Rows with `fixedSampleCount` (those that grow the state they time, such as `prose.markdown_enter.renumber`, which adds a line per call) are not extended: extra calls would change their p50 instead of settling it. That is why `prose.markdown_enter.renumber` read 3.97x slower in the first experiment.
+`-Dserenity.bench.warmup.rowCapSeconds=` changes the per-row cap and `runCapSeconds=` sets a run cap in place of the sized budget, for a study, and `-Dserenity.bench.warmup=off` turns the extension off. Rows with `fixedSampleCount` (those that grow the state they time, such as `prose.markdown_enter.renumber`, which adds a line per call) are not extended: extra calls would change their p50 instead of settling it. That is why `prose.markdown_enter.renumber` read 3.97x slower in the first experiment.
 
-**Order is part of the measurement.** The budget is spent in list order, and the first 36 to 44 rows are extended; the other rows, which are not, still improved, plausibly because the early warm-up compiled shared code (inference, not isolated). `PerformanceBenchmarksOrderSpec` pins the first 40 row names so that a reorder is a deliberate change; it reads them with `PerformanceBenchmarks.names`, which builds no window and no fixture, because a benchmark is declared as its name and settings and the runner builds its fixture just before it verifies, warms up and times it. The 2x HiDPI job runs the suite as two shards (`--shard=1/2`, `--shard=2/2`: the first 40% of the rows and the rest, a split from measured job times that moves as rows are added); each shard is a separate JVM with its own 90 s budget, and the retained-heap rows run in the first shard only. The 2x job (`perf-2x` in `ci.yml`) runs nightly on master and on pull requests that carry the `perf` label, not on merge trains or unlabelled pull requests (#2618); a failed nightly run is also written on #2643.
+**Order is part of the measurement.** The budget is spent in list order, and the first 36 to 44 rows are extended; the other rows, which are not, still improved, plausibly because the early warm-up compiled shared code (inference, not isolated). `PerformanceBenchmarksOrderSpec` pins the first 40 row names so that a reorder is a deliberate change; it reads them with `PerformanceBenchmarks.names`, which builds no window and no fixture, because a benchmark is declared as its name and settings and the runner builds its fixture just before it verifies, warms up and times it. The 2x HiDPI job runs the suite as two shards (`--shard=1/2`, `--shard=2/2`: the first 40% of the rows and the rest, a split from measured job times that moves as rows are added); each shard is a separate JVM with a budget sized to its own rows, and the retained-heap rows run in the first shard only. Every result file records the budget, what was spent and any row the budget cut short (`context,warmup_budget_s`, `warmup_spent_s` and `warmup_cut_short`), so a row timed before it was warm shows in the results instead of only in its numbers. The 2x job (`perf-2x` in `ci.yml`) runs nightly on master and on pull requests that carry the `perf` label, not on merge trains or unlabelled pull requests (#2618); a failed nightly run is also written on #2643.
 
 **Measured** (12 full runs with the extension against 12 without, 4-core container; container figures):
 

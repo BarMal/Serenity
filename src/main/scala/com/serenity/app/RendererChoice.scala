@@ -28,7 +28,24 @@ object RendererChoice:
       clockResolutionMs: Double,
       fullWindowMs: Map[String, Double],
       clock: Clock = Clock.Pixel,
-      canvasPixels: Long = 0L
+      canvasPixels: Long = 0L,
+      burst: Option[BurstStats] = None
+  )
+
+  /** What a run's bursts of typing measured ([[RendererWorkload.BurstPlan]]): how many bursts of how many keys how far
+    * apart, the last key's key-to-screen median and 95th percentile, the slowest key's median, the drain's median and
+    * 95th percentile, and how many bursts did not finish painting in time. Only the in-app clock times bursts.
+    */
+  final case class BurstStats(
+      bursts: Int,
+      keys: Int,
+      spacingMs: Double,
+      lastKeyP50Ms: Double,
+      lastKeyP95Ms: Double,
+      worstKeyP50Ms: Double,
+      drainP50Ms: Double,
+      drainP95Ms: Double,
+      timedOut: Int
   )
 
   /** What a run's times were read from: the screen's pixels, or, where the screen cannot be read, the app's own stamps

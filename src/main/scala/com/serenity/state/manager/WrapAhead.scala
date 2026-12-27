@@ -1,7 +1,7 @@
 package com.serenity.state.manager
 
-import java.util.concurrent.Executor
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
+import java.util.concurrent.{ConcurrentHashMap, Executor}
 
 import scala.concurrent.duration.*
 import scala.util.Try
@@ -27,6 +27,12 @@ object WrapAhead:
 
   val none: WrapAhead = _ => ()
 
+  /** Both `first` and `second`, in that order, for every commit. */
+  def both(first: WrapAhead, second: WrapAhead): WrapAhead =
+    state =>
+      first.after(state)
+      second.after(state)
+
   /** How long the input stays quiet before the window is laid out: a burst of typing gives it no gap, typing at a
     * steady pace or paging does.
     */
@@ -37,12 +43,45 @@ object WrapAhead:
     prepare: AppState => Unit,
     timer: QuietTimer = QuietTimer.shared,
     executor: Executor = ScrollCountExecutor.shared,
-    quiet: FiniteDuration = QuietPeriod
+    quiet: FiniteDuration = QuietPeriod,
+    failures: PrepareFailures = PrepareFailures.logging()
   ): WrapAhead =
     val pending = new AtomicReference[() => Unit](() => ())
     state =>
-      val cancel = timer.after(quiet)(() => executor.execute(() => Try(prepare(state)): Unit))
+      val cancel = timer.after(quiet)(() => executor.execute(() => reporting(prepare, state, failures)))
       pending.getAndSet(cancel)()
+
+  /** Runs `prepare` off the input path, where a failure has no caller to reach, so it goes to `failures`. */
+  private[manager] def reporting(prepare: AppState => Unit, state: AppState, failures: PrepareFailures): Unit =
+    Try(prepare(state)).failed.foreach(failures.report)
+
+  /** Failed runs of laying out ahead: every one counted, and the first of each kind of exception logged, so a fault
+    * that recurs at every quiet gap shows once instead of flooding the log.
+    */
+  final class PrepareFailures(log: Throwable => Unit):
+    private val failed = new AtomicLong(0L)
+    private val kinds  = ConcurrentHashMap.newKeySet[Class[?]]()
+
+    def count: Long = failed.get
+
+    def report(failure: Throwable): Unit =
+      val _ = failed.incrementAndGet()
+      if kinds.add(failure.getClass) then log(failure)
+
+  object PrepareFailures:
+    def apply(log: Throwable => Unit): PrepareFailures = new PrepareFailures(log)
+
+    private val logger = System.getLogger("com.serenity.state.manager.WrapAhead")
+
+    /** A new count for each wrap-ahead, so it lives as long as the runtime that owns that wrap-ahead. */
+    def logging(): PrepareFailures =
+      PrepareFailures(failure =>
+        logger.log(
+          System.Logger.Level.WARNING,
+          "Laying out ahead failed; later failures of the same kind are counted, not logged",
+          failure
+        )
+      )
 
   /** Lays out ahead into `wrapCache`. */
   def into(wrapCache: WrappedLineCache): WrapAhead = prefetching(prepare(_, wrapCache))

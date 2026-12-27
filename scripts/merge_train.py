@@ -313,6 +313,18 @@ def spec_owner(suite: str, changes: dict[int, list[str]]) -> tuple[int, str] | N
     return touching[0] if len({number for number, _ in touching}) == 1 else None
 
 
+def changes_build_definition(paths: Iterable[str]) -> bool:
+    """Whether any path is one the sbt cache key hashes (.github/actions/sbt-cache): **/*.sbt,
+    **/project/build.properties, **/project/**.scala or **/project/**.sbt."""
+
+    def hashed(path: str) -> bool:
+        parts = path.split("/")
+        in_project = len(parts) > 1 and parts[-2] == "project"
+        return path.endswith(".sbt") or (in_project and (parts[-1] == "build.properties" or path.endswith(".scala")))
+
+    return any(hashed(path) for path in paths)
+
+
 def perf_base(head_message: str) -> str:
     manifest = Manifest.from_commit_message(head_message)
     return "HEAD^1" if manifest is None else manifest.base
@@ -499,6 +511,7 @@ class Train:
         elif isinstance(action, Merge):
             self.git.delete_remote_branch(branch)
             self._merge(manifest, tip)
+            self._save_master_cache_if_its_key_changed(manifest)
             self._record_flakes(manifest, action.flaky_runs)
             self._clear_notes(manifest, self._start())
         elif isinstance(action, Eject):
@@ -641,6 +654,13 @@ class Train:
         merged = self.git.master()
         if self.git.tree(merged) != self.git.tree(tip):
             raise TrainError(f"master {merged[:8]} does not have the tree the train tested ({tip[:8]})")
+
+    def _save_master_cache_if_its_key_changed(self, manifest: Manifest) -> None:
+        """The merges used the workflow token, which raises no push, so no CI runs on master; and only a run on master
+        saves an sbt cache that pull requests can restore. A batch that changed the build definition changed the key."""
+        if any(changes_build_definition(self.github.changed_files(pr.number)) for pr in manifest.prs):
+            self.github.dispatch("ci.yml", "master")
+            self.log("The batch changed the build definition; dispatched CI on master to save the sbt cache.")
 
     def _record_flakes(self, manifest: Manifest, flaky_runs: tuple[Run, ...]) -> None:
         if not flaky_runs:

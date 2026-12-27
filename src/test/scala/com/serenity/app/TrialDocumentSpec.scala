@@ -32,3 +32,25 @@ class TrialDocumentSpec extends AnyFlatSpec with Matchers:
     path.getParent should not be java.nio.file.Path.of(System.getProperty("java.io.tmpdir"))
     Files.exists(path.getParent) shouldBe false
   }
+
+  private val trial = LaunchOptions(safeMode = true, rendererTrial = Some(RendererChoice.Candidate.LayerImage))
+
+  "TrialDocument.opensFor" should "give a trial with nothing to open the generated document, kept for the launch (#3044)" in {
+    val (opened, during) =
+      TrialDocument
+        .opensFor(trial)
+        .use(paths => cats.effect.IO((paths, paths.map(path => Files.readAllLines(path).size))))
+        .unsafeRunSync()
+    during.size shouldBe 1
+    during.forall(_ >= 3000) shouldBe true
+    opened.forall(path => !Files.exists(path)) shouldBe true
+  }
+
+  it should "open what a trial was given, and generate nothing" in {
+    val asked = List(java.nio.file.Path.of("/tmp/a-long-file.scala"))
+    TrialDocument.opensFor(trial.copy(openPaths = asked)).use(cats.effect.IO.pure).unsafeRunSync() shouldBe asked
+  }
+
+  it should "leave a launch that is not a trial as it was" in {
+    TrialDocument.opensFor(LaunchOptions()).use(cats.effect.IO.pure).unsafeRunSync() shouldBe Nil
+  }

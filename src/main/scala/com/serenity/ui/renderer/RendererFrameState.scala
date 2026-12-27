@@ -156,6 +156,27 @@ final class RendererFrameState(initialCapacity: Int):
         }
     }
 
+  private val lineAnnotationMemos =
+    new BoundedRefCache[(SurfaceContentIdentity, BufferId), (LineAnnotationsKey, LineAnnotations)](cacheCapacity)
+
+  /** `compute`'s result for a buffer's `key`, reused while the surface's frames show the same lines of the same
+    * annotations: a caret move replaces the buffer, and so misses [[annotationsFor]], without changing any of them.
+    * Otherwise the last frame's are handed to `carried`, which may make them `key`'s for less than `compute` costs.
+    */
+  def lineAnnotationsFor(surface: RenderSurface, bufferId: BufferId, key: LineAnnotationsKey)(
+    carried: (LineAnnotationsKey, LineAnnotations) => Option[LineAnnotations]
+  )(compute: => LineAnnotations): LineAnnotations =
+    surface.persistentContentKey.fold(compute) { surfaceKey =>
+      val held = lineAnnotationMemos.get(surfaceKey -> bufferId)
+      held
+        .collect { case (previous, annotations) if previous.sameAs(key) => annotations }
+        .getOrElse {
+          val annotations = held.flatMap(carried.tupled).getOrElse(compute)
+          lineAnnotationMemos.put(surfaceKey -> bufferId, key -> annotations)
+          annotations
+        }
+    }
+
   def preparedSceneFor(surface: RenderSurface): Option[PreparedScene] =
     surface.persistentContentKey.flatMap(preparedScenes.get)
 
@@ -216,6 +237,16 @@ final class RendererFrameState(initialCapacity: Int):
   def rememberRowGhosts(key: SurfaceContentIdentity, ghosts: Map[PaneId, Vector[Option[String]]]): Unit =
     previousRowGhosts.put(key, ghosts)
 
+  /** What each surface's line numbers looked like when it was last planned: a number repaints only when its look
+    * changes.
+    */
+  private val lineNumberLooks = new BoundedRefCache[SurfaceContentIdentity, LineNumberLooks](cacheCapacity)
+
+  def lineNumberLooksFor(key: SurfaceContentIdentity): Option[LineNumberLooks] = lineNumberLooks.get(key)
+
+  def rememberLineNumberLooks(key: SurfaceContentIdentity, looks: LineNumberLooks): Unit =
+    lineNumberLooks.put(key, looks)
+
   /** How far each row a surface holds spilled past its band when those pixels were painted ([[RowSpillMemory]]). */
   private val rowSpills =
     new BoundedRefCache[SurfaceContentIdentity, Map[PaneId, PaneSpills]](cacheCapacity)
@@ -226,18 +257,8 @@ final class RendererFrameState(initialCapacity: Int):
   def rememberRowSpills(key: SurfaceContentIdentity, spills: Map[PaneId, PaneSpills]): Unit =
     rowSpills.put(key, spills)
 
-  /** The scrollbars each pixel buffer still holds, as `key` last drew them, and what the screen last showed of each
-    * bar, to present a bar when it has moved.
-    */
-  private val bufferBars =
-    new BoundedRefCache[SurfaceContentIdentity, Map[PaneId, RendererScrollbars.Held]](cacheCapacity)
+  /** What the screen last showed of each bar, to present a bar's strip when it has moved. */
   private val screenScrollbars = new BoundedRefCache[ScreenIdentity, Map[PaneId, ScrollbarVisual]](cacheCapacity)
-
-  def heldBars(key: SurfaceContentIdentity): Map[PaneId, RendererScrollbars.Held] =
-    bufferBars.get(key).getOrElse(Map.empty)
-
-  def rememberHeldBars(key: SurfaceContentIdentity, bars: Map[PaneId, RendererScrollbars.Held]): Unit =
-    bufferBars.put(key, bars)
 
   /** The panes whose bar in `current` differs from the one `output`'s screen last showed, which `current` then becomes;
     * every bar when there is no screen to measure against.
@@ -264,9 +285,9 @@ final class RendererFrameState(initialCapacity: Int):
   def forgetPreviousFrameState(key: SurfaceContentIdentity): Unit =
     previousSnapshots.remove(key)
     previousRowGhosts.remove(key)
+    lineNumberLooks.remove(key)
     rowSpills.remove(key)
     previousFloatingSurfaceRects.remove(key)
-    bufferBars.remove(key)
 
   private val bufferDamage    = new BoundedRefCache[SurfaceContentIdentity, Damage](cacheCapacity)
   private val bufferDrawState = new BoundedRefCache[SurfaceContentIdentity, DrawState](cacheCapacity)

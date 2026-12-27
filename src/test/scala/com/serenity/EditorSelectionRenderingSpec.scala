@@ -1,11 +1,10 @@
 package com.serenity
 
-import java.awt.Font
 import java.nio.file.Path
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, AwtFonts, EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{ActivePane, EditingStateFixtures, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.{RendererEntryPoints, RendererHighlights}
 import com.serenity.ui.theme.Theme
@@ -101,8 +100,8 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
     )
 
     val title       = "notes.md"
-    val cellMetrics = TestMeasure.cellMetrics(Font(Font.MONOSPACED, Font.PLAIN, 12))
-    val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, 12).deriveFont(12.0f)
+    val cellMetrics = TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12f))
+    val uiFont      = TestFontSpecs.logical("SansSerif", 12.0f)
     val expectedPlacement = TextAlignment.placeLine(
       title,
       TextAreaPx(
@@ -111,7 +110,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
         widthPx = viewport.width * cellMetrics.charWidth.toFloat,
         heightPx = cellMetrics.lineHeight
       ),
-      AwtFonts.spec(uiFont),
+      uiFont,
       cellMetrics.lineHeight,
       cellMetrics.ascent,
       TextHorizontalAlignment.Center,
@@ -170,8 +169,8 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
     ).flatten
     val headerLeft  = headerRects.map(_.x).min
     val headerRight = headerRects.map(_.right).max
-    val cellMetrics = TestMeasure.cellMetrics(Font(Font.MONOSPACED, Font.PLAIN, 12))
-    val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, 12).deriveFont(12.0f)
+    val cellMetrics = TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12f))
+    val uiFont      = TestFontSpecs.logical("SansSerif", 12.0f)
     val expectedPlacement = TextAlignment.placeLine(
       title,
       TextAreaPx(
@@ -180,7 +179,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
         widthPx = (headerRight - headerLeft) * cellMetrics.charWidth.toFloat,
         heightPx = cellMetrics.lineHeight
       ),
-      AwtFonts.spec(uiFont),
+      uiFont,
       cellMetrics.lineHeight,
       cellMetrics.ascent,
       TextHorizontalAlignment.Center,

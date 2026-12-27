@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import com.serenity.richtext.{ParagraphRole, RichTextParagraph}
 import com.serenity.state.models.TextVisualLine
 import com.serenity.ui.openings.OpeningInvalidation
 
@@ -20,9 +19,9 @@ object DirtyLineDiff:
 
   /** Rows of `current` whose pixels may differ from `previous`, comparing text layout only.
     *
-    * A row is dirty when the previous frame had no row at that index, when its [[TextVisualLine]] differs in any field,
-    * or when a snapshot-wide property changed. `None` for `previous` means there is no reusable prior frame, so every
-    * row is dirty.
+    * A row is dirty when the previous frame had no row at that index, when it does not draw what the row there drew
+    * ([[RowLooks]]), or when a snapshot-wide property changed. `None` for `previous` means there is no reusable prior
+    * frame, so every row is dirty.
     */
   def dirtyRows(previous: Option[TextLayoutSnapshot], current: TextLayoutSnapshot): Set[Int] =
     previous match
@@ -38,8 +37,8 @@ object DirtyLineDiff:
             ).flatten.minOption
           val changed = current.visualLines.indices.filter { row =>
             reflowFrom.exists(row >= _) ||
-            !previousSnapshot.visualLines.lift(row).contains(current.visualLines(row)) ||
-            richParagraphEdited(previousSnapshot, current, current.visualLines(row).bufferLine) ||
+            !drawsAsBefore(previousSnapshot.visualLines, row, current.visualLines(row)) ||
+            richRowRestyled(previousSnapshot, current, row) ||
             openingGovernorEdited(previousSnapshot, current, current.visualLines(row).bufferLine)
           }.toSet
           closedOverGlyphs(changed, previousSnapshot, current)
@@ -68,7 +67,7 @@ object DirtyLineDiff:
         else
           closedOverGlyphs(
             layoutDirty ++ current.visualLines.indices.filter { row =>
-              !previousRowKeys.lift(row).contains(currentRowKeys(row))
+              !sameAt(previousRowKeys, row, currentRowKeys(row))
             },
             previousSnapshot,
             current
@@ -93,6 +92,13 @@ object DirtyLineDiff:
       .closedOverGlyphs(DropCapLayout.closedOverGlyphs(rows, previous), current)
       .filter(row => row < current.visualLines.length)
 
+  // Read for every row of every diff, several times a frame; `lift` would allocate an Option per row.
+  private def sameAt[A](previous: Vector[A], row: Int, current: A): Boolean =
+    row < previous.length && previous(row) == current
+
+  private def drawsAsBefore(previous: Vector[TextVisualLine], row: Int, current: TextVisualLine): Boolean =
+    row < previous.length && RowLooks.same(previous(row), current)
+
   private def allRows(snapshot: TextLayoutSnapshot): Set[Int] =
     snapshot.visualLines.indices.toSet
 
@@ -102,13 +108,27 @@ object DirtyLineDiff:
       case (Some(before), Some(after)) => (before eq after) || before.paragraphCount == after.paragraphCount
       case _                           => false
 
-  private def richParagraphEdited(previous: TextLayoutSnapshot, current: TextLayoutSnapshot, line: Int): Boolean =
+  /** Whether the styling `row` draws with changed: its paragraph's role or alignment, or the styled text over the row's
+    * own columns against the row at that index before, wherever along the line each sits. Typing into a paragraph that
+    * wraps leaves the rows before the edit, and those after its rewrap settles, styled as they were.
+    */
+  private def richRowRestyled(previous: TextLayoutSnapshot, current: TextLayoutSnapshot, row: Int): Boolean =
     (previous.richTextDocument, current.richTextDocument) match
       case (Some(before), Some(after)) if !(before eq after) =>
+        val now  = current.visualLines(row)
+        val line = now.bufferLine
         (before.paragraphAt(line), after.paragraphAt(line)) match
-          case (Some(was), Some(now)) => withoutRole(was) != withoutRole(now) || roleDiffers(previous, current, line)
-          case (None, None)           => false
-          case _                      => true
+          case (Some(wasParagraph), Some(nowParagraph)) =>
+            !(wasParagraph eq nowParagraph) && (
+              roleDiffers(previous, current, line) || wasParagraph.alignment != nowParagraph.alignment ||
+                row >= previous.visualLines.length || previous.visualLines(row).bufferLine != line || {
+                  val was = previous.visualLines(row)
+                  RichTextSlices.of(wasParagraph, was.startColumn, was.endColumn) !=
+                    RichTextSlices.of(nowParagraph, now.startColumn, now.endColumn)
+                }
+            )
+          case (None, None) => false
+          case _            => true
       case _ => false
 
   /** A paragraph can gain or lose chapter-opening status when the title, scene break or epigraph above it is edited,
@@ -140,7 +160,7 @@ object DirtyLineDiff:
     */
   private def extentReflowStart(previous: TextLayoutSnapshot, current: TextLayoutSnapshot): Option[Int] =
     current.visualLines.indices.find { row =>
-      previous.visualLines.lift(row).exists(old => extentOf(old) != extentOf(current.visualLines(row)))
+      row < previous.visualLines.length && extentOf(previous.visualLines(row)) != extentOf(current.visualLines(row))
     }
 
   /** The first row from which a multi-column page's columns break differently: rows from there on sit in another column
@@ -171,9 +191,6 @@ object DirtyLineDiff:
         previous.roles.roleFor(before, line) != current.roles.roleFor(after, line)
       case _ => false
 
-  private def withoutRole(paragraph: RichTextParagraph): RichTextParagraph =
-    paragraph.copy(role = ParagraphRole.Body)
-
   /** Whether rows of `previous` and `current` can be compared at all: nothing about the whole snapshot moved. */
   def comparableShape(previous: TextLayoutSnapshot, current: TextLayoutSnapshot): Boolean =
     previous.panelWidthPx == current.panelWidthPx &&
@@ -185,4 +202,5 @@ object DirtyLineDiff:
       current.roles.context.virtualDropCaps.map(_.signature) &&
       sameRichParagraphCount(previous, current) &&
       previous.markdownInline.mode == current.markdownInline.mode &&
-      previous.markdownInline.padsAlike(current.markdownInline, current.visualLines.map(_.bufferLine).distinct)
+      // A view: padsAlike reads the lines only when the two views' tables are not the same instance.
+      previous.markdownInline.padsAlike(current.markdownInline, current.visualLines.view.map(_.bufferLine).distinct)

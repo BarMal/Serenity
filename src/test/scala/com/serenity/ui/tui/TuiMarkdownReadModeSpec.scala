@@ -1,6 +1,5 @@
 package com.serenity.ui.tui
 
-import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.config.{AppConfig, MarkdownViewMode}
@@ -19,7 +18,7 @@ import com.serenity.state.models.{
   SurfaceContent,
   Viewport
 }
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.layout.{CellMetrics, Layout, PanelPosition, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -34,7 +33,7 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font     = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12f)
   private val viewport = ViewportSize(70, 20)
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
@@ -88,8 +87,8 @@ class TuiMarkdownReadModeSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       CellMetrics.cellUnit,
       None,
       RenderCaches.create()

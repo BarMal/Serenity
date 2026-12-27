@@ -1,10 +1,11 @@
 package com.serenity.perf
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class TypingWhileIndexingProfileSpec extends AnyFlatSpec with Matchers:
+class TypingWhileIndexingProfileSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
   import TypingWhileIndexingProfile.*
 
   "the block order" should "be idle, loaded, loaded, idle, so drift falls on both alike" in {

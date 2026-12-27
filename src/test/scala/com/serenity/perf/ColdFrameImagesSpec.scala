@@ -1,10 +1,9 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-
 import com.serenity.FramePixels
 import com.serenity.keystroke.events.InsertChar
 import com.serenity.richtext.{RichTextDocument, RichTextParagraph, RichTextRun}
+import com.serenity.testkit.ArgbPixels
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,11 +15,8 @@ import org.scalatest.matchers.should.Matchers
   */
 class ColdFrameImagesSpec extends AnyFlatSpec with Matchers with ColdFrameHarness:
 
-  private def pixels(image: BufferedImage): Vector[Int] =
-    (for
-      y <- 0 until image.getHeight
-      x <- 0 until image.getWidth
-    yield image.getRGB(x, y)).toVector
+  // Opaque whatever alpha the store holds, so frames compare by colour alone, as they did when read through AWT.
+  private def pixels(frame: ArgbPixels): Vector[Int] = frame.argb.toVector.map(argb => 0xff000000 | argb & 0xffffff)
 
   private def pixels(frame: FramePixels): Vector[Int] = frame.rgbPixels.toVector
 
@@ -54,7 +50,7 @@ class ColdFrameImagesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
 
   "Images lent by the oracle" should "be cleared to what a new image holds before they are lent again" in {
     val images = OracleImages()
-    val blank  = pixels(BufferedImage(40, 30, BufferedImage.TYPE_INT_RGB))
+    val blank  = Vector.fill(40 * 30)(0xff000000)
 
     images.lend(40, 30, 2) { lent =>
       lent.drawn.foreach(_.stamp(7, 9, 0x123456))

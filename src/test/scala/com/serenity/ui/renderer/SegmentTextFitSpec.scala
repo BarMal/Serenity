@@ -1,7 +1,8 @@
 package com.serenity.ui.renderer
 
 import com.serenity.config.AppConfig
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.SegmentTitleFit
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -11,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class SegmentTextFitSpec extends AnyFlatSpec with Matchers:
 
-  private val font        = AwtFonts.previewUiFont(AppConfig.conventional.editorConfig.fontConfig)
+  private val font        = FontLoader.previewUiSpec(AppConfig.conventional.editorConfig.fontConfig)
   private val cellWidthPx = 9
   private val insetPx     = 4.0
   private val fit         = SegmentTitleFit(1, 6, "…")
@@ -19,7 +20,7 @@ class SegmentTextFitSpec extends AnyFlatSpec with Matchers:
     List("README.md", "Makefile", "MMMMMMMM", "wwwwww", "Buffer 1", "a title that cannot possibly fit")
 
   private def cut(title: String, advances: Option[MeasuredTextAdvances]): String =
-    SegmentTextFit.fit(title, fit, AwtFonts.spec(font), advances, cellWidthPx, insetPx)
+    SegmentTextFit.fit(title, fit, font, advances, cellWidthPx, insetPx)
 
   private def newAdvances() = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, TestMeasure.layoutMemos())
 

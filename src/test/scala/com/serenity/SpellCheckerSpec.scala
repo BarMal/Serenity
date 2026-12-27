@@ -12,13 +12,13 @@ import com.serenity.rope.{Balance, Leaf, Rope}
 import com.serenity.spellcheck.{DictionaryCache, DictionaryLoader, SpellChecker}
 import com.serenity.state.manager.StateManagerTestFacade
 import com.serenity.state.models.*
-import com.serenity.testkit.AwaitCondition
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class SpellCheckerSpec extends AnyFlatSpec with Matchers:
+class SpellCheckerSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -428,7 +428,7 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
       runtime = AppState.initial.runtime.copy(
         languageService = AppState.initial.runtime.languageService.copy(diagnosticsState =
           AppState.initial.runtime.languageService.diagnosticsState.copy(
-            diagnostics = Map(uri -> diagnostics),
+            diagnostics = Map(uri -> LineDiagnostics.of(diagnostics)),
             spellCheckCache = Map(uri -> SpellCheckCacheEntry(fingerprint, diagnostics))
           )
         )
@@ -437,7 +437,7 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
 
     val refreshed = SpellChecker.refreshDiagnostics(state, DictionaryLoader.loadSnapshot(config, DictionaryCache()))
 
-    refreshed.runtime.languageService.diagnosticsState.diagnostics.getOrElse(uri, Nil) shouldBe diagnostics
+    refreshed.runtime.languageService.diagnosticsState.diagnostics.get(uri).toList.flatMap(_.all) shouldBe diagnostics
     refreshed.runtime.languageService.diagnosticsState.spellCheckCache.get(uri).map(_.fingerprint) shouldBe Some(
       fingerprint
     )
@@ -461,7 +461,7 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
       runtime = AppState.initial.runtime.copy(
         languageService = AppState.initial.runtime.languageService.copy(diagnosticsState =
           AppState.initial.runtime.languageService.diagnosticsState.copy(
-            diagnostics = Map(uri -> staleDiagnostics),
+            diagnostics = Map(uri -> LineDiagnostics.of(staleDiagnostics)),
             spellCheckCache = Map(
               uri -> SpellCheckCacheEntry(SpellCheckFingerprint.from(staleBuffer, config, Nil), staleDiagnostics)
             )
@@ -496,7 +496,11 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
       )
     )
     val staleDiagnostics = SpellChecker.refreshDiagnostics(staleState, DictionaryLoader.loadSnapshot(config, cache))
-    staleDiagnostics.runtime.languageService.diagnosticsState.diagnostics.getOrElse(uri, Nil).map(_.message) shouldBe
+    staleDiagnostics.runtime.languageService.diagnosticsState.diagnostics
+      .get(uri)
+      .toList
+      .flatMap(_.all)
+      .map(_.message) shouldBe
       List("Possible spelling issue: added")
 
     Files.writeString(dictionary, "2\nhello\nadded\n", StandardCharsets.UTF_8)
@@ -526,7 +530,11 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
       )
     )
     val staleDiagnostics = SpellChecker.refreshDiagnostics(staleState, DictionaryLoader.loadSnapshot(config, cache))
-    staleDiagnostics.runtime.languageService.diagnosticsState.diagnostics.getOrElse(uri, Nil).map(_.message) shouldBe
+    staleDiagnostics.runtime.languageService.diagnosticsState.diagnostics
+      .get(uri)
+      .toList
+      .flatMap(_.all)
+      .map(_.message) shouldBe
       List("Possible spelling issue: drafting")
 
     Files.writeString(
@@ -557,7 +565,7 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
       staleState.copy(persisted = staleState.persisted.copy(buffers = Map(bufferId -> currentBuffer)))
     val dictionary = DictionaryLoader.loadSnapshot(config, DictionaryCache())
     val expected   = SpellChecker.analysisFingerprints(staleState, dictionary.fingerprints)
-    val analyzed   = SpellChecker.refreshDiagnostics(staleState, dictionary)
+    val analyzed   = SpellChecker.analyzedEntries(staleState, dictionary)
 
     val published = SpellChecker.applyIfCurrent(currentState, analyzed, expected, dictionary.fingerprints)
 
@@ -570,9 +578,7 @@ class SpellCheckerSpec extends AnyFlatSpec with Matchers:
   "StateManager" should "refresh spell-check diagnostics after prose edits" in {
     val logger = LoggerFactory[IO].getLogger(using LoggerName("SpellCheckerSpec"))
     val stateManager =
-      StateManagerTestFacade
-        .warmStateManager(logger, AppConfig.default.withSpellCheck(EnglishSpellCheck))
-        .unsafeRunSync()
+      own(StateManagerTestFacade.warmStateManager(logger, AppConfig.default.withSpellCheck(EnglishSpellCheck)))
 
     "wurld".foreach(char => stateManager.applyEvent(InsertChar(char)).unsafeRunSync())
 

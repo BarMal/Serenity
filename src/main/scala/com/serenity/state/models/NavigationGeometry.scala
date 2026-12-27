@@ -2,6 +2,8 @@ package com.serenity.state.models
 
 import scala.util.hashing.MurmurHash3
 
+import com.serenity.text.PrimitiveArrays
+
 /** A caret position as a value, for callers that want a pair rather than two parallel arrays. Rows do not hold these:
   * see [[MeasuredRow.caretStops]].
   */
@@ -51,14 +53,22 @@ final case class MeasuredRow(
   // equality drives dirty-row diffing; the `eq` fast path keeps it free for the shared rows a warm cache serves.
   override def equals(other: Any): Boolean = other match
     case that: MeasuredRow =>
-      (this eq that) || (startColumn == that.startColumn && endColumn == that.endColumn && text == that.text &&
-        widthPx == that.widthPx && heightPx == that.heightPx && ascentPx == that.ascentPx &&
-        reservedBelowPx == that.reservedBelowPx && dropCapHeightPx == that.dropCapHeightPx &&
-        caretXs.sameElements(that.caretXs) && caretOffsets.sameElements(that.caretOffsets) &&
-        landingXs.sameElements(that.landingXs) && landingOffsets.sameElements(that.landingOffsets) &&
-        fontRuns.sameElements(that.fontRuns) && fallbackFamilies == that.fallbackFamilies &&
-        placedByStops == that.placedByStops)
+      (this eq that) || (startColumn == that.startColumn && endColumn == that.endColumn && drawsLike(that))
     case _ => false
+
+  /** Whether `that` draws what this row draws, wherever along its buffer line each sits: every field but the two
+    * columns, which the offsets are relative to.
+    */
+  def drawsLike(that: MeasuredRow): Boolean =
+    (this eq that) || (endColumn - startColumn == that.endColumn - that.startColumn && text == that.text &&
+      widthPx == that.widthPx && heightPx == that.heightPx && ascentPx == that.ascentPx &&
+      reservedBelowPx == that.reservedBelowPx && dropCapHeightPx == that.dropCapHeightPx &&
+      PrimitiveArrays
+        .sameFloats(caretXs, that.caretXs) && PrimitiveArrays.sameInts(caretOffsets, that.caretOffsets) &&
+      PrimitiveArrays.sameFloats(landingXs, that.landingXs) &&
+      PrimitiveArrays.sameInts(landingOffsets, that.landingOffsets) &&
+      PrimitiveArrays.sameInts(fontRuns, that.fontRuns) && fallbackFamilies == that.fallbackFamilies &&
+      placedByStops == that.placedByStops)
 
   override def hashCode: Int =
     MurmurHash3.finalizeHash(

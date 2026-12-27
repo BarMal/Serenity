@@ -33,8 +33,7 @@ final private[manager] class StateManagerOperationBoundary private (
     announcedNotices: Ref[IO, Set[String]],
     logger: Logger[IO],
     val effectLanes: EffectLanes,
-    releaseEffectLanes: IO[Unit],
-    effectsShutdownRef: Ref[IO, Boolean],
+    effectsShutdownRequested: Deferred[IO, Unit],
     effectsShutDown: Deferred[IO, Unit],
     submittedEffects: Ref[IO, Long],
     beforeDocumentAnalysisStart: IO[Unit],
@@ -157,14 +156,16 @@ final private[manager] class StateManagerOperationBoundary private (
             inputsChanged =>
               if !inputsChanged then IO.unit
               else
-                effectsShutdownRef.get.ifM(
-                  IO.unit,
-                  beforeDocumentAnalysisStart >>
-                    submitAfter(
-                      DebouncedEffects.documentAnalysis(state.persisted.config.analysisDebounce),
-                      documentAnalysisJob
-                    )
-                )
+                effectsShutdownRequested.tryGet
+                  .map(_.isDefined)
+                  .ifM(
+                    IO.unit,
+                    beforeDocumentAnalysisStart >>
+                      submitAfter(
+                        DebouncedEffects.documentAnalysis(state.persisted.config.analysisDebounce),
+                        documentAnalysisJob
+                      )
+                  )
           }
         }
     }
@@ -239,23 +240,16 @@ final private[manager] class StateManagerOperationBoundary private (
     * docs/state-architecture-target.md. Queued and running Sequential work -- file saves, config and preset writes --
     * finishes first, for at most [[EffectsShutdown.GracePeriod]] so a write that hangs cannot wedge quitting;
     * switch-latest and drop-if-busy work is cancelled. The lanes are then released and later requests become no-ops.
-    * Runs once; every caller returns when it has finished.
+    *
+    * The step runs once, on a fiber of its own started with this boundary, and asking for it is one atomic completion,
+    * so a caller cancelled at any point can neither run it twice nor leave it asked for and never run (#3133). Every
+    * caller returns when it has finished.
     */
   def shutdownEffects(): IO[Unit] =
-    beforeEffectsShutdown >> effectsShutdownRef
-      .getAndSet(true)
-      .flatMap(alreadyShut =>
-        if alreadyShut then IO.unit
-        // Started on its own fiber so a caller cancelled while waiting (a lost race on quit) cannot abandon it.
-        else
-          ShutdownTrace
-            .step("effects shutdown")(EffectsShutdown.drainPersistence(effectLanes, logger) >> releaseEffectLanes)(using
-              logger
-            )
-            .guarantee(effectsShutDown.complete(()).void)
-            .start
-            .void
-      ) >> effectsShutDown.get
+    beforeEffectsShutdown >> effectsShutdownRequested.complete(()).void >> effectsShutDown.get
+
+  /** Completes once the effects have shut down, without asking for it. */
+  def awaitEffectsShutDown: IO[Unit] = effectsShutDown.get
 
   /** Returns once every lane job accepted so far has settled and every result it handed the dispatcher has been
     * applied, including follow-up work those results queued. Never call from code on the dispatcher.
@@ -411,7 +405,7 @@ final private[manager] class StateManagerOperationBoundary private (
           if !SpellChecker.needsDictionary(snapshot) then
             postResult(
               EffectResult.DocumentAnalysisCompleted(
-                SpellChecker.refreshDiagnostics(snapshot, DictionarySnapshot.unloaded),
+                SpellChecker.analyzedEntries(snapshot, DictionarySnapshot.unloaded),
                 Map.empty,
                 Nil
               )
@@ -419,7 +413,7 @@ final private[manager] class StateManagerOperationBoundary private (
           else
             heldDictionary.snapshotFor(spellCheckConfig).flatMap { dictionary =>
               val expected = SpellChecker.analysisFingerprints(snapshot, dictionary.fingerprints)
-              val analyzed = SpellChecker.refreshDiagnostics(snapshot, dictionary)
+              val analyzed = SpellChecker.analyzedEntries(snapshot, dictionary)
               announceMissingDictionary(
                 Option
                   .when(spellCheckConfig.enabled && hasProseToCheck(snapshot))(dictionary.context.missingDictionary)
@@ -494,6 +488,9 @@ private[manager] object StateManagerOperationBoundary:
       .map(NotesPaneSync.synced(_, fallbackState))
       .map(PanelArrangement.resyncedIn)
       .map(DiagnosticsEditRemap.carried(fallbackState, _))
+      .map(WordInProgress.settled(fallbackState, _))
+      .map(FindResultsEditRemap.carried(fallbackState, _))
+      .map(SemanticTokensEditRemap.carried(fallbackState, _))
       .map(_.withBufferIndexesRefreshed)
       .map(LineEndingChoice.withPendingNotice)
 
@@ -508,8 +505,9 @@ private[manager] object StateManagerOperationBoundary:
           .ifM(IO.pure(Nil), IO.raiseError(new java.io.FileNotFoundException("folder not found")))
     }
 
-  /** `StateManager` is built as a plain `IO` (by the app and by many specs), so no `Resource` owns these lanes: they
-    * are allocated here and released by [[StateManagerOperationBoundary.shutdownEffects]] on the quit path.
+  /** The lanes are released by [[StateManagerOperationBoundary.shutdownEffects]]: on the quit path, or by this
+    * resource's finaliser when its owner ends without quitting (#3133). Once a quit has run it, the finaliser only
+    * waits.
     */
   def create(
     modelRef: Ref[IO, Model],
@@ -536,54 +534,61 @@ private[manager] object StateManagerOperationBoundary:
     // builds many managers in one process hands them the same cache so the dictionary is parsed once between them.
     dictionaryCache: DictionaryCache = DictionaryCache(),
     loadDictionary: (SpellCheckConfig, DictionaryCache) => DictionarySnapshot = DictionaryLoader.loadSnapshot(_, _)
-  ): IO[StateManagerOperationBoundary] =
-    for
-      pendingOperations         <- Ref.of[IO, List[StateManagerOperation]](Nil)
-      documentAnalysisInputsRef <- Ref.of[IO, Option[Map[DocumentUri, SpellCheckFingerprint]]](None)
-      dictionaryFingerprintsRef <-
-        Ref.of[IO, Option[(SpellCheckConfig, List[SpellCheckDictionaryFingerprint])]](None)
-      heldDictionary     <- HeldDictionary.create(loadDictionary(_, dictionaryCache))
-      announcedNotices   <- Ref.of[IO, Set[String]](Set.empty)
-      effectsShutdownRef <- Ref.of[IO, Boolean](false)
-      effectsShutDown    <- Deferred[IO, Unit]
-      submittedEffects   <- Ref.of[IO, Long](0L)
-      (effectLanes, releaseEffectLanes) <- EffectLanes
-        .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"))
-        .allocated
-      dispatcher        <- StateManagerDispatcher.create(logger)
-      fileWriteLedger   <- FileWriteLedger.create
-      commitObserver    <- Ref.of[IO, (AppState, AppState) => IO[Unit]]((_, _) => IO.unit)
-      commitsUnobserved <- Ref.of[IO, Boolean](false)
-      autoSave          <- Ref.of[IO, BufferId => IO[Unit]](_ => IO.unit)
-      runnerOpened      <- Ref.of[IO, (SurfaceId, AppState) => IO[Unit]]((_, _) => IO.unit)
-    yield new StateManagerOperationBoundary(
-      pendingOperations,
-      modelRef,
-      documentAnalysisInputsRef,
-      dictionaryFingerprintsRef,
-      heldDictionary,
-      announcedNotices,
-      logger,
-      effectLanes,
-      releaseEffectLanes,
-      effectsShutdownRef,
-      effectsShutDown,
-      submittedEffects,
-      beforeDocumentAnalysisStart,
-      beforeEffectsShutdown,
-      dispatcher,
-      fileWriteLedger,
-      discoverDictionaryFingerprints,
-      dictionaryCache,
-      listDirectory,
-      commitObserver,
-      wrapCache,
-      commitsUnobserved,
-      editIdleSessionSave,
-      announceClosedDocuments,
-      forgetClosedBuffers,
-      announceModeChange,
-      autoSave,
-      runnerOpened,
-      wrapAhead
-    )
+  ): Resource[IO, StateManagerOperationBoundary] =
+    Resource.make(
+      for
+        pendingOperations         <- Ref.of[IO, List[StateManagerOperation]](Nil)
+        documentAnalysisInputsRef <- Ref.of[IO, Option[Map[DocumentUri, SpellCheckFingerprint]]](None)
+        dictionaryFingerprintsRef <-
+          Ref.of[IO, Option[(SpellCheckConfig, List[SpellCheckDictionaryFingerprint])]](None)
+        heldDictionary           <- HeldDictionary.create(loadDictionary(_, dictionaryCache))
+        announcedNotices         <- Ref.of[IO, Set[String]](Set.empty)
+        effectsShutdownRequested <- Deferred[IO, Unit]
+        effectsShutDown          <- Deferred[IO, Unit]
+        submittedEffects         <- Ref.of[IO, Long](0L)
+        (effectLanes, releaseEffectLanes) <- EffectLanes
+          .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"))
+          .allocated
+        _ <- (effectsShutdownRequested.get >>
+          ShutdownTrace.step("effects shutdown")(
+            EffectsShutdown.drainPersistence(effectLanes, logger) >> releaseEffectLanes
+          )(using logger))
+          .guarantee(effectsShutDown.complete(()).void)
+          .start
+        dispatcher        <- StateManagerDispatcher.create(logger)
+        fileWriteLedger   <- FileWriteLedger.create
+        commitObserver    <- Ref.of[IO, (AppState, AppState) => IO[Unit]]((_, _) => IO.unit)
+        commitsUnobserved <- Ref.of[IO, Boolean](false)
+        autoSave          <- Ref.of[IO, BufferId => IO[Unit]](_ => IO.unit)
+        runnerOpened      <- Ref.of[IO, (SurfaceId, AppState) => IO[Unit]]((_, _) => IO.unit)
+      yield new StateManagerOperationBoundary(
+        pendingOperations,
+        modelRef,
+        documentAnalysisInputsRef,
+        dictionaryFingerprintsRef,
+        heldDictionary,
+        announcedNotices,
+        logger,
+        effectLanes,
+        effectsShutdownRequested,
+        effectsShutDown,
+        submittedEffects,
+        beforeDocumentAnalysisStart,
+        beforeEffectsShutdown,
+        dispatcher,
+        fileWriteLedger,
+        discoverDictionaryFingerprints,
+        dictionaryCache,
+        listDirectory,
+        commitObserver,
+        wrapCache,
+        commitsUnobserved,
+        editIdleSessionSave,
+        announceClosedDocuments,
+        forgetClosedBuffers,
+        announceModeChange,
+        autoSave,
+        runnerOpened,
+        wrapAhead
+      )
+    )(_.shutdownEffects())

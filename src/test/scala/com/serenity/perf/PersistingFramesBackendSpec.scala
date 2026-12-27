@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.unsafe.implicits.global
@@ -9,8 +8,9 @@ import com.serenity.perf.LaptopFrameBenchmarks.{MaxScrollRowsDrawn, MaxTypingRow
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.{AppState, BufferId, Damage}
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity}
+import com.serenity.ui.renderer.{FontSpec, RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -20,7 +20,7 @@ import org.scalatest.matchers.should.Matchers
   * and it has to hold on whichever surface draws the frame, so it is run here on Skia's raster surface, and shown to
   * fail when a damaged row is skipped or the damage widens.
   */
-class PersistingFramesBackendSpec extends AnyFlatSpec with Matchers:
+class PersistingFramesBackendSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -95,10 +95,13 @@ class PersistingFramesBackendSpec extends AnyFlatSpec with Matchers:
         val _ = created.incrementAndGet()
         SkiaFrames.newFrame(widthPx, heightPx)
 
+      def presented(frame: FramePixels, thumbs: List[ThumbPaint], scale: Double): FramePixels =
+        SkiaFrames.presented(frame, thumbs, scale)
+
       def surfaceOver(
         frame: FramePixels,
         metrics: CellMetrics,
-        font: Font,
+        font: FontSpec,
         logicalWidthPx: Int,
         logicalHeightPx: Int,
         scale: Double,

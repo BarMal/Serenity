@@ -1,10 +1,9 @@
 package com.serenity
 
-import java.awt.image.BufferedImage
-
 import com.serenity.config.{AppConfig, HeadingsConfig}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun}
 import com.serenity.state.models.*
+import com.serenity.testkit.ArgbPixels
 import com.serenity.ui.layout.TextRowMetrics
 import com.serenity.ui.renderer.EditorPaneRenderPlan
 import com.serenity.ui.terminal.AwtColours.toAwt
@@ -59,9 +58,9 @@ class HeadingSpacingPaintSpec extends AnyFlatSpec with Matchers with PersistedFr
       )
     )
 
-  private def drawn(state: AppState): (BufferedImage, EditorPaneRenderPlan) =
+  private def drawn(state: AppState): (ArgbPixels, EditorPaneRenderPlan) =
     val (frame, plan) = Session(scale).draw(state, Damage.Everything)
-    (frame.toImage, plan)
+    (frame.pixels, plan)
 
   final private case class Box(row: TextVisualLine, bandTop: Int, textTop: Int, textBottom: Int, bandBottom: Int)
 
@@ -81,11 +80,11 @@ class HeadingSpacingPaintSpec extends AnyFlatSpec with Matchers with PersistedFr
 
   private def deviceY(y: Int): Int = (y * scale).toInt
 
-  private def pixels(image: BufferedImage, xFrom: Int, xTo: Int, yFrom: Int, yTo: Int): Seq[Int] =
+  private def pixels(image: ArgbPixels, xFrom: Int, xTo: Int, yFrom: Int, yTo: Int): Seq[Int] =
     for
-      y <- deviceY(yFrom) until deviceY(yTo).min(image.getHeight)
-      x <- (xFrom * scale).toInt until (xTo * scale).toInt.min(image.getWidth)
-    yield image.getRGB(x, y) & 0xffffff
+      y <- deviceY(yFrom) until deviceY(yTo).min(image.heightPx)
+      x <- (xFrom * scale).toInt until (xTo * scale).toInt.min(image.widthPx)
+    yield image.rgbAt(x, y)
 
   private def paneX(plan: EditorPaneRenderPlan): (Int, Int) =
     val content = plan.paneLayouts(paneId).contentRect

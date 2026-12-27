@@ -1,15 +1,12 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-import java.awt.image.BufferedImage
 import java.nio.file.{Files, Paths}
-import javax.imageio.ImageIO
 
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, PngEvidence, TestFonts, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.presets.UiPreset
 import com.serenity.ui.theme.Theme
@@ -23,7 +20,7 @@ import org.scalatest.matchers.should.Matchers
   * error | 0 warning | 0 info" whole, so its first content row is that text's ink, which as one run is as wide as the
   * font says and, on the cell grid, is a good deal wider.
   */
-abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
+abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers with SkiaRowOracle:
 
   given Balance = Balance.default
 
@@ -36,13 +33,7 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
   private val paneId   = PaneId(0)
   private val message  = "0 error | 0 warning | 0 info"
 
-  private val baseFont =
-    Font.createFont(
-      Font.TRUETYPE_FONT,
-      Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile
-    )
-
-  private def codeFont = baseFont.deriveFont(Font.PLAIN, 14.0f * scale)
+  private def codeFont = BundledFontSpecs.monaspaceNeon(14.0f * scale)
   private def metrics  = TestMeasure.cellMetrics(codeFont)
 
   private def state: AppState =
@@ -89,8 +80,8 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(columns, rowCount),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
+      codeFont,
+      codeFont,
       metrics,
       None,
       caches
@@ -102,11 +93,9 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
   private def rgb(frame: FramePixels, x: Int, y: Int): Int = frame.rgbAt(x, y) & 0xffffff
 
   private def save(s: Scene): Unit =
-    val image = BufferedImage(s.frame.widthPx, s.frame.heightPx, BufferedImage.TYPE_INT_RGB)
-    for y <- 0 until s.frame.heightPx; x <- 0 until s.frame.widthPx do image.setRGB(x, y, rgb(s.frame, x, y))
     val directory = Paths.get("target", "test-reports", "panel-text-spacing")
     Files.createDirectories(directory)
-    val _ = ImageIO.write(image, "png", directory.resolve(s"${getClass.getSimpleName}.png").toFile)
+    PngEvidence.write(directory.resolve(s"${getClass.getSimpleName}.png"), s.frame.pixels)
 
   /** The columns, left to right, where the row's pixels differ from the panel's own fill. */
   private def inkColumns(s: Scene, rows: Range): Vector[Int] =
@@ -116,10 +105,10 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
     val fill  = all.groupBy(identity).maxBy(_._2.size)._1
     (left until right).filter(x => rows.exists(y => rgb(s.frame, x, y) != fill)).toVector
 
-  /** The width the entry point's default UI font gives `text` set as one run. */
+  /** The width Skia's shaper gives `text` set as one run in the entry point's default UI font. */
   private def naturalAdvance(text: String): Double =
-    val uiFont = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
-    uiFont.getStringBounds(text, java.awt.font.FontRenderContext(null, true, true)).getWidth
+    val uiFont = TestFonts.sansSerif(codeFont.sizePt)
+    skiaWidthOf(text, uiFont).getOrElse(fail("Skia gives no width")).toDouble
 
   "A docked panel's text" should "be as wide as the same words set as one run, not spread over the cell grid" in {
     val s = scene
@@ -135,10 +124,10 @@ abstract class PanelTextSpacingBehaviour extends AnyFlatSpec with Matchers:
     val inkWidth  = columns.max - columns.min + 1
     val natural   = naturalAdvance(message)
     val gridWidth = message.length * metrics.charWidth
-    // Skia's own font is a little narrower than AWT's, so the ink only has to land nearer the run than the grid, and
-    // not so narrow that the text is cut.
+    // Ink and advance differ by the end glyphs' side bearings and antialiasing, either way: 174 against 173.9 px at
+    // scale 1, 346 against 347.8 at scale 2.
     withClue(s"'$message' is $inkWidth px of ink; as one run it is $natural px, on the cell grid $gridWidth px: ") {
-      inkWidth.toDouble should (be >= 0.7 * natural and be < (natural + gridWidth) / 2)
+      inkWidth.toDouble should (be >= 0.97 * natural and be < (natural + gridWidth) / 2)
     }
   }
 

@@ -5,6 +5,7 @@ import java.awt.{GraphicsEnvironment, Window}
 import com.serenity.testkit.{DisplayExclusive, TestMeasure}
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.{LayerSurfaceFactory, SkiaRasterSurfaceFactory, SynchronousSkiaLayerSurfaceFactory}
+import com.serenity.ui.terminal.SwingBenchmarkWindows
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -24,7 +25,15 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
     rasterFactory: Option[FrameSurfaceFactory] = None
   ): BenchmarkReport =
     DisplayExclusive(
-      RenderBenchmarkRunner.run(options, TestMeasure.layoutMeasurerFor, skiaFactory, skiaProbe, startup, rasterFactory)
+      RenderBenchmarkRunner.run(
+        options,
+        TestMeasure.layoutMeasurerFor,
+        SwingBenchmarkWindows,
+        skiaFactory,
+        skiaProbe,
+        startup,
+        rasterFactory
+      )
     )
 
   /** The report with every window still showing when the run is done, listed while the lock is still held, so none is
@@ -36,7 +45,15 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
     rasterFactory: Option[FrameSurfaceFactory] = None
   ): (BenchmarkReport, List[Window]) =
     DisplayExclusive.withShowingWindowsAfter(
-      RenderBenchmarkRunner.run(options, TestMeasure.layoutMeasurerFor, skiaFactory, Right(()), "", rasterFactory)
+      RenderBenchmarkRunner.run(
+        options,
+        TestMeasure.layoutMeasurerFor,
+        SwingBenchmarkWindows,
+        skiaFactory,
+        Right(()),
+        "",
+        rasterFactory
+      )
     )
 
   private def withDisplay(): Unit =

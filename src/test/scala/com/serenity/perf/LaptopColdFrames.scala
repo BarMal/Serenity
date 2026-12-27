@@ -2,7 +2,6 @@ package com.serenity.perf
 
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.AppState
-import com.serenity.testkit.AwtFonts
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.{FrameBackend, FramePixels}
 
@@ -33,8 +32,8 @@ private[perf] object LaptopColdFrames:
       cursorVisible,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
+      codeFont,
+      textFont,
       cellMetrics,
       None,
       caches

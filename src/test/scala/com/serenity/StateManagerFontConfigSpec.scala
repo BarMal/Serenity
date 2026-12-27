@@ -88,26 +88,20 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
     stateManager.applyEvent(Enter).unsafeRunSync()
 
     observed.get() should not be empty
-    observed.get().last.uiFontFamily shouldBe FontLoader.availableUiFamilies.head
+    observed.get().last.uiFontFamily shouldBe FontLoader.FontFamilyCatalog.system.ui.head
   }
 
-  it should "resolve auto text scale from the live device scale when switching modes at runtime" in {
-    val observed    = AtomicReference[List[FontConfig]](Nil)
-    val sessionRoot = TestTemp.directory("font-scale-auto-runtime")
+  it should "leave text unscaled when switching to auto text scale at runtime" in {
+    val observed = AtomicReference[List[FontConfig]](Nil)
     val initialConfig = com.serenity.config.AppConfig.default.withFontConfig(
-      FontConfig(textScaleMode = TextScaleMode.Manual, textScaleMultiplier = 1.0)
+      FontConfig(textScaleMode = TextScaleMode.Manual, textScaleMultiplier = 1.5)
     )
     val stateManager =
-      StateManager
-        .apply(
-          testLogger("StateManagerFontConfigSpec"),
-          onFontConfigChanged = config => IO(observed.updateAndGet(_ :+ config)),
-          deviceTextScaleProvider = IO.pure(2.0),
-          sessionRootOverride = Some(sessionRoot),
-          initialConfig = initialConfig,
-          dictionaryCache = SharedDictionary.cacheFor(initialConfig)
-        )
-        .unsafeRunSync()
+      createStateManager(
+        "StateManagerFontConfigSpec",
+        config => IO(observed.updateAndGet(_ :+ config)),
+        initialConfig = initialConfig
+      )
 
     stateManager
       .executeCommand(
@@ -122,51 +116,53 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
 
     val fontConfig = stateManager.getCurrentState.unsafeRunSync().persisted.config.editorConfig.fontConfig
     fontConfig.textScaleMode shouldBe TextScaleMode.Auto
-    fontConfig.textScaleMultiplier shouldBe 2.0
+    fontConfig.textScaleMultiplier shouldBe 1.0
     observed.get() should not be empty
-    observed.get().last.textScaleMultiplier shouldBe 2.0
+    observed.get().last.textScaleMultiplier shouldBe 1.0
   }
 
-  it should "refresh auto text scale when the viewport moves to a scaled display" in {
-    val deviceScale = AtomicReference(1.0)
-    val observed    = AtomicReference[List[FontConfig]](Nil)
+  // A resize is how a window reaches a display of another scale; the renderer takes that scale, the fonts must not
+  // (#2389).
+  it should "leave auto text scale and the fonts untouched when the viewport is resized" in {
+    val observed = AtomicReference[List[FontConfig]](Nil)
     val stateManager =
       createStateManager(
         "StateManagerFontConfigSpec",
         config => IO(observed.updateAndGet(_ :+ config)),
-        IO(deviceScale.get())
+        initialConfig =
+          com.serenity.config.AppConfig.default.withFontConfig(FontConfig(textScaleMode = TextScaleMode.Auto))
       )
+    val before = stateManager.getCurrentState.unsafeRunSync().persisted.config.editorConfig.fontConfig
 
-    deviceScale.set(2.0)
-    stateManager.handleViewportResize(ViewportSize(120, 40)).unsafeRunSync()
+    List(ViewportSize(120, 40), ViewportSize(240, 80), ViewportSize(120, 40)).foreach { size =>
+      stateManager.handleViewportResize(size).unsafeRunSync()
+    }
 
-    stateManager.getCurrentState
-      .unsafeRunSync()
-      .persisted
-      .config
-      .editorConfig
-      .fontConfig
-      .textScaleMultiplier shouldBe 2.0
-    observed.get().last.textScaleMultiplier shouldBe 2.0
+    stateManager.getCurrentState.unsafeRunSync().persisted.config.editorConfig.fontConfig shouldBe before
+    before.textScaleMultiplier shouldBe 1.0
+    observed.get() shouldBe empty
   }
 
   it should "persist font family changes made through UI font settings, and keep them after a restart and resume" in {
-    val sessionRoot  = TestTemp.directory("font-config-persistence")
-    val configFile   = sessionRoot.resolve("config.conf")
-    val expectedFont = FontLoader.availableUiFamilies.lift(1).getOrElse(FontLoader.availableUiFamilies.head)
+    val sessionRoot = TestTemp.directory("font-config-persistence")
+    val configFile  = sessionRoot.resolve("config.conf")
+    val expectedFont =
+      FontLoader.FontFamilyCatalog.system.ui.lift(1).getOrElse(FontLoader.FontFamilyCatalog.system.ui.head)
     val stateManager =
-      StateManager
-        .apply(
-          testLogger("StateManagerFontConfigSpec"),
-          sessionRootOverride = Some(sessionRoot),
-          configPersistencePath = Some(configFile),
-          dictionaryCache = SharedDictionary.default
-        )
+      acquire(
+        StateManager
+          .apply(
+            testLogger("StateManagerFontConfigSpec"),
+            sessionRootOverride = Some(sessionRoot),
+            configPersistencePath = Some(configFile),
+            dictionaryCache = SharedDictionary.default
+          )
+      )
         .unsafeRunSync()
 
     openSettingsSubmenu(stateManager, UiFontSettingsGroupId)
     stateManager.applyEvent(Enter).unsafeRunSync()
-    if FontLoader.availableUiFamilies.size > 1 then stateManager.applyEvent(MoveDown).unsafeRunSync()
+    if FontLoader.FontFamilyCatalog.system.ui.size > 1 then stateManager.applyEvent(MoveDown).unsafeRunSync()
     stateManager.applyEvent(Enter).unsafeRunSync()
     stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
     stateManager.saveSession.unsafeRunSync()
@@ -175,13 +171,15 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
     val saved = ConfigManagerTestSupport.loadConfig(Some(configFile.toString))
     saved.editorConfig.fontConfig.uiFontFamily shouldBe expectedFont
     val restarted =
-      StateManager
-        .apply(
-          testLogger("StateManagerFontConfigSpec"),
-          sessionRootOverride = Some(sessionRoot),
-          initialConfig = saved,
-          dictionaryCache = SharedDictionary.cacheFor(saved)
-        )
+      acquire(
+        StateManager
+          .apply(
+            testLogger("StateManagerFontConfigSpec"),
+            sessionRootOverride = Some(sessionRoot),
+            initialConfig = saved,
+            dictionaryCache = SharedDictionary.cacheFor(saved)
+          )
+      )
         .unsafeRunSync()
     restarted
       .executeCommand(
@@ -201,12 +199,14 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
   it should "persist font size changes made through code font settings to the config file" in {
     val configFile = TestTemp.directory("font-config-file").resolve("config.conf")
     val stateManager =
-      StateManager
-        .apply(
-          testLogger("StateManagerFontConfigSpec"),
-          configPersistencePath = Some(configFile),
-          dictionaryCache = SharedDictionary.default
-        )
+      acquire(
+        StateManager
+          .apply(
+            testLogger("StateManagerFontConfigSpec"),
+            configPersistencePath = Some(configFile),
+            dictionaryCache = SharedDictionary.default
+          )
+      )
         .unsafeRunSync()
 
     openSettingsSubmenu(stateManager, CodeFontSettingsGroupId)
@@ -222,20 +222,23 @@ class StateManagerFontConfigSpec extends AnyFlatSpec with Matchers with StateMan
   }
 
   it should "persist font family changes made through UI font settings to the config file" in {
-    val configFile   = TestTemp.directory("font-family-config-file").resolve("config.conf")
-    val expectedFont = FontLoader.availableUiFamilies.lift(1).getOrElse(FontLoader.availableUiFamilies.head)
+    val configFile = TestTemp.directory("font-family-config-file").resolve("config.conf")
+    val expectedFont =
+      FontLoader.FontFamilyCatalog.system.ui.lift(1).getOrElse(FontLoader.FontFamilyCatalog.system.ui.head)
     val stateManager =
-      StateManager
-        .apply(
-          testLogger("StateManagerFontConfigSpec"),
-          configPersistencePath = Some(configFile),
-          dictionaryCache = SharedDictionary.default
-        )
+      acquire(
+        StateManager
+          .apply(
+            testLogger("StateManagerFontConfigSpec"),
+            configPersistencePath = Some(configFile),
+            dictionaryCache = SharedDictionary.default
+          )
+      )
         .unsafeRunSync()
 
     openSettingsSubmenu(stateManager, UiFontSettingsGroupId)
     stateManager.applyEvent(Enter).unsafeRunSync()
-    if FontLoader.availableUiFamilies.size > 1 then stateManager.applyEvent(MoveDown).unsafeRunSync()
+    if FontLoader.FontFamilyCatalog.system.ui.size > 1 then stateManager.applyEvent(MoveDown).unsafeRunSync()
     stateManager.applyEvent(Enter).unsafeRunSync()
 
     // The config file is written on the Config lane after the dispatch returns (#1697).

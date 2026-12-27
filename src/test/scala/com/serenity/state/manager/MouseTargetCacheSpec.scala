@@ -1,14 +1,12 @@
 package com.serenity.state.manager
 
-import java.awt.Font
-
 import com.serenity.command.{Command, CommandPaletteState, CommandRegistry, CommandRunner, CommandRunnerSurface}
 import com.serenity.config.{AppConfig, InterfaceDensity, StatusLinePlacement, TextAreaInsets, WrapColumn}
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{EditingStateFixtures, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{Layout, LayoutEngine, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.RendererEntryPoints
 import org.scalatest.flatspec.AnyFlatSpec
@@ -120,10 +118,10 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
   it should "use the renderer's proportional wrapped snapshot for hit testing" in {
     val state = stateWith(Buffer.fromString(bufferId, (1 to 20).map(_ => "proportional").mkString(" ")))
     val size  = ViewportSize(80, 24)
-    val mono  = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val mono  = TestFontSpecs.logical("Monospaced", 12f)
     val text =
-      com.serenity.testkit.AwtFonts
-        .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
+      com.serenity.ui.fonts.FontLoader
+        .previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val surface = new com.serenity.MockRenderSurface(size.width, size.height)
 
     RendererEntryPoints.render(
@@ -131,8 +129,8 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       size,
-      AwtFonts.spec(mono),
-      AwtFonts.spec(text),
+      mono,
+      text,
       TestMeasure.cellMetrics(mono),
       None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -152,11 +150,11 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val size  = ViewportSize(80, 24)
     val cache = MouseTargetCache.fromState(state, size, authoritativeScene)
     val codeFont =
-      com.serenity.testkit.AwtFonts
-        .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
+      com.serenity.ui.fonts.FontLoader
+        .previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val textFont =
-      com.serenity.testkit.AwtFonts
-        .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
+      com.serenity.ui.fonts.FontLoader
+        .previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val snapshot    = cache.scene.textSnapshot(paneId).getOrElse(fail("expected prepared text snapshot"))
     val contentRect = cache.scene.paneLayouts(paneId).contentRect
 
@@ -193,11 +191,11 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val caches = com.serenity.testkit.TestMeasure.renderCaches()
     val scene  = MouseTargetCache.fromState(state, size, caches.authoritativeScene).scene
     val codeFont =
-      com.serenity.testkit.AwtFonts
-        .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
+      com.serenity.ui.fonts.FontLoader
+        .previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val textFont =
-      com.serenity.testkit.AwtFonts
-        .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
+      com.serenity.ui.fonts.FontLoader
+        .previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val surface = new com.serenity.MockRenderSurface(size.width, size.height)
 
     RendererEntryPoints.render(
@@ -205,8 +203,8 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       size,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
+      codeFont,
+      textFont,
       TestMeasure.cellMetrics(codeFont),
       None,
       caches
@@ -220,11 +218,11 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val state     = baseState
     val size      = ViewportSize(80, 24)
     val codeFont =
-      com.serenity.testkit.AwtFonts
-        .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
+      com.serenity.ui.fonts.FontLoader
+        .previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val textFont =
-      com.serenity.testkit.AwtFonts
-        .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
+      com.serenity.ui.fonts.FontLoader
+        .previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Prose)
     val surface = new com.serenity.MockRenderSurface(size.width, size.height)
     // Sharing this owner's caches with the assertions below is the point of the test (#1677): rendering and mouse
     // targeting only ever share a prepared scene when they go through the *same* owner's `RenderCaches`, not because
@@ -236,8 +234,8 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       size,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
+      codeFont,
+      textFont,
       TestMeasure.cellMetrics(codeFont),
       None,
       caches
@@ -338,8 +336,8 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     val size   = ViewportSize(200, 24)
     val cache  = MouseTargetCache.fromState(state, size, authoritativeScene)
     val codeFont =
-      com.serenity.testkit.AwtFonts
-        .previewFontForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
+      com.serenity.ui.fonts.FontLoader
+        .previewSpecForRole(state.persisted.config.editorConfig.fontConfig, TypographyRole.Code)
     val snapshot    = cache.scene.textSnapshot(paneId).getOrElse(fail("expected prepared text snapshot"))
     val contentRect = cache.scene.paneLayouts(paneId).contentRect
 

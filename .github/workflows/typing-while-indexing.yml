@@ -31,12 +31,22 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
+      # The ref can predate the sbt cache action, so the action comes from the workflow's own commit. This checkout comes
+      # second because the one at the workspace root cleans untracked directories.
+      - name: Check out workflow sources
+        uses: actions/checkout@v7
+        with:
+          path: workflow-src
+          sparse-checkout: .github/actions
+
       - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
-          cache: sbt
+
+      - name: Restore the sbt cache
+        uses: ./workflow-src/.github/actions/sbt-cache
 
       - name: Set up sbt launcher
         uses: sbt/setup-sbt@v1

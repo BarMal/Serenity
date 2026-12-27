@@ -33,7 +33,7 @@ object CellWrapping:
       .reverse
     if rows.isEmpty then List("") else rows
 
-  private def cellsOf(row: String): Int =
+  def cellsOf(row: String): Int =
     @tailrec
     def sum(index: Int, cells: Int): Int =
       if index >= row.length then cells

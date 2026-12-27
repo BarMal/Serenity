@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 import cats.effect.{Deferred, IO}
 import com.serenity.app.RendererChoice.{Candidate, Outcome, Workload}
 import com.serenity.app.RendererTrialChild.Setup
-import com.serenity.app.RendererWorkload.{Plan, Step, Window}
+import com.serenity.app.RendererWorkload.{BurstAnswer, BurstPlan, BurstWindow, Plan, Step, Window}
 import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -49,7 +49,7 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
     Setup(
       candidate = Candidate.LayerImage,
       plan = workload,
-      window = window,
+      window = Some(window),
       clockResolutionMs = resolution,
       scale = 2.0,
       backendKey = backend,
@@ -93,6 +93,38 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
       )
     )
     printed._2 shouldBe Some(())
+  }
+
+  it should "send the bursts the plan asks for after the workload, by the app's own stamps, and report their figures" in {
+    val bursts = BurstPlan(count = 3)
+    val sent   = new java.util.concurrent.atomic.AtomicInteger(0)
+    val window: BurstWindow = (keys, spacing) =>
+      IO {
+        val _ = sent.incrementAndGet()
+        Some(BurstAnswer(lastKeyMs = 30.0, worstKeyMs = 45.0, drainMs = 200.0))
+      }
+    val ready = setup(_ => IO.pure(Some(12.0)), workload = plan.copy(bursts = Some(bursts)))
+      .copy(inAppBursts = Some(IO.pure(window)))
+    val report = lineOf(output(out => Deferred[IO, Unit].flatMap(RendererTrialChild.run(ready, _, out))))
+    sent.get shouldBe 3
+    report.outcome match
+      case Outcome.Measured(workload) =>
+        workload.burst.map(stat =>
+          (stat.bursts, stat.keys, stat.lastKeyP50Ms, stat.worstKeyP50Ms, stat.drainP50Ms)
+        ) shouldBe
+          Some((3, 30, 30.0, 45.0, 200.0))
+      case failed => fail(s"expected a measured run, got $failed")
+  }
+
+  it should "send no burst when the plan asks for none" in {
+    val sent                = new java.util.concurrent.atomic.AtomicInteger(0)
+    val window: BurstWindow = (_, _) => IO(sent.incrementAndGet()).as(None)
+    val ready               = setup(_ => IO.pure(Some(12.0))).copy(inAppBursts = Some(IO.pure(window)))
+    val report              = lineOf(output(out => Deferred[IO, Unit].flatMap(RendererTrialChild.run(ready, _, out))))
+    sent.get shouldBe 0
+    report.outcome match
+      case Outcome.Measured(workload) => workload.burst shouldBe None
+      case failed                     => fail(s"expected a measured run, got $failed")
   }
 
   it should "prepare the window before it runs the workload" in {
@@ -229,6 +261,31 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
       case other                  => fail(s"expected a failure, got $other")
   }
 
+  it should "time a window with no screen clock by the in-app clock alone, without the resize or the pixel clock" in {
+    val steps         = new java.util.concurrent.ConcurrentLinkedQueue[Step]()
+    val inApp: Window = step => IO(steps.add(step)).as(Some(7.0))
+    val screenless = setup(
+      _ => IO.raiseError(new IllegalStateException("there is no screen to read")),
+      resolution = IO.raiseError(new IllegalStateException("there is no pixel clock to resolve")),
+      inApp = Some(inApp),
+      workload = plan.copy(typedChars = 6)
+    ).copy(window = None)
+    lineOf(printed(screenless)).outcome match
+      case Outcome.Measured(workload) =>
+        workload.clock shouldBe RendererChoice.Clock.InApp
+        workload.typingP50Ms shouldBe 7.0
+        workload.clockResolutionMs shouldBe 0.0
+      case other => fail(s"expected an in-app measurement, got $other")
+    steps.toArray.toList.collect { case Step.FullRedraw(how) => how } should
+      contain only RendererWorkload.Redraw.ThemeToggle
+  }
+
+  it should "fail, saying so, when the window has neither a screen clock nor an in-app clock" in {
+    lineOf(printed(setup(_ => IO.pure(Some(1.0))).copy(window = None))).outcome should matchPattern {
+      case Outcome.Failed(reason) if reason.contains("neither") =>
+    }
+  }
+
   it should "keep the screen's failure when there is no in-app clock to fall back to" in {
     lineOf(printed(setup(_ => IO.pure(None), workload = plan.copy(typedChars = 6)))).outcome should matchPattern {
       case Outcome.Failed(reason) if reason.contains("cannot be read from here") =>
@@ -255,4 +312,13 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
         )
       )
     ) shouldBe 6_000_000L
+  }
+
+  it should "fail a document page-down cannot move, by the pixel clock or the in-app one, without timing out (#3044)" in {
+    val stuck = setup(_ => IO.pure(Some(4.0)), workload = plan.copy(typedChars = 6)).copy(caretLine = IO.pure(Some(9)))
+    List(stuck, stuck.copy(window = None, inApp = Some(IO.pure(_ => IO.pure(Some(4.0)))))).foreach { trial =>
+      lineOf(printed(trial)).outcome should matchPattern {
+        case Outcome.Failed(reason) if reason.contains("too short") =>
+      }
+    }
   }

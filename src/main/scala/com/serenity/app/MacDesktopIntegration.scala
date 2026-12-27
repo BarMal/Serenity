@@ -2,6 +2,7 @@ package com.serenity.app
 
 import java.awt.Desktop
 import java.nio.file.Path
+import java.util.Locale
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import scala.jdk.CollectionConverters.*
@@ -11,8 +12,9 @@ import cats.effect.{IO, Resource}
 /** The one place Serenity calls `java.awt.Desktop.set*Handler`, so each handler has a single owner.
   *
   * The JDK keeps one handler per kind for the life of the JVM, and a restart reuses the JVM, so the handlers are
-  * registered once and route to whichever launch currently holds the target. Where the platform lacks a handler (all of
-  * it, away from macOS) nothing is registered and the target simply never hears from the desktop.
+  * registered once and route to whichever launch currently holds the target. Where the platform lacks a handler nothing
+  * is registered and the target simply never hears from the desktop; away from macOS this class is not used at all (see
+  * [[MacDesktopIntegration.forOs]]).
   */
 final class MacDesktopIntegration extends DesktopEvents:
   private val registered = AtomicBoolean(false)
@@ -38,3 +40,13 @@ final class MacDesktopIntegration extends DesktopEvents:
       case Some(target) =>
         target.onQuit(QuitResponse(IO.blocking(response.performQuit()), IO.blocking(response.cancelQuit())))
       case None => response.performQuit()
+
+object MacDesktopIntegration:
+
+  /** AWT's `Desktop` raises open-file and quit events only on macOS; the Linux and Windows peers support neither. Off
+    * macOS it is never asked, since asking whether there is a desktop at all initialises GTK on Linux.
+    */
+  def forOs(osName: String): DesktopEvents =
+    if osName.toLowerCase(Locale.ROOT).contains("mac") then MacDesktopIntegration() else DesktopEvents.none
+
+  def forThisProcess(): DesktopEvents = forOs(System.getProperty("os.name", ""))

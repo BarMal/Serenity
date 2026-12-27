@@ -1,10 +1,8 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -13,11 +11,11 @@ class VisualRowCountsKnownSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font   = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font   = TestFontSpecs.logical("Monospaced", 12f)
   private val buffer = Buffer.fromString(BufferId(1), "one\ntwo\nthree")
 
   private def counts(known: Int => Option[Int]): VisualRowCounts =
-    VisualRowCounts.forBuffer(buffer, 400, AwtFonts.spec(font), None, false, TestMeasure.wrapCache(), known = known)
+    VisualRowCounts.forBuffer(buffer, 400, font, None, false, TestMeasure.wrapCache(), known = known)
 
   "A line the caller knows the rows of" should "count as the caller says, without being wrapped" in {
     counts(Map(1 -> 7).get).rowsIn(1) shouldBe 7

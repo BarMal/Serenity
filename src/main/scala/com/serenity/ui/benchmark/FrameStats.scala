@@ -1,5 +1,7 @@
 package com.serenity.ui.benchmark
 
+import com.serenity.ui.display.RefreshRate
+
 /** What a run of frames cost, in milliseconds, by nearest-rank percentile, with the frames slower than 33 ms (two
   * display refreshes) and the frames whose last presentation came before the render call returned. The frame counts
   * round a time up to whole refresh intervals, and `missedRefresh` is the frames that took more than one.

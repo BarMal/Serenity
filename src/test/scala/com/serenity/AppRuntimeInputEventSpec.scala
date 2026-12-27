@@ -3,7 +3,7 @@ package com.serenity
 import scala.concurrent.duration.*
 
 import cats.effect.unsafe.implicits.global
-import cats.effect.{Deferred, IO, Ref}
+import cats.effect.{Deferred, IO, Ref, Resource}
 import com.serenity.app.{AppRuntime, AppRuntimeRenderLoops}
 import com.serenity.config.*
 import com.serenity.frontend.FrontendRuntime
@@ -15,7 +15,7 @@ import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.ViewportSize
 import fs2.Stream
@@ -24,7 +24,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{Logger, LoggerFactory, LoggerName}
 
-class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers:
+class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -223,11 +223,13 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers:
       initialRenderStarted <- Deferred[IO, Unit]
       allowInitialRender   <- Deferred[IO, Unit]
       closeRequested       <- Deferred[IO, Unit]
-      stateManager <- StateManager.apply(
-        LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeStartupInputSpec")),
-        policy = SessionManager.SessionPolicy(saveOnAppClose = false),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeStartupInputSpec")),
+          policy = SessionManager.SessionPolicy(saveOnAppClose = false),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       inputHandler = new InputHandler[IO]:
         override def keyStrokeInfoStream: Stream[IO, KeyStrokeInfo] = Stream.never
@@ -255,7 +257,7 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers:
             ) => IO.unit
           ),
           appConfig = AppConfig.conventional,
-          makeStateManager = Some((_, _) => IO.pure(stateManager)),
+          makeStateManager = Some((_, _) => Resource.pure(stateManager)),
           awaitExternalQuit = closeRequested.get,
           registerResizeCallback = _ => ()
         )
@@ -276,11 +278,13 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers:
     val program = for
       inputStarted   <- Deferred[IO, Unit]
       inputCancelled <- Deferred[IO, Unit]
-      stateManager <- StateManager.apply(
-        LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeStartupFailureSpec")),
-        policy = SessionManager.SessionPolicy(saveOnAppClose = false),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager.apply(
+          LoggerFactory[IO].getLogger(using LoggerName("AppRuntimeStartupFailureSpec")),
+          policy = SessionManager.SessionPolicy(saveOnAppClose = false),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       inputHandler = new InputHandler[IO]:
         override def keyStrokeInfoStream: Stream[IO, KeyStrokeInfo] = Stream.never
@@ -311,7 +315,7 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers:
             ) => IO.unit
           ),
           appConfig = AppConfig.conventional,
-          makeStateManager = Some((_, _) => IO.pure(stateManager)),
+          makeStateManager = Some((_, _) => Resource.pure(stateManager)),
           registerResizeCallback = _ => ()
         )
         .attempt

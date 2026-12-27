@@ -10,9 +10,9 @@ import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The scrollbar at the laptop's 2x scale: a thin strip drawn over the right edge of the text, repainted without the
-  * rows being repainted for its sake, and equal to a frame drawn from scratch to the last device pixel -- the text
-  * beneath it included.
+/** The scrollbar at the laptop's 2x scale: a thin strip filled over the right edge of the text as the frame is
+  * presented, never painted into the frame the window keeps, so the rows are never repainted for its sake. What is
+  * presented equals a frame drawn from scratch to the last device pixel -- the text beneath the bar included.
   */
 class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameFixture:
 
@@ -50,11 +50,6 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
 
   private def viewingFullWidthRows: AppState = stateOf(fullWidthDocument, CursorPosition(0, 0), topLine = 2)
 
-  private def drawnFrom(before: AppState, after: AppState): FramePixels =
-    val session = Session()
-    val _       = session.settle(before)
-    session.draw(after, DamageProducer.forTransition(before, after))._1
-
   private def held(state: AppState): AppState =
     state.copy(runtime =
       state.runtime.copy(pointerGesture =
@@ -70,17 +65,20 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
 
   "A frame with the scrollbar turned off" should "paint no thumb and plan no scroll for the pane" in {
     val off           = withoutScrollbar(viewingMiddle)
-    val (image, plan) = Session().draw(off, Damage.Everything)
+    val (frame, plan) = Session().draw(off, Damage.Everything)
+    val image         = presented(frame, plan)
     val bar           = track(plan)
     val middle        = (((bar.xPx + bar.widthPx / 2) * scale).toInt, ((bar.yPx + bar.heightPx / 4) * scale).toInt)
 
     plan.scrolls shouldBe empty
     withClue("where the thumb would be: ")(colorAt(image, middle) shouldBe rgb(Theme.light.background))
-    differingPixels(image, cold(off)) shouldBe empty
+    plan.thumbs shouldBe empty
+    differingPixels(image, coldPresented(off)) shouldBe empty
   }
 
-  "A first frame" should "paint the thumb in the theme's colour and leave the rest of the strip to the text" in {
-    val (image, plan) = Session().draw(viewingMiddle, Damage.Everything)
+  "A first frame" should "present the thumb in the theme's colour and leave the rest of the strip to the text" in {
+    val (frame, plan) = Session().draw(viewingMiddle, Damage.Everything)
+    val image         = presented(frame, plan)
 
     withClue("thumb: ")(colorAt(image, thumbPixel(plan, below = 10)) shouldBe rgb(colors.thumb))
     withClue("strip above the thumb: ")(
@@ -88,9 +86,10 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
     )
   }
 
-  it should "paint no thumb when the whole document is in view" in {
+  it should "present no thumb when the whole document is in view" in {
     val short         = stateOf("one\ntwo\nthree", CursorPosition(0, 0))
-    val (image, plan) = Session().draw(short, Damage.Everything)
+    val (frame, plan) = Session().draw(short, Damage.Everything)
+    val image         = presented(frame, plan)
     val bar           = track(plan)
 
     thumb(plan) shouldBe None
@@ -103,9 +102,19 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
   }
 
   it should "equal a frame drawn from scratch" in {
-    val (image, _) = Session().draw(viewingMiddle, Damage.Everything)
+    val (frame, plan) = Session().draw(viewingMiddle, Damage.Everything)
 
-    differingPixels(image, cold(viewingMiddle)) shouldBe empty
+    differingPixels(presented(frame, plan), coldPresented(viewingMiddle)) shouldBe empty
+  }
+
+  it should "keep no thumb in the frame the window holds, only in what it presents" in {
+    val (frame, plan) = Session().draw(viewingMiddle, Damage.Everything)
+
+    plan.thumbs should not be empty
+    withClue("the frame where the thumb is presented: ")(
+      colorAt(frame, thumbPixel(plan, below = 10)) shouldBe rgb(Theme.light.background)
+    )
+    differingPixels(frame, cold(viewingMiddle)) shouldBe empty
   }
 
   it should "wrap the text where it did without a bar, leaving the strip over the last column" in {
@@ -122,13 +131,14 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
     val session = Session()
     val first   = session.settle(before)
 
-    val (image, plan) = session.draw(after, DamageProducer.forTransition(before, after))
+    val (frame, plan) = session.draw(after, DamageProducer.forTransition(before, after))
+    val image         = presented(frame, plan)
 
     val (oldAt, newAt) = (thumb(first).getOrElse(fail("expected a thumb")), thumb(plan).getOrElse(fail("expected one")))
     newAt.offsetPx should be > oldAt.offsetPx
     withClue("thumb at its new place: ")(colorAt(image, thumbPixel(plan, below = 1)) shouldBe rgb(colors.thumb))
     withClue("vacated strip: ")(colorAt(image, thumbPixel(first, below = 1)) shouldBe rgb(Theme.light.background))
-    differingPixels(image, cold(after)) shouldBe empty
+    differingPixels(image, coldPresented(after)) shouldBe empty
   }
 
   it should "present the bar's strip along with the rows" in {
@@ -149,10 +159,10 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
     val session = Session()
     val first   = session.settle(before)
 
-    val (image, plan) = session.draw(after, DamageProducer.forTransition(before, after))
+    val (frame, plan) = session.draw(after, DamageProducer.forTransition(before, after))
 
     thumb(plan).map(_.offsetPx) should not be thumb(first).map(_.offsetPx)
-    differingPixels(image, cold(after)) shouldBe empty
+    differingPixels(presented(frame, plan), coldPresented(after)) shouldBe empty
   }
 
   it should "equal a frame from scratch after several scrolls in a row" in {
@@ -162,10 +172,11 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
 
     val last = states.foldLeft((viewingFullWidthRows, Option.empty[FramePixels])) {
       case ((before, _), after) =>
-        (after, Some(session.draw(after, DamageProducer.forTransition(before, after))._1))
+        val (frame, plan) = session.draw(after, DamageProducer.forTransition(before, after))
+        (after, Some(presented(frame, plan)))
     }
 
-    differingPixels(last._2.getOrElse(fail("expected a frame")), cold(last._1)) shouldBe empty
+    differingPixels(last._2.getOrElse(fail("expected a frame")), coldPresented(last._1)) shouldBe empty
   }
 
   "An edit that leaves the thumb where it was" should "present less than the bar's whole strip, and equal a frame from scratch" in {
@@ -174,16 +185,16 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
     val session = Session()
     val plan    = session.settle(before)
 
-    val (image, _) = session.draw(after, DamageProducer.forTransition(before, after))
+    val (frame, shown) = session.draw(after, DamageProducer.forTransition(before, after))
 
     session.repaintRegion
       .getOrElse(fail("expected a bounded repaint"))
       .forall(_.heightPx < track(plan).heightPx) shouldBe
       true
-    differingPixels(image, cold(after)) shouldBe empty
+    differingPixels(presented(frame, shown), coldPresented(after)) shouldBe empty
   }
 
-  "An edit whose rows miss the thumb" should "leave the thumb's pixels as they were, lifting and drawing nothing" in {
+  "An edit whose rows miss the thumb" should "leave the frame's pixels beneath it as they were, drawing nothing there" in {
     val before  = viewingMiddle
     val after   = typedAt(before, codeLines, line = 30, text = "x")
     val session = Session()
@@ -191,12 +202,13 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
     val at      = thumbPixel(plan, below = 10)
     session.pendingImage.stamp(at._1, at._2, 0xff00ff)
 
-    val (image, _) = session.draw(after, DamageProducer.forTransition(before, after))
+    val (frame, shown) = session.draw(after, DamageProducer.forTransition(before, after))
 
-    withClue("the stamp in the thumb: ")(colorAt(image, at) shouldBe 0xff00ff)
+    withClue("the stamp beneath the thumb: ")(colorAt(frame, at) shouldBe 0xff00ff)
+    withClue("the thumb presented over it: ")(colorAt(presented(frame, shown), at) shouldBe rgb(colors.thumb))
   }
 
-  "An edit whose rows cross the thumb" should "draw the thumb again over the repainted text, as a frame from scratch has it" in {
+  "An edit whose rows cross the thumb" should "present the thumb over the repainted text, as a frame from scratch has it" in {
     val before  = viewingMiddle
     val after   = typedAt(before, codeLines, line = 12, text = "x")
     val session = Session()
@@ -204,13 +216,13 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
     val at      = thumbPixel(plan, below = 10)
     session.pendingImage.stamp(at._1, at._2, 0xff00ff)
 
-    val (image, _) = session.draw(after, DamageProducer.forTransition(before, after))
+    val (frame, shown) = session.draw(after, DamageProducer.forTransition(before, after))
 
-    withClue("the stamp in the thumb: ")(colorAt(image, at) shouldBe rgb(colors.thumb))
-    differingPixels(image, cold(after)) shouldBe empty
+    withClue("the stamp in the thumb: ")(colorAt(presented(frame, shown), at) shouldBe rgb(colors.thumb))
+    differingPixels(presented(frame, shown), coldPresented(after)) shouldBe empty
   }
 
-  it should "leave the part of a tall thumb the edit does not reach as it was" in {
+  it should "leave the frame beneath the part of a tall thumb the edit does not reach as it was" in {
     val before  = viewingMiddle
     val after   = typedAt(before, codeLines, line = 11, text = "x")
     val session = Session()
@@ -218,9 +230,9 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
     val far     = thumbPixel(plan, below = thumb(plan).getOrElse(fail("expected a thumb")).lengthPx - 6)
     session.pendingImage.stamp(far._1, far._2, 0xff00ff)
 
-    val (image, _) = session.draw(after, DamageProducer.forTransition(before, after))
+    val (frame, _) = session.draw(after, DamageProducer.forTransition(before, after))
 
-    withClue("the stamp at the far end of the thumb: ")(colorAt(image, far) shouldBe 0xff00ff)
+    withClue("the stamp beneath the far end of the thumb: ")(colorAt(frame, far) shouldBe 0xff00ff)
   }
 
   "An edit below the view that moves the thumb" should "repaint no row for the bar's sake, and equal a frame from scratch" in {
@@ -230,7 +242,7 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
     val session = Session()
     val _       = session.settle(before)
 
-    val (image, _)    = session.draw(moves, DamageProducer.forTransition(before, moves))
+    val (frame, plan) = session.draw(moves, DamageProducer.forTransition(before, moves))
     val movedCounts   = session.lastFrame
     val steadySession = Session()
     val _             = steadySession.settle(before)
@@ -238,33 +250,35 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
     val steadyCounts  = steadySession.lastFrame
 
     movedCounts(FrameCounter.RowsDrawn) shouldBe steadyCounts(FrameCounter.RowsDrawn)
-    differingPixels(image, cold(moves)) shouldBe empty
+    differingPixels(presented(frame, plan), coldPresented(moves)) shouldBe empty
   }
 
-  "Taking hold of the thumb" should "repaint it in the held colour and present only the bar's strip" in {
+  "Taking hold of the thumb" should "present it in the held colour, and present only the bar's strip" in {
     val before  = viewingMiddle
     val after   = held(before)
     val session = Session()
     val plan    = session.settle(before)
 
-    val (image, _) = session.draw(after, DamageProducer.forTransition(before, after))
+    val (frame, shown) = session.draw(after, DamageProducer.forTransition(before, after))
+    val image          = presented(frame, shown)
 
     withClue("thumb: ")(colorAt(image, thumbPixel(plan, below = 10)) shouldBe rgb(colors.thumbHeld))
     session.repaintRegion shouldBe Some(List(track(plan)))
     session.lastFrame(FrameCounter.RowsDrawn) shouldBe 0L
-    differingPixels(image, cold(after)) shouldBe empty
+    differingPixels(image, coldPresented(after)) shouldBe empty
   }
 
-  "Letting go of the thumb" should "paint it in the resting colour again" in {
+  "Letting go of the thumb" should "present it in the resting colour again" in {
     val before  = held(viewingMiddle)
     val after   = viewingMiddle
     val session = Session()
     val plan    = session.settle(before)
 
-    val (image, _) = session.draw(after, DamageProducer.forTransition(before, after))
+    val (frame, shown) = session.draw(after, DamageProducer.forTransition(before, after))
+    val image          = presented(frame, shown)
 
     withClue("thumb: ")(colorAt(image, thumbPixel(plan, below = 10)) shouldBe rgb(colors.thumb))
-    differingPixels(image, cold(after)) shouldBe empty
+    differingPixels(image, coldPresented(after)) shouldBe empty
   }
 
   "A frame nothing damaged" should "draw no row, present nothing and equal a frame from scratch" in {
@@ -272,9 +286,9 @@ class ScrollbarRenderSpec extends AnyFlatSpec with Matchers with PersistedFrameF
     val session = Session()
     val _       = session.settle(state)
 
-    val (image, _) = session.draw(state, Damage.Nothing)
+    val (frame, plan) = session.draw(state, Damage.Nothing)
 
     session.lastFrame(FrameCounter.RowsDrawn) shouldBe 0L
     session.repaintRegion.forall(_.isEmpty) shouldBe true
-    differingPixels(image, cold(state)) shouldBe empty
+    differingPixels(presented(frame, plan), coldPresented(state)) shouldBe empty
   }

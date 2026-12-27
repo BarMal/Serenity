@@ -74,16 +74,17 @@ object RendererEntryPoints:
   ): Unit =
     // Set while the frame is drawn, read when it is flushed: None asks for a whole-canvas repaint, Some(rects) for a
     // repaint bounded to the rects this frame actually changed.
+    val frame         = SurfaceView.sizedOnce(target)
     val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
-    val output        = Some(FrameOutput(target.geometry.identity, repaintRegion))
+    val output        = Some(FrameOutput(frame.geometry.identity, repaintRegion))
     val publishFrame: FrameImage => Unit =
       if repaintOnFlush then image => target.onImageReady(image, repaintRegion.get())
       else target.onBaseImageReady
     val surface = surfaces.create(
       FrameSurfaceRequest(
-        target.metrics,
+        frame.metrics,
         codeFont,
-        target.geometry,
+        frame.geometry,
         target.presentationSite,
         publishFrame,
         target.acquireBaseImage,
@@ -93,7 +94,7 @@ object RendererEntryPoints:
         attachLayer = target.attachLayerPresenter
       )
     )
-    val viewportSize = target.viewportSize
+    val viewportSize = frame.viewportSize
     // A GUI surface (Swing, AWT fonts) always measures text, so this scene keeps its
     // long-standing behaviour of deriving cell metrics from `codeFont` and letting `TextLayoutSnapshot` auto-detect
     // measured vs. cell layout per buffer font -- no override needed (#1215's cellMetrics override is for a surface
@@ -103,7 +104,7 @@ object RendererEntryPoints:
       state,
       caches.authoritativeScene.forState(state, viewportSize, codeFont, textFont)
     )(page =>
-      renderStartPageFrame(state, page, surface, viewportSize, uiFont, target.metrics, uiMetrics, output, caches)
+      renderStartPageFrame(state, page, surface, viewportSize, uiFont, frame.metrics, uiMetrics, output, caches)
     ) { scene =>
       RendererFramePlanner.renderFrame(
         state,
@@ -114,7 +115,7 @@ object RendererEntryPoints:
         codeFont,
         textFont,
         uiFont,
-        target.metrics,
+        frame.metrics,
         uiMetrics,
         cursorColor,
         output,

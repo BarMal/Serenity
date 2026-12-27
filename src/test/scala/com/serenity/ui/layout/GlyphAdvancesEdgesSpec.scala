@@ -1,9 +1,6 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.TextCaretMeasurement.singleFontResolver
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,13 +11,12 @@ import org.scalatest.matchers.should.Matchers
   */
 class GlyphAdvancesEdgesSpec extends AnyFlatSpec with Matchers:
 
-  private val kerned =
-    Font(Font.SERIF, Font.PLAIN, 14).deriveFont(java.util.Map.of(TextAttribute.KERNING, TextAttribute.KERNING_ON))
+  private val kerned = TestFontSpecs.logical("Serif", 14f)
 
   private val text = "AVAVA To WAVY Yo, LT 'AV' Ta."
 
   private def advances: GlyphAdvances =
-    GlyphAdvances.measure(text, 0, text.length, 0, singleFontResolver(AwtFonts.spec(kerned)), TestMeasure.measurer)
+    GlyphAdvances.measure(text, 0, text.length, 0, singleFontResolver(kerned), TestMeasure.measurer)
 
   "The trailing edges of a row" should "be its carets, less the kerning each character's successor pulls" in {
     val measured = advances

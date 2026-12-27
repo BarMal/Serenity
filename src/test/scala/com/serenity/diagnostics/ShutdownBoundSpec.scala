@@ -6,6 +6,7 @@ import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
 
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -189,13 +190,13 @@ class ShutdownBoundSpec extends AnyFlatSpec with Matchers:
         try
           classes.iterator.asScala
             .filter(path =>
-              val name = root.relativize(path).toString.replace(java.io.File.separatorChar, '/')
+              val name = SourcePaths.relative(root, path)
               name.startsWith("com/serenity/diagnostics/NativeExit") ||
               name.startsWith("com/serenity/diagnostics/AotRecordingChild")
             )
             .foreach { path =>
               out.putNextEntry(
-                new java.util.jar.JarEntry(root.relativize(path).toString.replace(java.io.File.separatorChar, '/'))
+                new java.util.jar.JarEntry(SourcePaths.relative(root, path))
               )
               out.write(java.nio.file.Files.readAllBytes(path))
               out.closeEntry()

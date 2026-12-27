@@ -1,7 +1,7 @@
 package com.serenity.ui.benchmark
 
+import com.serenity.ui.renderer.LayerDrawStats
 import com.serenity.ui.skia.FallbackAgreement
-import com.serenity.ui.terminal.LayerDrawStats
 import io.circe.Json
 import io.circe.syntax.*
 

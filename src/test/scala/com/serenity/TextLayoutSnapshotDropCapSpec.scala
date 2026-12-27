@@ -1,11 +1,9 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.layout.{
   BundledInterFont,
   CellMetrics,
@@ -15,6 +13,7 @@ import com.serenity.ui.layout.{
   TextLayoutSnapshot,
   TextRowMetrics
 }
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -35,20 +34,19 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
           richText = RichTextState(richTextDocument = Some(document)),
           viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = 6)
         )
-      val font    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+      val font    = TestFonts.sansSerif(12f)
       val metrics = TestMeasure.cellMetrics(font)
-      val frc     = com.serenity.testkit.TestMeasure.awtFontRenderContext
 
       val snapshot = TextLayoutSnapshot.fromBuffer(
         buffer,
         panelWidthPx = metrics.charWidth * 14,
-        AwtFonts.spec(font),
+        font,
         wrapCache = TestMeasure.wrapCache()
       )
 
       val glyph = DropCapGlyph
         .forParagraph(
-          AwtFonts.spec(font),
+          font,
           Some(document),
           0,
           ParagraphRole.DropCap(2),
@@ -56,9 +54,8 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
           memos = TestMeasure.layoutMemos()
         )
         .getOrElse(fail("expected a drop cap glyph"))
-      val inkRightPx =
-        math.ceil(AwtFonts.font(glyph.font).createGlyphVector(frc, glyph.text).getVisualBounds.getMaxX).toFloat
-      val expectedIndentPx = inkRightPx + DropCapLayout.DefaultGapEm * font.getSize2D
+      val inkRightPx       = math.ceil(TestMeasure.skiaInk(glyph.font, glyph.text).getRight.toDouble).toFloat
+      val expectedIndentPx = inkRightPx + DropCapLayout.DefaultGapEm * font.sizePt
 
       snapshot.visualLines.length should be >= 3
       // The second line has no small first character to make room for, so its offset is the indent itself.
@@ -92,13 +89,13 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
         richText = RichTextState(richTextDocument = Some(document)),
         viewport = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = 6)
       )
-    val font    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font    = TestFonts.sansSerif(12f)
     val metrics = TestMeasure.cellMetrics(font)
 
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = metrics.charWidth * 14,
-      AwtFonts.spec(font),
+      font,
       wrapCache = TestMeasure.wrapCache()
     )
 
@@ -111,7 +108,7 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
       RichTextDocument(List(RichTextParagraph.plain(text, role = ParagraphRole.dropCap(lines = 2))))
     val bodyDocument = RichTextDocument(List(RichTextParagraph.plain(text)))
     val viewport     = Viewport(topLine = 0, leftColumn = 0, visibleColumns = 40, visibleLines = 6)
-    val font         = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font         = TestFonts.sansSerif(12f)
     val metrics      = TestMeasure.cellMetrics(font)
     val panelWidthPx = metrics.charWidth * 14
 
@@ -126,14 +123,14 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
       TextLayoutSnapshot.fromBuffer(
         dropCapBuffer,
         panelWidthPx,
-        AwtFonts.spec(font),
+        font,
         dropCapsEnabled = false,
         wrapCache = TestMeasure.wrapCache()
       )
     val plainBodySnapshot = TextLayoutSnapshot.fromBuffer(
       bodyBuffer,
       panelWidthPx,
-      AwtFonts.spec(font),
+      font,
       dropCapsEnabled = true,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -146,7 +143,7 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
   private def snapshotOf(
     paragraphs: List[RichTextParagraph],
     forceCellLayout: Boolean = false,
-    font: Font = BundledInterFont.plain(14f)
+    font: FontSpec = BundledInterFont.spec(14f)
   ): TextLayoutSnapshot =
     val document = RichTextDocument(paragraphs)
     val buffer = Buffer
@@ -158,7 +155,7 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 600,
-      AwtFonts.spec(font),
+      font,
       forceCellLayout = forceCellLayout,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -236,7 +233,7 @@ class TextLayoutSnapshotDropCapSpec extends AnyFlatSpec with Matchers:
         RichTextParagraph.plain("The paragraph that follows it.")
       ),
       forceCellLayout = true,
-      font = Font(Font.MONOSPACED, Font.PLAIN, 12)
+      font = TestFonts.monospaced(12f)
     )
 
     snapshot.usesMeasuredLayout shouldBe false

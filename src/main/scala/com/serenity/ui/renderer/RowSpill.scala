@@ -82,30 +82,61 @@ final case class PaneRowInk(bands: Vector[PixelRect], spillOf: Int => Option[Row
           case None =>
             overlaps(band, band.bottomPx, band.bottomPx + band.heightPx) ||
             overlaps(band, band.yPx - band.heightPx, band.yPx)
-      val candidates = dirty.flatMap(near) ++ repainted.flatMap(beside)
-      dirty ++ candidates.diff(dirty).filter(reaches)
+      dirty ++ candidates(dirty, repainted).diff(dirty).filter(reaches)
 
-  /** The rows beside `row` and those further away whose band is within [[reachPx]] of it. */
+  /** The rows whose ink could reach a dirty row's band or one of `repainted`: those near it in its own column. */
+  private[renderer] def candidates(dirty: Set[Int], repainted: List[PixelRect]): Set[Int] =
+    dirty.flatMap(near) ++ repainted.flatMap(beside)
+
+  /** The rows beside `row` in its column and those further away whose band is within [[reachPx]] of it. A column-mode
+    * pane numbers its rows across the columns, so the row numbered next to a column's first or last is in the column
+    * beside it, not above or below.
+    */
   private def near(row: Int): Iterable[Int] =
     bands.lift(row).fold(Iterable.empty[Int]) { band =>
+      def inColumn(other: Int): Boolean = PaneRowInk.sharesColumn(bands(other), band)
       val above =
-        (row - 1 to 0 by -1).takeWhile(other => other == row - 1 || bands(other).bottomPx + reachPx > band.yPx)
+        (row - 1 to 0 by -1)
+          .takeWhile(other => inColumn(other) && (other == row - 1 || bands(other).bottomPx + reachPx > band.yPx))
       val below =
-        (row + 1 until bands.length).takeWhile(other => other == row + 1 || bands(other).yPx - reachPx < band.bottomPx)
+        (row + 1 until bands.length)
+          .takeWhile(other => inColumn(other) && (other == row + 1 || bands(other).yPx - reachPx < band.bottomPx))
       above ++ below
     }
 
-  /** The rows whose ink could reach `region`: within [[reachPx]] of it, or the row next to it. */
+  /** The rows of the columns under `region` whose ink could reach it: within [[reachPx]] of it, or the row next to it.
+    */
   private def beside(region: PixelRect): Iterable[Int] =
-    val above = bands.lastIndexWhere(_.bottomPx <= region.yPx)
-    val below = bands.indexWhere(_.yPx >= region.bottomPx)
-    bands.indices.filter(row =>
-      row == above || row == below ||
+    val under = rowsUnder(region)
+    val above = under.findLast(bands(_).bottomPx <= region.yPx)
+    val below = under.find(bands(_).yPx >= region.bottomPx)
+    under.filter(row =>
+      above.contains(row) || below.contains(row) ||
         (bands(row).yPx - reachPx < region.bottomPx && bands(row).bottomPx + reachPx > region.yPx)
     )
 
-/** What a pane's rows spilled when they were last painted, by row, and as far as any of them reaches. */
-final case class PaneSpills(byRow: Map[RowKey, RowSpill], reachPx: Double):
+  /** The rows in the columns under `region`, in order, as unboxed Ints: a frame asks this of every band for every
+    * region it repaints.
+    */
+  private def rowsUnder(region: PixelRect): scala.collection.immutable.ArraySeq[Int] =
+    val rows = scala.collection.mutable.ArrayBuilder.ofInt()
+    @annotation.tailrec
+    def scan(row: Int): Unit =
+      if row < bands.length then
+        if PaneRowInk.sharesColumn(bands(row), region) then rows += row
+        scan(row + 1)
+    scan(0)
+    scala.collection.immutable.ArraySeq.unsafeWrapArray(rows.result())
+
+object PaneRowInk:
+
+  /** Whether two rects share some x: one above the other, not in columns side by side. */
+  private[renderer] def sharesColumn(a: PixelRect, b: PixelRect): Boolean = a.xPx < b.rightPx && b.xPx < a.rightPx
+
+/** What a pane's rows spilled when they were last painted, by row, and as far as any of them reaches; and whether every
+  * row the last frame showed has its ink inside its band ([[RowSpillMemory.settled]]).
+  */
+final case class PaneSpills(byRow: Map[RowKey, RowSpill], reachPx: Double, shownInside: Boolean = false):
   def spillOf(key: RowKey): Option[RowSpill] = byRow.get(key)
 
 object PaneSpills:
@@ -114,6 +145,26 @@ object PaneSpills:
   private[renderer] def reachOf(spills: Iterable[RowSpill]): Double =
     spills.foldLeft(0.0)((reach, spill) => reach.max(spill.abovePx).max(spill.belowPx))
 
+/** What a frame needs of the row-ink machinery for one pane (#2662): with every row it shows dirty nothing is kept;
+  * with every row the surface holds last painted inside its band, no ink in the kept bands reaches past them (a kept
+  * row's pixels are a held row's), so no kept row needs painting beside a redrawn one and none needs repair unless a
+  * redrawn row now paints past its own; otherwise the full path.
+  */
+enum RowInkMode:
+  case AllDirty
+  case Quiet
+  case Reaching
+
+object RowInkMode:
+
+  /** `rows` is how many rows the pane shows; `heldInside` whether every row of the frame whose pixels the surface holds
+    * has its ink inside its band, as that frame was remembered.
+    */
+  def of(rows: Int, dirty: Set[Int], heldInside: Boolean): RowInkMode =
+    if dirty.size >= rows then AllDirty
+    else if heldInside then Quiet
+    else Reaching
+
 /** The spills a surface's rows were last painted with, carried from frame to frame: a kept row's pixels are those of
   * its last paint, so its spill is that paint's.
   */
@@ -121,6 +172,22 @@ object RowSpillMemory:
 
   /** Rows a pane may have remembered, beyond those it shows, before the ones it no longer shows are dropped. */
   private val Slack = 64
+
+  /** `after` (the spills after a frame, [[next]]) with whether every row the frame showed now has its ink inside its
+    * band. A frame planned quiet kept only rows whose pixels were held ones inside their bands, and one with every row
+    * dirty kept none, so either leaves every row inside when every row it painted measured inside. A frame on the full
+    * path may have kept rows whose ink reaches, so its rows are read one by one; that is how a pane becomes quiet.
+    */
+  def settled(
+    after: PaneSpills,
+    mode: RowInkMode,
+    shown: => Iterable[RowKey],
+    painted: Map[RowKey, Option[RowSpill]]
+  ): PaneSpills =
+    val inside = mode match
+      case RowInkMode.Quiet | RowInkMode.AllDirty => painted.valuesIterator.forall(_.contains(RowSpill.Inside))
+      case RowInkMode.Reaching                    => shown.forall(key => after.byRow.get(key).contains(RowSpill.Inside))
+    after.copy(shownInside = inside)
 
   /** The spills after a frame: what `painted` measured, where it could, and otherwise what was remembered. A row
     * painted with ink that could not be placed is forgotten. Rows that are not `current` are dropped once there are
@@ -156,6 +223,23 @@ final class PaintedRowSpills:
     painted.getAndUpdate(byPane =>
       byPane.updated(paneId, byPane.getOrElse(paneId, Map.empty).updated(key, spill))
     ): Unit
+
+  /** Adds ink painted over a row after its own, a chapter ghost's: the row reaches as far as either does, and a row
+    * either painted with ink that could not be placed is unknown.
+    */
+  def include(paneId: PaneId, key: RowKey, spill: Option[RowSpill]): Unit =
+    painted.getAndUpdate { byPane =>
+      val rows = byPane.getOrElse(paneId, Map.empty)
+      val merged = rows
+        .get(key)
+        .fold(spill)(earlier =>
+          for
+            before <- earlier
+            added  <- spill
+          yield RowSpill(before.abovePx.max(added.abovePx), before.belowPx.max(added.belowPx))
+        )
+      byPane.updated(paneId, rows.updated(key, merged))
+    }: Unit
 
   def byPane: Map[PaneId, Map[RowKey, Option[RowSpill]]] = painted.get
 
@@ -195,16 +279,17 @@ object SpillRepair:
         val inking = bands.indices.filter { other =>
           other == row || {
             val band = bands(other)
-            nowReach(other) match
+            PaneRowInk.sharesColumn(band, strip) && (nowReach(other) match
               case Some(spill) => band.yPx - spill.abovePx < strip.bottomPx && band.bottomPx + spill.belowPx > strip.yPx
-              case None        => math.abs(other - row) == 1
+              case None        => math.abs(other - row) == 1)
           }
         }
         SpillRepair(strip, inking.toSet)
       }
 
   /** The kept rows from `row` towards `step` and the strip of each that ink reaching to `limitPx` covers: the whole of
-    * the next row when the reach is unknown.
+    * the next row when the reach is unknown. Only rows in `row`'s column count: a column-mode pane numbers its rows
+    * across the columns, so the row numbered before a column's first is the bottom of the column beside it.
     */
   private def keptWithin(
     bands: Vector[PixelRect],
@@ -213,14 +298,16 @@ object SpillRepair:
     step: Int,
     limitPx: Option[Double]
   ): List[(Int, PixelRect)] =
+    val column                        = bands(row)
+    def inColumn(other: Int): Boolean = bands.isDefinedAt(other) && PaneRowInk.sharesColumn(bands(other), column)
     limitPx match
       case None =>
         val next = row + step
-        Option.when(kept(next))(next -> bands(next)).toList
+        Option.when(kept(next) && inColumn(next))(next -> bands(next)).toList
       case Some(limit) =>
         Iterator
           .iterate(row + step)(_ + step)
-          .takeWhile(other => bands.isDefinedAt(other))
+          .takeWhile(inColumn)
           .takeWhile(other => if step < 0 then bands(other).bottomPx > limit else bands(other).yPx < limit)
           .filter(kept)
           .map { other =>

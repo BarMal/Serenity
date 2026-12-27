@@ -166,13 +166,14 @@ object AppRuntime:
     checkResize: IO[Option[ViewportSize]],
     runtime: FrontendRuntime,
     appConfig: AppConfig,
-    makeStateManager: Option[(Logger[IO], ScrollCounting) => IO[StateManager]] = None,
+    makeStateManager: Option[(Logger[IO], ScrollCounting) => Resource[IO, StateManager]] = None,
     awaitExternalQuit: IO[Unit] = IO.never,
     registerResizeCallback: (() => Unit) => Unit = _ => (),
     registerFocusCallback: (Boolean => Unit) => Unit = _ => (),
     registerCloseCallback: (() => Unit) => Unit = _ => (),
     openPath: Option[Path] = None,
     systemClipboard: SystemClipboard[IO] = SystemClipboard.awt[IO],
+    primarySelection: PrimarySelectionLink = PrimarySelectionLink.none,
     frontend: Frontend = com.serenity.frontend.GuiFrontend,
     configNotice: Option[String] = None,
     recovery: StartupRecovery.Plan = StartupRecovery.Plan.normal,
@@ -190,26 +191,30 @@ object AppRuntime:
     balance: com.serenity.rope.Balance,
     ledger: ShutdownLedger
   ): IO[Unit] =
-    (
+    val dictionaryCache = DictionaryCache()
+    // Acquired last, so a runtime that ends without quitting still shuts its effects down first (#3133).
+    val owned = (
       ShutdownTrace.traced("callback dispatcher")(Dispatcher.parallel[IO]),
       ShutdownTrace.traced("timer supervisor")(Supervisor[IO](await = false)),
       scrollCountNoticeResource
-    ).tupled.use { (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice) =>
+    ).tupled.flatMap { (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice) =>
+      val counting = ScrollCounting.forFrontend(frontend.capabilities, scrollCountExecutor, scrollCountNotice)
+      val manager = makeStateManager.getOrElse((logger, counting) =>
+        StateManager(
+          logger,
+          initialConfig = appConfig,
+          dictionaryCache = dictionaryCache,
+          scrollCounting = counting,
+          wrapAhead = WrapAhead.into,
+          scenePrefetch = caches => ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene)
+        )
+      )
+      (Resource.eval(logger.info("Starting Serenity text editor")) *> manager(logger, counting))
+        .map((resizeCallbackDispatcher, timerSupervisor, scrollCountNotice, _))
+    }
+    val themeManager = com.serenity.ui.theme.config.AppThemeManager.create
+    owned.use { (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice, stateManager) =>
       for
-        _ <- logger.info("Starting Serenity text editor")
-        themeManager    = com.serenity.ui.theme.config.AppThemeManager.create
-        dictionaryCache = DictionaryCache()
-        scrollCounting =
-          ScrollCounting.forFrontend(frontend.capabilities, scrollCountExecutor, scrollCountNotice)
-        stateManager <- makeStateManager.getOrElse((logger, counting) =>
-          StateManager.apply(
-            logger,
-            initialConfig = appConfig,
-            dictionaryCache = dictionaryCache,
-            scrollCounting = counting,
-            wrapAhead = WrapAhead.into
-          )
-        )(logger, scrollCounting)
         startupTheme <- AppStartup.startupTheme(stateManager.sessionStartupInfo, themeManager)
         _ <- AppStartup.initializeState(
           stateManager,
@@ -300,7 +305,8 @@ object AppRuntime:
             markUserInput = markUserInput,
             damagePublishedFor = published => damagePublishedFor.set(Some(published)),
             observeBatch = observeTransition,
-            logEvent = (event, focus) => AppRuntimeLogging.logSelectiveEvents(event, focus, logger)
+            logEvent = (event, focus) => AppRuntimeLogging.logSelectiveEvents(event, focus, logger),
+            primarySelection = primarySelection
           )
         )
         inputLoop = runInputLoop(stateManager, inputHandler.inputBatches.through(inputFunnel))
@@ -403,7 +409,8 @@ object AppRuntime:
     quitRequests: Stream[IO, QuitResponse],
     recordCrash: StartupRecovery.CrashRecorder
   )(using logger: Logger[IO]): IO[Unit] =
-    val (lifecycle, quitSignal) = (stateManager.runtimeLifecycle, stateManager.runtimeLifecycle.awaitQuit.attempt)
+    // The loops stop once quitting has shut the effects down; only the quit branches below ask for that (#3133).
+    val (lifecycle, quitSignal) = (stateManager.runtimeLifecycle, stateManager.runtimeLifecycle.awaitShutDown.attempt)
     (
       awaitInputLoop,
       AppRuntimeRenderLoops.superviseLoop("render loop", lifecycle.forceQuit, recordCrash)(
@@ -541,7 +548,7 @@ object AppRuntime:
   private def runInputLoop(stateManager: StateManager, inputLoop: Stream[IO, Unit])(using
     logger: Logger[IO]
   ): IO[Unit] =
-    val quitSignal = stateManager.runtimeLifecycle.awaitQuit.attempt
+    val quitSignal = stateManager.runtimeLifecycle.awaitShutDown.attempt
     AppRuntimeRenderLoops.superviseLoop("input loop", stateManager.runtimeLifecycle.forceQuit)(
       inputLoop.interruptWhen(quitSignal).compile.drain
     )

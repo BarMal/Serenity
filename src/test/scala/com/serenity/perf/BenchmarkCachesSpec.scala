@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.Executor
 
 import scala.annotation.tailrec
@@ -9,7 +8,7 @@ import scala.collection.mutable
 import cats.effect.unsafe.implicits.global
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.benchmark.BenchmarkCaches
 import com.serenity.ui.skia.SkiaTextCaches
 import org.scalatest.flatspec.AnyFlatSpec
@@ -18,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 /** The render benchmark builds its scenes as the app does (#2465, M1): a pane's whole-document row count is measured
   * after the frame, and the font sets are made once, not again for every cold frame.
   */
-class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarness:
+class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarness with ReleasesStateManagers:
 
   final private class ByHand extends Executor:
     private val queued                         = mutable.Queue.empty[Runnable]
@@ -40,7 +39,7 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
 
   private def hasBar(caches: RenderCaches, state: AppState): Boolean =
     caches.authoritativeScene
-      .forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont))
+      .forState(state, viewport, codeFont, textFont)
       .paneScrolls
       .nonEmpty
 
@@ -116,7 +115,7 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
     val bench      = new BenchmarkCaches(TestMeasure.layoutMeasurerFor, new ByHand)
     val shared     = bench.shared()
     val sharedSkia = SkiaTextCaches.of(shared.backendCaches)
-    val face       = sharedSkia.fonts.faceFor(AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14))).font
+    val face       = sharedSkia.fonts.faceFor(TestFontSpecs.logical("Serif", 14f)).shaping
     val _          = sharedSkia.shapedText.stretchOf("a cold frame shapes this", face)
     sharedSkia.shapedText.shapings shouldBe 1L
 
@@ -131,7 +130,7 @@ class BenchmarkCachesSpec extends AnyFlatSpec with Matchers with ColdFrameHarnes
     val bench      = new BenchmarkCaches(TestMeasure.layoutMeasurerFor, new ByHand)
     val shared     = bench.shared()
     val sharedSkia = SkiaTextCaches.of(shared.backendCaches)
-    val _          = sharedSkia.fonts.faceFor(AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14)))
+    val _          = sharedSkia.fonts.faceFor(TestFontSpecs.logical("Serif", 14f))
     SkiaTextCaches.warmupOf(shared.backendCaches).exists(_.faces >= 1) shouldBe true
 
     val cold = bench.cold(shared)

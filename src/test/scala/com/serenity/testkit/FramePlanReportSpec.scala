@@ -1,7 +1,6 @@
 package com.serenity.testkit
 
 import java.awt.Rectangle
-import java.awt.image.BufferedImage
 
 import com.serenity.state.models.PaneId
 import com.serenity.ui.layout.PixelRect
@@ -40,9 +39,8 @@ class FramePlanReportSpec extends AnyFlatSpec with Matchers:
   }
 
   "A mismatch dump given a plan" should "carry it under the line naming the differing pixels" in {
-    val actual   = BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB)
-    val expected = BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB)
-    actual.setRGB(1, 1, 0xffffff)
+    val expected = ArgbPixels(4, 4, Array.fill(16)(0xff000000))
+    val actual   = ArgbPixels(4, 4, Array.tabulate(16)(i => if i == 5 then 0xffffffff else 0xff000000))
     val line  = FrameMismatchDump.write("plan-report", actual, expected, Seq((1, 1)), Some("frame plan: dirty rows {}"))
     val lines = line.linesIterator.toList
     lines.head should include("1 px differ")

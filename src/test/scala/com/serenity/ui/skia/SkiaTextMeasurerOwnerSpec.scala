@@ -1,8 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 import com.serenity.ui.renderer.BackendCaches
 import org.scalatest.flatspec.AnyFlatSpec
@@ -10,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 
 final class SkiaTextMeasurerOwnerSpec extends AnyFlatSpec with Matchers:
 
-  private val font = AwtFonts.spec(new Font(Font.SERIF, Font.PLAIN, 14))
+  private val font = TestFontSpecs.logical("Serif", 14)
 
   "SkiaTextMeasurer.of" should "give an owner one measurer however often it is asked" in {
     val owner = new BackendCaches
@@ -32,7 +30,7 @@ final class SkiaTextMeasurerOwnerSpec extends AnyFlatSpec with Matchers:
   it should "read the stretches the owner's surface draws, and shape nothing more" in {
     val owner  = new BackendCaches
     val caches = SkiaTextCaches.of(owner)
-    val _      = caches.shapedText.stretchOf("café 😀", caches.fonts.faceFor(font).font)
+    val _      = caches.shapedText.stretchOf("café 😀", caches.fonts.faceFor(font).shaping)
     val shaped = caches.shapedText.shapings
 
     val _ = SkiaTextMeasurer.of(owner).exactCaretXs("café 😀", 0, LineFonts(font, Vector.empty))

@@ -1,18 +1,16 @@
 package com.serenity
 
-import java.awt.Font
-import java.awt.image.BufferedImage
 import java.nio.file.{Files, Path}
 import java.util.concurrent.atomic.AtomicReference
 
-import cats.effect.IO
+import cats.effect.{IO, Resource}
 import com.serenity.config.ConfigManagerTestSupport
 import com.serenity.keystroke.events.ResizeEvent
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, PngEvidence, SharedDictionary, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
@@ -70,7 +68,7 @@ final case class ScenarioStyleCall(action: String, style: TextStyle)
 final case class ScenarioDrawnItem(hitTarget: LayoutRect, textBounds: List[ScenarioDrawnText])
 
 /** A rendered frame and the semantic evidence used to diagnose assertion failures. */
-final case class ScenarioFrame(image: BufferedImage, evidence: ScenarioFrameEvidence)
+final case class ScenarioFrame(pixels: ArgbPixels, evidence: ScenarioFrameEvidence)
 
 /** Deterministic state-pipeline and Java2D renderer driver for UI regression scenarios. */
 final class UiScenarioDriver private (
@@ -79,8 +77,8 @@ final class UiScenarioDriver private (
     artifactDirectory: Option[Path]
 ):
 
-  private val codeFont = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  private val uiFont   = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val codeFont = TestFontSpecs.logical("Monospaced", 12f)
+  private val uiFont   = TestFontSpecs.logical("SansSerif", 12f)
 
   def dispatch(event: com.serenity.keystroke.events.Event): IO[Unit] =
     stateManager.applyEvent(event)
@@ -117,21 +115,21 @@ final class UiScenarioDriver private (
         cursorVisible = true,
         recordingSurface,
         environment.viewport,
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(uiFont),
+        codeFont,
+        codeFont,
+        uiFont,
         environment.cellMetrics,
         environment.cellMetrics,
         cursorColor = None,
         caches
       )
-      val image    = frame0.toImage
+      val pixels   = frame0.pixels
       val layout   = LayoutEngine.calculateLayoutWithUI(current, environment.viewport)
       val contract = EditorLayoutContract.from(current, environment.viewport, layout)
-      val frame    = ScenarioFrame(image, evidenceFor(current, contract, image, recordingSurface))
+      val frame    = ScenarioFrame(pixels, evidenceFor(current, contract, pixels, recordingSurface))
       artifactDirectory.foreach { directory =>
         Files.createDirectories(directory)
-        javax.imageio.ImageIO.write(image, "png", directory.resolve(s"$name.png").toFile)
+        PngEvidence.write(directory.resolve(s"$name.png"), pixels)
       }
       frame
     }
@@ -152,7 +150,7 @@ final class UiScenarioDriver private (
   private def evidenceFor(
     state: AppState,
     contract: EditorLayoutContract,
-    image: BufferedImage,
+    pixels: ArgbPixels,
     recordingSurface: ScenarioRecordingSurface
   ): ScenarioFrameEvidence =
     val surfaceRects =
@@ -186,7 +184,7 @@ final class UiScenarioDriver private (
       (0 until environment.viewport.height * environment.cellMetrics.lineHeight).collect {
         case row
             if (0 until environment.viewport.width * environment.cellMetrics.charWidth)
-              .exists(column => image.getRGB(column, row) != state.persisted.theme.background.argb) =>
+              .exists(column => (0xff000000 | pixels.rgbAt(column, row)) != state.persisted.theme.background.argb) =>
           row
       }.toSet
     val drawnItems = itemRects.view.mapValues { targets =>
@@ -344,25 +342,27 @@ object UiScenarioDriver:
     uiPresetStore: Option[UiPresetStore] = None,
     isolatedConfig: Boolean = false,
     sessionRoot: Option[Path] = None
-  )(using Balance): IO[UiScenarioDriver] =
+  )(using Balance): Resource[IO, UiScenarioDriver] =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger
-    for
+    val configured = for
       configuredSessionRoot <- sessionRoot.fold(IO.blocking(TestTemp.directory(s"$name-ui-scenario")))(IO.pure)
       configuredInitialConfig <-
         if isolatedConfig then IO.blocking(ConfigManagerTestSupport.loadConfig(Some(isolatedConfigPath.toString)))
         else IO.pure(initialConfig)
+    yield (configuredSessionRoot, configuredInitialConfig)
+    for
+      (configuredSessionRoot, configuredInitialConfig) <- Resource.eval(configured)
       manager <- StateManager(
         logger,
         onFontConfigChanged = (_: FontConfig) => IO.unit,
-        deviceTextScaleProvider = IO.pure(environment.deviceScale),
         sessionRootOverride = Some(configuredSessionRoot),
         initialConfig = configuredInitialConfig,
         uiPresetStore = uiPresetStore.getOrElse(UiPresetStore.default),
         dictionaryCache = SharedDictionary.cacheFor(configuredInitialConfig),
         layoutMeasurerFor = TestMeasure.layoutMeasurerFor
       )
-      driver <- over(manager, environment, artifactDirectory)
+      driver <- Resource.eval(over(manager, environment, artifactDirectory))
     yield driver
 
   /** A driver over a state manager built elsewhere -- one with substituted infrastructure, such as storage that refuses

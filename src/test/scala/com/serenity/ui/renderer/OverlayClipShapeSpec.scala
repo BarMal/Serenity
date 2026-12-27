@@ -1,12 +1,11 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicInteger
 
 import com.serenity.MockRenderSurface
 import com.serenity.config.{AppConfig, DockedCornerStyle}
 import com.serenity.state.models.UiSurface
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{LayoutRect, OverlayRow, RoundedCorners}
 import com.serenity.ui.theme.Theme
@@ -42,7 +41,7 @@ class OverlayClipShapeSpec extends AnyFlatSpec with Matchers:
       roundedFills.incrementAndGet(): Unit
       true
 
-  private val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font    = TestFontSpecs.logical("Monospaced", 12)
   private val metrics = TestMeasure.cellMetrics(font)
   private val config = AppConfig.conventional.withUiCornerRadiusPx(12).withDockedCornerStyle(DockedCornerStyle.Floating)
   private val shaped = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, TestMeasure.layoutMemos())
@@ -54,7 +53,7 @@ class OverlayClipShapeSpec extends AnyFlatSpec with Matchers:
       rows = List(OverlayRow(plainText = "ready")),
       surfaceId = surfaceId
     )
-    TextOverlayRenderer.render(surface, overlay, Theme.light, config, false, AwtFonts.spec(font), metrics, shaped)
+    TextOverlayRenderer.render(surface, overlay, Theme.light, config, false, font, metrics, shaped)
     surface
 
   "A status line with rounded corners" should "be filled with its corners and clipped to no shape" in {

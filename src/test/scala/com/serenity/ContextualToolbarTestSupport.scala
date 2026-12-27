@@ -6,7 +6,8 @@ import com.serenity.keystroke.events.*
 import com.serenity.richtext.*
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, EditingStateFixtures, TestMeasure}
+import com.serenity.testkit.{EditingStateFixtures, TestMeasure}
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import org.scalatest.matchers.should.Matchers
 
@@ -17,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
   * `ContextualToolbar`/`ContextualToolbarLayout` each test exercises directly.
   */
 trait ContextualToolbarTestSupport extends Matchers with StateManagerTestSupport:
-  self: org.scalatest.Assertions =>
+  self: org.scalatest.TestSuite =>
 
   final protected case class Point(x: Int, y: Int, pixelX: Int = 0, pixelY: Int = 0)
 
@@ -127,7 +128,7 @@ trait ContextualToolbarTestSupport extends Matchers with StateManagerTestSupport
     val viewport = state.runtime.viewportSize.getOrElse(fail("Expected viewport size"))
     val surface  = state.contextualToolbarSurface.getOrElse(fail("Expected contextual toolbar surface"))
     val layout   = LayoutEngine.calculateLayoutWithUI(state, viewport)
-    val metrics  = TestMeasure.cellMetrics(AwtFonts.previewCodeFont(state.persisted.config.editorConfig.fontConfig))
+    val metrics  = TestMeasure.cellMetrics(FontLoader.previewCodeSpec(state.persisted.config.editorConfig.fontConfig))
     val offsetPx = FloatingSurfaceGeometry.signedRowOffsetPixels(
       layout.floatingOverlayOffsetRows.getOrElse(surface.id, 0.0),
       metrics

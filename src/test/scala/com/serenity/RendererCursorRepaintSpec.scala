@@ -1,7 +1,7 @@
 package com.serenity
 
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -19,7 +19,7 @@ class RendererCursorRepaintSpec extends AnyFlatSpec with Matchers:
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
   private val viewport = ViewportSize(80, 24)
-  private val font     = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12f)
   private val metrics  = TestMeasure.cellMetrics(font)
 
   private val lines = Vector("alpha", "beta", "gamma", "delta", "epsilon")
@@ -47,9 +47,9 @@ class RendererCursorRepaintSpec extends AnyFlatSpec with Matchers:
       stateWith(cursors),
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
+      font,
       metrics,
       metrics,
       None

@@ -58,6 +58,10 @@ class TuiRuntimeSpec extends AnyFlatSpec with Matchers with Eventually:
           }
           .mkString("\n\n")
         logger.error(s"fiber did not complete within $timeout -- dumping thread stacks:\n\n$dump").unsafeRunSync()
+        // A hung runtime left running keeps its terminal and lanes busy under every later spec in this JVM.
+        fiber.cancel
+          .timeoutTo(5.seconds, logger.error("the hung fiber did not finish cancelling within 5 seconds"))
+          .unsafeRunSync()
         None
 
   final private class StaticHarness(val terminal: Terminal, private val out: ByteArrayOutputStream):
@@ -197,6 +201,32 @@ class TuiRuntimeSpec extends AnyFlatSpec with Matchers with Eventually:
     awaitOrDumpThreads(fiber, 15.seconds) shouldBe defined
     harness.written should include(exitCaMode)
     harness.written should include(cursorShown)
+  }
+
+  // #3133: empty input quits before the main loop starts, and the loops with nothing to serve then cancel their quit
+  // waiters. One cancelled inside the effects shutdown's claim used to leave every other waiter, and the runtime,
+  // waiting for ever.
+  it should "end every time it quits before its main loop has started" in {
+    val hung = (1 to 100).count { run =>
+      val harness = staticInputTerminal(Array.emptyByteArray)
+      val fiber = TuiRuntime
+        .run(
+          shell = TerminalShell.forTerminal(harness.terminal),
+          appConfig = AppConfig.conventional,
+          openPath = None,
+          configPersistencePath = None,
+          hasDisplay = false,
+          sessionRootOverride = Some(TestTemp.directory(s"tui-runtime-early-quit-$run"))
+        )
+        .attempt
+        .void
+        .start
+        .unsafeRunSync()
+      val ended = fiber.joinWithNever.unsafeRunTimed(10.seconds).isDefined
+      if !ended then fiber.cancel.unsafeRunAndForget()
+      !ended
+    }
+    hung shouldBe 0
   }
 
   // -- The screen the real runtime paints -------------------------------------------------------------------------

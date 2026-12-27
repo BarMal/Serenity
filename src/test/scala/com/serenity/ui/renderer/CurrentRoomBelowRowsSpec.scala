@@ -1,11 +1,9 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
 import com.serenity.{MockRenderSurface, TestWorkspaceTrees}
@@ -20,7 +18,7 @@ class CurrentRoomBelowRowsSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val monoFont     = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val monoFont     = TestFontSpecs.logical("Monospaced", 12)
   private val cellMetrics  = TestMeasure.cellMetrics(monoFont)
   private val viewportSize = ViewportSize(120, 20)
   private val paneId       = PaneId(0)
@@ -53,15 +51,15 @@ class CurrentRoomBelowRowsSpec extends AnyFlatSpec with Matchers:
       layout = CalculatedLayout(
         editorPanelRect = LayoutRect(0, 0, surface.width, surface.height)
       ),
-      codeFont = AwtFonts.spec(monoFont),
-      textFont = AwtFonts.spec(monoFont),
-      uiFont = AwtFonts.spec(monoFont),
+      codeFont = monoFont,
+      textFont = monoFont,
+      uiFont = monoFont,
       cellMetrics = cellMetrics,
       uiMetrics = cellMetrics,
       caches = caches
     )
     val scene =
-      caches.authoritativeScene.forState(state, viewportSize, AwtFonts.spec(monoFont), AwtFonts.spec(monoFont))
+      caches.authoritativeScene.forState(state, viewportSize, monoFont, monoFont)
     (context, RendererPaneSetup.prepareEditorPaneRenderPlan(state, context, scene))
 
   /** The room the pane's snapshot gives, and the room read off the frame's records, for `snapshot` in place of the

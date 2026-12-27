@@ -1,9 +1,7 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.MockRenderSurface
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{OverlayRow, OverlaySegment}
 import com.serenity.ui.theme.Theme
@@ -17,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
 class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
 
   private val theme = Theme.dark
-  private val font  = new Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font  = TestFontSpecs.logical("Monospaced", 12)
   private val fg    = RenderColor.White
   private val bg    = RenderColor.Black
 
@@ -96,7 +94,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     val (labelWidth, _, valueWidth) = OverlayColumnRowRenderer.threeColumnWidths(60)
@@ -126,7 +124,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     surface.getRow(0).trim should (include("fontSize") and include("14") and include("editor"))
@@ -145,7 +143,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     val (labelWidth, _) = twoColumnWidthsFor(40)
@@ -166,7 +164,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     surface.getRow(0).trim shouldBe "just one column"
@@ -188,7 +186,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     surface.getRow(0).trim should (include("Save File") and endWith("ctrl+s"))
@@ -207,7 +205,7 @@ class OverlayColumnRowRendererSpec extends AnyFlatSpec with Matchers:
       theme,
       fg,
       bg,
-      AwtFonts.spec(font)
+      font
     )
 
     val (labelWidth, _) = twoColumnWidthsFor(40)

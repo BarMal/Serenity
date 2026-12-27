@@ -52,7 +52,8 @@ starts_cleanly() {
 
 launch "-Xlog:aot" || fail "The app image failed with its valid AOT cache."
 grep -q 'Opened AOT cache' "$log" || fail "The valid AOT cache was not used: no 'Opened AOT cache' line."
-if grep -Fq '[error][aot]' "$log"; then
+# The JVM pads a level to the widest it has logged, so after a warning this reads "[error  ]".
+if grep -Eq '\[error *\]\[aot[],]' "$log"; then
   fail "The valid AOT cache logged an [error][aot] line."
 fi
 

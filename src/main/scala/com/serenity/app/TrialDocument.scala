@@ -43,3 +43,10 @@ object TrialDocument:
           file
         }
       )
+
+  /** What a launch opens: a renderer trial given nothing would page down a start page that never scrolls (#3044), so it
+    * scrolls the generated document instead, kept for as long as the launch runs.
+    */
+  def opensFor(options: LaunchOptions): Resource[IO, List[Path]] =
+    if options.rendererTrial.isDefined && options.openPaths.isEmpty then resource.map(List(_))
+    else Resource.pure(options.openPaths)

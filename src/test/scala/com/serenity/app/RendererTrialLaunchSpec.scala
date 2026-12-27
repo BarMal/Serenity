@@ -94,3 +94,17 @@ class RendererTrialLaunchSpec extends AnyFlatSpec with Matchers:
         report.outcome should matchPattern { case Outcome.Failed(reason) if reason.contains("typing") => }
       case other => fail(s"expected exactly one trial line, got $other")
   }
+
+  "RendererTrialLaunch.burstsFrom" should "ask for no bursts unless the property names a key count" in {
+    RendererTrialLaunch.burstsFrom(Map.empty) shouldBe Right(None)
+  }
+
+  it should "ask for bursts of the keys the property names, the standard number of them" in {
+    RendererTrialLaunch.burstsFrom(Map("serenity.trial.burst" -> "30")) shouldBe
+      Right(Some(RendererWorkload.BurstPlan(count = RendererTrialLaunch.StandardBursts, keys = 30)))
+  }
+
+  it should "refuse a key count that is not a whole number of at least two, saying why" in
+    List("", "1", "0", "-4", "lots", "2.5").foreach { value =>
+      withClue(value)(RendererTrialLaunch.burstsFrom(Map("serenity.trial.burst" -> value)).isLeft shouldBe true)
+    }
