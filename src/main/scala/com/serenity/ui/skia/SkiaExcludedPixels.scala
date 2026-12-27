@@ -2,8 +2,9 @@ package com.serenity.ui.skia
 
 import java.util.concurrent.atomic.AtomicReference
 
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.{PanelOutlineDrawing, PreservedPixels, SurfaceActivity}
+import com.serenity.ui.renderer.{PaintedPixels, PanelOutlineDrawing, PreservedPixels, SurfaceActivity}
 import org.jetbrains.skia.{Canvas, ClipMode, Rect}
 
 /** Keeps drawing off the pixels a frame holds correct, so a redrawn row's antialiased ink cannot land on a kept row's
@@ -26,6 +27,18 @@ private[skia] trait SkiaExcludedPixels extends PanelOutlineDrawing:
 
   /** The width and height of the canvas, which is all the pixels there are to paint. */
   protected def extentPx: (Int, Int)
+
+  protected def painted: PaintedPixels
+
+  def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit
+
+  override def withClearedPixels(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)(
+    render: => Unit
+  ): Unit =
+    withPixelClip(xPx, yPx, widthPx, heightPx) {
+      fillPixelRect(xPx, yPx, widthPx, heightPx, color)
+      painted.repainting(color, PixelRect(xPx, yPx, widthPx, heightPx))(render)
+    }
 
   private val keptReach = AtomicReference(KeptReach(Nil))
 
