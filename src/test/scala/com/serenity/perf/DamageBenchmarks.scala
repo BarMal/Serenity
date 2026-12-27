@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import com.serenity.ChromeOn
 import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{RenderDamageGranularity, StatusLinePlacement}
 import com.serenity.keystroke.events.{InsertChar, MoveDown, MoveRight, ScrollDown}
@@ -22,7 +21,7 @@ import com.serenity.state.reducers.EditorEventReducer
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.RendererEntryPoints
-import com.serenity.{MockRenderSurface, VerticalNavSupport}
+import com.serenity.{ChromeOn, MockRenderSurface, VerticalNavSupport}
 
 /** #997's Rows-vs-Cells damage-computation comparison, across the five scenarios the issue names. This measures the
   * cost of computing and representing a `Damage` value under each `renderDamageGranularity` setting -- not paint cost,
