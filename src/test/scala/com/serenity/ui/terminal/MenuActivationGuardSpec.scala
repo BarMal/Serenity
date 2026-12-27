@@ -60,8 +60,10 @@ class MenuActivationGuardSpec extends AnyFlatSpec with Matchers:
     val sent      = ListBuffer.empty[Event]
 
     press(component, KeyEvent.VK_Z, 'z', InputEvent.CTRL_DOWN_MASK)
-    guardOver(handler, sent).activate(Undo, Some(ctrlZ), viaKeyEvent = true)
-    guardOver(handler, sent).activate(Undo, Some(ctrlZ), viaKeyEvent = false)
+    // The clock reads the press's own time: on a busy machine more than the window can pass between two lines here.
+    val atPress = () => handler.lastPressed.fold(0L)(_._2)
+    guardOver(handler, sent, atPress).activate(Undo, Some(ctrlZ), viaKeyEvent = true)
+    guardOver(handler, sent, atPress).activate(Undo, Some(ctrlZ), viaKeyEvent = false)
 
     sent.toList shouldBe Nil
   }
