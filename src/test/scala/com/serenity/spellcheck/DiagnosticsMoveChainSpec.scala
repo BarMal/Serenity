@@ -52,6 +52,22 @@ class DiagnosticsMoveChainSpec extends AnyFlatSpec with Matchers:
 
   private def prose(paragraphs: Int): String = Vector.fill(paragraphs)("the cat sat on teh mat").mkString("\n\n")
 
+  "A windowed publish" should "name the marks that came or went, as an edit names the ones it reshaped" in {
+    val first  = checked(prose(40))
+    val edited = typed(first, offsetOf(first, 40, 4), 0, "dgo ")
+    val after  = published(edited)
+    val move   = after.runtime.languageService.diagnosticsState.lastMoves(uriOf(after))
+    move.before should be theSameInstanceAs shown(edited)
+    def counts(state: AppState) = shown(state).all.groupMapReduce(identity)(_ => 1)(_ + _)
+    val (was, now)              = (counts(edited), counts(after))
+    val cameOrWent = (was.keySet ++ now.keySet).toList.flatMap { mark =>
+      List.fill((was.getOrElse(mark, 0) - now.getOrElse(mark, 0)).abs)(mark.range)
+    }
+    cameOrWent should not be empty
+    move.retouched.map(_.sortBy(range => (range.start.line, range.start.character))) shouldBe
+      Some(cameOrWent.sortBy(range => (range.start.line, range.start.character)).toVector)
+  }
+
   "A key's edit and then its check's publish, in one frame" should "be taken as one move from the frame's before" in {
     val first = checked(prose(40))
     val after = published(typed(first, offsetOf(first, 40, 4), 0, "dgo "))

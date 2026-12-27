@@ -268,7 +268,7 @@ object SpellChecker:
     }
     val moves = windows.collect {
       case (uri, (carry, _)) if carry.diagnostics ne held.diagnostics(uri) =>
-        uri -> DiagnosticsMove(held.diagnostics(uri), carry.diagnostics, carry.lines)
+        uri -> DiagnosticsMove(held.diagnostics(uri), carry.diagnostics, carry.lines, Some(carry.retouched))
     }
     current.copy(runtime =
       current.runtime.copy(languageService =

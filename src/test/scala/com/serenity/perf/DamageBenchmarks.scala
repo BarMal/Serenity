@@ -1,5 +1,6 @@
 package com.serenity.perf
 
+import com.serenity.ChromeOn
 import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{RenderDamageGranularity, StatusLinePlacement}
 import com.serenity.keystroke.events.{InsertChar, MoveDown, MoveRight, ScrollDown}
@@ -10,12 +11,13 @@ import com.serenity.perf.BenchmarkFixtures.{
   editorState,
   largeMarkdownDocument,
   largeMultilineDocument,
+  loremIpsumProse,
   withCursorsOnConsecutiveLines
 }
-import com.serenity.rope.Balance
-import com.serenity.spellcheck.SpellChecker
+import com.serenity.rope.{Balance, ChangeSet, Rope}
+import com.serenity.spellcheck.{DictionaryLoader, SpellChecker}
 import com.serenity.state.manager.DamageProducer
-import com.serenity.state.models.{AppState, BufferId, Damage, PaneId}
+import com.serenity.state.models.{AppState, BufferId, Damage, DiagnosticsEditRemap, PaneId}
 import com.serenity.state.reducers.EditorEventReducer
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
@@ -248,7 +250,54 @@ private[perf] object DamageBenchmarks:
       verifyCells = damage => assert(Damage.coarsenToRows(BufferId(1), damage).size <= 2, damage.toString.take(200))
     ) :+ caretMoveRepaint("damage.caret_move.repaint_region", StatusLinePlacement.Off) :+
       caretMoveRepaint("damage.caret_move.repaint_region.pinned_status", StatusLinePlacement.Pinned) :+
-      diagnosticsPublish()
+      diagnosticsPublish() :+
+      editAndPublishFrame()
+
+  /** The damage of a frame that spans a key typed near the top of 300 paragraphs of spell-checked prose and the
+    * windowed publish of its check: the two moves of the marks, with thousands of them below the caret.
+    */
+  private def editAndPublishFrame(): BenchmarkRunner.Benchmark =
+    lazy val frame =
+      val config = ChromeOn.config
+      val snapshot =
+        DictionaryLoader.loadSnapshot(config.languageToolsConfig.spellCheck, WarmDictionary.cacheFor(config))
+      def published(state: AppState): AppState =
+        SpellChecker.applyIfCurrent(
+          state,
+          SpellChecker.analyzedEntries(state, snapshot),
+          SpellChecker.analysisFingerprints(state, snapshot.fingerprints),
+          snapshot.fingerprints
+        )
+      val base    = editorState(loremIpsumProse(300), None)
+      val first   = published(base.copy(persisted = base.persisted.copy(config = config)))
+      val held    = first.persisted.buffers(BufferId(1))
+      val content = held.document.content
+      val at      = content.lineColumnToOffset(10, 4)
+      val keyed = DiagnosticsEditRemap.carried(
+        first,
+        first.copy(persisted =
+          first.persisted.copy(buffers =
+            first.persisted.buffers.updated(
+              BufferId(1),
+              held.copy(document =
+                held.document.edited(
+                  Rope(content.sliceString(0, at) + "x" + content.sliceString(at, content.weight)),
+                  ChangeSet.single(content.weight, at, at, "x")
+                )
+              )
+            )
+          )
+        )
+      )
+      first -> published(keyed)
+    def damage = DamageProducer.forTransition(frame._1, frame._2)
+    BenchmarkRunner.Benchmark(
+      "damage.edit_and_publish_frame",
+      3,
+      BenchmarkIterationCounts.Damage,
+      () => assert(Damage.damagesLine(BufferId(1), damage, 10), s"the typed line was not damaged: $damage"),
+      () => damage
+    )
 
   /** The damage of a publish that marks the first word of each of 5,000 lines: no edit carried them, so the marks that
     * came are what is drawn differently.
