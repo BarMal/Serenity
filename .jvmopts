@@ -16,3 +16,7 @@
 -Xss16m
 -XX:MaxMetaspaceSize=1g
 -XX:+UseG1GC
+# The suite runs in this JVM, and Skia, Mesa and font files make it allocate and free gigabytes natively. glibc keeps
+# what is freed: a run ended with 6 GB outside the Java heap and was killed for memory on 16 GB machines. Handing it
+# back every five seconds keeps that near 1 to 2 GB and costs no measurable time. Only glibc needs it.
+-XX:TrimNativeHeapInterval=5000
