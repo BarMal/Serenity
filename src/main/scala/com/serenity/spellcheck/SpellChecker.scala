@@ -273,12 +273,9 @@ object SpellChecker:
     current.copy(runtime =
       current.runtime.copy(languageService =
         current.runtime.languageService.copy(diagnosticsState =
-          held.copy(
-            diagnostics = diagnostics,
-            spellCheckCache = cache,
-            lastMoves = held.lastMoves ++ moves,
-            spellBases = bases
-          )
+          moves
+            .foldLeft(held)((recorded, uriMove) => recorded.recordingMove(uriMove._1, uriMove._2))
+            .copy(diagnostics = diagnostics, spellCheckCache = cache, spellBases = bases)
         )
       )
     )
