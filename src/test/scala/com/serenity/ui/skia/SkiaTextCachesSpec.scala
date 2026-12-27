@@ -5,7 +5,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{SourcePaths, TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -58,15 +58,15 @@ class SkiaTextCachesSpec extends AnyFlatSpec with Matchers:
     caches.warmup.snapshot.shaperNanos should be > 0L
     caches.warmup.snapshot.faces shouldBe 0
 
-    val awt  = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 14)
-    val face = caches.fonts.faceFor(AwtFonts.spec(awt))
-    caches.fonts.faceFor(AwtFonts.spec(awt))
+    val spec = TestFontSpecs.logical("Monospaced", 14)
+    val face = caches.fonts.faceFor(spec)
+    caches.fonts.faceFor(spec)
     caches.warmup.snapshot.faces shouldBe 1
     caches.warmup.snapshot.faceNanos should be > 0L
     caches.warmup.snapshot.shapings shouldBe 0
 
-    val _ = caches.shapedText.stretchOf("Hello", face.font)
-    val _ = caches.shapedText.stretchOf("Hello", face.font)
+    val _ = caches.shapedText.stretchOf("Hello", face.shaping)
+    val _ = caches.shapedText.stretchOf("Hello", face.shaping)
     caches.warmup.snapshot.shapings shouldBe 1
     caches.warmup.snapshot.shapingNanos should be > 0L
   }
@@ -81,7 +81,7 @@ class SkiaTextCachesSpec extends AnyFlatSpec with Matchers:
         .filter(path =>
           Files.readAllLines(path).asScala.exists(_.matches("""\s*(private\S*\s+)?(lazy\s+)?val\s+shared\b.*"""))
         )
-        .map(path => root.relativize(path).toString)
+        .map(path => SourcePaths.relative(root, path))
         .toList
     }
 

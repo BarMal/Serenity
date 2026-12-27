@@ -12,10 +12,7 @@ import com.serenity.ui.theme.Theme
 import com.serenity.ui.theme.config.AppThemeManager
 
 /** What a preset needs to know of the window and the screen it is on. */
-final private[manager] case class PresetScreen(
-    windowSize: IO[Option[PreferredWindowSize]],
-    deviceTextScale: IO[Double]
-)
+final private[manager] case class PresetScreen(windowSize: IO[Option[PreferredWindowSize]])
 
 /** Saves, applies, and manages named UI presets (workspace layout + theme + config snapshots).
   *
@@ -171,10 +168,8 @@ final private[manager] class StateManagerUiPresetEffects(
             case None =>
               logger.warn(s"[PRESET] UI preset not found: $presetName")
             case Some((preset, _)) =>
-              screen.deviceTextScale.flatMap { scale =>
-                val shown = preset.copy(config = StateManagerUiPresetEffects.atScreenScale(preset.config, scale))
-                lanes.dispatchEffectResult(EffectResult.UiPresetReviewReady(shown), _ => IO.unit)
-              }
+              val shown = preset.copy(config = StateManagerUiPresetEffects.withResolvedTextScale(preset.config))
+              lanes.dispatchEffectResult(EffectResult.UiPresetReviewReady(shown), _ => IO.unit)
           }
         }
 
@@ -232,11 +227,11 @@ final private[manager] class StateManagerUiPresetEffects(
               .warn(s"[PRESET] Cannot preview UI preset '$presetName': $reason")
               .as(UiPresetApplyResolution.Reject(presetName, s"Cannot preview $presetName: $reason"))
           case Right(theme) =>
-            screen.deviceTextScale.map { scale =>
+            IO.pure {
               val restore = restoreWith(preset, isBuiltInWorkflow, theme).andThen(state =>
                 state.copy(persisted =
                   state.persisted
-                    .copy(config = StateManagerUiPresetEffects.atScreenScale(state.persisted.config, scale))
+                    .copy(config = StateManagerUiPresetEffects.withResolvedTextScale(state.persisted.config))
                 )
               )
               UiPresetApplyResolution.Apply(
@@ -448,6 +443,6 @@ final private[manager] class StateManagerUiPresetEffects(
 
 private[manager] object StateManagerUiPresetEffects:
 
-  /** A preset keeps the scale of the screen it was made on; automatic text takes the one it is applied on. */
-  def atScreenScale(config: AppConfig, deviceTextScale: Double): AppConfig =
-    config.withFontConfig(config.editorConfig.fontConfig.resolveAutoTextScale(deviceTextScale))
+  /** A preset saved by a build before #2389 carries the screen scale it was made on in an automatic text scale. */
+  def withResolvedTextScale(config: AppConfig): AppConfig =
+    config.withFontConfig(config.editorConfig.fontConfig.resolvedTextScale)

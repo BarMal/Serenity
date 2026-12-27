@@ -1,12 +1,10 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.{AppConfig, ChromeElement}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ActivePane, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{
   CellMetrics,
   Layout,
@@ -26,7 +24,7 @@ class SummonedChromeFrameSpec extends AnyFlatSpec with Matchers:
 
   private val viewport = ViewportSize(60, 12)
   private val metrics  = CellMetrics(charWidth = 8, lineHeight = 16, ascent = 12)
-  private val font     = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font     = TestFontSpecs.logical("Monospaced", 12f)
 
   private def paint(state: AppState, caches: RenderCaches): FramePixels =
     val width  = viewport.width * metrics.charWidth
@@ -39,9 +37,9 @@ class SummonedChromeFrameSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
+      font,
       metrics,
       metrics,
       cursorColor = None,

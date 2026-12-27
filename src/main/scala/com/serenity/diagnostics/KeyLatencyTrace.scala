@@ -23,15 +23,16 @@ enum LatencyStage(val label: String):
   case Paint          extends LatencyStage("paint")
 
 /** The parts of a stage a keystroke waited through, which are inside the stages above rather than after them: what its
-  * batch spent applying (reading the input, stepping a typed key, applying another event, committing a run), and what
-  * its frame spent on layout, drawing and flushing. A keystroke waits for the whole batch and the whole frame it is in,
-  * so each carries that batch's and that frame's figures. A layer's paint splits into Skiko's draw cycle and the hop of
-  * its end to the event thread, which add up to the keystroke's own `paint`.
+  * batch spent applying (reading the input, stepping a typed key, applying another event, placing the caret, committing
+  * a run), and what its frame spent on layout, drawing and flushing. A keystroke waits for the whole batch and the
+  * whole frame it is in, so each carries that batch's and that frame's figures. A layer's paint splits into Skiko's
+  * draw cycle and the hop of its end to the event thread, which add up to the keystroke's own `paint`.
   */
 enum LatencySplit(val label: String):
   case ApplyDecode      extends LatencySplit("apply_decode")
   case ApplyTypedStep   extends LatencySplit("apply_typed_step")
   case ApplyEvent       extends LatencySplit("apply_event")
+  case ApplyPlacement   extends LatencySplit("apply_placement")
   case ApplyTypedCommit extends LatencySplit("apply_typed_commit")
   case RenderLayout     extends LatencySplit("render_layout")
   case RenderDraw       extends LatencySplit("render_draw")
@@ -45,6 +46,7 @@ object LatencySplit:
     case FramePhase.ApplyDecode      => Some(ApplyDecode)
     case FramePhase.ApplyTypedStep   => Some(ApplyTypedStep)
     case FramePhase.ApplyEvent       => Some(ApplyEvent)
+    case FramePhase.ApplyPlacement   => Some(ApplyPlacement)
     case FramePhase.ApplyTypedCommit => Some(ApplyTypedCommit)
     case FramePhase.RenderLayout     => Some(RenderLayout)
     case FramePhase.RenderDraw       => Some(RenderDraw)
@@ -64,10 +66,13 @@ final case class KeyStamps(
     applyStartedAt: Option[Long] = None,
     appliedAt: Option[Long] = None,
     damagedAt: Option[Long] = None,
-    splits: Map[LatencySplit, Long] = Map.empty
+    splits: Map[LatencySplit, Long] = Map.empty,
+    commit: Option[Long] = None
 )
 
-/** One fast frame's stamps, and the keystrokes whose damage had landed when it read the model. */
+/** One fast frame's stamps, and the keystrokes it shows: those in the commit it read, or, where commits are not known,
+  * those whose damage had landed when it read the model.
+  */
 final case class FrameStamps(
     wokeAt: Long,
     keys: Vector[KeyStamps] = Vector.empty,
@@ -75,8 +80,14 @@ final case class FrameStamps(
     modelReadAt: Option[Long] = None,
     publishedAt: Option[Long] = None,
     paintStartedAt: Option[Long] = None,
-    splits: Map[LatencySplit, Long] = Map.empty
-)
+    splits: Map[LatencySplit, Long] = Map.empty,
+    read: Option[Long] = None
+):
+  /** Whether this frame read the model at or after `commit`, so that it shows what that commit changed. */
+  def readCommit(commit: Long): Boolean = read.exists(commit <= _)
+
+/** A frame that has been painted, kept for a keystroke stamped applied only afterwards whose commit it read. */
+final case class PaintedFrame(frame: FrameStamps, finishedAt: Long, source: PaintSource)
 
 final case class KeyLatency(
     seq: Long,
@@ -188,7 +199,8 @@ final case class KeyLatencyState(
     presented: Vector[FrameStamps],
     completed: Vector[KeyLatency],
     unpainted: Int,
-    applySplit: Map[LatencySplit, Long] = Map.empty
+    applySplit: Map[LatencySplit, Long] = Map.empty,
+    painted: Vector[PaintedFrame] = Vector.empty
 ):
   import KeyLatencyState.*
 
@@ -207,13 +219,43 @@ final case class KeyLatencyState(
   def applyStageMeasured(split: LatencySplit, nanos: Long): KeyLatencyState =
     copy(applySplit = applySplit.updated(split, applySplit.getOrElse(split, 0L) + nanos))
 
-  def keysApplied(count: Int, now: Long): KeyLatencyState =
+  /** `commit` is the model commit the keystrokes landed in, when the caller knows it: a frame that read that commit or
+    * a later one shows them, even one that read it before this stamp (#3039).
+    */
+  def keysApplied(count: Int, now: Long, commit: Option[Long] = None): KeyLatencyState =
     val startedAt = dispatchStartedAt.getOrElse(now)
     copy(keys =
       stampOldest(keys, count)(_.appliedAt.isEmpty)(
-        _.copy(applyStartedAt = Some(startedAt), appliedAt = Some(now), splits = applySplit)
+        _.copy(applyStartedAt = Some(startedAt), appliedAt = Some(now), splits = applySplit, commit = commit)
       )
-    )
+    ).placedAfterTheirRead
+
+  /** Keystrokes stamped with a commit that a frame already read join the earliest such frame: painted, presented or
+    * under way.
+    */
+  private def placedAfterTheirRead: KeyLatencyState =
+    keys.foldLeft(this)((state, key) => key.commit.fold(state)(commit => state.placed(key, commit)))
+
+  private def placed(key: KeyStamps, commit: Long): KeyLatencyState =
+    val rest = keys.filterNot(_.seq == key.seq)
+    painted.find(_.frame.readCommit(commit)) match
+      case Some(shown) =>
+        copy(
+          keys = rest,
+          completed = (completed :+ KeyLatency.of(key, shown.frame, shown.finishedAt, Some(shown.source)))
+            .takeRight(MaxCompletedKeys)
+        )
+      case None =>
+        presented.indexWhere(_.readCommit(commit)) match
+          case -1 =>
+            frame
+              .filter(current => current.modelReadAt.isDefined && current.readCommit(commit))
+              .fold(this)(current => copy(keys = rest, frame = Some(current.copy(keys = current.keys :+ key))))
+          case index =>
+            copy(
+              keys = rest,
+              presented = presented.updated(index, presented(index).copy(keys = presented(index).keys :+ key))
+            )
 
   def damageEmitted(now: Long): KeyLatencyState =
     copy(keys =
@@ -224,12 +266,18 @@ final case class KeyLatencyState(
 
   def frameDeadlineReached(now: Long): KeyLatencyState = copy(frame = frame.map(_.copy(deadlineAt = Some(now))))
 
-  /** A frame that picks up no keystroke is dropped here: there is nothing of it to report. */
-  def frameModelRead(now: Long): KeyLatencyState =
-    val (shown, waiting) = keys.partition(_.damagedAt.isDefined)
+  /** `read` is the model commit the frame read, when the caller knows it: the frame then shows exactly the keystrokes
+    * of that commit and earlier ones, and is kept even with none so far, for a keystroke stamped applied after the
+    * read. Without it, a frame shows the keystrokes whose damage had landed, and one that picks up none is dropped
+    * here.
+    */
+  def frameModelRead(now: Long, read: Option[Long] = None): KeyLatencyState =
+    def shows(key: KeyStamps): Boolean =
+      key.commit.zip(read).fold(key.damagedAt.isDefined)((commit, seen) => commit <= seen)
+    val (shown, waiting) = keys.partition(shows)
     if frame.isEmpty then this
-    else if shown.isEmpty then copy(frame = None)
-    else copy(keys = waiting, frame = frame.map(_.copy(keys = shown, modelReadAt = Some(now))))
+    else if shown.isEmpty && read.isEmpty then copy(frame = None)
+    else copy(keys = waiting, frame = frame.map(_.copy(keys = shown, modelReadAt = Some(now), read = read)))
 
   /** The frame's render stages are known once it has rendered, which can be after a keystroke it showed was painted, so
     * they reach those already-finished keystrokes too.
@@ -249,7 +297,7 @@ final case class KeyLatencyState(
 
   def frameEnded: KeyLatencyState =
     frame.fold(this) { current =>
-      if current.keys.isEmpty then copy(frame = None)
+      if current.keys.isEmpty && (current.read.isEmpty || current.publishedAt.isEmpty) then copy(frame = None)
       else if current.publishedAt.isDefined then
         val kept = (presented :+ current).takeRight(MaxPresentedFrames)
         copy(frame = None, presented = kept, unpainted = unpainted + droppedKeys(presented :+ current, kept))
@@ -274,11 +322,15 @@ final case class KeyLatencyState(
           .map(KeyLatency.of(_, shown, now, Some(source)))
           .map(latency => hopNanos.fold(latency)(KeyLatency.withPaintHop(latency, _)))
       )
+    val nowPainted =
+      (this.painted ++ (painted ++ paintedCurrent).filter(_.read.isDefined).map(PaintedFrame(_, now, source)))
+        .takeRight(MaxPaintedFrames)
     copy(
       presented = waiting,
       frame =
         frame.map(current => if current.paintStartedAt.isDefined then current.copy(keys = Vector.empty) else current),
-      completed = (completed ++ finished).takeRight(MaxCompletedKeys)
+      completed = (completed ++ finished).takeRight(MaxCompletedKeys),
+      painted = nowPainted
     )
 
   def window(now: Long): LatencyWindow = LatencyWindow((now - windowStartNanos) / 1_000_000.0, completed, unpainted)
@@ -290,6 +342,7 @@ object KeyLatencyState:
   val MaxTrackedKeys     = 1024
   val MaxPresentedFrames = 16
   val MaxCompletedKeys   = 4096
+  val MaxPaintedFrames   = 4
 
   def start(now: Long): KeyLatencyState =
     KeyLatencyState(now, 0L, Vector.empty, None, None, Vector.empty, Vector.empty, 0)
@@ -315,9 +368,10 @@ final class KeyLatencyTrace(
     backend: String = ""
 ):
   private val enabled = new AtomicBoolean(false)
+  private val kept    = new AtomicBoolean(false)
   private val state   = new AtomicReference(KeyLatencyState.start(clock()))
 
-  def isEnabled: Boolean = enabled.get()
+  def isEnabled: Boolean = kept.get() || enabled.get()
 
   /** Completes when a paint that shows a traced keystroke has finished, and stays complete (the start-up probe, #2420,
     * waits on it). It is decided from the state that paint produced, so draining the window cannot lose it.
@@ -326,8 +380,15 @@ final class KeyLatencyTrace(
 
   /** Starts from an empty trace either way, so nothing half-recorded before a toggle is reported after it. */
   def setEnabled(on: Boolean): Unit =
-    state.set(KeyLatencyState.start(clock()))
+    if !kept.get() then state.set(KeyLatencyState.start(clock()))
     enabled.set(on)
+
+  /** Traces from here on whatever [[setEnabled]] says, for the start-up probe: the setting is first applied after the
+    * first frame, by when the probe has typed the key it waits for.
+    */
+  def keepOn(): Unit =
+    state.set(KeyLatencyState.start(clock()))
+    kept.set(true)
 
   private def update(transition: (KeyLatencyState, Long) => KeyLatencyState): Unit =
     val now = clock()
@@ -335,34 +396,39 @@ final class KeyLatencyTrace(
 
   /** `whenMillis` is the event's `KeyEvent.getWhen`. */
   def keyReceived(whenMillis: Long): Unit =
-    if enabled.get() then
+    if isEnabled then
       val whenToEdt = wallClock() - whenMillis
       update(_.keyReceived(whenToEdt, _))
 
-  def keyEnqueued(): Unit            = if enabled.get() then update(_.keyEnqueued(_))
-  def keysDequeued(count: Int): Unit = if enabled.get() then update(_.keysDequeued(count, _))
-  def dispatchStarted(): Unit        = if enabled.get() then update(_.dispatchStarted(_))
-  def keysApplied(count: Int): Unit  = if enabled.get() then update(_.keysApplied(count, _))
+  def keyEnqueued(): Unit            = if isEnabled then update(_.keyEnqueued(_))
+  def keysDequeued(count: Int): Unit = if isEnabled then update(_.keysDequeued(count, _))
+  def dispatchStarted(): Unit        = if isEnabled then update(_.dispatchStarted(_))
+
+  /** `commit` is the model commit the keystrokes landed in, where the caller knows it. */
+  def keysApplied(count: Int, commit: Option[Long] = None): Unit =
+    if isEnabled then update(_.keysApplied(count, _, commit))
 
   /** Adds `nanos` to a stage of the dispatch under way, for the keystrokes it goes on to apply. */
   def applyStageMeasured(split: LatencySplit, nanos: Long): Unit =
-    if enabled.get() then update((current, _) => current.applyStageMeasured(split, nanos))
+    if isEnabled then update((current, _) => current.applyStageMeasured(split, nanos))
 
   /** The render stages of the frame under way, for the keystrokes it shows. */
   def frameStaged(splits: Map[LatencySplit, Long]): Unit =
-    if enabled.get() then update((current, _) => current.frameStaged(splits))
+    if isEnabled then update((current, _) => current.frameStaged(splits))
 
-  def damageEmitted(): Unit        = if enabled.get() then update(_.damageEmitted(_))
-  def frameWoke(): Unit            = if enabled.get() then update(_.frameWoke(_))
-  def frameDeadlineReached(): Unit = if enabled.get() then update(_.frameDeadlineReached(_))
-  def frameModelRead(): Unit       = if enabled.get() then update(_.frameModelRead(_))
-  def framePublished(): Unit       = if enabled.get() then update(_.framePublished(_))
-  def frameEnded(): Unit           = if enabled.get() then update((current, _) => current.frameEnded)
+  def damageEmitted(): Unit        = if isEnabled then update(_.damageEmitted(_))
+  def frameWoke(): Unit            = if isEnabled then update(_.frameWoke(_))
+  def frameDeadlineReached(): Unit = if isEnabled then update(_.frameDeadlineReached(_))
+
+  /** `read` is the model commit the frame read, where the caller knows it. */
+  def frameModelRead(read: Option[Long] = None): Unit = if isEnabled then update(_.frameModelRead(_, read))
+  def framePublished(): Unit                          = if isEnabled then update(_.framePublished(_))
+  def frameEnded(): Unit                              = if isEnabled then update((current, _) => current.frameEnded)
   def paintStarted(source: PaintSource = PaintSource.Canvas): Unit =
-    if enabled.get() && source.shows then update(_.paintStarted(_))
+    if isEnabled && source.shows then update(_.paintStarted(_))
 
   def paintFinished(source: PaintSource = PaintSource.Canvas, hopNanos: Option[Long] = None): Unit =
-    if enabled.get() && source.shows then
+    if isEnabled && source.shows then
       val now = clock()
       if state.updateAndGet(_.paintFinished(now, source, hopNanos)).completed.nonEmpty then
         firstKeyPainted.complete(()): Unit

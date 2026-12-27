@@ -1,25 +1,25 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JPanel
 
 import scala.util.Random
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.state.models.PointerShape
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, LiftedPixels, RenderSurface}
+import com.serenity.ui.renderer.{FrameImage, FrameSurfaceFactory, FrameSurfaceRequest, RenderSurface}
 import com.serenity.ui.terminal.{SwingCanvasGeometry, SwingPresentationSite, SwingWindow}
-import org.jetbrains.skia.{Bitmap, Image, Picture}
+import org.jetbrains.skia.{Bitmap, Picture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The image frames a window's layer publishes must be pixel for pixel what the raster arm shows after the same frames,
-  * however its two surfaces take turns (#2489): typing, scrolling and paging (rows moved), a theme change (everything
-  * repainted), carets lifted and put back, frames that keep nothing, and size and scale changes, in sequences of odd
-  * and even length, with the frame's changed region reported or not.
+  * whichever of its row bands are new (#2489): typing, scrolling and paging (rows moved), a theme change (everything
+  * repainted), frames that keep nothing, and size and scale changes, in sequences of odd and even length, with the
+  * frame's changed region reported or not.
   */
 class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
 
@@ -27,31 +27,31 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     case Fill(rect: PixelRect, color: RenderColor)
     case Move(band: PixelRect, dyPx: Int)
     case Repaint(color: RenderColor)
-    case Lift(rect: PixelRect, over: RenderColor)
-    case PutBack
 
   final private case class Frame(ops: List[Op], persists: Boolean, reported: Boolean, width: Int, scale: Double)
 
   final private class ImageHost extends LayerHost:
-    val images                          = new AtomicReference(List.empty[Image])
+    val images                          = new AtomicReference(List.empty[LayerImage])
     def baseAvailable: Boolean          = images.get.nonEmpty
     def publish(picture: Picture): Unit = picture.close()
-    def publishImage(image: Image): Unit =
+    def publishImage(image: LayerImage): Unit =
       val _ = images.updateAndGet(image :: _)
-    def showCarets(carets: List[SwingWindow.CaretPaint]): Unit = ()
-    def setCursor(cursor: java.awt.Cursor): Unit               = ()
-    def dispose(): Unit                                        = ()
-    def onRendered(callback: () => Unit): Unit                 = ()
-    def renderApi: String                                      = "FAKE"
+    def showOverlay(thumbs: List[com.serenity.ui.renderer.ThumbPaint], carets: List[SwingWindow.CaretPaint]): Unit = ()
+    def setCursor(shape: PointerShape): Unit                                                                       = ()
+    def dispose(): Unit                                                                                            = ()
+    def onRendered(callback: () => Unit): Unit                                                                     = ()
+    def renderApi: String = "FAKE"
 
   private val Height = 60
 
   /** One window drawn by one factory, applying frames as the renderer would. */
   final private class Arm(factory: FrameSurfaceFactory):
-    val canvas         = new JPanel
-    val caches         = TestMeasure.renderCaches()
-    val shown          = new AtomicReference(Option.empty[FrameImage])
-    private val lifted = new AtomicReference(Option.empty[LiftedPixels])
+    val canvas = new JPanel
+    val caches = TestMeasure.renderCaches()
+    val shown  = new AtomicReference(Option.empty[FrameImage])
+
+    // Bands as low as these give the small window many, which end inside rects and between device rows of a logical one.
+    caches.backendCaches.getOrCreate(LayerSurfaceFactory.LayerImageKey)(new LayerImageFrames(bandRows = 7))
 
     def contentKey(frame: Frame): Option[com.serenity.ui.renderer.SurfaceContentIdentity] =
       canvas.setSize(frame.width, Height)
@@ -67,21 +67,11 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
       case Op.Fill(rect, color) => surface.pixels.fillPixelRect(rect.xPx, rect.yPx, rect.widthPx, rect.heightPx, color)
       case Op.Move(band, dyPx)  => surface.pixelCopying.foreach(_.copyPixels(band, dyPx))
       case Op.Repaint(color)    => surface.pixels.fillPixelRect(0, 0, canvas.getWidth, Height, color)
-      case Op.Lift(rect, over) =>
-        surface.pixelLifting.foreach { lifting =>
-          lifted.set(Some(lifting.lift(rect, None)))
-          surface.pixels.fillPixelRect(rect.xPx, rect.yPx, rect.widthPx, rect.heightPx, over)
-        }
-      case Op.PutBack =>
-        for
-          lifting <- surface.pixelLifting
-          pixels  <- lifted.getAndSet(None)
-        do lifting.putBack(pixels)
 
     private def request(frame: Frame): FrameSurfaceRequest =
       FrameSurfaceRequest(
         CellMetrics(8, 16, 12),
-        AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+        TestFontSpecs.logical("Monospaced", 12),
         SwingCanvasGeometry.of(canvas).copy(deviceScale = DeviceScale(frame.scale, frame.scale)),
         SwingPresentationSite(canvas),
         image => shown.set(Some(image)),
@@ -96,10 +86,9 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     case Op.Fill(rect, _) => List(rect)
     case Op.Move(_, _)    => Nil // moved rows are known only from the surface's own record, the strictest case
     case Op.Repaint(_)    => List(PixelRect(0, 0, width, Height))
-    case Op.Lift(rect, _) => List(rect)
-    case Op.PutBack       => Nil
 
-  private def layerPixels(image: Image): Array[Int] =
+  private def layerPixels(frame: LayerImage): Array[Int] =
+    val image  = LayerImages.joined(frame)
     val bitmap = Bitmap.Companion.makeFromImage(image)
     Array.tabulate(image.getWidth * image.getHeight)(i =>
       bitmap.getColor(i % image.getWidth, i / image.getWidth) & 0xffffff
@@ -128,26 +117,64 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
             val top = random.nextInt(Height / 2)
             Op.Move(PixelRect(0, top, nextWidth, Height / 2), random.nextInt(21) - 10)
           case 6 => Op.Repaint(color(random))
-          case 7 => Op.Lift(PixelRect(random.nextInt(nextWidth - 3), random.nextInt(Height - 16), 2, 16), color(random))
-          case _ => Op.PutBack)
+          case _ => Op.Fill(rect(random, nextWidth), color(random)))
         (nextWidth, nextScale, done :+ Frame(ops, persists, random.nextBoolean(), nextWidth, nextScale))
     }
     built
 
+  /** A session that mostly scrolls: the whole width or a pane's columns, by a little or by more than the window is
+    * tall, often with an edit in the same frame, and now and then a resize, a new scale or a new background halfway.
+    */
+  private def scrolls(random: Random, count: Int): List[Frame] =
+    val scales = List(1.0, 1.25, 1.5, 2.0)
+    val start  = Frame(Nil, persists = true, reported = true, 100, scales(random.nextInt(scales.size)))
+    val stripes =
+      List.tabulate(12)(row => Op.Fill(PixelRect(0, row * 5, 100, 5), color(random)))
+    (1 to count)
+      .scanLeft(start.copy(ops = stripes)) { (last, _) =>
+        val width = if random.nextInt(15) == 0 then 220 - last.width else last.width
+        val scale = if random.nextInt(15) == 0 then scales(random.nextInt(scales.size)) else last.scale
+        val pane  = if random.nextBoolean() then PixelRect(0, 0, width, Height) else PixelRect(17, 5, 61, 48)
+        val dy    = if random.nextInt(12) == 0 then Height + 5 else 1 + random.nextInt(9)
+        val up    = random.nextInt(4) != 0
+        val kept  = (pane.heightPx - dy).max(0)
+        val (from, uncovered) =
+          if up then (pane.copy(yPx = pane.yPx + pane.heightPx - kept, heightPx = kept), pane.yPx + kept)
+          else (pane.copy(heightPx = kept), pane.yPx)
+        val scroll = List(
+          Op.Move(from, if up then -dy else dy),
+          Op.Fill(pane.copy(yPx = uncovered, heightPx = dy.min(pane.heightPx)), color(random))
+        )
+        val edit    = List.fill(random.nextInt(2))(Op.Fill(rect(random, width).copy(heightPx = 3), color(random)))
+        val between = List.fill(if random.nextInt(8) == 0 then 1 else 0)(Op.Repaint(color(random)))
+        val ops     = if random.nextInt(6) == 0 then edit else between ++ scroll ++ edit
+        Frame(ops, persists = true, reported = random.nextInt(6) != 0, width, scale)
+      }
+      .toList
+
   "A layer's image frames" should "match the raster arm's frames pixel for pixel after every frame of a session" in
-    (1 to 40).foreach { seed =>
+    matchRaster(1 to 40)(random => frames(random, 8 + random.nextInt(17)))
+
+  it should "match them through sessions that mostly scroll" in
+    matchRaster(1 to 60)(random => scrolls(random, 30))
+
+  private def matchRaster(seeds: Range)(session: Random => List[Frame]): Unit =
+    seeds.foreach { seed =>
       val random = new Random(seed)
       val host   = new ImageHost
       val layer  = new Arm(new LayerSurfaceFactory(_ => host, SkiaRasterSurfaceFactory, LayerFrames.Image))
       val raster = new Arm(SkiaRasterSurfaceFactory)
-      frames(random, 8 + random.nextInt(17)).zipWithIndex.foreach {
+      session(random).zipWithIndex.foreach {
         case (frame, index) =>
           layer.draw(frame)
           raster.draw(frame)
           val published = host.images.get.headOption.getOrElse(fail(s"seed $seed frame $index published nothing"))
           val expected  = raster.shown.get.getOrElse(fail(s"seed $seed frame $index: the raster arm showed nothing"))
           withClue(s"seed $seed, frame $index ($frame): ") {
-            (published.getWidth, published.getHeight) shouldBe (expected.widthPx, expected.heightPx)
+            (LayerImages.widthPx(published), LayerImages.heightPx(published)) shouldBe (
+              expected.widthPx,
+              expected.heightPx
+            )
             layerPixels(published).sameElements(rasterPixels(expected)) shouldBe true
           }
       }

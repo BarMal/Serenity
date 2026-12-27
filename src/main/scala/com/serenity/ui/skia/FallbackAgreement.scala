@@ -20,8 +20,12 @@ object FallbackAgreement:
       val routed    = new SkiaShapedTextCache(fallbacks = fallbacks)
       val reference = new SkiaShapedTextCache()
       FallbackRuns.checkedCodePoints.map { codePoint =>
-        val text = s"  ${new String(Character.toChars(codePoint))}  "
-        (f"$name U+$codePoint%04X", agree(routed.stretchOf(text, font), reference.shapeLine(text, font), text.length))
+        val text    = s"  ${new String(Character.toChars(codePoint))}  "
+        val shaping = ShapingFont(font, ligatures = true)
+        (
+          f"$name U+$codePoint%04X",
+          agree(routed.stretchOf(text, shaping), reference.shapeLine(text, shaping), text.length)
+        )
       }
     }
     FallbackAgreement(results.size, results.count(_._2), results.filterNot(_._2).map(_._1))

@@ -72,9 +72,13 @@ private[reducers] object ImeReducer:
   private def continues(composition: Composition, paneId: PaneId, buffer: Buffer): Boolean =
     composition.paneId == paneId && composition.bufferId == buffer.id
 
-  /** The primary cursor put back where the composition began, if the buffer is exactly as it was then. */
+  /** The primary cursor put back where the composition began, if the buffer is exactly as it was then. One that never
+    * left keeps its selection, which the commit replaces as typing does; a selection made since is not what was
+    * composed over.
+    */
   private def movedToAnchor(state: AppState, buffer: Buffer, composition: Composition): AppState =
-    if composition.bufferVersion != buffer.document.contentVersion then state
+    val neverLeft = buffer.cursorList.head.position == composition.anchor
+    if neverLeft || composition.bufferVersion != buffer.document.contentVersion then state
     else
       val moved = buffer.copy(editing = buffer.editing.withPrimary(Cursor(composition.anchor, None)))
       state.copy(persisted = state.persisted.copy(buffers = state.persisted.buffers + (buffer.id -> moved)))

@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.IO
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.{AwtFonts, SdlNativeTest}
+import com.serenity.testkit.{SdlNativeTest, TestFontSpecs}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity}
@@ -21,7 +21,7 @@ class SdlPresentedFramesNativeSpec extends AnyFlatSpec with Matchers with SkiaGl
   private val settings =
     GlFrameSettings(
       CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10),
-      AwtFonts.spec(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)),
+      TestFontSpecs.logical("Monospaced", 12f),
       96,
       64,
       1.0,

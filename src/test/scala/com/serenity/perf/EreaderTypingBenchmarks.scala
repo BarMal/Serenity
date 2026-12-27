@@ -9,6 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{Damage, HeadingIdentity, NoteKey, Notes}
+import com.serenity.testkit.StateManagerOwner
 
 /** A typing frame in an e-reader pane: 40-cell columns, each with its own line-number rail (#1863). The keystroke
   * reflows its paragraph, which wraps into some sixteen rows across the columns; every other row, and its rail band, is
@@ -26,15 +27,15 @@ private[perf] object EreaderTypingBenchmarks:
     */
   private val ProseTypingLine = 150
 
-  private val config =
+  private[perf] val config =
     AppConfig.conventional.withColumnMode(true).withWrapColumn(WrapColumn.Cells(40)).withLineNumbers(true)
 
-  private val singleColumnConfig = AppConfig.conventional
+  private[perf] val singleColumnConfig = AppConfig.conventional
 
   /** A manuscript whose first chapter is empty under a chapter note, so its blank lines carry the note's ghost, ahead
     * of the prose typed into.
     */
-  private def ghostedStateManager(config: AppConfig)(using IORuntime) =
+  private[perf] def ghostedStateManager(config: AppConfig)(using IORuntime, StateManagerOwner) =
     val chapterOpening = "# Chapter 1: Storm\n\n\n\n"
     val manuscript     = chapterOpening + BenchmarkFixtures.loremIpsumProse(300)
     val (stateManager, manuscriptId) =
@@ -65,7 +66,7 @@ private[perf] object EreaderTypingBenchmarks:
       .unsafeRunSync()
     stateManager
 
-  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     typingBenchmark(
       "laptop.render.typing_frame_2x.ereader_railed.skia_raster",
       LaptopFrameBenchmarks.proseStateManager(config = config)._1
@@ -74,7 +75,52 @@ private[perf] object EreaderTypingBenchmarks:
       typingBenchmark(
         "laptop.render.typing_frame_2x.chapter_ghosts.skia_raster",
         ghostedStateManager(singleColumnConfig)
+      ) ::
+      freshTypingBenchmark(
+        "laptop.render.typing_frame_2x.ereader_railed_fresh_text.skia_raster",
+        LaptopFrameBenchmarks.proseStateManager(config = config)._1
       ) :: Nil
+
+  /** Keystrokes typed ahead into the paragraph for [[freshTypingBenchmark]]'s ring of frames. */
+  private val FreshKeystrokes = 256
+
+  /** Typing as a writer types: every frame shows text no earlier frame showed, so no row of it was painted before. The
+    * frames run through a ring of [[FreshKeystrokes]] keystrokes typed ahead, one after another, and back to the first
+    * from the last; a row is long forgotten by the time the ring comes round to it again. [[typingBenchmark]]
+    * alternates two states, where every row a frame shows was painted two frames before, so a frame that leans on what
+    * it remembers of a row can look faster there than it is while typing (#3102).
+    */
+  private[perf] def freshTypingBenchmark(name: String, stateManager: => StateManager)(using
+    IORuntime
+  ): BenchmarkRunner.Benchmark =
+    lazy val states     = FreshTyping.statesOf(stateManager, FreshKeystrokes)
+    lazy val steps      = FreshTyping.ring(states)
+    lazy val frames     = LaptopFrameBenchmarks.PersistingFrames()
+    lazy val firstFrame = frames.render(states.last, Damage.Everything)
+
+    def next(): FramePixels =
+      val (state, damage) = steps.next()
+      frames.render(state, damage)
+
+    def rowsDrawn(): Long =
+      frames.counting {
+        val _ = next()
+        frames.lastFrame(FrameCounter.RowsDrawn)
+      }
+
+    BenchmarkRunner.Benchmark.building((states, steps, frames, firstFrame))(
+      BenchmarkRunner.Benchmark(
+        name,
+        2,
+        12,
+        () =>
+          assert(LaptopFrameBenchmarks.hasPixels(next()), "typing frame drew nothing")
+          val drawn = rowsDrawn()
+          assert(drawn <= MaxRowsDrawn, s"the typing frame redrew $drawn rows, more than the $MaxRowsDrawn allowed")
+        ,
+        () => next()
+      )
+    )
 
   private[perf] def typingBenchmark(name: String, stateManager: => StateManager)(using
     IORuntime

@@ -416,19 +416,26 @@ class KeyLatencyTraceSpec extends AnyFlatSpec with Matchers:
 
   "A keystroke's stage split" should "carry the batch's apply stages and the frame's render stages, after the total" in {
     val key =
-      oneKeystroke.copy(splits = Map(LatencySplit.ApplyDecode -> 1 * Ms, LatencySplit.ApplyTypedCommit -> 3 * Ms))
+      oneKeystroke.copy(splits =
+        Map(
+          LatencySplit.ApplyDecode      -> 1 * Ms,
+          LatencySplit.ApplyPlacement   -> 2 * Ms,
+          LatencySplit.ApplyTypedCommit -> 3 * Ms
+        )
+      )
     val frame = itsFrame.copy(splits = Map(LatencySplit.RenderLayout -> 4 * Ms, LatencySplit.RenderFlush -> 6 * Ms))
 
     val latency = KeyLatency.of(key, frame, paintFinishedAt = 53 * Ms)
 
     latency.splits shouldBe Map(
       LatencySplit.ApplyDecode      -> 1 * Ms,
+      LatencySplit.ApplyPlacement   -> 2 * Ms,
       LatencySplit.ApplyTypedCommit -> 3 * Ms,
       LatencySplit.RenderLayout     -> 4 * Ms,
       LatencySplit.RenderFlush      -> 6 * Ms
     )
     latency.logLine shouldBe oneKeystrokeLine.stripSuffix(" ms") +
-      " apply_decode=1.00 apply_typed_commit=3.00 render_layout=4.00 render_flush=6.00 ms"
+      " apply_decode=1.00 apply_placement=2.00 apply_typed_commit=3.00 render_layout=4.00 render_flush=6.00 ms"
   }
 
   it should "add no field to a keystroke that has none" in {

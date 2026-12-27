@@ -54,8 +54,11 @@ class RasterCopyPlanSimulationSpec extends AnyFlatSpec with Matchers:
     private val beforeLast = new AtomicReference[Option[RasterCopyPlan.Filled]](None)
     private val frame      = new AtomicInteger(0)
     private val copied     = new AtomicLong(0L)
+    private val shifted    = new AtomicLong(0L)
 
     def copiedPixels: Long = copied.get()
+
+    def shiftedPixels: Long = shifted.get()
 
     def show(
       moves: List[RasterCopyPlan.Move],
@@ -77,6 +80,7 @@ class RasterCopyPlanSimulationSpec extends AnyFlatSpec with Matchers:
       )
       val plan = RasterCopyPlan.plan(image, last.get(), beforeLast.get(), now, whole)
       plan.shifts.foreach(move => ImageMove(image, move.area, move.dyPx))
+      val _ = shifted.addAndGet(plan.shifts.map(move => move.area.width.toLong * move.area.height).sum)
       plan.copies.foreach(copy(surface, image, _))
       val _ = copied.addAndGet(
         plan.copies.map(area => DeviceAreas.intersect(area, whole)).map(area => area.width.toLong * area.height).sum
@@ -133,4 +137,41 @@ class RasterCopyPlanSimulationSpec extends AnyFlatSpec with Matchers:
     (1 to 10).foreach(_ => scrollOf(window, -4))
     val perFrame = (window.copiedPixels - before) / 10
     perFrame should be < (width.toLong * height / 4)
+  }
+
+  it should "move an image's rows once for the two frames it missed, as a scroll that goes on or turns back does (#2489)" in {
+    val text   = DeviceArea(6, 8, width - 9, 48)
+    val gutter = DeviceArea(0, 8, 5, 48)
+    val random = new scala.util.Random(2489L)
+    def scrollOf(window: Window, dy: Int, top: Int): Unit =
+      val area = (band: DeviceArea) => band.copy(top = top, height = band.height - dy.abs)
+      val from = (band: DeviceArea) => if dy < 0 then area(band).copy(top = band.top - dy) else area(band)
+      window.show(
+        List(RasterCopyPlan.Move(from(text), dy), RasterCopyPlan.Move(from(gutter), dy)),
+        List(
+          (if dy < 0 then DeviceArea(0, 8 + 48 + dy, width, -dy) else DeviceArea(0, 8, width, dy)) ->
+            colours(random.nextInt(colours.size)),
+          DeviceArea(width - 3, 0, 3, height) -> colours(random.nextInt(colours.size))
+        ),
+        knownDamage = true,
+        knownWrites = true,
+        reported = identity
+      )
+    val window = new Window(Vector(imageOf(), imageOf()), _ % 2)
+    window.show(
+      Nil,
+      (0 until height / 4).toList.map(band => DeviceArea(0, band * 4, width, 4) -> colours(band % colours.size)),
+      knownDamage = true,
+      knownWrites = true,
+      reported = identity
+    )
+    scrollOf(window, -4, 8)
+    val before = window.shiftedPixels
+    (1 to 4).foreach { _ =>
+      scrollOf(window, -4, 8)
+      scrollOf(window, -4, 8)
+      scrollOf(window, 8, 8)
+    }
+    val oneFrameOfMoves = (text.width + gutter.width).toLong * text.height
+    (window.shiftedPixels - before) / 12 should be <= oneFrameOfMoves
   }

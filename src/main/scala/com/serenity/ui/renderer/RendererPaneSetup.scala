@@ -1,6 +1,7 @@
 package com.serenity.ui.renderer
 
 import com.serenity.document.{KeywordHighlight, KeywordHighlights}
+import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
@@ -18,7 +19,9 @@ final case class EditorPaneRenderPlan(
     columnSnapshots: Map[PaneId, Vector[ColumnSnapshotPlacement]],
     annotations: Map[BufferId, BufferRenderAnnotations],
     // Where each pane that has a scrollbar sits in its document, in visual rows.
-    scrolls: Map[PaneId, ScrollExtent] = Map.empty
+    scrolls: Map[PaneId, ScrollExtent] = Map.empty,
+    // The scrollbar thumbs this frame's window fills over it as it is presented.
+    thumbs: List[ThumbPaint] = Nil
 ):
   def paneLayouts: Map[PaneId, EditorPaneLayout] = workspaceLayout.paneLayouts
 
@@ -127,6 +130,7 @@ object RendererPaneSetup:
       state.persisted.buffers,
       state.runtime.bufferIndexMemos,
       state.runtime.languageService,
+      state.runtime.wordInProgress,
       java.lang.Boolean.valueOf(state.runtime.chapterGhostsVisible),
       state.runtime.notesPane,
       java.lang.Boolean.valueOf(state.runtime.keywordHighlightsVisible),
@@ -143,21 +147,15 @@ object RendererPaneSetup:
     snapshots: Map[PaneId, TextLayoutSnapshot],
     columnSnapshots: Map[PaneId, Vector[ColumnSnapshotPlacement]]
   ): Map[BufferId, BufferRenderAnnotations] =
-    val visibleLinesByBuffer = state.persisted.layout.editorPanes.toList
-      .flatMap {
-        case (paneId, pane) =>
-          for
-            bufferId <- pane.bufferId
-            snapshot <- snapshots.get(paneId)
-            columnLines = columnSnapshots
-              .getOrElse(paneId, Vector.empty)
-              .flatMap(_.snapshot.visualLines.map(_.bufferLine))
-          yield bufferId -> (snapshot.visualLines.map(_.bufferLine) ++ columnLines).toSet
+    def shownSnapshots(bufferId: BufferId): List[TextLayoutSnapshot] =
+      state.persisted.layout.editorPanes.toList.flatMap { (paneId, pane) =>
+        if !pane.bufferId.contains(bufferId) then Nil
+        else
+          snapshots
+            .get(paneId)
+            .toList
+            .flatMap(snapshot => snapshot :: columnSnapshots.getOrElse(paneId, Vector.empty).map(_.snapshot).toList)
       }
-      .groupMap(_._1)(_._2)
-      .view
-      .mapValues(_.foldLeft(Set.empty[Int])(_ ++ _))
-      .toMap
 
     val annotations = state.persisted.layout.editorPanes.values
       .flatMap(_.bufferId)
@@ -165,29 +163,40 @@ object RendererPaneSetup:
       .distinct
       .flatMap { bufferId =>
         state.persisted.buffers.get(bufferId).map { buffer =>
-          val visibleLines = visibleLinesByBuffer.getOrElse(bufferId, Set.empty)
-          val cached       = state.annotationIndex(bufferId).getOrElse(AnnotationLineIndex.from(Nil, Nil))
-          val commentsByLine =
-            shownComments(cached.commentsByLine(visibleLines), state.runtime.resolvedCommentsVisible)
-          val diagnosticsByLine = visibleAnnotationLines(visibleLines, cached.diagnosticsByLine)
+          val index = state.annotationIndex(bufferId).getOrElse(AnnotationLineIndex.from(Nil, LineDiagnostics.empty))
+          val terms = KeywordHighlights.paintedTerms(state, bufferId)
+          val showResolved = state.runtime.resolvedCommentsVisible
+          // A buffer with nothing to place on its lines never needs to know which lines are shown.
+          val onLines =
+            if index.comments.isEmpty && index.lineDiagnostics.isEmpty && terms.isEmpty then LineAnnotations.Empty
+            else
+              val key = LineAnnotationsKey(
+                shownSnapshots(bufferId),
+                index,
+                showResolved,
+                terms,
+                buffer.document.content
+              )
+              context.caches.frameState.lineAnnotationsFor(context.surface, bufferId, key) {
+                val visibleLines = key.shown.iterator.flatMap(_.visualLines.iterator.map(_.bufferLine)).toSet
+                LineAnnotations(
+                  shownComments(index.commentsByLine(visibleLines), showResolved),
+                  index.diagnosticsOnLines(visibleLines),
+                  KeywordHighlights.onLines(buffer.document.content, terms, visibleLines)
+                )
+              }
           val semanticTokensAvailability =
             state.semanticTokensAvailability(bufferId).getOrElse(SemanticTokensAvailability.Pending)
           val ghostsByLine =
             if state.runtime.chapterGhostsVisible then
               context.caches.chapterGhosts.ghostsFor(buffer, state.persisted.buffers)
             else Map.empty[Int, String]
-          val keywordsByLine =
-            KeywordHighlights.onLines(
-              buffer.document.content,
-              KeywordHighlights.paintedTerms(state, bufferId),
-              visibleLines
-            )
           bufferId -> BufferRenderAnnotations(
-            commentsByLine,
-            diagnosticsByLine,
+            onLines.commentsByLine,
+            SpellChecker.withoutWordInProgress(state, bufferId, onLines.diagnosticsByLine),
             semanticTokensAvailability,
             ghostsByLine,
-            keywordsByLine
+            onLines.keywordsByLine
           )
         }
       }
@@ -410,7 +419,7 @@ object RendererPaneSetup:
     pageSnapshot: TextLayoutSnapshot
   ): PaneFrameRecord =
     val records = columns.map { column =>
-      val columnRect = RendererPaneContent.columnRect(contentRect, column)
+      val columnRect = TextGeometry.columnRect(contentRect, column)
       val record     = paneFrameRecord(bufferId, columnRect, context, column.snapshot)
       record.copy(rowRects = withLastRowToColumnBottom(record.rowRects, columnRect, context, column.snapshot))
     }

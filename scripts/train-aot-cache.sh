@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Writes the JDK 25 AOT cache of a Linux or Windows app image or a macOS bundle and points its launcher at it: scripts/train-aot-cache.sh
-# dist/Serenity [timeout-seconds]. A --smoke-test run opening a code document records what start-up and the editor
-# load and link, and a second launcher run assembles the cache from that recording. The launcher option is added only
+# dist/Serenity [timeout-seconds]. A launch that draws the start page of a saved session, then types into a code document, records
+# what start-up and the editor load and link, and a second launcher run assembles the cache from that recording. The launcher option is added only
 # afterwards because the JVM refuses -XX:AOTCache for a file that does not exist yet. Train a bundle before signing it. Run under xvfb-run on a headless Linux
 # box; scripts/check-aot-cache.sh then verifies the result.
 set -euo pipefail
@@ -32,8 +32,13 @@ work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir" "$recording"' EXIT
 
 # Training opens a code document, so what the editor draws is in the cache and not only the start page (#2422). It is
-# written here and the run is in safe mode, so nothing outside this directory is read or changed.
+# written here, and every run is given a home in this directory (user.home, which config and session resolve from), so
+# nothing outside it is read or changed.
 document="$work_dir/Training.scala"
+# Keys the recorded run types into it. The cache keeps the JVM's profiles of what ran, so a keystroke is compiled well
+# from the start instead of after thousands of them: 3000 took a key's median from 12.1 to 8.3 ms, 1000 to 8.9, 300 to
+# 10.0 (4 cores, prose the training never saw).
+practice_keys=3000
 printf 'package training\n\nimport scala.concurrent.duration.{DurationInt, FiniteDuration}\n\n' >"$document"
 for n in 1 2 3 4 5 6 7 8 9 10 11 12; do
   cat >>"$document" <<SCALA
@@ -60,10 +65,37 @@ object Sample$n:
 SCALA
 done
 
-# Runs the launcher once with the given JVM options; reports how it ended, and fails when it did not exit cleanly.
+# The recorded run is the launch a returning user makes: it reads a config and restores a session, which an earlier
+# launch saved with a note and the training document open. A safe-mode run reads neither, and a launch that restores a
+# session from a cache trained in safe mode loaded over a thousand classes outside it (#2422).
+home="$work_dir/home"
+note="$home/Notes.md"
+mkdir -p "$home"
+printf '# Notes\n\n' >"$note"
+for n in $(seq 1 60); do
+  printf 'Note %d: a paragraph of prose long enough to wrap across a line of a typical window, as notes do.\n\n' "$n" >>"$note"
+done
+
+# A returning user's launch reads their config file, and the first parse, the migration steps and the hotkey and summon
+# settling it drives are a large part of start-up. A home without one trains none of that, so every run starts from the
+# same checked-in file: a whole file as the app writes it, one version old, with a hotkey and the summon keys changed.
+# Every setting that changes what the editor does or draws stays at its default: training on a non-default one (word
+# wrap off, say) trains that path in place of the default every launch without a config file takes.
+training_config="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/aot-training-config.conf"
+
+# Lets --startup-probe type here outside safe mode (StartupProbe.IsolatedHomeMarker).
+touch "$home/.serenity-startup-probe-home"
+
+# Runs the launcher once with the given JVM options and launch flag in the training home; reports how it ended, and
+# fails when it did not exit cleanly.
 training_run() {
-  local name="$1" options="$2" status=0
-  (cd "$work_dir" && export JAVA_TOOL_OPTIONS="$options" && run_limited "$limit" "$launcher" --smoke-test --safe-mode "$document") \
+  local name="$1" options="$2" launch="$3" status=0
+  shift 3
+  mkdir -p "$home/.serenity"
+  cp "$training_config" "$home/.serenity/config.conf"
+  (cd "$work_dir" && unset XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_CACHE_HOME &&
+    export HOME="$home" USERPROFILE="$home" JAVA_TOOL_OPTIONS="-Duser.home=$home${options:+ $options}" &&
+    run_limited "$limit" "$launcher" "$launch" "$@") \
     >"$work_dir/$name.log" 2>&1 || status=$?
   if (( status == 124 )); then
     cat "$work_dir/$name.log" >&2
@@ -80,8 +112,22 @@ training_run() {
 # Two runs, record then create. -XX:AOTCacheOutput would assemble the cache inside the trained app's exit, where it
 # counts against the editor's bounded quit: the larger cache an editor adds held that exit past the bound, and the
 # watchdog halted it. A macOS bundle's runtime has no bin/java for that option to fork anyway (#2522 comment 6625934280).
-training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording"
-training_run create "-XX:AOTMode=create -XX:AOTConfiguration=$recording -XX:AOTCache=$cache"
+training_run prime "" --smoke-test "$note" "$document"
+if ! compgen -G "$home/.serenity/sessions/*.json" >/dev/null; then
+  cat "$work_dir/prime.log" >&2
+  echo "The launch before training saved no session in $home/.serenity/sessions." >&2
+  exit 1
+fi
+# A launch that practises typing draws the start page before it opens its document, so the cache knows both
+# (StartupProbe.startsOnStartPage). --gui is what the app does anyway; it is there so that parsing a flag is recorded.
+training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording -Dserenity.probe.practice=$practice_keys" \
+  --startup-probe --gui "$document"
+if ! grep -q "^SERENITY_PROBE_PRACTISED $practice_keys" "$work_dir/record.log"; then
+  cat "$work_dir/record.log" >&2
+  echo "The recorded launch never typed its $practice_keys keys, so the cache would not know typing." >&2
+  exit 1
+fi
+training_run create "-XX:AOTMode=create -XX:AOTConfiguration=$recording -XX:AOTCache=$cache" --smoke-test "$document"
 
 if [[ ! -s "$cache" ]]; then
   cat "$work_dir"/*.log >&2

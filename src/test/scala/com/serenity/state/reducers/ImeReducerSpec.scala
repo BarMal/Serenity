@@ -131,6 +131,41 @@ class ImeReducerSpec extends AnyFlatSpec with Matchers with OptionValues:
     contentOf(reduced(ImeCommit("𠮷"), single("ab", 1)).state) shouldBe "a𠮷b"
   }
 
+  private def selecting(text: String, cursors: Cursor*): AppState =
+    val state  = stateWith(text, cursors.map(_.position).toList)
+    val buffer = state.persisted.buffers(bufferId).copy(editing = EditingState.fromCursors(cursors.toList))
+    state.copy(persisted = state.persisted.copy(buffers = Map(bufferId -> buffer)))
+
+  it should "replace the selection it was composed over, as typing does" in {
+    val word   = selecting("say hello now", Cursor(CursorPosition(0, 9), Some(CursorPosition(0, 4))))
+    val typed  = reduced(InsertChar('字'), word).state
+    val commit = stateAfter(List(composing(), ImeCommit("字")), word)
+
+    contentOf(typed) shouldBe "say 字 now"
+    contentOf(commit) shouldBe contentOf(typed)
+  }
+
+  it should "replace the selection at every cursor" in {
+    val both = selecting(
+      "ab\ncd",
+      Cursor(CursorPosition(0, 1), Some(CursorPosition(0, 0))),
+      Cursor(CursorPosition(1, 1), Some(CursorPosition(1, 0)))
+    )
+
+    contentOf(stateAfter(List(composing(), ImeCommit("字")), both)) shouldBe "字b\n字d"
+  }
+
+  it should "leave alone a selection made elsewhere after composing began" in {
+    val started = reduced(composing(), single("hello", 2)).state
+    val later   = selecting("hello", Cursor(CursorPosition(0, 5), Some(CursorPosition(0, 3))))
+    val buffer = started.persisted
+      .buffers(bufferId)
+      .copy(editing = later.persisted.buffers(bufferId).editing)
+    val moved = started.copy(persisted = started.persisted.copy(buffers = Map(bufferId -> buffer)))
+
+    contentOf(reduced(ImeCommit("字"), moved).state) shouldBe "he字llo"
+  }
+
   it should "insert at every cursor, though the pre-edit showed at the primary one" in {
     val state = stateWith("ab\ncd", List(CursorPosition(0, 1), CursorPosition(1, 1)))
     val after = stateAfter(List(composing(), ImeCommit("字")), state)

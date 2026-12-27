@@ -36,3 +36,14 @@ final class FontSpecSpec extends AnyFlatSpec with Matchers:
     regular.family shouldBe bold.family
     regular should not be bold
   }
+
+  "A FontSpec's layout attributes" should "be carried exactly when it sets ligatures or strikethrough" in {
+    val plain = FontSpec("Serif", "Serif", 14f, bold = false, italic = false, ligatures = false, strikethrough = false)
+    List(
+      plain                                              -> false,
+      plain.copy(ligatures = true)                       -> true,
+      plain.copy(strikethrough = true)                   -> true,
+      plain.copy(ligatures = true, strikethrough = true) -> true,
+      plain.copy(bold = true, italic = true)             -> false
+    ).foreach((spec, carries) => withClue(s"$spec: ")(spec.carriesLayoutAttributes shouldBe carries))
+  }

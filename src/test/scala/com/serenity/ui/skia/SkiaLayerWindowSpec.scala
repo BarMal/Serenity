@@ -9,13 +9,13 @@ import javax.swing.SwingUtilities
 import scala.annotation.tailrec
 
 import com.serenity.config.WindowChromeMode
-import com.serenity.input.ImeRequestsHost
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, DisplayExclusive, TestMeasure}
+import com.serenity.testkit.{DisplayExclusive, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.renderer.{FrameSurfaceFactory, RendererCursorOverlay, RendererEntryPoints}
-import com.serenity.ui.terminal.SwingWindow
+import com.serenity.ui.terminal.{ImeRequestsHost, SwingWindow}
+import com.serenity.ui.theme.DefaultThemes
 import com.serenity.{FrameBackend, PersistedFrameFixture, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -47,7 +47,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       )
       try
         window.start()
-        settle()
+        // The window system still owes the sizes of the window being shown. One of them arriving after a spec resizes the
+        // window puts the old size back for some milliseconds, after the canvas has had the new one (#3079).
+        new Robot().waitForIdle()
         body(window)
       finally
         window.stop()
@@ -58,9 +60,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       state,
       cursorVisible = false,
       window,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      codeFont,
+      textFont,
+      uiFont,
       uiMetrics,
       None,
       repaintOnFlush = true,
@@ -155,9 +157,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       state,
       cursorVisible = false,
       window,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
-      AwtFonts.spec(uiFont),
+      codeFont,
+      textFont,
+      uiFont,
       uiMetrics,
       None,
       repaintOnFlush = true,
@@ -258,9 +260,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
         state,
         cursorVisible = true,
         window,
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        codeFont,
+        textFont,
+        uiFont,
         uiMetrics,
         Some(RenderColor.fromRgba(255, 255, 255)),
         caches
@@ -269,9 +271,9 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
       RendererCursorOverlay.renderWithCursorOverlay(
         state,
         window,
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        codeFont,
+        textFont,
+        uiFont,
         uiMetrics,
         Some(RenderColor.fromRgba(255, 255, 255)),
         Damage.Everything,
@@ -289,4 +291,40 @@ class SkiaLayerWindowSpec extends AnyFlatSpec with Matchers with PersistedFrameF
         (shown.getRGB(x, y) & 0xffffff) == 0xffffff
       }
       keep("caret", onScreen(window))
+    }
+
+  /** The screen after a window is resized and its theme changed before its first frame, with the layer made either when
+    * the window was shown or by that first frame.
+    */
+  private def firstFrameAfterChanges(prepared: Boolean): (BufferedImage, (Int, Int)) =
+    withWindow { window =>
+      if prepared then imageLayer.prepare(window.presentationSite)
+      val resizedWidth = logicalW + 120
+      SwingUtilities.invokeAndWait(() =>
+        SwingUtilities.getWindowAncestor(window.canvas).setSize(resizedWidth, logicalH + 80)
+      )
+      // The frame is laid out for the size the canvas's resize event publishes, so that must have caught up with the
+      // canvas too.
+      eventually("the window to lay frames out for its new size") {
+        val (width, height) = (window.canvas.getWidth, window.canvas.getHeight)
+        width == resizedWidth && height > logicalH && window.viewportSize == window.metrics.viewportSize(width, height)
+      }
+      settle()
+      val themed = stateOf(codeLines.mkString("\n"), CursorPosition(2, 3))
+      val light  = themed.copy(persisted = themed.persisted.copy(theme = DefaultThemes.bundled("light").get))
+      present(window, light, Damage.Everything, TestMeasure.renderCaches())
+      (
+        settledScreen(window, None, None, System.nanoTime() + 15_000_000_000L),
+        (window.canvas.getWidth, window.canvas.getHeight)
+      )
+    }
+
+  "A layer made when the window is shown" should
+    "show the first frame a layer made by that frame shows, after a resize and a theme change in between" in {
+      val (early, earlySize) = firstFrameAfterChanges(prepared = true)
+      val (late, lateSize)   = firstFrameAfterChanges(prepared = false)
+      keep("prepared-first-frame", early)
+      keep("unprepared-first-frame", late)
+      (earlySize, (early.getWidth, early.getHeight)) shouldBe ((lateSize, (late.getWidth, late.getHeight)))
+      differing(early, late) should be <= MostPixelsDiffering
     }

@@ -58,3 +58,43 @@ class SpillRepairSpec extends AnyFlatSpec with Matchers:
     SpillRepair.of(ink(Map.empty), Set(4), row => if row == 4 then None else Some(RowSpill.Inside)) shouldBe
       List(SpillRepair(strip(3, 0, Height), Set(3, 4)), SpillRepair(strip(5, 0, Height), Set(4, 5)))
   }
+
+  // Two columns of five rows, numbered across the columns as a column-mode pane's are: rows 0-4 left, 5-9 right.
+  private val columnBands: Vector[PixelRect] =
+    Vector.tabulate(10)(row => PixelRect(if row < 5 then 0 else 120, (row % 5) * Height, 100, Height))
+
+  private def columnInk(remembered: Map[Int, RowSpill]): PaneRowInk =
+    PaneRowInk(columnBands, row => Some(remembered.getOrElse(row, RowSpill.Inside)), 2.0)
+
+  "A redrawn row at the top of a column whose ink reaches up" should "repair nothing in the column before it" in {
+    // Row 4 is the left column's last row, numbered just before row 5 but beside it, not above it.
+    SpillRepair.of(
+      columnInk(Map.empty),
+      Set(5),
+      row => Some(if row == 5 then RowSpill(2.0, 0.0) else RowSpill.Inside)
+    ) shouldBe
+      empty
+  }
+
+  "A redrawn row at the bottom of a column whose ink reaches down" should "repair nothing in the column after it" in {
+    SpillRepair.of(
+      columnInk(Map.empty),
+      Set(4),
+      row => Some(if row == 4 then RowSpill(0.0, 2.0) else RowSpill.Inside)
+    ) shouldBe
+      empty
+  }
+
+  "A redrawn row in a column whose ink reaches the row below" should "repair that row, and be painted with no row of another column" in {
+    SpillRepair.of(
+      columnInk(Map(2 -> RowSpill(Height.toDouble, 0.0))),
+      Set(6),
+      row => Some(if row == 6 then RowSpill(0.0, 1.0) else RowSpill.Inside)
+    ) shouldBe
+      List(SpillRepair(PixelRect(120, 2 * Height, 100, 1), Set(6, 7)))
+  }
+
+  "A redrawn row in a column whose ink cannot be placed" should "repair the rows above and below it in its own column only" in {
+    SpillRepair.of(columnInk(Map.empty), Set(5), row => if row == 5 then None else Some(RowSpill.Inside)) shouldBe
+      List(SpillRepair(columnBands(6), Set(5, 6)))
+  }

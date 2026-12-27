@@ -7,29 +7,12 @@ import com.serenity.ui.layout.ViewportSize
 
 final private[manager] class StateManagerViewportCapability(
     modelCommit: ModelCommit,
-    logger: org.typelevel.log4cats.Logger[IO],
-    deviceTextScaleProvider: IO[Double],
-    effects: StateManagerEffectHandlers
+    logger: org.typelevel.log4cats.Logger[IO]
 ):
-
-  private def updateFontConfig(
-    update: com.serenity.ui.fonts.FontLoader.FontConfig => com.serenity.ui.fonts.FontLoader.FontConfig
-  ): IO[Unit] =
-    effects.updateFontConfig(update)
 
   private def commit(reduce: AppState => ReducerResult): IO[Unit] =
     modelCommit.currentState.flatMap(state => modelCommit.commitState(reduce(state).state, state))
 
   def handleViewportResize(newSize: ViewportSize): IO[Unit] =
     logger.debug(s"Handling viewport resize to ${newSize.width}x${newSize.height}") >>
-      refreshAutoTextScale >>
       commit(ViewportStateReducer.resize(newSize, _))
-
-  private def refreshAutoTextScale: IO[Unit] =
-    deviceTextScaleProvider.flatMap { deviceScale =>
-      modelCommit.currentState.flatMap { state =>
-        val fontConfig = state.persisted.config.editorConfig.fontConfig
-        if fontConfig.resolveAutoTextScale(deviceScale) == fontConfig then IO.unit
-        else updateFontConfig(identity)
-      }
-    }

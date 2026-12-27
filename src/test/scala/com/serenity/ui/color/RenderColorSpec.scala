@@ -3,7 +3,7 @@ package com.serenity.ui.color
 import java.awt.Color
 
 import com.serenity.ReferenceFrames
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import org.scalacheck.Gen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -85,7 +85,7 @@ class RenderColorSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyC
     Color(blendChannel(_.getRed), blendChannel(_.getGreen), blendChannel(_.getBlue))
 
   "A render surface" should "paint exactly the RenderColor it is handed and report it back unchanged" in {
-    val font      = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font      = TestFontSpecs.logical("Monospaced", 12)
     val reference = ReferenceFrames.over(20, 20, TestMeasure.cellMetrics(font), font, 20, 20)
     val surface   = reference.surface
     val teal      = RenderColor.fromArgb(0xff336699)
@@ -94,5 +94,5 @@ class RenderColorSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyC
     surface.pixels.fillPixelRect(0, 0, 4, 4, teal)
 
     surface.getBackgroundColor shouldBe teal
-    reference.image.getRGB(1, 1) shouldBe 0xff336699
+    (0xff000000 | reference.pixels.rgbAt(1, 1)) shouldBe 0xff336699
   }

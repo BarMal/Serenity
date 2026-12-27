@@ -9,7 +9,7 @@ import com.serenity.rope.Rope
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.{PinnedPanelViewModel, RendererEntryPoints}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -260,15 +260,15 @@ class MarkdownViewModeSpec extends AnyFlatSpec with Matchers with StateManagerTe
 
   "Markdown source mode" should "leave markdown source untouched" in {
     val surface = new MockRenderSurface(100, 20)
-    val font    = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+    val font    = TestFontSpecs.logical("Monospaced", 12f)
 
     RendererEntryPoints.render(
       markdownEditorState(MarkdownViewMode.Source),
       cursorVisible = true,
       surface,
       ViewportSize(100, 20),
-      codeFont = AwtFonts.spec(font),
-      textFont = AwtFonts.spec(font),
+      codeFont = font,
+      textFont = font,
       cellMetrics = TestMeasure.cellMetrics(font),
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()
@@ -324,7 +324,7 @@ class MarkdownViewModeSpec extends AnyFlatSpec with Matchers with StateManagerTe
       40
     )
 
-  private val previewFont     = java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+  private val previewFont     = TestFontSpecs.logical("Monospaced", 12f)
   private val previewViewport = ViewportSize(120, 32)
 
   private def renderPanel(state: AppState, surface: MockRenderSurface): Unit =
@@ -333,8 +333,8 @@ class MarkdownViewModeSpec extends AnyFlatSpec with Matchers with StateManagerTe
       cursorVisible = true,
       surface,
       previewViewport,
-      codeFont = AwtFonts.spec(previewFont),
-      textFont = AwtFonts.spec(previewFont),
+      codeFont = previewFont,
+      textFont = previewFont,
       cellMetrics = TestMeasure.cellMetrics(previewFont),
       cursorColor = None,
       com.serenity.testkit.TestMeasure.renderCaches()

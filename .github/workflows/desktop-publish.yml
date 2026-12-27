@@ -65,6 +65,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     # p90 36.9 min (macos-arm64) over 10 successful runs per OS (longest 40675248593, 40862800896); limit is 2x, rounded up.
     timeout-minutes: 74
+    # Nightly only until someone has run it on real hardware (#2025): a failure must not hold the other platforms back, and
+    # a versioned release leaves its files out.
+    continue-on-error: ${{ matrix.artifact_suffix == 'linux-arm64' }}
     # Each OS image and jar carries only its own Skiko natives (#2028); build.sbt reads this to pick the runtime jar.
     env:
       SERENITY_SKIKO_TARGET: ${{ matrix.artifact_suffix }}
@@ -75,8 +78,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The repository variable CROSS_OS_CI at "off" builds Linux only (#2618); unset builds all three.
-        include: ${{ fromJSON(vars.CROSS_OS_CI == 'off' && '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"}]' || '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"},{"os":"windows-latest","artifact_suffix":"windows-x64"},{"os":"macos-latest","artifact_suffix":"macos-arm64"}]') }}
+        # The repository variable CROSS_OS_CI at "off" builds Linux only (#2618); unset builds every platform.
+        include: ${{ fromJSON(vars.CROSS_OS_CI == 'off' && '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"},{"os":"ubuntu-24.04-arm","artifact_suffix":"linux-arm64"}]' || '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"},{"os":"ubuntu-24.04-arm","artifact_suffix":"linux-arm64"},{"os":"windows-latest","artifact_suffix":"windows-x64"},{"os":"macos-latest","artifact_suffix":"macos-arm64"}]') }}
 
     steps:
       - name: Check out repository
@@ -108,7 +111,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: sbt
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
 
       - name: Set up sbt launcher
         uses: sbt/setup-sbt@v1
@@ -118,7 +123,7 @@ jobs:
         shell: bash
         env:
           SERENITY_NIGHTLY: 'true'
-        run: sbt -v clean assembly writePackageVersion
+        run: sbt -v assembly writePackageVersion
 
       # Tag builds and other-branch dispatches run the suite here. NullRenderSurfaceSpec builds a benchmark window whose
       # scaled GraphicsConfiguration reads the default screen device, which throws HeadlessException without a display,
@@ -134,9 +139,9 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then
             sudo apt-get update
             sudo apt-get install -y xvfb
-            xvfb-run -a -s "-screen 0 1920x1200x24" sbt -v clean test assembly writePackageVersion
+            xvfb-run -a -s "-screen 0 1920x1200x24" sbt -v test assembly writePackageVersion
           else
-            sbt -v clean test assembly writePackageVersion
+            sbt -v test assembly writePackageVersion
           fi
 
       - name: Verify tag, package version and BuildInfo agree
@@ -250,12 +255,16 @@ jobs:
           # Skiko's FrameWatcher calls System.gc() as frames are drawn, which G1 serves with a full stop-the-world
           # collection unless told otherwise: 90-152 ms each on the reference laptop, 6-8 ms as a concurrent cycle
           # (#2845).
+          # Two JIT compiler threads: the first frame runs interpreted while start-up is CPU-bound, and a third compiler
+          # only takes CPU from it. On 4 cores the window was ready 54-72 ms sooner, with warm typing and big-file
+          # scrolling unchanged (#2422). The AOT training below runs this launcher, so it trains with the same options.
           APP_ARGS+=(
             --java-options '-XX:+UseG1GC'
             --java-options '-XX:MaxRAMPercentage=25'
             --java-options '-XX:G1PeriodicGCInterval=60000'
             --java-options '-XX:+ExplicitGCInvokesConcurrent'
             --java-options '-Dskiko.library.path=$APPDIR/natives'
+            --java-options '-XX:CICompilerCount=2'
           )
           # JDK 24+ warns on every native library load (Skiko, JNA, JLine) and a later JDK will block it unless native
           # access is granted, so the launcher grants it. The other warning is sun.misc.Unsafe: Scala's lazy vals
@@ -330,7 +339,8 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y xvfb
+          # The arm64 Skia library links to libEGL, which a desktop has and GitHub's arm64 image does not.
+          sudo apt-get install -y xvfb libegl1
           # The Wayland window library must be in the image, and be the library the binding asks the loader for.
           sdl="$(find dist -type f -path '*/app/natives/libSDL3.so.0' -print -quit)"
           if [ -z "$sdl" ] || ! readelf -d "$sdl" | grep -q 'SONAME.*libSDL3.so.0'; then
@@ -362,6 +372,25 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x800x24" scripts/check-aot-cache.sh dist/Serenity 120
           ls -l dist/Serenity/lib/app/serenity.aot
           echo "Image after training: $(du -sh dist/Serenity | cut -f1) on disk, $(tar czf - dist/Serenity | wc -c) bytes gzipped"
+
+      # The menu entry goes in before the zip is made, so the zip has it too. The package keeps each file's time: a jar with
+      # a new one would have its start-up cache refused (#2025).
+      - name: Add the Linux menu entry and build the Debian package
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/build_deb.py menu-entry dist/Serenity
+          python3 scripts/build_deb.py package dist/Serenity --arch "$(dpkg --print-architecture)" \
+            --out "dist/Serenity-${{ matrix.artifact_suffix }}.deb"
+          ls -l dist/*.deb
+
+      - name: Check the Debian package
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: xvfb-run -a -s "-screen 0 1280x800x24" scripts/check-deb.sh "dist/Serenity-${{ matrix.artifact_suffix }}.deb"
 
       # The cache goes into the bundle before it is signed: a signature seals every file, so nothing may be written
       # into the bundle afterwards (#2522, item 1c). The runtime has no bin/java, so the script trains in two steps.
@@ -517,11 +546,20 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Upload Debian package artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Serenity-deb-${{ matrix.artifact_suffix }}
+          path: dist/Serenity-${{ matrix.artifact_suffix }}.deb
+          if-no-files-found: error
+          retention-days: 1
+
       # CycloneDX SBOM of the runtime classpath the jar is assembled from (#2017). A release without one is not
       # published; the rolling nightly tolerates a failure here so a plugin or network hiccup cannot stall it.
       - name: Generate SBOM
         id: sbom
-        if: runner.os == 'Linux'
+        if: matrix.artifact_suffix == 'linux-x64'
         continue-on-error: ${{ github.ref_type != 'tag' }}
         shell: bash
         run: |
@@ -540,7 +578,7 @@ jobs:
           PY
 
       - name: Upload SBOM artifact
-        if: runner.os == 'Linux' && steps.sbom.outcome == 'success'
+        if: matrix.artifact_suffix == 'linux-x64' && steps.sbom.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: Serenity-sbom
@@ -549,7 +587,7 @@ jobs:
           retention-days: 1
 
       - name: Generate release notes
-        if: runner.os == 'Linux'
+        if: matrix.artifact_suffix == 'linux-x64'
         shell: bash
         env:
           CROSS_OS_CI: ${{ vars.CROSS_OS_CI }}
@@ -572,10 +610,14 @@ jobs:
             if [ "${CROSS_OS_CI,,}" = "off" ]; then
               echo "- Serenity-linux-x64.jar: runnable JVM fat JAR with the Linux Skia natives only"
               echo "- Serenity-linux-x64.zip: Linux app image"
+              echo "- Serenity-linux-x64.deb: package for Debian and Ubuntu, with a menu entry"
+              echo "- Serenity-linux-arm64.jar, .zip and .deb: the same three for 64-bit ARM, not yet tried on real hardware"
               echo "- Linux only for now: any Windows or macOS assets attached to this release are from an earlier build"
             else
               echo "- Serenity-linux-x64.jar, Serenity-windows-x64.jar, Serenity-macos-arm64.jar: runnable JVM fat JARs, each with the Skia natives of its own OS only"
               echo "- Serenity-linux-x64.zip: Linux app image"
+              echo "- Serenity-linux-x64.deb: package for Debian and Ubuntu, with a menu entry"
+              echo "- Serenity-linux-arm64.jar, .zip and .deb: the same three for 64-bit ARM, not yet tried on real hardware"
               echo "- Serenity-windows-x64.zip: Windows app image"
               echo "- Serenity-macos-arm64.zip: macOS Apple Silicon app image"
             fi
@@ -605,13 +647,127 @@ jobs:
           } > dist/release-notes.md
 
       - name: Upload release notes artifact
-        if: runner.os == 'Linux'
+        if: matrix.artifact_suffix == 'linux-x64'
         uses: actions/upload-artifact@v7
         with:
           name: Serenity-release-notes
           path: dist/release-notes.md
           if-no-files-found: error
           retention-days: 1
+
+  # Times the Linux image the build job just packaged and trained, so start-up is tracked between nights (bench/startup.py,
+  # #2422): warm (AOT cache), cold (cache moved aside), normal (no --safe-mode, a fresh home) and returning (a home whose
+  # session an untimed launch saved), each of the last two again with a user's config.conf (--configured; the plain rows
+  # keep a home with no config). It measures the commit the gate's Cross-OS nightly tested, not master's head. The
+  # publish does not wait for it, so a start-up failure never holds back a nightly. Report-only: a runner's night-to-night
+  # spread has not been measured yet, so nothing here gates. scripts/startup_history.py keeps the nights and the trend.
+  startup:
+    name: Time start-up
+    needs: [gate, build]
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Job permissions replace the workflow's: reading earlier runs' artifacts, and the weekly comment on #2575.
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+
+    steps:
+      # The bench and report scripts come from this workflow's own commit: the image may be the gate's older commit,
+      # which need not have the scripts these steps call. The summary still names the image's commit.
+      - name: Check out the tooling
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Download the Linux app image
+        uses: actions/download-artifact@v8
+        with:
+          name: Serenity-linux-x64
+          path: image
+
+      - name: Unpack the app image
+        run: unzip -q image/Serenity-linux-x64.zip -d image
+
+      - name: Install Xvfb
+        run: ci/apt/ensure-xvfb.sh
+
+      # Normal and returning launches get a fresh home with no user font cache; a stale system cache would then be rebuilt
+      # on each of them, which no real launch does.
+      - name: Build the system font cache
+        run: sudo fc-cache -s
+
+      - name: Time start-up
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a -s "-screen 0 1280x800x24" python3 bench/startup.py image/Serenity/bin/Serenity 10 --normal --session --configured --csv startup.csv
+          cat startup.csv
+
+      # The history travels in each night's startup-nightly artifact. The newest earlier run that kept one carries every
+      # night before it, so a night that failed or expired leaves no gap after it.
+      - name: Fetch the start-up history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Each call is checked on its own: inside `for run in $(...)` a failed listing would read as no earlier runs, and
+          # under set -e an unchecked failure would end the step before the report keeps tonight's numbers.
+          if ! runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/desktop-publish.yml/runs?branch=master&status=success&per_page=30" --jq '.workflow_runs[].id')"; then
+            echo "::error::Listing the earlier Desktop Publish runs failed."
+            runs=""
+          fi
+          echo "Earlier successful runs: $(wc -w <<<"$runs")."
+          for run in $runs; do
+            if ! artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name == "startup-nightly" and (.expired | not))][0].id // empty')"; then
+              echo "::error::Listing run $run's artifacts failed."
+              continue
+            fi
+            if [ -z "$artifact" ]; then
+              echo "Run $run: no startup-nightly artifact."
+              continue
+            fi
+            if ! gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > previous.zip; then
+              echo "::error::Downloading run $run's artifact $artifact failed."
+              continue
+            fi
+            echo "Run $run: artifact $artifact, $(wc -c < previous.zip) bytes."
+            if unzip -o -q previous.zip history.csv -d previous; then
+              echo "History from run $run."
+              break
+            fi
+            echo "Run $run: no history.csv in its artifact."
+          done
+          if [ ! -f previous/history.csv ]; then
+            echo "::warning::No earlier start-up history was found; tonight's history starts afresh."
+          fi
+
+      - name: Report start-up
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          previous=()
+          if [ -f previous/history.csv ]; then previous=(--previous previous/history.csv); fi
+          python3 scripts/startup_history.py --tonight startup.csv --sha ${{ needs.gate.outputs.sha || github.sha }} \
+            --run-id ${{ github.run_id }} --date "$(date -u +%F)" "${previous[@]}" \
+            --history-out history.csv --summary-out summary.md --comment-out comment.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f comment.md ] && [ "${{ github.event_name }}" = schedule ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/2575/comments" -F body=@comment.md > /dev/null
+          fi
+
+      - name: Upload the start-up rows
+        uses: actions/upload-artifact@v7
+        with:
+          name: startup-nightly
+          path: |
+            startup.csv
+            history.csv
+          retention-days: 90
 
   publish:
     name: Publish ${{ github.ref_type == 'tag' && 'versioned release' || 'nightly desktop build' }}
@@ -651,12 +807,23 @@ jobs:
           # With CROSS_OS_CI at "off" (Linux only, #2618) only the Linux assets were built; older Windows and macOS
           # assets on the release are left as they are.
           if [ "${CROSS_OS_CI,,}" = "off" ]; then
-            ASSETS=(Serenity-linux-x64.jar Serenity-linux-x64.zip)
+            ASSETS=(Serenity-linux-x64.jar Serenity-linux-x64.zip Serenity-linux-x64.deb)
           else
             ASSETS=(
               Serenity-linux-x64.jar Serenity-windows-x64.jar Serenity-macos-arm64.jar
               Serenity-linux-x64.zip Serenity-windows-x64.zip Serenity-macos-arm64.zip
+              Serenity-linux-x64.deb
             )
+          fi
+          arm64=(Serenity-linux-arm64.jar Serenity-linux-arm64.zip Serenity-linux-arm64.deb)
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            for asset in "${arm64[@]}"; do
+              if [ -f "$asset" ]; then
+                ASSETS+=("$asset")
+              else
+                echo "::warning::The arm64 build made no $asset; the nightly keeps its last one."
+              fi
+            done
           fi
           if [ -f Serenity.cdx.json ]; then
             ASSETS+=(Serenity.cdx.json)
@@ -669,10 +836,10 @@ jobs:
           sha256sum "${ASSETS[@]}" > SHA256SUMS
           # The attestation covers what this run built, taken before carried-over checksums of earlier builds join in.
           cp SHA256SUMS ../attest-subjects.sha256
-          # The Windows and macOS assets of an earlier build stay attached to the nightly release while they are off, so
-          # their checksums are carried over and every attached file stays verifiable (#2618). A tag build attaches
-          # only Linux files to a new release, so it has nothing to carry.
-          if [ "${CROSS_OS_CI,,}" = "off" ] && [ "$GITHUB_REF_TYPE" != "tag" ]; then
+          # The Windows and macOS assets of an earlier build stay attached to the nightly release while they are off, and
+          # the arm64 ones do when that build failed. Their checksums are carried over, so every attached file stays
+          # verifiable (#2618). A tag build attaches only its own files to a new release, so it has nothing to carry.
+          if [ "$GITHUB_REF_TYPE" != "tag" ] && { [ "${CROSS_OS_CI,,}" = "off" ] || [ ! -f "${arm64[0]}" ]; }; then
             mkdir -p ../carry
             gh release download desktop-latest --pattern SHA256SUMS --dir ../carry \
               || echo "::notice::No previous nightly SHA256SUMS to carry from."
@@ -711,11 +878,12 @@ jobs:
             CHANNEL_FLAGS=(--prerelease)
           fi
           if [ "${CROSS_OS_CI,,}" = "off" ]; then
-            RELEASE_ASSETS=(dist/Serenity-linux-x64.jar dist/Serenity-linux-x64.zip)
+            RELEASE_ASSETS=(dist/Serenity-linux-x64.jar dist/Serenity-linux-x64.zip dist/Serenity-linux-x64.deb)
           else
             RELEASE_ASSETS=(
               dist/Serenity-linux-x64.jar dist/Serenity-windows-x64.jar dist/Serenity-macos-arm64.jar
               dist/Serenity-linux-x64.zip dist/Serenity-windows-x64.zip dist/Serenity-macos-arm64.zip
+              dist/Serenity-linux-x64.deb
             )
           fi
           gh release create "$GITHUB_REF_NAME" \
@@ -741,13 +909,19 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           PUBLISH_SHA="$(git rev-parse HEAD)"
           if [ "${CROSS_OS_CI,,}" = "off" ]; then
-            ASSETS=(dist/Serenity-linux-x64.jar dist/Serenity-linux-x64.zip)
+            ASSETS=(dist/Serenity-linux-x64.jar dist/Serenity-linux-x64.zip dist/Serenity-linux-x64.deb)
           else
             ASSETS=(
               dist/Serenity-linux-x64.jar dist/Serenity-windows-x64.jar dist/Serenity-macos-arm64.jar
               dist/Serenity-linux-x64.zip dist/Serenity-windows-x64.zip dist/Serenity-macos-arm64.zip
+              dist/Serenity-linux-x64.deb
             )
           fi
+          for asset in dist/Serenity-linux-arm64.jar dist/Serenity-linux-arm64.zip dist/Serenity-linux-arm64.deb; do
+            if [ -f "$asset" ]; then
+              ASSETS+=("$asset")
+            fi
+          done
           if [ -f dist/Serenity.cdx.json ]; then
             ASSETS+=(dist/Serenity.cdx.json)
           fi

@@ -3,21 +3,22 @@ package com.serenity.ui.fonts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The family names the platform reports are the one input to the settings font lists that we do not control. */
+/** The families fontconfig reports are the one input to the terminal's font lists that we do not control. */
 class FontFamilyNamesSpec extends AnyFlatSpec with Matchers:
 
-  "FontLoader.usableFamilyNames" should "drop a null name the platform reports and sort the rest" in {
-    FontLoader.usableFamilyNames(Array("Menlo", null, "Arial", null)) shouldBe List("Arial", "Menlo")
+  "Fontconfig.parseListed" should "read each family's name and pitch, sorted, a family once" in {
+    Fontconfig.parseListed("Inter\t\nHack\t100\nInter\t\n\nTerminus\t110\nNoto Sans Mono CJK JP\t90\n") shouldBe List(
+      Fontconfig.Listed("Hack", fixedPitch = true),
+      Fontconfig.Listed("Inter", fixedPitch = false),
+      Fontconfig.Listed("Noto Sans Mono CJK JP", fixedPitch = false),
+      Fontconfig.Listed("Terminus", fixedPitch = true)
+    )
   }
 
-  it should "keep every name when none is null" in {
-    FontLoader.usableFamilyNames(Array("Courier", "Arial", "Zapfino")) shouldBe List("Arial", "Courier", "Zapfino")
+  it should "call a family fixed-pitch when any of its fonts is, whichever is listed first" in {
+    Fontconfig.parseListed("Hack\t\nHack\t100\n") shouldBe List(Fontconfig.Listed("Hack", fixedPitch = true))
   }
 
-  it should "report nothing when the platform reports nothing" in {
-    FontLoader.usableFamilyNames(Array.empty[String]) shouldBe Nil
-  }
-
-  "Sorting the names as reported" should "throw on a null name, which is why they are filtered first" in {
-    an[NullPointerException] should be thrownBy Array("Menlo", null, "Arial").toList.sorted
+  it should "give nothing for empty output" in {
+    Fontconfig.parseListed(" \n\t\n") shouldBe Nil
   }

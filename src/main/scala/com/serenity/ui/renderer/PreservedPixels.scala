@@ -12,7 +12,8 @@ final class PreservedPixels private (
     context: RenderContext,
     kept: List[PixelRect],
     rowInk: Map[PaneId, PaneRowInk],
-    repaintedChrome: List[PixelRect]
+    repaintedChrome: List[PixelRect],
+    inkModes: Map[PaneId, RowInkMode]
 ):
 
   private def clipping: Option[PanelOutlineDrawing] =
@@ -24,16 +25,18 @@ final class PreservedPixels private (
     * chrome the frame paints again is painted too, under the clip, whether or not the frame copies rows: a redrawn band
     * is cleared, so it has lost the ink its kept neighbour put there (a glyph's tail a pixel past its row), and the
     * clip keeps that repaint off the pixels that are kept. Which kept rows reach a redrawn one is
-    * [[PaneRowInk.rowsToPaint]]'s; a pane the plan has no rows for has each redrawn row's neighbours painted. A surface
-    * that cannot clip paints `dirtyRows`, as those rows would be painted over pixels that are kept.
+    * [[PaneRowInk.rowsToPaint]]'s, and none on a quiet pane or one painted whole ([[RowInkMode]]); a pane the plan has
+    * no rows for has each redrawn row's neighbours painted. A surface that cannot clip paints `dirtyRows`, as those
+    * rows would be painted over pixels that are kept.
     */
   def rowsToPaint(dirtyRows: Map[PaneId, Set[Int]]): Map[PaneId, Set[Int]] =
     if clipping.isEmpty then dirtyRows
     else
       dirtyRows.map { (paneId, dirty) =>
-        paneId -> rowInk
-          .get(paneId)
-          .fold(DirtyLineDiff.dilate(dirty, Int.MaxValue))(_.rowsToPaint(dirty, repaintedChrome))
+        paneId -> (
+          if inkModes.get(paneId).exists(_ != RowInkMode.Reaching) then dirty
+          else rowInk.get(paneId).fold(DirtyLineDiff.dilate(dirty, Int.MaxValue))(_.rowsToPaint(dirty, repaintedChrome))
+        )
       }
 
   /** Clears `strip`, a strip of a kept band, to `background` and runs `paint` into it alone, kept off every other pixel
@@ -77,20 +80,13 @@ object PreservedPixels:
       context,
       joinedRows(framePlan.fold(List.empty[PixelRect])(_.keptBands)),
       framePlan.fold(Map.empty[PaneId, PaneRowInk])(_.rowInk),
-      framePlan.fold(List.empty[PixelRect])(_.repaintedChrome)
+      framePlan.fold(List.empty[PixelRect])(_.repaintedChrome),
+      framePlan.fold(Map.empty[PaneId, RowInkMode])(_.inkModes)
     )
 
   /** Kept rows are one rect each and mostly adjacent, so a clip of them all is the same few rects, not one per row. */
   private[renderer] def joinedRows(rects: List[PixelRect]): List[PixelRect] =
-    rects
-      .groupBy(rect => (rect.xPx, rect.widthPx))
-      .values
-      .flatMap(_.sortBy(_.yPx).foldLeft(List.empty[PixelRect]) {
-        case (above :: earlier, rect) if above.yPx + above.heightPx >= rect.yPx =>
-          above.copy(heightPx = math.max(above.heightPx, rect.yPx + rect.heightPx - above.yPx)) :: earlier
-        case (joined, rect) => rect :: joined
-      })
-      .toList
+    PixelRect.joinedColumnRuns(rects.toArray).toList
 
   /** The kept rects within `margin` of the box a draw is bounded to: where its ink can reach one. */
   private[ui] def near(

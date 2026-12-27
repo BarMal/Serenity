@@ -3,7 +3,7 @@ package com.serenity.frontend
 import java.util.concurrent.atomic.AtomicInteger
 
 import com.serenity.keystroke.KeyboardFidelityTier
-import com.serenity.ui.fonts.{FontFamilyCatalog, FontLoader}
+import com.serenity.ui.fonts.FontFamilyCatalog
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -11,11 +11,9 @@ final class FrontendCapabilitiesFontFamiliesSpec extends AnyFlatSpec with Matche
 
   private val own = FontFamilyCatalog(monospace = List("Mono Z"), text = List("Serif Z"), ui = List("Sans Z"))
 
-  "FrontendCapabilities" should "list the families AWT sees unless the frontend says otherwise" in
+  "FrontendCapabilities" should "list this machine's families unless the frontend says otherwise" in
     List(FrontendCapabilities.gui, FrontendCapabilities.tui()).foreach { capabilities =>
-      capabilities.fontFamilies.monospace shouldBe FontLoader.availableMonospaceFamilies
-      capabilities.fontFamilies.text shouldBe FontLoader.availableTextFamilies
-      capabilities.fontFamilies.ui shouldBe FontLoader.availableUiFamilies
+      capabilities.fontFamilies shouldBe FontFamilyCatalog.system
     }
 
   it should "carry the families a frontend publishes" in {
@@ -51,28 +49,4 @@ final class FrontendCapabilitiesFontFamiliesSpec extends AnyFlatSpec with Matche
     lazyCatalog.text shouldBe List("Serif")
     lazyCatalog.text shouldBe List("Serif")
     reads.get shouldBe 1
-  }
-
-  // What AWT throws on a machine with no font libraries: the first from the packaged Temurin runtime with no fontconfig,
-  // the second from a JDK that links the system's HarfBuzz, the third when a class that failed to load is used again.
-  private val withoutFonts = List(
-    new RuntimeException("Fontconfig head is null, check your fonts or fonts configuration"),
-    new UnsatisfiedLinkError("libfontmanager.so: libharfbuzz.so.0: cannot open shared object file"),
-    new NoClassDefFoundError("Could not initialize class sun.font.SunFontManager")
-  )
-
-  it should "offer only the families the app names itself where the machine cannot list its fonts" in
-    withoutFonts.foreach { failure =>
-      def unlistable: List[String] = throw failure
-      val catalog                  = FontFamilyCatalog.platform(unlistable, unlistable, unlistable)
-
-      catalog.monospace shouldBe List(FontLoader.BundledCodeFontFamily)
-      catalog.text shouldBe List("SansSerif")
-      catalog.ui shouldBe List("SansSerif")
-    }
-
-  it should "offer the machine's families where it can list them" in {
-    val catalog = FontFamilyCatalog.platform(List("Mono"), List("Serif"), List("Sans"))
-
-    (catalog.monospace, catalog.text, catalog.ui) shouldBe ((List("Mono"), List("Serif"), List("Sans")))
   }

@@ -1,11 +1,10 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-
 import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.{InsertChar, ScrollDown, ScrollUp}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun}
 import com.serenity.state.models.AppState
+import com.serenity.testkit.ArgbPixels
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.openings.OpeningSettings
 import com.serenity.ui.theme.DropCapColour
@@ -89,11 +88,11 @@ class DropCapLookIncrementalFrameSpec extends AnyFlatSpec with Matchers with Col
         session.mismatches shouldBe empty
       }
 
-  private def redPixels(frame: BufferedImage): Int =
+  private def redPixels(frame: ArgbPixels): Int =
     (for
-      x <- 0 until frame.getWidth
-      y <- 0 until frame.getHeight
-      rgb = frame.getRGB(x, y)
+      x <- 0 until frame.widthPx
+      y <- 0 until frame.heightPx
+      rgb = frame.rgbAt(x, y)
       if ((rgb >> 16) & 0xff) > 180 && ((rgb >> 8) & 0xff) < 80 && (rgb & 0xff) < 80
     yield 1).size
 

@@ -10,7 +10,8 @@ final case class SkiaTextCaches(
     fonts: SkiaFontCache,
     shapedText: SkiaShapedTextCache,
     inks: SkiaInkCache = new SkiaInkCache(),
-    warmup: WarmupStats = new WarmupStats()
+    warmup: WarmupStats = new WarmupStats(),
+    squiggles: SkiaSquiggleTiles = new SkiaSquiggleTiles()
 )
 
 object SkiaTextCaches:
@@ -22,7 +23,7 @@ object SkiaTextCaches:
     val fonts  = new SkiaFontCache(warmup = warmup, resolveTypeface = typefaces.typefaceFor)
     SkiaTextCaches(
       fonts,
-      new SkiaShapedTextCache(warmup = warmup, ligaturesOf = fonts.ligaturesOf),
+      new SkiaShapedTextCache(warmup = warmup),
       warmup = warmup
     )
 
@@ -35,7 +36,7 @@ object SkiaTextCaches:
     val _ = owner.getOrCreate(Key)(
       SkiaTextCaches(
         fonts,
-        new SkiaShapedTextCache(warmup = warmup, ligaturesOf = fonts.ligaturesOf),
+        new SkiaShapedTextCache(warmup = warmup),
         warmup = warmup
       )
     )
@@ -63,7 +64,7 @@ object SkiaTextCaches:
       val _ = into.getOrCreate(Key)(
         SkiaTextCaches(
           fonts,
-          new SkiaShapedTextCache(warmup = warmup, ligaturesOf = fonts.ligaturesOf),
+          new SkiaShapedTextCache(warmup = warmup),
           warmup = warmup
         )
       )

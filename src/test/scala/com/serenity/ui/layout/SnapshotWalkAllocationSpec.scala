@@ -1,11 +1,10 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
 import java.lang.management.ManagementFactory
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -18,7 +17,7 @@ class SnapshotWalkAllocationSpec extends AnyFlatSpec with Matchers:
   given Balance = Balance.default
 
   private val bean = ManagementFactory.getThreadMXBean.asInstanceOf[com.sun.management.ThreadMXBean]
-  private val font = Font(Font.MONOSPACED, Font.PLAIN, 14)
+  private val font = TestFontSpecs.logical("Monospaced", 14f)
   private val words =
     Vector("alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet")
 
@@ -34,7 +33,7 @@ class SnapshotWalkAllocationSpec extends AnyFlatSpec with Matchers:
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleLines = visibleLines, visibleColumns = 100))
     val cache = TestMeasure.wrapCache()
     def build() =
-      TextLayoutSnapshot.fromBuffer(buffer, 900, AwtFonts.spec(font), wordWrapEnabled = true, wrapCache = cache)
+      TextLayoutSnapshot.fromBuffer(buffer, 900, font, wordWrapEnabled = true, wrapCache = cache)
     val snapshot = build()
     (1 to 2000).foreach(_ => build())
     val builds = 300

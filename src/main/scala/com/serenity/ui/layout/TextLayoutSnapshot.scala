@@ -49,8 +49,33 @@ final case class TextLayoutSnapshot(
   /** What each visual row occupies when rows are stacked: its measured height, or the snapshot's uniform one, plus the
     * height its paragraph reserves below it. Painting, row bands and click targeting all stack rows by this.
     */
-  def rowHeightsPx: Vector[Int] =
+  lazy val rowHeightsPx: Vector[Int] =
     visualLines.map(line => (if line.heightPx > 0 then line.heightPx else lineHeightPx) + line.reservedBelowPx)
+
+  // The room around each row, and the stack of rows these tables make, are read by every pass that places this
+  // snapshot's rows, several times a frame; they are worked out once. No room anywhere is kept as empty tables.
+  private lazy val spaced: Boolean = visualLines.exists(line => line.spaceBeforePx > 0 || line.spaceAfterPx > 0)
+
+  private[layout] lazy val rowSpaceBeforePx: Vector[Int] =
+    if spaced then visualLines.map(_.spaceBeforePx) else Vector.empty
+
+  private[layout] lazy val rowSpaceAfterPx: Vector[Int] =
+    if spaced then visualLines.map(_.spaceAfterPx) else Vector.empty
+
+  private lazy val measuredRowStack: TextRowMetrics.RowStack =
+    TextRowMetrics.RowStack.of(rowHeightsPx, rowSpaceBeforePx, rowSpaceAfterPx, lineHeightPx, usesMeasuredLayout = true)
+
+  private lazy val cellRowStack: TextRowMetrics.RowStack =
+    TextRowMetrics.RowStack.of(
+      rowHeightsPx,
+      rowSpaceBeforePx,
+      rowSpaceAfterPx,
+      lineHeightPx,
+      usesMeasuredLayout = false
+    )
+
+  private[layout] def rowStack(measured: Boolean): TextRowMetrics.RowStack =
+    if measured then measuredRowStack else cellRowStack
 
   def xPxForCursor(cursor: CursorPosition): Option[Float] =
     navigationGeometry.xPxForCursor(cursor)
@@ -349,7 +374,8 @@ object TextLayoutSnapshot:
               cellMetrics,
               remainingVisualLines,
               richText,
-              wrapCache
+              wrapCache,
+              wholeLine = true
             )
           else
             LineLayout.unwrappedLine(
@@ -382,7 +408,8 @@ object TextLayoutSnapshot:
     // `ParagraphRole.Body` (every non-drop-cap paragraph) makes both branches below exactly today's behaviour.
     paragraphRole: ParagraphRole,
     dropCap: DropCapLayout.Reserve,
-    wrapCache: WrappedLineCache
+    wrapCache: WrappedLineCache,
+    wholeLine: Boolean = false
   ): Vector[TextVisualLine] =
     if maxVisualLines <= 0 then Vector.empty
     else
@@ -398,7 +425,7 @@ object TextLayoutSnapshot:
           dropCap.indentPx
         )
       val memos = wrapCache.layoutMemos
-      val rows = wrapCache.wrapped(spec, maxVisualLines)(
+      val rows = wrapCache.wrapped(spec, maxVisualLines, wholeLine)(
         limit => wrapRows(spec, limit, memos),
         predecessors => IncrementalWrap.rewrap(spec, predecessors, memos)
       )

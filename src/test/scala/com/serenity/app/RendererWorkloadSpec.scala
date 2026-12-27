@@ -4,7 +4,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.{IO, Ref}
 import com.serenity.app.RendererChoice.Outcome
-import com.serenity.app.RendererWorkload.{Plan, Redraw, Result, Samples, Step}
+import com.serenity.app.RendererWorkload.{BurstAnswer, BurstPlan, BurstWindow, Plan, Redraw, Result, Samples, Step}
 import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -221,4 +221,87 @@ class RendererWorkloadSpec extends AnyFlatSpec with Matchers:
         workload.canvasPixels shouldBe 2_722_440L
         workload.scale shouldBe 1.0
       case other => fail(s"expected a measurement, got $other")
+  }
+
+  "Plan.standard" should "send no bursts, so the renderer recommendation runs as it always has" in {
+    Plan.standard.bursts shouldBe None
+  }
+
+  "RendererWorkload.runBursts" should "send each burst in turn and keep every answer, a burst that timed out as none" in {
+    val sent    = new java.util.concurrent.atomic.AtomicInteger(0)
+    val answers = Vector(Some(BurstAnswer(30.0, 40.0, 200.0)), None, Some(BurstAnswer(50.0, 70.0, 260.0)))
+    val window: BurstWindow = (keys, spacing) =>
+      IO {
+        keys.length shouldBe 30
+        spacing shouldBe 5.millis
+        answers(sent.getAndIncrement())
+      }
+    runVirtual(RendererWorkload.runBursts(BurstPlan(count = 3), window, pause = 10.millis)) shouldBe answers
+  }
+
+  "RendererWorkload.burstStats" should "give the last key's, the worst key's and the drain's spread, what was asked and how many timed out" in {
+    val answers = Vector.tabulate(20)(index => Some(BurstAnswer(index.toDouble, 2.0 * index, 100.0 + index))) :+ None
+    val stats = RendererWorkload
+      .burstStats(BurstPlan(count = 21, keys = 30, spacing = 5.millis), answers)
+      .getOrElse(fail("expected figures"))
+    stats.bursts shouldBe 21
+    stats.keys shouldBe 30
+    stats.spacingMs shouldBe 5.0
+    stats.timedOut shouldBe 1
+    stats.lastKeyP50Ms shouldBe RendererChoice.median((0 until 20).map(_.toDouble).toList)
+    stats.lastKeyP95Ms shouldBe RendererChoice.percentile((0 until 20).map(_.toDouble).toList, 95)
+    stats.worstKeyP50Ms shouldBe RendererChoice.median((0 until 20).map(2.0 * _).toList)
+    stats.drainP50Ms shouldBe RendererChoice.median((0 until 20).map(100.0 + _).toList)
+    stats.drainP95Ms shouldBe RendererChoice.percentile((0 until 20).map(100.0 + _).toList, 95)
+  }
+
+  it should "give no figures when every burst timed out" in {
+    RendererWorkload.burstStats(BurstPlan(count = 2), Vector(None, None)) shouldBe None
+  }
+
+  /** A document `pages` page-downs long: each page-down moves the caret a page, until the last page holds it still. */
+  final private class ShortDocument(pages: Int):
+    private val line  = Ref.unsafe[IO, Int](0)
+    private val inner = new RecordingWindow()
+
+    val window: RendererWorkload.Window = step =>
+      IO.whenA(step == Step.PageDown)(line.update(at => (at + 40).min(pages * 40))) *> inner.window.perform(step)
+
+    val caretLine: IO[Option[Int]] = line.get.map(Some(_))
+
+    def performed: IO[Vector[(Step, FiniteDuration)]] = inner.performed
+
+  "RendererWorkload.run with a caret to read" should "stop at the first page-down that leaves the caret where it was (#3044)" in {
+    val document = new ShortDocument(pages = 1)
+    val (performed, result) = runVirtual(
+      RendererWorkload
+        .run(plan, document.window, caretLine = document.caretLine)
+        .flatMap(result => document.performed.map(_ -> result))
+    )
+    performed.map(_._1) shouldBe RendererWorkload.script(plan).take(plan.typedChars + 2)
+    result.documentStoppedAfter shouldBe Some(1)
+  }
+
+  it should "run the whole script over a document long enough for every page-down" in {
+    val document = new ShortDocument(pages = plan.pageDowns)
+    val result   = runVirtual(RendererWorkload.run(plan, document.window, caretLine = document.caretLine))
+    result.documentStoppedAfter shouldBe None
+    result.fullRedraw.latenciesMs should have size plan.fullRedraws.toLong
+  }
+
+  it should "not judge the document when the window cannot say where the caret is" in {
+    val recording = new RecordingWindow()
+    val result    = runVirtual(RendererWorkload.run(plan, recording.window, caretLine = IO.pure(None)))
+    result.documentStoppedAfter shouldBe None
+    result.pageDown.latenciesMs should have size plan.pageDowns.toLong
+  }
+
+  "RendererWorkload.outcome" should "fail a document too short to page down, saying how to give it a longer one" in {
+    val samples = Samples(Vector(5.0), timedOut = 0)
+    val result  = Result(samples, samples, Samples(Vector.empty, 0), documentStoppedAfter = Some(1))
+    RendererWorkload.outcome(result, scale = 1.0, clockResolutionMs = 1.0) match
+      case Outcome.Failed(reason) =>
+        reason should (include("1 of 3") or include("after 1"))
+        reason should (include("too short") and include("--open"))
+      case other => fail(s"expected a failure, got $other")
   }

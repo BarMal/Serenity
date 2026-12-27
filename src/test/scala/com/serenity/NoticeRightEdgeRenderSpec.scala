@@ -7,6 +7,7 @@ import com.serenity.keystroke.events.RunCommand
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Notice, NoticeLevel, NoticePrompt, NoticePromptId}
 import com.serenity.state.reducers.NoticeReducer
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{LayoutEngine, LayoutRect, ViewportSize}
 import com.serenity.ui.renderer.NoticeTinting
@@ -17,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
 /** The key hint and the queue count end at the strip's right edge in the window too, where the text is not on a cell
   * grid (#2570 item 9, owner review 4): the last inked pixel of each lies within a few pixels of the content edge.
   */
-class NoticeRightEdgeRenderSpec extends AnyFlatSpec with Matchers:
+class NoticeRightEdgeRenderSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -31,8 +32,10 @@ class NoticeRightEdgeRenderSpec extends AnyFlatSpec with Matchers:
   )
 
   private def render(notices: List[Notice], focus: Boolean): (ScenarioFrame, LayoutRect) =
-    val driver = UiScenarioDriver
-      .create("edge", UiScenarioEnvironment(viewport = viewport), artifactDirectory = None)
+    val driver = acquire(
+      UiScenarioDriver
+        .create("edge", UiScenarioEnvironment(viewport = viewport), artifactDirectory = None)
+    )
       .unsafeRunSync()
     driver
       .updateState { (state: AppState) =>
@@ -65,7 +68,7 @@ class NoticeRightEdgeRenderSpec extends AnyFlatSpec with Matchers:
     val inked = for
       x <- ((rect.right - 2) * metrics.charWidth to metrics.charWidth by -1).iterator
       y <- (top until top + metrics.lineHeight).iterator
-      if distance(RenderColor.fromArgb(frame.image.getRGB(x, y) | 0xff000000), background) > 60
+      if distance(RenderColor.fromArgb(0xff000000 | frame.pixels.rgbAt(x, y)), background) > 60
     yield x
     inked.nextOption().getOrElse(fail(s"nothing inked on row $row"))
 

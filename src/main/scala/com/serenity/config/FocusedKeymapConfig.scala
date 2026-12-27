@@ -11,13 +11,22 @@ trait KeymapEventAction[+E <: Event]:
   /** Set only when a group's on-disk key genuinely diverges from its mechanical snake_case derivation. */
   def configKeyOverride: Option[String] = None
 
-  final def configKey: String = configKeyOverride.getOrElse(KeymapEventAction.deriveConfigKey(toString))
+  /** Derived once per action: decoding a keymap asks for it for every action, and start-up decodes every keymap. */
+  lazy val configKey: String = configKeyOverride.getOrElse(KeymapEventAction.deriveConfigKey(toString))
 
   def event: E
 
 object KeymapEventAction:
-  private def deriveConfigKey(caseName: String): String =
-    caseName.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase
+
+  // Compiled once: `String.replaceAll` compiled it on every call, and start-up derived keys thousands of times (#2422).
+  // Kept a regex rather than a hand-written scan, which costs more on a cold JVM than this pattern does.
+  private val WordBoundary = java.util.regex.Pattern.compile("([a-z0-9])([A-Z])")
+
+  /** `caseName` in snake_case: an underscore before each capital that follows a lower-case letter or a digit, then all
+    * of it in lower case.
+    */
+  private[config] def deriveConfigKey(caseName: String): String =
+    WordBoundary.matcher(caseName).replaceAll("$1_$2").toLowerCase
 
 /** The full set of actions and their default bindings for one keymap group's action enum. */
 trait KeymapActionCodec[A]:

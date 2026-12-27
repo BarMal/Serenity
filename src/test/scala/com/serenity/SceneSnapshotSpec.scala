@@ -1,12 +1,10 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.command.{CommandRegistry, CommandRunner}
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
@@ -88,7 +86,7 @@ class SceneSnapshotSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = 640,
-      AwtFonts.spec(Font(Font.MONOSPACED, Font.PLAIN, 12)),
+      TestFontSpecs.logical("Monospaced", 12f),
       wrapCache = TestMeasure.wrapCache()
     )
 

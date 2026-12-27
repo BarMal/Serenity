@@ -8,14 +8,54 @@ import scala.util.Try
 import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.FontSpec
-import org.jetbrains.skia.{Data, Font, FontEdging, FontHinting, FontMgr, FontStyleSet, FontVariation, Typeface}
+import org.jetbrains.skia.shaper.ShapingOptions
+import org.jetbrains.skia.{Font, FontEdging, FontHinting, FontMgr, FontStyleSet, FontVariation, Graphics, Typeface}
 
-/** What painting with one AWT font needs from Skia: the Skia font, and the strikethrough the AWT font asks for, which
-  * Skia draws as a rule rather than a font attribute.
+/** A Skia font and whether it is shaped with its ligatures. The setting travels with the font into every shaping and
+  * every shaping memo's key, so it cannot be lost when the face that made it is evicted, and two equal Skia fonts asked
+  * for differently are never mistaken for one another (#3123).
   */
-final case class SkiaFace(font: Font, underline: TextRule, strikethrough: Option[TextRule]):
+final case class ShapingFont(font: Font, ligatures: Boolean):
+  lazy val key: ShapingMemos.FontKey = ShapingMemos.FontKey.of(font, ligatures)
+
+  def options: ShapingOptions = ShapingFeatures.optionsFor(ligatures)
+
+/** What painting with one AWT font needs from Skia: the Skia font, whether it is shaped with ligatures, and the
+  * strikethrough the AWT font asks for, which Skia draws as a rule rather than a font attribute.
+  */
+final case class SkiaFace(font: Font, ligatures: Boolean, underline: TextRule, strikethrough: Option[TextRule]):
+  lazy val shaping: ShapingFont = ShapingFont(font, ligatures)
+
   lazy val glyphInk: InkTable     = InkTable.glyphs(font)
   lazy val characterInk: InkTable = InkTable.characters(font, glyphInk)
+
+  /** The grid the font is laid out on: the width of its `M` rounded up, its ascent rounded up and, under the baseline,
+    * its descent and leading rounded up, so the line is the two summed and a descender always has the room Skia says it
+    * needs. Rounding the sum instead can leave a pixel too few under the baseline.
+    */
+  lazy val cellMetrics: CellMetrics =
+    val (ascent, descent, leading) = SkiaVerticalMetrics.of(font)
+    val aboveBaseline              = math.ceil((-ascent).toDouble).toInt
+    val belowBaseline              = math.ceil((descent + leading).toDouble).toInt
+    CellMetrics(
+      math.max(1, math.ceil(font.measureTextWidth("M").toDouble).toInt),
+      math.max(1, aboveBaseline + belowBaseline),
+      math.max(1, aboveBaseline),
+      displayWidthAware = true
+    )
+
+  lazy val monospaced: Boolean =
+    List("i", "m", "W").map(sample => math.round(font.measureTextWidth(sample))).distinct.sizeIs == 1
+
+  /** Whether a stretch of text ends up noticeably off the grid of whole-pixel cells, one letter's fraction at a time.
+    */
+  lazy val driftsFromCell: Boolean =
+    math.abs(
+      font.measureTextWidth(SkiaFace.DriftSample) - cellMetrics.charWidth.toFloat * SkiaFace.DriftSample.length
+    ) > 0.5f
+
+object SkiaFace:
+  private val DriftSample = "iiiiiiiiiiii"
 
 /** The Skia font that stands in for each font spec layout measures with.
   *
@@ -34,16 +74,21 @@ final class SkiaFontCache(
 ):
   import SkiaFontCache.*
 
+  Graphics.Companion.setFontCacheLimit(GlyphMaskBytes)
+
   private val faces     = new ConcurrentHashMap[FontSpec, SkiaFace]()
-  private val ligatures = new ConcurrentHashMap[Font, Boolean]()
-  private val keys      = new ConcurrentHashMap[Font, ShapingMemos.FontKey]()
   private val typefaces = new ConcurrentHashMap[SkiaTypefaces.TypefaceKey, Typeface]()
   private val lock      = new Object
 
-  private val glyphInks = new java.util.concurrent.ConcurrentHashMap[Font, InkTable]()
+  private val glyphInks = new ConcurrentHashMap[ShapingMemos.FontKey, InkTable]()
 
   /** The ink of each glyph of `font`, which a fallback font in a shaped stretch is measured with. */
-  def glyphInkOf(font: Font): InkTable = glyphInks.computeIfAbsent(font, InkTable.glyphs(_))
+  def glyphInkOf(font: Font): InkTable =
+    val key = ShapingMemos.FontKey.of(font, ligatures = false)
+    Option(glyphInks.get(key)).getOrElse {
+      if glyphInks.size >= maxFaces then glyphInks.clear()
+      glyphInks.computeIfAbsent(key, _ => InkTable.glyphs(font))
+    }
 
   def faceFor(font: FontSpec): SkiaFace =
     Option(faces.get(font)).getOrElse {
@@ -51,12 +96,8 @@ final class SkiaFontCache(
         Option(faces.get(font)).getOrElse {
           if faces.size >= maxFaces then
             faces.clear()
-            ligatures.clear()
-            keys.clear()
             typefaces.clear()
           val face = build(font)
-          val _    = ligatures.put(face.font, font.ligatures)
-          val _    = keys.put(face.font, ShapingMemos.FontKey.of(face.font, font.ligatures))
           val _    = faces.put(font, face)
           face
         }
@@ -65,36 +106,21 @@ final class SkiaFontCache(
 
   def size: Int = faces.size
 
-  /** The grid a font is laid out on: the width of its `M` rounded up, its ascent rounded up and, under the baseline,
-    * its descent and leading rounded up, so the line is the two summed and a descender always has the room Skia says it
-    * needs. Rounding the sum instead can leave a pixel too few under the baseline.
-    */
-  def cellMetrics(font: FontSpec): CellMetrics =
-    val skia                       = faceFor(font).font
-    val (ascent, descent, leading) = SkiaVerticalMetrics.of(skia)
-    val aboveBaseline              = math.ceil((-ascent).toDouble).toInt
-    val belowBaseline              = math.ceil((descent + leading).toDouble).toInt
-    CellMetrics(
-      math.max(1, math.ceil(skia.measureTextWidth("M").toDouble).toInt),
-      math.max(1, aboveBaseline + belowBaseline),
-      math.max(1, aboveBaseline),
-      displayWidthAware = true
-    )
+  private[skia] def fallbackInkTables: Int = glyphInks.size
 
-  /** Whether text is shaped with `font`'s ligatures on: what the spec it was built for says, and on for any other font.
-    */
-  def ligaturesOf(font: Font): Boolean = Option(ligatures.get(font)).forall(identity)
-
-  /** What a shaping reads of `font`, by value, so owners that made equal fonts find each other's shapings. */
-  private[skia] def shapingKeyOf(font: Font): ShapingMemos.FontKey =
-    Option(keys.get(font)).getOrElse(ShapingMemos.FontKey.of(font, ligaturesOf(font)))
+  def cellMetrics(font: FontSpec): CellMetrics = faceFor(font).cellMetrics
 
   private def build(font: FontSpec): SkiaFace =
     val started = System.nanoTime()
     val skia    = SkiaTypefaces.fontFor(font, typefaceOf)
     val _       = skia.measureTextWidth(WarmUpText)
     val face =
-      SkiaFace(skia, TextRules.underlineOf(skia), Option.when(font.strikethrough)(TextRules.strikethroughOf(skia)))
+      SkiaFace(
+        skia,
+        font.ligatures,
+        TextRules.underlineOf(skia),
+        Option.when(font.strikethrough)(TextRules.strikethroughOf(skia))
+      )
     warmup.faceBuilt(System.nanoTime() - started)
     face
 
@@ -107,6 +133,12 @@ final class SkiaFontCache(
     }
 
 object SkiaFontCache:
+
+  /** Room for the glyphs Skia has rasterised, for the whole process. Its own 2 MB holds fewer than the characters of
+    * one Chinese document at 2x, so a page rasterised again what the page before it had. Only glyphs drawn take any of
+    * it.
+    */
+  private val GlyphMaskBytes = 16 * 1024 * 1024
 
   val DefaultMaxFaces: Int = 256
 
@@ -129,27 +161,10 @@ private[skia] object SkiaTypefaces:
   /** Whether `family` is one of AWT's logical names, which stand for composites of whatever the system holds. */
   def isLogical(family: String): Boolean = LogicalFamilies.contains(family.toLowerCase)
 
-  private val BundledResources = List(
-    "/fonts/MonaspaceNeonVarVF[wght,wdth,slnt].ttf",
-    "/fonts/MonaspaceNeon-Regular.otf",
-    "/fonts/MonaspaceNeon-Bold.otf",
-    "/fonts/MaterialIconsRound-Regular.otf",
-    "/fonts/CourierPrime-Regular.ttf",
-    "/fonts/CourierPrime-Bold.ttf",
-    "/fonts/CourierPrime-Italic.ttf",
-    "/fonts/CourierPrime-BoldItalic.ttf",
-    "/fonts/NotoEmoji-Regular.ttf",
-    "/fonts/NotoEmoji-Bold.ttf",
-    "/fonts/NotoSans-Regular.ttf",
-    "/fonts/NotoSans-Bold.ttf",
-    "/fonts/NotoSans-Italic.ttf",
-    "/fonts/NotoSans-BoldItalic.ttf"
-  )
-
-  private[skia] def bundledTypefaces: List[Typeface] = Bundled.faces
+  private[skia] def bundledTypefaces: List[Typeface] = BundledFaces.default.all
 
   /** Whether a bundled face carries `family`, whatever the system holds. */
-  def hasBundled(family: String): Boolean = Bundled.faces.exists(_.getFamilyName.equalsIgnoreCase(family))
+  def hasBundled(family: String): Boolean = BundledFaces.default.carries(family)
 
   /** Everything the choice of a face reads from a font: two fonts with the same key get the same typeface, at whatever
     * size each is drawn.
@@ -171,7 +186,7 @@ private[skia] object SkiaTypefaces:
     font.setHinting(FontHinting.NONE)
     font.setEdging(FontEdging.ANTI_ALIAS)
     font.setEmboldened(bold && !resolved.isBold)
-    if italic && !resolved.isItalic then font.setSkewX(ObliqueSkew)
+    if italic && !FaceSlant.of(resolved) then font.setSkewX(ObliqueSkew)
     font
 
   /** Skia's own oblique slant, applied when the typeface has no italic of its own. */
@@ -216,7 +231,7 @@ private[skia] object SkiaTypefaces:
 
   /** The installed face of `family` closest to the requested style. `FontStyle` is a Kotlin value class as of Skiko
     * 0.153, so its factory methods carry compiler-mangled names that Scala cannot call stably; the style set's faces
-    * report `isBold` and `isItalic` plainly.
+    * report `isBold` plainly, and [[FaceSlant]] reads whether they slant.
     */
   private def systemTypeface(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
     Option(FontMgr.Companion.getDefault().matchFamily(family)).flatMap(closest(_, bold, italic))
@@ -231,7 +246,8 @@ private[skia] object SkiaTypefaces:
     val candidates = (0 until set.count()).iterator
       .flatMap(index => Option(set.getTypeface(index)))
       .map(face =>
-        FaceChoice.Candidate(face, SkiaFontWeight.of(face), face.isItalic, face.getFamilyName, mapsBasicLatin(face))
+        FaceChoice
+          .Candidate(face, SkiaFontWeight.of(face), FaceSlant.of(face), face.getFamilyName, mapsBasicLatin(face))
       )
       .toVector
     FaceChoice.choose(candidates, bold, italic)
@@ -242,9 +258,7 @@ private[skia] object SkiaTypefaces:
   private val BasicLatin: Array[Int] = (0x21 to 0x7e).toArray
 
   private def bundledTypeface(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
-    val sameFamily = Bundled.faces.filter(_.getFamilyName.equalsIgnoreCase(family))
-    val exact      = sameFamily.find(face => face.isBold == bold && face.isItalic == italic)
-    exact.orElse(sameFamily.headOption).map(withWeight(_, bold))
+    BundledFaces.default.faceOf(family, bold, italic).map(withWeight(_, bold))
 
   /** A variable font is asked for its bold instance rather than emboldened by smearing. */
   private def withWeight(face: Typeface, bold: Boolean): Typeface =
@@ -253,20 +267,6 @@ private[skia] object SkiaTypefaces:
     else face
 
   private val WeightTag = FontVariation("wght", 0f).getTag
-
-  /** Read once, on the first family asked for: a bundled family is looked for before the system's. */
-  private object Bundled:
-
-    lazy val faces: List[Typeface] = BundledResources.flatMap(load)
-
-    private def load(resource: String): Option[Typeface] =
-      Option(getClass.getResourceAsStream(resource)).flatMap { stream =>
-        try
-          val bytes = stream.readAllBytes()
-          Option(FontMgr.Companion.getDefault().makeFromData(Data.Companion.makeFromBytes(bytes, 0, bytes.length), 0))
-        catch case _: Exception => None
-        finally stream.close()
-      }
 
 /** A face's weight, which Skiko hands out as part of a Kotlin value class under a name Scala cannot call stably. The
   * weight is the low half of the packed style; without the accessor a face is regular or bold by its flag.

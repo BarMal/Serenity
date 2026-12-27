@@ -34,3 +34,13 @@ object ClipboardStrategy:
         case ClipboardHost.Window   => InProcess
         case ClipboardHost.Terminal => Osc52
     )
+
+  /** Where a window keeps the primary selection (#3143), given where its clipboard goes: through the same tool on an
+    * X11 or Wayland desktop, inside Serenity on one with no tool, and nowhere on macOS and Windows, which have none. A
+    * terminal's emulator keeps its own.
+    */
+  def primaryFor(clipboard: ClipboardStrategy): Option[ClipboardStrategy] =
+    clipboard match
+      case ExternalTool(tool) if tool.primaryCommands.nonEmpty => Some(clipboard)
+      case InProcess                                           => Some(InProcess)
+      case ExternalTool(_) | Win32 | Osc52                     => None

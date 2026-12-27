@@ -8,15 +8,7 @@ import cats.effect.unsafe.IORuntimeConfig
 import cats.syntax.all.*
 import com.serenity.app.*
 import com.serenity.app.instance.{LaunchRole, SingleInstance}
-import com.serenity.config.{
-  AppConfig,
-  ConfigDiagnostic,
-  ConfigLoadResult,
-  ConfigManager,
-  ConfigMigrationReport,
-  ConfigMigrationWarning,
-  ConfigNotice
-}
+import com.serenity.config.{AppConfig, ConfigManager, LaunchConfigRead, RenderBackendPeek}
 import com.serenity.diagnostics.{
   CrashRecord,
   FrameKind,
@@ -33,18 +25,25 @@ import com.serenity.diagnostics.{
   TuiConsoleLogFilter
 }
 import com.serenity.frontend.{Frontend, FrontendRuntime, GuiFrontend}
-import com.serenity.input.{FileDropHandler, ImeDiagnostics, SystemClipboards}
+import com.serenity.input.{FileDropHandler, ImeDiagnostics, WindowClipboards}
 import com.serenity.io.FileDialogSelection
 import com.serenity.rope.Balance
-import com.serenity.session.SessionManager
+import com.serenity.session.{SessionDecodes, SessionManager}
 import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
 import com.serenity.ui.benchmark.RenderBenchmark
 import com.serenity.ui.host.{InputSettings, WindowTitle}
+import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
-import com.serenity.ui.terminal.{SwingFailureDialog, SwingWindowHost}
+import com.serenity.ui.terminal.{
+  AwtScreenInfo,
+  SwingBenchmarkWindows,
+  SwingFailureDialog,
+  SwingWindowHost,
+  WindowIconsAhead
+}
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}
 import fs2.Stream
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -87,7 +86,9 @@ object Main extends IOApp:
                 System.out,
                 SkiaTextMeasurer.forLayout,
                 startup =
-                  s"toolkit ${graphics.toolkit.choice} (${graphics.toolkit.reason}); ${graphics.backend.logLine}"
+                  s"toolkit ${graphics.toolkit.choice} (${graphics.toolkit.reason}); ${graphics.backend.logLine}",
+                screens = AwtScreenInfo,
+                windows = SwingBenchmarkWindows
               )
             )
           )
@@ -95,23 +96,30 @@ object Main extends IOApp:
       case Right(options) =>
         // Before anything else: the toolkit is fixed the moment the first java.awt class initialises, and the choice
         // depends on the renderer, so both are settled together here.
-        GraphicsStartup.current(GraphicsStartup.launchOf(options)).attempt.flatMap {
-          case Left(error) => reportStartupFailure(!LaunchOptions.resolveTuiMode(options), console)(error)
-          case Right(graphics) =>
-            IO(
-              System.setProperty(
-                RuntimeIdentity.ToolkitProperty,
-                s"${graphics.toolkit.choice} (${graphics.toolkit.reason})"
-              )
-            ) >>
-              IO(new ShutdownWatchdog(ShutdownLedger.recording()))
-                .flatMap { watchdog =>
-                  IO(watchdog.installSignalDump()) >>
-                    ProcessEnding.natively(
-                      launchUntilSettled(options, graphics, MacDesktopIntegration())(using watchdog)
-                    )
-                }
-                .handleErrorWith(reportStartupFailure(graphics.windowed, console))
+        val startup = GraphicsStartup.launchOf(options)
+        GraphicsStartup.configReadAhead(startup).flatMap { ahead =>
+          GraphicsStartup.current(startup, ahead.fold(RenderBackendPeek.read())(_.renderSettings)).attempt.flatMap {
+            case Left(error) => reportStartupFailure(!LaunchOptions.resolveTuiMode(options), console)(error)
+            case Right(graphics) =>
+              IO(
+                System.setProperty(
+                  RuntimeIdentity.ToolkitProperty,
+                  s"${graphics.toolkit.choice} (${graphics.toolkit.reason})"
+                )
+              ) >>
+                // Only once the toolkit is settled: decoding the icons initialises java.awt classes.
+                IO.whenA(graphics.windowed)(WindowIconsAhead.decode()) >>
+                IO(new ShutdownWatchdog(ShutdownLedger.recording()))
+                  .flatMap { watchdog =>
+                    IO(watchdog.installSignalDump()) >>
+                      ProcessEnding.natively(
+                        launchUntilSettled(options, graphics, MacDesktopIntegration.forThisProcess(), ahead)(using
+                          watchdog
+                        )
+                      )
+                  }
+                  .handleErrorWith(reportStartupFailure(graphics.windowed, console))
+          }
         }
 
   /** Anything that ends the launch before or outside the editor's own supervision: a crash file and, for a window
@@ -119,7 +127,7 @@ object Main extends IOApp:
     */
   private def reportStartupFailure(windowed: Boolean, console: PrintStream)(error: Throwable): IO[ExitCode] =
     val display: StartupFailure.Notice => IO[Unit] =
-      if windowed then SwingFailureDialog.show else _ => IO.unit
+      if windowed then SwingFailureDialog.show(new serenity(_), _) else _ => IO.unit
     for
       at <- IO.realTimeInstant
       _  <- LoggerFactory[IO].getLogger(using LoggerName("Main")).error(error)("[STARTUP] Failed before the editor ran")
@@ -140,24 +148,28 @@ object Main extends IOApp:
   private def launchUntilSettled(
     options: LaunchOptions,
     graphics: GraphicsStartup.Resolved,
-    desktop: DesktopEvents
+    desktop: DesktopEvents,
+    configAhead: Option[LaunchConfigRead]
   )(using watchdog: ShutdownWatchdog): IO[ExitCode] =
     Ref.of[IO, Option[RestartMode]](None).flatMap { restartRequested =>
-      launch(options, graphics, desktop, mode => restartRequested.set(Some(mode))) >> restartRequested.get.flatMap {
-        case Some(mode) =>
-          watchdog.disarm >> launchUntilSettled(
-            options.copy(safeMode = mode == RestartMode.InSafeMode, resetConfig = false, resetSession = false),
-            graphics,
-            desktop
-          )
-        case None => IO.pure(ExitCode.Success)
-      }
+      launch(options, graphics, desktop, configAhead, mode => restartRequested.set(Some(mode))) >> restartRequested.get
+        .flatMap {
+          case Some(mode) =>
+            watchdog.disarm >> launchUntilSettled(
+              options.copy(safeMode = mode == RestartMode.InSafeMode, resetConfig = false, resetSession = false),
+              graphics,
+              desktop,
+              None
+            )
+          case None => IO.pure(ExitCode.Success)
+        }
     }
 
   private def launch(
     launchOptionsForLogging: LaunchOptions,
     graphics: GraphicsStartup.Resolved,
     desktop: DesktopEvents,
+    configAhead: Option[LaunchConfigRead],
     requestRestart: RestartMode => IO[Unit]
   )(using watchdog: ShutdownWatchdog): IO[ExitCode] =
     // #1215/#1669: must run before the `given logger` below logs anything -- it initialises logback and attaches the
@@ -197,6 +209,7 @@ object Main extends IOApp:
           runAs(
             role,
             launchOptionsForLogging,
+            configAhead,
             requestRestart,
             hooks,
             graphics.display,
@@ -223,6 +236,7 @@ object Main extends IOApp:
   private def runAs(
     role: LaunchRole,
     launchOptions: LaunchOptions,
+    configAhead: Option[LaunchConfigRead],
     requestRestart: RestartMode => IO[Unit],
     hooks: DesktopHooks,
     display: GraphicsStartup.Display,
@@ -232,13 +246,17 @@ object Main extends IOApp:
     watchdog: ShutdownWatchdog
   ): IO[Unit] =
     val store = CrashRecord(LogLocation.current)
-    role match
-      case LaunchRole.Primary(_) =>
-        // Leaving by any route but a lost process clears the marker; a crash caught on the way leaves its own file.
-        recordRun(store)
-          .flatMap(runPlanned(role, launchOptions, requestRestart, hooks, display, render, store, _))
-          .guarantee(store.markCleanExit)
-      case _ => runPlanned(role, launchOptions, requestRestart, hooks, display, render, store, PreviousRun.Clean)
+    TrialDocument.opensFor(launchOptions).use { opens =>
+      val options = launchOptions.copy(openPaths = opens)
+      role match
+        case LaunchRole.Primary(_) =>
+          // Leaving by any route but a lost process clears the marker; a crash caught on the way leaves its own file.
+          recordRun(store)
+            .flatMap(runPlanned(role, options, configAhead, requestRestart, hooks, display, render, store, _))
+            .guarantee(store.markCleanExit)
+        case _ =>
+          runPlanned(role, options, configAhead, requestRestart, hooks, display, render, store, PreviousRun.Clean)
+    }
 
   /** How the last run ended, read before this one marks itself as running. */
   private def recordRun(store: CrashRecord): IO[PreviousRun] =
@@ -251,6 +269,7 @@ object Main extends IOApp:
   private def runPlanned(
     role: LaunchRole,
     launchOptions: LaunchOptions,
+    configAhead: Option[LaunchConfigRead],
     requestRestart: RestartMode => IO[Unit],
     hooks: DesktopHooks,
     display: GraphicsStartup.Display,
@@ -278,29 +297,11 @@ object Main extends IOApp:
         )
         .copy(crashRecorder = StartupRecovery.crashRecorderFor(store))
         .withSkiaFallback(render)
-      // Safe mode never reads the user's config, so a file it cannot parse is not even set aside.
-      configResult <-
-        if plan.safeMode then IO.pure(Right(ConfigLoadResult(SafeMode.config, ConfigMigrationReport.empty)))
-        else ConfigManager.loadConfigResultIO()
-      // Only a file that cannot be parsed at all means defaults for the session. It is left exactly as it is, and
-      // saving is refused while it stays that way. Anything less costs only the settings that were invalid, and the
-      // start page names them: the log is invisible in TUI mode, where stderr goes to nowhere.
-      (loaded, configNotice) = ConfigNotice.forOutcome(ConfigManager.defaultConfigPath, configResult)
-      _ <- configResult.left.toOption.traverse_(error =>
-        logger.error(error.cause.getOrElse(new RuntimeException(error.message)))(s"[CONFIG] ${error.message}")
-      )
-      _ <- ConfigMigrationWarning
-        .message(ConfigManager.defaultConfigPath, loaded.report)
-        .fold(IO.unit)(message => logger.warn(message))
-      // The warning above already lists deprecated, unknown, removed and invalid entries.
-      _ <- loaded.report.diagnostics.collect {
-        case diagnostic @ (_: ConfigDiagnostic.ConflictingHotkey | _: ConfigDiagnostic.NewerFileVersion |
-            _: ConfigDiagnostic.Migrated) =>
-          logger.warn(s"[CONFIG] ${diagnostic.message}")
-      }.sequence_
-      opens <- LaunchOpens.resolve(launchOptions.openPaths)
-      _     <- opens.notice.traverse_(logger.warn(_))
-      appConfig = LaunchConfig.resolved(loaded.config, launchOptions, display)
+      configResult           <- LaunchConfigLoad(plan.safeMode, configMoved.nonEmpty, configAhead)
+      (loaded, configNotice) <- LaunchConfigLoad.reported(configResult)
+      opens                  <- LaunchOpens.resolve(launchOptions.openPaths)
+      _                      <- opens.notice.traverse_(logger.warn(_))
+      appConfig = LaunchConfig.resolved(loaded.config, launchOptions)
       _                         <- MemoryCompaction.apply(appConfig.surfaceConfig.memoryCompactionEnabled)
       (askedPlan, reviewNotice) <- LayoutOverrideReview.planned(plan, configLoaded = configResult.isRight, appConfig)
       startup = Startup(
@@ -315,7 +316,10 @@ object Main extends IOApp:
         Option((configNotice.toList ++ reviewNotice ++ instanceNotice ++ opens.notice).mkString(" ")).filter(_.nonEmpty)
       )
       // The first file opens as part of startup; the folder and the other files open as a later launch's would.
-      startupOptions = launchOptions.copy(openPaths = opens.files)
+      startupOptions = launchOptions.copy(
+        openPaths = opens.files,
+        startPageFirst = StartupProbe.startsOnStartPage(launchOptions, sys.props.toMap)
+      )
       _ <- SafeMode.sessionRootFor(plan).use { scratchRoot =>
         val session = SessionChoice(
           scratchRoot.orElse(role.sessionRootOverride),
@@ -398,7 +402,11 @@ object Main extends IOApp:
     watchdog: ShutdownWatchdog
   ): IO[Unit] =
     given ShutdownLedger = watchdog.ledger
+    // A returning user's saved session is decoded while the fonts, display and window come up, not after (#2422). The
+    // prefetch is never joined: it ends by itself, and the first caller joins its decode or starts its own.
+    val sessionDecodes = SessionDecodes()
     for
+      _ <- sessionDecodes.prefetchCurrent(session.rootOverride.getOrElse(SessionManager.defaultSessionRoot())).start
       smokeReady <- Deferred[IO, Unit]
       sharedSlots = new CacheSlots
       displayState <- RuntimeDisplayState.createSharing(appConfig.editorConfig.fontConfig, sharedSlots)
@@ -406,23 +414,22 @@ object Main extends IOApp:
       frameTimings   = FrameTimings(backend = startup.backend)
       _ <- (
         ShutdownTrace.traced("window")(
-          SwingWindowHost
-            .resource(
-              initialDisplay.codeMetrics,
-              initialDisplay.uiMetrics,
-              appConfig.windowChromeMode,
-              appConfig.preferredWindowSize,
-              frameTimings,
-              startup.plan.windowTitle
-            )
+          SwingWindowHost.resource(
+            initialDisplay.codeMetrics,
+            initialDisplay.uiMetrics,
+            appConfig.windowChromeMode,
+            appConfig.preferredWindowSize,
+            frameTimings,
+            startup.plan.windowTitle,
+            surfaces.prepare,
+            new serenity(_)
+          )
         ),
         ShutdownTrace.traced("paint executor")(PaintExecutionContext.resource),
         FileDrops.create(description => logger.info(s"[DROP] $description"))
       ).tupled
         .use { (host, paintEc, drops) =>
-          val actualAppConfig =
-            LaunchConfig.withTextScale(appConfig, host.control.detectedDeviceTextScale)
-          val fileDialogSelection = FileDialogSelection.forThisProcess(actualAppConfig.fileDialogMode)
+          val fileDialogSelection = FileDialogSelection.forThisProcess(appConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
           val painter             = TargetFramePainter(host.target)
           val showFonts = (fonts: com.serenity.ui.fonts.FontLoader.FontConfig) =>
@@ -430,10 +437,7 @@ object Main extends IOApp:
               val display = displayState.snapshot
               host.control.updateMetrics(display.codeMetrics, display.uiMetrics)
             }
-          val fonts              = actualAppConfig.editorConfig.fontConfig
-          val initialScaleSync   = IO.whenA(fonts != appConfig.editorConfig.fontConfig)(showFonts(fonts))
-          val installFileDrop    = IO(host.control.installFileDrop(FileDropHandler(drops.dropped, drops.offered)))
-          val initialWindowSetup = initialScaleSync >> installFileDrop
+          val installFileDrop = IO(host.control.installFileDrop(FileDropHandler(drops.dropped, drops.offered)))
 
           def syncDisplayMetrics(): IO[Unit] =
             Trace.timed("render.syncDisplayMetrics") {
@@ -451,10 +455,10 @@ object Main extends IOApp:
             }
 
           AccessibilitySync.empty.flatMap { accessibilitySync =>
-            def syncAccessibility(state: com.serenity.state.models.AppState): IO[Unit] =
+            def syncAccessibility(state: com.serenity.state.models.AppState)(viewport: ViewportSize): IO[Unit] =
               Trace.timed("render.syncAccessibility") {
                 accessibilitySync
-                  .sync(state)(previous => IO(AccessibilitySnapshot.from(state, host.view.viewportSize, previous)))
+                  .sync(state)(previous => IO(AccessibilitySnapshot.from(state, viewport, previous)))
                   .flatMap(snapshot => IO(host.control.updateAccessibility(snapshot)))
               }
 
@@ -463,10 +467,12 @@ object Main extends IOApp:
                 launchOptions,
                 smokeReady,
                 StartupProbe.run(
-                  inject = IO(frameTimings.keyLatency.setEnabled(true)) >> host.typeCharacter(StartupProbe.TypedChar),
+                  inject = StartupProbe.beforeFirstKey(sys.props.toMap) >> IO(frameTimings.keyLatency.keepOn()) >>
+                    host.typeCharacter(StartupProbe.TypedChar),
                   keyPainted = IO.fromCompletableFuture(IO(frameTimings.keyLatency.firstKeyPainted)),
                   quit = smokeReady,
-                  timeout = StartupProbe.Timeout
+                  timeout = StartupProbe.Timeout,
+                  practice = StartupProbe.practice(host.typeCharacter, sys.props.toMap)
                 )
               ) >> RendererTrialLaunch.firstFrame(
                 launchOptions,
@@ -483,14 +489,14 @@ object Main extends IOApp:
                   InputSettings(
                     () => host.view.metrics,
                     () => displayState.uiMetrics,
-                    actualAppConfig.inputConfig.wheelScrollLines,
+                    appConfig.inputConfig.wheelScrollLines,
                     frameTimings,
                     ImeDiagnostics.fromEnvironment(sys.env)
                   )
                 ),
               renderFull = (state, vis, cc, damage, caches) =>
                 frameTimings.timedFrame(FrameKind.Full, paintEc)(
-                  syncDisplayMetrics() >> syncChromeTheme(state) >> syncAccessibility(state),
+                  syncDisplayMetrics() >> syncChromeTheme(state) >> IO(host.view.viewportSize),
                   IO(
                     painter.paintFull(
                       CompositionPreview.displayed(state, caches.compositionRevisions),
@@ -501,11 +507,12 @@ object Main extends IOApp:
                       caches,
                       surfaces
                     )
-                  )
+                  ),
+                  syncAccessibility(state)
                 ),
               renderCursorOnly = (state, vis, cc, damage, caches) =>
                 frameTimings.timedFrame(FrameKind.CursorOnly, paintEc)(
-                  syncDisplayMetrics() >> syncChromeTheme(state) >> syncAccessibility(state),
+                  syncDisplayMetrics() >> syncChromeTheme(state) >> IO(host.view.viewportSize),
                   IO(
                     painter.paintCursor(
                       CompositionPreview.displayed(state, caches.compositionRevisions),
@@ -516,11 +523,12 @@ object Main extends IOApp:
                       caches,
                       surfaces
                     )
-                  )
+                  ),
+                  syncAccessibility(state)
                 ),
               frameTimings = frameTimings,
               menus = host
-                .menus(actualAppConfig.menuBarMode)
+                .menus(appConfig.menuBarMode)
                 .map(open => menuHost => ShutdownTrace.traced("menu bar")(open(menuHost))),
               offscreenFrames = Some(
                 OffscreenWarmUpFrames.forTarget(
@@ -533,15 +541,16 @@ object Main extends IOApp:
               eventThread = Some(host.eventThread)
             )
 
-            initialWindowSetup >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> SystemClipboards
-              .forWindow(using logger)
-              .flatMap(windowClipboard =>
+            installFileDrop >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> WindowClipboards
+              .resource(using logger)
+              .use(clipboards =>
                 AppRuntime.run(
-                  systemClipboard = windowClipboard,
+                  systemClipboard = clipboards.system,
+                  primarySelection = clipboards.primarySelection,
                   initialViewportSize = host.view.viewportSize,
                   checkResize = IO(host.control.doResizeIfNecessary()),
                   runtime = frontendRuntime,
-                  appConfig = actualAppConfig,
+                  appConfig = appConfig,
                   configNotice = configNotice,
                   recovery = startup.plan,
                   onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
@@ -551,10 +560,12 @@ object Main extends IOApp:
                       logger,
                       policy = SessionManager.SessionPolicy.interactive,
                       wrapAhead = com.serenity.state.manager.WrapAhead.into,
+                      scenePrefetch = caches =>
+                        com.serenity.state.manager.ScenePrefetch
+                          .into(caches.wrappedLines, caches.authoritativeScene, NextPageText.warmer(caches)),
                       sessionRootOverride = session.rootOverride,
                       endInputMethodComposition = IO(host.control.endInputMethodComposition()),
                       onFontConfigChanged = showFonts,
-                      deviceTextScaleProvider = IO.blocking(host.control.detectedDeviceTextScale),
                       configPersistencePath = startup.plan.configPersistencePath(ConfigManager.defaultConfigPath),
                       projectTasksEnabled = !startup.plan.safeMode,
                       restarter = Some(startup.requestRestart),
@@ -564,7 +575,8 @@ object Main extends IOApp:
                       fileDialog = Some(fileDialog),
                       scrollCounting = scrollCounting,
                       layoutMeasurerFor = SkiaTextMeasurer.forLayout,
-                      sharedBackendCaches = sharedSlots
+                      sharedBackendCaches = sharedSlots,
+                      sessionDecodes = sessionDecodes
                     )
                   ),
                   awaitExternalQuit =

@@ -67,7 +67,6 @@ class SettingsPreviewSpec extends AnyFlatSpec with Matchers:
       NoOpLogger.impl[IO],
       Some(root.resolve("config.json")),
       fontConfig => fonts.update(_ :+ fontConfig),
-      IO.pure(1.0),
       editor,
       TestMeasure.renderCaches(),
       saveConfig = (config, _) => writes.update(_ :+ config).as(Right(()): Either[ConfigError, Unit]),

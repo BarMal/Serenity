@@ -33,7 +33,6 @@ private[manager] class StateManagerComposition(
     val mouseTargetCacheRef: Ref[IO, Option[MouseTargetCache]],
     val onFontConfigChanged: FontConfig => IO[Unit],
     val endInputMethodComposition: IO[Unit],
-    val deviceTextScaleProvider: IO[Double],
     val configPersistencePath: Option[Path],
     val uiPresetStore: UiPresetStore,
     val windowSizeProvider: IO[Option[PreferredWindowSize]],
@@ -60,7 +59,6 @@ private[manager] class StateManagerComposition(
   private val runtimeMouseTargetCacheRef       = mouseTargetCacheRef
   private val runtimeOnFontConfigChanged       = onFontConfigChanged
   private val runtimeEndInputMethodComposition = endInputMethodComposition
-  private val runtimeDeviceTextScaleProvider   = deviceTextScaleProvider
   private val runtimeConfigPersistencePath     = configPersistencePath
   private val runtimeConfigOnDisk              = configOnDisk
   private val runtimeUiPresetStore             = uiPresetStore
@@ -112,7 +110,6 @@ private[manager] class StateManagerComposition(
     val runProjectTask                     = runtimeRunProjectTask
     val onFontConfigChanged                = runtimeOnFontConfigChanged
     override val endInputMethodComposition = runtimeEndInputMethodComposition
-    val deviceTextScaleProvider            = runtimeDeviceTextScaleProvider
     val configPersistencePath              = runtimeConfigPersistencePath
     override val configOnDisk              = runtimeConfigOnDisk
     val uiPresetStore                      = runtimeUiPresetStore
@@ -293,7 +290,7 @@ private[manager] class StateManagerComposition(
     )
 
   private[manager] val viewport =
-    new StateManagerViewportCapability(modelCommit, logger, deviceTextScaleProvider, effects)
+    new StateManagerViewportCapability(modelCommit, logger)
 
   private val files = new StateManagerFileCapability(
     modelCommit.currentState,
@@ -334,7 +331,11 @@ private[manager] class StateManagerComposition(
   /** The whole batch is one dispatch, so no other writer lands between its events, nor reads a typed run's keys before
     * the run is centred.
     */
-  private[manager] def dispatchEventBatch[A](inputs: List[A], steps: EventBatchSteps[A]): IO[EventBatch[A]] =
+  private[manager] def dispatchEventBatch[A](
+    inputs: List[A],
+    steps: EventBatchSteps[A],
+    published: EventBatch[A] => IO[Unit]
+  ): IO[EventBatch[A]] =
     operations.dispatch(
       operations.unobserved(
         EventBatch.applying(
@@ -342,7 +343,8 @@ private[manager] class StateManagerComposition(
           steps,
           modelCommit.model,
           events.applyEventOnDispatcher,
-          TypedRuns(events.typedRunStep, events.commitTypedRun, TypedRuns.MaxKeys)
+          TypedRuns(events.typedRunStep, events.commitTypedRun(_, _, steps.stages), TypedRuns.MaxKeys),
+          published
         )
       )
     )
@@ -412,12 +414,14 @@ private[manager] class StateManagerComposition(
     sessionExists = sessionManager.sessionExists,
     setAsideUnreadableSession = sessionManager.setAsideUnreadableCurrentSession(),
     lastSession = sessionManager.loadSession(),
-    openLastSession = workflow.restoreStartupSession()
+    openLastSession = workflow.restoreStartupSession(),
+    startPageSummary = sessionManager.currentSessionSummary
   )
 
   val runtimeLifecycle: RuntimeLifecycle = RuntimeLifecycle(
     // Quitting lets queued persistence finish before the runtime tears down (see `shutdownEffects`).
     awaitQuit = quitSignal.get >> operations.shutdownEffects(),
+    awaitShutDown = quitSignal.get >> operations.awaitEffectsShutDown,
     requestQuit = workflow.requestQuit,
     awaitEffects = operations.awaitEffects,
     forceQuit = forceQuit,

@@ -1,11 +1,10 @@
 package com.serenity.perf
 
-import java.awt.image.BufferedImage
-import java.io.File
-import javax.imageio.ImageIO
+import java.nio.file.Path
 
 import com.serenity.keystroke.events.{MoveDown, MoveUp}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun}
+import com.serenity.testkit.{ArgbPixels, PngEvidence}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -24,19 +23,19 @@ class FocusedRichTextFrameSpec extends AnyFlatSpec with Matchers with ColdFrameH
 
   private val document = RichTextDocument((1 to 7).toList.map(paragraph))
 
-  private def frame(focused: Boolean, scale: Double): BufferedImage =
+  private def frame(focused: Boolean, scale: Double): ArgbPixels =
     val session = Session(document, scale, baseConfig.withFocusedTextBody(focused))
     session.placeCursor(3, 4)
     session.coldFrame()
 
-  private def save(name: String, image: BufferedImage): Unit =
-    shots.foreach(dir => ImageIO.write(image, "png", File(dir, s"$name.png")))
+  private def save(name: String, frame: ArgbPixels): Unit =
+    shots.foreach(dir => PngEvidence.write(Path.of(dir, s"$name.png"), frame))
 
   /** The brightest pixel of each row of the text area, above the status line. */
-  private def rowBrightness(image: BufferedImage, scale: Double): IndexedSeq[Int] =
+  private def rowBrightness(frame: ArgbPixels, scale: Double): IndexedSeq[Int] =
     (0 until (500 * scale).toInt).map { y =>
-      (0 until image.getWidth).map { x =>
-        val rgb = image.getRGB(x, y)
+      (0 until frame.widthPx).map { x =>
+        val rgb = frame.rgbAt(x, y)
         ((rgb >> 16 & 0xff) + (rgb >> 8 & 0xff) + (rgb & 0xff)) / 3
       }.max
     }

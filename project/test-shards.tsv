@@ -241,7 +241,6 @@ com.serenity.ui.tui.TerminalEditorChromeBackdropSpec	1	0.137
 com.serenity.SwingWindowPresentSpec	1	0.135
 com.serenity.app.instance.InstanceMessengerSpec	1	0.134
 com.serenity.ui.benchmark.RenderBenchmarkOptionsSpec	1	0.132
-com.serenity.ui.skia.MeasuredEqualsDrawnSpec	1	0.131
 com.serenity.MultiFileTabSpec	1	0.129
 com.serenity.testkit.SharedDictionarySpec	1	0.129
 com.serenity.AccessibilityModelSpec	1	0.127
@@ -300,7 +299,6 @@ com.serenity.io.RenameRetryPolicySpec	1	0.07
 com.serenity.exporting.FontBoxTextMeasurerSpec	1	0.069
 com.serenity.FunctionalBehaviorSpec	1	0.068
 com.serenity.state.manager.EditorAndPanelMouseTransitionSpec	1	0.068
-com.serenity.ui.renderer.RendererScrollbarsUntouchedSpec	1	0.066
 com.serenity.LargeBufferEditingSpec	1	0.065
 com.serenity.ui.renderer.RendererColumnAnnotationsSpec	1	0.065
 com.serenity.LayoutEngineSpec	1	0.063
@@ -539,7 +537,6 @@ com.serenity.lsp.LspProtocolReferenceRenameSpec	1	0.011
 com.serenity.state.models.AppStateBufferIndexesSpec	1	0.011
 com.serenity.state.reducers.DirectionalFocusSpec	1	0.011
 com.serenity.ui.layout.DropCapGlyphSpec	1	0.011
-com.serenity.ui.layout.GlyphCaretCrossCheckSpec	1	0.011
 com.serenity.ui.tui.TerminalNoticePromptSpec	1	0.011
 com.serenity.ModalReplaceWorkflowReducerSpec	1	0.01
 com.serenity.RendererCellFallbackSpec	1	0.01
@@ -674,7 +671,7 @@ com.serenity.ToolkitSelectionSpec	1	0.003
 com.serenity.WorkspaceTreeDockingSpec	1	0.003
 com.serenity.command.CommandSurfaceItemInputItemSpec	1	0.003
 com.serenity.diagnostics.CrashReportSpec	1	0.003
-com.serenity.input.ImeEventTranslationSpec	1	0.003
+com.serenity.ui.terminal.ImeEventTranslationSpec	1	0.003
 com.serenity.lsp.model.LspTextEditOverlapSpec	1	0.003
 com.serenity.session.SessionFontSizesCodecSpec	1	0.003
 com.serenity.spellcheck.SpellCheckUncoveredScriptsSpec	1	0.003
@@ -890,7 +887,7 @@ com.serenity.ui.terminal.SwingMenuBarSpec	2	0.581
 com.serenity.config.ConfigRoundTripSpec	2	0.565
 com.serenity.RendererSnapshotReuseSpec	2	0.555
 com.serenity.PaneOrderSpec	2	0.552
-com.serenity.input.MenuActivationGuardSpec	2	0.55
+com.serenity.ui.terminal.MenuActivationGuardSpec	2	0.55
 com.serenity.StartupCommandsSpec	2	0.544
 com.serenity.state.manager.StateManagerUiPresetEffectsSpec	2	0.54
 com.serenity.testkit.RuntimeShutdownWatchSpec	2	0.539
@@ -954,7 +951,6 @@ com.serenity.state.manager.StateManagerEventPipelineConcurrencySpec	2	0.206
 com.serenity.MouseClickModalSpec	2	0.201
 com.serenity.build.TestShardsSpec	2	0.197
 com.serenity.HotkeyConfigSpec	2	0.195
-com.serenity.ui.renderer.SkiaPixelLiftingSpec	2	0.194
 com.serenity.CommandRunnerPaletteContentRenderingSpec	2	0.189
 com.serenity.io.FileBrowserSpec	2	0.188
 com.serenity.ui.layout.PixelRectUncoveredOracleSpec	2	0.186
@@ -1385,7 +1381,7 @@ com.serenity.StartupPageRenderingSpec	2	0.005
 com.serenity.SurfaceInputTranslationSpec	2	0.005
 com.serenity.ThemeLuminanceSpec	2	0.005
 com.serenity.WorkspaceTreeLifecycleSpec	2	0.005
-com.serenity.input.ImeRequestsSpec	2	0.005
+com.serenity.ui.terminal.ImeRequestsSpec	2	0.005
 com.serenity.io.DngFreeNativesSpec	2	0.005
 com.serenity.state.manager.AnnotationDriftOnReplaceSpec	2	0.005
 com.serenity.state.manager.PanelHighlightRefreshSpec	2	0.005
@@ -1477,9 +1473,7 @@ com.serenity.perf.FootprintBenchmarksSpec	2	0.001
 com.serenity.state.manager.SavedEncodingMergeSpec	2	0.001
 com.serenity.state.models.ImeNoticesSpec	2	0.001
 com.serenity.state.undo.BufferSnapshotAnnotationTrackingSpec	2	0.001
-com.serenity.ui.benchmark.RefreshRateSpec	2	0.001
+com.serenity.ui.display.RefreshRateSpec	2	0.001
 com.serenity.ui.layout.ScrollLimitsSpec	2	0.001
 com.serenity.ui.skia.SkiaPhysicalFamilySpec	2	0.001
 com.serenity.ui.widget.ListScrollSpec	2	0.001
-com.serenity.ui.skia.FontDerivationParitySpec	1	0.5
-com.serenity.ui.skia.MonospacedParitySpec	1	0.5

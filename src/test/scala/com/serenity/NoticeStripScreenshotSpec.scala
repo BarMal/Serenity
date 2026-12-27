@@ -9,6 +9,7 @@ import com.serenity.keystroke.events.RunCommand
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Notice, NoticeLevel, NoticePrompt, NoticePromptId}
 import com.serenity.state.reducers.NoticeReducer
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.ViewportSize
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
   * light (#2570 item 9). With `NOTICE_SCREENSHOTS_DIR=<dir>` set, each frame is also written there as a PNG so the
   * design can be looked at; the assertions hold either way.
   */
-class NoticeStripScreenshotSpec extends AnyFlatSpec with Matchers:
+class NoticeStripScreenshotSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -102,8 +103,14 @@ class NoticeStripScreenshotSpec extends AnyFlatSpec with Matchers:
   do
     s"The ${placement.configKey} notice strip, $theme, ${scene.name}" should "paint without a layout violation" in {
       val environment = UiScenarioEnvironment(viewport = ViewportSize(120, 34), deviceScale = 2.0, themeName = theme)
-      val driver = UiScenarioDriver
-        .create(s"notice-strip-${placement.configKey}-$theme-${scene.name}", environment, artifactDirectory = directory)
+      val driver = acquire(
+        UiScenarioDriver
+          .create(
+            s"notice-strip-${placement.configKey}-$theme-${scene.name}",
+            environment,
+            artifactDirectory = directory
+          )
+      )
         .unsafeRunSync()
       driver.updateState(configured(placement, scene.statusLine, scene.tint, scene.bar)).unsafeRunSync()
       driver.updateState(show(scene.notices*)).unsafeRunSync()

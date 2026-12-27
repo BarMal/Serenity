@@ -80,6 +80,14 @@ binding is a single key; the three commands are in the palette and can be given 
 `Ctrl+D` used to split the pane side by side; that is now `Ctrl+Alt+V`. Toggle Notes Pin moved from `Ctrl+Shift+L` to
 `Ctrl+Alt+P` for the same reason. A key you set yourself in `config.conf` is never taken over by a default: if you bound `Ctrl+D` to something else, the occurrence command simply starts unbound.
 
+## Input methods on Linux
+
+Japanese, Chinese and other input methods show the text you are composing inline, underlined. With Fcitx 5 on X11 or
+XWayland it appears in a box below the window instead, until you turn on **Use On The Spot Style** in the settings of
+Fcitx's X Input Method addon and restart Fcitx.
+
+The list of candidates opens at the bottom left of the window rather than at the caret.
+
 ## Summoning chrome
 
 These are not global hotkeys, so they are not in the table above: they act while held. Hold `Alt+Shift` and press
@@ -98,7 +106,7 @@ changing the keys.
 
 ## Changing a binding
 
-In `~/.serenity/config.conf`, give the config key from the table a list of triggers:
+In `~/.serenity/config.conf`, give the config key from the table a list of triggers (the [settings reference](config-reference.md) lists every other key the file takes):
 
 ```
 hotkey.save = ["ctrl+shift+s"]

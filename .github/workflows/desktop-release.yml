@@ -10,6 +10,7 @@ on:
       - build.sbt
       - project/**
       - .jvmopts
+      - packaging/**
       - scripts/**
       - src/main/resources/icons/**
       - .github/workflows/desktop-*.yml
@@ -29,8 +30,8 @@ jobs:
     name: Build ${{ matrix.artifact_suffix }}
     if: "!startsWith(github.head_ref, 'claude/') && (github.event_name != 'pull_request' || !github.event.pull_request.draft)"
     runs-on: ${{ matrix.os }}
-    # Guess: one successful run (41626282949, 4.7 min on linux-x64) is too few for a p90, so the 10 min floor stands in for 2x.
-    timeout-minutes: 10
+    # Guess: one successful run (41626282949, 4.7 min on linux-x64) is too few for a p90, and the Debian package has been added since.
+    timeout-minutes: 20
     # Each OS image and jar carries only its own Skiko natives (#2028); build.sbt reads this to pick the runtime jar.
     env:
       SERENITY_SKIKO_TARGET: ${{ matrix.artifact_suffix }}
@@ -41,8 +42,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The repository variable CROSS_OS_CI at "off" builds Linux only (#2618); unset builds all three.
-        include: ${{ fromJSON(vars.CROSS_OS_CI == 'off' && '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"}]' || '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"},{"os":"windows-latest","artifact_suffix":"windows-x64"},{"os":"macos-latest","artifact_suffix":"macos-arm64"}]') }}
+        # The repository variable CROSS_OS_CI at "off" builds Linux only (#2618); unset builds every platform.
+        include: ${{ fromJSON(vars.CROSS_OS_CI == 'off' && '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"},{"os":"ubuntu-24.04-arm","artifact_suffix":"linux-arm64"}]' || '[{"os":"ubuntu-latest","artifact_suffix":"linux-x64"},{"os":"ubuntu-24.04-arm","artifact_suffix":"linux-arm64"},{"os":"windows-latest","artifact_suffix":"windows-x64"},{"os":"macos-latest","artifact_suffix":"macos-arm64"}]') }}
 
     steps:
       - name: Check out repository
@@ -55,14 +56,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: sbt
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
 
       - name: Set up sbt launcher
         uses: sbt/setup-sbt@v1
 
       - name: Build runnable JAR
         shell: bash
-        run: sbt -v clean assembly writePackageVersion
+        run: sbt -v assembly writePackageVersion
 
       - name: Verify assembled JAR service providers
         shell: bash
@@ -118,12 +121,16 @@ jobs:
           # Skiko's FrameWatcher calls System.gc() as frames are drawn, which G1 serves with a full stop-the-world
           # collection unless told otherwise: 90-152 ms each on the reference laptop, 6-8 ms as a concurrent cycle
           # (#2845).
+          # Two JIT compiler threads: the first frame runs interpreted while start-up is CPU-bound, and a third compiler
+          # only takes CPU from it. On 4 cores the window was ready 54-72 ms sooner, with warm typing and big-file
+          # scrolling unchanged (#2422). The AOT training below runs this launcher, so it trains with the same options.
           APP_ARGS+=(
             --java-options '-XX:+UseG1GC'
             --java-options '-XX:MaxRAMPercentage=25'
             --java-options '-XX:G1PeriodicGCInterval=60000'
             --java-options '-XX:+ExplicitGCInvokesConcurrent'
             --java-options '-Dskiko.library.path=$APPDIR/natives'
+            --java-options '-XX:CICompilerCount=2'
           )
           # JDK 24+ warns on every native library load (Skiko, JNA, JLine) and a later JDK will block it unless native
           # access is granted, so the launcher grants it. The other warning is sun.misc.Unsafe: Scala's lazy vals
@@ -172,7 +179,8 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y xvfb
+          # The arm64 Skia library links to libEGL, which a desktop has and GitHub's arm64 image does not.
+          sudo apt-get install -y xvfb libegl1
           # The Wayland window library must be in the image, and be the library the binding asks the loader for.
           sdl="$(find dist -type f -path '*/app/natives/libSDL3.so.0' -print -quit)"
           if [ -z "$sdl" ] || ! readelf -d "$sdl" | grep -q 'SONAME.*libSDL3.so.0'; then
@@ -204,6 +212,25 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x800x24" scripts/check-aot-cache.sh dist/Serenity 120
           ls -l dist/Serenity/lib/app/serenity.aot
           echo "Image after training: $(du -sh dist/Serenity | cut -f1) on disk, $(tar czf - dist/Serenity | wc -c) bytes gzipped"
+
+      # The menu entry goes in before the zip is made, so the zip has it too. The package keeps each file's time: a jar with
+      # a new one would have its start-up cache refused (#2025).
+      - name: Add the Linux menu entry and build the Debian package
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/build_deb.py menu-entry dist/Serenity
+          python3 scripts/build_deb.py package dist/Serenity --arch "$(dpkg --print-architecture)" \
+            --out "dist/Serenity-${{ matrix.artifact_suffix }}.deb"
+          ls -l dist/*.deb
+
+      - name: Check the Debian package
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: xvfb-run -a -s "-screen 0 1280x800x24" scripts/check-deb.sh "dist/Serenity-${{ matrix.artifact_suffix }}.deb"
 
       - name: Test the window-wait helper
         if: runner.os == 'Windows'
@@ -311,5 +338,14 @@ jobs:
         with:
           name: Serenity-${{ matrix.artifact_suffix }}
           path: dist/Serenity-${{ matrix.artifact_suffix }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload Debian package artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Serenity-deb-${{ matrix.artifact_suffix }}
+          path: dist/Serenity-${{ matrix.artifact_suffix }}.deb
           if-no-files-found: error
           retention-days: 1

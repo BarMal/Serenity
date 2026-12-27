@@ -5,7 +5,7 @@ import com.serenity.frontend.FrontendCapabilities
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.{
   LayoutEngine,
@@ -16,6 +16,7 @@ import com.serenity.ui.layout.{
   WorkspaceTree,
   WrappedLineCache
 }
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.RichTextStyling
 
 /** A multi-column pane over a rich document whose rows are not all one line tall: headings at three sizes with space
@@ -73,7 +74,7 @@ final class ColumnPagingFixture(
 
   val buffer: Buffer = state.persisted.buffers(bufferId)
 
-  val font: java.awt.Font = AwtFonts.previewFontForRole(fontConfig, buffer.typographyRole)
+  val font: FontSpec = FontLoader.previewSpecForRole(fontConfig, buffer.typographyRole)
 
   /** The cells one column wraps its text in, as `CursorViewport` and the painter both derive them. */
   val textColumns: Int = math.max(1, buffer.viewport.visibleColumns - LayoutEngine.perColumnGutterWidth(state))
@@ -82,12 +83,12 @@ final class ColumnPagingFixture(
 
   /** The rows one column draws, sized the way the renderer sizes the pane it paints. */
   val rowsPerColumn: Int =
-    val codeHeight = TestMeasure.cellMetrics(AwtFonts.previewCodeFont(fontConfig)).lineHeight
-    val textHeight = TestMeasure.cellMetrics(AwtFonts.previewTextFont(fontConfig)).lineHeight
+    val codeHeight = TestMeasure.cellMetrics(FontLoader.previewCodeSpec(fontConfig)).lineHeight
+    val textHeight = TestMeasure.cellMetrics(FontLoader.previewTextSpec(fontConfig)).lineHeight
     math.max(1, gridRows * codeHeight / textHeight)
 
   /** The pixels the pane gives one column: its rows of the cell grid the pane is divided into. */
-  val columnHeightPx: Int = rowsPerColumn * TestMeasure.cellMetrics(AwtFonts.previewTextFont(fontConfig)).lineHeight
+  val columnHeightPx: Int = rowsPerColumn * TestMeasure.cellMetrics(FontLoader.previewTextSpec(fontConfig)).lineHeight
 
   /** Kept across layouts as the running editor keeps its own, so a walk over a document measures each line once. */
   val wrapCache: WrappedLineCache = TestMeasure.wrapCache()
@@ -97,8 +98,8 @@ final class ColumnPagingFixture(
     TextLayoutSnapshot.fromBufferColumns(
       buffer.copy(viewport = viewport.copy(visibleLines = rows)),
       widthPx,
-      AwtFonts.spec(font),
-      proseScale = RichTextStyling.proseZoom(font.getSize2D),
+      font,
+      proseScale = RichTextStyling.proseZoom(font.sizePt),
       columnCount = count,
       wrapCache = wrapCache,
       headings = state.persisted.config.headingSettings

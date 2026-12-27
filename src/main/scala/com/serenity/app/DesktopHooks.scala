@@ -22,6 +22,11 @@ final case class DesktopTarget(onOpen: List[Path] => Unit, onQuit: QuitResponse 
 trait DesktopEvents:
   def attach(target: DesktopTarget): Resource[IO, Unit]
 
+object DesktopEvents:
+
+  /** A desktop that raises nothing: the one a launch has where AWT's `Desktop` has no events to give. */
+  val none: DesktopEvents = _ => Resource.unit
+
 /** What the desktop raised, as streams. Both are single-consumer: whoever takes them owns them. */
 final case class DesktopHooks(openedFiles: Stream[IO, List[Path]], quitRequests: Stream[IO, QuitResponse]):
 

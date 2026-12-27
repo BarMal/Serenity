@@ -1,7 +1,5 @@
 package com.serenity.ui.sdl
 
-import scala.concurrent.duration.FiniteDuration
-
 import cats.effect.std.Queue
 import cats.effect.{Deferred, IO, Ref}
 import cats.syntax.all.*
@@ -46,9 +44,6 @@ private[sdl] object SdlEventHub:
     (Ref.of[IO, GlWindowState](start), Deferred[IO, Unit], Queue.circularBuffer[IO, SdlEvent.Stamped](Backlog))
       .mapN(new SdlEventHub(_, _, _))
 
-  /** Polls for events, publishes what it gets, and sleeps `interval`, until it is cancelled. */
-  def pump(poll: IO[(List[SdlEvent.Stamped], Double)], hub: SdlEventHub, interval: FiniteDuration): IO[Nothing] =
-    poll
-      .flatMap((events, scale) => events.traverse_(hub.publish(_, scale)))
-      .productR(IO.sleep(interval))
-      .foreverM
+  /** Publishes each batch `next` gives, which waits until there is one, until it is cancelled. */
+  def pump(next: IO[SdlEventLoop.Batch], hub: SdlEventHub): IO[Nothing] =
+    next.flatMap(batch => batch.events.traverse_(hub.publish(_, batch.scale))).foreverM

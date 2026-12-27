@@ -1,10 +1,9 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import javax.swing.JPanel
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.{FrameImage, FrameSurfaceRequest}
@@ -18,7 +17,7 @@ class DiscardingImageLayerSpec extends AnyFlatSpec with Matchers:
   private def frame(canvas: JPanel, caches: RenderCaches, paint: Boolean, persists: Boolean = true): Unit =
     val request = FrameSurfaceRequest(
       CellMetrics(8, 16, 12),
-      AwtFonts.spec(new Font(Font.MONOSPACED, Font.PLAIN, 12)),
+      TestFontSpecs.logical("Monospaced", 12),
       SwingCanvasGeometry.of(canvas),
       SwingPresentationSite(canvas),
       _ => (),

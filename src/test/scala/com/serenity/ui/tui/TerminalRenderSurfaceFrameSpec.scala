@@ -1,11 +1,10 @@
 package com.serenity.ui.tui
 
-import java.awt.Font
 import java.io.StringWriter
 
 import com.serenity.config.AppConfig
 import com.serenity.state.models.UiSurface
-import com.serenity.testkit.{AwtFonts, NamedColours, TestMeasure}
+import com.serenity.testkit.{NamedColours, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, LayoutRect, OverlayRow}
 import com.serenity.ui.renderer.{
@@ -28,7 +27,7 @@ class TerminalRenderSurfaceFrameSpec extends AnyFlatSpec with Matchers:
   private val advances = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, TestMeasure.layoutMemos())
 
   private val cellMetrics = CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)
-  private val font        = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val font        = TestFontSpecs.logical("Monospaced", 12f)
   private val theme       = Theme.light
 
   private def surface(width: Int, height: Int): (TerminalRenderSurface, StringWriter) =
@@ -116,7 +115,7 @@ class TerminalRenderSurfaceFrameSpec extends AnyFlatSpec with Matchers:
       theme,
       AppConfig.default,
       cursorVisible = false,
-      AwtFonts.spec(font),
+      font,
       cellMetrics,
       advances
     )
@@ -152,7 +151,7 @@ class TerminalRenderSurfaceFrameSpec extends AnyFlatSpec with Matchers:
       theme,
       AppConfig.default,
       cursorVisible = false,
-      AwtFonts.spec(font),
+      font,
       cellMetrics,
       advances
     )
@@ -179,7 +178,7 @@ class TerminalRenderSurfaceFrameSpec extends AnyFlatSpec with Matchers:
       theme,
       AppConfig.default,
       cursorVisible = false,
-      AwtFonts.spec(font),
+      font,
       cellMetrics,
       advances
     )

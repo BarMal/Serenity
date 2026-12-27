@@ -25,7 +25,6 @@ import com.serenity.command.menu.{
 import com.serenity.command.{Command, CommandId, CommandRegistry}
 import com.serenity.config.{AppMode, HotkeyConfig, MenuBarMode}
 import com.serenity.frontend.FrontendRuntime
-import com.serenity.input.{MenuActivationGuard, SwingInputHandler}
 import com.serenity.keystroke.events.Event
 import com.serenity.state.manager.Model
 import com.serenity.state.models.Shell

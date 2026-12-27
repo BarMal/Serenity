@@ -2,7 +2,7 @@ package com.serenity
 
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -23,7 +23,7 @@ class RendererRepaintRegionSpec extends AnyFlatSpec with Matchers:
 
   private val lines = Vector("alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta")
 
-  private val font = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
+  private val font = TestFontSpecs.logical("Monospaced", 12f)
 
   // The logical monospaced font differs by OS (15 px rows on Linux, 17 px on Windows), so a whole-canvas height
   // measured in a fixed 16 px per row would pass or fail depending only on where the spec runs.
@@ -57,9 +57,9 @@ class RendererRepaintRegionSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
+      font,
       TestMeasure.cellMetrics(font),
       TestMeasure.cellMetrics(font),
       None,

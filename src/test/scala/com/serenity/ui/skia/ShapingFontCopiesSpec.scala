@@ -63,7 +63,7 @@ final class ShapingFontCopiesSpec extends AnyFlatSpec with Matchers:
     val font  = new Font(face, 12f)
     val cache = new SkiaShapedTextCache()
     def read(index: Int): Unit =
-      val _ = cache.reading(s"plain text $index", font)(_.leftEdgeOf(0))
+      val _ = cache.reading(s"plain text $index", ShapingFont(font, ligatures = true))(_.leftEdgeOf(0))
     read(0)
     val before = face.getRefCount
     (1 to Shapings).foreach(read)

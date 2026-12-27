@@ -11,7 +11,7 @@ import com.serenity.io.FileDialog
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.{LspEffect, LspNotices}
 import com.serenity.rope.Balance
-import com.serenity.session.{SessionManager, SessionSaveTrigger, UnreadableSession}
+import com.serenity.session.{SessionDecodes, SessionManager, SessionSaveTrigger, SessionSummary, UnreadableSession}
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
@@ -56,10 +56,15 @@ trait StateEngine extends StateReader, StateUpdater, EventApplier:
 
   /** Applies `inputs` in order and reports the models either side of them. This default dispatches each event on its
     * own; `StateManager` applies the whole batch in one dispatch whose commits the commit observer never sees, so the
-    * caller diffs `before` and `after` once instead.
+    * caller diffs `before` and `after` once instead. `published` runs once the batch is applied and before the
+    * follow-up work of the typed run that ends it, which draws nothing: what it publishes reaches the frame first.
     */
-  def applyEventBatch[A](inputs: List[A], steps: EventBatchSteps[A]): IO[EventBatch[A]] =
-    EventBatch.applying(inputs, steps, getModel, applyEvent)
+  def applyEventBatch[A](
+    inputs: List[A],
+    steps: EventBatchSteps[A],
+    published: EventBatch[A] => IO[Unit] = (_: EventBatch[A]) => IO.unit
+  ): IO[EventBatch[A]] =
+    EventBatch.applying(inputs, steps, getModel, applyEvent, published = published)
 
 enum QuitOutcome:
   case Completed, Abandoned
@@ -74,6 +79,10 @@ enum QuitOutcome:
   */
 final case class RuntimeLifecycle(
     awaitQuit: IO[Unit],
+    /** Completes once a quit is confirmed and the effects have shut down, asking for neither: what the runtime's loops
+      * stop on, so a loop cancelled when it stops is never a caller of the shutdown (#3133).
+      */
+    awaitShutDown: IO[Unit],
     /** Runs the same orderly quit as the quit hotkey -- unsaved-changes prompt included -- and answers once it has
       * either finished or been called off, so a caller outside the editor knows which.
       */
@@ -110,7 +119,9 @@ final case class SessionStartupInfo(
     // The saved session, and opening it as the start page's resume action does, for a launch that opens it
     // directly (#2422).
     lastSession: IO[Option[AppState]] = IO.none,
-    openLastSession: IO[Unit] = IO.unit
+    openLastSession: IO[Unit] = IO.unit,
+    // What the start page shows about the saved session, read without restoring it (#2422).
+    startPageSummary: IO[Option[SessionSummary]] = IO.none
 )
 
 /** Opens a file into editor state, or a folder as the Explorer root.
@@ -221,7 +232,6 @@ object StateManager:
     policy: SessionManager.SessionPolicy = SessionManager.SessionPolicy(),
     onFontConfigChanged: FontConfig => IO[Unit] = _ => IO.unit,
     endInputMethodComposition: IO[Unit] = IO.unit,
-    deviceTextScaleProvider: IO[Double] = IO.pure(1.0),
     sessionRootOverride: Option[Path] = None,
     initialConfig: AppConfig = AppConfig.default,
     configPersistencePath: Option[Path] = None,
@@ -236,8 +246,11 @@ object StateManager:
     scrollCounting: ScrollCounting = ScrollCounting.Inline,
     layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
     sharedBackendCaches: CacheSlots = new CacheSlots,
-    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none
-  )(using Balance, LoggerFactory[IO]): IO[StateManager] =
+    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
+    // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
+    scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
+    sessionDecodes: SessionDecodes = SessionDecodes()
+  )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
       RenderCaches.create(
@@ -246,7 +259,7 @@ object StateManager:
         measurerFor = layoutMeasurerFor,
         sharedBackendCaches = sharedBackendCaches
       )
-    for
+    val prepared = for
       resolvedSessionRootOverride <- resolveSessionRootOverride(sessionRootOverride)
       themeNames                  <- themeManager.listAvailableThemes.handleErrorWith(_ => IO.pure(Nil))
       initialState = AppState.initial(initialConfig)
@@ -278,7 +291,6 @@ object StateManager:
         mouseTargetCacheRef = mouseTargetCacheRef,
         onFontConfigChanged = onFontConfigChanged,
         endInputMethodComposition = endInputMethodComposition,
-        deviceTextScaleProvider = deviceTextScaleProvider,
         configPersistencePath = configPersistencePath,
         configOnDisk = configPersistencePath.map(_ => initialConfig),
         uiPresetStore = uiPresetStore,
@@ -289,17 +301,25 @@ object StateManager:
         projectTasksEnabled = projectTasksEnabled,
         restarter = restarter,
         dictionaryCache = dictionaryCache,
-        appearanceDetector = appearanceDetector
+        appearanceDetector = appearanceDetector,
+        sessionDecodes = sessionDecodes
       )
-      stateManager <- fromRuntime(runtime, wrapAhead(runtime.renderCaches.wrappedLines))
-    yield stateManager
+    yield runtime
+    Resource
+      .eval(prepared)
+      .flatMap(runtime =>
+        fromRuntime(
+          runtime,
+          WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
+        )
+      )
 
   /** Assembles a state manager over an already-built runtime -- the seam specs use to substitute infrastructure such as
     * a gated `FileManager`.
     */
   private[manager] def fromRuntime(runtime: StateManagerRuntime, wrapAhead: WrapAhead = WrapAhead.none)(using
     Balance
-  ): IO[StateManager] =
+  ): Resource[IO, StateManager] =
     StateManagerOperationBoundary
       .create(
         runtime.modelRef,
@@ -315,7 +335,7 @@ object StateManager:
         dictionaryCache = runtime.dictionaryCache,
         wrapAhead = wrapAhead
       )
-      .flatMap { operations =>
+      .evalMap { operations =>
         val manager = new StateManagerImpl(runtime, operations)
         (operations.installAutoSave(manager.composition.autoSave.saveBuffer) >>
           operations.installRunnerOpenedLoads(manager.composition.events.requestRunnerLoads)).as(manager)
@@ -373,7 +393,6 @@ object StateManager:
       runtime.mouseTargetCacheRef,
       runtime.onFontConfigChanged,
       runtime.endInputMethodComposition,
-      runtime.deviceTextScaleProvider,
       runtime.configPersistencePath,
       runtime.uiPresetStore,
       runtime.windowSizeProvider,
@@ -391,5 +410,9 @@ object StateManager:
 
     export composition.*
 
-    override def applyEventBatch[A](inputs: List[A], steps: EventBatchSteps[A]): IO[EventBatch[A]] =
-      composition.dispatchEventBatch(inputs, steps)
+    override def applyEventBatch[A](
+      inputs: List[A],
+      steps: EventBatchSteps[A],
+      published: EventBatch[A] => IO[Unit]
+    ): IO[EventBatch[A]] =
+      composition.dispatchEventBatch(inputs, steps, published)

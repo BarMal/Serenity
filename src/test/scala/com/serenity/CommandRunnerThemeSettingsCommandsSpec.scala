@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.Font
 import java.nio.file.{Files, Path}
 
 import scala.concurrent.duration.*
@@ -17,7 +16,7 @@ import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.testkit.AwaitCondition.awaitValue
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.Theme
 import com.serenity.ui.theme.config.ThemeConfigLoader
@@ -26,7 +25,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers:
+class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
@@ -47,14 +46,16 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers:
   ): StateManager =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("CommandRunnerThemeSettingsCommandsSpec"))
-    StateManager
-      .apply(
-        logger,
-        sessionRootOverride = sessionRootOverride,
-        configPersistencePath = configPersistencePath,
-        fileDialog = fileDialog,
-        dictionaryCache = SharedDictionary.default
-      )
+    acquire(
+      StateManager
+        .apply(
+          logger,
+          sessionRootOverride = sessionRootOverride,
+          configPersistencePath = configPersistencePath,
+          fileDialog = fileDialog,
+          dictionaryCache = SharedDictionary.default
+        )
+    )
       .unsafeRunSync()
 
   private def executeCommandThroughRunner(
@@ -84,7 +85,7 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers:
   ): List[String] =
     def readMessages: IO[List[String]] =
       stateManager.getCurrentState.map(
-        _.runtime.languageService.diagnosticsState.diagnostics.getOrElse(uri, Nil).map(_.message)
+        _.runtime.languageService.diagnosticsState.diagnostics.get(uri).toList.flatMap(_.all).map(_.message)
       )
 
     def loop(remaining: Int): IO[List[String]] =
@@ -269,7 +270,7 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers:
 
     val updatedState = stateManager.getCurrentState.unsafeRunSync()
     updatedState.commandRunnerSurface shouldBe None
-    updatedState.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe Font.SERIF
+    updatedState.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
     updatedState.persisted.config.surfaceConfig.showLineNumbers shouldBe false
     updatedState.persisted.config.statusLine.isPinned shouldBe false
     updatedState.persisted.config.surfaceConfig.showPaneHeaders shouldBe false

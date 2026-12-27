@@ -62,6 +62,12 @@ trait TextDrawing:
     */
   def withFallbackFamily(@unused family: String, @unused ligaturesOn: Boolean = false)(draw: => Unit): Unit = draw
 
+  /** Runs `draw` with each string it puts on the cell grid spaced as the font sets it throughout, rather than with its
+    * wide characters two cells apart. That is where [[MeasuredTextAdvances]] measures the string's caret to be. A
+    * terminal has only its cells.
+    */
+  def withFontSpacing(draw: => Unit): Unit = draw
+
   /** As [[drawRunPx]], for a short label that repeats verbatim from frame to frame, such as a line number. A raster
     * surface may serve it from sprites of the rendered ink rather than laying the text out again; the default draws it
     * as any other run.
@@ -105,6 +111,21 @@ trait PixelDrawing:
   def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
     (0 until rects.length by 4).foreach(i => fillPixelRect(rects(i), rects(i + 1), rects(i + 2), rects(i + 3), color))
 
+  /** A misspelling's zig-zag `amplitude` deep from `topPx`, `widthPx` long from `startXPx`, cut at `clipBottomPx`: the
+    * picture [[fillPixelRects]] makes of [[RendererHighlights.squiggleRects]]. A surface that can draw the repeating
+    * pattern as one image does.
+    */
+  def fillSquiggle(
+    startXPx: Int,
+    widthPx: Int,
+    topPx: Int,
+    amplitude: Int,
+    clipBottomPx: Int,
+    color: RenderColor
+  ): Unit =
+    val rects = RendererHighlights.squiggleRects(startXPx, widthPx, topPx, amplitude, clipBottomPx)
+    if rects.nonEmpty then fillPixelRects(rects, color)
+
   /** Translate drawing in device-independent logical pixels for fractional-cell floating geometry. */
   def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit
 
@@ -118,24 +139,6 @@ trait PixelCopying:
     * destination may overlap: the copy reads every source pixel as it was before it.
     */
   def copyPixels(from: PixelRect, dyPx: Int): Unit
-
-/** What a rect of a surface's pixels held, to be put back exactly as they were. */
-trait LiftedPixels
-
-/** Drawing something over pixels that persist from frame to frame, and taking it off again: the pixels beneath are
-  * lifted first and put back before the next frame builds on them. Genuinely optional, so
-  * [[RenderSurface.pixelLifting]] exposes it as an `Option`.
-  */
-trait PixelLifting:
-
-  /** The pixels of `area`, in logical pixels, with a device pixel's margin so that a fill of the same area is covered
-    * whatever the scale rounds it to. `spare` is pixels lifted before and since given back, whose storage is reused
-    * when it fits.
-    */
-  def lift(area: PixelRect, spare: Option[LiftedPixels]): LiftedPixels
-
-  /** Overwrites the pixels `lifted` came from with what they held. */
-  def putBack(lifted: LiftedPixels): Unit
 
 /** Alpha compositing. Genuinely optional: a surface that can't do it (or a headless test double) simply skips the fade
   * rather than degrading a required drawing operation, so [[RenderSurface.effects]] exposes it as an `Option` and

@@ -1,16 +1,15 @@
 package com.serenity
 
-import java.awt.image.BufferedImage
 import java.awt.{Font, Rectangle}
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.unused
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity}
-import com.serenity.ui.skia.{PaintLog, SkiaRenderSurface, SkiaTextCaches}
+import com.serenity.ui.renderer.{FontSpec, RenderSurface, ScreenIdentity, ThumbPaint}
+import com.serenity.ui.skia.{PaintLog, SkiaRenderSurface, SkiaTextCaches, SkiaThumbInk}
 import org.jetbrains.skia.{
   Bitmap,
   BlendMode,
@@ -50,15 +49,8 @@ trait FramePixels:
     */
   def recordedPaint: List[Rectangle] = Nil
 
-  /** The frame as an image, for the dump a failed comparison writes. */
-  final def toImage: BufferedImage = FramePixels.image(widthPx, heightPx, rgbPixels)
-
-object FramePixels:
-
-  def image(widthPx: Int, heightPx: Int, pixels: Array[Int]): BufferedImage =
-    val image = new BufferedImage(widthPx, heightPx, BufferedImage.TYPE_INT_RGB)
-    image.setRGB(0, 0, widthPx, heightPx, pixels, 0, widthPx)
-    image
+  /** Every pixel as it is held, alpha included. */
+  final def pixels: ArgbPixels = ArgbPixels.adopting(widthPx, heightPx, rgbPixels)
 
 /** A renderer the persisted-frame specs can run against: a pooled pixel store and a surface painting into it. A Skia
   * surface does not report the rects it keeps pixels off, so `onKeptOff` is never called.
@@ -66,10 +58,13 @@ object FramePixels:
 trait FrameBackend:
   def newFrame(widthPx: Int, heightPx: Int): FramePixels
 
+  /** A copy of `frame` with `thumbs` filled over it at `scale`, as a window presents it. */
+  def presented(frame: FramePixels, thumbs: List[ThumbPaint], scale: Double): FramePixels
+
   def surfaceOver(
     frame: FramePixels,
     metrics: CellMetrics,
-    font: Font,
+    font: FontSpec,
     logicalWidthPx: Int,
     logicalHeightPx: Int,
     scale: Double,
@@ -79,17 +74,56 @@ trait FrameBackend:
     onKeptOff: List[PixelRect] => Unit = _ => ()
   ): RenderSurface
 
+  /** The surface over an AWT font, for the specs that still build one (#2660): only one alternative of an overload may
+    * have defaults, so the screen comes in a second alternative.
+    */
+  final def surfaceOver(
+    frame: FramePixels,
+    metrics: CellMetrics,
+    font: Font,
+    logicalWidthPx: Int,
+    logicalHeightPx: Int,
+    scale: Double,
+    persists: Boolean,
+    caches: RenderCaches
+  ): RenderSurface =
+    surfaceOver(frame, metrics, AwtFonts.spec(font), logicalWidthPx, logicalHeightPx, scale, persists, caches)
+
+  final def surfaceOver(
+    frame: FramePixels,
+    metrics: CellMetrics,
+    font: Font,
+    logicalWidthPx: Int,
+    logicalHeightPx: Int,
+    scale: Double,
+    persists: Boolean,
+    caches: RenderCaches,
+    screen: Option[ScreenIdentity]
+  ): RenderSurface =
+    surfaceOver(frame, metrics, AwtFonts.spec(font), logicalWidthPx, logicalHeightPx, scale, persists, caches, screen)
+
 /** The renderer the pixel specs paint with: a frame and a surface painting into it, read back as an image. */
 object ReferenceFrames:
 
   final case class Painted(frame: FramePixels, surface: RenderSurface):
-    def image: BufferedImage = frame.toImage
+    def pixels: ArgbPixels = frame.pixels
 
+  /** The frame over an AWT font, for the specs that still build one (#2660). */
   def over(
     widthPx: Int,
     heightPx: Int,
     metrics: CellMetrics,
     font: Font,
+    logicalWidthPx: Int,
+    logicalHeightPx: Int
+  ): Painted =
+    over(widthPx, heightPx, metrics, AwtFonts.spec(font), logicalWidthPx, logicalHeightPx)
+
+  def over(
+    widthPx: Int,
+    heightPx: Int,
+    metrics: CellMetrics,
+    font: FontSpec,
     logicalWidthPx: Int,
     logicalHeightPx: Int,
     scale: Double = 1.0
@@ -172,10 +206,18 @@ object SkiaFrames extends FrameBackend:
   def newFrame(widthPx: Int, heightPx: Int): FramePixels =
     new SkiaFrame(Surface.Companion.makeRasterN32Premul(widthPx, heightPx))
 
+  def presented(frame: FramePixels, thumbs: List[ThumbPaint], scale: Double): FramePixels =
+    val copy = newFrame(frame.widthPx, frame.heightPx)
+    copy.blit(frame, 0, 0, frame.widthPx, frame.heightPx)
+    copy match
+      case skia: SkiaFrame => SkiaThumbInk.draw(skia.surface.getCanvas, thumbs, scale, scale)
+      case other           => throw new IllegalArgumentException(s"not a Skia frame: $other")
+    copy
+
   def surfaceOver(
     frame: FramePixels,
     metrics: CellMetrics,
-    font: Font,
+    font: FontSpec,
     logicalWidthPx: Int,
     logicalHeightPx: Int,
     scale: Double,
@@ -190,7 +232,7 @@ object SkiaFrames extends FrameBackend:
           val (surface, log) = PaintLog.retaining(
             skia.surface,
             metrics,
-            AwtFonts.spec(font),
+            font,
             logicalWidthPx,
             logicalHeightPx,
             scale,
@@ -204,7 +246,7 @@ object SkiaFrames extends FrameBackend:
           SkiaRenderSurface.onCanvas(
             skia.surface.getCanvas,
             metrics,
-            AwtFonts.spec(font),
+            font,
             logicalWidthPx,
             logicalHeightPx,
             scale,

@@ -14,7 +14,7 @@ import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{StateManagerOwner, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.ScreenIdentity
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow, SdlKeyTranslation}
@@ -30,13 +30,14 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * real GL window, and the app's own key-latency trace stamps the key at each step.
   *
   * Every reading is put on SDL's clock (`SDL_GetTicksNS`), so `key_to_swap` is the swap's return minus the event's own
-  * timestamp and includes the hop from the compositor to the pump and the pump's poll sleep. `event_pickup` is that hop
-  * alone. `draw` is the draw's own time, kept apart so the renderer's tail is never credited to or blamed on SDL3. The
-  * rest are the trace's stages (`frame_wait`, `pacing_wait`, `render` and so on) over the same keys.
+  * timestamp. SDL stamps a typed character as it reads it from the compositor, so the compositor's own hop, and any
+  * wait before SDL reads, is in no figure here; `event_pickup` is the way from SDL's queue to the input loop. `draw` is
+  * the draw's own time, kept apart so the renderer's tail is never credited to or blamed on SDL3. The rest are the
+  * trace's stages (`frame_wait`, `pacing_wait`, `render` and so on) over the same keys.
   *
   * With the in-process injector a key is stamped when the push runs on the SDL thread, behind whatever draw or swap
-  * that thread is in, so `event_pickup` is then the pump's wait on that thread and not the compositor's hop; only a
-  * compositor run measures the hop.
+  * that thread is in, so `event_pickup` is then the pump's wait on that thread and not the compositor's hop; a
+  * compositor run has no such wait.
   *
   * `render` is split as the app's `[LATENCY]` lines split it: `render_layout` (building the scene), `render_draw`
   * (drawing it, without the flush) and `render_flush` (the surface's flush), all clocked on the SDL thread by the
@@ -176,7 +177,7 @@ private[perf] object SdlKeyToSwapBenchmark:
   /** One run at `interval`: `warmupKeys` keys that are not reported, then `keys` that are. */
   def trial(window: SdlGlWindow, geometry: Geometry, interval: Int, options: Options)(using
     IORuntime
-  ): IO[Outcome] =
+  )(using StateManagerOwner): IO[Outcome] =
     val metrics = TestMeasure.cellMetrics(LaptopFrameBenchmarks.codeFont)
     val grid    = ViewportSize(geometry.logicalWidth / metrics.charWidth, geometry.logicalHeight / metrics.lineHeight)
     for
@@ -186,7 +187,7 @@ private[perf] object SdlKeyToSwapBenchmark:
       caches = stateManager.renderCaches
       settings = GlFrameSettings(
         metrics,
-        AwtFonts.spec(LaptopFrameBenchmarks.codeFont),
+        LaptopFrameBenchmarks.codeFont,
         geometry.logicalWidth,
         geometry.logicalHeight,
         geometry.scale,
@@ -436,26 +437,27 @@ private[perf] object SdlKeyToSwapBenchmark:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      import cats.effect.unsafe.implicits.global
-      val properties = sys.props.toMap
-      val options    = Options.parse(properties).fold(message => sys.error(message), identity)
-      val sdl = Sdl.load(properties, java.nio.file.Files.exists(_)) match
-        case Right(loaded) => loaded
-        case Left(error)   => sys.error(s"libSDL3 did not load: ${error.describe}")
-      val driver  = properties.getOrElse("serenity.sdl3.driver", "offscreen")
-      val request = WindowRequest.parse(properties)
-      val asked = request match
-        case WindowRequest.Logical(width, height) => (width, height)
-        case WindowRequest.Fullscreen | WindowRequest.Granted =>
-          (WindowRequest.default.width, WindowRequest.default.height)
-      val lines = SdlGlWindow
-        .open(sdl, SdlGlWindow.Settings(SdlPresentWindow.Title, asked._1, asked._2, Some(driver)))
-        .use {
-          case Left(error)   => IO.raiseError(new IllegalStateException(s"no GL window: ${error.describe}"))
-          case Right(window) => report(window, driver, request, options)
-        }
-        .unsafeRunSync()
-      lines.foreach(println)
+      StateManagerOwner.scoped:
+        import cats.effect.unsafe.implicits.global
+        val properties = sys.props.toMap
+        val options    = Options.parse(properties).fold(message => sys.error(message), identity)
+        val sdl = Sdl.load(properties, java.nio.file.Files.exists(_)) match
+          case Right(loaded) => loaded
+          case Left(error)   => sys.error(s"libSDL3 did not load: ${error.describe}")
+        val driver  = properties.getOrElse("serenity.sdl3.driver", "offscreen")
+        val request = WindowRequest.parse(properties)
+        val asked = request match
+          case WindowRequest.Logical(width, height) => (width, height)
+          case WindowRequest.Fullscreen | WindowRequest.Granted =>
+            (WindowRequest.default.width, WindowRequest.default.height)
+        val lines = SdlGlWindow
+          .open(sdl, SdlGlWindow.Settings(SdlPresentWindow.Title, asked._1, asked._2, Some(driver)))
+          .use {
+            case Left(error)   => IO.raiseError(new IllegalStateException(s"no GL window: ${error.describe}"))
+            case Right(window) => report(window, driver, request, options)
+          }
+          .unsafeRunSync()
+        lines.foreach(println)
 
   /** What a reader of the rows needs to know about how the keys were made and counted. */
   private[perf] def headerNotes(options: Options): List[String] =
@@ -479,7 +481,7 @@ private[perf] object SdlKeyToSwapBenchmark:
   /** The rows. The header is printed before the first key, so that a run at the wrong size can be stopped untyped. */
   private def report(window: SdlGlWindow, driver: String, request: WindowRequest, options: Options)(using
     IORuntime
-  ): IO[List[String]] =
+  )(using StateManagerOwner): IO[List[String]] =
     for
       expected <- SkiaGlPresentBenchmarks.arrange(window, request)
       size     <- SkiaGlPresentBenchmarks.settledLogicalSize(window)

@@ -1,6 +1,5 @@
 package com.serenity
 
-import java.awt.Font
 import java.nio.file.Path
 
 import cats.effect.unsafe.implicits.global
@@ -13,7 +12,7 @@ import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.layout.*
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.theme.Theme
@@ -22,7 +21,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers:
+class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -34,15 +33,17 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers:
     sessionRoot: Option[Path] = None
   ): StateManager =
     val logger = LoggerFactory[IO].getLogger(using LoggerName("StateManagerUiPresetApplySpec"))
-    StateManager
-      .apply(
-        logger,
-        uiPresetStore = store,
-        windowSizeProvider = windowSize,
-        onPreferredWindowSizeChanged = onWindowSizeChanged,
-        sessionRootOverride = sessionRoot,
-        dictionaryCache = SharedDictionary.default
-      )
+    acquire(
+      StateManager
+        .apply(
+          logger,
+          uiPresetStore = store,
+          windowSizeProvider = windowSize,
+          onPreferredWindowSizeChanged = onWindowSizeChanged,
+          sessionRootOverride = sessionRoot,
+          dictionaryCache = SharedDictionary.default
+        )
+    )
       .unsafeRunSync()
 
   "StateManager UI presets" should "save the current UI preset to the preset store" in {
@@ -175,7 +176,7 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers:
 
     val state = sm.getCurrentState.unsafeRunSync()
 
-    state.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe Font.SERIF
+    state.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
     state.persisted.config.surfaceConfig.showLineNumbers shouldBe false
     state.persisted.config.statusLine.isPinned shouldBe false
     state.persisted.layout.editorPanes should have size 1
@@ -309,7 +310,7 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers:
       bottom = Gutter.Percent(0.04)
     )
     config.statusLine.segments should contain(StatusSegment.WordGoal)
-    config.editorConfig.fontConfig.textFontFamily shouldBe Font.SERIF
+    config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
   }
 
   it should "apply the built-in documentation preset to the active empty buffer" in {
