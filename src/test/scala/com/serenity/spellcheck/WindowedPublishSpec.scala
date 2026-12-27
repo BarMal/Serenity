@@ -6,6 +6,7 @@ import com.serenity.lsp.client.DocumentUri
 import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange}
 import com.serenity.rope.{ChangeSet, Rope}
 import com.serenity.spellcheck.IncrementalSpellFixture.{*, given}
+import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.state.reducers.SpellingIgnoreReducer
 import org.scalatest.flatspec.AnyFlatSpec
@@ -107,6 +108,27 @@ class WindowedPublishSpec extends AnyFlatSpec with Matchers:
       checks
     }.sum
     windowedPublishes should be > 0
+  }
+
+  it should "leave a frame that also typed an Enter above marks damaging every line they left or moved to" in {
+    val published = stateWith(Rope("the cat\n\nteh mat\n\nhello\n\nteh mat"))
+    val first = SpellChecker.applyIfCurrent(
+      published,
+      SpellChecker.analyzedEntries(published, snapshot),
+      SpellChecker.analysisFingerprints(published, Nil),
+      Nil
+    )
+    val shownFirst = shown(first).map(_.range.start.line)
+    val edited     = typed(first, 0, 0, "\n")
+    val checked    = SpellChecker.analyzedEntries(edited, snapshot)
+    val after      = SpellChecker.applyIfCurrent(edited, checked, SpellChecker.analysisFingerprints(edited, Nil), Nil)
+    val carried    = edited.runtime.languageService.diagnosticsState.diagnostics(uriOf(edited))
+    // The publish's move, over what the Enter left, replaces the Enter's own: the frame must not trust it.
+    after.runtime.languageService.diagnosticsState.lastMoves(uriOf(after)).before should be theSameInstanceAs carried
+    shownFirst shouldBe List(2, 6)
+    shown(after).map(_.range.start.line) shouldBe List(3, 7)
+    val damage = DamageProducer.forTransition(first, after)
+    List(2, 3, 6, 7).filterNot(Damage.damagesLine(bufferId, damage, _)) shouldBe empty
   }
 
   it should "replace only the lines the check read again in a long document" in {
