@@ -8,7 +8,7 @@ import com.serenity.keystroke.events.{Event, InsertChar, PageDown, ScrollDown, S
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{BundledInterFont, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{
@@ -28,7 +28,7 @@ import org.scalatest.matchers.should.Matchers
 /** The editor's own frames of a scrolled document, given to the GPU layer as moved images and to the raster arm as one:
   * both have to show the same pixels after every frame (#2489).
   */
-class LayerScrollSessionSpec extends AnyFlatSpec with Matchers:
+class LayerScrollSessionSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private given Balance = Balance.default
 
