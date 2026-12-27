@@ -14,6 +14,7 @@ import com.serenity.ui.layout.*
   * copy of this arithmetic anywhere is a renderer that draws half a row out of step with the text.
   */
 object RendererPaneContent:
+  import PaneContentClip.{aboveBottomOf, withinColumns}
 
   def renderEditorPanes(
     state: AppState,
@@ -54,49 +55,6 @@ object RendererPaneContent:
           }
         case None => ()
     }
-
-  private val UnboundedPx = 1 << 20
-
-  /** A last row that starts inside the pane but ends past it is cut off at the pane's bottom edge. Left unclipped its
-    * glyphs land on the status row, which a frame that repaints chrome clears and one that does not leaves covered, so
-    * the same document drew two ways depending on the frame before. Only the bottom is bounded here; the sides of what
-    * a pane paints inside its content are [[withinColumns]]'s.
-    *
-    * `room`, what is left of the content under the last row when that is too little for another, is background a frame
-    * may keep ([[RendererChromePlan.roomBelowRows]]), so the last row's ink is cut off above it too (#2634).
-    */
-  private def aboveBottomOf(contentRect: LayoutRect, room: Option[PixelRect], context: RenderContext)(
-    paint: => Unit
-  ): Unit =
-    (context.surface.panelOutlines, room) match
-      case (Some(clipping), Some(below)) =>
-        clipping.withPixelClip(0, 0, UnboundedPx, below.yPx)(paint)
-      case (Some(clipping), None) if contentRect.bottom < context.surface.viewportHeight =>
-        clipping.withRectClip(0, 0, context.surface.viewportWidth, contentRect.bottom)(paint)
-      case _ => paint
-
-  /** Bounds the sides of what a pane paints inside its content (#2481). A frame that redraws only some rows keeps each
-    * kept row's band, which reaches [[RendererChromePlan.BleedPx]] past the content on a side nothing abuts and not at
-    * all on a side another pane abuts; ink beyond that is cleared and not redrawn, where a frame from scratch would
-    * show it, and on a shared side it lands on the neighbour's pixels, which that frame paints over. So the content
-    * paints no further than what is kept, on a surface that can clip between cells; one that cannot has no such margin.
-    * The chrome around the content, which the insets can make wider, is not bounded.
-    */
-  private def withinColumns(contentRect: LayoutRect, shared: SharedSides, context: RenderContext)(
-    paint: => Unit
-  ): Unit =
-    val surface = context.surface
-    surface.panelOutlines match
-      case Some(clipping) if surface.addressesPixels =>
-        val metrics = context.cellMetrics
-        val leftPx  = metrics.toPixelX(contentRect.x) - (if shared.left then 0 else RendererChromePlan.BleedPx)
-        val rightPx = metrics.toPixelX(contentRect.right) + (if shared.right then 0 else RendererChromePlan.BleedPx)
-        clipping.withPixelClip(leftPx, 0, rightPx - leftPx, UnboundedPx)(paint)
-      case Some(clipping) if shared.left || shared.right =>
-        val left  = if shared.left then contentRect.x else 0
-        val right = if shared.right then contentRect.right else surface.viewportWidth
-        clipping.withRectClip(left, 0, right - left, surface.viewportHeight)(paint)
-      case _ => paint
 
   /** Paint every pane's visible cursors and report the union of pixel rects painted across all of them. */
   def renderEditorCursors(
