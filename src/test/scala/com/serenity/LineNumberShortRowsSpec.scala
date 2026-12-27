@@ -17,8 +17,8 @@ class LineNumberShortRowsSpec extends AnyFlatSpec with Matchers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  private val viewport  = ViewportSize(80, 24)
-  private val codeFont  = TestFontSpecs.logical("Monospaced", 12f)
+  private val viewport   = ViewportSize(80, 24)
+  private val codeFont   = TestFontSpecs.logical("Monospaced", 12f)
   private val shortProse = TestFontSpecs.logical("SansSerif", 9f)
   private val tallProse  = TestFontSpecs.logical("SansSerif", 16f)
   private val cells      = TestMeasure.cellMetrics(codeFont)

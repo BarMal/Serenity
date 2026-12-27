@@ -32,7 +32,7 @@ abstract class LineNumberRowHeightPixelsBehaviour(prose: FontSpec, shorter: Bool
     val scrolled = scrolledTo(top, 1)
     val session  = Session()
 
-    val _ = session.settle(top)
+    val _         = session.settle(top)
     val (down, _) = session.draw(scrolled, DamageProducer.forTransition(top, scrolled))
     withClue(s"$rows, scrolled down: ")(differingPixels(down, cold(scrolled)) shouldBe empty)
 
