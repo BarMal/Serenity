@@ -177,7 +177,11 @@ object RendererPaneSetup:
                 terms,
                 buffer.document.content
               )
-              context.caches.frameState.lineAnnotationsFor(context.surface, bufferId, key) {
+              context.caches.frameState.lineAnnotationsFor(context.surface, bufferId, key) { (previous, held) =>
+                val move = state.runtime.languageService.diagnosticsState.lastMoves
+                  .get(state.runtime.bufferIndexMemos.uriFor(buffer))
+                LineAnnotationsCarry.annotationsCarried(previous, held, key, move)
+              } {
                 val visibleLines = key.shown.iterator.flatMap(_.visualLines.iterator.map(_.bufferLine)).toSet
                 LineAnnotations(
                   shownComments(index.commentsByLine(visibleLines), showResolved),

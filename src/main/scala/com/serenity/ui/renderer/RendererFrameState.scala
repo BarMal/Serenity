@@ -161,16 +161,17 @@ final class RendererFrameState(initialCapacity: Int):
 
   /** `compute`'s result for a buffer's `key`, reused while the surface's frames show the same lines of the same
     * annotations: a caret move replaces the buffer, and so misses [[annotationsFor]], without changing any of them.
+    * Otherwise the last frame's are handed to `carried`, which may make them `key`'s for less than `compute` costs.
     */
   def lineAnnotationsFor(surface: RenderSurface, bufferId: BufferId, key: LineAnnotationsKey)(
-    compute: => LineAnnotations
-  ): LineAnnotations =
+    carried: (LineAnnotationsKey, LineAnnotations) => Option[LineAnnotations]
+  )(compute: => LineAnnotations): LineAnnotations =
     surface.persistentContentKey.fold(compute) { surfaceKey =>
-      lineAnnotationMemos
-        .get(surfaceKey -> bufferId)
+      val held = lineAnnotationMemos.get(surfaceKey -> bufferId)
+      held
         .collect { case (previous, annotations) if previous.sameAs(key) => annotations }
         .getOrElse {
-          val annotations = compute
+          val annotations = held.flatMap(carried.tupled).getOrElse(compute)
           lineAnnotationMemos.put(surfaceKey -> bufferId, key -> annotations)
           annotations
         }

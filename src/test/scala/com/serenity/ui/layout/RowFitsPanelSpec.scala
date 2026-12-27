@@ -1,9 +1,8 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.layout.TextMeasurer.LineFonts
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.TestBundledTypefaces
 import org.jetbrains.skia.shaper.ShapingOptions
 import org.jetbrains.skia.{FontFeature, TextLine}
@@ -23,15 +22,15 @@ class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
     .withFeatures(Array("liga", "clig", "calt").map(tag => new FontFeature(tag, false)))
 
   /** The width Skia itself shapes `text` to: the oracle is Skia's shaper, not the measurer under test. */
-  private def shapedAdvance(text: String, face: Font): Float =
-    val line = TextLine.Companion.make(text, skiaFaces.faceFor(AwtFonts.spec(face)).font, withoutLigatures)
+  private def shapedAdvance(text: String, face: FontSpec): Float =
+    val line = TextLine.Companion.make(text, skiaFaces.faceFor(face).font, withoutLigatures)
     try line.getWidth
     finally line.close()
 
   private val faces = List(
-    "kerned Inter"      -> BundledInterFont.plain(13f),
-    "kerned serif"      -> Font(Font.SERIF, Font.PLAIN, 15),
-    "kerned Liberation" -> Font("Liberation Serif", Font.PLAIN, 14)
+    "kerned Inter"      -> BundledInterFont.spec(13f),
+    "kerned serif"      -> TestFonts.serif(15f),
+    "kerned Liberation" -> WrapFixtures.LiberationSerif
   )
 
   private val prose =
@@ -43,7 +42,7 @@ class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
       case (name, face) =>
         (60 to 330).foreach { widthPx =>
           TextLayoutSnapshot
-            .boundedVisualLinesForText(prose, 3, widthPx, AwtFonts.spec(face), wrapCache = TestMeasure.wrapCache())
+            .boundedVisualLinesForText(prose, 3, widthPx, face, wrapCache = TestMeasure.wrapCache())
             .foreach { row =>
               withClue(s"$name at $widthPx px, '${row.text}': ") {
                 if row.caretStops.length > 2 then row.widthPx should be <= widthPx.toFloat + 0.01f
@@ -57,7 +56,7 @@ class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
     faces.foreach {
       case (name, face) =>
         val text  = "Hello, wide world: AVAWAY To WWWW Ty Yo iiii"
-        val fonts = LineFonts(AwtFonts.spec(face), Vector.empty)
+        val fonts = LineFonts(face, Vector.empty)
         val edges = TestMeasure.measurer.exactCaretsAndEdges(text, 0, fonts)._2
 
         (1 to text.length).foreach { count =>

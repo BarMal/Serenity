@@ -133,13 +133,15 @@ final class LineDiagnostics private (
     val regrouped =
       blocks.take(from) ++ cuts.flatMap((block, start, _) => block.slice(0, start)) ++ inserted ++
         cuts.flatMap((block, _, end) => block.slice(end, block.count)) ++ blocks.drop(until + 1)
-    val span  = replacement.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
-    val total = regrouped.foldLeft(0)(_ + _.count)
+    val span     = replacement.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
+    val total    = regrouped.foldLeft(0)(_ + _.count)
+    val replaced = cuts.iterator.flatMap((block, start, end) => block.between(start, end)).toList
     LineDiagnostics.Carry(
       new LineDiagnostics(regrouped, blockLines, span, total),
       (first to last).toSet,
       replacement.length,
-      examined
+      examined,
+      LineDiagnostics.cameOrWent(replaced, replacement)
     )
 
   /** The last block starting at or before `line`, or -1 when every block starts after it. */
@@ -168,6 +170,15 @@ object LineDiagnostics:
   )
 
   private val DefaultBlockLines = 64
+
+  /** The ranges of the diagnostics in one of `was` and `now` and not the other, as many times as one holds them more
+    * often: what replacing `was` by `now` draws differently.
+    */
+  private def cameOrWent(was: List[Diagnostic], now: List[Diagnostic]): Vector[LspRange] =
+    val (before, after) = (was.groupMapReduce(identity)(_ => 1)(_ + _), now.groupMapReduce(identity)(_ => 1)(_ + _))
+    (before.keySet ++ after.keySet).iterator.flatMap { diagnostic =>
+      Iterator.fill((before.getOrElse(diagnostic, 0) - after.getOrElse(diagnostic, 0)).abs)(diagnostic.range)
+    }.toVector
 
   val empty: LineDiagnostics = new LineDiagnostics(Vector.empty, DefaultBlockLines, 0, 0)
 

@@ -1,5 +1,6 @@
 package com.serenity.ui.layout
 
+import com.serenity.testkit.BundledFontSpecs
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
 import com.serenity.ui.renderer.FontSpec
 
@@ -15,19 +16,15 @@ private[layout] object TextMeasureCorpus:
 
   private val SizePt = 14f
 
-  /** A bundled face as AWT names it, plain, as `Font.createFont` reads every file whatever its weight. */
-  private def bundled(family: String, face: String): FontSpec =
-    FontSpec(family, face, SizePt, bold = false, italic = false, ligatures = false, strikethrough = false)
-
   private def ligatured(font: FontSpec): FontSpec = font.copy(ligatures = true)
 
   private lazy val fallback = FontFallback(emojiFamily = FontLoader.emojiFontFamily)
 
   lazy val fonts: Vector[PinnedFont] =
-    val courier   = bundled("Courier Prime", "Courier Prime Regular")
-    val bold      = bundled("Courier Prime", "Courier Prime Bold")
-    val monaspace = bundled("Monaspace Neon", "Monaspace Neon Regular")
-    val inter     = bundled("Inter", "Inter Regular")
+    val courier   = BundledFontSpecs.courierPrime(SizePt)
+    val bold      = BundledFontSpecs.courierPrimeBold(SizePt)
+    val monaspace = BundledFontSpecs.monaspaceNeon(SizePt)
+    val inter     = BundledFontSpecs.interSubset(SizePt)
     Vector(
       PinnedFont("courier_prime", courier, fallback),
       PinnedFont("courier_prime_bold", bold, fallback),

@@ -1,20 +1,18 @@
 package com.serenity.perf
 
-import java.awt.Font
-
 import com.serenity.SkiaFrames
 import com.serenity.state.manager.RenderCaches
 import com.serenity.testkit.{ArgbPixels, TestMeasure}
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.{RenderSurface, ScreenIdentity, SurfaceSizing}
+import com.serenity.ui.renderer.{FontSpec, RenderSurface, ScreenIdentity, SurfaceSizing}
 import com.serenity.ui.skia.SkiaTestFonts
 
 /** An image a Skia surface persists into, with caches that resolve the fallback test font, which Skia's font manager
-  * does not hold. The fixture also has to be registered with AWT, which measures the text, as the specs do.
+  * does not hold.
   */
 final class SkiaFallbackFrame(
     metrics: CellMetrics,
-    font: Font,
+    font: FontSpec,
     logicalWidthPx: Int,
     logicalHeightPx: Int,
     scale: Double

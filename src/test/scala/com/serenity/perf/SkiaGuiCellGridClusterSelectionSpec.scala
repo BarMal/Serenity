@@ -1,14 +1,12 @@
 package com.serenity.perf
 
-import java.awt.Font
-import java.nio.file.Paths
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.data.NonEmptyList
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.{AppConfig, AppMode}
 import com.serenity.state.models.*
-import com.serenity.testkit.{ArgbPixels, AwtFonts, FrameDiff, ReleasesStateManagers, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, FrameDiff, ReleasesStateManagers, TestFonts, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.theme.Theme
@@ -28,11 +26,9 @@ class SkiaGuiCellGridClusterSelectionSpec extends AnyFlatSpec with Matchers with
   private val theme    = Theme.dark
 
   private val codeFont =
-    Font
-      .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/CourierPrime-Regular.ttf").toURI).toFile)
-      .deriveFont(10.0f)
+    BundledFontSpecs.courierPrime(10.0f)
 
-  private val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+  private val uiFont      = TestFonts.sansSerif(12f)
   private val cellMetrics = TestMeasure.cellMetrics(codeFont)
   private val uiMetrics   = TestMeasure.cellMetrics(uiFont)
   private val viewport    = ViewportSize(logicalW / cellMetrics.charWidth, logicalH / cellMetrics.lineHeight)
@@ -65,10 +61,10 @@ class SkiaGuiCellGridClusterSelectionSpec extends AnyFlatSpec with Matchers with
       cursorVisible = false,
       surface,
       viewport,
-      caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(codeFont)),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(uiFont),
+      caches.authoritativeScene.forState(state, viewport, codeFont, codeFont),
+      codeFont,
+      codeFont,
+      uiFont,
       cellMetrics,
       uiMetrics,
       None,
