@@ -11,13 +11,17 @@ import org.jetbrains.skia.{Font, FontMgr, Typeface}
   * font manager's `matchFamilyStyleCharacter` with the base font's style and no family, so the manager's own default
   * family decides (asking for the base font's family picks a different font, e.g. FreeSerif for DejaVu Serif).
   *
+  * A question takes 0.3 to 0.5 ms, so for the scripts with thousands of characters the font of the script's commonest
+  * one answers for all it has. That is the font the manager prefers for the script, whichever character is met first.
+  *
   * Each answer is remembered for the life of this owner, so a font installed after a character was first met is not
   * seen until the owner is made again; `TextLine` would see it at once.
   */
-final class FallbackFonts private (matcher: Option[FallbackFonts.Matcher]):
+final class FallbackFonts private (matcher: Option[FallbackFonts.Matcher], byScript: Boolean = true):
   import FallbackFonts.*
 
-  private val chosen = new ConcurrentHashMap[(Int, Int), Option[Typeface]]()
+  private val chosen   = new ConcurrentHashMap[(Int, Int), Option[Typeface]]()
+  private val ofScript = new ConcurrentHashMap[(Int, Int), Option[Typeface]]()
 
   /** `None` when the character cannot be matched, either because there is no match call here or no font has it. */
   def typefaceFor(base: Typeface, character: Int): Option[Typeface] =
@@ -25,10 +29,22 @@ final class FallbackFonts private (matcher: Option[FallbackFonts.Matcher]):
       val key = (base.getUniqueId, character)
       Option(chosen.get(key)).getOrElse {
         if chosen.size >= MaxRemembered then chosen.clear()
-        val answer = find(base, character)
+        val answer = scriptFont(find, base, character).orElse(find(base, character))
         val _      = chosen.put(key, answer)
         answer
       }
+    }
+
+  private def scriptFont(find: Matcher, base: Typeface, character: Int): Option[Typeface] =
+    Option.when(byScript)(commonest.get(Character.UnicodeScript.of(character))).flatten.flatMap { common =>
+      val key = (base.getUniqueId, common)
+      Option(ofScript.get(key))
+        .getOrElse {
+          val answer = find(base, common)
+          val _      = ofScript.put(key, answer)
+          answer
+        }
+        .filter(_.getUTF32Glyph(character) != 0)
     }
 
   /** The font that draws `character` in place of `base`: the matched typeface with the base's size and rendering. */
@@ -51,10 +67,21 @@ object FallbackFonts:
 
   private val MaxRemembered = 4096
 
+  /** A character every font of the script has. */
+  private val commonest: Map[Character.UnicodeScript, Int] = Map(
+    Character.UnicodeScript.HAN      -> 0x4e00,
+    Character.UnicodeScript.HANGUL   -> 0xac00,
+    Character.UnicodeScript.HIRAGANA -> 0x3042,
+    Character.UnicodeScript.KATAKANA -> 0x30a2
+  )
+
   /** With no match call, every character with a missing glyph is left to `TextLine`. */
   def unavailable: FallbackFonts = new FallbackFonts(None)
 
   def matching(find: Matcher): FallbackFonts = new FallbackFonts(Some(find))
+
+  /** The system's font manager asked about every character by itself, for a check to compare with. */
+  private[skia] def askingForEach: FallbackFonts = new FallbackFonts(SystemMatcher, byScript = false)
 
   /** The system's font manager, with a memory of its own: each owner of a shaping cache makes one. Its style parameter
     * is an inline class, so the JVM names carry a hash that Scala cannot write; they are looked up by name, and if a
