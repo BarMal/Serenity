@@ -3,6 +3,7 @@ package com.serenity.perf
 import cats.effect.unsafe.implicits.global
 import com.serenity.diagnostics.FrameCounter
 import com.serenity.rope.Balance
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -10,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 /** The profile's chrome variants must each remove something a typing frame paints, or the bisect they feed measures
   * nothing.
   */
-class TypingPaintProfileSpec extends AnyFlatSpec with Matchers:
+class TypingPaintProfileSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

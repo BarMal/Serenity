@@ -16,6 +16,7 @@ import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
+import com.serenity.testkit.StateManagerOwner
 import fs2.{Chunk, Stream}
 
 /** Typed keys driven through the production input loop (`AppRuntimeRenderLoops.inputBatchPhase` → `applyEventBatch`),
@@ -129,22 +130,23 @@ object TypingBurst:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      val sweep   = args.headOption.contains("sweep")
-      val numbers = if sweep then args.drop(1) else args
-      def argument(index: Int, default: Int): Int =
-        numbers.lift(index).flatMap(_.toIntOption).filter(_ > 0).getOrElse(default)
-      val keys = argument(0, 200)
-      val (stateManager, _) =
-        LaptopFrameBenchmarks.proseStateManager(config = AppConfig.conventional.withWordWrap(true))
-      if sweep then
-        List(10, 30, 60, 200).foreach { keysPerSecond =>
-          (1 to argument(1, 3)).foreach(round =>
-            report(stateManager, s"rate=$keysPerSecond/s", keys, (1_000_000 / keysPerSecond).micros, round)
+      StateManagerOwner.scoped:
+        val sweep   = args.headOption.contains("sweep")
+        val numbers = if sweep then args.drop(1) else args
+        def argument(index: Int, default: Int): Int =
+          numbers.lift(index).flatMap(_.toIntOption).filter(_ > 0).getOrElse(default)
+        val keys = argument(0, 200)
+        val (stateManager, _) =
+          LaptopFrameBenchmarks.proseStateManager(config = AppConfig.conventional.withWordWrap(true))
+        if sweep then
+          List(10, 30, 60, 200).foreach { keysPerSecond =>
+            (1 to argument(1, 3)).foreach(round =>
+              report(stateManager, s"rate=$keysPerSecond/s", keys, (1_000_000 / keysPerSecond).micros, round)
+            )
+          }
+        else
+          val spacingMs = argument(1, 5)
+          (1 to argument(2, 5)).foreach(round =>
+            report(stateManager, s"spacing=${spacingMs}ms", keys, spacingMs.millis, round)
           )
-        }
-      else
-        val spacingMs = argument(1, 5)
-        (1 to argument(2, 5)).foreach(round =>
-          report(stateManager, s"spacing=${spacingMs}ms", keys, spacingMs.millis, round)
-        )
       sys.exit(0)
