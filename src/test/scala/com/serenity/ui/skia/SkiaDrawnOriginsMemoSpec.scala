@@ -5,13 +5,13 @@ import com.serenity.ui.layout.TextMeasurer.LineFonts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** A wrap measures the same candidate row again and again, and text that `TextLine` draws (a joined emoji, a variant
-  * selector) costs milliseconds to shape, so the measurer shapes a given text in a given font once.
+/** A wrap measures the same candidate row again and again, and text that `TextLine` draws (here, an emoji with no
+  * fallback font to be found) costs milliseconds to shape, so the measurer shapes a given text in a given font once.
   */
 class SkiaDrawnOriginsMemoSpec extends AnyFlatSpec with Matchers:
 
   private val faces     = new SkiaFontCache()
-  private val stretches = new SkiaShapedTextCache()
+  private val stretches = new SkiaShapedTextCache(fallbacks = FallbackFonts.unavailable)
   private val measurer  = new SkiaTextMeasurer(faces, stretches)
   private val fonts     = LineFonts(TestFontSpecs.logical("SansSerif", 14), Vector.empty)
 

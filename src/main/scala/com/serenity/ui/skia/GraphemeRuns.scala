@@ -1,35 +1,41 @@
 package com.serenity.ui.skia
 
-import com.ibm.icu.lang.{UCharacter, UProperty, UScript}
+import com.ibm.icu.lang.UScript
 import com.ibm.icu.text.BreakIterator
 import org.jetbrains.skia.Font
 
 /** The runs Skia's shaper is given for left-to-right text of any script: where each grapheme starts and the text ends,
-  * each font run's end and font, and each script run's end and script. No run ends inside a grapheme, so a letter is
-  * never cut from its marks.
+  * and the end of each font, script and bidi run with its font, script or level. No run ends inside a grapheme, so a
+  * letter is never cut from its marks.
   */
 final private[skia] case class GraphemeRuns(
     boundaries: Array[Int],
     fonts: Vector[(Int, Font)],
-    scripts: Vector[(Int, String)]
+    scripts: Vector[(Int, String)],
+    levels: Vector[(Int, Int)]
 )
 
-/** The fonts and scripts are the ones `TextLine` would choose, without the 5 to 8 ms it takes to choose them. Text for
-  * which that is not so is refused: right-to-left text, invisible joiners and selectors, which `TextLine` gives fonts
-  * of their own, and a grapheme no one font or script has the whole of.
+/** The fonts and scripts are the ones `TextLine` would choose, without the 5 to 8 ms it takes to choose them. Joiners
+  * and selectors are characters like any other: the font of an emoji sequence has to have them too. Text for which our
+  * choice may not be `TextLine`'s is refused: text with a right-to-left part, a grapheme no one font or script has the
+  * whole of, and a mark on a tab.
   */
 private[skia] object GraphemeRuns:
 
   def of(text: String, base: Font, fallbacks: FallbackFonts): Option[GraphemeRuns] =
-    if BidiShaping.readsRightToLeft(text) || text.codePoints().anyMatch(isIgnorable(_)) then None
+    if BidiShaping.readsRightToLeft(text) || marksATab(text) then None
     else
       val boundaries = boundariesOf(text)
       val scripts    = scriptRuns(text)
-      if scripts.exists((end, _) => java.util.Arrays.binarySearch(boundaries, end) < 0) then None
-      else fontRuns(text, boundaries, base, fallbacks).map(GraphemeRuns(boundaries, _, scripts))
+      val levels     = BidiShaping.levels(text)
+      val cut        = (scripts.map(_._1) ++ levels.map(_._1)).exists(java.util.Arrays.binarySearch(boundaries, _) < 0)
+      if cut || levels.exists((_, level) => level % 2 == 1) then None
+      else fontRuns(text, boundaries, base, fallbacks).map(GraphemeRuns(boundaries, _, scripts, levels))
 
-  private def isIgnorable(codePoint: Int): Boolean =
-    UCharacter.hasBinaryProperty(codePoint, UProperty.DEFAULT_IGNORABLE_CODE_POINT)
+  private def marksATab(text: String): Boolean =
+    text.indexOf('\t') >= 0 && (1 until text.length).exists { index =>
+      text.charAt(index - 1) == '\t' && UScript.getScript(text.codePointAt(index)) == UScript.INHERITED
+    }
 
   private def boundariesOf(text: String): Array[Int] =
     val breaks = BreakIterator.getCharacterInstance(java.util.Locale.ROOT)
@@ -59,7 +65,7 @@ private[skia] object GraphemeRuns:
           if isTab then Some(base)
           else if FallbackRuns.staysInRun(text.charAt(from)) && draws(current) then Some(current)
           else if draws(base) then Some(base)
-          else last.filter(draws).orElse(shown.headOption.flatMap(fallbacks.fontFor(base, _)).filter(draws))
+          else last.filter(draws).orElse(shown.iterator.flatMap(fallbacks.fontFor(base, _)).find(draws))
         chosen match
           case None => None
           case Some(font) =>
