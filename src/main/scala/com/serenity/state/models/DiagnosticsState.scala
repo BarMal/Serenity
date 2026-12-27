@@ -21,4 +21,9 @@ final case class DiagnosticsState(
 /** What the last edit did to one document's diagnostics, for whoever compares the lists before and after it: the rows
   * it changed are known without walking either list.
   */
-final case class DiagnosticsMove(before: LineDiagnostics, after: LineDiagnostics, lines: Set[Int])
+final case class DiagnosticsMove(
+    before: LineDiagnostics,
+    after: LineDiagnostics,
+    lines: Set[Int],
+    shiftedFrom: Option[Int] = None
+)

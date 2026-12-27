@@ -288,15 +288,14 @@ object DamageProducer:
     val afterUri = SpellChecker.diagnosticsUri(afterBuffer)
     val afterDiagnostics =
       after.runtime.languageService.diagnosticsState.diagnostics.getOrElse(afterUri, LineDiagnostics.empty)
+    val move = after.runtime.languageService.diagnosticsState.lastMoves
+      .get(afterUri)
+      .filter(known => (known.before eq beforeDiagnostics) && (known.after eq afterDiagnostics))
     // Edits carry diagnostics along with the text, so most are the same on both sides; only the changed ones need
-    // their rows repainted.
-    val lines = AnnotationLineIndex
-      .changedLines(
-        beforeDiagnostics,
-        afterDiagnostics,
-        after.runtime.languageService.diagnosticsState.lastMoves.get(afterUri)
-      )
-    if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
+    // their rows repainted, and an edit that moved the ones below it by a line names every line from there down.
+    val lines = AnnotationLineIndex.changedLines(beforeDiagnostics, afterDiagnostics, move)
+    val rows  = if lines.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, lines)
+    move.flatMap(_.shiftedFrom).fold(rows)(line => rows |+| Damage.BufferRowsFrom(bufferId, line))
 
   /** A language reclassification changes every row's syntax highlighting, not just the rows an edit touched, so this
     * reports every row rather than trying to reason about which rows actually recolor.
