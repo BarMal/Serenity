@@ -8,13 +8,19 @@ import org.scalacheck.{Arbitrary, Gen}
 import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.Configuration
+import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
 import org.typelevel.discipline.scalatest.FunSuiteDiscipline
 
 /** The laws are what let a queue of `Damage` values be folded in any grouping and still land on the same repaint
   * decision -- `combine` re-groups every leaf by its target on every call, so the result depends only on the multiset
   * of facts involved, never on which pairs were folded first.
   */
-class DamageLawSpec extends AnyFunSuite with FunSuiteDiscipline with Configuration with Matchers:
+class DamageLawSpec
+    extends AnyFunSuite
+    with FunSuiteDiscipline
+    with Configuration
+    with ScalaCheckPropertyChecks
+    with Matchers:
 
   private given Eq[Damage] = Eq.fromUniversalEquals
 
@@ -47,6 +53,12 @@ class DamageLawSpec extends AnyFunSuite with FunSuiteDiscipline with Configurati
     Arbitrary(Gen.listOf(leaves).map(_.foldLeft(Monoid[Damage].empty)(_ |+| _)))
 
   checkAll("Monoid[Damage]", MonoidTests[Damage].monoid)
+
+  test("combineAll over raw leaves lands where folding them with combine does") {
+    forAll(Gen.listOf(leaves)) { items =>
+      Monoid[Damage].combineAll(items) shouldBe items.foldLeft(Monoid[Damage].empty)(_ |+| _)
+    }
+  }
 
   test("Nothing is dropped rather than accumulated") {
     val rows: Damage = Damage.BufferRows(BufferId(0), Set(1, 2))

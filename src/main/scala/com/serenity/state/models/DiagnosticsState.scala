@@ -1,7 +1,7 @@
 package com.serenity.state.models
 
 import com.serenity.lsp.client.DocumentUri
-import com.serenity.lsp.model.Diagnostic
+import com.serenity.lsp.model.{Diagnostic, LspRange}
 
 /** LSP diagnostics and the spell-check cache derived from them share a single production write site. Keyed by
   * [[DocumentUri]] (issue #1693), the same document identifier the LSP client layer uses, rather than a bare `String` a
@@ -26,6 +26,7 @@ final case class DiagnosticsMove(
     before: LineDiagnostics,
     after: LineDiagnostics,
     lines: Set[Int],
+    retouched: Option[Vector[LspRange]] = None,
     shiftedFrom: Option[Int] = None
 )
 

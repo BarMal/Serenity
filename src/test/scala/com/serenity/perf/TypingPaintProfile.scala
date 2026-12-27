@@ -21,7 +21,9 @@ import com.serenity.ui.skia.SkiaRasterSurfaceFactory
   */
 private[perf] object TypingPaintProfile:
 
-  final case class Variant(label: String, config: AppConfig, english: Boolean = false)
+  /** `onMark` types beside a misspelt word of the English prose, on its row, so the frame must draw that word's mark.
+    */
+  final case class Variant(label: String, config: AppConfig, english: Boolean = false, onMark: Boolean = false)
 
   val variants: List[Variant] =
     val conventional = AppConfig.conventional
@@ -33,6 +35,13 @@ private[perf] object TypingPaintProfile:
         "english_no_spellcheck",
         conventional.withSpellCheck(SpellCheckConfig(enabled = false)),
         english = true
+      ),
+      Variant("english_on_mark", conventional, english = true, onMark = true),
+      Variant(
+        "english_on_mark_no_spellcheck",
+        conventional.withSpellCheck(SpellCheckConfig(enabled = false)),
+        english = true,
+        onMark = true
       ),
       Variant("no_scrollbar", conventional.withScrollbar(false)),
       Variant("no_line_numbers", conventional.withLineNumbers(false)),
@@ -49,23 +58,28 @@ private[perf] object TypingPaintProfile:
     heightPx: Int,
     scale: Double,
     config: AppConfig,
-    english: Boolean = false
+    english: Boolean = false,
+    onMark: Boolean = false
   )(using IORuntime, StateManagerOwner): PresentBenchmarks.Cycling =
     given Balance = Balance.default
     val metrics   = TestMeasure.cellMetrics(LaptopFrameBenchmarks.codeFont)
     val grid      = ViewportSize(widthPx / metrics.charWidth, heightPx / metrics.lineHeight)
     val (prose, _) =
       if english then
-        LaptopFrameBenchmarks.stateManagerHolding(
-          EnglishProse.document(paragraphs = 300, misspellingEvery = EnglishMisspellingEvery).text,
-          config,
-          cursorLine = 150,
-          cursorColumn = 40,
-          grid = grid
-        )
+        val text = EnglishProse.document(paragraphs = 300, misspellingEvery = EnglishMisspellingEvery).text
+        val (line, column) =
+          if onMark then
+            EnglishProse
+              .misspellingFrom(text, 150)
+              .map((line, column) => line -> (column - 1))
+              .getOrElse(throw IllegalStateException("no misspelling in the English prose from line 150"))
+          else (150, 40)
+        LaptopFrameBenchmarks.stateManagerHolding(text, config, cursorLine = line, cursorColumn = column, grid = grid)
       else LaptopFrameBenchmarks.proseStateManager(config = config, grid = grid)
-    val (before, after) = TypingTransition.of(prose)
-    PresentBenchmarks.Cycling(PresentBenchmarks.Window(factory, widthPx, heightPx, scale, grid), Vector(before, after))
+    PresentBenchmarks.Cycling.typing(
+      PresentBenchmarks.Window(factory, widthPx, heightPx, scale, grid),
+      TypingTransition.typedAndDeleted(prose)
+    )
 
   private val EnglishMisspellingEvery = 100
   private val WarmFrames              = 10
@@ -81,7 +95,8 @@ private[perf] object TypingPaintProfile:
       heightPx,
       scale,
       variant.config,
-      variant.english
+      variant.english,
+      variant.onMark
     )
     (0 until WarmFrames).foreach(_ => cycle.next())
     counts.reset()
@@ -96,7 +111,7 @@ private[perf] object TypingPaintProfile:
     heightPx: Int,
     scale: Double
   )(using IORuntime, StateManagerOwner): (BenchmarkRunner.Benchmark, PresentBenchmarks.PhaseLog) =
-    val cycle = typingCycle(factory, widthPx, heightPx, scale, variant.config, variant.english)
+    val cycle = typingCycle(factory, widthPx, heightPx, scale, variant.config, variant.english, variant.onMark)
     val log   = PresentBenchmarks.PhaseLog(PresentBenchmarks.PhaseSource.of(cycle))
     val row = BenchmarkRunner.Benchmark(
       name,
@@ -155,7 +170,7 @@ private[perf] object TypingPaintProfile:
   )(using
     IORuntime
   )(using StateManagerOwner): Unit =
-    val cycle    = typingCycle(factory, widthPx, heightPx, scale, variant.config, variant.english)
+    val cycle    = typingCycle(factory, widthPx, heightPx, scale, variant.config, variant.english, variant.onMark)
     val deadline = System.nanoTime() + (seconds * 1e9).toLong
 
     @annotation.tailrec
