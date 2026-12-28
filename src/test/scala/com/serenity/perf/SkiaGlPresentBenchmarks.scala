@@ -10,7 +10,7 @@ import cats.syntax.all.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{StateManagerOwner, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.ScreenIdentity
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
@@ -195,26 +195,30 @@ private[perf] object SkiaGlPresentBenchmarks:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      import cats.effect.unsafe.implicits.global
-      val sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)) match
-        case Right(loaded) => loaded
-        case Left(error)   => sys.error(s"libSDL3 did not load: ${error.describe}")
-      val driver  = sys.props.getOrElse("serenity.sdl3.driver", "offscreen")
-      val request = WindowRequest.parse(sys.props.toMap)
-      val asked = request match
-        case WindowRequest.Logical(width, height) => (width, height)
-        case WindowRequest.Fullscreen | WindowRequest.Granted =>
-          (WindowRequest.default.width, WindowRequest.default.height)
-      val lines = SdlGlWindow
-        .open(sdl, SdlGlWindow.Settings(SdlPresentWindow.Title, asked._1, asked._2, Some(driver)))
-        .use {
-          case Left(error)   => IO.raiseError(new IllegalStateException(s"no GL window: ${error.describe}"))
-          case Right(window) => report(window, driver, request)
-        }
-        .unsafeRunSync()
-      lines.foreach(println)
+      StateManagerOwner.scoped:
+        import cats.effect.unsafe.implicits.global
+        val sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)) match
+          case Right(loaded) => loaded
+          case Left(error)   => sys.error(s"libSDL3 did not load: ${error.describe}")
+        val driver  = sys.props.getOrElse("serenity.sdl3.driver", "offscreen")
+        val request = WindowRequest.parse(sys.props.toMap)
+        val asked = request match
+          case WindowRequest.Logical(width, height) => (width, height)
+          case WindowRequest.Fullscreen | WindowRequest.Granted =>
+            (WindowRequest.default.width, WindowRequest.default.height)
+        val lines = SdlGlWindow
+          .open(sdl, SdlGlWindow.Settings(SdlPresentWindow.Title, asked._1, asked._2, Some(driver)))
+          .use {
+            case Left(error)   => IO.raiseError(new IllegalStateException(s"no GL window: ${error.describe}"))
+            case Right(window) => report(window, driver, request)
+          }
+          .unsafeRunSync()
+        lines.foreach(println)
 
-  private def report(window: SdlGlWindow, driver: String, request: WindowRequest)(using IORuntime): IO[List[String]] =
+  private def report(window: SdlGlWindow, driver: String, request: WindowRequest)(using
+    IORuntime,
+    StateManagerOwner
+  ): IO[List[String]] =
     for
       expected   <- arrange(window, request)
       size       <- settledLogicalSize(window)

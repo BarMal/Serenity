@@ -17,12 +17,13 @@ import com.serenity.keystroke.events.{
   ResizeEvent,
   ScrollDown
 }
+import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.manager.{CursorViewport, DamageProducer, RenderCaches, StateManager, WrapAhead}
 import com.serenity.state.models.*
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
 import com.serenity.ui.renderer.{
   FontSpec,
@@ -125,11 +126,11 @@ private[perf] object LaptopFrameBenchmarks:
     val row = frame.heightPx / 2
     (0 until frame.widthPx).exists(x => frame.rgbAt(x, row) != frame.rgbAt(0, row))
 
-  def benchmarks(presentWindow: => SwingWindow)(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(presentWindow: => SwingWindow)(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     lazy val transitions = interactionTransitions
     renderBenchmarks ++ interactionBenchmarks(
       transitions
-    ) ++ LigatureTypingBenchmarks.benchmarks ++ PinnedPanelBenchmarks.benchmarks ++ EreaderTypingBenchmarks.benchmarks ++ DiagnosticGutterBenchmarks.benchmarks ++ inputBenchmarks ++ typingBenchmarks ++
+    ) ++ LigatureTypingBenchmarks.benchmarks ++ MixedScriptTypingBenchmarks.benchmarks ++ PinnedPanelBenchmarks.benchmarks ++ EreaderTypingBenchmarks.benchmarks ++ DiagnosticGutterBenchmarks.benchmarks ++ inputBenchmarks ++ typingBenchmarks ++
       LaptopPresentBenchmarks.benchmarks(presentWindow) ++ skiaInteractionBenchmarks(transitions) ++
       FreshPageDownFrames.benchmarks ++ GuiColdFrames.benchmarks
 
@@ -171,7 +172,7 @@ private[perf] object LaptopFrameBenchmarks:
     grid: ViewportSize = viewport,
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none
-  )(using IORuntime): (StateManager, BufferId) =
+  )(using IORuntime, StateManagerOwner): (StateManager, BufferId) =
     stateManagerHolding(
       BenchmarkFixtures.loremIpsumProse(paragraphs),
       config,
@@ -192,12 +193,13 @@ private[perf] object LaptopFrameBenchmarks:
     dictionaryCache: Option[DictionaryCache] = None,
     grid: ViewportSize = viewport,
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
-    scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none
-  )(using IORuntime): (StateManager, BufferId) =
+    scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
+    language: Option[LanguageId] = None
+  )(using IORuntime, StateManagerOwner): (StateManager, BufferId) =
     given LoggerFactory[IO] = NoOpFactory[IO]
     val sessionRoot         = TestTemp.directory("serenity-laptop-benchmarks")
-    val stateManager = StateManager
-      .apply(
+    val stateManager = summon[StateManagerOwner].own(
+      StateManager(
         NoOpLogger[IO],
         sessionRootOverride = Some(sessionRoot),
         dictionaryCache = dictionaryCache.getOrElse(WarmDictionary.cacheFor(config)),
@@ -205,10 +207,11 @@ private[perf] object LaptopFrameBenchmarks:
         wrapAhead = wrapAhead,
         scenePrefetch = scenePrefetch
       )
-      .unsafeRunSync()
+    )
     val proseBufferId = (for
       _       <- stateManager.updateState(state => state.copy(persisted = state.persisted.copy(config = config)))
       created <- stateManager.createBuffer(text, None)
+      _       <- stateManager.updateState(BenchmarkFixtures.inLanguage(created, language))
       state   <- stateManager.getCurrentState
       paneId = state.persisted.layout.editorPanes.keys.head
       _ <- stateManager.setBufferForPane(paneId, created)
@@ -232,7 +235,7 @@ private[perf] object LaptopFrameBenchmarks:
         state.copy(persisted = state.persisted.copy(buffers = state.persisted.buffers.updated(id, placed)))
       case None => state
 
-  private[perf] def inputBenchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  private[perf] def inputBenchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     lazy val (stateManager, proseBufferId) = proseStateManager()
     def buffer: Option[Buffer] = stateManager.getCurrentState.unsafeRunSync().persisted.buffers.get(proseBufferId)
     def cursor: Option[CursorPosition] = buffer.flatMap(_.editing.cursorPositions.headOption)
@@ -310,7 +313,7 @@ private[perf] object LaptopFrameBenchmarks:
     * `continuous_typing` and the re-typed text of `type_and_delete` repeat wraps and flatter the typing path. Paragraph
     * length is the variable between the two, as a paragraph's wrap is redone on every keystroke.
     */
-  private[perf] def typingBenchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  private[perf] def typingBenchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     List(
       typingBenchmark("laptop.input.state_manager.typing_random_letters", proseStateManager()),
       typingBenchmark(
@@ -324,7 +327,7 @@ private[perf] object LaptopFrameBenchmarks:
 
   private val LongParagraphChars = 4_000
 
-  private def typingBenchmark(name: String, session: => (StateManager, BufferId))(using
+  private[perf] def typingBenchmark(name: String, session: => (StateManager, BufferId))(using
     IORuntime
   ): BenchmarkRunner.Benchmark =
     lazy val (stateManager, bufferId) = session
@@ -350,7 +353,7 @@ private[perf] object LaptopFrameBenchmarks:
       )
     )
 
-  private def typewriterBenchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  private def typewriterBenchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     val typewriter =
       ChromeOn.config.copy(surfaceConfig = ChromeOn.config.surfaceConfig.copy(typewriterScrollingEnabled = true))
     lazy val (stateManager, proseBufferId) = proseStateManager(config = typewriter)
@@ -513,7 +516,7 @@ private[perf] object LaptopFrameBenchmarks:
       afterScroll: AppState
   )
 
-  private def interactionTransitions(using IORuntime): InteractionTransitions =
+  private def interactionTransitions(using IORuntime, StateManagerOwner): InteractionTransitions =
     val (stateManager, _)           = proseStateManager()
     val (beforeTyping, afterTyping) = TypingTransition.of(stateManager)
     stateManager.applyEvent(ScrollDown(3)).unsafeRunSync()
@@ -571,7 +574,7 @@ private[perf] object LaptopFrameBenchmarks:
     )
 
   /** The typing frame in floating chrome, kept out of [[interactionBenchmarks]], whose rows are pinned. */
-  private[perf] def floatingTypingBenchmarks(): List[BenchmarkRunner.Benchmark] =
+  private[perf] def floatingTypingBenchmarks()(using StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     List(FloatingTypingFrames.benchmark(SkiaFrames))
 
   private[perf] def interactionBenchmarks(transitions: => InteractionTransitions): List[BenchmarkRunner.Benchmark] =

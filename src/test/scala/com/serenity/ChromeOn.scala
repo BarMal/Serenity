@@ -1,6 +1,6 @@
 package com.serenity
 
-import cats.effect.IO
+import cats.effect.{IO, Resource}
 import com.serenity.config.{AppConfig, DockedCornerStyle}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
@@ -21,7 +21,7 @@ object ChromeOn:
 
   def initial(using Balance): AppState = AppState.initial(config)
 
-  def stateManager(logger: Logger[IO])(using Balance, LoggerFactory[IO]): IO[StateManager] =
+  def stateManager(logger: Logger[IO])(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     StateManager.apply(
       logger,
       initialConfig = config,

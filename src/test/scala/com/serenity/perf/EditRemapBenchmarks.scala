@@ -1,14 +1,17 @@
 package com.serenity.perf
 
+import com.serenity.ChromeOn
 import com.serenity.keystroke.events.{InsertChar, NewLine}
 import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange, SemanticToken, SemanticTokenData}
 import com.serenity.perf.BenchmarkFixtures.{
   editorState,
   largeFindDocument,
   largeMultilineDocument,
+  loremIpsumProse,
   withCursorsOnConsecutiveLines
 }
-import com.serenity.rope.{Balance, Rope}
+import com.serenity.rope.{Balance, ChangeSet, Rope}
+import com.serenity.spellcheck.{DictionaryLoader, SpellChecker}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.EditorEventReducer
 
@@ -35,7 +38,7 @@ private[perf] object EditRemapBenchmarks:
       findWithManyMatches(),
       offsetConversions(),
       diagnosticsThroughEnter()
-    )
+    ) ++ spellCheckLaneAfterKey() ++ spellCheckPublishAfterKey()
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
@@ -122,6 +125,119 @@ private[perf] object EditRemapBenchmarks:
       BenchmarkIterationCounts.Reducer,
       () => assert(buffer(typed(state)).annotations.placeholders.size == Annotated),
       () => typed(state)
+    )
+
+  /** The spell-check lane's work after one key in 300 paragraphs of spell-checked prose: the whole refresh it ran
+    * before, whose diagnostics the publish never read, and the analysis alone it runs now.
+    */
+  private def spellCheckLaneAfterKey(): List[BenchmarkRunner.Benchmark] =
+    val config   = ChromeOn.config
+    val snapshot = DictionaryLoader.loadSnapshot(config.languageToolsConfig.spellCheck, WarmDictionary.cacheFor(config))
+    val base     = editorState(loremIpsumProse(300), None)
+    val warmed = SpellChecker.refreshDiagnostics(
+      base.copy(persisted = base.persisted.copy(config = config)),
+      snapshot
+    )
+    val held    = buffer(warmed)
+    val content = held.document.content
+    val at      = content.lineColumnToOffset(150, 40)
+    val keyed = warmed.copy(persisted =
+      warmed.persisted.copy(buffers =
+        warmed.persisted.buffers.updated(
+          BufferId(1),
+          held.copy(document =
+            held.document.edited(
+              Rope(content.sliceString(0, at) + "x" + content.sliceString(at, content.weight)),
+              ChangeSet.single(content.weight, at, at, "x")
+            )
+          )
+        )
+      )
+    )
+    def marks(state: AppState): Int = state.runtime.languageService.diagnosticsState.diagnostics.values.map(_.size).sum
+    List(
+      BenchmarkRunner.Benchmark(
+        "spellcheck.lane_refresh_after_key_prose",
+        3,
+        20,
+        () => assert(marks(SpellChecker.refreshDiagnostics(keyed, snapshot)) > 10_000),
+        () => SpellChecker.refreshDiagnostics(keyed, snapshot)
+      ),
+      BenchmarkRunner.Benchmark(
+        "spellcheck.lane_entries_after_key_prose",
+        3,
+        20,
+        () => assert(SpellChecker.analyzedEntries(keyed, snapshot).values.map(_.diagnostics.size).sum > 10_000),
+        () => SpellChecker.analyzedEntries(keyed, snapshot)
+      )
+    )
+
+  /** Publishing the check of one key in 300 paragraphs of spell-checked prose, and the lines the next frame repaints
+    * for it: replacing the lines the check read again, and rebuilding the document's diagnostics whole, as a publish
+    * does when what is shown no longer descends from the last one.
+    */
+  private def spellCheckPublishAfterKey(): List[BenchmarkRunner.Benchmark] =
+    val config   = ChromeOn.config
+    val snapshot = DictionaryLoader.loadSnapshot(config.languageToolsConfig.spellCheck, WarmDictionary.cacheFor(config))
+    val base     = editorState(loremIpsumProse(300), None)
+    val warmed = SpellChecker.refreshDiagnostics(base.copy(persisted = base.persisted.copy(config = config)), snapshot)
+    val printed = SpellChecker.applyIfCurrent(
+      warmed,
+      SpellChecker.analyzedEntries(warmed, snapshot),
+      SpellChecker.analysisFingerprints(warmed, snapshot.fingerprints),
+      snapshot.fingerprints
+    )
+    val held    = buffer(printed)
+    val content = held.document.content
+    val at      = content.lineColumnToOffset(150, 40)
+    val keyed = DiagnosticsEditRemap.carried(
+      printed,
+      printed.copy(persisted =
+        printed.persisted.copy(buffers =
+          printed.persisted.buffers.updated(
+            BufferId(1),
+            held.copy(document =
+              held.document.edited(
+                Rope(content.sliceString(0, at) + "x" + content.sliceString(at, content.weight)),
+                ChangeSet.single(content.weight, at, at, "x")
+              )
+            )
+          )
+        )
+      )
+    )
+    val unbased = keyed.copy(runtime =
+      keyed.runtime.copy(languageService =
+        keyed.runtime.languageService
+          .copy(diagnosticsState = keyed.runtime.languageService.diagnosticsState.copy(spellBases = Map.empty))
+      )
+    )
+    val checked  = SpellChecker.analyzedEntries(keyed, snapshot)
+    val expected = SpellChecker.analysisFingerprints(keyed, snapshot.fingerprints)
+    def repainted(from: AppState): Int =
+      val before    = from.runtime.languageService.diagnosticsState
+      val published = SpellChecker.applyIfCurrent(from, checked, expected, snapshot.fingerprints)
+      val after     = published.runtime.languageService.diagnosticsState
+      after.diagnostics.iterator.map { (uri, now) =>
+        AnnotationLineIndex
+          .changedLines(before.diagnostics.getOrElse(uri, LineDiagnostics.empty), now, after.lastMoves.get(uri))
+          .size
+      }.sum
+    List(
+      BenchmarkRunner.Benchmark(
+        "spellcheck.publish_after_key_prose_windowed",
+        3,
+        20,
+        () => assert(repainted(keyed) <= 3),
+        () => repainted(keyed)
+      ),
+      BenchmarkRunner.Benchmark(
+        "spellcheck.publish_after_key_prose_whole",
+        3,
+        20,
+        () => assert(repainted(unbased) <= 3),
+        () => repainted(unbased)
+      )
     )
 
   /** The commit of an Enter in a document holding [[Tokens]] semantic tokens, five to a line, moving every one below

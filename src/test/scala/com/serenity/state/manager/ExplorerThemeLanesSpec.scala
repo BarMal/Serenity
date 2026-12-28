@@ -17,8 +17,7 @@ import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
 import com.serenity.testkit.AwaitCondition.awaitValue
-import com.serenity.testkit.SharedDictionary
-import com.serenity.testkit.VirtualTime.runVirtual
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{DirEntry, DirectoryTreeData, PanelPosition, PanelTarget}
 import com.serenity.ui.presets.UiPresetStore
@@ -33,7 +32,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * a newer request supersedes an older one on the same lane, and a result that is no longer current when it reaches the
   * dispatcher is dropped.
   */
-class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
+class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -115,7 +114,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
           dictionaryCache = SharedDictionary.default
         )
         .copy(fileManager = new GatedFileManager(listings))
-      manager <- StateManager.fromRuntime(runtime)
+      manager <- acquire(StateManager.fromRuntime(runtime))
     yield manager
 
   private val root  = Path.of("/workspace/project")
@@ -161,7 +160,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
         loaded <- manager.getCurrentState.map(explorerTree(_).flatMap(_.entries.get(child)))
       yield (typed, loaded)
 
-    runVirtual(program) shouldBe (List("x"), None)
+    runVirtualOwning(program) shouldBe (List("x"), None)
   }
 
   it should "apply the listing once it arrives while the explorer still shows its directory" in {
@@ -177,7 +176,9 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
         tree     <- awaitValue(manager.getCurrentState)(explorerTree(_).exists(_.entries.contains(child)))
       yield explorerTree(tree).map(t => (t.entries.get(child), t.expandedPaths.contains(child)))
 
-    runVirtual(program) shouldBe Some((Some(List(DirEntry(nested.path, "Main.scala", isDirectory = false))), true))
+    runVirtualOwning(program) shouldBe Some(
+      (Some(List(DirEntry(nested.path, "Main.scala", isDirectory = false))), true)
+    )
   }
 
   it should "drop a listing for a directory the explorer navigated away from before it arrived" in {
@@ -195,7 +196,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
         tree     <- manager.getCurrentState.map(explorerTree)
       yield tree.map(t => (t.rootPath, t.entries.keySet))
 
-    runVirtual(program) shouldBe Some((other, Set(other)))
+    runVirtualOwning(program) shouldBe Some((other, Set(other)))
   }
 
   it should "report a failed listing with the same message as before" in {
@@ -212,7 +213,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
         tree     <- manager.getCurrentState.map(explorerTree)
       yield (logged, tree.map(_.entries.contains(child)))
 
-    runVirtual(program) shouldBe (List(s"[FILE] Failed to load directory $child: permission denied"), Some(false))
+    runVirtualOwning(program) shouldBe (List(s"[FILE] Failed to load directory $child: permission denied"), Some(false))
   }
 
   "Opening an explorer root" should "pin the panel at once and fill in its listing when it arrives" in {
@@ -246,7 +247,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
         }
       yield (pinned.map(t => (t.rootPath, t.entries)), explorerTree(filled).map(_.entries(cwd)), selected, cwd)
 
-    val (pinned, listed, selected, cwd) = runVirtual(program)
+    val (pinned, listed, selected, cwd) = runVirtualOwning(program)
     pinned shouldBe Some((cwd, Map.empty))
     listed shouldBe Some(List(DirEntry(readme.path, "README.md", isDirectory = false)))
     selected shouldBe Some(Some(readme.path))
@@ -264,7 +265,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
         typed    <- manager.getCurrentState.map(_.persisted.buffers.values.map(_.document.content.toString).toList)
       yield typed
 
-    runVirtual(program) shouldBe List("x")
+    runVirtualOwning(program) shouldBe List("x")
   }
 
   it should "apply only the latest of two rapid switches, whichever load finishes first" in {
@@ -284,7 +285,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
         afterBeta  <- awaitValue(themeName(manager))(_ == "beta")
       yield (initial, afterAlpha, afterBeta)
 
-    runVirtual(program) shouldBe ("dark", "dark", "beta")
+    runVirtualOwning(program) shouldBe ("dark", "dark", "beta")
   }
 
   it should "fill two explorers showing the same directory, not let one listing supersede the other" in {
@@ -327,7 +328,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
       yield (listingIn(PanelPosition.Left)(filled), listingIn(PanelPosition.Right)(filled))
 
     val expected = Some(List(DirEntry(nested.path, "Main.scala", isDirectory = false)))
-    runVirtual(program) shouldBe (expected, expected)
+    runVirtualOwning(program) shouldBe (expected, expected)
   }
 
   "A theme save" should "still land when a forced quit arrives while it is being written" in {
@@ -359,7 +360,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers:
         landed   <- writes.deliveredCount("my-theme")
       yield landed
 
-    runVirtual(program) shouldBe 1
+    runVirtualOwning(program) shouldBe 1
   }
 
   "A theme load result" should "be dropped once a newer theme has been requested" in {

@@ -144,11 +144,18 @@ object FontLoader:
 
   /** [[previewTextFont]] as a spec. */
   def previewTextSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): FontSpec =
-    roleSpec(resolve(config.textFontFamily), config.scaledTextFontSize, config.textLigatures)
+    offTheCodeGrid(
+      roleSpec(resolve(config.textFontFamily), config.scaledTextFontSize, config.textLigatures),
+      config,
+      resolve
+    )
 
   /** [[previewUiFont]] as a spec. */
   def previewUiSpec(config: FontConfig, resolve: String => String = LogicalFontFamilies.system.resolve): FontSpec =
-    roleSpec(resolve(config.uiFontFamily), config.scaledUiFontSize, config.uiLigatures)
+    offTheCodeGrid(roleSpec(resolve(config.uiFontFamily), config.scaledUiFontSize, config.uiLigatures), config, resolve)
+
+  private def offTheCodeGrid(font: FontSpec, config: FontConfig, resolve: String => String): FontSpec =
+    font.copy(measured = font != previewCodeSpec(config, resolve))
 
   /** Resolving a family can ask fontconfig, which spawns a process: it runs when the `IO` does, on a blocking thread.
     */

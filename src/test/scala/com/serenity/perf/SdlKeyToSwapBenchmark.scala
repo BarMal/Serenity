@@ -14,7 +14,7 @@ import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{StateManagerOwner, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.ScreenIdentity
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow, SdlKeyTranslation}
@@ -177,7 +177,7 @@ private[perf] object SdlKeyToSwapBenchmark:
   /** One run at `interval`: `warmupKeys` keys that are not reported, then `keys` that are. */
   def trial(window: SdlGlWindow, geometry: Geometry, interval: Int, options: Options)(using
     IORuntime
-  ): IO[Outcome] =
+  )(using StateManagerOwner): IO[Outcome] =
     val metrics = TestMeasure.cellMetrics(LaptopFrameBenchmarks.codeFont)
     val grid    = ViewportSize(geometry.logicalWidth / metrics.charWidth, geometry.logicalHeight / metrics.lineHeight)
     for
@@ -437,26 +437,27 @@ private[perf] object SdlKeyToSwapBenchmark:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      import cats.effect.unsafe.implicits.global
-      val properties = sys.props.toMap
-      val options    = Options.parse(properties).fold(message => sys.error(message), identity)
-      val sdl = Sdl.load(properties, java.nio.file.Files.exists(_)) match
-        case Right(loaded) => loaded
-        case Left(error)   => sys.error(s"libSDL3 did not load: ${error.describe}")
-      val driver  = properties.getOrElse("serenity.sdl3.driver", "offscreen")
-      val request = WindowRequest.parse(properties)
-      val asked = request match
-        case WindowRequest.Logical(width, height) => (width, height)
-        case WindowRequest.Fullscreen | WindowRequest.Granted =>
-          (WindowRequest.default.width, WindowRequest.default.height)
-      val lines = SdlGlWindow
-        .open(sdl, SdlGlWindow.Settings(SdlPresentWindow.Title, asked._1, asked._2, Some(driver)))
-        .use {
-          case Left(error)   => IO.raiseError(new IllegalStateException(s"no GL window: ${error.describe}"))
-          case Right(window) => report(window, driver, request, options)
-        }
-        .unsafeRunSync()
-      lines.foreach(println)
+      StateManagerOwner.scoped:
+        import cats.effect.unsafe.implicits.global
+        val properties = sys.props.toMap
+        val options    = Options.parse(properties).fold(message => sys.error(message), identity)
+        val sdl = Sdl.load(properties, java.nio.file.Files.exists(_)) match
+          case Right(loaded) => loaded
+          case Left(error)   => sys.error(s"libSDL3 did not load: ${error.describe}")
+        val driver  = properties.getOrElse("serenity.sdl3.driver", "offscreen")
+        val request = WindowRequest.parse(properties)
+        val asked = request match
+          case WindowRequest.Logical(width, height) => (width, height)
+          case WindowRequest.Fullscreen | WindowRequest.Granted =>
+            (WindowRequest.default.width, WindowRequest.default.height)
+        val lines = SdlGlWindow
+          .open(sdl, SdlGlWindow.Settings(SdlPresentWindow.Title, asked._1, asked._2, Some(driver)))
+          .use {
+            case Left(error)   => IO.raiseError(new IllegalStateException(s"no GL window: ${error.describe}"))
+            case Right(window) => report(window, driver, request, options)
+          }
+          .unsafeRunSync()
+        lines.foreach(println)
 
   /** What a reader of the rows needs to know about how the keys were made and counted. */
   private[perf] def headerNotes(options: Options): List[String] =
@@ -480,7 +481,7 @@ private[perf] object SdlKeyToSwapBenchmark:
   /** The rows. The header is printed before the first key, so that a run at the wrong size can be stopped untyped. */
   private def report(window: SdlGlWindow, driver: String, request: WindowRequest, options: Options)(using
     IORuntime
-  ): IO[List[String]] =
+  )(using StateManagerOwner): IO[List[String]] =
     for
       expected <- SkiaGlPresentBenchmarks.arrange(window, request)
       size     <- SkiaGlPresentBenchmarks.settledLogicalSize(window)

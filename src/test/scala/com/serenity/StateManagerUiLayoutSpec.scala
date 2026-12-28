@@ -34,14 +34,16 @@ class StateManagerUiLayoutSpec extends AnyFlatSpec with Matchers with StateManag
 
   private def editorOn(configPath: Path): StateManager =
     val initial = ConfigManager.loadConfigIO(Some(configPath.toString)).unsafeRunSync()
-    StateManager
-      .apply(
-        testLogger("StateManagerUiLayoutSpec"),
-        sessionRootOverride = Some(TestTemp.directory("ui-layout-session")),
-        initialConfig = initial,
-        configPersistencePath = Some(configPath),
-        dictionaryCache = SharedDictionary.cacheFor(initial)
-      )
+    acquire(
+      StateManager
+        .apply(
+          testLogger("StateManagerUiLayoutSpec"),
+          sessionRootOverride = Some(TestTemp.directory("ui-layout-session")),
+          initialConfig = initial,
+          configPersistencePath = Some(configPath),
+          dictionaryCache = SharedDictionary.cacheFor(initial)
+        )
+    )
       .unsafeRunSync()
 
   private def configFile(text: String): Path =

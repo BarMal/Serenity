@@ -7,7 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,7 +17,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** A middle click pastes the primary selection where it lands (#3143), as Linux editors do: the caret goes to the
   * click, then the text goes in, and the clipboard Ctrl+V pastes is left alone.
   */
-class MiddleClickPasteSpec extends AnyFlatSpec with Matchers:
+class MiddleClickPasteSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -26,12 +26,14 @@ class MiddleClickPasteSpec extends AnyFlatSpec with Matchers:
 
   private def inEditor(content: String): (StateManager, BufferId) =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
-    val sm = StateManager(
-      LoggerFactory[IO].getLogger(using LoggerName("MiddleClickPasteSpec")),
-      dictionaryCache = SharedDictionary.default,
-      initialConfig = com.serenity.ChromeOn.config,
-      layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-    ).unsafeRunSync()
+    val sm = own(
+      StateManager(
+        LoggerFactory[IO].getLogger(using LoggerName("MiddleClickPasteSpec")),
+        dictionaryCache = SharedDictionary.default,
+        initialConfig = com.serenity.ChromeOn.config,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
+    )
     val bufferId = sm.createBuffer(content, None).unsafeRunSync()
     sm.setBufferForPane(PaneId(0), bufferId).unsafeRunSync()
     sm.applyEvent(ResizeEvent(ViewportSize(80, 24))).unsafeRunSync()

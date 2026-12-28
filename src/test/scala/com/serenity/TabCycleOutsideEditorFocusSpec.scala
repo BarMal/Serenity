@@ -11,7 +11,7 @@ import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.state.reducers.PopupSurfaceReducer
 import com.serenity.testkit.AwaitCondition.awaitValue
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.{DirectoryTreeData, PanelPosition, ViewportSize}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,7 +19,7 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
 /** Ctrl+Tab / Ctrl+Shift+Tab step from the buffer in the active editor pane, whatever surface has focus. */
-class TabCycleOutsideEditorFocusSpec extends AnyFlatSpec with Matchers:
+class TabCycleOutsideEditorFocusSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -31,8 +31,10 @@ class TabCycleOutsideEditorFocusSpec extends AnyFlatSpec with Matchers:
   /** A state manager with four buffers in order and the third shown in the only pane. */
   private def fourBuffers(): (StateManager, Vector[BufferId]) =
     val logger = LoggerFactory[IO].getLogger(using LoggerName("TabCycleOutsideEditorFocusSpec"))
-    val sm = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    val sm = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    )
       .unsafeRunSync()
     (1 to 3).foreach(index => sm.createBuffer(s"buffer $index", None).unsafeRunSync())
     val order = sm.getCurrentState.unsafeRunSync().persisted.bufferOrder.toVector

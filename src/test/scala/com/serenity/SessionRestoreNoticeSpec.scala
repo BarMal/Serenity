@@ -124,11 +124,13 @@ class SessionRestoreNoticeSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   private def launch(root: Path, openPath: Option[Path]): IO[AppState] =
-    StateManager(
-      testLogger("SessionRestoreNoticeSpec"),
-      sessionRootOverride = Some(root),
-      dictionaryCache = SharedDictionary.default,
-      layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+    acquire(
+      StateManager(
+        testLogger("SessionRestoreNoticeSpec"),
+        sessionRootOverride = Some(root),
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
     ).flatMap { stateManager =>
       AppStartup.initializeState(
         stateManager,

@@ -7,6 +7,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 import com.serenity.config.AppConfig
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -40,6 +41,6 @@ class ColourValuesWithoutAwtSpec extends AnyFlatSpec with Matchers:
       classes should not be empty
       classes
         .filter(file => names(Files.readAllBytes(file), AwtColour))
-        .map(file => compiledMain.relativize(file).toString) shouldBe Nil
+        .map(file => SourcePaths.relative(compiledMain, file)) shouldBe Nil
     }
   }
