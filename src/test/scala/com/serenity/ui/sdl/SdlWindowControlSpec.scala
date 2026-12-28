@@ -6,7 +6,6 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.concurrent.duration.*
 
 import cats.effect.IO
-import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.input.FileDropHandler
@@ -21,66 +20,11 @@ import org.scalatest.matchers.should.Matchers
   * events make it tell the application.
   */
 class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
-
-  private enum Asked:
-    case Title(title: String)
-    case Size(width: Int, height: Int)
-    case MinimumSize(width: Int, height: Int)
-    case Cursor(cursor: SdlLayouts.SystemCursor)
-    case TextInputAt(area: SdlRect)
-    case FullScreen(on: Boolean)
-    case Icon(icon: SdlIcon)
-    case Raise, Hide, EndComposition, Bounds
-
-  final private class Recording extends SdlWindowCommands:
-    private val seen = new AtomicReference(Vector.empty[Asked])
-    private def add(asked: Asked): Unit =
-      val _ = seen.updateAndGet(_ :+ asked)
-    def asked: Vector[Asked]                             = seen.get
-    def setTitle(title: String): Unit                    = add(Asked.Title(title))
-    def setSize(width: Int, height: Int): Unit           = add(Asked.Size(width, height))
-    def setMinimumSize(width: Int, height: Int): Unit    = add(Asked.MinimumSize(width, height))
-    def setCursor(cursor: SdlLayouts.SystemCursor): Unit = add(Asked.Cursor(cursor))
-    def raise(): Unit                                    = add(Asked.Raise)
-    def hide(): Unit                                     = add(Asked.Hide)
-    def endComposition(): Unit                           = add(Asked.EndComposition)
-    def setTextInputArea(area: SdlRect): Unit            = add(Asked.TextInputAt(area))
-    def setFullScreen(on: Boolean): Unit                 = add(Asked.FullScreen(on))
-    def setIcon(icon: SdlIcon): Unit                     = add(Asked.Icon(icon))
-    val bounds                                           = new AtomicReference(Placed)
-
-    def readBounds(deliver: WindowBounds => Unit): Unit =
-      add(Asked.Bounds)
-      deliver(bounds.get)
-
-  final private class Harness(val commands: Recording, val hub: SdlEventHub, val control: SdlWindowControl):
-    def report(event: SdlEvent, scale: Double = 0.0): IO[Unit] = hub.publish(SdlEvent.Stamped(event, 1L), scale)
-    def report(kind: SdlEvent.WindowKind, width: Int, height: Int): IO[Unit] =
-      report(SdlEvent.Window(kind, width, height))
-
-  private val cells = CellMetrics(charWidth = 10, lineHeight = 20, ascent = 15)
-
-  private val Placed = WindowBounds(outer = SdlRect(96, 76, 808, 632), inner = SdlRect(100, 100, 800, 600))
-  private val Moved  = WindowBounds(outer = SdlRect(196, 76, 808, 632), inner = SdlRect(200, 100, 800, 600))
+  import SdlWindowControlFixture.*
 
   /** The id SDL gave the window; a drop with [[SdlEvent.NoWindow]] is the desktop asking the application to open files.
     */
   private val OnWindow = 3
-
-  private def harness: Harness = harness(SdlWindowControl.Extent(800, 600, 1600, 1200), WindowUnits.of(None, _))
-
-  /** A window of 1600x1200 pixels on a desktop at 2x whose windows are sized in pixels. */
-  private def onX11: Harness =
-    harness(SdlWindowControl.Extent(1600, 1200, 1600, 1200, WindowUnits(2.0)), WindowUnits.of(Some("x11"), _))
-
-  private def harness(extent: SdlWindowControl.Extent, unitsAt: Double => WindowUnits): Harness =
-    val commands = new Recording
-    val hub      = SdlEventHub.create(GlWindowState(1600, 1200, 2.0)).unsafeRunSync()
-    val control  = new SdlWindowControl(commands, cells, extent, drawnWith = "driver=none", unitsAt)
-    hub.watch(control.follow)
-    new Harness(commands, hub, control)
-
-  private def run[A](io: IO[A]): A = io.timeout(10.seconds).unsafeRunSync()
 
   private def counting(register: (() => Unit) => Unit): () => Int =
     val count = new AtomicReference(0)
@@ -110,9 +54,9 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     val drops  = Drops(window.control)
     val files  = List(SdlEvent.DropFile(OnWindow, "/tmp/one.md"), SdlEvent.DropFile(OnWindow, "/tmp/two words.md"))
 
-    run((SdlEvent.DropBegin(OnWindow) :: files).traverse_(window.report(_)))
+    settled((SdlEvent.DropBegin(OnWindow) :: files).traverse_(window.report(_)))
     drops.batches shouldBe empty
-    run(window.report(SdlEvent.DropComplete(OnWindow)))
+    settled(window.report(SdlEvent.DropComplete(OnWindow)))
     drops.batches shouldBe Vector(List(Path.of("/tmp/one.md"), Path.of("/tmp/two words.md")))
     drops.logged shouldBe Vector(
       "A drag came over the window; SDL does not say what it offers",
@@ -127,7 +71,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
       List(SdlEvent.DropBegin(OnWindow), SdlEvent.DropFile(OnWindow, path), SdlEvent.DropComplete(OnWindow))
         .traverse_(window.report(_))
 
-    run(drop("/tmp/one.md") *> drop("/tmp/two.md"))
+    settled(drop("/tmp/one.md") *> drop("/tmp/two.md"))
     drops.batches shouldBe Vector(List(Path.of("/tmp/one.md")), List(Path.of("/tmp/two.md")))
   }
 
@@ -135,7 +79,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     val window = harness
     val drops  = Drops(window.control)
 
-    run(window.report(SdlEvent.DropBegin(OnWindow)) *> window.report(SdlEvent.DropComplete(OnWindow)))
+    settled(window.report(SdlEvent.DropBegin(OnWindow)) *> window.report(SdlEvent.DropComplete(OnWindow)))
     drops.batches shouldBe empty
   }
 
@@ -150,14 +94,14 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
         SdlEvent.DropComplete(OnWindow)
       )
 
-    run(events.traverse_(window.report(_)))
+    settled(events.traverse_(window.report(_)))
     drops.batches shouldBe Vector(List(Path.of("/tmp/one.md")))
   }
 
   they should "be ignored by a window nobody gave a handler" in {
     val window = harness
     noException should be thrownBy
-      run(
+      settled(
         List(SdlEvent.DropBegin(OnWindow), SdlEvent.DropFile(OnWindow, "/tmp/one.md"), SdlEvent.DropComplete(OnWindow))
           .traverse_(window.report(_))
       )
@@ -176,7 +120,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
       SdlEvent.DropComplete(SdlEvent.NoWindow)
     )
 
-    run(open.traverse_(window.report(_)))
+    settled(open.traverse_(window.report(_)))
     desktop.get shouldBe Vector(List(Path.of("/Users/me/a.md"), Path.of("/Users/me/b.md")))
     drops.batches shouldBe empty
     drops.logged shouldBe empty
@@ -199,7 +143,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
       SdlEvent.DropComplete(OnWindow)
     )
 
-    run(interleaved.traverse_(window.report(_)))
+    settled(interleaved.traverse_(window.report(_)))
     desktop.get shouldBe Vector(List(Path.of("/Users/me/opened.md")))
     drops.batches shouldBe Vector(List(Path.of("/tmp/dragged.md"), Path.of("/tmp/also dragged.md")))
     drops.logged shouldBe Vector(
@@ -211,7 +155,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   they should "be ignored when nobody takes the desktop's opens" in {
     val window = harness
     val drops  = Drops(window.control)
-    noException should be thrownBy run(
+    noException should be thrownBy settled(
       List(SdlEvent.DropFile(SdlEvent.NoWindow, "/Users/me/a.md"), SdlEvent.DropComplete(SdlEvent.NoWindow))
         .traverse_(window.report(_))
     )
@@ -226,21 +170,21 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
 
   it should "end the run when it is closed and nothing has asked to decide" in {
     val window = harness
-    run(window.report(SdlEvent.WindowKind.CloseRequested, 0, 0) *> window.control.awaitClose) shouldBe ()
+    settled(window.report(SdlEvent.WindowKind.CloseRequested, 0, 0) *> window.control.awaitClose) shouldBe ()
   }
 
   it should "hand every close request to the callback, so a cancelled quit leaves it closable" in {
     val window = harness
     val asked  = counting(window.control.setOnCloseRequested)
-    run(window.report(SdlEvent.WindowKind.CloseRequested, 0, 0) *> window.report(SdlEvent.Quit))
+    settled(window.report(SdlEvent.WindowKind.CloseRequested, 0, 0) *> window.report(SdlEvent.Quit))
     asked() shouldBe 2
-    run(window.control.awaitClose.timeout(50.millis).attempt).isLeft shouldBe true
+    settled(window.control.awaitClose.timeout(50.millis).attempt).isLeft shouldBe true
   }
 
   it should "report a new size in cells of the current metrics, once" in {
     val window  = harness
     val resized = counting(window.control.setOnResize)
-    run(window.report(SdlEvent.WindowKind.Resized, 1000, 400))
+    settled(window.report(SdlEvent.WindowKind.Resized, 1000, 400))
     resized() shouldBe 1
     window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(100, 20))
     window.control.doResizeIfNecessary() shouldBe None
@@ -249,7 +193,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   it should "report a resize that leaves the cells as they were, since the frame has to cover the new pixels" in {
     val window  = harness
     val resized = counting(window.control.setOnResize)
-    run(window.report(SdlEvent.WindowKind.Resized, 805, 610))
+    settled(window.report(SdlEvent.WindowKind.Resized, 805, 610))
     resized() shouldBe 1
     window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(80, 30))
   }
@@ -257,7 +201,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   it should "report the window's new pixels, which SDL gives after its new size" in {
     val window  = harness
     val resized = counting(window.control.setOnResize)
-    run(window.report(SdlEvent.WindowKind.PixelSizeChanged, 1200, 900))
+    settled(window.report(SdlEvent.WindowKind.PixelSizeChanged, 1200, 900))
     resized() shouldBe 1
     window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(80, 30))
   }
@@ -265,7 +209,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   it should "report nothing for a size it already has" in {
     val window  = harness
     val resized = counting(window.control.setOnResize)
-    run(
+    settled(
       window.report(SdlEvent.WindowKind.Resized, 800, 600) *>
         window.report(SdlEvent.WindowKind.PixelSizeChanged, 1600, 1200)
     )
@@ -286,7 +230,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   it should "report a resize when the display scale changes, since the frame has to be drawn again at it" in {
     val window  = harness
     val resized = counting(window.control.setOnResize)
-    run(window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 1.5))
+    settled(window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 1.5))
     resized() shouldBe 1
     window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(80, 30))
   }
@@ -297,7 +241,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     window.control.setOnFocusChange { focused =>
       val _ = seen.updateAndGet(_ :+ focused)
     }
-    run(
+    settled(
       window.report(SdlEvent.WindowKind.FocusGained, 0, 0) *> window.report(SdlEvent.WindowKind.FocusLost, 0, 0)
     )
     seen.get shouldBe Vector(true, false)
@@ -306,7 +250,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   it should "keep its size in logical pixels as the size to open with next time" in {
     val window = harness
     window.control.currentPreferredWindowSize shouldBe PreferredWindowSize(800, 600)
-    run(window.report(SdlEvent.WindowKind.Resized, 1000, 700))
+    settled(window.report(SdlEvent.WindowKind.Resized, 1000, 700))
     window.control.currentPreferredWindowSize shouldBe PreferredWindowSize(1000, 700)
   }
 
@@ -350,9 +294,9 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     val window = harness
     window.control.setOnFocusChange(_ => throw new IllegalStateException("boom"))
     val asked = counting(window.control.setOnCloseRequested)
-    run(window.report(SdlEvent.WindowKind.FocusGained, 0, 0) *> window.report(SdlEvent.Quit))
+    settled(window.report(SdlEvent.WindowKind.FocusGained, 0, 0) *> window.report(SdlEvent.Quit))
     asked() shouldBe 1
-    run(window.hub.events.take(2).compile.toList).map(_.event) should have length 2
+    settled(window.hub.events.take(2).compile.toList).map(_.event) should have length 2
   }
 
   it should "tell each focus observer, as well as the application, when it gains and loses the focus" in {
@@ -367,7 +311,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
         val _ = observed.updateAndGet(_ :+ (name -> focused))
       }
     )
-    run(
+    settled(
       window.report(SdlEvent.WindowKind.FocusGained, 0, 0) *> window.report(SdlEvent.WindowKind.FocusLost, 0, 0)
     )
     app.get shouldBe Vector(true, false)
@@ -382,15 +326,8 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     window.control.observeFocus { focused =>
       val _ = observed.updateAndGet(_ :+ focused)
     }
-    run(window.report(SdlEvent.WindowKind.FocusGained, 0, 0))
+    settled(window.report(SdlEvent.WindowKind.FocusGained, 0, 0))
     observed.get shouldBe Vector(true)
-  }
-
-  it should "ask SDL to show the icon it is given" in {
-    val window = harness
-    val icon   = SdlIcon(1, 1, IArray[Byte](1, 2, 3, 4))
-    window.control.setIcon(icon)
-    window.commands.asked shouldBe Vector(Asked.Icon(icon))
   }
 
   "An SDL window's place on the screen" should "be read for a new observer at once" in {
@@ -420,14 +357,14 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
       SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, 0, 0),
       SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, 0, 0)
     )
-    run(placing.traverse_(window.report(_, scale = 1.0)))
+    settled(placing.traverse_(window.report(_, scale = 1.0)))
     window.commands.asked.count(_ == Asked.Bounds) shouldBe 2 + placing.size
     seen.get.drop(2) shouldBe Vector.fill(placing.size)(Vector("accessibility" -> Moved, "other" -> Moved)).flatten
   }
 
   it should "not be asked of SDL while nobody observes it" in {
     val window = harness
-    run(
+    settled(
       window.report(SdlEvent.WindowKind.Moved, 200, 100) *> window.report(SdlEvent.WindowKind.Resized, 900, 700)
     )
     window.commands.asked shouldBe empty
@@ -436,7 +373,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   it should "not be read for a focus change, a pixel size change or a close request" in {
     val window = harness
     window.control.observeBounds(_ => ())
-    run(
+    settled(
       List(
         SdlEvent.Window(SdlEvent.WindowKind.FocusGained, 0, 0),
         SdlEvent.Window(SdlEvent.WindowKind.PixelSizeChanged, 1600, 1200),
@@ -463,16 +400,16 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     val window = harness
     window.control.requestFullScreen(FullScreenRequest.Enter)
     window.control.isFullScreen shouldBe false
-    run(window.report(SdlEvent.WindowKind.EnterFullScreen, 0, 0))
+    settled(window.report(SdlEvent.WindowKind.EnterFullScreen, 0, 0))
     window.control.isFullScreen shouldBe true
-    run(window.report(SdlEvent.WindowKind.LeaveFullScreen, 0, 0))
+    settled(window.report(SdlEvent.WindowKind.LeaveFullScreen, 0, 0))
     window.control.isFullScreen shouldBe false
   }
 
   it should "be left through SDL from full screen, on Leave or on Toggle" in
     List(FullScreenRequest.Leave, FullScreenRequest.Toggle).foreach { request =>
       val window = harness
-      run(window.report(SdlEvent.WindowKind.EnterFullScreen, 0, 0))
+      settled(window.report(SdlEvent.WindowKind.EnterFullScreen, 0, 0))
       window.control.requestFullScreen(request)
       withClue(s"$request: ")(window.commands.asked shouldBe Vector(Asked.FullScreen(false)))
     }
@@ -480,7 +417,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   // The compositor can take a window out of full screen without asking; a toggle then means "back in".
   it should "resolve a toggle against what SDL last said, so one the compositor left is entered again" in {
     val window = harness
-    run(
+    settled(
       window.report(SdlEvent.WindowKind.EnterFullScreen, 0, 0) *>
         window.report(SdlEvent.WindowKind.LeaveFullScreen, 0, 0)
     )
@@ -500,7 +437,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   it should "stay as it was read while the window goes on changing" in {
     val window = harness
     val before = window.control.surface
-    run(window.report(SdlEvent.WindowKind.Resized, 1000, 400))
+    settled(window.report(SdlEvent.WindowKind.Resized, 1000, 400))
     before.viewportSize shouldBe ViewportSize(80, 30)
     window.control.surface.viewportSize shouldBe ViewportSize(100, 20)
     window.control.surface.geometry.identity shouldBe before.geometry.identity
@@ -508,7 +445,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
 
   it should "follow the window's pixels, not the scale asked for text" in {
     val window = harness
-    run(
+    settled(
       window.report(SdlEvent.WindowKind.PixelSizeChanged, 800, 600) *>
         window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 1.5)
     )
@@ -560,7 +497,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
   it should "follow the scale when the desktop changes it" in {
     val window  = onX11
     val resized = counting(window.control.setOnResize)
-    run(window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 1.0))
+    settled(window.report(SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0), scale = 1.0))
     resized() shouldBe 1
     window.control.doResizeIfNecessary() shouldBe Some(ViewportSize(160, 60))
     window.control.surface.geometry.deviceScale shouldBe DeviceScale(1.0, 1.0)

@@ -49,6 +49,8 @@ final class SdlWindowControl private[sdl] (
   private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
   // What SDL last said: the compositor can leave full screen without being asked, and a request can be refused.
   private val fullScreen = new AtomicBoolean(false)
+  // What SDL answered to the icon, for the first-paint line: the panel shows the desktop file's icon where it refused.
+  private val iconShown = new AtomicReference[Option[String]](None)
 
   /** The window's surface as it is now: a value, so what is read of it does not change with the window. */
   def surface: SurfaceView = shown.get.surface(identity)
@@ -58,7 +60,8 @@ final class SdlWindowControl private[sdl] (
   override def reportFirstPaints(logger: Logger[IO]): IO[Unit] =
     IO(shown.get.extent).flatMap(now =>
       logger.info(
-        s"[WINDOW] host=sdl3 window=${now.pixelWidth}x${now.pixelHeight}px scale=${now.deviceScale} $drawnWith"
+        s"[WINDOW] host=sdl3 window=${now.pixelWidth}x${now.pixelHeight}px scale=${now.deviceScale} $drawnWith" +
+          iconShown.get.fold("")(shown => s" icon=$shown")
       )
     )
 
@@ -87,8 +90,14 @@ final class SdlWindowControl private[sdl] (
 
   def doResizeIfNecessary(): Option[ViewportSize] = pendingResize.getAndSet(None)
 
-  def hide(): Unit                      = commands.hide()
-  def setIcon(icon: SdlIcon): Unit      = commands.setIcon(icon)
+  def hide(): Unit = commands.hide()
+
+  def setIcon(icon: SdlIcon): Unit =
+    commands.setIcon(
+      icon,
+      answer => iconShown.set(Some(answer.fold(error => s"refused (${error.describe})", _ => "shown")))
+    )
+
   def bringToFront(): Unit              = commands.raise()
   def endInputMethodComposition(): Unit = commands.endComposition()
 
