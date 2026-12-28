@@ -48,15 +48,19 @@ private[spellcheck] object ProseTokenizer:
 
   /** The region the line after `line` opens in, and the candidate words in `line` itself. */
   def step(region: ProseRegion, line: String, index: Int): (ProseRegion, List[ProseWord]) =
+    val next = regionAfter(region, line, index)
+    (next, if region == ProseRegion.Prose && next == ProseRegion.Prose then wordsIn(line) else Nil)
+
+  /** The region the line after `line` opens in, found without reading `line`'s words. */
+  def regionAfter(region: ProseRegion, line: String, index: Int): ProseRegion =
     val trimmed = line.trim
     region match
       case ProseRegion.FrontMatter =>
-        (if trimmed == "---" || trimmed == "..." then ProseRegion.Prose else ProseRegion.FrontMatter, Nil)
+        if trimmed == "---" || trimmed == "..." then ProseRegion.Prose else ProseRegion.FrontMatter
       case ProseRegion.Fence(marker) =>
-        (if trimmed.startsWith(marker.toString * 3) then ProseRegion.Prose else region, Nil)
-      case ProseRegion.Prose if index == 0 && trimmed == "---" => (ProseRegion.FrontMatter, Nil)
-      case ProseRegion.Prose =>
-        fenceMarker(trimmed).fold((ProseRegion.Prose, wordsIn(line)))(marker => (ProseRegion.Fence(marker), Nil))
+        if trimmed.startsWith(marker.toString * 3) then ProseRegion.Prose else region
+      case ProseRegion.Prose if index == 0 && trimmed == "---" => ProseRegion.FrontMatter
+      case ProseRegion.Prose => fenceMarker(trimmed).fold(ProseRegion.Prose)(ProseRegion.Fence(_))
 
   private def fenceMarker(trimmed: String): Option[Char] =
     List('`', '~').find(marker => trimmed.startsWith(marker.toString * 3))

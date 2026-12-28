@@ -10,7 +10,7 @@ import com.serenity.lsp.client.DocumentUri
 import com.serenity.project.{ProjectPresence, ProjectTaskResult}
 import com.serenity.rope.Rope
 import com.serenity.session.SessionMetadata
-import com.serenity.spellcheck.SpellChecker
+import com.serenity.spellcheck.{SpellChecker, SpellPreview}
 import com.serenity.state.models.{
   AppState,
   Buffer,
@@ -54,6 +54,9 @@ private[manager] enum EffectResult:
       expected: Map[DocumentUri, SpellCheckFingerprint],
       dictionaryFingerprints: List[SpellCheckDictionaryFingerprint]
   )
+
+  /** The lines on screen of documents just opened, checked ahead of the rest of them (#3225). */
+  case SpellPreviewed(previews: List[SpellPreview])
 
   // File I/O (#1671, #1672): posted by StateManagerFilePersistence's file-lane jobs; see FileResults.
   case FileSaved(save: FileSave, saved: Buffer)
@@ -165,6 +168,7 @@ private[manager] object EffectResult:
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
+      case SpellPreviewed(previews) => SpellPreview.published(state, previews)
 
       case FileSaved(save, saved) => FileResults.saved(state, save, saved)
       case FileReloaded(bufferId, path, contentAtRequest, disk) =>

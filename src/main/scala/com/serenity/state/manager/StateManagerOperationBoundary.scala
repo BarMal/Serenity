@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 import cats.effect.*
 import cats.syntax.all.*
 import com.serenity.config.{AutoSaveMode, SpellCheckConfig, SpellCheckDictionaryFingerprint}
-import com.serenity.diagnostics.{ShutdownTrace, Trace}
+import com.serenity.diagnostics.ShutdownTrace
 import com.serenity.document.CommentRendering
 import com.serenity.io.{FileBrowser, FileEntry}
 import com.serenity.lsp.client.DocumentUri
@@ -396,47 +396,16 @@ final private[manager] class StateManagerOperationBoundary private (
   private def postResult(result: EffectResult): IO[Unit] =
     dispatcher.post(modelCommit.applyResult(result, _ => IO.unit))
 
-  /** Work that cannot be interrupted runs on its own fiber, so only the wait for it is cancelled (see
-    * [[HeldDictionary]]).
-    */
-  private def detachedBlocking[A](work: => A): IO[A] = IO.blocking(work).start.flatMap(_.joinWithNever)
-
-  private def documentAnalysisJob: IO[Unit] =
-    // Once shutdown is asked for, a job with no debounce left would start while persistence drains (#3225).
-    effectsShutdownRequested.tryGet.map(_.isDefined).ifM(IO.unit, analyseDocuments(using logger))
-
-  private def analyseDocuments(using Logger[IO]): IO[Unit] =
-    Trace
-      .timed("analysis.documentAnalysisJob") {
-        modelCommit.currentState.flatMap { snapshot =>
-          val spellCheckConfig = snapshot.persisted.config.languageToolsConfig.spellCheck
-          // With nothing to check the result needs no dictionary, so it is not parsed until there is (#2422).
-          if !SpellChecker.needsDictionary(snapshot) then
-            postResult(
-              EffectResult.DocumentAnalysisCompleted(
-                SpellChecker.analyzedEntries(snapshot, DictionarySnapshot.unloaded),
-                Map.empty,
-                Nil
-              )
-            )
-          else
-            heldDictionary.snapshotFor(spellCheckConfig).flatMap { dictionary =>
-              val expected = SpellChecker.analysisFingerprints(snapshot, dictionary.fingerprints)
-              val analyzed = SpellChecker.analyzedEntries(snapshot, dictionary)
-              announceMissingDictionary(
-                Option
-                  .when(spellCheckConfig.enabled && hasProseToCheck(snapshot))(dictionary.context.missingDictionary)
-                  .flatten
-              ) >>
-                postResult(EffectResult.DocumentAnalysisCompleted(analyzed, expected, dictionary.fingerprints)) >>
-                // Idle time after the result is published, so the first request for corrections does not pay for it.
-                detachedBlocking(dictionary.context.stems.foreach(_.prepareSuggestions()))
-            }
-        }
-      }
-      .handleErrorWith(error =>
-        documentAnalysisInputsRef.set(None) >> logger.error(error)("[ANALYSIS] Document analysis refresh failed")
-      )
+  private val documentAnalysisJob: IO[Unit] =
+    DocumentAnalysisJob(
+      modelCommit.currentState,
+      heldDictionary,
+      postResult,
+      announceMissingDictionary,
+      documentAnalysisInputsRef.set(None),
+      effectsShutdownRequested.tryGet.map(_.isDefined),
+      logger
+    ).run
 
   /** Tells the writer, once per session and only when there is prose to check, that spell check has no dictionary to
     * check against (#1680). It is a notice rather than a diagnostic on the document: nothing is wrong with the text,
@@ -455,9 +424,6 @@ final private[manager] class StateManagerOperationBoundary private (
           modelCommit.updateValidated(model => Some(StateManagerOperationBoundary.withNotice(model, text)))
       )
     }
-
-  private def hasProseToCheck(state: AppState): Boolean =
-    state.persisted.buffers.values.exists(buffer => buffer.usesTextFont && buffer.document.content.weight > 0)
 
 private[manager] object StateManagerOperationBoundary:
 
