@@ -10,7 +10,8 @@ import com.serenity.keystroke.{InputKey, Modifier}
 private[config] object CommandDefaultBindings:
 
   def forPlatform(primaryModifier: Modifier, mac: Boolean): Map[String, List[HotkeyTrigger]] =
-    formatting(primaryModifier) ++ comments(primaryModifier) ++ occurrences(primaryModifier) + fullScreen(mac)
+    formatting(primaryModifier) ++ comments(primaryModifier) ++ occurrences(primaryModifier) +
+      goToHeading(primaryModifier) + fullScreen(mac)
 
   private def formatting(primaryModifier: Modifier): Map[String, List[HotkeyTrigger]] =
     Map("bold" -> 'b', "italic" -> 'i', "underline" -> 'u').view
@@ -38,6 +39,10 @@ private[config] object CommandDefaultBindings:
       "skip-occurrence"        -> chord('k', Modifier.Alt),
       "select-all-occurrences" -> chord('l', Modifier.Shift)
     )
+
+  // VS Code's "Go to Symbol in Editor" (#3225).
+  private def goToHeading(primaryModifier: Modifier): (String, List[HotkeyTrigger]) =
+    "go-to-heading" -> List(HotkeyTrigger(InputKey.Character, Some('o'), Set(primaryModifier, Modifier.Shift)))
 
   // Each platform's own key (#1999): F11 on Linux and Windows, Ctrl+Cmd+F on macOS.
   private def fullScreen(mac: Boolean): (String, List[HotkeyTrigger]) =
