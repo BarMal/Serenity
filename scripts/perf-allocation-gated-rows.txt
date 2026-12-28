@@ -1,0 +1,13 @@
+# Benchmark rows whose allocation fails scripts/compare_perf_runs.py's gate past 1.5x and 1 MiB, instead of only being
+# reported (issue #3235). An entry is a benchmark name; it also covers that name followed by ".<variant>". One entry per
+# line, a comment above each citing why. Blank lines and "#" comments are ignored. A row here must not also be in
+# perf-gate-excluded-rows.txt, which keeps a row out of the memory check altogether.
+
+# Opening the novel: an 8x rise in the first frame's all-threads allocation (11.6 MB -> 93.3 MB, #3225 item 1) passed
+# every check, as allocation was only reported.
+novel.open
+
+# Typing into the novel, as input and as a frame: steady allocations (about 0.4 MB and 0.2 MB) far below the 1 MiB floor
+# that launch-mode splits stay under.
+novel.typing
+novel.typing_frame_2x
