@@ -82,6 +82,7 @@ object SdlLayouts:
     "SDL_WINDOW_SURFACE_VSYNC_ADAPTIVE"       -> -1L,
     "SDL_PIXELFORMAT_XRGB8888"                -> 370546692L,
     "SDL_PIXELFORMAT_ARGB8888"                -> 372645892L,
+    "SDL_PIXELFORMAT_RGBA32"                  -> 376840196L,
     "SDL_GL_RED_SIZE"                         -> 0L,
     "SDL_GL_GREEN_SIZE"                       -> 1L,
     "SDL_GL_BLUE_SIZE"                        -> 2L,
@@ -224,8 +225,10 @@ object SdlLayouts:
   val SurfaceVsyncAdaptive: Int    = at("SDL_WINDOW_SURFACE_VSYNC_ADAPTIVE").toInt
   val PixelFormatXrgb8888: Int     = at("SDL_PIXELFORMAT_XRGB8888").toInt
   val PixelFormatArgb8888: Int     = at("SDL_PIXELFORMAT_ARGB8888").toInt
-  val ButtonLeft: Int              = at("SDL_BUTTON_LEFT").toInt
-  val MouseWheelFlipped: Int       = at("SDL_MOUSEWHEEL_FLIPPED").toInt
+  // Red, green, blue and alpha bytes in that order in memory, whatever the byte order of the machine.
+  val PixelFormatRgba32: Int = at("SDL_PIXELFORMAT_RGBA32").toInt
+  val ButtonLeft: Int        = at("SDL_BUTTON_LEFT").toInt
+  val MouseWheelFlipped: Int = at("SDL_MOUSEWHEEL_FLIPPED").toInt
 
   /** An `SDL_EventType`, by the name the header gives it. */
   def eventType(name: String): Int = at(name).toInt

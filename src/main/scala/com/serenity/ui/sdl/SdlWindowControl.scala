@@ -88,6 +88,7 @@ final class SdlWindowControl private[sdl] (
   def doResizeIfNecessary(): Option[ViewportSize] = pendingResize.getAndSet(None)
 
   def hide(): Unit                      = commands.hide()
+  def setIcon(icon: SdlIcon): Unit      = commands.setIcon(icon)
   def bringToFront(): Unit              = commands.raise()
   def endInputMethodComposition(): Unit = commands.endComposition()
 

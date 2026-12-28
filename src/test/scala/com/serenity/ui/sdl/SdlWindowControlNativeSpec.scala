@@ -152,3 +152,11 @@ class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
     placed.outer.y + placed.outer.height should be >= placed.inner.y + placed.inner.height
     refused shouldBe empty
   }
+
+  it should "show an icon on an X11 window" taggedAs SdlNativeTest in {
+    assume(onX11, "no X server to open a window on")
+    val (_, refused) = controlling("x11") { (window, control) =>
+      IO(control.setIcon(SdlIcon(2, 1, IArray[Byte](-1, 0, 0, -1, 0, 0, -1, -1)))) *> window.onSdlThread(_ => ())
+    }
+    refused shouldBe empty
+  }

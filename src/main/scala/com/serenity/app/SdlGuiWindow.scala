@@ -4,10 +4,11 @@ import java.nio.file.Path
 
 import cats.data.EitherT
 import cats.effect.{IO, Resource}
+import cats.syntax.all.*
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow, SdlWindowControl, SdlWindowHost}
-import com.serenity.ui.skia.SkiaGlPresenter
+import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow, SdlIcon, SdlWindowControl, SdlWindowHost}
+import com.serenity.ui.skia.{RgbaImage, SkiaGlPresenter}
 
 object SdlGuiWindow:
 
@@ -28,6 +29,7 @@ object SdlGuiWindow:
         window    <- EitherT(SdlGlWindow.open(sdl, settings))
         control   <- EitherT(Resource.eval(SdlWindowControl.of(window, metrics, error => report(error.describe))))
         _         <- EitherT.liftF(Resource.eval(IO(control.installDesktopOpens(desktopOpens))))
+        _         <- EitherT.liftF(showIcon(window, control, report).background)
         presenter <- EitherT(SkiaGlPresenter.open(window, timings = timings))
         host      <- EitherT.liftF(Resource.eval(SdlWindowHost(window, control)))
       yield GuiWindow(
@@ -35,3 +37,17 @@ object SdlGuiWindow:
         SdlFramePainter(presenter, () => control.surface, report, timings, control.textInputAt, control.caretPainted)
       )
     opened.value
+
+  // Decoded beside start-up rather than on the way to the first frame. A compositor without the icon protocol refuses
+  // the icon through `report`; its panel shows the desktop file's icon instead.
+  private def showIcon(window: SdlGlWindow, control: SdlWindowControl, report: String => Unit): IO[Unit] =
+    window
+      .onSdlThread(_.currentVideoDriver)
+      .flatMap(driver =>
+        IO.blocking(RgbaImage.applicationIcon)
+          .flatMap {
+            case Right(image) => IO(control.setIcon(SdlIcon(image.width, image.height, image.rgba)))
+            case Left(reason) => IO(report(s"No window icon: $reason"))
+          }
+          .whenA(SdlIcon.shownOn(driver))
+      )

@@ -29,6 +29,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     case Cursor(cursor: SdlLayouts.SystemCursor)
     case TextInputAt(area: SdlRect)
     case FullScreen(on: Boolean)
+    case Icon(icon: SdlIcon)
     case Raise, Hide, EndComposition, Bounds
 
   final private class Recording extends SdlWindowCommands:
@@ -45,6 +46,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     def endComposition(): Unit                           = add(Asked.EndComposition)
     def setTextInputArea(area: SdlRect): Unit            = add(Asked.TextInputAt(area))
     def setFullScreen(on: Boolean): Unit                 = add(Asked.FullScreen(on))
+    def setIcon(icon: SdlIcon): Unit                     = add(Asked.Icon(icon))
     val bounds                                           = new AtomicReference(Placed)
 
     def readBounds(deliver: WindowBounds => Unit): Unit =
@@ -382,6 +384,13 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     }
     run(window.report(SdlEvent.WindowKind.FocusGained, 0, 0))
     observed.get shouldBe Vector(true)
+  }
+
+  it should "ask SDL to show the icon it is given" in {
+    val window = harness
+    val icon   = SdlIcon(1, 1, IArray[Byte](1, 2, 3, 4))
+    window.control.setIcon(icon)
+    window.commands.asked shouldBe Vector(Asked.Icon(icon))
   }
 
   "An SDL window's place on the screen" should "be read for a new observer at once" in {

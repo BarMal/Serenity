@@ -434,6 +434,23 @@ final class Sdl private (
 
   def keyName(key: Int): String = SdlEvent.cString(handle(GetKeyName).invokeExact(key): MemorySegment)
 
+  /** SDL keeps a copy of the icon, so the pixels are only lent for the call. */
+  def setWindowIcon(window: SdlWindow, icon: SdlIcon): Either[SdlError, Unit] =
+    scratch { area =>
+      val pixels = area.allocateFrom(ValueLayout.JAVA_BYTE, IArray.genericWrapArray(icon.rgba).toArray*)
+      val surface = handle(CreateSurfaceFrom).invokeExact(
+        icon.width,
+        icon.height,
+        SdlLayouts.PixelFormatRgba32,
+        pixels,
+        icon.width * 4
+      ): MemorySegment
+      if surface.address() == 0L then Left(failed(CreateSurfaceFrom))
+      else
+        try checked(SetWindowIcon)(handle(SetWindowIcon).invokeExact(window.handle, surface): Boolean)
+        finally handle(DestroySurface).invokeExact(surface): Unit
+    }
+
   def createSystemCursor(cursor: SdlLayouts.SystemCursor): Either[SdlError, SdlCursor] =
     val created = handle(CreateSystemCursor).invokeExact(cursor.id): MemorySegment
     Either.cond(created.address() != 0L, SdlCursor(created), failed(CreateSystemCursor))

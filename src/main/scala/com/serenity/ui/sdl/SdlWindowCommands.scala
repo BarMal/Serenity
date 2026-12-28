@@ -22,6 +22,8 @@ private[sdl] trait SdlWindowCommands:
   /** Asks for full screen or out of it; the window system may refuse, and says what it did with an event. */
   def setFullScreen(on: Boolean): Unit
 
+  def setIcon(icon: SdlIcon): Unit
+
   /** Reads where the window is and gives it to `deliver` on the SDL thread. */
   def readBounds(deliver: WindowBounds => Unit): Unit
 
@@ -41,6 +43,7 @@ private[sdl] object SdlWindowCommands:
     def endComposition(): Unit                        = ask(_.clearComposition(window.handle))
     def setTextInputArea(area: SdlRect): Unit         = ask(_.setTextInputArea(window.handle, area, cursorOffset = 0))
     def setFullScreen(on: Boolean): Unit              = ask(_.setWindowFullscreen(window.handle, on))
+    def setIcon(icon: SdlIcon): Unit                  = ask(_.setWindowIcon(window.handle, icon))
 
     // A driver that cannot say what frame it draws is taken to draw none; SDL itself reports zeros then.
     def readBounds(deliver: WindowBounds => Unit): Unit =
