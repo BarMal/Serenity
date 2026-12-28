@@ -248,8 +248,8 @@ constraints at the top of this document.
 
 ### What moves
 
-Only presence changes move. Nothing moves while the user reads or scrolls, and typing moves nothing unless the
-character reveal below is turned on.
+Presence changes move by default. The document itself moves only through the two effects described below, the
+document settle and the character reveal, and each can be turned off.
 
 | Transition | Motion |
 | --- | --- |
@@ -274,8 +274,35 @@ There are two styles. **Gentle is the default**: a fade and a soft settle into p
 | Easing | Long, soft settle | Quick stop |
 | Stack stagger | 45 ms | 30 ms |
 
+- **The fade is faster than the travel.** A surface is fully visible in roughly the first third of its travel and
+  spends the rest settling into place, so its text is readable while it is still moving.
+- **Entry has a direction.** A surface comes from the side it belongs to: a docked item from its edge, later content
+  from the right or below, earlier content from the left or above.
 - **No bounce and no overshoot** in either style.
 - **Interruptible.** A transition reversed midway continues from where it is, not from the start.
+
+### Document settle
+
+The body of a document fades in and settles into place when the view changes to content that was not on screen.
+
+| Occasion | Direction | Default |
+| --- | --- | --- |
+| A document opens | Rises from below | On |
+| The view changes to another document, tab or page | Later content from the right, earlier from the left | On |
+| The view jumps within a document (go to line, heading, search result) | From the direction of the jump | On |
+| Continuous scrolling brings text into view | From the direction of travel | Off |
+
+- **Timing:** the fade takes about 300 ms and the travel about 720 ms, over about 12 px vertically or 24 px
+  horizontally. A pace setting scales both.
+- **Chunking:** off (the whole body moves as one), by paragraph (each follows the last by about 90 ms), or by line
+  (about 45 ms). **By paragraph is the default.**
+- **Headings lead.** A heading starts about 110 ms before the body beneath it, in every chunking mode.
+- **No clipping edge.** Entering text is never cut off at the edge of its column while it travels.
+- **Each occasion is a separate setting,** so scrolling can be on while page changes are off, or the reverse.
+- **Continuous scrolling is the costly case.** It adds work to every scroll frame and fades text in where the reader
+  is looking, so it stays off unless chosen.
+- **By line is the costly chunking.** A page change moves every visible line separately instead of five or six
+  paragraphs, so it ships only after it has been measured.
 
 ### Character reveal
 
@@ -304,10 +331,31 @@ It applies to typed characters only, not to pasted text, undo, or text that scro
    never causes layout, text measurement or a repaint of the layer's content.
 5. **Damage is bounded.** A frame of a transition damages only the union of the layer's old and new bounds [1].
 6. **Late frames are dropped, not queued.** A transition that misses its budget shows its end state.
-7. **The document is not animated,** with the character reveal as the one exception. Caret movement and scrolling
-   are outside this section; caret glide and smooth scroll are separate proposals [1].
-8. **It must be measured.** Each transition lands with a benchmark, and the typing and scrolling benchmarks must not
-   regress.
+7. **The document is animated only by the document settle and the character reveal.** Caret movement and smooth
+   scrolling are outside this section and are separate proposals [1].
+8. **It must be measured.** No effect ships without the analysis in the next section.
+
+### Performance impact analysis
+
+Every effect in this document is delivered with a measured account of what it costs. Looking better is never a
+reason to accept running slower.
+
+1. **Baseline first.** Before any effect is built, the current figures are recorded on the target laptop and in CI:
+   typing latency, scroll frame time, time to first frame, idle wake-ups, memory footprint and allocation rate. The
+   benchmark suite, the regression gate and the frame-timing log already exist [23].
+2. **Three measurements per effect:** the baseline, the build with the effect off, and the build with it on.
+3. **Off must equal the baseline.** An effect that costs anything when switched off is not merged. This is the fault
+   the old character reveal had [1].
+4. **On has a budget.** Each effect states its allowed cost on each figure before it is built, and is measured
+   against that figure. Typing latency and idle wake-ups have a budget of zero.
+5. **Measured where it matters.** Figures come from the integrated-graphics laptop at 2× scale and on battery, not
+   only from CI [1].
+6. **New benchmarks land with the effect:** one row for each transition while it runs, and one for the worst case
+   (a page change chunked by line on a full window, continuous scrolling with the settle on).
+7. **Degrade, do not stutter.** An effect that misses its frame budget at run time shows its end state, and repeated
+   misses switch that effect to reduced for the session.
+8. **The analysis is written down** in the pull request that adds the effect: the three measurements, the budget and
+   the verdict.
 
 ### Order of delivery
 
@@ -326,6 +374,9 @@ It applies to typed characters only, not to pasted text, undo, or text that scro
   reduced or off [1].
 - **Speed:** a multiplier on every duration.
 - **Character reveal:** on or off, with its own timing.
+- **Document settle:** each occasion on or off; chunking off, by paragraph or by line; pace; distance.
+- **Everything off.** One setting turns off every effect in this section at once, and each effect can also be turned
+  off by itself.
 - **Per transition:** each row of the table above can be turned off.
 - The preset carries these. `motion.*` and `ui.motion.*` are removed keys and cannot be reused [4]; a new namespace
   such as `ui.transitions.*` is proposed.
@@ -395,3 +446,4 @@ notices, modals, high-contrast, HiDPI.
 - [20] `docs/user/keyboard.md`
 - [21] `src/main/scala/com/serenity/ui/widget/`
 - [22] `src/main/scala/com/serenity/ui/theme/InteractionStates.scala`
+- [23] `docs/performance-benchmarks.md`
