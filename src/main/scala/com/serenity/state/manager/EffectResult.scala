@@ -20,6 +20,7 @@ import com.serenity.state.models.{
   FindMatches,
   FindSearchRequest,
   ListPicker,
+  ReadoutAnchor,
   SessionListPurpose,
   SpellCheckCacheEntry,
   SpellCheckFingerprint,
@@ -52,6 +53,9 @@ private[manager] enum EffectResult:
 
   /** The book beside documents in `folder` (#3225), or `None` when that folder holds none. */
   case BookOutlineRead(folder: java.nio.file.Path, book: Option[BookOutline])
+
+  /** The caret came to rest at `anchor` (#3225): the readout is read there if the caret is still there. */
+  case ReadoutRested(anchor: ReadoutAnchor)
 
   case DocumentAnalysisCompleted(
       analyzed: Map[DocumentUri, SpellCheckCacheEntry],
@@ -168,6 +172,7 @@ private[manager] object EffectResult:
       case OutlineRefreshed(bufferId, contentVersion, symbols) =>
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols)
       case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)
+      case ReadoutRested(anchor) => CursorReadoutRest.rested(state, anchor)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
 

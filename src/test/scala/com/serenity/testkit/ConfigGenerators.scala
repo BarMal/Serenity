@@ -258,7 +258,20 @@ object ConfigGenerators:
       menuBar    <- oneOfEnum(MenuBarMode.values)
       fileDialog <- oneOfEnum(FileDialogMode.values)
       layout     <- oneOfEnum(UiLayout.values)
-    yield InterfaceConfig(density, gap, thickness, radius, docked, header, menuBar, fileDialog, layout)
+      readout    <- Gen.oneOf(true, false)
+      rest       <- Gen.choose(0L, 5000L)
+    yield InterfaceConfig(
+      density,
+      gap,
+      thickness,
+      radius,
+      docked,
+      header,
+      menuBar,
+      fileDialog,
+      layout,
+      ReadoutConfig(readout, rest)
+    )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =
     val themeName = Gen.oneOf("light", "dark", "paper", "ink", "high-contrast", "solar")

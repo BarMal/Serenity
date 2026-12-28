@@ -28,6 +28,9 @@ enum LaneKey:
   /** The book beside the focused document, read from disk (#3225): a newer read supersedes one still running. */
   case Manuscript
 
+  /** The cursor readout's rest (#3225): a newer caret move restarts it. */
+  case Readout
+
   /** The "Go to File" finder's walk of the project: reopening the finder supersedes a walk still running. */
   case ProjectFiles
 

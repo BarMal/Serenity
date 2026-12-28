@@ -17,7 +17,7 @@ final private[manager] class StateManagerEditorCapability(
     operations.dispatch(modelCommit.currentState.flatMap(state => modelCommit.commitState(update(state), state)))
 
   def createPane(bufferId: Option[BufferId] = None): IO[PaneId] =
-    modelCommit.currentState.flatMap { state =>
+    operations.dispatch(modelCommit.currentState.flatMap { state =>
       val (newState, paneId) = EditorTransitions.paneInserted(
         state,
         state.persisted.layout.orderedPaneIds.lastOption,
@@ -25,12 +25,12 @@ final private[manager] class StateManagerEditorCapability(
         SplitAxis.Horizontal
       )
       modelCommit.commitState(newState, state).as(paneId)
-    }
+    })
 
   def switchToPane(paneId: PaneId): IO[Unit] =
-    modelCommit.currentState.flatMap { state =>
+    operations.dispatch(modelCommit.currentState.flatMap { state =>
       EditorTransitions.paneSwitched(state, paneId).fold(IO.unit)(modelCommit.commitState(_, state))
-    }
+    })
 
   def getTabOrder(): IO[List[PaneId]] =
     modelCommit.currentState.map(_.persisted.layout.orderedPaneIds)

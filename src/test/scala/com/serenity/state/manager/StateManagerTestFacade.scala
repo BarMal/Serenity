@@ -163,7 +163,8 @@ object StateManagerTestFacade:
       stateManager.composition.editor.getTabOrder()
 
     def handleViewportResize(newSize: ViewportSize): IO[Unit] =
-      stateManager.composition.viewport.handleViewportResize(newSize)
+      val composition = stateManager.composition
+      composition.events.dispatch(composition.viewport.handleViewportResize(newSize))
 
     def pinPanel(content: PanelContent, position: PanelPosition, size: Int): IO[Unit] =
       val composition = stateManager.composition

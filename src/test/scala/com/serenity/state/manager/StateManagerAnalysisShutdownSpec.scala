@@ -54,7 +54,7 @@ class StateManagerAnalysisShutdownSpec extends AnyFlatSpec with Matchers with Re
               DictionaryLoader.loadSnapshot(config, cache)
           )
         )
-        _       <- operations.modelCommit.commitState(prose.copy(), prose)
+        _       <- operations.commitOnDispatcher(prose.copy(), prose)
         _       <- AwaitCondition.awaitValue(IO.blocking(parseStarted.getCount))(_ == 0L)
         outcome <- operations.shutdownEffects().timeout(2.seconds).attempt
         _       <- IO.blocking(parseHeld.countDown())
