@@ -106,9 +106,10 @@ private[renderer] object RendererChromePlan:
     damage: Damage,
     dirtyRowsByPane: Map[PaneId, Set[Int]],
     geometryChanged: Boolean,
-    movedPanes: Set[PaneId]
+    movedPanes: Set[PaneId],
+    counters: FrameCounterBands
   ): ChromeRepaint =
-    val looks  = LineNumberLooks.of(state, context, renderPlan, dirtyRowsByPane)
+    val looks  = LineNumberLooks.of(state, context, renderPlan, dirtyRowsByPane, counters)
     val before = context.caches.frameState.lineNumberLooksFor(persistenceKey)
     context.caches.frameState.rememberLineNumberLooks(persistenceKey, looks.over(before, movedPanes))
     repaintFor(
@@ -378,7 +379,8 @@ private[renderer] object RendererChromePlan:
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     repaint: ChromeRepaint,
-    rails: FrameColumnRails
+    rails: FrameColumnRails,
+    counters: FrameCounterBands
   ): Unit =
     if repaint.spacers then RendererPaneSetup.renderSpacerColumns(state, context, renderPlan.layoutContract)
     // A counter with no row to repaint paints nothing, as every band of it is kept; walking its rows costs as much as
@@ -386,7 +388,15 @@ private[renderer] object RendererChromePlan:
     val numbersToPaint = RendererGutter.paintsColumnRails(state) ||
       renderPlan.layoutContract.panesInOrder.exists((paneId, _) => repaint.numberRows(paneId).nonEmpty)
     if numbersToPaint then
-      RendererGutter.renderLineNumbers(state, context, renderPlan, repaint.numberRows, rails, repaint.railRows)
+      RendererGutter.renderLineNumbers(
+        state,
+        context,
+        renderPlan,
+        repaint.numberRows,
+        rails,
+        counters,
+        repaint.railRows
+      )
     if repaint.statusRow then RendererGutter.renderGutter(state, context, renderPlan.layoutContract)
 
   /** The pixel bands `repaint` leaves alone, to be handed to `clearViewportExcept` so they survive the clear. */
@@ -396,7 +406,8 @@ private[renderer] object RendererChromePlan:
     renderPlan: EditorPaneRenderPlan,
     panes: Map[PaneId, PaneFrameRecord],
     repaint: ChromeRepaint,
-    rails: FrameColumnRails
+    rails: FrameColumnRails,
+    counters: FrameCounterBands
   ): List[PixelRect] =
     val contract = renderPlan.layoutContract
     val editorPaneLayouts =
@@ -421,7 +432,7 @@ private[renderer] object RendererChromePlan:
     val rooms = panes.keys.filterNot(repaint.slack.includes).toSet
     spacers ++ headers.map(toPixels) ++ statusRow.map(toPixels).map(withDescenderBleed(context)) ++
       roomsBelowRows(context, renderPlan, panes, rooms).map(clearOfRowsAbove(context)).filter(_.heightPx > 0) ++
-      keptLineNumberBands(state, context, renderPlan, panes, repaint) ++
+      keptLineNumberBands(state, context, renderPlan, panes, repaint, counters) ++
       keptColumnRailBands(state, repaint, rails)
 
   /** The room below a pane's last row without the pixels it may share with that row at a scale that is not whole: the
@@ -460,14 +471,15 @@ private[renderer] object RendererChromePlan:
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     panes: Map[PaneId, PaneFrameRecord],
-    repaint: ChromeRepaint
+    repaint: ChromeRepaint,
+    counters: FrameCounterBands
   ): List[PixelRect] =
     for
       (paneId, layout) <- renderPlan.layoutContract.panesInOrder
       record           <- panes.get(paneId).toList
       if state.chrome.lineNumbers
       rect <- layout.lineNumberRect.toList ++ layout.rightLineNumberRect.toList
-      band <- RendererGutter.keptRowBands(state, context, paneId, record.snapshot, rect, repaint.numberRows(paneId))
+      band <- counters.counter(state, context, paneId, record.snapshot, rect).keptBands(repaint.numberRows(paneId))
     yield band
 
   /** The counter pixels a repainted line number must not paint on: the top of each kept row below a repainted one. */
@@ -476,14 +488,15 @@ private[renderer] object RendererChromePlan:
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     panes: Map[PaneId, PaneFrameRecord],
-    repaint: ChromeRepaint
+    repaint: ChromeRepaint,
+    counters: FrameCounterBands
   ): List[PixelRect] =
     for
       (paneId, layout) <- renderPlan.layoutContract.panesInOrder
       record           <- panes.get(paneId).toList
       if state.chrome.lineNumbers
       rect <- layout.lineNumberRect.toList ++ layout.rightLineNumberRect.toList
-      band <- RendererGutter.spillGuardBands(state, context, paneId, record.snapshot, rect, repaint.numberRows(paneId))
+      band <- counters.counter(state, context, paneId, record.snapshot, rect).spillGuards(repaint.numberRows(paneId))
     yield band
 
   def pixelRectOf(cellMetrics: CellMetrics)(rect: LayoutRect): PixelRect =

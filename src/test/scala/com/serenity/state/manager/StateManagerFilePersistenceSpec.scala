@@ -80,7 +80,8 @@ class StateManagerFilePersistenceSpec extends AnyFlatSpec with Matchers with Rel
         NoOpLogger.impl[IO],
         lspQueueVar,
         operations.fileLanes,
-        operations.showNotice
+        operations.showNotice,
+        TestDiscardedCopies.fresh()
       )
     )
 

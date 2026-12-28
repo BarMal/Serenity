@@ -55,6 +55,7 @@ final private[manager] class StateManagerOperationBoundary private (
     wrapAhead: WrapAhead
 ):
 
+  val firstSight: FirstSight           = FirstSight(modelCommit.currentState)
   private val AutoSaveLane: Lane.Keyed = Lane.Keyed(LaneKey.AutoSave, LanePolicy.Sequential)
 
   // The input path's last measured placement, so a typed key can skip measuring the pane again (CursorPlacementShortcut).
@@ -145,14 +146,16 @@ final private[manager] class StateManagerOperationBoundary private (
       case _ => IO.unit
 
   /** #1691: `discoverDictionaryFingerprints` is a real filesystem stat per candidate dictionary path, so this only
-    * calls it when there is anything to check (`requiresDocumentAnalysis`) and reuses `dictionaryFingerprintsRef`'s
-    * cached value for as long as the spell-check config it was discovered from stays the same -- a state commit (this
-    * method's caller, via `afterCommit`) fires on every keystroke, but the dictionaries themselves essentially never
-    * change mid-session. `refreshDictionaryFingerprints` is the intentional cache-busting signal for when they do.
+    * calls it when there is anything to check (`SpellChecker.requiresAnalysis`) and reuses
+    * `dictionaryFingerprintsRef`'s cached value for as long as the spell-check config it was discovered from stays the
+    * same -- a state commit (this method's caller, via `afterCommit`) fires on every keystroke, but the dictionaries
+    * themselves essentially never change mid-session. `refreshDictionaryFingerprints` is the intentional cache-busting
+    * signal for when they do.
     */
   def scheduleDocumentAnalysis(): IO[Unit] =
-    modelCommit.currentState.flatMap { state =>
-      if !requiresDocumentAnalysis(state) then IO.unit
+    modelCommit.model.flatMap { model =>
+      val state = model.app
+      if !SpellChecker.requiresAnalysis(state) then IO.unit
       else
         val spellCheckConfig = state.persisted.config.languageToolsConfig.spellCheck
         cachedDictionaryFingerprints(spellCheckConfig).flatMap { dictionaryFingerprints =>
@@ -167,8 +170,8 @@ final private[manager] class StateManagerOperationBoundary private (
                     IO.unit,
                     beforeDocumentAnalysisStart >>
                       submitAfter(
-                        DebouncedEffects.documentAnalysis(state.persisted.config.analysisDebounce),
-                        documentAnalysisJob
+                        FirstSight.analysisEffect(state),
+                        firstSight.thenRun(model, documentAnalysisJob)
                       )
                   )
           }
@@ -401,7 +404,10 @@ final private[manager] class StateManagerOperationBoundary private (
   private def detachedBlocking[A](work: => A): IO[A] = IO.blocking(work).start.flatMap(_.joinWithNever)
 
   private def documentAnalysisJob: IO[Unit] =
-    given Logger[IO] = logger
+    // Once shutdown is asked for, a job with no debounce left would start while persistence drains (#3225).
+    effectsShutdownRequested.tryGet.map(_.isDefined).ifM(IO.unit, analyseDocuments(using logger))
+
+  private def analyseDocuments(using Logger[IO]): IO[Unit] =
     Trace
       .timed("analysis.documentAnalysisJob") {
         modelCommit.currentState.flatMap { snapshot =>
@@ -454,10 +460,6 @@ final private[manager] class StateManagerOperationBoundary private (
 
   private def hasProseToCheck(state: AppState): Boolean =
     state.persisted.buffers.values.exists(buffer => buffer.usesTextFont && buffer.document.content.weight > 0)
-
-  private def requiresDocumentAnalysis(state: AppState): Boolean =
-    state.persisted.config.languageToolsConfig.spellCheck.enabled ||
-      state.runtime.languageService.diagnosticsState.spellCheckCache.nonEmpty
 
 private[manager] object StateManagerOperationBoundary:
 
