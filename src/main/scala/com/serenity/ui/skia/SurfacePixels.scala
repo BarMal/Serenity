@@ -12,14 +12,17 @@ private[skia] object SurfacePixels:
   /** Whether every pixel of `areas`, given in the window's rows, is on `surface` as `shown` has it. Pixels that cannot
     * be read are taken to differ.
     */
-  def same(surface: Surface, shown: LayerImage.Band, areas: List[DeviceArea]): Boolean =
+  def same(surface: Surface, shown: Vector[LayerImage.Tile], areas: List[DeviceArea]): Boolean =
     withPixels(surface.peekPixels(_)) { painted =>
-      withPixels(shown.image.peekPixels(_))(published =>
-        areas.forall(area =>
-          (area.top until area.top + area.height)
-            .forall(row => painted.sameRow(row, published, row - shown.topPx, area.left, area.width))
-        )
-      ).contains(true)
+      shown.forall { tile =>
+        val parts = DeviceAreas.inside(tile.area, areas)
+        parts.isEmpty || withPixels(tile.band.image.peekPixels(_))(published =>
+          parts.forall(part =>
+            (part.top until part.top + part.height)
+              .forall(row => painted.sameRow(row, published, row - tile.imageTopPx, part.left, part.width))
+          )
+        ).contains(true)
+      }
     }.contains(true)
 
   final private class Pixels(memory: MemorySegment, rowBytes: Long, pixelBytes: Long):

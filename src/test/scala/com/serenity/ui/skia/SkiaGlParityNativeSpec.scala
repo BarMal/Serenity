@@ -1,6 +1,6 @@
 package com.serenity.ui.skia
 
-import com.serenity.testkit.{AwtFonts, SdlNativeTest, TestMeasure}
+import com.serenity.testkit.{SdlNativeTest, TestFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity}
@@ -20,7 +20,7 @@ class SkiaGlParityNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWindow
   private val Height = 80
 
   private val metrics = CellMetrics(charWidth = 7, lineHeight = 13, ascent = 10)
-  private val font    = AwtFonts.spec(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12))
+  private val font    = TestFonts.monospaced(12f)
 
   private def settings =
     GlFrameSettings(

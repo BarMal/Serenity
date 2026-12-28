@@ -59,7 +59,7 @@ final class TerminalRenderSurface(
   def setBackgroundColor(color: RenderColor): Unit = screenBuffer.setBackgroundColor(color)
   def getBackgroundColor: RenderColor              = screenBuffer.getBackgroundColor
 
-  override def clearViewportExcept(color: RenderColor, preserved: List[PixelRect]): Unit =
+  override def clearViewportExcept(color: RenderColor, preserved: List[PixelRect], rows: List[PixelRect]): Unit =
     if preserved.isEmpty then clearViewport(color)
     else
       setBackgroundColor(color)
@@ -195,6 +195,11 @@ final class TerminalRenderSurface(
   override def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit = render
 
   // -- PanelOutlineDrawing ----------------------------------------------------------------------------------------
+
+  /** A terminal has no pixels to fill or clip to: what `render` paints replaces whole cells. */
+  override def withClearedPixels(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)(
+    render: => Unit
+  ): Unit = render
 
   /** Draws the frame in the rect's outermost cells -- the border cell `SurfaceFrameLayout` reserves -- with box-drawing
     * glyphs. Only the foreground changes: each cell keeps the background already painted under it, so the frame sits on

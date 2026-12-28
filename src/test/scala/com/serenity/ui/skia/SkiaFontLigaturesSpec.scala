@@ -2,7 +2,7 @@ package com.serenity.ui.skia
 
 import java.util.concurrent.atomic.AtomicBoolean
 
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFonts
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
 class SkiaFontLigaturesSpec extends AnyFlatSpec with Matchers:
 
   // A plain AWT font asks for no ligatures; Serif has an "fi" ligature for shaping to use when they are on.
-  private val serif = AwtFonts.spec(new java.awt.Font(java.awt.Font.SERIF, java.awt.Font.PLAIN, 14))
+  private val serif = TestFonts.serif(14f)
 
   private def glyphPerChar(stretch: SkiaShapedStretch, text: String): Boolean =
     text.indices.forall(stretch.leftEdgeOf(_).isDefined)

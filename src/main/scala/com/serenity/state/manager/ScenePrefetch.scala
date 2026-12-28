@@ -4,7 +4,6 @@ import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.*
-import scala.util.Try
 
 import com.serenity.keystroke.events.PageDown
 import com.serenity.rope.Balance
@@ -98,13 +97,14 @@ object ScenePrefetch:
     prepare: AppState => Unit,
     timer: QuietTimer = QuietTimer.shared,
     executor: Executor = ScrollCountExecutor.shared,
-    quiet: FiniteDuration = WrapAhead.QuietPeriod
+    quiet: FiniteDuration = WrapAhead.QuietPeriod,
+    failures: WrapAhead.PrepareFailures = WrapAhead.PrepareFailures.logging()
   ): WrapAhead =
-    val whenQuiet = WrapAhead.prefetching(prepare, timer, executor, quiet)
+    val whenQuiet = WrapAhead.prefetching(prepare, timer, executor, quiet, failures)
     val previous  = new AtomicReference[Option[AppState]](None)
     state =>
       if previous.getAndSet(Some(state)).exists(pagedTo(_, state)) then
-        executor.execute(() => Try(prepare(state)): Unit)
+        executor.execute(() => WrapAhead.reporting(prepare, state, failures))
       whenQuiet.after(state)
 
   /** Whether the focused pane moved by at least half a screen: a page move, not a step or an edit. */

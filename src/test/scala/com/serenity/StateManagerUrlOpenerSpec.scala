@@ -15,13 +15,14 @@ class StateManagerUrlOpenerSpec extends AnyFlatSpec with Matchers with StateMana
 
   "A state manager" should "open the releases page with the URL opener its window host gave it" in {
     val opened = Ref.unsafe[IO, List[URI]](Nil)
-    val manager = StateManager
-      .apply(
-        testLogger("StateManagerUrlOpenerSpec"),
-        sessionRootOverride = Some(TestTemp.directory("url-opener-state-manager")),
-        urlOpener = uri => opened.update(_ :+ uri)
-      )
-      .unsafeRunSync()
+    val manager = acquire(
+      StateManager
+        .apply(
+          testLogger("StateManagerUrlOpenerSpec"),
+          sessionRootOverride = Some(TestTemp.directory("url-opener-state-manager")),
+          urlOpener = uri => opened.update(_ :+ uri)
+        )
+    ).unsafeRunSync()
 
     manager
       .executeCommand(

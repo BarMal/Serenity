@@ -47,6 +47,43 @@ class WordInProgressDamageSpec extends AnyFlatSpec with Matchers:
       contain allOf (2, 6)
   }
 
+  "A hold that grows as its word is typed" should "repaint the word's cells, not its whole line" in {
+    val typing = WordInProgress.Held(HeldWord(bufferId, 4, 4, 6))
+    val grown  = WordInProgress.Held(HeldWord(bufferId, 4, 4, 7))
+    val damage = DamageProducer.forTransition(holding(typing), holding(grown))
+    val spans  = Damage.damagedSpans(bufferId, damage)
+    def covered(column: Int): Boolean =
+      spans.exists(span => span.row == 4 && span.fromColumn <= column && span.toColumn.forall(column < _))
+    Damage.damagedLines(bufferId, damage) shouldBe empty
+    (4 until 7).forall(covered) shouldBe true
+    covered(8) shouldBe false
+  }
+
+  "A spell mark reaching past the held word" should "have its cells repainted as the hold starts and ends" in {
+    val mark = com.serenity.lsp.model.Diagnostic(
+      com.serenity.lsp.model
+        .LspRange(com.serenity.lsp.model.LspPosition(4, 0), com.serenity.lsp.model.LspPosition(4, 7)),
+      Some(com.serenity.lsp.model.DiagnosticSeverity.Information),
+      "Possible spelling issue",
+      source = Some(com.serenity.spellcheck.SpellChecker.Source),
+      code = Some(com.serenity.spellcheck.SpellChecker.UnknownWordCode)
+    )
+    def marked(state: AppState): AppState =
+      val uri = com.serenity.spellcheck.SpellChecker.diagnosticsUri(state.persisted.buffers(bufferId))
+      state.copy(runtime =
+        state.runtime.copy(languageService =
+          state.runtime.languageService
+            .copy(diagnosticsState = DiagnosticsState(diagnostics = Map(uri -> LineDiagnostics.of(List(mark)))))
+        )
+      )
+    val held   = WordInProgress.Held(HeldWord(bufferId, 4, 4, 7))
+    val damage = DamageProducer.forTransition(marked(holding(WordInProgress.Idle)), marked(holding(held)))
+    val spans  = Damage.damagedSpans(bufferId, damage)
+    (0 until 7).forall(column =>
+      spans.exists(span => span.row == 4 && span.fromColumn <= column && span.toColumn.forall(column < _))
+    ) shouldBe true
+  }
+
   "An unchanged hold" should "repaint nothing" in {
     val held = WordInProgress.Held(HeldWord(bufferId, 4, 0, 3))
     DamageProducer.forTransition(holding(held), holding(held)) shouldBe Damage.Nothing

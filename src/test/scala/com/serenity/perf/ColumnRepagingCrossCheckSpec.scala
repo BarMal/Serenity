@@ -3,7 +3,7 @@ package com.serenity.perf
 import cats.effect.unsafe.implicits.global
 import com.serenity.rope.Balance
 import com.serenity.state.manager.ScrollCountExecutor
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.layout.{LayoutMemos, TextLayoutSnapshot, WrappedLineCache}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -12,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
   * laid out from nothing ([[com.serenity.ui.layout.ColumnPages]]'s cross-check): measured text, real wrapping, the
   * fresh-text ring of the benchmark.
   */
-class ColumnRepagingCrossCheckSpec extends AnyFlatSpec with Matchers:
+class ColumnRepagingCrossCheckSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

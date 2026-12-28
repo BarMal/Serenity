@@ -1,10 +1,8 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, LayoutRect, OverlayRow}
 import com.serenity.ui.renderer.*
 import com.serenity.ui.theme.Theme
@@ -25,7 +23,7 @@ class TextOverlayRendererCellFallbackSpec extends AnyFlatSpec with Matchers:
     theme: Theme,
     config: AppConfig,
     cursorVisible: Boolean,
-    font: Font,
+    font: FontSpec,
     metrics: CellMetrics
   ): Unit = TextOverlayRenderer.render(
     surface,
@@ -33,7 +31,7 @@ class TextOverlayRendererCellFallbackSpec extends AnyFlatSpec with Matchers:
     theme,
     config,
     cursorVisible,
-    AwtFonts.spec(font),
+    font,
     metrics,
     advances
   )
@@ -42,7 +40,7 @@ class TextOverlayRendererCellFallbackSpec extends AnyFlatSpec with Matchers:
 
   "TextOverlayRenderer" should "render a proportional-font overlay row via putString when the surface has no FontRenderContext" in {
     val surface = new MockRenderSurface(80, 8, measuresText = false)
-    val font    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font    = TestFonts.sansSerif(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val rowText = "search: iiiiWWWW"
     val overlay = TextOverlayView(
@@ -63,7 +61,7 @@ class TextOverlayRendererCellFallbackSpec extends AnyFlatSpec with Matchers:
 
   it should "render the overlay row cursor as an inverse-video cell character when the surface has no FontRenderContext" in {
     val surface = new MockRenderSurface(80, 8, measuresText = false)
-    val font    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font    = TestFonts.sansSerif(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val rowText = "search: iiiiWWWW"
     val overlay = TextOverlayView(
@@ -85,7 +83,7 @@ class TextOverlayRendererCellFallbackSpec extends AnyFlatSpec with Matchers:
 
   it should "still use drawRunPx for a proportional-font overlay row when the surface does report a FontRenderContext (GUI mode unchanged)" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.SANS_SERIF, Font.PLAIN, 12)
+    val font    = TestFonts.sansSerif(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val rowText = "search: iiiiWWWW"
     val overlay = TextOverlayView(

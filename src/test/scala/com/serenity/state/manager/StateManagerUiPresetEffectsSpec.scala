@@ -44,6 +44,7 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
       val fontConfigs: Ref[IO, List[FontLoader.FontConfig]],
       val persistedConfigs: Ref[IO, List[AppConfig]],
       val markdownPreviewOpens: Ref[IO, Int],
+      val fullScreenRequests: Ref[IO, List[FullScreenRequest]],
       val presets: StateManagerUiPresetEffects
   ):
     def currentState: AppState = stateRef.get.unsafeRunSync()
@@ -69,7 +70,8 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
 
   private def harness(
     initialState: AppState = AppState.initial,
-    windowSize: Option[PreferredWindowSize] = None
+    windowSize: Option[PreferredWindowSize] = None,
+    fullScreen: Boolean = false
   ): Harness =
     val root      = TestTemp.directory("ui-preset-effects-spec")
     val store     = UiPresetStore(root.resolve("ui-presets.json"))
@@ -78,6 +80,7 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
     val fonts     = Ref.of[IO, List[FontLoader.FontConfig]](Nil).unsafeRunSync()
     val persisted = Ref.of[IO, List[AppConfig]](Nil).unsafeRunSync()
     val previews  = Ref.of[IO, Int](0).unsafeRunSync()
+    val requests  = Ref.of[IO, List[FullScreenRequest]](Nil).unsafeRunSync()
 
     new Harness(
       stateRef,
@@ -86,11 +89,12 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
       fonts,
       persisted,
       previews,
+      requests,
       new StateManagerUiPresetEffects(
         stateRef.get,
         NoOpLogger.impl[IO],
         store,
-        PresetScreen(IO.pure(windowSize)),
+        PresetScreen(IO.pure(windowSize), IO.pure(fullScreen), request => requests.update(_ :+ request)),
         AppThemeManager.create,
         fontConfig => fonts.update(_ :+ fontConfig),
         new RecordingSessionPersistence(triggers, root),
@@ -356,8 +360,20 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "reject applying a preset that requires an unavailable font" in {
-    val fixture    = harness(commandPaletteState())
-    val fontConfig = FontLoader.FontConfig().copy(textFontFamily = "Definitely-Not-An-Installed-Font-XYZ")
+    val defaults = FontLoader.FontConfig()
+    val state    = commandPaletteState()
+    // Off Linux the default catalogue cannot list the machine's families, so it holds none missing; name them outright.
+    val machineFamilies = FontFamilyCatalog(
+      monospace = List(defaults.codeFontFamily),
+      text = List(defaults.textFontFamily),
+      ui = List(defaults.uiFontFamily)
+    )
+    val fixture = harness(
+      state.copy(runtime =
+        state.runtime.copy(capabilities = state.runtime.capabilities.copy(fontFamilies = machineFamilies))
+      )
+    )
+    val fontConfig = defaults.copy(textFontFamily = "Definitely-Not-An-Installed-Font-XYZ")
     val preset = UiPreset(
       name = "Custom",
       config = AppConfig.default.withFontConfig(fontConfig),
@@ -506,4 +522,29 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
 
     fixture.currentRunner.statusMessage shouldBe None
     fixture.store.list().unsafeRunSync().map(_.name) shouldBe List("Custom")
+  }
+
+  it should "put the window into full screen when applying a preset that asks for it" in {
+    val fixture = harness(commandPaletteState())
+    fixture.store.create(UiPreset(name = "Desk", config = AppConfig.default, fullScreen = Some(true))).unsafeRunSync()
+
+    fixture.presets.interpret(UiPresetsIntent.ApplyUiPreset("Desk")).unsafeRunSync()
+
+    fixture.fullScreenRequests.get.unsafeRunSync() shouldBe List(FullScreenRequest.Enter)
+  }
+
+  it should "leave the window alone when applying a preset that names no full screen" in {
+    val fixture = harness(commandPaletteState())
+
+    fixture.presets.interpret(UiPresetsIntent.ApplyUiPreset("Writing")).unsafeRunSync()
+
+    fixture.fullScreenRequests.get.unsafeRunSync() shouldBe Nil
+  }
+
+  it should "record full screen in a preset saved while the window is in full screen" in {
+    val fixture = harness(commandPaletteState(), fullScreen = true)
+
+    fixture.presets.interpret(UiPresetsIntent.SaveUiPresetAsNew("Desk")).unsafeRunSync()
+
+    fixture.store.find("Desk").unsafeRunSync().flatMap(_.fullScreen) shouldBe Some(true)
   }

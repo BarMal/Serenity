@@ -99,7 +99,7 @@ object ScreenReaderTree:
           metrics.toPixelY(node.bounds.height)
         )
       ),
-      controls ++ document.toVector.flatMap(_.lines.flatMap(_.ids)),
+      document.fold(controls)(runs => if controls.isEmpty then runs.ids else controls ++ runs.ids),
       document.flatMap(_.selection)
     )
 

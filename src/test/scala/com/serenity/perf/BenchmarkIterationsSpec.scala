@@ -1,6 +1,7 @@
 package com.serenity.perf
 
 import com.serenity.rope.Balance
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -8,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
   * silently drifting back to a noisy count (via a misplaced literal, or a new scenario added by copy-paste from the old
   * value) would reopen the exact spurious-regression risk that audit measured, with no other test able to catch it.
   */
-class BenchmarkIterationsSpec extends AnyFlatSpec with Matchers:
+class BenchmarkIterationsSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
   given Balance = Balance.default
 
   "every damage.* scenario" should "use BenchmarkIterationCounts.Damage" in {
