@@ -6,14 +6,14 @@ import com.serenity.keystroke.events.{NewTab, ResizeEvent}
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class PaneWidthConstraintSpec extends AnyFlatSpec with Matchers:
+class PaneWidthConstraintSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   behavior of "Layout Engine Width Constraints with Buffer Management"
 
@@ -22,8 +22,10 @@ class PaneWidthConstraintSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO]         = Slf4jFactory.create[IO]
     val logger                      = LoggerFactory[IO].getLogger(using LoggerName("Test"))
 
-    val stateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    val stateManager = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    )
       .unsafeRunSync()
 
     val defaultMinPaneWidth = 50 // Expected default minimum

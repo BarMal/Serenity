@@ -1,9 +1,6 @@
 package com.serenity.ui.theme
 
-import java.awt.Font
-import java.nio.file.Paths
-
-import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, TestFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.{FontDerivation, FontLoader}
 import com.serenity.ui.renderer.FontSpec
@@ -21,9 +18,6 @@ class TextStyleBoldFaceSpec extends AnyFlatSpec with Matchers:
   private def advances(spec: FontSpec): Vector[Float] =
     val font = TestMeasure.faces.faceFor(spec).font
     (0x20 to 0x7e).map(char => font.getWidths(font.getStringGlyphs(char.toChar.toString)).head).toVector
-
-  private def resource(name: String): Font =
-    Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(s"/fonts/$name").toURI).toFile)
 
   private def bundledCode(size: Float, ligatures: Boolean = false): FontSpec =
     FontLoader.previewCodeSpec(FontConfig(fontSize = size, enableLigatures = ligatures))
@@ -80,7 +74,7 @@ class TextStyleBoldFaceSpec extends AnyFlatSpec with Matchers:
   }
 
   "A bold style on Courier Prime, bundled for manuscripts and used as a test font" should "draw bold with its Bold face" in {
-    val base = AwtFonts.spec(resource("CourierPrime-Regular.ttf").deriveFont(Font.PLAIN, 22.0f))
+    val base = BundledFontSpecs.courierPrime(22.0f)
     val bold = FontDerivation.styled(base, TextStyle.bold)
     bold.family shouldBe "Courier Prime"
     drawnSynthetically(bold) shouldBe false
@@ -88,7 +82,7 @@ class TextStyleBoldFaceSpec extends AnyFlatSpec with Matchers:
   }
 
   "A bold style on a font that is not bundled" should "set that family bold" in {
-    val base = AwtFonts.spec(resource("SerenityProseTest.ttf").deriveFont(Font.PLAIN, 14.0f))
+    val base = BundledFontSpecs.proseTest(14.0f)
     val bold = FontDerivation.styled(base, TextStyle.bold)
     (bold.sizePt, bold.isBold) shouldBe (14.0f, true)
     val named = TestFontSpecs.logical("Serif", 14f)

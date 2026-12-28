@@ -1,11 +1,9 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.layout.{Layout, LayoutEngine, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -32,7 +30,7 @@ class RendererUnwrappedOverscanClippingSpec extends AnyFlatSpec with Matchers:
     // own font (see RendererCellFallbackSpec, #1105) -- the deterministic way to exercise that path in a headless
     // test environment, where font-rendering quirks can otherwise tip an ordinary monospace font onto the measured
     // path via `shouldUseMeasuredLayout`'s fractional-advance-drift probe.
-    val font        = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font        = TestFonts.monospaced(12f)
     val cellMetrics = TestMeasure.cellMetrics(font)
 
     val paneId      = PaneId(0)
@@ -70,8 +68,8 @@ class RendererUnwrappedOverscanClippingSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewportSize,
-      AwtFonts.spec(font),
-      AwtFonts.spec(font),
+      font,
+      font,
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()

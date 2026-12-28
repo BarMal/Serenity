@@ -14,7 +14,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.{BufferId, Damage, PaneId}
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import fs2.{Chunk, Stream}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -25,7 +25,7 @@ import org.typelevel.log4cats.{Logger, LoggerFactory, LoggerName}
 /** The primary selection as the input loop drives it (#3143): every applied batch offers what is selected, a middle
   * click pastes it, and writing it once it settles is a side effect only -- it never asks for a frame.
   */
-class PrimarySelectionLoopSpec extends AnyFlatSpec with Matchers:
+class PrimarySelectionLoopSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -44,11 +44,13 @@ class PrimarySelectionLoopSpec extends AnyFlatSpec with Matchers:
     body: (Run, List[List[PendingInput]] => IO[Unit]) => IO[A]
   ): A =
     (for
-      stateManager <- StateManager(
-        summon[Logger[IO]],
-        dictionaryCache = SharedDictionary.default,
-        initialConfig = com.serenity.ChromeOn.config,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          summon[Logger[IO]],
+          dictionaryCache = SharedDictionary.default,
+          initialConfig = com.serenity.ChromeOn.config,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       bufferId <- stateManager.createBuffer("", None)
       _        <- stateManager.setBufferForPane(PaneId(0), bufferId)

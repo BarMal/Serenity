@@ -3,14 +3,14 @@ package com.serenity.perf
 import cats.effect.unsafe.implicits.global
 import com.serenity.MockRenderSurface
 import com.serenity.rope.Balance
-import com.serenity.testkit.ArgbPixels
+import com.serenity.testkit.{ArgbPixels, ReleasesStateManagers}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class CountingRenderSurfaceSpec extends AnyFlatSpec with Matchers:
+class CountingRenderSurfaceSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

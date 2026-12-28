@@ -1,9 +1,7 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.state.models.{TextCaretStop, TextVisualLine}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.TextLayoutSnapshot
 import com.serenity.ui.renderer.CharacterRenderer
@@ -108,11 +106,11 @@ class CharacterRendererProportionalSpec extends AnyFlatSpec with Matchers:
 
   it should "render an RTL measured line whose logical endpoints share the right edge" in {
     val text = "אבג"
-    val font = Font("SansSerif", Font.PLAIN, 12)
+    val font = TestFonts.sansSerif(12f)
     val visualLine = TextLayoutSnapshot.visualLineForText(
       text,
       bufferLine = 0,
-      AwtFonts.spec(font),
+      font,
       TestMeasure.layoutMemos(),
       wrapCache = TestMeasure.wrapCache()
     )

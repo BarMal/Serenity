@@ -19,7 +19,7 @@ import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, createPane, markBufferSaved, switchToPane}
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import com.serenity.{setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -29,7 +29,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 /** Undo and redo driven through `StateManager` the way a user drives them (#1930): two buffers side by side, each with
   * its own history.
   */
-class UndoHistoryScenarioSpec extends AnyFlatSpec with Matchers:
+class UndoHistoryScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -38,10 +38,12 @@ class UndoHistoryScenarioSpec extends AnyFlatSpec with Matchers:
     def maxUndoDepth: Int = SessionManager.SessionPolicy().maxUndoDepth
 
     val stateManager: StateManager =
-      StateManager(
-        NoOpLogger[IO],
-        policy = SessionManager.SessionPolicy(maxUndoDepth = maxUndoDepth),
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      acquire(
+        StateManager(
+          NoOpLogger[IO],
+          policy = SessionManager.SessionPolicy(maxUndoDepth = maxUndoDepth),
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       ).unsafeRunSync()
 
     val paneA: PaneId     = stateManager.getCurrentState.unsafeRunSync().persisted.layout.editorPanes.keys.head

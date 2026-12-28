@@ -28,7 +28,7 @@ class TuiEditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateMan
         sessionRootOverride = Some(sessionRoot),
         configPersistencePath = None
       )
-      editor <- makeEditor(testLogger("TuiEditIdleSessionSaveSpec"))
+      editor <- acquire(makeEditor(testLogger("TuiEditIdleSessionSaveSpec")))
       _ <- AppStartup.initializeState(
         editor,
         editor.sessionStartupInfo,

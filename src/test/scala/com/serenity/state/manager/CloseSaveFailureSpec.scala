@@ -15,7 +15,7 @@ import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.theme.config.AppThemeManager
@@ -26,7 +26,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
 /** Choosing Save in the unsaved-changes prompt closes a buffer only once its save has landed (#1708): a failed or
   * conflicting save keeps the buffer open with its edits, and stops a quit or close-all where it is.
   */
-class CloseSaveFailureSpec extends AnyFlatSpec with Matchers:
+class CloseSaveFailureSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -80,7 +80,7 @@ class CloseSaveFailureSpec extends AnyFlatSpec with Matchers:
             dictionaryCache = SharedDictionary.default
           )
           .copy(fileManager = new FailingFileManager(failingNames.map(directory.resolve)))
-        stateManager <- StateManager.fromRuntime(runtime)
+        stateManager <- acquire(StateManager.fromRuntime(runtime))
       yield Fixture(stateManager, quitSignal, directory)
     program.unsafeRunSync()
 
