@@ -100,7 +100,8 @@ object PerformanceBenchmarks:
       LaptopFrameBenchmarks.floatingTypingBenchmarks() ++
       lspAndProjectBenchmarks(projectRoot) ++
       RenderBenchmarks.markdownBenchmarks() ++
-      MeasuredRowCountBenchmarks.benchmarks()
+      MeasuredRowCountBenchmarks.benchmarks() ++
+      OutlineBenchmarks.benchmarks()
 
   private[perf] def ropeBenchmarks(): List[BenchmarkRunner.Benchmark] =
     lazy val jsonText          = largeSingleLineJson(entries = 20_000)
