@@ -386,6 +386,23 @@ object CursorViewport:
         rowsThatFit(buffer, currentState, wrapCache.layoutMemos)
       )
 
+  /** The top `buffer`'s pane rests at, or [[lastScreen]] when it lies past that. */
+  private[manager] def clampedToLastScreen(
+    buffer: Buffer,
+    currentState: AppState,
+    wrapCache: WrappedLineCache
+  ): (Int, Int) =
+    val viewport = buffer.viewport
+    if currentState.persisted.config.surfaceConfig.wordWrapEnabled then
+      val fontConfig = currentState.persisted.config.editorConfig.fontConfig
+      val isTui      = currentState.runtime.capabilities.isCellGrid
+      paneHeightsFor(buffer, currentState, wrapCache).clampedToLastScreen(
+        viewport.topLine,
+        viewport.topVisualLine,
+        paneHeightPxFor(viewport, fontConfig, isTui, wrapCache.layoutMemos)
+      )
+    else lastScreen(buffer, currentState, wrapCache).clamp(viewport.topLine, viewport.topVisualLine)
+
   /** The width a pane wraps at: the terminal's cells, or the code grid's pixels in a window. */
   private def wrapWidthPxFor(
     viewport: Viewport,

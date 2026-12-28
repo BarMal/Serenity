@@ -67,7 +67,8 @@ class StateManagerFilePersistenceLargeFileSpec extends AnyFlatSpec with Matchers
         NoOpLogger.impl[IO],
         queue,
         operations.fileLanes,
-        notice => notices.update(_ :+ notice)
+        notice => notices.update(_ :+ notice),
+        TestDiscardedCopies.fresh()
       )
     )
 
