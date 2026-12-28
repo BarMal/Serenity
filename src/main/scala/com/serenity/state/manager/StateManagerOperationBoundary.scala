@@ -55,7 +55,8 @@ final private[manager] class StateManagerOperationBoundary private (
     wrapAhead: WrapAhead
 ):
 
-  val firstSight: FirstSight           = FirstSight(modelCommit.currentState)
+  val firstSight: FirstSight = FirstSight(modelCommit.currentState)
+  private val layoutAhead    = LayoutAhead(wrapAhead, firstSight.presentation, modelCommit.model, submitEffect)
   private val AutoSaveLane: Lane.Keyed = Lane.Keyed(LaneKey.AutoSave, LanePolicy.Sequential)
 
   // The input path's last measured placement, so a typed key can skip measuring the pane again (CursorPlacementShortcut).
@@ -93,7 +94,7 @@ final private[manager] class StateManagerOperationBoundary private (
         .openedBy(fallbackState, committedState)
         .traverse_(surfaceId => runnerOpened.get.flatMap(_(surfaceId, fallbackState))) >>
       announceClosedDocuments(fallbackState, committedState) >> forgetClosedBuffers(fallbackState, committedState) >>
-      IO(wrapAhead.after(committedState)) >>
+      layoutAhead.after(committedState) >>
       commitsUnobserved.get.ifM(IO.unit, commitObserver.get.flatMap(_(fallbackState, committedState)))
 
   /** A preview that `prepareCommit` put back because the runner went away leaves the font loader on the previewed
