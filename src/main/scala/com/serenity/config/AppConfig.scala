@@ -464,6 +464,12 @@ final case class AppConfig(
   def withPaneHeaderCorners(corners: PaneHeaderCorners): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(paneHeaderCorners = corners))
 
+  def withReadoutEnabled(enabled: Boolean): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(readout = interfaceConfig.readout.copy(enabled = enabled)))
+
+  def withReadoutRestMillis(millis: Long): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(readout = interfaceConfig.readout.copy(restMillis = millis)))
+
   def withThemeFollowConfig(config: ThemeFollowConfig): AppConfig =
     copy(themeFollowConfig = config)
 
