@@ -262,7 +262,7 @@ class StateManagerRuntimeSpec extends AnyFlatSpec with Matchers with ReleasesSta
       beforeRestore <- composition.getCurrentState
       // A loaded session is a fresh state -- its runtime never persisted -- over the same project.
       loadedSession = sessionOver(beforeRestore)
-      _ <- operations.modelCommit.commitState(
+      _ <- operations.commitOnDispatcher(
         composition.restoreSessionIntoCurrentViewport(loadedSession, beforeRestore),
         beforeRestore
       )
