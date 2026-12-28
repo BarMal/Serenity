@@ -1,6 +1,7 @@
 package com.serenity.document
 
 import com.serenity.rope.{Balance, Rope}
+import com.serenity.text.{SectionWordMemo, TextCounts}
 import com.serenity.ui.layout.{Location, Symbol, SymbolKind}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -70,6 +71,24 @@ class SectionWordCountsSpec extends AnyFlatSpec with Matchers:
     val symbols = (0 until 400).toList.map(i => heading(s"Scene $i", i * 2, 2))
 
     SectionWordCounts.attach(Rope(many), symbols).flatMap(_.words).distinct shouldBe List(50)
+  }
+
+  "A section word memo" should "give the counts a fresh count gives" in {
+    SectionWordCounts.attach(Rope(text), headings, SectionWordMemo()) shouldBe SectionWordCounts.attach(
+      Rope(text),
+      headings
+    )
+  }
+
+  it should "count again only the section an edit changed" in {
+    val memo   = SectionWordMemo()
+    val edited = text.replace("five six", "five six seven")
+    val _      = SectionWordCounts.attach(Rope(text), headings, memo)
+
+    val (after, segmented) = TextCounts.countSegmentations(SectionWordCounts.attach(Rope(edited), headings, memo))
+
+    segmented shouldBe 1
+    after.map(_.words) shouldBe List(Some(11), Some(4), Some(1), Some(3))
   }
 
   "Formatting a count" should "group thousands and name the unit" in {

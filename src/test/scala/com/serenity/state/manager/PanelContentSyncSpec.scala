@@ -86,7 +86,7 @@ class PanelContentSyncSpec extends AnyFlatSpec with Matchers:
     val before              = docked(withDoc, SurfaceContent.Outline(List(heading("One", 0))))
     val after               = edited(before, bufferId, "# One\n\n# Two\n")
     val version             = after.persisted.buffers(bufferId).document.contentVersion
-    val symbols             = PanelSymbolLookup.outlineSymbolsForBuffer(after.persisted.buffers(bufferId))
+    val symbols             = PanelSymbolLookup.countedOutlineSymbols(after, after.persisted.buffers(bufferId))
 
     panelContent(PanelContentSync.withRefreshedOutline(after, bufferId, version, symbols)) shouldBe
       SurfaceContent.Outline(List(heading("One", 0, words = Some(0)), heading("Two", 2, words = Some(0))), None)

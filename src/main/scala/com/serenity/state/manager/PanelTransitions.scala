@@ -30,7 +30,7 @@ private[manager] object PanelTransitions:
       case PanelId.Explorer =>
         newestPanelSurface(id, state).fold(PanelPinPlan.LoadExplorerRoot(size))(surface => upsert(surface.content))
       case PanelId.Outline =>
-        upsert(PanelContentSync.outlineContent(state.activeBuffer))
+        upsert(PanelContentSync.outlineContent(state, state.activeBuffer))
       case PanelId.Comments =>
         // #1551: the pin-to-side command and the `CommentDisplayMode` setting used to disagree about whether comments
         // are visible -- pinning always showed live comment content regardless of the setting.

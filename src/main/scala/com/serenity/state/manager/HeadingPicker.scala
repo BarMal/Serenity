@@ -16,7 +16,7 @@ object HeadingPicker:
   /** `state` with the picker open over the focused document's headings, or `None` when no document has focus. */
   def withPickerOpened(state: AppState): Option[AppState] =
     state.focusedBufferId.flatMap(state.persisted.buffers.get).map { buffer =>
-      val headings   = PanelSymbolLookup.outlineSymbolsForBuffer(buffer).filter(_.kind == SymbolKind.Heading)
+      val headings   = PanelSymbolLookup.countedOutlineSymbols(state, buffer).filter(_.kind == SymbolKind.Heading)
       val shallowest = OutlineIndent.shallowestLevel(headings)
       val choices = headings.map { heading =>
         ListChoice(

@@ -82,8 +82,8 @@ private[manager] object PanelContentSync:
       if updated.corresponds(state.runtime.uiSurfaces)(_ eq _) then state
       else state.copy(runtime = state.runtime.copy(uiSurfaces = updated))
 
-  def outlineContent(source: Option[Buffer]): SurfaceContent.Outline =
-    SurfaceContent.Outline(source.map(PanelSymbolLookup.outlineSymbolsForBuffer).getOrElse(Nil))
+  def outlineContent(state: AppState, source: Option[Buffer]): SurfaceContent.Outline =
+    SurfaceContent.Outline(source.map(PanelSymbolLookup.countedOutlineSymbols(state, _)).getOrElse(Nil))
 
   def commentsContent(source: Option[Buffer]): SurfaceContent.Comments =
     SurfaceContent.Comments(source.map(PanelSymbolLookup.commentSymbolsForBuffer).getOrElse(Nil))
@@ -104,7 +104,7 @@ private[manager] object PanelContentSync:
   ): Option[SurfaceContent] =
     content match
       case SurfaceContent.Outline(_, _, _) if sourceSwitched(source, previousSource) =>
-        Some(outlineContent(source))
+        Some(outlineContent(state, source))
       case SurfaceContent.Comments(_, _, _) if commentsChanged(source, previousSource) =>
         Some(commentsContent(source))
       case SurfaceContent.Diagnostics(_, _, _)

@@ -1,12 +1,12 @@
 package com.serenity.document
 
 import com.serenity.rope.Rope
-import com.serenity.text.TextStatistics
+import com.serenity.text.{SectionWordMemo, TextCounts}
 import com.serenity.ui.layout.{Symbol, SymbolKind, WordCountLabel}
 
 /** Per-section word counts (#3225). A section is a heading's body down to the next heading of the same or a higher
   * level, so a chapter's count takes in its scenes; heading lines are left out, so the count is the prose whatever the
-  * markup. Each count is read off the rope's summaries for the span, so no text is copied.
+  * markup.
   */
 object SectionWordCounts:
 
