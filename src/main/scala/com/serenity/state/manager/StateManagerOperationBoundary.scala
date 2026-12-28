@@ -61,7 +61,7 @@ final private[manager] class StateManagerOperationBoundary private (
   val placements: PlacementMemo = PlacementMemo()
 
   // Built here, over the dispatcher's own model ref, because every commit it makes runs this boundary's follow-up work.
-  val modelCommit: ModelCommit = new ModelCommit(modelRef, this, wrapCache)
+  val modelCommit: ModelCommit = new ModelCommit(modelRef, this, wrapCache, CommitGuard.over(dispatcher, logger))
 
   def enqueueEvent(event: com.serenity.keystroke.events.Event): IO[Unit] =
     pendingOperations.update(_ :+ StateManagerOperation.Event(event))
