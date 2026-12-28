@@ -10,30 +10,41 @@ import com.serenity.ui.layout.{Symbol, SymbolKind, WordCountLabel}
   */
 object SectionWordCounts:
 
-  /** `symbols` with each heading's section count; every other symbol is returned as it was. */
-  def attach(content: Rope, symbols: List[Symbol]): List[Symbol] =
+  /** `symbols` with each heading's section count; every other symbol is returned as it was. `count` gives the words of
+    * each heading's own body, in order; by default each is counted afresh.
+    */
+  def attach(
+    content: Rope,
+    symbols: List[Symbol],
+    count: Vector[String] => Vector[Int] = _.map(TextCounts.of(_).words)
+  ): List[Symbol] =
     val headings = symbols.filter(_.kind == SymbolKind.Heading).toVector
     if headings.isEmpty then symbols
     else
-      val ownBody = headings.indices.map(index => bodyWords(content, headings, index)).toVector
-      val counted = headings.indices.map(index => headings(index).location -> sectionWords(headings, ownBody, index))
-      val byPlace = counted.toMap
+      val ownBody = count(headings.indices.map(index => bodyText(content, headings, index)).toVector)
+      val byPlace =
+        headings.indices.map(index => headings(index).location -> sectionWords(headings, ownBody, index)).toMap
       symbols.map(symbol =>
         if symbol.kind == SymbolKind.Heading then symbol.copy(words = byPlace.get(symbol.location)) else symbol
       )
+
+  /** `symbols` with section counts, each section's text counted only if `memo` has not seen it. */
+  def attach(content: Rope, symbols: List[Symbol], memo: SectionWordMemo): List[Symbol] =
+    attach(content, symbols, memo.wordsOf)
 
   export WordCountLabel.{described, formatted}
 
   private def levelOf(symbol: Symbol): Int = symbol.level.getOrElse(1)
 
-  // The words from the line after heading `index` to the next heading of any level.
-  private def bodyWords(content: Rope, headings: Vector[Symbol], index: Int): Int =
+  // The text from the line after heading `index` to the next heading of any level. Both ends are line starts, where no
+  // word runs across, so counting it alone gives what it adds to the whole.
+  private def bodyText(content: Rope, headings: Vector[Symbol], index: Int): String =
     val firstBodyLine = headings(index).location.line + 1
-    if firstBodyLine >= content.lineCount then 0
+    if firstBodyLine >= content.lineCount then ""
     else
       val start = content.lineColumnToOffset(firstBodyLine, 0)
       val end = headings.lift(index + 1).fold(content.weight)(next => content.lineColumnToOffset(next.location.line, 0))
-      if end <= start then 0 else TextStatistics.ofRange(content, start, end).wordCount
+      if end <= start then "" else content.sliceString(start, end)
 
   // Heading `index`'s own body and those of the headings nested under it, up to the next one as high or higher.
   private def sectionWords(headings: Vector[Symbol], ownBody: Vector[Int], index: Int): Int =
