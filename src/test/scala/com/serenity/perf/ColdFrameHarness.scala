@@ -1,6 +1,5 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import cats.effect.unsafe.implicits.global
@@ -14,29 +13,39 @@ import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
 import com.serenity.testkit.{
   ArgbPixels,
-  AwtFonts,
   FrameDiff,
   FrameMismatchDump,
   FramePlanReport,
   PresentAreas,
+  ReleasesStateManagers,
   TestMeasure
 }
 import com.serenity.ui.layout.{BundledInterFont, PixelRect, ViewportSize}
-import com.serenity.ui.renderer.{FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity, ThumbPaint}
+import com.serenity.ui.renderer.{FontSpec, FrameOutput, FramePlan, RendererFramePlanner, ScreenIdentity, ThumbPaint}
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
 
 /** Draws a document through the window's incremental path, one image of a pool at a time, and compares each frame with
   * a cold frame of the same state. The window shows only the rects each frame names, as in
-  * [[PageDownRichDocumentFramesSpec]]; the font is pinned so the wraps do not depend on what the platform maps a
-  * logical family to.
+  * [[PageDownRichDocumentFramesSpec]]; every font is one the repository ships, so the wraps, and the rows a frame
+  * draws, do not depend on what the platform maps a logical family to.
   */
-trait ColdFrameHarness:
+trait ColdFrameHarness extends ReleasesStateManagers:
+  this: org.scalatest.TestSuite =>
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  protected val codeFont    = Font(Font.MONOSPACED, Font.PLAIN, 12)
-  protected val textFont    = BundledInterFont.plain(15f)
-  protected val uiFont      = Font(Font.SANS_SERIF, Font.PLAIN, codeFont.getSize).deriveFont(codeFont.getSize2D)
+  protected val codeFont = FontSpec(
+    "Monaspace Neon",
+    "Monaspace Neon Regular",
+    12f,
+    bold = false,
+    italic = false,
+    ligatures = false,
+    strikethrough = false
+  )
+
+  protected val textFont    = BundledInterFont.spec(15f)
+  protected val uiFont      = BundledInterFont.spec(codeFont.sizePt)
   protected val cellMetrics = TestMeasure.cellMetrics(codeFont)
   protected val uiMetrics   = TestMeasure.cellMetrics(uiFont)
 
@@ -55,6 +64,9 @@ trait ColdFrameHarness:
   /** The renderer the frames are drawn with. A spec pins another only for a gap the suite records. */
   protected def referenceFrames: FrameBackend = SkiaFrames
 
+  /** The caches of one window, or of one cold frame. A spec that draws in a font of its own installs it here. */
+  protected def newCaches(): RenderCaches = TestMeasure.renderCaches()
+
   private def imagePoolSize(persists: Boolean): Int = if persists then 2 else 1
 
   private def deviceWidthPx(scale: Double): Int  = math.ceil(windowWidth * scale).toInt
@@ -62,7 +74,7 @@ trait ColdFrameHarness:
 
   final protected class Pooled(scale: Double, persists: Boolean, frames: FrameImages, caches: RenderCaches):
 
-    def this(scale: Double, persists: Boolean = true, caches: RenderCaches = TestMeasure.renderCaches()) =
+    def this(scale: Double, persists: Boolean = true, caches: RenderCaches = newCaches()) =
       this(
         scale,
         persists,
@@ -106,10 +118,10 @@ trait ColdFrameHarness:
         cursorVisible = false,
         surface,
         viewport,
-        caches.authoritativeScene.forState(state, viewport, AwtFonts.spec(codeFont), AwtFonts.spec(textFont)),
-        AwtFonts.spec(codeFont),
-        AwtFonts.spec(textFont),
-        AwtFonts.spec(uiFont),
+        caches.authoritativeScene.forState(state, viewport, codeFont, textFont),
+        codeFont,
+        textFont,
+        uiFont,
         cellMetrics,
         uiMetrics,
         None,
@@ -147,7 +159,7 @@ trait ColdFrameHarness:
   protected def coldFramePixelsWith[A](state: AppState, scale: Double)(use: Array[Int] => A): A =
     oracleImages.lend(deviceWidthPx(scale), deviceHeightPx(scale), imagePoolSize(persists = false)) { frames =>
       use(
-        Pooled(scale, persists = false, frames, TestMeasure.renderCaches())
+        Pooled(scale, persists = false, frames, newCaches())
           .renderFrame(state, Damage.Everything)
           .rgbPixels
       )
@@ -198,14 +210,16 @@ trait ColdFrameHarness:
         )
       )
       .unsafeRunSync()
-    private val frames    = Pooled(scale)
-    private val paneId    = stateManager.getCurrentState.unsafeRunSync().persisted.layout.editorPanes.keys.head
-    private val shown     = AtomicReference(stateManager.getCurrentState.unsafeRunSync())
-    private val failures  = AtomicReference(Vector.empty[String])
-    private val stepCount = AtomicInteger(0)
-    private val reported  = AtomicInteger(0)
-    private val onScreen  = AtomicReference(frames.renderFrame(shown.get, Damage.Everything).rgbPixels)
-    private val built     = AtomicInteger(0)
+    private val frames       = Pooled(scale)
+    private val paneId       = stateManager.getCurrentState.unsafeRunSync().persisted.layout.editorPanes.keys.head
+    private val shown        = AtomicReference(stateManager.getCurrentState.unsafeRunSync())
+    private val failures     = AtomicReference(Vector.empty[String])
+    private val stepCount    = AtomicInteger(0)
+    private val reported     = AtomicInteger(0)
+    private val onScreen     = AtomicReference(frames.renderFrame(shown.get, Damage.Everything).rgbPixels)
+    private val priorPlan    = AtomicReference(Option.empty[FramePlan])
+    private val built        = AtomicInteger(0)
+    private val layoutCaches = TestMeasure.renderCaches()
 
     def placeCursor(line: Int, column: Int): Unit =
       val before = shown.get
@@ -253,11 +267,21 @@ trait ColdFrameHarness:
       }
 
     /** Replaces the whole state the way a setting change would, then compares the frame it draws with a cold one. */
+    /** `update` committed as a background result lands, then `event`, drawn in one frame: a result that arrives just
+      * before a key, as a busy JVM's spell lane can deliver one.
+      */
+    def landingBefore(event: Event, label: String)(update: AppState => AppState): Unit =
+      step(label) {
+        stateManager.updateState(update).unsafeRunSync()
+        stateManager.applyEvent(event).unsafeRunSync()
+      }
+
     def change(label: String)(update: AppState => AppState): Unit =
       step(label)(stateManager.updateState(update).unsafeRunSync())
 
     private def step(label: String)(act: => Unit): Unit =
       val before = shown.get
+      priorPlan.set(frames.lastPlan)
       act
       val after = stateManager.getCurrentState.unsafeRunSync()
       shown.set(after)
@@ -275,8 +299,36 @@ trait ColdFrameHarness:
               val coldPixels      = ArgbPixels.adopting(width, height, cold)
               failureReport(n, label, drawnPixels, coldPixels, diff, frames.lastPlan, scale)
             else failureLine(n, label, diff, frames.lastPlan)
-          failures.updateAndGet(_ :+ report)
+          failures.updateAndGet(_ :+ s"$report\n${transitionClue(before, after)}")
       }
+
+    /** What a failing step's transition carried that the frame's damage reads (#3182): each buffer's diagnostic lines
+      * that differ between `before` and `after`, whether the edit's recorded move was the one taken, the frame before's
+      * plan (what the back buffer last had drawn), and the diagnostic lines that effects still pending would change.
+      * Waiting for those effects happens on the failing path only.
+      */
+    private def transitionClue(before: AppState, after: AppState): String =
+      def diagnosticsOf(state: AppState, buffer: Buffer) =
+        state.runtime.languageService.diagnosticsState.diagnostics
+          .getOrElse(com.serenity.spellcheck.SpellChecker.diagnosticsUri(buffer), LineDiagnostics.empty)
+      val perBuffer = after.persisted.buffers.values.toList.map { buffer =>
+        val was     = before.persisted.buffers.get(buffer.id).fold(LineDiagnostics.empty)(diagnosticsOf(before, _))
+        val now     = diagnosticsOf(after, buffer)
+        val uri     = com.serenity.spellcheck.SpellChecker.diagnosticsUri(buffer)
+        val move    = after.runtime.languageService.diagnosticsState.lastMoves.get(uri)
+        val trusted = move.exists(known => (known.before eq was) && (known.after eq now))
+        val changed = AnnotationLineIndex.changedLines(was, now, move).toList.sorted
+        s"buffer ${buffer.id}: ${now.all.size} diagnostics, lines changed ${changed.mkString(",")}; move taken $trusted" +
+          s" (move lines ${move.fold("none")(_.lines.toList.sorted.mkString(","))})"
+      }
+      stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
+      val settled = stateManager.getCurrentState.unsafeRunSync()
+      val pending = after.persisted.buffers.values.toList.map { buffer =>
+        val lines = AnnotationLineIndex.changedLines(diagnosticsOf(after, buffer), diagnosticsOf(settled, buffer))
+        s"buffer ${buffer.id}: ${lines.toList.sorted.mkString(",")}"
+      }
+      s"transition: ${perBuffer.mkString("; ")}; frame before: ${FramePlanReport.describe(priorPlan.get)};" +
+        s" lines pending effects change: ${pending.mkString("; ")}"
 
     /** What a cold frame draws for the state as it now stands. */
     def coldFrame(): ArgbPixels =
@@ -302,3 +354,13 @@ trait ColdFrameHarness:
     def mismatches: List[String] = failures.get.take(4).toList
 
     def rowsDrawnByLastFrame: Long = frames.rowsDrawn
+
+    /** The buffer line and text of each row the pane shows now, as its layout wraps them, read through caches of its
+      * own so the frames stay as they would be drawn without it.
+      */
+    def rowTexts: Vector[(Int, String)] =
+      layoutCaches.authoritativeScene
+        .forState(shown.get, viewport, codeFont, textFont)
+        .textSnapshots
+        .get(paneId)
+        .fold(Vector.empty)(_.visualLines.map(line => line.bufferLine -> line.text))

@@ -1,10 +1,7 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-import java.nio.file.Paths
-
 import com.serenity.ReferenceFrames
-import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
 import com.serenity.ui.layout.CharWidth
@@ -22,10 +19,7 @@ class GuiCellGridEmojiSpec extends AnyFlatSpec with Matchers:
   private val black  = RenderColor.fromRgba(0, 0, 0)
   private val grin   = Character.toString(0x1f600)
 
-  private val primary =
-    Font
-      .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
-      .deriveFont(sizePx)
+  private val primary = BundledFontSpecs.monaspaceNeon(sizePx)
 
   private val metrics  = TestMeasure.cellMetrics(primary)
   private val cell     = metrics.charWidth
@@ -46,7 +40,7 @@ class GuiCellGridEmojiSpec extends AnyFlatSpec with Matchers:
       Theme.light,
       syntaxHighlightingEnabled = false,
       styledSegments = Some(List(StyledText(text, style, black, white))),
-      fallback = Some(CellFallback(AwtFonts.spec(primary), fallback, TestMeasure.wrapCache()))
+      fallback = Some(CellFallback(primary, fallback, TestMeasure.wrapCache()))
     )
     reference.pixels
 

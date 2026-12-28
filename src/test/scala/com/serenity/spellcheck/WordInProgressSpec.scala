@@ -8,7 +8,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.{setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +18,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** The word being typed is held back from its spell-check mark until the caret leaves it. Only typing holds a word: a
   * caret that lands in a word any other way -- a click, an arrow, an undo -- leaves its mark showing.
   */
-class WordInProgressSpec extends AnyFlatSpec with Matchers:
+class WordInProgressSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance(weightBalance = 3, heightBalance = 1, leafChunkSize = 30)
 
@@ -27,10 +27,12 @@ class WordInProgressSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     (for
       logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("WordInProgressSpec")))
-      manager <- StateManager(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      manager <- acquire(
+        StateManager(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       bufferId <- manager.createBuffer(text, None)
       initial  <- manager.getCurrentState

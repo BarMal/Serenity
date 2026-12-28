@@ -26,6 +26,12 @@ on:
         description: Extra JVM options appended to SBT_OPTS for this run, for example -Xmx5g, to compare GC behaviour
         required: false
         default: ''
+      # A probe: only these suites run on each OS, in one job per OS, to confirm a cross-OS fix before the nightly. It
+      # runs while CROSS_OS_CI is off, since it is an explicit request; the full suite stays nightly-only there.
+      specs:
+        description: Space-separated suite names to run alone on each OS (app/testOnly), for example com.serenity.app.ProcessSpawnerSpec
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -40,27 +46,29 @@ concurrency:
 
 jobs:
   shards-windows:
-    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule')
+    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule' || inputs.specs != '')
     uses: ./.github/workflows/cross-os-test-shards.yml
     with:
       os: windows-latest
       label: windows
       jvm_opts: ${{ inputs.jvm_opts }}
+      specs: ${{ inputs.specs }}
 
   shards-macos:
-    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule')
+    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule' || inputs.specs != '')
     uses: ./.github/workflows/cross-os-test-shards.yml
     with:
       os: macos-latest
       label: macos
       jvm_opts: ${{ inputs.jvm_opts }}
+      specs: ${{ inputs.specs }}
 
   # Reports each OS's shards as the one required check, passing only when every shard did: a cancelled or skipped shard
   # is not a pass.
   test-windows:
     name: Test (windows)
     needs: shards-windows
-    if: always() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule')
+    if: always() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule' || inputs.specs != '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -78,7 +86,7 @@ jobs:
   test-macos:
     name: Test (macos)
     needs: shards-macos
-    if: always() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule')
+    if: always() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live')) && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule' || inputs.specs != '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -22,6 +22,8 @@ final case class UiPreset(
     targetEditorPaneCount: Option[Int] = None,
     workspaceTree: Option[SessionWorkspaceNode] = None,
     maximizedWorkspaceNodeId: Option[String] = None,
+    // Some(true) enters full screen when applied and Some(false) leaves it; none leaves the window as it is (#1999).
+    fullScreen: Option[Boolean] = None,
     schemaVersion: Int = UiPreset.CurrentSchemaVersion,
     unknownFields: JsonObject = JsonObject.empty,
     configUnknownFields: JsonObject = JsonObject.empty
@@ -212,7 +214,8 @@ object UiPreset:
   def capture(
     name: String,
     state: AppState,
-    preferredWindowSize: Option[com.serenity.config.PreferredWindowSize]
+    preferredWindowSize: Option[com.serenity.config.PreferredWindowSize],
+    fullScreen: Boolean = false
   ): UiPreset =
     val normalizedName = name.trim
     val dockedPanels   = SessionDockedPanel.captureFrom(state)
@@ -228,7 +231,8 @@ object UiPreset:
       dockedPanels = dockedPanels,
       targetEditorPaneCount = Option(state.persisted.layout.editorPanes.size).filter(_ > 0),
       workspaceTree = workspaceTree,
-      maximizedWorkspaceNodeId = SessionWorkspaceNode.captureMaximizedNodeId(state, workspaceTree)
+      maximizedWorkspaceNodeId = SessionWorkspaceNode.captureMaximizedNodeId(state, workspaceTree),
+      fullScreen = Option.when(fullScreen)(true)
     )
 
   def applyToState(preset: UiPreset, state: AppState, presetTheme: Option[Theme]): AppState =
@@ -411,7 +415,7 @@ object UiPreset:
       .encodeObject(preset)
       .remove("unknownFields")
       .remove("configUnknownFields")
-      .filter((key, value) => key != "themeName" || !value.isNull)
+      .filter((key, value) => !(Set("themeName", "fullScreen").contains(key) && value.isNull))
       .add("config", encodedConfig)
     preset.unknownFields.deepMerge(encodedPreset)
   }
@@ -425,6 +429,7 @@ object UiPreset:
     "targetEditorPaneCount",
     "workspaceTree",
     "maximizedWorkspaceNodeId",
+    "fullScreen",
     "schemaVersion"
   )
 
@@ -452,6 +457,7 @@ object UiPreset:
       targetEditorPaneCount    <- cursor.get[Option[Int]]("targetEditorPaneCount")
       workspaceTree            <- cursor.getOrElse[Option[SessionWorkspaceNode]]("workspaceTree")(None)
       maximizedWorkspaceNodeId <- cursor.getOrElse[Option[String]]("maximizedWorkspaceNodeId")(None)
+      fullScreen               <- cursor.getOrElse[Option[Boolean]]("fullScreen")(None)
       schemaVersion            <- cursor.getOrElse[Int]("schemaVersion")(1)
       _ <- Either.cond(
         schemaVersion <= CurrentSchemaVersion,
@@ -476,6 +482,7 @@ object UiPreset:
         targetEditorPaneCount,
         workspaceTree,
         maximizedWorkspaceNodeId,
+        fullScreen,
         schemaVersion,
         unknown,
         configUnknownFields

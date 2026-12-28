@@ -13,7 +13,7 @@ import com.serenity.richtext.{
 }
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.WrapFixtures.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -41,8 +41,9 @@ class IncrementalWrapSpec extends AnyFlatSpec with Matchers:
   private def exoticCase(rnd: Random): Boolean = rnd.nextInt(7) == 0
 
   "an incremental re-wrap" should "equal the cold wrap for random single edits" in {
-    val rnd = Random(20260412L)
-    val resumed = (0 until Cases).map { _ =>
+    val plainProse = (0 until Cases).flatMap { n =>
+      // Each case has a seed of its own: how much a case draws depends on its font's rows, which would shift the rest.
+      val rnd     = Random(20260412L + n)
       val layout  = layouts(rnd.nextInt(layouts.length))
       val width   = widthPx(rnd, layout)
       val exotic  = exoticCase(rnd)
@@ -51,12 +52,18 @@ class IncrementalWrapSpec extends AnyFlatSpec with Matchers:
       val rows    = wrap(before, cache, layout, width)
       val changed = edit(rnd, before, rows, exotic).applyTo(before)
       check(cache, changed, layout, width)
-      if exotic then 0L else incrementalWraps(cache)
+      Option.when(!exotic)(layout -> incrementalWraps(cache))
     }
+    val resumed = plainProse.map(_._2).sum
     info(
-      s"$Cases single edits compared with the cold wrap; ${resumed.sum} of the plain-prose ones resumed incrementally"
+      s"$Cases single edits compared with the cold wrap; $resumed of ${plainProse.size} plain-prose ones resumed incrementally"
     )
-    resumed.sum should be > (Cases * 8L / 10)
+    resumed should be > (plainProse.size * 9L / 10)
+    // How many resume depends a little on where the rows break, so it is held to closely only on fonts that ship with
+    // the app.
+    val onBundledFonts = plainProse.collect { case (layout, count) if layout.bundled => count }
+    onBundledFonts.size should be > Cases / 5
+    onBundledFonts.sum should be > (onBundledFonts.size * 93L / 100)
   }
 
   it should "equal the cold wrap along chains of edits, each applied to the previous incremental result" in {
@@ -310,7 +317,7 @@ class IncrementalWrapSpec extends AnyFlatSpec with Matchers:
         TextLayoutSnapshot.fromBuffer(
           buffer(bold(body, role)),
           200,
-          AwtFonts.spec(serif.font),
+          serif.font,
           wrapCache = wrapCache
         )
       val before = text
@@ -338,7 +345,7 @@ class IncrementalWrapSpec extends AnyFlatSpec with Matchers:
           after,
           0,
           160,
-          AwtFonts.spec(sans.font),
+          sans.font,
           cellMetricsOverride = Some(wideCell),
           wrapCache = cache
         ),

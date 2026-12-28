@@ -15,6 +15,7 @@ import com.serenity.testkit.{
   FrameMismatchDump,
   FramePlanReport,
   PresentAreas,
+  ReleasesStateManagers,
   TestFontSpecs,
   TestMeasure
 }
@@ -28,7 +29,7 @@ import org.scalatest.matchers.should.Matchers
   * typing in a paragraph above or inside a heading, scrolling by rows, and paging through the document, over two images
   * that alternate as the window's pool does and a window that shows only the rects each frame names.
   */
-class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers:
+class HeadingSpacingFramesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

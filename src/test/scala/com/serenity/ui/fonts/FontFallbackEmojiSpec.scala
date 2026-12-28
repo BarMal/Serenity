@@ -1,9 +1,6 @@
 package com.serenity.ui.fonts
 
-import java.awt.Font
-import java.nio.file.Paths
-
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, TestMeasure}
 import com.serenity.text.fallback.{FallbackItemiser, FallbackRun, FontSlot}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,24 +17,21 @@ class FontFallbackEmojiSpec extends AnyFlatSpec with Matchers:
 
   private val emojiSelector = Character.toString(0xfe0f)
 
-  private val codeFont =
-    Font
-      .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
-      .deriveFont(Font.PLAIN, 14.0f)
+  private val codeFont = BundledFontSpecs.monaspaceNeon(14.0f)
 
-  private def coverage(chain: FontFallback) = TestMeasure.measurer.glyphCoverage(AwtFonts.spec(codeFont), chain)
+  private def coverage(chain: FontFallback) = TestMeasure.measurer.glyphCoverage(codeFont, chain)
 
   "A chain with an emoji family" should "order its slots as configured families, the emoji face, then Dialog" in {
     val chain = FontFallback(Vector("Configured"), Some(emoji))
     chain.slotCount shouldBe 4
-    chain.slotFamilies shouldBe Vector("Configured", emoji, Font.DIALOG)
+    chain.slotFamilies shouldBe Vector("Configured", emoji, LogicalFontFamilies.Dialog)
     chain.emojiSlot shouldBe Some(FontSlot(2))
   }
 
   "A chain without one" should "keep the configured families then Dialog, with no emoji slot" in {
     val chain = FontFallback(Vector("Configured"))
     chain.slotCount shouldBe 3
-    chain.slotFamilies shouldBe Vector("Configured", Font.DIALOG)
+    chain.slotFamilies shouldBe Vector("Configured", LogicalFontFamilies.Dialog)
     chain.emojiSlot shouldBe None
   }
 
@@ -51,7 +45,7 @@ class FontFallbackEmojiSpec extends AnyFlatSpec with Matchers:
     val slot  = coverage(chain).emojiSlot.getOrElse(fail("no emoji slot"))
     slot shouldBe FontSlot(1)
     coverage(chain).covers(slot, 0x1f600) shouldBe true
-    chain.specFor(slot, AwtFonts.spec(codeFont)).family shouldBe FontLoader.emojiFontFamily.getOrElse(
+    chain.specFor(slot, codeFont).family shouldBe FontLoader.emojiFontFamily.getOrElse(
       fail("no emoji family")
     )
   }
