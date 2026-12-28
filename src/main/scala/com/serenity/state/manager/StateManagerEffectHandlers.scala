@@ -133,7 +133,8 @@ final private[manager] class StateManagerEffectHandlers(
     () => collapseExpandedPanel(),
     switchToPinnedPanel,
     resizePinnedPanel,
-    showModal
+    showModal,
+    windowFullScreen.request
   )
 
   private val externalChangeEffects = new StateManagerExternalChangeEffects(
@@ -160,7 +161,7 @@ final private[manager] class StateManagerEffectHandlers(
     currentState,
     logger,
     uiPresetStore,
-    PresetScreen(windowSizeProvider),
+    PresetScreen(windowSizeProvider, windowFullScreen.current, windowFullScreen.request),
     themeManager,
     onFontConfigChanged,
     sessionPersistence,
