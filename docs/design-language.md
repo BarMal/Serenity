@@ -248,11 +248,12 @@ constraints at the top of this document.
 
 ### What moves
 
-Only presence changes move. Nothing moves while the user types, reads or scrolls.
+Only presence changes move. Nothing moves while the user reads or scrolls, and typing moves nothing unless the
+character reveal below is turned on.
 
 | Transition | Motion |
 | --- | --- |
-| A surface appears | Fades in and travels about 8 px toward its resting place |
+| A surface appears | Fades in and settles into its resting place |
 | A surface disappears | Fades out over a shorter time, with half the travel |
 | The cursor stack expands or collapses | Items fade and travel in sequence, about 30 ms apart |
 | A surface hides to a chip, or returns | Fades and scales slightly toward the chip |
@@ -262,10 +263,34 @@ Only presence changes move. Nothing moves while the user types, reads or scrolls
 
 ### Timing
 
-- **Three durations:** fast 120 ms, base 180 ms, slow 260 ms. Appearing uses base; disappearing uses fast; docking
-  uses slow.
-- **Decelerating, no bounce, no overshoot.**
+There are two styles. **Gentle is the default**: a fade and a soft settle into place. Snappy is the option.
+
+| | Gentle | Snappy |
+| --- | --- | --- |
+| Appear | about 290 ms | 180 ms |
+| Disappear | about 190 ms | 120 ms |
+| Dock or undock | about 420 ms | 260 ms |
+| Travel | 14 px, with a slight scale-up | 8 px |
+| Easing | Long, soft settle | Quick stop |
+| Stack stagger | 45 ms | 30 ms |
+
+- **No bounce and no overshoot** in either style.
 - **Interruptible.** A transition reversed midway continues from where it is, not from the start.
+
+### Character reveal
+
+A typed character's colour fades from the background colour to its text colour. Serenity had this effect before the
+strip-out, where it did work on every edit even when switched off [3][1]; it returns only under these conditions:
+
+1. **Set by the preset.** Off in the code presets (Code, Compact, Review). On, at the snappy timing of about 220 ms,
+   in the prose presets (Writing, Documentation). The gentle timing of about 420 ms is an option.
+2. **Free when off.** The edit path does no work for it unless it is on.
+3. **Colour only.** The glyph is laid out once and only its colour changes; no text is measured again.
+4. **Bounded.** Only the most recently typed characters are ever in flight, and damage covers only their cells.
+5. **Typing never waits.** The character is committed at once; the reveal is presentation only.
+6. **Benchmarked.** It ships only if the typing benchmark does not regress with it on.
+
+It applies to typed characters only, not to pasted text, undo, or text that scrolls into view.
 
 ### Performance rules
 
@@ -279,8 +304,8 @@ Only presence changes move. Nothing moves while the user types, reads or scrolls
    never causes layout, text measurement or a repaint of the layer's content.
 5. **Damage is bounded.** A frame of a transition damages only the union of the layer's old and new bounds [1].
 6. **Late frames are dropped, not queued.** A transition that misses its budget shows its end state.
-7. **The document is never animated.** Text, caret movement and scrolling are outside this section. Caret glide and
-   smooth scroll are separate proposals [1].
+7. **The document is not animated,** with the character reveal as the one exception. Caret movement and scrolling
+   are outside this section; caret glide and smooth scroll are separate proposals [1].
 8. **It must be measured.** Each transition lands with a benchmark, and the typing and scrolling benchmarks must not
    regress.
 
@@ -296,9 +321,11 @@ Only presence changes move. Nothing moves while the user types, reads or scrolls
 
 ### Settings
 
+- **Style:** gentle or snappy.
 - **Level:** off, reduced (fades only, no travel), or full. The operating system's reduce-motion setting selects
   reduced or off [1].
-- **Speed:** a multiplier on the three durations.
+- **Speed:** a multiplier on every duration.
+- **Character reveal:** on or off, with its own timing.
 - **Per transition:** each row of the table above can be turned off.
 - The preset carries these. `motion.*` and `ui.motion.*` are removed keys and cannot be reused [4]; a new namespace
   such as `ui.transitions.*` is proposed.
