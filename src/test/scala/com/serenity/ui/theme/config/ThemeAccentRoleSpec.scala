@@ -1,7 +1,5 @@
 package com.serenity.ui.theme.config
 
-import java.nio.file.Files
-
 import cats.effect.unsafe.implicits.global
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.Theme
@@ -20,12 +18,7 @@ class ThemeAccentRoleSpec extends AnyFlatSpec with Matchers:
     ThemeConfig.defaultDark.copy(ui = ThemeConfig.defaultDark.ui.copy(accent = accent))
 
   private def reread(config: ThemeConfig): ThemeConfig =
-    val file = Files.createTempFile("accent-theme", ".conf")
-    try
-      ThemeConfigWriter.write(config, file).unsafeRunSync()
-      ThemeConfigLoader().loadThemeFromFile(file).unsafeRunSync()
-    finally
-      val _ = Files.deleteIfExists(file)
+    ThemeConfigLoader().loadThemeFromString(ThemeConfigWriter.render(config)).unsafeRunSync()
 
   "A theme that names no accent" should "use its caret's colour" in {
     val theme = themeOf(withAccent(None))

@@ -29,7 +29,7 @@ final case class Theme(
     info: ThemeColor = Theme.DefaultInfo,
     ownAccent: Option[RenderColor] = None
 ):
-  /** Accent used for interactive affordances such as primary controls: the caret's colour unless the theme names one. */
+  /** Accent for interactive affordances such as primary controls: the caret's colour unless the theme names one. */
   def accent: RenderColor = ownAccent.getOrElse(cursor)
 
   /** Quiet selected-row treatment; selection remains distinguishable from focus outlines. */
