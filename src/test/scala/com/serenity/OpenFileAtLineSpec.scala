@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.command.FileFinderCommands
+import com.serenity.command.{CommandCategory, CommandIntent, FileFinderCommands, NavigationIntent}
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
@@ -44,4 +44,25 @@ class OpenFileAtLineSpec extends AnyFlatSpec with Matchers with StateManagerTest
     state.persisted.buffers.values.count(_.document.filePath.contains(path)) shouldBe 1
     state.focusedBufferId.flatMap(state.persisted.buffers.get).flatMap(_.document.filePath) shouldBe Some(path)
     state.activeCursorPosition shouldBe Some(CursorPosition(3, 0))
+  }
+
+  it should "be a jump Navigate Back returns from, to where the cursor was before the file opened" in {
+    val path         = chapter()
+    val origin       = Files.writeString(path.resolveSibling("01.md"), "# Arrival\none\ntwo\nthree\n")
+    val stateManager = createStateManager("OpenFileAtLineSpec")
+    val _            = settled(stateManager, FileFinderCommands.openFileAtLine(origin, 2))
+    val _            = settled(stateManager, FileFinderCommands.openFileAtLine(path, 3))
+
+    val back = settled(
+      stateManager,
+      com.serenity.command.Command.typed(
+        "navigate-back",
+        "Go back.",
+        CommandIntent.Navigation(NavigationIntent.NavigateBack),
+        CommandCategory.View
+      )
+    )
+
+    back.focusedBufferId.flatMap(back.persisted.buffers.get).flatMap(_.document.filePath) shouldBe Some(origin)
+    back.activeCursorPosition shouldBe Some(CursorPosition(2, 0))
   }
