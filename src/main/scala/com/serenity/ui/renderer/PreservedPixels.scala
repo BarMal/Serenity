@@ -46,10 +46,7 @@ final class PreservedPixels private (
   def repairing(strip: PixelRect, background: RenderColor)(paint: => Unit): Unit =
     clipping.foreach { drawing =>
       drawing.withoutPixels(kept.flatMap(PreservedPixels.outside(_, strip))) {
-        drawing.withPixelClip(strip.xPx, strip.yPx, strip.widthPx, strip.heightPx) {
-          context.surface.pixels.fillPixelRect(strip.xPx, strip.yPx, strip.widthPx, strip.heightPx, background)
-          paint
-        }
+        drawing.withClearedPixels(strip.xPx, strip.yPx, strip.widthPx, strip.heightPx, background)(paint)
       }
     }
 

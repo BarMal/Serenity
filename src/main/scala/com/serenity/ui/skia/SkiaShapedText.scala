@@ -16,7 +16,7 @@ import org.jetbrains.skia.{Canvas, Font, Paint, TextBlob, TextBlobBuilder, TextL
   * drawn at its own left edge continues the glyphs beside it, and a ligature belongs to the range holding its first
   * character.
   */
-sealed trait SkiaShapedStretch:
+trait SkiaShapedStretch:
 
   /** The shaped x of the glyph that starts at this character, `None` when no glyph does (inside a ligature). */
   def leftEdgeOf(charIndex: Int): Option[Float]
@@ -132,8 +132,8 @@ final private class GlyphStretch(
     }
     builder.build()
 
-/** Any other text, laid out by Skia's own shaper with its bidi, script and font-fallback runs. A line cannot be sliced,
-  * so a range is the line drawn so its range starts at `x` and clipped to the range.
+/** Text no other route takes, laid out by Skia's own shaper with its bidi, script and font-fallback runs. A line cannot
+  * be sliced, so a range is the line drawn so its range starts at `x` and clipped to the range.
   */
 final private class LineStretch(line: TextLine, textLength: Int) extends SkiaShapedStretch:
 
@@ -264,7 +264,7 @@ private object RunsStretch:
 
   private val AscentIndex = 1
 
-  private def ascentOf(font: Font): Option[Float] =
+  private[skia] def ascentOf(font: Font): Option[Float] =
     metricsOf.flatMap { handle =>
       val metrics: Object = handle.invoke(font)
       Option(metrics).collect { case values: Array[Float] if values.length > AscentIndex => values(AscentIndex) }
@@ -385,9 +385,11 @@ final class SkiaShapedTextCache(
     if text.forall(_ < FirstCharNeedingScriptRuns) then shapeLatin(text, font)
     else if BidiShaping.shapesAsRuns(text) then shapeBidi(text, font)
     else
-      shapeWithRuns(text, font).getOrElse(
-        if text.contains('\t') then shapeTabbedLine(text, font) else shapeLine(text, font)
-      )
+      shapeWithRuns(text, font)
+        .orElse(shapeByGrapheme(text, font))
+        .getOrElse(
+          if text.contains('\t') then shapeTabbedLine(text, font) else shapeLine(text, font)
+        )
 
   /** Text of plain characters and a few simple symbols, shaped with the font runs `TextLine` would choose; `None` when
     * it is not such text, a character has no font, or the shaper does not give one glyph a character.
@@ -411,6 +413,25 @@ final class SkiaShapedTextCache(
       }
     }
 
+  /** Text of any other left-to-right script, shaped with the runs `TextLine` would choose; `None` for the text
+    * [[GraphemeRuns]] refuses.
+    */
+  private def shapeByGrapheme(text: String, font: ShapingFont): Option[SkiaShapedStretch] =
+    GraphemeRuns.of(text, font.font, fallbacks).flatMap { runs =>
+      val collector = new GlyphCollector()
+      shaper.shape(
+        text,
+        runs.fonts.map((end, runFont) => FontRun(end, runFont)).iterator.asJava,
+        runs.levels.map((end, level) => BidiRun(end, level)).iterator.asJava,
+        runs.scripts.map((end, script) => ScriptRun(end, script)).iterator.asJava,
+        Iterator.single(LanguageRun(text.length, "en")).asJava,
+        font.options,
+        Float.MaxValue,
+        collector
+      )
+      ClusterStretch.of(text, collector.frozen, runs)
+    }
+
   private[skia] def shapeLine(text: String, font: ShapingFont): SkiaShapedStretch =
     val _ = lineN.incrementAndGet()
     new LineStretch(TextLine.Companion.make(text, font.font, font.options), text.length)
@@ -418,7 +439,7 @@ final class SkiaShapedTextCache(
   /** A line with tabs, shaped as a line for each stretch between them with each tab at the advance the base font's own
     * shaping gives it: Skia's line sends a tab to a fallback font, wider than every other path draws it (#3123).
     */
-  private def shapeTabbedLine(text: String, font: ShapingFont): SkiaShapedStretch =
+  private[skia] def shapeTabbedLine(text: String, font: ShapingFont): SkiaShapedStretch =
     val tab = shapeLatin("\t\t", font)
     val advance =
       try tab.leftEdgeOf(1).getOrElse(0f)
@@ -491,12 +512,16 @@ object SkiaShapedTextCache:
 private[skia] object BidiShaping:
 
   /** Whether `text` has a right-to-left character and nothing Skiko's `TextLine` is better at (emoji sequences). */
-  def shapesAsRuns(text: String): Boolean =
-    text.exists(char =>
-      Character.getDirectionality(char) match
-        case Character.DIRECTIONALITY_RIGHT_TO_LEFT | Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC => true
-        case _                                                                                      => false
-    ) && !text.exists(Character.isSurrogate)
+  def shapesAsRuns(text: String): Boolean = readsRightToLeft(text) && !text.exists(Character.isSurrogate)
+
+  def readsRightToLeft(text: String): Boolean =
+    text
+      .codePoints()
+      .anyMatch(codePoint =>
+        Character.getDirectionality(codePoint) match
+          case Character.DIRECTIONALITY_RIGHT_TO_LEFT | Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC => true
+          case _                                                                                      => false
+      )
 
   /** The font of each stretch of `text`: the base font for the characters it has, the fallback font the system chooses
     * for the ones it lacks; a single base-font run when some character has no font at all.
@@ -510,9 +535,12 @@ private[skia] object BidiShaping:
   def skiaFontRuns(runs: Vector[(Int, Font)]): Vector[FontRun] =
     runs.scanLeft(0)(_ + _._1).drop(1).zip(runs).map((end, run) => FontRun(end, run._2))
 
-  def levelRuns(text: String): Vector[BidiRun] =
+  def levelRuns(text: String): Vector[BidiRun] = levels(text).map((end, level) => BidiRun(end, level))
+
+  /** Each bidi run's end and level. */
+  def levels(text: String): Vector[(Int, Int)] =
     val bidi = java.text.Bidi(text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT)
-    Vector.tabulate(bidi.getRunCount)(run => BidiRun(bidi.getRunLimit(run), bidi.getRunLevel(run)))
+    Vector.tabulate(bidi.getRunCount)(run => (bidi.getRunLimit(run), bidi.getRunLevel(run)))
 
   /** A script run for each stretch of one script; what has no script of its own (spaces, digits, punctuation) takes the
     * script before it, or the one after it at the start of the text.

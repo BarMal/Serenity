@@ -1,5 +1,6 @@
 package com.serenity.app
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 
 import scala.concurrent.duration.*
@@ -33,7 +34,7 @@ class ProcessSpawnerSpec extends AnyFlatSpec with Matchers:
         "--renderer=skia-raster",
         "--renderer-trial=skia-raster",
         "--open",
-        "/tmp/serenity-trial-doc.txt"
+        document.toString
       )
   }
 
@@ -61,14 +62,29 @@ class ProcessSpawnerSpec extends AnyFlatSpec with Matchers:
 
   private def spawner(command: List[String], timeout: FiniteDuration) = ProcessSpawner(service, _ => command, timeout)
 
+  private def child(mode: String): List[String] =
+    List(ProcessSpawner.currentRuntime.java, "-cp", testClasspath, "com.serenity.app.ProcessSpawnerChild", mode)
+
+  private lazy val testClasspath: String =
+    val stream = Option(getClass.getResourceAsStream("/crash/test-classpath.txt"))
+      .getOrElse(fail("build.sbt did not generate crash/test-classpath.txt"))
+    try new String(stream.readAllBytes(), StandardCharsets.UTF_8).trim
+    finally stream.close()
+
   "ProcessSpawner" should "answer what the child printed" in {
-    val text = spawner(List("bash", "-c", "echo one; echo two"), 10.seconds).run(Candidate.SkiaRaster).unsafeRunSync()
+    val text = spawner(
+      child("print-two-lines"),
+      30.seconds
+    ).run(Candidate.SkiaRaster).unsafeRunSync()
     text should (include("one") and include("two"))
   }
 
   it should "fail, and stop the child, when it outlives its timeout" in {
     val started = System.nanoTime()
-    val outcome = spawner(List("bash", "-c", "sleep 60"), 1.second).run(Candidate.SkiaRaster).attempt.unsafeRunSync()
+    val outcome = spawner(child("never-finish"), 1.second)
+      .run(Candidate.SkiaRaster)
+      .attempt
+      .unsafeRunSync()
     outcome.left.map(_.getMessage).left.getOrElse("") should include("did not finish")
     ((System.nanoTime() - started) / 1_000_000_000L) should be < 30L
   }

@@ -238,11 +238,28 @@ class VirtualDropCapIncrementalFrameSpec extends AnyFlatSpec with Matchers with 
       }
     }
 
-  "Typing in a body paragraph away from every opening" should "draw as many rows as with openings off" in {
-    val document = novel(90)
+  /** The rows a typed key's frame planned dirty and the area it repainted. Rows drawn would also count the rows a spill
+    * repair's band touches, and how many it clips depends on where the band falls against row edges, which the rows
+    * above shift.
+    */
+  private def workTyping(config: AppConfig, document: RichTextDocument, line: Int, column: Int): (Int, Long) =
+    val session = Session(document, scale = 1.0, config)
+    session.markModified()
+    session.placeCursor(line, column)
+    session(InsertChar('x'), s"type at line $line, column $column")
+    session.mismatches shouldBe empty
+    val plan = session.planOfLastFrame
+    (
+      plan.fold(0)(_.dirtyRowsByPane.valuesIterator.map(_.size).sum),
+      plan.flatMap(_.repaintRegion).fold(0L)(_.map(rect => rect.widthPx.toLong * rect.heightPx).sum)
+    )
 
-    rowsDrawnTyping(openingsOn, document, 2, 300) shouldBe rowsDrawnTyping(openingsOff, document, 2, 300)
-  }
+  "Typing in a body paragraph away from every opening" should
+    "plan as many dirty rows and repaint as much as with openings off" in {
+      val document = novel(90)
+
+      workTyping(openingsOn, document, 2, 300) shouldBe workTyping(openingsOff, document, 2, 300)
+    }
 
   private def coldFrame(config: AppConfig, document: RichTextDocument): ArgbPixels =
     Session(document, scale = 1.0, config).coldFrame()

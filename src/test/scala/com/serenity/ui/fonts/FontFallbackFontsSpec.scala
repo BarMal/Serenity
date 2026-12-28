@@ -1,9 +1,6 @@
 package com.serenity.ui.fonts
 
-import java.awt.Font
-import java.nio.file.Paths
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.BundledFontSpecs
 import com.serenity.text.fallback.FontSlot
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,19 +10,14 @@ import org.scalatest.matchers.should.Matchers
   */
 class FontFallbackFontsSpec extends AnyFlatSpec with Matchers:
 
-  private val codeFont =
-    Font
-      .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
-      .deriveFont(Font.BOLD, 14.0f)
-
-  private val primary = AwtFonts.spec(codeFont)
+  private val primary = BundledFontSpecs.monaspaceNeon(14.0f).copy(bold = true)
 
   private val chain = FontFallback(Vector("Material Icons Round"))
 
   "A chain" should "end in the Dialog logical composite at the primary's style and size" in {
     chain.slotCount shouldBe 3
     val system = chain.specFor(FontSlot(2), primary)
-    system.family shouldBe Font.DIALOG
+    system.family shouldBe LogicalFontFamilies.Dialog
     system.isBold shouldBe true
     system.sizePt shouldBe 14.0f
   }

@@ -22,14 +22,16 @@ class StateManagerSummonSettingsSpec extends AnyFlatSpec with Matchers with Stat
 
   private def editorOn(configPath: Path): StateManager =
     val initial = ConfigManager.loadConfigIO(Some(configPath.toString)).unsafeRunSync()
-    StateManager
-      .apply(
-        testLogger("StateManagerSummonSettingsSpec"),
-        sessionRootOverride = Some(TestTemp.directory("summon-session")),
-        initialConfig = initial,
-        configPersistencePath = Some(configPath),
-        dictionaryCache = SharedDictionary.cacheFor(initial)
-      )
+    acquire(
+      StateManager
+        .apply(
+          testLogger("StateManagerSummonSettingsSpec"),
+          sessionRootOverride = Some(TestTemp.directory("summon-session")),
+          initialConfig = initial,
+          configPersistencePath = Some(configPath),
+          dictionaryCache = SharedDictionary.cacheFor(initial)
+        )
+    )
       .unsafeRunSync()
 
   private def choose(stateManager: StateManager, intent: InterfaceChromeIntent): Unit =

@@ -94,14 +94,16 @@ class ModeSwitchLifecycleSpec extends AnyFlatSpec with Matchers with StateManage
   private def editor(mode: AppMode = AppMode.Code, withConfigFile: Boolean = false): Editor =
     val directory = TestTemp.directory("mode-switch-lifecycle")
     val config    = AppConfig.default.withAppMode(mode)
-    val manager = StateManager
-      .apply(
-        testLogger("ModeSwitchLifecycleSpec"),
-        sessionRootOverride = Some(directory.resolve("session")),
-        initialConfig = config,
-        configPersistencePath = Option.when(withConfigFile)(directory.resolve("config.conf")),
-        dictionaryCache = SharedDictionary.cacheFor(config)
-      )
+    val manager = acquire(
+      StateManager
+        .apply(
+          testLogger("ModeSwitchLifecycleSpec"),
+          sessionRootOverride = Some(directory.resolve("session")),
+          initialConfig = config,
+          configPersistencePath = Option.when(withConfigFile)(directory.resolve("config.conf")),
+          dictionaryCache = SharedDictionary.cacheFor(config)
+        )
+    )
       .unsafeRunSync()
     Editor(manager, directory)
 

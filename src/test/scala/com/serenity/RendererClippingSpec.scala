@@ -7,7 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{ActivePane, SharedDictionary}
+import com.serenity.testkit.{ActivePane, ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.layout.{LayoutEngine, ViewportSize}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,7 +17,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** Tests that demonstrate the actual rendering clipping issue. These tests show that RenderSurface.putString can extend
   * beyond panel boundaries.
   */
-class RendererClippingSpec extends AnyFlatSpec with Matchers:
+class RendererClippingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance(weightBalance = 3, heightBalance = 1, leafChunkSize = 30)
 
@@ -26,15 +26,17 @@ class RendererClippingSpec extends AnyFlatSpec with Matchers:
   it should "sync assigned pane viewports to the rendered panel width" in {
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = StateManager
-      .apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        initialConfig = com.serenity.config.AppConfig.conventional
-      )(using
-        com.serenity.rope.Balance.default,
-        LoggerFactory[IO]
-      )
+    val stateManager = acquire(
+      StateManager
+        .apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          initialConfig = com.serenity.config.AppConfig.conventional
+        )(using
+          com.serenity.rope.Balance.default,
+          LoggerFactory[IO]
+        )
+    )
       .unsafeRunSync()
 
     // Create buffer with long text
@@ -103,15 +105,17 @@ class RendererClippingSpec extends AnyFlatSpec with Matchers:
   private def createMockState(): AppState =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
-    val stateManager = StateManager
-      .apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        initialConfig = com.serenity.config.AppConfig.conventional
-      )(using
-        com.serenity.rope.Balance.default,
-        LoggerFactory[IO]
-      )
+    val stateManager = acquire(
+      StateManager
+        .apply(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          initialConfig = com.serenity.config.AppConfig.conventional
+        )(using
+          com.serenity.rope.Balance.default,
+          LoggerFactory[IO]
+        )
+    )
       .unsafeRunSync()
     val bufferId     = stateManager.createBuffer("test", None).unsafeRunSync()
     val initialState = stateManager.getCurrentState.unsafeRunSync()
