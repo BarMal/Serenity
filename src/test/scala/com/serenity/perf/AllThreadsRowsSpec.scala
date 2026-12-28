@@ -28,7 +28,7 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
     AllThreadsRows.unknownIn(PerformanceBenchmarks.names) shouldBe empty
   }
 
-  it should "flag the fifteen rows the board listed, the mixed-script and emoji typing, the first PageDown and the terminal keystroke" in {
+  it should "flag the fifteen rows the board listed, the mixed-script and emoji typing, the first PageDown, the terminal keystroke and the wired typing" in {
     val inSuite = PerformanceBenchmarks.names.filter(name => AllThreadsRows(List(declared(name))).head.allThreads)
     inSuite should contain allElementsOf List(
       "laptop.input.state_manager.move_down_up",
@@ -49,9 +49,11 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
       "laptop.render.typing_frame_2x.joined_emoji.skia_raster",
       "index.walk.cold.100k",
       "index.walk.warm.100k",
-      "tui.input.typing_keystroke.200x60"
+      "tui.input.typing_keystroke.200x60",
+      "laptop.input.state_manager.wired.typing_burst",
+      "laptop.input.state_manager.wired.typing_cadence"
     )
-    inSuite should have size 19
+    inSuite should have size 21
   }
 
   "a benchmark declared without the flag" should "measure only its own thread" in {

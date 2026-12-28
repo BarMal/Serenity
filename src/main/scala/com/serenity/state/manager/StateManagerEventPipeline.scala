@@ -297,7 +297,8 @@ final private[manager] class StateManagerEventPipeline(
       typed.copy(app =
         ViewportResolution.resolve(
           ViewportResolution.markFollow(start.app, typed.app, ViewportResolution.focusedEditorBuffer(start.app)),
-          wrappedLines
+          wrappedLines,
+          Some(operations.placements)
         )
       )
     )
