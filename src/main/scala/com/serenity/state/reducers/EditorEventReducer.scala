@@ -213,15 +213,16 @@ object EditorEventReducer:
     if isExtendSelectionEvent(event) then
       val buffer       = clearInFlightMultiCursorVerticalState(rawBuffer)
       val currentState = Focused.replaceBuffer(incomingState, buffer)
+      val words        = EditingContext.wordStyle(currentState, buffer)
       event match
         case ExtendSelectionLeft      => reduceSelectionExtension(buffer, head, currentState)(leftTarget)
         case ExtendSelectionRight     => reduceSelectionExtension(buffer, head, currentState)(rightTarget)
-        case ExtendSelectionWordLeft  => reduceSelectionExtension(buffer, head, currentState)(wordLeftTarget)
-        case ExtendSelectionWordRight => reduceSelectionExtension(buffer, head, currentState)(wordRightTarget)
+        case ExtendSelectionWordLeft  => reduceSelectionExtension(buffer, head, currentState)(wordLeftTarget(words))
+        case ExtendSelectionWordRight => reduceSelectionExtension(buffer, head, currentState)(wordRightTarget(words))
         case ExtendSelectionSubWordLeft =>
-          reduceSelectionExtension(buffer, head, currentState)(subWordLeftTarget)
+          reduceSelectionExtension(buffer, head, currentState)(subWordLeftTarget(words))
         case ExtendSelectionSubWordRight =>
-          reduceSelectionExtension(buffer, head, currentState)(subWordRightTarget)
+          reduceSelectionExtension(buffer, head, currentState)(subWordRightTarget(words))
         // The same landing places Home and End move to, rather than the logical line's own bounds: a shifted key
         // selects to where its unshifted form goes, and under word wrap that is the cursor's own visual row. Sharing
         // `homeTarget`/`endTarget` also carries their row affinity, so Shift+End stops at the row's end instead of

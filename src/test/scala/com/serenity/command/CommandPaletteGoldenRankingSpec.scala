@@ -164,12 +164,13 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
       "command:close-pane",
       "group:settings-keymap-global-navigation"
     ),
+    // #3225: Go to Heading's description fuzzy-matches this query, ahead of the project commands.
     "undo" -> List(
       "command:undo",
       "setting:settings-keymap-global-editing/keymap-global-undo",
       "command:redo",
-      "command:project-test",
-      "command:project-run"
+      "command:go-to-heading",
+      "command:project-test"
     ),
     "find" -> List(
       "command:find",
@@ -234,9 +235,11 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
       "command:toggle-recent-in-mode",
       "command:open-settings"
     ),
+    // #3225: Go to Heading's description fuzzy-matches this query too.
     "tgogle theme" -> List(
       "command:toggle-diagnostics-panel",
       "command:open-logs-folder",
+      "command:go-to-heading",
       "command:focus-notice"
     ),
     "markdown" -> List(
