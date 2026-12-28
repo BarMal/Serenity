@@ -2,6 +2,8 @@ package com.serenity.spellcheck
 
 import java.nio.file.Path
 
+import scala.annotation.tailrec
+
 import com.serenity.config.{AppConfig, SpellCheckConfig, SpellCheckDictionaryFingerprint}
 import com.serenity.lsp.client.DocumentUri
 import com.serenity.lsp.model.*
@@ -467,9 +469,13 @@ object SpellChecker:
   /** Whether the token starting at `matchStart` in `line` is the first word of its sentence: either nothing but
     * whitespace precedes it, or the nearest non-whitespace character before it is a sentence-ending mark.
     */
-  private def isSentenceInitial(line: String, matchStart: Int): Boolean =
-    val precedingNonBlank = line.substring(0, matchStart).reverse.dropWhile(_.isWhitespace)
-    precedingNonBlank.isEmpty || precedingNonBlank.headOption.exists(SentenceTerminators.contains)
+  private[spellcheck] def isSentenceInitial(line: String, matchStart: Int): Boolean =
+    // Read back from the word rather than copying the line before it: this runs for every word checked (#3225).
+    @tailrec
+    def lastNonBlank(index: Int): Int =
+      if index < 0 || !line.charAt(index).isWhitespace then index else lastNonBlank(index - 1)
+    val preceding = lastNonBlank(matchStart - 1)
+    preceding < 0 || SentenceTerminators.contains(line.charAt(preceding))
 
   private val SentenceTerminators = Set('.', '!', '?')
 
