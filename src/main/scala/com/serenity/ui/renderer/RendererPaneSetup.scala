@@ -45,8 +45,9 @@ final case class PaneFrameRecord(
     rowRects: Vector[PixelRect],
     overflowingRows: Set[Int],
     snapshot: TextLayoutSnapshot,
-    // The chapter ghost each row paints (see `RendererChapterGhosts.rowGhosts`); empty when the pane has none.
-    rowGhosts: Vector[Option[String]] = Vector.empty
+    // What each row paints over the document after its text -- a chapter ghost or the cursor readout (see
+    // `RowOverlays`); empty when the pane paints neither.
+    rowOverlays: Vector[Option[RowOverlay]] = Vector.empty
 )
 
 final case class BufferRenderAnnotations(
@@ -407,10 +408,13 @@ object RendererPaneSetup:
         yield paneId -> ColumnPaneRows
           .flatSnapshot(columns)
           .fold(
-            paneFrameRecord(bufferId, paneLayout.contentRect, context, snapshot).copy(rowGhosts =
-              RendererChapterGhosts.rowGhosts(
-                snapshot,
-                renderPlan.annotations.get(bufferId).map(_.ghostsByLine).getOrElse(Map.empty)
+            paneFrameRecord(bufferId, paneLayout.contentRect, context, snapshot).copy(rowOverlays =
+              RowOverlays.of(
+                RendererChapterGhosts.rowGhosts(
+                  snapshot,
+                  renderPlan.annotations.get(bufferId).map(_.ghostsByLine).getOrElse(Map.empty)
+                ),
+                RendererCursorReadout.placement(state, context, paneId, paneLayout.contentRect, snapshot)
               )
             )
           )(

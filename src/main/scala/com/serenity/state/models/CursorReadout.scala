@@ -42,3 +42,30 @@ object CursorReadout:
 
   def of(anchor: ReadoutAnchor, ranked: List[ReadoutItem]): Option[CursorReadout] =
     ranked.headOption.map(CursorReadout(anchor, _, ranked.size - 1))
+
+  /** The readout to paint: the one read where the caret still rests, while the readout is on and nothing else is open
+    * at the cursor.
+    */
+  def shown(state: AppState): Option[CursorReadout] =
+    state.runtime.cursorReadout.filter(readout =>
+      state.persisted.config.interfaceConfig.readout.enabled && anchorOf(state).contains(readout.anchor) &&
+        !yielded(state)
+    )
+
+  /** Where the caret is in `state`, as a readout's anchor. */
+  def anchorOf(state: AppState): Option[ReadoutAnchor] =
+    state.activeBuffer.map { buffer =>
+      val cursor = buffer.editing.cursors.head
+      ReadoutAnchor(buffer.id, buffer.document.contentVersion, cursor.position, cursor.selectionAnchor)
+    }
+
+  /** Anything open at the cursor: a peek, completion, the contextual toolbar or a context menu. */
+  private def yielded(state: AppState): Boolean =
+    state.runtime.uiSurfaces.exists(surface =>
+      surface.presentation match
+        case SurfacePresentation.Floating(_, SurfacePlacement.AboveCursor | SurfacePlacement.BelowCursor) => true
+        case _ =>
+          surface.content match
+            case SurfaceContent.ContextMenu(_) | SurfaceContent.ContextualToolbar(_) => true
+            case _                                                                   => false
+    )
