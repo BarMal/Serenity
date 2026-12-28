@@ -92,16 +92,7 @@ final private[manager] class StateManagerEventPipeline(
 
   private val commandRunnerLoads = new CommandRunnerOpeningLoads(uiPresetStore, detectProjectPresence, lanePort, logger)
 
-  /** Every reducer the pipeline commits runs inside the write, on the state current then (#3240). */
-  private val reductions: ReductionCommit = new ReductionCommit:
-    def commitReduction[A](reduce: AppState => (ReducerResult, A)): cats.effect.IO[A] =
-      modelCommit
-        .updateValidatedReturning { model =>
-          val (result, value) = reduce(model.app)
-          if (result.state eq model.app) && result.effects.isEmpty then (None, (Nil, value))
-          else (Some(EventPipelineTransitions.committed(model, result)), (result.effects, value))
-        }
-        .flatMap((effects, value) => effects.filterNot(ModelCommit.isModelEffect).traverse_(interpretEffect).as(value))
+  private val reductions = new PipelineCommits(modelCommit, interpretEffect, interpretCommand)(using balance)
 
   private val resizeEvents = new ResizeEventHandler(reductions, wrappedLines)
 
@@ -215,7 +206,7 @@ final private[manager] class StateManagerEventPipeline(
     Trace.timed(eventLabel) {
       cats.effect.IO.monotonic.product(modelCommit.model).flatMap { (now, model) =>
         typedRunStep(event, model, now.toNanos) match
-          case Some(typed) => commitTypedRun(model, typed).flatten
+          case Some(typed) => commitTypedRun(model, typed, typedRunStep(event, _, now.toNanos)).flatten
           case None        => dispatchGeneral(event, eventLabel, now.toNanos, model.app)
       }
     }
@@ -289,20 +280,26 @@ final private[manager] class StateManagerEventPipeline(
   private[manager] def commitTypedRun(
     start: Model,
     typed: Model,
+    restep: Model => Option[Model],
     stages: ApplyStages = ApplyStages.none
   ): cats.effect.IO[cats.effect.IO[Unit]] =
-    val centred = stages.sync(ApplyStage.Placement)(
-      typed.copy(app =
+    def centred(from: Model, run: Model): Model =
+      run.copy(app =
         ViewportResolution.resolve(
-          ViewportResolution.markFollow(start.app, typed.app, ViewportResolution.focusedEditorBuffer(start.app)),
+          ViewportResolution.markFollow(from.app, run.app, ViewportResolution.focusedEditorBuffer(from.app)),
           wrappedLines,
           Some(operations.placements)
         )
       )
-    )
+    val prepared = stages.sync(ApplyStage.Placement)(centred(start, typed))
     // Each key was prepared over the one before it as it was stepped, so the commit is prepared over the last of them.
+    // If a write landed since the run started (#3240), its keys are stepped again from the model it left; should they
+    // no longer step there, what they produced is committed, so typed text is never dropped.
     modelCommit
-      .commitPreparedDeferringFollowUps(typed.app, start.app)(_ => centred)
+      .commitPreparedTransition { current =>
+        if current eq start then (prepared, typed.app)
+        else restep(current).fold((prepared, typed.app))(rerun => (centred(current, rerun), rerun.app))
+      }
       .map(_ >> lspDocumentSync.enqueueChangedLspDocuments(start.app))
 
   /** Escape and a mouse event on the header's row are the header's, ahead of the modal gate and any peek. */
@@ -361,7 +358,7 @@ final private[manager] class StateManagerEventPipeline(
       case move: MouseMove =>
         mouseHitTesting.handleMouseMove(move, prevState)
       case key: (VerticalNavigationEvent | TextEntryEvent | SurfaceEvent) =>
-        logCommandRunnerKey(key, prevState) >> runSteps(current => keySteps(key, prepared(current)))
+        logCommandRunnerKey(key, prevState) >> reductions.runSteps(current => keySteps(key, prepared(current)))
 
   /** The wheel over a docked list panel scrolls it; anywhere else -- or under a blocking modal, or over a floating
     * surface -- it is the plain scroll the focused component has always had, gated exactly as before.
@@ -425,7 +422,7 @@ final private[manager] class StateManagerEventPipeline(
         )
       case focus =>
         val result = getLocalHandlerForFocus(focus, base).processEvent(event, base)
-        componentSteps(result) :+ ComponentStep.Then { handled =>
+        reductions.componentSteps(result) :+ ComponentStep.Then { handled =>
           FocusScopes.bubbleTarget(focus, result, base).zip(FocusScopes.asEditorEvent(event)) match
             case Some((paneId, editorEvent)) => editorSteps(editorEvent, paneId, handled)
             case None                        => List(ComponentStep.Pure(FocusScopes.withCompositionEnded(event, _)))
@@ -480,7 +477,7 @@ final private[manager] class StateManagerEventPipeline(
           )
         )
       case None =>
-        componentSteps(
+        reductions.componentSteps(
           new EditorPaneComponent(paneId, wrapCache = wrappedLines)(using balance).processEvent(event, base)
         )
 
@@ -551,41 +548,8 @@ final private[manager] class StateManagerEventPipeline(
   private[manager] def commitReduced(reduce: AppState => ReducerResult): cats.effect.IO[Unit] =
     reductions.commitReduced(reduce)
 
-  /** Runs a component result decided from the state current at the write, a stretch at a time (see [[runSteps]]). */
   private[manager] def runComponent(process: AppState => ComponentResult): cats.effect.IO[Unit] =
-    runSteps(current => componentSteps(process(current)))
-
-  private def componentSteps(result: ComponentResult): List[ComponentStep] =
-    ComponentSteps.of(
-      result,
-      state => EventPipelineTransitions.dismissedToPriorFocus(dismissCurrentFocus(state)),
-      // The command reads the committed state, so the one built so far commits (validated) first.
-      execute => modelCommit.currentState.flatMap(interpretCommand(execute.command, _))
-    )
-
-  /** Runs `steps`, decided from the state current at the write, a stretch at a time (#3240). A stretch ends where a
-    * component result has always committed -- a reducer update, or a command or other IO that reads the committed state
-    * -- and commits in one write; the IO and the reducer's effects then run, and the next stretch starts from the state
-    * as they left it. Only the first stretch is decided at the write: steps after a command were computed before it
-    * ran, as they always were, so a reducer update among them still replaces the state with its precomputed one.
-    */
-  private def runSteps(steps: AppState => List[ComponentStep]): cats.effect.IO[Unit] =
-    modelCommit
-      .updateValidatedReturning { model =>
-        val stretch = ComponentSteps.segment(model, steps(model.app))
-        (Some(stretch.commit), (stretch.effects, stretch.after, stretch.rest))
-      }
-      .flatMap { (effects, after, rest) =>
-        effects.traverse_(interpretEffect) >> after.getOrElse(cats.effect.IO.unit) >>
-          cats.effect.IO.whenA(rest.nonEmpty)(runSteps(_ => rest))
-      }
-
-  private def dismissCurrentFocus(state: AppState): AppState =
-    state.persisted.focus match
-      case Focus.Surface(surfaceId) =>
-        state.copy(runtime = state.runtime.copy(uiSurfaces = state.runtime.uiSurfaces.filterNot(_.id == surfaceId)))
-      case _ =>
-        state
+    reductions.runComponent(process)
 
   private def focusedCommandRunner(state: AppState): Option[CommandRunner] =
     state.activeSurface.flatMap {

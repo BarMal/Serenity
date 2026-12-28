@@ -60,19 +60,20 @@ final private[manager] class ModelCommit(
   def commitValidated(fallbackState: AppState)(transition: Model => Model): IO[Unit] =
     guard.check >> commit(current => Some((transition(current), fallbackState)))
 
-  /** [[commitValidated]] for a model whose app state was already prepared for commit over `preparedOver`, as each key
-    * of a typed run is when it is stepped, that hands back the commit's follow-up work (see
-    * `StateManagerOperationBoundary.afterCommit`) instead of running it, for a caller that runs it once what it has
-    * committed is on its way to the screen. The commit is validated and settled as any other, but the fix-ups that
-    * compare against the state before it read `preparedOver`, so a change they already made (diagnostics carried over
-    * an edit) is not made a second time.
+  /** Commits the model `transition` returns for the model current at the write, whose app state was already prepared
+    * for commit over the `AppState` it hands back alongside -- as each key of a typed run is when it is stepped -- and
+    * hands back the commit's follow-up work (see `StateManagerOperationBoundary.afterCommit`) instead of running it,
+    * for a caller that runs it once what it has committed is on its way to the screen. The fix-ups that compare against
+    * the state before the commit read that prepared-over state, so a change they already made (diagnostics carried over
+    * an edit) is not made a second time. A rejected result leaves the state as it was.
     */
-  def commitPreparedDeferringFollowUps(preparedOver: AppState, fallbackState: AppState)(
-    transition: Model => Model
-  ): IO[IO[Unit]] =
-    guard.check >> modelRef
-      .modify(current => outcome(current, Some((transition(current), fallbackState)), Some(preparedOver)))
-      .map(_.void)
+  def commitPreparedTransition(transition: Model => (Model, AppState)): IO[IO[Unit]] =
+    modelRef
+      .flatModify { current =>
+        val (next, preparedOver) = transition(current)
+        val (model, followUps)   = outcome(current, Some((next, current.app)), Some(preparedOver))
+        (model, IO.pure(followUps.void))
+      }
 
   /** Commits `newState` as the app state, or restores `fallbackState` if it is rejected. Both were built before the
     * write, so anything committed since is overwritten: only for a state that came out of an IO step, which cannot run

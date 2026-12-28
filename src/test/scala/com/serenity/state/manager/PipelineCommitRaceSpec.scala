@@ -4,7 +4,15 @@ import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO, Ref}
 import com.serenity.TestTemp
 import com.serenity.config.PreferredWindowSize
-import com.serenity.keystroke.events.{Event, InsertText, ModalInsertChar, MoveUp, ResizeEvent, ToggleCommandRunner}
+import com.serenity.keystroke.events.{
+  Event,
+  InsertChar,
+  InsertText,
+  ModalInsertChar,
+  MoveUp,
+  ResizeEvent,
+  ToggleCommandRunner
+}
 import com.serenity.rope.Balance
 import com.serenity.session.SessionManager
 import com.serenity.state.models.*
@@ -107,6 +115,13 @@ class PipelineCommitRaceSpec extends AnyFlatSpec with Matchers with ReleasesStat
 
     after shouldBe before + 1
     state.activeCursorPosition.map(_.line) shouldBe Some(0)
+  }
+
+  "Typing a character into the editor" should "keep a write that landed after the event read the state" in {
+    val (before, after, state) = raced(Nil, InsertChar('x'))
+
+    after shouldBe before + 1
+    state.activeBuffer.map(_.document.content.toString) shouldBe Some("x")
   }
 
   "Typing into the command runner" should "keep a write that landed after the event read the state" in {

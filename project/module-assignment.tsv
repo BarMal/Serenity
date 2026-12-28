@@ -103,6 +103,7 @@ state/manager/ManuscriptExportEffects.scala	render
 state/manager/ModeTransition.scala	render
 state/manager/ModelCommit.scala	render
 state/manager/PickerSearchEffect.scala	render
+state/manager/PipelineCommits.scala	render
 state/manager/PlacementMemo.scala	layout
 state/manager/ProjectTaskOutputBatcher.scala	base
 state/manager/ProjectTaskStart.scala	model
