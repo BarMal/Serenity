@@ -21,8 +21,9 @@ import com.serenity.{ChromeOn, SkiaFrames}
 /** The fixed interactions whose frame counts the ratchet pins: what the planner decided for each, measured on Skia CPU
   * raster so no window or GPU is involved, plus one typing frame on the terminal surface.
   *
-  * Every font is the bundled Inter subset, so the cell grid, the wraps and so the rows a frame draws do not depend on
-  * which font the platform maps a logical family to.
+  * Every font is one the repository ships, so the cell grid, the wraps and so the rows a frame draws do not depend on
+  * which font the platform maps a logical family to. The document is in [[PinnedLaptopFonts.text]], whose rows have
+  * room between them: Inter's touch on macOS and not on Linux, which moves the counts.
   */
 private[perf] object FrameCountScenarios:
 
@@ -32,7 +33,7 @@ private[perf] object FrameCountScenarios:
   val LogicalHeightPx = 1000
 
   private val codeFont                     = BundledInterFont.spec(12f)
-  private val textFont                     = BundledInterFont.spec(14f)
+  private val textFont                     = PinnedLaptopFonts.text
   private val uiFont                       = BundledInterFont.spec(12f)
   private[perf] val cellMetrics            = TestMeasure.cellMetrics(codeFont)
   private[perf] def codeFontSpec: FontSpec = codeFont
@@ -40,17 +41,16 @@ private[perf] object FrameCountScenarios:
   private val viewport = ViewportSize(LogicalWidthPx / cellMetrics.charWidth, LogicalHeightPx / cellMetrics.lineHeight)
 
   /** The state manager lays out, scrolls and reports damage with the fonts its configuration names, so it names the
-    * bundled Inter as well: with the logical `SansSerif` a machine's fonts decide the rows a scroll moves, and so the
-    * counts.
+    * same ones: with the logical `SansSerif` a machine's fonts decide the rows a scroll moves, and so the counts.
     */
   private[perf] val pinnedConfig: AppConfig =
     ChromeOn.config.withFontConfig(
       ChromeOn.config.editorConfig.fontConfig.copy(
         codeFontFamily = "Inter",
-        textFontFamily = "Inter",
+        textFontFamily = textFont.family,
         uiFontFamily = "Inter",
         fontSize = 12f,
-        textFontSize = 14f,
+        textFontSize = textFont.sizePt,
         uiFontSize = 12f
       )
     )
