@@ -161,8 +161,8 @@ class CommandRunnerPanelCommandsSpec extends AnyFlatSpec with Matchers with Rele
 
     outlineSymbols shouldBe Some(
       List(
-        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0)),
-        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0))
+        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1)),
+        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0), level = Some(2))
       ) -> None // no stored selection: the renderer follows the cursor, so the highlight never freezes at pin time
     )
   }
@@ -207,9 +207,9 @@ class CommandRunnerPanelCommandsSpec extends AnyFlatSpec with Matchers with Rele
 
     outlineSymbols shouldBe Some(
       List(
-        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0)),
+        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1)),
         Symbol("Bookmark 3:5", SymbolKind.Bookmark, Location(2, 4)),
-        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0))
+        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0), level = Some(2))
       )
     )
   }
