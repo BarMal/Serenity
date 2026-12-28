@@ -44,3 +44,17 @@ class RowOverlaysSpec extends AnyFlatSpec with Matchers:
 
     RowOverlays.changedRows(same, same) shouldBe Set.empty
   }
+
+  it should "repaint nothing for a row whose overlay moved with its pixels" in {
+    val before = RowOverlays.of(Vector.empty, Some(readout.copy(row = 4)))
+    val after  = RowOverlays.of(Vector.empty, Some(readout.copy(row = 1)))
+
+    RowOverlays.changedRows(before, after, row => row + 3) shouldBe Set.empty
+  }
+
+  it should "repaint a moved row whose overlay did not move with it, and the row it is now on" in {
+    val before = RowOverlays.of(Vector.empty, Some(readout.copy(row = 4)))
+    val after  = RowOverlays.of(Vector.empty, Some(readout.copy(row = 4)))
+
+    RowOverlays.changedRows(before, after, row => row + 3) shouldBe Set(1, 4)
+  }

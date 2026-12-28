@@ -1,0 +1,60 @@
+package com.serenity.perf
+
+import cats.effect.unsafe.implicits.global
+import com.serenity.SkiaFrames
+import com.serenity.perf.LaptopFrameBenchmarks.{AlternatingTransition, MaxScrollRowsDrawn, MaxTypingRowsDrawn}
+import com.serenity.rope.Balance
+import com.serenity.state.manager.DamageProducer
+import com.serenity.state.models.{AppState, CursorReadout, Damage}
+import com.serenity.testkit.ReleasesStateManagers
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+/** #3225 R1b: the readout's frames, drawn onto a persisting image with the damage the app reports, equal frames drawn
+  * from scratch -- the readout appearing after a rest, going with the next key, riding a scroll -- and redraw no more
+  * rows than the step allows.
+  */
+class ReadoutFramesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
+
+  given Balance = Balance.default
+
+  private lazy val on  = ReadoutFrames.states(on = true)
+  private lazy val off = ReadoutFrames.states(on = false)
+
+  private def transition(before: AppState, after: AppState) =
+    AlternatingTransition(SkiaFrames, before, after)
+
+  "The readout fixture" should "show the readout after the rest and while scrolling, and not while typing" in {
+    CursorReadout.shown(on.rested) shouldBe defined
+    CursorReadout.shown(on.afterScroll) shouldBe defined
+    List(on.beforeTyping, on.afterTyping).flatMap(CursorReadout.shown) shouldBe empty
+  }
+
+  it should "show none at all with the readout off" in {
+    List(off.beforeTyping, off.afterTyping, off.rested, off.afterScroll)
+      .flatMap(CursorReadout.shown) shouldBe empty
+  }
+
+  "The rest" should "damage the frame, so the readout is painted" in {
+    DamageProducer.forTransition(on.afterTyping, on.rested) should not be Damage.Nothing
+  }
+
+  it should "paint the readout, and the next key take it away, as a frame drawn from scratch does" in
+    transition(on.afterTyping, on.rested).verify("rest", ReadoutFrames.MaxRestRowsDrawn)
+
+  "A wheel scroll with the readout shown" should "equal a frame drawn from scratch" in
+    transition(on.rested, on.afterScroll).verify("scroll", MaxScrollRowsDrawn)
+
+  "A typing frame with the readout on" should "equal a frame drawn from scratch" in
+    transition(on.beforeTyping, on.afterTyping).verify("typing", MaxTypingRowsDrawn)
+
+  "The readout rows" should "pair each frame with the readout on and off" in {
+    ReadoutFrames.benchmarks.map(_.name) shouldBe List(
+      "readout.typing_frame_2x.skia_raster",
+      "readout.scroll_frame_2x.skia_raster",
+      "readout.rest_frame.prose",
+      "readout_off.typing_frame_2x.skia_raster",
+      "readout_off.scroll_frame_2x.skia_raster",
+      "readout_off.rest_frame.prose"
+    )
+  }
