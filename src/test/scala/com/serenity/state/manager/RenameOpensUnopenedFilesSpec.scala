@@ -10,7 +10,7 @@ import com.serenity.lsp.model.{LspPosition, LspRange, LspTextEdit}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import org.scalatest.OptionValues
 import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
@@ -21,7 +21,12 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** A rename's edits to a file no buffer holds open it as a buffer, apply the edits and leave it unsaved and undoable
   * (#1965), end to end through `StateManager`.
   */
-class RenameOpensUnopenedFilesSpec extends AnyFlatSpec with Matchers with Eventually with OptionValues:
+class RenameOpensUnopenedFilesSpec
+    extends AnyFlatSpec
+    with Matchers
+    with Eventually
+    with OptionValues
+    with ReleasesStateManagers:
 
   override given patienceConfig: PatienceConfig =
     PatienceConfig(timeout = org.scalatest.time.Span(20, org.scalatest.time.Seconds))
@@ -30,11 +35,13 @@ class RenameOpensUnopenedFilesSpec extends AnyFlatSpec with Matchers with Eventu
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
   private def stateManager(): StateManager =
-    StateManager
-      .apply(
-        LoggerFactory[IO].getLogger(using LoggerName("RenameOpensUnopenedFilesSpec")),
-        dictionaryCache = SharedDictionary.default
-      )
+    acquire(
+      StateManager
+        .apply(
+          LoggerFactory[IO].getLogger(using LoggerName("RenameOpensUnopenedFilesSpec")),
+          dictionaryCache = SharedDictionary.default
+        )
+    )
       .unsafeRunSync()
 
   private def opened(sm: StateManager, path: java.nio.file.Path): Option[Buffer] =

@@ -6,6 +6,7 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.NoOpLogger
@@ -14,10 +15,12 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * do (#3133): a caller cancelled after claiming the shutdown but before starting it used to leave it claimed and never
   * run, and every later caller waited for it for ever.
   */
-class StateManagerShutdownCancellationSpec extends AnyFlatSpec with Matchers:
+class StateManagerShutdownCancellationSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private def boundary: IO[StateManagerOperationBoundary] =
-    ModelViews.modelOf(AppState.empty).flatMap(StateManagerOperationBoundary.create(_, NoOpLogger.impl[IO]))
+    ModelViews
+      .modelOf(AppState.empty)
+      .flatMap(model => acquire(StateManagerOperationBoundary.create(model, NoOpLogger.impl[IO])))
 
   "the effects shutdown" should "finish while most of many concurrent callers are cancelled" in {
     // The bug is a hang for ever, so the bound only has to be finite; it is generous so a loaded runner cannot trip

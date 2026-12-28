@@ -1,11 +1,9 @@
 package com.serenity.ui.layout
 
-import java.awt.{Font, GraphicsEnvironment}
-import java.nio.file.Paths
-
 import com.serenity.state.models.{MeasuredRow, TextVisualLine}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontFallback
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,34 +14,24 @@ import org.scalatest.matchers.should.Matchers
   */
 class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
 
-  private def registered(resource: String): Font =
-    val font = Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(resource).toURI).toFile)
-    val _    = GraphicsEnvironment.getLocalGraphicsEnvironment.registerFont(font)
-    font
-
-  private val subset = registered("/fonts/SerenityFallbackTest.ttf")
-
-  private val fallback = FontFallback(Vector(subset.getFamily))
-
   private val sizePx = 14.0f
 
-  private def bundled(resource: String): Font =
-    Font
-      .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(resource).toURI).toFile)
-      .deriveFont(Font.PLAIN, sizePx)
+  private val fallbackFamily = BundledFontSpecs.fallbackTest(sizePx).family
 
-  private val codeFont  = bundled("/fonts/MonaspaceNeon-Regular.otf")
-  private val proseFont = registered("/fonts/SerenityProseTest.ttf").deriveFont(Font.PLAIN, sizePx)
+  private val fallback = FontFallback(Vector(fallbackFamily))
+
+  private val codeFont  = BundledFontSpecs.monaspaceNeon(sizePx)
+  private val proseFont = BundledFontSpecs.proseTest(sizePx)
 
   private def context(chain: FontFallback = fallback) =
     RichTextContext(None, 1.0f, dropCapsEnabled = true, fallback = chain)
 
-  private def rowOf(text: String, font: Font, chain: FontFallback = fallback): TextVisualLine =
+  private def rowOf(text: String, font: FontSpec, chain: FontFallback = fallback): TextVisualLine =
     val rows = TextLayoutSnapshot.boundedVisualLinesForText(
       text,
       0,
       10_000,
-      AwtFonts.spec(font),
+      font,
       forceCellLayout = false,
       richText = context(chain),
       wrapCache = TestMeasure.wrapCache()
@@ -51,7 +39,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
     rows should have size 1
     rows.head
 
-  private def advanceOf(text: String, font: Font): Float =
+  private def advanceOf(text: String, font: FontSpec): Float =
     rowOf(text, font).widthPx
 
   "A prose line with a codepoint its font lacks" should "put the next caret one fallback advance later" in {
@@ -70,7 +58,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "grow the row to fit the taller fallback glyphs in a proportional font" in {
-    TestMeasure.measurer.isMonospaced(AwtFonts.spec(proseFont)) shouldBe false
+    TestMeasure.measurer.isMonospaced(proseFont) shouldBe false
     val plain  = rowOf("ab", proseFont)
     val mixed  = rowOf("a中b", proseFont)
     val tallPx = math.ceil(1.8 * sizePx).toInt
@@ -82,13 +70,13 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   it should "record the stretch in the fallback font on its row, relative to the row's start" in {
     val row = rowOf("a中文b", proseFont)
     row.fontRuns.toVector shouldBe Vector(1, 3, 1)
-    row.fallbackFamilies.lift(0) shouldBe Some(subset.getFamily)
+    row.fallbackFamilies.lift(0) shouldBe Some(fallbackFamily)
   }
 
   "A line the primary font covers" should "keep a resolver with no fallback runs" in {
     val inputs =
       LineLayout.lineLayoutInputs(
-        AwtFonts.spec(codeFont),
+        codeFont,
         measuredLayout = true,
         context(),
         0,
@@ -112,7 +100,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
         "hello world",
         0,
         10_000,
-        AwtFonts.spec(proseFont),
+        proseFont,
         richText = RichTextContext.plain,
         wrapCache = TestMeasure.wrapCache()
       )
@@ -155,7 +143,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   it should "lay out a line of fallback symbols on the cell grid when it holds no wide character" in {
     val inputs =
       LineLayout.lineLayoutInputs(
-        AwtFonts.spec(codeFont),
+        codeFont,
         true,
         context(),
         0,
@@ -180,7 +168,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a fixed line pitch however tall the fallback glyphs are" in {
-    TestMeasure.measurer.isMonospaced(AwtFonts.spec(codeFont)) shouldBe true
+    TestMeasure.measurer.isMonospaced(codeFont) shouldBe true
     val plain = rowOf("ab", codeFont)
     val mixed = rowOf("a中b", codeFont)
     mixed.heightPx shouldBe plain.heightPx
@@ -193,7 +181,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
       "中文中文",
       0,
       math.round(5 * cell),
-      AwtFonts.spec(codeFont),
+      codeFont,
       richText = context(),
       wrapCache = TestMeasure.wrapCache()
     )
@@ -203,7 +191,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
   "The fallback itemisation on the hot path" should "not be consulted for a line of plain ASCII" in {
     val cache = TestMeasure.wrapCache()
     val _ = LineLayout.lineLayoutInputs(
-      AwtFonts.spec(codeFont),
+      codeFont,
       true,
       context(),
       0,
@@ -219,7 +207,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
     (1 to 5).foreach { _ =>
       val _ =
         LineLayout.lineLayoutInputs(
-          AwtFonts.spec(codeFont),
+          codeFont,
           true,
           context(),
           0,
@@ -236,7 +224,7 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
     val text  = "hello, world " * 20
     (1 to 5).foreach { _ =>
       val _ = LineLayout.lineLayoutInputs(
-        AwtFonts.spec(codeFont),
+        codeFont,
         true,
         context(),
         0,

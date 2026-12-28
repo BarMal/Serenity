@@ -3,7 +3,7 @@ package com.serenity.app
 import java.nio.file.{Files, Path}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
+import scala.util.{Try, Using}
 
 import com.serenity.app.RendererBenchmarkResult.Key
 import com.serenity.ui.display.Screen
@@ -54,11 +54,8 @@ object MachineKey:
   private def onMains: Option[Boolean] =
     val supplies = Path.of("/sys/class/power_supply")
     Try {
-      Files
-        .list(supplies)
-        .iterator()
-        .asScala
-        .toList
+      Using
+        .resource(Files.list(supplies))(_.iterator().asScala.toList)
         .filter(path => Files.readString(path.resolve("type")).trim == "Mains")
         .map(path => Files.readString(path.resolve("online")).trim == "1")
     }.toOption.filter(_.nonEmpty).map(_.exists(identity))

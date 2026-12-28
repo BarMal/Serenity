@@ -1,11 +1,7 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-import java.nio.file.Paths
-
 import com.serenity.ReferenceFrames
-import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
 import com.serenity.ui.layout.TextLayoutSnapshot
@@ -24,15 +20,9 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
   private val white  = RenderColor.fromRgba(255, 255, 255)
   private val black  = RenderColor.fromRgba(0, 0, 0)
 
-  private val ligaturesOff =
-    Font
-      .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
-      .deriveFont(sizePx)
+  private val ligaturesOff = BundledFontSpecs.monaspaceNeon(sizePx)
 
-  private val ligaturesOn =
-    ligaturesOff.deriveFont(
-      java.util.Map.of[TextAttribute, Integer](TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON)
-    )
+  private val ligaturesOn = ligaturesOff.copy(ligatures = true)
 
   private val metrics  = TestMeasure.cellMetrics(ligaturesOff)
   private val cell     = metrics.charWidth
@@ -40,7 +30,7 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
 
   private def s(codePoints: Int*): String = String(codePoints.toArray, 0, codePoints.length)
 
-  private def painted(text: String, style: TextStyle, primary: Font): ArgbPixels =
+  private def painted(text: String, style: TextStyle, primary: FontSpec): ArgbPixels =
     val reference =
       ReferenceFrames.over(40 * cell, 3 * metrics.lineHeight, metrics, primary, 40 * cell, 3 * metrics.lineHeight)
     val surface = reference.surface
@@ -55,11 +45,11 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
       Theme.light,
       syntaxHighlightingEnabled = false,
       styledSegments = Some(List(StyledText(text, style, black, white))),
-      fallback = Some(CellFallback(AwtFonts.spec(primary), fallback, TestMeasure.wrapCache()))
+      fallback = Some(CellFallback(primary, fallback, TestMeasure.wrapCache()))
     )
     reference.pixels
 
-  private def repainted(text: String, primary: Font): ArgbPixels =
+  private def repainted(text: String, primary: FontSpec): ArgbPixels =
     val reference =
       ReferenceFrames.over(40 * cell, 3 * metrics.lineHeight, metrics, primary, 40 * cell, 3 * metrics.lineHeight)
     val surface = reference.surface
@@ -71,7 +61,7 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
         text,
         0,
         10_000,
-        AwtFonts.spec(primary),
+        primary,
         forceCellLayout = true,
         wrapCache = TestMeasure.wrapCache()
       )
@@ -86,7 +76,7 @@ class GuiCellGridEmojiLigatureSpec extends AnyFlatSpec with Matchers:
       leftCell = 0,
       rightCell = 40,
       cellPx = cell,
-      fallback = Some(CellFallback(AwtFonts.spec(primary), fallback, TestMeasure.wrapCache()))
+      fallback = Some(CellFallback(primary, fallback, TestMeasure.wrapCache()))
     )
     reference.pixels
 

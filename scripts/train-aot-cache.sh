@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes the JDK 25 AOT cache of a Linux or Windows app image or a macOS bundle and points its launcher at it: scripts/train-aot-cache.sh
-# dist/Serenity [timeout-seconds]. A --smoke-test run that restores a saved session and opens a code document records
+# dist/Serenity [timeout-seconds]. A launch that draws the start page of a saved session, then types into a code document, records
 # what start-up and the editor load and link, and a second launcher run assembles the cache from that recording. The launcher option is added only
 # afterwards because the JVM refuses -XX:AOTCache for a file that does not exist yet. Train a bundle before signing it. Run under xvfb-run on a headless Linux
 # box; scripts/check-aot-cache.sh then verifies the result.
@@ -118,7 +118,8 @@ if ! compgen -G "$home/.serenity/sessions/*.json" >/dev/null; then
   echo "The launch before training saved no session in $home/.serenity/sessions." >&2
   exit 1
 fi
-# --gui is what the app does anyway; it is there so that parsing a flag is recorded.
+# A launch that practises typing draws the start page before it opens its document, so the cache knows both
+# (StartupProbe.startsOnStartPage). --gui is what the app does anyway; it is there so that parsing a flag is recorded.
 training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording -Dserenity.probe.practice=$practice_keys" \
   --startup-probe --gui "$document"
 if ! grep -q "^SERENITY_PROBE_PRACTISED $practice_keys" "$work_dir/record.log"; then

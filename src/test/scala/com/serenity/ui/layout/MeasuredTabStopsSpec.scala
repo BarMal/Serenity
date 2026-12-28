@@ -3,7 +3,7 @@ package com.serenity.ui.layout
 import scala.util.Random
 
 import com.serenity.state.models.MeasuredRow
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.WrapFixtures.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
 class MeasuredTabStopsSpec extends AnyFlatSpec with Matchers:
 
   private val serif   = layouts.find(_.name == "serif").getOrElse(fail("WrapFixtures has no serif layout"))
-  private val spacePx = TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(serif.font), " ")
+  private val spacePx = TestMeasure.measurer.glyphWidthPx(serif.font, " ")
 
   private def keyWith(text: String, tabSize: Int, widthPx: Int): WrappedLineKey =
     val key = keyFor(text, serif, widthPx)
@@ -88,7 +88,7 @@ class MeasuredTabStopsSpec extends AnyFlatSpec with Matchers:
 
   "an unwrapped line scrolled past its start" should "keep its tab stops where they are along the line" in {
     val line     = "abcd\tef\tgh\tij"
-    val font     = AwtFonts.spec(serif.font)
+    val font     = serif.font
     val cells    = TestMeasure.cellMetrics(serif.font)
     val richText = RichTextContext.plain.copy(tabSize = 4)
     def stopsFrom(leftColumn: Int): Map[Int, Float] =

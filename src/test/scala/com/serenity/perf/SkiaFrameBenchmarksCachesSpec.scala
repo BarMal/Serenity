@@ -3,6 +3,7 @@ package com.serenity.perf
 import cats.effect.unsafe.implicits.global
 import com.serenity.diagnostics.FrameCounter
 import com.serenity.state.models.Damage
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.{FrameBackend, SkiaFrames}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -11,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
   * the next, as a window does; a frame that starts cold times shaping, not drawing. Its Java2D arm is the same
   * `Frames`, but Java2D's first frame counts no shaping on this content, so only the Skia arm can show a cold cache.
   */
-class SkiaFrameBenchmarksCachesSpec extends AnyFlatSpec with Matchers:
+class SkiaFrameBenchmarksCachesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

@@ -1,8 +1,6 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFonts
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.layout.TextMeasureCorpus.PinnedFont
 import com.serenity.ui.layout.TextMeasurer.LineFonts
@@ -19,9 +17,9 @@ class TextMeasureCorpusSkiaSpec extends AnyFlatSpec with Matchers:
   private val measurer = new SkiaTextMeasurer(faces)
 
   private val systemFonts = Vector(
-    PinnedFont("system_monospaced", Font(Font.MONOSPACED, Font.PLAIN, 14), FontFallback.Default),
-    PinnedFont("system_sans_serif", Font(Font.SANS_SERIF, Font.PLAIN, 14), FontFallback.Default),
-    PinnedFont("system_serif", Font(Font.SERIF, Font.PLAIN, 14), FontFallback.Default)
+    PinnedFont("system_monospaced", TestFonts.monospaced(14f), FontFallback.Default),
+    PinnedFont("system_sans_serif", TestFonts.sansSerif(14f), FontFallback.Default),
+    PinnedFont("system_serif", TestFonts.serif(14f), FontFallback.Default)
   )
 
   // Layout, not the measurer, decides these lines' columns: it expands tabs, snaps wide and emoji clusters to cells,
@@ -33,7 +31,7 @@ class TextMeasureCorpusSkiaSpec extends AnyFlatSpec with Matchers:
       pinned <- TextMeasureCorpus.fonts ++ systemFonts
       line   <- TextMeasureCorpus.lines.filterNot(line => laidOutByLayout.contains(line.id))
     do
-      val spec   = AwtFonts.spec(pinned.font)
+      val spec   = pinned.spec
       val carets = measurer.rawCaretXs(line.text, 0, LineFonts(spec, Vector.empty))
       withClue(s"${pinned.label} ${line.id}: ") {
         carets.length shouldBe line.text.length + 1
@@ -47,7 +45,7 @@ class TextMeasureCorpusSkiaSpec extends AnyFlatSpec with Matchers:
       pinned <- TextMeasureCorpus.fonts
       line   <- TextMeasureCorpus.lines
     do
-      val spec  = AwtFonts.spec(pinned.font)
+      val spec  = pinned.spec
       val fonts = LineFonts(spec, Vector.empty)
       val runs  = measurer.itemise(line.text, 0, line.text.length, 0, fonts)
       runs.foreach { run =>
