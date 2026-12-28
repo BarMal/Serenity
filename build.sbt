@@ -262,7 +262,8 @@ lazy val appDependencies: Seq[Setting[?]] = Seq(
   externalResolvers += "Serenity Skiko natives" at skikoNativesRepository,
   libraryDependencies ++= Seq(
     "org.jetbrains.skiko" % "skiko-awt"                       % skikoVersion,
-    ("io.github.barmal"   % s"skiko-awt-runtime-$skikoTarget" % skikoNativesVersion).intransitive()
+    ("io.github.barmal" % s"skiko-awt-runtime-$skikoTarget" % skikoNativesVersion)
+      .exclude("org.jetbrains.skiko", "skiko-awt")
   ),
   libraryDependencies ++= Seq(
     "org.jline" % "jline-terminal"     % jlineVersion,
@@ -331,7 +332,8 @@ val skikoTarget: String = {
 }
 
 // Last in the list, so only what Maven Central lacks, these natives, is ever asked of it. The POM Skiko generates for a
-// runtime jar depends on skiko-awt at the jar's own version, which is not published, hence intransitive.
+// runtime jar depends on skiko-awt at the jar's own version, which is not published, so that one dependency is excluded
+// (rather than the jar marked intransitive, which sbt warns a Maven-style POM cannot express).
 
 val jlineVersion = "3.30.16"
 
@@ -637,8 +639,10 @@ lazy val app = (project in file("modules/app"))
     }),
     archivableModules := {
       val registry = ArchivableLambdas.registry((ThisBuild / baseDirectory).value / "third-party" / "modules.tsv")
+      // A task's `.value` lookups run before its body, inside an `if` or not; outside it, sbt's linter agrees.
+      val classpath = (Runtime / managedClasspath).value
       if (!archivableLambdasOn.value) Seq.empty
-      else ArchivableLambdas.changedModules((Runtime / managedClasspath).value, registry).fold(sys.error(_), identity)
+      else ArchivableLambdas.changedModules(classpath, registry).fold(sys.error(_), identity)
     },
     archivableLambdasPlan := {
       archivableLambdasSelfTest.value
