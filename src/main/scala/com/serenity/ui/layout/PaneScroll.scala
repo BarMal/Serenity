@@ -55,21 +55,20 @@ object PaneScroll:
     */
   val ExactLineLimit: Int = 2048
 
-  /** `visibleRows` is the screen in `placement`'s unit; `shownLines`, when the unit is not a row, the lines a screen
-    * reaches, which are measured whatever else is not.
+  /** `visibleRows` is the screen in `placement`'s unit; `shownLines` the lines it shows, which are measured whatever
+    * else is not.
     */
   def of(
     rows: VisualRowCounts,
     topLine: Int,
     topVisualLine: Int,
     visibleRows: Int,
-    placement: ScrollPlacement = ScrollPlacement.Rows,
-    shownLines: Option[Int] = None
+    shownLines: ShownLines,
+    placement: ScrollPlacement = ScrollPlacement.Rows
   ): PaneScroll =
     val lineCount = rows.lineCount
-    val reach     = shownLines.getOrElse(visibleRows)
     val (above, total) =
-      rows.rowsAboveAndTotal(topLine, (topLine + reach).max(0), exact = lineCount <= ExactLineLimit)
+      rows.rowsAboveAndTotal(topLine, (topLine + shownLines.count).max(0), exact = lineCount <= ExactLineLimit)
     val offset = if lineCount <= 0 then 0 else placement.offsetOf(topLine, topVisualLine.max(0))
     PaneScroll(
       ScrollExtent(
@@ -87,11 +86,10 @@ object PaneScroll:
     */
   def whenCounted(pending: PendingScroll): Option[PaneScroll] =
     import pending.*
-    def scroll = of(rows, topLine, topVisualLine, visibleRows, placement, shownLines)
+    def scroll = of(rows, topLine, topVisualLine, visibleRows, shownLines, placement)
     if rows.lineCount > ExactLineLimit then Some(scroll)
     else
-      val reach = shownLines.getOrElse(visibleRows)
-      val _     = rows.rowsAboveAndTotal(topLine, (topLine + reach).max(0), exact = false)
+      val _ = rows.rowsAboveAndTotal(topLine, (topLine + shownLines.count).max(0), exact = false)
       Option.when(rows.allMeasured)(scroll)
 
 /** What a pane's bar was laid out against: the width its text wrapped at and the version of its text. */
@@ -103,8 +101,8 @@ final case class PendingScroll(
     topLine: Int,
     topVisualLine: Int,
     visibleRows: Int,
-    placement: ScrollPlacement = ScrollPlacement.Rows,
-    shownLines: Option[Int] = None
+    shownLines: ShownLines,
+    placement: ScrollPlacement = ScrollPlacement.Rows
 ):
 
   def counted: Option[PaneScroll] = PaneScroll.whenCounted(this)

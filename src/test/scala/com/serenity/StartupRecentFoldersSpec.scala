@@ -66,11 +66,13 @@ class StartupRecentFoldersSpec extends AnyFlatSpec with Matchers with StateManag
 
   private def launch(sessionRoot: Path, name: String): IO[(StateManager, AppState)] =
     for
-      manager <- StateManager.apply(
-        testLogger(s"StartupRecentFoldersSpec-$name"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      manager <- acquire(
+        StateManager.apply(
+          testLogger(s"StartupRecentFoldersSpec-$name"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       state <- AppStartup.initializeState(
         manager,

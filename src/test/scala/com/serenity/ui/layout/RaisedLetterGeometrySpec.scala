@@ -1,11 +1,9 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, TextVisualLine, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.openings.{HandDropCapRule, LetterMode, OpeningRules, OpeningSettings}
 import com.serenity.ui.renderer.{DropCapRenderer, FontSpec}
@@ -44,7 +42,12 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
   private val dropSettings = OpeningSettings(enabled = true)
   private val offSettings  = OpeningSettings.default
 
-  final private case class Laid(snapshot: TextLayoutSnapshot, font: Font, sizePx: Float, document: RichTextDocument):
+  final private case class Laid(
+      snapshot: TextLayoutSnapshot,
+      font: FontSpec,
+      sizePx: Float,
+      document: RichTextDocument
+  ):
 
     val home: Int = snapshot.visualLines.indexWhere(line => line.bufferLine == 1 && line.startColumn == 0)
 
@@ -57,7 +60,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
 
     def baselineOf(row: Int): Int = textTopOf(row) + snapshot.visualLines(row).ascentPx
 
-    def bodyCapHeightPx: Float = -skiaInkOf(AwtFonts.spec(font), "H").getTop
+    def bodyCapHeightPx: Float = -skiaInkOf(font, "H").getTop
 
   final private case class Drawn(
       callTopPx: Int,
@@ -82,7 +85,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
     dropCapsEnabled: Boolean = true,
     forceCellLayout: Boolean = false
   ): Laid =
-    val font = BundledInterFont.plain(sizePx)
+    val font = BundledInterFont.spec(sizePx)
     val document = RichTextDocument(
       List(
         RichTextParagraph.plain("Chapter One", role = ParagraphRole.Heading(1)),
@@ -99,7 +102,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelWidthPx = (sizePx * 40).toInt,
-      AwtFonts.spec(font),
+      font,
       proseScale = sizePx / 14.0f,
       dropCapsEnabled = dropCapsEnabled,
       openings = settings,
@@ -119,7 +122,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = AwtFonts.spec(laid.font),
+      baseFont = laid.font,
       theme = theme,
       glyphColour = theme.highlighted.foreground,
       xOriginPx = 0.0f,
@@ -128,7 +131,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
     )
     val call       = surface.drawRunPxCalls.head
     val glyphStyle = surface.styleCalls.collectFirst { case surface.StyleCall("enable", style) => style }.get
-    val glyphFont  = FontDerivation.styled(AwtFonts.spec(laid.font), glyphStyle)
+    val glyphFont  = FontDerivation.styled(laid.font, glyphStyle)
     val ink        = skiaInkOf(glyphFont, letter)
     val baseline   = (call.yPx + call.ascentPx).toFloat - originPx
     Drawn(
@@ -159,7 +162,7 @@ class RaisedLetterGeometrySpec extends AnyFlatSpec with Matchers:
       styledSegments = None,
       measured = true,
       surface = surface,
-      baseFont = AwtFonts.spec(laid.font),
+      baseFont = laid.font,
       theme = theme,
       glyphColour = theme.highlighted.foreground,
       xOriginPx = 0.0f,

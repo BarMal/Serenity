@@ -11,7 +11,7 @@ import com.serenity.keystroke.events.{Event, ExtendSelectionRight, InsertChar, R
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.createBuffer
 import com.serenity.state.models.AppState
-import com.serenity.testkit.{SharedDictionary, SteppedClock, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, SteppedClock, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,7 +24,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
   * much sooner. The follow-ups still run inside the batch, on the committed state, in commit order, and before anything
   * after the run is applied.
   */
-class DeferredFollowUpsSpec extends AnyFlatSpec with Matchers:
+class DeferredFollowUpsSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -42,12 +42,14 @@ class DeferredFollowUpsSpec extends AnyFlatSpec with Matchers:
       steps.add(Step.FollowUp(state))
       if armed.get then throw new IllegalStateException("follow-up failed")
     for
-      stateManager <- StateManager(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(TestTemp.directory("deferred-follow-ups")),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
-        wrapAhead = _ => recording
+      stateManager <- acquire(
+        StateManager(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(TestTemp.directory("deferred-follow-ups")),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
+          wrapAhead = _ => recording
+        )
       )
       bufferId <- stateManager.createBuffer("first line\nsecond line\n", None)
       state    <- stateManager.getCurrentState

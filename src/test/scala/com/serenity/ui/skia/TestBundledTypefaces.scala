@@ -12,7 +12,8 @@ object TestBundledTypefaces:
   private val Fixtures = List(
     "/fonts/Inter-Regular-Subset.ttf",
     "/fonts/SerenityFallbackTest.ttf",
-    "/fonts/SerenityProseTest.ttf"
+    "/fonts/SerenityProseTest.ttf",
+    "/fonts/SerenityOverhangTest.ttf"
   )
 
   /** The face Skia reads from the font file at `resource` itself, with no font manager lookup in between. */

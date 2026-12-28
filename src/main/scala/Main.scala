@@ -29,6 +29,7 @@ import com.serenity.input.{FileDropHandler, ImeDiagnostics, WindowClipboards}
 import com.serenity.io.FileDialogSelection
 import com.serenity.rope.Balance
 import com.serenity.session.{SessionDecodes, SessionManager}
+import com.serenity.state.manager.WindowFullScreen
 import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
@@ -310,7 +311,10 @@ object Main extends IOApp:
         Option((configNotice.toList ++ reviewNotice ++ instanceNotice ++ opens.notice).mkString(" ")).filter(_.nonEmpty)
       )
       // The first file opens as part of startup; the folder and the other files open as a later launch's would.
-      startupOptions = launchOptions.copy(openPaths = opens.files)
+      startupOptions = launchOptions.copy(
+        openPaths = opens.files,
+        startPageFirst = StartupProbe.startsOnStartPage(launchOptions, sys.props.toMap)
+      )
       _ <- SafeMode.sessionRootFor(plan).use { scratchRoot =>
         val session = SessionChoice(
           scratchRoot.orElse(role.sessionRootOverride),
@@ -377,9 +381,7 @@ object Main extends IOApp:
         onQuitPersisted = watchdog.armHalt()
       )
 
-  /** The GUI launch path: unchanged from before #1112 beyond being extracted into its own method. Constructs a
-    * [[GuiWindow]] and closes `AppRuntime.run`'s capabilities over it; never touches [[TerminalShell]].
-    */
+  /** The GUI launch path: opens the [[GuiWindow]] the launch chose and closes `AppRuntime.run`'s capabilities over it. */
   private def runGui(
     appConfig: AppConfig,
     launchOptions: LaunchOptions,
@@ -571,7 +573,8 @@ object Main extends IOApp:
                       scrollCounting = scrollCounting,
                       layoutMeasurerFor = SkiaTextMeasurer.forLayout,
                       sharedBackendCaches = sharedSlots,
-                      sessionDecodes = sessionDecodes
+                      sessionDecodes = sessionDecodes,
+                      fullScreen = WindowFullScreen.of(host.control.requestFullScreen, host.control.isFullScreen)
                     )
                   ),
                   awaitExternalQuit =

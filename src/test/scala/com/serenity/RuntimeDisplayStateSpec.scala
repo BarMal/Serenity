@@ -1,13 +1,12 @@
 package com.serenity
 
-import java.awt.Font
-
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.app.RuntimeDisplayState
 import com.serenity.rope.Balance
 import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader.FontConfig
+import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.layout.CellMetrics
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -60,9 +59,9 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
     val runtime = RuntimeDisplayState
       .create(
         FontConfig(
-          codeFontFamily = Font.MONOSPACED,
-          textFontFamily = Font.SERIF,
-          uiFontFamily = Font.SANS_SERIF,
+          codeFontFamily = LogicalFontFamilies.Monospaced,
+          textFontFamily = LogicalFontFamilies.Serif,
+          uiFontFamily = LogicalFontFamilies.SansSerif,
           fontSize = 12.0f,
           textFontSize = 14.0f,
           uiFontSize = 16.0f,
@@ -141,9 +140,9 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
     val runtime = RuntimeDisplayState
       .create(
         FontConfig(
-          codeFontFamily = Font.MONOSPACED,
-          textFontFamily = Font.SERIF,
-          uiFontFamily = Font.SANS_SERIF,
+          codeFontFamily = LogicalFontFamilies.Monospaced,
+          textFontFamily = LogicalFontFamilies.Serif,
+          uiFontFamily = LogicalFontFamilies.SansSerif,
           fontSize = 14.0f,
           uiFontSize = 12.0f
         )
@@ -155,9 +154,9 @@ class RuntimeDisplayStateSpec extends AnyFlatSpec with Matchers:
     runtime
       .update(
         FontConfig(
-          codeFontFamily = Font.DIALOG_INPUT,
-          textFontFamily = Font.SERIF,
-          uiFontFamily = Font.SANS_SERIF,
+          codeFontFamily = LogicalFontFamilies.DialogInput,
+          textFontFamily = LogicalFontFamilies.Serif,
+          uiFontFamily = LogicalFontFamilies.SansSerif,
           fontSize = 18.0f,
           uiFontSize = 12.0f
         )

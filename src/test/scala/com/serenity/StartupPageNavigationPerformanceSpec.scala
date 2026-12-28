@@ -5,6 +5,7 @@ import com.serenity.command.Command
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -20,11 +21,11 @@ import org.scalatest.matchers.should.Matchers
   * take a hang-sized time -- see `CommandRunnerRenderPerformanceSpec` for why wall-clock assertions are unreliable on
   * shared CI hardware.
   */
-class StartupPageNavigationPerformanceSpec extends AnyFlatSpec with Matchers:
+class StartupPageNavigationPerformanceSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
   given Balance = Balance.default
 
   "navigating the startup page while hovering with the mouse" should "report its per-navigation cost" in {
-    val driver = UiScenarioDriver.create("startup-page-navigation-perf").unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("startup-page-navigation-perf")).unsafeRunSync()
 
     val newSessionCommand = Command.typed(
       "startup.new-session",

@@ -1,12 +1,9 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
 import com.serenity.SkiaFrames
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{TextCaretStop, TextVisualLine}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, TextLayoutSnapshot}
 import com.serenity.ui.skia.SkiaTextCaches
@@ -23,16 +20,8 @@ class SkiaShapedTextPaintSpec extends AnyFlatSpec with Matchers:
   private val theme   = Theme.light
   private val metrics = CellMetrics(charWidth = 8, lineHeight = 24, ascent = 18)
 
-  private val font = new Font(Font.SERIF, Font.PLAIN, 14).deriveFont(
-    java.util.Map.of[TextAttribute, Object](
-      TextAttribute.LIGATURES,
-      TextAttribute.LIGATURES_ON,
-      TextAttribute.KERNING,
-      TextAttribute.KERNING_ON
-    )
-  )
+  private val font = TestFonts.serif(14f).copy(ligatures = true)
 
-  private val frc         = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val widthPx     = 600
   private val heightPx    = 60
   private val deviceScale = 2.0
@@ -59,7 +48,7 @@ class SkiaShapedTextPaintSpec extends AnyFlatSpec with Matchers:
     CharacterRenderer.computeGraphemeSpans(text).map(_.startLocalIndex)
 
   private def lineOf(text: String): TextVisualLine =
-    val carets = TextLayoutSnapshot.caretXsForText(text, AwtFonts.spec(font), TestMeasure.layoutMemos())
+    val carets = TextLayoutSnapshot.caretXsForText(text, font, TestMeasure.layoutMemos())
     val stops =
       (graphemeStarts(text) :+ text.length).map(column => TextCaretStop(column, carets.lift(column).getOrElse(0.0f)))
     TextVisualLine(0, 0, text.length, text, carets.lastOption.getOrElse(0.0f), stops)

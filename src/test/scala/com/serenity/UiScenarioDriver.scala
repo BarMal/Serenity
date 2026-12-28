@@ -3,7 +3,7 @@ package com.serenity
 import java.nio.file.{Files, Path}
 import java.util.concurrent.atomic.AtomicReference
 
-import cats.effect.IO
+import cats.effect.{IO, Resource}
 import com.serenity.config.ConfigManagerTestSupport
 import com.serenity.keystroke.events.ResizeEvent
 import com.serenity.rope.Balance
@@ -237,8 +237,12 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
 
   def getBackgroundColor: RenderColor = delegate.getBackgroundColor
 
-  override def clearViewportExcept(color: RenderColor, preserved: scala.collection.immutable.List[PixelRect]): Unit =
-    delegate.clearViewportExcept(color, preserved)
+  override def clearViewportExcept(
+    color: RenderColor,
+    preserved: scala.collection.immutable.List[PixelRect],
+    rows: scala.collection.immutable.List[PixelRect]
+  ): Unit =
+    delegate.clearViewportExcept(color, preserved, rows)
 
   def putString(x: Int, y: Int, text: String): Unit =
     recordText(text, LayoutRect(x, y, text.length.max(1), 1))
@@ -317,6 +321,10 @@ final private class ScenarioRecordingSurface(delegate: RenderSurface, metrics: C
       def withRectClip(x: Int, y: Int, width: Int, height: Int)(render: => Unit): Unit =
         delegateOutlines.withRectClip(x, y, width, height)(render)
 
+      override def withClearedPixels(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)(
+        render: => Unit
+      ): Unit = delegateOutlines.withClearedPixels(xPx, yPx, widthPx, heightPx, color)(render)
+
       override def withPixelClip(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int)(render: => Unit): Unit =
         delegateOutlines.withPixelClip(xPx, yPx, widthPx, heightPx)(render)
   }
@@ -342,14 +350,17 @@ object UiScenarioDriver:
     uiPresetStore: Option[UiPresetStore] = None,
     isolatedConfig: Boolean = false,
     sessionRoot: Option[Path] = None
-  )(using Balance): IO[UiScenarioDriver] =
+  )(using Balance): Resource[IO, UiScenarioDriver] =
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger
-    for
+    val configured = for
       configuredSessionRoot <- sessionRoot.fold(IO.blocking(TestTemp.directory(s"$name-ui-scenario")))(IO.pure)
       configuredInitialConfig <-
         if isolatedConfig then IO.blocking(ConfigManagerTestSupport.loadConfig(Some(isolatedConfigPath.toString)))
         else IO.pure(initialConfig)
+    yield (configuredSessionRoot, configuredInitialConfig)
+    for
+      (configuredSessionRoot, configuredInitialConfig) <- Resource.eval(configured)
       manager <- StateManager(
         logger,
         onFontConfigChanged = (_: FontConfig) => IO.unit,
@@ -359,7 +370,7 @@ object UiScenarioDriver:
         dictionaryCache = SharedDictionary.cacheFor(configuredInitialConfig),
         layoutMeasurerFor = TestMeasure.layoutMeasurerFor
       )
-      driver <- over(manager, environment, artifactDirectory)
+      driver <- Resource.eval(over(manager, environment, artifactDirectory))
     yield driver
 
   /** A driver over a state manager built elsewhere -- one with substituted infrastructure, such as storage that refuses

@@ -8,14 +8,14 @@ import com.serenity.command.{Command, CommandIntent, ThemeIntent}
 import com.serenity.config.{AppConfig, AppearanceSlot, ThemeFollowConfig}
 import com.serenity.rope.Balance
 import com.serenity.testkit.AwaitCondition.awaitValue
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.theme.appearance.{OsAppearance, OsAppearanceDetector}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 
 /** A window focus regain re-reads the OS appearance and, only while `theme.follow_system` is on, switches theme. */
-class StateManagerSystemAppearanceSpec extends AnyFlatSpec with Matchers:
+class StateManagerSystemAppearanceSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance                                  = Balance.default
   given org.typelevel.log4cats.LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -33,19 +33,21 @@ class StateManagerSystemAppearanceSpec extends AnyFlatSpec with Matchers:
 
   private def managerWith(followSystem: Boolean, detector: OsAppearanceDetector): IO[StateManager] =
     IO.blocking(TestTemp.directory("system-appearance-state-manager")).flatMap { root =>
-      StateManager(
-        org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
-        sessionRootOverride = Some(root),
-        initialConfig = AppConfig.default.withThemeFollowConfig(
-          ThemeFollowConfig(
-            followSystem = followSystem,
-            lightTheme = light,
-            darkTheme = dark,
-            highContrastTheme = dark
-          )
-        ),
-        appearanceDetector = detector,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      acquire(
+        StateManager(
+          org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
+          sessionRootOverride = Some(root),
+          initialConfig = AppConfig.default.withThemeFollowConfig(
+            ThemeFollowConfig(
+              followSystem = followSystem,
+              lightTheme = light,
+              darkTheme = dark,
+              highContrastTheme = dark
+            )
+          ),
+          appearanceDetector = detector,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
     }
 
