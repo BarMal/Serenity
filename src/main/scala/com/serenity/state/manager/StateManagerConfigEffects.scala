@@ -413,7 +413,7 @@ final private[manager] class StateManagerConfigEffects(
     ).flatMap(config => onFontConfigChanged(config.editorConfig.fontConfig))
 
   private def commitRunnerChange(change: AppState => AppState): IO[Unit] =
-    currentState.flatMap(current => editor.commitState(change(current), current))
+    editor.commitTransition(change)
 
   private def interpretGeneralSettingsIntent(intent: GeneralSettingsIntent, state: AppState): IO[Unit] =
     intent match

@@ -16,7 +16,7 @@ final private[manager] class StateManagerSpellingEffects(
     interpretEffect: AppEffect => IO[Unit],
     addWordToDictionary: String => IO[Unit]
 ):
-  import editor.{commitState, spellingSuggestions}
+  import editor.{commitTransition, commitTransitionReturning, spellingSuggestions}
 
   private[manager] def interpret(intent: SpellingIntent): IO[Unit] =
     intent match
@@ -38,14 +38,11 @@ final private[manager] class StateManagerSpellingEffects(
         )
 
   private def commitReduction(reduce: AppState => Option[com.serenity.state.reducers.ReducerResult]): IO[Unit] =
-    currentState.flatMap { current =>
-      reduce(current).traverse_(result =>
-        commitState(result.state, current) >> result.effects.traverse_(interpretEffect)
-      )
-    }
+    commitTransitionReturning(current => reduce(current).fold((current, Nil))(result => (result.state, result.effects)))
+      .flatMap(_.traverse_(interpretEffect))
 
   private def commitChange(change: AppState => Option[AppState]): IO[Unit] =
-    currentState.flatMap(current => change(current).traverse_(commitState(_, current)))
+    commitTransition(current => change(current).getOrElse(current))
 
   private def withMisspellingAtCursor(act: Misspelling => IO[Unit]): IO[Unit] =
     currentState.flatMap(state => misspellingAtCursor(state).traverse_((_, found) => act(found)))
@@ -62,13 +59,8 @@ final private[manager] class StateManagerSpellingEffects(
     currentState.flatMap { state =>
       misspellingAtCursor(state).traverse_ { (paneId, found) =>
         spellingSuggestions(found.word).flatMap { suggestions =>
-          currentState.flatMap { current =>
-            val menu = ContextMenu("spelling", Focus.EditorPane(paneId), SpellingMenu.items(found, suggestions))
-            commitState(
-              EditorContextMenuHitTesting.withMenu(current, menu, CursorPosition(found.line, found.start)),
-              current
-            )
-          }
+          val menu = ContextMenu("spelling", Focus.EditorPane(paneId), SpellingMenu.items(found, suggestions))
+          commitTransition(EditorContextMenuHitTesting.withMenu(_, menu, CursorPosition(found.line, found.start)))
         }
       }
     }

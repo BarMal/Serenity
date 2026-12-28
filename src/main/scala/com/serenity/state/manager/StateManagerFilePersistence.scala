@@ -37,7 +37,7 @@ private[manager] trait FileEffectLanes:
   */
 final private[manager] class StateManagerFilePersistence(
     currentState: IO[AppState],
-    commitState: (AppState, AppState) => IO[Unit],
+    commitTransition: (AppState => AppState) => IO[Unit],
     fileManager: FileManager,
     sessionPersistence: SessionPersistence,
     logger: Logger[IO],
@@ -151,7 +151,10 @@ final private[manager] class StateManagerFilePersistence(
     val intent = if preview then OpenIntent.Preview else OpenIntent.Keep
     currentState.flatMap { state =>
       if FileResults.openBufferFor(state, path).isDefined then
-        commitState(FileResults.surfaced(state, path, intent), state)
+        commitTransition(current =>
+          if FileResults.openBufferFor(current, path).isDefined then FileResults.surfaced(current, path, intent)
+          else current
+        )
       else
         submitIgnoringShutdown(
           fileLane(path),
@@ -296,10 +299,7 @@ final private[manager] class StateManagerFilePersistence(
       case _ => IO.unit
 
   private def offerReformat(before: AppState, path: Path): IO[Unit] =
-    (currentState, IO.monotonic).flatMapN { (opened, now) =>
-      val offered = ImportReformatOffer.afterOpening(before, opened, path, now.toNanos)
-      if offered eq opened then IO.unit else commitState(offered, opened)
-    }
+    IO.monotonic.flatMap(now => commitTransition(ImportReformatOffer.afterOpening(before, _, path, now.toNanos)))
 
   private def warnIfLarge(path: Path, loaded: Buffer): IO[Unit] =
     currentState.flatMap(state =>
@@ -318,7 +318,7 @@ final private[manager] class StateManagerFilePersistence(
     }
 
   private def commit(result: EffectResult): IO[Unit] =
-    currentState.flatMap(state => commitState(EffectResult.applyIfCurrent(state, result, wrapCache = wrapCache), state))
+    commitTransition(EffectResult.applyIfCurrent(_, result, wrapCache = wrapCache))
 
   private def awaitLane[A](lane: Lane.Scheduled, job: IO[A]): IO[A] =
     Deferred[IO, Either[Throwable, A]].flatMap { outcome =>

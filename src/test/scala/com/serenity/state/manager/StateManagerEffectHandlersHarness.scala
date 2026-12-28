@@ -2,6 +2,8 @@ package com.serenity.state.manager
 
 import java.nio.file.Path
 
+import scala.util.chaining.scalaUtilChainingOps
+
 import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO, Ref}
 import com.serenity.TestTemp
@@ -86,8 +88,19 @@ private[manager] trait StateManagerEffectHandlersHarness:
 
     val editor = new EffectEditorPort:
       def enqueueEvent(event: Event): IO[Unit] = eventsVar.update(_ :+ event)
-      def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
-        committedVar.update(_ :+ newState) >> stateRefVar.set(newState)
+      def commitTransition(transition: AppState => AppState): IO[Unit] =
+        stateRefVar
+          .modify(current => transition(current).pipe(next => (next, Option.when(next ne current)(next))))
+          .flatMap(_.fold(IO.unit)(next => committedVar.update(_ :+ next)))
+      def commitTransitionReturning[A](transition: AppState => (AppState, A)): IO[A] =
+        stateRefVar
+          .modify { current =>
+            val (next, value) = transition(current)
+            (next, (Option.when(next ne current)(next), value))
+          }
+          .flatMap((committedState, value) =>
+            committedState.fold(IO.unit)(next => committedVar.update(_ :+ next)).as(value)
+          )
       def updateModelValidated(transition: Model => Option[Model]): IO[Unit] =
         modelRefVar.get.flatMap(model =>
           transition(model).fold(IO.unit)(next => committedVar.update(_ :+ next.app) >> modelRefVar.set(next))
@@ -128,7 +141,7 @@ private[manager] trait StateManagerEffectHandlersHarness:
       def dispatchUpdate(update: IO[Unit]): IO[Unit]                  = update
     val filePersistence = new StateManagerFilePersistence(
       stateRefVar.get,
-      editor.commitState,
+      editor.commitTransition,
       new FileManager(),
       sessionPersistenceVar,
       NoOpLogger.impl[IO],
@@ -183,7 +196,7 @@ private[manager] trait StateManagerEffectHandlersHarness:
         callsVar.update(_ :+ s"submitReplaceWorkflowEffect:$surfaceId")
       def resolveClose(choice: CloseWorkflowChoice): IO[Unit] =
         callsVar.update(_ :+ s"resolveClose:$choice")
-      def openReloadConflictModal(state: AppState, bufferId: BufferId, bufferLabel: String): IO[Unit] =
+      def openReloadConflictModal(bufferId: BufferId, bufferLabel: String): IO[Unit] =
         callsVar.update(_ :+ s"openReloadConflictModal:$bufferId:$bufferLabel")
       def createFileWorkflowDirectoriesEffect(surfaceId: SurfaceId): IO[Unit] =
         callsVar.update(_ :+ s"createFileWorkflowDirectoriesEffect:$surfaceId")

@@ -54,18 +54,21 @@ object ReopenWithEncoding:
   */
 final private[manager] class ReopenWithEncodingEffects(
     currentState: IO[AppState],
-    commitState: (AppState, AppState) => IO[Unit],
+    commitTransition: (AppState => AppState) => IO[Unit],
     lanes: EffectLanePort,
     fileManager: FileManager
 ):
 
   def chooseEncoding: IO[Unit] =
-    currentState.flatMap(current => ReopenWithEncoding.withPickerOpened(current).fold(IO.unit)(commitState(_, current)))
+    commitTransition(current => ReopenWithEncoding.withPickerOpened(current).getOrElse(current))
 
   def reopen(bufferId: BufferId, encoding: TextEncoding, discardEdits: Boolean): IO[Unit] =
     currentState.flatMap { state =>
       ReopenWithEncoding.withDiscardConfirmation(state, bufferId, encoding, discardEdits) match
-        case Some(prompted) => commitState(prompted, state)
+        case Some(_) =>
+          commitTransition(current =>
+            ReopenWithEncoding.withDiscardConfirmation(current, bufferId, encoding, discardEdits).getOrElse(current)
+          )
         case None =>
           state.persisted.buffers
             .get(bufferId)

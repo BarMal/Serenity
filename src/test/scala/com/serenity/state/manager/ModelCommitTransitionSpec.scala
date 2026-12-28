@@ -38,7 +38,9 @@ class ModelCommitTransitionSpec extends AnyFlatSpec with Matchers with ReleasesS
       commit = operations.modelCommit
       start <- nextId(operations)
       _ <- operations.dispatch(
-        commit.currentState.flatMap(read => commit.updateValidated(m => Some(m.copy(app = bumped(m.app)))) >> write(commit, read))
+        commit.currentState.flatMap(read =>
+          commit.updateValidated(m => Some(m.copy(app = bumped(m.app)))) >> write(commit, read)
+        )
       )
       end <- nextId(operations)
     yield (start, end)).unsafeRunSync()

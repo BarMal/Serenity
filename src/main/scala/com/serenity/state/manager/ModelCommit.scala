@@ -20,7 +20,7 @@ final private[manager] class ModelCommit(
     operations: StateManagerOperationBoundary,
     wrapCache: WrappedLineCache,
     guard: CommitGuard
-):
+) extends TransitionCommit:
 
   def model: IO[Model] = modelRef.get
 
@@ -82,7 +82,7 @@ final private[manager] class ModelCommit(
   /** [[commitTransition]] for a transition that also yields a value, such as the id of a pane it inserts. */
   def commitTransitionReturning[A](transition: AppState => (AppState, A)): IO[A] =
     modelRef.flatModify { current =>
-      val (next, value) = transition(current.app)
+      val (next, value)     = transition(current.app)
       val (model, followUp) = outcome(current, Some((current.copy(app = next), current.app)), None)
       (model, followUp.as(value))
     }
