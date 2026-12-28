@@ -41,7 +41,7 @@ import com.serenity.ui.benchmark.RenderBenchmarkOptions
   *   unless safe mode is on.
   * @param windowHost
   *   the window system the window is opened through: what `--window-host=swing|sdl3` names, or else the platform's
-  *   default ([[WindowHostChoice.defaultFor]]). The flag is left out of `--help` like `--startup-probe` (#2380).
+  *   default ([[WindowHostChoice.defaultFor]]) (#2380).
   * @param windowHostNamed
   *   whether `--window-host` named [[windowHost]]. A named host is always the windowed interface, and one that cannot
   *   open fails the launch; the platform's default gives way to the terminal where there is no display, and SDL's to
@@ -94,8 +94,6 @@ object LaunchOptions:
   private val StartupProbeFlag = "--startup-probe"
 
   private val RendererTrialPrefix = "--renderer-trial="
-
-  private val WindowHostPrefix = "--window-host="
 
   /** `--open`/`--file` first, then any bare paths, which a file manager passes several of for a multi-file selection.
     */
@@ -158,6 +156,19 @@ object LaunchOptions:
         "Move the saved session aside to a timestamped backup folder, then start without it."
       )
       .orFalse
+
+  private val windowHost: Opts[Option[WindowHostChoice]] =
+    Opts
+      .option[String](
+        "window-host",
+        "Which window system opens the window: sdl3, the default on Linux, or swing, the default elsewhere and the " +
+          "way back when SDL's window misbehaves.",
+        metavar = "swing|sdl3"
+      )
+      .mapValidated(key =>
+        WindowHostChoice.fromKey(key).toValidNel(s"Unknown window host '$key'; expected swing, sdl3.")
+      )
+      .orNone
 
   private val renderer: Opts[Option[RenderBackendSetting]] =
     Opts
@@ -260,7 +271,8 @@ object LaunchOptions:
         renderBenchmark,
         optimizeRenderer,
         thorough,
-        apply
+        apply,
+        windowHost
       ).mapN {
         (
           open,
@@ -278,7 +290,8 @@ object LaunchOptions:
           benchmark,
           optimize,
           thorough,
-          apply
+          apply,
+          host
         ) =>
           LaunchOptions(
             open,
@@ -296,7 +309,9 @@ object LaunchOptions:
             benchmark,
             optimizeRenderer = optimize,
             thorough = thorough,
-            apply = apply
+            apply = apply,
+            windowHost = host.getOrElse(WindowHostChoice.defaultFor(osNameProperty)),
+            windowHostNamed = host.isDefined
           )
       }.mapValidated(options =>
         Validated.condNel(
@@ -317,17 +332,14 @@ object LaunchOptions:
     */
   def parse(args: List[String], osName: String = osNameProperty): Either[Help, LaunchOptions] =
     val (probe, afterProbe) = args.partition(_ == StartupProbeFlag)
-    val (trial, afterTrial) = afterProbe.partition(_.startsWith(RendererTrialPrefix))
-    val (host, rest)        = afterTrial.partition(_.startsWith(WindowHostPrefix))
+    val (trial, rest)       = afterProbe.partition(_.startsWith(RendererTrialPrefix))
     for
       candidate <- hidden(trial, RendererTrialPrefix, "renderer trial mode", Candidate.values.toList)(_.label)
-      window    <- hidden(host, WindowHostPrefix, "window host", WindowHostChoice.values.toList)(_.key)
       options   <- command.parse(rest, sys.env)
     yield options.copy(
       startupProbe = probe.nonEmpty,
       rendererTrial = candidate,
-      windowHost = window.getOrElse(WindowHostChoice.defaultFor(osName)),
-      windowHostNamed = window.isDefined
+      windowHost = if options.windowHostNamed then options.windowHost else WindowHostChoice.defaultFor(osName)
     )
 
   /** The value of the last of `flags`, which all start with `prefix`, or the help text saying what it could be. */

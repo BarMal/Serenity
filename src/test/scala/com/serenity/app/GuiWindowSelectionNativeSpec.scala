@@ -27,7 +27,7 @@ class GuiWindowSelectionNativeSpec extends AnyFlatSpec with Matchers:
       cells,
       cells,
       config,
-      FrameTimings(),
+      _ => FrameTimings(),
       "selection spec",
       _ => IO.unit,
       _ => (),

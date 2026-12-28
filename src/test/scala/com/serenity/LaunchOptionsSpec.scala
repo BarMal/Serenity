@@ -155,8 +155,10 @@ class LaunchOptionsSpec extends AnyFlatSpec with Matchers:
     LaunchOptions.resolveTuiMode(options, env = Map.empty, stdoutIsTty = true, osName = "Linux") shouldBe false
   }
 
-  it should "keep --window-host out of --help while the SDL window is on trial" in {
-    LaunchOptions.command.showHelp.toString should not include "window-host"
+  it should "list --window-host in --help, as the way back to the Swing window that the fallback notice names" in {
+    val help = LaunchOptions.command.showHelp.toString
+    help should include("--window-host <swing|sdl3>")
+    help should include("swing")
   }
 
   it should "recognise --optimize-renderer, with --thorough and --apply, and leave them off by default" in {

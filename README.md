@@ -48,6 +48,9 @@ sbt assembly               # build target/scala-*/Serenity.jar
 
 With no display, or with `--tui`, Serenity runs in the terminal instead. `--gui` forces the window.
 
+On Linux the window opens through SDL; elsewhere through Swing. If SDL's window cannot open, Serenity opens the Swing
+one and says why; `--window-host=swing` opens the Swing window straight away.
+
 ## Where things live
 
 Serenity keeps everything under `.serenity` in your home folder on every OS (`~/.serenity` on Linux and macOS,

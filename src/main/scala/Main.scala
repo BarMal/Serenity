@@ -407,7 +407,6 @@ object Main extends IOApp:
       sharedSlots = new CacheSlots
       displayState <- RuntimeDisplayState.createSharing(appConfig.editorConfig.fontConfig, sharedSlots)
       initialDisplay = displayState.snapshot
-      frameTimings   = FrameTimings(backend = launchOptions.windowHost.timedAs(startup.backend))
       _ <- (
         ShutdownTrace.traced("window")(
           GuiWindowSelection.open(
@@ -416,7 +415,7 @@ object Main extends IOApp:
               initialDisplay.codeMetrics,
               initialDisplay.uiMetrics,
               appConfig,
-              frameTimings,
+              host => FrameTimings(backend = host.timedAs(startup.backend)),
               startup.plan.windowTitle,
               reason => logger.warn(s"[WINDOW] $reason"),
               session.desktop.windowOpens,
@@ -430,6 +429,7 @@ object Main extends IOApp:
       ).tupled
         .use { (opened, paintEc, drops) =>
           import opened.window.{host, painter}
+          val frameTimings        = opened.frameTimings
           val fileDialogSelection = FileDialogSelection.forThisProcess(appConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
           val showFonts = (fonts: com.serenity.ui.fonts.FontLoader.FontConfig) =>
