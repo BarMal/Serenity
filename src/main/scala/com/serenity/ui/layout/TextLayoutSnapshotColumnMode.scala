@@ -1,5 +1,6 @@
 package com.serenity.ui.layout
 
+import com.serenity.markdown.MarkdownInlineView
 import com.serenity.richtext.RichTextDocument
 import com.serenity.state.models.{Buffer, IndentationSettings, TextVisualLine}
 import com.serenity.ui.fonts.FontFallback
@@ -23,6 +24,7 @@ object TextLayoutSnapshotColumnMode:
     !forceCellLayout && shouldUseMeasuredLayout(font, wrapCache.layoutMemos)
 
   private def columnContext(
+    buffer: Buffer,
     document: Option[RichTextDocument],
     proseScale: Float,
     dropCapsEnabled: Boolean,
@@ -41,7 +43,8 @@ object TextLayoutSnapshotColumnMode:
       headings = headings,
       virtualDropCaps = document.flatMap(wrapCache.virtualDropCaps(_, openings)),
       dropCapGapEm = dropCapGapEm,
-      fallback = fallback
+      fallback = fallback,
+      highlightedSource = RichTextContext.isHighlightedSource(buffer, document, MarkdownInlineView.Off, headings)
     )
 
   /** The pager for `buffer` at one layout: the one place the painter and the viewport anchoring read column breaks
@@ -73,6 +76,7 @@ object TextLayoutSnapshotColumnMode:
       buffer.richText.richTextDocument.filter(_.matchesPlainTextShape(content.lineCount, content.weight))
     val richText =
       columnContext(
+        buffer,
         richDocument,
         proseScale,
         dropCapsEnabled,
@@ -262,6 +266,7 @@ object TextLayoutSnapshotColumnMode:
       buffer.richText.richTextDocument.filter(_.matchesPlainTextShape(totalLines, buffer.document.content.weight))
     val laidOutWith =
       columnContext(
+        buffer,
         richDocument,
         proseScale,
         dropCapsEnabled,

@@ -113,7 +113,7 @@ object CursorViewport:
     val markdownViewMode    = currentState.persisted.config.inlineMarkdownViewMode
     val tabSize             = buffer.effectiveIndentation(currentState.persisted.config.indentation).tabSize
     val fontFallback        = currentState.persisted.config.editorConfig.fontConfig.fallback
-    val headings            = currentState.effectiveHeadingSettings
+    val headings            = currentState.layoutHeadingSettings
     val openings            = buffer.effectiveOpenings(currentState.persisted.config.openingsConfig)
     val richText = RichTextContext
       .forBuffer(
@@ -329,7 +329,7 @@ object CursorViewport:
         config.documentConfig.dropCapsEnabled,
         config.inlineMarkdownViewMode,
         buffer.effectiveIndentation(config.indentation).tabSize,
-        headings = currentState.effectiveHeadingSettings,
+        headings = currentState.layoutHeadingSettings,
         openings = buffer.effectiveOpenings(config.openingsConfig),
         dropCapGapEm = config.documentConfig.dropCapGapEm,
         fallback = fontConfig.fallback,
@@ -354,7 +354,7 @@ object CursorViewport:
       isTui,
       wrapCache,
       buffer.effectiveIndentation(config.indentation).tabSize,
-      currentState.effectiveHeadingSettings,
+      currentState.layoutHeadingSettings,
       buffer.effectiveOpenings(config.openingsConfig),
       config.documentConfig.dropCapGapEm,
       fontConfig.fallback,
@@ -563,7 +563,7 @@ object CursorViewport:
       dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
       wrapCache = wrapCache,
       tabSize = buffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
-      headings = state.effectiveHeadingSettings,
+      headings = state.layoutHeadingSettings,
       openings = buffer.effectiveOpenings(state.persisted.config.openingsConfig),
       dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
       fallback = state.persisted.config.editorConfig.fontConfig.fallback
