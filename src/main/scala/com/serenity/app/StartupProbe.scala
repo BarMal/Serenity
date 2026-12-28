@@ -76,6 +76,13 @@ object StartupProbe:
   def beforeFirstKey(properties: Map[String, String], warmUp: FiniteDuration = WarmUpAllowance): IO[Unit] =
     IO.whenA(properties.contains(PracticeProperty))(IO.sleep(warmUp))
 
+  /** A launch recorded for the start-up cache draws the start page, as every launch without a file does, before its
+    * document opens. One that opened the document at once left the start page out of the cache, and drawing it took
+    * about 50 ms longer (#2422).
+    */
+  def startsOnStartPage(options: LaunchOptions, properties: Map[String, String]): Boolean =
+    options.startupProbe && properties.contains(PracticeProperty)
+
   /** Types the keys [[PracticeProperty]] asks for, then says how many; a launch without it types none. */
   def practice(
     typeCharacter: Char => IO[Unit],

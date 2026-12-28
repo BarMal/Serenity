@@ -33,11 +33,13 @@ class HotExitRecoveryStartupSpec extends AnyFlatSpec with Matchers with StateMan
   /** Opens `file`, types `typed` at its start and saves the session without saving the file. */
   private def editWithoutSaving(sessionRoot: Path, file: Path, typed: String): IO[Unit] =
     for
-      editor <- StateManager(
-        testLogger("HotExitRecoveryStartupSpec"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      editor <- acquire(
+        StateManager(
+          testLogger("HotExitRecoveryStartupSpec"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _ <- AppStartup.initializeState(editor, editor.sessionStartupInfo, Theme.default, ViewportSize(80, 24))
       _ <- editor.fileOpener.openFile(file)
@@ -50,11 +52,13 @@ class HotExitRecoveryStartupSpec extends AnyFlatSpec with Matchers with StateMan
 
   private def restarted(sessionRoot: Path): IO[StateManager] =
     for
-      editor <- StateManager(
-        testLogger("HotExitRecoveryStartupSpec-restart"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      editor <- acquire(
+        StateManager(
+          testLogger("HotExitRecoveryStartupSpec-restart"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _ <- AppStartup.initializeState(editor, editor.sessionStartupInfo, Theme.default, ViewportSize(80, 24))
       _ <- editor.executeCommand(resume)

@@ -36,7 +36,8 @@ final private[manager] class ModelCommit(
   def updateValidatedPlaced(transition: Model => Option[Model]): IO[Unit] =
     modelRef.get.flatMap { seen =>
       transition(seen).fold(IO.unit) { transitioned =>
-        val placed = transitioned.copy(app = ViewportResolution.resolve(transitioned.app, wrapCache))
+        val placed =
+          transitioned.copy(app = ViewportResolution.resolve(transitioned.app, wrapCache, Some(operations.placements)))
         committed(current => Option.when(current eq seen)((placed, current.app)))
           .flatMap(applied => IO.unlessA(applied)(updateValidatedPlaced(transition)))
       }

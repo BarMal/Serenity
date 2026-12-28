@@ -61,9 +61,10 @@ class AggregateJobTests(unittest.TestCase):
 
 _DRAFT_GATE = "(github.event_name != 'pull_request' || !github.event.pull_request.draft)"
 # Once the merge train is live it runs Windows and macOS once per batch instead (#2553 item 3).
+# A probe dispatch (`specs` set) is an explicit request for named suites, so it runs while CROSS_OS_CI is off.
 _TRAIN_GATE = (
     "(github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live'))"
-    " && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule')"
+    " && (vars.CROSS_OS_CI != 'off' || github.event_name == 'schedule' || inputs.specs != '')"
 )
 _CI = (_ROOT / ".github" / "workflows" / "ci.yml").read_text()
 _PACKAGE = (_ROOT / ".github" / "workflows" / "desktop-release.yml").read_text()
@@ -166,7 +167,7 @@ class ShardCountTests(unittest.TestCase):
 
 class ShardJobTests(unittest.TestCase):
     def test_artifacts_carry_the_shard_so_one_shard_cannot_overwrite_another(self) -> None:
-        names = re.findall(r"^\s+name: ((?:test-reports|jvm-diag)-[^\n]+)$", _SHARDS, re.M)
+        names = re.findall(r"^\s+name: ((?:test-reports|jvm-diag)-[^\n]+)$", _job(_SHARDS, "test-shard"), re.M)
         self.assertEqual(2, len(names))
         for name in names:
             self.assertIn("${{ matrix.shard }}", name)
@@ -193,6 +194,53 @@ class ShardJobTests(unittest.TestCase):
     def test_the_extra_jvm_options_still_reach_the_run(self) -> None:
         self.assertIn("jvm_opts: ${{ inputs.jvm_opts }}", _job(_CALLER, "shards-macos"))
         self.assertIn("EXTRA_JVM_OPTS: ${{ inputs.jvm_opts }}", _SHARDS)
+
+
+class ProbeTests(unittest.TestCase):
+    """A dispatch with `specs` runs only those suites on each OS, one job per OS, to confirm a cross-OS fix without the
+    full suite, which stays nightly-only (owner decision, 2026-12-27)."""
+
+    def test_the_dispatch_takes_the_suites_to_probe(self) -> None:
+        dispatch = _CALLER.split("  workflow_dispatch:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertIn("      specs:\n", dispatch)
+        self.assertIn("default: ''", dispatch.split("      specs:\n", 1)[1])
+
+    def test_each_os_hands_the_suites_to_its_shard_workflow(self) -> None:
+        for label in ("windows", "macos"):
+            with self.subTest(label=label):
+                self.assertIn("specs: ${{ inputs.specs }}", _job(_CALLER, f"shards-{label}"))
+
+    def test_the_shard_workflow_takes_the_suites_with_an_empty_default(self) -> None:
+        inputs = _SHARDS.split("\npermissions:", 1)[0]
+        self.assertIn("      specs:\n", inputs)
+        self.assertIn("default: ''", inputs.split("      specs:\n", 1)[1])
+
+    def test_the_suite_shards_run_only_when_no_suites_are_named(self) -> None:
+        self.assertIn("    if: inputs.specs == ''\n", _job(_SHARDS, "test-shard") + "\n")
+
+    def test_the_probe_runs_the_named_suites_on_the_compiled_classes(self) -> None:
+        job = _job(_SHARDS, "probe")
+        self.assertIn("    if: inputs.specs != ''\n", job + "\n")
+        self.assertIn("    needs: compile\n", job + "\n")
+        self.assertIn("runs-on: ${{ inputs.os }}", job)
+        self.assertLess(job.index("actions/download-artifact@v8"), job.index("Run the named suites"))
+        self.assertIn('run-tests-with-hang-dump.sh sbt -v "app/testOnly $SPECS"', job)
+
+    def test_the_suites_reach_the_shell_through_the_environment_not_the_script(self) -> None:
+        job = _job(_SHARDS, "probe")
+        self.assertIn("SPECS: ${{ inputs.specs }}", job)
+        runs = re.findall(r"^\s+run: ([^\n]*)$", job, re.M)
+        self.assertFalse([run for run in runs if "inputs.specs" in run])
+
+    def test_the_probe_runs_unsharded_since_the_shard_filter_applies_to_testonly_too(self) -> None:
+        self.assertNotIn("SERENITY_TEST_SHARD", _job(_SHARDS, "probe"))
+
+    def test_the_probe_summarises_its_failures_and_uploads_its_reports(self) -> None:
+        job = _job(_SHARDS, "probe")
+        self.assertIn(FailureSummaryTests._COMMAND, job)
+        self.assertIn("name: test-reports-${{ inputs.label }}-probe", job)
+        self.assertIn("path: target/test-reports/**", job)
+        self.assertIn("timeout-minutes: 60", job)
 
 
 class CompileOnceTests(unittest.TestCase):

@@ -185,6 +185,7 @@ object ArchivableLambdasSelfTest {
 
     jarKeepsEverythingElse()
     treeKeepsEverythingElse()
+    patchChangesOnlyItsEntries()
     licencesDecide()
     sbomSaysWhatChanged()
   }
@@ -348,6 +349,27 @@ object ArchivableLambdasSelfTest {
           "serializableOnly"
         ) == "metafactory",
         "the tree's class was not rewritten"
+      )
+    } finally sbt.IO.delete(folder.toFile)
+  }
+
+  /** A module's patch changes the entries it names and no other, and a jar without one of them stops the build. */
+  private def patchChangesOnlyItsEntries(): Unit = {
+    val folder = Files.createTempDirectory("archivable-lambdas-patch")
+    try {
+      val in  = jarOf(folder, "in.jar")
+      val out = folder.resolve("out.jar").toFile
+      val patched =
+        ArchivableLambdas.rewriteJar(in, out, ArchivableLambdas.Patch(Set(s"$Owner.class"), _ => Array[Byte](1, 2, 3)))
+      require(patched == ArchivableLambdas.Counts(0, 0, 1), s"the patch was not applied to its class: $patched")
+      val absent = ArchivableLambdas.Patch(Set("Gone.class"), identity)
+      require(
+        scala.util
+          .Try(ArchivableLambdas.rewriteJar(in, out, absent))
+          .failed
+          .toOption
+          .exists(_.getMessage.contains("Gone")),
+        "a patch whose class is missing from the jar did not stop the build"
       )
     } finally sbt.IO.delete(folder.toFile)
   }

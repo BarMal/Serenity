@@ -14,6 +14,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.session.{SessionManager, SessionPersistence, SessionSaveTrigger}
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.theme.config.AppThemeManager
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,7 +24,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * [[SessionPersistence]] double recording save triggers instead of touching disk, and a real [[LspEffectQueue]] so
   * `refreshLspBindingAfterSaveAs`'s open/close bookkeeping can be observed directly.
   */
-class StateManagerFilePersistenceSpec extends AnyFlatSpec with Matchers:
+class StateManagerFilePersistenceSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -59,12 +60,12 @@ class StateManagerFilePersistenceSpec extends AnyFlatSpec with Matchers:
         lspQueue.stream.takeWhile(_ != LspEffect.ReleaseAll).compile.toList.timeout(LspHangBound)).unsafeRunSync()
 
   private def harness(initialState: AppState): Harness =
-    val modelRefVar        = ModelViews.modelOf(initialState).unsafeRunSync()
-    val stateRefVar        = ModelViews.appRef(modelRefVar)
-    val operations         = StateManagerOperationBoundary.create(modelRefVar, NoOpLogger.impl[IO]).unsafeRunSync()
-    val sessionRoot        = TestTemp.directory("file-persistence-spec")
-    val triggersVar        = Ref.of[IO, List[SessionSaveTrigger]](Nil).unsafeRunSync()
-    val lspQueueVar        = LspEffectQueue.create.unsafeRunSync()
+    val modelRefVar = ModelViews.modelOf(initialState).unsafeRunSync()
+    val stateRefVar = ModelViews.appRef(modelRefVar)
+    val operations  = acquire(StateManagerOperationBoundary.create(modelRefVar, NoOpLogger.impl[IO])).unsafeRunSync()
+    val sessionRoot = TestTemp.directory("file-persistence-spec")
+    val triggersVar = Ref.of[IO, List[SessionSaveTrigger]](Nil).unsafeRunSync()
+    val lspQueueVar = LspEffectQueue.create.unsafeRunSync()
     val sessionPersistence = new RecordingSessionPersistence(triggersVar, sessionRoot)
 
     new Harness(

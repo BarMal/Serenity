@@ -28,7 +28,7 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
     AllThreadsRows.unknownIn(PerformanceBenchmarks.names) shouldBe empty
   }
 
-  it should "flag the fifteen rows the board listed, the first PageDown and the terminal keystroke" in {
+  it should "flag the fifteen rows the board listed, the mixed-script and emoji typing, the first PageDown, the terminal keystroke and the wired typing" in {
     val inSuite = PerformanceBenchmarks.names.filter(name => AllThreadsRows(List(declared(name))).head.allThreads)
     inSuite should contain allElementsOf List(
       "laptop.input.state_manager.move_down_up",
@@ -45,11 +45,30 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
       "laptop.present.swing_fresh_frame_synced_1500x1000",
       "laptop.present.swing_paint_caret_1500x1000",
       "laptop.render.typing_frame_2x.ligature_font.skia_raster",
+      "laptop.render.typing_frame_2x.mixed_scripts.skia_raster",
+      "laptop.render.typing_frame_2x.joined_emoji.skia_raster",
       "index.walk.cold.100k",
       "index.walk.warm.100k",
-      "tui.input.typing_keystroke.200x60"
+      "tui.input.typing_keystroke.200x60",
+      "laptop.input.state_manager.wired.typing_burst",
+      "laptop.input.state_manager.wired.typing_cadence"
     )
-    inSuite should have size 17
+    inSuite should have size 28
+  }
+
+  it should "flag the novel rows that drive a state manager" in {
+    val novel = PerformanceBenchmarks.names
+      .filter(_.startsWith("novel."))
+      .filter(name => AllThreadsRows(List(declared(name))).head.allThreads)
+    novel should contain theSameElementsAs List(
+      "novel.open.first_frame",
+      "novel.open.squiggles_settled",
+      "novel.typing.mid_chapter",
+      "novel.page_down",
+      "novel.jump.far_chapter",
+      "novel.jump.next_heading",
+      "novel.first_page_down_cold"
+    )
   }
 
   "a benchmark declared without the flag" should "measure only its own thread" in {

@@ -13,7 +13,7 @@ import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{AppEffect, FileEffect, ReducerResult}
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,7 +21,7 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
 /** How a click in the explorer opens a file or folds a folder, for each `explorer.open_mode` (#2479). */
-class ExplorerOpenModeClickSpec extends AnyFlatSpec with Matchers:
+class ExplorerOpenModeClickSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -57,8 +57,10 @@ class ExplorerOpenModeClickSpec extends AnyFlatSpec with Matchers:
       )
     )
     val logger = LoggerFactory[IO].getLogger(using LoggerName("ExplorerOpenModeClickSpec"))
-    val sm = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    val sm = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default, layoutMeasurerFor = TestMeasure.layoutMeasurerFor)
+    )
       .unsafeRunSync()
     sm.updateState { state =>
       val configured = mode.fold(state)(m =>

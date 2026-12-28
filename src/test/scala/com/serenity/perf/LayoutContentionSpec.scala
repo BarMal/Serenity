@@ -1,13 +1,12 @@
 package com.serenity.perf
 
-import java.awt.Font
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Paths}
 import java.util.concurrent.{Callable, Executors, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, TestMeasure}
 import com.serenity.ui.layout.TextLayoutSnapshot
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -25,17 +24,14 @@ class LayoutContentionSpec extends AnyFlatSpec with Matchers:
 
   private val PanelWidthPx = 520
 
-  private lazy val inter: Font =
-    val stream = getClass.getResourceAsStream("/fonts/Inter-Regular-Subset.ttf")
-    try Font.createFont(Font.TRUETYPE_FONT, stream).deriveFont(14f)
-    finally stream.close()
+  private val inter = BundledFontSpecs.interSubset(14f)
 
   private def paragraph(run: Int, index: Int): String =
     s"Run $run paragraph $index: " + BenchmarkFixtures.longParagraph(400 + index % 9 * 37)
 
   private def rowsOf(text: String, cache: com.serenity.ui.layout.WrappedLineCache): Vector[(Int, Int)] =
     TextLayoutSnapshot
-      .boundedVisualLinesForText(text, 0, PanelWidthPx, AwtFonts.spec(inter), wrapCache = cache)
+      .boundedVisualLinesForText(text, 0, PanelWidthPx, inter, wrapCache = cache)
       .map(line => (line.startColumn, line.endColumn))
 
   final private case class Timed(threads: Int, paragraphs: Int, seconds: Double):

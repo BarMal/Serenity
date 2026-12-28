@@ -7,13 +7,14 @@ import com.serenity.setCursorPosition
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.{AppState, BufferId, CursorPosition, FindHighlights, FindResult, FindState}
 import com.serenity.state.reducers.ModalEventReducer
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** A key typed before a found word leaves its find highlight on that word in the very next state, as a squiggle or a
   * comment stays on its word (#1924), instead of every highlight going until the search runs again.
   */
-class FindResultsFollowTheirTextSpec extends AnyFlatSpec with Matchers:
+class FindResultsFollowTheirTextSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

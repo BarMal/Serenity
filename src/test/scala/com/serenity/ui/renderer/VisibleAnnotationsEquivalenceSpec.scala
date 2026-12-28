@@ -4,7 +4,7 @@ import cats.data.NonEmptyList
 import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.document.KeywordHighlights
 import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange}
-import com.serenity.rope.Balance
+import com.serenity.rope.{Balance, ChangeSet, Rope}
 import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.models.*
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
@@ -95,6 +95,39 @@ class VisibleAnnotationsEquivalenceSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
+
+  /** `state` after replacing `from` until `to` in its buffer with `insert`, the diagnostics carried as an edit carries
+    * them, with the move that says which lines they moved on.
+    */
+  private def edited(state: AppState, from: Int, to: Int, insert: String): AppState =
+    val buffer  = state.persisted.buffers(bufferId)
+    val text    = buffer.document.content
+    val change  = ChangeSet.single(text.weight, from, to, insert)
+    val updated = Rope(text.sliceString(0, from) + insert + text.sliceString(to, text.weight))
+    val next = state.copy(persisted =
+      state.persisted.copy(buffers =
+        state.persisted.buffers.updated(bufferId, buffer.copy(document = buffer.document.edited(updated, change)))
+      )
+    )
+    DiagnosticsEditRemap.carried(state, next).withBufferIndexesRefreshed
+
+  /** `state` after its check republished `line`'s marks as `found`, the way a windowed publish records it. */
+  private def published(state: AppState, line: Int, found: List[Diagnostic]): AppState =
+    val uri     = SpellChecker.diagnosticsUri(state.persisted.buffers(bufferId))
+    val held    = state.runtime.languageService.diagnosticsState
+    val current = held.diagnostics.getOrElse(uri, LineDiagnostics.empty)
+    val carry   = current.replacingLines(line, line, found)
+    val recorded = held
+      .recordingMove(uri, DiagnosticsMove(current, carry.diagnostics, carry.lines, Some(carry.retouched)))
+      .copy(diagnostics = held.diagnostics.updated(uri, carry.diagnostics))
+    state
+      .copy(runtime =
+        state.runtime.copy(languageService = state.runtime.languageService.copy(diagnosticsState = recorded))
+      )
+      .withBufferIndexesRefreshed
+
+  private def offsetOf(state: AppState, line: Int, column: Int): Int =
+    state.persisted.buffers(bufferId).document.content.toString.linesIterator.take(line).map(_.length + 1).sum + column
 
   /** One persisting surface for a run of frames, as a window has. */
   final private class Frames:
@@ -207,4 +240,51 @@ class VisibleAnnotationsEquivalenceSpec extends AnyFlatSpec with Matchers:
         "an occurrence typed"
       )
       after.keywordsByLine.keySet shouldBe Set(1)
+    }
+
+  it should "be what the per-frame working-out gave as typing, Enter and joins move the marks under them" in
+    Seq(true, false).foreach { columnMode =>
+      val frames = Frames()
+      val marked = stateWith(
+        columnMode,
+        comments = List(commentOn(0)),
+        diagnostics = (0 until 400 by 3).map(diagnosticOn).toList
+      ).withBufferIndexesRefreshed
+      sameAsReference(frames, marked, "marked")
+      val steps: List[(String, AppState => AppState)] = List(
+        "a letter typed into line 1" -> (state => edited(state, offsetOf(state, 1, 6), offsetOf(state, 1, 6), "x")),
+        "another letter"             -> (state => edited(state, offsetOf(state, 1, 7), offsetOf(state, 1, 7), "y")),
+        "Enter above the marks"      -> (state => edited(state, offsetOf(state, 2, 0), offsetOf(state, 2, 0), "\n")),
+        "a letter on the new line"   -> (state => edited(state, offsetOf(state, 2, 0), offsetOf(state, 2, 0), "z")),
+        "a join of lines 3 and 4"    -> (state => edited(state, offsetOf(state, 4, 0) - 1, offsetOf(state, 4, 0), "")),
+        "a letter after the join"    -> (state => edited(state, offsetOf(state, 3, 2), offsetOf(state, 3, 2), "w")),
+        "Enter in mid line"          -> (state => edited(state, offsetOf(state, 5, 3), offsetOf(state, 5, 3), "\n")),
+        "the marked word cut"        -> (state => edited(state, offsetOf(state, 7, 0), offsetOf(state, 7, 4), ""))
+      )
+      steps.foldLeft(marked) {
+        case (state, (label, step)) =>
+          val next = step(state)
+          sameAsReference(frames, next, label)
+          next
+      }
+    }
+
+  it should "carry the marks through a frame that spans a key's edit and its check's publish" in
+    Seq(true, false).foreach { columnMode =>
+      val frames = Frames()
+      val marked = stateWith(
+        columnMode,
+        diagnostics = (0 until 400 by 3).map(diagnosticOn).toList
+      ).withBufferIndexesRefreshed
+      val before = sameAsReference(frames, marked, "marked")
+      val typed  = edited(marked, offsetOf(marked, 3, 2), offsetOf(marked, 3, 2), "x")
+      val after =
+        sameAsReference(frames, published(typed, 3, List(diagnosticOn(3))), "a marked word typed into and checked")
+
+      typed.runtime.languageService.diagnosticsState.diagnostics should not equal
+        marked.runtime.languageService.diagnosticsState.diagnostics
+      after.diagnosticsByLine.keySet should contain(3)
+      withClue("a line neither move touched keeps last frame's marks rather than looking them up again: ") {
+        after.diagnosticsByLine(6) should be theSameInstanceAs before.diagnosticsByLine(6)
+      }
     }

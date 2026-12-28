@@ -16,7 +16,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.{AppState, Damage, Focus}
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import fs2.{Chunk, Stream}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -24,7 +24,7 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
 /** The input loop applies whatever queued up while the previous batch ran in one dispatch, and diffs it once. */
-class AppRuntimeInputBatchSpec extends AnyFlatSpec with Matchers:
+class AppRuntimeInputBatchSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -33,11 +33,13 @@ class AppRuntimeInputBatchSpec extends AnyFlatSpec with Matchers:
 
   private def editorWithEmptyBuffer(config: AppConfig = AppConfig.default): IO[StateManager] =
     for
-      stateManager <- StateManager(
-        logger,
-        initialConfig = config,
-        dictionaryCache = SharedDictionary.cacheFor(config),
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          logger,
+          initialConfig = config,
+          dictionaryCache = SharedDictionary.cacheFor(config),
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       bufferId <- stateManager.createNewEmptyBuffer
       state    <- stateManager.getCurrentState
@@ -218,7 +220,7 @@ class AppRuntimeInputBatchSpec extends AnyFlatSpec with Matchers:
       result <- timeline.get
     yield result
 
-    com.serenity.testkit.VirtualTime.runVirtual(program) shouldBe Vector(
+    runVirtualOwning(program) shouldBe Vector(
       "InsertChar(a)",
       "InsertChar(b)",
       "InsertChar(c)",
