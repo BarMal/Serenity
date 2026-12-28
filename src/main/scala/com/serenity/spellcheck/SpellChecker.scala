@@ -164,6 +164,22 @@ object SpellChecker:
         Some(buffer.document.contentVersion)
       )
 
+  /** Whether a check is wanted at all: spell check is on, or marks it made are still to be cleared. */
+  def requiresAnalysis(state: AppState): Boolean =
+    state.persisted.config.languageToolsConfig.spellCheck.enabled ||
+      state.runtime.languageService.diagnosticsState.spellCheckCache.nonEmpty
+
+  /** Whether a document spell check reads, with text in it, has been neither checked nor typed into since it was
+    * opened: nothing about its text is waiting to settle, so its first check need not wait out the debounce typing
+    * does. An empty document has nothing to mark, so it waits as before.
+    */
+  def awaitsFirstCheck(state: AppState): Boolean =
+    val cache = state.runtime.languageService.diagnosticsState.spellCheckCache
+    state.persisted.buffers.values.exists(buffer =>
+      shouldCheck(buffer, state.persisted.config) && !buffer.document.isDirty && buffer.document.content.weight > 0 &&
+        !cache.contains(diagnosticsUri(buffer))
+    )
+
   /** Whether any buffer would be checked, so an analysis needs a dictionary at all. */
   def needsDictionary(state: AppState): Boolean =
     state.persisted.buffers.values.exists(buffer => shouldCheck(buffer, state.persisted.config))

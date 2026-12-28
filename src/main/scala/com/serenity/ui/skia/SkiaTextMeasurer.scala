@@ -60,7 +60,7 @@ final class SkiaTextMeasurer(
     SkiaGlyphCoverage.ofChain(primary, fallback, skia(_).font.getTypeface, bidiFallbacks)
 
   def measuresProportionally(font: FontSpec): Boolean =
-    !isMonospaced(font) || font.ligatures || faces.faceFor(font).driftsFromCell
+    font.measured || !isMonospaced(font) || font.ligatures || faces.faceFor(font).driftsFromCell
 
   def isMonospaced(font: FontSpec): Boolean = faces.faceFor(font).monospaced
 

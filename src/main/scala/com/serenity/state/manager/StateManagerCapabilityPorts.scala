@@ -31,6 +31,9 @@ private[manager] trait EffectRuntimePort:
     */
   def endInputMethodComposition: IO[Unit] = IO.unit
 
+  /** The window's full screen; the default is the terminal's, which has no window to fill. */
+  def windowFullScreen: WindowFullScreen = WindowFullScreen.none
+
   /** The config the config file is believed to hold, when this session keeps one and it was just read. */
   def configOnDisk: Option[AppConfig] = None
   def uiPresetStore: UiPresetStore
@@ -97,6 +100,10 @@ private[manager] trait EffectFilePort:
   // #1623: re-reads the buffer's file from disk in place (same BufferId, cursor/viewport/undo state untouched),
   // replacing only its document/rich-text content and capturing a fresh revision.
   def reloadBuffer(bufferId: BufferId): IO[Unit]
+  // Runs a discard once the buffer's unsaved text is kept among the discarded copies; refuses it when it can't be.
+  def afterKeepingUnsaved(bufferId: BufferId, reason: com.serenity.session.DiscardReason)(discard: IO[Unit]): IO[Unit]
+  // "Recover Discarded Text": the picker of kept copies with no id, else that copy opened as an untitled buffer.
+  def recoverDiscardedText(copyId: Option[String]): IO[Unit]
   // #1623: saves over a file that changed on disk since it was read, skipping the stale-save check.
   def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]
 

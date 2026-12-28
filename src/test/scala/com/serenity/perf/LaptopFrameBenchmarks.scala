@@ -17,6 +17,7 @@ import com.serenity.keystroke.events.{
   ResizeEvent,
   ScrollDown
 }
+import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
@@ -192,7 +193,8 @@ private[perf] object LaptopFrameBenchmarks:
     dictionaryCache: Option[DictionaryCache] = None,
     grid: ViewportSize = viewport,
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
-    scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none
+    scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
+    language: Option[LanguageId] = None
   )(using IORuntime, StateManagerOwner): (StateManager, BufferId) =
     given LoggerFactory[IO] = NoOpFactory[IO]
     val sessionRoot         = TestTemp.directory("serenity-laptop-benchmarks")
@@ -209,6 +211,7 @@ private[perf] object LaptopFrameBenchmarks:
     val proseBufferId = (for
       _       <- stateManager.updateState(state => state.copy(persisted = state.persisted.copy(config = config)))
       created <- stateManager.createBuffer(text, None)
+      _       <- stateManager.updateState(BenchmarkFixtures.inLanguage(created, language))
       state   <- stateManager.getCurrentState
       paneId = state.persisted.layout.editorPanes.keys.head
       _ <- stateManager.setBufferForPane(paneId, created)
@@ -324,7 +327,7 @@ private[perf] object LaptopFrameBenchmarks:
 
   private val LongParagraphChars = 4_000
 
-  private def typingBenchmark(name: String, session: => (StateManager, BufferId))(using
+  private[perf] def typingBenchmark(name: String, session: => (StateManager, BufferId))(using
     IORuntime
   ): BenchmarkRunner.Benchmark =
     lazy val (stateManager, bufferId) = session

@@ -9,7 +9,7 @@ import com.serenity.io.{FileDialog, FileManager}
 import com.serenity.lsp.{DocumentDelta, LspEffect}
 import com.serenity.project.{ProjectTaskCommand, ProjectTaskResult, ProjectTaskRunner}
 import com.serenity.rope.{Balance, Rope}
-import com.serenity.session.{SessionDecodes, SessionManager, SessionPersistence}
+import com.serenity.session.{DiscardedCopies, SessionDecodes, SessionManager, SessionPersistence}
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.RestartMode
 import com.serenity.ui.fonts.FontLoader.FontConfig
@@ -160,11 +160,13 @@ final private[manager] case class StateManagerRuntime(
     fileManager: FileManager,
     sessionManager: SessionManager,
     sessionPersistence: SessionPersistence,
+    discardedCopies: DiscardedCopies,
     renderCaches: RenderCaches,
     restarter: Option[RestartMode => IO[Unit]] = None,
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
-    configOnDisk: Option[AppConfig] = None
+    configOnDisk: Option[AppConfig] = None,
+    windowFullScreen: WindowFullScreen = WindowFullScreen.none
 )
 
 private[manager] object StateManagerRuntime:
@@ -194,7 +196,8 @@ private[manager] object StateManagerRuntime:
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
-    sessionDecodes: SessionDecodes = SessionDecodes()
+    sessionDecodes: SessionDecodes = SessionDecodes(),
+    windowFullScreen: WindowFullScreen = WindowFullScreen.none
   )(using Balance): StateManagerRuntime =
     val sessionManager = sessionRootOverride
       .map(root => SessionManager.create(root, themeManager, logger, policy, sessionDecodes))
@@ -221,9 +224,14 @@ private[manager] object StateManagerRuntime:
       fileManager = new FileManager(),
       sessionManager = sessionManager,
       sessionPersistence = new SessionPersistence(sessionManager, policy),
+      discardedCopies = DiscardedCopies.create(
+        sessionRootOverride.getOrElse(SessionManager.defaultSessionRoot()).resolve(DiscardedCopies.DirectoryName),
+        logger
+      ),
       renderCaches = renderCaches,
       restarter = restarter,
       dictionaryCache = dictionaryCache,
       appearanceDetector = appearanceDetector,
-      configOnDisk = configOnDisk
+      configOnDisk = configOnDisk,
+      windowFullScreen = windowFullScreen
     )

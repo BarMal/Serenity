@@ -47,3 +47,5 @@ enum FileIntent:
   // #1996: change how one buffer is indented (`None` hands the choice back to detection) -- see IndentationCommands.
   case ChooseIndentation
   case SetIndentation(bufferId: BufferId, settings: Option[IndentationSettings])
+  // The copies kept behind choices that threw text away: `None` lists them, an id opens that one untitled.
+  case RecoverDiscardedText(copyId: Option[String])

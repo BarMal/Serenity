@@ -12,7 +12,11 @@ import com.serenity.ui.theme.Theme
 import com.serenity.ui.theme.config.AppThemeManager
 
 /** What a preset needs to know of the window and the screen it is on. */
-final private[manager] case class PresetScreen(windowSize: IO[Option[PreferredWindowSize]])
+final private[manager] case class PresetScreen(
+    windowSize: IO[Option[PreferredWindowSize]],
+    fullScreen: IO[Boolean],
+    requestFullScreen: FullScreenRequest => IO[Unit]
+)
 
 /** Saves, applies, and manages named UI presets (workspace layout + theme + config snapshots).
   *
@@ -119,9 +123,11 @@ final private[manager] class StateManagerUiPresetEffects(
         }
 
   private def capturedPreset(presetName: String, snapshot: AppState): IO[UiPreset] =
-    screen.windowSize
+    val windowSize = screen.windowSize
       .handleErrorWith(error => logger.error(error)("[PRESET] Window size capture failed").as(None))
-      .map(UiPreset.capture(presetName, snapshot, _))
+    val fullScreen = screen.fullScreen
+      .handleErrorWith(error => logger.error(error)("[PRESET] Full-screen capture failed").as(false))
+    (windowSize, fullScreen).mapN(UiPreset.capture(presetName, snapshot, _, _))
 
   private def reportPresetFailure(presetName: String, summary: String, error: Throwable): IO[Unit] =
     logger.error(error)(s"[PRESET] $summary") >>
@@ -249,6 +255,10 @@ final private[manager] class StateManagerUiPresetEffects(
       onFontConfigChanged(appliedConfig.editorConfig.fontConfig)
         .handleErrorWith(error => logger.error(error)("[PRESET] Failed to apply preset font config")) >>
       openPresetMarkdownPreviewIfNeeded(preset) >>
+      FullScreenRequest
+        .fromPreset(preset.fullScreen)
+        .traverse_(screen.requestFullScreen)
+        .handleErrorWith(error => logger.error(error)("[PRESET] Failed to change full screen")) >>
       lanes.submitEffect(
         PersistenceLanes.Config,
         currentState

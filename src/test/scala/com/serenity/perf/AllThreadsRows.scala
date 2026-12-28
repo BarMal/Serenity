@@ -25,7 +25,13 @@ private[perf] object AllThreadsRows:
       "laptop.render.typing_frame_2x.mixed_scripts.skia_raster",
       "laptop.render.typing_frame_2x.joined_emoji.skia_raster",
       "index.walk",
-      "tui.input"
+      "tui.input",
+      "novel.open.first_frame",
+      "novel.open.squiggles_settled",
+      "novel.typing.mid_chapter",
+      "novel.page_down",
+      "novel.jump",
+      "novel.first_page_down_cold"
     )
 
   private def covers(name: String): Boolean = Listed.exists(entry => name == entry || name.startsWith(entry + "."))
