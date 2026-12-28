@@ -52,7 +52,10 @@ class ReadoutFramesSpec extends AnyFlatSpec with Matchers with ReleasesStateMana
 
   "A readout with no room after the caret's line" should "be painted low in the pane, on its bottom row" in {
     val (resting, rested) =
-      (LaptopFrameBenchmarks.rasterColdFrame(bottomRow.afterTyping), LaptopFrameBenchmarks.rasterColdFrame(bottomRow.rested))
+      (
+        LaptopFrameBenchmarks.rasterColdFrame(bottomRow.afterTyping),
+        LaptopFrameBenchmarks.rasterColdFrame(bottomRow.rested)
+      )
     val changedYs = LaptopFrameBenchmarks.differingPixels(resting, rested).map(_._2)
 
     changedYs should not be empty
