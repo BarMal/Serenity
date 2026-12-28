@@ -17,7 +17,7 @@ import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.state.reducers.NoticeReducer
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.{AwaitCondition, SharedDictionary}
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.presets.UiPresetStore
 import com.serenity.ui.theme.config.AppThemeManager
@@ -28,7 +28,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
 /** Auto-save writes a file through the normal save once its trigger fires (#1992): a pause after the last edit, or the
   * user leaving the buffer or the window. Each spec drives a composed `StateManager` over real files.
   */
-class AutoSaveScenarioSpec extends AnyFlatSpec with Matchers:
+class AutoSaveScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -104,7 +104,7 @@ class AutoSaveScenarioSpec extends AnyFlatSpec with Matchers:
             dictionaryCache = SharedDictionary.default
           )
           .copy(fileManager = new FailingFileManager(failingNames.map(directory.resolve)))
-        stateManager <- StateManager.fromRuntime(runtime)
+        stateManager <- acquire(StateManager.fromRuntime(runtime))
       yield Fixture(stateManager, directory)
     program.unsafeRunSync()
 

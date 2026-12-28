@@ -3,13 +3,11 @@
 # names <TAB> file <TAB> -               the file names the toolkit itself
 # uses  <TAB> file <TAB> other file      the file uses the Swing window, or a file that names the toolkit
 names	src/main/scala/com/serenity/app/MacDesktopIntegration.scala	-
-names	src/main/scala/com/serenity/input/AwtClipboard.scala	-
 names	src/main/scala/com/serenity/io/SwingFileDialog.scala	-
 names	src/main/scala/com/serenity/ui/accessibility/SwingAccessibilityBridge.scala	-
 names	src/main/scala/com/serenity/ui/skia/LayerRedraw.scala	-
 names	src/main/scala/com/serenity/ui/skia/SkiaLayerHost.scala	-
 names	src/main/scala/com/serenity/ui/skia/SkiaLayerSurfaceFactory.scala	-
-uses	src/main/scala/com/serenity/app/AppRuntime.scala	src/main/scala/com/serenity/input/AwtClipboard.scala
 uses	src/main/scala/com/serenity/app/DesktopHooks.scala	src/main/scala/com/serenity/app/MacDesktopIntegration.scala
 uses	src/main/scala/com/serenity/app/GuiWindowSelection.scala	src/main/scala/com/serenity/ui/terminal/SwingWindowHost.scala
 uses	src/main/scala/com/serenity/app/GuiWindowSelection.scala	src/main/scala/com/serenity/ui/terminal/WindowIconsAhead.scala
@@ -17,5 +15,4 @@ uses	src/main/scala/com/serenity/app/RenderBenchmarkWindows.scala	src/main/scala
 uses	src/main/scala/com/serenity/app/RendererOptimizeProduction.scala	src/main/scala/com/serenity/ui/terminal/AwtScreenInfo.scala
 uses	src/main/scala/com/serenity/app/StartupFailureDialog.scala	src/main/scala/com/serenity/ui/terminal/SwingFailureDialog.scala
 uses	src/main/scala/com/serenity/app/SurfaceCatalogue.scala	src/main/scala/com/serenity/ui/skia/SkiaLayerSurfaceFactory.scala
-uses	src/main/scala/com/serenity/input/SystemClipboards.scala	src/main/scala/com/serenity/input/AwtClipboard.scala
 uses	src/main/scala/com/serenity/ui/benchmark/RenderBenchmarkRunner.scala	src/main/scala/com/serenity/ui/skia/SkiaLayerSurfaceFactory.scala

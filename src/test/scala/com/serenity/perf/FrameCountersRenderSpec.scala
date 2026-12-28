@@ -8,7 +8,7 @@ import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.{Event, InsertChar, ScrollDown}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -18,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
   * frame over a persisting image redraws the rows its damage names and keeps the rest, and says so in its frame
   * counters.
   */
-class FrameCountersRenderSpec extends AnyFlatSpec with Matchers:
+class FrameCountersRenderSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

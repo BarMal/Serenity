@@ -58,6 +58,10 @@ Scenarios cover:
 - `laptop.input.state_manager.typing_random_letters`: seeded-random letters (about one in six a space) typed at the
   prose cursor, so nearly every keystroke misses the wrap cache that `continuous_typing`'s cyclic a..z and
   `type_and_delete`'s re-typed text hit.
+- `laptop.render.typing_frame_2x.{mixed_scripts,joined_emoji}.skia_raster` (#3181): a keystroke and its damaged frame,
+  with a new letter every call, in lines mixing Latin, Cyrillic, Korean and emoji, and in Latin lines full of joined
+  emoji and variants. Run alone with
+  `xvfb-run -a sbt "app/Test/runMain com.serenity.perf.MixedScriptTypingBenchmarks"`.
 - `laptop.input.state_manager.first_page_down_cold` (#2575): the first PageDown of a session over the
   300-paragraph prose, once the page it needs has been wrapped ahead (#2489). Every sample pages a new `StateManager`, built off the
   clock (`BenchmarkRunner.Benchmark.fresh`), so it sees what `page_down_up`'s already wrapped pages cannot. It fails,

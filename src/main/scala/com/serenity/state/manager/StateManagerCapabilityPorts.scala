@@ -31,6 +31,9 @@ private[manager] trait EffectRuntimePort:
     */
   def endInputMethodComposition: IO[Unit] = IO.unit
 
+  /** The window's full screen; the default is the terminal's, which has no window to fill. */
+  def windowFullScreen: WindowFullScreen = WindowFullScreen.none
+
   /** The config the config file is believed to hold, when this session keeps one and it was just read. */
   def configOnDisk: Option[AppConfig] = None
   def uiPresetStore: UiPresetStore

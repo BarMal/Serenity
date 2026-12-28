@@ -8,6 +8,9 @@ import com.serenity.process.{OutputHandling, ProcessLauncher, ProcessOwner, Proc
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
+/** Opens a URL in the user's browser the OS's own way. Fails when the opener cannot be started, so the caller can show
+  * the URL instead.
+  */
 object ExternalBrowser:
 
   /** Opens a URL in the desktop's browser, failing where there is none. */
@@ -41,9 +44,7 @@ object ExternalBrowser:
       case Platform.MacOs   => Some(List("open", uri.toString))
       case Platform.Windows => None
 
-  /** Starts the opener without waiting: `xdg-open` with no desktop runs `$BROWSER` itself, until the browser closes.
-    * Fails when the opener cannot be started, so the caller can show the URL instead.
-    */
+  /** Starts the opener without waiting: `xdg-open` with no desktop runs `$BROWSER` itself, until the browser closes. */
   def open(service: ProcessService, platform: Platform, environment: Map[String, String] = Map.empty)(
     uri: URI
   ): IO[Unit] =

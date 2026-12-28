@@ -2,6 +2,9 @@ package com.serenity.ui.theme.config
 
 import java.nio.file.{Files, Path, Paths}
 
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
 import cats.effect.IO
 import pureconfig.*
 import pureconfig.error.ConfigReaderFailures
@@ -48,14 +51,7 @@ class ThemeConfigLoader:
     IO.blocking {
       if !Files.exists(themesDir) || !Files.isDirectory(themesDir) then List.empty
       else
-        import scala.jdk.CollectionConverters.*
-        Files
-          .list(themesDir)
-          .filter(path => path.toString.endsWith(".conf") || path.toString.endsWith(".hocon"))
-          .toList
-          .asScala
-          .toList
-          .sorted
+        entriesOf(themesDir).filter(path => path.toString.endsWith(".conf") || path.toString.endsWith(".hocon")).sorted
     }
 
   /** Get default themes directory in resources */
@@ -84,14 +80,10 @@ class ThemeConfigLoader:
         try
           val resourcePath = Paths.get(resourceUrl.toURI)
           if Files.exists(resourcePath) && Files.isDirectory(resourcePath) then
-            import scala.jdk.CollectionConverters.*
-            Files
-              .list(resourcePath)
-              .filter(path => path.toString.endsWith(".conf"))
-              .map(_.getFileName.toString.stripSuffix(".conf"))
-              .toList
-              .asScala
-              .toList
+            entriesOf(resourcePath)
+              .map(_.getFileName.toString)
+              .filter(_.endsWith(".conf"))
+              .map(_.stripSuffix(".conf"))
               .sorted
           else List.empty
         catch
@@ -100,6 +92,9 @@ class ThemeConfigLoader:
             ThemeConfigLoader.bundledThemesFallback
       else List.empty
     }
+
+  private def entriesOf(folder: Path): List[Path] =
+    Using.resource(Files.list(folder))(_.iterator().asScala.toList)
 
   private def loadThemeConfig(
     configSource: ConfigSource,

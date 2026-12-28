@@ -5,6 +5,7 @@ import cats.syntax.all.*
 import com.serenity.keystroke.events.*
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.renderer.RendererHighlights
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
   * the caret, the matches are painted in the text, options toggle from the find surface, and find-next after an edit
   * lands only on text that still matches.
   */
-class FindUiScenarioSpec extends AnyFlatSpec with Matchers:
+class FindUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -50,7 +51,7 @@ class FindUiScenarioSpec extends AnyFlatSpec with Matchers:
     (events.toList.traverse_(driver.dispatch) >> driver.stateManager.runtimeLifecycle.awaitEffects).unsafeRunSync()
 
   "Find" should "search from the caret, paint the matches, toggle options and never step onto stale text" in {
-    val driver = UiScenarioDriver.create("find-from-caret").unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("find-from-caret")).unsafeRunSync()
     driver.updateState(editing(text, CursorPosition(1, 2))).unsafeRunSync()
 
     settle(driver)(OpenFind)
@@ -93,7 +94,7 @@ class FindUiScenarioSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "show an invalid regex as an error on the find surface instead of searching" in {
-    val driver = UiScenarioDriver.create("find-invalid-regex").unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("find-invalid-regex")).unsafeRunSync()
     driver.updateState(editing("needle", CursorPosition(0, 0))).unsafeRunSync()
 
     settle(driver)(OpenFind, ModalToggleFindOption(FindOption.Regex))

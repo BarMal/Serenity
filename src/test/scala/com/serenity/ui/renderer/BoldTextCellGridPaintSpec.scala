@@ -1,7 +1,7 @@
 package com.serenity.ui.renderer
 
 import com.serenity.ReferenceFrames
-import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
@@ -18,7 +18,7 @@ class BoldTextCellGridPaintSpec extends AnyFlatSpec with Matchers:
 
   private val white   = RenderColor.fromRgba(255, 255, 255)
   private val black   = RenderColor.fromRgba(0, 0, 0)
-  private val primary = AwtFonts.previewCodeFont(FontConfig(fontSize = 14.5f, enableLigatures = false))
+  private val primary = FontLoader.previewCodeSpec(FontConfig(fontSize = 14.5f, enableLigatures = false))
   private val metrics = TestMeasure.cellMetrics(primary)
   private val cell    = metrics.charWidth
   private val label   = "bold run "
@@ -26,7 +26,7 @@ class BoldTextCellGridPaintSpec extends AnyFlatSpec with Matchers:
 
   private val fallback = Some(
     CellFallback(
-      AwtFonts.spec(primary),
+      primary,
       FontFallback(Vector.empty, FontLoader.emojiFontFamily),
       TestMeasure.wrapCache()
     )
@@ -62,7 +62,7 @@ class BoldTextCellGridPaintSpec extends AnyFlatSpec with Matchers:
   private val lastCell = label.length + 1
 
   "The bundled code font at this size" should "be laid out on whole cells" in {
-    cell.toFloat shouldBe TestMeasure.glyphAdvancePx(AwtFonts.spec(primary)) +- 0.05f
+    cell.toFloat shouldBe TestMeasure.glyphAdvancePx(primary) +- 0.05f
   }
 
   "A bold run on the cell grid" should "put no ink past the last cell it takes" in {

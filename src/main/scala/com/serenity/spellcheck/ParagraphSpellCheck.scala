@@ -31,10 +31,12 @@ private[spellcheck] object ParagraphSpellCheck:
     change: Option[ChangeSet] = None
   ): SpellCheckAnalysis =
     given Balance = Balance.default
-    val base      = prior.filter(_.dictionary eq dictionary).getOrElse(unchecked(dictionary))
-    changedRange(base.content, content, change) match
-      case None               => base.copy(content = content)
+    val continued = prior.filter(_.dictionary eq dictionary)
+    val base      = continued.getOrElse(unchecked(dictionary))
+    val analysis = changedRange(base.content, content, change) match
+      case None               => base.copy(content = content, reread = Some(SpellCheckReread(base.content, 0, 0, Nil)))
       case Some((start, end)) => reanalyze(content, base, start, end, dictionary)
+    if continued.isDefined then analysis else analysis.copy(reread = None)
 
   /** The span of `content` the edit touched: read off `change`, an edit of `before` already known, when it fits the two
     * texts, and found by walking the two ropes otherwise.
@@ -65,15 +67,17 @@ private[spellcheck] object ParagraphSpellCheck:
       dictionary
     )
     val resumedOld = window.line - lineShift
+    val fresh      = window.words.reverse
     SpellCheckAnalysis(
       content = content,
       regionChanges = base.regionChanges.takeWhile(_.afterLine < firstLine) ++ window.changes ++
         base.regionChanges
           .filter(_.afterLine >= resumedOld)
           .map(change => change.copy(afterLine = change.afterLine + lineShift)),
-      unknownWords = base.unknownWords.takeWhile(lineOf(_) < firstLine) ++ window.words.reverse ++
+      unknownWords = base.unknownWords.takeWhile(lineOf(_) < firstLine) ++ fresh ++
         movedBy(lineShift, base.unknownWords.dropWhile(lineOf(_) < resumedOld)),
-      dictionary = dictionary
+      dictionary = dictionary,
+      reread = Some(SpellCheckReread(base.content, firstLine, window.line, fresh))
     )
 
   /** The lines read so far: `line` is the next one to read and `region` the region it opens in. */

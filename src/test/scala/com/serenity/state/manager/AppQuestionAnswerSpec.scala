@@ -8,6 +8,7 @@ import com.serenity.richtext.*
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.NoticeReducer
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.layout.{Layout, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
   * command, chosen with Enter, dismissed with Escape. The chosen action's command then runs, here reformatting an
   * imported document's headings while another document has the editor (#2628).
   */
-class AppQuestionAnswerSpec extends AnyFlatSpec with Matchers:
+class AppQuestionAnswerSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -75,7 +76,7 @@ class AppQuestionAnswerSpec extends AnyFlatSpec with Matchers:
     state.persisted.buffers(importedId).richText.richTextDocument.flatMap(_.paragraphAt(0)).map(_.runs)
 
   "Answering a question the app asked" should "run the chosen action's command on the document it names" in {
-    val stateManager = StateManagerTestFacade.seededStateManager(askedWhileInCode).unsafeRunSync()
+    val stateManager = acquire(StateManagerTestFacade.seededStateManager(askedWhileInCode)).unsafeRunSync()
 
     stateManager.executeCommand(focusNotice).unsafeRunSync()
     stateManager.applyEvent(Enter).unsafeRunSync()
@@ -88,7 +89,7 @@ class AppQuestionAnswerSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "change nothing when the question is dismissed" in {
-    val stateManager = StateManagerTestFacade.seededStateManager(askedWhileInCode).unsafeRunSync()
+    val stateManager = acquire(StateManagerTestFacade.seededStateManager(askedWhileInCode)).unsafeRunSync()
 
     stateManager.executeCommand(focusNotice).unsafeRunSync()
     stateManager.applyEvent(Escape).unsafeRunSync()

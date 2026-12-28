@@ -1,5 +1,6 @@
 package com.serenity.state.manager
 
+import cats.syntax.all.*
 import com.serenity.config.AppConfig
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
@@ -37,9 +38,19 @@ class OpeningsDamageSpec extends AnyFlatSpec with Matchers:
       base.persisted.copy(buffers = base.persisted.buffers.updated(bufferId, configured), config = config)
     )
 
+  /** The buffer lines `damage` repaints: those it names whole and those its cell spans fall on. */
+  private def rowsDamagedBy(damage: Damage): Set[Int] =
+    Damage.damagedLines(bufferId, damage) ++ Damage.damagedSpans(bufferId, damage).map(_.row)
+
   private def damagedLines(before: AppState, after: AppState): Set[Int] =
-    val damage = DamageProducer.forTransition(before, after)
-    Damage.damagedLines(bufferId, damage)
+    rowsDamagedBy(DamageProducer.forTransition(before, after))
+
+  "The lines an edit damages" should "count a line named whole beside the edited cells" in {
+    val editedCells = Damage.BufferCells(bufferId, 2, 0, Some(1))
+    rowsDamagedBy(editedCells) shouldBe Set(2)
+    rowsDamagedBy(editedCells |+| Damage.BufferRows(bufferId, Set(3))) shouldBe Set(2, 3)
+    rowsDamagedBy(editedCells |+| Damage.BufferCells(bufferId, 3, 4, Some(5))) shouldBe Set(2, 3)
+  }
 
   private val chapter = document(title("One"), body(""), body("It was a bright cold day."), body("Second paragraph."))
 

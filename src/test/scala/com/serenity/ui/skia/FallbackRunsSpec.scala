@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{Callable, Executors}
 
 import com.serenity.SkiaPixels
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFonts
 import com.serenity.ui.fonts.FontLoader
 import org.jetbrains.skia.{Font, Paint, Surface, Typeface}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -53,16 +53,16 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
 
   private def baseFonts: Vector[(String, Font)] =
     val config = FontLoader.FontConfig()
-    val awt = Vector(
-      "text"       -> AwtFonts.previewTextFont(config),
-      "code"       -> AwtFonts.previewCodeFont(config),
-      "ui"         -> AwtFonts.previewUiFont(config),
-      "Serif"      -> new java.awt.Font(java.awt.Font.SERIF, java.awt.Font.PLAIN, 12),
-      "SansSerif"  -> new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 12),
-      "Monospaced" -> new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12)
-    ).map((name, font) => s"$name (${font.getFamily})" -> SkiaTypefaces.fontFor(AwtFonts.spec(font)))
+    val configured = Vector(
+      "text"       -> FontLoader.previewTextSpec(config),
+      "code"       -> FontLoader.previewCodeSpec(config),
+      "ui"         -> FontLoader.previewUiSpec(config),
+      "Serif"      -> TestFonts.serif(12f),
+      "SansSerif"  -> TestFonts.sansSerif(12f),
+      "Monospaced" -> TestFonts.monospaced(12f)
+    ).map((name, font) => s"$name (${font.family})" -> SkiaTypefaces.fontFor(font))
     val bundled = SkiaTypefaces.bundledTypefaces.map(t => s"bundled ${t.getFamilyName}" -> new Font(t, 12f))
-    (awt ++ bundled).distinctBy((_, font) =>
+    (configured ++ bundled).distinctBy((_, font) =>
       (font.getTypeface.getFamilyName, font.getTypeface.isBold, font.getTypeface.isItalic, font.getSize)
     )
 
@@ -200,18 +200,16 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
     cache.lineShapings shouldBe 0L
   }
 
-  it should "keep text outside the allowlist on TextLine" in {
+  it should "leave joiners, isolates and variants to TextLine when no font is found for them" in {
     val outside = Vector(
-      "combining mark"     -> "é x",
       "joiner in a row"    -> "a‍b",
       "bidi isolate"       -> "a⁦b⁩",
-      "Hangul"             -> "한국어 x",
       "emoji with variant" -> "❤️ x"
     )
     val font = lacking
     outside.foreach { (label, string) =>
       withClue(label) {
-        val cache = new SkiaShapedTextCache()
+        val cache = new SkiaShapedTextCache(fallbacks = FallbackFonts.matching((_, _) => None))
         cache.stretchOf(string, ShapingFont(font, ligatures = true))
         cache.lineShapings shouldBe 1L
       }

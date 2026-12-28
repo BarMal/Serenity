@@ -93,11 +93,13 @@ class StartupPageIntegrationSpec extends AnyFlatSpec with Matchers with StateMan
       viewportSize = ViewportSize(80, 24)
 
       // ---- First launch: fresh start, close everything without opening anything, save session. ----
-      firstManager <- StateManager.apply(
-        testLogger("StartupPageIntegrationSpec-empty-session-first"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      firstManager <- acquire(
+        StateManager.apply(
+          testLogger("StartupPageIntegrationSpec-empty-session-first"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       firstInitial <- AppStartup.initializeState(
         firstManager,
@@ -117,11 +119,13 @@ class StartupPageIntegrationSpec extends AnyFlatSpec with Matchers with StateMan
       _ <- firstManager.executeCommand(saveSessionCommand)
 
       // ---- Open again: a brand-new StateManager over the same session root, exactly like a fresh process launch. ----
-      secondManager <- StateManager.apply(
-        testLogger("StartupPageIntegrationSpec-empty-session-second"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      secondManager <- acquire(
+        StateManager.apply(
+          testLogger("StartupPageIntegrationSpec-empty-session-second"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       secondInitial <- AppStartup.initializeState(
         secondManager,
@@ -162,11 +166,13 @@ class StartupPageIntegrationSpec extends AnyFlatSpec with Matchers with StateMan
       viewportSize = ViewportSize(80, 24)
 
       // ---- First launch: open the file so it is tracked as a recent file, then save the session. ----
-      firstManager <- StateManager.apply(
-        testLogger("StartupPageIntegrationSpec-open-recent-first"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      firstManager <- acquire(
+        StateManager.apply(
+          testLogger("StartupPageIntegrationSpec-open-recent-first"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _ <- AppStartup.initializeState(
         firstManager,
@@ -189,11 +195,13 @@ class StartupPageIntegrationSpec extends AnyFlatSpec with Matchers with StateMan
 
       // ---- Open again: a brand-new StateManager, exactly like a fresh process launch. The saved file is now
       // offered as a "recent" entry on the startup page (the same entry the user selects). ----
-      secondManager <- StateManager.apply(
-        testLogger("StartupPageIntegrationSpec-open-recent-second"),
-        sessionRootOverride = Some(sessionRoot),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      secondManager <- acquire(
+        StateManager.apply(
+          testLogger("StartupPageIntegrationSpec-open-recent-second"),
+          sessionRootOverride = Some(sessionRoot),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       secondInitial <- AppStartup.initializeState(
         secondManager,

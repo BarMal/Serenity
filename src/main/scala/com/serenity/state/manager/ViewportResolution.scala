@@ -40,16 +40,27 @@ object ViewportResolution:
       case _                        => None
 
   /** Places every buffer marked `FollowCaret` against its primary cursor and marks it `Placed`; the very same state if
-    * none is.
+    * none is. The input path passes its `placements` memo, so a key that cannot move the view skips measuring the pane.
     */
-  def resolve(state: AppState, wrapCache: WrappedLineCache = WrappedLineCache.Uncached): AppState =
+  def resolve(
+    state: AppState,
+    wrapCache: WrappedLineCache = WrappedLineCache.Uncached,
+    placements: Option[PlacementMemo] = None
+  ): AppState =
     replacingBuffers(state) { (_, buffer) =>
-      Option.when(buffer.viewport.placement == ViewportPlacement.FollowCaret)(placed(state, buffer, wrapCache))
+      Option.when(buffer.viewport.placement == ViewportPlacement.FollowCaret)(
+        placed(state, buffer, wrapCache, placements)
+      )
     }
 
-  private def placed(state: AppState, buffer: Buffer, wrapCache: WrappedLineCache): Buffer =
+  private def placed(
+    state: AppState,
+    buffer: Buffer,
+    wrapCache: WrappedLineCache,
+    placements: Option[PlacementMemo]
+  ): Buffer =
     val viewport = buffer.editing.cursorPositions.headOption.fold(buffer.viewport) { cursor =>
-      CursorViewport.placementFor(buffer, state, cursor, wrapCache)
+      CursorViewport.placementFor(buffer, state, cursor, wrapCache, placements)
     }
     buffer.copy(viewport = viewport.copy(placement = ViewportPlacement.Placed))
 
