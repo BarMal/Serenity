@@ -25,13 +25,13 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers with ReleasesStateM
     val (before, after) = TypingTransition.of(stateManager)
     val damage          = DamageProducer.forTransition(before, after)
     damage should not be Damage.Everything
-    val frames = LaptopFrameBenchmarks.PersistingFrames()
+    val frames = PinnedLaptopFonts.frames()
     val _      = frames.render(before, Damage.Everything)
     val (counts, drawn) = frames.counting {
       val pixels = frames.render(after, damage)
       (frames.lastFrame, pixels.pixels)
     }
-    (counts, drawn, fromScratch(after))
+    (counts, drawn, PinnedLaptopFonts.coldFrame(after).pixels)
 
   /** A typing frame once typing has gone back and forth, as the benchmark times it: the first keystroke reflows its
     * paragraph into rows no earlier frame painted, whose ink is unknown until then, so it may repair beside them.
@@ -40,7 +40,7 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers with ReleasesStateM
     val (before, after) = TypingTransition.of(stateManager)
     val forward         = DamageProducer.forTransition(before, after)
     val backward        = DamageProducer.forTransition(after, before)
-    val frames          = LaptopFrameBenchmarks.PersistingFrames()
+    val frames          = PinnedLaptopFonts.frames()
     val _               = frames.render(before, Damage.Everything)
     val _               = frames.render(after, forward)
     val _               = frames.render(before, backward)
@@ -59,14 +59,29 @@ class KeptRowSpillCostSpec extends AnyFlatSpec with Matchers with ReleasesStateM
     val pb = b.argb.map(0xff000000 | _ & 0xffffff)
     pa.indices.count(index => pa(index) != pb(index))
 
-  // The rows each keystroke changes: the e-reader paragraph reflows into twelve rows across its columns; the
-  // single-column prose keystroke changes its own row, and the rows its paragraph moves along the line draw as they
-  // did and are kept.
+  // The rows each keystroke changes: the e-reader paragraph reflows into twenty-one rows over two of its columns; the
+  // single-column prose keystroke pushes a word onto the next row, and the rows its paragraph moves along the line draw
+  // as they did and are kept.
+  private val EreaderTypingLine = 152
+
   private val cases: List[(String, () => StateManager, Long)] = List(
-    "an e-reader pane laid out in columns"                                                        ->
-      (() => LaptopFrameBenchmarks.proseStateManager(config = EreaderTypingBenchmarks.config)._1) -> 12L,
-    "a pane showing a chapter ghost"                                                                  ->
-      (() => EreaderTypingBenchmarks.ghostedStateManager(EreaderTypingBenchmarks.singleColumnConfig)) -> 1L
+    "an e-reader pane laid out in columns" ->
+      (() =>
+        LaptopFrameBenchmarks
+          .proseStateManager(
+            config = PinnedLaptopFonts.in(EreaderTypingBenchmarks.config),
+            cursorLine = EreaderTypingLine,
+            grid = PinnedLaptopFonts.grid
+          )
+          ._1
+      ) -> 21L,
+    "a pane showing a chapter ghost" ->
+      (() =>
+        EreaderTypingBenchmarks.ghostedStateManager(
+          PinnedLaptopFonts.in(EreaderTypingBenchmarks.singleColumnConfig),
+          PinnedLaptopFonts.grid
+        )
+      ) -> 2L
   ).map { case ((name, manager), rows) => (name, manager, rows) }
 
   cases.foreach { (name, manager, changedRows) =>

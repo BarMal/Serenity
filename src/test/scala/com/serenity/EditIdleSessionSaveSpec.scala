@@ -100,6 +100,24 @@ class EditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateManage
     whileTyping.filter(text => text.nonEmpty && "steady".startsWith(text)) shouldBe empty
   }
 
+  it should "save typing that never pauses for the idle window once the policy's bound has passed" in {
+    val boundedPolicy = editIdlePolicy.copy(saveOnEditIdleMaxWait = Some(EditIdle * 2))
+    val (savedWhileTyping, typedLast) = (for
+      sessionRoot <- tempSessionRoot
+      editor      <- startEditor(sessionRoot, boundedPolicy)
+      _     <- "unbroken typing".toList.traverse_(char => editor.applyEvent(InsertChar(char)) >> IO.sleep(EditIdle / 5))
+      saved <- savedTexts(sessionRoot)
+      typed <- editor.getCurrentState.map(state => bufferTexts(Some(state)))
+    yield (saved, typed)).timeout(30.seconds).unsafeRunSync()
+
+    typedLast should contain("unbroken typing")
+    savedWhileTyping.exists(text => text.nonEmpty && "unbroken typing".startsWith(text)) shouldBe true
+  }
+
+  it should "bound the interactive policy's wait at five seconds" in {
+    SessionManager.SessionPolicy.interactive.saveOnEditIdleMaxWait shouldBe Some(5.seconds)
+  }
+
   it should "leave unsaved edits out of the session when the policy sets no idle window" in {
     val saved = (for
       sessionRoot <- tempSessionRoot

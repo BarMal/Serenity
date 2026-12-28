@@ -172,7 +172,8 @@ final private[manager] case class StateManagerRuntime(
     restarter: Option[RestartMode => IO[Unit]] = None,
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
-    configOnDisk: Option[AppConfig] = None
+    configOnDisk: Option[AppConfig] = None,
+    windowFullScreen: WindowFullScreen = WindowFullScreen.none
 )
 
 private[manager] object StateManagerRuntime:
@@ -202,7 +203,8 @@ private[manager] object StateManagerRuntime:
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
-    sessionDecodes: SessionDecodes = SessionDecodes()
+    sessionDecodes: SessionDecodes = SessionDecodes(),
+    windowFullScreen: WindowFullScreen = WindowFullScreen.none
   )(using Balance): StateManagerRuntime =
     val sessionManager = sessionRootOverride
       .map(root => SessionManager.create(root, themeManager, logger, policy, sessionDecodes))
@@ -236,5 +238,6 @@ private[manager] object StateManagerRuntime:
       restarter = restarter,
       dictionaryCache = dictionaryCache,
       appearanceDetector = appearanceDetector,
-      configOnDisk = configOnDisk
+      configOnDisk = configOnDisk,
+      windowFullScreen = windowFullScreen
     )
