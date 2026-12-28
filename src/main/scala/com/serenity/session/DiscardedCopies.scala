@@ -6,8 +6,8 @@ import java.nio.file.{Files, Path}
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.jdk.CollectionConverters.*
 
-import cats.effect.{IO, Ref}
 import cats.effect.std.Mutex
+import cats.effect.{IO, Ref}
 import cats.syntax.all.*
 import com.serenity.io.AtomicFileWriter
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
