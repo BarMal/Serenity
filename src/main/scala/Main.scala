@@ -383,7 +383,8 @@ object Main extends IOApp:
         onQuitPersisted = watchdog.armHalt()
       )
 
-  /** The GUI launch path: opens the [[GuiWindow]] the launch chose and closes `AppRuntime.run`'s capabilities over it. */
+  /** The GUI launch path: opens the [[GuiWindow]] the launch chose and closes `AppRuntime.run`'s capabilities over it.
+    */
   private def runGui(
     appConfig: AppConfig,
     launchOptions: LaunchOptions,
