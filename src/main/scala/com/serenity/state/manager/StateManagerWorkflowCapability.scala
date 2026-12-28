@@ -36,7 +36,7 @@ final private[manager] class StateManagerWorkflowCapability(
 
   /** On the dispatcher whoever calls: startup and a quit from outside reach these as well as commands do (#3240). */
   private def commit(transition: AppState => AppState): IO[Unit] =
-    operations.ensureOnDispatcher(
+    operations.dispatcher.ensureOn(
       modelCommit.currentState.flatMap(current => modelCommit.commitState(transition(current), current))
     )
 
@@ -87,7 +87,7 @@ final private[manager] class StateManagerWorkflowCapability(
     Deferred[IO, Unit]
       .flatMap { abandoned =>
         quitWatch.set(Some(abandoned)) >>
-          operations.ensureOnDispatcher(modelCommit.currentState.flatMap(beginCloseAction(CloseScope.Quit, _))) >>
+          operations.dispatcher.ensureOn(modelCommit.currentState.flatMap(beginCloseAction(CloseScope.Quit, _))) >>
           IO.race(quitSignal.get, abandoned.get).map(_.fold(_ => QuitOutcome.Completed, _ => QuitOutcome.Abandoned))
       }
       .guarantee(quitWatch.set(None))

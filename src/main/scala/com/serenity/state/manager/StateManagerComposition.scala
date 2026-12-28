@@ -132,7 +132,7 @@ private[manager] class StateManagerComposition(
 
   private val effectEditorPort: EffectEditorPort = new EffectEditorPort:
     def enqueueEvent(event: Event): IO[Unit]                   = operations.enqueueEvent(event)
-    override def ensureOnDispatcher(write: IO[Unit]): IO[Unit] = operations.ensureOnDispatcher(write)
+    override def ensureOnDispatcher(write: IO[Unit]): IO[Unit] = operations.dispatcher.ensureOn(write)
     def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
       modelCommit.commitState(newState, fallbackState)
     def updateModelValidated(transition: Model => Option[Model]): IO[Unit] =

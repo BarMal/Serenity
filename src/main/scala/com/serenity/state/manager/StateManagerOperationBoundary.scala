@@ -75,8 +75,6 @@ final private[manager] class StateManagerOperationBoundary private (
     */
   def dispatch[A](request: IO[A]): IO[A] = dispatcher.submit(request)
 
-  def ensureOnDispatcher[A](request: IO[A]): IO[A] = dispatcher.ensureOn(request)
-
   def ensureCommandRunnerSurface(state: AppState): AppState = CommandRunnerSurfaceEnsuring.ensured(state)
 
   private def currentModalId(state: AppState): Option[SurfaceId] =
