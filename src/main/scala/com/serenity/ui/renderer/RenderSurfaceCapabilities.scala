@@ -263,6 +263,11 @@ trait PanelOutlineDrawing:
     */
   def withoutPixels(@unused kept: List[PixelRect])(render: => Unit): Unit = render
 
+  /** Fills a rectangle in logical pixels with `color` and restricts `render` to it, where it paints as it would on a
+    * frame that was just cleared.
+    */
+  def withClearedPixels(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)(render: => Unit): Unit
+
   /** Whether [[withoutPixels]] really keeps drawing off `kept`. A frame paints the rows beside redrawn ones only then.
     */
   def keepsOffPixels: Boolean = false

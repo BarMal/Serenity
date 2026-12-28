@@ -31,8 +31,10 @@ sealed abstract class WrappedLineCache:
 
   /** `cold(limit)` wraps the line into at most `limit` rows from scratch. `incremental` may instead resume from a
     * recently wrapped edit of the same line, and answers `None` whenever it cannot reproduce `cold` exactly.
+    * `wholeLine` asks a cache that remembers to wrap all of a line it misses though only `maxVisualLines` rows are
+    * wanted now: a screen cuts its last line short, and the scrollbar counts every row of it next (#2445).
     */
-  private[layout] def wrapped(key: WrappedLineKey, maxVisualLines: Int)(
+  private[layout] def wrapped(key: WrappedLineKey, maxVisualLines: Int, wholeLine: Boolean = false)(
     cold: Int => RowWrap,
     incremental: Seq[Predecessor] => Option[RowWrap]
   ): Vector[MeasuredRow]
@@ -185,7 +187,7 @@ object WrappedLineCache:
   /** A cache that remembers no wrap: every call measures afresh. */
   sealed abstract class Unremembering extends WrappedLineCache:
 
-    private[layout] def wrapped(key: WrappedLineKey, maxVisualLines: Int)(
+    private[layout] def wrapped(key: WrappedLineKey, maxVisualLines: Int, wholeLine: Boolean)(
       cold: Int => RowWrap,
       incremental: Seq[Predecessor] => Option[RowWrap]
     ): Vector[MeasuredRow] = cold(maxVisualLines).rows
@@ -405,18 +407,19 @@ object WrappedLineCache:
     ): VisualRowCounts =
       bandRows.counts(key, content, measure, stamp, revision)
 
-    private[layout] def wrapped(key: WrappedLineKey, maxVisualLines: Int)(
+    private[layout] def wrapped(key: WrappedLineKey, maxVisualLines: Int, wholeLine: Boolean)(
       cold: Int => RowWrap,
       incremental: Seq[Predecessor] => Option[RowWrap]
     ): Vector[MeasuredRow] =
       val held = lookup(key)
       val entry = held.filter(_.covers(maxVisualLines)).getOrElse {
-        val resumed = Option.when(maxVisualLines == Int.MaxValue)(predecessors(key)).flatMap(incremental(_))
-        val wrap    = resumed.getOrElse(cold(maxVisualLines))
+        val limit   = if wholeLine then Int.MaxValue else maxVisualLines
+        val resumed = Option.when(limit == Int.MaxValue)(predecessors(key)).flatMap(incremental(_))
+        val wrap    = resumed.getOrElse(cold(limit))
         (if resumed.isDefined then incrementalCount else coldCount).incrementAndGet()
         rowCount.addAndGet(wrap.computedRows.toLong)
         measuredCount.addAndGet(wrap.measuredChars.toLong)
-        val fresh = Entry(sharingRows(held, wrap.rows), complete = wrap.rows.length < maxVisualLines, wrap.trace)
+        val fresh = Entry(sharingRows(held, wrap.rows), complete = wrap.rows.length < limit, wrap.trace)
         store(key, fresh)
         fresh
       }

@@ -4,6 +4,7 @@ import cats.effect.unsafe.IORuntime
 import com.serenity.keystroke.events.PageDown
 import com.serenity.state.manager.{StateManager, WrapAhead}
 import com.serenity.state.models.BufferId
+import com.serenity.testkit.StateManagerOwner
 import com.serenity.ui.layout.WrappedLineCache
 
 /** The first PageDown of a session (#2489): every call pages a session nobody has paged yet, once its quiet period has
@@ -16,7 +17,7 @@ private[perf] object FirstPageDownBenchmarks:
   private val Warmups    = 5
   private val Iterations = 12
 
-  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     List(
       BenchmarkRunner.Benchmark.fresh("laptop.input.state_manager.first_page_down_cold", Warmups, Iterations)(
         wrappedAheadSession()
@@ -55,14 +56,14 @@ private[perf] object FirstPageDownBenchmarks:
         case counted: WrappedLineCache.Bounded => counted.wrapStats.coldWraps + counted.wrapStats.incrementalWraps
         case other                             => sys.error(s"${other.getClass.getName} does not count its wraps")
 
-  def sessionWith(wrapAhead: WrappedLineCache => WrapAhead)(using IORuntime): Session =
+  def sessionWith(wrapAhead: WrappedLineCache => WrapAhead)(using IORuntime, StateManagerOwner): Session =
     val (stateManager, bufferId) = LaptopFrameBenchmarks.proseStateManager(
       cursorLine = CaretLine,
       wrapAhead = wrapAhead
     )
     Session(stateManager, bufferId)
 
-  private def wrappedAheadSession()(using IORuntime): Session =
+  private def wrappedAheadSession()(using IORuntime, StateManagerOwner): Session =
     val ahead   = ObservedWrapAhead()
     val session = sessionWith(ahead.into)
     ahead.awaitLatest.unsafeRunSync()

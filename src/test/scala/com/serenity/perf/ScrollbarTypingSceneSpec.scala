@@ -2,7 +2,7 @@ package com.serenity.perf
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.InsertChar
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{ViewportSize, WrappedLineCache}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 /** A keystroke in a prose document sizes the scrollbar's thumb without recounting the document: the scene it builds
   * wraps the lines the edit touched and no others.
   */
-class ScrollbarTypingSceneSpec extends AnyFlatSpec with Matchers:
+class ScrollbarTypingSceneSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

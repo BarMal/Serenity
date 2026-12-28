@@ -9,6 +9,7 @@ import com.serenity.rope.Balance
 import com.serenity.setCursorPosition
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.{AppState, BufferId, CursorPosition, DocumentComment, LineDiagnostics}
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -17,7 +18,7 @@ import org.scalatest.matchers.should.Matchers
   * only moved along its line draws its decorations where it drew them. Syntax colours, Markdown styling and line-level
   * marks (chapter ghosts, focus dimming) hold no place: each frame works them out from the row's own text.
   */
-class DecorationsFollowTheirTextSpec extends AnyFlatSpec with Matchers:
+class DecorationsFollowTheirTextSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

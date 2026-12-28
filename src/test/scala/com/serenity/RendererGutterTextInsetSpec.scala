@@ -1,10 +1,8 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.{LineNumberLayout, LineNumberSide}
 import com.serenity.state.models.*
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.{RendererEntryPoints, SurfaceTextInset}
 import com.serenity.ui.theme.Theme
@@ -28,10 +26,10 @@ class RendererGutterTextInsetSpec extends AnyFlatSpec with Matchers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
-  private val codeFont = Font(Font.MONOSPACED, Font.PLAIN, 12)
+  private val codeFont = TestFonts.monospaced(12f)
   // Not monospaced (i/m/W widths differ for a real serif font), so `TextLayoutSnapshot.shouldUseMeasuredLayout`
   // routes this buffer's line numbers onto the pixel-run `drawRunPx` path instead of the whole-cell `putString` one.
-  private val textFont = Font(Font.SERIF, Font.PLAIN, 12)
+  private val textFont = TestFonts.serif(12f)
 
   private def stateWithBuffer(lineNumberLayout: LineNumberLayout = LineNumberLayout()): AppState =
     val lines = (1 to 5).map(i => s"line $i").mkString("\n")
@@ -71,8 +69,8 @@ class RendererGutterTextInsetSpec extends AnyFlatSpec with Matchers:
       cursorVisible = false,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(textFont),
+      codeFont,
+      textFont,
       cellMetrics,
       None,
       com.serenity.testkit.TestMeasure.renderCaches()

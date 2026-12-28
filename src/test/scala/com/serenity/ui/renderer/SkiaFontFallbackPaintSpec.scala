@@ -1,11 +1,8 @@
 package com.serenity.ui.renderer
 
-import java.awt.{Font, GraphicsEnvironment}
-import java.nio.file.Paths
-
 import com.serenity.SkiaFrames
 import com.serenity.state.models.TextVisualLine
-import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.layout.{CellMetrics, RichTextContext, TextLayoutSnapshot}
@@ -20,39 +17,29 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaFontFallbackPaintSpec extends AnyFlatSpec with Matchers:
 
-  private val frc       = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val sizePx    = 14.0f
   private val originX   = 4.0f
   private val white     = RenderColor.fromRgba(255, 255, 255)
   private val black     = RenderColor.fromRgba(0, 0, 0)
   private val whiteArgb = 0xffffffff
 
-  private def registered(resource: String): Font =
-    val font = Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(resource).toURI).toFile)
-    val _    = GraphicsEnvironment.getLocalGraphicsEnvironment.registerFont(font)
-    font
+  private val fallback  = FontFallback(Vector(BundledFontSpecs.fallbackTest(sizePx).family))
+  private val proseFont = BundledFontSpecs.proseTest(sizePx)
+  private val codeFont  = BundledFontSpecs.monaspaceNeon(sizePx)
 
-  private val fallback  = FontFallback(Vector(registered("/fonts/SerenityFallbackTest.ttf").getFamily))
-  private val proseFont = registered("/fonts/SerenityProseTest.ttf").deriveFont(Font.PLAIN, sizePx)
-
-  private val codeFont =
-    Font
-      .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
-      .deriveFont(Font.PLAIN, sizePx)
-
-  private def rowOf(text: String, font: Font): TextVisualLine =
+  private def rowOf(text: String, font: FontSpec): TextVisualLine =
     TextLayoutSnapshot
       .boundedVisualLinesForText(
         text,
         0,
         10_000,
-        AwtFonts.spec(font),
+        font,
         richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, fallback = fallback),
         wrapCache = TestMeasure.wrapCache()
       )
       .head
 
-  private def paint(line: TextVisualLine, font: Font): ArgbPixels =
+  private def paint(line: TextVisualLine, font: FontSpec): ArgbPixels =
     val caches = TestMeasure.renderCaches()
     require(SkiaTestFonts.install(caches.backendCaches, "/fonts/SerenityFallbackTest.ttf").isRight)
     val frame   = SkiaFrames.newFrame(200, 60)

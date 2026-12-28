@@ -1,12 +1,10 @@
 package com.serenity
 
-import java.awt.Font
-
 import com.serenity.config.{AppConfig, StatusLineColors}
 import com.serenity.rope.Balance
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.fonts.FontLoader
+import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
 import com.serenity.ui.layout.{
   CellMetrics,
   LayoutRect,
@@ -35,7 +33,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
     theme: Theme,
     config: AppConfig,
     cursorVisible: Boolean,
-    font: Font,
+    font: FontSpec,
     metrics: CellMetrics
   ): Unit = TextOverlayRenderer.render(
     surface,
@@ -43,7 +41,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
     theme,
     config,
     cursorVisible,
-    AwtFonts.spec(font),
+    font,
     metrics,
     advances
   )
@@ -52,7 +50,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   "TextOverlayRenderer" should "highlight selected segments in plain breadcrumb rows" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 50, 5),
@@ -78,7 +76,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "render command runner settings rows with stable label, hint, and value columns" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 70, 6),
@@ -116,7 +114,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "render content from an explicit overlay content rect when one is provided" in {
     val surface = new MockRenderSurface(20, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 10, 6),
@@ -156,7 +154,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "keep narrow column rows inside their assigned content rect" in {
     val surface = new MockRenderSurface(20, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 12, 5),
@@ -178,7 +176,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "keep narrow two-column rows inside their assigned content rect" in {
     val surface = new MockRenderSurface(20, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 12, 5),
@@ -200,7 +198,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "right-align selected command option values in the value column" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 70, 6),
@@ -231,7 +229,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "render overlay footers in the footer slot from the shared frame contract" in {
     val surface = new MockRenderSurface(80, 8)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 30, 7),
@@ -250,7 +248,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "render a persistent key-hint row above the footer, distinct from both it and the item rows (issue #931, Stage 3)" in {
     val surface = new MockRenderSurface(80, 9)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 30, 8),
@@ -272,7 +270,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "truncate long selected column text from the end instead of dropping the leading characters" in {
     val surface = new MockRenderSurface(40, 6)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 24, 5),
@@ -299,7 +297,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "render font preview segments with the segment font family" in {
     val surface = new MockRenderSurface(60, 6)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 50, 5),
@@ -307,7 +305,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
         OverlayRow(
           plainText = "Serif - Used in prose buffers",
           segments = List(
-            OverlaySegment("Serif", fontFamily = Some(Font.SERIF)),
+            OverlaySegment("Serif", fontFamily = Some(LogicalFontFamilies.Serif)),
             OverlaySegment("Used in prose buffers")
           ),
           layout = OverlayRowLayout.Columns
@@ -317,13 +315,13 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
     renderOverlay(surface, overlay, Theme.light, AppConfig.default, cursorVisible = true, font, metrics)
 
-    surface.setFontCalls.map(_.family) should contain(Font.SERIF)
-    surface.setFontCalls.last.family shouldBe font.getFamily
+    surface.setFontCalls.map(_.family) should contain(LogicalFontFamilies.Serif)
+    surface.setFontCalls.last.family shouldBe font.family
   }
 
   it should "render an inline icon run with its icon font before the label" in {
     val surface        = new MockRenderSurface(40, 6)
-    val font           = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font           = TestFonts.monospaced(12f)
     val metrics        = TestMeasure.cellMetrics(font)
     val iconFontFamily = FontLoader.toolbarIconFontFamily.getOrElse(fail("Expected bundled toolbar icon font"))
     val overlay = TextOverlayView(
@@ -348,12 +346,12 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
     surface.putStringCalls.map(_.s) should contain("\ue238")
     surface.putStringCalls.map(_.s) should contain("Bold")
     surface.setFontCalls.map(_.family) should contain(iconFontFamily)
-    surface.setFontCalls.last.family shouldBe font.getFamily
+    surface.setFontCalls.last.family shouldBe font.family
   }
 
   it should "paint a SurfacePaintLayout.Distributed composition box the same way OverlaySegmentRowRenderer.renderCompactDistributedRow paints an equivalent OverlayRowLayout.Distributed row: per-segment allocated width plus an inter-segment separator glyph owned by neither segment" in {
     val surface = new MockRenderSurface(24, 6)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val segments = List(
       OverlaySegment("Ax", allocatedWidth = Some(3), trailingSeparator = true),
@@ -385,7 +383,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "use theme panel colours for rows without animation overrides" in {
     val surface = new MockRenderSurface(24, 6)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val theme = Theme.light.copy(
       panel = Theme.light.panel.copy(
@@ -406,7 +404,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "override the cursor info bar's background alpha when configured" in {
     val surface = new MockRenderSurface(24, 6)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val config  = AppConfig.default.withStatusLineColors(StatusLineColors(backgroundAlpha = Some(0.5)))
     val overlay = TextOverlayView(
@@ -426,7 +424,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "keep the theme's own panel background alpha for the cursor info bar when no override is configured" in {
     val surface = new MockRenderSurface(24, 6)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 18, 4),
@@ -441,7 +439,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "leave every other panel's background alpha unaffected by a cursor-info-bar alpha override" in {
     val surface = new MockRenderSurface(24, 6)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val config  = AppConfig.default.withStatusLineColors(StatusLineColors(backgroundAlpha = Some(0.5)))
     val overlay = TextOverlayView(
@@ -458,7 +456,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
   // #1295: the cursor info bar had no way to override its own theme colours -- only its background alpha (above).
   it should "override the cursor info bar's foreground and background colours when configured" in {
     val surface    = new MockRenderSurface(24, 6)
-    val font       = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font       = TestFonts.monospaced(12f)
     val metrics    = TestMeasure.cellMetrics(font)
     val foreground = RenderColor.fromRgba(0x11, 0x22, 0x33)
     val background = RenderColor.fromRgba(0x44, 0x55, 0x66)
@@ -479,7 +477,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "keep the theme's own panel colours for the cursor info bar when no colour override is configured" in {
     val surface = new MockRenderSurface(24, 6)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val overlay = TextOverlayView(
       rect = LayoutRect(0, 0, 18, 4),
@@ -495,7 +493,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "leave every other panel's colours unaffected by a cursor-info-bar colour override" in {
     val surface = new MockRenderSurface(24, 6)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val config = AppConfig.default.withStatusLineColors(
       com.serenity.config
@@ -515,7 +513,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
   it should "paint a TabBarSurfaceComposition's tabs at their allocated columns, with the dirty glyph in an unsaved tab's label and the active tab highlighted (issues #1075/#1076)" in {
     val surface = new MockRenderSurface(24, 4)
-    val font    = Font(Font.MONOSPACED, Font.PLAIN, 12)
+    val font    = TestFonts.monospaced(12f)
     val metrics = TestMeasure.cellMetrics(font)
     val entries = List(
       com.serenity.state.models.TabListEntry(com.serenity.state.models.BufferId(0), "one", isDirty = false),
@@ -531,12 +529,7 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
         com.serenity.ui.layout.TabTitleMeasure.proportional(
           label =>
             if label.isEmpty then 0.0
-            else
-              java.awt.font
-                .TextLayout(label, font, com.serenity.testkit.TestMeasure.awtFontRenderContext)
-                .getAdvance
-                .toDouble
-          ,
+            else com.serenity.testkit.TestMeasure.measurer.glyphWidthPx(font, label).toDouble,
           com.serenity.ui.renderer.SurfaceTextInset.px(AppConfig.default),
           metrics.charWidth.toDouble
         )

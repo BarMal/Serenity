@@ -90,6 +90,13 @@ final class LineDiagnostics private (
               AnnotationLineIndex.spannedLines(was).iterator ++ after.iterator
             }
             .toSet
+          // A mark wholly past the edit moves with the text it marks, so it draws where it did against that text; the
+          // rest of the ones the edit touched were reshaped, cut or removed, and are drawn differently where they were
+          // and where they are.
+          val retouched = window.iterator
+            .filterNot(diagnostic => untouched(diagnostic) || pastEdit(diagnostic.range.start))
+            .flatMap(was => Iterator.single(was.range) ++ carriedThrough(was).map(_.range).iterator)
+            .toVector
           val untouchedBefore = cuts.flatMap((block, from, _) => block.slice(0, from))
           val below = cuts.flatMap((block, _, until) => block.slice(until, block.count).map(_.shiftedBy(lineShift)))
           val rest  = blocks.drop(last + 1).map(_.shiftedBy(lineShift))
@@ -98,8 +105,44 @@ final class LineDiagnostics private (
               LineDiagnostics.blocksOf(kept.sortBy(_.range.start.line), blockLines) ++ below ++ rest
           val span  = kept.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
           val total = regrouped.foldLeft(0)(_ + _.count)
-          LineDiagnostics.Carry(new LineDiagnostics(regrouped, blockLines, span, total), lines, moved, window.length)
+          // Marks below the edit move by the line shift as whole blocks, so no line of theirs is listed; the lines they
+          // pass over are named as one range instead (#3182).
+          val shiftedFrom = Option.when(lineShift != 0 && (below.nonEmpty || rest.nonEmpty))(
+            endLine + 1 + lineShift.min(0)
+          )
+          LineDiagnostics.Carry(
+            new LineDiagnostics(regrouped, blockLines, span, total),
+            lines,
+            moved,
+            window.length,
+            retouched,
+            shiftedFrom
+          )
       case _ => LineDiagnostics.Carry(this, Set.empty, 0)
+
+  /** These diagnostics with the ones starting on lines `first` to `last` replaced by `replacement`, all of which start
+    * on those lines. Only the blocks holding those lines are cut; `examined` counts the diagnostics that were there.
+    */
+  def replacingLines(first: Int, last: Int, replacement: List[Diagnostic]): LineDiagnostics.Carry =
+    val from     = blockAtOrBefore(first).max(0)
+    val until    = blockAtOrBefore(last)
+    val reach    = if until < from then Vector.empty else blocks.slice(from, until + 1)
+    val cuts     = reach.map(block => (block, block.indexFrom(first), block.indexFrom(last + 1)))
+    val examined = cuts.foldLeft(0) { case (sum, (_, start, end)) => sum + end - start }
+    val inserted = LineDiagnostics.blocksOf(replacement.toVector.sortBy(_.range.start.line), blockLines)
+    val regrouped =
+      blocks.take(from) ++ cuts.flatMap((block, start, _) => block.slice(0, start)) ++ inserted ++
+        cuts.flatMap((block, _, end) => block.slice(end, block.count)) ++ blocks.drop(until + 1)
+    val span     = replacement.foldLeft(maxSpan)((widest, diagnostic) => widest.max(LineDiagnostics.spanOf(diagnostic)))
+    val total    = regrouped.foldLeft(0)(_ + _.count)
+    val replaced = cuts.iterator.flatMap((block, start, end) => block.between(start, end)).toList
+    LineDiagnostics.Carry(
+      new LineDiagnostics(regrouped, blockLines, span, total),
+      (first to last).toSet,
+      replacement.length,
+      examined,
+      LineDiagnostics.cameOrWent(replaced, replacement)
+    )
 
   /** The last block starting at or before `line`, or -1 when every block starts after it. */
   private def blockAtOrBefore(line: Int): Int =
@@ -117,9 +160,25 @@ object LineDiagnostics:
     * (before the edit and after it), how many it moved one by one, and how many it read to decide that -- the ones
     * starting on the lines the edit can reach, whatever else shares their blocks.
     */
-  final case class Carry(diagnostics: LineDiagnostics, lines: Set[Int], remapped: Int, examined: Int = 0)
+  final case class Carry(
+      diagnostics: LineDiagnostics,
+      lines: Set[Int],
+      remapped: Int,
+      examined: Int = 0,
+      retouched: Vector[LspRange] = Vector.empty,
+      shiftedFrom: Option[Int] = None
+  )
 
   private val DefaultBlockLines = 64
+
+  /** The ranges of the diagnostics in one of `was` and `now` and not the other, as many times as one holds them more
+    * often: what replacing `was` by `now` draws differently.
+    */
+  private def cameOrWent(was: List[Diagnostic], now: List[Diagnostic]): Vector[LspRange] =
+    val (before, after) = (was.groupMapReduce(identity)(_ => 1)(_ + _), now.groupMapReduce(identity)(_ => 1)(_ + _))
+    (before.keySet ++ after.keySet).iterator.flatMap { diagnostic =>
+      Iterator.fill((before.getOrElse(diagnostic, 0) - after.getOrElse(diagnostic, 0)).abs)(diagnostic.range)
+    }.toVector
 
   val empty: LineDiagnostics = new LineDiagnostics(Vector.empty, DefaultBlockLines, 0, 0)
 

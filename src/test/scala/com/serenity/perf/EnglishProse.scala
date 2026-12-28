@@ -78,6 +78,22 @@ private[perf] object EnglishProse:
     "wonderful"  -> "wonderfull"
   )
 
+  /** Where the first misspelt word at or after line `fromLine` of `text` starts, as its line and column, for a word
+    * that is not the first of its line.
+    */
+  def misspellingFrom(text: String, fromLine: Int): Option[(Int, Int)] =
+    val misspelt = slips.values.toSet
+    text.linesIterator.zipWithIndex
+      .drop(fromLine)
+      .flatMap { (line, index) =>
+        val words = line.split(" ").toVector
+        words
+          .scanLeft(0)(_ + _.length + 1)
+          .zip(words)
+          .collectFirst { case (column, word) if column > 0 && misspelt(word.takeWhile(_.isLetter)) => index -> column }
+      }
+      .nextOption()
+
   def document(paragraphs: Int, misspellingEvery: Int): Document =
     val random = Random(seed)
     val written = Vector.fill(paragraphs)(

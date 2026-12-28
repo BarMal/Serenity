@@ -652,7 +652,13 @@ lazy val app = (project in file("modules/app"))
         IO.delete(work)
         val registry = ArchivableLambdas.registry((ThisBuild / baseDirectory).value / "third-party" / "modules.tsv")
         val plan = ArchivableLambdas
-          .rewriteClasspath(classpath, registry, Set((Compile / classDirectory).value), work)
+          .rewriteClasspath(
+            classpath,
+            registry,
+            Set((Compile / classDirectory).value),
+            work,
+            patches = Map(QuietCatsEffect.Module -> QuietCatsEffect.patch)
+          )
           .fold(sys.error(_), identity)
         log.info(
           s"archivableLambdas: ${plan.counts.converted} lambda sites made plain, ${plan.counts.kept} kept, " +

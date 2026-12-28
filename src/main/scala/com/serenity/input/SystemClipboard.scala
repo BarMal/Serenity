@@ -23,12 +23,16 @@ object SystemClipboard:
   def unavailable[F[_] : Applicative](failure: ClipboardFailure): SystemClipboard[F] =
     SystemClipboard(Applicative[F].pure(Left(failure)), _ => Applicative[F].pure(Left(failure)))
 
-  /** The OS clipboard reached through `read` and `write`, whose errors become [[ClipboardFailure.SystemUnavailable]].
+  /** A clipboard whose calls may also throw, as native code can: a thrown error becomes
+    * [[ClipboardFailure.SystemUnavailable]] instead of failing the batch the copy or paste is in.
     */
-  def guarded[F[_] : Sync](read: F[Option[String]], write: String => F[Unit]): SystemClipboard[F] =
+  def guarded[F[_] : Sync](
+    read: F[Either[ClipboardFailure, Option[String]]],
+    write: String => F[Either[ClipboardFailure, Unit]]
+  ): SystemClipboard[F] =
     SystemClipboard(
-      read.attempt.map(_.leftMap(systemUnavailable)),
-      text => write(text).attempt.map(_.leftMap(systemUnavailable))
+      read.attempt.map(_.leftMap(systemUnavailable).flatten),
+      text => write(text).attempt.map(_.leftMap(systemUnavailable).flatten)
     )
 
   private def systemUnavailable(error: Throwable): ClipboardFailure =

@@ -1,9 +1,8 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.TextCaretMeasurement.singleFontResolver
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -14,25 +13,25 @@ import org.scalatest.matchers.should.Matchers
 class SlantedFontMeasurementSpec extends AnyFlatSpec with Matchers with SkiaRowOracle:
 
   // The bundled Inter subset, which no machine needs to have installed and which has no italic of its own.
-  private val upright = BundledInterFont.plain(13f)
-  private val slanted = upright.deriveFont(Font.ITALIC)
+  private val upright = BundledInterFont.spec(13f)
+  private val slanted = upright.italicised
 
   private val prose =
     "The quick brown fox jumps over the lazy dog, again and again, until the row finally has to wrap somewhere."
 
   "An italic font" should "be drawn with a skew" in {
-    TestMeasure.faces.faceFor(AwtFonts.spec(slanted)).font.getSkewX should be < 0.0f
-    TestMeasure.faces.faceFor(AwtFonts.spec(upright)).font.getSkewX shouldBe 0.0f
+    TestMeasure.faces.faceFor(slanted).font.getSkewX should be < 0.0f
+    TestMeasure.faces.faceFor(upright).font.getSkewX shouldBe 0.0f
   }
 
   it should "be as measurable as the upright face: the skew adds no context to an advance" in {
-    def advancesIn(font: Font) =
+    def advancesIn(font: FontSpec) =
       GlyphAdvances.measure(
         prose,
         0,
         prose.length,
         0,
-        singleFontResolver(AwtFonts.spec(font)),
+        singleFontResolver(font),
         TestMeasure.measurer
       )
     val (plain, skewed) = (advancesIn(upright), advancesIn(slanted))
@@ -43,7 +42,7 @@ class SlantedFontMeasurementSpec extends AnyFlatSpec with Matchers with SkiaRowO
   }
 
   it should "cut cleanly at a space, as the upright face does" in {
-    ShapingBarriers.cutAtOrAfter("a T", 2, AwtFonts.spec(slanted), TestMeasure.measurer) shouldBe 2
+    ShapingBarriers.cutAtOrAfter("a T", 2, slanted, TestMeasure.measurer) shouldBe 2
   }
 
   it should "wrap into rows as wide as they are drawn" in
@@ -53,13 +52,13 @@ class SlantedFontMeasurementSpec extends AnyFlatSpec with Matchers with SkiaRowO
           prose,
           3,
           widthPx,
-          AwtFonts.spec(slanted),
+          slanted,
           wrapCache = TestMeasure.wrapCache()
         )
       assertSkiaRows(rows, prose, widthPx, slanted)
     }
 
   it should "measure caret positions where the glyphs are drawn" in {
-    val carets = TextLayoutSnapshot.caretXsForText(prose, AwtFonts.spec(slanted), TestMeasure.layoutMemos())
+    val carets = TextLayoutSnapshot.caretXsForText(prose, slanted, TestMeasure.layoutMemos())
     assertSkiaCarets(carets, prose, slanted)
   }

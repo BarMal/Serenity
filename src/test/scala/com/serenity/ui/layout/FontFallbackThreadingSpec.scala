@@ -1,11 +1,8 @@
 package com.serenity.ui.layout
 
-import java.awt.{Font, GraphicsEnvironment}
-import java.nio.file.Paths
-
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontFallback
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,16 +14,10 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val frc    = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val sizePx = 14.0f
 
-  private def registered(resource: String): Font =
-    val font = Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(resource).toURI).toFile)
-    val _    = GraphicsEnvironment.getLocalGraphicsEnvironment.registerFont(font)
-    font
-
-  private val fallback = FontFallback(Vector(registered("/fonts/SerenityFallbackTest.ttf").getFamily))
-  private val font     = registered("/fonts/SerenityProseTest.ttf").deriveFont(Font.PLAIN, sizePx)
+  private val fallback = FontFallback(Vector(BundledFontSpecs.fallbackTest(sizePx).family))
+  private val font     = BundledFontSpecs.proseTest(sizePx)
   private val buffer   = Buffer.fromString(BufferId(1), "中中中中中中中中")
 
   // Four fixture 中 (one em each) fit a row of 4 * 14 = 56 px, so eight take two rows.
@@ -36,7 +27,7 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
     val rows = VisualRowCounts.forBuffer(
       buffer,
       panelPx,
-      AwtFonts.spec(font),
+      font,
       None,
       false,
       TestMeasure.wrapCache(),
@@ -49,7 +40,7 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
     val snapshot = TextLayoutSnapshot.fromBuffer(
       buffer,
       panelPx,
-      AwtFonts.spec(font),
+      font,
       wordWrapEnabled = true,
       wrapCache = TestMeasure.wrapCache(),
       fallback = fallback
@@ -63,7 +54,7 @@ class FontFallbackThreadingSpec extends AnyFlatSpec with Matchers:
       VisualRowKey(
         BufferId(1),
         panelPx,
-        AwtFonts.spec(font),
+        font,
         None,
         forceCellLayout = false,
         dropCapsEnabled = true,

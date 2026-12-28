@@ -64,3 +64,15 @@ if grep -Fq "No SLF4J providers were found" <<<"$probe_output"; then
 fi
 
 printf '%s\n' "$probe_output"
+
+# Cats Effect registers its metrics as management beans before the app runs, which starts the JVM's management server and
+# costs about 50 ms of every launch (#2422). The packaged jar leaves them out (project/QuietCatsEffect.scala).
+loaded_classes="$(java -Xlog:class+load -jar "$jar_path" --version)"
+if ! grep -Fq "cats.effect.IOApp " <<<"$loaded_classes"; then
+  echo "The class loading log of --version does not show Cats Effect, so it cannot show the management server either" >&2
+  exit 1
+fi
+if grep -Fq "com.sun.jmx.mbeanserver.JmxMBeanServer " <<<"$loaded_classes"; then
+  echo "The packaged app starts the JVM's management server as it launches" >&2
+  exit 1
+fi
