@@ -88,6 +88,7 @@ state/manager/ConfigFileSync.scala	config
 state/manager/ConfigFileWatch.scala	base
 state/manager/CursorPeekAnchorResolution.scala	layout
 state/manager/CursorPlacementShortcut.scala	layout
+state/manager/CursorReadoutRest.scala	render
 state/manager/CursorViewport.scala	layout
 state/manager/DebouncedEffects.scala	uibase
 state/manager/DiagnosticsEffects.scala	model

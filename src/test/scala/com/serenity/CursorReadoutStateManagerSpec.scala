@@ -1,41 +1,43 @@
 package com.serenity
 
-import java.nio.file.Paths
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path}
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.command.FileFinderCommands
 import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.MoveDown
-import com.serenity.rope.Balance
+import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
+import com.serenity.state.models.AppState
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** #3225 R1: with the readout on, a caret that comes to rest gets its readout from the rest lane. */
 class CursorReadoutStateManagerSpec extends AnyFlatSpec with Matchers with StateManagerTestSupport:
 
-  given Balance = Balance.default
+  private def chapter(): Path =
+    Files.writeString(
+      TestTemp.directory("cursor-readout").resolve("01.md"),
+      "# Arrival\none two\n",
+      StandardCharsets.UTF_8
+    )
+
+  private def restedAfterMovingDown(config: AppConfig): AppState =
+    val stateManager: StateManager = createStateManager("CursorReadoutStateManagerSpec", initialConfig = config)
+    (stateManager.executeCommand(
+      FileFinderCommands.openFile(chapter())
+    ) >> stateManager.runtimeLifecycle.awaitEffects >>
+      stateManager.applyEvent(MoveDown) >> stateManager.runtimeLifecycle.awaitEffects >>
+      stateManager.getCurrentState).unsafeRunSync()
 
   "A caret at rest" should "be read out once the rest lane runs" in {
-    val stateManager = createStateManager(
-      "CursorReadoutStateManagerSpec",
-      initialConfig = AppConfig.default.withReadoutEnabled(true).withReadoutRestMillis(0L)
-    )
-    val _ = stateManager.createBuffer("# Arrival\none two\n", Some(Paths.get("/docs/readout.md"))).unsafeRunSync()
+    val state = restedAfterMovingDown(AppConfig.default.withReadoutEnabled(true).withReadoutRestMillis(0L))
 
-    val state =
-      (stateManager.applyEvent(MoveDown) >> stateManager.runtimeLifecycle.awaitEffects >>
-        stateManager.getCurrentState).unsafeRunSync()
-
+    state.activeCursorPosition.map(_.line) shouldBe Some(1)
     state.runtime.cursorReadout.map(_.text) shouldBe Some("Arrival")
   }
 
   it should "not be read out while the readout is off" in {
-    val stateManager = createStateManager("CursorReadoutStateManagerSpec", initialConfig = AppConfig.default)
-    val _ = stateManager.createBuffer("# Arrival\none two\n", Some(Paths.get("/docs/readout.md"))).unsafeRunSync()
-
-    val state =
-      (stateManager.applyEvent(MoveDown) >> stateManager.runtimeLifecycle.awaitEffects >>
-        stateManager.getCurrentState).unsafeRunSync()
-
-    state.runtime.cursorReadout shouldBe None
+    restedAfterMovingDown(AppConfig.default).runtime.cursorReadout shouldBe None
   }
