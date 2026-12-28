@@ -117,7 +117,7 @@ object DamageProducer:
     afterBuffer: Buffer,
     granularity: RenderDamageGranularity
   )(using Balance): Damage =
-    val content = contentDamage(bufferId, beforeBuffer, afterBuffer, granularity) |+|
+    val content = contentDamage(bufferId, beforeBuffer, afterBuffer, granularity, after.syntaxHighlightingEnabled) |+|
       openingsDamage(bufferId, before, after, beforeBuffer, afterBuffer)
     Monoid[Damage].combineAll(
       List(
@@ -138,7 +138,8 @@ object DamageProducer:
     bufferId: BufferId,
     before: Buffer,
     after: Buffer,
-    granularity: RenderDamageGranularity
+    granularity: RenderDamageGranularity,
+    highlights: Boolean
   )(using Balance): Damage =
     if isSameReference(before.document.content, after.document.content) then Damage.Nothing
     else
@@ -146,7 +147,7 @@ object DamageProducer:
         case None => Damage.Nothing
         case Some((start, end)) =>
           cellDamage(bufferId, after, start, end, granularity)
-            .filterNot(_ => MarkdownLineRestyle.beyondEdit(before, after, start, end))
+            .filterNot(_ => highlights && MarkdownLineRestyle.beyondEdit(before, after, start, end))
             .getOrElse(Damage.BufferRows(bufferId, rowsForOffsetRange(after, start, end)))
 
   /** A virtual drop cap is the opening's alone, so an edit that is not to the opening can still give it one or take it
@@ -205,8 +206,7 @@ object DamageProducer:
     * any buffer laid out in proportional text (`Buffer.typographyRole.usesTextFont`). `None` otherwise, and for an edit
     * across lines, so the caller names whole lines. A frame reads cells as the rows they fall on and never clips to
     * their columns, so a proportional edit that reshapes the glyphs around it is redrawn whole on its rows; the rows
-    * its rewrap moves are the ones the frame's layout diff finds changed. Naming the whole line instead redraws every
-    * row of a paragraph that wraps into many.
+    * its rewrap moves are the ones the frame's layout diff finds changed. Naming the whole line redraws all its rows.
     */
   private def cellDamage(
     bufferId: BufferId,
