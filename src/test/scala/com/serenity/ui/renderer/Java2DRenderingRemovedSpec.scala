@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -54,7 +55,7 @@ class Java2DRenderingRemovedSpec extends AnyFlatSpec with Matchers:
       path           <- mainSources
       (line, number) <- Files.readAllLines(path).asScala.zipWithIndex
       name           <- Retired.filter(line.contains)
-    yield s"${mainRoot.relativize(path)}:${number + 1} $name"
+    yield s"${SourcePaths.relative(mainRoot, path)}:${number + 1} $name"
 
     offenders shouldBe Nil
   }
@@ -64,7 +65,7 @@ class Java2DRenderingRemovedSpec extends AnyFlatSpec with Matchers:
       path           <- mainSources.filterNot(path => MayNameJava2D.contains(path.getFileName.toString))
       (line, number) <- Files.readAllLines(path).asScala.zipWithIndex
       if line.contains("Java2D")
-    yield s"${mainRoot.relativize(path)}:${number + 1} ${line.trim}"
+    yield s"${SourcePaths.relative(mainRoot, path)}:${number + 1} ${line.trim}"
 
     offenders shouldBe Nil
   }

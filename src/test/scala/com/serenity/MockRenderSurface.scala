@@ -78,7 +78,11 @@ class MockRenderSurface(
   override def persistentContentKey: Option[SurfaceContentIdentity] =
     Option.when(persistentContent)(SurfaceContentIdentity(this))
 
-  override def clearViewportExcept(color: RenderColor, preserved: scala.collection.immutable.List[PixelRect]): Unit =
+  override def clearViewportExcept(
+    color: RenderColor,
+    preserved: scala.collection.immutable.List[PixelRect],
+    rows: scala.collection.immutable.List[PixelRect]
+  ): Unit =
     if preserved.isEmpty then clearViewport(color)
     else
       val metrics = TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12f))
@@ -242,6 +246,14 @@ class MockRenderSurface(
   override def setAlpha(alpha: Float): Unit =
     currentAlpha.set(alpha)
     alphaCallsBuffer += alpha
+
+  override def withClearedPixels(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)(
+    render: => Unit
+  ): Unit =
+    withPixelClip(xPx, yPx, widthPx, heightPx) {
+      fillPixelRect(xPx, yPx, widthPx, heightPx, color)
+      render
+    }
 
   override def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit =
     fillPixelRectCallsBuffer += FillPixelRectCall(xPx, yPx, widthPx, heightPx, color)

@@ -159,7 +159,8 @@ class DamageProducerEditCoverageSpec extends AnyFlatSpec with Matchers:
     val after =
       before.copy(persisted = before.persisted.copy(buffers = before.persisted.buffers.updated(bufferId, editedBuffer)))
 
-    DamageProducer.forTransition(before, after) shouldBe Damage.BufferRows(bufferId, Set(0))
+    DamageProducer.forTransition(before, after) shouldBe
+      Damage.BufferCells(bufferId, row = 0, fromColumn = 1, toColumn = Some(2))
   }
 
   it should "report every damaged row for an edit spanning a newline" in {
@@ -206,7 +207,8 @@ class DamageProducerEditCoverageSpec extends AnyFlatSpec with Matchers:
     val after =
       before.copy(persisted = before.persisted.copy(buffers = before.persisted.buffers.updated(bufferId, editedBuffer)))
 
-    DamageProducer.forTransition(before, after) shouldBe Damage.BufferRows(bufferId, Set(0))
+    DamageProducer.forTransition(before, after) shouldBe
+      Damage.BufferCells(bufferId, row = 0, fromColumn = 5, toColumn = Some(6))
   }
 
   it should "report no damage for a buffer that did not exist before the transition" in {
@@ -309,7 +311,7 @@ class DamageProducerEditCoverageSpec extends AnyFlatSpec with Matchers:
     DamageProducer.forTransition(before, after) shouldBe Damage.BufferRows(bufferId, Set(1, 2))
   }
 
-  it should "still report BufferRows under Cells granularity for a prose buffer, since it may use measured layout" in {
+  it should "report the edited cells of a prose buffer under Cells granularity, which only ever name rows" in {
     val bare = stateWithContent("alpha\nbeta\ngamma")
     val before = bare.copy(persisted =
       bare.persisted.copy(config =
@@ -339,7 +341,27 @@ class DamageProducerEditCoverageSpec extends AnyFlatSpec with Matchers:
       before.copy(persisted = before.persisted.copy(buffers = before.persisted.buffers.updated(bufferId, editedBuffer)))
 
     before.persisted.buffers(bufferId).document.language shouldBe None
-    DamageProducer.forTransition(before, after) shouldBe Damage.BufferRows(bufferId, Set(0))
+    DamageProducer
+      .forTransition(before, after) shouldBe Damage.BufferCells(bufferId, row = 0, fromColumn = 1, toColumn = Some(2))
+  }
+
+  it should "report the edited cells of a prose buffer under the Rows default, so a frame draws the rows they fall on" in {
+    // A paragraph of proportional text wraps into many rows; naming the whole line redraws all of them, where the rows
+    // the edit falls on, and those its rewrap moves (which the frame finds by diffing layouts), are all that changed.
+    val before = stateWithContent("alpha\nbeta\ngamma")
+    val buffer = before.persisted.buffers(bufferId)
+    val edited = buffer.copy(document =
+      buffer.document.copy(content =
+        buffer.document.content.insert(1, "X").getOrElse(fail("expected insert to succeed"))
+      )
+    )
+    val after =
+      before.copy(persisted = before.persisted.copy(buffers = before.persisted.buffers.updated(bufferId, edited)))
+
+    before.persisted.config.surfaceConfig.renderDamageGranularity shouldBe RenderDamageGranularity.Rows
+    buffer.typographyRole.usesTextFont shouldBe true
+    DamageProducer
+      .forTransition(before, after) shouldBe Damage.BufferCells(bufferId, row = 0, fromColumn = 1, toColumn = Some(2))
   }
 
   it should "report BufferRows for a single-line monospaced edit when granularity is the Rows default" in {

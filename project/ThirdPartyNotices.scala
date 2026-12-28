@@ -31,6 +31,9 @@ object ThirdPartyNotices {
       "LambdaMetafactory.altMetafactory to metafactory, dropping Java serializability); see " +
       "project/ArchivableLambdas.scala"
 
+  private def rewrittenNotice(key: String): String =
+    if (key == QuietCatsEffect.Module) s"$RewrittenNotice; ${QuietCatsEffect.Notice}" else RewrittenNotice
+
   def render(root: Path, runtimeModules: Seq[Module], rewritten: Set[String] = Set.empty): Either[String, String] = {
     val registry = registryRows(root.resolve("third-party").resolve("modules.tsv"))
     val unknown  = runtimeModules.map(_.key).distinct.filterNot(key => registry.exists(_.head == key))
@@ -44,7 +47,7 @@ object ThirdPartyNotices {
       val modules = runtimeModules.groupBy(_.key).values.map(_.head).toList.sortBy(_.key)
       val entries = modules.flatMap { module =>
         registry.find(_.head == module.key).map { row =>
-          val copyright = if (rewritten(module.key)) s"${row(3)}. $RewrittenNotice" else row(3)
+          val copyright = if (rewritten(module.key)) s"${row(3)}. ${rewrittenNotice(module.key)}" else row(3)
           Entry(module.key, module.version, row(1), textIds(row(2)), copyright, row(4))
         }
       }
