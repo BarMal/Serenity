@@ -56,7 +56,7 @@ final private[manager] class StateManagerEffectHandlers(
       def completeQuit: IO[Unit] = quitSignal.complete(()).attempt.void
   )
 
-  private val reopenEffects      = new ReopenWithEncodingEffects(currentState, commitState, editor, fileManager)
+  private val reopenEffects      = new ReopenWithEncodingEffects(currentState, commitState, editor, fileManager, files)
   private val lineEndingEffects  = new LineEndingEffects(currentState, commitState, updateModelValidated)
   private val indentationEffects = new IndentationEffects(currentState, commitState)
   private val manuscriptExport =
@@ -391,7 +391,8 @@ final private[manager] class StateManagerEffectHandlers(
       case FileIntent.SaveWithoutFormatting(bufferId) =>
         currentState.flatMap(current => commitState(RichTextReducer.withoutFormatting(bufferId, current), current)) >>
           saveBufferEffect(bufferId)
-      case FileIntent.ChooseReopenEncoding => reopenEffects.chooseEncoding
+      case FileIntent.ChooseReopenEncoding         => reopenEffects.chooseEncoding
+      case FileIntent.RecoverDiscardedText(copyId) => recoverDiscardedText(copyId)
       case FileIntent.ReopenWithEncoding(bufferId, encoding, discardEdits) =>
         reopenEffects.reopen(bufferId, encoding, discardEdits)
       case FileIntent.ChooseLineEnding                   => lineEndingEffects.chooseLineEnding

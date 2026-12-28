@@ -6,7 +6,7 @@ import cats.effect.{Deferred, IO, Ref}
 import cats.syntax.all.*
 import com.serenity.command.SessionCommands
 import com.serenity.io.{FileManager, FileUtils, ProjectFileIndex, ProjectFileListing}
-import com.serenity.session.{SessionId, SessionManager, SessionPersistence}
+import com.serenity.session.{DiscardReason, SessionId, SessionManager, SessionPersistence}
 import com.serenity.state.core.EditorState
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.*
@@ -89,6 +89,10 @@ final private[manager] class StateManagerWorkflowCapability(
       }
       .guarantee(quitWatch.set(None))
 
+  /** The close still waiting on the action stack, as it stands now: a copy kept before discarding takes a moment. */
+  private def withPendingClose(resolve: (AppState, CloseWorkflowState) => IO[Unit]): IO[Unit] =
+    modelCommit.currentState.flatMap(current => close.pending(current).fold(IO.unit)(resolve(current, _)))
+
   private def closeAbandoned: IO[Unit] =
     quitWatch.getAndSet(None).flatMap(_.traverse_(_.complete(()).void))
 
@@ -155,7 +159,12 @@ final private[manager] class StateManagerWorkflowCapability(
           case CloseWorkflowChoice.Cancel =>
             modelCommit.commitState(close.abandoned(workflow, state), state) >> closeAbandoned
           case CloseWorkflowChoice.Discard =>
-            commitClose(state, close.resolved(workflow, state))
+            filePersistence.afterKeepingUnsaved(workflow.currentBufferId, DiscardReason.ClosedWithoutSaving)(
+              discard = withPendingClose((current, pending) => commitClose(current, close.resolved(pending, current))),
+              refused = withPendingClose((current, pending) =>
+                modelCommit.commitState(close.abandoned(pending, current), current) >> closeAbandoned
+              )
+            )
           case CloseWorkflowChoice.Save =>
             state.persisted.buffers.get(workflow.currentBufferId) match
               case Some(buffer) if buffer.document.filePath.isDefined && !buffer.formattingLostOnSave =>

@@ -52,7 +52,8 @@ class ImportReformatOfferOpenSpec extends AnyFlatSpec with Matchers with Release
         NoOpLogger.impl[IO],
         LspEffectQueue.create.unsafeRunSync(),
         operations.fileLanes,
-        _ => IO.unit
+        _ => IO.unit,
+        TestDiscardedCopies.fresh()
       )
     )
 

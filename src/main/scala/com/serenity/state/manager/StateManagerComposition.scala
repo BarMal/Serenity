@@ -10,7 +10,7 @@ import com.serenity.io.FileManager
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.{LspEffect, LspNotices}
 import com.serenity.rope.Balance
-import com.serenity.session.{SessionId, SessionManager, SessionPersistence}
+import com.serenity.session.{DiscardedCopies, SessionId, SessionManager, SessionPersistence}
 import com.serenity.state.effects.Lane
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
@@ -41,6 +41,7 @@ private[manager] class StateManagerComposition(
     val fileManager: FileManager,
     val sessionManager: SessionManager,
     val sessionPersistence: SessionPersistence,
+    val discardedCopies: DiscardedCopies,
     val renderCaches: RenderCaches,
     operations: StateManagerOperationBoundary,
     val restarter: Option[RestartMode => IO[Unit]] = None,
@@ -78,8 +79,18 @@ private[manager] class StateManagerComposition(
       runtimeLspQueue,
       operations.fileLanes,
       operations.showNotice,
+      discardedCopies,
       wrapCache = runtimeRenderCaches.wrappedLines
     )
+
+  private val discardedTextRecovery = new DiscardedTextRecovery(
+    modelCommit.currentState,
+    modelCommit.commitState,
+    discardedCopies,
+    runtimeFileManager,
+    operations.showNotice,
+    runtimeLogger
+  )
 
   private[manager] val autoSave = new StateManagerAutoSave(
     modelCommit.currentState,
@@ -181,6 +192,11 @@ private[manager] class StateManagerComposition(
       filePersistence.submitSave(bufferId, onFailure)
     def saveBufferAs(bufferId: BufferId, path: Path): IO[Unit] = filePersistence.saveBufferAs(bufferId, path)
     def reloadBuffer(bufferId: BufferId): IO[Unit]             = filePersistence.reloadBuffer(bufferId)
+    def afterKeepingUnsaved(bufferId: BufferId, reason: com.serenity.session.DiscardReason)(
+      discard: IO[Unit]
+    ): IO[Unit] =
+      filePersistence.afterKeepingUnsaved(bufferId, reason)(discard)
+    def recoverDiscardedText(copyId: Option[String]): IO[Unit] = discardedTextRecovery.recover(copyId)
     def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]  = filePersistence.forceSaveExistingBuffer(bufferId)
     def loadFile(path: Path): IO[Unit]                         = filePersistence.loadFile(path)
     def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
