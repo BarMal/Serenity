@@ -10,6 +10,7 @@ import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, switchToPane, updateState}
 import com.serenity.state.models.{AppState, BufferId, PaneId}
 import com.serenity.testkit.{StateManagerOwner, TestMeasure}
+import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition, splitPaneHorizontal, splitPaneVertical}
 import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
@@ -36,10 +37,14 @@ object MultiPaneSession:
 
   given Balance = Balance.default
 
-  def open(panes: Int, size: MultiBufferFixture.Size)(using IORuntime, StateManagerOwner): MultiPaneSession =
+  def open(
+    panes: Int,
+    size: MultiBufferFixture.Size,
+    config: AppConfig = AppConfig.conventional,
+    grid: ViewportSize = LaptopFrameBenchmarks.viewport
+  )(using IORuntime, StateManagerOwner): MultiPaneSession =
     require(Set(1, 2, 4)(panes), s"$panes panes: the rows ask for 1, 2 or 4")
     given LoggerFactory[IO] = NoOpFactory[IO]
-    val config              = AppConfig.conventional
     val manager = summon[StateManagerOwner].own(
       StateManager(
         NoOpLogger[IO],
@@ -56,7 +61,7 @@ object MultiPaneSession:
       first <- manager.getCurrentState.map(_.persisted.layout.editorPanes.keys.head)
       _     <- manager.setBufferForPane(first, buffers.head)
       shown <- showTheRest(manager, first, buffers)
-      _     <- manager.applyEvent(ResizeEvent(LaptopFrameBenchmarks.viewport))
+      _     <- manager.applyEvent(ResizeEvent(grid))
       _     <- shown.traverse_(placeCursor(manager, _))
       _ <- manager.updateState(state =>
         buffers.foldLeft(state)((s, id) => LaptopFrameBenchmarks.scrolledToCursor(id)(s))

@@ -12,6 +12,7 @@ import com.serenity.state.models.{
   MeasuredRow,
   NavigationGeometry,
   RowAffinity,
+  RowStacking,
   TextVisualLine,
   TypographyRole
 }
@@ -270,7 +271,9 @@ object TextLayoutSnapshot:
     dropCapGapEm: Float = DropCapLayout.DefaultGapEm,
     fallback: FontFallback = FontFallback.Default,
     // `document.markdown_live_in_terminal`: whether live preview hides markers on a cell grid too.
-    markdownLiveOnCells: Boolean = false
+    markdownLiveOnCells: Boolean = false,
+    // The pane's height, when rows shorter than the buffer's own font are to fill it past `viewport.visibleLines`.
+    paneHeightPx: Option[Int] = None
   ): TextLayoutSnapshot =
     val memos       = wrapCache.layoutMemos
     val cellOnly    = forceCellLayout || memos.measurer.isEmpty
@@ -308,20 +311,26 @@ object TextLayoutSnapshot:
     // CellMetricsOne, 1 pixel == 1 terminal row) gets a snapshot describing rows in a scale nothing downstream uses.
     val (lineHeightPx, ascentPx) = snapshotLineMetrics(font, measuredLayout, cellMetrics, memos)
     val viewportTopVisualLine    = if wordWrapEnabled then buffer.viewport.topVisualLine else 0
-    val visualLineLimit          = viewportTopVisualLine + buffer.viewport.visibleLines
+    // Only these can hold a row shorter than the buffer's own font.
+    val mixedHeights = measuredLayout && (richDocument.isDefined || markdownInline.isActive)
+    val fill = PaneFill(
+      viewportTopVisualLine,
+      buffer.viewport.visibleLines,
+      paneHeightPx.filter(_ => mixedHeights),
+      RowStacking(lineHeightPx, measuredLayout)
+    )
     val visualLines =
       collectVisualLines(
         buffer,
-        totalLines,
         math.max(1, panelWidthPx),
         font,
         measuredLayout,
         cellMetrics,
-        visualLineLimit,
+        fill,
         richText,
         wordWrapEnabled,
         wrapCache
-      ).drop(viewportTopVisualLine).take(buffer.viewport.visibleLines)
+      )
     val windowed = HeadingSpacingLayout.droppingLeadingSpace(visualLines)
 
     TextLayoutSnapshot(
@@ -345,12 +354,11 @@ object TextLayoutSnapshot:
 
   private[layout] def collectVisualLines(
     buffer: Buffer,
-    totalLines: Int,
     panelWidthPx: Int,
     font: FontSpec,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
-    visualLineLimit: Int,
+    fill: PaneFill,
     richText: RichTextContext,
     wordWrapEnabled: Boolean,
     wrapCache: WrappedLineCache
@@ -359,10 +367,9 @@ object TextLayoutSnapshot:
     // text of the rest.
     @annotation.tailrec
     def loop(lines: Iterator[(Int, String)], acc: Vector[TextVisualLine]): Vector[TextVisualLine] =
-      if acc.length >= visualLineLimit || !lines.hasNext then acc
+      if !fill.wantsMore(acc) || !lines.hasNext then acc
       else
         val (lineIndex, rawLine) = lines.next()
-        val remainingVisualLines = math.max(0, visualLineLimit - acc.length)
         val spaced =
           if wordWrapEnabled then
             LineLayout.placedWrappedLine(
@@ -372,7 +379,7 @@ object TextLayoutSnapshot:
               font,
               measuredLayout,
               cellMetrics,
-              remainingVisualLines,
+              fill.roomAfter(acc),
               richText,
               wrapCache,
               wholeLine = true
@@ -391,8 +398,7 @@ object TextLayoutSnapshot:
             )
         loop(lines, acc ++ spaced)
 
-    val maxLogicalLines = math.min(math.max(0, totalLines - buffer.viewport.topLine), math.max(1, visualLineLimit))
-    loop(buffer.document.content.linesIteratorFrom(buffer.viewport.topLine).take(maxLogicalLines), Vector.empty)
+    fill.shown(loop(buffer.document.content.linesIteratorFrom(buffer.viewport.topLine), Vector.empty))
 
   private[layout] def wrapLogicalLine(
     line: String,

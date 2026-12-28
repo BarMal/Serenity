@@ -10,9 +10,9 @@ import com.serenity.keystroke.events.{Event, PageDown, ScrollDown}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
 import com.serenity.state.models.*
-import com.serenity.testkit.{StateManagerOwner, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, StateManagerOwner, TestMeasure}
 import com.serenity.ui.benchmark.ShapingTraffic
-import com.serenity.ui.layout.{BundledInterFont, ViewportSize}
+import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FontSpec, FrameOutput, RenderSurface, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.skia.SkiaTestFonts
 import com.serenity.ui.tui.TuiFrameCountScenario
@@ -21,8 +21,9 @@ import com.serenity.{ChromeOn, SkiaFrames}
 /** The fixed interactions whose frame counts the ratchet pins: what the planner decided for each, measured on Skia CPU
   * raster so no window or GPU is involved, plus one typing frame on the terminal surface.
   *
-  * Every font is the bundled Inter subset, so the cell grid, the wraps and so the rows a frame draws do not depend on
-  * which font the platform maps a logical family to.
+  * Every font is one the app ships, so the cell grid, the wraps and so the rows a frame draws do not depend on which
+  * font the platform maps a logical family to. The document is in [[PinnedLaptopFonts.text]], whose rows have room
+  * between them: Inter's touch on macOS and not on Linux, which moves the counts.
   */
 private[perf] object FrameCountScenarios:
 
@@ -31,29 +32,21 @@ private[perf] object FrameCountScenarios:
   val LogicalWidthPx  = 1500
   val LogicalHeightPx = 1000
 
-  private val codeFont                     = BundledInterFont.spec(12f)
-  private val textFont                     = BundledInterFont.spec(14f)
-  private val uiFont                       = BundledInterFont.spec(12f)
+  private val codeFont                     = PinnedLaptopFonts.code
+  private val textFont                     = PinnedLaptopFonts.text
+  private val uiFont                       = BundledFontSpecs.notoSans(12f)
   private[perf] val cellMetrics            = TestMeasure.cellMetrics(codeFont)
   private[perf] def codeFontSpec: FontSpec = codeFont
   private val uiMetrics                    = TestMeasure.cellMetrics(uiFont)
   private val viewport = ViewportSize(LogicalWidthPx / cellMetrics.charWidth, LogicalHeightPx / cellMetrics.lineHeight)
 
   /** The state manager lays out, scrolls and reports damage with the fonts its configuration names, so it names the
-    * bundled Inter as well: with the logical `SansSerif` a machine's fonts decide the rows a scroll moves, and so the
-    * counts.
+    * same ones. It finds them as the app does, so they are fonts the app ships: a test-only one such as Inter would be
+    * found on some machines and stood in for on others.
     */
   private[perf] val pinnedConfig: AppConfig =
-    ChromeOn.config.withFontConfig(
-      ChromeOn.config.editorConfig.fontConfig.copy(
-        codeFontFamily = "Inter",
-        textFontFamily = "Inter",
-        uiFontFamily = "Inter",
-        fontSize = 12f,
-        textFontSize = 14f,
-        uiFontSize = 12f
-      )
-    )
+    val config = PinnedLaptopFonts.in(ChromeOn.config)
+    config.withFontConfig(config.editorConfig.fontConfig.copy(uiFontFamily = uiFont.family, uiFontSize = uiFont.sizePt))
 
   /** Reported for every surface scenario; the terminal frame also reports [[FrameCounter.TuiBytes]]. */
   val SurfaceCounters: List[FrameCounter] = List(
@@ -105,7 +98,7 @@ private[perf] object FrameCountScenarios:
   /** A window's frame loop over one persisting Skia CPU raster surface. */
   final private class CountedFrames(scale: Double) extends SurfaceFrames:
     private val frame  = SkiaFrames.newFrame(deviceSize(LogicalWidthPx, scale), deviceSize(LogicalHeightPx, scale))
-    private val caches = pinnedInterCaches()
+    private val caches = TestMeasure.renderCaches()
     private val screen = ScreenIdentity(this)
     caches.frameCounters.setEnabled(true)
 
@@ -127,7 +120,7 @@ private[perf] object FrameCountScenarios:
   /** Frames drawn from scratch over a surface that keeps nothing, the way a window's first paint is drawn. */
   final private class ScratchFrames(scale: Double):
     private val frame  = SkiaFrames.newFrame(deviceSize(LogicalWidthPx, scale), deviceSize(LogicalHeightPx, scale))
-    private val caches = pinnedInterCaches()
+    private val caches = TestMeasure.renderCaches()
     caches.frameCounters.setEnabled(true)
 
     def render(state: AppState): Unit =
