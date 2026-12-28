@@ -10,7 +10,7 @@ import com.serenity.ui.layout.*
 object RendererGutter:
 
   /** How far, in logical pixels, a label's ink can spill past the band of its row. */
-  private val InkSpillPx = 2
+  private[renderer] val InkSpillPx = 2
 
   private def inkBottomPx(lineTopPx: Int, snapshot: TextLayoutSnapshot): Int =
     lineTopPx + snapshot.lineHeightPx + InkSpillPx
@@ -24,6 +24,7 @@ object RendererGutter:
     renderPlan: EditorPaneRenderPlan,
     rows: PaneId => Repaint[Int],
     rails: FrameColumnRails,
+    counters: FrameCounterBands,
     railRows: PaneId => Repaint[Int] = _ => Repaint.all[Int]
   ): Unit =
     if state.chrome.lineNumbers then
@@ -35,10 +36,10 @@ object RendererGutter:
         context.surface.text.setFont(context.uiFont)
         renderPlan.layoutContract.panesInOrder.foreach { (paneId, pane) =>
           pane.lineNumberRect.foreach(rect =>
-            renderCounterColumn(state, context, renderPlan, paneId, rect, dividerOnLeft = false, rows(paneId))
+            renderCounterColumn(state, context, renderPlan, counters, paneId, rect, dividerOnLeft = false, rows(paneId))
           )
           pane.rightLineNumberRect.foreach(rect =>
-            renderCounterColumn(state, context, renderPlan, paneId, rect, dividerOnLeft = true, rows(paneId))
+            renderCounterColumn(state, context, renderPlan, counters, paneId, rect, dividerOnLeft = true, rows(paneId))
           )
         }
 
@@ -125,6 +126,7 @@ object RendererGutter:
     state: AppState,
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
+    counters: FrameCounterBands,
     paneId: PaneId,
     lineRect: LayoutRect,
     dividerOnLeft: Boolean,
@@ -135,7 +137,7 @@ object RendererGutter:
     val kept = renderPlan.snapshots
       .get(paneId)
       .toList
-      .flatMap(keptRowBands(state, context, paneId, _, lineRect, rows))
+      .flatMap(counters.counter(state, context, paneId, _, lineRect).keptBands(rows))
     val toPixels = RendererChromePlan.pixelRectOf(context.cellMetrics)
     val repainted =
       if kept.isEmpty then Nil else PixelRect.uncoveredWithin(toPixels(lineRect), kept)
@@ -177,51 +179,6 @@ object RendererGutter:
     diagnosticRows
       .filter(marker => kept.isEmpty || dividerRepaints.exists(_.intersection(marker.bandPx).isDefined))
       .foreach(renderDiagnosticIndicator(context, lineRect, _, state, dividerOnLeft))
-
-  /** The bands of `lineRect` whose rows `rows` leaves alone, each reaching the inset past the counter on both sides: a
-    * measured label is drawn shifted by that much and fills its background there.
-    */
-  private[renderer] def keptRowBands(
-    state: AppState,
-    context: RenderContext,
-    paneId: PaneId,
-    snapshot: TextLayoutSnapshot,
-    lineRect: LayoutRect,
-    rows: Repaint[Int]
-  ): List[PixelRect] =
-    val reach = math.ceil(SurfaceTextInset.px(state.persisted.config)).toInt
-    if rows.everything then Nil
-    else
-      counterRowBands(state, context, paneId, snapshot, lineRect).toList.zipWithIndex.collect {
-        case (band, row) if !rows.includes(row) && band.heightPx > 0 =>
-          band.copy(xPx = band.xPx - reach, widthPx = band.widthPx + 2 * reach)
-      }
-
-  /** The top [[InkSpillPx]] of each band of `lineRect` that `rows` keeps directly below a band it repaints: the ink a
-    * repainted number spills downward reaches only there, and a frame drawn from scratch paints the row below over it.
-    * The bands are as wide as [[keptRowBands]].
-    */
-  private[renderer] def spillGuardBands(
-    state: AppState,
-    context: RenderContext,
-    paneId: PaneId,
-    snapshot: TextLayoutSnapshot,
-    lineRect: LayoutRect,
-    rows: Repaint[Int]
-  ): List[PixelRect] =
-    if rows.everything then Nil
-    else
-      val reach = math.ceil(SurfaceTextInset.px(state.persisted.config)).toInt
-      val bands = counterRowBands(state, context, paneId, snapshot, lineRect)
-      bands.indices.toList.collect {
-        case row if row > 0 && !rows.includes(row) && rows.includes(row - 1) && bands(row).heightPx > 0 =>
-          val band = bands(row)
-          band.copy(
-            xPx = band.xPx - reach,
-            widthPx = band.widthPx + 2 * reach,
-            heightPx = band.heightPx.min(InkSpillPx)
-          )
-      }
 
   /** The pixels each of `snapshot`'s rows owns in the counter: from where its number is drawn to where the next row's
     * is, so the ink a label spills into the gap beside it stays with it. The first row owns the counter above it, the
