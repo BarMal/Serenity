@@ -114,7 +114,7 @@ class FrameCounterBandsSpec extends AnyFlatSpec with Matchers:
     val (context, plan) = contextAndPlan(state)
     FrameCounterBands.of(state, context, plan).of(PaneId(7)) shouldBe empty
 
-    val off               = state.copy(persisted = state.persisted.copy(config = AppConfig.default.withLineNumbers(false)))
+    val off = state.copy(persisted = state.persisted.copy(config = AppConfig.default.withLineNumbers(false)))
     val (offContext, offPlan) = contextAndPlan(off)
     FrameCounterBands.of(off, offContext, offPlan).of(paneId) shouldBe empty
   }
