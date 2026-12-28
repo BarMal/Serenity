@@ -19,6 +19,9 @@ final class RememberedFontFamilies private[skia] (store: FontFamilyStore, fonts:
       .flatMap(_.fold(IO.unit)(store.write))
       .handleErrorWith(error => logger.warn(error)("[FONTS] The installed font list could not be remembered"))
 
+  /** Never joined: it ends by itself, and a list asked for meanwhile waits for the same read. */
+  def rememberInBackground(using Logger[IO]): IO[Unit] = remember.start.void
+
 object RememberedFontFamilies:
 
   def in(store: FontFamilyStore): RememberedFontFamilies = RememberedFontFamilies(store, SkiaInstalledFonts)

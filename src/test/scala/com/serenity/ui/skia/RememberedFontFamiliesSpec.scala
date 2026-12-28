@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import com.serenity.TestTemp
 import com.serenity.ui.fonts.FontFamilyCatalog
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -30,10 +31,7 @@ final class RememberedFontFamiliesSpec extends AnyFlatSpec with Matchers:
       SkiaInstalledFonts.classify(index)
 
   private def withStore[A](check: Path => A): A =
-    val folder = Files.createTempDirectory("font-families")
-    try check(folder.resolve("home").resolve("font-families.json"))
-    finally
-      Files.walk(folder).sorted(java.util.Comparator.reverseOrder()).forEach(path => Files.delete(path))
+    TestTemp.within("font-families")(folder => check(folder.resolve("home").resolve("font-families.json")))
 
   private def remember(path: Path): CountedFonts =
     val fonts = CountedFonts()

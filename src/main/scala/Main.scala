@@ -550,7 +550,7 @@ object Main extends IOApp:
                   recovery = startup.plan,
                   onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
                   onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame >>
-                    fontFamilies.remember.start.void,
+                    fontFamilies.rememberInBackground,
                   makeStateManager = Some((logger, scrollCounting) =>
                     com.serenity.state.manager.StateManager.apply(
                       logger,
