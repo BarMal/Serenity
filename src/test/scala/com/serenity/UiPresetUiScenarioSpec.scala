@@ -14,16 +14,17 @@ import com.serenity.config.InterfaceDensity
 import com.serenity.keystroke.events.ToggleCommandRunner
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.presets.UiPresetStore
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class UiPresetUiScenarioSpec extends AnyFlatSpec with Matchers:
+class UiPresetUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
   given Balance = Balance.default
 
   "UI preset scenario" should "save a visible draft and render its applied state" in {
     val store  = UiPresetStore(TestTemp.directory("ui-scenario-preset").resolve("presets.json"))
-    val driver = UiScenarioDriver.create("ui-preset", uiPresetStore = Some(store)).unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("ui-preset", uiPresetStore = Some(store))).unsafeRunSync()
     driver
       .updateState(state =>
         state.copy(persisted =
@@ -51,7 +52,7 @@ class UiPresetUiScenarioSpec extends AnyFlatSpec with Matchers:
   it should "leave a saved preset untouched while later settings change, and reapply it after restart" in {
     val path   = TestTemp.directory("ui-scenario-preset-restart").resolve("presets.json")
     val store  = UiPresetStore(path)
-    val driver = UiScenarioDriver.create("ui-preset-transactions", uiPresetStore = Some(store)).unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("ui-preset-transactions", uiPresetStore = Some(store))).unsafeRunSync()
 
     driver
       .updateState(state =>
@@ -79,7 +80,7 @@ class UiPresetUiScenarioSpec extends AnyFlatSpec with Matchers:
     beforeChange.evidence.layoutViolations shouldBe empty
     driver.renderFrame("after-reapply").unsafeRunSync().evidence.layoutViolations shouldBe empty
 
-    val restarted = UiScenarioDriver.create("ui-preset-restarted", uiPresetStore = Some(store)).unsafeRunSync()
+    val restarted = acquire(UiScenarioDriver.create("ui-preset-restarted", uiPresetStore = Some(store))).unsafeRunSync()
     execute(restarted, CommandIntent.UiPresets(UiPresetsIntent.ApplyUiPreset("Scenario")))
     restarted.state.unsafeRunSync().persisted.config.interfaceDensity shouldBe InterfaceDensity.Compact
     restarted.renderFrame("restarted").unsafeRunSync().evidence.layoutViolations shouldBe empty
@@ -87,7 +88,7 @@ class UiPresetUiScenarioSpec extends AnyFlatSpec with Matchers:
 
   it should "retain frame evidence when overwriting a saved preset with current settings" in {
     val store  = UiPresetStore(TestTemp.directory("ui-scenario-preset-save").resolve("presets.json"))
-    val driver = UiScenarioDriver.create("ui-preset-preview-save", uiPresetStore = Some(store)).unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("ui-preset-preview-save", uiPresetStore = Some(store))).unsafeRunSync()
 
     execute(driver, CommandIntent.UiPresets(UiPresetsIntent.SaveUiPresetAsNew("Scenario")))
     val beforeChange = driver.renderFrame("before-change-save").unsafeRunSync()
@@ -106,7 +107,7 @@ class UiPresetUiScenarioSpec extends AnyFlatSpec with Matchers:
     store.find("Scenario").unsafeRunSync().map(_.config.interfaceDensity) shouldBe Some(InterfaceDensity.Compact)
 
     val restarted =
-      UiScenarioDriver.create("ui-preset-preview-save-restarted", uiPresetStore = Some(store)).unsafeRunSync()
+      acquire(UiScenarioDriver.create("ui-preset-preview-save-restarted", uiPresetStore = Some(store))).unsafeRunSync()
     execute(restarted, CommandIntent.UiPresets(UiPresetsIntent.ApplyUiPreset("Scenario")))
     val appliedAfterRestart = restarted.renderFrame("applied-after-restart").unsafeRunSync()
 
@@ -120,8 +121,10 @@ class UiPresetUiScenarioSpec extends AnyFlatSpec with Matchers:
   it should "keep changed settings across a session restart and offer preset actions in the runner" in {
     val sessionRoot = TestTemp.directory("ui-scenario-dirty-restart")
     val store       = UiPresetStore(sessionRoot.resolve("presets.json"))
-    val driver = UiScenarioDriver
-      .create("ui-preset-dirty-restart", uiPresetStore = Some(store), sessionRoot = Some(sessionRoot))
+    val driver = acquire(
+      UiScenarioDriver
+        .create("ui-preset-dirty-restart", uiPresetStore = Some(store), sessionRoot = Some(sessionRoot))
+    )
       .unsafeRunSync()
 
     (driver.dispatch(ToggleCommandRunner) >> driver.stateManager.runtimeLifecycle.awaitEffects).unsafeRunSync()
@@ -136,13 +139,15 @@ class UiPresetUiScenarioSpec extends AnyFlatSpec with Matchers:
     // Settings live in config.conf, which a restart reads at startup; the session restores the workspace only (#1934).
     val persistedConfig = driver.state.unsafeRunSync().persisted.config
 
-    val restarted = UiScenarioDriver
-      .create(
-        "ui-preset-fresh-runtime",
-        initialConfig = persistedConfig,
-        uiPresetStore = Some(store),
-        sessionRoot = Some(sessionRoot)
-      )
+    val restarted = acquire(
+      UiScenarioDriver
+        .create(
+          "ui-preset-fresh-runtime",
+          initialConfig = persistedConfig,
+          uiPresetStore = Some(store),
+          sessionRoot = Some(sessionRoot)
+        )
+    )
       .unsafeRunSync()
     execute(restarted, CommandIntent.Session(SessionIntent.StartupRestoreSession))
     (restarted.dispatch(ToggleCommandRunner) >> restarted.stateManager.runtimeLifecycle.awaitEffects).unsafeRunSync()
@@ -163,14 +168,15 @@ class UiPresetUiScenarioSpec extends AnyFlatSpec with Matchers:
   it should "recover after a preset persistence failure" in {
     val parentFile = TestTemp.file("ui-scenario-preset-failure", ".tmp")
     val broken     = UiPresetStore(parentFile.resolve("presets.json"))
-    val driver     = UiScenarioDriver.create("ui-preset-failure", uiPresetStore = Some(broken)).unsafeRunSync()
+    val driver     = acquire(UiScenarioDriver.create("ui-preset-failure", uiPresetStore = Some(broken))).unsafeRunSync()
 
     execute(driver, CommandIntent.UiPresets(UiPresetsIntent.SaveUiPresetAsNew("Broken")))
     broken.find("Broken").unsafeRunSync() shouldBe empty
     driver.renderFrame("failure").unsafeRunSync().evidence.layoutViolations shouldBe empty
 
-    val healthy   = UiPresetStore(TestTemp.directory("ui-scenario-preset-recovery").resolve("presets.json"))
-    val recovered = UiScenarioDriver.create("ui-preset-recovery", uiPresetStore = Some(healthy)).unsafeRunSync()
+    val healthy = UiPresetStore(TestTemp.directory("ui-scenario-preset-recovery").resolve("presets.json"))
+    val recovered =
+      acquire(UiScenarioDriver.create("ui-preset-recovery", uiPresetStore = Some(healthy))).unsafeRunSync()
     execute(recovered, CommandIntent.UiPresets(UiPresetsIntent.SaveUiPresetAsNew("Recovered")))
     healthy.find("Recovered").unsafeRunSync() should not be empty
   }

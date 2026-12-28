@@ -4,21 +4,24 @@ import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{RenderDamageGranularity, StatusLinePlacement}
 import com.serenity.keystroke.events.{InsertChar, MoveDown, MoveRight, ScrollDown}
 import com.serenity.lsp.config.LanguageId
+import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange}
 import com.serenity.perf.BenchmarkFixtures.{
   deepViewport,
   editorState,
   largeMarkdownDocument,
   largeMultilineDocument,
+  loremIpsumProse,
   withCursorsOnConsecutiveLines
 }
-import com.serenity.rope.Balance
+import com.serenity.rope.{Balance, ChangeSet, Rope}
+import com.serenity.spellcheck.{DictionaryLoader, SpellChecker}
 import com.serenity.state.manager.DamageProducer
-import com.serenity.state.models.{AppState, BufferId, Damage, PaneId}
+import com.serenity.state.models.{AppState, BufferId, Damage, DiagnosticsEditRemap, PaneId}
 import com.serenity.state.reducers.EditorEventReducer
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.RendererEntryPoints
-import com.serenity.{MockRenderSurface, VerticalNavSupport}
+import com.serenity.{ChromeOn, MockRenderSurface, VerticalNavSupport}
 
 /** #997's Rows-vs-Cells damage-computation comparison, across the five scenarios the issue names. This measures the
   * cost of computing and representing a `Damage` value under each `renderDamageGranularity` setting -- not paint cost,
@@ -36,6 +39,7 @@ private[perf] object DamageBenchmarks:
       shortLine: (AppState, AppState),
       multiCursor: (AppState, AppState),
       markdown: (AppState, AppState),
+      markdownEdit: (Int, Int),
       scroll: (AppState, AppState),
       largeDocumentCaretMove: (AppState, AppState)
   )
@@ -71,8 +75,9 @@ private[perf] object DamageBenchmarks:
     val multiCursorAfter = EditorEventReducer.reduce(InsertChar('x'), PaneId(0), multiCursorBefore).state
 
     val markdownDoc = largeMarkdownDocument(sections = 200).mkString("\n")
+    val markdownAt  = markdownDoc.length / 2
     val (markdownBefore, markdownAfter) =
-      editedContentPair(markdownDoc, insertAt = markdownDoc.length / 2, insertion = "y")
+      editedContentPair(markdownDoc, insertAt = markdownAt, insertion = "y")
     def asMarkdown(state: AppState): AppState =
       state.copy(persisted =
         state.persisted.copy(buffers =
@@ -98,9 +103,12 @@ private[perf] object DamageBenchmarks:
       shortLine = editedContentPair("hi", insertAt = 1, insertion = "y"),
       multiCursor = (multiCursorBefore, multiCursorAfter),
       markdown = (asMarkdown(markdownBefore), asMarkdown(markdownAfter)),
+      markdownEdit = markdownBefore.persisted.buffers(BufferId(1)).document.content.offsetToLineColumn(markdownAt),
       scroll = (scrollDeep, scrollAfter),
       largeDocumentCaretMove = (largeDocument, movedDown)
     )
+
+  private def markdownCell(at: (Int, Int)): Damage = Damage.BufferCells(BufferId(1), at._1, at._2, Some(at._2 + 1))
 
   private def pair(
     name: String,
@@ -219,10 +227,10 @@ private[perf] object DamageBenchmarks:
       "markdown",
       s.markdown._1,
       s.markdown._2,
-      // MarkdownSource uses the text font (measured layout), so Cells must fall back to row granularity regardless of
-      // the setting -- this is the "must show Cells correctly degrading to row behaviour" scenario #997 asks for.
-      verifyRows = damage => assert(damage.isInstanceOf[Damage.BufferRows]),
-      verifyCells = damage => assert(damage.isInstanceOf[Damage.BufferRows])
+      // MarkdownSource uses the text font (measured layout), whose edits name the cells they changed under either
+      // setting: a frame reads cells as the rows they fall on, so a proportional edit is redrawn whole on its row.
+      verifyRows = damage => assert(damage == markdownCell(s.markdownEdit), s"markdown edit damaged $damage"),
+      verifyCells = damage => assert(damage == markdownCell(s.markdownEdit), s"markdown edit damaged $damage")
     ) ++ pair(
       "scroll",
       s.scroll._1,
@@ -240,6 +248,87 @@ private[perf] object DamageBenchmarks:
       verifyRows = damage => assert(Damage.coarsenToRows(BufferId(1), damage).size <= 2, damage.toString.take(200)),
       verifyCells = damage => assert(Damage.coarsenToRows(BufferId(1), damage).size <= 2, damage.toString.take(200))
     ) :+ caretMoveRepaint("damage.caret_move.repaint_region", StatusLinePlacement.Off) :+
-      caretMoveRepaint("damage.caret_move.repaint_region.pinned_status", StatusLinePlacement.Pinned)
+      caretMoveRepaint("damage.caret_move.repaint_region.pinned_status", StatusLinePlacement.Pinned) :+
+      diagnosticsPublish() :+
+      editAndPublishFrame()
+
+  /** The damage of a frame that spans a key typed near the top of 300 paragraphs of spell-checked prose and the
+    * windowed publish of its check: the two moves of the marks, with thousands of them below the caret.
+    */
+  private def editAndPublishFrame(): BenchmarkRunner.Benchmark =
+    lazy val frame =
+      val config = ChromeOn.config
+      val snapshot =
+        DictionaryLoader.loadSnapshot(config.languageToolsConfig.spellCheck, WarmDictionary.cacheFor(config))
+      def published(state: AppState): AppState =
+        SpellChecker.applyIfCurrent(
+          state,
+          SpellChecker.analyzedEntries(state, snapshot),
+          SpellChecker.analysisFingerprints(state, snapshot.fingerprints),
+          snapshot.fingerprints
+        )
+      val base    = editorState(loremIpsumProse(300), None)
+      val first   = published(base.copy(persisted = base.persisted.copy(config = config)))
+      val held    = first.persisted.buffers(BufferId(1))
+      val content = held.document.content
+      val at      = content.lineColumnToOffset(10, 4)
+      val keyed = DiagnosticsEditRemap.carried(
+        first,
+        first.copy(persisted =
+          first.persisted.copy(buffers =
+            first.persisted.buffers.updated(
+              BufferId(1),
+              held.copy(document =
+                held.document.edited(
+                  Rope(content.sliceString(0, at) + "x" + content.sliceString(at, content.weight)),
+                  ChangeSet.single(content.weight, at, at, "x")
+                )
+              )
+            )
+          )
+        )
+      )
+      first -> published(keyed)
+    def damage = DamageProducer.forTransition(frame._1, frame._2)
+    BenchmarkRunner.Benchmark(
+      "damage.edit_and_publish_frame",
+      3,
+      BenchmarkIterationCounts.Damage,
+      () => assert(Damage.damagesLine(BufferId(1), damage, 10), s"the typed line was not damaged: $damage"),
+      () => damage
+    )
+
+  /** The damage of a publish that marks the first word of each of 5,000 lines: no edit carried them, so the marks that
+    * came are what is drawn differently.
+    */
+  private def diagnosticsPublish(): BenchmarkRunner.Benchmark =
+    val marked     = 5_000
+    lazy val state = editorState(largeMultilineDocument(marked), None)
+    lazy val published =
+      val buffer = state.persisted.buffers(BufferId(1))
+      val uri    = state.runtime.bufferIndexMemos.uriFor(buffer)
+      val marks = (0 until marked).toList.map(line =>
+        Diagnostic(
+          LspRange(LspPosition(line, 0), LspPosition(line, 4)),
+          Some(DiagnosticSeverity.Information),
+          "Possible spelling issue",
+          source = Some(SpellChecker.Source),
+          code = Some(SpellChecker.UnknownWordCode)
+        )
+      )
+      val held = state.runtime.languageService.diagnosticsState
+      state.copy(runtime =
+        state.runtime.copy(languageService =
+          state.runtime.languageService.copy(diagnosticsState = held.published(uri, marks))
+        )
+      )
+    def damage = DamageProducer.forTransition(state, published)
+    BenchmarkRunner.Benchmark(
+      "damage.diagnostics_publish_5k",
+      3,
+      BenchmarkIterationCounts.Damage,
+      () => assert(Damage.damagesLine(BufferId(1), damage, marked - 1), "the last marked line was not damaged"),
+      () => damage
+    )
 
 end DamageBenchmarks

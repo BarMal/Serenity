@@ -10,7 +10,7 @@ import com.serenity.config.{AppConfig, ConfigManager, ThemeFollowConfig}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.testkit.AwaitCondition.awaitValue
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.theme.appearance.{OsAppearance, OsAppearanceDetector}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,7 +19,7 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 /** The config file is reloaded on a window focus regain too (#2132), alongside the follower. Whatever order the two
   * land in, the theme ends up the one the file's `theme.*` settings and the OS agree on.
   */
-class StateManagerSystemAppearanceReloadSpec extends AnyFlatSpec with Matchers:
+class StateManagerSystemAppearanceReloadSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance                                  = Balance.default
   given org.typelevel.log4cats.LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -35,15 +35,17 @@ class StateManagerSystemAppearanceReloadSpec extends AnyFlatSpec with Matchers:
     (Ref.of[IO, OsAppearance](initial), Ref.of[IO, Int](0)).mapN(new Os(_, _)).unsafeRunSync()
 
   private def editorOn(configPath: Path, detector: OsAppearanceDetector): StateManager =
-    StateManager
-      .apply(
-        org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
-        sessionRootOverride = Some(TestTemp.directory("appearance-reload-session")),
-        initialConfig = followingDark,
-        configPersistencePath = Some(configPath),
-        dictionaryCache = SharedDictionary.cacheFor(followingDark),
-        appearanceDetector = detector
-      )
+    acquire(
+      StateManager
+        .apply(
+          org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
+          sessionRootOverride = Some(TestTemp.directory("appearance-reload-session")),
+          initialConfig = followingDark,
+          configPersistencePath = Some(configPath),
+          dictionaryCache = SharedDictionary.cacheFor(followingDark),
+          appearanceDetector = detector
+        )
+    )
       .unsafeRunSync()
 
   private def configFile: Path = TestTemp.directory("appearance-reload").resolve("config.conf")

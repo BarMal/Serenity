@@ -115,14 +115,16 @@ class SwingTrialDriverSpec extends AnyFlatSpec with Matchers:
     }
 
   it should "fit the usable area of the screen the port reports" in {
-    val screen = Screen(1600, 1000, 1500, 900, DeviceScale(1.0, 1.0), RefreshRate.Assumed60)
+    // The window is a real frame, and the OS keeps a frame within its own desktop (Windows' CI runner has 1024x768),
+    // so the reported screen stays inside any host's while still differing from the real one.
+    val screen = Screen(1024, 768, 880, 600, DeviceScale(1.0, 1.0), RefreshRate.Assumed60)
     val screens = new ScreenInfo:
       def defaultScreen: IO[Option[Screen]] = IO.some(screen)
 
     withDriverOn(screens) { (window, driver) =>
       driver.fitToScreen.unsafeRunSync()
 
-      window.currentPreferredWindowSize shouldBe TrialWindowSize.forScreen(1500, 900, resizeStep = 80)
+      window.currentPreferredWindowSize shouldBe TrialWindowSize.forScreen(880, 600, resizeStep = 80)
     }
   }
 

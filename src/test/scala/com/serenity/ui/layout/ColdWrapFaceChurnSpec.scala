@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicBoolean
 
 import com.serenity.state.manager.ScrollCountExecutor
-import com.serenity.testkit.AwtFonts
 import com.serenity.ui.layout.WrapFixtures.*
 import com.serenity.ui.skia.{SkiaTextMeasurer, TestBundledTypefaces}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -26,7 +25,7 @@ class ColdWrapFaceChurnSpec extends AnyFlatSpec with Matchers:
     val faces    = TestBundledTypefaces.cacheWithInter(maxFaces = 2)
     val measurer = new SkiaTextMeasurer(faces)
     def cache()  = WrappedLineCache.bounded(layoutMemos = LayoutMemos(ScrollCountExecutor.shared, () => Some(measurer)))
-    val base     = AwtFonts.spec(serif.font)
+    val base     = serif.font
 
     val quiet = bitwise(wrap(text, cache(), serif, Width).take(30))
     val stop  = new AtomicBoolean(false)

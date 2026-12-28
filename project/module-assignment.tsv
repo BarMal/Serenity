@@ -87,6 +87,7 @@ state/manager/CommandRunnerOpening.scala	render
 state/manager/ConfigFileSync.scala	config
 state/manager/ConfigFileWatch.scala	base
 state/manager/CursorPeekAnchorResolution.scala	layout
+state/manager/CursorPlacementShortcut.scala	layout
 state/manager/CursorViewport.scala	layout
 state/manager/DebouncedEffects.scala	uibase
 state/manager/DiagnosticsEffects.scala	model
@@ -101,6 +102,7 @@ state/manager/ManuscriptExportEffects.scala	render
 state/manager/ModeTransition.scala	render
 state/manager/ModelCommit.scala	render
 state/manager/PickerSearchEffect.scala	render
+state/manager/PlacementMemo.scala	layout
 state/manager/ProjectTaskOutputBatcher.scala	base
 state/manager/ProjectTaskStart.scala	model
 state/manager/QuietTimer.scala	base
@@ -237,5 +239,6 @@ ui/renderer/ShapedTextCache.scala	base
 ui/renderer/StyledFontCache.scala	base
 ui/renderer/SurfaceActivity.scala	base
 ui/renderer/SurfaceTextInset.scala	layout
+ui/renderer/TouchedPixels.scala	base
 ui/widget/ListScroll.scala	base
 ui/widget/Progress.scala	base

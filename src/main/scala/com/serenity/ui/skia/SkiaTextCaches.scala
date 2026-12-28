@@ -1,6 +1,6 @@
 package com.serenity.ui.skia
 
-import com.serenity.ui.renderer.{BackendCacheKey, BackendCaches}
+import com.serenity.ui.renderer.{BackendCacheKey, BackendCaches, TouchedPixels}
 import org.jetbrains.skia.Typeface
 
 /** What a Skia surface paints text through. Their owner shares one set across every frame and layer it draws.
@@ -11,7 +11,8 @@ final case class SkiaTextCaches(
     shapedText: SkiaShapedTextCache,
     inks: SkiaInkCache = new SkiaInkCache(),
     warmup: WarmupStats = new WarmupStats(),
-    squiggles: SkiaSquiggleTiles = new SkiaSquiggleTiles()
+    squiggles: SkiaSquiggleTiles = new SkiaSquiggleTiles(),
+    touchedPixels: TouchedPixels.Spare = new TouchedPixels.Spare
 )
 
 object SkiaTextCaches:

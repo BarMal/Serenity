@@ -7,7 +7,7 @@ import scala.concurrent.Await
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
-import cats.effect.IO
+import cats.effect.{Deferred, IO}
 import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
 import com.serenity.state.models.CaretStyle
@@ -15,7 +15,7 @@ import com.serenity.testkit.{SdlNativeTest, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity, ThumbPaint}
-import com.serenity.ui.sdl.{GlProbe, RenderThreading, Sdl, SdlEvent, SdlGlWindow}
+import com.serenity.ui.sdl.{GlProbe, RenderThreading, Sdl, SdlError, SdlEvent, SdlGlWindow}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -339,16 +339,19 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
       val blocked = new CountDownLatch(1)
       val running = new CountDownLatch(1)
       for
-        held <- SkiaGlPresenter.open(window).allocated
-        (opened, release) = held
-        presenter <- IO.fromEither(opened.left.map(error => new AssertionError(s"no presenter: ${error.describe}")))
+        // The presenter is held by a fiber until `letGo`, so it is released mid-frame, as a window closing would.
+        handedOver <- Deferred[IO, Either[SdlError, SkiaGlPresenter]]
+        letGo      <- Deferred[IO, Unit]
+        holder     <- SkiaGlPresenter.open(window).use(opened => handedOver.complete(opened) *> letGo.get).start
+        opened     <- handedOver.get
+        presenter  <- IO.fromEither(opened.left.map(error => new AssertionError(s"no presenter: ${error.describe}")))
         holding = presenter.draw(settings) { _ =>
           running.countDown()
           val _ = blocked.await(10, TimeUnit.SECONDS)
         }
         _ <- IO.blocking(running.await(10, TimeUnit.SECONDS))
         behind = List(presenter.draw(settings)(fill(0, 0, red)), presenter.draw(settings)(fill(20, 0, green)))
-        releasing <- release.start
+        releasing <- (letGo.complete(()) *> holder.joinWithNever).start
         _         <- IO.sleep(50.millis) *> IO(blocked.countDown())
         _         <- releasing.joinWithNever.timeout(10.seconds)
         queued    <- (holding :: behind).traverse(future => IO.fromFuture(IO(future)))

@@ -250,8 +250,9 @@ object StateManager:
     // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     sessionDecodes: SessionDecodes = SessionDecodes(),
-    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse
-  )(using Balance, LoggerFactory[IO]): IO[StateManager] =
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse,
+    fullScreen: WindowFullScreen = WindowFullScreen.none
+  )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
       RenderCaches.create(
@@ -260,7 +261,7 @@ object StateManager:
         measurerFor = layoutMeasurerFor,
         sharedBackendCaches = sharedBackendCaches
       )
-    for
+    val prepared = for
       resolvedSessionRootOverride <- resolveSessionRootOverride(sessionRootOverride)
       themeNames                  <- themeManager.listAvailableThemes.handleErrorWith(_ => IO.pure(Nil))
       initialState = AppState.initial(initialConfig)
@@ -304,20 +305,25 @@ object StateManager:
         dictionaryCache = dictionaryCache,
         appearanceDetector = appearanceDetector,
         sessionDecodes = sessionDecodes,
-        urlOpener = urlOpener
+        urlOpener = urlOpener,
+        windowFullScreen = fullScreen
       )
-      stateManager <- fromRuntime(
-        runtime,
-        WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
+    yield runtime
+    Resource
+      .eval(prepared)
+      .flatMap(runtime =>
+        fromRuntime(
+          runtime,
+          WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
+        )
       )
-    yield stateManager
 
   /** Assembles a state manager over an already-built runtime -- the seam specs use to substitute infrastructure such as
     * a gated `FileManager`.
     */
   private[manager] def fromRuntime(runtime: StateManagerRuntime, wrapAhead: WrapAhead = WrapAhead.none)(using
     Balance
-  ): IO[StateManager] =
+  ): Resource[IO, StateManager] =
     StateManagerOperationBoundary
       .create(
         runtime.modelRef,
@@ -325,7 +331,11 @@ object StateManager:
         listDirectory = StateManagerOperationBoundary.explorerListing(runtime.fileManager.listDirectory),
         wrapCache = runtime.renderCaches.wrappedLines,
         editIdleSessionSave = runtime.policy.saveOnEditIdle.map(idle =>
-          EditIdleSessionSave(idle, runtime.sessionPersistence.maybeSaveSession(_, SessionSaveTrigger.EditIdle))
+          EditIdleSessionSave(
+            idle,
+            runtime.policy.saveOnEditIdleMaxWait,
+            runtime.sessionPersistence.maybeSaveSession(_, SessionSaveTrigger.EditIdle)
+          )
         ),
         announceClosedDocuments = LspDocumentSync.announceClosed(runtime.lspQueue),
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
@@ -333,7 +343,7 @@ object StateManager:
         dictionaryCache = runtime.dictionaryCache,
         wrapAhead = wrapAhead
       )
-      .flatMap { operations =>
+      .evalMap { operations =>
         val manager = new StateManagerImpl(runtime, operations)
         (operations.installAutoSave(manager.composition.autoSave.saveBuffer) >>
           operations.installRunnerOpenedLoads(manager.composition.events.requestRunnerLoads)).as(manager)
@@ -404,7 +414,8 @@ object StateManager:
       runtime.restarter,
       runtime.appearanceDetector,
       runtime.configOnDisk,
-      runtime.urlOpener
+      runtime.urlOpener,
+      runtime.windowFullScreen
     )
 
     export composition.*
