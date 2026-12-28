@@ -154,6 +154,8 @@ given Decoder[DropCapColour] =
 
 given Encoder[DocumentConfig]  = deriveEncoder
 given Decoder[DocumentConfig]  = deriveDecoder
+given Encoder[ReadoutConfig]   = deriveEncoder
+given Decoder[ReadoutConfig]   = deriveDecoder
 given Encoder[InterfaceConfig] = deriveEncoder
 given Decoder[InterfaceConfig] = deriveDecoder
 

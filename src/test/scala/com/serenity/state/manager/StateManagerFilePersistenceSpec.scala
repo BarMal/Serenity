@@ -74,13 +74,14 @@ class StateManagerFilePersistenceSpec extends AnyFlatSpec with Matchers with Rel
       lspQueueVar,
       new StateManagerFilePersistence(
         stateRefVar.get,
-        (next, fallback) => operations.ensureOnDispatcher(operations.modelCommit.commitState(next, fallback)),
+        (next, fallback) => operations.dispatcher.ensureOn(operations.modelCommit.commitState(next, fallback)),
         new FileManager(),
         sessionPersistence,
         NoOpLogger.impl[IO],
         lspQueueVar,
         operations.fileLanes,
-        operations.showNotice
+        operations.showNotice,
+        TestDiscardedCopies.fresh()
       )
     )
 

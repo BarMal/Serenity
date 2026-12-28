@@ -146,18 +146,26 @@ private[layout] object PanelContentResolver:
       case SurfaceLayoutKind.Vertical | SurfaceLayoutKind.Square if symbols.isEmpty =>
         List(OutlineRowView(emptyStateRow("No headings in this document"), None))
       case SurfaceLayoutKind.Vertical =>
+        val shallowest = OutlineIndent.shallowestLevel(symbols)
         windowed(symbols, ListPanelScrolling.itemRows(rect), activeLocation, scroll)(_.location).map {
           case (symbol, index) =>
             val active = activeLocation.contains(symbol.location)
             val prefix = if active then "> " else ""
-            OutlineRowView(OverlayRow(s"$prefix${symbol.kind} ${symbol.name}", selected = active), Some(index))
+            val text =
+              if symbol.kind == SymbolKind.Heading then OutlineIndent.indented(symbol, shallowest)
+              else s"${symbol.kind} ${symbol.name}"
+            OutlineRowView(OverlayRow(s"$prefix$text", selected = active), Some(index))
         }
       case SurfaceLayoutKind.Square =>
+        val shallowest = OutlineIndent.shallowestLevel(symbols)
         windowed(symbols, ListPanelScrolling.itemRows(rect), activeLocation, scroll)(_.location).map {
           case (symbol, index) =>
             val active = activeLocation.contains(symbol.location)
             val prefix = if active then "> " else ""
-            OutlineRowView(OverlayRow(s"$prefix${symbol.name}", selected = active), Some(index))
+            OutlineRowView(
+              OverlayRow(s"$prefix${OutlineIndent.indented(symbol, shallowest)}", selected = active),
+              Some(index)
+            )
         }
       case SurfaceLayoutKind.Compact =>
         val current = activeLocation.flatMap(location => symbols.find(_.location == location)).map(_.name)
