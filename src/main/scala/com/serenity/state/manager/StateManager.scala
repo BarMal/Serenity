@@ -249,7 +249,8 @@ object StateManager:
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
     // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
-    sessionDecodes: SessionDecodes = SessionDecodes()
+    sessionDecodes: SessionDecodes = SessionDecodes(),
+    fullScreen: WindowFullScreen = WindowFullScreen.none
   )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -302,7 +303,8 @@ object StateManager:
         restarter = restarter,
         dictionaryCache = dictionaryCache,
         appearanceDetector = appearanceDetector,
-        sessionDecodes = sessionDecodes
+        sessionDecodes = sessionDecodes,
+        windowFullScreen = fullScreen
       )
     yield runtime
     Resource
@@ -405,7 +407,8 @@ object StateManager:
       operations,
       runtime.restarter,
       runtime.appearanceDetector,
-      runtime.configOnDisk
+      runtime.configOnDisk,
+      runtime.windowFullScreen
     )
 
     export composition.*
