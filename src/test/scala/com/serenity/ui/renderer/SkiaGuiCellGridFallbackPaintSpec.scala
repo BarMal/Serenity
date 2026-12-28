@@ -1,10 +1,7 @@
 package com.serenity.ui.renderer
 
-import java.awt.{Font, GraphicsEnvironment}
-import java.nio.file.Paths
-
 import com.serenity.SkiaFrames
-import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.skia.SkiaTestFonts
@@ -22,16 +19,10 @@ class SkiaGuiCellGridFallbackPaintSpec extends AnyFlatSpec with Matchers:
   private val white  = RenderColor.fromRgba(255, 255, 255)
   private val black  = RenderColor.fromRgba(0, 0, 0)
 
-  private def resource(path: String): Font =
-    Font.createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource(path).toURI).toFile)
-
-  private val subset = resource("/fonts/SerenityFallbackTest.ttf")
-  private val _      = GraphicsEnvironment.getLocalGraphicsEnvironment.registerFont(subset)
-
-  private val primary  = resource("/fonts/MonaspaceNeon-Regular.otf").deriveFont(sizePx)
+  private val primary  = BundledFontSpecs.monaspaceNeon(sizePx)
   private val metrics  = TestMeasure.cellMetrics(primary)
   private val cell     = metrics.charWidth
-  private val fallback = FontFallback(Vector(subset.getFamily))
+  private val fallback = FontFallback(Vector(BundledFontSpecs.fallbackTest(sizePx).family))
 
   private def painted(text: String, chain: Option[FontFallback]): ArgbPixels =
     val caches = TestMeasure.renderCaches()
@@ -50,7 +41,7 @@ class SkiaGuiCellGridFallbackPaintSpec extends AnyFlatSpec with Matchers:
       Theme.light,
       syntaxHighlightingEnabled = false,
       styledSegments = Some(List(StyledText(text, TextStyle.normal, black, white))),
-      fallback = chain.map(CellFallback(AwtFonts.spec(primary), _, TestMeasure.wrapCache()))
+      fallback = chain.map(CellFallback(primary, _, TestMeasure.wrapCache()))
     )
     frame.pixels
 

@@ -90,7 +90,19 @@ abstract class ChromeRepaintPixelsBehaviour extends AnyFlatSpec with Matchers wi
     withClue("line number of a row the edit did not touch: ")(survives(drawn, farRow) shouldBe true)
     withClue("pane header: ")(survives(drawn, headerMark) shouldBe true)
     withClue("spacer: ")(survives(drawn, spacerMark) shouldBe true)
-    withClue("line number of the edited row: ")(survives(drawn, editedRow) shouldBe false)
+    withClue("line number of the edited row, whose look did not change: ")(survives(drawn, editedRow) shouldBe true)
+
+    // Kept, the edited row's number still reads as a frame drawn from scratch does, but for the stamped pixels.
+    val (left, right) =
+      (deviceX(cellMetrics.toPixelX(gutter.x)), deviceX(cellMetrics.toPixelX(gutter.x + gutter.width)))
+    val (top, bottom) =
+      (deviceY(cellMetrics.toPixelY(gutter.y + 10)), deviceY(cellMetrics.toPixelY(gutter.y + 11)))
+    val stamped = Set(farRow, editedRow)
+    withClue("the edited row's line number against a frame drawn from scratch: ")(
+      differingPixels(drawn, cold(after)).filter((x, y) =>
+        x >= left && x < right && y >= top && y < bottom && !stamped.contains((x, y))
+      ) shouldBe empty
+    )
   }
 
   it should "leave the room below the last row unpainted" in {

@@ -5,7 +5,7 @@ import com.serenity.keystroke.events.{DeleteBackward, Event, InsertChar}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{ArgbPixels, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
   * it: the ink it no longer reaches there gone, and the ink it now reaches there drawn (#2882). Box-drawing verticals
   * fill their row's height, so their antialiased ink reaches a device pixel into the rows above and below.
   */
-class ChangedSpillDamagedFrameSpec extends AnyFlatSpec with Matchers:
+class ChangedSpillDamagedFrameSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

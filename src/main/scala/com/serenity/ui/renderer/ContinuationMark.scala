@@ -28,13 +28,15 @@ private[renderer] object ContinuationMark:
       val thicknessPx = math.max(1, heightPx / 16)
       val barHeightPx = heightPx * 4 / 5
       val cellX       = cells.toPixelX(counter.x + (math.max(1, counter.width) - 1) / 2)
-      context.surface.pixels.fillPixelRect(
-        cellX + (cells.charWidth - thicknessPx) / 2 + shiftPx,
-        topPx + (heightPx - barHeightPx) / 2,
-        thicknessPx,
-        barHeightPx,
-        color
-      )
+      PaneContentClip.aboveBottomOfColumn(counter, topPx + heightPx, context) {
+        context.surface.pixels.fillPixelRect(
+          cellX + (cells.charWidth - thicknessPx) / 2 + shiftPx,
+          topPx + (heightPx - barHeightPx) / 2,
+          thicknessPx,
+          barHeightPx,
+          color
+        )
+      }
 
   private def glyphText(width: Int): String =
     val safeWidth = math.max(1, width)

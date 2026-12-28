@@ -12,13 +12,14 @@ import com.serenity.setCursorPosition
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.{AppState, Buffer, BufferId, Document}
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** A semantic token stays on its characters in the very state an edit commits, as a squiggle or a find highlight does
   * (#1924), instead of painting its old columns over the new text until a later event moves it.
   */
-class SemanticTokensFollowTheirTextSpec extends AnyFlatSpec with Matchers:
+class SemanticTokensFollowTheirTextSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

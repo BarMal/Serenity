@@ -14,6 +14,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.session.{SessionManager, SessionPersistence, SessionSaveTrigger}
 import com.serenity.state.models.*
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.theme.config.AppThemeManager
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -22,7 +23,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
 /** Opening a file past the large-file thresholds warns, and past the tooling limit keeps it from the language server
   * (#1867).
   */
-class StateManagerFilePersistenceLargeFileSpec extends AnyFlatSpec with Matchers:
+class StateManagerFilePersistenceLargeFileSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -52,7 +53,7 @@ class StateManagerFilePersistenceLargeFileSpec extends AnyFlatSpec with Matchers
     val initial    = AppState.initial.copy(persisted = AppState.initial.persisted.copy(config = codeConfig))
     val modelRef   = ModelViews.modelOf(initial).unsafeRunSync()
     val stateRef   = ModelViews.appRef(modelRef)
-    val operations = StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]).unsafeRunSync()
+    val operations = acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO])).unsafeRunSync()
     val queue      = LspEffectQueue.create.unsafeRunSync()
     val notices    = Ref.of[IO, List[Notice]](Nil).unsafeRunSync()
     new Harness(
