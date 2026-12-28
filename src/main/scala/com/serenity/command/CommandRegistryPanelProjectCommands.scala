@@ -92,6 +92,13 @@ private[command] object CommandRegistryPanelProjectCommands:
       label = "Show/Hide Term Highlights"
     ),
     Command.typed(
+      "toggle-outline-scope",
+      "Switch the outline between this document and the whole book its manuscript.conf lists.",
+      CommandIntent.View(ViewIntent.ToggleOutlineScope),
+      CommandCategory.View,
+      label = "Toggle Outline Scope"
+    ),
+    Command.typed(
       "toggle-notes-pin",
       "Pin the notes pane to the note it shows, or let it follow the chapter the cursor is in again.",
       CommandIntent.View(ViewIntent.ToggleNotesPin),

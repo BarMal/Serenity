@@ -150,6 +150,9 @@ enum ViewIntent:
   case ToggleNotesPin
   case ToggleTermHighlights
 
+  /** Switches the docked outline between the document and the whole book it belongs to (#3225). */
+  case ToggleOutlineScope
+
   /** Moves focus to the nearest editor pane or docked panel in `direction`. */
   case FocusInDirection(direction: Direction)
 

@@ -71,6 +71,8 @@ final private[manager] class StateManagerPanelEffects(
         commitApp(ChapterNoteTransitions.toggleTermHighlights)
       case ViewIntent.ToggleNotesPin =>
         commitApp(ChapterNoteTransitions.toggleNotesPin)
+      case ViewIntent.ToggleOutlineScope =>
+        commitApp(PanelContentSync.withOutlineScopeToggled)
       case ViewIntent.TogglePanelShown(id) =>
         if isShown(id, state) then hidePanel(id, state) else pinAtDefaultEdge(id)
       case ViewIntent.FocusPanel(id) =>

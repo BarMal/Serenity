@@ -442,7 +442,7 @@ object EditorLayoutContract:
           SurfaceRenderMode.Pinned,
           previewCache
         )
-      case SurfaceContent.Outline(symbols, activeLocation, scroll) =>
+      case SurfaceContent.Outline(symbols, activeLocation, scroll, _) =>
         val resolvedOutline = SurfaceContent.Outline(
           symbols,
           activeLocation.orElse(

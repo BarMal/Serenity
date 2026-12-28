@@ -274,7 +274,7 @@ object PanelStateReducer:
             dismissOnMove = false
           )
         )
-      case SurfaceContent.Terminal(_, _) | SurfaceContent.Outline(_, _, _) | SurfaceContent.Comments(_, _, _) |
+      case SurfaceContent.Terminal(_, _) | SurfaceContent.Outline(_, _, _, _) | SurfaceContent.Comments(_, _, _) |
           SurfaceContent.Diagnostics(_, _, _) | SurfaceContent.MarkdownPreview(_, _) =>
         Some(surface.copy(presentation = SurfacePresentation.Docked, dismissOnMove = false))
       case SurfaceContent.StartPage(_) | SurfaceContent.CommandPalette(_) | SurfaceContent.CommandRunnerPeek(_) |

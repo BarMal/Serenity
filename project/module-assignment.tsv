@@ -164,6 +164,7 @@ state/models/LargeFilePolicy.scala	config
 state/models/ListIdOps.scala	base
 state/models/NavigationGeometry.scala	base
 state/models/Notice.scala	config
+state/models/OutlineScope.scala	base
 state/models/PanelRegistry.scala	command
 state/models/PointerGesture.scala	base
 state/models/ProjectTasks.scala	base

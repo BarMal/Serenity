@@ -2,7 +2,7 @@ package com.serenity.ui.layout
 
 import java.nio.file.Path
 
-import com.serenity.state.models.{BufferId, SurfaceContent, SurfaceId}
+import com.serenity.state.models.{BufferId, OutlineScope, SurfaceContent, SurfaceId}
 import com.serenity.ui.widget.{EndBehaviour, ListScroll, SelectableList, TreeChildren, TreeNode, TreeRow, TreeView}
 
 enum PanelPosition:
@@ -30,8 +30,13 @@ enum PanelContent(val asSurfaceContent: SurfaceContent):
   case DirectoryTree(tree: DirectoryTreeData, selectedPath: Option[Path] = None, scroll: ListScroll = ListScroll())
       extends PanelContent(SurfaceContent.DirectoryTree(tree, selectedPath, scroll))
   case Terminal(buffer: String, cursor: Int) extends PanelContent(SurfaceContent.Terminal(buffer, cursor))
-  case Outline(symbols: List[Symbol], activeLocation: Option[Location] = None)
-      extends PanelContent(SurfaceContent.Outline(symbols, activeLocation))
+
+  case Outline(
+      symbols: List[Symbol],
+      activeLocation: Option[Location] = None,
+      scope: OutlineScope = OutlineScope.Document
+  ) extends PanelContent(SurfaceContent.Outline(symbols, activeLocation, scope = scope))
+
   case Comments(symbols: List[Symbol], activeLocation: Option[Location] = None)
       extends PanelContent(SurfaceContent.Comments(symbols, activeLocation))
   case Diagnostics(issues: List[Diagnostic], activeLocation: Option[Location] = None)
@@ -46,12 +51,12 @@ object PanelContent:
     content match
       case SurfaceContent.DirectoryTree(tree, selectedPath, scroll) =>
         Some(DirectoryTree(tree, selectedPath, scroll))
-      case SurfaceContent.Terminal(buffer, cursor)               => Some(Terminal(buffer, cursor))
-      case SurfaceContent.Outline(symbols, activeLocation, _)    => Some(Outline(symbols, activeLocation))
-      case SurfaceContent.Comments(symbols, activeLocation, _)   => Some(Comments(symbols, activeLocation))
-      case SurfaceContent.Diagnostics(issues, activeLocation, _) => Some(Diagnostics(issues, activeLocation))
-      case SurfaceContent.MarkdownPreview(bufferId, title)       => Some(MarkdownPreview(bufferId, title))
-      case _                                                     => None
+      case SurfaceContent.Terminal(buffer, cursor)                   => Some(Terminal(buffer, cursor))
+      case SurfaceContent.Outline(symbols, activeLocation, _, scope) => Some(Outline(symbols, activeLocation, scope))
+      case SurfaceContent.Comments(symbols, activeLocation, _)       => Some(Comments(symbols, activeLocation))
+      case SurfaceContent.Diagnostics(issues, activeLocation, _)     => Some(Diagnostics(issues, activeLocation))
+      case SurfaceContent.MarkdownPreview(bufferId, title)           => Some(MarkdownPreview(bufferId, title))
+      case _                                                         => None
 
 /** `loading`, `stale` and `failed` track each shown directory's listing: a directory is listed when it is shown (the
   * root, or expanded) and has no listing yet or a stale one, unless a listing is already on its way or last failed.
@@ -237,6 +242,9 @@ final case class Symbol(
 
 enum SymbolKind:
   case Function, Class, Method, Variable, Constant, Heading, Bookmark, Comment, Section, Placeholder
+
+  /** A source of a book-wide outline (#3225): a muted row heading that source's symbols, listed but never picked. */
+  case Source
 
 /** A place in a document. `path` names the document where a list spans several, as a book's outline does (#3225); none
   * means the document the list belongs to.

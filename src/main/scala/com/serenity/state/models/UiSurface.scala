@@ -331,7 +331,14 @@ enum SurfaceContent:
   case MarkdownPreview(bufferId: BufferId, title: String)
   case ModalWorkflow(modal: Modal)
   case Terminal(buffer: String, cursor: Int)
-  case Outline(symbols: List[Symbol], activeLocation: Option[Location] = None, scroll: ListScroll = ListScroll())
+
+  case Outline(
+      symbols: List[Symbol],
+      activeLocation: Option[Location] = None,
+      scroll: ListScroll = ListScroll(),
+      scope: OutlineScope = OutlineScope.Document
+  )
+
   case Comments(symbols: List[Symbol], activeLocation: Option[Location] = None, scroll: ListScroll = ListScroll())
   case Diagnostics(issues: List[Diagnostic], activeLocation: Option[Location] = None, scroll: ListScroll = ListScroll())
 
