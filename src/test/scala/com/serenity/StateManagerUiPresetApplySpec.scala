@@ -476,7 +476,7 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers with Relea
 
     outlineSymbols shouldBe Some(
       List(
-        Symbol("Finding", SymbolKind.Heading, Location(0, 0)),
+        Symbol("Finding", SymbolKind.Heading, Location(0, 0), level = Some(1)),
         Symbol("Bookmark 3:1", SymbolKind.Bookmark, Location(2, 0))
       )
     )

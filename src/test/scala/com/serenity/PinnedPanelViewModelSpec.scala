@@ -252,7 +252,7 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
       "Class Serenity",
       "Method render",
       "Variable state",
-      "Heading Chapter 1"
+      "Chapter 1"
     )
 
     wide.title shouldBe "outline"
@@ -268,7 +268,7 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
       "Class Serenity",
       "> Method render",
       "Variable state",
-      "Heading Chapter 1"
+      "Chapter 1"
     )
     tall.rows.map(_.selected) shouldBe List(false, true, false, false)
     wide.rows.map(_.plainText) shouldBe List("Serenity | [render] | state | Chapter 1")
@@ -294,7 +294,7 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
       "Class Serenity",
       "> Method render",
       "Variable state",
-      "Heading Chapter 1"
+      "Chapter 1"
     )
   }
 
@@ -318,7 +318,7 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
       "Class Serenity",
       "Method render",
       "Variable state",
-      "> Heading Chapter 1"
+      "> Chapter 1"
     )
   }
 
