@@ -19,6 +19,7 @@ import com.serenity.state.models.{
   FindMatches,
   FindSearchRequest,
   ListPicker,
+  ReadoutAnchor,
   SessionListPurpose,
   SpellCheckCacheEntry,
   SpellCheckFingerprint,
@@ -48,6 +49,9 @@ private[manager] enum EffectResult:
 
   /** The outline of `bufferId` as of `contentVersion`, for docked outline panels. */
   case OutlineRefreshed(bufferId: BufferId, contentVersion: Long, symbols: List[Symbol])
+
+  /** The caret came to rest at `anchor` (#3225): the readout is read there if the caret is still there. */
+  case ReadoutRested(anchor: ReadoutAnchor)
 
   case DocumentAnalysisCompleted(
       analyzed: Map[DocumentUri, SpellCheckCacheEntry],
@@ -163,6 +167,7 @@ private[manager] object EffectResult:
         CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
       case OutlineRefreshed(bufferId, contentVersion, symbols) =>
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols)
+      case ReadoutRested(anchor) => CursorReadoutRest.rested(state, anchor)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
 

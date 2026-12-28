@@ -157,6 +157,7 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
   final private case class PipelineRig(
       modelRef: Ref[IO, Model],
       pipeline: StateManagerEventPipeline,
+      operations: StateManagerOperationBoundary,
       statesSeenByCommands: Ref[IO, List[AppState]]
   ):
     val stateRef: Ref[IO, AppState] = ModelViews.appRef(modelRef)
@@ -196,7 +197,7 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
         operations,
         undoRecording
       )
-      PipelineRig(model, pipeline, seen)
+      PipelineRig(model, pipeline, operations, seen)
 
   private val invalidate: AppState => AppState = withStaleBufferOrder
 
@@ -206,9 +207,14 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
       for
         rig    <- pipelineOver(AppState.initial)
         before <- rig.stateRef.get
-        _ <- rig.pipeline.applyComponentResult(
-          ComponentResult.composite(ComponentResult.updateState(invalidate), ComponentResult.executeCommand(command)),
-          before
+        _ <- rig.operations.dispatch(
+          rig.pipeline
+            .applyComponentResult(
+              ComponentResult
+                .composite(ComponentResult.updateState(invalidate), ComponentResult.executeCommand(command)),
+              before
+            )
+            .void
         )
         seen  <- rig.statesSeenByCommands.get
         after <- rig.stateRef.get
@@ -225,12 +231,16 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
       for
         rig    <- pipelineOver(AppState.initial)
         before <- rig.stateRef.get
-        _ <- rig.pipeline.applyComponentResult(
-          ComponentResult.composite(
-            ComponentResult.updateState(invalidate),
-            ComponentResult.reducerResult(ReducerResult.noEffects(invalidate(before)))
-          ),
-          before
+        _ <- rig.operations.dispatch(
+          rig.pipeline
+            .applyComponentResult(
+              ComponentResult.composite(
+                ComponentResult.updateState(invalidate),
+                ComponentResult.reducerResult(ReducerResult.noEffects(invalidate(before)))
+              ),
+              before
+            )
+            .void
         )
         after <- rig.stateRef.get
       yield (before, after)
@@ -258,7 +268,7 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
       for
         rig       <- pipelineOver(noEditorPanes)
         before    <- rig.stateRef.get
-        dismissed <- rig.pipeline.applyComponentResult(ComponentResult.dismiss, before)
+        dismissed <- rig.operations.dispatch(rig.pipeline.applyComponentResult(ComponentResult.dismiss, before))
         after     <- rig.stateRef.get
       yield (before, dismissed, after)
 

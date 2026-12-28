@@ -342,9 +342,11 @@ private[manager] class StateManagerComposition(
     lspQueue.stream
       .interruptWhen(Stream.eval(quitSignal.get).as(true))
 
-  /** Returns once the command and the lane work it started have settled; the dispatcher stays free meanwhile. */
+  /** Runs the command on the dispatcher, as a command an event triggers runs (#3240), then returns once the lane work
+    * it started has settled; the dispatcher is free while that work runs.
+    */
   private[manager] def executeCommand(command: com.serenity.command.Command): IO[Unit] =
-    modelCommit.currentState.flatMap(state => effects.interpretCommand(command, state)) >> drainPendingOperations >>
+    events.dispatch(modelCommit.currentState.flatMap(state => effects.interpretCommand(command, state))) >>
       operations.awaitEffects
 
   /** The whole batch is one dispatch, so no other writer lands between its events, nor reads a typed run's keys before

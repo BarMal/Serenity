@@ -61,6 +61,14 @@ private[config] object ConfigFieldsCursorAndWindow:
       _.paneHeaderCorners,
       (config, value) => config.withPaneHeaderCorners(value)
     ),
+    field("ui.readout.enabled")(boolean)(
+      _.interfaceConfig.readout.enabled,
+      (config, value) => config.withReadoutEnabled(value)
+    ),
+    field("ui.readout.rest_ms")(long.filtered(_ >= 0L))(
+      _.interfaceConfig.readout.restMillis,
+      (config, value) => config.withReadoutRestMillis(value)
+    ),
     field("ui.file_dialog")(enumerated(FileDialogMode.fromConfigKey, _.configKey))(
       _.fileDialogMode,
       (config, value) => config.withFileDialogMode(value)
