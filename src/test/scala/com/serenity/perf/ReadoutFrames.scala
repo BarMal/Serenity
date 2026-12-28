@@ -4,6 +4,7 @@ import cats.effect.unsafe.IORuntime
 import com.serenity.keystroke.events.ScrollDown
 import com.serenity.perf.LaptopFrameBenchmarks.{AlternatingTransition, MaxScrollRowsDrawn, MaxTypingRowsDrawn}
 import com.serenity.rope.Balance
+import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, CursorReadout, Damage, ReadoutItem}
 import com.serenity.testkit.StateManagerOwner
 import com.serenity.{ChromeOn, SkiaFrames}
@@ -30,8 +31,28 @@ private[perf] object ReadoutFrames:
     * shows, and `rested` and the scroll one read where typing stopped.
     */
   def states(on: Boolean)(using IORuntime, StateManagerOwner): States =
-    val (stateManager, _) =
-      LaptopFrameBenchmarks.proseStateManager(config = ChromeOn.config.withReadoutEnabled(on))
+    statesOf(LaptopFrameBenchmarks.proseStateManager(config = ChromeOn.config.withReadoutEnabled(on))._1)
+
+  /** With wrap off, the caret's line runs past the pane's edge, leaving no room after it, so the readout falls back to
+    * the pane's bottom row, a short line with room after it.
+    */
+  def bottomRowStates(using IORuntime, StateManagerOwner): States =
+    val runOn = (1 to 60).map(word => s"word$word").mkString(" ")
+    val text  = ("short line\n" * FallbackCaretLine) + runOn + "\n" + ("short line\n" * 200)
+    statesOf(
+      LaptopFrameBenchmarks
+        .stateManagerHolding(
+          text,
+          ChromeOn.config.withWordWrap(false).withReadoutEnabled(true),
+          cursorLine = FallbackCaretLine,
+          cursorColumn = 10
+        )
+        ._1
+    )
+
+  private val FallbackCaretLine = 30
+
+  private def statesOf(stateManager: StateManager)(using IORuntime): States =
     val beforeKeys                  = stateManager.getCurrentState.unsafeRunSync()
     val (beforeTyping, afterTyping) = TypingTransition.of(stateManager)
     stateManager.applyEvent(ScrollDown(3)).unsafeRunSync()

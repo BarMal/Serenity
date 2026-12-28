@@ -48,6 +48,25 @@ class ReadoutFramesSpec extends AnyFlatSpec with Matchers with ReleasesStateMana
   "A typing frame with the readout on" should "equal a frame drawn from scratch" in
     transition(on.beforeTyping, on.afterTyping).verify("typing", MaxTypingRowsDrawn)
 
+  private lazy val bottomRow = ReadoutFrames.bottomRowStates
+
+  "A readout with no room after the caret's line" should "be painted low in the pane, on its bottom row" in {
+    val (resting, rested) =
+      (LaptopFrameBenchmarks.rasterColdFrame(bottomRow.afterTyping), LaptopFrameBenchmarks.rasterColdFrame(bottomRow.rested))
+    val changedYs = LaptopFrameBenchmarks.differingPixels(resting, rested).map(_._2)
+
+    changedYs should not be empty
+    changedYs.min should be > resting.heightPx * 3 / 4
+  }
+
+  it should "appear after the rest, and go with the next key, as a frame drawn from scratch does" in
+    transition(bottomRow.afterTyping, bottomRow.rested).verify("rest", ReadoutFrames.MaxRestRowsDrawn)
+
+  it should "stay on the bottom row through a wheel scroll, as a frame drawn from scratch does" in {
+    CursorReadout.shown(bottomRow.afterScroll) shouldBe defined
+    transition(bottomRow.rested, bottomRow.afterScroll).verify("scroll", MaxScrollRowsDrawn)
+  }
+
   "The readout rows" should "pair each frame with the readout on and off" in {
     ReadoutFrames.benchmarks.map(_.name) shouldBe List(
       "readout.typing_frame_2x.skia_raster",
