@@ -16,7 +16,7 @@ import com.serenity.keystroke.events.ScrollDown
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.renderer.{
   FontSpec,
@@ -153,15 +153,10 @@ private[perf] object PresentBenchmarks:
     (0 until image.widthPx).exists(x => image.argb(row + x) != image.argb(row))
 
   /** Shows `states` in turn, forever, each frame damaged by the transition from the state before it. */
-  final private[perf] class Cycling(window: Window, states: Vector[AppState]):
-
-    private val transitions = states.indices.toVector.map { i =>
-      val following = states((i + 1) % states.size)
-      following -> DamageProducer.forTransition(states(i), following)
-    }
+  final private[perf] class Cycling private (window: Window, first: AppState, transitions: Vector[(AppState, Damage)]):
 
     private val steps = Iterator.continually(transitions).flatten
-    private val _     = window.render(states.head, Damage.Everything)
+    private val _     = window.render(first, Damage.Everything)
 
     def forwardDamage: Damage                  = transitions.head._2
     def lastFrame: FrameCounts                 = window.lastFrame
@@ -174,12 +169,40 @@ private[perf] object PresentBenchmarks:
 
     def drew(image: FrameImage): Boolean = window.drew(image)
 
+  object Cycling:
+
+    /** `states` in turn, each frame damaged as the step from the one before. */
+    def apply(window: Window, states: Vector[AppState]): Cycling =
+      new Cycling(
+        window,
+        states.head,
+        states.indices.toVector.map { i =>
+          val following = states((i + 1) % states.size)
+          following -> DamageProducer.forTransition(states(i), following)
+        }
+      )
+
+    /** A key typed and taken back in turn ([[TypingTransition.typedAndDeleted]]), each frame damaged as that edit
+      * damages it: the key as typed after `before`, whose text, caret and diagnostics `deleted` shares.
+      */
+    def typing(window: Window, typing: (AppState, AppState, AppState)): Cycling =
+      val (before, typed, deleted) = typing
+      new Cycling(
+        window,
+        deleted,
+        Vector(
+          typed   -> DamageProducer.forTransition(before, typed),
+          deleted -> DamageProducer.forTransition(typed, deleted)
+        )
+      )
+
   /** The prose window's states a benchmark shows: the typing pair, and the same document scrolled three lines at a
     * time. The scroll states are three, not two, because the window's pool hands out two images in turn: two states
     * would give each image the same state every time, and a surface that keeps what an image shows would draw nothing.
     */
   final private[perf] class ProseStates(prose: StateManager)(using IORuntime):
-    val (beforeTyping, afterTyping) = TypingTransition.of(prose)
+    val typedAndDeleted                = TypingTransition.typedAndDeleted(prose)
+    val (beforeTyping, afterTyping, _) = typedAndDeleted
 
     private def scrolled(): AppState =
       prose.applyEvent(ScrollDown(3)).unsafeRunSync()
@@ -191,7 +214,7 @@ private[perf] object PresentBenchmarks:
   /** The `scroll_frame` row's frames on `factory`, for a spec to count what each one draws. */
   private[perf] def scrollCycle(factory: FrameSurfaceFactory, widthPx: Int, heightPx: Int, scale: Double)(using
     IORuntime
-  ): Cycling =
+  )(using StateManagerOwner): Cycling =
     val grid       = ViewportSize(widthPx / metrics.charWidth, heightPx / metrics.lineHeight)
     val (prose, _) = LaptopFrameBenchmarks.proseStateManager(grid = grid)
     val states     = ProseStates(prose)
@@ -210,13 +233,13 @@ private[perf] object PresentBenchmarks:
 
   /** The states and windows every row draws, made once for a window size and scale. */
   final private class Scenarios(factory: FrameSurfaceFactory, widthPx: Int, heightPx: Int, scale: Double)(using
-      IORuntime
+      IORuntime,
+      StateManagerOwner
   ):
     val grid = ViewportSize(widthPx / metrics.charWidth, heightPx / metrics.lineHeight)
 
-    private val (prose, _) = LaptopFrameBenchmarks.proseStateManager(grid = grid)
-    private val states     = ProseStates(prose)
-    import states.{afterTyping, beforeTyping}
+    private val (prose, _)  = LaptopFrameBenchmarks.proseStateManager(grid = grid)
+    private val states      = ProseStates(prose)
     val proseFull: AppState = states.proseFull
 
     private val (code, _) = LaptopFrameBenchmarks.stateManagerHolding(
@@ -230,7 +253,7 @@ private[perf] object PresentBenchmarks:
     val codeFull: AppState = code.getCurrentState.unsafeRunSync()
 
     private def window() = Window(factory, widthPx, heightPx, scale, grid)
-    val typing           = Cycling(window(), Vector(beforeTyping, afterTyping))
+    val typing           = Cycling.typing(window(), states.typedAndDeleted)
     val scroll           = Cycling(window(), states.scrollCycle)
     val proseWin         = window()
     val codeWin          = window()
@@ -324,7 +347,7 @@ private[perf] object PresentBenchmarks:
       case "layer-image" => Right(DiscardingImageLayer.factory)
       case other         => Left(s"present.backend must be skia or layer-image, not '$other'")
 
-  def benchmarks(using IORuntime): Rows =
+  def benchmarks(using IORuntime, StateManagerOwner): Rows =
     val backend   = sys.props.getOrElse("present.backend", "skia")
     val widthPx   = sys.props.getOrElse("present.width", "1920").toInt
     val heightPx  = sys.props.getOrElse("present.height", "1080").toInt
@@ -399,8 +422,9 @@ private[perf] object PresentBenchmarks:
 
   def main(args: Array[String]): Unit =
     BenchmarkMain.run:
-      import cats.effect.unsafe.implicits.global
-      val rows    = benchmarks
-      val results = BenchmarkRunner.runMatching(args.toList, rows.benchmarks)
-      PresentReport.print(results, rows.breakdownOf, rows.trafficOf)
+      StateManagerOwner.scoped:
+        import cats.effect.unsafe.implicits.global
+        val rows    = benchmarks
+        val results = BenchmarkRunner.runMatching(args.toList, rows.benchmarks)
+        PresentReport.print(results, rows.breakdownOf, rows.trafficOf)
       sys.exit(0)

@@ -1,6 +1,5 @@
 package com.serenity.ui.skia
 
-import com.serenity.testkit.AwtFonts
 import com.serenity.ui.fonts.FontLoader
 import org.jetbrains.skia.Font
 import org.scalatest.flatspec.AnyFlatSpec
@@ -11,8 +10,8 @@ final class FallbackAgreementSpec extends AnyFlatSpec with Matchers:
   private def fonts: Vector[(String, Font)] =
     val config = FontLoader.FontConfig()
     Vector(
-      "text" -> SkiaTypefaces.fontFor(AwtFonts.spec(AwtFonts.previewTextFont(config))),
-      "code" -> SkiaTypefaces.fontFor(AwtFonts.spec(AwtFonts.previewCodeFont(config)))
+      "text" -> SkiaTypefaces.fontFor(FontLoader.previewTextSpec(config)),
+      "code" -> SkiaTypefaces.fontFor(FontLoader.previewCodeSpec(config))
     )
 
   "The fallback agreement check" should "find one string per allowlisted code point and font, all identical to TextLine" in {

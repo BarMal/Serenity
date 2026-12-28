@@ -5,14 +5,14 @@ import java.util.concurrent.atomic.AtomicReference
 import cats.effect.unsafe.implicits.global
 import com.serenity.diagnostics.{FramePhase, FramePhaseClock}
 import com.serenity.state.models.Damage
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The SDL3 benchmarks' renderer feeds its owner's frame-phase clock the way the app's own frame does (#2380), so the
   * key-latency trace can split `render` into layout, draw and flush on the SDL3 path as it does under Swing.
   */
-class SkiaGlFrameRendererPhasesSpec extends AnyFlatSpec with Matchers:
+class SkiaGlFrameRendererPhasesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private val metrics = TestMeasure.cellMetrics(LaptopFrameBenchmarks.codeFont)
   private val grid    = LaptopFrameBenchmarks.viewport

@@ -345,6 +345,44 @@ class ScreenReaderTreeSpec extends AnyFlatSpec with Matchers:
     textOf(end._1.whole) shouldBe texts.last
   }
 
+  it should "place every run where a tree built afresh does, as the text is edited and scrolled" in {
+    val line = "the mage said nothing and watched the rain fall over the harbour "
+    val text = Rope((1 to 60).map(n => s"$n $line").mkString("\n"))
+    def placed(update: TreeUpdate) =
+      val nodes = nodesOf(update)
+      documentIn(update).children.map(id => (nodes(id).bounds, nodes(id).run.map(run => run.text -> run.spans)))
+    def shownAt(content: Rope, topLine: Int): AppState =
+      val state = stateShowing(content, Cursor(CursorPosition(topLine, 0)))
+      state.copy(persisted =
+        state.persisted.copy(buffers =
+          state.persisted.buffers.updatedWith(bufferId)(
+            _.map(buffer => buffer.copy(viewport = buffer.viewport.copy(topLine = topLine)))
+          )
+        )
+      )
+    def after(content: Rope, at: Int, typed: String): Rope = content.insert(at, typed).getOrElse(fail("outside"))
+    val steps = List(
+      text                                   -> 0,
+      after(text, 3, "x")                    -> 0,
+      after(text, 3, "x\n")                  -> 0,
+      after(text, 3, "x\n")                  -> 5,
+      after(text, 3, "words that wrap " * 5) -> 5,
+      after(text, 3, "words that wrap " * 5) -> 0,
+      after(text, text.weight, "\nthe end")  -> 50,
+      text                                   -> 20
+    )
+
+    steps.foldLeft(ScreenReaderTree.empty) {
+      case (tree, (content, topLine)) =>
+        val state = shownAt(content, topLine)
+        val next  = step(tree, state)
+        val shown = placed(next.tree.whole)
+        shown.flatMap(_._1) should not be empty
+        withClue(s"top line $topLine: ")(shown shouldBe placed(first(state).update))
+        next.tree
+    }
+  }
+
   "A very large document" should "be given as a section that holds the caret" in {
     val lines  = (0 until 30000).map(n => f"line number $n%05d").toVector
     val cursor = Cursor(CursorPosition(15000, 3))
