@@ -87,6 +87,9 @@ enum CommentsIntent:
 
 enum NavigationIntent:
   case OpenGotoLine
+
+  /** Lists the focused document's headings to jump to one (#3225). */
+  case OpenHeadingPicker
   case ToggleBookmark
   case NextBookmark
   case PreviousBookmark

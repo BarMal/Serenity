@@ -27,8 +27,9 @@ class HeadingPickerSpec extends AnyFlatSpec with Matchers:
 
   private def picker(state: AppState): ListPicker =
     (state.runtime.modalStack.map(_.modal).collect { case Modal.ListPicker(picker) => picker } ++
-      state.runtime.uiSurfaces.map(_.content).collect { case SurfaceContent.ModalWorkflow(Modal.ListPicker(p)) => p })
-      .headOption
+      state.runtime.uiSurfaces.map(_.content).collect {
+        case SurfaceContent.ModalWorkflow(Modal.ListPicker(p)) => p
+      }).headOption
       .getOrElse(fail("expected a picker"))
 
   private def choices(picker: ListPicker): List[ListChoice] =
@@ -75,9 +76,7 @@ class HeadingPickerSpec extends AnyFlatSpec with Matchers:
     val bookmarked = state.copy(persisted =
       state.persisted.copy(buffers =
         state.persisted.buffers.updatedWith(bufferId)(
-          _.map(buffer =>
-            buffer.copy(annotations = buffer.annotations.copy(bookmarks = List(CursorPosition(4, 0))))
-          )
+          _.map(buffer => buffer.copy(annotations = buffer.annotations.copy(bookmarks = List(CursorPosition(4, 0)))))
         )
       )
     )
@@ -94,7 +93,9 @@ class HeadingPickerSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "open nothing when no document has focus" in {
-    HeadingPicker.withPickerOpened(AppState.initial.copy(persisted = AppState.initial.persisted.copy(focus = Focus.Surface(SurfaceId("x"))))) shouldBe None
+    HeadingPicker.withPickerOpened(
+      AppState.initial.copy(persisted = AppState.initial.persisted.copy(focus = Focus.Surface(SurfaceId("x"))))
+    ) shouldBe None
   }
 
   "The command" should "be offered as Go to Heading, on Ctrl+Shift+O and Cmd+Shift+O" in {
