@@ -1,88 +1,117 @@
 package com.serenity
 
-import java.awt.Font
-
-import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.testkit.AwtFonts
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import org.typelevel.log4cats.Logger
-import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 class FontLoadingSpec extends AnyFlatSpec with Matchers:
 
-  given logger: Logger[IO] = Slf4jLogger.getLogger[IO]
-
   "FontLoader" should "load the configured code font family" in {
     val config = FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, fontSize = 12.0f)
-    val font   = AwtFonts.loadCodeFont(config).unsafeRunSync()
+    val font   = FontLoader.loadCodeSpec(config).unsafeRunSync()
 
-    font.getName should not be empty
-    font.getSize2D shouldBe 12.0f
+    font.family should not be empty
+    font.sizePt shouldBe 12.0f
   }
 
   it should "preview the bundled code font with the same family used at runtime" in {
     val config      = FontConfig(codeFontFamily = FontLoader.BundledCodeFontFamily, fontSize = 12.0f)
-    val runtimeFont = AwtFonts.loadCodeFont(config).unsafeRunSync()
-    val previewFont = AwtFonts.previewCodeFont(config)
+    val runtimeFont = FontLoader.loadCodeSpec(config).unsafeRunSync()
+    val previewFont = FontLoader.previewCodeSpec(config)
 
-    previewFont.getFontName shouldBe runtimeFont.getFontName
+    previewFont.faceName shouldBe runtimeFont.faceName
   }
 
   it should "load the configured text font family" in {
-    val config = FontConfig(textFontFamily = Font.SANS_SERIF, fontSize = 12.0f)
-    val font   = AwtFonts.loadTextFont(config).unsafeRunSync()
+    val config = FontConfig(textFontFamily = LogicalFontFamilies.SansSerif, fontSize = 12.0f)
+    val font   = FontLoader.loadTextSpec(config).unsafeRunSync()
 
-    font.getName should not be empty
-    font.getSize2D shouldBe 12.0f
+    font.family should not be empty
+    font.sizePt shouldBe 12.0f
   }
 
   it should "load the UI font from its own family rather than code or text font families" in {
     val config = FontConfig(
-      codeFontFamily = Font.MONOSPACED,
-      textFontFamily = Font.SERIF,
-      uiFontFamily = Font.SANS_SERIF,
+      codeFontFamily = LogicalFontFamilies.Monospaced,
+      textFontFamily = LogicalFontFamilies.Serif,
+      uiFontFamily = LogicalFontFamilies.SansSerif,
       fontSize = 17.0f,
       uiFontSize = 13.0f
     )
 
-    val font = AwtFonts.loadUiFont(config).unsafeRunSync()
+    val font = FontLoader.loadUiSpec(config).unsafeRunSync()
 
-    font.getFamily shouldBe LogicalFontFamilies.system.resolve(Font.SANS_SERIF)
-    font.getSize2D shouldBe 13.0f
+    font.family shouldBe LogicalFontFamilies.system.resolve(LogicalFontFamilies.SansSerif)
+    font.sizePt shouldBe 13.0f
   }
 
   it should "keep the UI font stable when only the code font family changes" in {
-    val before = AwtFonts.previewUiFont(
-      FontConfig(codeFontFamily = Font.MONOSPACED, textFontFamily = Font.SERIF, uiFontFamily = Font.SANS_SERIF)
+    val before = FontLoader.previewUiSpec(
+      FontConfig(
+        codeFontFamily = LogicalFontFamilies.Monospaced,
+        textFontFamily = LogicalFontFamilies.Serif,
+        uiFontFamily = LogicalFontFamilies.SansSerif
+      )
     )
-    val after = AwtFonts.previewUiFont(
-      FontConfig(codeFontFamily = Font.DIALOG_INPUT, textFontFamily = Font.SERIF, uiFontFamily = Font.SANS_SERIF)
+    val after = FontLoader.previewUiSpec(
+      FontConfig(
+        codeFontFamily = LogicalFontFamilies.DialogInput,
+        textFontFamily = LogicalFontFamilies.Serif,
+        uiFontFamily = LogicalFontFamilies.SansSerif
+      )
     )
 
-    after.getFamily shouldBe before.getFamily
-    after.getSize2D shouldBe before.getSize2D
+    after.family shouldBe before.family
+    after.sizePt shouldBe before.sizePt
   }
 
-  it should "apply text ligature attributes when enabled" in {
-    val font = AwtFonts
-      .loadTextFont(FontConfig(textFontFamily = Font.SANS_SERIF, textLigatures = true))
+  it should "apply text ligatures when enabled" in {
+    val font = FontLoader
+      .loadTextSpec(FontConfig(textFontFamily = LogicalFontFamilies.SansSerif, textLigatures = true))
       .unsafeRunSync()
 
-    Option(font.getAttributes.get(java.awt.font.TextAttribute.LIGATURES)) shouldBe
-      Some(java.awt.font.TextAttribute.LIGATURES_ON)
+    font.ligatures shouldBe true
   }
 
-  it should "apply UI ligature attributes independently when enabled" in {
-    val font = AwtFonts
-      .loadUiFont(FontConfig(uiFontFamily = Font.SANS_SERIF, uiLigatures = true, textLigatures = false))
+  it should "apply UI ligatures independently when enabled" in {
+    val font = FontLoader
+      .loadUiSpec(FontConfig(uiFontFamily = LogicalFontFamilies.SansSerif, uiLigatures = true, textLigatures = false))
       .unsafeRunSync()
 
-    Option(font.getAttributes.get(java.awt.font.TextAttribute.LIGATURES)) shouldBe
-      Some(java.awt.font.TextAttribute.LIGATURES_ON)
+    font.ligatures shouldBe true
+  }
+
+  private val configs: List[(String, FontConfig)] = List(
+    "default"                      -> FontConfig(),
+    "bundled code, no ligatures"   -> FontConfig(enableLigatures = false),
+    "sizes 18.5 / 15 / 9"          -> FontConfig(fontSize = 18.5f, textFontSize = 15f, uiFontSize = 9f),
+    "scaled 2x"                    -> FontConfig(textScaleMultiplier = 2.0),
+    "logical code family"          -> FontConfig(codeFontFamily = LogicalFontFamilies.Monospaced),
+    "bundled family named as text" -> FontConfig(textFontFamily = "Courier Prime", uiFontFamily = "Monaspace Neon"),
+    "missing families" -> FontConfig(
+      codeFontFamily = "NoSuchFont",
+      textFontFamily = "NoSuchFont",
+      uiFontFamily = "NoSuchFont"
+    ),
+    "ligatures on every role"  -> FontConfig(enableLigatures = true, textLigatures = true, uiLigatures = true),
+    "ligatures off every role" -> FontConfig(enableLigatures = false, textLigatures = false, uiLigatures = false)
+  )
+
+  it should "hand the runtime, through its effects, the role fonts it previews" in
+    configs.foreach { (name, config) =>
+      withClue(s"$name: ") {
+        FontLoader.loadCodeSpec(config).unsafeRunSync() shouldBe FontLoader.previewCodeSpec(config)
+        FontLoader.loadTextSpec(config).unsafeRunSync() shouldBe FontLoader.previewTextSpec(config)
+        FontLoader.loadUiSpec(config).unsafeRunSync() shouldBe FontLoader.previewUiSpec(config)
+      }
+    }
+
+  it should "keep the name of a bundled family a configuration names as a font" in {
+    val config = FontConfig(textFontFamily = "Courier Prime", uiFontFamily = "Monaspace Neon")
+    FontLoader.previewTextSpec(config).family shouldBe "Courier Prime"
+    FontLoader.previewUiSpec(config).family shouldBe "Monaspace Neon"
   }
 
   // issue #1542: UI chrome (panel corner radius, border thickness) is drawn at a scale derived from the UI font
