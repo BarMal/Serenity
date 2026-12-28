@@ -407,6 +407,7 @@ object StateManager:
       runtime.fileManager,
       runtime.sessionManager,
       runtime.sessionPersistence,
+      runtime.discardedCopies,
       runtime.renderCaches,
       operations,
       runtime.restarter,
