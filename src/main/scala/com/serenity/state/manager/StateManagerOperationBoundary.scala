@@ -38,7 +38,7 @@ final private[manager] class StateManagerOperationBoundary private (
     submittedEffects: Ref[IO, Long],
     beforeDocumentAnalysisStart: IO[Unit],
     beforeEffectsShutdown: IO[Unit],
-    dispatcher: StateManagerDispatcher,
+    private[manager] val dispatcher: StateManagerDispatcher,
     fileWriteLedger: FileWriteLedger,
     discoverDictionaryFingerprints: SpellCheckConfig => IO[List[SpellCheckDictionaryFingerprint]],
     dictionaryCache: DictionaryCache,
@@ -73,6 +73,8 @@ final private[manager] class StateManagerOperationBoundary private (
     * running on the dispatcher -- see `StateManagerDispatcher.submit`.
     */
   def dispatch[A](request: IO[A]): IO[A] = dispatcher.submit(request)
+
+  def ensureOnDispatcher[A](request: IO[A]): IO[A] = dispatcher.ensureOn(request)
 
   def ensureCommandRunnerSurface(state: AppState): AppState = CommandRunnerSurfaceEnsuring.ensured(state)
 
@@ -549,8 +551,9 @@ private[manager] object StateManagerOperationBoundary:
         effectsShutdownRequested <- Deferred[IO, Unit]
         effectsShutDown          <- Deferred[IO, Unit]
         submittedEffects         <- Ref.of[IO, Long](0L)
+        dispatcher               <- StateManagerDispatcher.create(logger)
         (effectLanes, releaseEffectLanes) <- EffectLanes
-          .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"))
+          .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"), dispatcher.leave)
           .allocated
         _ <- (effectsShutdownRequested.get >>
           ShutdownTrace.step("effects shutdown")(
@@ -558,7 +561,6 @@ private[manager] object StateManagerOperationBoundary:
           )(using logger))
           .guarantee(effectsShutDown.complete(()).void)
           .start
-        dispatcher        <- StateManagerDispatcher.create(logger)
         fileWriteLedger   <- FileWriteLedger.create
         commitObserver    <- Ref.of[IO, (AppState, AppState) => IO[Unit]]((_, _) => IO.unit)
         commitsUnobserved <- Ref.of[IO, Boolean](false)

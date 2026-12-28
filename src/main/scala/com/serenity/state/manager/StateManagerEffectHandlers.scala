@@ -65,7 +65,7 @@ final private[manager] class StateManagerEffectHandlers(
   private val appearanceFollower = new SystemAppearanceFollower(
     appearanceDetector,
     currentState,
-    themeName => interpretEffect(AppEffect.Theme(ThemeEffect.SwitchTheme(themeName))),
+    themeName => ensureOnDispatcher(interpretEffect(AppEffect.Theme(ThemeEffect.SwitchTheme(themeName)))),
     themeName => surfacePopupEffects.switchThemeNow(themeName),
     logger
   )
