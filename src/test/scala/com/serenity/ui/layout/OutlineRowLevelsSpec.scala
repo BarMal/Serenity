@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class OutlineRowLevelsSpec extends AnyFlatSpec with Matchers:
 
-  private val tall   = LayoutRect(0, 0, 30, 40)
+  private val tall   = LayoutRect(0, 0, 18, 40)
   private val square = LayoutRect(0, 0, 20, 20)
 
   private def heading(name: String, line: Int, level: Int) =
