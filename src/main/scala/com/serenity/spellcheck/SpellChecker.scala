@@ -174,11 +174,12 @@ object SpellChecker:
     * does. An empty document has nothing to mark, so it waits as before.
     */
   def awaitsFirstCheck(state: AppState): Boolean =
-    val cache = state.runtime.languageService.diagnosticsState.spellCheckCache
-    state.persisted.buffers.values.exists(buffer =>
-      shouldCheck(buffer, state.persisted.config) && !buffer.document.isDirty && buffer.document.content.weight > 0 &&
-        !cache.contains(diagnosticsUri(buffer))
-    )
+    state.persisted.buffers.values.exists(awaitsFirstCheck(state, _))
+
+  /** [[awaitsFirstCheck]] for `buffer` alone. */
+  def awaitsFirstCheck(state: AppState, buffer: Buffer): Boolean =
+    shouldCheck(buffer, state.persisted.config) && !buffer.document.isDirty && buffer.document.content.weight > 0 &&
+      !state.runtime.languageService.diagnosticsState.spellCheckCache.contains(diagnosticsUri(buffer))
 
   /** Whether any buffer would be checked, so an analysis needs a dictionary at all. */
   def needsDictionary(state: AppState): Boolean =
@@ -358,7 +359,7 @@ object SpellChecker:
       word
     )
 
-  private def withoutIgnored(
+  private[spellcheck] def withoutIgnored(
     buffer: Buffer,
     uri: DocumentUri,
     diagnostics: List[Diagnostic],
@@ -489,7 +490,7 @@ object SpellChecker:
 
   private val SentenceTerminators = Set('.', '!', '?')
 
-  private def isSpellCheckDiagnostic(diagnostic: Diagnostic): Boolean =
+  private[spellcheck] def isSpellCheckDiagnostic(diagnostic: Diagnostic): Boolean =
     diagnostic.source.contains(Source)
 
   /** `diagnostics` with everything but spell-check's own dropped, and the documents left with none. */
