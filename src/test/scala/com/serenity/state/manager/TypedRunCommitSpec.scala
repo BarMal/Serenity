@@ -126,7 +126,7 @@ class TypedRunCommitSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
           model.app.copy(persisted = model.app.persisted.copy(focus = Focus.EditorPane(PaneId(Int.MaxValue))))
         )
       )
-      _     <- invalid.fold(IO.unit)(events.commitTypedRun(start, _))
+      _     <- invalid.fold(IO.unit)(typed => events.dispatch(events.commitTypedRun(start, typed).flatten))
       after <- stateManager.getModel
     yield (typed.isDefined, after.app eq start.app)
     program.unsafeRunSync() shouldBe ((true, true))
