@@ -471,12 +471,13 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers with Relea
             .contains(
               PanelPosition.Left
             ) =>
-        symbols
+        // Section counts arrive with a background re-parse; this case is about which symbols the preset restores.
+        symbols.map(_.copy(words = None))
     }
 
     outlineSymbols shouldBe Some(
       List(
-        Symbol("Finding", SymbolKind.Heading, Location(0, 0), level = Some(1), words = Some(2)),
+        Symbol("Finding", SymbolKind.Heading, Location(0, 0), level = Some(1)),
         Symbol("Bookmark 3:1", SymbolKind.Bookmark, Location(2, 0))
       )
     )

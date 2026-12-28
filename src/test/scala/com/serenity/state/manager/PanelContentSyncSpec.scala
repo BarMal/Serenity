@@ -138,7 +138,22 @@ class PanelContentSyncSpec extends AnyFlatSpec with Matchers:
     val (switched, _) = shownInActivePane(before, "# Second\n", "b.md")
 
     panelContent(PanelContentSync.synced(switched, before)) shouldBe
-      SurfaceContent.Outline(List(heading("Second", 0, words = Some(0))), None)
+      SurfaceContent.Outline(List(heading("Second", 0)), None)
+  }
+
+  it should "ask for a counted re-parse once it follows a switch, as counting waits for the background" in {
+    val (first, _)           = shownInActivePane(AppState.initial, "# First\n", "a.md")
+    val before               = docked(first, SurfaceContent.Outline(List(heading("First", 0))))
+    val (switched, secondId) = shownInActivePane(before, "# Second\n", "b.md")
+
+    PanelContentSync.outlineRefreshDue(switched, before) shouldBe Some(secondId)
+  }
+
+  it should "ask for a counted re-parse when it is first docked" in {
+    val (withDoc, bufferId) = shownInActivePane(AppState.initial, "# One\n", "a.md")
+    val shown               = docked(withDoc, SurfaceContent.Outline(List(heading("One", 0))))
+
+    PanelContentSync.outlineRefreshDue(shown, withDoc) shouldBe Some(bufferId)
   }
 
   it should "be left alone when nothing it derives from changed" in {
