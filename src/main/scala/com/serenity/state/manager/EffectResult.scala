@@ -172,7 +172,7 @@ private[manager] object EffectResult:
       case OutlineRefreshed(bufferId, contentVersion, symbols) =>
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols)
       case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)
-      case ReadoutRested(anchor) => CursorReadoutRest.rested(state, anchor)
+      case ReadoutRested(anchor)         => CursorReadoutRest.rested(state, anchor)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
 
