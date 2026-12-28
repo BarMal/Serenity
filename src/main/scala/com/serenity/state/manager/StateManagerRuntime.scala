@@ -5,11 +5,18 @@ import java.nio.file.Path
 import cats.effect.*
 import cats.effect.std.Queue
 import com.serenity.config.{AppConfig, PreferredWindowSize}
-import com.serenity.io.{FileDialog, FileManager}
+import com.serenity.io.{FileDialog, FileManager, LocalDocumentStorageProvider}
 import com.serenity.lsp.{DocumentDelta, LspEffect}
 import com.serenity.project.{ProjectTaskCommand, ProjectTaskResult, ProjectTaskRunner}
 import com.serenity.rope.{Balance, Rope}
-import com.serenity.session.{DiscardedCopies, SessionDecodes, SessionManager, SessionPersistence}
+import com.serenity.session.{
+  DiscardedCopies,
+  RevisionHistory,
+  SessionDecodes,
+  SessionManager,
+  SessionPersistence,
+  VersionedDocumentStorage
+}
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.RestartMode
 import com.serenity.ui.fonts.FontLoader.FontConfig
@@ -202,6 +209,8 @@ private[manager] object StateManagerRuntime:
     val sessionManager = sessionRootOverride
       .map(root => SessionManager.create(root, themeManager, logger, policy, sessionDecodes))
       .getOrElse(SessionManager.create(themeManager, logger, policy, sessionDecodes))
+    val sessionRoot = sessionRootOverride.getOrElse(SessionManager.defaultSessionRoot())
+    val history     = RevisionHistory.create(sessionRoot.resolve(RevisionHistory.DirectoryName), logger)
     StateManagerRuntime(
       modelRef = modelRef,
       themeNamesRef = themeNamesRef,
@@ -221,13 +230,10 @@ private[manager] object StateManagerRuntime:
       runProjectTask =
         if projectTasksEnabled then (command, onOutput) => ProjectTaskRunner.runStreaming(command)(onOutput)
         else (_, _) => IO.raiseError(new IllegalStateException(ProjectTasksDisabledMessage)),
-      fileManager = new FileManager(),
+      fileManager = new FileManager(VersionedDocumentStorage.around(LocalDocumentStorageProvider(), history, logger)),
       sessionManager = sessionManager,
       sessionPersistence = new SessionPersistence(sessionManager, policy),
-      discardedCopies = DiscardedCopies.create(
-        sessionRootOverride.getOrElse(SessionManager.defaultSessionRoot()).resolve(DiscardedCopies.DirectoryName),
-        logger
-      ),
+      discardedCopies = DiscardedCopies.create(sessionRoot.resolve(DiscardedCopies.DirectoryName), logger),
       renderCaches = renderCaches,
       restarter = restarter,
       dictionaryCache = dictionaryCache,
