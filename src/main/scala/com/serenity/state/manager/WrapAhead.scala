@@ -23,15 +23,30 @@ trait WrapAhead:
   /** `state` was just committed. */
   def after(state: AppState): Unit
 
+  /** Work to start once a frame showing `state`, just handed to [[after]], is on screen: it would take cores from that
+    * frame if it started sooner. It runs on the thread that reports the frame, so it only hands off.
+    */
+  def onceShown(state: AppState): Option[() => Unit] = None
+
 object WrapAhead:
 
   val none: WrapAhead = _ => ()
 
   /** Both `first` and `second`, in that order, for every commit. */
   def both(first: WrapAhead, second: WrapAhead): WrapAhead =
-    state =>
-      first.after(state)
-      second.after(state)
+    new WrapAhead:
+      def after(state: AppState): Unit =
+        first.after(state)
+        second.after(state)
+
+      override def onceShown(state: AppState): Option[() => Unit] =
+        List(first, second)
+          .flatMap(_.onceShown(state))
+          .reduceOption((one, other) =>
+            () =>
+              one()
+              other()
+          )
 
   /** How long the input stays quiet before the window is laid out: a burst of typing gives it no gap, typing at a
     * steady pace or paging does.
