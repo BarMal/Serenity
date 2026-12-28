@@ -71,9 +71,8 @@ object ScrollBoundary:
     val shown = state.persisted.layout.editorPanes.get(paneId).flatMap(_.bufferId).flatMap(state.persisted.buffers.get)
     shown match
       case Some(buffer) if !columnMode =>
-        val viewport = buffer.viewport
-        val (line, row) =
-          CursorViewport.lastScreen(buffer, state, wrapCache).clamp(viewport.topLine, viewport.topVisualLine)
+        val viewport    = buffer.viewport
+        val (line, row) = CursorViewport.clampedToLastScreen(buffer, state, wrapCache)
         if line == viewport.topLine && row == viewport.topVisualLine then state
         else
           val moved = buffer.copy(viewport = viewport.scrolledAwayTo(line, viewport.leftColumn, row))

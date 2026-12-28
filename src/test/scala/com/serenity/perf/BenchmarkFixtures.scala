@@ -57,6 +57,14 @@ private[perf] object BenchmarkFixtures:
     )
 
   /** `count` buffers of `content` open at once, as tabs, with the first one shown in the pane. */
+  /** `state` with buffer `id` read as `language`, as opening a file of that kind reads it. */
+  private[perf] def inLanguage(id: BufferId, language: Option[LanguageId])(state: AppState): AppState =
+    state.persisted.buffers.get(id).filter(_ => language.nonEmpty) match
+      case Some(buffer) =>
+        val read = buffer.copy(document = buffer.document.copy(language = language))
+        state.copy(persisted = state.persisted.copy(buffers = state.persisted.buffers.updated(id, read)))
+      case None => state
+
   def editorStateWithBuffers(count: Int, content: String): AppState =
     val base    = editorState(content, None)
     val opened  = (2 to count).map(id => BufferId(id) -> Buffer.fromString(BufferId(id), content)).toMap

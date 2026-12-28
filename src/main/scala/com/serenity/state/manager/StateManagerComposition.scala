@@ -45,7 +45,8 @@ private[manager] class StateManagerComposition(
     operations: StateManagerOperationBoundary,
     val restarter: Option[RestartMode => IO[Unit]] = None,
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
-    configOnDisk: Option[AppConfig] = None
+    configOnDisk: Option[AppConfig] = None,
+    windowFullScreen: WindowFullScreen = WindowFullScreen.none
 )(using providedBalance: Balance):
 
   private val modelCommit = operations.modelCommit
@@ -67,6 +68,7 @@ private[manager] class StateManagerComposition(
   private val runtimeFileManager               = fileManager
   private val runtimeSessionPersistence        = sessionPersistence
   private val runtimeRenderCaches              = renderCaches
+  private val runtimeWindowFullScreen          = windowFullScreen
 
   private val filePersistence =
     new StateManagerFilePersistence(
@@ -115,6 +117,7 @@ private[manager] class StateManagerComposition(
     val uiPresetStore                      = runtimeUiPresetStore
     val windowSizeProvider                 = runtimeWindowSizeProvider
     val renderCaches                       = runtimeRenderCaches
+    override val windowFullScreen          = runtimeWindowFullScreen
 
   private val effectEditorPort: EffectEditorPort = new EffectEditorPort:
     def enqueueEvent(event: Event): IO[Unit] = operations.enqueueEvent(event)
