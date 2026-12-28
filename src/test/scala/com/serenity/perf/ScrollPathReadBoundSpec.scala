@@ -9,14 +9,14 @@ import com.serenity.rope.{Balance, Leaf}
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.*
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** A wheel scroll through a live `StateManager` -- the reducer, the damage it reports and the frame drawn -- reads the
   * lines it shows, however long the document is.
   */
-class ScrollPathReadBoundSpec extends AnyFlatSpec with Matchers:
+class ScrollPathReadBoundSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 

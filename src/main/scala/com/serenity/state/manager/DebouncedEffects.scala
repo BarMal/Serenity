@@ -32,8 +32,8 @@ private[manager] object DebouncedEffects:
   val DocumentAnalysis: DebouncedEffect = documentAnalysis(150.millis)
   val FindSearch: DebouncedEffect       = DebouncedEffect(switchLatest(LaneKey.Search), 50.millis)
 
-  def editIdleSessionSave(idle: FiniteDuration): DebouncedEffect =
-    DebouncedEffect(switchLatest(LaneKey.EditIdleSessionSave), idle)
+  def editIdleSessionSave(idle: FiniteDuration, maxWait: Option[FiniteDuration]): DebouncedEffect =
+    DebouncedEffect(switchLatest(LaneKey.EditIdleSessionSave), idle, maxWait)
 
   def autoSave(bufferId: BufferId, delay: FiniteDuration): DebouncedEffect =
     DebouncedEffect(switchLatest(LaneKey.AutoSaveDelay(bufferId)), delay)

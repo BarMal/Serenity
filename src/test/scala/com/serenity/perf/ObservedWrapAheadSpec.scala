@@ -57,3 +57,11 @@ class ObservedWrapAheadSpec extends AnyFlatSpec with Matchers:
 
     observed.latestIsWrapped shouldBe false
   }
+
+  it should "fail its wait with the exception a run threw, not time out" in {
+    val boom     = new IllegalStateException("missing text snapshot")
+    val observed = ObservedWrapAhead(immediately, _.run(), wrap = (_, _) => throw boom)
+    observed.into(TestMeasure.wrapCache()).after(aState)
+
+    observed.awaitLatest.attempt.unsafeRunSync()(using cats.effect.unsafe.implicits.global) shouldBe Left(boom)
+  }

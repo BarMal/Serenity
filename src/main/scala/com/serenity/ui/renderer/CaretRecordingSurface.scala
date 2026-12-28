@@ -50,8 +50,8 @@ final class CaretRecordingSurface private (inner: RenderSurface) extends RenderS
   def getBackgroundColor: RenderColor              = inner.getBackgroundColor
 
   override def clearViewport(color: RenderColor): Unit = inner.clearViewport(color)
-  override def clearViewportExcept(color: RenderColor, preserved: List[PixelRect]): Unit =
-    inner.clearViewportExcept(color, preserved)
+  override def clearViewportExcept(color: RenderColor, preserved: List[PixelRect], rows: List[PixelRect]): Unit =
+    inner.clearViewportExcept(color, preserved, rows)
 
   def putString(x: Int, y: Int, s: String): Unit                          = inner.putString(x, y, s)
   def fillRect(x: Int, y: Int, width: Int, height: Int, char: Char): Unit = inner.fillRect(x, y, width, height, char)

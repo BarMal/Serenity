@@ -194,7 +194,9 @@ object RendererFramePlanner:
     val keptOff    = PreservedPixels.of(context, framePlan)
     val dirtyByRow = keptOff.rowsToPaint(framePlan.map(_.dirtyRowsByPane).getOrElse(Map.empty))
     val paintByLayer: Map[LayerId, () => Unit] = Map(
-      ChromeLayerId -> { () => keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome, rails)) },
+      ChromeLayerId -> { () =>
+        if chrome.paintsAny then keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome, rails))
+      },
       EditorContentLayerId -> { () =>
         val spills = RowSpillPass.owner(context, framePlan).map(_ -> PaintedRowSpills())
         keptOff {
@@ -342,13 +344,15 @@ object RendererFramePlanner:
         val dirtyRowsByPane = redraws.map((paneId, redraw) => paneId -> redraw.dirtyRows)
 
         val chrome = RendererChromePlan.plan(
+          state,
           context,
           renderPlan,
           panes,
           persistenceKey,
           effectiveDamage,
           dirtyRowsByPane,
-          geometryChanged
+          geometryChanged,
+          redraws.collect { case (paneId, redraw) if redraw.blits.nonEmpty => paneId }.toSet
         )
         val keptRows = panes.toList.flatMap {
           case (paneId, record) =>
@@ -357,7 +361,8 @@ object RendererFramePlanner:
             record.rowRects.indices.collect { case row if !dirty.contains(row) => bleed(record.rowRects(row)) }
         }
         val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome, rails)
-        val inkModes  = RowSpillPass.inkModesOf(context, persistenceKey, panes, dirtyRowsByPane)
+        RowSpillPass.carryAlongMovedRows(context, persistenceKey, panes, dirtyRowsByPane)
+        val inkModes = RowSpillPass.inkModesOf(context, persistenceKey, panes, dirtyRowsByPane)
         // Only a kept row whose ink reaches past its band is painted beside repainted chrome; a pane painted whole
         // keeps no row.
         val repaintedChrome =
@@ -487,7 +492,7 @@ object RendererFramePlanner:
     if everyRow || Damage.isEverything(damage) then record.rowBufferLines.indices.toSet
     else
       val lineRows = record.rowBufferLines.zipWithIndex.collect {
-        case (bufferLine, row) if facts.lines.contains(bufferLine) => row
+        case (bufferLine, row) if facts.lines.contains(bufferLine) || facts.fromLine.exists(_ <= bufferLine) => row
       }.toSet
       val dirty = lineRows ++ rowsUnderSpans(record, facts.spans)
       DropCapLayout.closedOverGlyphs(

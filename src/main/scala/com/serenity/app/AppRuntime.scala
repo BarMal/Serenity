@@ -166,13 +166,13 @@ object AppRuntime:
     checkResize: IO[Option[ViewportSize]],
     runtime: FrontendRuntime,
     appConfig: AppConfig,
-    makeStateManager: Option[(Logger[IO], ScrollCounting) => IO[StateManager]] = None,
+    makeStateManager: Option[(Logger[IO], ScrollCounting) => Resource[IO, StateManager]] = None,
     awaitExternalQuit: IO[Unit] = IO.never,
     registerResizeCallback: (() => Unit) => Unit = _ => (),
     registerFocusCallback: (Boolean => Unit) => Unit = _ => (),
     registerCloseCallback: (() => Unit) => Unit = _ => (),
     openPath: Option[Path] = None,
-    systemClipboard: SystemClipboard[IO] = SystemClipboard.awt[IO],
+    systemClipboard: SystemClipboard[IO],
     primarySelection: PrimarySelectionLink = PrimarySelectionLink.none,
     frontend: Frontend = com.serenity.frontend.GuiFrontend,
     configNotice: Option[String] = None,
@@ -191,27 +191,30 @@ object AppRuntime:
     balance: com.serenity.rope.Balance,
     ledger: ShutdownLedger
   ): IO[Unit] =
-    (
+    val dictionaryCache = DictionaryCache()
+    // Acquired last, so a runtime that ends without quitting still shuts its effects down first (#3133).
+    val owned = (
       ShutdownTrace.traced("callback dispatcher")(Dispatcher.parallel[IO]),
       ShutdownTrace.traced("timer supervisor")(Supervisor[IO](await = false)),
       scrollCountNoticeResource
-    ).tupled.use { (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice) =>
+    ).tupled.flatMap { (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice) =>
+      val counting = ScrollCounting.forFrontend(frontend.capabilities, scrollCountExecutor, scrollCountNotice)
+      val manager = makeStateManager.getOrElse((logger, counting) =>
+        StateManager(
+          logger,
+          initialConfig = appConfig,
+          dictionaryCache = dictionaryCache,
+          scrollCounting = counting,
+          wrapAhead = WrapAhead.into,
+          scenePrefetch = caches => ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene)
+        )
+      )
+      (Resource.eval(logger.info("Starting Serenity text editor")) *> manager(logger, counting))
+        .map((resizeCallbackDispatcher, timerSupervisor, scrollCountNotice, _))
+    }
+    val themeManager = com.serenity.ui.theme.config.AppThemeManager.create
+    owned.use { (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice, stateManager) =>
       for
-        _ <- logger.info("Starting Serenity text editor")
-        themeManager    = com.serenity.ui.theme.config.AppThemeManager.create
-        dictionaryCache = DictionaryCache()
-        scrollCounting =
-          ScrollCounting.forFrontend(frontend.capabilities, scrollCountExecutor, scrollCountNotice)
-        stateManager <- makeStateManager.getOrElse((logger, counting) =>
-          StateManager.apply(
-            logger,
-            initialConfig = appConfig,
-            dictionaryCache = dictionaryCache,
-            scrollCounting = counting,
-            wrapAhead = WrapAhead.into,
-            scenePrefetch = caches => ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene)
-          )
-        )(logger, scrollCounting)
         startupTheme <- AppStartup.startupTheme(stateManager.sessionStartupInfo, themeManager)
         _ <- AppStartup.initializeState(
           stateManager,

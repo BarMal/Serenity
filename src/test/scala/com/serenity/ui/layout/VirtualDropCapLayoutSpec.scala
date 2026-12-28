@@ -15,7 +15,6 @@ class VirtualDropCapLayoutSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val frc  = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val font = TestFontSpecs.logical("SansSerif", 13f)
   private val prose =
     "The quick brown fox jumps over the lazy dog, again and again, until the row finally has to wrap somewhere. " * 3

@@ -94,7 +94,7 @@ final class PaneRowBands private (
     walk(caret.line, rows, caret.row, spaceAfter(rows.lift(caret.row)))
 
   /** The placed rows of `line`, as the painter wraps them. */
-  private[layout] def rowsIn(line: Int): Vector[TextVisualLine] = rowsOf(line)
+  private[serenity] def rowsIn(line: Int): Vector[TextVisualLine] = rowsOf(line)
 
   val stacking: RowStacking = RowStacking(lineHeightPx, measuredLayout)
 
