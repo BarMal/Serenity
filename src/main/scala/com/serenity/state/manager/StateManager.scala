@@ -96,7 +96,9 @@ final case class RuntimeLifecycle(
     /** Registers the one observer of committed state changes -- input, effect results and background work alike --
       * given the states before and after each commit. Render-loop animation ticks are not reported.
       */
-    observeCommits: ((AppState, AppState) => IO[Unit]) => IO[Unit]
+    observeCommits: ((AppState, AppState) => IO[Unit]) => IO[Unit],
+    /** Tells the state manager a frame showing the model at this many commits, or a later one, is on screen (#3225). */
+    framePresented: Long => IO[Unit]
 )
 
 /** Supplies effects for the language-server interpreter.
@@ -407,6 +409,7 @@ object StateManager:
       runtime.fileManager,
       runtime.sessionManager,
       runtime.sessionPersistence,
+      runtime.discardedCopies,
       runtime.renderCaches,
       operations,
       runtime.restarter,

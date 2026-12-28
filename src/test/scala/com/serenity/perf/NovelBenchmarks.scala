@@ -58,7 +58,9 @@ private[perf] object NovelBenchmarks:
       IORuntime
   ):
 
-    /** The manuscript opened into the pane and its first frame drawn: what the writer sees first. */
+    /** The manuscript opened into the pane and its first frame drawn and presented, as the app reports it: what the
+      * writer sees first.
+      */
     def firstFrame(): (AppState, BufferId, FramePixels) =
       val (opened, id) = (for
         id    <- stateManager.createBuffer(NovelManuscript.markdown, None)
@@ -66,9 +68,11 @@ private[perf] object NovelBenchmarks:
         state <- stateManager.getCurrentState
         paneId = state.persisted.layout.activeEditorPaneId.getOrElse(PaneId(0))
         _      <- stateManager.setBufferForPane(paneId, id)
-        opened <- stateManager.getCurrentState
+        opened <- stateManager.getModel
       yield opened -> id).unsafeRunSync()
-      (opened, id, frames.render(opened, Damage.Everything))
+      val pixels = frames.render(opened.app, Damage.Everything)
+      stateManager.runtimeLifecycle.framePresented(opened.commits).unsafeRunSync()
+      (opened.app, id, pixels)
 
     /** Every analysis the opening started, the spell pass among them, run to the end. */
     def settle(): Unit = stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
