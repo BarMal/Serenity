@@ -32,6 +32,14 @@ final private[manager] class ModelCommit(
   def updateValidated(transition: Model => Option[Model]): IO[Unit] =
     commit(current => transition(current).map(next => (next, current.app)))
 
+  /** [[updateValidated]] for a transition that also yields a value, handed back whether or not the model changed. */
+  def updateValidatedReturning[A](transition: Model => (Option[Model], A)): IO[A] =
+    modelRef.flatModify { current =>
+      val (next, value)     = transition(current)
+      val (model, followUp) = outcome(current, next.map((_, current.app)), None)
+      (model, followUp.as(value))
+    }
+
   /** [[updateValidated]] for a transition that can leave a viewport waiting for its caret (an undo or redo restoring a
     * snapshot taken mid typed run). The measuring placement runs here, outside `Ref.modify`, which may retry what it is
     * given; if the model moved on meanwhile, the whole transition is read and placed again.
