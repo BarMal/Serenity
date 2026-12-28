@@ -268,3 +268,20 @@ class RevisionHistorySpec extends AnyFlatSpec with Matchers:
       maxBytes = 1024L * 1024 * 1024
     )
   }
+
+  "A history location" should "decide alone where a document's versions go" in {
+    val doc    = document("beside.md")
+    val beside = doc.resolveSibling(".versions")
+    val location = new HistoryLocation:
+      def folderOf(document: Path): Path = document.resolveSibling(".versions")
+      def documentFolders: List[Path]    = List(beside)
+    val count = (for
+      now     <- Ref.of[IO, Long](Day)
+      history <- IO(RevisionHistory.create(location, NoOpLogger.impl[IO], now.get, RevisionHistory.Retention.default))
+      _       <- saved(history, doc, "Kept beside the manuscript")
+      v       <- history.versions(doc)
+    yield v.size).unsafeRunSync()
+
+    count shouldBe 1
+    Files.exists(beside.resolve(RevisionHistory.IndexFileName)) shouldBe true
+  }

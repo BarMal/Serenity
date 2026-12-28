@@ -1,7 +1,6 @@
 package com.serenity.session
 
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream}
-import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import java.security.MessageDigest
 import java.util.HexFormat
@@ -59,13 +58,13 @@ private[session] object DocumentVersions:
 /** Earlier versions of each document (#1208), so yesterday's chapter can be got back: a full, compressed copy each time
   * a save changes a document, thinned by age, under a cap for the whole store.
   *
-  * Each document has its own folder, named by the digest of its path, holding content files named by the digest of what
-  * they hold and an index of its versions, newest first. The content file is written before the index that names it and
-  * pruned only after it, so a crash in between leaves at most an orphan. An index that cannot be read is set aside and
-  * rebuilt from the content files, which may be the only copies left.
+  * Each document has its own folder, wherever [[HistoryLocation]] puts it, holding content files named by the digest of
+  * what they hold and an index of its versions, newest first. The content file is written before the index that names
+  * it and pruned only after it, so a crash in between leaves at most an orphan. An index that cannot be read is set
+  * aside and rebuilt from the content files, which may be the only copies left.
   */
 final class RevisionHistory private (
-    root: Path,
+    location: HistoryLocation,
     logger: Logger[IO],
     clock: IO[Long],
     retention: RevisionHistory.Retention
@@ -164,21 +163,9 @@ final class RevisionHistory private (
       yield ()
     )
 
-  private def folderOf(document: Path): IO[Path] =
-    IO.blocking {
-      val absolute = document.toAbsolutePath.normalize
-      val resolved = if Files.exists(absolute) then absolute.toRealPath() else absolute
-      root.resolve(RevisionHistory.sha256(resolved.toString.getBytes(StandardCharsets.UTF_8)))
-    }
+  private def folderOf(document: Path): IO[Path] = IO.blocking(location.folderOf(document))
 
-  private def documentFolders: IO[List[Path]] =
-    IO.blocking {
-      if !Files.isDirectory(root) then Nil
-      else
-        val listing = Files.list(root)
-        try listing.iterator().asScala.filter(Files.isDirectory(_)).toList
-        finally listing.close()
-    }
+  private def documentFolders: IO[List[Path]] = IO.blocking(location.documentFolders)
 
   private def readIndex(folder: Path): IO[List[Version]] = readRecord(folder).map(_.versions)
 
@@ -314,12 +301,21 @@ object RevisionHistory:
       Retention(everyVersionFor = 1.day, hourlyFor = 7.days, dailyFor = 90.days, maxBytes = 1024L * 1024 * 1024)
 
   def create(
+    location: HistoryLocation,
+    logger: Logger[IO],
+    clock: IO[Long],
+    retention: Retention
+  ): RevisionHistory =
+    new RevisionHistory(location, logger, clock, retention)
+
+  /** Versions kept under `root`, one folder per document: see [[HistoryLocation.under]]. */
+  def create(
     root: Path,
     logger: Logger[IO],
     clock: IO[Long] = IO.realTime.map(_.toMillis),
     retention: Retention = Retention.default
   ): RevisionHistory =
-    new RevisionHistory(root, logger, clock, retention)
+    create(HistoryLocation.under(root), logger, clock, retention)
 
   private[session] def sha256(bytes: Array[Byte]): String =
     HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
