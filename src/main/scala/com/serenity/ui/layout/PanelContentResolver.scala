@@ -126,6 +126,12 @@ private[layout] object PanelContentResolver:
     */
   final private[layout] case class OutlineRowView(row: OverlayRow, symbolIndex: Option[Int])
 
+  private def shallowestLevel(symbols: List[Symbol]): Int = symbols.flatMap(_.level).minOption.getOrElse(1)
+
+  /** A symbol's name, two cells further in for each level it sits below `shallowest`. */
+  private def indented(symbol: Symbol, shallowest: Int): String =
+    ("  " * symbol.level.fold(0)(level => (level - shallowest).max(0))) + symbol.name
+
   private[layout] def outlineRowViews(
     rect: LayoutRect,
     symbols: List[Symbol],
@@ -146,18 +152,23 @@ private[layout] object PanelContentResolver:
       case SurfaceLayoutKind.Vertical | SurfaceLayoutKind.Square if symbols.isEmpty =>
         List(OutlineRowView(emptyStateRow("No headings in this document"), None))
       case SurfaceLayoutKind.Vertical =>
+        val shallowest = shallowestLevel(symbols)
         windowed(symbols, ListPanelScrolling.itemRows(rect), activeLocation, scroll)(_.location).map {
           case (symbol, index) =>
             val active = activeLocation.contains(symbol.location)
             val prefix = if active then "> " else ""
-            OutlineRowView(OverlayRow(s"$prefix${symbol.kind} ${symbol.name}", selected = active), Some(index))
+            val text =
+              if symbol.kind == SymbolKind.Heading then indented(symbol, shallowest)
+              else s"${symbol.kind} ${symbol.name}"
+            OutlineRowView(OverlayRow(s"$prefix$text", selected = active), Some(index))
         }
       case SurfaceLayoutKind.Square =>
+        val shallowest = shallowestLevel(symbols)
         windowed(symbols, ListPanelScrolling.itemRows(rect), activeLocation, scroll)(_.location).map {
           case (symbol, index) =>
             val active = activeLocation.contains(symbol.location)
             val prefix = if active then "> " else ""
-            OutlineRowView(OverlayRow(s"$prefix${symbol.name}", selected = active), Some(index))
+            OutlineRowView(OverlayRow(s"$prefix${indented(symbol, shallowest)}", selected = active), Some(index))
         }
       case SurfaceLayoutKind.Compact =>
         val current = activeLocation.flatMap(location => symbols.find(_.location == location)).map(_.name)
