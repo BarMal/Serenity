@@ -59,8 +59,16 @@ trait RenderSurface:
     *
     * The default clears everything, which is why callers must check [[persistentContentKey]] first: a surface without a
     * persistent key preserves nothing, so its caller has to redraw the content it would otherwise have skipped.
+    *
+    * `rows` are those of `preserved` that are rows of text. Where a device pixel is split between a rectangle and what
+    * is cleared beside it, a row gives up its share, since a frame paints again whatever a kept row's ink puts there
+    * ([[PreservedPixels.rowsToPaint]]); any other rectangle keeps it.
     */
-  def clearViewportExcept(color: RenderColor, @unused preserved: List[PixelRect]): Unit =
+  def clearViewportExcept(
+    color: RenderColor,
+    @unused preserved: List[PixelRect],
+    @unused rows: List[PixelRect] = Nil
+  ): Unit =
     clearViewport(color)
 
   def putString(x: Int, y: Int, s: String): Unit

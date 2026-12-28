@@ -5,7 +5,7 @@ import scala.annotation.unused
 import cats.effect.IO
 import com.serenity.config.PreferredWindowSize
 import com.serenity.input.FileDropHandler
-import com.serenity.state.models.PointerShape
+import com.serenity.state.models.{FullScreenRequest, PointerShape}
 import com.serenity.ui.accessibility.AccessibilitySnapshot
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.theme.Theme
@@ -43,6 +43,15 @@ trait WindowControl:
 
   /** Raises the window for a later launch that handed its files over to this one. */
   def bringToFront(): Unit
+
+  /** Puts the window into, or takes it out of, borderless full screen on the display it is on, returning to its
+    * windowed place on the way out. Desktop full screen in SDL's terms: the display mode is never changed. A window
+    * without full screen ignores it.
+    */
+  def requestFullScreen(@unused request: FullScreenRequest): Unit = ()
+
+  /** Whether the window fills its display in full screen now, however it got there. */
+  def isFullScreen: Boolean = false
 
   def currentPreferredWindowSize: PreferredWindowSize
   def resizeToPreferred(size: PreferredWindowSize): Unit

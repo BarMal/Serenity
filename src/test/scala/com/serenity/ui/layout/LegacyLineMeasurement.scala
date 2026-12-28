@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.font.FontRenderContext
 import java.text.StringCharacterIterator
 import java.util.Locale
 
@@ -27,7 +26,6 @@ object LegacyLineMeasurement:
     bufferLine: Int,
     panelWidthPx: Int,
     resolver: LineFontResolver,
-    frc: FontRenderContext,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics,
     baseColumn: Int = 0,
@@ -36,7 +34,7 @@ object LegacyLineMeasurement:
     dropCapIndentPx: Float = 0.0f
   ): Vector[TextVisualLine] =
     def shape(segment: String, start: Int, end: Int) =
-      shapeSegment(segment, bufferLine, start, end, resolver, frc, measuredLayout, cellMetrics)
+      shapeSegment(segment, bufferLine, start, end, resolver, measuredLayout, cellMetrics)
     if maxVisualLines <= 0 then Vector.empty
     else if text.isEmpty then Vector(inset(shape("", baseColumn, baseColumn), paragraphRole, 0, dropCapIndentPx))
     else
@@ -68,7 +66,6 @@ object LegacyLineMeasurement:
               givenBackPx,
               segmentStart,
               resolver,
-              frc,
               measuredLayout,
               cellMetrics
             )
@@ -95,11 +92,10 @@ object LegacyLineMeasurement:
     startColumn: Int,
     endColumn: Int,
     resolver: LineFontResolver,
-    frc: FontRenderContext,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics
   ): TextVisualLine =
-    val xs = caretXs(text, startColumn, resolver, frc, measuredLayout, cellMetrics)
+    val xs = caretXs(text, startColumn, resolver, measuredLayout, cellMetrics)
     val caretStops = graphemeBoundaryOffsets(text).map { offset =>
       TextCaretStop(startColumn + offset, xs.lift(offset).getOrElse(xs.lastOption.getOrElse(0.0f)))
     }
@@ -128,7 +124,6 @@ object LegacyLineMeasurement:
     text: String,
     absoluteStartColumn: Int,
     resolver: LineFontResolver,
-    frc: FontRenderContext,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics
   ): Vector[Float] =
@@ -137,7 +132,7 @@ object LegacyLineMeasurement:
       val charWidth = cellMetrics.charWidth.toFloat
       if cellMetrics.displayWidthAware then displayWidthCaretXs(text, charWidth, resolver.tabSize)
       else uniformCaretXs(text, charWidth, resolver.tabSize)
-    else normalizeCollapsedCarets(layoutCaretXs(text, absoluteStartColumn, resolver, frc))
+    else normalizeCollapsedCarets(layoutCaretXs(text, absoluteStartColumn, resolver))
 
   /** The stops of a row and, for a row read left to right, the right edge of the characters before each of them shaped
     * on their own.
@@ -152,10 +147,9 @@ object LegacyLineMeasurement:
   def layoutCaretXs(
     text: String,
     absoluteStartColumn: Int,
-    resolver: LineFontResolver,
-    frc: FontRenderContext
+    resolver: LineFontResolver
   ): Vector[Float] =
-    layoutEdges(text, absoluteStartColumn, resolver, frc).carets
+    layoutEdges(text, absoluteStartColumn, resolver).carets
 
   /** [[unsnappedEdges]] with each wide character of a code line set to two cells of the primary font and each one-cell
     * fallback character to one, the edges after it moved to match: the rule the production path adds, applied here row
@@ -164,10 +158,9 @@ object LegacyLineMeasurement:
   def layoutEdges(
     text: String,
     absoluteStartColumn: Int,
-    resolver: LineFontResolver,
-    frc: FontRenderContext
+    resolver: LineFontResolver
   ): RowEdges =
-    tabStopped(text, resolver, snappedEdges(text, absoluteStartColumn, resolver, frc))
+    tabStopped(text, resolver, snappedEdges(text, absoluteStartColumn, resolver))
 
   /** Each tab taken to the next multiple of `tabSize` spaces of the base font from the row's start, everything after it
     * moved to match: the tab-stop rule the production path adds last, written out again here (owner, #2618 comment
@@ -194,10 +187,9 @@ object LegacyLineMeasurement:
   private def snappedEdges(
     text: String,
     absoluteStartColumn: Int,
-    resolver: LineFontResolver,
-    frc: FontRenderContext
+    resolver: LineFontResolver
   ): RowEdges =
-    val edges = unsnappedEdges(text, absoluteStartColumn, resolver, frc)
+    val edges = unsnappedEdges(text, absoluteStartColumn, resolver)
     if resolver.wideCellPx <= 0.0f then edges
     else
       val carets =
@@ -220,8 +212,7 @@ object LegacyLineMeasurement:
   private def unsnappedEdges(
     text: String,
     absoluteStartColumn: Int,
-    resolver: LineFontResolver,
-    frc: FontRenderContext
+    resolver: LineFontResolver
   ): RowEdges =
     if text.isEmpty then RowEdges(Vector(0.0f), Some(Vector(0.0f)))
     else
@@ -256,7 +247,6 @@ object LegacyLineMeasurement:
     givenBackPx: Float,
     absoluteStartColumn: Int,
     resolver: LineFontResolver,
-    frc: FontRenderContext,
     measuredLayout: Boolean,
     cellMetrics: CellMetrics
   ): Int =
@@ -276,7 +266,7 @@ object LegacyLineMeasurement:
       val remaining = line.length - from
       @annotation.tailrec
       def loop(limit: Int): Int =
-        val edges      = layoutEdges(line.substring(from, from + limit), absoluteStartColumn, resolver, frc)
+        val edges      = layoutEdges(line.substring(from, from + limit), absoluteStartColumn, resolver)
         val carets     = edges.trailing.getOrElse(normalizeCollapsedCarets(edges.carets))
         val maxFitting = carets.zipWithIndex.takeWhile(_._1 <= widthPx).map(_._2).lastOption.getOrElse(0)
         if limit >= remaining || carets.lastOption.exists(_ > widthPx) || maxFitting < limit then

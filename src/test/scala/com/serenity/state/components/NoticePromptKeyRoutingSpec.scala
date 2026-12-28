@@ -1,8 +1,9 @@
 package com.serenity.state.components
 
+import com.serenity.config.{AppConfig, HotkeyAction, HotkeyConfig}
 import com.serenity.input.FocusedInputTranslator
 import com.serenity.keystroke.events.{Event, RunCommand, ToggleCommandRunner}
-import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
+import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
 import com.serenity.lsp.LspEffect
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
@@ -113,8 +114,18 @@ class NoticePromptKeyRoutingSpec extends AnyFlatSpec with Matchers:
     translated shouldBe RunCommand("focus-notice")
   }
 
-  it should "still turn Ctrl+P into the command palette, a global chord" in {
-    val chord = KeyStrokeInfo(InputKey.Character, Some('p'), Set(Modifier.Ctrl))
+  // The palette's chord is Ctrl+P on Linux and Windows and Cmd+P on macOS, so it is read from each keymap.
+  List("Linux", "Windows 11", "Mac OS X").foreach { osName =>
+    it should s"still turn the command palette's own chord into the command palette, a global chord, on $osName's keymap" in {
+      val keymap = HotkeyConfig.forOs(osName)
+      val chord = keymap.bindings
+        .getOrElse(HotkeyAction.ToggleCommandRunner, Nil)
+        .headOption
+        .getOrElse(fail(s"$osName's keymap binds no command palette chord"))
+      val translators = FocusedInputTranslator.TranslatorSet.forConfig(AppConfig.default.withHotkeyConfig(keymap))
 
-    FocusedInputTranslator.forState(focusedByCommand).translate(chord) shouldBe ToggleCommandRunner
+      FocusedInputTranslator
+        .forState(focusedByCommand, translators)
+        .translate(KeyStrokeInfo(chord.keyType, chord.character, chord.modifiers)) shouldBe ToggleCommandRunner
+    }
   }

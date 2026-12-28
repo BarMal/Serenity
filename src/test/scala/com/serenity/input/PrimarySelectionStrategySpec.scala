@@ -36,7 +36,13 @@ class PrimarySelectionStrategySpec extends AnyFlatSpec with Matchers:
   it should "have none on macOS and Windows" in {
     ClipboardStrategy.primaryFor(ClipboardStrategy.ExternalTool(ExternalClipboardTool.Pbcopy)) shouldBe
       None
-    ClipboardStrategy.primaryFor(ClipboardStrategy.Awt) shouldBe None
+    List("Mac OS X", "Windows 11").foreach { osName =>
+      withClue(s"$osName: ") {
+        ClipboardStrategy.primaryFor(
+          ClipboardStrategy.forHost(ClipboardHost.Window, osName, Map.empty, _ => true)
+        ) shouldBe None
+      }
+    }
   }
 
   it should "use the window system's own when the clipboard is the window system's" in {

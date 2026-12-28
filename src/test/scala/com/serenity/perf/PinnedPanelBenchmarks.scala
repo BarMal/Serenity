@@ -5,6 +5,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.{AppState, Damage, SurfaceContent, SurfaceId}
+import com.serenity.testkit.StateManagerOwner
 import com.serenity.ui.layout.PanelPosition
 import com.serenity.{DockedPanelFixtures, FramePixels}
 
@@ -20,7 +21,7 @@ private[perf] object PinnedPanelBenchmarks:
 
   private val outlineId = SurfaceId("outline")
 
-  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     val prefix                 = "laptop.render.pinned_panel"
     lazy val (stateManager, _) = LaptopFrameBenchmarks.proseStateManager()
     lazy val docked =

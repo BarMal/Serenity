@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -31,9 +32,9 @@ class SkikoConfinementSpec extends AnyFlatSpec with Matchers:
 
   "Skiko references" should "stay inside com.serenity.ui.skia" in {
     val offenders = mainSources
-      .filterNot(path => mainRoot.relativize(path).toString.replace('\\', '/').contains(skiaFolder))
+      .filterNot(path => SourcePaths.relative(mainRoot, path).contains(skiaFolder))
       .filter(path => Files.readAllLines(path).asScala.exists(referencesSkia))
-      .map(path => mainRoot.relativize(path).toString)
+      .map(path => SourcePaths.relative(mainRoot, path))
     offenders shouldBe Nil
   }
 

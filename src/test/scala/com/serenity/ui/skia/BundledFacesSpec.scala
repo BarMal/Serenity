@@ -52,7 +52,7 @@ class BundledFacesSpec extends AnyFlatSpec with Matchers:
       withClue(s"${font.resource}: ") {
         face.map(_.getFamilyName.toLowerCase) shouldBe Some(font.family.toLowerCase)
         face.map(_.isBold) shouldBe Some(font.bold)
-        face.map(_.isItalic) shouldBe Some(font.italic)
+        face.map(FaceSlant.of) shouldBe Some(font.italic)
       }
     }
 

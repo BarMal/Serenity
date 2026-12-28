@@ -65,6 +65,10 @@ final private[skia] class SkiaRoundedOutlines(
 
   override def withoutPixels(kept: List[PixelRect])(render: => Unit): Unit = flat.withoutPixels(kept)(render)
 
+  override def withClearedPixels(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)(
+    render: => Unit
+  ): Unit = flat.withClearedPixels(xPx, yPx, widthPx, heightPx, color)(render)
+
   override def keepsOffPixels: Boolean = flat.keepsOffPixels
 
   override def inkOf(render: => Unit): VerticalInk = flat.inkOf(render)

@@ -7,6 +7,7 @@ import com.serenity.richtext.{RichTextDocument, RichTextParagraph, RichTextRun}
 
 /** The document and the random edits the stale-back-buffer specs share. */
 trait StaleBackBufferScenarios extends ColdFrameHarness:
+  this: org.scalatest.TestSuite =>
 
   protected val scales = List(1.0, 2.0)
 

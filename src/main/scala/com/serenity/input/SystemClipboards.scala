@@ -70,7 +70,7 @@ object SystemClipboards:
     windowClipboard: Option[SystemClipboard[IO]] = None
   )(using Logger[IO]): IO[SystemClipboard[IO]] =
     strategy match
-      case ClipboardStrategy.Awt                => IO.pure(AwtClipboard[IO])
+      case ClipboardStrategy.Win32              => IO.pure(WindowsClipboard())
       case ClipboardStrategy.ExternalTool(tool) => IO.pure(ExternalToolClipboard(tool, service))
       case ClipboardStrategy.Host =>
         IO.pure(windowClipboard.getOrElse(SystemClipboard.unavailable[IO](ClipboardFailure.NoTool)))

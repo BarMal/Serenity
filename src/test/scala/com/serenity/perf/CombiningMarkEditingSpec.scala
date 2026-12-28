@@ -4,13 +4,14 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.{DeleteBackward, DeleteForward, Event, ExtendSelectionRight, MoveLeft, MoveRight}
 import com.serenity.state.models.{AppState, CursorPosition}
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** #1866 (PR A2): a base character and the combining marks on it are one character to the caret, a selection and a
   * deletion, whatever width the grid gives them.
   */
-class CombiningMarkEditingSpec extends AnyFlatSpec with Matchers:
+class CombiningMarkEditingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

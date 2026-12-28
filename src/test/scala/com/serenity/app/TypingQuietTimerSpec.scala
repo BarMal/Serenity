@@ -12,8 +12,7 @@ import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, Damage, TypingActivity}
-import com.serenity.testkit.VirtualTime.runVirtual
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import fs2.{Chunk, Stream}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,7 +22,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** The typing quiet window ends on its own timer, not on a render-loop animation tick: after the last typed character
   * the window runs out and the expiry commit fires exactly once, however many keystrokes extended it on the way.
   */
-class TypingQuietTimerSpec extends AnyFlatSpec with Matchers:
+class TypingQuietTimerSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -35,7 +34,7 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers:
   private val settled: AppState = AppState.initial
 
   private def withTimer[A](use: (TypingQuietTimer, Ref[IO, Int]) => IO[A]): A =
-    runVirtual(
+    runVirtualOwning(
       Supervisor[IO](await = false).use { supervisor =>
         for
           expiries <- Ref.of[IO, Int](0)
@@ -89,7 +88,7 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers:
 
   it should "start no fiber for a keystroke, however many extend the window (#1928)" in {
     val (fibers, expiries) =
-      runVirtual(
+      runVirtualOwning(
         Supervisor[IO](await = false).use { inner =>
           for
             started  <- Ref.of[IO, Int](0)
@@ -137,15 +136,17 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers:
 
   it should "end a real typing burst through the state manager once the window has passed" in {
     val burstEnded =
-      runVirtual(
+      runVirtualOwning(
         Supervisor[IO](await = false)
           .use { supervisor =>
             for
-              sm <- StateManager(
-                LoggerFactory[IO].getLogger(using LoggerName("TypingQuietTimerSpec")),
-                initialConfig = noBackgroundAnalysis,
-                dictionaryCache = SharedDictionary.cacheFor(noBackgroundAnalysis),
-                layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+              sm <- acquire(
+                StateManager(
+                  LoggerFactory[IO].getLogger(using LoggerName("TypingQuietTimerSpec")),
+                  initialConfig = noBackgroundAnalysis,
+                  dictionaryCache = SharedDictionary.cacheFor(noBackgroundAnalysis),
+                  layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+                )
               )
               timer  <- TypingQuietTimer.create(supervisor, TypingQuietTimer.expireIn(sm))
               _      <- sm.runtimeLifecycle.observeCommits(timer.onCommit(_, _))
@@ -184,15 +185,17 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers:
 
   it should "emit that repaint damage when a real typing burst expires through the state manager" in {
     val emitted =
-      runVirtual(
+      runVirtualOwning(
         Supervisor[IO](await = false)
           .use { supervisor =>
             for
-              sm <- StateManager(
-                LoggerFactory[IO].getLogger(using LoggerName("TypingQuietTimerSpec")),
-                initialConfig = floatingStatusLine.persisted.config,
-                dictionaryCache = SharedDictionary.cacheFor(floatingStatusLine.persisted.config),
-                layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+              sm <- acquire(
+                StateManager(
+                  LoggerFactory[IO].getLogger(using LoggerName("TypingQuietTimerSpec")),
+                  initialConfig = floatingStatusLine.persisted.config,
+                  dictionaryCache = SharedDictionary.cacheFor(floatingStatusLine.persisted.config),
+                  layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+                )
               )
               seen  <- Ref.of[IO, Vector[Damage]](Vector.empty)
               timer <- TypingQuietTimer.create(supervisor, TypingQuietTimer.expireIn(sm))
@@ -214,15 +217,17 @@ class TypingQuietTimerSpec extends AnyFlatSpec with Matchers:
 
   it should "end a typing burst applied as an input batch, whose commits the commit observer never sees" in {
     val (during, after, observed) =
-      runVirtual(
+      runVirtualOwning(
         Supervisor[IO](await = false)
           .use { supervisor =>
             for
-              sm <- StateManager(
-                LoggerFactory[IO].getLogger(using LoggerName("TypingQuietTimerSpec")),
-                initialConfig = noBackgroundAnalysis,
-                dictionaryCache = SharedDictionary.cacheFor(noBackgroundAnalysis),
-                layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+              sm <- acquire(
+                StateManager(
+                  LoggerFactory[IO].getLogger(using LoggerName("TypingQuietTimerSpec")),
+                  initialConfig = noBackgroundAnalysis,
+                  dictionaryCache = SharedDictionary.cacheFor(noBackgroundAnalysis),
+                  layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+                )
               )
               timer          <- TypingQuietTimer.create(supervisor, TypingQuietTimer.expireIn(sm))
               observedByWake <- Ref.of[IO, Int](0)
