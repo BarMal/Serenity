@@ -1,5 +1,8 @@
 package com.serenity.ui.layout
 
+import java.nio.file.Path
+
+import cats.syntax.all.*
 import io.circe.*
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 
@@ -37,6 +40,10 @@ given Decoder[DiagnosticSeverity] = Decoder.decodeString.emap {
   case "Hint"    => Right(DiagnosticSeverity.Hint)
   case other     => Left(s"Unknown DiagnosticSeverity: $other")
 }
+
+private given Encoder[Path] = Encoder.encodeString.contramap(_.toString)
+private given Decoder[Path] =
+  Decoder.decodeString.emap(text => Either.catchNonFatal(Path.of(text)).leftMap(_.getMessage))
 
 given Encoder[Location] = deriveEncoder
 given Decoder[Location] = deriveDecoder

@@ -238,9 +238,13 @@ final case class Symbol(
 enum SymbolKind:
   case Function, Class, Method, Variable, Constant, Heading, Bookmark, Comment, Section, Placeholder
 
+/** A place in a document. `path` names the document where a list spans several, as a book's outline does (#3225); none
+  * means the document the list belongs to.
+  */
 final case class Location(
     line: Int,
-    column: Int
+    column: Int,
+    path: Option[Path] = None
 )
 
 final case class Diagnostic(
