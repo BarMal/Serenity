@@ -5,6 +5,7 @@ import java.nio.file.{Files, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -22,7 +23,7 @@ final class NoJavaSerializationSpec extends AnyFlatSpec with Matchers:
     Using
       .resource(Files.walk(Main))(_.iterator().asScala.filter(_.toString.endsWith(".scala")).toList.sorted)
       .filter(path => regex.findFirstIn(Files.readString(path)).isDefined)
-      .map(path => Main.relativize(path).toString)
+      .map(path => SourcePaths.relative(Main, path))
 
   "Main" should "write and read no object with Java serialization, so no closure needs to be Serializable" in {
     filesMentioning(

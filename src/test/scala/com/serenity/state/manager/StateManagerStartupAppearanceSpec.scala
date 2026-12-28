@@ -8,7 +8,7 @@ import com.serenity.TestTemp
 import com.serenity.config.{AppConfig, ThemeFollowConfig}
 import com.serenity.rope.Balance
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
-import com.serenity.testkit.TestMeasure
+import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.theme.appearance.{OsAppearance, OsAppearanceDetector}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,19 +17,21 @@ import org.typelevel.log4cats.slf4j.Slf4jFactory
 /** Before the first frame the OS appearance is read within a bound: the frame is drawn in the theme the OS asks for,
   * and a detector that does not answer in time costs the bound and no more.
   */
-class StateManagerStartupAppearanceSpec extends AnyFlatSpec with Matchers:
+class StateManagerStartupAppearanceSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance                                  = Balance.default
   given org.typelevel.log4cats.LoggerFactory[IO] = Slf4jFactory.create[IO]
 
   private def managerWith(followSystem: Boolean, detector: OsAppearanceDetector): IO[StateManager] =
     IO.blocking(TestTemp.directory("startup-appearance")).flatMap { root =>
-      StateManager(
-        org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
-        sessionRootOverride = Some(root),
-        initialConfig = AppConfig.default.withThemeFollowConfig(ThemeFollowConfig(followSystem = followSystem)),
-        appearanceDetector = detector,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      acquire(
+        StateManager(
+          org.typelevel.log4cats.noop.NoOpLogger.impl[IO],
+          sessionRootOverride = Some(root),
+          initialConfig = AppConfig.default.withThemeFollowConfig(ThemeFollowConfig(followSystem = followSystem)),
+          appearanceDetector = detector,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
     }
 

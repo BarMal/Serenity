@@ -12,7 +12,7 @@ import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{ModalStateReducer, PeekStateReducer}
 import com.serenity.testkit.AwaitCondition.awaitValue
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.layout.*
 import com.serenity.ui.widget.TextField
 import org.scalatest.concurrent.Eventually
@@ -21,7 +21,7 @@ import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 
-class StateManagerReducerRoutingSpec extends AnyFlatSpec with Matchers with Eventually:
+class StateManagerReducerRoutingSpec extends AnyFlatSpec with Matchers with Eventually with ReleasesStateManagers:
 
   // Saves run on a file lane and land after `applyEvent(SaveFile)` returns (#1671).
   override given patienceConfig: PatienceConfig =
@@ -32,8 +32,10 @@ class StateManagerReducerRoutingSpec extends AnyFlatSpec with Matchers with Even
 
   private def createStateManager(config: AppConfig = AppConfig.default): StateManager =
     val logger = LoggerFactory[IO].getLogger(using LoggerName("StateManagerReducerRoutingSpec"))
-    StateManager
-      .apply(logger, initialConfig = config, dictionaryCache = SharedDictionary.cacheFor(config))
+    acquire(
+      StateManager
+        .apply(logger, initialConfig = config, dictionaryCache = SharedDictionary.cacheFor(config))
+    )
       .unsafeRunSync()
 
   // The edits below start a background spell-check analysis whose result commits a diagnostics entry whenever it lands,
@@ -342,7 +344,8 @@ class StateManagerReducerRoutingSpec extends AnyFlatSpec with Matchers with Even
     val missingFocus = Focus.Surface(SurfaceId("missing"))
     // Focus on a missing surface is invalid, so it is seeded at construction rather than written.
     val stateManager =
-      seededStateManager(state => state.copy(persisted = state.persisted.copy(focus = missingFocus))).unsafeRunSync()
+      acquire(seededStateManager(state => state.copy(persisted = state.persisted.copy(focus = missingFocus))))
+        .unsafeRunSync()
 
     stateManager.applyEvent(PeekInputEvent.Dismiss).unsafeRunSync()
 

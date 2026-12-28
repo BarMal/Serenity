@@ -1,8 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
-import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, TestFontSpecs, TestMeasure}
 import com.serenity.text.fallback.{FallbackItemiser, FallbackRun, FontSlot}
 import com.serenity.ui.fonts.FontFallback
 import org.jetbrains.skia.Typeface
@@ -92,12 +90,8 @@ class SkiaGlyphCoverageSpec extends AnyFlatSpec with Matchers:
   it should "let a logical-family primary reach the system's fonts, as its AWT composite did" in {
     val logical =
       TestMeasure.measurer.glyphCoverage(TestFontSpecs.logical("SansSerif", 14), FontFallback.Default)
-    val bundledCode = Font.createFont(
-      Font.TRUETYPE_FONT,
-      java.nio.file.Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile
-    )
     val physical =
-      TestMeasure.measurer.glyphCoverage(AwtFonts.spec(bundledCode.deriveFont(14.0f)), FontFallback.Default)
+      TestMeasure.measurer.glyphCoverage(BundledFontSpecs.monaspaceNeon(14.0f), FontFallback.Default)
     List(0x41, 0xe9).foreach(codePoint => logical.covers(FontSlot.Primary, codePoint) shouldBe true)
     logical.covers(FontSlot.Primary, 0x1f600) shouldBe logical.covers(FontSlot(1), 0x1f600)
     physical.covers(FontSlot.Primary, 0x4e2d) shouldBe false

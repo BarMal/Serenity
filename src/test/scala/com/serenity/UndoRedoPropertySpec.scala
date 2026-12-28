@@ -8,7 +8,7 @@ import com.serenity.session.SessionManager
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import org.scalacheck.Gen
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.propspec.AnyPropSpec
@@ -23,7 +23,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
   * panes would mostly be asserting `EditorTextEditReducer`'s multi-cursor edit semantics rather than the undo/redo
   * round-trip itself. `UndoRedoSpec` already covers the multi-cursor cases by hand.
   */
-class UndoRedoPropertySpec extends AnyPropSpec with ScalaCheckPropertyChecks with Matchers:
+class UndoRedoPropertySpec extends AnyPropSpec with ScalaCheckPropertyChecks with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -47,8 +47,10 @@ class UndoRedoPropertySpec extends AnyPropSpec with ScalaCheckPropertyChecks wit
     Gen.choose(0, 10).flatMap(n => Gen.listOfN(n, Gen.alphaNumChar).map(_.mkString))
 
   private def freshStateManager(): StateManager =
-    StateManager
-      .apply(logger, policy = SessionManager.SessionPolicy(), dictionaryCache = SharedDictionary.default)
+    acquire(
+      StateManager
+        .apply(logger, policy = SessionManager.SessionPolicy(), dictionaryCache = SharedDictionary.default)
+    )
       .unsafeRunSync()
 
   private def contentOf(stateManager: StateManager, bufferId: BufferId): String =

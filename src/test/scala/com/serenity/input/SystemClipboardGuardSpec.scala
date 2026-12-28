@@ -18,9 +18,11 @@ class SystemClipboardGuardSpec extends AnyFlatSpec with Matchers:
       Left(ClipboardFailure.SystemUnavailable("cannot open system clipboard"))
   }
 
-  it should "pass through what a working clipboard returns" in {
-    val clipboard = SystemClipboard.guarded[IO](read = IO.pure(Some("text")), write = _ => IO.unit)
+  it should "pass through what a working clipboard returns, failures included" in {
+    val refused = ClipboardFailure.SystemUnavailable("another app is using it")
+    val clipboard =
+      SystemClipboard.guarded[IO](read = IO.pure(Right(Some("text"))), write = _ => IO.pure(Left(refused)))
 
     clipboard.readText.unsafeRunSync() shouldBe Right(Some("text"))
-    clipboard.writeText("text").unsafeRunSync() shouldBe Right(())
+    clipboard.writeText("text").unsafeRunSync() shouldBe Left(refused)
   }

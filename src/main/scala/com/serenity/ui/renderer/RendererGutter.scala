@@ -12,6 +12,9 @@ object RendererGutter:
   /** How far, in logical pixels, a label's ink can spill past the band of its row. */
   private val InkSpillPx = 2
 
+  private def inkBottomPx(lineTopPx: Int, snapshot: TextLayoutSnapshot): Int =
+    lineTopPx + snapshot.lineHeightPx + InkSpillPx
+
   /** Paints each pane's line numbers on the rows `rows` names for it. The other rows' bands are left alone: a
     * persisting surface still holds their numbers, and a number repaints only with its own row.
     */
@@ -94,14 +97,17 @@ object RendererGutter:
             (visualLine.bufferLine + 1).toString.reverse.padTo(numberWidth, ' ').reverse + " "
           else ContinuationMark.text(context, railRect.width)
         if RendererPaneSetup.usesMeasuredDrawing(snapshot, context) then
-          surface.text.drawLabelPx(
-            context.cellMetrics.toPixelX(railRect.x).toFloat,
-            rowMetrics.lineTopPx(rowIndex),
-            railRect.width * context.cellMetrics.charWidth.toFloat,
-            snapshot.lineHeightPx,
-            snapshot.ascentPx,
-            text
-          )
+          val topPx = rowMetrics.lineTopPx(rowIndex)
+          PaneContentClip.aboveBottomOfColumn(railRect, inkBottomPx(topPx, snapshot), context) {
+            surface.text.drawLabelPx(
+              context.cellMetrics.toPixelX(railRect.x).toFloat,
+              topPx,
+              railRect.width * context.cellMetrics.charWidth.toFloat,
+              snapshot.lineHeightPx,
+              snapshot.ascentPx,
+              text
+            )
+          }
         else surface.putString(railRect.x, rowMetrics.screenRow(rowIndex), text)
         if !shouldRenderLineNumberForVisualLine(visualLine, wordWrapEnabled) then
           val measured = RendererPaneSetup.usesMeasuredDrawing(snapshot, context)
@@ -170,7 +176,7 @@ object RendererGutter:
     // A marker the divider did not paint over is still on a persisting surface, as the digits beside it are.
     diagnosticRows
       .filter(marker => kept.isEmpty || dividerRepaints.exists(_.intersection(marker.bandPx).isDefined))
-      .foreach(renderDiagnosticIndicator(surface, lineRect, _, state, dividerOnLeft))
+      .foreach(renderDiagnosticIndicator(context, lineRect, _, state, dividerOnLeft))
 
   /** The bands of `lineRect` whose rows `rows` leaves alone, each reaching the inset past the counter on both sides: a
     * measured label is drawn shifted by that much and fills its background there.
@@ -187,7 +193,8 @@ object RendererGutter:
     if rows.everything then Nil
     else
       counterRowBands(state, context, paneId, snapshot, lineRect).toList.zipWithIndex.collect {
-        case (band, row) if !rows.includes(row) => band.copy(xPx = band.xPx - reach, widthPx = band.widthPx + 2 * reach)
+        case (band, row) if !rows.includes(row) && band.heightPx > 0 =>
+          band.copy(xPx = band.xPx - reach, widthPx = band.widthPx + 2 * reach)
       }
 
   /** The top [[InkSpillPx]] of each band of `lineRect` that `rows` keeps directly below a band it repaints: the ink a
@@ -207,7 +214,7 @@ object RendererGutter:
       val reach = math.ceil(SurfaceTextInset.px(state.persisted.config)).toInt
       val bands = counterRowBands(state, context, paneId, snapshot, lineRect)
       bands.indices.toList.collect {
-        case row if row > 0 && !rows.includes(row) && rows.includes(row - 1) =>
+        case row if row > 0 && !rows.includes(row) && rows.includes(row - 1) && bands(row).heightPx > 0 =>
           val band = bands(row)
           band.copy(
             xPx = band.xPx - reach,
@@ -218,7 +225,7 @@ object RendererGutter:
 
   /** The pixels each of `snapshot`'s rows owns in the counter: from where its number is drawn to where the next row's
     * is, so the ink a label spills into the gap beside it stays with it. The first row owns the counter above it, the
-    * last the counter below.
+    * last the counter below; a row the pane has no room for owns none.
     *
     * Where a number is drawn is the row's own band when the label is measured and its cell row on the grid when it is
     * not -- the two differ whenever the snapshot's line height is not the cell height.
@@ -240,13 +247,7 @@ object RendererGutter:
     val bands =
       if measured then RendererPaneSetup.paneRowRects(lineRect, context, snapshot)
       else cellRowBands(context, snapshot, lineRect)
-    val bounds = RendererChromePlan.pixelRectOf(context.cellMetrics)(lineRect)
-    bands.indices.toVector.map { index =>
-      val band   = bands(index)
-      val top    = if index == 0 then bounds.yPx.min(band.yPx) else band.yPx
-      val bottom = bands.lift(index + 1).fold(bounds.bottomPx.max(band.bottomPx))(_.yPx.max(band.bottomPx))
-      band.copy(yPx = top, heightPx = (bottom - top).max(0))
-    }
+    ColumnRails.tiled(bands, RendererChromePlan.pixelRectOf(context.cellMetrics)(lineRect), lastOwnsRest = true)
 
   private def cellRowBands(
     context: RenderContext,
@@ -273,6 +274,12 @@ object RendererGutter:
   private def fillPixelRect(surface: RenderSurface, rect: PixelRect): Unit =
     surface.text.drawRunPx(rect.xPx.toFloat, rect.yPx, rect.widthPx.toFloat, rect.heightPx, 0, "")
 
+  /** The visual rows a counter numbers, each with the screen row its number sits on: every row whose text the pane
+    * shows. A prose font whose line is shorter than the grid's cell shows more rows than the counter has cells.
+    */
+  private[renderer] def numberedRows(rowMetrics: TextRowMetrics, rowCount: Int): List[(Int, Int)] =
+    (0 until rowCount).iterator.takeWhile(rowMetrics.lineFits).map(index => index -> rowMetrics.screenRow(index)).toList
+
   private def renderLineNumberRows(
     state: AppState,
     context: RenderContext,
@@ -297,37 +304,27 @@ object RendererGutter:
                 buf        <- buffer
               yield RendererPaneSetup.snapshotForBuffer(buf, paneLayout.contentRect, state, context)
             }
-        val rowCount = snapshot.map(_.visualLines.length).getOrElse(0)
-        val rowSlots =
-          renderPlan.paneLayouts
-            .get(paneId)
-            .toList
-            .flatMap(layout =>
-              if dividerOnLeft then layout.rightLineNumberRowSlots(rowCount) else layout.lineNumberRowSlots(rowCount)
-            )
-        snapshot.toList.flatMap { snapshot =>
+        snapshot.toList.filter(_ => renderPlan.paneLayouts.contains(paneId)).flatMap { snapshot =>
           val rowMetrics   = RendererPaneContent.textRowMetrics(lineRect, context, snapshot)
           val measuredFont = measuredLineNumberFont(buffer, snapshot, context, lineRect)
-          rowSlots.toList.flatMap {
-            case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), rowY) if rowMetrics.lineFits(index) =>
-              snapshot.visualLines.lift(index).toList.flatMap { visualLine =>
-                renderLineNumberRow(
-                  state,
-                  context,
-                  renderPlan,
-                  lineRect,
-                  surface,
-                  pane,
-                  measuredFont,
-                  snapshot,
-                  rowMetrics.lineTopPx(index),
-                  visualLine,
-                  rowY + rowMetrics.blankRowsAbove(index),
-                  dividerOnLeft,
-                  paintsNumber = rows.includes(index)
-                )
-              }
-            case _ => Nil
+          numberedRows(rowMetrics, snapshot.visualLines.length).flatMap { (index, screenRow) =>
+            snapshot.visualLines.lift(index).toList.flatMap { visualLine =>
+              renderLineNumberRow(
+                state,
+                context,
+                renderPlan,
+                lineRect,
+                surface,
+                pane,
+                measuredFont,
+                snapshot,
+                rowMetrics.lineTopPx(index),
+                visualLine,
+                screenRow,
+                dividerOnLeft,
+                paintsNumber = rows.includes(index)
+              )
+            }
           }
         }
       }
@@ -383,15 +380,17 @@ object RendererGutter:
                 lineRect.width * context.cellMetrics.charWidth.toFloat - math.max(0.0, marginInsetPx).toFloat,
                 lineNumberText
               )
-          surface.pixels.withPixelTranslation(marginInsetPx, 0.0) {
-            surface.text.drawLabelPx(
-              run.xPx,
-              lineTopPx,
-              run.widthPx,
-              snapshot.lineHeightPx,
-              snapshot.ascentPx,
-              run.text
-            )
+          PaneContentClip.aboveBottomOfColumn(lineRect, inkBottomPx(lineTopPx, snapshot), context) {
+            surface.pixels.withPixelTranslation(marginInsetPx, 0.0) {
+              surface.text.drawLabelPx(
+                run.xPx,
+                lineTopPx,
+                run.widthPx,
+                snapshot.lineHeightPx,
+                snapshot.ascentPx,
+                run.text
+              )
+            }
           }
           surface.text.setFont(context.uiFont)
         case None => surface.putString(lineRect.x, rowY, lineNumberText)
@@ -482,13 +481,14 @@ object RendererGutter:
   )
 
   private def renderDiagnosticIndicator(
-    surface: RenderSurface,
+    context: RenderContext,
     lineRect: LayoutRect,
     marker: DiagnosticMarker,
     state: AppState,
     dividerOnLeft: Boolean
   ): Unit =
     if marker.diagnostics.nonEmpty then
+      val surface   = context.surface
       val worstCode = marker.diagnostics.flatMap(_.severity).map(_.code).minOption
       val color = worstCode match
         case Some(1) => state.persisted.theme.error.foreground
@@ -498,7 +498,11 @@ object RendererGutter:
       surface.setBackgroundColor(gutterBackground(state))
       val markerX      = if dividerOnLeft then lineRect.x else lineRect.x + lineRect.width - 1
       def draw(): Unit = surface.putString(markerX, marker.rowY, "!")
-      marker.lineTopPx.fold(draw())(top => surface.text.withLogicalPixelRow(marker.rowY, top)(draw()))
+      marker.lineTopPx.fold(draw()) { top =>
+        PaneContentClip.aboveBottomOfColumn(lineRect, marker.bandPx.bottomPx + InkSpillPx, context)(
+          surface.text.withLogicalPixelRow(marker.rowY, top)(draw())
+        )
+      }
 
   private def gutterBackground(state: AppState): RenderColor =
     state.persisted.theme.panel.background

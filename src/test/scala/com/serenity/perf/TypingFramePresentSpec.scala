@@ -6,7 +6,7 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.SkiaFrames
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{FrameOutput, RendererFramePlanner, ScreenIdentity}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -15,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
 /** What a typing frame presents to the window, through the planner's own repaint region -- the rects `SwingWindow`
   * publishes -- for the keystroke `skia.laptop.render.typing_frame_2x` times (#1839).
   */
-class TypingFramePresentSpec extends AnyFlatSpec with Matchers:
+class TypingFramePresentSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 

@@ -1,10 +1,8 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.layout.TextMeasurer.LineFonts
+import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.TestBundledTypefaces
 import org.jetbrains.skia.shaper.ShapingOptions
 import org.jetbrains.skia.{FontFeature, TextLine}
@@ -13,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 
 /** A row fits the panel when the row itself does: its trailing edge, which no character of the next row pulls on, and
   * not the caret of the character that starts the next row, which carries that character's kerning with this row's
-  * last. The measurer kerns every face (#2660 item 2, step D2); the faces asked for kerning here are those AWT kerned.
+  * last. The measurer kerns every face (#2660 item 2, step D2).
   */
 class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
 
@@ -24,18 +22,15 @@ class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
     .withFeatures(Array("liga", "clig", "calt").map(tag => new FontFeature(tag, false)))
 
   /** The width Skia itself shapes `text` to: the oracle is Skia's shaper, not the measurer under test. */
-  private def shapedAdvance(text: String, face: Font): Float =
-    val line = TextLine.Companion.make(text, skiaFaces.faceFor(AwtFonts.spec(face)).font, withoutLigatures)
+  private def shapedAdvance(text: String, face: FontSpec): Float =
+    val line = TextLine.Companion.make(text, skiaFaces.faceFor(face).font, withoutLigatures)
     try line.getWidth
     finally line.close()
 
-  private def kerned(face: Font): Font =
-    face.deriveFont(java.util.Map.of(TextAttribute.KERNING, TextAttribute.KERNING_ON))
-
   private val faces = List(
-    "kerned Inter"      -> kerned(BundledInterFont.plain(13f)),
-    "kerned serif"      -> kerned(Font(Font.SERIF, Font.PLAIN, 15)),
-    "kerned Liberation" -> kerned(Font("Liberation Serif", Font.PLAIN, 14))
+    "kerned Inter"      -> BundledInterFont.spec(13f),
+    "kerned serif"      -> TestFonts.serif(15f),
+    "kerned Liberation" -> WrapFixtures.LiberationSerif
   )
 
   private val prose =
@@ -47,7 +42,7 @@ class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
       case (name, face) =>
         (60 to 330).foreach { widthPx =>
           TextLayoutSnapshot
-            .boundedVisualLinesForText(prose, 3, widthPx, AwtFonts.spec(face), wrapCache = TestMeasure.wrapCache())
+            .boundedVisualLinesForText(prose, 3, widthPx, face, wrapCache = TestMeasure.wrapCache())
             .foreach { row =>
               withClue(s"$name at $widthPx px, '${row.text}': ") {
                 if row.caretStops.length > 2 then row.widthPx should be <= widthPx.toFloat + 0.01f
@@ -61,7 +56,7 @@ class RowFitsPanelSpec extends AnyFlatSpec with Matchers:
     faces.foreach {
       case (name, face) =>
         val text  = "Hello, wide world: AVAWAY To WWWW Ty Yo iiii"
-        val fonts = LineFonts(AwtFonts.spec(face), Vector.empty)
+        val fonts = LineFonts(face, Vector.empty)
         val edges = TestMeasure.measurer.exactCaretsAndEdges(text, 0, fonts)._2
 
         (1 to text.length).foreach { count =>

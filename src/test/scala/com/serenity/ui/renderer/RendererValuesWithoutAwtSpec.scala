@@ -6,6 +6,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -29,7 +30,7 @@ class RendererValuesWithoutAwtSpec extends AnyFlatSpec with Matchers:
         val bytes = Files.readAllBytes(file)
         needles.exists(needle => bytes.indices.exists(start => bytes.startsWith(needle, start)))
       }
-      .map(file => compiledMain.relativize(file).toString)
+      .map(file => SourcePaths.relative(compiledMain, file))
 
   "The classes compiled from ui/renderer" should "name nothing of AWT" in {
     classFilesUnder("ui/renderer") should not be empty

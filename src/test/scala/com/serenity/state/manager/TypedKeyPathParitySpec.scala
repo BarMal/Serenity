@@ -15,7 +15,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.models.*
 import com.serenity.state.undo.{HistoryEntry, HistoryStacks, HistoryStep, UndoState}
-import com.serenity.testkit.{SharedDictionary, SteppedClock, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, SteppedClock, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -26,7 +26,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 /** A typed key reaches the state the same way whether it is dispatched on its own or folded into a batch's typed run
   * (#1985): both go through one step, and the run only defers centring and the commit to its end.
   */
-class TypedKeyPathParitySpec extends AnyFlatSpec with Matchers:
+class TypedKeyPathParitySpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -77,11 +77,13 @@ class TypedKeyPathParitySpec extends AnyFlatSpec with Matchers:
 
   private def editor(scenario: Scenario): IO[(StateManager, BufferId)] =
     for
-      stateManager <- StateManager(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(TestTemp.directory("parity")),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(TestTemp.directory("parity")),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _ <- stateManager.updateState(state => state.copy(persisted = state.persisted.copy(config = scenario.config)))
       bufferId <- stateManager.createBuffer(document, None)

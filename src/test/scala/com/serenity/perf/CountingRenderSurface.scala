@@ -77,9 +77,9 @@ final class CountingRenderSurface(inner: RenderSurface, counts: DrawCounts)
     counts.increment(DrawKind.ClearViewport)
     inner.clearViewport(color)
 
-  override def clearViewportExcept(color: RenderColor, preserved: List[PixelRect]): Unit =
+  override def clearViewportExcept(color: RenderColor, preserved: List[PixelRect], rows: List[PixelRect]): Unit =
     counts.increment(DrawKind.ClearViewportExcept)
-    inner.clearViewportExcept(color, preserved)
+    inner.clearViewportExcept(color, preserved, rows)
 
   def putString(x: Int, y: Int, s: String): Unit =
     counts.increment(DrawKind.PutString)
@@ -197,6 +197,11 @@ final class CountingRenderSurface(inner: RenderSurface, counts: DrawCounts)
     counts.increment(DrawKind.ClipPush)
     try inner.panelOutlines.fold(render)(_.withRoundRectClip(x, y, width, height, corners, radiusPx)(render))
     finally counts.increment(DrawKind.ClipPop)
+
+  override def withClearedPixels(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)(
+    render: => Unit
+  ): Unit =
+    inner.panelOutlines.fold(render)(_.withClearedPixels(xPx, yPx, widthPx, heightPx, color)(render))
 
   override def withPixelClip(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int)(render: => Unit): Unit =
     counts.increment(DrawKind.ClipPush)

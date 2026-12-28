@@ -1,8 +1,6 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-
-import com.serenity.testkit.{AwtFonts, TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -11,7 +9,6 @@ import org.scalatest.matchers.should.Matchers
   */
 class LayoutMemosOwnershipSpec extends AnyFlatSpec with Matchers:
 
-  private val frc  = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val font = TestFontSpecs.logical("Serif", 47f, bold = true)
 
   "A wrap cache's line extents" should "be probed once per owner" in {
@@ -39,14 +36,13 @@ class LayoutMemosOwnershipSpec extends AnyFlatSpec with Matchers:
   }
 
   "Exact measurements" should "be counted by the layout memos they were measured for, not by the thread" in {
-    val kerned = new Font(Font.SERIF, Font.PLAIN, 15)
-      .deriveFont(java.util.Map.of(java.awt.font.TextAttribute.KERNING, java.awt.font.TextAttribute.KERNING_ON))
+    val kerned         = TestFontSpecs.logical("Serif", 15f)
     val (owner, other) = (TestMeasure.layoutMemos(), TestMeasure.layoutMemos())
 
     ExactCaretXs.layoutCaretXs(
       "Tales of AVAST waves",
       0,
-      TextCaretMeasurement.singleFontResolver(AwtFonts.spec(kerned)),
+      TextCaretMeasurement.singleFontResolver(kerned),
       MeasuredBy(TestMeasure.measurer, owner)
     )
 

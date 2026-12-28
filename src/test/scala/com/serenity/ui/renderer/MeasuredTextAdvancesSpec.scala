@@ -8,7 +8,6 @@ import org.scalatest.matchers.should.Matchers
 class MeasuredTextAdvancesSpec extends AnyFlatSpec with Matchers:
 
   private val font = TestFontSpecs.logical("SansSerif", 14)
-  private val frc  = com.serenity.testkit.TestMeasure.awtFontRenderContext
 
   "MeasuredTextAdvances.advanceOf" should "match the last caret stop of the text" in {
     val advances = MeasuredTextAdvances(16, TestMeasure.layoutMemos())

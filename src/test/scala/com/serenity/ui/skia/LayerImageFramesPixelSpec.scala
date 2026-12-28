@@ -122,13 +122,49 @@ class LayerImageFramesPixelSpec extends AnyFlatSpec with Matchers:
     }
     built
 
+  /** A session that mostly scrolls: the whole width or a pane's columns, by a little or by more than the window is
+    * tall, often with an edit in the same frame, and now and then a resize, a new scale or a new background halfway.
+    */
+  private def scrolls(random: Random, count: Int): List[Frame] =
+    val scales = List(1.0, 1.25, 1.5, 2.0)
+    val start  = Frame(Nil, persists = true, reported = true, 100, scales(random.nextInt(scales.size)))
+    val stripes =
+      List.tabulate(12)(row => Op.Fill(PixelRect(0, row * 5, 100, 5), color(random)))
+    (1 to count)
+      .scanLeft(start.copy(ops = stripes)) { (last, _) =>
+        val width = if random.nextInt(15) == 0 then 220 - last.width else last.width
+        val scale = if random.nextInt(15) == 0 then scales(random.nextInt(scales.size)) else last.scale
+        val pane  = if random.nextBoolean() then PixelRect(0, 0, width, Height) else PixelRect(17, 5, 61, 48)
+        val dy    = if random.nextInt(12) == 0 then Height + 5 else 1 + random.nextInt(9)
+        val up    = random.nextInt(4) != 0
+        val kept  = (pane.heightPx - dy).max(0)
+        val (from, uncovered) =
+          if up then (pane.copy(yPx = pane.yPx + pane.heightPx - kept, heightPx = kept), pane.yPx + kept)
+          else (pane.copy(heightPx = kept), pane.yPx)
+        val scroll = List(
+          Op.Move(from, if up then -dy else dy),
+          Op.Fill(pane.copy(yPx = uncovered, heightPx = dy.min(pane.heightPx)), color(random))
+        )
+        val edit    = List.fill(random.nextInt(2))(Op.Fill(rect(random, width).copy(heightPx = 3), color(random)))
+        val between = List.fill(if random.nextInt(8) == 0 then 1 else 0)(Op.Repaint(color(random)))
+        val ops     = if random.nextInt(6) == 0 then edit else between ++ scroll ++ edit
+        Frame(ops, persists = true, reported = random.nextInt(6) != 0, width, scale)
+      }
+      .toList
+
   "A layer's image frames" should "match the raster arm's frames pixel for pixel after every frame of a session" in
-    (1 to 40).foreach { seed =>
+    matchRaster(1 to 40)(random => frames(random, 8 + random.nextInt(17)))
+
+  it should "match them through sessions that mostly scroll" in
+    matchRaster(1 to 60)(random => scrolls(random, 30))
+
+  private def matchRaster(seeds: Range)(session: Random => List[Frame]): Unit =
+    seeds.foreach { seed =>
       val random = new Random(seed)
       val host   = new ImageHost
       val layer  = new Arm(new LayerSurfaceFactory(_ => host, SkiaRasterSurfaceFactory, LayerFrames.Image))
       val raster = new Arm(SkiaRasterSurfaceFactory)
-      frames(random, 8 + random.nextInt(17)).zipWithIndex.foreach {
+      session(random).zipWithIndex.foreach {
         case (frame, index) =>
           layer.draw(frame)
           raster.draw(frame)

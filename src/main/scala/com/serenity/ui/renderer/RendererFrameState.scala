@@ -161,16 +161,17 @@ final class RendererFrameState(initialCapacity: Int):
 
   /** `compute`'s result for a buffer's `key`, reused while the surface's frames show the same lines of the same
     * annotations: a caret move replaces the buffer, and so misses [[annotationsFor]], without changing any of them.
+    * Otherwise the last frame's are handed to `carried`, which may make them `key`'s for less than `compute` costs.
     */
   def lineAnnotationsFor(surface: RenderSurface, bufferId: BufferId, key: LineAnnotationsKey)(
-    compute: => LineAnnotations
-  ): LineAnnotations =
+    carried: (LineAnnotationsKey, LineAnnotations) => Option[LineAnnotations]
+  )(compute: => LineAnnotations): LineAnnotations =
     surface.persistentContentKey.fold(compute) { surfaceKey =>
-      lineAnnotationMemos
-        .get(surfaceKey -> bufferId)
+      val held = lineAnnotationMemos.get(surfaceKey -> bufferId)
+      held
         .collect { case (previous, annotations) if previous.sameAs(key) => annotations }
         .getOrElse {
-          val annotations = compute
+          val annotations = held.flatMap(carried.tupled).getOrElse(compute)
           lineAnnotationMemos.put(surfaceKey -> bufferId, key -> annotations)
           annotations
         }
@@ -236,6 +237,16 @@ final class RendererFrameState(initialCapacity: Int):
   def rememberRowGhosts(key: SurfaceContentIdentity, ghosts: Map[PaneId, Vector[Option[String]]]): Unit =
     previousRowGhosts.put(key, ghosts)
 
+  /** What each surface's line numbers looked like when it was last planned: a number repaints only when its look
+    * changes.
+    */
+  private val lineNumberLooks = new BoundedRefCache[SurfaceContentIdentity, LineNumberLooks](cacheCapacity)
+
+  def lineNumberLooksFor(key: SurfaceContentIdentity): Option[LineNumberLooks] = lineNumberLooks.get(key)
+
+  def rememberLineNumberLooks(key: SurfaceContentIdentity, looks: LineNumberLooks): Unit =
+    lineNumberLooks.put(key, looks)
+
   /** How far each row a surface holds spilled past its band when those pixels were painted ([[RowSpillMemory]]). */
   private val rowSpills =
     new BoundedRefCache[SurfaceContentIdentity, Map[PaneId, PaneSpills]](cacheCapacity)
@@ -245,6 +256,17 @@ final class RendererFrameState(initialCapacity: Int):
 
   def rememberRowSpills(key: SurfaceContentIdentity, spills: Map[PaneId, PaneSpills]): Unit =
     rowSpills.put(key, spills)
+
+  /** How far each row the screen shows spills past its band. A window draws its frames into images in turn, so the
+    * surface a frame is drawn on may never have held ink the screen still shows (#2634).
+    */
+  private val screenRowSpills = new BoundedRefCache[ScreenIdentity, Map[PaneId, PaneSpills]](cacheCapacity)
+
+  def rowSpillsShownOn(screen: ScreenIdentity): Map[PaneId, PaneSpills] =
+    screenRowSpills.get(screen).getOrElse(Map.empty)
+
+  def rememberRowSpillsShown(screen: ScreenIdentity, spills: Map[PaneId, PaneSpills]): Unit =
+    screenRowSpills.put(screen, spills)
 
   /** What the screen last showed of each bar, to present a bar's strip when it has moved. */
   private val screenScrollbars = new BoundedRefCache[ScreenIdentity, Map[PaneId, ScrollbarVisual]](cacheCapacity)
@@ -274,6 +296,7 @@ final class RendererFrameState(initialCapacity: Int):
   def forgetPreviousFrameState(key: SurfaceContentIdentity): Unit =
     previousSnapshots.remove(key)
     previousRowGhosts.remove(key)
+    lineNumberLooks.remove(key)
     rowSpills.remove(key)
     previousFloatingSurfaceRects.remove(key)
 
@@ -323,6 +346,7 @@ final class RendererFrameState(initialCapacity: Int):
     screenDamage.remove(screenToken)
     screenPaneIds.remove(screenToken)
     screenScrollbars.remove(screenToken)
+    screenRowSpills.remove(screenToken)
     screenSnapshots.forget(screenToken)
 
   /** Folds `damage` into every buffer identity already being tracked for `output`'s screen (every identity, if there is
