@@ -109,7 +109,8 @@ object PaneHeights:
     val uniform =
       richText.document.isEmpty && !richText.markdown.isActive && richText.virtualDropCaps.isEmpty
     def measure(line: Int): Int =
-      if uniform && wrapCache.isPlainAscii(content.getLine(line).getOrElse("")) then
+      val text = content.getLine(line).getOrElse("")
+      if uniform && !richText.mayRestyleSource(text) && wrapCache.isPlainAscii(text) then
         rows.rowsIn(line) * bands.lineHeightPx
       else math.max(1, bands.rowsIn(line).iterator.map(bands.stacking.bandPx).sum)
     val key = BandHeightKey(

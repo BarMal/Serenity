@@ -146,6 +146,7 @@ object DamageProducer:
         case None => Damage.Nothing
         case Some((start, end)) =>
           cellDamage(bufferId, after, start, end, granularity)
+            .filterNot(_ => MarkdownLineRestyle.beyondEdit(before, after, start, end))
             .getOrElse(Damage.BufferRows(bufferId, rowsForOffsetRange(after, start, end)))
 
   /** A virtual drop cap is the opening's alone, so an edit that is not to the opening can still give it one or take it

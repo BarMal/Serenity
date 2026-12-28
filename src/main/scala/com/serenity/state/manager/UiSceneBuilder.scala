@@ -111,7 +111,7 @@ private[serenity] object UiSceneBuilder:
       else
         val wholeLines = wholeLinesDrawn(drawn)
         val tabSize    = buffer.effectiveIndentation(config.indentation).tabSize
-        val headings   = state.effectiveHeadingSettings
+        val headings   = state.layoutHeadingSettings
         val openings   = buffer.effectiveOpenings(config.openingsConfig)
         val fallback   = config.editorConfig.fontConfig.fallback
         val rows = VisualRowCounts.forBuffer(
