@@ -39,7 +39,7 @@ object SdlGuiWindow:
     opened.value
 
   // Decoded beside start-up rather than on the way to the first frame. A compositor without the icon protocol refuses
-  // the icon through `report`; its panel shows the desktop file's icon instead.
+  // the icon, which the first-paint line says; its panel shows the desktop file's icon instead.
   private def showIcon(window: SdlGlWindow, control: SdlWindowControl, report: String => Unit): IO[Unit] =
     window
       .onSdlThread(_.currentVideoDriver)

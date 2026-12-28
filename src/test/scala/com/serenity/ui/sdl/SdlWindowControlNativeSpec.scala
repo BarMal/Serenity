@@ -10,7 +10,7 @@ import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.state.models.PointerShape
-import com.serenity.testkit.SdlNativeTest
+import com.serenity.testkit.{RecordingLogger, SdlNativeTest}
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
@@ -155,8 +155,15 @@ class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
 
   it should "show an icon on an X11 window" taggedAs SdlNativeTest in {
     assume(onX11, "no X server to open a window on")
-    val (_, refused) = controlling("x11") { (window, control) =>
-      IO(control.setIcon(SdlIcon(2, 1, IArray[Byte](-1, 0, 0, -1, 0, 0, -1, -1)))) *> window.onSdlThread(_ => ())
+    val (lines, refused) = controlling("x11") { (window, control) =>
+      for
+        _      <- IO(control.setIcon(SdlIcon(2, 1, IArray[Byte](-1, 0, 0, -1, 0, 0, -1, -1))))
+        _      <- window.onSdlThread(_ => ())
+        logger <- RecordingLogger.create
+        _      <- control.reportFirstPaints(logger)
+        lines  <- logger.messages
+      yield lines
     }
+    lines.map(_.split(' ').last) shouldBe Vector("icon=shown")
     refused shouldBe empty
   }
