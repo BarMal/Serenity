@@ -411,8 +411,7 @@ object Main extends IOApp:
       _ <- (
         ShutdownTrace.traced("window")(
           GuiWindowSelection.open(
-            launchOptions.windowHost,
-            launchOptions.windowHostNamed,
+            launchOptions.windowHostRequest,
             GuiWindowSelection.Opening(
               initialDisplay.codeMetrics,
               initialDisplay.uiMetrics,
@@ -430,8 +429,7 @@ object Main extends IOApp:
         FileDrops.create(description => logger.info(s"[DROP] $description"))
       ).tupled
         .use { (opened, paintEc, drops) =>
-          val window = opened.window
-          import window.{host, painter}
+          import opened.window.{host, painter}
           val fileDialogSelection = FileDialogSelection.forThisProcess(appConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
           val showFonts = (fonts: com.serenity.ui.fonts.FontLoader.FontConfig) =>

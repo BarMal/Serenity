@@ -35,8 +35,7 @@ class GuiWindowSelectionNativeSpec extends AnyFlatSpec with Matchers:
     )
     GuiWindowSelection
       .open(
-        WindowHostChoice.Sdl3,
-        named = true,
+        WindowHostRequest(WindowHostChoice.Sdl3, named = true),
         opening,
         () => Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_))
       )

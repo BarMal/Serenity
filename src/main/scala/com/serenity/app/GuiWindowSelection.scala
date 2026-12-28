@@ -53,25 +53,24 @@ object GuiWindowSelection:
     IO.whenA(windowed && choice == WindowHostChoice.Swing)(icons) >>
       IO.whenA(windowed && choice == WindowHostChoice.Sdl3)(library)
 
-  /** Opens the chosen window. An SDL window that `--window-host` `named` and that cannot be opened fails the launch: a
+  /** Opens the chosen window. An SDL window that `--window-host` named and that cannot be opened fails the launch: a
     * silent Swing window would have whoever asked for SDL judging the wrong one. SDL's as the platform's default gives
     * way to Swing's, with a notice saying why. The library is the process's one ([[SdlLibraryAhead]]).
     */
   def open(
-    choice: WindowHostChoice,
-    named: Boolean,
+    request: WindowHostRequest,
     opening: Opening,
     loadSdl: () => Either[SdlError, Sdl] = () => SdlLibraryAhead.loaded
   ): Resource[IO, Opened] =
-    choice match
+    request.choice match
       case WindowHostChoice.Swing => swing(opening).map(Opened(_, None))
       case WindowHostChoice.Sdl3 =>
         Resource
           .eval(IO.blocking(loadSdl()))
           .flatMap(_.fold(error => Resource.pure(Left(error)), sdl(_, opening)))
           .flatMap {
-            case Right(window)        => Resource.pure(Opened(window, None))
-            case Left(error) if named => Resource.raiseError[IO, Opened, Throwable](SdlWindowUnavailable(error))
+            case Right(window)                => Resource.pure(Opened(window, None))
+            case Left(error) if request.named => Resource.raiseError[IO, Opened, Throwable](SdlWindowUnavailable(error))
             case Left(error) =>
               val notice = fellBackToSwing(error)
               swing(opening).evalTap(_ => opening.report(notice)).map(Opened(_, Some(notice)))

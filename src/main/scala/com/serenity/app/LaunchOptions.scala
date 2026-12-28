@@ -79,6 +79,8 @@ final case class LaunchOptions(
   def openPath: Option[Path]     = if startPageFirst then None else openPaths.headOption
   def extraOpenPaths: List[Path] = if startPageFirst then openPaths else openPaths.drop(1)
 
+  def windowHostRequest: WindowHostRequest = WindowHostRequest(windowHost, windowHostNamed)
+
   /** Launches that asked for the window by name, so the terminal is no answer to them. */
   def forcesWindow: Boolean =
     gui || smokeTest || startupProbe || rendererTrial.isDefined || windowHostNamed

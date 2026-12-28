@@ -19,3 +19,6 @@ object WindowHostChoice:
 
   def defaultFor(osName: String): WindowHostChoice =
     if osName.toLowerCase(java.util.Locale.ROOT).contains("linux") then Sdl3 else Swing
+
+/** The window host to open, and whether `--window-host` named it rather than the platform's default choosing it. */
+final case class WindowHostRequest(choice: WindowHostChoice, named: Boolean)

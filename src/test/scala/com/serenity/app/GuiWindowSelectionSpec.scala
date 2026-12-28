@@ -70,7 +70,7 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
     val counted = opening.copy(surfaces = () =>
       built.incrementAndGet(); SkiaRasterSurfaceFactory)
     val failure = GuiWindowSelection
-      .open(WindowHostChoice.Sdl3, named = true, counted, () => Left(missing))
+      .open(WindowHostRequest(WindowHostChoice.Sdl3, named = true), counted, () => Left(missing))
       .use(IO.pure)
       .attempt
       .unsafeRunSync()
@@ -85,7 +85,7 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
     val missing = SdlError.LibraryUnavailable(List("Cannot open library: libSDL3.so.0"))
     DisplayExclusive:
       GuiWindowSelection
-        .open(WindowHostChoice.Sdl3, named = false, opening, () => Left(missing))
+        .open(WindowHostRequest(WindowHostChoice.Sdl3, named = false), opening, () => Left(missing))
         .use(opened => IO((opened.window.host, opened.notice)))
         .unsafeRunSync() match
         case (_: SwingWindowHost, notice) =>
@@ -100,7 +100,7 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
     assume(!GraphicsEnvironment.isHeadless, "A Swing window needs a display")
     DisplayExclusive:
       GuiWindowSelection
-        .open(WindowHostChoice.Swing, named = false, opening, () => fail("SDL was loaded"))
+        .open(WindowHostRequest(WindowHostChoice.Swing, named = false), opening, () => fail("SDL was loaded"))
         .use(opened => IO((opened.window.host, opened.window.painter, opened.notice)))
         .unsafeRunSync() match
         case (host: SwingWindowHost, TargetFramePainter(target, surfaces), notice) =>
@@ -120,7 +120,11 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
           preparing = opening.copy(surfaces =
             () => preparingInto(asked => dispatcher.unsafeRunSync(site.complete(asked).void))
           )
-          _ <- GuiWindowSelection.open(WindowHostChoice.Swing, named = false, preparing, () => fail("SDL was loaded"))
+          _ <- GuiWindowSelection.open(
+            WindowHostRequest(WindowHostChoice.Swing, named = false),
+            preparing,
+            () => fail("SDL was loaded")
+          )
           shown <- site.get.timeout(30.seconds).toResource
         yield shown
       noException should be thrownBy prepared.use_.unsafeRunSync()
