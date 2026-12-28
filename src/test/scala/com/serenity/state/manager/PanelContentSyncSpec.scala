@@ -69,7 +69,8 @@ class PanelContentSyncSpec extends AnyFlatSpec with Matchers:
   private def panelContent(state: AppState): SurfaceContent =
     state.surfaceById(panelId).map(_.content).getOrElse(fail("panel gone"))
 
-  private def heading(name: String, line: Int): Symbol = Symbol(name, SymbolKind.Heading, Location(line, 0))
+  private def heading(name: String, line: Int): Symbol =
+    Symbol(name, SymbolKind.Heading, Location(line, 0), level = Some(1))
 
   "A docked outline" should "ask for a debounced re-parse after an edit, rather than re-parsing on the keystroke" in {
     val (withDoc, bufferId) = shownInActivePane(AppState.initial, "# One\n", "a.md")
