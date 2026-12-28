@@ -7,8 +7,8 @@ import scala.concurrent.Await
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
-import cats.effect.{Deferred, IO}
 import cats.effect.unsafe.implicits.global
+import cats.effect.{Deferred, IO}
 import cats.syntax.all.*
 import com.serenity.state.models.CaretStyle
 import com.serenity.testkit.{SdlNativeTest, TestFontSpecs, TestMeasure}
