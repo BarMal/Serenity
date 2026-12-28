@@ -7,7 +7,7 @@ import cats.effect.{IO, Ref, Resource}
 import com.serenity.app.AppRuntime
 import com.serenity.config.AppConfig
 import com.serenity.frontend.FrontendRuntime
-import com.serenity.input.InputHandler
+import com.serenity.input.{InputHandler, SystemClipboard}
 import com.serenity.keystroke.KeyStrokeInfo
 import com.serenity.keystroke.events.Event
 import com.serenity.rope.Balance
@@ -49,6 +49,7 @@ class AppRuntimeStartupWarmUpSpec extends AnyFlatSpec with Matchers:
         cursorOnly = (_, _) => IO.unit
       )
       AppRuntime.run(
+        systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
         initialViewportSize = ViewportSize(100, 30),
         checkResize = IO.pure(None),
         runtime = FrontendRuntime(

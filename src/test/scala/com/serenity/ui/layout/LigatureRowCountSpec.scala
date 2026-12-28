@@ -1,12 +1,12 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
 import java.util.concurrent.Executor
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.fonts.FontLoader
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -22,12 +22,12 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
   private val bufferId         = BufferId(1)
   private val inline: Executor = _.run()
 
-  private def ligatureFont(sizePt: Float = 12.0f): Font =
-    AwtFonts.previewCodeFont(config.copy(fontSize = sizePt, enableLigatures = true))
+  private def ligatureFont(sizePt: Float = 12.0f): FontSpec =
+    FontLoader.previewCodeSpec(config.copy(fontSize = sizePt, enableLigatures = true))
 
-  private def cacheWithCertificate(font: Font): WrappedLineCache.Bounded =
+  private def cacheWithCertificate(font: FontSpec): WrappedLineCache.Bounded =
     val cache = WrappedLineCache.bounded(layoutMemos = TestMeasure.layoutMemos(inline))
-    val key   = NominalAdvances.Key(AwtFonts.spec(font))
+    val key   = NominalAdvances.Key(font)
     cache.layoutMemos.rowCertificates.of(key)
     cache.layoutMemos.rowCertificates.of(key) shouldBe defined
     cache
@@ -38,13 +38,13 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
     else s"  def step$line(value: Int): Int = value * 2 + $line"
   }
 
-  private def wrapped(text: String, widthPx: Int, font: Font): Int =
+  private def wrapped(text: String, widthPx: Int, font: FontSpec): Int =
     TextLayoutSnapshot
       .boundedVisualLinesForText(
         text,
         0,
         widthPx,
-        AwtFonts.spec(font),
+        font,
         cellMetricsOverride = Some(TestMeasure.cellMetrics(font)),
         wrapCache = TestMeasure.wrapCache()
       )
@@ -54,14 +54,14 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
   private def counted(
     buffer: Buffer,
     widthPx: Int,
-    font: Font,
+    font: FontSpec,
     cache: WrappedLineCache,
     painted: Map[Int, Int] = Map.empty
   ): Vector[Int] =
     val rows = VisualRowCounts.forBuffer(
       buffer,
       widthPx,
-      AwtFonts.spec(font),
+      font,
       Some(TestMeasure.cellMetrics(font)),
       false,
       cache,
@@ -88,7 +88,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
   it should "count lines either side of the certificate's decision as the wrap does" in {
     val font   = ligatureFont()
     val text   = source(0)
-    val total  = TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(font), text)
+    val total  = TestMeasure.measurer.glyphWidthPx(font, text)
     val buffer = Buffer.fromString(bufferId, text)
     List(-2, -1, 0, 1, 2).foreach { offset =>
       val width = math.max(1, math.round(total) + offset)
@@ -123,7 +123,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
     val font   = ligatureFont()
     val buffer = Buffer.fromString(bufferId, source.mkString("\n"))
     val cache  = cacheWithCertificate(font)
-    val key    = NominalAdvances.Key(AwtFonts.spec(font))
+    val key    = NominalAdvances.Key(font)
 
     val rows = counted(buffer, 1472, font, cache, painted = Map(3 -> 2))
 
@@ -140,7 +140,7 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
 
     counted(buffer, 1472, font, cache, painted = Map(3 -> 1, 4 -> 1))
 
-    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(AwtFonts.spec(font))) shouldBe defined
+    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(font)) shouldBe defined
   }
 
   it should "not count a line the certificate did not call one row as a miscount" in {
@@ -150,17 +150,17 @@ class LigatureRowCountSpec extends AnyFlatSpec with Matchers:
 
     counted(buffer, 1472, font, cache, painted = Map(0 -> 3))
 
-    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(AwtFonts.spec(font))) shouldBe defined
+    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(font)) shouldBe defined
   }
 
   it should "also revoke the certificate of a font set without ligatures" in {
-    val font   = AwtFonts.previewCodeFont(config.copy(enableLigatures = false))
+    val font   = FontLoader.previewCodeSpec(config.copy(enableLigatures = false))
     val buffer = Buffer.fromString(bufferId, source.mkString("\n"))
     val cache  = WrappedLineCache.bounded(layoutMemos = TestMeasure.layoutMemos(inline))
 
     counted(buffer, 1472, font, cache, painted = Map(3 -> 2))
 
-    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(AwtFonts.spec(font))) shouldBe None
+    cache.layoutMemos.rowCertificates.of(NominalAdvances.Key(font)) shouldBe None
   }
 
   it should "drop the row counts already kept, so lines counted by the old certificate are counted again" in {

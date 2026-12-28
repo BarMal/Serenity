@@ -5,7 +5,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{SourcePaths, TestFontSpecs, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -81,7 +81,7 @@ class SkiaTextCachesSpec extends AnyFlatSpec with Matchers:
         .filter(path =>
           Files.readAllLines(path).asScala.exists(_.matches("""\s*(private\S*\s+)?(lazy\s+)?val\s+shared\b.*"""))
         )
-        .map(path => root.relativize(path).toString)
+        .map(path => SourcePaths.relative(root, path))
         .toList
     }
 

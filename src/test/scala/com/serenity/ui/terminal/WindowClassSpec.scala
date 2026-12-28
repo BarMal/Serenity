@@ -6,6 +6,7 @@ import java.nio.file.Paths
 import java.util.concurrent.TimeUnit
 
 import com.serenity.TestTemp
+import com.serenity.testkit.DisplayExclusive
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -21,7 +22,8 @@ class WindowClassSpec extends AnyFlatSpec with Matchers:
     launched.filter(_.startsWith("window class:")) shouldBe List("window class: serenity")
   }
 
-  private def launched: List[String] =
+  // The child's window is on the shared display until it exits, so the display is held until then.
+  private def launched: List[String] = DisplayExclusive:
     val process = new ProcessBuilder(
       Paths.get(System.getProperty("java.home"), "bin", "java").toString,
       "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED",
