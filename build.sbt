@@ -3,6 +3,8 @@ import sbtassembly.MergeStrategy
 import com.serenity.release.PackageVersion
 import com.serenity.build.TestShards
 import com.serenity.build.ScalafmtWarmup
+// sbt's task linter fails the build instead of warning, so a `.value` looked up inside an `if` cannot slip back in.
+import sbt.dsl.LinterLevel.Abort
 import org.scalafmt.interfaces.RepositoryCredential
 import sbt.librarymanagement.MavenRepository
 
