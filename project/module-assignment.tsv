@@ -84,6 +84,7 @@ state/manager/AutoSave.scala	model
 state/manager/ClipboardHistoryPicker.scala	model
 state/manager/ClosedBufferRetention.scala	render
 state/manager/CommandRunnerOpening.scala	render
+state/manager/CommitTransitions.scala	render
 state/manager/ConfigFileSync.scala	config
 state/manager/ConfigFileWatch.scala	base
 state/manager/CursorPeekAnchorResolution.scala	layout
