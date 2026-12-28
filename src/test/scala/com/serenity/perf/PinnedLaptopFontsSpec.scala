@@ -20,3 +20,13 @@ class PinnedLaptopFontsSpec extends AnyFlatSpec with Matchers:
     above should be >= 1f
     below should be >= 1f
   }
+
+  "The configuration the frame counts are taken under" should "name only fonts the app ships" in {
+    val fonts = FrameCountScenarios.pinnedConfig.editorConfig.fontConfig
+    List(fonts.codeFontFamily, fonts.textFontFamily, fonts.uiFontFamily).filterNot(shipped) shouldBe Nil
+  }
+
+  private def shipped(family: String): Boolean =
+    List("ttf", "otf").exists(kind =>
+      Option(getClass.getResource(s"/fonts/${family.replace(" ", "")}-Regular.$kind")).isDefined
+    )
