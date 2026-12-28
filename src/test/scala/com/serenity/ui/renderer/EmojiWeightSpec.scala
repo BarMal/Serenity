@@ -1,11 +1,8 @@
 package com.serenity.ui.renderer
 
-import java.awt.{Font, GraphicsEnvironment}
-import java.nio.file.Paths
-
 import com.serenity.ReferenceFrames
 import com.serenity.state.models.TextVisualLine
-import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
 import com.serenity.ui.layout.{CellMetrics, RichTextContext, TextLayoutSnapshot}
@@ -27,37 +24,29 @@ class EmojiWeightSpec extends AnyFlatSpec with Matchers:
 
   private val fallback = FontFallback(Vector.empty, FontLoader.emojiFontFamily)
 
-  private val proseFont =
-    val font = Font.createFont(
-      Font.TRUETYPE_FONT,
-      Paths.get(getClass.getResource("/fonts/SerenityProseTest.ttf").toURI).toFile
-    )
-    val _ = GraphicsEnvironment.getLocalGraphicsEnvironment.registerFont(font)
-    font
+  private def fontOf(bold: Boolean): FontSpec = BundledFontSpecs.proseTest(sizePx).copy(bold = bold)
 
-  private def fontOf(style: Int): Font = proseFont.deriveFont(style, sizePx)
-
-  private def rowOf(text: String, style: Int): TextVisualLine =
+  private def rowOf(text: String, bold: Boolean): TextVisualLine =
     TextLayoutSnapshot
       .boundedVisualLinesForText(
         text,
         0,
         10_000,
-        AwtFonts.spec(fontOf(style)),
+        fontOf(bold),
         richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, fallback = fallback),
         wrapCache = TestMeasure.wrapCache()
       )
       .head
 
-  private def emojiAdvance(style: Int): Float =
-    rowOf(s"a${grin}b", style).widthPx - rowOf("ab", style).widthPx
+  private def emojiAdvance(bold: Boolean): Float =
+    rowOf(s"a${grin}b", bold).widthPx - rowOf("ab", bold).widthPx
 
-  private def textStyle(style: Int): TextStyle = if style == Font.BOLD then TextStyle.bold else TextStyle.normal
+  private def textStyle(bold: Boolean): TextStyle = if bold then TextStyle.bold else TextStyle.normal
 
-  private def paint(style: Int): ArgbPixels =
-    val line      = rowOf(grin, style)
+  private def paint(bold: Boolean): ArgbPixels =
+    val line      = rowOf(grin, bold)
     val metrics   = CellMetrics(charWidth = 8, lineHeight = line.heightPx, ascent = line.ascentPx)
-    val reference = ReferenceFrames.over(120, 80, metrics, fontOf(Font.PLAIN), 120, 80)
+    val reference = ReferenceFrames.over(120, 80, metrics, fontOf(bold = false), 120, 80)
     val surface   = reference.surface
     surface.setForegroundColor(black)
     surface.setBackgroundColor(white)
@@ -70,7 +59,7 @@ class EmojiWeightSpec extends AnyFlatSpec with Matchers:
       line.ascentPx,
       line,
       Theme.light,
-      styledSegments = Some(List(StyledText(line.text, textStyle(style), black, white)))
+      styledSegments = Some(List(StyledText(line.text, textStyle(bold), black, white)))
     )
     reference.pixels
 
@@ -82,17 +71,17 @@ class EmojiWeightSpec extends AnyFlatSpec with Matchers:
     yield 1).size
 
   "Emoji in a measured row" should "measure the same advance in bold as in regular" in {
-    emojiAdvance(Font.BOLD) shouldBe emojiAdvance(Font.PLAIN) +- 0.01f
+    emojiAdvance(bold = true) shouldBe emojiAdvance(bold = false) +- 0.01f
   }
 
   it should "measure the advance of the bundled emoji face, not zero" in {
-    emojiAdvance(Font.PLAIN) should be > (sizePx / 2)
+    emojiAdvance(bold = false) should be > (sizePx / 2)
   }
 
   "A painted emoji" should "get heavier when the text is bold" in {
-    ink(paint(Font.BOLD)) should be > (ink(paint(Font.PLAIN)) * 1.05).toInt
+    ink(paint(bold = true)) should be > (ink(paint(bold = false)) * 1.05).toInt
   }
 
   it should "draw something at all in regular" in {
-    ink(paint(Font.PLAIN)) should be > 50
+    ink(paint(bold = false)) should be > 50
   }

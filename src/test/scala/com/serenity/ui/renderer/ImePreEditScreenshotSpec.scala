@@ -1,13 +1,11 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
 import java.io.File
-import java.nio.file.Paths
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.{ArgbPixels, AwtFonts, PngEvidence, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, PngEvidence, TestMeasure}
 import com.serenity.ui.layout.{Layout, ViewportSize}
 import com.serenity.ui.theme.Theme
 import com.serenity.{ChromeOn, ReferenceFrames}
@@ -27,10 +25,7 @@ class ImePreEditScreenshotSpec extends AnyFlatSpec with Matchers:
   private val heightPx = 150
   private val bufferId = BufferId(1)
 
-  private val codeFont =
-    Font
-      .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
-      .deriveFont(Font.PLAIN, 18.0f)
+  private val codeFont = BundledFontSpecs.monaspaceNeon(18.0f)
 
   private val metrics  = TestMeasure.cellMetrics(codeFont)
   private val viewport = ViewportSize(widthPx / metrics.charWidth, heightPx / metrics.lineHeight)
@@ -71,8 +66,8 @@ class ImePreEditScreenshotSpec extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       viewport,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
+      codeFont,
+      codeFont,
       metrics,
       None,
       TestMeasure.renderCaches()
