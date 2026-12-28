@@ -58,3 +58,8 @@ class ReadoutFramesSpec extends AnyFlatSpec with Matchers with ReleasesStateMana
       "readout_off.rest_frame.prose"
     )
   }
+
+  they should "each report their allocation, so the on and off sides can be compared by it" in
+    ReadoutFrames.benchmarks
+      .map(_.name)
+      .foreach(name => withClue(name)(BenchmarkRunner.tracksAllocation(name) shouldBe true))
