@@ -99,5 +99,5 @@ class MarkdownPreviewGroundSpec extends AnyFlatSpec with Matchers:
     }
 
     it should "keep the panel colour behind inline code" in {
-      pixelsOf(theme.panel.background, s"${prose}\nSome `code` here.\n", theme) should be > 0
+      pixelsOf(theme.panel.background, s"$prose\nSome `code` here.\n", theme) should be > 0
     }

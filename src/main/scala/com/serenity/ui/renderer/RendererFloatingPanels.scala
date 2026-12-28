@@ -207,7 +207,8 @@ object RendererFloatingPanels:
       RendererPaneContent.renderReadOnlyText(previewBuffer, textRect, previewState, context, previewSnapshot)
     }
 
-  /** The preview shows a document, so its frame is filled as one: rows on the panel's colour would each read as a box. */
+  /** The preview shows a document, so its frame is filled as one: rows on the panel's colour would each read as a box.
+    */
   private def documentGround(theme: Theme): Theme =
     theme.copy(panel = ThemeColor(theme.foreground, theme.background))
 
