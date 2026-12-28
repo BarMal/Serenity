@@ -104,6 +104,8 @@ object SdlLayouts:
     "SDL_EVENT_WINDOW_FOCUS_LOST"             -> 527L,
     "SDL_EVENT_WINDOW_CLOSE_REQUESTED"        -> 528L,
     "SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED"  -> 532L,
+    "SDL_EVENT_WINDOW_ENTER_FULLSCREEN"       -> 535L,
+    "SDL_EVENT_WINDOW_LEAVE_FULLSCREEN"       -> 536L,
     "SDL_EVENT_KEY_DOWN"                      -> 768L,
     "SDL_EVENT_KEY_UP"                        -> 769L,
     "SDL_EVENT_TEXT_EDITING"                  -> 770L,

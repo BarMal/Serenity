@@ -10,7 +10,7 @@ import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.input.FileDropHandler
-import com.serenity.state.models.PointerShape
+import com.serenity.state.models.{FullScreenRequest, PointerShape}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{DevicePixels, ScreenIdentity}
@@ -28,6 +28,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     case MinimumSize(width: Int, height: Int)
     case Cursor(cursor: SdlLayouts.SystemCursor)
     case TextInputAt(area: SdlRect)
+    case FullScreen(on: Boolean)
     case Raise, Hide, EndComposition
 
   final private class Recording extends SdlWindowCommands:
@@ -43,6 +44,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     def hide(): Unit                                     = add(Asked.Hide)
     def endComposition(): Unit                           = add(Asked.EndComposition)
     def setTextInputArea(area: SdlRect): Unit            = add(Asked.TextInputAt(area))
+    def setFullScreen(on: Boolean): Unit                 = add(Asked.FullScreen(on))
 
   final private class Harness(val commands: Recording, val hub: SdlEventHub, val control: SdlWindowControl):
     def report(event: SdlEvent, scale: Double = 0.0): IO[Unit] = hub.publish(SdlEvent.Stamped(event, 1L), scale)
@@ -335,6 +337,48 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     run(window.report(SdlEvent.WindowKind.FocusGained, 0, 0) *> window.report(SdlEvent.Quit))
     asked() shouldBe 1
     run(window.hub.events.take(2).compile.toList).map(_.event) should have length 2
+  }
+
+  "An SDL window's full screen" should "be asked of SDL from a windowed window, on Enter or on Toggle" in
+    List(FullScreenRequest.Enter, FullScreenRequest.Toggle).foreach { request =>
+      val window = harness
+      window.control.requestFullScreen(request)
+      withClue(s"$request: ")(window.commands.asked shouldBe Vector(Asked.FullScreen(true)))
+    }
+
+  it should "ask nothing to leave a full screen the window is not in" in {
+    val window = harness
+    window.control.requestFullScreen(FullScreenRequest.Leave)
+    window.commands.asked shouldBe empty
+  }
+
+  it should "be full screen once SDL says the window entered it, and windowed once SDL says it left" in {
+    val window = harness
+    window.control.requestFullScreen(FullScreenRequest.Enter)
+    window.control.isFullScreen shouldBe false
+    run(window.report(SdlEvent.WindowKind.EnterFullScreen, 0, 0))
+    window.control.isFullScreen shouldBe true
+    run(window.report(SdlEvent.WindowKind.LeaveFullScreen, 0, 0))
+    window.control.isFullScreen shouldBe false
+  }
+
+  it should "be left through SDL from full screen, on Leave or on Toggle" in
+    List(FullScreenRequest.Leave, FullScreenRequest.Toggle).foreach { request =>
+      val window = harness
+      run(window.report(SdlEvent.WindowKind.EnterFullScreen, 0, 0))
+      window.control.requestFullScreen(request)
+      withClue(s"$request: ")(window.commands.asked shouldBe Vector(Asked.FullScreen(false)))
+    }
+
+  // The compositor can take a window out of full screen without asking; a toggle then means "back in".
+  it should "resolve a toggle against what SDL last said, so one the compositor left is entered again" in {
+    val window = harness
+    run(
+      window.report(SdlEvent.WindowKind.EnterFullScreen, 0, 0) *>
+        window.report(SdlEvent.WindowKind.LeaveFullScreen, 0, 0)
+    )
+    window.control.requestFullScreen(FullScreenRequest.Toggle)
+    window.commands.asked shouldBe Vector(Asked.FullScreen(true))
   }
 
   "The surface of an SDL window" should "be laid out in the current cells over the window's logical size" in {

@@ -19,6 +19,9 @@ private[sdl] trait SdlWindowCommands:
   /** Where text is being typed, in the window's [[WindowUnits]], for the input method's candidates. */
   def setTextInputArea(area: SdlRect): Unit
 
+  /** Asks for full screen or out of it; the window system may refuse, and says what it did with an event. */
+  def setFullScreen(on: Boolean): Unit
+
 private[sdl] object SdlWindowCommands:
 
   /** Queues each command for the window's SDL thread and gives `report` SDL's reason when it refuses one. */
@@ -34,6 +37,7 @@ private[sdl] object SdlWindowCommands:
     def hide(): Unit                                  = ask(_.hideWindow(window.handle))
     def endComposition(): Unit                        = ask(_.clearComposition(window.handle))
     def setTextInputArea(area: SdlRect): Unit         = ask(_.setTextInputArea(window.handle, area, cursorOffset = 0))
+    def setFullScreen(on: Boolean): Unit              = ask(_.setWindowFullscreen(window.handle, on))
 
     def setCursor(cursor: SdlLayouts.SystemCursor): Unit =
       ask(sdl => cursorOn(sdl, cursor).flatMap(sdl.setCursor))

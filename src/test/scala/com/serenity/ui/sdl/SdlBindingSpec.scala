@@ -47,6 +47,12 @@ class SdlBindingSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       surface.pixels.byteSize should be >= surface.pitch.toLong * surface.height
     }
 
+  it should "take a window into full screen and back out" taggedAs SdlNativeTest in
+    withWindow(64, 48) { window =>
+      sdl.setWindowFullscreen(window, fullScreen = true) shouldBe Right(())
+      sdl.setWindowFullscreen(window, fullScreen = false) shouldBe Right(())
+    }
+
   it should "present pixels written into the surface, whole or by rectangle" taggedAs SdlNativeTest in
     withWindow(64, 48) { window =>
       val surface = sdl.surface(window).fold(error => fail(error.describe), identity)

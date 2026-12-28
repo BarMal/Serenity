@@ -126,6 +126,15 @@ class SdlEventDecodeSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "read the window entering and leaving full screen" in {
+    withEvent("SDL_EVENT_WINDOW_ENTER_FULLSCREEN")((_, _) => ())(
+      _ shouldBe SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, 0, 0)
+    )
+    withEvent("SDL_EVENT_WINDOW_LEAVE_FULLSCREEN")((_, _) => ())(
+      _ shouldBe SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, 0, 0)
+    )
+  }
+
   it should "read the events that carry nothing" in {
     withEvent("SDL_EVENT_QUIT")((_, _) => ())(_ shouldBe SdlEvent.Quit)
     withEvent("SDL_EVENT_CLIPBOARD_UPDATE")((_, _) => ())(_ shouldBe SdlEvent.ClipboardUpdate)

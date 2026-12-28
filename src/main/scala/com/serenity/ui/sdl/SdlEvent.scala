@@ -41,7 +41,7 @@ object SdlEvent:
 
   enum WindowKind:
     case Shown, Resized, PixelSizeChanged, MouseEnter, MouseLeave, FocusGained, FocusLost, CloseRequested,
-      DisplayScaleChanged
+      DisplayScaleChanged, EnterFullScreen, LeaveFullScreen
 
   private val windowKinds: Map[Int, WindowKind] = Map(
     SdlLayouts.eventType("SDL_EVENT_WINDOW_SHOWN")                 -> WindowKind.Shown,
@@ -52,7 +52,9 @@ object SdlEvent:
     SdlLayouts.eventType("SDL_EVENT_WINDOW_FOCUS_GAINED")          -> WindowKind.FocusGained,
     SdlLayouts.eventType("SDL_EVENT_WINDOW_FOCUS_LOST")            -> WindowKind.FocusLost,
     SdlLayouts.eventType("SDL_EVENT_WINDOW_CLOSE_REQUESTED")       -> WindowKind.CloseRequested,
-    SdlLayouts.eventType("SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED") -> WindowKind.DisplayScaleChanged
+    SdlLayouts.eventType("SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED") -> WindowKind.DisplayScaleChanged,
+    SdlLayouts.eventType("SDL_EVENT_WINDOW_ENTER_FULLSCREEN")      -> WindowKind.EnterFullScreen,
+    SdlLayouts.eventType("SDL_EVENT_WINDOW_LEAVE_FULLSCREEN")      -> WindowKind.LeaveFullScreen
   )
 
   private def offset(field: String): Long = SdlLayouts.offset(field)
