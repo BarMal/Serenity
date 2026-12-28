@@ -40,11 +40,12 @@ object SdlEvent:
   final case class Stamped(event: SdlEvent, timestampNanos: Long)
 
   enum WindowKind:
-    case Shown, Resized, PixelSizeChanged, MouseEnter, MouseLeave, FocusGained, FocusLost, CloseRequested,
+    case Shown, Moved, Resized, PixelSizeChanged, MouseEnter, MouseLeave, FocusGained, FocusLost, CloseRequested,
       DisplayScaleChanged, EnterFullScreen, LeaveFullScreen
 
   private val windowKinds: Map[Int, WindowKind] = Map(
     SdlLayouts.eventType("SDL_EVENT_WINDOW_SHOWN")                 -> WindowKind.Shown,
+    SdlLayouts.eventType("SDL_EVENT_WINDOW_MOVED")                 -> WindowKind.Moved,
     SdlLayouts.eventType("SDL_EVENT_WINDOW_RESIZED")               -> WindowKind.Resized,
     SdlLayouts.eventType("SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED")    -> WindowKind.PixelSizeChanged,
     SdlLayouts.eventType("SDL_EVENT_WINDOW_MOUSE_ENTER")           -> WindowKind.MouseEnter,

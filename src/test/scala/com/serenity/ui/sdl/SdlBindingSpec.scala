@@ -53,6 +53,12 @@ class SdlBindingSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       sdl.setWindowFullscreen(window, fullScreen = false) shouldBe Right(())
     }
 
+  it should "read where a window is, though the dummy driver cannot say what frame surrounds it" taggedAs SdlNativeTest in
+    withWindow(64, 48) { window =>
+      sdl.windowPosition(window).isRight shouldBe true
+      sdl.windowBorders(window) shouldBe a[Left[?, ?]]
+    }
+
   it should "present pixels written into the surface, whole or by rectangle" taggedAs SdlNativeTest in
     withWindow(64, 48) { window =>
       val surface = sdl.surface(window).fold(error => fail(error.describe), identity)

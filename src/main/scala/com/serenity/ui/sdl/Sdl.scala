@@ -126,6 +126,28 @@ final class Sdl private (
   def windowSizeInPixels(window: SdlWindow): Either[SdlError, (Int, Int)] =
     sizeOf(GetWindowSizeInPixels, window)
 
+  /** Where the window's own area is, in its [[WindowUnits]]; Wayland does not say, and SDL then gives where it last
+    * asked to put it.
+    */
+  def windowPosition(window: SdlWindow): Either[SdlError, (Int, Int)] =
+    sizeOf(GetWindowPosition, window)
+
+  /** The frame around the window, in its [[WindowUnits]]. A driver that cannot say refuses. */
+  def windowBorders(window: SdlWindow): Either[SdlError, WindowBorders] =
+    scratch { area =>
+      val sides             = area.allocate(ValueLayout.JAVA_INT, 4L)
+      def side(index: Long) = sides.getAtIndex(ValueLayout.JAVA_INT, index)
+      checked(GetWindowBordersSize)(
+        handle(GetWindowBordersSize).invokeExact(
+          window.handle,
+          sides.asSlice(0L, 4L),
+          sides.asSlice(4L, 4L),
+          sides.asSlice(8L, 4L),
+          sides.asSlice(12L, 4L)
+        ): Boolean
+      ).map(_ => WindowBorders(top = side(0L), left = side(1L), bottom = side(2L), right = side(3L)))
+    }
+
   private def sizeOf(function: SdlFunction, window: SdlWindow): Either[SdlError, (Int, Int)] =
     scratch { area =>
       val width  = area.allocate(ValueLayout.JAVA_INT)

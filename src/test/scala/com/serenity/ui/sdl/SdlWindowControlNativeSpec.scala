@@ -25,6 +25,8 @@ class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
   // Read apart from `assume`, which would print the whole environment into the log of a run without one.
   private val onWayland = sys.env.contains("WAYLAND_DISPLAY")
 
+  private lazy val onX11 = sys.env.contains("DISPLAY") && sdl.videoDrivers.contains("x11")
+
   private lazy val sdl: Sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)) match
     case Right(loaded) => loaded
     case Left(error)   => fail(s"libSDL3 did not load: ${error.describe}")
@@ -135,4 +137,18 @@ class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
       }
     }
     sizes.foreach((surface, pixels) => surface shouldBe pixels)
+  }
+
+  it should "say where an X11 window is, and the frame around it" taggedAs SdlNativeTest in {
+    assume(onX11, "no X server to open a window on")
+    val (placed, refused) = controlling("x11") { (_, control) =>
+      val seen = new AtomicReference(Option.empty[WindowBounds])
+      IO(control.observeBounds(bounds => seen.set(Some(bounds)))) *> eventually(seen.get)
+    }
+    (placed.inner.width, placed.inner.height) shouldBe (640, 480)
+    placed.outer.x should be <= placed.inner.x
+    placed.outer.y should be <= placed.inner.y
+    placed.outer.x + placed.outer.width should be >= placed.inner.x + placed.inner.width
+    placed.outer.y + placed.outer.height should be >= placed.inner.y + placed.inner.height
+    refused shouldBe empty
   }

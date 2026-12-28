@@ -29,7 +29,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     case Cursor(cursor: SdlLayouts.SystemCursor)
     case TextInputAt(area: SdlRect)
     case FullScreen(on: Boolean)
-    case Raise, Hide, EndComposition
+    case Raise, Hide, EndComposition, Bounds
 
   final private class Recording extends SdlWindowCommands:
     private val seen = new AtomicReference(Vector.empty[Asked])
@@ -45,6 +45,11 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     def endComposition(): Unit                           = add(Asked.EndComposition)
     def setTextInputArea(area: SdlRect): Unit            = add(Asked.TextInputAt(area))
     def setFullScreen(on: Boolean): Unit                 = add(Asked.FullScreen(on))
+    val bounds                                           = new AtomicReference(Placed)
+
+    def readBounds(deliver: WindowBounds => Unit): Unit =
+      add(Asked.Bounds)
+      deliver(bounds.get)
 
   final private class Harness(val commands: Recording, val hub: SdlEventHub, val control: SdlWindowControl):
     def report(event: SdlEvent, scale: Double = 0.0): IO[Unit] = hub.publish(SdlEvent.Stamped(event, 1L), scale)
@@ -52,6 +57,9 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
       report(SdlEvent.Window(kind, width, height))
 
   private val cells = CellMetrics(charWidth = 10, lineHeight = 20, ascent = 15)
+
+  private val Placed = WindowBounds(outer = SdlRect(96, 76, 808, 632), inner = SdlRect(100, 100, 800, 600))
+  private val Moved  = WindowBounds(outer = SdlRect(196, 76, 808, 632), inner = SdlRect(200, 100, 800, 600))
 
   /** The id SDL gave the window; a drop with [[SdlEvent.NoWindow]] is the desktop asking the application to open files.
     */
@@ -343,6 +351,90 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     run(window.report(SdlEvent.WindowKind.FocusGained, 0, 0) *> window.report(SdlEvent.Quit))
     asked() shouldBe 1
     run(window.hub.events.take(2).compile.toList).map(_.event) should have length 2
+  }
+
+  it should "tell each focus observer, as well as the application, when it gains and loses the focus" in {
+    val window   = harness
+    val app      = new AtomicReference(Vector.empty[Boolean])
+    val observed = new AtomicReference(Vector.empty[(String, Boolean)])
+    window.control.setOnFocusChange { focused =>
+      val _ = app.updateAndGet(_ :+ focused)
+    }
+    List("accessibility", "other").foreach(name =>
+      window.control.observeFocus { focused =>
+        val _ = observed.updateAndGet(_ :+ (name -> focused))
+      }
+    )
+    run(
+      window.report(SdlEvent.WindowKind.FocusGained, 0, 0) *> window.report(SdlEvent.WindowKind.FocusLost, 0, 0)
+    )
+    app.get shouldBe Vector(true, false)
+    observed.get shouldBe Vector("accessibility" -> true, "other" -> true, "accessibility" -> false, "other" -> false)
+  }
+
+  it should "still tell the other focus observers when one throws" in {
+    val window   = harness
+    val observed = new AtomicReference(Vector.empty[Boolean])
+    window.control.setOnFocusChange(_ => throw new IllegalStateException("boom"))
+    window.control.observeFocus(_ => throw new IllegalStateException("boom too"))
+    window.control.observeFocus { focused =>
+      val _ = observed.updateAndGet(_ :+ focused)
+    }
+    run(window.report(SdlEvent.WindowKind.FocusGained, 0, 0))
+    observed.get shouldBe Vector(true)
+  }
+
+  "An SDL window's place on the screen" should "be read for a new observer at once" in {
+    val window = harness
+    val seen   = new AtomicReference(Vector.empty[WindowBounds])
+    window.control.observeBounds { bounds =>
+      val _ = seen.updateAndGet(_ :+ bounds)
+    }
+    window.commands.asked shouldBe Vector(Asked.Bounds)
+    seen.get shouldBe Vector(Placed)
+  }
+
+  it should "be read again, for every observer, when the window is shown, moves, is resized or changes scale or full screen" in {
+    val window = harness
+    val seen   = new AtomicReference(Vector.empty[(String, WindowBounds)])
+    List("accessibility", "other").foreach(name =>
+      window.control.observeBounds { bounds =>
+        val _ = seen.updateAndGet(_ :+ (name -> bounds))
+      }
+    )
+    window.commands.bounds.set(Moved)
+    val placing = List(
+      SdlEvent.Window(SdlEvent.WindowKind.Shown, 0, 0),
+      SdlEvent.Window(SdlEvent.WindowKind.Moved, 200, 100),
+      SdlEvent.Window(SdlEvent.WindowKind.Resized, 800, 600),
+      SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, 0, 0),
+      SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, 0, 0),
+      SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, 0, 0)
+    )
+    run(placing.traverse_(window.report(_, scale = 1.0)))
+    window.commands.asked.count(_ == Asked.Bounds) shouldBe 2 + placing.size
+    seen.get.drop(2) shouldBe Vector.fill(placing.size)(Vector("accessibility" -> Moved, "other" -> Moved)).flatten
+  }
+
+  it should "not be asked of SDL while nobody observes it" in {
+    val window = harness
+    run(
+      window.report(SdlEvent.WindowKind.Moved, 200, 100) *> window.report(SdlEvent.WindowKind.Resized, 900, 700)
+    )
+    window.commands.asked shouldBe empty
+  }
+
+  it should "not be read for a focus change, a pixel size change or a close request" in {
+    val window = harness
+    window.control.observeBounds(_ => ())
+    run(
+      List(
+        SdlEvent.Window(SdlEvent.WindowKind.FocusGained, 0, 0),
+        SdlEvent.Window(SdlEvent.WindowKind.PixelSizeChanged, 1600, 1200),
+        SdlEvent.Window(SdlEvent.WindowKind.MouseEnter, 0, 0)
+      ).traverse_(window.report(_))
+    )
+    window.commands.asked shouldBe Vector(Asked.Bounds)
   }
 
   "An SDL window's full screen" should "be asked of SDL from a windowed window, on Enter or on Toggle" in

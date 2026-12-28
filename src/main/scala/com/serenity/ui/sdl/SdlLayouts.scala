@@ -96,6 +96,7 @@ object SdlLayouts:
     "SDL_GL_CONTEXT_PROFILE_ES"               -> 4L,
     "SDL_EVENT_QUIT"                          -> 256L,
     "SDL_EVENT_WINDOW_SHOWN"                  -> 514L,
+    "SDL_EVENT_WINDOW_MOVED"                  -> 517L,
     "SDL_EVENT_WINDOW_RESIZED"                -> 518L,
     "SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED"     -> 519L,
     "SDL_EVENT_WINDOW_MOUSE_ENTER"            -> 524L,
