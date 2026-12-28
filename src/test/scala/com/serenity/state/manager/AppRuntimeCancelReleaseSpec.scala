@@ -8,7 +8,7 @@ import com.serenity.TestTemp
 import com.serenity.app.AppRuntime
 import com.serenity.config.AppConfig
 import com.serenity.frontend.FrontendRuntime
-import com.serenity.input.InputHandler
+import com.serenity.input.{InputHandler, SystemClipboard}
 import com.serenity.keystroke.KeyStrokeInfo
 import com.serenity.keystroke.events.Event
 import com.serenity.rope.Balance
@@ -45,6 +45,7 @@ class AppRuntimeCancelReleaseSpec extends AnyFlatSpec with Matchers:
       firstFrame <- Deferred[IO, Unit]
       runtime <- AppRuntime
         .run(
+          systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
           initialViewportSize = ViewportSize(120, 40),
           checkResize = IO.pure(None),
           runtime = FrontendRuntime(_ => IO.pure(SilentInputHandler), drawNothing, drawNothing),

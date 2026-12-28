@@ -22,9 +22,9 @@ object WindowsClipboard:
   private val OpenRetryDelay: FiniteDuration = 40.millis
 
   def apply(): SystemClipboard[IO] =
-    SystemClipboard(
-      readText = whenOpen(IO.blocking(Win32.read())).map(_.flatten),
-      writeText = text => whenOpen(IO.blocking(Win32.write(encode(text)))).map(_.flatten)
+    SystemClipboard.guarded(
+      read = whenOpen(IO.blocking(Win32.read())).map(_.flatten),
+      write = text => whenOpen(IO.blocking(Win32.write(encode(text)))).map(_.flatten)
     )
 
   /** Runs `attempt` until it finds the clipboard free (`Some`), waiting between tries; another app may hold it. */

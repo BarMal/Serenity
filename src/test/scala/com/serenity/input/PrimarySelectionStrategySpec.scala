@@ -36,10 +36,13 @@ class PrimarySelectionStrategySpec extends AnyFlatSpec with Matchers:
   it should "have none on macOS and Windows" in {
     ClipboardStrategy.primaryFor(ClipboardStrategy.ExternalTool(ExternalClipboardTool.Pbcopy)) shouldBe
       None
-    ClipboardStrategy.primaryFor(ClipboardStrategy.Awt) shouldBe None
-    ClipboardStrategy.primaryFor(
-      ClipboardStrategy.forHost(ClipboardHost.Window, "Windows 11", Map.empty, _ => true)
-    ) shouldBe None
+    List("Mac OS X", "Windows 11").foreach { osName =>
+      withClue(s"$osName: ") {
+        ClipboardStrategy.primaryFor(
+          ClipboardStrategy.forHost(ClipboardHost.Window, osName, Map.empty, _ => true)
+        ) shouldBe None
+      }
+    }
   }
 
   it should "have none for a terminal, whose own emulator keeps the primary selection" in {

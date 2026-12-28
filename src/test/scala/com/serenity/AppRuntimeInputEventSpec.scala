@@ -237,6 +237,7 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers with ReleasesSt
         override def shutdown: IO[Unit]                             = IO.unit
       fiber <- AppRuntime
         .run(
+          systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
           initialViewportSize = ViewportSize(120, 40),
           checkResize = IO.pure(None),
           runtime = FrontendRuntime(
@@ -295,6 +296,7 @@ class AppRuntimeInputEventSpec extends AnyFlatSpec with Matchers with ReleasesSt
         override def shutdown: IO[Unit] = IO.unit
       result <- AppRuntime
         .run(
+          systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
           initialViewportSize = ViewportSize(120, 40),
           checkResize = IO.pure(None),
           runtime = FrontendRuntime(

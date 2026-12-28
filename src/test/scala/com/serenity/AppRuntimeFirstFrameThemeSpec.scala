@@ -8,7 +8,7 @@ import cats.syntax.all.*
 import com.serenity.app.AppRuntime
 import com.serenity.config.{AppConfig, ThemeFollowConfig}
 import com.serenity.frontend.FrontendRuntime
-import com.serenity.input.InputHandler
+import com.serenity.input.{InputHandler, SystemClipboard}
 import com.serenity.keystroke.KeyStrokeInfo
 import com.serenity.keystroke.events.Event
 import com.serenity.rope.Balance
@@ -65,6 +65,7 @@ class AppRuntimeFirstFrameThemeSpec extends AnyFlatSpec with Matchers:
             )
           }
         AppRuntime.run(
+          systemClipboard = SystemClipboard.infallible[IO](read = IO.none, write = _ => IO.unit),
           initialViewportSize = ViewportSize(100, 30),
           checkResize = IO.pure(None),
           runtime = FrontendRuntime(
