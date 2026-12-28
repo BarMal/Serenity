@@ -13,8 +13,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** #3225 S4: with a `manuscript.conf` beside the document, Go to Heading lists the whole book in the conf's order. The
-  * document being edited answers from its buffer, so unsaved headings show; a source that could not be read shows as
-  * a row that cannot be picked.
+  * document being edited answers from its buffer, so unsaved headings show; a source that could not be read shows as a
+  * row that cannot be picked.
   */
 class BookHeadingPickerSpec extends AnyFlatSpec with Matchers:
 
@@ -50,8 +50,9 @@ class BookHeadingPickerSpec extends AnyFlatSpec with Matchers:
 
   private def choices(state: AppState): List[ListChoice] =
     (state.runtime.modalStack.map(_.modal).collect { case Modal.ListPicker(picker) => picker } ++
-      state.runtime.uiSurfaces.map(_.content).collect { case SurfaceContent.ModalWorkflow(Modal.ListPicker(p)) => p })
-      .headOption
+      state.runtime.uiSurfaces.map(_.content).collect {
+        case SurfaceContent.ModalWorkflow(Modal.ListPicker(p)) => p
+      }).headOption
       .map(_.items)
       .collect { case Loadable.Ready(list) => list.items.toList }
       .getOrElse(fail("expected a picker with choices"))

@@ -1,4 +1,4 @@
-package com.serenity.publish
+package com.serenity.document
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
@@ -7,7 +7,7 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.TestTemp
 import com.serenity.manuscript.ManuscriptProject
 import com.serenity.rope.Balance
-import com.serenity.state.models.{BookOutline, BookSource}
+import com.serenity.state.models.BookSource
 import com.serenity.ui.layout.{Location, Symbol, SymbolKind}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

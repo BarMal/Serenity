@@ -77,6 +77,8 @@ final case class Runtime(
     rangeStatistics: RangeStatisticsMemo = RangeStatisticsMemo(),
     // Never persisted: each outline section's word count, so an outline refresh counts only the sections an edit changed.
     sectionWords: SectionWordMemo = SectionWordMemo(),
+    // Never persisted: the headings of the book beside the focused document (#3225), as last read from disk.
+    bookOutline: Option[BookOutline] = None,
     // Never persisted: the last chrome layouts, which one keystroke's scene, hit-testing and accessibility paths share.
     chromeLayouts: ChromeLayoutMemo = ChromeLayoutMemo(),
     // Never persisted: the wraps measured while locating a caret, which are a function of the state alone.

@@ -15,6 +15,8 @@ enum FileIntent:
   case OpenFolder
   case OpenFileOrFolder
   case OpenRecentFile(path: Path)
+  // #3225: a heading in another of the book's sources, picked in Go to Heading.
+  case OpenFileAtLine(path: Path, line: Int)
   case OpenRecentFolder(path: Path)
   case ClearRecentFiles
   case OpenFileSearch

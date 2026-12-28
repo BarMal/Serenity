@@ -44,7 +44,9 @@ class ManuscriptProjectSyncSpec extends AnyFlatSpec with Matchers:
     val (withConf, confId) = withFile(withDoc, Path.of("/books/night/manuscript.conf"))
     val (back, _)          = withFile(withConf, Path.of("/books/night/01.md"))
     val saved = back.copy(persisted =
-      back.persisted.copy(buffers = back.persisted.buffers.updatedWith(confId)(_.map(b => b.copy(document = b.document.markedSaved))))
+      back.persisted.copy(buffers =
+        back.persisted.buffers.updatedWith(confId)(_.map(b => b.copy(document = b.document.markedSaved)))
+      )
     )
 
     ManuscriptProjectSync.loadDue(saved, back) shouldBe Some(Path.of("/books/night"))

@@ -85,6 +85,7 @@ final private[manager] class StateManagerOperationBoundary private (
       scheduleDocumentAnalysis() >>
       ModalEventReducer.findRefreshDue(fallbackState, committedState).traverse_(scheduleFindSearch) >>
       PanelContentSync.outlineRefreshDue(committedState, fallbackState).traverse_(scheduleOutlineRefresh) >>
+      ManuscriptProjectSync.scheduleRead(committedState, fallbackState, submit, postResult) >>
       PanelContentSync.explorerListingsDue(committedState, fallbackState).traverse_(listExplorerDirectory) >>
       scheduleSessionSaveIfDue(fallbackState, committedState) >>
       scheduleAutoSaveIfDue(fallbackState, committedState) >>

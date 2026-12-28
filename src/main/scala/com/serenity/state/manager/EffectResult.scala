@@ -13,6 +13,7 @@ import com.serenity.session.SessionMetadata
 import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.models.{
   AppState,
+  BookOutline,
   Buffer,
   BufferId,
   FileWorkflowState,
@@ -48,6 +49,9 @@ private[manager] enum EffectResult:
 
   /** The outline of `bufferId` as of `contentVersion`, for docked outline panels. */
   case OutlineRefreshed(bufferId: BufferId, contentVersion: Long, symbols: List[Symbol])
+
+  /** The book beside documents in `folder` (#3225), or `None` when that folder holds none. */
+  case BookOutlineRead(folder: java.nio.file.Path, book: Option[BookOutline])
 
   case DocumentAnalysisCompleted(
       analyzed: Map[DocumentUri, SpellCheckCacheEntry],
@@ -163,6 +167,7 @@ private[manager] object EffectResult:
         CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
       case OutlineRefreshed(bufferId, contentVersion, symbols) =>
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols)
+      case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
 

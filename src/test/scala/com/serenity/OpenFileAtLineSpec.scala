@@ -11,8 +11,8 @@ import com.serenity.state.models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** #3225 S4: picking a heading in another of the book's sources opens that file at the heading's line, or goes to
-  * the line in the buffer already showing it.
+/** #3225 S4: picking a heading in another of the book's sources opens that file at the heading's line, or goes to the
+  * line in the buffer already showing it.
   */
 class OpenFileAtLineSpec extends AnyFlatSpec with Matchers with StateManagerTestSupport:
 
