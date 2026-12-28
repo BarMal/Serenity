@@ -1,10 +1,8 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.FontRenderContext
-
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.TextCaretMeasurement.singleFontResolver
+import com.serenity.ui.renderer.FontSpec
 
 /** The first-use measurements of a font that are `private[layout]`, reachable from the cache-ownership benchmarks in
   * `com.serenity.perf`. Each runs the same call the layout code makes, through the measurer layout measures with, so a
@@ -18,8 +16,7 @@ private[serenity] object ColdFontProbes:
   private val measurer = TestMeasure.measurer
   private val extents  = FontLineExtents(measurer.cellMetrics)
 
-  def glyphAdvances(font: Font, frc: FontRenderContext): (Boolean, Boolean, Boolean, Int) =
-    val spec = AwtFonts.spec(font)
+  def glyphAdvances(spec: FontSpec): (Boolean, Boolean, Boolean, Int) =
     val measured =
       GlyphAdvances.measure(AdvanceText, 0, AdvanceText.length, 0, singleFontResolver(spec), measurer)
     (
@@ -29,10 +26,10 @@ private[serenity] object ColdFontProbes:
       measured.length
     )
 
-  def shapingBarriers(font: Font, frc: FontRenderContext): Int =
-    ShapingBarriers.cutAtOrAfter(AdvanceText, 1, AwtFonts.spec(font), measurer)
+  def shapingBarriers(spec: FontSpec): Int =
+    ShapingBarriers.cutAtOrAfter(AdvanceText, 1, spec, measurer)
 
-  def measuredLayoutDecision(font: Font, frc: FontRenderContext): Boolean =
-    TextLayoutSnapshot.shouldUseMeasuredLayout(AwtFonts.spec(font), TestMeasure.layoutMemos())
+  def measuredLayoutDecision(spec: FontSpec): Boolean =
+    TextLayoutSnapshot.shouldUseMeasuredLayout(spec, TestMeasure.layoutMemos())
 
-  def lineExtents(font: Font, frc: FontRenderContext): FontLineExtents.Extent = extents.of(AwtFonts.spec(font))
+  def lineExtents(spec: FontSpec): FontLineExtents.Extent = extents.of(spec)

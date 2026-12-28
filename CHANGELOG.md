@@ -2,8 +2,18 @@
 
 ## [Unreleased]
 
+### 2026-12-27
+
+- Characters taller than their line, such as the vertical lines of box drawings in some fonts, no longer lose or keep a sliver at a line's edge depending on which line was redrawn last. They now join up from line to line the same way after typing, scrolling and paging (#2634).
+- On Windows, italic text in the built-in Monaspace font slants again; it was drawn upright. Halfwidth Korean letters there use the font Windows prefers for them, instead of the one it uses for ordinary Korean text.
+- Scrolling is smoother in the default window on Linux, most of all on high-resolution screens. A scroll used to send the whole window to the graphics card again; it now moves what is already there and sends only the rows that are new. In our Linux measurements without a graphics card, drawing a scrolled 4K frame took about 4 ms instead of 11 (#2489).
+- The packaged app opens its first frame about 40 to 55 ms sooner on a launch that shows the start page, roughly 9% in our Linux measurements. The start-up cache it ships with now knows the start page as well as an open document (#2422).
+- The packaged app opens its first frame about 45 to 50 ms sooner, roughly 8% in our Linux measurements. A library it is built on no longer starts the JVM's management server at launch for metrics nothing reads; attaching a profiler still starts it (#2422).
+- Chinese, Japanese and Korean documents open and page several times faster the first time their characters are shown. In our Linux measurements a long Chinese document opened in about 0.2 seconds instead of 1.1 (#2445).
+
 ### 2026-12-26
 
+- Typing and paging are faster in text that isn't plain Latin: Cyrillic, Greek, Korean, Thai, Indic scripts, accents typed as separate characters, and emoji. In our Linux measurements a typed letter in a line mixing Latin, Cyrillic, Korean and emoji took about 21 ms to draw instead of 61 ms. Joined emoji and variants like ❤️ are faster to draw the first time. Such text also uses less memory (#3181).
 - A focused field such as Find, the command palette or a setting's value now shows a caret of its own, and the document's caret hides until you return to it. In the terminal, the terminal's own cursor moves to the field. The input method's candidates now open at the right place in the settings search.
 - The nightly now has builds for 64-bit ARM Linux: a `.deb`, a zip and a runnable jar. They have not been tried on real ARM hardware yet (#2025).
 - Linux builds now come as a `.deb` for Debian and Ubuntu beside the zip. It adds Serenity to the applications menu, puts `serenity` on the terminal's path, and offers Serenity under "Open with" for `.md`, `.txt`, `.docx`, `.odt` and `.rtf` files. The zip has the same menu entry, added by running its `install-menu-entry.sh` (#2025).

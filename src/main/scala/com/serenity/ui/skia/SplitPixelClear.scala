@@ -8,29 +8,34 @@ import com.serenity.ui.layout.PixelRect
   * every pixel a kept band reaches. A band filled unsmoothed reaches no pixel it does not wholly own, so keeping the
   * pixels it touches keeps nothing it would not keep anyway.
   *
+  * A kept row of text is not smoothed at its edges, and its ink past them is painted again beside whatever is cleared,
+  * so it gives such a pixel up: a pixel both kept and painted on again would hold its ink twice.
+  *
   * Repainting the kept band instead does not work: the clear leaves its other split pixels holding the old smoothed
   * edge, and the band's edge is then blended over itself a second time.
   */
 private[skia] object SplitPixelClear:
 
-  /** The logical rects to fill to clear `uncovered`, and whether they are exactly `uncovered`. At a whole scale they
-    * are; at any other they are its device pixels that no rect of `preserved` reaches.
+  /** The logical rects to fill to clear `uncovered`, and the logical pixels of it that fill leaves partly as they were.
+    * At a whole scale they are `uncovered` itself and none; at any other, its device pixels that no rect of `smoothed`
+    * reaches, and those one does.
     */
   def areas(
     uncovered: List[PixelRect],
-    preserved: List[PixelRect],
+    smoothed: => List[PixelRect],
     scaleX: Double,
     scaleY: Double
-  ): (List[(Double, Double, Double, Double)], Boolean) =
+  ): (List[(Double, Double, Double, Double)], List[PixelRect]) =
     if isWhole(scaleX) && isWhole(scaleY) then
       (
         uncovered.map(area => (area.xPx.toDouble, area.yPx.toDouble, area.widthPx.toDouble, area.heightPx.toDouble)),
-        true
+        Nil
       )
     else
-      val kept = preserved.map(device(_, scaleX, scaleY, outward = true))
-      val pieces = uncovered
-        .flatMap(area => PixelRect.uncoveredWithin(device(area, scaleX, scaleY, outward = false), kept))
+      val kept  = smoothed.map(device(_, scaleX, scaleY, outward = true))
+      val areas = uncovered.map(device(_, scaleX, scaleY, outward = false))
+      val pieces = areas
+        .flatMap(PixelRect.uncoveredWithin(_, kept))
         .map(piece =>
           (
             piece.xPx / scaleX,
@@ -39,7 +44,14 @@ private[skia] object SplitPixelClear:
             piece.heightPx / scaleY
           )
         )
-      (pieces, false)
+      val split = areas.flatMap(area => kept.flatMap(area.intersection)).map(logical(_, scaleX, scaleY))
+      (pieces, split)
+
+  /** Every logical pixel that `area`, in device pixels, reaches. */
+  private def logical(area: PixelRect, scaleX: Double, scaleY: Double): PixelRect =
+    val (left, top)     = (math.floor(area.xPx / scaleX).toInt, math.floor(area.yPx / scaleY).toInt)
+    val (right, bottom) = (math.ceil(area.rightPx / scaleX).toInt, math.ceil(area.bottomPx / scaleY).toInt)
+    PixelRect(left, top, right - left, bottom - top)
 
   private def isWhole(scale: Double): Boolean = math.abs(scale - math.rint(scale)) < 1e-6
 

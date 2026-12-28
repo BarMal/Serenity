@@ -1,59 +1,64 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
 import scala.util.Random
 
 import com.serenity.state.models.{MeasuredRow, TextVisualLine}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, TestFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.Assertions
 
 /** Layouts, prose and edits for checking [[IncrementalWrap]] against the cold wrap. */
 object WrapFixtures extends Assertions:
 
-  val frc = com.serenity.testkit.TestMeasure.awtFontRenderContext
-
   /** How many random cases each property runs; the default keeps `sbt test` quick. */
   val Cases: Int = sys.env.get("INCREMENTAL_WRAP_CASES").flatMap(_.toIntOption).getOrElse(2000)
 
+  /** `bundled` when the font ships with the app, so that how a text wraps, and how many rows it makes, is the same on
+    * every machine. The others are whatever the machine maps a logical family to.
+    */
   final case class Layout(
       name: String,
-      font: Font,
+      font: FontSpec,
       forceCellLayout: Boolean = false,
-      cellMetrics: Option[CellMetrics] = None
+      cellMetrics: Option[CellMetrics] = None,
+      bundled: Boolean = false
   ):
     def charWidthPx: Int = cellMetrics.getOrElse(TestMeasure.cellMetrics(font)).charWidth.max(1)
 
-  private def derived(font: Font, attributes: (TextAttribute, AnyRef)*): Font =
-    font.deriveFont(java.util.Map.copyOf(java.util.Map.ofEntries(attributes.map((k, v) => java.util.Map.entry(k, v))*)))
+  /** A named family as the layout takes it, the family its own face name as every spec built from data has; Skia kerns
+    * every face, so the KERNING attribute the AWT font carried changed nothing.
+    */
+  val LiberationSerif: FontSpec =
+    FontSpec("Liberation Serif", "Liberation Serif", 14f, false, false, false, false)
 
-  val defaultProse: Font = AwtFonts.previewTextFont(FontLoader.FontConfig())
+  val defaultProse: FontSpec = FontLoader.previewTextSpec(FontLoader.FontConfig())
 
   val layouts: Vector[Layout] = Vector(
-    Layout("mono-cells", Font(Font.MONOSPACED, Font.PLAIN, 12), forceCellLayout = true),
-    Layout("unit-cells", Font(Font.MONOSPACED, Font.PLAIN, 12), forceCellLayout = true, Some(CellMetrics(1, 1, 0))),
+    Layout("mono-cells", TestFonts.monospaced(12f), forceCellLayout = true),
+    Layout("unit-cells", TestFonts.monospaced(12f), forceCellLayout = true, Some(CellMetrics(1, 1, 0))),
     Layout(
       "display-width-cells",
-      Font(Font.MONOSPACED, Font.PLAIN, 12),
+      TestFonts.monospaced(12f),
       forceCellLayout = true,
       Some(CellMetrics(1, 1, 0, true))
     ),
-    Layout("sans", Font(Font.SANS_SERIF, Font.PLAIN, 13)),
-    Layout("serif", Font(Font.SERIF, Font.PLAIN, 14)),
-    Layout("default-prose", defaultProse),
+    Layout("sans", TestFonts.sansSerif(13f)),
+    Layout("serif", TestFonts.serif(14f)),
+    Layout("default-prose", defaultProse, bundled = true),
     Layout(
       "liberation-serif-kerned",
-      derived(Font("Liberation Serif", Font.PLAIN, 14), TextAttribute.KERNING -> TextAttribute.KERNING_ON)
+      LiberationSerif
     ),
     Layout(
       "serif-kerned-ligatured",
-      derived(
-        Font(Font.SERIF, Font.PLAIN, 15),
-        TextAttribute.KERNING   -> TextAttribute.KERNING_ON,
-        TextAttribute.LIGATURES -> TextAttribute.LIGATURES_ON
-      )
+      TestFonts.serif(15f).copy(ligatures = true)
+    ),
+    Layout("noto-sans-kerned", BundledFontSpecs.notoSans(14f), bundled = true),
+    Layout(
+      "noto-sans-kerned-ligatured",
+      BundledFontSpecs.notoSans(15f).copy(ligatures = true),
+      bundled = true
     )
   )
 
@@ -61,13 +66,13 @@ object WrapFixtures extends Assertions:
   def keyFor(text: String, layout: Layout, widthPx: Int, baseColumn: Int = 0): WrappedLineKey =
     val cellMetrics = layout.cellMetrics.getOrElse(TestMeasure.cellMetrics(layout.font))
     val measured = !layout.forceCellLayout && TextLayoutSnapshot.shouldUseMeasuredLayout(
-      AwtFonts.spec(layout.font),
+      layout.font,
       TestMeasure.layoutMemos()
     )
     WrappedLineKey(
       text,
       widthPx,
-      TextCaretMeasurement.singleFontResolver(AwtFonts.spec(layout.font)),
+      TextCaretMeasurement.singleFontResolver(layout.font),
       measured,
       cellMetrics,
       baseColumn,
@@ -88,7 +93,7 @@ object WrapFixtures extends Assertions:
       text,
       bufferLine,
       widthPx,
-      AwtFonts.spec(layout.font),
+      layout.font,
       baseColumn = baseColumn,
       maxVisualLines = maxVisualLines,
       cellMetricsOverride = layout.cellMetrics,

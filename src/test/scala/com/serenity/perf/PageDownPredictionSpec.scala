@@ -5,13 +5,14 @@ import com.serenity.keystroke.events.PageDown
 import com.serenity.rope.Balance
 import com.serenity.state.components.{ComponentResult, EditorPaneComponent}
 import com.serenity.state.models.{AppState, Focus}
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** A scene laid out ahead for the page PageDown will show is found only if the state predicted for it has the layout
   * key of the state the state manager commits; anything else the commit changes on the way is a miss.
   */
-class PageDownPredictionSpec extends AnyFlatSpec with Matchers:
+class PageDownPredictionSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   private given IORuntime = IORuntime.global
   private given Balance   = Balance.default

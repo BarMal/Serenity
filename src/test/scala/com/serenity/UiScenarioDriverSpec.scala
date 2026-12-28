@@ -10,13 +10,14 @@ import com.serenity.keystroke.events.ToggleCommandRunner
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
+import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
+class UiScenarioDriverSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
   given Balance = Balance.default
 
   "UiScenarioDriver" should "render deterministic light and dark frames at 1x and 2x device scale" in {
@@ -25,7 +26,7 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
       scale <- List(1.0, 2.0)
     do
       val environment = UiScenarioEnvironment(deviceScale = scale, themeName = theme)
-      val driver      = UiScenarioDriver.create(s"variant-$theme-$scale", environment).unsafeRunSync()
+      val driver      = acquire(UiScenarioDriver.create(s"variant-$theme-$scale", environment)).unsafeRunSync()
       val first       = driver.renderFrame("first").unsafeRunSync()
       val second      = driver.renderFrame("second").unsafeRunSync()
 
@@ -37,8 +38,10 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
 
   it should "emit semantic diagnostics and a PNG for a controlled red/green regression" in {
     val artifacts = TestTemp.directory("ui-scenario-artifacts")
-    val driver = UiScenarioDriver
-      .create("controlled-regression", artifactDirectory = Some(artifacts))
+    val driver = acquire(
+      UiScenarioDriver
+        .create("controlled-regression", artifactDirectory = Some(artifacts))
+    )
       .unsafeRunSync()
 
     val failure = intercept[AssertionError] {
@@ -52,7 +55,7 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "load the isolated scenario configuration fixture" in {
-    val driver = UiScenarioDriver.create("isolated-config", isolatedConfig = true).unsafeRunSync()
+    val driver = acquire(UiScenarioDriver.create("isolated-config", isolatedConfig = true)).unsafeRunSync()
     val config = driver.state.unsafeRunSync().persisted.config
 
     config.markdownViewMode shouldBe MarkdownViewMode.LivePreview
@@ -65,7 +68,8 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
       val theme       = if themeName == "light" then Theme.light else Theme.dark
 
       val narrowEnvironment = environment.copy(viewport = ViewportSize(48, 16))
-      val startupDriver     = UiScenarioDriver.create(s"semantic-$themeName-startup", narrowEnvironment).unsafeRunSync()
+      val startupDriver =
+        acquire(UiScenarioDriver.create(s"semantic-$themeName-startup", narrowEnvironment)).unsafeRunSync()
       AppStartup
         .initializeState(
           startupDriver.stateManager,
@@ -87,8 +91,10 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
         expectedFocusStyle = true
       )
 
-      val runnerDriver = UiScenarioDriver
-        .create(s"semantic-$themeName-runner", environment)
+      val runnerDriver = acquire(
+        UiScenarioDriver
+          .create(s"semantic-$themeName-runner", environment)
+      )
         .unsafeRunSync()
       runnerDriver.dispatch(ToggleCommandRunner).unsafeRunSync()
       val runner = runnerDriver.renderFrame("command-runner").unsafeRunSync()
@@ -106,7 +112,8 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
         expectedBorderColor = Some(theme.focus)
       )
 
-      val settingsDriver = UiScenarioDriver.create(s"semantic-$themeName-settings", environment).unsafeRunSync()
+      val settingsDriver =
+        acquire(UiScenarioDriver.create(s"semantic-$themeName-settings", environment)).unsafeRunSync()
       settingsDriver.stateManager
         .executeCommand(
           Command.typed(
@@ -130,7 +137,7 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
         expectedBorderColor = Some(theme.focus)
       )
 
-      val proseDriver = UiScenarioDriver.create(s"semantic-$themeName-prose", environment).unsafeRunSync()
+      val proseDriver = acquire(UiScenarioDriver.create(s"semantic-$themeName-prose", environment)).unsafeRunSync()
       setDocument(proseDriver, "# Serenity notes\n\nQuiet prose keeps attention on the document.", LanguageId.Markdown)
       val prose = proseDriver.renderFrame("prose").unsafeRunSync()
       prose.evidence.drawnText.map(_.text).mkString(" ") should include("Serenity notes")
@@ -142,7 +149,7 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers:
         expectedBackgrounds = Set(theme.background)
       )
 
-      val codeDriver = UiScenarioDriver.create(s"semantic-$themeName-code", environment).unsafeRunSync()
+      val codeDriver = acquire(UiScenarioDriver.create(s"semantic-$themeName-code", environment)).unsafeRunSync()
       setDocument(codeDriver, "object Serenity:\n  val language = \"quiet\"", LanguageId.Scala)
       val code = codeDriver.renderFrame("code").unsafeRunSync()
       code.evidence.drawnText.map(_.text).mkString(" ") should include("object Serenity:")

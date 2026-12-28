@@ -105,7 +105,8 @@ private[serenity] object UiSceneBuilder:
           VisualRowCounts.oneRowPerLine(buffer.document.content.lineCount),
           viewport.topLine,
           viewport.topVisualLine,
-          viewport.visibleLines
+          viewport.visibleLines,
+          ShownLines.drawnBy(drawn, viewport.topLine)
         )
       else
         val wholeLines = wholeLinesDrawn(drawn)
@@ -152,8 +153,8 @@ private[serenity] object UiSceneBuilder:
           viewport.topLine,
           viewport.topVisualLine,
           paneHeightPx,
-          heights.placement,
-          Some(viewport.visibleLines)
+          ShownLines.drawnBy(drawn, viewport.topLine),
+          heights.placement
         )
     if counting.isDeferred then pending.counted.toRight(pending)
     else
@@ -163,8 +164,8 @@ private[serenity] object UiSceneBuilder:
           pending.topLine,
           pending.topVisualLine,
           pending.visibleRows,
-          pending.placement,
-          pending.shownLines
+          pending.shownLines,
+          pending.placement
         )
       )
 

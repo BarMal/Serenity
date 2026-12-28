@@ -32,7 +32,7 @@ class TextMeasureCorpusSpec extends AnyFlatSpec with Matchers:
       List("rows", "ends", "widths", "heights").foreach(kind => keys should contain(s"$prefix.$kind@600"))
   }
 
-  "Every corpus line, structural only or not," should "have the glyph count and the cluster map AWT shapes it to" in {
+  "Every corpus line, structural only or not," should "have the glyph count and the cluster map the font shapes it to" in {
     val keys = entries.map(_.key).toSet
     for
       font <- TextMeasureCorpus.fonts
