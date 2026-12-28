@@ -34,6 +34,13 @@ object GuiWindowSelection:
   final class SdlWindowUnavailable(error: SdlError)
       extends RuntimeException(s"the SDL3 window could not be opened: ${error.describe}")
 
+  /** The window that opened, and what the person should be told about how it came to be that one. */
+  final case class Opened(window: GuiWindow, notice: Option[String])
+
+  def fellBackToSwing(error: SdlError): String =
+    s"Serenity opened its Swing window because the SDL window could not open: ${error.describe}. " +
+      "Start with --window-host=swing to skip trying SDL."
+
   /** Starts what the chosen window will want while start-up carries on: the Swing frame its `icons`, the SDL window its
     * `library`.
     */
@@ -46,21 +53,29 @@ object GuiWindowSelection:
     IO.whenA(windowed && choice == WindowHostChoice.Swing)(icons) >>
       IO.whenA(windowed && choice == WindowHostChoice.Sdl3)(library)
 
-  /** Opens the chosen window. A chosen SDL window that cannot be opened fails the launch: a silent Swing window would
-    * have whoever asked for SDL judging the wrong one. The library is the process's one ([[SdlLibraryAhead]]).
+  /** Opens the chosen window. An SDL window that `--window-host` `named` and that cannot be opened fails the launch: a
+    * silent Swing window would have whoever asked for SDL judging the wrong one. SDL's as the platform's default gives
+    * way to Swing's, with a notice saying why. The library is the process's one ([[SdlLibraryAhead]]).
     */
   def open(
     choice: WindowHostChoice,
+    named: Boolean,
     opening: Opening,
     loadSdl: () => Either[SdlError, Sdl] = () => SdlLibraryAhead.loaded
-  ): Resource[IO, GuiWindow] =
+  ): Resource[IO, Opened] =
     choice match
-      case WindowHostChoice.Swing => swing(opening)
+      case WindowHostChoice.Swing => swing(opening).map(Opened(_, None))
       case WindowHostChoice.Sdl3 =>
         Resource
           .eval(IO.blocking(loadSdl()))
           .flatMap(_.fold(error => Resource.pure(Left(error)), sdl(_, opening)))
-          .evalMap(_.fold(error => IO.raiseError(SdlWindowUnavailable(error)), IO.pure))
+          .flatMap {
+            case Right(window)        => Resource.pure(Opened(window, None))
+            case Left(error) if named => Resource.raiseError[IO, Opened, Throwable](SdlWindowUnavailable(error))
+            case Left(error) =>
+              val notice = fellBackToSwing(error)
+              swing(opening).evalTap(_ => opening.report(notice)).map(Opened(_, Some(notice)))
+          }
 
   private def swing(opening: Opening): Resource[IO, GuiWindow] =
     Resource

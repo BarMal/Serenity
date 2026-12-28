@@ -14,6 +14,9 @@ class LaunchOptionsSpec extends AnyFlatSpec with Matchers:
   private def parsed(args: List[String]): LaunchOptions =
     LaunchOptions.parse(args).fold(help => fail(s"expected a successful parse, got:\n$help"), identity)
 
+  private def parsedOn(osName: String, args: List[String]): LaunchOptions =
+    LaunchOptions.parse(args, osName).fold(help => fail(s"expected a successful parse, got:\n$help"), identity)
+
   "LaunchOptions.parse" should "accept an explicit open path" in {
     parsed(List("--open", "notes.md")).openPath shouldBe Some(Path.of("notes.md"))
   }
@@ -112,10 +115,29 @@ class LaunchOptionsSpec extends AnyFlatSpec with Matchers:
     LaunchOptions.command.showHelp.toString should not include "startup-probe"
   }
 
-  it should "open the Swing window unless --window-host names another" in {
-    parsed(List("notes.md")).windowHost shouldBe WindowHostChoice.Swing
-    parsed(List("--window-host=swing")).windowHost shouldBe WindowHostChoice.Swing
-    parsed(List("--window-host=sdl3", "notes.md")).windowHost shouldBe WindowHostChoice.Sdl3
+  it should "open SDL's window on Linux and Swing's elsewhere, unless --window-host names one" in {
+    parsedOn("Linux", List("notes.md")).windowHost shouldBe WindowHostChoice.Sdl3
+    parsedOn("Windows 11", List("notes.md")).windowHost shouldBe WindowHostChoice.Swing
+    parsedOn("Mac OS X", List("notes.md")).windowHost shouldBe WindowHostChoice.Swing
+    parsedOn("Linux", List("--window-host=swing")).windowHost shouldBe WindowHostChoice.Swing
+    parsedOn("Windows 11", List("--window-host=sdl3", "notes.md")).windowHost shouldBe WindowHostChoice.Sdl3
+  }
+
+  it should "say whether --window-host named the window host" in {
+    parsedOn("Linux", List("notes.md")).windowHostNamed shouldBe false
+    parsedOn("Linux", List("--window-host=sdl3")).windowHostNamed shouldBe true
+    parsedOn("Linux", List("--window-host=swing")).windowHostNamed shouldBe true
+  }
+
+  it should "force a window only when --window-host was given, not for the host a platform opens by default" in {
+    parsedOn("Linux", List("notes.md")).forcesWindow shouldBe false
+    parsedOn("Linux", List("--window-host=sdl3")).forcesWindow shouldBe true
+    parsedOn("Linux", List("--window-host=swing")).forcesWindow shouldBe true
+  }
+
+  it should "still choose the terminal on Linux with no display, though SDL's window is the default there" in {
+    val options = parsedOn("Linux", List("notes.md"))
+    LaunchOptions.resolveTuiMode(options, env = Map.empty, stdoutIsTty = true, osName = "Linux") shouldBe true
   }
 
   it should "refuse a window host it does not know, naming the ones it does" in

@@ -412,6 +412,7 @@ object Main extends IOApp:
         ShutdownTrace.traced("window")(
           GuiWindowSelection.open(
             launchOptions.windowHost,
+            launchOptions.windowHostNamed,
             GuiWindowSelection.Opening(
               initialDisplay.codeMetrics,
               initialDisplay.uiMetrics,
@@ -428,7 +429,8 @@ object Main extends IOApp:
         ShutdownTrace.traced("paint executor")(PaintExecutionContext.resource),
         FileDrops.create(description => logger.info(s"[DROP] $description"))
       ).tupled
-        .use { (window, paintEc, drops) =>
+        .use { (opened, paintEc, drops) =>
+          val window = opened.window
           import window.{host, painter}
           val fileDialogSelection = FileDialogSelection.forThisProcess(appConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
@@ -549,7 +551,7 @@ object Main extends IOApp:
                   checkResize = IO(host.control.doResizeIfNecessary()),
                   runtime = frontendRuntime,
                   appConfig = appConfig,
-                  configNotice = configNotice,
+                  configNotice = Option((configNotice.toList ++ opened.notice).mkString(" ")).filter(_.nonEmpty),
                   recovery = startup.plan,
                   onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
                   onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame,

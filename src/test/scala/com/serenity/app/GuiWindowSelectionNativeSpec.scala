@@ -34,8 +34,15 @@ class GuiWindowSelectionNativeSpec extends AnyFlatSpec with Matchers:
       () => fail("the SDL window asked for the Swing window's surfaces")
     )
     GuiWindowSelection
-      .open(WindowHostChoice.Sdl3, opening, () => Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)))
-      .use { window =>
+      .open(
+        WindowHostChoice.Sdl3,
+        named = true,
+        opening,
+        () => Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_))
+      )
+      .use { opened =>
+        val window = opened.window
+        opened.notice shouldBe None
         window.host shouldBe a[SdlWindowHost]
         window.painter shouldBe a[SdlFramePainter]
         IO(window.host.control.currentPreferredWindowSize)

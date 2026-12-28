@@ -41,7 +41,7 @@ class UiLayoutSpec extends AnyFlatSpec with Matchers:
   "The minimal layout" should "be what a fresh install shows" in {
     AppConfig.default.uiLayout shouldBe UiLayout.Minimal
     chrome(AppConfig.default) shouldBe minimalChrome
-    AppConfig.default.menuBarMode shouldBe MenuBarMode.Hidden
+    AppConfig.default.menuBarMode shouldBe MenuBarMode.Alt
     ConfigRegistry.defaultFor("ui.layout").map(_.rendered) shouldBe Some("minimal")
     ConfigRegistry.defaultFor("editor.tab_strip").map(_.rendered) shouldBe Some("off")
   }
@@ -49,7 +49,7 @@ class UiLayoutSpec extends AnyFlatSpec with Matchers:
   "The conventional layout" should "keep every piece of chrome that earlier builds showed" in {
     AppConfig.conventional.uiLayout shouldBe UiLayout.Conventional
     chrome(AppConfig.conventional) shouldBe conventionalChrome
-    AppConfig.conventional.menuBarMode shouldBe MenuBarMode.Hidden
+    AppConfig.conventional.menuBarMode shouldBe MenuBarMode.Alt
   }
 
   it should "differ from the minimal layout in the layout key and the six chrome settings only" in {

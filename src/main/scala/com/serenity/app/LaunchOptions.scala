@@ -40,8 +40,12 @@ import com.serenity.ui.benchmark.RenderBenchmarkOptions
   *   out of `--help` like `--startup-probe`. It types into the window, so [[RendererTrialChild.refusal]] stops it
   *   unless safe mode is on.
   * @param windowHost
-  *   `--window-host=swing|sdl3`: the window system the window is opened through, left out of `--help` while SDL's is on
-  *   trial (#2380). Always the windowed interface when it is not Swing.
+  *   the window system the window is opened through: what `--window-host=swing|sdl3` names, or else the platform's
+  *   default ([[WindowHostChoice.defaultFor]]). The flag is left out of `--help` like `--startup-probe` (#2380).
+  * @param windowHostNamed
+  *   whether `--window-host` named [[windowHost]]. A named host is always the windowed interface, and one that cannot
+  *   open fails the launch; the platform's default gives way to the terminal where there is no display, and SDL's to
+  *   Swing's window where SDL's cannot open.
   * @param renderBenchmark
   *   `--render-benchmark`: time the Skia layer on one scripted document, print and write the report, and quit without
   *   starting the editor. `None` unless the flag is given.
@@ -67,7 +71,8 @@ final case class LaunchOptions(
     thorough: Boolean = false,
     apply: Boolean = false,
     rendererTrial: Option[Candidate] = None,
-    windowHost: WindowHostChoice = WindowHostChoice.Swing,
+    windowHost: WindowHostChoice = WindowHostChoice.defaultFor(sys.props.getOrElse("os.name", "")),
+    windowHostNamed: Boolean = false,
     startPageFirst: Boolean = false
 ):
   /** The file the first frame shows, and those that open behind that frame. */
@@ -76,7 +81,7 @@ final case class LaunchOptions(
 
   /** Launches that asked for the window by name, so the terminal is no answer to them. */
   def forcesWindow: Boolean =
-    gui || smokeTest || startupProbe || rendererTrial.isDefined || windowHost != WindowHostChoice.Swing
+    gui || smokeTest || startupProbe || rendererTrial.isDefined || windowHostNamed
 
   /** Runs that quit themselves, so closing their window ends the run outright rather than asking about unsaved work. */
   def endsItself: Boolean = smokeTest || startupProbe || rendererTrial.isDefined
@@ -308,7 +313,7 @@ object LaunchOptions:
     * opened nothing at all, `--open` with no path started with no file, and a misspelled flag was indistinguishable
     * from a correct one. Issue #1280.
     */
-  def parse(args: List[String]): Either[Help, LaunchOptions] =
+  def parse(args: List[String], osName: String = osNameProperty): Either[Help, LaunchOptions] =
     val (probe, afterProbe) = args.partition(_ == StartupProbeFlag)
     val (trial, afterTrial) = afterProbe.partition(_.startsWith(RendererTrialPrefix))
     val (host, rest)        = afterTrial.partition(_.startsWith(WindowHostPrefix))
@@ -319,7 +324,8 @@ object LaunchOptions:
     yield options.copy(
       startupProbe = probe.nonEmpty,
       rendererTrial = candidate,
-      windowHost = window.getOrElse(WindowHostChoice.Swing)
+      windowHost = window.getOrElse(WindowHostChoice.defaultFor(osName)),
+      windowHostNamed = window.isDefined
     )
 
   /** The value of the last of `flags`, which all start with `prefix`, or the help text saying what it could be. */

@@ -1,6 +1,7 @@
 package com.serenity.app
 
-/** The window system the GUI opens its window through. SDL's is on trial (#2380), so only `--window-host` asks for it.
+/** The window system the GUI opens its window through: SDL's on Linux (#2380), Swing's elsewhere, unless
+  * `--window-host` names one.
   */
 enum WindowHostChoice(val key: String):
   case Swing extends WindowHostChoice("swing")
@@ -15,3 +16,6 @@ enum WindowHostChoice(val key: String):
 object WindowHostChoice:
 
   def fromKey(key: String): Option[WindowHostChoice] = values.find(_.key == key)
+
+  def defaultFor(osName: String): WindowHostChoice =
+    if osName.toLowerCase(java.util.Locale.ROOT).contains("linux") then Sdl3 else Swing

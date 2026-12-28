@@ -13,9 +13,9 @@ class MenuBarModeSpec extends AnyFlatSpec with Matchers:
     Files.writeString(file, text)
     ConfigManagerTestSupport.loadConfigResult(Some(file.toString))
 
-  "The menu bar setting" should "be hidden unless the user asks otherwise" in {
-    AppConfig.default.menuBarMode shouldBe MenuBarMode.Hidden
-    ConfigRegistry.defaultFor("ui.menu_bar").map(_.rendered) shouldBe Some("hidden")
+  "The menu bar setting" should "hide the bar until a lone Alt shows it, unless the user asks otherwise" in {
+    AppConfig.default.menuBarMode shouldBe MenuBarMode.Alt
+    ConfigRegistry.defaultFor("ui.menu_bar").map(_.rendered) shouldBe Some("alt")
   }
 
   it should "parse its three values and nothing else" in {
@@ -44,7 +44,7 @@ class MenuBarModeSpec extends AnyFlatSpec with Matchers:
     val result = loadResult("ui.menu_bar = sometimes\n")
 
     result.report.invalidEntries.map(_.key) should contain("ui.menu_bar")
-    result.config.menuBarMode shouldBe MenuBarMode.Hidden
+    result.config.menuBarMode shouldBe MenuBarMode.Alt
   }
 
   it should "need a restart to change, because the bar is installed with the window" in {
