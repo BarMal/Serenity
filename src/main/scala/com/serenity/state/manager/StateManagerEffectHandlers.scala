@@ -9,8 +9,6 @@ import cats.syntax.all.*
 import com.serenity.command.*
 import com.serenity.io.StorageLocation
 import com.serenity.keystroke.events.{CutToDarlings, RestoreDarling}
-import com.serenity.lsp.LspEffect
-import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.*
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.*
@@ -59,6 +57,7 @@ final private[manager] class StateManagerEffectHandlers(
   private val reopenEffects      = new ReopenWithEncodingEffects(currentState, commitState, editor, fileManager, files)
   private val lineEndingEffects  = new LineEndingEffects(currentState, commitState, updateModelValidated)
   private val indentationEffects = new IndentationEffects(currentState, commitState)
+  private val languageEffects    = new BufferLanguageEffects(currentState, commitState, lspQueue.enqueue(_))
   private val manuscriptExport =
     new ManuscriptExportEffects(logger, fileDialog, editor, currentState, commitState, showNotice = showNotice)
 
@@ -384,7 +383,7 @@ final private[manager] class StateManagerEffectHandlers(
       case FileIntent.ShowLicenceAndNotices | FileIntent.ShowAbout => com.serenity.io.AboutDocument.open(loadFile)
       case FileIntent.OpenReleasesPage            => ReleasesPageEffect.open(openExternalUrl, showNotice)
       case FileIntent.ShowPrivacyStatement        => com.serenity.io.PrivacyStatement.open(loadFile)
-      case FileIntent.SetBufferLanguage(language) => setBufferLanguage(state, language)
+      case FileIntent.SetBufferLanguage(language) => languageEffects.setBufferLanguage(state, language)
       case FileIntent.ReloadFromDisk(bufferId) =>
         reloadBuffer(bufferId)
       case FileIntent.OverwriteOnDisk(bufferId) =>
@@ -400,44 +399,6 @@ final private[manager] class StateManagerEffectHandlers(
       case FileIntent.SetLineEnding(bufferId, ending)    => lineEndingEffects.setLineEnding(bufferId, ending)
       case FileIntent.ChooseIndentation                  => indentationEffects.chooseIndentation
       case FileIntent.SetIndentation(bufferId, settings) => indentationEffects.setIndentation(bufferId, settings)
-
-  private def setBufferLanguage(state: AppState, language: Option[LanguageId]): IO[Unit] =
-    (state.focusedBufferId, state.focusedBufferId.flatMap(state.persisted.buffers.get)) match
-      case (Some(bufferId), Some(buffer)) =>
-        val updateLanguage =
-          currentState.flatMap(current =>
-            commitState(
-              current.copy(persisted =
-                current.persisted.copy(buffers =
-                  current.persisted.buffers.updatedWith(bufferId)(
-                    _.map(live => live.copy(document = live.document.copy(language = language)))
-                  )
-                )
-              ),
-              current
-            )
-          )
-
-        val refreshLspBinding =
-          buffer.document.filePath match
-            case Some(path) if buffer.document.language != language =>
-              val uri    = path.toUri.toString
-              val text   = buffer.document.content
-              val served = state.persisted.config.largeFiles.allowsLanguageTooling(buffer.document)
-              val closeOld =
-                buffer.document.language
-                  .filter(_ => served)
-                  .fold(IO.unit)(previous => lspQueue.enqueue(LspEffect.FileClosed(uri, previous)))
-              val openNew =
-                if !state.editingContext.hasCodeTooling || !served then IO.unit
-                else language.fold(IO.unit)(next => lspQueue.enqueue(LspEffect.FileOpened(uri, next, text)))
-              closeOld >> openNew
-            case _ =>
-              IO.unit
-
-        updateLanguage >> refreshLspBinding
-      case _ =>
-        IO.unit
 
   private def interpretSessionIntent(intent: SessionIntent, state: AppState): IO[Unit] =
     intent match
