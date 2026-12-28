@@ -6,9 +6,9 @@ import cats.effect.std.{Dispatcher, Queue}
 import cats.effect.{IO, Resource}
 import fs2.Stream
 
-/** Paths dropped onto the window, and what drags offered, handed from the AWT thread to the editor's side. The
-  * callbacks only enqueue, so the event thread never waits on an open; `opened` is single-consumer, like
-  * [[DesktopHooks]]'s streams.
+/** Paths dropped onto the window, and what drags offered and how each drop ended, handed from the AWT thread to the
+  * editor's side. The callbacks only enqueue, so the event thread never waits on an open; `opened` is single-consumer,
+  * like [[DesktopHooks]]'s streams.
   */
 final case class FileDrops(opened: Stream[IO, List[Path]], dropped: List[Path] => Unit, offered: String => Unit)
 
