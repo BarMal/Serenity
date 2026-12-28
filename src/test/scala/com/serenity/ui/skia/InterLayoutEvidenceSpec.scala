@@ -1,6 +1,5 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 
@@ -8,7 +7,7 @@ import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Buffer, BufferId, EditorPane, Focus, PaneId, Viewport}
-import com.serenity.testkit.{ArgbPixels, AwtFonts, PngEvidence, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, BundledFontSpecs, PngEvidence, TestMeasure}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{TextLayoutSnapshot, ViewportSize, WorkspaceNode, WorkspaceNodeId, WorkspaceTree}
 import com.serenity.ui.renderer.{FakeRenderTarget, RendererEntryPoints}
@@ -32,17 +31,9 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
 
   private val FrameHeightPx = 900
 
-  private lazy val inter: Font =
-    val stream = getClass.getResourceAsStream("/fonts/Inter-Regular-Subset.ttf")
-    try Font.createFont(Font.TRUETYPE_FONT, stream).deriveFont(14f)
-    finally stream.close()
+  private val inter = BundledFontSpecs.interSubset(14f)
 
-  private val codeFont = Font
-    .createFont(
-      Font.TRUETYPE_FONT,
-      getClass.getResourceAsStream("/fonts/CourierPrime-Regular.ttf")
-    )
-    .deriveFont(14f)
+  private val codeFont = BundledFontSpecs.courierPrime(14f)
 
   private val Sentences = Vector(
     "The quick brown fox jumps over the lazy dog.",
@@ -72,7 +63,7 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
 
   private def rowsAt(widthPx: Int, owner: RenderCaches): (Int, Vector[Row]) =
     val snapshot =
-      TextLayoutSnapshot.fromBuffer(buffer, widthPx, AwtFonts.spec(inter), wrapCache = owner.wrappedLines)
+      TextLayoutSnapshot.fromBuffer(buffer, widthPx, inter, wrapCache = owner.wrappedLines)
     val rows = snapshot.visualLines.map(line =>
       Row(line.bufferLine, line.startColumn, line.endColumn, if line.heightPx > 0 then line.heightPx else -1)
     )
@@ -86,9 +77,9 @@ class InterLayoutEvidenceSpec extends AnyFlatSpec with Matchers:
       stateOf(viewport),
       cursorVisible = false,
       target,
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(inter),
-      AwtFonts.spec(inter),
+      codeFont,
+      inter,
+      inter,
       TestMeasure.cellMetrics(inter),
       None,
       repaintOnFlush = true,

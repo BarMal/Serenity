@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -69,7 +70,7 @@ class WrapCacheThreadingSpec extends AnyFlatSpec with Matchers:
         .iterator()
         .asScala
         .filter(path => Files.isRegularFile(path) && path.toString.endsWith(".scala"))
-        .map(path => root.relativize(path).toString.replace('\\', '/') -> Files.readString(path))
+        .map(path => SourcePaths.relative(root, path) -> Files.readString(path))
         .toMap
     }
 

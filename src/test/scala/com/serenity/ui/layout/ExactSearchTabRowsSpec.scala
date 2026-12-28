@@ -18,25 +18,34 @@ class ExactSearchTabRowsSpec extends AnyFlatSpec with Matchers:
   private val text =
     new String(getClass.getResourceAsStream("/wrap/issue-3123-serif.txt").readAllBytes(), StandardCharsets.UTF_8)
 
-  private val serif = layouts.find(_.name == "serif").getOrElse(fail("WrapFixtures has no serif layout"))
-  private val Width = 1311
+  private def named(name: String): Layout =
+    layouts.find(_.name == name).getOrElse(fail(s"WrapFixtures has no $name layout"))
 
+  /** The width #3123 was found at, and one at which the bundled font breaks the text into as many rows. */
+  private val Width        = 1311
+  private val BundledWidth = 1200
+
+  // The machine's own serif is what #3123 was found in; a font that ships with the app fills as many rows everywhere.
   "the exact search" should "end every row of the #3123 text where the advances do" in {
+    rowsAgreeing(named("serif"), Width) should be > 1
+    rowsAgreeing(named("noto-sans-kerned"), BundledWidth) should be > 60
+  }
+
+  private def rowsAgreeing(layout: Layout, width: Int): Int =
     val memos     = TestMeasure.layoutMemos()
-    val spec      = keyFor(text, serif, Width)
+    val spec      = keyFor(text, layout, width)
     val measuring = memos.measuring(spec.measuredLayout)
     val byAdvance = ParagraphMeasurement(spec, 0, Int.MaxValue, measuring, memos.boundaries)
     val byExact   = ParagraphMeasurement.assembled(spec, None, measuring, memos.boundaries)
-    val starts    = wrap(text, TestMeasure.wrapCache(), serif, Width).map(_.startColumn)
+    val starts    = wrap(text, TestMeasure.wrapCache(), layout, width).map(_.startColumn)
 
-    starts.size should be > 60
     val disagreements = starts.flatMap { start =>
       val advance = TextLayoutSnapshot.wrapRow(spec, byAdvance, start, 0, memos).endColumn
       val exact   = TextLayoutSnapshot.wrapRow(spec, byExact, start, 0, memos).endColumn
       Option.when(advance != exact)((start, advance, exact))
     }
-    disagreements shouldBe Nil
-  }
+    withClue(s"${layout.name}: ")(disagreements shouldBe Nil)
+    starts.size
 
   // A character past the break used to choose the shaper for the whole window the exact search measures, which the
   // row it ends never draws with. The tab was one way that showed; this looks for any other.

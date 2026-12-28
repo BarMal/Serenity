@@ -3,7 +3,7 @@ package com.serenity.perf
 import cats.effect.unsafe.implicits.global
 import com.serenity.diagnostics.FrameCounts
 import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.SdlNativeTest
+import com.serenity.testkit.{ReleasesStateManagers, SdlNativeTest}
 import com.serenity.ui.renderer.ScreenIdentity
 import com.serenity.ui.skia.{GlFrameSettings, ShownFrames}
 import org.scalatest.DoNotDiscover
@@ -15,7 +15,7 @@ import org.scalatest.matchers.should.Matchers
   * renderer paints without saying so would be left stale on the window, and fails here.
   */
 @DoNotDiscover
-class GlPartialPresentNativeSpec extends AnyFlatSpec with Matchers with ShownFrames:
+class GlPartialPresentNativeSpec extends AnyFlatSpec with Matchers with ShownFrames with ReleasesStateManagers:
 
   private val scale    = FrameCountBaseline.DeviceScale
   private val widthPx  = math.ceil(FrameCountScenarios.LogicalWidthPx * scale).toInt

@@ -10,7 +10,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.{AppState, Focus}
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -19,7 +19,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** A commit's follow-up work (#1845) -- validation fix-ups, analysis scheduling, the commit observer -- runs once per
   * dispatch that changes the app state, and not at all for one that leaves it as it was.
   */
-class StateManagerCommitFollowUpSpec extends AnyFlatSpec with Matchers:
+class StateManagerCommitFollowUpSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -33,11 +33,13 @@ class StateManagerCommitFollowUpSpec extends AnyFlatSpec with Matchers:
 
   private def editorWithEmptyBuffer: IO[StateManager] =
     for
-      stateManager <- StateManager(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
-        initialConfig = noAnalysisDuringATest
+      stateManager <- acquire(
+        StateManager(
+          logger,
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
+          initialConfig = noAnalysisDuringATest
+        )
       )
       bufferId <- stateManager.createNewEmptyBuffer
       state    <- stateManager.getCurrentState

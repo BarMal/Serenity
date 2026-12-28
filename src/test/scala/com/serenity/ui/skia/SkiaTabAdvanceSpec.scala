@@ -1,6 +1,6 @@
 package com.serenity.ui.skia
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -12,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaTabAdvanceSpec extends AnyFlatSpec with Matchers:
 
-  private val serif = AwtFonts.spec(new java.awt.Font(java.awt.Font.SERIF, java.awt.Font.PLAIN, 14))
+  private val serif = TestFonts.serif(14f)
   private val face  = TestMeasure.faces.faceFor(serif)
   private val fonts = LineFonts(serif, Vector.empty)
 

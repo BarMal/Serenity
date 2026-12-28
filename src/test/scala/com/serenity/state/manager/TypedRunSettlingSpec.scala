@@ -11,7 +11,7 @@ import com.serenity.keystroke.events.{DeleteBackward, Enter, Event, InsertChar, 
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.{TestTemp, setBufferForPane, setCursorPosition}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,7 +22,7 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
 /** A batch centres a run of typed keys once rather than per key (#1985), so it must leave the state per-key dispatch
   * would, slice by slice, and never let anyone read the state with the cursor off its centred row.
   */
-class TypedRunSettlingSpec extends AnyFlatSpec with Matchers:
+class TypedRunSettlingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = NoOpFactory[IO]
@@ -38,11 +38,13 @@ class TypedRunSettlingSpec extends AnyFlatSpec with Matchers:
 
   private def editor(config: AppConfig): IO[(StateManager, BufferId)] =
     for
-      stateManager <- StateManager(
-        NoOpLogger[IO],
-        sessionRootOverride = Some(TestTemp.directory("typed-run")),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      stateManager <- acquire(
+        StateManager(
+          NoOpLogger[IO],
+          sessionRootOverride = Some(TestTemp.directory("typed-run")),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       )
       _        <- stateManager.updateState(state => state.copy(persisted = state.persisted.copy(config = config)))
       bufferId <- stateManager.createBuffer(proseDocument, None)

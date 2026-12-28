@@ -12,7 +12,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.*
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.presets.UiPresetStore
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -27,7 +27,7 @@ import org.scalatest.matchers.should.Matchers
   * new buffers. Serializing the whole dispatch (this fix) makes every call observe the other calls' commits, so N
   * concurrent `NewTab` events always yield exactly N new buffers.
   */
-class StateManagerEventPipelineConcurrencySpec extends AnyFlatSpec with Matchers:
+class StateManagerEventPipelineConcurrencySpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -39,10 +39,12 @@ class StateManagerEventPipelineConcurrencySpec extends AnyFlatSpec with Matchers
       cacheRef <- Ref.of[IO, Option[MouseTargetCache]](None)
       sharedStateRef = ModelViews.appRef(sharedModelRef)
       pipelineLogger = org.typelevel.log4cats.noop.NoOpLogger.impl[IO]
-      operations <- StateManagerOperationBoundary.create(
-        sharedModelRef,
-        pipelineLogger,
-        dictionaryCache = SharedDictionary.default
+      operations <- acquire(
+        StateManagerOperationBoundary.create(
+          sharedModelRef,
+          pipelineLogger,
+          dictionaryCache = SharedDictionary.default
+        )
       )
       statePort = new EventStatePort:
         val logger              = pipelineLogger

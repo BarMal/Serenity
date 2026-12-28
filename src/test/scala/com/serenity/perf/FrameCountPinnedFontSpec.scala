@@ -1,6 +1,6 @@
 package com.serenity.perf
 
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.BundledInterFont
 import com.serenity.ui.skia.SkiaTextCaches
 import org.scalatest.flatspec.AnyFlatSpec
@@ -15,7 +15,7 @@ final class FrameCountPinnedFontSpec extends AnyFlatSpec with Matchers:
     FrameCountScenarios.pinnedInterFamily.toOption shouldBe bundledInterFamily
   }
 
-  it should "give Skia that family for the AWT font the scenarios lay out with" in {
+  it should "give Skia that family for the font the scenarios lay out with" in {
     val owner = TestMeasure.renderCaches()
     val _     = FrameCountScenarios.pinnedInterCaches(owner)
 
@@ -23,7 +23,7 @@ final class FrameCountPinnedFontSpec extends AnyFlatSpec with Matchers:
       SkiaTextCaches
         .of(owner.backendCaches)
         .fonts
-        .faceFor(AwtFonts.spec(BundledInterFont.plain(14f)))
+        .faceFor(BundledInterFont.spec(14f))
         .font
         .getTypeface
         .getFamilyName

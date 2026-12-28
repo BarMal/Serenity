@@ -374,7 +374,8 @@ object TextLayoutSnapshot:
               cellMetrics,
               remainingVisualLines,
               richText,
-              wrapCache
+              wrapCache,
+              wholeLine = true
             )
           else
             LineLayout.unwrappedLine(
@@ -407,7 +408,8 @@ object TextLayoutSnapshot:
     // `ParagraphRole.Body` (every non-drop-cap paragraph) makes both branches below exactly today's behaviour.
     paragraphRole: ParagraphRole,
     dropCap: DropCapLayout.Reserve,
-    wrapCache: WrappedLineCache
+    wrapCache: WrappedLineCache,
+    wholeLine: Boolean = false
   ): Vector[TextVisualLine] =
     if maxVisualLines <= 0 then Vector.empty
     else
@@ -423,7 +425,7 @@ object TextLayoutSnapshot:
           dropCap.indentPx
         )
       val memos = wrapCache.layoutMemos
-      val rows = wrapCache.wrapped(spec, maxVisualLines)(
+      val rows = wrapCache.wrapped(spec, maxVisualLines, wholeLine)(
         limit => wrapRows(spec, limit, memos),
         predecessors => IncrementalWrap.rewrap(spec, predecessors, memos)
       )

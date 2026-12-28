@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import com.serenity.testkit.SourcePaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -25,16 +26,13 @@ final class HostPortsAwtFreeSpec extends AnyFlatSpec with Matchers:
   private def awtUsers(files: List[Path]): List[String] =
     files
       .filter(path => """\b(java\.awt|javax\.swing)\b""".r.findFirstIn(Files.readString(path)).isDefined)
-      .map(path => Main.relativize(path).toString)
+      .map(path => SourcePaths.relative(Main, path))
 
   "The window-host ports" should "name no AWT or Swing type" in {
     portFiles.foreach(path => withClue(s"$path: ")(Files.exists(path) shouldBe true))
     awtUsers(portFiles) shouldBe Nil
   }
 
-  /** The system clipboard leaves AWT with #2966, which needs a Windows proof; until then it is the one exception. */
-  private val inputAwtExceptions: Set[String] = Set("input/AwtClipboard.scala")
-
   "The input package" should "name no AWT or Swing type: what only the Swing host uses lives in the host" in {
-    awtUsers(scalaFilesIn(Main.resolve("input"))).filterNot(inputAwtExceptions) shouldBe Nil
+    awtUsers(scalaFilesIn(Main.resolve("input"))) shouldBe Nil
   }

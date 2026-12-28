@@ -1,13 +1,14 @@
 package com.serenity.perf
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.testkit.ReleasesStateManagers
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The rows that ask how performance scales with many open buffers and split panes (#2478). */
-class ScalingBenchmarksSpec extends AnyFlatSpec with Matchers:
+class ScalingBenchmarksSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
-  private lazy val rows = ScalingBenchmarks.benchmarks()
+  private def rows = ScalingBenchmarks.benchmarks()
 
   private val expectedNames: Set[String] =
     (for

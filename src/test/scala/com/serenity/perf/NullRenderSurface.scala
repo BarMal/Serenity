@@ -54,8 +54,9 @@ final class NullRenderSurface(
   def setBackgroundColor(color: RenderColor): Unit = background.set(color)
   def getBackgroundColor: RenderColor              = background.get
 
-  override def clearViewport(color: RenderColor): Unit                                   = setBackgroundColor(color)
-  override def clearViewportExcept(color: RenderColor, preserved: List[PixelRect]): Unit = setBackgroundColor(color)
+  override def clearViewport(color: RenderColor): Unit = setBackgroundColor(color)
+  override def clearViewportExcept(color: RenderColor, preserved: List[PixelRect], rows: List[PixelRect]): Unit =
+    setBackgroundColor(color)
 
   def putString(x: Int, y: Int, s: String): Unit                          = ()
   def fillRect(x: Int, y: Int, width: Int, height: Int, char: Char): Unit = ()
@@ -93,6 +94,14 @@ final class NullRenderSurface(
 
   override def withFallbackFamily(family: String, ligaturesOn: Boolean = false)(draw: => Unit): Unit = draw
   def withLogicalPixelRow(cellRow: Int, pixelY: Int)(render: => Unit): Unit                          = render
+
+  override def withClearedPixels(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)(
+    render: => Unit
+  ): Unit =
+    withPixelClip(xPx, yPx, widthPx, heightPx) {
+      fillPixelRect(xPx, yPx, widthPx, heightPx, color)
+      render
+    }
 
   def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit = ()
   def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit                    = render

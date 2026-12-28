@@ -8,7 +8,7 @@ import com.serenity.config.{AppConfig, SpellCheckConfig}
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.spellcheck.IncrementalSpellFixture
 import com.serenity.state.models.*
-import com.serenity.testkit.AwaitCondition
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.NoOpLogger
@@ -16,7 +16,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
 /** The start page has no prose, and parsing a dictionary for it held the first frame (#2422): the dictionary is loaded
   * when there is first something to check, and that text is then checked as if it had been loaded all along.
   */
-class StateManagerDictionaryLazyLoadSpec extends AnyFlatSpec with Matchers:
+class StateManagerDictionaryLazyLoadSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -51,10 +51,12 @@ class StateManagerDictionaryLazyLoadSpec extends AnyFlatSpec with Matchers:
     val program =
       for
         modelRef <- ModelViews.modelOf(nothingToCheck)
-        operations <- StateManagerOperationBoundary.create(
-          modelRef,
-          NoOpLogger.impl[IO],
-          loadDictionary = counting(loads)
+        operations <- acquire(
+          StateManagerOperationBoundary.create(
+            modelRef,
+            NoOpLogger.impl[IO],
+            loadDictionary = counting(loads)
+          )
         )
         _ <- operations.modelCommit.commitState(nothingToCheck.copy(), nothingToCheck)
         _ <- operations.awaitEffects
@@ -69,10 +71,12 @@ class StateManagerDictionaryLazyLoadSpec extends AnyFlatSpec with Matchers:
     val program =
       for
         modelRef <- ModelViews.modelOf(nothingToCheck)
-        operations <- StateManagerOperationBoundary.create(
-          modelRef,
-          NoOpLogger.impl[IO],
-          loadDictionary = counting(loads)
+        operations <- acquire(
+          StateManagerOperationBoundary.create(
+            modelRef,
+            NoOpLogger.impl[IO],
+            loadDictionary = counting(loads)
+          )
         )
         _       <- operations.modelCommit.commitState(nothingToCheck.copy(), nothingToCheck)
         _       <- operations.awaitEffects
