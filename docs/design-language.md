@@ -28,6 +28,12 @@ plan ("design animations and effects from scratch, with performance in mind") [1
 
 Every effect below is therefore optional, off the idle path, and has a solid, static fallback.
 
+## Assemble your own
+
+**Decided:** a visual change made for this language is a new default or preset value, never the removal of an option.
+The looks described here choose the defaults; the look Serenity has today stays available as a setting, and users can
+assemble presets of their own from the parts. A plain bug fix is the exception and adds no setting.
+
 ## Rendering: shared semantics, separate rendering
 
 One set of roles and states; two renderers. The GUI draws pixel-level components. The TUI maps the same roles onto
@@ -92,8 +98,9 @@ Two changes to today's behaviour:
 Shortcuts toggle items. Toggled items gather into a stack at the cursor.
 
 - **At rest the stack is the readout:** a single line placed after the end of the cursor's line.
-- **On peek it expands** into separate items, opening to the right of the cursor and downward so the lines above stay
-  readable. Items appear in sequence, about 30 ms apart.
+- **On peek it expands** into separate items, opening to the right of the cursor and to both sides of its line, which
+  stays readable: where the cursor is and the type there go above it, problems and status below, as the spatial rule
+  has it. Items appear in sequence, 45 ms apart in the gentle style and 30 ms in the snappy one.
 - **Peeking is translucent; locked is solid.** The user glances through a peek and reads or acts on a solid surface.
 - **From a locked stack an item can be docked** to an edge anchor or to the cursor line.
 
@@ -179,7 +186,7 @@ been designed yet is specified by listing its parts.
 | **Surface** | The container of everything floating or docked | Takes its elevation, radius and material from its presence state |
 | **Field** | One line of text entry: prompt, find, rename, a setting's value | Prompt glyph, text, optional trailing count or control |
 | **Section heading** | Names a group of rows | Small label type; never selectable |
-| **Row** | One selectable item | Title, optional one-line description, right-aligned state or key caps; one height per density |
+| **Row** | One selectable item | One-line or two-line (see Rules); right-aligned state or key caps |
 | **Tree row** | A row with depth | A row plus indent and a disclosure control |
 | **Key cap** | Shows a key | Never a button |
 | **Chip** | A short, quiet readout or a collapsed surface | The cursor readout and the hidden palette are chips |
@@ -203,7 +210,10 @@ and never share a colour (see Tokens). Focus is always visible without relying o
 
 ### Rules
 
-1. **One row geometry.** A list anywhere in the app uses Row or Tree row. No surface defines its own.
+1. **Two row types.** A one-line row holds a title; a two-line row holds a title with its description beneath, and
+   takes the full width for both. Each type has one height per density. A list anywhere in the app uses one of them or
+   Tree row, and no surface defines its own. The command palette and Settings use two-line rows by default and one-line
+   rows, with the description beside the title, at Compact density. Outlines, completion and menus use one-line rows.
 2. **One order.** Inside a surface the parts run field, section heading, rows, footer.
 3. **No surface-specific colours.** A component reads theme roles only.
 4. **Text never truncates silently.** A title that does not fit ends in an ellipsis and is available in full on focus.
@@ -255,7 +265,7 @@ document settle and the character reveal, and each can be turned off.
 | --- | --- |
 | A surface appears | Fades in and settles into its resting place |
 | A surface disappears | Fades out over a shorter time, with half the travel |
-| The cursor stack expands or collapses | Items fade and travel in sequence, about 30 ms apart |
+| The cursor stack expands or collapses | Items fade and travel in sequence, at the stack stagger below |
 | A surface hides to a chip, or returns | Fades and scales slightly toward the chip |
 | An item docks or undocks | Moves from its old place to its new one |
 | Peek becomes locked | Surface opacity and the document dim cross-fade |
