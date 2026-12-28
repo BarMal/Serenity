@@ -25,6 +25,17 @@ private[renderer] object PaneContentClip:
         clipping.withRectClip(0, 0, context.surface.viewportWidth, contentRect.bottom)(paint)
       case _ => paint
 
+  /** Cuts a line number off at the bottom edge of its `column`, where [[aboveBottomOf]] cuts the text beside it: a
+    * frame keeps and clears the column's own pixels, so ink below them would last only until the next frame.
+    * `inkBottomPx` is how far down the number can reach; one that stays inside the column is spared the clip.
+    */
+  def aboveBottomOfColumn(column: LayoutRect, inkBottomPx: Int, context: RenderContext)(paint: => Unit): Unit =
+    val bottomPx = context.cellMetrics.toPixelY(column.bottom)
+    context.surface.panelOutlines match
+      case Some(clipping) if context.surface.addressesPixels && inkBottomPx > bottomPx =>
+        clipping.withPixelClip(0, 0, UnboundedPx, bottomPx)(paint)
+      case _ => paint
+
   /** Whether painting `painted` of a pane's `rows` (all of them when `None`) can put ink below the last: only a row
     * within a line of it does, as the surface takes every ink to reach no further when it keeps rows clear of it. A
     * typing frame further up is spared the clip.
