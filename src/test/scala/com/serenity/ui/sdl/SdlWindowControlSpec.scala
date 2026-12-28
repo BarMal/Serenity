@@ -169,7 +169,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     run(open.traverse_(window.report(_)))
     desktop.get shouldBe Vector(List(Path.of("/Users/me/a.md"), Path.of("/Users/me/b.md")))
     drops.batches shouldBe empty
-    drops.offers shouldBe 0
+    drops.logged shouldBe empty
   }
 
   they should "leave the files of a drag on the window as they were" in {
@@ -192,7 +192,10 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     run(interleaved.traverse_(window.report(_)))
     desktop.get shouldBe Vector(List(Path.of("/Users/me/opened.md")))
     drops.batches shouldBe Vector(List(Path.of("/tmp/dragged.md"), Path.of("/tmp/also dragged.md")))
-    drops.offers shouldBe 1
+    drops.logged shouldBe Vector(
+      "A drag came over the window; SDL does not say what it offers",
+      "Drop ended with 2 files: /tmp/dragged.md, /tmp/also dragged.md"
+    )
   }
 
   they should "be ignored when nobody takes the desktop's opens" in {
