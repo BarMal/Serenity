@@ -108,6 +108,41 @@ class FontLoadingSpec extends AnyFlatSpec with Matchers:
       }
     }
 
+  /** A machine with two families installed, fixed here so the case does not hang on this machine's fonts. Fontconfig
+    * names one of them for each generic family, as it would on a Linux desktop.
+    */
+  private val installed = List("DejaVu Sans Mono", "DejaVu Serif")
+
+  private val fixedMachine = new LogicalFontFamilies(
+    "Linux",
+    installed.map(_.toLowerCase).toSet,
+    generic => Some(if generic == "monospace" then installed.head else installed.last)
+  )
+
+  it should "hand the runtime, through its effects, the role fonts it previews in families the machine has installed" in {
+    val resolve = fixedMachine.resolve
+    List(
+      "installed families" -> FontConfig(
+        codeFontFamily = installed.head,
+        textFontFamily = installed.last,
+        uiFontFamily = installed.head
+      ),
+      "logical families the machine resolves" -> FontConfig(
+        codeFontFamily = LogicalFontFamilies.Monospaced,
+        textFontFamily = LogicalFontFamilies.Serif,
+        uiFontFamily = LogicalFontFamilies.SansSerif
+      )
+    ).foreach { (name, config) =>
+      withClue(s"$name: ") {
+        FontLoader.loadCodeSpec(config, resolve).unsafeRunSync() shouldBe FontLoader.previewCodeSpec(config, resolve)
+        FontLoader.loadTextSpec(config, resolve).unsafeRunSync() shouldBe FontLoader.previewTextSpec(config, resolve)
+        FontLoader.loadUiSpec(config, resolve).unsafeRunSync() shouldBe FontLoader.previewUiSpec(config, resolve)
+        FontLoader.previewCodeSpec(config, resolve).family shouldBe installed.head
+        FontLoader.previewTextSpec(config, resolve).family shouldBe installed.last
+      }
+    }
+  }
+
   it should "keep the name of a bundled family a configuration names as a font" in {
     val config = FontConfig(textFontFamily = "Courier Prime", uiFontFamily = "Monaspace Neon")
     FontLoader.previewTextSpec(config).family shouldBe "Courier Prime"
