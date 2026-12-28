@@ -329,7 +329,11 @@ object StateManager:
         listDirectory = StateManagerOperationBoundary.explorerListing(runtime.fileManager.listDirectory),
         wrapCache = runtime.renderCaches.wrappedLines,
         editIdleSessionSave = runtime.policy.saveOnEditIdle.map(idle =>
-          EditIdleSessionSave(idle, runtime.sessionPersistence.maybeSaveSession(_, SessionSaveTrigger.EditIdle))
+          EditIdleSessionSave(
+            idle,
+            runtime.policy.saveOnEditIdleMaxWait,
+            runtime.sessionPersistence.maybeSaveSession(_, SessionSaveTrigger.EditIdle)
+          )
         ),
         announceClosedDocuments = LspDocumentSync.announceClosed(runtime.lspQueue),
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
