@@ -15,12 +15,14 @@ class ReadoutDamageSpec extends AnyFlatSpec with Matchers:
 
   private val bufferId = BufferId(1)
   private val caret    = CursorPosition(1, 3)
-  private val buffer   =
+
+  private val buffer =
     val base = Buffer.fromString(bufferId, "hello\nworld\n")
     base.copy(editing = EditingState(List(caret)))
 
   private val paneId  = PaneId(0)
   private val initial = AppState.initial
+
   private val base = initial.copy(
     persisted = initial.persisted.copy(
       buffers = Map(bufferId -> buffer),

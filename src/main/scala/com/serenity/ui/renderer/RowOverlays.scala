@@ -21,8 +21,14 @@ object RowOverlays:
       case _                              => false
     }
 
-  /** The rows whose overlay differs between two frames, a row past either end having none. */
-  def changedRows(previous: Vector[Option[RowOverlay]], current: Vector[Option[RowOverlay]]): Set[Int] =
+  /** The rows whose overlay differs from the one on the row of the previous frame `previousRowOf` says it was moved
+    * from, a row past either end having none.
+    */
+  def changedRows(
+    previous: Vector[Option[RowOverlay]],
+    current: Vector[Option[RowOverlay]],
+    previousRowOf: Int => Int = identity
+  ): Set[Int] =
     (0 until previous.size.max(current.size))
-      .filter(row => previous.lift(row).flatten != current.lift(row).flatten)
+      .filter(row => previous.lift(previousRowOf(row)).flatten != current.lift(row).flatten)
       .toSet

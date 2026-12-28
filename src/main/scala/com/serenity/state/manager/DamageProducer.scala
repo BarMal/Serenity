@@ -55,7 +55,8 @@ object DamageProducer:
         statusLineDamage(before, after),
         tabBarDamage(before, after),
         wordInProgressDamage(before, after),
-        scrollbarDamage(before, after)
+        scrollbarDamage(before, after),
+        CursorReadout.damage(before, after)
       )
     )
 

@@ -327,15 +327,16 @@ object RendererFramePlanner:
         val widened = !PreservedPixels.clipsKeptPixels(context.surface)
         val redraws = panes.map { (paneId, record) =>
           val moving = movable && renderPlan.columnSnapshotsFor(paneId).isEmpty
-          val ghostRows = DropCapLayout.closedOverGlyphs(
+          // Found once the rows that move are known: an overlay moved with its row's pixels is already where it shows.
+          def overlayRows(previousRowOf: Int => Int) = DropCapLayout.closedOverGlyphs(
             DirtyLineDiff.dilate(
-              RowOverlays.changedRows(previousGhosts.getOrElse(paneId, Vector.empty), record.rowOverlays),
+              RowOverlays
+                .changedRows(previousGhosts.getOrElse(paneId, Vector.empty), record.rowOverlays, previousRowOf),
               record.rowRects.length
             ),
             record.snapshot
           )
-          val dirty =
-            damageDirtyRows(effectiveDamage, record, persistenceKey, context.caches, !moving, widened) ++ ghostRows
+          val dirty = damageDirtyRows(effectiveDamage, record, persistenceKey, context.caches, !moving, widened)
           paneId -> RendererScrollReuse.planPane(
             state,
             context,
@@ -344,7 +345,8 @@ object RendererFramePlanner:
             record,
             persistenceKey,
             dirty,
-            moving
+            moving,
+            overlayRows
           )
         }
         context.caches.frameState.rememberRowGhosts(persistenceKey, panes.view.mapValues(_.rowOverlays).toMap)

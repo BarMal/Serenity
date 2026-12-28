@@ -2,6 +2,7 @@ package com.serenity.state.models
 
 import java.util.Locale
 
+import cats.Monoid
 import com.serenity.lsp.model.DiagnosticSeverity
 
 /** One thing the cursor readout (#3225) can say about where the caret rests. */
@@ -51,6 +52,19 @@ object CursorReadout:
       state.persisted.config.interfaceConfig.readout.enabled && anchorOf(state).contains(readout.anchor) &&
         !yielded(state)
     )
+
+  /** The caret's line wherever the shown readout appears, changes or goes: the rest commits nothing else, so without it
+    * no frame would show the readout. The frame finds the readout's own row by comparing its row overlays.
+    */
+  def damage(before: AppState, after: AppState): Damage =
+    val (was, now) = (shown(before), shown(after))
+    if was == now then Damage.Nothing
+    else
+      Monoid[Damage].combineAll(
+        (was.toList ++ now.toList).map(readout =>
+          Damage.BufferRows(readout.anchor.bufferId, Set(readout.anchor.cursor.line))
+        )
+      )
 
   /** Where the caret is in `state`, as a readout's anchor. */
   def anchorOf(state: AppState): Option[ReadoutAnchor] =

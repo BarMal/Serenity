@@ -1,13 +1,12 @@
 package com.serenity.perf
 
 import cats.effect.unsafe.IORuntime
-import com.serenity.ChromeOn
 import com.serenity.keystroke.events.ScrollDown
 import com.serenity.perf.LaptopFrameBenchmarks.{AlternatingTransition, MaxScrollRowsDrawn, MaxTypingRowsDrawn}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, CursorReadout, Damage, ReadoutItem}
 import com.serenity.testkit.StateManagerOwner
-import com.serenity.SkiaFrames
+import com.serenity.{ChromeOn, SkiaFrames}
 
 /** The cursor readout's frames (#3225 R1b), each with the readout on and, under `readout_off.`, the same frame with it
   * off, so the two prefixes run as the two sides of an ABBA. Typing moves the caret off the place the readout was read
