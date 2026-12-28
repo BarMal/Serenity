@@ -91,7 +91,7 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
       )
     )
     def batches: Vector[List[Path]] = taken.get
-    def offers: Int                 = offered.get.size
+    def logged: Vector[String]      = offered.get
 
   "Files dropped on an SDL window" should "be handed over together, in order, once the drop is complete" in {
     val window = harness
@@ -102,7 +102,10 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     drops.batches shouldBe empty
     run(window.report(SdlEvent.DropComplete(OnWindow)))
     drops.batches shouldBe Vector(List(Path.of("/tmp/one.md"), Path.of("/tmp/two words.md")))
-    drops.offers shouldBe 1
+    drops.logged shouldBe Vector(
+      "A drag came over the window; SDL does not say what it offers",
+      "Drop ended with 2 files: /tmp/one.md, /tmp/two words.md"
+    )
   }
 
   they should "start afresh with each drop" in {
