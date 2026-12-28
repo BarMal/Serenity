@@ -67,32 +67,32 @@ class FirstDocumentAnalysisSpec extends AnyFlatSpec with Matchers:
 
   "A document just opened" should "be checked without waiting out the analysis debounce" in {
     SpellChecker.analyzedEntries(opened, DictionarySnapshot.unloaded) should not be empty
-    startOffset(DebouncedEffects.documentAnalysisFor(opened)) shouldBe Duration.Zero
+    startOffset(FirstSight.analysisEffect(opened)) shouldBe Duration.Zero
   }
 
   "An empty document just created" should "wait out the debounce, as it has nothing to mark" in {
-    startOffset(DebouncedEffects.documentAnalysisFor(holding(Buffer.fromString(bufferId, "")))) shouldBe debounce
+    startOffset(FirstSight.analysisEffect(holding(Buffer.fromString(bufferId, "")))) shouldBe debounce
   }
 
   "Typing after the first check" should "wait out the debounce, never schedule a check at once" in {
-    startOffset(DebouncedEffects.documentAnalysisFor(typedInto(checked(opened)))) shouldBe debounce
+    startOffset(FirstSight.analysisEffect(typedInto(checked(opened)))) shouldBe debounce
   }
 
   "Typing before the first check lands" should "wait out the debounce too" in {
-    startOffset(DebouncedEffects.documentAnalysisFor(typedInto(opened))) shouldBe debounce
+    startOffset(FirstSight.analysisEffect(typedInto(opened))) shouldBe debounce
   }
 
   "A document checked once and not typed into since" should "wait out the debounce" in {
-    startOffset(DebouncedEffects.documentAnalysisFor(checked(opened))) shouldBe debounce
+    startOffset(FirstSight.analysisEffect(checked(opened))) shouldBe debounce
   }
 
   "A document spell check does not read" should "wait out the debounce" in {
     val off = AppConfig.default.withSpellCheck(AppConfig.default.languageToolsConfig.spellCheck.copy(enabled = false))
-    startOffset(DebouncedEffects.documentAnalysisFor(holding(opened.persisted.buffers(bufferId), off))) shouldBe
+    startOffset(FirstSight.analysisEffect(holding(opened.persisted.buffers(bufferId), off))) shouldBe
       debounce
   }
 
   "The bound on waiting" should "stay what the configured debounce gives" in {
-    DebouncedEffects.documentAnalysisFor(opened).maxWait shouldBe
+    FirstSight.analysisEffect(opened).maxWait shouldBe
       DebouncedEffects.documentAnalysis(debounce).maxWait
   }

@@ -2,9 +2,8 @@ package com.serenity.state.manager
 
 import scala.concurrent.duration.*
 
-import com.serenity.spellcheck.SpellChecker
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
-import com.serenity.state.models.{AppState, BufferId}
+import com.serenity.state.models.BufferId
 
 /** A lane's work that waits out `delay` after the latest request before it runs, or `maxWait` after the first. */
 final private[manager] case class DebouncedEffect(
@@ -26,13 +25,6 @@ private[manager] object DebouncedEffects:
       delay,
       Some((delay * MaxWaitPerDebounce.toLong).max(MinimumAnalysisMaxWait))
     )
-
-  /** [[documentAnalysis]] for `state`'s configured debounce, run at once when a document just opened awaits its first
-    * check (#3225).
-    */
-  def documentAnalysisFor(state: AppState): DebouncedEffect =
-    val debounced = documentAnalysis(state.persisted.config.analysisDebounce)
-    if SpellChecker.awaitsFirstCheck(state) then debounced.copy(delay = Duration.Zero) else debounced
 
   def outlineRefresh(delay: FiniteDuration): DebouncedEffect =
     DebouncedEffect(switchLatest(LaneKey.OutlineRefresh), delay)

@@ -168,7 +168,7 @@ final private[manager] class StateManagerOperationBoundary private (
                     IO.unit,
                     beforeDocumentAnalysisStart >>
                       submitAfter(
-                        DebouncedEffects.documentAnalysisFor(state),
+                        FirstSight.analysisEffect(state),
                         firstSight.thenRun(model, documentAnalysisJob)
                       )
                   )

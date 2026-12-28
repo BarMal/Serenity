@@ -1,5 +1,7 @@
 package com.serenity.state.manager
 
+import scala.concurrent.duration.Duration
+
 import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.spellcheck.SpellChecker
@@ -19,3 +21,12 @@ final private[manager] class FirstSight(current: => IO[AppState]):
       presentation.awaitPresented(model.commits, model.app.persisted.config.analysisDebounce) >>
         IO.defer(current).flatMap(now => job.whenA(SpellChecker.awaitsFirstCheck(now)))
     else job
+
+private[manager] object FirstSight:
+
+  /** The analysis lane's debounce for `state`, run at once when a document just opened awaits its first check: the
+    * check itself then waits for the frame showing it, in [[FirstSight.thenRun]].
+    */
+  def analysisEffect(state: AppState): DebouncedEffect =
+    val debounced = DebouncedEffects.documentAnalysis(state.persisted.config.analysisDebounce)
+    if SpellChecker.awaitsFirstCheck(state) then debounced.copy(delay = Duration.Zero) else debounced
