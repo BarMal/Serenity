@@ -249,7 +249,8 @@ object StateManager:
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
     // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
-    sessionDecodes: SessionDecodes = SessionDecodes()
+    sessionDecodes: SessionDecodes = SessionDecodes(),
+    fullScreen: WindowFullScreen = WindowFullScreen.none
   )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -302,7 +303,8 @@ object StateManager:
         restarter = restarter,
         dictionaryCache = dictionaryCache,
         appearanceDetector = appearanceDetector,
-        sessionDecodes = sessionDecodes
+        sessionDecodes = sessionDecodes,
+        windowFullScreen = fullScreen
       )
     yield runtime
     Resource
@@ -327,7 +329,11 @@ object StateManager:
         listDirectory = StateManagerOperationBoundary.explorerListing(runtime.fileManager.listDirectory),
         wrapCache = runtime.renderCaches.wrappedLines,
         editIdleSessionSave = runtime.policy.saveOnEditIdle.map(idle =>
-          EditIdleSessionSave(idle, runtime.sessionPersistence.maybeSaveSession(_, SessionSaveTrigger.EditIdle))
+          EditIdleSessionSave(
+            idle,
+            runtime.policy.saveOnEditIdleMaxWait,
+            runtime.sessionPersistence.maybeSaveSession(_, SessionSaveTrigger.EditIdle)
+          )
         ),
         announceClosedDocuments = LspDocumentSync.announceClosed(runtime.lspQueue),
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
@@ -405,7 +411,8 @@ object StateManager:
       operations,
       runtime.restarter,
       runtime.appearanceDetector,
-      runtime.configOnDisk
+      runtime.configOnDisk,
+      runtime.windowFullScreen
     )
 
     export composition.*

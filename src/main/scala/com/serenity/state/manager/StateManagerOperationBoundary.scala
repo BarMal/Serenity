@@ -57,6 +57,9 @@ final private[manager] class StateManagerOperationBoundary private (
 
   private val AutoSaveLane: Lane.Keyed = Lane.Keyed(LaneKey.AutoSave, LanePolicy.Sequential)
 
+  // The input path's last measured placement, so a typed key can skip measuring the pane again (CursorPlacementShortcut).
+  val placements: PlacementMemo = PlacementMemo()
+
   // Built here, over the dispatcher's own model ref, because every commit it makes runs this boundary's follow-up work.
   val modelCommit: ModelCommit = new ModelCommit(modelRef, this, wrapCache)
 
@@ -306,7 +309,7 @@ final private[manager] class StateManagerOperationBoundary private (
           showNotice(FileFailureNotice.sessionBackupFailed(error))
       )
     submitAfter(
-      DebouncedEffects.editIdleSessionSave(editIdle.idle),
+      DebouncedEffects.editIdleSessionSave(editIdle.idle, editIdle.maxWait),
       submit(StateManagerWorkflowCapability.SessionLane, save)
     )
 

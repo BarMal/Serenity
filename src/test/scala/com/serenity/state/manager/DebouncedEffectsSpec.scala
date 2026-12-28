@@ -64,3 +64,25 @@ class DebouncedEffectsSpec extends AnyFlatSpec with Matchers:
     )
     runs shouldBe 1
   }
+
+  "DebouncedEffects.editIdleSessionSave" should "run a burst that never goes quiet once its bound has passed" in {
+    val effect = DebouncedEffects.editIdleSessionSave(idle = 1.second, maxWait = Some(5.seconds))
+    val firstRun = runVirtual(
+      Ref.of[IO, Vector[FiniteDuration]](Vector.empty).flatMap { ran =>
+        EffectLanes.resource((_, _) => IO.unit).use { lanes =>
+          val job = IO.monotonic.flatMap(at => ran.update(_ :+ at))
+          IO.monotonic.flatMap(start =>
+            (1 to 40).toList.traverse_(_ =>
+              lanes.submitAfter(effect.lane, effect.delay, job, effect.maxWait) >> IO.sleep(250.millis)
+            ) >> lanes.drain >> ran.get.map(_.map(_ - start))
+          )
+        }
+      }
+    ).headOption
+
+    firstRun shouldBe Some(5.seconds)
+  }
+
+  it should "wait for a pause alone when it has no bound" in {
+    DebouncedEffects.editIdleSessionSave(idle = 1.second, maxWait = None).maxWait shouldBe None
+  }
