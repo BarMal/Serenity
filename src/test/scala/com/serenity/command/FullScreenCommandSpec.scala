@@ -21,12 +21,11 @@ class FullScreenCommandSpec extends AnyFlatSpec with Matchers:
     toggle.label shouldBe "Toggle Full Screen"
   }
 
-  it should "be offered in every mode of the GUI and not in the terminal, which has no window to fill" in {
+  it should "be offered in every mode of the GUI and not in the terminal, which has no window to fill" in
     AppMode.values.foreach { mode =>
       toggle.scope.admits(context(mode, Shell.Gui)) shouldBe true
       toggle.scope.admits(context(mode, Shell.Tui)) shouldBe false
     }
-  }
 
   it should "sit on F11 on Linux and Windows and on Ctrl+Cmd+F on macOS" in {
     def keys(osName: String): List[String] =
@@ -37,8 +36,7 @@ class FullScreenCommandSpec extends AnyFlatSpec with Matchers:
     keys("Mac OS X") shouldBe List("ctrl+meta+f")
   }
 
-  it should "clash with no other default on any platform" in {
+  it should "clash with no other default on any platform" in
     List("Linux", "Windows 11", "Mac OS X").foreach { osName =>
       HotkeyConfig.validate(HotkeyConfig.forOs(osName)) shouldBe Right(())
     }
-  }

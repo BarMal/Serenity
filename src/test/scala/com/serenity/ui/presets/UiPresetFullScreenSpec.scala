@@ -1,6 +1,7 @@
 package com.serenity.ui.presets
 
 import com.serenity.config.AppConfig
+import com.serenity.rope.Balance
 import com.serenity.state.models.AppState
 import io.circe.parser.decode
 import io.circe.syntax.*
@@ -12,17 +13,18 @@ import org.scalatest.matchers.should.Matchers
   */
 class UiPresetFullScreenSpec extends AnyFlatSpec with Matchers:
 
+  given Balance = Balance.default
+
   "A captured preset" should "ask for full screen only when the window was in full screen" in {
     UiPreset.capture("Desk", AppState.initial, None, fullScreen = true).fullScreen shouldBe Some(true)
     UiPreset.capture("Desk", AppState.initial, None, fullScreen = false).fullScreen shouldBe None
   }
 
-  "A stored preset" should "keep its full-screen choice through the store's codec" in {
+  "A stored preset" should "keep its full-screen choice through the store's codec" in
     List(Some(true), Some(false), None).foreach { choice =>
       val preset = UiPreset(name = "Desk", config = AppConfig.default, fullScreen = choice)
       decode[UiPreset](preset.asJson.noSpaces).map(_.fullScreen) shouldBe Right(choice)
     }
-  }
 
   it should "write nothing about full screen when it leaves the window alone" in {
     UiPreset(name = "Desk", config = AppConfig.default).asJson.hcursor.downField("fullScreen").focus shouldBe None

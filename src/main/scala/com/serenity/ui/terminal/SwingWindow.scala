@@ -39,7 +39,8 @@ class SwingWindow(
     windowTitle: String = SwingWindow.WindowTitle
 ) extends RenderTarget
     with WindowTitling
-    with CloseRequestRouting:
+    with CloseRequestRouting
+    with SwingFullScreen:
 
   private val usesCustomChrome =
     SwingWindow.shouldUseCustomChrome(
@@ -101,7 +102,6 @@ class SwingWindow(
 
   def setOnResize(cb: () => Unit): Unit = onResizeCallbackRef.set(Some(cb))
 
-  /** Register a callback fired with `true` when the window gains keyboard focus and `false` when it loses it. */
   def setOnFocusChange(cb: Boolean => Unit): Unit = onFocusCallbackRef.set(Some(cb))
 
   private val paintProbe = new PaintProbe()
@@ -287,6 +287,7 @@ class SwingWindow(
   titleSpacerRef.set(Some(chromeTitleBar.titleSpacer))
   chromeTitleRef.set(Some(chromeTitleBar.title))
   titleBarRef.set(Some(chromeTitleBar.panel))
+  protected def fullScreenParts = (frame, Option.when(usesCustomChrome)(chromeTitleBar.panel))
 
   private val chromeNorth = new JPanel(new BorderLayout)
 
@@ -391,7 +392,6 @@ class SwingWindow(
       frame.repaint()
     else frame.pack()
 
-  /** Raises the window for a later launch that handed its files over to this one (#2023). */
   def bringToFront(): Unit =
     SwingUtilities.invokeLater { () =>
       if (frame.getExtendedState & Frame.ICONIFIED) != 0 then

@@ -19,14 +19,26 @@ class SwingFullScreenPlanSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave back to the window it came from, maximized again only if it was" in {
-    SwingFullScreen.plan(FullScreenRequest.Toggle, Placement.FullScreen(wasMaximized = true), maximizedNow = false) shouldBe
+    SwingFullScreen.plan(
+      FullScreenRequest.Toggle,
+      Placement.FullScreen(wasMaximized = true),
+      maximizedNow = false
+    ) shouldBe
       Some(Step.Leave(remaximize = true))
-    SwingFullScreen.plan(FullScreenRequest.Leave, Placement.FullScreen(wasMaximized = false), maximizedNow = true) shouldBe
+    SwingFullScreen.plan(
+      FullScreenRequest.Leave,
+      Placement.FullScreen(wasMaximized = false),
+      maximizedNow = true
+    ) shouldBe
       Some(Step.Leave(remaximize = false))
   }
 
   it should "do nothing when the window is already where the request wants it" in {
-    SwingFullScreen.plan(FullScreenRequest.Enter, Placement.FullScreen(wasMaximized = false), maximizedNow = false) shouldBe
+    SwingFullScreen.plan(
+      FullScreenRequest.Enter,
+      Placement.FullScreen(wasMaximized = false),
+      maximizedNow = false
+    ) shouldBe
       None
     SwingFullScreen.plan(FullScreenRequest.Leave, Placement.Windowed, maximizedNow = true) shouldBe None
   }
