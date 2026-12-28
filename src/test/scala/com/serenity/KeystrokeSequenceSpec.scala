@@ -8,15 +8,24 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
-import org.typelevel.log4cats.{LoggerFactory, LoggerName}
+import org.typelevel.log4cats.{Logger, LoggerFactory, LoggerName}
 
-class KeystrokeSequenceSpec extends AnyFlatSpec with Matchers:
+class KeystrokeSequenceSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given balance: Balance = Balance(weightBalance = 3, heightBalance = 1, leafChunkSize = 30)
+
+  private def stateManagerFor(logger: Logger[IO])(using LoggerFactory[IO]): IO[StateManager] =
+    acquire(
+      StateManager(
+        logger,
+        dictionaryCache = SharedDictionary.default,
+        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      )
+    )
 
   behavior of "Complex Keystroke Sequences"
 
@@ -24,12 +33,8 @@ class KeystrokeSequenceSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
     val program = for
-      logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+      logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
+      stateManager <- stateManagerFor(logger)
 
       // Given: Empty buffer ready for input
       bufferId     <- stateManager.createBuffer("", None)
@@ -100,12 +105,8 @@ class KeystrokeSequenceSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
     val program = for
-      logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+      logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
+      stateManager <- stateManagerFor(logger)
 
       // Given: Buffer with some text
       bufferId     <- stateManager.createBuffer("The quik brown fox", None)
@@ -144,12 +145,8 @@ class KeystrokeSequenceSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
     val program = for
-      logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+      logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
+      stateManager <- stateManagerFor(logger)
 
       // Given: Multiline buffer
       initialText = """Line 1
@@ -219,12 +216,8 @@ Final line""".replace("\r\n", "\n")
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
     val program = for
-      logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+      logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
+      stateManager <- stateManagerFor(logger)
 
       // Given: Text with multiple words
       bufferId     <- stateManager.createBuffer("Hello world this is a test", None)
@@ -274,12 +267,8 @@ Final line""".replace("\r\n", "\n")
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
     val program = for
-      logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+      logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
+      stateManager <- stateManagerFor(logger)
 
       // Given: Empty buffer
       bufferId     <- stateManager.createBuffer("", None)
@@ -333,12 +322,8 @@ Final line""".replace("\r\n", "\n")
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
     val program = for
-      logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+      logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
+      stateManager <- stateManagerFor(logger)
 
       // Given: Single line of text
       bufferId     <- stateManager.createBuffer("Single line", None)
@@ -399,12 +384,8 @@ Third""".replace("\r\n", "\n")
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
     val program = for
-      logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+      logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
+      stateManager <- stateManagerFor(logger)
 
       // Given: Small text
       bufferId     <- stateManager.createBuffer("AB\nCD", None)
@@ -456,12 +437,8 @@ Third""".replace("\r\n", "\n")
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
     val program = for
-      logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+      logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
+      stateManager <- stateManagerFor(logger)
 
       // Given: Multiline text
       bufferId     <- stateManager.createBuffer("First\nSecond\nThird", None)
@@ -493,12 +470,8 @@ Third""".replace("\r\n", "\n")
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
 
     val program = for
-      logger <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
-      stateManager <- StateManager.apply(
-        logger,
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
-      )
+      logger       <- IO.pure(LoggerFactory[IO].getLogger(using LoggerName("Test")))
+      stateManager <- stateManagerFor(logger)
 
       // Given: Buffer with content
       bufferId     <- stateManager.createBuffer("Initial state", None)
@@ -562,11 +535,13 @@ Line 3""".replace("\r\n", "\n")
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("Test"))
 
-    val stateManager: StateManager = StateManager
-      .apply(logger, dictionaryCache = SharedDictionary.default)(using
-        com.serenity.rope.Balance.default,
-        LoggerFactory[IO]
-      )
+    val stateManager: StateManager = acquire(
+      StateManager
+        .apply(logger, dictionaryCache = SharedDictionary.default)(using
+          com.serenity.rope.Balance.default,
+          LoggerFactory[IO]
+        )
+    )
       .unsafeRunSync()
 
     def setupBuffer(content: String): BufferId =

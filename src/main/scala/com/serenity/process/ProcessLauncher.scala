@@ -20,7 +20,9 @@ object ProcessLauncher:
         val builder = new ProcessBuilder(spec.command*)
         builder.environment().putAll(spec.environment.asJava)
         spec.output match
-          case OutputHandling.Discard => builder.redirectOutput(ProcessBuilder.Redirect.DISCARD): Unit
+          case OutputHandling.Discard =>
+            builder.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            builder.redirectError(ProcessBuilder.Redirect.DISCARD): Unit
           case OutputHandling.Capture => ()
         new JdkProcess(builder.start())
       }

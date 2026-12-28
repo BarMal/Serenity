@@ -15,7 +15,7 @@ import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.state.reducers.ReducerResult
 import com.serenity.state.undo.UndoState
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.{PanelContent, PanelPosition}
 import com.serenity.ui.presets.UiPresetStore
@@ -32,7 +32,7 @@ import org.typelevel.log4cats.noop.NoOpLogger
   * seeded into the model the state manager is built over, so any write that lands on it produces an invalid state too.
   * A validated write is therefore rejected, and only a write that bypasses validation changes anything.
   */
-class ValidatedWritesSpec extends AnyFlatSpec with Matchers:
+class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance.default
 
@@ -69,7 +69,7 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers:
         fileDialog = None,
         dictionaryCache = SharedDictionary.default
       )
-      stateManager <- StateManager.fromRuntime(runtime)
+      stateManager <- acquire(StateManager.fromRuntime(runtime))
     yield stateManager
 
   /** A state manager over `initial` made invalid, seeded at construction since every write is validated. */
@@ -166,7 +166,7 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers:
       model      <- Ref.of[IO, Model](Model(initial, UndoState()))
       seen       <- Ref.of[IO, List[AppState]](Nil)
       cacheRef   <- Ref.of[IO, Option[MouseTargetCache]](None)
-      operations <- StateManagerOperationBoundary.create(model, quietLogger)
+      operations <- acquire(StateManagerOperationBoundary.create(model, quietLogger))
       directory  <- IO.blocking(TestTemp.directory("validated-writes-pipeline"))
     yield
       val stateRef = ModelViews.appRef(model)

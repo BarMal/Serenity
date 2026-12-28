@@ -125,6 +125,24 @@ class DirtyLineDiffSpec extends AnyFlatSpec with Matchers:
     DirtyLineDiff.dirtyRows(Some(threeLines), shifted) shouldBe Set(1)
   }
 
+  it should "keep a row clean that moved along its buffer line but draws what it drew" in {
+    // Typing earlier in a paragraph moves the rest of it along the line without changing what those rows draw.
+    val moved = snapshot(threeLines.visualLines.updated(1, visualLine(1, "beta", startColumn = 7)))
+    DirtyLineDiff.dirtyRows(Some(threeLines), moved) shouldBe Set.empty[Int]
+  }
+
+  it should "mark a row dirty that holds the same text with its glyphs placed elsewhere" in {
+    // A kerning pair or ligature formed across an edit moves glyphs without changing the row's text.
+    val line   = threeLines.visualLines(1)
+    val kerned = line.copy(row = line.row.copy(caretXs = IArray(0.0f, 7.0f, 15.0f, 23.0f, 32.0f)))
+    DirtyLineDiff.dirtyRows(Some(threeLines), snapshot(threeLines.visualLines.updated(1, kerned))) shouldBe Set(1)
+  }
+
+  it should "mark a row dirty that draws the same text from another buffer line" in {
+    val other = snapshot(threeLines.visualLines.updated(1, visualLine(5, "beta")))
+    DirtyLineDiff.dirtyRows(Some(threeLines), other) shouldBe Set(1)
+  }
+
   "DirtyLineDiff with row style keys" should "report no dirty rows when neither layout nor style changed" in {
     val keys = Vector("plain", "plain", "plain")
     DirtyLineDiff.dirtyRows(Some(threeLines), threeLines, keys, keys) shouldBe Set.empty[Int]
@@ -190,6 +208,34 @@ class DirtyLineDiffSpec extends AnyFlatSpec with Matchers:
     val after    = richSnapshot(document.replaceRange(atStartOfParagraph(1), "x"), richLines("alpha", "xbeta", "gamma"))
 
     DirtyLineDiff.dirtyRows(Some(before), after) shouldBe Set(1)
+  }
+
+  private def wrapped(texts: String*): Vector[TextVisualLine] =
+    texts
+      .foldLeft((Vector.empty[TextVisualLine], 0)) {
+        case ((rows, column), text) =>
+          (rows :+ visualLine(0, text, startColumn = column), column + text.length)
+      }
+      ._1
+
+  it should "keep the rows of an edited paragraph clean that draw what they drew, with their styling" in {
+    // A key typed into a paragraph that wraps changes its row and moves the rest along; those keep their text and style.
+    val document = richDocument("alpha beta gamma delta epsilon")
+    val before   = richSnapshot(document, wrapped("alpha beta ", "gamma delta ", "epsilon"))
+    val typed    = document.replaceRange(RichTextRange(RichTextPosition(0, 12), RichTextPosition(0, 12)), "x")
+    val after    = richSnapshot(typed, wrapped("alpha beta ", "gxamma delta ", "epsilon"))
+
+    DirtyLineDiff.dirtyRows(Some(before), after) shouldBe Set(1)
+  }
+
+  it should "mark a row of an edited paragraph dirty whose styling changed though its text only moved" in {
+    val document = richDocument("alpha beta gamma delta epsilon")
+    val before   = richSnapshot(document, wrapped("alpha beta ", "gamma delta ", "epsilon"))
+    val typed    = document.replaceRange(RichTextRange(RichTextPosition(0, 12), RichTextPosition(0, 12)), "x")
+    val bold     = typed.applyMark(RichTextRange(RichTextPosition(0, 25), RichTextPosition(0, 28)), InlineMark.Bold)
+    val after    = richSnapshot(bold, wrapped("alpha beta ", "gxamma delta ", "epsilon"))
+
+    DirtyLineDiff.dirtyRows(Some(before), after) shouldBe Set(1, 2)
   }
 
   it should "mark a restyled paragraph's row dirty although its text and layout are unchanged" in {

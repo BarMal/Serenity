@@ -4,14 +4,15 @@ import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.ui.renderer.DeviceArea
 import org.jetbrains.skia.impl.BufferUtil
-import org.jetbrains.skia.{BlendMode, ContentChangeMode, IRect, Paint, Pixmap, Surface}
+import org.jetbrains.skia.{BlendMode, ContentChangeMode, IRect, Image, Paint, Pixmap, Surface}
 
 /** What a window's layer is given for each image frame, and the two raster surfaces the frames are painted on (#2489).
   *
   * Every image that is new to the layer is a texture to upload, and one of the whole window at 2x took longer than
   * everything else a typed key does on the GPU. So a frame that changed few rows is the last whole image with the bands
-  * of rows changed since drawn over it, and only the bands it changed itself are new. The bands are copies, so such
-  * frames go on painting one surface.
+  * of rows changed since drawn over it, and only the bands it changed itself are new. A scroll shows the images it has
+  * where it moved their rows to, and what it uncovered is new. The bands are copies, so such frames go on painting one
+  * surface.
   *
   * A frame that changed most rows is published whole, as a snapshot, which copies nothing until its surface is painted
   * again: Skia then copies all of it first, 0.4 ms at 1024x736 and 3 to 8 ms at 3000x2000. So the next frame paints the
@@ -44,12 +45,11 @@ final private[skia] class LayerImageFrames(bandRows: Int = LayerImageFrames.Band
             state.set(current.copy(latest = None, painting = Some(latest), copiedPixels = 0L))
             latest.surface
           case None =>
-            current.base.filter(base => fits(base.held)) match
+            current.base.filter(fits) match
               case Some(base) => besides(base, current)
               case None       => blank(current, widthPx, heightPx, scale)
 
-  private def besides(base: Base, current: State): Surface =
-    val from   = base.held
+  private def besides(from: Held, current: State): Surface =
     val target = current.spare.getOrElse(Held.blank(from.widthPx, from.heightPx, from.scale))
     val copied = current.spare.fold(copyAreas(from.surface, target.surface, None))(_ =>
       catchUp(from.surface, target.surface, current.behind)
@@ -59,7 +59,7 @@ final private[skia] class LayerImageFrames(bandRows: Int = LayerImageFrames.Band
 
   private def blank(current: State, widthPx: Int, heightPx: Int, scale: Double): Surface =
     current.surfaces.foreach(_.close())
-    current.published.foreach(_.release())
+    release(imagesOf(current.tiles))
     val fresh = Held.blank(widthPx, heightPx, scale)
     state.set(State.empty.copy(painting = Some(fresh)))
     fresh.surface
@@ -75,61 +75,87 @@ final private[skia] class LayerImageFrames(bandRows: Int = LayerImageFrames.Band
   ): LayerImage =
     val current = state.get()
     current.painting.fold(LayerImage(Vector.empty)) { painted =>
-      val missed  = Missed(changed.filterNot(_ => current.abandoned), moves, writes)
-      val overlay = current.base.flatMap(base => changedBands(painted, base, current.bands, missed))
-      val next    = overlay.fold(whole(current, painted, missed))(fresh => banded(current, painted, fresh))
+      val missed = Missed(changed.filterNot(_ => current.abandoned), moves, writes)
+      val next   = overlaid(current, painted, missed).getOrElse(whole(current, painted, missed))
       state.set(next.copy(painting = None, abandoned = false))
-      LayerImage(next.published.map(_.share()))
+      val shown = LayerImage(next.tiles)
+      shown.bands.foreach(_.share())
+      shown
     }
 
   private def whole(current: State, painted: Held, missed: Missed): State =
-    current.published.foreach(_.release())
+    release(imagesOf(current.tiles))
     current.copy(
-      base = Some(Base(painted, LayerImage.Band(painted.surface.makeImageSnapshot(), 0))),
-      bands = Map.empty,
-      spare = current.base.map(_.held),
+      base = Some(painted),
+      tiles = Vector(LayerImage.Tile.of(LayerImage.Band(painted.surface.makeImageSnapshot(), 0))),
+      spare = current.base,
       behind = if current.drifted.isEmpty then Some(missed) else missed.touched.map(Missed.copied(_, current.drifted)),
       drifted = Nil,
       latest = None
     )
 
-  private def banded(current: State, painted: Held, fresh: List[LayerImage.Band]): State =
-    fresh.flatMap(band => current.bands.get(band.topPx)).foreach(_.release())
-    current.copy(
-      bands = current.bands ++ fresh.map(band => band.topPx -> band),
-      drifted = fresh.map(_.area) ++ current.drifted.filterNot(area => fresh.exists(_.topPx == area.top)),
-      latest = Some(painted)
-    )
+  /** The frame as what is shown, moved where the frame moved it, with new images of the bands whose pixels then still
+    * differ. `None` where one image of the whole window is less to give: once most of its rows are new, or once the
+    * images to keep would add up to more than a second window or be shown in too many pieces.
+    */
+  private def overlaid(current: State, painted: Held, frame: Missed): Option[State] =
+    for
+      shown <- Option.when(current.tiles.nonEmpty)(current.tiles)
+      step  <- followed(shown, painted, frame)
+      fresh <- changedBands(painted, step)
+      kept = fresh.foldLeft(step.tiles)(LayerImage.without)
+      if kept.size + fresh.size <= MostTiles
+      if imagesOf(kept).map(_.area.height).sum + fresh.map(_.height).sum <= 2 * painted.heightPx
+    yield
+      release(imagesOf(shown).diff(imagesOf(kept)))
+      current.copy(
+        tiles = kept ++ fresh.map(area => LayerImage.Tile.of(LayerImage.Band(copyOf(painted, area), area.top))),
+        drifted = (fresh ++ step.landed ++ current.drifted).distinct,
+        latest = Some(painted)
+      )
 
-  /** New images of the bands whose pixels differ from those shown, or `None` once most of the window does.
+  private def copyOf(painted: Held, band: DeviceArea): Image =
+    painted.surface.makeImageSnapshot(IRect.makeXYWH(band.left, band.top, band.width, band.height))
+
+  /** What is shown once it has followed the rows `frame` moved, and where it may still differ from the frame. A frame
+    * whose paint after its moves is not known is not followed, and has to be given whole if it moved most rows.
+    */
+  private def followed(tiles: Vector[LayerImage.Tile], painted: Held, frame: Missed): Option[Followed] =
+    val whole = painted.area
+    RasterCopyPlan
+      .missedOne(RasterCopyPlan.Filled(painted, frame.changed, frame.moves, frame.writes), whole)
+      .map { plan =>
+        val moved = plan.shifts.foldLeft(tiles)(LayerImage.moved(_, _, whole))
+        Followed(moved, plan.copies, plan.shifts.map(LayerImage.landing(_, whole)))
+      }
+      .orElse(
+        frame.touched
+          .filter(_ => frame.moves.isEmpty || movedFew(painted, frame.moved))
+          .map(Followed(tiles, _, Nil))
+      )
+
+  /** The bands whose pixels differ from those shown, or `None` once most of the window does.
     *
     * What a frame says it changed is generous: its clear and its redrawn rows cover pixels that come out the same. So a
-    * band is compared where the frame reached it. A frame that moved most rows, as a scroll does, is not worth
-    * comparing.
+    * band is compared where the frame reached it.
     */
-  private def changedBands(
-    painted: Held,
-    base: Base,
-    bands: Map[Int, LayerImage.Band],
-    frame: Missed
-  ): Option[List[LayerImage.Band]] =
-    val rows = (0 until painted.heightPx by bandRows).toList
-      .map(top => DeviceArea(0, top, painted.widthPx, bandRows.min(painted.heightPx - top)))
-    def within(band: DeviceArea, areas: List[DeviceArea]): List[DeviceArea] =
-      areas.map(DeviceAreas.intersect(_, band)).filterNot(_.isEmpty)
-    def few(some: List[DeviceArea]): Boolean = some.size * 4 <= rows.size * 3
-    for
-      areas <- frame.touched
-      if few(rows.filter(within(_, frame.moved).nonEmpty))
-      changed = rows.filter { band =>
-        val reached = within(band, areas)
-        reached.nonEmpty && !SurfacePixels.same(painted.surface, bands.getOrElse(band.top, base.image), reached)
-      }
-      if few(changed)
-    yield changed.map { band =>
-      val copied = IRect.makeXYWH(band.left, band.top, band.width, band.height)
-      LayerImage.Band(painted.surface.makeImageSnapshot(copied), band.top)
+  private def changedBands(painted: Held, step: Followed): Option[List[DeviceArea]] =
+    val bands = bandsOf(painted)
+    val changed = bands.filter { band =>
+      val reached = DeviceAreas.inside(band, step.reached)
+      reached.nonEmpty && !SurfacePixels.same(painted.surface, step.tiles, reached)
     }
+    Option.when(few(changed, bands))(changed)
+
+  private def movedFew(painted: Held, moved: List[DeviceArea]): Boolean =
+    val bands = bandsOf(painted)
+    few(bands.filter(band => moved.exists(DeviceAreas.overlap(_, band))), bands)
+
+  private def bandsOf(painted: Held): List[DeviceArea] =
+    (0 until painted.heightPx by bandRows).toList
+      .map(top => DeviceArea(0, top, painted.widthPx, bandRows.min(painted.heightPx - top)))
+
+  private def few(some: List[DeviceArea], of: List[DeviceArea]): Boolean = some.size * 4 <= of.size * 3
 
   /** Names the run of frames that kept each other's pixels, for the renderer to key what it knows about them by: the
     * same object whichever surface a frame paints, and a new one once both start blank.
@@ -148,6 +174,7 @@ object LayerImageFrames:
 
   final private case class Held(surface: Surface, widthPx: Int, heightPx: Int, scale: Double):
     def fits(width: Int, height: Int, at: Double): Boolean = widthPx == width && heightPx == height && scale == at
+    def area: DeviceArea                                   = DeviceArea(0, 0, widthPx, heightPx)
 
   private object Held:
     def blank(widthPx: Int, heightPx: Int, scale: Double): Held =
@@ -155,6 +182,22 @@ object LayerImageFrames:
 
   /** The rows of one band, about two lines of text at 2x: a typed key changes a line or two. */
   private[skia] val BandRows = 64
+
+  /** The most pieces the window is shown in. Each is a draw of its own, and one the GPU hardly notices. */
+  private[skia] val MostTiles = 64
+
+  private def imagesOf(tiles: Vector[LayerImage.Tile]): Vector[LayerImage.Band] = tiles.map(_.band).distinct
+
+  private def release(images: Vector[LayerImage.Band]): Unit = images.foreach(_.release())
+
+  /** What is shown once it has followed a frame's moves, the areas where it may still differ from that frame, and those
+    * the moves ended up in.
+    */
+  final private case class Followed(
+      tiles: Vector[LayerImage.Tile],
+      reached: List[DeviceArea],
+      landed: List[DeviceArea]
+  )
 
   /** What a frame did: what it changed, the rows it moved, and what it painted after moving them. */
   final private case class Missed(
@@ -172,17 +215,14 @@ object LayerImageFrames:
     /** A frame's areas together with those of the frames before it, whose moves can no longer be followed. */
     def copied(touched: List[DeviceArea], before: List[DeviceArea]): Missed = Missed(Some(before ++ touched), Nil, None)
 
-  /** The last frame published whole, and the surface it is a snapshot of, which is left alone while it is shown. */
-  final private case class Base(held: Held, image: LayerImage.Band)
-
-  /** `bands`, by their top row, are drawn over `base`, and `drifted` are the areas where they differ from it. `latest`
-    * is the surface that holds what is shown, once a frame was published as bands; until then the next one paints on
-    * `spare`, behind `base` by `behind` (`None`: by everything). `painting` is the one a frame has open, which an
-    * abandoned frame left as it was.
+  /** `base` is the surface the last frame published whole is a snapshot of, which is left alone while that is shown.
+    * `tiles` are what is shown, and `drifted` the areas where they differ from it. `latest` is the surface that holds
+    * what is shown, once a frame was published in tiles; until then the next one paints on `spare`, behind `base` by
+    * `behind` (`None`: by everything). `painting` is the one a frame has open, which an abandoned frame left as it was.
     */
   final private case class State(
-      base: Option[Base],
-      bands: Map[Int, LayerImage.Band],
+      base: Option[Held],
+      tiles: Vector[LayerImage.Tile],
       drifted: List[DeviceArea],
       latest: Option[Held],
       spare: Option[Held],
@@ -192,16 +232,26 @@ object LayerImageFrames:
       copiedPixels: Long,
       content: Content
   ):
-    def surfaces: List[Surface] = (base.map(_.held).toList ++ latest ++ spare ++ painting).map(_.surface).distinct
-
-    def published: Vector[LayerImage.Band] = base.map(_.image).toVector ++ bands.values
+    def surfaces: List[Surface] = (base.toList ++ latest ++ spare ++ painting).map(_.surface).distinct
 
   /** The identity of one run of frames on surfaces that kept each other's pixels. */
   final private class Content
 
   private object State:
+
     def empty: State =
-      State(None, Map.empty, Nil, None, None, None, None, abandoned = false, copiedPixels = 0L, content = new Content)
+      State(
+        None,
+        Vector.empty,
+        Nil,
+        None,
+        None,
+        None,
+        None,
+        abandoned = false,
+        copiedPixels = 0L,
+        content = new Content
+      )
 
   /** Brings `to`, a frame behind `from`, up to it. A frame that moved rows has `to` move its own the same way and copy
     * only what the frame changed besides, as the raster arm's image does ([[RasterCopyPlan.missedOne]]); any other

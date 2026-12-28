@@ -9,7 +9,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
 
-/** Finishing one misspelled word marks one line, so one line is repainted, however many others are marked. */
+/** Finishing one misspelled word marks one word, so the cells it covers are repainted, however many others are marked;
+  * a mark over several lines repaints those lines.
+  */
 class DiagnosticDamageSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyChecks:
 
   given Balance = Balance.default
@@ -52,18 +54,19 @@ class DiagnosticDamageSpec extends AnyFlatSpec with Matchers with ScalaCheckProp
 
   private val everyLine = (0 until 40).toList.map(mark(_))
 
-  "A mark added among many" should "repaint its own line alone" in {
+  "A mark added among many" should "repaint its own cells alone" in {
     damage(everyLine, everyLine.take(21) ++ (mark(20, from = 8) :: everyLine.drop(21))) shouldBe
-      Damage.BufferRows(bufferId, Set(20))
+      Damage.BufferCells(bufferId, 20, 8, Some(11))
   }
 
-  "A mark removed among many" should "repaint its own line alone" in {
-    damage(everyLine, everyLine.patch(20, Nil, 1)) shouldBe Damage.BufferRows(bufferId, Set(20))
+  "A mark removed among many" should "repaint its own cells alone" in {
+    damage(everyLine, everyLine.patch(20, Nil, 1)) shouldBe Damage.BufferCells(bufferId, 20, 0, Some(3))
   }
 
-  "One mark added and another removed" should "repaint their two lines, not those between" in {
+  "One mark added and another removed" should "repaint the cells of the two, not the lines between" in {
     val added = everyLine.take(6) ++ (mark(5, from = 8) :: everyLine.drop(6))
-    damage(everyLine, added.filterNot(_ == mark(30))) shouldBe Damage.BufferRows(bufferId, Set(5, 30))
+    damage(everyLine, added.filterNot(_ == mark(30))) shouldBe
+      Damage.Combined(Set(Damage.BufferCells(bufferId, 5, 8, Some(11)), Damage.BufferCells(bufferId, 30, 0, Some(3))))
   }
 
   "A mark over several lines" should "repaint each of them when it goes" in {
@@ -72,6 +75,19 @@ class DiagnosticDamageSpec extends AnyFlatSpec with Matchers with ScalaCheckProp
 
   "The same marks found again" should "repaint nothing" in {
     damage(everyLine, everyLine.map(_.copy())) shouldBe Damage.Nothing
+  }
+
+  private val shownRows = unmarked.persisted.buffers(bufferId).viewport.visibleLines
+
+  "A publish marking as many lines as the pane shows rows" should "repaint each mark's cells" in {
+    damage(Nil, everyLine.take(shownRows)) shouldBe
+      Damage.Combined(
+        everyLine.take(shownRows).map(m => Damage.BufferCells(bufferId, m.range.start.line, 0, Some(3))).toSet
+      )
+  }
+
+  "A publish marking more lines than the pane shows rows" should "repaint those lines, as a publish of the whole document does" in {
+    damage(Nil, everyLine) shouldBe Damage.BufferRows(bufferId, (0 until 40).toSet)
   }
 
   private val marks: Gen[List[Diagnostic]] =
@@ -83,15 +99,64 @@ class DiagnosticDamageSpec extends AnyFlatSpec with Matchers with ScalaCheckProp
       yield mark(line, from, lines)
     )
 
-  "Any change of marks" should "repaint exactly the lines whose marks differ, and carry the index to the new ones" in
-    forAll(marks, marks, marks, marks) { (start, before, after, end) =>
-      val was      = start ++ before ++ end
-      val now      = start ++ after ++ end
-      val wasMarks = AnnotationLineIndex.from(Nil, LineDiagnostics.of(was)).diagnosticsByLine
-      val nowMarks = AnnotationLineIndex.from(Nil, LineDiagnostics.of(now)).diagnosticsByLine
-      val differ   = (0 to 12).filter(line => wasMarks.get(line) != nowMarks.get(line)).toSet
+  /** Whether `damage` repaints the cell at `line`, `column`: a cell span over it, or its whole line. */
+  private def repaints(damage: Damage, line: Int, column: Int): Boolean =
+    Damage.damagedLines(bufferId, damage).contains(line) ||
+      Damage
+        .damagedSpans(bufferId, damage)
+        .exists(span => span.row == line && span.fromColumn <= column && span.toColumn.forall(column < _))
 
-      damage(was, now) shouldBe (if differ.isEmpty then Damage.Nothing else Damage.BufferRows(bufferId, differ))
+  private def cellsOf(diagnostic: Diagnostic): List[(Int, Int)] =
+    val range = diagnostic.range
+    if range.start.line == range.end.line then
+      (range.start.character until range.end.character.max(range.start.character + 1)).map(range.start.line -> _).toList
+    else (range.start.line to range.end.line).map(_ -> 0).toList
+
+  "Any change of marks" should
+    "repaint every cell of each mark that came or went, nothing of the marks that stayed, and carry the index; past the pane's rows' worth of lines, those lines" in
+    forAll(marks, marks, marks, marks) { (start, before, after, end) =>
+      val was                  = start ++ before ++ end
+      val now                  = start ++ after ++ end
+      val nowMarks             = AnnotationLineIndex.from(Nil, LineDiagnostics.of(now)).diagnosticsByLine
+      val counts               = (marks: List[Diagnostic]) => marks.groupMapReduce(identity)(_ => 1)(_ + _)
+      val (wasCount, nowCount) = (counts(was), counts(now))
+      val changed   = (wasCount.keySet ++ nowCount.keySet).filter(mark => wasCount.get(mark) != nowCount.get(mark))
+      val repainted = damage(was, now)
+
+      if changed.isEmpty then repainted shouldBe Damage.Nothing
+      changed.foreach(mark =>
+        withClue(s"changed $mark: ")(
+          cellsOf(mark).forall((line, column) => repaints(repainted, line, column)) shouldBe true
+        )
+      )
+      val changedLines = changed.toList.flatMap(mark => mark.range.start.line to mark.range.end.line).toSet
+      val asRows =
+        Damage.damagedSpans(bufferId, repainted).isEmpty &&
+          changed.exists(mark => mark.range.start.line == mark.range.end.line)
+      if changedLines.size > shownRows then asRows shouldBe true
+      if asRows then
+        changedLines.diff(Damage.damagedLines(bufferId, repainted)) shouldBe empty
+        Damage
+          .damagedLines(bufferId, repainted)
+          .filterNot(line => (was ++ now).exists(mark => mark.range.start.line <= line && line <= mark.range.end.line))
+          .shouldBe(empty)
+      val changedCells = changed.toList.flatMap(cellsOf).toSet
+      Damage.damagedSpans(bufferId, repainted).foreach { span =>
+        withClue(s"repainted $span: ")(
+          (span.fromColumn until span.toColumn.getOrElse(span.fromColumn + 1))
+            .forall(column => changedCells.contains(span.row -> column)) shouldBe true
+        )
+      }
+      val multiLineChanged = changed.filter(mark => mark.range.start.line != mark.range.end.line)
+      if !asRows then
+        Damage
+          .damagedLines(bufferId, repainted)
+          .foreach(line =>
+            withClue(s"repainted line $line: ")(
+              multiLineChanged
+                .exists(mark => mark.range.start.line <= line && line <= mark.range.end.line) shouldBe true
+            )
+          )
       AnnotationLineIndex
         .from(Nil, LineDiagnostics.of(was))
         .carriedTo(Nil, LineDiagnostics.of(now))

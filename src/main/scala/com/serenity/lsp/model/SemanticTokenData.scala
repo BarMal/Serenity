@@ -2,59 +2,69 @@ package com.serenity.lsp.model
 
 import scala.annotation.tailrec
 
-/** A document's semantic tokens at absolute positions, packed into one primitive array of [[SemanticTokenData.Stride]]
-  * integers per token -- line, start character, length, index into `legend.tokenTypes`, modifier bitset -- ordered by
-  * position, the way VS Code keeps them. A token list costs an object per token plus a boxed set per modifier; this
-  * costs five integers, and an edit is applied to it by [[acceptEdit]] without leaving the array.
+/** A document's semantic tokens at absolute positions, packed five integers per token -- line, start character, length,
+  * index into `legend.tokenTypes`, modifier bitset -- ordered by position, the way VS Code keeps them, in blocks of
+  * [[SemanticTokenData.BlockLines]] lines. A token list costs an object per token plus a boxed set per modifier; this
+  * costs five integers. An edit rebuilds only the blocks holding the lines it touches: a block below them moves by a
+  * line shift it applies when read, so a keystroke in a long document costs the tokens near it, not all of them.
   *
-  * Equality is by the tokens held, not by the legend or the array they happen to be packed in.
+  * Equality is by the tokens held, not by the legend or the blocks they happen to be packed in.
   */
-final class SemanticTokenData private (val legend: SemanticTokensLegend, packed: IArray[Int]):
+final class SemanticTokenData private (
+    val legend: SemanticTokensLegend,
+    private val blocks: Vector[SemanticTokenData.Block],
+    count: Int
+):
 
   import SemanticTokenData.*
 
   private lazy val typeNames: Vector[String]     = legend.tokenTypes.toVector
   private lazy val modifierNames: Vector[String] = legend.tokenModifiers.toVector
 
-  def size: Int = packed.length / Stride
+  def size: Int = count
 
-  def isEmpty: Boolean = packed.isEmpty
+  def isEmpty: Boolean = count == 0
 
-  def tokens: List[SemanticToken] = List.tabulate(size)(tokenAt)
+  def tokens: List[SemanticToken] =
+    blocks.iterator.flatMap(block => Iterator.range(0, block.size).map(tokenAt(block, _))).toList
 
   def byLine: Map[Int, List[SemanticToken]] = tokens.groupBy(_.line)
 
-  /** The tokens on `line`, in position order, found by a binary search: no other line's tokens are built. */
+  /** The tokens on `line`, in position order, found by binary search: no other line's tokens are built. */
   def onLine(line: Int): List[SemanticToken] =
-    @tailrec def firstAtOrAfter(low: Int, high: Int): Int =
-      if low >= high then low
-      else
-        val middle = (low + high) >>> 1
-        if this.line(middle) < line then firstAtOrAfter(middle + 1, high) else firstAtOrAfter(low, middle)
-    val first = firstAtOrAfter(0, size)
-    val end   = Iterator.from(first).find(index => index >= size || this.line(index) != line).getOrElse(size)
-    List.tabulate(end - first)(offset => tokenAt(first + offset))
+    Option(blockAtOrBefore(line)).filter(_ >= 0).map(blocks(_)).fold(Nil) { block =>
+      val first = block.indexFrom(line)
+      val end   = block.indexFrom(line + 1)
+      List.tabulate(end - first)(offset => tokenAt(block, first + offset))
+    }
 
   /** These tokens after the text changed by `change`, so they keep colouring the same characters until the server
     * answers for the new text. A token before the edit stays, one after it moves with the text, and one the edit lies
-    * within on a single line grows or shrinks with it; a token the edit cuts across is dropped.
+    * within on a single line grows or shrinks with it; a token the edit cuts across is dropped. Only the blocks holding
+    * the edited lines are rebuilt; the ones below move by the edit's line shift.
     */
   def acceptEdit(change: TextChangeDiff.Change): SemanticTokenData =
-    val edit      = EditGeometry(change)
-    val fateAt    = (index: Int) => edit.fateOf(line(index), start(index), length(index))
-    val surviving = Array.range(0, size).filter(index => fateAt(index) != Fate.Dropped)
-    new SemanticTokenData(
-      legend,
-      IArray.tabulate(surviving.length * Stride) { slot =>
-        val index = surviving(slot / Stride)
-        val fate  = fateAt(index)
-        slot % Stride match
-          case 0 => if fate == Fate.After then line(index) + edit.lineDelta else line(index)
-          case 1 => if fate == Fate.After then edit.startAfter(line(index), start(index)) else start(index)
-          case 2 => if fate == Fate.Resized then length(index) + edit.lengthDelta else length(index)
-          case _ => packed(index * Stride + slot % Stride)
-      }
-    )
+    if isEmpty then this
+    else
+      val edit  = EditGeometry(change)
+      val first = blockAtOrBefore(edit.startLine).max(0)
+      val last  = blockAtOrBefore(edit.endLine)
+      val touched = (first to last).iterator.flatMap { index =>
+        val block = blocks(index)
+        Iterator.range(0, block.size).flatMap { token =>
+          val (line, start, length) = (block.line(token), block.start(token), block.length(token))
+          edit.fateOf(line, start, length) match
+            case Fate.Dropped => None
+            case Fate.Before  => Some(block.packedAt(token))
+            case Fate.Resized => Some(block.packedAt(token).updated(2, length + edit.lengthDelta))
+            case Fate.After =>
+              Some(block.packedAt(token).updated(0, line + edit.lineDelta).updated(1, edit.startAfter(line, start)))
+        }
+      }.toVector
+      val rebuilt = blocksOf(IArray.from(touched.iterator.flatMap(_.iterator)))
+      val below   = blocks.drop(last + 1).map(_.shiftedBy(edit.lineDelta))
+      val kept    = blocks.take(first)
+      new SemanticTokenData(legend, kept ++ rebuilt ++ below, counted(kept) + touched.length + counted(below))
 
   /** These tokens with those on lines `first` to `last` (inclusive) replaced by the ones `replacement` holds there --
     * what a range response says about the lines it covered, leaving every other line as it was.
@@ -68,13 +78,24 @@ final class SemanticTokenData private (val legend: SemanticTokensLegend, packed:
         )).sortBy(token => (token.line, token.startCharacter))
       )
     else
-      val before   = indicesWhere(_ < first)
-      val after    = indicesWhere(_ > last)
-      val inserted = replacement.indicesWhere(replacedLine)
-      new SemanticTokenData(
-        legend,
-        IArray.unsafeFromArray(gather(before) ++ replacement.gather(inserted) ++ gather(after))
-      )
+      val from  = blockAtOrBefore(first).max(0)
+      val until = blockAtOrBefore(last) + 1
+      val held  = blocks.slice(from, until)
+      def packedWhere(source: Iterator[Block], keep: Int => Boolean): Iterator[IArray[Int]] =
+        source.flatMap(block =>
+          Iterator.range(0, block.size).filter(token => keep(block.line(token))).map(block.packedAt)
+        )
+      val merged = (packedWhere(held.iterator, _ < first) ++
+        packedWhere(replacement.blocks.iterator, replacedLine) ++
+        packedWhere(held.iterator, _ > last)).toVector
+      val rebuilt = blocksOf(IArray.from(merged.iterator.flatMap(_.iterator)))
+      val kept    = blocks.take(from)
+      val below   = blocks.drop(until)
+      new SemanticTokenData(legend, kept ++ rebuilt ++ below, counted(kept) + merged.length + counted(below))
+
+  /** How many of these blocks are not blocks `previous` held, moved or not: what producing these from it rebuilt. */
+  private[model] def blocksRebuiltFrom(previous: SemanticTokenData): Int =
+    blocks.count(block => !previous.blocks.exists(_.sharesTokensWith(block)))
 
   override def equals(other: Any): Boolean =
     other match
@@ -85,31 +106,34 @@ final class SemanticTokenData private (val legend: SemanticTokensLegend, packed:
 
   override def toString: String = s"SemanticTokenData($tokens)"
 
-  private def line(index: Int): Int   = packed(index * Stride)
-  private def start(index: Int): Int  = packed(index * Stride + 1)
-  private def length(index: Int): Int = packed(index * Stride + 2)
-
-  private def tokenAt(index: Int): SemanticToken =
-    val bits = packed(index * Stride + 4)
+  private def tokenAt(block: Block, index: Int): SemanticToken =
+    val bits = block.bits(index)
     SemanticToken(
-      line(index),
-      start(index),
-      length(index),
-      typeNames(packed(index * Stride + 3)),
+      block.line(index),
+      block.start(index),
+      block.length(index),
+      typeNames(block.typeIndex(index)),
       modifierNames.zipWithIndex.collect { case (modifier, bit) if (bits & (1 << bit)) != 0 => modifier }.toSet
     )
 
-  private def indicesWhere(onLine: Int => Boolean): Array[Int] =
-    Array.range(0, size).filter(index => onLine(line(index)))
-
-  private def gather(indices: Array[Int]): Array[Int] =
-    Array.tabulate(indices.length * Stride)(slot => packed(indices(slot / Stride) * Stride + slot % Stride))
+  /** The last block starting at or before `line`, or -1 when every block starts after it. */
+  private def blockAtOrBefore(line: Int): Int =
+    @tailrec
+    def search(low: Int, high: Int, found: Int): Int =
+      if low > high then found
+      else
+        val middle = (low + high) >>> 1
+        if blocks(middle).startLine <= line then search(middle + 1, high, middle) else search(low, middle - 1, found)
+    search(0, blocks.length - 1, -1)
 
 object SemanticTokenData:
 
   val Stride: Int = 5
 
-  val empty: SemanticTokenData = new SemanticTokenData(SemanticTokensLegend(Nil, Nil), IArray.empty[Int])
+  /** Lines per block: a keystroke rebuilds the block holding its line, so this bounds the tokens it rewrites. */
+  val BlockLines: Int = 64
+
+  val empty: SemanticTokenData = packed(SemanticTokensLegend(Nil, Nil), IArray.empty[Int])
 
   /** Decodes the `data` of a semantic tokens result (LSP 3.17 §3.17.7.4): five integers per token -- `deltaLine`,
     * `deltaStartChar`, `length`, `tokenType`, `tokenModifiers` -- each token's position given relative to the previous
@@ -142,7 +166,7 @@ object SemanticTokenData:
         else loop(index + 1, tokenLine, tokenStart, written)
 
     val written = loop(0, 0, 0, 0)
-    new SemanticTokenData(legend, IArray.unsafeFromArray(absolute.take(written * Stride)))
+    packed(legend, IArray.unsafeFromArray(absolute.take(written * Stride)))
 
   /** Packs `tokens`, which must already be in position order, against a legend made of the names they use. */
   def from(tokens: List[SemanticToken]): SemanticTokenData =
@@ -155,7 +179,59 @@ object SemanticTokenData:
     val packed = tokens.flatMap(token =>
       List(token.line, token.startCharacter, token.length, typeIndex.getOrElse(token.tokenType, 0), bitsOf(token))
     )
-    new SemanticTokenData(SemanticTokensLegend(types, modifiers), IArray.from(packed))
+    SemanticTokenData.packed(SemanticTokensLegend(types, modifiers), IArray.from(packed))
+
+  private def packed(legend: SemanticTokensLegend, tokens: IArray[Int]): SemanticTokenData =
+    new SemanticTokenData(legend, blocksOf(tokens), tokens.length / Stride)
+
+  private def counted(blocks: Vector[Block]): Int = blocks.foldLeft(0)(_ + _.size)
+
+  /** `tokens`, packed and in position order, in blocks each starting at a token's line and holding the tokens of the
+    * [[BlockLines]] lines from there: every token of one line in one block.
+    */
+  private def blocksOf(tokens: IArray[Int]): Vector[Block] =
+    val total = tokens.length / Stride
+    @tailrec
+    def cut(from: Int, done: Vector[Block]): Vector[Block] =
+      if from >= total then done
+      else
+        val limit = tokens(from * Stride) + BlockLines
+        val until = Iterator.range(from, total).find(index => tokens(index * Stride) >= limit).getOrElse(total)
+        cut(until, done :+ Block(Packed(tokens.slice(from * Stride, until * Stride)), 0))
+    cut(0, Vector.empty)
+
+  /** A block's tokens as packed when it was made; the blocks moved from it share the one instance. */
+  final private[model] class Packed(val tokens: IArray[Int])
+
+  /** Tokens packed with the lines they had when the block was made, which move by `shift` when read. */
+  final private[model] class Block(packed: Packed, shift: Int):
+    private def stored: IArray[Int]  = packed.tokens
+    def size: Int                    = stored.length / Stride
+    def startLine: Int               = line(0)
+    def line(index: Int): Int        = stored(index * Stride) + shift
+    def start(index: Int): Int       = stored(index * Stride + 1)
+    def length(index: Int): Int      = stored(index * Stride + 2)
+    def typeIndex(index: Int): Int   = stored(index * Stride + 3)
+    def bits(index: Int): Int        = stored(index * Stride + 4)
+    def shiftedBy(lines: Int): Block = if lines == 0 then this else Block(packed, shift + lines)
+
+    def sharesTokensWith(other: Block): Boolean = packed eq other.packedTokens
+
+    private def packedTokens: Packed = packed
+
+    /** The token's five integers, its line moved by the shift. */
+    def packedAt(index: Int): IArray[Int] =
+      IArray(line(index), start(index), length(index), typeIndex(index), bits(index))
+
+    /** The index of the first token on `line` or later. */
+    def indexFrom(line: Int): Int =
+      @tailrec
+      def search(low: Int, high: Int): Int =
+        if low >= high then low
+        else
+          val middle = (low + high) >>> 1
+          if this.line(middle) < line then search(middle + 1, high) else search(low, middle)
+      search(0, size)
 
   private enum Fate:
     case Before, After, Resized, Dropped

@@ -128,11 +128,12 @@ class LateScrollbarSceneSpec extends AnyFlatSpec with Matchers:
   }
 
   "A document the screen covers" should "have its scrollbar at once, with nothing left to count" in {
-    val state   = wholeDocument(10)
+    val state   = wholeDocument(5)
     val counted = new Counted
 
     val scene = counted.scene.forState(state, viewportSize)
 
+    scene.textSnapshots(paneId).visualLines.map(_.bufferLine).toSet shouldBe (0 until 5).toSet
     scene.paneScrolls(paneId).extent shouldBe exactExtent(state)
     counted.executor.pending shouldBe 0
   }

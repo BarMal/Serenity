@@ -1,12 +1,10 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
 import scala.util.Random
 
 import com.serenity.state.models.TextVisualLine
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.TableDrivenPropertyChecks
@@ -16,16 +14,10 @@ import org.scalatest.prop.TableDrivenPropertyChecks
   */
 class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks with SkiaRowOracle:
 
-  private val frc       = com.serenity.testkit.TestMeasure.awtFontRenderContext
   private val tolerance = 0.02f
 
-  private def withAttribute(font: Font, attribute: TextAttribute, value: AnyRef): Font =
-    font.deriveFont(java.util.Map.of(attribute, value))
-
-  private val kernedSerif =
-    withAttribute(Font(Font.SERIF, Font.PLAIN, 15), TextAttribute.KERNING, TextAttribute.KERNING_ON)
-  private val kernedSans =
-    withAttribute(Font(Font.SANS_SERIF, Font.PLAIN, 13), TextAttribute.KERNING, TextAttribute.KERNING_ON)
+  private val kernedSerif = TestFonts.serif(15f)
+  private val kernedSans  = TestFonts.sansSerif(13f)
 
   private val kernedProse =
     ("Tales of AVAST waves: Ty and Yo went To Wayne, Va. for War and Peace, while Tom's Tyrannosaurus yawned. " +
@@ -45,28 +37,28 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
   private def wrap(
     text: String,
     widthPx: Int,
-    font: Font,
+    font: FontSpec,
     memos: LayoutMemos = TestMeasure.layoutMemos()
   ): Vector[TextVisualLine] =
     TextLayoutSnapshot.boundedVisualLinesForText(
       text,
       3,
       widthPx,
-      AwtFonts.spec(font),
+      font,
       wrapCache = WrappedLineCache.measuring(memos)
     )
 
   /** The rows `text` wraps to, with how many exact measurements that wrap built: counted by the font memos it wrapped
     * through, so specs running side by side do not see each other's.
     */
-  private def constructedWhile(text: String, widthPx: Int, font: Font): (Vector[TextVisualLine], Long) =
+  private def constructedWhile(text: String, widthPx: Int, font: FontSpec): (Vector[TextVisualLine], Long) =
     val memos = TestMeasure.layoutMemos()
     val rows  = wrap(text, widthPx, font, memos)
     (rows, memos.exactMeasurements)
 
   "Wrapping kerned prose" should "build a constant number of exact measurements however many rows wrap" in
     forAll(kernedFonts) { font =>
-      TextLayoutSnapshot.shouldUseMeasuredLayout(AwtFonts.spec(font), TestMeasure.layoutMemos()) shouldBe true
+      TextLayoutSnapshot.shouldUseMeasuredLayout(font, TestMeasure.layoutMemos()) shouldBe true
       wrap("warm up the font probes", 200, font)
       forAll(widths) { widthPx =>
         val (rows, built) = constructedWhile(kernedProse, widthPx, font)
@@ -77,7 +69,7 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
       }
     }
 
-  private val kernedInter = withAttribute(BundledInterFont.plain(13f), TextAttribute.KERNING, TextAttribute.KERNING_ON)
+  private val kernedInter = BundledInterFont.spec(13f)
 
   it should "pay for the one row that lands on the panel's width, not for every row" in
     forAll(Table("width", 454, 551)) { widthPx =>
@@ -89,7 +81,7 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
       }
     }
 
-  private def assertWrapsAsPerRowMeasurementDid(text: String, widthPx: Int, font: Font): Unit =
+  private def assertWrapsAsPerRowMeasurementDid(text: String, widthPx: Int, font: FontSpec): Unit =
     val rows = wrap(text, widthPx, font)
     val reordered = text.exists(char =>
       Set(Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC)
@@ -103,13 +95,12 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
       else rows.map(_.text).mkString shouldBe text
     }
 
-  private def assertWrapsLikeLegacy(rows: Vector[TextVisualLine], text: String, widthPx: Int, font: Font): Unit =
+  private def assertWrapsLikeLegacy(rows: Vector[TextVisualLine], text: String, widthPx: Int, font: FontSpec): Unit =
     val legacy = LegacyLineMeasurement.wrap(
       text,
       3,
       widthPx,
-      TextCaretMeasurement.singleFontResolver(AwtFonts.spec(font)),
-      frc,
+      TextCaretMeasurement.singleFontResolver(font),
       measuredLayout = true,
       TestMeasure.cellMetrics(font)
     )
@@ -158,12 +149,8 @@ class WrapTextLayoutCountSpec extends AnyFlatSpec with Matchers with TableDriven
   )
 
   private val allFonts = kernedFonts.toVector ++ Vector(
-    withAttribute(Font(Font.SANS_SERIF, Font.PLAIN, 12), TextAttribute.LIGATURES, TextAttribute.LIGATURES_ON),
-    withAttribute(
-      withAttribute(Font(Font.SERIF, Font.ITALIC, 16), TextAttribute.KERNING, TextAttribute.KERNING_ON),
-      TextAttribute.LIGATURES,
-      TextAttribute.LIGATURES_ON
-    )
+    TestFonts.sansSerif(12f).copy(ligatures = true),
+    TestFonts.serif(16f, italic = true).copy(ligatures = true)
   )
 
   it should "wrap random prose, code, CJK and bidi text exactly as per-row measurement did" in {

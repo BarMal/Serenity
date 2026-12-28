@@ -7,7 +7,7 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
-import com.serenity.testkit.SharedDictionary
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -16,7 +16,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** #1016's other acceptance criterion alongside `UndoRedoSpec`: closing a pane is undoable, exercised end to end
   * through `StateManager` -- not just `HistoryEntry.PaneClose.restore` in isolation (`HistoryEntrySpec`).
   */
-class PaneCloseUndoSpec extends AnyFlatSpec with Matchers:
+class PaneCloseUndoSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance           = Balance.default
   given LoggerFactory[IO] = Slf4jFactory.create[IO]
@@ -24,11 +24,13 @@ class PaneCloseUndoSpec extends AnyFlatSpec with Matchers:
   trait PaneFixture:
 
     val sm: StateManager =
-      StateManager
-        .apply(
-          LoggerFactory[IO].getLogger(using LoggerName("PaneCloseUndoSpec")),
-          dictionaryCache = SharedDictionary.default
-        )
+      acquire(
+        StateManager
+          .apply(
+            LoggerFactory[IO].getLogger(using LoggerName("PaneCloseUndoSpec")),
+            dictionaryCache = SharedDictionary.default
+          )
+      )
         .unsafeRunSync()
 
     val pane0: PaneId = sm.getCurrentState.unsafeRunSync().persisted.layout.activeEditorPaneId.get

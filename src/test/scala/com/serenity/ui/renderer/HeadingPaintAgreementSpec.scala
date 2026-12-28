@@ -1,11 +1,9 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
-
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{Buffer, BufferId, RichTextState, Viewport}
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.fonts.FontDerivation
 import com.serenity.ui.layout.{FontLineExtents, TextLayoutSnapshot}
 import com.serenity.ui.theme.{HeadingSettings, HeadingStyle, TextStyle, Theme}
@@ -18,8 +16,7 @@ class HeadingPaintAgreementSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val font = Font(Font.SERIF, Font.PLAIN, 14)
-  private val frc  = com.serenity.testkit.TestMeasure.awtFontRenderContext
+  private val font = TestFonts.serif(14f)
 
   private val document = RichTextDocument(
     List(
@@ -43,7 +40,7 @@ class HeadingPaintAgreementSpec extends AnyFlatSpec with Matchers:
     TextLayoutSnapshot.fromBuffer(
       buffer,
       600,
-      AwtFonts.spec(font),
+      font,
       headings = headings,
       wrapCache = TestMeasure.wrapCache()
     )
@@ -69,7 +66,7 @@ class HeadingPaintAgreementSpec extends AnyFlatSpec with Matchers:
     val row      = snapshot.visualLines.head
 
     painted.fontSize shouldBe Some(3.0f * 12.0f * snapshot.proseScale)
-    val paintedFont = FontDerivation.styled(AwtFonts.spec(font), painted)
+    val paintedFont = FontDerivation.styled(font, painted)
     row.heightPx shouldBe FontLineExtents(TestMeasure.measurer.cellMetrics).of(paintedFont).heightPx
   }
 

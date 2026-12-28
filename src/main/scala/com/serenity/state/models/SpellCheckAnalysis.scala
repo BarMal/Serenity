@@ -21,5 +21,13 @@ final case class SpellCheckAnalysis(
     content: Rope,
     regionChanges: Vector[ProseRegionChange],
     unknownWords: List[Diagnostic],
-    dictionary: AnyRef
+    dictionary: AnyRef,
+    reread: Option[SpellCheckReread] = None
 )
+
+/** What an analysis continued from an earlier one read again: lines `firstLine` until `untilLine` of its content, where
+  * it found `words`. Every other line's words are the earlier analysis's, moved by the lines the edit added or removed.
+  * `priorContent` names the earlier analysis by the text it read; `None` on [[SpellCheckAnalysis.reread]] means the
+  * whole text was read.
+  */
+final case class SpellCheckReread(priorContent: Rope, firstLine: Int, untilLine: Int, words: List[Diagnostic])
