@@ -379,7 +379,7 @@ object HotkeyConfig:
 
   /** Keys for registry commands that have no [[HotkeyAction]]; see [[CommandDefaultBindings]]. */
   def defaultCommandBindingsFor(osName: String): Map[String, List[HotkeyTrigger]] =
-    CommandDefaultBindings.forPrimaryModifier(primaryModifierFor(osName))
+    CommandDefaultBindings.forPlatform(primaryModifierFor(osName), isMac(osName))
 
   private def isMac(osName: String): Boolean = osName.toLowerCase(java.util.Locale.ROOT).contains("mac")
 

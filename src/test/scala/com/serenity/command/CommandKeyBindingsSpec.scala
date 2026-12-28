@@ -227,7 +227,8 @@ class CommandKeyBindingsSpec extends AnyFlatSpec with Matchers:
         "select-next-occurrence",
         "skip-occurrence",
         "select-all-occurrences",
-        "go-to-heading"
+        "go-to-heading",
+        "toggle-full-screen"
       )
     HotkeyConfig.validate(HotkeyConfig.forOs("Linux")) shouldBe Right(())
     HotkeyConfig.validate(HotkeyConfig.forOs("Mac OS X")) shouldBe Right(())

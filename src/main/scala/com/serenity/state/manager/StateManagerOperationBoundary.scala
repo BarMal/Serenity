@@ -309,7 +309,7 @@ final private[manager] class StateManagerOperationBoundary private (
           showNotice(FileFailureNotice.sessionBackupFailed(error))
       )
     submitAfter(
-      DebouncedEffects.editIdleSessionSave(editIdle.idle),
+      DebouncedEffects.editIdleSessionSave(editIdle.idle, editIdle.maxWait),
       submit(StateManagerWorkflowCapability.SessionLane, save)
     )
 
