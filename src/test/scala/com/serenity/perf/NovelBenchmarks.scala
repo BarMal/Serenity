@@ -147,11 +147,11 @@ private[perf] object NovelBenchmarks:
     def apply(events: List[Event]): Unit = events.foreach(event => stateManager.applyEvent(event).unsafeRunSync())
     def goTo(line: Int): List[Event] =
       OpenGotoLine :: (line + 1).toString.toList.map(ModalInsertChar(_)) ::: List(ModalSubmit)
-    val far         = NovelManuscript.headingLine(FarChapter)
-    val near        = NovelManuscript.headingLine(NearChapter)
+    lazy val far    = NovelManuscript.headingLine(FarChapter)
+    lazy val near   = NovelManuscript.headingLine(NearChapter)
     val nextHeading = List(RunCommand("next-document-symbol"))
     val back        = List(RunCommand("previous-document-symbol"))
-    BenchmarkRunner.Benchmark.sharing((stateManager, bufferId))(
+    BenchmarkRunner.Benchmark.sharing((stateManager, bufferId, far, near))(
       List(
         BenchmarkRunner.Benchmark(
           "novel.page_down",
@@ -242,8 +242,8 @@ private[perf] object NovelBenchmarks:
     val next = AtomicInteger(0)
     def read(buffer: Buffer) =
       (DocumentOutline.forBuffer(buffer), TextStatistics.of(buffer.document.content))
-    val headings = NovelManuscript.markdown.linesIterator.count(_.startsWith("#"))
-    BenchmarkRunner.Benchmark.building(edits)(
+    lazy val headings = NovelManuscript.markdown.linesIterator.count(_.startsWith("#"))
+    BenchmarkRunner.Benchmark.building((edits, headings))(
       BenchmarkRunner.Benchmark(
         "novel.outline.after_edit",
         3,

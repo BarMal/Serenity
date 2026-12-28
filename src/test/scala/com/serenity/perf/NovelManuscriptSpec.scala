@@ -58,3 +58,9 @@ class NovelManuscriptSpec extends AnyFlatSpec with Matchers:
   it should "be the same text every time it is written" in {
     NovelManuscript.write() shouldBe text
   }
+
+  "Declaring the performance suite" should "read no manuscript, as no row has run" in {
+    val before = NovelManuscript.timesRead
+    val _      = PerformanceBenchmarks.names
+    NovelManuscript.timesRead shouldBe before
+  }

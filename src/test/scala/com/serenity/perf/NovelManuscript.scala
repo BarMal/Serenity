@@ -1,5 +1,7 @@
 package com.serenity.perf
 
+import java.util.concurrent.atomic.AtomicInteger
+
 import scala.util.Random
 
 /** A seeded, novel-length Markdown manuscript: 30 chapters of about 4,000 words, each headed and split into scenes,
@@ -19,7 +21,16 @@ private[perf] object NovelManuscript:
 
   private lazy val written = writeManuscript()
 
-  lazy val markdown: String = written.text
+  private val reads = AtomicInteger(0)
+
+  /** How many times the manuscript has been read: declaring a benchmark must read it no time, as rows that build their
+    * fixtures when they are declared write it before the suite's first row is timed and disturb that row.
+    */
+  def timesRead: Int = reads.get
+
+  def markdown: String =
+    val _ = reads.incrementAndGet()
+    written.text
 
   def misspellings: Int = written.misspelt
 
