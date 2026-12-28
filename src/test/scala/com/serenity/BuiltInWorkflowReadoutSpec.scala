@@ -29,12 +29,16 @@ class BuiltInWorkflowReadoutSpec extends AnyFlatSpec with Matchers:
 
   "Each built-in workflow" should "turn the readout on or off, from a running config with it off" in
     readoutOn.foreach { (name, on) =>
-      withClue(name)(applied(name, AppConfig.conventional.withReadoutEnabled(false)).interfaceConfig.readout.enabled shouldBe on)
+      withClue(name)(
+        applied(name, AppConfig.conventional.withReadoutEnabled(false)).interfaceConfig.readout.enabled shouldBe on
+      )
     }
 
   it should "turn the readout on or off, from a running config with it on" in
     readoutOn.foreach { (name, on) =>
-      withClue(name)(applied(name, AppConfig.conventional.withReadoutEnabled(true)).interfaceConfig.readout.enabled shouldBe on)
+      withClue(name)(
+        applied(name, AppConfig.conventional.withReadoutEnabled(true)).interfaceConfig.readout.enabled shouldBe on
+      )
     }
 
   it should "keep the person's own rest before the readout shows" in
