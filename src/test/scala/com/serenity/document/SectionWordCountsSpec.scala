@@ -44,7 +44,9 @@ class SectionWordCountsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "count a heading on the last line as an empty section" in {
-    SectionWordCounts.attach(Rope("words before\n# End"), List(heading("End", 1, 1))).map(_.words) shouldBe List(Some(0))
+    SectionWordCounts.attach(Rope("words before\n# End"), List(heading("End", 1, 1))).map(_.words) shouldBe List(
+      Some(0)
+    )
   }
 
   it should "end a heading without a level at the next heading, as a top-level one" in {
@@ -64,7 +66,7 @@ class SectionWordCountsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "read the count off the rope's summaries without materialising the text" in {
-    val many = (0 until 400).map(i => s"## Scene $i\n" + ("word " * 50)).mkString("\n")
+    val many    = (0 until 400).map(i => s"## Scene $i\n" + ("word " * 50)).mkString("\n")
     val symbols = (0 until 400).toList.map(i => heading(s"Scene $i", i * 2, 2))
 
     SectionWordCounts.attach(Rope(many), symbols).flatMap(_.words).distinct shouldBe List(50)

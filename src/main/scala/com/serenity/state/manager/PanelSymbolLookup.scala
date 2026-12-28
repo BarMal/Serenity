@@ -1,6 +1,6 @@
 package com.serenity.state.manager
 
-import com.serenity.document.{DocumentNavigation, DocumentOutline}
+import com.serenity.document.{DocumentNavigation, DocumentOutline, SectionWordCounts}
 import com.serenity.state.models.*
 import com.serenity.ui.layout.Symbol
 
@@ -14,7 +14,7 @@ private[manager] object PanelSymbolLookup:
 
   def outlineSymbolsForBuffer(buffer: Buffer): List[Symbol] =
     (
-      DocumentOutline.forBuffer(buffer) ++
+      SectionWordCounts.attach(buffer.document.content, DocumentOutline.forBuffer(buffer)) ++
         DocumentNavigation.bookmarkSymbols(buffer.annotations.bookmarks) ++
         DocumentNavigation.placeholderSymbols(buffer.annotations.placeholders)
     )

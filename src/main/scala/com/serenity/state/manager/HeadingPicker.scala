@@ -1,6 +1,7 @@
 package com.serenity.state.manager
 
 import com.serenity.command.NavigationCommands
+import com.serenity.document.SectionWordCounts
 import com.serenity.state.models.*
 import com.serenity.state.reducers.ModalStateReducer
 import com.serenity.ui.layout.{OutlineIndent, SymbolKind}
@@ -20,7 +21,10 @@ object HeadingPicker:
       val choices = headings.map { heading =>
         ListChoice(
           OutlineIndent.indented(heading, shallowest),
-          Some(s"line ${heading.location.line + 1}"),
+          Some(
+            (s"line ${heading.location.line + 1}" :: heading.words.map(SectionWordCounts.described).toList)
+              .mkString(" · ")
+          ),
           NavigationCommands.goToBufferLine(buffer.id, heading.location.line)
         )
       }
