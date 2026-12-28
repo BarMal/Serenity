@@ -81,6 +81,7 @@ class StateManagerEffectHandlersSpec extends AnyFlatSpec with Matchers with Stat
     val target    = Files.writeString(directory.resolve("picked.txt"), "picked content")
     try
       val dialog = FileDialog(
+        "a test dialog",
         chooseOpenFile = _ => IO.pure(Some(target)),
         chooseSaveFile = (_, _) => IO.pure(None),
         chooseFolder = _ => IO.pure(None)

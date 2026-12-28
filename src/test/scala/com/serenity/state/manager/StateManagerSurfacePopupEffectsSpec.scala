@@ -194,6 +194,7 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
     val directory = TestTemp.directory("theme-export")
     try
       val dialog = FileDialog(
+        "a test dialog",
         chooseOpenFile = _ => IO.pure(None),
         chooseSaveFile = (_, suggestedFileName) => IO.pure(suggestedFileName.map(directory.resolve)),
         chooseFolder = _ => IO.pure(None)

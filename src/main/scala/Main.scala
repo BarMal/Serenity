@@ -26,7 +26,7 @@ import com.serenity.diagnostics.{
 }
 import com.serenity.frontend.{Frontend, FrontendRuntime, GuiFrontend}
 import com.serenity.input.{FileDropHandler, ImeDiagnostics, WindowClipboards}
-import com.serenity.io.FileDialogSelection
+import com.serenity.io.{FileDialog, FileDialogSelection}
 import com.serenity.rope.Balance
 import com.serenity.session.{SessionDecodes, SessionManager}
 import com.serenity.state.manager.WindowFullScreen
@@ -538,7 +538,7 @@ object Main extends IOApp:
               eventThread = Some(host.eventThread)
             )
 
-            installFileDrop >> logger.info(fileDialogSelection.logLine(fileDialog)) >> WindowClipboards
+            installFileDrop >> logger.info(FileDialog.logLine(fileDialog)) >> WindowClipboards
               .resource(using logger)
               .use(clipboards =>
                 AppRuntime.run(

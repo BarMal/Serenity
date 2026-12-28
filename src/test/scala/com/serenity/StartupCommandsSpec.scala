@@ -24,6 +24,7 @@ class StartupCommandsSpec extends AnyFlatSpec with Matchers with StateManagerTes
     folderSelection: Option[java.nio.file.Path] = None
   ): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(openSelection),
       chooseSaveFile = (_, _) => IO.pure(None),
       chooseFolder = _ => IO.pure(folderSelection)
