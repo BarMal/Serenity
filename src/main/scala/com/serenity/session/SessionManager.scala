@@ -546,8 +546,6 @@ object SessionManager:
     val userHome = System.getProperty("user.home")
     Paths.get(userHome, ".serenity")
 
-  /** Session persistence policy configuration.
-    */
   final case class SessionPolicy(
       saveOnFileChange: Boolean = true,
       saveOnAppClose: Boolean = true,
@@ -555,12 +553,14 @@ object SessionManager:
       persistUnsavedBuffers: Boolean = false,
       maxSessionHistory: Int = 5,
       maxUndoDepth: Int = 1000,
-      saveOnEditIdle: Option[scala.concurrent.duration.FiniteDuration] = None
+      saveOnEditIdle: Option[scala.concurrent.duration.FiniteDuration] = None,
+      saveOnEditIdleMaxWait: Option[scala.concurrent.duration.FiniteDuration] = None
   )
 
   object SessionPolicy:
-    /** The GUI and TUI policy: unsaved edits reach the session a second after typing pauses, so a crash keeps them. */
-    val interactive: SessionPolicy = SessionPolicy(saveOnEditIdle = Some(1.second))
+    /** The GUI and TUI policy: a crash keeps unsaved edits from 1 s after typing pauses or 5 s into unbroken typing. */
+    val interactive: SessionPolicy =
+      SessionPolicy(saveOnEditIdle = Some(1.second), saveOnEditIdleMaxWait = Some(5.seconds))
 
 /** Session persistence integration for StateManager.
   */

@@ -9,6 +9,8 @@ import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{Damage, HeadingIdentity, NoteKey, Notes}
+import com.serenity.testkit.StateManagerOwner
+import com.serenity.ui.layout.ViewportSize
 
 /** A typing frame in an e-reader pane: 40-cell columns, each with its own line-number rail (#1863). The keystroke
   * reflows its paragraph, which wraps into some sixteen rows across the columns; every other row, and its rail band, is
@@ -34,7 +36,10 @@ private[perf] object EreaderTypingBenchmarks:
   /** A manuscript whose first chapter is empty under a chapter note, so its blank lines carry the note's ghost, ahead
     * of the prose typed into.
     */
-  private[perf] def ghostedStateManager(config: AppConfig)(using IORuntime) =
+  private[perf] def ghostedStateManager(config: AppConfig, grid: ViewportSize = LaptopFrameBenchmarks.viewport)(using
+    IORuntime,
+    StateManagerOwner
+  ) =
     val chapterOpening = "# Chapter 1: Storm\n\n\n\n"
     val manuscript     = chapterOpening + BenchmarkFixtures.loremIpsumProse(300)
     val (stateManager, manuscriptId) =
@@ -42,7 +47,8 @@ private[perf] object EreaderTypingBenchmarks:
         manuscript,
         config,
         cursorLine = ProseTypingLine + chapterOpening.count(_ == '\n'),
-        cursorColumn = 40
+        cursorColumn = 40,
+        grid = grid
       )
     val noteId = stateManager.createBuffer("Gale hits\nLiz leaves", None).unsafeRunSync()
     stateManager
@@ -65,7 +71,7 @@ private[perf] object EreaderTypingBenchmarks:
       .unsafeRunSync()
     stateManager
 
-  def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     typingBenchmark(
       "laptop.render.typing_frame_2x.ereader_railed.skia_raster",
       LaptopFrameBenchmarks.proseStateManager(config = config)._1

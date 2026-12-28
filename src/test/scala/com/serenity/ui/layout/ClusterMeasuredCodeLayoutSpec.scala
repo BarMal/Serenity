@@ -1,10 +1,7 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.nio.file.Paths
-
 import com.serenity.state.models.TextVisualLine
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,21 +20,16 @@ class ClusterMeasuredCodeLayoutSpec extends AnyFlatSpec with Matchers:
   private val flag       = s(0x1f1fa, 0x1f1f8)
   private val rainbow    = s(0x1f3f3, 0xfe0f, 0x200d, 0x1f308)
 
-  private val frc = com.serenity.testkit.TestMeasure.awtFontRenderContext
+  private val codeFont = BundledFontSpecs.monaspaceNeon(14.0f)
 
-  private val codeFont =
-    Font
-      .createFont(Font.TRUETYPE_FONT, Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile)
-      .deriveFont(Font.PLAIN, 14.0f)
-
-  private val cellPx = TestMeasure.measurer.glyphWidthPx(AwtFonts.spec(codeFont), "0")
+  private val cellPx = TestMeasure.measurer.glyphWidthPx(codeFont, "0")
 
   private def rowOf(text: String): TextVisualLine =
     val rows = TextLayoutSnapshot.boundedVisualLinesForText(
       text,
       0,
       10_000,
-      AwtFonts.spec(codeFont),
+      codeFont,
       forceCellLayout = false,
       richText = RichTextContext(None, 1.0f, dropCapsEnabled = true, fallback = FontConfig().fallback),
       wrapCache = TestMeasure.wrapCache()

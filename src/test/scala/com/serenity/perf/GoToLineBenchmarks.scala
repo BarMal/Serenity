@@ -2,11 +2,12 @@ package com.serenity.perf
 
 import cats.effect.unsafe.IORuntime
 import com.serenity.keystroke.events.{ModalInsertChar, ModalSubmit, OpenGotoLine}
+import com.serenity.testkit.StateManagerOwner
 
 object GoToLineBenchmarks:
 
   /** Go to Line through its prompt, jumping between the start and the end of a 3000-paragraph document. */
-  private[perf] def benchmarks(using IORuntime): List[BenchmarkRunner.Benchmark] =
+  private[perf] def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     lazy val (stateManager, proseBufferId) =
       LaptopFrameBenchmarks.proseStateManager(paragraphs = 3000, cursorLine = 100)
     def cursorLine: Option[Int] = stateManager.getCurrentState

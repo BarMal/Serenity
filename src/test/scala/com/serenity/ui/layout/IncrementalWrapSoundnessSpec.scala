@@ -1,14 +1,12 @@
 package com.serenity.ui.layout
 
-import java.awt.Font
-import java.awt.font.TextAttribute
-
 import scala.util.Random
 
 import com.serenity.state.models.MeasuredRow
-import com.serenity.testkit.{AwtFonts, TestMeasure}
+import com.serenity.testkit.TestMeasure
 import com.serenity.ui.layout.TextCaretMeasurement.singleFontResolver
 import com.serenity.ui.layout.WrapFixtures.*
+import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -20,7 +18,7 @@ class IncrementalWrapSoundnessSpec extends AnyFlatSpec with Matchers:
   private val measuredLayouts =
     layouts.filter(layout =>
       !layout.forceCellLayout && TextLayoutSnapshot.shouldUseMeasuredLayout(
-        AwtFonts.spec(layout.font),
+        layout.font,
         TestMeasure.layoutMemos()
       )
     )
@@ -64,14 +62,15 @@ class IncrementalWrapSoundnessSpec extends AnyFlatSpec with Matchers:
 
   // -- shaping barriers ----------------------------------------------------------------------------------------------
 
-  private def liberationSerifKerned: Option[Font] =
-    Option(Font("Liberation Serif", Font.PLAIN, 14)).filter(_.getFamily == "Liberation Serif").map { font =>
-      font.deriveFont(java.util.Map.of(TextAttribute.KERNING, TextAttribute.KERNING_ON))
-    }
+  /** Liberation Serif where Skia finds the family on this machine, not the face it falls back to without it. */
+  private def liberationSerifKerned: Option[FontSpec] =
+    Option(LiberationSerif).filter(spec =>
+      TestMeasure.faces.faceFor(spec).font.getTypeface.getFamilyName == LiberationSerif.family
+    )
 
   /** Whether the measurer may cut `a ` from the `next` after it without either side shaping differently. */
-  private def cutsCleanly(font: Font, next: Char): Boolean =
-    ShapingBarriers.cutAtOrAfter(s"a $next", 2, AwtFonts.spec(font), TestMeasure.measurer) == 2
+  private def cutsCleanly(font: FontSpec, next: Char): Boolean =
+    ShapingBarriers.cutAtOrAfter(s"a $next", 2, font, TestMeasure.measurer) == 2
 
   "a cut between a space and the next character" should "be clean in the default prose font, whatever the character" in
     (' ' to '~').foreach(char => withClue(s"'$char': ")(cutsCleanly(defaultProse, char) shouldBe true))
@@ -86,7 +85,7 @@ class IncrementalWrapSoundnessSpec extends AnyFlatSpec with Matchers:
   it should "have been worth probing: cutting at every space changes advances in such a font" in {
     assume(liberationSerifKerned.isDefined, "Liberation Serif is not installed")
     val font          = liberationSerifKerned.get
-    val resolver      = singleFontResolver(AwtFonts.spec(font))
+    val resolver      = singleFontResolver(font)
     val text          = "the To AV Wa Ty Yo end"
     val whole         = GlyphAdvances.measure(text, 0, text.length, 0, resolver, TestMeasure.measurer)
     val cutAt         = text.indexOf("To")

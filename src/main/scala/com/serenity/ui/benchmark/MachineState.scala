@@ -4,7 +4,7 @@ import java.nio.file.{Files, Path, Paths}
 
 import scala.jdk.CollectionConverters.*
 import scala.sys.process.Process
-import scala.util.Try
+import scala.util.{Try, Using}
 
 /** One entry of `/sys/class/power_supply`: its `type` and, for a supply that reports it, whether it is `online`. */
 final case class PowerSupply(kind: String, online: Option[Boolean])
@@ -48,7 +48,7 @@ object MachineState:
 
   private def linuxSupplies: List[PowerSupply] =
     val root = Paths.get("/sys/class/power_supply")
-    Try(Files.list(root).iterator.asScala.toList).getOrElse(Nil).flatMap { dir =>
+    Using(Files.list(root))(_.iterator.asScala.toList).getOrElse(Nil).flatMap { dir =>
       read(dir.resolve("type")).map(kind => PowerSupply(kind, read(dir.resolve("online")).map(_ == "1")))
     }
 

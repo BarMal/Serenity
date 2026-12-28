@@ -1,13 +1,12 @@
 package com.serenity.ui.renderer
 
-import java.awt.Font
 import java.nio.file.{Files, Paths}
 
 import com.serenity.config.{AppConfig, DockedCornerStyle, PaneHeaderCorners}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.{AwtFonts, PngEvidence, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, PngEvidence, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
 import com.serenity.{FrameBackend, FramePixels, SkiaFrames, TestWorkspaceTrees}
@@ -29,13 +28,7 @@ abstract class RoundedTabStripRenderBehaviour extends AnyFlatSpec with Matchers:
   private val paneId                            = PaneId(0)
   private def idsOf(count: Int): List[BufferId] = (1 to count).map(BufferId(_)).toList
 
-  private val baseFont =
-    Font.createFont(
-      Font.TRUETYPE_FONT,
-      Paths.get(getClass.getResource("/fonts/MonaspaceNeon-Regular.otf").toURI).toFile
-    )
-
-  private def codeFont = baseFont.deriveFont(Font.PLAIN, 14.0f * scale)
+  private def codeFont = BundledFontSpecs.monaspaceNeon(14.0f * scale)
   private def metrics  = TestMeasure.cellMetrics(codeFont)
 
   private def stateWith(config: AppConfig, tabs: List[BufferId]): AppState =
@@ -92,8 +85,8 @@ abstract class RoundedTabStripRenderBehaviour extends AnyFlatSpec with Matchers:
       cursorVisible = true,
       surface,
       ViewportSize(columns, rowCount),
-      AwtFonts.spec(codeFont),
-      AwtFonts.spec(codeFont),
+      codeFont,
+      codeFont,
       metrics,
       None,
       caches

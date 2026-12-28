@@ -10,7 +10,6 @@ import com.serenity.keystroke.events.*
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.{AppState, SurfaceContent}
-import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -57,7 +56,7 @@ class TimerEffectLanesSpec extends AnyFlatSpec with Matchers with StateManagerTe
         afterWindow  <- stateManager.getCurrentState
       yield (pendingBinding(inWindow), commandRunnerBindings(afterWindow), pendingBinding(afterWindow))
 
-    val (pendingInWindow, bindingsAfter, pendingAfter) = runVirtual(program)
+    val (pendingInWindow, bindingsAfter, pendingAfter) = runVirtualOwning(program)
     pendingInWindow shouldBe Some(1_000L)
     bindingsAfter shouldBe List("k")
     pendingAfter shouldBe None
@@ -72,7 +71,7 @@ class TimerEffectLanesSpec extends AnyFlatSpec with Matchers with StateManagerTe
         settled      <- stateManager.getCurrentState
       yield commandRunnerBindings(settled)
 
-    runVirtual(program) shouldBe List("k")
+    runVirtualOwning(program) shouldBe List("k")
   }
 
   it should "not touch a recording that started after the one it was scheduled for" in {
@@ -90,7 +89,7 @@ class TimerEffectLanesSpec extends AnyFlatSpec with Matchers with StateManagerTe
         afterCurrent <- stateManager.getCurrentState
       yield (pendingBinding(afterStale), commandRunnerBindings(afterStale), commandRunnerBindings(afterCurrent))
 
-    val (pendingAfterStale, bindingsAfterStale, bindingsAfterCurrent) = runVirtual(program)
+    val (pendingAfterStale, bindingsAfterStale, bindingsAfterCurrent) = runVirtualOwning(program)
     pendingAfterStale shouldBe Some(2_000L)
     bindingsAfterStale should not contain "k"
     bindingsAfterCurrent shouldBe List("j")
@@ -107,7 +106,7 @@ class TimerEffectLanesSpec extends AnyFlatSpec with Matchers with StateManagerTe
         after        <- stateManager.getCurrentState
       yield (before, commandRunnerBindings(after))
 
-    val (before, after) = runVirtual(program)
+    val (before, after) = runVirtualOwning(program)
     after shouldBe before
   }
 

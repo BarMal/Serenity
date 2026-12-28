@@ -20,13 +20,22 @@ private[renderer] object ColumnRails:
     )
 
   def rowBands(context: RenderContext, rail: LayoutRect, snapshot: TextLayoutSnapshot): Vector[PixelRect] =
-    val rows = RendererPaneSetup.paneRowRects(rail, context, snapshot)
-    val top  = RendererChromePlan.pixelRectOf(context.cellMetrics)(rail).yPx
+    tiled(
+      RendererPaneSetup.paneRowRects(rail, context, snapshot),
+      RendererChromePlan.pixelRectOf(context.cellMetrics)(rail),
+      lastOwnsRest = false
+    )
+
+  /** `rows` stretched to meet, each from its own top (the first from the top of `bounds`) to the next one's. A layout
+    * can hold rows past the bottom of `bounds`: those get no height, as the pixels there are another part's.
+    */
+  def tiled(rows: Vector[PixelRect], bounds: PixelRect, lastOwnsRest: Boolean): Vector[PixelRect] =
     rows.indices.toVector.map { index =>
-      val row   = rows(index)
-      val from  = if index == 0 then top.min(row.yPx) else row.yPx
-      val until = rows.lift(index + 1).fold(row.bottomPx)(_.yPx.max(row.bottomPx))
-      row.copy(yPx = from, heightPx = (until - from).max(0))
+      val row  = rows(index)
+      val rest = if lastOwnsRest then bounds.bottomPx.max(row.bottomPx) else row.bottomPx
+      val from = (if index == 0 then bounds.yPx.min(row.yPx) else row.yPx).min(bounds.bottomPx)
+      val to   = rows.lift(index + 1).fold(rest)(_.yPx.max(row.bottomPx)).min(bounds.bottomPx)
+      row.copy(yPx = from, heightPx = (to - from).max(0))
     }
 
 /** One e-reader column's line-number rail in a frame. Its bands are built when first read, then read again by each part
@@ -48,7 +57,10 @@ final class ColumnRail(
   /** The bands of the rows `rows` leaves alone. */
   def keptBands(rows: Repaint[Int]): List[PixelRect] =
     if rows.everything then Nil
-    else rowBands.toList.zipWithIndex.collect { case (band, row) if !rows.includes(row) => band }
+    else
+      rowBands.toList.zipWithIndex.collect {
+        case (band, row) if !rows.includes(row) && band.heightPx > 0 => band
+      }
 
 /** Every multi-column pane's [[ColumnRail]]s for one frame, in the order of the pane's column placements. */
 final case class FrameColumnRails(byPane: Map[PaneId, Vector[ColumnRail]]):

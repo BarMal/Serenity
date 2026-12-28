@@ -9,7 +9,7 @@ import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
 import com.serenity.state.reducers.PinnedPanelContentReducer
-import com.serenity.testkit.{SharedDictionary, TestMeasure}
+import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.PanelPosition
 import com.serenity.ui.widget.Loadable
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,7 +20,7 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 /** "Go to File" end to end: the hotkey's event opens the finder over the docked explorer's root, the listing lands from
   * its lane, typing ranks it, and Enter opens the highlighted file through the ordinary open path.
   */
-class GoToFileSpec extends AnyFlatSpec with Matchers:
+class GoToFileSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
@@ -37,11 +37,13 @@ class GoToFileSpec extends AnyFlatSpec with Matchers:
     given LoggerFactory[IO] = Slf4jFactory.create[IO]
     val logger              = LoggerFactory[IO].getLogger(using LoggerName("GoToFileSpec"))
     val stateManager =
-      StateManager(
-        logger,
-        sessionRootOverride = Some(TestTemp.directory("go-to-file-session")),
-        dictionaryCache = SharedDictionary.default,
-        layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+      acquire(
+        StateManager(
+          logger,
+          sessionRootOverride = Some(TestTemp.directory("go-to-file-session")),
+          dictionaryCache = SharedDictionary.default,
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+        )
       ).unsafeRunSync()
     stateManager
       .updateState(PinnedPanelContentReducer.pinExplorerRoot(PanelPosition.Left, root, 30, _).state)
