@@ -23,6 +23,7 @@ object ConfigurableThemeManager:
       border            <- ColorParser.parseColor(ThemeFieldSchema.uiBorderField.select(config.ui))
       panelBorder       <- parseOptionalColor(config.ui.panelBorder, border)
       ownAccent         <- config.ui.accent.traverse(ColorParser.parseColor)
+      ownActivePane     <- config.ui.activePane.traverse(ColorParser.parseColor)
       margin            <- parseOptionalColor(config.ui.margin, background)
       muted             <- ColorParser.parseColor(ThemeFieldSchema.uiMutedField.select(config.ui))
       placeholder       <- ColorParser.parseColor(ThemeFieldSchema.uiPlaceholderField.select(config.ui))
@@ -40,6 +41,7 @@ object ConfigurableThemeManager:
       warning = warning,
       info = info,
       ownAccent = ownAccent,
+      ownActivePane = ownActivePane,
       border = border,
       panelBorder = panelBorder,
       margin = margin,

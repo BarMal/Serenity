@@ -260,6 +260,7 @@ object ConfigGenerators:
       layout     <- oneOfEnum(UiLayout.values)
       readout    <- Gen.oneOf(true, false)
       rest       <- Gen.choose(0L, 5000L)
+      headerStyle <- Gen.oneOf(PaneHeaderStyle.values.toSeq)
     yield InterfaceConfig(
       density,
       gap,
@@ -270,7 +271,8 @@ object ConfigGenerators:
       menuBar,
       fileDialog,
       layout,
-      ReadoutConfig(readout, rest)
+      ReadoutConfig(readout, rest),
+      headerStyle
     )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =

@@ -23,6 +23,7 @@ object ThemeConfigWriter:
         warning = Some(tokenConfig(theme.warning)),
         info = Some(tokenConfig(theme.info)),
         accent = theme.ownAccent.map(hex),
+        activePane = theme.ownActivePane.map(hex),
         border = hex(ThemeFieldSchema.uiBorderField.themeValue(theme)),
         panelBorder = Some(hex(theme.panelBorder)),
         margin = Some(hex(theme.margin)),
@@ -83,14 +84,16 @@ object ThemeConfigWriter:
       .flatMap(field => field.select(config.syntax).map(own => s"\n    ${field.hoconKey} ${renderSyntax(own, 4)}"))
       .mkString
 
-    val accentLine = config.ui.accent.map(accent => s"\n    accent = \"$accent\"").getOrElse("")
+    val ownColourLines = List("accent" -> config.ui.accent, "active-pane" -> config.ui.activePane)
+      .collect { case (key, Some(colour)) => s"\n    $key = \"$colour\"" }
+      .mkString
 
     s"""theme {
        |  name = "${escape(config.name)}"
        |  ui {
 $uiScalarLines
        |    panel-border = "${config.ui.panelBorder.getOrElse(config.ui.border)}"
-       |    margin = "${config.ui.margin.getOrElse(config.ui.background)}"$accentLine
+       |    margin = "${config.ui.margin.getOrElse(config.ui.background)}"$ownColourLines
 $uiTokenLines
        |    warning ${renderToken(config.ui.warning.getOrElse(ThemeFieldSchema.warningDefault), 4)}
        |    info ${renderToken(config.ui.info.getOrElse(ThemeFieldSchema.infoDefault), 4)}

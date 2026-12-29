@@ -27,7 +27,8 @@ final case class Theme(
     // The info level's colours (the notice strip, #2570): a theme that does not name them gets a blue of its own
     // rather than borrowing the accent, which reads as the warning's amber.
     info: ThemeColor = Theme.DefaultInfo,
-    ownAccent: Option[RenderColor] = None
+    ownAccent: Option[RenderColor] = None,
+    ownActivePane: Option[RenderColor] = None
 ):
   /** Accent for interactive affordances such as primary controls: the caret's colour unless the theme names one. */
   def accent: RenderColor = ownAccent.getOrElse(cursor)
@@ -42,7 +43,7 @@ final case class Theme(
   def focusStyle: TextStyle = TextStyle.bold
 
   /** Active-pane indication, separate from the general focus outline and row selection. */
-  def activePane: RenderColor = panelBorder
+  def activePane: RenderColor = ownActivePane.getOrElse(panelBorder)
 
   /** Raised surface colour pair used by panels, overlays, and chrome. */
   def surface: ThemeColor = panel

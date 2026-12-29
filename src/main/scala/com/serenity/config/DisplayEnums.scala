@@ -201,6 +201,18 @@ object DockedCornerStyle:
     DockedCornerStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
 
 /** Whether the top corners of an editor pane's header band are rounded or square (#2389). */
+/** How an editor pane's header stands out: `Quiet` has no fill of its own and marks the active pane with bold text and a
+  * line; `Filled` paints the active pane's header in the selection colour and the others' in the panel's.
+  */
+enum PaneHeaderStyle(val configKey: String):
+  case Quiet  extends PaneHeaderStyle("quiet")
+  case Filled extends PaneHeaderStyle("filled")
+
+object PaneHeaderStyle:
+
+  def fromConfigKey(value: String): Option[PaneHeaderStyle] =
+    PaneHeaderStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
 enum PaneHeaderCorners(val configKey: String):
   case Rounded extends PaneHeaderCorners("rounded")
   case Square  extends PaneHeaderCorners("square")
