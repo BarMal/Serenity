@@ -230,6 +230,8 @@ Look
 | `ui.corner_radius` | `12` | Corner radius in pixels (0 to 32; 0 is square; a value outside the range is clamped and reported) |
 | `ui.docked_corner_style` | `flush` | Style of docked panels, the status bar and the tab strip: floating insets them by the element gap so every corner rounds; flush keeps them against the window and rounds only the corners facing the workspace |
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
+| `ui.readout.enabled` | `false` | Show a quiet line after the cursor's line saying where the resting caret is |
+| `ui.readout.rest_ms` | `600` | Milliseconds the caret rests before the readout shows |
 | `ui.layout` | `minimal` | minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off and docked chrome flush against the window; conventional with all of them on and docked chrome floating. It only chooses what those start as: any of their own keys (editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, ui.docked_corner_style) set anywhere in this file wins |
 | `ui.menu_bar` | `hidden` | Menu bar in the desktop window: hidden (every command stays in the command runner), alt (shown while Alt is tapped on its own) or visible (always shown). Applies after restart |
 

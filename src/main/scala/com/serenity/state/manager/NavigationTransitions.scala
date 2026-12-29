@@ -64,6 +64,8 @@ private[manager] object NavigationTransitions:
     intent match
       case NavigationIntent.OpenGotoLine =>
         NavigationOutcome.Applied(ModalStateReducer.show(Modal.TextPrompt(TextPrompt.gotoLine()), state))
+      case NavigationIntent.OpenHeadingPicker =>
+        HeadingPicker.withPickerOpened(state).fold(ignored("[CMD] Go to Heading with no focused document"))(applied)
       case NavigationIntent.ToggleBookmark         => toggleBookmark(state)
       case NavigationIntent.NextBookmark           => navigateBookmark(state, DocumentNavigation.nextSymbol)
       case NavigationIntent.PreviousBookmark       => navigateBookmark(state, DocumentNavigation.previousSymbol)

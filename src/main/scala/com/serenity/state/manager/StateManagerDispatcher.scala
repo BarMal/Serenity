@@ -1,7 +1,7 @@
 package com.serenity.state.manager
 
 import cats.effect.std.Queue
-import cats.effect.{Deferred, IO, Outcome, Ref}
+import cats.effect.{Deferred, IO, IOLocal, Outcome, Ref}
 import org.typelevel.log4cats.Logger
 
 /** The state inbox and its single consumer (#1697): requests run one at a time, in arrival order, so state writes
@@ -15,6 +15,7 @@ import org.typelevel.log4cats.Logger
 final private[manager] class StateManagerDispatcher private (
     inbox: Queue[IO, StateManagerDispatcher.Request],
     consuming: Ref[IO, Boolean],
+    running: IOLocal[Boolean],
     logger: Logger[IO]
 ):
   import StateManagerDispatcher.Request
@@ -37,6 +38,21 @@ final private[manager] class StateManagerDispatcher private (
         case Outcome.Canceled()     => IO.raiseError(new IllegalStateException("dispatched request was canceled"))
     yield result
 
+  /** Whether the calling fiber is running a request here, or was started by one: a state write made anywhere else can
+    * overwrite an update queued meanwhile (#3240).
+    */
+  def onDispatcher: IO[Boolean] = running.get
+
+  /** Marks the calling fiber as off the dispatcher, for work that a request starts but that runs on its own, such as a
+    * lane job: it inherits the mark from the request that submitted it.
+    */
+  def leave: IO[Unit] = running.set(false)
+
+  /** Runs `request` here: in place when the caller already is, else submitted and waited for. For code reached both
+    * from the dispatcher and from outside it, where submitting from the inside would deadlock.
+    */
+  def ensureOn[A](request: IO[A]): IO[A] = onDispatcher.ifM(request, submit(request))
+
   /** Queues `update` for the dispatcher without waiting for it -- how background work hands over its result. */
   def post(update: IO[Unit]): IO[Unit] =
     offer(Request(update.handleErrorWith(logger.error(_)("[DISPATCH] Posted state update failed")), _ => IO.unit))
@@ -50,7 +66,7 @@ final private[manager] class StateManagerDispatcher private (
   // Each request runs on its own child fiber so one that cancels itself cannot take the consumer down with it. The size
   // check after standing down catches an offer that saw this consumer still running just before it stopped.
   private def consume: IO[Unit] =
-    inbox.tryTake.flatMap {
+    running.set(true) >> inbox.tryTake.flatMap {
       case Some(request) =>
         request.work.start.flatMap(_.join).flatMap(request.settle) >> consume
       case None =>
@@ -65,4 +81,5 @@ private[manager] object StateManagerDispatcher:
     for
       inbox     <- Queue.unbounded[IO, Request]
       consuming <- Ref.of[IO, Boolean](false)
-    yield new StateManagerDispatcher(inbox, consuming, logger)
+      running   <- IOLocal(false)
+    yield new StateManagerDispatcher(inbox, consuming, running, logger)

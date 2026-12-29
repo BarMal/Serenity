@@ -109,6 +109,12 @@ object ThemeCreatorState:
           "Margin",
           config => config.ui.margin.getOrElse(config.ui.background),
           updateUi((ui, value) => ui.copy(margin = Some(value)))
+        ),
+        Descriptor(
+          "ui.accent",
+          "Accent",
+          config => config.ui.accent.getOrElse(config.ui.cursor),
+          updateUi((ui, value) => ui.copy(accent = Some(value)))
         )
       ) ++
       ThemeFieldSchema.uiTokenFields.flatMap(uiTokenDescriptors) ++
