@@ -38,7 +38,7 @@ final private[manager] class StateManagerOperationBoundary private (
     submittedEffects: Ref[IO, Long],
     beforeDocumentAnalysisStart: IO[Unit],
     beforeEffectsShutdown: IO[Unit],
-    dispatcher: StateManagerDispatcher,
+    private[manager] val dispatcher: StateManagerDispatcher,
     fileWriteLedger: FileWriteLedger,
     discoverDictionaryFingerprints: SpellCheckConfig => IO[List[SpellCheckDictionaryFingerprint]],
     dictionaryCache: DictionaryCache,
@@ -55,7 +55,8 @@ final private[manager] class StateManagerOperationBoundary private (
     wrapAhead: WrapAhead
 ):
 
-  val firstSight: FirstSight           = FirstSight(modelCommit.currentState)
+  val firstSight: FirstSight = FirstSight(modelCommit.currentState)
+  private val layoutAhead    = LayoutAhead(wrapAhead, firstSight.presentation, modelCommit.model, submitEffect)
   private val AutoSaveLane: Lane.Keyed = Lane.Keyed(LaneKey.AutoSave, LanePolicy.Sequential)
 
   // The input path's last measured placement, so a typed key can skip measuring the pane again (CursorPlacementShortcut).
@@ -94,7 +95,7 @@ final private[manager] class StateManagerOperationBoundary private (
         .openedBy(fallbackState, committedState)
         .traverse_(surfaceId => runnerOpened.get.flatMap(_(surfaceId, fallbackState))) >>
       announceClosedDocuments(fallbackState, committedState) >> forgetClosedBuffers(fallbackState, committedState) >>
-      IO(wrapAhead.after(committedState)) >>
+      layoutAhead.after(committedState) >>
       commitsUnobserved.get.ifM(IO.unit, commitObserver.get.flatMap(_(fallbackState, committedState)))
 
   /** A preview that `prepareCommit` put back because the runner went away leaves the font loader on the previewed
@@ -292,7 +293,7 @@ final private[manager] class StateManagerOperationBoundary private (
         DebouncedEffects.outlineRefresh(requested.persisted.config.outlineDebounce),
         modelCommit.currentState.flatMap { snapshot =>
           snapshot.persisted.buffers.get(bufferId).traverse_ { buffer =>
-            IO.delay(PanelSymbolLookup.outlineSymbolsForBuffer(buffer))
+            IO.delay(PanelSymbolLookup.countedOutlineSymbols(snapshot, buffer))
               .flatMap(symbols =>
                 postResult(EffectResult.OutlineRefreshed(bufferId, buffer.document.contentVersion, symbols))
               )
@@ -518,8 +519,9 @@ private[manager] object StateManagerOperationBoundary:
         effectsShutdownRequested <- Deferred[IO, Unit]
         effectsShutDown          <- Deferred[IO, Unit]
         submittedEffects         <- Ref.of[IO, Long](0L)
+        dispatcher               <- StateManagerDispatcher.create(logger)
         (effectLanes, releaseEffectLanes) <- EffectLanes
-          .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"))
+          .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"), dispatcher.leave)
           .allocated
         _ <- (effectsShutdownRequested.get >>
           ShutdownTrace.step("effects shutdown")(
@@ -527,7 +529,6 @@ private[manager] object StateManagerOperationBoundary:
           )(using logger))
           .guarantee(effectsShutDown.complete(()).void)
           .start
-        dispatcher        <- StateManagerDispatcher.create(logger)
         fileWriteLedger   <- FileWriteLedger.create
         commitObserver    <- Ref.of[IO, (AppState, AppState) => IO[Unit]]((_, _) => IO.unit)
         commitsUnobserved <- Ref.of[IO, Boolean](false)

@@ -47,14 +47,14 @@ object ScenePrefetch:
       warm
     )
 
-  /** How long commits stay quiet before a page laid out ahead is worked on further. Longer than
-    * [[WrapAhead.QuietPeriod]] so the frame the last commit asked for has been drawn: started at once after a page
-    * move, the work took cores from that frame, and a held PageDown's slowest frames were a sixth slower.
+  /** How long commits stay quiet before a page laid out ahead is worked on further, when no page move said so sooner.
+    * Longer than [[WrapAhead.QuietPeriod]] so the frame the last commit asked for has been drawn.
     */
-  private val WarmingQuiet: FiniteDuration = 100.millis
+  private[manager] val WarmingQuiet: FiniteDuration = 100.millis
 
   /** Lays pages out with `layOut` as [[scheduled]] does, and hands the latest to `warm` once commits have been quiet
-    * for longer, so never while a key is held.
+    * for longer or, after a page move, once that page is on screen: started with the move, the work took cores from the
+    * page's own frame, and a held PageDown's slowest frames were a sixth slower.
     */
   private[manager] def thenWarming[Page](
     layOut: AppState => Option[Page],
@@ -62,27 +62,34 @@ object ScenePrefetch:
     timer: QuietTimer = QuietTimer.shared,
     executor: Executor = ScrollCountExecutor.shared
   ): WrapAhead =
-    val latest  = new AtomicReference[Option[AppState]](None)
-    val laidOut = new AtomicReference[Option[(AppState, Option[Page])]](None)
+    val latest   = new AtomicReference[Option[AppState]](None)
+    val laidOut  = new AtomicReference[Option[(AppState, Option[Page])]](None)
+    val warmed   = new AtomicReference[Option[AppState]](None)
+    val failures = WrapAhead.PrepareFailures.logging()
     def pageFor(state: AppState): Option[Page] =
       val page = layOut(state)
       laidOut.set(Some(state -> page))
       page
-    val layingOut = scheduled(state => pageFor(state): Unit, timer, executor)
-    val warming = WrapAhead.prefetching(
-      state =>
+    def warmPageOf(state: AppState): Unit =
+      if !warmed.getAndSet(Some(state)).exists(_ eq state) then
         laidOut.get
           .collect { case (done, page) if done eq state => page }
           .getOrElse(pageFor(state))
-          .foreach(warm(_, () => latest.get.exists(_ eq state))),
-      timer,
-      executor,
-      WarmingQuiet
-    )
-    state =>
-      latest.set(Some(state))
-      layingOut.after(state)
-      warming.after(state)
+          .foreach(warm(_, () => latest.get.exists(_ eq state)))
+    val layingOut    = scheduled(state => pageFor(state): Unit, timer, executor, failures = failures)
+    val whenQuiet    = WrapAhead.prefetching(warmPageOf, timer, executor, WarmingQuiet, failures)
+    val lastPageMove = new AtomicReference[Option[AppState]](None)
+    new WrapAhead:
+      def after(state: AppState): Unit =
+        val before = latest.getAndSet(Some(state))
+        lastPageMove.set(Option.when(before.exists(pagedTo(_, state)))(state))
+        layingOut.after(state)
+        whenQuiet.after(state)
+
+      override def onceShown(state: AppState): Option[() => Unit] =
+        Option.when(lastPageMove.get.exists(_ eq state)) { () =>
+          if latest.get.exists(_ eq state) then executor.execute(() => WrapAhead.reporting(warmPageOf, state, failures))
+        }
 
   /** The state a PageDown at the focused editor pane would commit, reduced as that pane reduces it. */
   def predictedPageDown(state: AppState, wrapCache: WrappedLineCache)(using Balance): Option[AppState] =

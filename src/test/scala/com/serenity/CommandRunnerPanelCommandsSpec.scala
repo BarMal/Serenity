@@ -151,6 +151,8 @@ class CommandRunnerPanelCommandsSpec extends AnyFlatSpec with Matchers with Rele
       .unsafeRunSync()
 
     executeCommandThroughRunner(stateManager, "toggle-outline-panel", "toggle-outline-panel")
+    // Section counts arrive with the outline re-parse docking schedules; wait for it.
+    stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
 
     val updatedState = stateManager.getCurrentState.unsafeRunSync()
     val outlineSymbols = updatedState.pinnedSurfaces.collectFirst {
@@ -161,8 +163,8 @@ class CommandRunnerPanelCommandsSpec extends AnyFlatSpec with Matchers with Rele
 
     outlineSymbols shouldBe Some(
       List(
-        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1)),
-        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0), level = Some(2))
+        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1), words = Some(1)),
+        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0), level = Some(2), words = Some(0))
       ) -> None // no stored selection: the renderer follows the cursor, so the highlight never freezes at pin time
     )
   }
@@ -197,6 +199,8 @@ class CommandRunnerPanelCommandsSpec extends AnyFlatSpec with Matchers with Rele
       .unsafeRunSync()
 
     executeCommandThroughRunner(stateManager, "toggle-outline-panel", "toggle-outline-panel")
+    // Section counts arrive with the outline re-parse docking schedules; wait for it.
+    stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
 
     val currentState = stateManager.getCurrentState.unsafeRunSync()
     val outlineSymbols = currentState.pinnedSurfaces.collectFirst {
@@ -207,9 +211,9 @@ class CommandRunnerPanelCommandsSpec extends AnyFlatSpec with Matchers with Rele
 
     outlineSymbols shouldBe Some(
       List(
-        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1)),
+        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1), words = Some(1)),
         Symbol("Bookmark 3:5", SymbolKind.Bookmark, Location(2, 4)),
-        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0), level = Some(2))
+        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0), level = Some(2), words = Some(0))
       )
     )
   }

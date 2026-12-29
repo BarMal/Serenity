@@ -48,13 +48,18 @@ class HeadingPickerSpec extends AnyFlatSpec with Matchers:
       |
       |## Morning""".stripMargin
 
-  "Go to Heading" should "list the document's headings in order, indented by level, with their lines" in {
+  "Go to Heading" should "list the document's headings in order, indented by level, with their lines and word counts" in {
     val (state, _) = withMarkdown(book)
 
     val listed = choices(picker(HeadingPicker.withPickerOpened(state).getOrElse(fail("expected a picker"))))
 
     listed.map(_.label) shouldBe List("Part One", "  Arrival", "    Night", "  Morning")
-    listed.map(_.detail) shouldBe List(Some("line 1"), Some("line 3"), Some("line 7"), Some("line 9"))
+    listed.map(_.detail) shouldBe List(
+      Some("line 1 · 1 word"),
+      Some("line 3 · 1 word"),
+      Some("line 7 · 0 words"),
+      Some("line 9 · 0 words")
+    )
   }
 
   it should "jump to a heading's line when it is picked" in {

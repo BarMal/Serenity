@@ -10,7 +10,9 @@ final case class HeadingSettings(
     logicalBodyPt: Float = RichTextStyling.ProseZoomBaselinePx,
     dampingThresholdPt: Float = HeadingScale.DefaultDampingThresholdPt,
     dampingOn: Boolean = true,
-    globalColour: Option[HeadingColour] = None
+    globalColour: Option[HeadingColour] = None,
+    // Highlighted Markdown source sets its headings, markers, quotes and code in faces of their own.
+    highlightsSource: Boolean = false
 ):
 
   private val multiples: Vector[Float] =

@@ -302,7 +302,8 @@ object TextLayoutSnapshot:
         headings,
         caps,
         dropCapGapEm,
-        fallback = fallback
+        fallback = fallback,
+        highlightedSource = RichTextContext.isHighlightedSource(buffer, richDocument, markdownInline, headings)
       )
     val measuredLayout = LineLayout.measuredLayoutFor(font, cellOnly, richText, memos)
     // The non-measured (cell) path draws every row on `cellMetrics`' own grid (see `TextRowMetrics`'s non-measured
@@ -312,7 +313,8 @@ object TextLayoutSnapshot:
     val (lineHeightPx, ascentPx) = snapshotLineMetrics(font, measuredLayout, cellMetrics, memos)
     val viewportTopVisualLine    = if wordWrapEnabled then buffer.viewport.topVisualLine else 0
     // Only these can hold a row shorter than the buffer's own font.
-    val mixedHeights = measuredLayout && (richDocument.isDefined || markdownInline.isActive)
+    val mixedHeights =
+      measuredLayout && (richDocument.isDefined || markdownInline.isActive || richText.highlightedSource)
     val fill = PaneFill(
       viewportTopVisualLine,
       buffer.viewport.visibleLines,
