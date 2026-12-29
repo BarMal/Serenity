@@ -10,7 +10,7 @@ import com.serenity.io.FileManager
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.{LspEffect, LspNotices}
 import com.serenity.rope.Balance
-import com.serenity.session.{SessionId, SessionManager, SessionPersistence}
+import com.serenity.session.{DiscardedCopies, SessionId, SessionManager, SessionPersistence}
 import com.serenity.state.effects.Lane
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
@@ -41,11 +41,13 @@ private[manager] class StateManagerComposition(
     val fileManager: FileManager,
     val sessionManager: SessionManager,
     val sessionPersistence: SessionPersistence,
+    val discardedCopies: DiscardedCopies,
     val renderCaches: RenderCaches,
     operations: StateManagerOperationBoundary,
     val restarter: Option[RestartMode => IO[Unit]] = None,
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
-    configOnDisk: Option[AppConfig] = None
+    configOnDisk: Option[AppConfig] = None,
+    windowFullScreen: WindowFullScreen = WindowFullScreen.none
 )(using providedBalance: Balance):
 
   private val modelCommit = operations.modelCommit
@@ -67,6 +69,7 @@ private[manager] class StateManagerComposition(
   private val runtimeFileManager               = fileManager
   private val runtimeSessionPersistence        = sessionPersistence
   private val runtimeRenderCaches              = renderCaches
+  private val runtimeWindowFullScreen          = windowFullScreen
 
   private val filePersistence =
     new StateManagerFilePersistence(
@@ -78,8 +81,18 @@ private[manager] class StateManagerComposition(
       runtimeLspQueue,
       operations.fileLanes,
       operations.showNotice,
+      discardedCopies,
       wrapCache = runtimeRenderCaches.wrappedLines
     )
+
+  private val discardedTextRecovery = new DiscardedTextRecovery(
+    modelCommit.currentState,
+    modelCommit.commitState,
+    discardedCopies,
+    runtimeFileManager,
+    operations.showNotice,
+    runtimeLogger
+  )
 
   private[manager] val autoSave = new StateManagerAutoSave(
     modelCommit.currentState,
@@ -115,9 +128,11 @@ private[manager] class StateManagerComposition(
     val uiPresetStore                      = runtimeUiPresetStore
     val windowSizeProvider                 = runtimeWindowSizeProvider
     val renderCaches                       = runtimeRenderCaches
+    override val windowFullScreen          = runtimeWindowFullScreen
 
   private val effectEditorPort: EffectEditorPort = new EffectEditorPort:
-    def enqueueEvent(event: Event): IO[Unit] = operations.enqueueEvent(event)
+    def enqueueEvent(event: Event): IO[Unit]                   = operations.enqueueEvent(event)
+    override def ensureOnDispatcher(write: IO[Unit]): IO[Unit] = operations.dispatcher.ensureOn(write)
     def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
       modelCommit.commitState(newState, fallbackState)
     def updateModelValidated(transition: Model => Option[Model]): IO[Unit] =
@@ -181,6 +196,11 @@ private[manager] class StateManagerComposition(
       filePersistence.submitSave(bufferId, onFailure)
     def saveBufferAs(bufferId: BufferId, path: Path): IO[Unit] = filePersistence.saveBufferAs(bufferId, path)
     def reloadBuffer(bufferId: BufferId): IO[Unit]             = filePersistence.reloadBuffer(bufferId)
+    def afterKeepingUnsaved(bufferId: BufferId, reason: com.serenity.session.DiscardReason)(
+      discard: IO[Unit]
+    ): IO[Unit] =
+      filePersistence.afterKeepingUnsaved(bufferId, reason)(discard)
+    def recoverDiscardedText(copyId: Option[String]): IO[Unit] = discardedTextRecovery.recover(copyId)
     def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]  = filePersistence.forceSaveExistingBuffer(bufferId)
     def loadFile(path: Path): IO[Unit]                         = filePersistence.loadFile(path)
     def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
@@ -323,9 +343,11 @@ private[manager] class StateManagerComposition(
     lspQueue.stream
       .interruptWhen(Stream.eval(quitSignal.get).as(true))
 
-  /** Returns once the command and the lane work it started have settled; the dispatcher stays free meanwhile. */
+  /** Runs the command on the dispatcher, as a command an event triggers runs (#3240), then returns once the lane work
+    * it started has settled; the dispatcher is free while that work runs.
+    */
   private[manager] def executeCommand(command: com.serenity.command.Command): IO[Unit] =
-    modelCommit.currentState.flatMap(state => effects.interpretCommand(command, state)) >> drainPendingOperations >>
+    events.dispatch(modelCommit.currentState.flatMap(state => effects.interpretCommand(command, state))) >>
       operations.awaitEffects
 
   /** The whole batch is one dispatch, so no other writer lands between its events, nor reads a typed run's keys before
@@ -426,7 +448,8 @@ private[manager] class StateManagerComposition(
     awaitEffects = operations.awaitEffects,
     forceQuit = forceQuit,
     intervalSaveStream = intervalSaveStream,
-    observeCommits = operations.observeCommits
+    observeCommits = operations.observeCommits,
+    framePresented = operations.firstSight.presentation.presented
   )
 
   // Shutting the effects down also cancels a running project task, destroying its process.

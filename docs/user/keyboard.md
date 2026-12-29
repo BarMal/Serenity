@@ -54,11 +54,13 @@ Run `sbt "app/Test/runMain com.serenity.docs.KeyboardReferenceTable"` to rewrite
 | Open keyword note | `open_keyword_note` | `Ctrl+Shift+K` | `Cmd+Shift+K` |
 | Toggle notes pin | `toggle_notes_pin` | `Ctrl+Alt+P` | `Alt+Cmd+P` |
 | Bold | `bold` | `Ctrl+B` | `Cmd+B` |
+| Go-to-heading | `go-to-heading` | `Ctrl+Shift+O` | `Cmd+Shift+O` |
 | Italic | `italic` | `Ctrl+I` | `Cmd+I` |
 | Select-all-occurrences | `select-all-occurrences` | `Ctrl+Shift+L` | `Cmd+Shift+L` |
 | Select-next-occurrence | `select-next-occurrence` | `Ctrl+D` | `Cmd+D` |
 | Skip-occurrence | `skip-occurrence` | `Ctrl+Alt+K` | `Alt+Cmd+K` |
 | Toggle-block-comment | `toggle-block-comment` | `Alt+Shift+A` | `Alt+Shift+A` |
+| Toggle-full-screen | `toggle-full-screen` | `F11` | `Ctrl+Cmd+F` |
 | Toggle-line-comment | `toggle-line-comment` | `Ctrl+/`, `Ctrl+_` | `Cmd+/`, `Ctrl+_` |
 | Underline | `underline` | `Ctrl+U` | `Cmd+U` |
 <!-- keyboard-table:end -->

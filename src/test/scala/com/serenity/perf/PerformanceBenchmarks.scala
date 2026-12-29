@@ -69,7 +69,8 @@ object PerformanceBenchmarks:
     val all = benchmarks(window, projectRoot) ++ LaptopFrameBenchmarks.benchmarks(presentWindow) ++
       CacheOwnershipBenchmarks.benchmarks ++ RichDocumentOpenBenchmarks.benchmarks ++ ScalingBenchmarks.benchmarks() ++
       IndexWalkBenchmarks.benchmarks() ++ SkiaFrameBenchmarks.benchmarks ++ LayoutSnapshotBenchmarks.warmSnapshots() ++
-      TuiFrameBenchmarks.benchmarks
+      TuiFrameBenchmarks.benchmarks ++ VisibleAnnotationsBenchmarks.benchmarks() ++ WiredTypingBenchmarks.benchmarks ++
+      NovelBenchmarks.benchmarks ++ RevisionHistoryBenchmarks.benchmarks()
     val unknown = BenchmarkIterationCounts.JitSettled -- all.map(_.name)
     require(unknown.isEmpty, s"JitSettled names no benchmark: ${unknown.mkString(", ")}")
     val unlisted = AllThreadsRows.unknownIn(all.map(_.name))
@@ -100,7 +101,8 @@ object PerformanceBenchmarks:
       LaptopFrameBenchmarks.floatingTypingBenchmarks() ++
       lspAndProjectBenchmarks(projectRoot) ++
       RenderBenchmarks.markdownBenchmarks() ++
-      MeasuredRowCountBenchmarks.benchmarks()
+      MeasuredRowCountBenchmarks.benchmarks() ++
+      OutlineBenchmarks.benchmarks()
 
   private[perf] def ropeBenchmarks(): List[BenchmarkRunner.Benchmark] =
     lazy val jsonText          = largeSingleLineJson(entries = 20_000)

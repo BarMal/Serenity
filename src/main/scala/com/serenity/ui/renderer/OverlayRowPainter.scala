@@ -73,13 +73,13 @@ private[renderer] object OverlayRowPainter:
       rowView.row.backgroundColor
         .map(_.withAlpha(baseBg.alpha))
         .getOrElse(
-          if rowView.row.selected then theme.highlighted.background.withAlpha(baseBg.alpha)
+          if rowView.row.selected then theme.selection.background.withAlpha(baseBg.alpha)
           else baseBg
         )
     val rowForeground =
       rowView.row.foregroundColor
         .map(_.withAlpha(baseFg.alpha))
-        .getOrElse(if rowView.row.selected then theme.highlighted.foreground.withAlpha(baseFg.alpha) else baseFg)
+        .getOrElse(if rowView.row.selected then theme.selection.foreground.withAlpha(baseFg.alpha) else baseFg)
     val rowLeftXPx  = cellMetrics.toPixelX(x)
     val rowRightXPx = cellMetrics.toPixelX(x + width)
 

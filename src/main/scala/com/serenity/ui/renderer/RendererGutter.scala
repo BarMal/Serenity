@@ -10,7 +10,10 @@ import com.serenity.ui.layout.*
 object RendererGutter:
 
   /** How far, in logical pixels, a label's ink can spill past the band of its row. */
-  private val InkSpillPx = 2
+  private[renderer] val InkSpillPx = 2
+
+  private def inkBottomPx(lineTopPx: Int, snapshot: TextLayoutSnapshot): Int =
+    lineTopPx + snapshot.lineHeightPx + InkSpillPx
 
   /** Paints each pane's line numbers on the rows `rows` names for it. The other rows' bands are left alone: a
     * persisting surface still holds their numbers, and a number repaints only with its own row.
@@ -21,6 +24,7 @@ object RendererGutter:
     renderPlan: EditorPaneRenderPlan,
     rows: PaneId => Repaint[Int],
     rails: FrameColumnRails,
+    counters: FrameCounterBands,
     railRows: PaneId => Repaint[Int] = _ => Repaint.all[Int]
   ): Unit =
     if state.chrome.lineNumbers then
@@ -32,10 +36,10 @@ object RendererGutter:
         context.surface.text.setFont(context.uiFont)
         renderPlan.layoutContract.panesInOrder.foreach { (paneId, pane) =>
           pane.lineNumberRect.foreach(rect =>
-            renderCounterColumn(state, context, renderPlan, paneId, rect, dividerOnLeft = false, rows(paneId))
+            renderCounterColumn(state, context, renderPlan, counters, paneId, rect, dividerOnLeft = false, rows(paneId))
           )
           pane.rightLineNumberRect.foreach(rect =>
-            renderCounterColumn(state, context, renderPlan, paneId, rect, dividerOnLeft = true, rows(paneId))
+            renderCounterColumn(state, context, renderPlan, counters, paneId, rect, dividerOnLeft = true, rows(paneId))
           )
         }
 
@@ -94,14 +98,17 @@ object RendererGutter:
             (visualLine.bufferLine + 1).toString.reverse.padTo(numberWidth, ' ').reverse + " "
           else ContinuationMark.text(context, railRect.width)
         if RendererPaneSetup.usesMeasuredDrawing(snapshot, context) then
-          surface.text.drawLabelPx(
-            context.cellMetrics.toPixelX(railRect.x).toFloat,
-            rowMetrics.lineTopPx(rowIndex),
-            railRect.width * context.cellMetrics.charWidth.toFloat,
-            snapshot.lineHeightPx,
-            snapshot.ascentPx,
-            text
-          )
+          val topPx = rowMetrics.lineTopPx(rowIndex)
+          PaneContentClip.aboveBottomOfColumn(railRect, inkBottomPx(topPx, snapshot), context) {
+            surface.text.drawLabelPx(
+              context.cellMetrics.toPixelX(railRect.x).toFloat,
+              topPx,
+              railRect.width * context.cellMetrics.charWidth.toFloat,
+              snapshot.lineHeightPx,
+              snapshot.ascentPx,
+              text
+            )
+          }
         else surface.putString(railRect.x, rowMetrics.screenRow(rowIndex), text)
         if !shouldRenderLineNumberForVisualLine(visualLine, wordWrapEnabled) then
           val measured = RendererPaneSetup.usesMeasuredDrawing(snapshot, context)
@@ -119,6 +126,7 @@ object RendererGutter:
     state: AppState,
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
+    counters: FrameCounterBands,
     paneId: PaneId,
     lineRect: LayoutRect,
     dividerOnLeft: Boolean,
@@ -129,7 +137,7 @@ object RendererGutter:
     val kept = renderPlan.snapshots
       .get(paneId)
       .toList
-      .flatMap(keptRowBands(state, context, paneId, _, lineRect, rows))
+      .flatMap(counters.counter(state, context, paneId, _, lineRect).keptBands(rows))
     val toPixels = RendererChromePlan.pixelRectOf(context.cellMetrics)
     val repainted =
       if kept.isEmpty then Nil else PixelRect.uncoveredWithin(toPixels(lineRect), kept)
@@ -170,55 +178,11 @@ object RendererGutter:
     // A marker the divider did not paint over is still on a persisting surface, as the digits beside it are.
     diagnosticRows
       .filter(marker => kept.isEmpty || dividerRepaints.exists(_.intersection(marker.bandPx).isDefined))
-      .foreach(renderDiagnosticIndicator(surface, lineRect, _, state, dividerOnLeft))
-
-  /** The bands of `lineRect` whose rows `rows` leaves alone, each reaching the inset past the counter on both sides: a
-    * measured label is drawn shifted by that much and fills its background there.
-    */
-  private[renderer] def keptRowBands(
-    state: AppState,
-    context: RenderContext,
-    paneId: PaneId,
-    snapshot: TextLayoutSnapshot,
-    lineRect: LayoutRect,
-    rows: Repaint[Int]
-  ): List[PixelRect] =
-    val reach = math.ceil(SurfaceTextInset.px(state.persisted.config)).toInt
-    if rows.everything then Nil
-    else
-      counterRowBands(state, context, paneId, snapshot, lineRect).toList.zipWithIndex.collect {
-        case (band, row) if !rows.includes(row) => band.copy(xPx = band.xPx - reach, widthPx = band.widthPx + 2 * reach)
-      }
-
-  /** The top [[InkSpillPx]] of each band of `lineRect` that `rows` keeps directly below a band it repaints: the ink a
-    * repainted number spills downward reaches only there, and a frame drawn from scratch paints the row below over it.
-    * The bands are as wide as [[keptRowBands]].
-    */
-  private[renderer] def spillGuardBands(
-    state: AppState,
-    context: RenderContext,
-    paneId: PaneId,
-    snapshot: TextLayoutSnapshot,
-    lineRect: LayoutRect,
-    rows: Repaint[Int]
-  ): List[PixelRect] =
-    if rows.everything then Nil
-    else
-      val reach = math.ceil(SurfaceTextInset.px(state.persisted.config)).toInt
-      val bands = counterRowBands(state, context, paneId, snapshot, lineRect)
-      bands.indices.toList.collect {
-        case row if row > 0 && !rows.includes(row) && rows.includes(row - 1) =>
-          val band = bands(row)
-          band.copy(
-            xPx = band.xPx - reach,
-            widthPx = band.widthPx + 2 * reach,
-            heightPx = band.heightPx.min(InkSpillPx)
-          )
-      }
+      .foreach(renderDiagnosticIndicator(context, lineRect, _, state, dividerOnLeft))
 
   /** The pixels each of `snapshot`'s rows owns in the counter: from where its number is drawn to where the next row's
     * is, so the ink a label spills into the gap beside it stays with it. The first row owns the counter above it, the
-    * last the counter below.
+    * last the counter below; a row the pane has no room for owns none.
     *
     * Where a number is drawn is the row's own band when the label is measured and its cell row on the grid when it is
     * not -- the two differ whenever the snapshot's line height is not the cell height.
@@ -240,13 +204,7 @@ object RendererGutter:
     val bands =
       if measured then RendererPaneSetup.paneRowRects(lineRect, context, snapshot)
       else cellRowBands(context, snapshot, lineRect)
-    val bounds = RendererChromePlan.pixelRectOf(context.cellMetrics)(lineRect)
-    bands.indices.toVector.map { index =>
-      val band   = bands(index)
-      val top    = if index == 0 then bounds.yPx.min(band.yPx) else band.yPx
-      val bottom = bands.lift(index + 1).fold(bounds.bottomPx.max(band.bottomPx))(_.yPx.max(band.bottomPx))
-      band.copy(yPx = top, heightPx = (bottom - top).max(0))
-    }
+    ColumnRails.tiled(bands, RendererChromePlan.pixelRectOf(context.cellMetrics)(lineRect), lastOwnsRest = true)
 
   private def cellRowBands(
     context: RenderContext,
@@ -379,15 +337,17 @@ object RendererGutter:
                 lineRect.width * context.cellMetrics.charWidth.toFloat - math.max(0.0, marginInsetPx).toFloat,
                 lineNumberText
               )
-          surface.pixels.withPixelTranslation(marginInsetPx, 0.0) {
-            surface.text.drawLabelPx(
-              run.xPx,
-              lineTopPx,
-              run.widthPx,
-              snapshot.lineHeightPx,
-              snapshot.ascentPx,
-              run.text
-            )
+          PaneContentClip.aboveBottomOfColumn(lineRect, inkBottomPx(lineTopPx, snapshot), context) {
+            surface.pixels.withPixelTranslation(marginInsetPx, 0.0) {
+              surface.text.drawLabelPx(
+                run.xPx,
+                lineTopPx,
+                run.widthPx,
+                snapshot.lineHeightPx,
+                snapshot.ascentPx,
+                run.text
+              )
+            }
           }
           surface.text.setFont(context.uiFont)
         case None => surface.putString(lineRect.x, rowY, lineNumberText)
@@ -478,13 +438,14 @@ object RendererGutter:
   )
 
   private def renderDiagnosticIndicator(
-    surface: RenderSurface,
+    context: RenderContext,
     lineRect: LayoutRect,
     marker: DiagnosticMarker,
     state: AppState,
     dividerOnLeft: Boolean
   ): Unit =
     if marker.diagnostics.nonEmpty then
+      val surface   = context.surface
       val worstCode = marker.diagnostics.flatMap(_.severity).map(_.code).minOption
       val color = worstCode match
         case Some(1) => state.persisted.theme.error.foreground
@@ -494,7 +455,11 @@ object RendererGutter:
       surface.setBackgroundColor(gutterBackground(state))
       val markerX      = if dividerOnLeft then lineRect.x else lineRect.x + lineRect.width - 1
       def draw(): Unit = surface.putString(markerX, marker.rowY, "!")
-      marker.lineTopPx.fold(draw())(top => surface.text.withLogicalPixelRow(marker.rowY, top)(draw()))
+      marker.lineTopPx.fold(draw()) { top =>
+        PaneContentClip.aboveBottomOfColumn(lineRect, marker.bandPx.bottomPx + InkSpillPx, context)(
+          surface.text.withLogicalPixelRow(marker.rowY, top)(draw())
+        )
+      }
 
   private def gutterBackground(state: AppState): RenderColor =
     state.persisted.theme.panel.background

@@ -3,6 +3,8 @@ import sbtassembly.MergeStrategy
 import com.serenity.release.PackageVersion
 import com.serenity.build.TestShards
 import com.serenity.build.ScalafmtWarmup
+// sbt's task linter fails the build instead of warning, so a `.value` looked up inside an `if` cannot slip back in.
+import sbt.dsl.LinterLevel.Abort
 import org.scalafmt.interfaces.RepositoryCredential
 import sbt.librarymanagement.MavenRepository
 
@@ -267,7 +269,8 @@ lazy val appDependencies: Seq[Setting[?]] = Seq(
   libraryDependencies ++= Seq("skiko-awt", "skiko-ganesh-awt", "skiko-platform-awt").flatMap { family =>
     Seq(
       ("org.jetbrains.skiko" % family % skikoVersion).excludeAll(ExclusionRule("org.jetbrains.skiko")),
-      ("io.github.barmal"   % s"$family-runtime-$skikoTarget" % skikoNativesVersion).intransitive()
+      ("io.github.barmal" % s"$family-runtime-$skikoTarget" % skikoNativesVersion)
+        .excludeAll(ExclusionRule("org.jetbrains.skiko"), ExclusionRule("io.github.barmal"))
     )
   },
   libraryDependencies ++= Seq(
@@ -337,7 +340,8 @@ val skikoTarget: String = {
 }
 
 // Last in the list, so only what Maven Central lacks, these natives, is ever asked of it. The POM Skiko generates for a
-// runtime jar depends on skiko-awt at the jar's own version, which is not published, hence intransitive.
+// runtime jar depends on other Skiko modules at the jar's own version, not all published, so those are excluded
+// (rather than the jar marked intransitive, which sbt warns a Maven-style POM cannot express).
 
 val jlineVersion = "3.30.16"
 
@@ -643,8 +647,10 @@ lazy val app = (project in file("modules/app"))
     }),
     archivableModules := {
       val registry = ArchivableLambdas.registry((ThisBuild / baseDirectory).value / "third-party" / "modules.tsv")
+      // A task's `.value` lookups run before its body, inside an `if` or not; outside it, sbt's linter agrees.
+      val classpath = (Runtime / managedClasspath).value
       if (!archivableLambdasOn.value) Seq.empty
-      else ArchivableLambdas.changedModules((Runtime / managedClasspath).value, registry).fold(sys.error(_), identity)
+      else ArchivableLambdas.changedModules(classpath, registry).fold(sys.error(_), identity)
     },
     archivableLambdasPlan := {
       archivableLambdasSelfTest.value

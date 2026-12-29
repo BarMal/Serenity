@@ -178,8 +178,11 @@ object RendererPaneSetup:
                 buffer.document.content
               )
               context.caches.frameState.lineAnnotationsFor(context.surface, bufferId, key) { (previous, held) =>
-                val move = state.runtime.languageService.diagnosticsState.lastMoves
-                  .get(state.runtime.bufferIndexMemos.uriFor(buffer))
+                val move = state.runtime.languageService.diagnosticsState.moveBetween(
+                  state.runtime.bufferIndexMemos.uriFor(buffer),
+                  previous.index.lineDiagnostics,
+                  key.index.lineDiagnostics
+                )
                 LineAnnotationsCarry.annotationsCarried(previous, held, key, move)
               } {
                 val visibleLines = key.shown.iterator.flatMap(_.visualLines.iterator.map(_.bufferLine)).toSet
@@ -329,7 +332,7 @@ object RendererPaneSetup:
           dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
           wrapCache = context.caches.wrappedLines,
           tabSize = renderBuffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
-          headings = state.effectiveHeadingSettings,
+          headings = state.layoutHeadingSettings,
           openings = renderBuffer.effectiveOpenings(state.persisted.config.openingsConfig),
           dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
           fallback = state.persisted.config.editorConfig.fontConfig.fallback
@@ -351,11 +354,12 @@ object RendererPaneSetup:
           wrapCache = context.caches.wrappedLines,
           markdownViewMode = state.persisted.config.inlineMarkdownViewMode,
           tabSize = renderBuffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
-          headings = state.effectiveHeadingSettings,
+          headings = state.layoutHeadingSettings,
           openings = renderBuffer.effectiveOpenings(state.persisted.config.openingsConfig),
           dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
           fallback = state.persisted.config.editorConfig.fontConfig.fallback,
-          markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal
+          markdownLiveOnCells = state.persisted.config.documentConfig.markdownLiveInTerminal,
+          paneHeightPx = Some(panelHeightPx)
         )
     if measuresText then snapshot else snapshot.copy(usesMeasuredLayout = false)
 

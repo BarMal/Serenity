@@ -87,6 +87,9 @@ enum CommentsIntent:
 
 enum NavigationIntent:
   case OpenGotoLine
+
+  /** Lists the focused document's headings to jump to one (#3225). */
+  case OpenHeadingPicker
   case ToggleBookmark
   case NextBookmark
   case PreviousBookmark
@@ -136,6 +139,9 @@ enum ViewIntent:
 
   /** Maximises the focused panel into the workspace, or restores the maximised one. */
   case ToggleMaximisePanel
+
+  /** Puts the window into borderless full screen, or takes it out (#1999). */
+  case ToggleFullScreen
 
   /** Shows the note for the chapter the cursor is in beside the manuscript, creating it the first time. */
   case OpenChapterNote, OpenKeywordNote

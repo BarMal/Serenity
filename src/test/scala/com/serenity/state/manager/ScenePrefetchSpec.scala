@@ -155,6 +155,46 @@ class ScenePrefetchSpec extends AnyFlatSpec with Matchers:
     warmed.toList shouldBe List(pages.last)
   }
 
+  it should "start once the page is on screen, before any quiet, and only once" in {
+    val (prefetch, laidOut, warmed, executor, timer) = warming()
+    prefetch.after(showing(0))
+    val paged = showing(20)
+    prefetch.after(paged)
+    executor.runAll()
+
+    prefetch.onceShown(paged).foreach(_())
+    executor.runAll()
+    warmed.toList shouldBe List(paged)
+
+    timer.fireAll()
+    executor.runAll()
+    laidOut.toList shouldBe List(paged, paged)
+    warmed.toList shouldBe List(paged)
+  }
+
+  it should "not start for a page a newer commit replaced before it was on screen" in {
+    val (prefetch, _, warmed, executor, _) = warming()
+    prefetch.after(showing(0))
+    val paged = showing(20)
+    prefetch.after(paged)
+    val work = prefetch.onceShown(paged)
+    prefetch.after(showing(40))
+
+    work should not be empty
+    work.foreach(_())
+    executor.runAll()
+    warmed.toList shouldBe Nil
+  }
+
+  it should "leave a commit that moved no page to the wait for quiet" in {
+    val (prefetch, _, _, _, _) = warming()
+    prefetch.after(showing(0))
+    val stepped = showing(1)
+    prefetch.after(stepped)
+
+    prefetch.onceShown(stepped) shouldBe None
+  }
+
   it should "use the page already laid out for that state rather than laying it out twice" in {
     val (prefetch, laidOut, warmed, executor, timer) = warming()
     val typed                                        = showing(0)

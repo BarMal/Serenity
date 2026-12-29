@@ -4,9 +4,10 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import scala.util.Random
 
+import com.serenity.lsp.client.DocumentUri
 import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange}
 import com.serenity.rope.{Balance, ChangeSet, Rope}
-import com.serenity.state.models.{AnnotationLineIndex, DiagnosticsMove, LineDiagnostics}
+import com.serenity.state.models.{AnnotationLineIndex, DiagnosticsMove, DiagnosticsState, LineDiagnostics}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -152,4 +153,25 @@ class LineAnnotationsCarrySpec extends AnyFlatSpec with Matchers:
 
     LineAnnotationsCarry.diagnosticsCarried(lookedUp(before), before, before, None, visible) shouldBe
       Some(lookedUp(before))
+  }
+
+  "A key's edit and its check's publish in one frame" should "be carried through as the one move between them" in {
+    val random    = new Random(29L)
+    val uri       = DocumentUri("file:///carried.md")
+    val before    = markedWords(prose, random)
+    val at        = lineStart(prose, 10) + 3
+    val after     = prose.insert(at, "x").getOrElse(prose)
+    val carry     = before.carried(ChangeSet.fromDiff(prose, after), prose, after)
+    val edit      = DiagnosticsMove(before, carry.diagnostics, carry.lines, Some(carry.retouched), carry.shiftedFrom)
+    val republish = carry.diagnostics.replacingLines(10, 10, markedWords(after, random).onLine(10))
+    val publish = DiagnosticsMove(carry.diagnostics, republish.diagnostics, republish.lines, Some(republish.retouched))
+    val chain   = DiagnosticsState().recordingMove(uri, edit).recordingMove(uri, publish)
+
+    LineAnnotationsCarry.diagnosticsCarried(
+      lookedUp(before),
+      before,
+      republish.diagnostics,
+      chain.moveBetween(uri, before, republish.diagnostics),
+      visible
+    ) shouldBe Some(lookedUp(republish.diagnostics))
   }

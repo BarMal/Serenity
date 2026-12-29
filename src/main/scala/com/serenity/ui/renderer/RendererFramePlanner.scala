@@ -16,7 +16,8 @@ final case class FramePlan(
     rowInk: Map[PaneId, PaneRowInk] = Map.empty,
     repaintedChrome: List[PixelRect] = Nil,
     inkModes: Map[PaneId, RowInkMode] = Map.empty,
-    columnRails: FrameColumnRails = FrameColumnRails.empty
+    columnRails: FrameColumnRails = FrameColumnRails.empty,
+    counterBands: FrameCounterBands = FrameCounterBands.empty
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan
@@ -191,11 +192,13 @@ object RendererFramePlanner:
     PanelPainting.forgetStale(state, panels, context.surface, context.caches)
     val chrome     = framePlan.map(_.chrome).getOrElse(ChromeRepaint.Whole)
     val rails      = framePlan.fold(FrameColumnRails.of(context, editorRenderPlan))(_.columnRails)
+    val counters   = framePlan.fold(FrameCounterBands.of(state, context, editorRenderPlan))(_.counterBands)
     val keptOff    = PreservedPixels.of(context, framePlan)
     val dirtyByRow = keptOff.rowsToPaint(framePlan.map(_.dirtyRowsByPane).getOrElse(Map.empty))
     val paintByLayer: Map[LayerId, () => Unit] = Map(
       ChromeLayerId -> { () =>
-        if chrome.paintsAny then keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome, rails))
+        if chrome.paintsAny then
+          keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome, rails, counters))
       },
       EditorContentLayerId -> { () =>
         val spills = RowSpillPass.owner(context, framePlan).map(_ -> PaintedRowSpills())
@@ -290,9 +293,10 @@ object RendererFramePlanner:
 
     val plan = context.surface.persistentContentKey
       .map { persistenceKey =>
-        val panes   = RendererPaneSetup.paneRecordsFor(state, context, renderPlan)
-        val rails   = FrameColumnRails.of(context, renderPlan)
-        val paneIds = panes.keySet
+        val panes    = RendererPaneSetup.paneRecordsFor(state, context, renderPlan)
+        val rails    = FrameColumnRails.of(context, renderPlan)
+        val counters = FrameCounterBands.of(state, context, renderPlan)
+        val paneIds  = panes.keySet
         val allPanesReusable =
           renderPlan.paneLayouts.keySet.forall(panes.contains) &&
             state.persisted.layout.orderedPaneIds.forall(panes.contains)
@@ -352,7 +356,8 @@ object RendererFramePlanner:
           effectiveDamage,
           dirtyRowsByPane,
           geometryChanged,
-          redraws.collect { case (paneId, redraw) if redraw.blits.nonEmpty => paneId }.toSet
+          redraws.collect { case (paneId, redraw) if redraw.blits.nonEmpty => paneId }.toSet,
+          counters
         )
         val keptRows = panes.toList.flatMap {
           case (paneId, record) =>
@@ -360,7 +365,8 @@ object RendererFramePlanner:
             val bleed = RendererChromePlan.withBleed(context)
             record.rowRects.indices.collect { case row if !dirty.contains(row) => bleed(record.rowRects(row)) }
         }
-        val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome, rails)
+        val preserved =
+          keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome, rails, counters)
         RowSpillPass.carryAlongMovedRows(context, persistenceKey, panes, dirtyRowsByPane)
         val inkModes = RowSpillPass.inkModesOf(context, persistenceKey, panes, dirtyRowsByPane)
         // Only a kept row whose ink reaches past its band is painted beside repainted chrome; a pane painted whole
@@ -368,7 +374,8 @@ object RendererFramePlanner:
         val repaintedChrome =
           if !inkModes.values.exists(_ == RowInkMode.Reaching) then Nil
           else RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
-        val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
+        val keptBands =
+          keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome, counters)
 
         val rowInk = RowSpillPass.inkOf(
           context,
@@ -436,7 +443,8 @@ object RendererFramePlanner:
           rowInk = rowInk,
           repaintedChrome = repaintedChrome,
           inkModes = inkModes,
-          columnRails = rails
+          columnRails = rails,
+          counterBands = counters
         )
       }
 

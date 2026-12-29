@@ -4,8 +4,8 @@ import com.serenity.ui.renderer.FontSpec
 
 /** The bundled font files the tests lay out and draw with, as specs built from data: each family and face named as AWT
   * named the file's face when the tests read the file, plain, as `Font.createFont` reads every file whatever its
-  * weight. `BundledFontSpecsSpec` holds each equal to that reading (#2660). Skia finds the runtime faces among the
-  * bundled ones and the test-only faces through [[com.serenity.ui.skia.TestBundledTypefaces]] or
+  * weight, which a pin held them to while the specs moved off AWT fonts (#2660, #3215). Skia finds the runtime faces
+  * among the bundled ones and the test-only faces through [[com.serenity.ui.skia.TestBundledTypefaces]] or
   * [[com.serenity.ui.skia.SkiaTestFonts]].
   */
 object BundledFontSpecs:

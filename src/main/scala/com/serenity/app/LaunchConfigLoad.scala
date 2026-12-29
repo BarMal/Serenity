@@ -10,6 +10,7 @@ import com.serenity.config.{
   ConfigMigrationReport,
   ConfigMigrationWarning,
   ConfigNotice,
+  ConfigVersion,
   LaunchConfigRead
 }
 import org.typelevel.log4cats.Logger
@@ -34,17 +35,36 @@ object LaunchConfigLoad:
     * Only a file that cannot be parsed at all means defaults for the session. It is left exactly as it is, and saving
     * is refused while it stays that way. Anything less costs only the settings that were invalid, and the start page
     * names them: the log is invisible in TUI mode, where stderr goes to nowhere.
+    *
+    * A file in an older format is written back in the current one by `upgrade`, so later launches have nothing to say
+    * about its format; this one says once where the file as it was was kept. If it cannot be written back, the session
+    * still runs with it upgraded in memory and the warnings say so, as every launch did before.
     */
-  def reported(outcome: Either[ConfigError, ConfigLoadResult])(using
-    logger: Logger[IO]
-  ): IO[(ConfigLoadResult, Option[String])] =
-    val (loaded, notice) = ConfigNotice.forOutcome(ConfigManager.defaultConfigPath, outcome)
+  def reported(
+    outcome: Either[ConfigError, ConfigLoadResult],
+    upgrade: ConfigLoadResult => IO[Either[ConfigError, Option[ConfigManager.Upgraded]]] =
+      ConfigManager.upgradeOnDiskIO(ConfigManager.defaultConfigPath, _)
+  )(using logger: Logger[IO]): IO[(ConfigLoadResult, Option[String])] =
+    val path = ConfigManager.defaultConfigPath
     for
+      attempt <- outcome.toOption.filter(_.report.migratedFrom.nonEmpty).traverse(upgrade)
+      upgraded = attempt.flatMap(_.toOption.flatten)
+      (loaded, notice) = ConfigNotice.forOutcome(
+        path,
+        upgraded.fold(outcome)(done => outcome.map(_.copy(report = done.report)))
+      )
       _ <- outcome.left.toOption.traverse_(error =>
         logger.error(error.cause.getOrElse(new RuntimeException(error.message)))(s"[CONFIG] ${error.message}")
       )
+      _ <- upgraded.traverse_(done =>
+        logger.info(
+          s"[CONFIG] Upgraded $path to config version ${ConfigVersion.Current.value}; the file as it was is kept at " +
+            done.backup.toString
+        )
+      )
+      _ <- attempt.flatMap(_.left.toOption).traverse_(error => logger.warn(s"[CONFIG] ${error.message}"))
       _ <- ConfigMigrationWarning
-        .message(ConfigManager.defaultConfigPath, loaded.report)
+        .message(path, loaded.report)
         .fold(IO.unit)(message => logger.warn(message))
       // The warning above already lists deprecated, unknown, removed and invalid entries.
       _ <- loaded.report.diagnostics.collect {

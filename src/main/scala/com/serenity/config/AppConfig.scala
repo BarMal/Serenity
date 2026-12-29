@@ -40,6 +40,14 @@ final case class AppConfig(
   lazy val terminalHeadingSettings: HeadingSettings =
     headingsConfig.settings(editorConfig.fontConfig.logicalTextFontSize, terminal = true)
 
+  /** The settings layout is given: which also depends on whether Markdown source is highlighted. */
+  private[serenity] lazy val layoutHeadingSettings: HeadingSettings = laidOut(headingSettings)
+
+  private[serenity] lazy val terminalLayoutHeadingSettings: HeadingSettings = laidOut(terminalHeadingSettings)
+
+  private def laidOut(headings: HeadingSettings): HeadingSettings =
+    if languageToolsConfig.syntaxHighlightingEnabled then headings.copy(highlightsSource = true) else headings
+
   def withHeadingsConfig(config: HeadingsConfig): AppConfig =
     copy(headingsConfig = config)
 
@@ -463,6 +471,12 @@ final case class AppConfig(
 
   def withPaneHeaderCorners(corners: PaneHeaderCorners): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(paneHeaderCorners = corners))
+
+  def withReadoutEnabled(enabled: Boolean): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(readout = interfaceConfig.readout.copy(enabled = enabled)))
+
+  def withReadoutRestMillis(millis: Long): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(readout = interfaceConfig.readout.copy(restMillis = millis)))
 
   def withThemeFollowConfig(config: ThemeFollowConfig): AppConfig =
     copy(themeFollowConfig = config)

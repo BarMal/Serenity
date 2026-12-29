@@ -65,12 +65,13 @@ object CursorViewport:
     buffer: Buffer,
     state: AppState,
     cursor: CursorPosition,
-    wrapCache: WrappedLineCache = WrappedLineCache.Uncached
+    wrapCache: WrappedLineCache = WrappedLineCache.Uncached,
+    placements: Option[PlacementMemo] = None
   ): Viewport =
     val surfaceConfig = state.persisted.config.surfaceConfig
     if surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled then
       adjustForCursorColumnMode(buffer, state, cursor, wrapCache)
-    else adjustForCursor(buffer, state, cursor, wrapCache)
+    else adjustForCursor(buffer, state, cursor, wrapCache, placements)
 
   private def placeCursor(state: AppState, buffer: Buffer, wrapCache: WrappedLineCache): AppState =
     buffer.editing.cursorPositions.headOption match
@@ -82,11 +83,15 @@ object CursorViewport:
         )
       case None => state
 
+  /** `placements` lets the input path skip measuring the pane when a key cannot have moved the view
+    * ([[CursorPlacementShortcut]]); every other caller measures in full.
+    */
   def adjustForCursor(
     buffer: Buffer,
     currentState: AppState,
     cursor: CursorPosition,
-    wrapCache: WrappedLineCache = WrappedLineCache.Uncached
+    wrapCache: WrappedLineCache = WrappedLineCache.Uncached,
+    placements: Option[PlacementMemo] = None
   ): Viewport =
     val wordWrapEnabled            = currentState.persisted.config.surfaceConfig.wordWrapEnabled
     val typewriterScrollingEnabled = currentState.persisted.config.surfaceConfig.typewriterScrollingEnabled
@@ -108,7 +113,7 @@ object CursorViewport:
     val markdownViewMode    = currentState.persisted.config.inlineMarkdownViewMode
     val tabSize             = buffer.effectiveIndentation(currentState.persisted.config.indentation).tabSize
     val fontFallback        = currentState.persisted.config.editorConfig.fontConfig.fallback
-    val headings            = currentState.effectiveHeadingSettings
+    val headings            = currentState.layoutHeadingSettings
     val openings            = buffer.effectiveOpenings(currentState.persisted.config.openingsConfig)
     val richText = RichTextContext
       .forBuffer(
@@ -168,73 +173,117 @@ object CursorViewport:
     val caretBoxPx   = bands.textBoxPx(caret)
     val current      = PaneRowBands.Row(viewport.topLine, if wordWrapEnabled then viewport.topVisualLine else 0)
 
-    // Typewriter scrolling holds the caret's row at the pane's middle, padding past the document's end (#1204, #1293).
-    // Otherwise a caret already on screen moves the view only to stay `MarginRows` clear of the pane's edges -- less
-    // where the document ends sooner, so its last line still rests on the pane's bottom -- and a caret that jumped off
-    // it (a find, a go-to, a page) is brought to the middle, as #1204 kept jumps.
-    val ordering  = summon[Ordering[PaneRowBands.Row]]
-    val gridRowPx = paneHeightPx / math.max(1, viewport.visibleLines)
-    val walk      = bands.tops(caret)
-    def centred   = bands.topPainting(walk, caret, gridRowPx, viewport.visibleLines / 2)
-    // How far below the current top the caret's text sits, when the pane shows it: read off the walk up from the caret,
-    // which stops at the current top, so a caret moving within the pane costs only the rows between the two.
-    val shownAtPx =
-      if typewriterScrollingEnabled || ordering.gt(current, caret) then None
-      else walk.takeWhile(_._2 <= paneHeightPx - caretBoxPx).find(_._1 == current).map(_._2)
-    val placedTop = shownAtPx match
-      case None => centred
-      case Some(offsetPx) =>
-        val margin = math.max(0, math.min(MarginRows * bands.lineHeightPx, (paneHeightPx - caretBoxPx) / 2))
-        if offsetPx >= margin && offsetPx <= paneHeightPx - caretBoxPx - margin then current
-        else
-          // The rows below the caret are counted only when it nears the bottom, where the document's end can lift
-          // the bottom margin.
-          val roomLow  = paneHeightPx - caretBoxPx - math.min(margin, bands.belowPx(caret, margin))
-          val earliest = bands.topWithin(walk, caret, roomLow)
-          val latest   = bands.topWithin(walk, caret, margin)
-          if ordering.lt(current, earliest) then earliest
-          else if ordering.gt(current, latest) then latest
-          else current
-
-    // Bottom clamp: the latest start that still fills the pane with real content, so a view left past the end of a
-    // shortened document comes back. Typewriter scrolling pads instead. Every line is at least one row, so a top above
-    // `lineCount - effectiveVisibleLines` is never past the last screen and need not be measured.
-    val lineCount = buffer.document.content.lineCount
-    val (clampedTopLine, topVisualLine) =
-      if typewriterScrollingEnabled || lineCount <= 0 || placedTop.line < lineCount - effectiveVisibleLines then
-        (placedTop.line, placedTop.row)
-      else
-        val (line, row) = lastScreen(buffer, currentState, wrapCache).clamp(placedTop.line, placedTop.row)
-        // Without word wrap the last screen is counted in rows, which can paint taller than the pane; the caret stays
-        // shown.
-        val earliest = bands.topWithin(walk, caret, paneHeightPx - caretBoxPx)
-        if ordering.lt(PaneRowBands.Row(line, row), earliest) then (earliest.line, earliest.row)
-        else (line, row)
-    val clampedLeftColumn =
-      if wordWrapEnabled then 0
-      else
-        // Same TUI-vs-font split as the wrap measurement above: horizontal scrolling has to be measured on the grid
-        // the terminal actually draws on, or a line of wide glyphs scrolls to the wrong column.
-        val measuredLeftColumn =
-          TextLayoutSnapshot.leftColumnForCursorVisibility(
-            lineText,
-            cursor.column,
-            if isTui then wrapWidthPx else gridWidthPx,
-            font,
-            cellMetricsOverride = cellMetricsOverride,
-            forceCellLayout = forceCellLayout,
-            tabSize = tabSize,
-            wrapCache = wrapCache,
-            fallback = fontFallback
-          )
-        val minimumVisibleColumn = math.max(0, cursor.column - viewport.visibleColumns + 1)
-        math.max(minimumVisibleColumn, measuredLeftColumn)
-
-    viewport.copy(
-      topLine = clampedTopLine,
-      leftColumn = clampedLeftColumn,
-      topVisualLine = topVisualLine
+    val inputs = PlacementMemo.Inputs(
+      font,
+      wrapWidthPx,
+      paneHeightPx,
+      effectiveVisibleLines,
+      isTui,
+      dropCapsEnabled,
+      markdownViewMode,
+      tabSize,
+      fontFallback,
+      headings,
+      openings,
+      currentState.persisted.config.documentConfig.dropCapGapEm,
+      currentState.persisted.config.documentConfig.markdownLiveInTerminal
     )
+    // Rows of Markdown's live and read views, and of a rich-text document, hang on other lines than their own.
+    val eligible =
+      wordWrapEnabled && !typewriterScrollingEnabled && !richText.markdown.isActive && richText.document.isEmpty
+    CursorPlacementShortcut
+      .attempt(
+        placements,
+        buffer,
+        cursor,
+        cursorVisualLine,
+        inputs,
+        bands,
+        eligible,
+        buffer.document.content.lineCount - effectiveVisibleLines
+      )
+      .getOrElse:
+        // Typewriter scrolling holds the caret's row at the pane's middle, padding past the document's end (#1204, #1293).
+        // Otherwise a caret already on screen moves the view only to stay `MarginRows` clear of the pane's edges -- less
+        // where the document ends sooner, so its last line still rests on the pane's bottom -- and a caret that jumped off
+        // it (a find, a go-to, a page) is brought to the middle, as #1204 kept jumps.
+        val ordering  = summon[Ordering[PaneRowBands.Row]]
+        val gridRowPx = paneHeightPx / math.max(1, viewport.visibleLines)
+        val walk      = bands.tops(caret)
+        def centred   = bands.topPainting(walk, caret, gridRowPx, viewport.visibleLines / 2)
+        // How far below the current top the caret's text sits, when the pane shows it: read off the walk up from the caret,
+        // which stops at the current top, so a caret moving within the pane costs only the rows between the two.
+        val shownAtPx =
+          if typewriterScrollingEnabled || ordering.gt(current, caret) then None
+          else walk.takeWhile(_._2 <= paneHeightPx - caretBoxPx).find(_._1 == current).map(_._2)
+        val placedTop = shownAtPx match
+          case None => centred
+          case Some(offsetPx) =>
+            val margin = math.max(0, math.min(MarginRows * bands.lineHeightPx, (paneHeightPx - caretBoxPx) / 2))
+            if offsetPx >= margin && offsetPx <= paneHeightPx - caretBoxPx - margin then current
+            else
+              // The rows below the caret are counted only when it nears the bottom, where the document's end can lift
+              // the bottom margin.
+              val roomLow  = paneHeightPx - caretBoxPx - math.min(margin, bands.belowPx(caret, margin))
+              val earliest = bands.topWithin(walk, caret, roomLow)
+              val latest   = bands.topWithin(walk, caret, margin)
+              if ordering.lt(current, earliest) then earliest
+              else if ordering.gt(current, latest) then latest
+              else current
+
+        // Bottom clamp: the latest start that still fills the pane with real content, so a view left past the end of a
+        // shortened document comes back. Typewriter scrolling pads instead. Every line is at least one row, so a top above
+        // `lineCount - effectiveVisibleLines` is never past the last screen and need not be measured.
+        val lineCount = buffer.document.content.lineCount
+        val (clampedTopLine, topVisualLine) =
+          if typewriterScrollingEnabled || lineCount <= 0 || placedTop.line < lineCount - effectiveVisibleLines then
+            (placedTop.line, placedTop.row)
+          else
+            val (line, row) = lastScreen(buffer, currentState, wrapCache).clamp(placedTop.line, placedTop.row)
+            // Without word wrap the last screen is counted in rows, which can paint taller than the pane; the caret stays
+            // shown.
+            val earliest = bands.topWithin(walk, caret, paneHeightPx - caretBoxPx)
+            if ordering.lt(PaneRowBands.Row(line, row), earliest) then (earliest.line, earliest.row)
+            else (line, row)
+        val clampedLeftColumn =
+          if wordWrapEnabled then 0
+          else
+            // Same TUI-vs-font split as the wrap measurement above: horizontal scrolling has to be measured on the grid
+            // the terminal actually draws on, or a line of wide glyphs scrolls to the wrong column.
+            val measuredLeftColumn =
+              TextLayoutSnapshot.leftColumnForCursorVisibility(
+                lineText,
+                cursor.column,
+                if isTui then wrapWidthPx else gridWidthPx,
+                font,
+                cellMetricsOverride = cellMetricsOverride,
+                forceCellLayout = forceCellLayout,
+                tabSize = tabSize,
+                wrapCache = wrapCache,
+                fallback = fontFallback
+              )
+            val minimumVisibleColumn = math.max(0, cursor.column - viewport.visibleColumns + 1)
+            math.max(minimumVisibleColumn, measuredLeftColumn)
+
+        val placed = viewport.copy(
+          topLine = clampedTopLine,
+          leftColumn = clampedLeftColumn,
+          topVisualLine = topVisualLine
+        )
+        // Remembered only where the view stayed put with the caret shown: the case the next key can answer.
+        val unmoved = (clampedTopLine, topVisualLine) == (current.line, current.row)
+        CursorPlacementShortcut.remember(
+          placements,
+          buffer,
+          cursor,
+          cursorVisualLine,
+          inputs,
+          bands,
+          eligible,
+          placed,
+          shownAtPx.filter(_ => unmoved)
+        )
+        placed
 
   /** The rows of the buffer font's height the view keeps between the caret and the pane's top and bottom edges when
     * typewriter scrolling is off (#2570).
@@ -280,7 +329,7 @@ object CursorViewport:
         config.documentConfig.dropCapsEnabled,
         config.inlineMarkdownViewMode,
         buffer.effectiveIndentation(config.indentation).tabSize,
-        headings = currentState.effectiveHeadingSettings,
+        headings = currentState.layoutHeadingSettings,
         openings = buffer.effectiveOpenings(config.openingsConfig),
         dropCapGapEm = config.documentConfig.dropCapGapEm,
         fallback = fontConfig.fallback,
@@ -305,7 +354,7 @@ object CursorViewport:
       isTui,
       wrapCache,
       buffer.effectiveIndentation(config.indentation).tabSize,
-      currentState.effectiveHeadingSettings,
+      currentState.layoutHeadingSettings,
       buffer.effectiveOpenings(config.openingsConfig),
       config.documentConfig.dropCapGapEm,
       fontConfig.fallback,
@@ -336,6 +385,23 @@ object CursorViewport:
         visualRowsFor(buffer, currentState, wrapCache),
         rowsThatFit(buffer, currentState, wrapCache.layoutMemos)
       )
+
+  /** The top `buffer`'s pane rests at, or [[lastScreen]] when it lies past that. */
+  private[manager] def clampedToLastScreen(
+    buffer: Buffer,
+    currentState: AppState,
+    wrapCache: WrappedLineCache
+  ): (Int, Int) =
+    val viewport = buffer.viewport
+    if currentState.persisted.config.surfaceConfig.wordWrapEnabled then
+      val fontConfig = currentState.persisted.config.editorConfig.fontConfig
+      val isTui      = currentState.runtime.capabilities.isCellGrid
+      paneHeightsFor(buffer, currentState, wrapCache).clampedToLastScreen(
+        viewport.topLine,
+        viewport.topVisualLine,
+        paneHeightPxFor(viewport, fontConfig, isTui, wrapCache.layoutMemos)
+      )
+    else lastScreen(buffer, currentState, wrapCache).clamp(viewport.topLine, viewport.topVisualLine)
 
   /** The width a pane wraps at: the terminal's cells, or the code grid's pixels in a window. */
   private def wrapWidthPxFor(
@@ -497,7 +563,7 @@ object CursorViewport:
       dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
       wrapCache = wrapCache,
       tabSize = buffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
-      headings = state.effectiveHeadingSettings,
+      headings = state.layoutHeadingSettings,
       openings = buffer.effectiveOpenings(state.persisted.config.openingsConfig),
       dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
       fallback = state.persisted.config.editorConfig.fontConfig.fallback

@@ -36,7 +36,8 @@ final private[manager] class ModelCommit(
   def updateValidatedPlaced(transition: Model => Option[Model]): IO[Unit] =
     modelRef.get.flatMap { seen =>
       transition(seen).fold(IO.unit) { transitioned =>
-        val placed = transitioned.copy(app = ViewportResolution.resolve(transitioned.app, wrapCache))
+        val placed =
+          transitioned.copy(app = ViewportResolution.resolve(transitioned.app, wrapCache, Some(operations.placements)))
         committed(current => Option.when(current eq seen)((placed, current.app)))
           .flatMap(applied => IO.unlessA(applied)(updateValidatedPlaced(transition)))
       }
@@ -142,7 +143,13 @@ private[manager] object ModelCommit:
     val retained = ClosedBufferRetention.forgetting(previous, next)
     ModeTransition.settled(
       previous,
-      retained.copy(app = OffscreenCursorSurfacesPolicy.settled(previous, retained.app, wrapCache))
+      retained.copy(app =
+        OffscreenCursorSurfacesPolicy.settled(
+          previous,
+          PaneSizeSettled.settled(previous, retained.app, wrapCache),
+          wrapCache
+        )
+      )
     )
 
   /** Folds the reducer effects that only change the model itself -- undo bookkeeping -- into `model`, so they commit in

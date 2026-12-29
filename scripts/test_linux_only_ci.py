@@ -24,7 +24,8 @@ _OFF = "vars.CROSS_OS_CI != 'off'"
 _ARM_ASSETS = ("Serenity-linux-arm64.jar", "Serenity-linux-arm64.zip", "Serenity-linux-arm64.deb")
 _LINUX_ASSETS = ("Serenity-linux-x64.jar", "Serenity-linux-x64.zip", "Serenity-linux-x64.deb")
 # Cross-OS Tests still runs nightly with the switch off, so Windows and macOS keep a result to verify against (#2618).
-_OFF_BUT_NIGHTLY = f"({_OFF} || github.event_name == 'schedule')"
+# A probe dispatch (`specs` set) names its suites explicitly, so it runs while the switch is off too.
+_OFF_BUT_NIGHTLY_OR_PROBE = f"({_OFF} || github.event_name == 'schedule' || inputs.specs != '')"
 
 
 def _workflow(name: str) -> str:
@@ -112,10 +113,12 @@ def _matrix_choice(job: str) -> tuple[list[dict[str, str]], list[dict[str, str]]
 class CrossOsTestsTests(unittest.TestCase):
     _text = _workflow("cross-os-tests.yml")
 
-    def test_every_windows_and_macos_job_is_skipped_when_the_switch_is_off_except_on_the_nightly(self) -> None:
+    def test_every_windows_and_macos_job_is_skipped_when_the_switch_is_off_except_on_the_nightly_and_a_probe(
+        self,
+    ) -> None:
         for name in ("shards-windows", "shards-macos", "test-windows", "test-macos"):
             with self.subTest(job=name):
-                self.assertIn(f"&& {_OFF_BUT_NIGHTLY}\n", _job(self._text, name) + "\n")
+                self.assertIn(f"&& {_OFF_BUT_NIGHTLY_OR_PROBE}\n", _job(self._text, name) + "\n")
 
     def test_the_nightly_is_the_scheduled_run(self) -> None:
         self.assertRegex(self._text, r"\n  schedule:\n    - cron: '[^']+'\n")

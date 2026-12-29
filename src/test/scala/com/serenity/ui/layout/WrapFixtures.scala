@@ -3,7 +3,7 @@ package com.serenity.ui.layout
 import scala.util.Random
 
 import com.serenity.state.models.{MeasuredRow, TextVisualLine}
-import com.serenity.testkit.{TestFonts, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, TestFonts, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.renderer.FontSpec
 import org.scalatest.Assertions
@@ -14,11 +14,15 @@ object WrapFixtures extends Assertions:
   /** How many random cases each property runs; the default keeps `sbt test` quick. */
   val Cases: Int = sys.env.get("INCREMENTAL_WRAP_CASES").flatMap(_.toIntOption).getOrElse(2000)
 
+  /** `bundled` when the font ships with the app, so that how a text wraps, and how many rows it makes, is the same on
+    * every machine. The others are whatever the machine maps a logical family to.
+    */
   final case class Layout(
       name: String,
       font: FontSpec,
       forceCellLayout: Boolean = false,
-      cellMetrics: Option[CellMetrics] = None
+      cellMetrics: Option[CellMetrics] = None,
+      bundled: Boolean = false
   ):
     def charWidthPx: Int = cellMetrics.getOrElse(TestMeasure.cellMetrics(font)).charWidth.max(1)
 
@@ -41,7 +45,7 @@ object WrapFixtures extends Assertions:
     ),
     Layout("sans", TestFonts.sansSerif(13f)),
     Layout("serif", TestFonts.serif(14f)),
-    Layout("default-prose", defaultProse),
+    Layout("default-prose", defaultProse, bundled = true),
     Layout(
       "liberation-serif-kerned",
       LiberationSerif
@@ -49,6 +53,12 @@ object WrapFixtures extends Assertions:
     Layout(
       "serif-kerned-ligatured",
       TestFonts.serif(15f).copy(ligatures = true)
+    ),
+    Layout("noto-sans-kerned", BundledFontSpecs.notoSans(14f), bundled = true),
+    Layout(
+      "noto-sans-kerned-ligatured",
+      BundledFontSpecs.notoSans(15f).copy(ligatures = true),
+      bundled = true
     )
   )
 
