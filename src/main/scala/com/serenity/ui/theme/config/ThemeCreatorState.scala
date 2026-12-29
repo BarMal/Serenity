@@ -115,6 +115,20 @@ object ThemeCreatorState:
           "Accent",
           config => config.ui.accent.getOrElse(config.ui.cursor),
           updateUi((ui, value) => ui.copy(accent = Some(value)))
+        ),
+        uiToken(
+          "ui.text-selection.foreground",
+          "Selected Text Foreground",
+          ui => ui.textSelection.getOrElse(ui.highlighted),
+          (ui, token) => ui.copy(textSelection = Some(token)),
+          foreground = true
+        ),
+        uiToken(
+          "ui.text-selection.background",
+          "Selected Text Background",
+          ui => ui.textSelection.getOrElse(ui.highlighted),
+          (ui, token) => ui.copy(textSelection = Some(token)),
+          foreground = false
         )
       ) ++
       ThemeFieldSchema.uiTokenFields.flatMap(uiTokenDescriptors) ++
