@@ -3,6 +3,7 @@ package com.serenity.ui.renderer
 import com.serenity.config.MarkdownViewMode
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
+import com.serenity.ui.theme.{Theme, ThemeColor}
 
 /** Paints every surface that floats above or is pinned within the editor workspace: cursor-anchored overlays
   * (completion popups, hovers, ...), the modal backdrop + modal surface, and pinned/expanded panels (outline, markdown
@@ -178,7 +179,7 @@ object RendererFloatingPanels:
     PinnedPanelRenderer.render(
       context.surface,
       shell,
-      state.persisted.theme,
+      documentGround(state.persisted.theme),
       state.persisted.config,
       context.cellMetrics,
       windowOf(state, context),
@@ -205,6 +206,11 @@ object RendererFloatingPanels:
       )
       RendererPaneContent.renderReadOnlyText(previewBuffer, textRect, previewState, context, previewSnapshot)
     }
+
+  /** The preview shows a document, so its frame is filled as one: rows on the panel's colour would each read as a box.
+    */
+  private def documentGround(theme: Theme): Theme =
+    theme.copy(panel = ThemeColor(theme.foreground, theme.background))
 
   /** Moves the preview from the start of the editor's top line to the same fraction of that line, so it scrolls with
     * the editor row by row instead of jumping a wrapped paragraph at a time.

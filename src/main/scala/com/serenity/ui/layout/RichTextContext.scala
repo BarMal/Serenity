@@ -1,6 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.config.MarkdownViewMode
+import com.serenity.lsp.config.LanguageId
 import com.serenity.markdown.{MarkdownBlockSpans, MarkdownInlineView, MarkerMode}
 import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.state.models.{Buffer, Cursor, IndentationSettings}
@@ -14,7 +15,7 @@ import com.serenity.ui.openings.{
   VirtualDropCaps
 }
 import com.serenity.ui.renderer.FontSpec
-import com.serenity.ui.theme.{HeadingSettings, RichTextStyling}
+import com.serenity.ui.theme.{HeadingSettings, MarkdownSourceStyling, RichTextStyling, TextStyle}
 
 /** The inputs a logical line's wrap depends on besides its text: the rich-text paragraph styles that choose each run's
   * font and a drop cap's role, the prose zoom that scales them, whether drop caps are enabled at all, the chapter
@@ -32,7 +33,9 @@ final case class RichTextContext(
     virtualDropCaps: Option[VirtualDropCaps] = None,
     dropCapGapEm: Float = DropCapLayout.DefaultGapEm,
     resolver: ChapterOpenings.Resolver = ChapterOpenings.standard,
-    fallback: FontFallback = FontFallback.Default
+    fallback: FontFallback = FontFallback.Default,
+    // Highlighted Markdown source, whose headings, markers, quotes and code are set in faces of their own.
+    highlightedSource: Boolean = false
 ):
 
   val roles: ParagraphRoles = ParagraphRoles(OpeningContext(dropCapsEnabled, virtualDropCaps), resolver)
@@ -45,6 +48,13 @@ final case class RichTextContext(
   def letterShape(line: Int): LetterShape =
     document.fold[LetterShape](LetterShape.Drop)(roles.shapeAt(_, line))
 
+  /** The faces `text`, a whole logical line, is set in where they are not the buffer's own. */
+  def sourceFaces(text: String): Vector[(Int, Int, TextStyle)] =
+    if highlightedSource then MarkdownSourceStyling.faces(text, headings) else Vector.empty
+
+  /** Whether `text` may be set in faces other than the buffer's own, whose advances and heights it then takes. */
+  def mayRestyleSource(text: String): Boolean = highlightedSource && MarkdownSourceStyling.mayRestyle(text)
+
   /** Hiding a marker means measuring glyph by glyph, which a font laid out on the cell grid is not. */
   def requiresMeasuredLayout: Boolean = markdown.isActive
 
@@ -52,6 +62,16 @@ object RichTextContext:
 
   /** A buffer with no rich-text styling: every line wraps in the one base font. */
   val plain: RichTextContext = RichTextContext(None, 1.0f, dropCapsEnabled = true)
+
+  /** Whether `buffer` is painted as highlighted Markdown source: not as rich text, nor as a preview of it. */
+  def isHighlightedSource(
+    buffer: Buffer,
+    document: Option[RichTextDocument],
+    markdown: MarkdownInlineView,
+    headings: HeadingSettings
+  ): Boolean =
+    headings.highlightsSource && document.isEmpty && !markdown.isActive &&
+      buffer.document.language.contains(LanguageId.Markdown)
 
   /** The context the renderer paints `buffer` with at `font`, so row counts can follow the painted wrap. A document
     * that no longer has the buffer's text shape is stale and ignored, exactly as the painted layout ignores it.
@@ -72,16 +92,18 @@ object RichTextContext:
   ): RichTextContext =
     val content  = buffer.document.content
     val document = buffer.richText.richTextDocument.filter(_.matchesPlainTextShape(content.lineCount, content.weight))
+    val markdown = markdownViewFor(buffer, markdownViewMode, cellGrid, wrapCache, font, tabSize, markdownLiveOnCells)
     RichTextContext(
       document,
       RichTextStyling.proseZoom(font.sizePt),
       dropCapsEnabled,
-      markdownViewFor(buffer, markdownViewMode, cellGrid, wrapCache, font, tabSize, markdownLiveOnCells),
+      markdown,
       tabSize,
       headings,
       document.flatMap(wrapCache.virtualDropCaps(_, openings)),
       dropCapGapEm,
-      fallback = fallback
+      fallback = fallback,
+      highlightedSource = isHighlightedSource(buffer, document, markdown, headings)
     )
 
   /** The x of each pipe of read-mode table row `header` fitted to `paneCells`, as the rows of the table are laid out on

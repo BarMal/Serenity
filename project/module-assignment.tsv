@@ -93,6 +93,7 @@ state/manager/CursorReadoutRest.scala	render
 state/manager/CursorViewport.scala	layout
 state/manager/DebouncedEffects.scala	uibase
 state/manager/DiagnosticsEffects.scala	model
+state/manager/DocumentAnalysisJob.scala	render
 state/manager/EditIdleSessionSave.scala	model
 state/manager/EffectResult.scala	render
 state/manager/EventPipelineTransitions.scala	render

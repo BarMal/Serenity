@@ -2,6 +2,8 @@ package com.serenity.spellcheck
 
 import java.nio.file.Path
 
+import scala.annotation.tailrec
+
 import com.serenity.config.{AppConfig, SpellCheckConfig, SpellCheckDictionaryFingerprint}
 import com.serenity.lsp.client.DocumentUri
 import com.serenity.lsp.model.*
@@ -174,11 +176,12 @@ object SpellChecker:
     * does. An empty document has nothing to mark, so it waits as before.
     */
   def awaitsFirstCheck(state: AppState): Boolean =
-    val cache = state.runtime.languageService.diagnosticsState.spellCheckCache
-    state.persisted.buffers.values.exists(buffer =>
-      shouldCheck(buffer, state.persisted.config) && !buffer.document.isDirty && buffer.document.content.weight > 0 &&
-        !cache.contains(diagnosticsUri(buffer))
-    )
+    state.persisted.buffers.values.exists(awaitsFirstCheck(state, _))
+
+  /** [[awaitsFirstCheck]] for `buffer` alone. */
+  def awaitsFirstCheck(state: AppState, buffer: Buffer): Boolean =
+    shouldCheck(buffer, state.persisted.config) && !buffer.document.isDirty && buffer.document.content.weight > 0 &&
+      !state.runtime.languageService.diagnosticsState.spellCheckCache.contains(diagnosticsUri(buffer))
 
   /** Whether any buffer would be checked, so an analysis needs a dictionary at all. */
   def needsDictionary(state: AppState): Boolean =
@@ -358,7 +361,7 @@ object SpellChecker:
       word
     )
 
-  private def withoutIgnored(
+  private[spellcheck] def withoutIgnored(
     buffer: Buffer,
     uri: DocumentUri,
     diagnostics: List[Diagnostic],
@@ -483,13 +486,17 @@ object SpellChecker:
   /** Whether the token starting at `matchStart` in `line` is the first word of its sentence: either nothing but
     * whitespace precedes it, or the nearest non-whitespace character before it is a sentence-ending mark.
     */
-  private def isSentenceInitial(line: String, matchStart: Int): Boolean =
-    val precedingNonBlank = line.substring(0, matchStart).reverse.dropWhile(_.isWhitespace)
-    precedingNonBlank.isEmpty || precedingNonBlank.headOption.exists(SentenceTerminators.contains)
+  private[spellcheck] def isSentenceInitial(line: String, matchStart: Int): Boolean =
+    // Read back from the word rather than copying the line before it: this runs for every word checked (#3225).
+    @tailrec
+    def lastNonBlank(index: Int): Int =
+      if index < 0 || !line.charAt(index).isWhitespace then index else lastNonBlank(index - 1)
+    val preceding = lastNonBlank(matchStart - 1)
+    preceding < 0 || SentenceTerminators.contains(line.charAt(preceding))
 
   private val SentenceTerminators = Set('.', '!', '?')
 
-  private def isSpellCheckDiagnostic(diagnostic: Diagnostic): Boolean =
+  private[spellcheck] def isSpellCheckDiagnostic(diagnostic: Diagnostic): Boolean =
     diagnostic.source.contains(Source)
 
   /** `diagnostics` with everything but spell-check's own dropped, and the documents left with none. */

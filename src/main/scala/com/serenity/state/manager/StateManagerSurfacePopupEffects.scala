@@ -104,10 +104,11 @@ final private[manager] class StateManagerSurfacePopupEffects(
       lanes.submitEffect(ThemeLoadLane, loadAndApply(themeName, loaded, failure))
 
   /** The same switch, returning once the theme is applied rather than handing the load to its lane: before the first
-    * frame, so the frame is drawn in it without waiting for every other lane to drain (#2422).
+    * frame, so the frame is drawn in it without waiting for every other lane to drain (#2422). Reached from outside the
+    * dispatcher, so only its write is dispatched; the load hands its result to the dispatcher itself (#3240).
     */
   private[manager] def switchThemeNow(themeName: String): IO[Unit] =
-    commitCurrent(ThemeStateReducer.withRequestedTheme(themeName, _)) >>
+    lanes.ensureOnDispatcher(commitCurrent(ThemeStateReducer.withRequestedTheme(themeName, _))) >>
       loadAndApply(themeName, EffectResult.ThemeLoaded(themeName, _), s"[THEME] Failed to switch theme to $themeName")
 
   private def loadAndApply(themeName: String, loaded: Theme => EffectResult, failure: => String): IO[Unit] =

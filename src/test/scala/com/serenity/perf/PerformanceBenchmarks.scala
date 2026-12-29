@@ -70,7 +70,7 @@ object PerformanceBenchmarks:
       CacheOwnershipBenchmarks.benchmarks ++ RichDocumentOpenBenchmarks.benchmarks ++ ScalingBenchmarks.benchmarks() ++
       IndexWalkBenchmarks.benchmarks() ++ SkiaFrameBenchmarks.benchmarks ++ LayoutSnapshotBenchmarks.warmSnapshots() ++
       TuiFrameBenchmarks.benchmarks ++ VisibleAnnotationsBenchmarks.benchmarks() ++ WiredTypingBenchmarks.benchmarks ++
-      NovelBenchmarks.benchmarks
+      NovelBenchmarks.benchmarks ++ RevisionHistoryBenchmarks.benchmarks()
     val unknown = BenchmarkIterationCounts.JitSettled -- all.map(_.name)
     require(unknown.isEmpty, s"JitSettled names no benchmark: ${unknown.mkString(", ")}")
     val unlisted = AllThreadsRows.unknownIn(all.map(_.name))

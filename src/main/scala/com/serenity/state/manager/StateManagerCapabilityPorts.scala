@@ -44,6 +44,9 @@ private[manager] trait EffectRuntimePort:
 
 /** How an effect family hands disk work to `EffectLanes` and brings its result back (#1697). */
 private[manager] trait EffectLanePort:
+  /** Runs `write` on the dispatcher, in place if already there (#3240). A harness with no dispatcher runs it as is. */
+  def ensureOnDispatcher(write: IO[Unit]): IO[Unit] = write
+
   /** Returns once `job` is queued on `lane`; the job itself runs off the dispatcher. */
   def submitEffect(lane: Lane.Keyed, job: IO[Unit]): IO[Unit]
 

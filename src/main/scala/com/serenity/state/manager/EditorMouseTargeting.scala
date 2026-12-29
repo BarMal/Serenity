@@ -4,7 +4,7 @@ import cats.effect.{IO, Ref}
 import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
 import com.serenity.state.reducers.Transition
-import com.serenity.text.TextEditing
+import com.serenity.text.{ProseWordMotion, TextEditing, WordStyle}
 import com.serenity.ui.layout.*
 
 /** State the event pipeline exposes for resolving a mouse event to an editor pane, buffer, and cursor position, as a
@@ -125,34 +125,48 @@ private[manager] object EditorMouseTargeting:
   def wordSelectionAtCursor(
     buffer: Buffer,
     cursor: CursorPosition,
+    words: WordStyle,
     hiddenColumns: Set[Int] = Set.empty
   ): Option[Selection] =
     if hiddenColumns.isEmpty then
       val source        = RopeCharacterSource(buffer.document.content)
       val clickedOffset = buffer.document.content.lineColumnToOffset(cursor.line, cursor.column)
-      wordBounds(source, clickedOffset).map { (start, end) =>
+      wordBounds(source, clickedOffset, words).map { (start, end) =>
         Selection(
           offsetToCursorPosition(buffer.document.content, start),
           offsetToCursorPosition(buffer.document.content, end)
         )
       }
-    else visibleWordSelection(buffer.document.content.getLine(cursor.line).getOrElse(""), cursor, hiddenColumns)
+    else visibleWordSelection(buffer.document.content.getLine(cursor.line).getOrElse(""), cursor, hiddenColumns, words)
 
-  private def visibleWordSelection(line: String, cursor: CursorPosition, hidden: Set[Int]): Option[Selection] =
+  private def visibleWordSelection(
+    line: String,
+    cursor: CursorPosition,
+    hidden: Set[Int],
+    words: WordStyle
+  ): Option[Selection] =
     val visibleColumns = line.indices.filterNot(hidden.contains).toVector
     val visible        = VisibleText(visibleColumns.map(line.charAt).mkString)
     val clicked = visibleColumns.indexWhere(_ >= cursor.column) match
       case -1    => visibleColumns.length
       case index => index
-    wordBounds(visible, clicked).map { (start, end) =>
+    wordBounds(visible, clicked, words).map { (start, end) =>
       Selection(
         CursorPosition(cursor.line, visibleColumns(start)),
         CursorPosition(cursor.line, visibleColumns(end - 1) + 1)
       )
     }
 
-  private def wordBounds(source: TextEditing.CharacterSource, clickedOffset: Int): Option[(Int, Int)] =
-    if source.length == 0 then None
+  /** In prose, the bare word: no punctuation on either side. In code, from the word stop before the click to the next
+    * space.
+    */
+  private def wordBounds(
+    source: TextEditing.CharacterSource,
+    clickedOffset: Int,
+    words: WordStyle
+  ): Option[(Int, Int)] =
+    if words == WordStyle.Prose then ProseWordMotion.bareWordAt(source, clickedOffset)
+    else if source.length == 0 then None
     else
       val probeOffset =
         if clickedOffset >= source.length then source.length - 1

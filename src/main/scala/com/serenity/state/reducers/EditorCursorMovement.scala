@@ -2,6 +2,7 @@ package com.serenity.state.reducers
 
 import com.serenity.rope.*
 import com.serenity.state.models.*
+import com.serenity.text.WordStyle
 
 /** Cursor/selection queries and single-cursor movement targets shared across every family of [[EditorEventReducer]]
   * event handling -- horizontal, page and vertical movement, and selection extension all resolve "where does one cursor
@@ -52,17 +53,23 @@ private[reducers] object EditorCursorMovement:
   def rightTarget(buffer: Buffer, from: CursorPosition): CursorTarget =
     horizontalTarget(moveCursorRight(from, buffer.document.content))
 
-  def wordLeftTarget(buffer: Buffer, from: CursorPosition): CursorTarget =
-    horizontalTarget(wordBoundaryFrom(buffer, from, (rope, offset) => rope.previousWordBoundary(offset)))
+  def wordLeftTarget(style: WordStyle)(buffer: Buffer, from: CursorPosition): CursorTarget =
+    horizontalTarget(
+      wordBoundaryFrom(buffer, from, (rope, offset) => style.previous(RopeCharacterSource.of(rope), offset))
+    )
 
-  def wordRightTarget(buffer: Buffer, from: CursorPosition): CursorTarget =
-    horizontalTarget(wordBoundaryFrom(buffer, from, (rope, offset) => rope.nextWordBoundary(offset)))
+  def wordRightTarget(style: WordStyle)(buffer: Buffer, from: CursorPosition): CursorTarget =
+    horizontalTarget(wordBoundaryFrom(buffer, from, (rope, offset) => style.next(RopeCharacterSource.of(rope), offset)))
 
-  def subWordLeftTarget(buffer: Buffer, from: CursorPosition): CursorTarget =
-    horizontalTarget(wordBoundaryFrom(buffer, from, (rope, offset) => rope.previousSubWordBoundary(offset)))
+  def subWordLeftTarget(style: WordStyle)(buffer: Buffer, from: CursorPosition): CursorTarget =
+    horizontalTarget(
+      wordBoundaryFrom(buffer, from, (rope, offset) => style.previousSmall(RopeCharacterSource.of(rope), offset))
+    )
 
-  def subWordRightTarget(buffer: Buffer, from: CursorPosition): CursorTarget =
-    horizontalTarget(wordBoundaryFrom(buffer, from, (rope, offset) => rope.nextSubWordBoundary(offset)))
+  def subWordRightTarget(style: WordStyle)(buffer: Buffer, from: CursorPosition): CursorTarget =
+    horizontalTarget(
+      wordBoundaryFrom(buffer, from, (rope, offset) => style.nextSmall(RopeCharacterSource.of(rope), offset))
+    )
 
   /** Where `landed` ends up once the caret is kept off the markers the read view hides. */
   private def settled(

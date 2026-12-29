@@ -332,7 +332,7 @@ object RendererPaneSetup:
           dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
           wrapCache = context.caches.wrappedLines,
           tabSize = renderBuffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
-          headings = state.effectiveHeadingSettings,
+          headings = state.layoutHeadingSettings,
           openings = renderBuffer.effectiveOpenings(state.persisted.config.openingsConfig),
           dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
           fallback = state.persisted.config.editorConfig.fontConfig.fallback
@@ -354,7 +354,7 @@ object RendererPaneSetup:
           wrapCache = context.caches.wrappedLines,
           markdownViewMode = state.persisted.config.inlineMarkdownViewMode,
           tabSize = renderBuffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
-          headings = state.effectiveHeadingSettings,
+          headings = state.layoutHeadingSettings,
           openings = renderBuffer.effectiveOpenings(state.persisted.config.openingsConfig),
           dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
           fallback = state.persisted.config.editorConfig.fontConfig.fallback,
