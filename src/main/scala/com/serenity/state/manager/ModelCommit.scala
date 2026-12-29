@@ -163,7 +163,13 @@ private[manager] object ModelCommit:
     val retained = ClosedBufferRetention.forgetting(previous, next)
     ModeTransition.settled(
       previous,
-      retained.copy(app = OffscreenCursorSurfacesPolicy.settled(previous, retained.app, wrapCache))
+      retained.copy(app =
+        OffscreenCursorSurfacesPolicy.settled(
+          previous,
+          PaneSizeSettled.settled(previous, retained.app, wrapCache),
+          wrapCache
+        )
+      )
     )
 
   /** Folds the reducer effects that only change the model itself -- undo bookkeeping -- into `model`, so they commit in

@@ -59,12 +59,17 @@ private[manager] object PanelContentSync:
       (loading -- previouslyLoading.getOrElse(surfaceId, Set.empty)).toList.sorted.map(surfaceId -> _)
     }
 
-  /** The active buffer, when a docked outline shows it and it changed without switching. */
+  /** The active buffer, when a docked outline shows it and it changed, was switched to, or the outline was just docked:
+    * the commit showed its headings, and only the re-parse counts their sections.
+    */
   def outlineRefreshDue(state: AppState, previous: AppState): Option[BufferId] =
     val source = state.activeBuffer
     source
-      .filter(_ => hasDockedOutline(state) && !sourceSwitched(source, previous.activeBuffer))
-      .filter(current => previous.activeBuffer.exists(prior => documentChanged(current, prior)))
+      .filter(_ => hasDockedOutline(state))
+      .filter(current =>
+        !hasDockedOutline(previous) || sourceSwitched(source, previous.activeBuffer) ||
+          previous.activeBuffer.exists(prior => documentChanged(current, prior))
+      )
       .map(_.id)
 
   /** Applies a debounced re-parse, unless the buffer is no longer active or has been edited since it was parsed. */
@@ -82,6 +87,9 @@ private[manager] object PanelContentSync:
       if updated.corresponds(state.runtime.uiSurfaces)(_ eq _) then state
       else state.copy(runtime = state.runtime.copy(uiSurfaces = updated))
 
+  /** The outline as a commit can afford it: headings without section counts, which the re-parse [[outlineRefreshDue]]
+    * asks for adds in the background.
+    */
   def outlineContent(source: Option[Buffer]): SurfaceContent.Outline =
     SurfaceContent.Outline(source.map(PanelSymbolLookup.outlineSymbolsForBuffer).getOrElse(Nil))
 

@@ -22,6 +22,7 @@ private[presets] object BuiltInUiPresets:
       name = "Writing",
       config = AppConfig.conventional
         .withAppMode(AppMode.Prose)
+        .withReadoutEnabled(false)
         .withLineNumbers(false)
         .withStatusLine(
           StatusLineConfig(
@@ -60,6 +61,7 @@ private[presets] object BuiltInUiPresets:
       name = "Documentation",
       config = AppConfig.conventional
         .withAppMode(AppMode.Prose)
+        .withReadoutEnabled(false)
         .withLineNumbers(true)
         .withoutStatusLine
         .withPaneHeaders(false)
@@ -80,6 +82,7 @@ private[presets] object BuiltInUiPresets:
       name = "Code",
       config = AppConfig.conventional
         .withAppMode(AppMode.Code)
+        .withReadoutEnabled(true)
         .withLineNumbers(true)
         .withInterfaceDensity(InterfaceDensity.Compact)
         .withSyntaxHighlighting(true)
@@ -101,6 +104,7 @@ private[presets] object BuiltInUiPresets:
       name = "Compact",
       config = AppConfig.conventional
         .withAppMode(AppMode.Code)
+        .withReadoutEnabled(false)
         .withLineNumbers(true)
         .withPaneHeaders(true)
         .withWordWrap(false)
@@ -116,6 +120,7 @@ private[presets] object BuiltInUiPresets:
       name = "Review",
       config = AppConfig.conventional
         .withAppMode(AppMode.Code)
+        .withReadoutEnabled(true)
         .withLineNumbers(true)
         .withInterfaceDensity(InterfaceDensity.Comfortable)
         .withStatusLineSegments(List(StatusSegment.Position, StatusSegment.Title, StatusSegment.Mode)),
