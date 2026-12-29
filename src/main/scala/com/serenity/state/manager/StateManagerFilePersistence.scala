@@ -7,7 +7,7 @@ import cats.syntax.all.*
 import com.serenity.io.{FileDialog, FileManager, FileManagerError, FileUtils}
 import com.serenity.lsp.LspEffect
 import com.serenity.richtext.LossyRichTextOverwriteException
-import com.serenity.session.SessionPersistence
+import com.serenity.session.{DiscardReason, DiscardedCopies, SessionPersistence}
 import com.serenity.state.effects.{EffectLanes, Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.*
 import com.serenity.ui.layout.WrappedLineCache
@@ -44,6 +44,7 @@ final private[manager] class StateManagerFilePersistence(
     lspQueue: LspEffectQueue,
     lanes: FileEffectLanes,
     showNotice: Notice => IO[Unit],
+    copies: DiscardedCopies,
     wrapCache: WrappedLineCache = WrappedLineCache.Uncached
 ):
   import StateManagerFilePersistence.*
@@ -126,6 +127,34 @@ final private[manager] class StateManagerFilePersistence(
     * the silent path a clean buffer takes when an external-change check finds the file changed.
     */
   def reloadBuffer(bufferId: BufferId): IO[Unit] =
+    afterKeepingUnsaved(bufferId, DiscardReason.ReloadedFromDisk)(rereadFromDisk(bufferId))
+
+  /** Runs `discard` once the buffer's unsaved text is safe among the discarded copies, or straight away when it has
+    * none. When no copy can be kept, `discard` never runs: `refused` runs instead and a notice says so. Each notice is
+    * shown after the commit it reports on: one posted first can be overwritten by a commit built from an older state.
+    */
+  def afterKeepingUnsaved(bufferId: BufferId, reason: DiscardReason)(
+    discard: IO[Unit],
+    refused: IO[Unit] = IO.unit
+  ): IO[Unit] =
+    currentState.map(_.persisted.buffers.get(bufferId).filter(_.hasUnsavedChanges)).flatMap {
+      case None => discard
+      case Some(buffer) =>
+        val label = labelOf(buffer)
+        copies
+          .keepText(label, buffer.document.filePath, reason, buffer.document.content.toString)
+          .attempt
+          .flatMap {
+            case Right(_)    => discard >> showNotice(DiscardNotice.kept(label))
+            case Left(error) => refused >> refuse(label, error)
+          }
+    }
+
+  private def refuse(label: String, error: Throwable): IO[Unit] =
+    logger.error(error)(s"[FILE] Could not keep a copy of $label; nothing was discarded") >>
+      showNotice(DiscardNotice.notKept(label, error))
+
+  private def rereadFromDisk(bufferId: BufferId): IO[Unit] =
     currentState.flatMap { state =>
       state.persisted.buffers.get(bufferId).flatMap(buffer => buffer.document.filePath.map(buffer -> _)) match
         case None => IO.unit
@@ -235,7 +264,8 @@ final private[manager] class StateManagerFilePersistence(
     val path = canonical(save.target)
     val write =
       save.kind match
-        case SaveKind.Force => fileManager.saveBuffer(withRevision(save.snapshot, None))
+        case SaveKind.Force =>
+          keepVersionOnDisk(save) >> fileManager.saveBuffer(withRevision(save.snapshot, None))
         case SaveKind.Save =>
           writes
             .expectedRevision(path, save.writtenAtSubmit, save.snapshot.document.revision)
@@ -246,6 +276,25 @@ final private[manager] class StateManagerFilePersistence(
         warnIfEncodingChanged(save, saved) >>
           writes.wrote(path, saved.document.revision).as(EffectResult.FileSaved(save, saved))
       case Left(error) => IO.pure(EffectResult.FileSaveFailed(save, error))
+    }
+
+  /** Overwrite replaces a version someone else wrote, so its bytes are kept, as they are, before the write; in the same
+    * lane job, so nothing of this process's lands in between. A copy that cannot be kept fails the save.
+    */
+  private def keepVersionOnDisk(save: FileSave): IO[Unit] =
+    val label = labelOf(save.snapshot)
+    IO.blocking(Files.isRegularFile(save.target)).flatMap {
+      case false => IO.unit
+      case true =>
+        IO.blocking(Files.readAllBytes(save.target))
+          .flatMap(bytes =>
+            copies.keepBytes(label, Some(save.target), DiscardReason.OverwrittenOnDisk, bytes, extensionOf(save.target))
+          )
+          .attempt
+          .flatMap {
+            case Right(_)    => showNotice(DiscardNotice.kept(s"the version of $label on disk"))
+            case Left(error) => refuse(s"the version of $label on disk", error) >> IO.raiseError(error)
+          }
     }
 
   /** `FileManager` writes UTF-8 when the buffer can no longer be encoded as its file was (#1627). */
@@ -369,6 +418,15 @@ final private[manager] class StateManagerFilePersistence(
       )
 
 private[manager] object StateManagerFilePersistence:
+
+  /** What the user calls a buffer in a notice: its file's name, or that it was never saved. */
+  private[manager] def labelOf(buffer: Buffer): String =
+    buffer.document.filePath
+      .flatMap(path => Option(path.getFileName))
+      .fold(s"Buffer ${buffer.id.value} - unsaved")(_.toString)
+
+  private def extensionOf(path: Path): String =
+    Option(path.getFileName).map(_.toString).filter(_.contains('.')).fold("")(_.split('.').last)
 
   val DialogLane: Lane.Keyed = Lane.Keyed(LaneKey.Dialog, LanePolicy.DropIfBusy)
 

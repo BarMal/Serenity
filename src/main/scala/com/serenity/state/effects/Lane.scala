@@ -25,8 +25,14 @@ enum LaneKey:
   /** Docked outline panels' re-parse after an edit burst: a newer edit supersedes the pending one. */
   case OutlineRefresh
 
+  /** The cursor readout's rest (#3225): a newer caret move restarts it. */
+  case Readout
+
   /** The "Go to File" finder's walk of the project: reopening the finder supersedes a walk still running. */
   case ProjectFiles
+
+  /** The wait for a page just moved to to be on screen: the next page move supersedes it. */
+  case PageShown
 
   /** The open list picker's matching of what is typed: the next keystroke supersedes a match still running. */
   case PickerSearch

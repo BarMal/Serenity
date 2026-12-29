@@ -80,6 +80,7 @@ class StateManagerRuntimeSpec extends AnyFlatSpec with Matchers with ReleasesSta
       runtime.fileManager,
       runtime.sessionManager,
       runtime.sessionPersistence,
+      runtime.discardedCopies,
       runtime.renderCaches,
       operations
     )

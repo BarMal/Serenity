@@ -446,6 +446,8 @@ object ConfigFileFormat:
         "corner rounds; flush keeps them against the window and rounds only the corners facing the workspace"
     ),
     field("ui.pane_header_corners", "Whether the editor pane header's top corners are rounded or square"),
+    field("ui.readout.enabled", "Show a quiet line after the cursor's line saying where the resting caret is"),
+    field("ui.readout.rest_ms", "Milliseconds the caret rests before the readout shows"),
     field(
       "ui.layout",
       "minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off and " +

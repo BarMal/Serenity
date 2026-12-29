@@ -7,7 +7,7 @@ import com.serenity.text.PrimitiveArrays
 import com.serenity.text.fallback.FontSlot
 import com.serenity.ui.openings.ParagraphRoles
 import com.serenity.ui.renderer.FontSpec
-import com.serenity.ui.theme.{HeadingSettings, MarkdownInlineStyling, RichTextStyling}
+import com.serenity.ui.theme.{HeadingSettings, MarkdownInlineStyling, RichTextStyling, TextStyle}
 
 /** Caret-stop measurement for one logical line: which font each column measures with, and the x position of every caret
   * boundary under either the fixed cell grid or the measured (proportional/ligature/rich) path. Pure geometry over a
@@ -234,6 +234,20 @@ private[layout] object TextCaretMeasurement:
         (run.endColumn, acc ++ gap :+ runFor(run))
     }
     LineFontResolver(base, columnRuns ++ Option.when(covered < lineLength)(ColumnFontRun(covered, lineLength, base)))
+
+  /** The resolver for a line of highlighted Markdown source: its `faces` in their own fonts, the rest in `baseFont`. */
+  private[layout] def sourceResolver(
+    baseFont: FontSpec,
+    lineLength: Int,
+    faces: Vector[(Int, Int, TextStyle)]
+  ): LineFontResolver =
+    val (covered, runs) = faces.foldLeft((0, Vector.empty[ColumnFontRun])) {
+      case ((from, acc), (start, end, style)) =>
+        val gap = Option.when(start > from)(ColumnFontRun(from, start, baseFont))
+        (end, acc ++ gap :+ ColumnFontRun(start, end, StyledSpecs.of(baseFont, style)))
+    }
+    val rest = Option.when(runs.nonEmpty && covered < lineLength)(ColumnFontRun(covered, lineLength, baseFont))
+    LineFontResolver(baseFont, runs ++ rest)
 
   private[layout] def caretXs(
     text: String,
