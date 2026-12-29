@@ -215,10 +215,60 @@ object ConfigManager:
                 if existing.loaded.report.newerThanSupported || replacedKeys.exists(invalidKeys.contains) then
                   writeAfterBackup(patched)
                 else write(patched)
-              case Edit.Whole =>
-                val written =
-                  ConfigVersioning.stamp(text, ConfigVersioning.writtenVersion(existing.loaded.report, plan.target))
-                ConfigPreservedSettings(written, existing.source).fold(failure(_), writeAfterBackup)
+              case Edit.Whole => rewrittenWhole(text, existing, plan).fold(failure(_), writeAfterBackup)
+
+  /** `text`, a whole rendering of the settings, as it replaces the readable file `existing`: stamped with the version
+    * to write and keeping what the file set that the rendering does not.
+    */
+  private def rewrittenWhole(
+    text: String,
+    existing: ExistingConfig.Readable,
+    plan: ConfigMigrations.Plan
+  ): Either[String, String] =
+    ConfigPreservedSettings(
+      ConfigVersioning.stamp(text, ConfigVersioning.writtenVersion(existing.loaded.report, plan.target)),
+      existing.source
+    )
+
+  /** Where a config file upgraded on disk was copied to first, and what the file reads as now. */
+  final case class Upgraded(backup: Path, report: ConfigMigrationReport)
+
+  /** Writes the config file at `path`, read as `loaded`, in the current format when it was written in an older one, so
+    * later launches read it as it is instead of upgrading it again in memory each time. It is copied to a timestamped
+    * backup beside it first. Nothing is done for a file that needs no upgrade; an error, the file left as it was, when
+    * it could not be backed up or written.
+    */
+  def upgradeOnDiskIO(path: Path, loaded: ConfigLoadResult): IO[Either[ConfigError, Option[Upgraded]]] =
+    IO.realTimeInstant.flatMap(now => IO.blocking(upgradeOnDisk(path, loaded, now, ConfigMigrations.installed)))
+
+  private[config] def upgradeOnDisk(
+    path: Path,
+    loaded: ConfigLoadResult,
+    now: Instant,
+    plan: ConfigMigrations.Plan
+  ): Either[ConfigError, Option[Upgraded]] =
+    def failure(problem: String, cause: Option[Throwable] = None): Either[ConfigError, Option[Upgraded]] =
+      Left(ConfigError("upgrade", path, s"Could not upgrade $path to the current format: $problem", cause))
+    def olderFormat(report: ConfigMigrationReport): Boolean =
+      report.migratedFrom.nonEmpty && !report.newerThanSupported
+    if !olderFormat(loaded.report) then Right(None)
+    else
+      // Read again rather than trusting `loaded`, which may have been read before the file last changed.
+      existingConfig(path, plan) match
+        case existing: ExistingConfig.Readable if olderFormat(existing.loaded.report) =>
+          val config  = existing.loaded.config
+          val omitted = LayoutPreset.inheritedKeys(config, explicitKeys(existing.source))
+          renderedConfig(config, plan.osName, omitted).flatMap(rewrittenWhole(_, existing, plan)) match
+            case Left(problem) => failure(problem)
+            case Right(text) =>
+              backUpConfig(path, now) match
+                case None => failure("it could not be backed up first, so it was left untouched")
+                case Some(backup) =>
+                  try
+                    AtomicFileWriter.writeBytesBlocking(path, text.getBytes(StandardCharsets.UTF_8))
+                    Right(Some(Upgraded(backup, parseConfigResult(path, plan).report)))
+                  catch case NonFatal(error) => failure(error.getMessage, Some(error))
+        case _ => Right(None)
 
   private enum Edit:
     case Unchanged

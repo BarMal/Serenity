@@ -147,7 +147,8 @@ private[manager] trait StateManagerEffectHandlersHarness:
       NoOpLogger.impl[IO],
       lspQueueVar,
       inlineLanes,
-      notice => callsVar.update(_ :+ s"showNotice:${notice.message}")
+      notice => callsVar.update(_ :+ s"showNotice:${notice.message}"),
+      TestDiscardedCopies.fresh()
     )
 
     val files = new EffectFilePort:
@@ -157,8 +158,12 @@ private[manager] trait StateManagerEffectHandlersHarness:
         callsVar.update(_ :+ s"saveExistingBuffer:$id") >> saveExistingBufferHook(id).handleErrorWith(onFailure)
       def saveBufferAs(id: BufferId, path: Path): IO[Unit] = callsVar.update(_ :+ s"saveBufferAs:$id:$path")
       def reloadBuffer(id: BufferId): IO[Unit]             = callsVar.update(_ :+ s"reloadBuffer:$id")
-      def forceSaveExistingBuffer(id: BufferId): IO[Unit]  = callsVar.update(_ :+ s"forceSaveExistingBuffer:$id")
-      def loadFile(path: Path): IO[Unit]                   = filePersistence.loadFile(path)
+      def afterKeepingUnsaved(id: BufferId, reason: com.serenity.session.DiscardReason)(discard: IO[Unit]): IO[Unit] =
+        filePersistence.afterKeepingUnsaved(id, reason)(discard)
+      def recoverDiscardedText(copyId: Option[String]): IO[Unit] =
+        callsVar.update(_ :+ s"recoverDiscardedText:$copyId")
+      def forceSaveExistingBuffer(id: BufferId): IO[Unit] = callsVar.update(_ :+ s"forceSaveExistingBuffer:$id")
+      def loadFile(path: Path): IO[Unit]                  = filePersistence.loadFile(path)
       def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
         filePersistence.openFromExplorer(path, preview)
       def openFile(path: Path): IO[Unit]               = filePersistence.openFile(path)

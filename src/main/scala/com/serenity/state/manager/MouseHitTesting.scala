@@ -347,6 +347,7 @@ private[manager] object MouseHitTesting:
             EditorMouseTargeting.wordSelectionAtCursor(
               current,
               clickedCursor,
+              EditingContext.wordStyle(s, current),
               HiddenMarkerCaret.hiddenColumnsOn(s, current, clickedCursor.line)
             )
           else None

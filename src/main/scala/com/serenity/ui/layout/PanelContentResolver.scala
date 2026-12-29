@@ -126,6 +126,18 @@ private[layout] object PanelContentResolver:
     */
   final private[layout] case class OutlineRowView(row: OverlayRow, symbolIndex: Option[Int])
 
+  /** `row` with `symbol`'s section count set right-aligned beside it; its plain text stays the title. */
+  private def withWordCount(row: OverlayRow, symbol: Symbol): OverlayRow =
+    symbol.words.fold(row)(words =>
+      row.copy(
+        layout = OverlayRowLayout.Split,
+        segments = List(
+          OverlaySegment(row.plainText, selected = row.selected),
+          OverlaySegment(WordCountLabel.formatted(words), selected = row.selected)
+        )
+      )
+    )
+
   private[layout] def outlineRowViews(
     rect: LayoutRect,
     symbols: List[Symbol],
@@ -146,18 +158,24 @@ private[layout] object PanelContentResolver:
       case SurfaceLayoutKind.Vertical | SurfaceLayoutKind.Square if symbols.isEmpty =>
         List(OutlineRowView(emptyStateRow("No headings in this document"), None))
       case SurfaceLayoutKind.Vertical =>
+        val shallowest = OutlineIndent.shallowestLevel(symbols)
         windowed(symbols, ListPanelScrolling.itemRows(rect), activeLocation, scroll)(_.location).map {
           case (symbol, index) =>
             val active = activeLocation.contains(symbol.location)
             val prefix = if active then "> " else ""
-            OutlineRowView(OverlayRow(s"$prefix${symbol.kind} ${symbol.name}", selected = active), Some(index))
+            val text =
+              if symbol.kind == SymbolKind.Heading then OutlineIndent.indented(symbol, shallowest)
+              else s"${symbol.kind} ${symbol.name}"
+            OutlineRowView(withWordCount(OverlayRow(s"$prefix$text", selected = active), symbol), Some(index))
         }
       case SurfaceLayoutKind.Square =>
+        val shallowest = OutlineIndent.shallowestLevel(symbols)
         windowed(symbols, ListPanelScrolling.itemRows(rect), activeLocation, scroll)(_.location).map {
           case (symbol, index) =>
             val active = activeLocation.contains(symbol.location)
             val prefix = if active then "> " else ""
-            OutlineRowView(OverlayRow(s"$prefix${symbol.name}", selected = active), Some(index))
+            val row    = OverlayRow(s"$prefix${OutlineIndent.indented(symbol, shallowest)}", selected = active)
+            OutlineRowView(withWordCount(row, symbol), Some(index))
         }
       case SurfaceLayoutKind.Compact =>
         val current = activeLocation.flatMap(location => symbols.find(_.location == location)).map(_.name)

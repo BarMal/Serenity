@@ -1,7 +1,7 @@
 package com.serenity.document
 
 import com.serenity.lsp.config.LanguageId
-import com.serenity.richtext.RichTextDocument
+import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.state.models.{Buffer, HeadingIdentity}
 import com.serenity.ui.layout.{Location, Symbol, SymbolKind}
 
@@ -45,7 +45,10 @@ object DocumentOutline:
         Symbol(
           name = paragraph.plainText.trim,
           kind = SymbolKind.Heading,
-          location = Location(line, 0)
+          location = Location(line, 0),
+          level = paragraph.role match
+            case ParagraphRole.Heading(level) => Some(level)
+            case _                            => None
         )
     })
 
