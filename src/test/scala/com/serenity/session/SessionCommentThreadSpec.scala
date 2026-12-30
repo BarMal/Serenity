@@ -88,9 +88,9 @@ class SessionCommentThreadSpec extends AnyFlatSpec with Matchers:
     restored(SessionState.fromAppState(stateWith(annotations)).asJson).nextCommentId shouldBe CommentId(9)
   }
 
-  it should "be written at schema version 8" in {
-    SessionState.CurrentSchemaVersion.value shouldBe 8
-    SessionState.fromAppState(stateWith(Annotations())).asJson.hcursor.get[Int]("schemaVersion") shouldBe Right(8)
+  it should "be written at schema version 9" in {
+    SessionState.CurrentSchemaVersion.value shouldBe 9
+    SessionState.fromAppState(stateWith(Annotations())).asJson.hcursor.get[Int]("schemaVersion") shouldBe Right(9)
   }
 
   "A session written before comments had ids" should "load, giving each comment a fresh id" in {

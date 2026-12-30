@@ -1,5 +1,6 @@
 package com.serenity.ui.theme.config
 
+import com.serenity.ui.theme.DefaultThemeName
 import pureconfig.*
 
 /** Configuration representation of a theme that can be loaded from config files */
@@ -144,5 +145,43 @@ object ThemeConfig:
         whitespace = Some(SyntaxElementConfig("#FDFDFD", Some("#FDFDFD"))),
         error = Some(SyntaxElementConfig("#B00020", Some("#FDECEC"), StyleConfig(bold = true, underline = true))),
         normal = Some(SyntaxElementConfig("#102A43", Some("#FDFDFD")))
+      )
+    )
+
+  /** The default theme, `themes/harbour-dark.conf`: held here so a launch parses no file for it (#2422). */
+  val harbourDark: ThemeConfig =
+    ThemeConfig(
+      name = DefaultThemeName.Current,
+      ui = UiColors(
+        foreground = "#E6ECF2",
+        background = "#0C1218",
+        cursor = "#F2C94C",
+        highlighted = UiTokenConfig(foreground = "#FFFFFF", background = "#1C394A"),
+        menuItem = UiTokenConfig(foreground = "#C9D5E0", background = "#152029"),
+        panel = UiTokenConfig(foreground = "#E6ECF2", background = "#101821"),
+        error = UiTokenConfig(foreground = "#FF7B7B", background = "#2B1215"),
+        warning = Some(UiTokenConfig(foreground = "#F0B429", background = "#2B2000")),
+        info = Some(UiTokenConfig(foreground = "#7CC4E0", background = "#10253A")),
+        border = "#2F4759",
+        panelBorder = Some("#22313E"),
+        activePane = Some("#F2C94C"),
+        margin = Some("#0C1218"),
+        muted = "#8FA1B3",
+        placeholder = "#8FA1B3",
+        textSelection = Some(UiTokenConfig(foreground = "#FFFFFF", background = "#2A546D"))
+      ),
+      syntax = SyntaxColors(
+        keyword = SyntaxElementConfig("#7CC4E0", Some("#0C1218"), StyleConfig(bold = true)),
+        string = SyntaxElementConfig("#7FD1A0", Some("#0C1218")),
+        comment = SyntaxElementConfig("#8FA1B3", Some("#0C1218"), StyleConfig(italic = true)),
+        number = SyntaxElementConfig("#F2C94C", Some("#0C1218")),
+        operator = SyntaxElementConfig("#B4C6D6", Some("#0C1218")),
+        identifier = SyntaxElementConfig("#E6ECF2", Some("#0C1218")),
+        typ = Some(SyntaxElementConfig("#C4A3E0", Some("#0C1218"))),
+        delimiter = Some(SyntaxElementConfig("#8FA1B3", Some("#0C1218"))),
+        whitespace = Some(SyntaxElementConfig("#0C1218", Some("#0C1218"))),
+        error = Some(SyntaxElementConfig("#FF7B7B", Some("#2B1215"), StyleConfig(bold = true, underline = true))),
+        normal = Some(SyntaxElementConfig("#E6ECF2", Some("#0C1218"))),
+        heading = Some(SyntaxElementConfig("#7CC4E0", Some("#0C1218"), StyleConfig(bold = true)))
       )
     )

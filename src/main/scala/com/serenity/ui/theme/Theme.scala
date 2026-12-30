@@ -134,4 +134,4 @@ object Theme:
 
   def light: Theme = DefaultThemes.defaultLight.copy(name = "light")
 
-  def default: Theme = dark
+  def default: Theme = DefaultThemes.default
