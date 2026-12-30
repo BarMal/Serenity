@@ -48,21 +48,51 @@ object SpellChecker:
           .flatten
 
   private def unknownWordDiagnostics(text: String, dictionary: DictionaryContext): List[Diagnostic] =
-    ProseTokenizer.lines(text).flatMap(lineDiagnostics(_, dictionary))
+    val accepted = remembering(accepts(_, dictionary))
+    ProseTokenizer.lines(text).flatMap(lineDiagnostics(_, dictionary, accepted))
+
+  /** `judge` with each token's answer remembered, for the length of one spell pass: prose repeats its words, and
+    * whether the dictionary accepts a token depends only on the token and the dictionary (#3225 item 6).
+    */
+  private[spellcheck] def remembering(judge: String => Boolean): String => Boolean =
+    // Contained mutation (docs/coding-standards.md): one pass builds it, owns it and drops it.
+    val known = scala.collection.mutable.HashMap.empty[String, Boolean]
+    token => known.getOrElseUpdate(token, judge(token))
 
   private[spellcheck] def lineDiagnostics(line: ProseLine, dictionary: DictionaryContext): List[Diagnostic] =
+    lineDiagnostics(line, dictionary, accepts(_, dictionary))
+
+  /** The spell marks on `line`, judging its words with `accepted`. One pass over the words builds them, since nearly
+    * every word is accepted and wrapping each in lists on the way cost a whole check more than its marks did.
+    */
+  private[spellcheck] def lineDiagnostics(
+    line: ProseLine,
+    dictionary: DictionaryContext,
+    accepted: String => Boolean
+  ): List[Diagnostic] =
+    def marked(found: List[Diagnostic], word: ProseWord): List[Diagnostic] =
+      misspelledParts(line.text, word, dictionary, accepted).foldLeft(found)((marks, part) =>
+        unknownWordDiagnostic(line.index, part, dictionary) :: marks
+      )
     line.words
-      .flatMap(CheckableScripts.checkable(_, dictionary.declaredUncoveredScripts))
-      .flatMap(word => misspelledParts(line.text, word, dictionary))
-      .map(misspelled => unknownWordDiagnostic(line.index, misspelled, dictionary))
+      .foldLeft(List.empty[Diagnostic]) { (found, word) =>
+        if CheckableScripts.wholly(word) then marked(found, word)
+        else CheckableScripts.checkable(word, dictionary.declaredUncoveredScripts).foldLeft(found)(marked)
+      }
+      .reverse
 
   /** The parts of `word` to flag: all of it, or, for a hyphenated word that is not itself a dictionary word, only the
     * hyphen-separated parts that are wrong, as hunspell's default `BREAK` does.
     */
-  private def misspelledParts(line: String, word: ProseWord, dictionary: DictionaryContext): List[ProseWord] =
+  private def misspelledParts(
+    line: String,
+    word: ProseWord,
+    dictionary: DictionaryContext,
+    accepted: String => Boolean
+  ): List[ProseWord] =
     val sentenceInitial = isSentenceInitial(line, word.start)
     def flagged(part: ProseWord, partSentenceInitial: Boolean): Boolean =
-      !isAccepted(part.text, dictionary) && !isExemptFromCasing(part.text, partSentenceInitial)
+      !accepted(part.text) && !isExemptFromCasing(part.text, partSentenceInitial)
     if !flagged(word, sentenceInitial) then Nil
     else
       ProseTokenizer.hyphenParts(word) match
@@ -456,7 +486,7 @@ object SpellChecker:
     * as a straight one whether or not the dictionary declares it, and a word joined by apostrophes is right when each
     * of its parts is ("o'clock", "colour's").
     */
-  private def isAccepted(token: String, dictionary: DictionaryContext): Boolean =
+  private[spellcheck] def accepts(token: String, dictionary: DictionaryContext): Boolean =
     val converted = HunspellFormat.applyConversionTable(token, dictionary.iconv)
     val straight  = converted.replace('’', '\'').replace('ʼ', '\'')
     WordAcceptance.accepts(converted, dictionary) || WordAcceptance.accepts(straight, dictionary) ||
