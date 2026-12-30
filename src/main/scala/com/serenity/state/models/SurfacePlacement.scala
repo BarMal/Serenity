@@ -24,3 +24,8 @@ enum SurfacePlacement:
     * text area's origin, so it stays put as the cursor moves and keeps its place when the window resizes.
     */
   case Pinned(column: Int, row: Int)
+
+  /** Under a title of the in-app menu bar: its left edge at `column`, a cell of the window, and its top on the row
+    * below the bar, moved left where it would leave the window.
+    */
+  case UnderTitle(column: Int)

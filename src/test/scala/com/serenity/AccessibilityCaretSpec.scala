@@ -49,7 +49,17 @@ class AccessibilityCaretSpec extends AnyFlatSpec with Matchers:
       .from(state, viewport)
       .nodes
       .collectFirst {
-        case AccessibleNode(_, AccessibilityRole.Document, _, Some(text: AccessibleValue.DocumentText), _, _, _) =>
+        case AccessibleNode(
+              _,
+              AccessibilityRole.Document,
+              _,
+              Some(text: AccessibleValue.DocumentText),
+              _,
+              _,
+              _,
+              _,
+              _
+            ) =>
           text
       }
       .getOrElse(fail("no document node"))
