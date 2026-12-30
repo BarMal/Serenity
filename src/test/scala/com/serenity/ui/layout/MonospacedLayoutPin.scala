@@ -17,7 +17,12 @@ private[layout] object MonospacedLayoutPin:
 
   given Balance = Balance.default
 
-  val Resource = "/text-measure/monospaced-pin.tsv"
+  /** Windows has a pin of its own: its font engine rounds Monaspace's advance, so carets drift from the others' by up
+    * to 0.016 px along the widest row, with every row, column and height the same.
+    */
+  val Resource: String =
+    if System.getProperty("os.name", "").toLowerCase.contains("windows") then "/text-measure/monospaced-pin-windows.tsv"
+    else "/text-measure/monospaced-pin.tsv"
 
   val Labels: Vector[String] = Vector("courier_prime", "courier_prime_bold", "monaspace_neon")
 
