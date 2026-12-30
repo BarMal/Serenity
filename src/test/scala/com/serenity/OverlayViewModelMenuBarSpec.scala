@@ -57,7 +57,7 @@ class OverlayViewModelMenuBarSpec extends AnyFlatSpec with Matchers:
     underlinedOf(withBar(open)) shouldBe List(Some(1), Some(1), Some(1))
   }
 
-  they should "be underlined on a bar at rest when ui.menu_bar.underline_letters is always" in {
+  they should "be underlined on a bar at rest when ui.menu_bar_letters is always" in {
     val state = withBar(MenuBarState(MenuBarState.Presence.Always, titles = titles))
     val always = state.copy(persisted =
       state.persisted.copy(config = state.persisted.config.withMenuLetterUnderline(MenuLetterUnderline.Always))

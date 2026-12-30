@@ -93,22 +93,22 @@ class ConfigManagerWindowInterfaceConfigSpec extends AnyFlatSpec with Matchers w
 
     List("on-alt" -> MenuLetterUnderline.OnAlt, "always" -> MenuLetterUnderline.Always).foreach { (text, expected) =>
       val configFile = TestTemp.file("serenity-menu-letters-config", ".conf")
-      Files.writeString(configFile, s"ui.menu_bar.underline_letters = $text\n")
+      Files.writeString(configFile, s"ui.menu_bar_letters = $text\n")
 
       val config = ConfigManagerTestSupport.loadConfig(Some(configFile.toString))
 
       config.menuLetterUnderline shouldBe expected
-      ConfigManager.configToString(config) should include(s"ui.menu_bar.underline_letters = $text")
+      ConfigManager.configToString(config) should include(s"ui.menu_bar_letters = $text")
     }
   }
 
   it should "report an unknown underlined-letters choice as an invalid entry and keep the default" in {
     val configFile = TestTemp.file("serenity-menu-letters-invalid-config", ".conf")
-    Files.writeString(configFile, "ui.menu_bar.underline_letters = never\n")
+    Files.writeString(configFile, "ui.menu_bar_letters = never\n")
 
     val result = ConfigManagerTestSupport.loadConfigResult(Some(configFile.toString))
 
-    result.report.invalidEntries.map(_.key) should contain("ui.menu_bar.underline_letters")
+    result.report.invalidEntries.map(_.key) should contain("ui.menu_bar_letters")
     result.config.menuLetterUnderline shouldBe MenuLetterUnderline.OnAlt
   }
 

@@ -207,10 +207,10 @@ class SessionStateConfigSpec extends AnyFlatSpec with Matchers:
       .asJson
       .hcursor
       .downField("config")
-      .downField("ui.menu_bar.underline_letters")
+      .downField("ui.menu_bar_letters")
       .delete
       .top
-      .getOrElse(fail("the saved session has no ui.menu_bar.underline_letters entry to remove"))
+      .getOrElse(fail("the saved session has no ui.menu_bar_letters entry to remove"))
     older.as[SessionState].toOption.map(_.config.menuLetterUnderline) shouldBe Some(MenuLetterUnderline.OnAlt)
   }
 

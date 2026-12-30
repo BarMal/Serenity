@@ -462,7 +462,7 @@ object ConfigFileFormat:
         "tapped on its own) or visible (always shown). Applies after restart"
     ),
     field(
-      "ui.menu_bar.underline_letters",
+      "ui.menu_bar_letters",
       "When the menu bar drawn in the window underlines the letter that opens each menu with Alt: on-alt (while Alt " +
         "is held, or the bar is shown by Alt or has a menu open) or always"
     ),
