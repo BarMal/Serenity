@@ -409,10 +409,9 @@ final class SkiaRenderSurface(
       restoreTo(saved)
 
   private def pixelYForRow(row: Int): Int =
-    logicalPixelRowOverride
-      .get()
-      .collect { case (cellRow, pixelY) if cellRow == row => pixelY }
-      .getOrElse(metrics.toPixelY(row))
+    logicalPixelRowOverride.get() match
+      case Some((cellRow, pixelY)) if cellRow == row => pixelY
+      case _                                         => metrics.toPixelY(row)
 
   def enableStyle(style: TextStyle): Unit =
     underlineRef.set(style.isUnderlined)

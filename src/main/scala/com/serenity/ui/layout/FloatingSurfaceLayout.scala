@@ -1,5 +1,7 @@
 package com.serenity.ui.layout
 
+import scala.annotation.tailrec
+
 import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{AppConfig, InterfaceDensityMetrics}
 import com.serenity.state.models.*
@@ -265,11 +267,11 @@ object FloatingSurfaceLayout:
     * sit above the key hints. Its height changes only when the rows switch between one and two lines.
     */
   private def wholeRowsWithin(state: AppState, budget: Int): Int =
-    (1 to AppConfig.MaxCommandRunnerVisibleRows)
-      .map(commandSurfaceFrameHeight(state, _))
-      .takeWhile(_ <= budget)
-      .lastOption
-      .getOrElse(commandSurfaceFrameHeight(state, 1))
+    @tailrec def fitted(rows: Int): Int =
+      if rows < AppConfig.MaxCommandRunnerVisibleRows && commandSurfaceFrameHeight(state, rows + 1) <= budget then
+        fitted(rows + 1)
+      else rows
+    commandSurfaceFrameHeight(state, fitted(1))
 
   private def commandSurfaceFrameHeight(state: AppState, rows: Int): Int =
     val config  = state.persisted.config
