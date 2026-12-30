@@ -30,6 +30,7 @@ Editor: what the text area shows
 | Key | Default | Description |
 |---|---|---|
 | `editor.syntax_highlighting` | `false` | Colour code by its syntax |
+| `editor.unhighlighted_code` | `plain` | Code no language server colours: plain, or muted (grey italic) |
 | `editor.smart_punctuation` | `false` | In prose, turn straight quotes, double hyphens and three periods into curly quotes, dashes and an ellipsis as you type |
 
 Large files: a file above warn_above_chars opens with a warning; above tooling_off_above_chars (while optimizations is on) it also goes without language servers and spell check
