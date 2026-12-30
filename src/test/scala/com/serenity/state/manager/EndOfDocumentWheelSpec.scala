@@ -1,7 +1,7 @@
 package com.serenity.state.manager
 
 import com.serenity.lsp.config.LanguageId
-import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
+import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph, RichTextRun, RichTextStyle}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.TestMeasure
@@ -44,6 +44,13 @@ class EndOfDocumentWheelSpec extends AnyFlatSpec with Matchers:
         RichTextParagraph.plain(s"The words of chapter $chapter. " + "and so the story goes on " * 30)
       )
     } :+ RichTextParagraph.plain("Chapter 7", role = ParagraphRole.Heading(1))
+  )
+
+  /** Rows less tall than the pane's own, so that more of them fill the last screen than rows of its own would. */
+  private val finePrint = RichTextDocument(
+    (1 to 200).toList.map(line =>
+      RichTextParagraph(List(RichTextRun(s"clause $line", RichTextStyle.empty.withFontSize(6f))))
+    )
   )
 
   private def stateOf(buffer: Buffer, wordWrap: Boolean, typewriter: Boolean): AppState =
@@ -119,5 +126,23 @@ class EndOfDocumentWheelSpec extends AnyFlatSpec with Matchers:
       top      = buffer(scrolled).viewport
       if !showsLastRowWhole(scrolled)
     yield s"$name: rests at (${top.topLine}, ${top.topVisualLine}) without the last row whole"
+    misses shouldBe empty
+  }
+
+  it should "stop where the last screen starts, whatever step it comes in" in {
+    def topOf(state: AppState): (Int, Int) =
+      val viewport = buffer(state).viewport
+      (viewport.topLine, viewport.topVisualLine)
+    val misses = for
+      (name, opened, wordWrap, typewriter) <-
+        ("a rich document in fine print", rich(finePrint), true, false) :: cases
+      start = stateOf(opened, wordWrap, typewriter)
+      limit = CursorViewport.lastScreen(opened.copy(viewport = buffer(start).viewport), start, TestMeasure.wrapCache())
+      step <- List(1, 7, 50)
+      wraps = TestMeasure.wrapCache()
+      stops = Iterator.iterate(start)(ScrollBoundary.scrollRows(_, paneId, step, wraps)).map(topOf).take(3000)
+      rest  = stops.sliding(2).collectFirst { case Seq(before, after) if before == after => after }
+      if !rest.contains((limit.line, limit.row))
+    yield s"$name, $step rows a step: rests at $rest, the last screen starts at $limit"
     misses shouldBe empty
   }

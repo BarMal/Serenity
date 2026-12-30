@@ -16,6 +16,7 @@ Every setting named on this page is listed, with its default, in the [settings r
 | `status.placement`  | `off`     | `pinned`       | Toggle Status Line                                            |
 | `editor.tab_strip`  | `off`     | `auto`         | Tab List shows the open files; `editor.tab_strip = auto` keeps a strip |
 | `editor.scrollbar`  | `false`   | `true`         | `editor.scrollbar = true`                                     |
+| `editor.text_area.left`, `editor.text_area.right` | `2cells` | `0` | Set either; `0` runs the text to the edge       |
 
 `editor.tab_strip = auto` shows the strip once two or more files are open; `off` never does.
 
@@ -34,7 +35,7 @@ preset, the built-in ones included, leaves the window as it is.
 
 ## A layout is a starting point
 
-The layout only chooses what those five settings start as. Any of them you write in `config.conf` wins, whichever
+The layout only chooses what those settings start as. Any of them you write in `config.conf` wins, whichever
 layout is set and wherever in the file it sits:
 
 ```

@@ -113,7 +113,7 @@ object CursorViewport:
     val markdownViewMode    = currentState.persisted.config.inlineMarkdownViewMode
     val tabSize             = buffer.effectiveIndentation(currentState.persisted.config.indentation).tabSize
     val fontFallback        = currentState.persisted.config.editorConfig.fontConfig.fallback
-    val headings            = currentState.effectiveHeadingSettings
+    val headings            = currentState.layoutHeadingSettings
     val openings            = buffer.effectiveOpenings(currentState.persisted.config.openingsConfig)
     val richText = RichTextContext
       .forBuffer(
@@ -329,7 +329,7 @@ object CursorViewport:
         config.documentConfig.dropCapsEnabled,
         config.inlineMarkdownViewMode,
         buffer.effectiveIndentation(config.indentation).tabSize,
-        headings = currentState.effectiveHeadingSettings,
+        headings = currentState.layoutHeadingSettings,
         openings = buffer.effectiveOpenings(config.openingsConfig),
         dropCapGapEm = config.documentConfig.dropCapGapEm,
         fallback = fontConfig.fallback,
@@ -354,7 +354,7 @@ object CursorViewport:
       isTui,
       wrapCache,
       buffer.effectiveIndentation(config.indentation).tabSize,
-      currentState.effectiveHeadingSettings,
+      currentState.layoutHeadingSettings,
       buffer.effectiveOpenings(config.openingsConfig),
       config.documentConfig.dropCapGapEm,
       fontConfig.fallback,
@@ -385,6 +385,23 @@ object CursorViewport:
         visualRowsFor(buffer, currentState, wrapCache),
         rowsThatFit(buffer, currentState, wrapCache.layoutMemos)
       )
+
+  /** The top `buffer`'s pane rests at, or [[lastScreen]] when it lies past that. */
+  private[manager] def clampedToLastScreen(
+    buffer: Buffer,
+    currentState: AppState,
+    wrapCache: WrappedLineCache
+  ): (Int, Int) =
+    val viewport = buffer.viewport
+    if currentState.persisted.config.surfaceConfig.wordWrapEnabled then
+      val fontConfig = currentState.persisted.config.editorConfig.fontConfig
+      val isTui      = currentState.runtime.capabilities.isCellGrid
+      paneHeightsFor(buffer, currentState, wrapCache).clampedToLastScreen(
+        viewport.topLine,
+        viewport.topVisualLine,
+        paneHeightPxFor(viewport, fontConfig, isTui, wrapCache.layoutMemos)
+      )
+    else lastScreen(buffer, currentState, wrapCache).clamp(viewport.topLine, viewport.topVisualLine)
 
   /** The width a pane wraps at: the terminal's cells, or the code grid's pixels in a window. */
   private def wrapWidthPxFor(
@@ -546,7 +563,7 @@ object CursorViewport:
       dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
       wrapCache = wrapCache,
       tabSize = buffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
-      headings = state.effectiveHeadingSettings,
+      headings = state.layoutHeadingSettings,
       openings = buffer.effectiveOpenings(state.persisted.config.openingsConfig),
       dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
       fallback = state.persisted.config.editorConfig.fontConfig.fallback

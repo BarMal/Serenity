@@ -53,9 +53,9 @@ class StateManagerDictionaryLoadSpec extends AnyFlatSpec with Matchers with Rele
               DictionaryLoader.loadSnapshot(config, cache)
           )
         )
-        _       <- operations.modelCommit.commitState(first.copy(), first)
+        _       <- operations.commitOnDispatcher(first.copy(), first)
         _       <- AwaitCondition.awaitValue(IO.blocking(parseStarted.getCount))(_ == 0L)
-        outcome <- operations.modelCommit.commitState(first, typed).timeout(2.seconds).attempt
+        outcome <- operations.commitOnDispatcher(first, typed).timeout(2.seconds).attempt
         _       <- IO.blocking(parseHeld.countDown())
         _       <- operations.shutdownEffects().timeout(30.seconds)
       yield outcome

@@ -167,6 +167,19 @@ class SwingInputHandlerSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "report which press of a double click it is" in {
+    val component = new java.awt.Canvas()
+    val router    = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
+    val handler   = new SwingInputHandler[IO, Event](component, router, () => CellMetrics(8, 16, 13))
+    component.getMouseListeners.head.mousePressed(
+      java.awt.event.MouseEvent(component, java.awt.event.MouseEvent.MOUSE_PRESSED, 1L, 0, 24, 48, 2, false)
+    )
+
+    handler.eventStream.take(1).compile.toList.unsafeRunSync() shouldBe List(
+      MousePress(3, 3, Some(24), Some(48), button = MouseButton.Other, clickCount = 2)
+    )
+  }
+
   it should "convert pixel coordinates to cell coordinates and propagate shift-down for every mouse handler" in {
     val component = new JPanel()
     val router    = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()

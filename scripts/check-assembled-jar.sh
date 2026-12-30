@@ -76,3 +76,53 @@ if grep -Fq "com.sun.jmx.mbeanserver.JmxMBeanServer " <<<"$loaded_classes"; then
   echo "The packaged app starts the JVM's management server as it launches" >&2
   exit 1
 fi
+
+# Lazy vals compiled by Scala 3.0 to 3.7 -- most of the libraries in the jar -- go through scala.runtime.LazyVals$, which
+# asked sun.misc.Unsafe for field offsets, so every launch on JDK 24 and later warned about it (#3225). The packaged jar's
+# LazyVals$ asks com.serenity.runtime.LazyValHandles instead (project/LazyValsWithoutUnsafe.scala).
+version_warnings="$(java -jar "$jar_path" --version 2>&1 >/dev/null)"
+if grep -Fq "sun.misc.Unsafe" <<<"$version_warnings"; then
+  echo "Launching the packaged app warns about sun.misc.Unsafe:" >&2
+  echo "$version_warnings" >&2
+  exit 1
+fi
+if ! denied="$(java --sun-misc-unsafe-memory-access=deny -jar "$jar_path" --version 2>&1)"; then
+  echo "The packaged app does not launch when sun.misc.Unsafe's memory access is denied:" >&2
+  echo "$denied" >&2
+  exit 1
+fi
+
+# One lazy val of a library compiled before 3.8 (cats.Later's), forced by many threads at once through the patched
+# LazyVals$ with Unsafe's memory access denied: it must be computed exactly once, and every field LazyVals$ asked about
+# must have its own id.
+cat > "$probe_dir/SerenityLazyValsProbe.java" <<'EOF_PROBE'
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class SerenityLazyValsProbe {
+  public static void main(String[] args) throws Exception {
+    int threads = 64;
+    AtomicInteger computed = new AtomicInteger();
+    cats.Later<Integer> later = new cats.Later<>(() -> { Thread.onSpinWait(); return computed.incrementAndGet(); });
+    CountDownLatch start = new CountDownLatch(1);
+    int[] seen = new int[threads];
+    Thread[] forcing = new Thread[threads];
+    for (int i = 0; i < threads; i++) {
+      int at = i;
+      forcing[i] = new Thread(() -> {
+        try { start.await(); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+        seen[at] = later.value();
+      });
+      forcing[i].start();
+    }
+    start.countDown();
+    for (Thread thread : forcing) thread.join();
+    if (computed.get() != 1) throw new IllegalStateException("The lazy val was computed " + computed.get() + " times");
+    for (int value : seen) if (value != 1) throw new IllegalStateException("A thread saw " + value + ", not 1");
+    if (!com.serenity.runtime.LazyValHandles.idsAreDistinct())
+      throw new IllegalStateException("LazyValHandles gave two fields one id");
+    System.out.println("lazy val forced once by " + threads + " threads; field ids distinct");
+  }
+}
+EOF_PROBE
+java --sun-misc-unsafe-memory-access=deny --class-path "$jar_path" "$probe_dir/SerenityLazyValsProbe.java"

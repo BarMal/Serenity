@@ -93,7 +93,7 @@ object SystemEventReducer:
         val text = items match
           case Nil        => "No completions available."
           case candidates => candidates.mkString("\n")
-        PeekStateReducer.show(PeekContent.QuickInfo(text), anchor, state)
+        PeekStateReducer.showBelow(PeekContent.QuickInfo(text), anchor, state)
 
       case LspEvent.LspDefinitionReceived(symbol, uri, position, anchor) =>
         PeekStateReducer.show(
