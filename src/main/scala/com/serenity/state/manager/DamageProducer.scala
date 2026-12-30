@@ -426,7 +426,6 @@ object DamageProducer:
     before.statusLine.isPinned && after.statusLine.isPinned &&
       after.withStatusLineSegments(before.statusLine.segments).withWordGoal(before.documentConfig.wordGoal) == before
 
-
   /** A held thumb is painted differently, and nothing in the buffer says so. The thumb's position needs no fact here:
     * scrolling and editing already report their damage, and the renderer finds the bar moved from its own geometry.
     */
