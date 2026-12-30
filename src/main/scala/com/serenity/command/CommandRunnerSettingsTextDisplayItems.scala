@@ -162,3 +162,17 @@ private[command] object CommandRunnerSettingsTextDisplayItems:
       ),
       hint = "Persistent key-binding footer in the palette and settings surface"
     )
+
+  private[command] def settingsGroupPreviewsOptionItem(
+    optionSelections: Map[String, Int]
+  ): CommandSurfaceItem.OptionItem =
+    CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
+      id = "settings-group-previews",
+      label = "Settings Group Previews",
+      selectedIndex = optionSelections.getOrElse("settings-group-previews", 1),
+      enabledIntent =
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetSettingsGroupPreviews(true))),
+      disabledIntent =
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetSettingsGroupPreviews(false))),
+      hint = "Preview a selected settings group's contents beneath it, dimmed"
+    )

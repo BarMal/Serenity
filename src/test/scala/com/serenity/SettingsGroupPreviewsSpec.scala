@@ -18,7 +18,8 @@ class SettingsGroupPreviewsSpec extends AnyFlatSpec with Matchers:
     CommandRunner.empty
       .activate(registry, config)
       .copy(surface =
-        CommandRunnerSurface.Settings(drilled = Some(SettingsSurfaceState(SettingsPage.Group("settings-ui-presets", 2))))
+        CommandRunnerSurface
+          .Settings(drilled = Some(SettingsSurfaceState(SettingsPage.Group("settings-ui-presets", 2))))
       )
 
   private def shown(config: AppConfig): SettingsSurfaceState.PreviewRows =
@@ -41,10 +42,13 @@ class SettingsGroupPreviewsSpec extends AnyFlatSpec with Matchers:
   }
 
   "ui.settings.group_previews" should "be a registered setting that reads back from the config file" in {
-    val field  = ConfigRegistry.fields.find(_.key == "ui.settings.group_previews").getOrElse(fail("not registered"))
-    val parsed = ConfigFactory.parseString(ConfigFileFormat.render(AppConfig.conventional.withSettingsGroupPreviews(true)))
+    val field = ConfigRegistry.fields.find(_.key == "ui.settings.group_previews").getOrElse(fail("not registered"))
+    val parsed =
+      ConfigFactory.parseString(ConfigFileFormat.render(AppConfig.conventional.withSettingsGroupPreviews(true)))
 
-    field.readValue(AppConfig.conventional, parsed.getValue(field.key)).map(_.surfaceConfig.settingsGroupPreviews) shouldBe
+    field
+      .readValue(AppConfig.conventional, parsed.getValue(field.key))
+      .map(_.surfaceConfig.settingsGroupPreviews) shouldBe
       Some(true)
   }
 
