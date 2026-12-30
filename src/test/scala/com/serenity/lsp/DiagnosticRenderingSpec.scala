@@ -120,7 +120,7 @@ class DiagnosticRenderingSpec extends AnyFlatSpec with Matchers with ReleasesSta
 
     val surface = result.state.runtime.uiSurfaces.headOption.getOrElse(fail("Expected completion surface"))
     surface.content shouldBe SurfaceContent.QuickInfo("map\nmapValues")
-    surface.presentation shouldBe SurfacePresentation.Floating(Some(CursorPosition(2, 4)), SurfacePlacement.AboveCursor)
+    surface.presentation shouldBe SurfacePresentation.Floating(Some(CursorPosition(2, 4)), SurfacePlacement.BelowCursor)
     result.state.persisted.focus shouldBe AppState.initial.persisted.focus
   }
 

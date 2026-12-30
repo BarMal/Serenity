@@ -5,23 +5,41 @@ import com.serenity.ui.layout.PeekContent
 
 object PeekStateReducer:
 
+  /** Shows `content` above the cursor's line, replacing whatever peek is there and only that one. */
   def show(content: PeekContent, at: CursorPosition, state: AppState): ReducerResult =
+    showAt(content, at, SurfacePlacement.AboveCursor, state)
+
+  /** Shows `content` below the cursor's line, replacing whatever peek is there and only that one. */
+  def showBelow(content: PeekContent, at: CursorPosition, state: AppState): ReducerResult =
+    showAt(content, at, SurfacePlacement.BelowCursor, state)
+
+  private def showAt(
+    content: PeekContent,
+    at: CursorPosition,
+    placement: SurfacePlacement,
+    state: AppState
+  ): ReducerResult =
     val (stateWithId, surfaceId) = state.allocateSurfaceId
     val surface = UiSurface(
       id = surfaceId,
       content = toSurfaceContent(content),
-      presentation = SurfacePresentation.Floating(Some(at), SurfacePlacement.AboveCursor),
+      presentation = SurfacePresentation.Floating(Some(at), placement),
       dismissOnMove = true
     )
+    val slot = CursorSlot.of(surface)
     ReducerResult.noEffects(
       stateWithId
         .copy(runtime =
-          stateWithId.runtime.copy(uiSurfaces = stateWithId.runtime.uiSurfaces.filterNot(_.isFloatingPeek) :+ surface)
+          stateWithId.runtime.copy(uiSurfaces =
+            stateWithId.runtime.uiSurfaces.filterNot(open => open.isFloatingPeek && CursorSlot.of(open) == slot) :+
+              surface
+          )
         )
         .pushFocusUnlessPeek(surface)
     )
 
-  /** Removes the peek and, if it held focus, hands focus back to what held it before -- the active pane if nothing did.
+  /** Removes the peeks in every slot and, if one held focus, hands focus back to what held it before -- the active pane
+    * if nothing did.
     */
   def dismiss(state: AppState): ReducerResult =
     val dismissed =

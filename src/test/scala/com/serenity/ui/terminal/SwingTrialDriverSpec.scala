@@ -89,6 +89,9 @@ class SwingTrialDriverSpec extends AnyFlatSpec with Matchers:
 
   it should "watch across the edge the next resize moves, and move the window's edge each time it resizes" in
     withDriver { (window, driver) =>
+      // Leaves the resize step room on the screen: Windows keeps a frame within a desktop narrower than this window.
+      driver.fitToScreen.unsafeRunSync()
+      settled(window).unsafeRunSync()
       val before = window.currentPreferredWindowSize.width
       val canvas = canvasBounds(window)
       val across = driver.watchedFor(Step.FullRedraw(Redraw.Resize)).unsafeRunSync()

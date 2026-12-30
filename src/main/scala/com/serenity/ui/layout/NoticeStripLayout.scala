@@ -36,7 +36,7 @@ object NoticeStripLayout:
       val pushed = shown.notice.prompt.isDefined
       val y = state.persisted.config.surfaceConfig.noticePlacement match
         case NoticePlacement.Top =>
-          if pushed then 0 else frame.tabBarRect.fold(frame.panelBounds.y)(_.bottom)
+          if pushed then frame.noticeTop else frame.tabBarRect.fold(frame.panelBounds.y)(_.bottom)
         case NoticePlacement.Bottom =>
           if pushed then viewport.height - height
           else frame.gutterRect.fold(frame.panelBounds.bottom)(_.y) - height

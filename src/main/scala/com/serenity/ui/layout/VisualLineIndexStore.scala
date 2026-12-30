@@ -147,7 +147,8 @@ object VisualLineIndexStore:
       tabSize: Int = IndentationSettings.DefaultTabSize,
       headings: HeadingSettings = HeadingSettings.default,
       virtualDropCaps: Option[VirtualDropCaps.Signature] = None,
-      dropCapGapEm: Float = DropCapLayout.DefaultGapEm
+      dropCapGapEm: Float = DropCapLayout.DefaultGapEm,
+      highlightedSource: Boolean = false
   )
 
   /** How a stamp the index was built under relates to the one asked for. */
@@ -165,7 +166,8 @@ object VisualLineIndexStore:
       case _ if built eq asked => StampRelation.Same
       case (x: ViewStamp, y: ViewStamp)
           if x.base == y.base && x.tabSize == y.tabSize && x.headings == y.headings &&
-            x.virtualDropCaps == y.virtualDropCaps && x.dropCapGapEm == y.dropCapGapEm && sameRestyling(
+            x.virtualDropCaps == y.virtualDropCaps && x.dropCapGapEm == y.dropCapGapEm &&
+            x.highlightedSource == y.highlightedSource && sameRestyling(
               x.markdown,
               y.markdown
             ) =>
@@ -190,7 +192,16 @@ object VisualLineIndexStore:
     if richText.markdown.isActive || richText.tabSize != IndentationSettings.DefaultTabSize ||
         richText.headings != HeadingSettings.default || virtualCaps.isDefined ||
         richText.dropCapGapEm != DropCapLayout.DefaultGapEm
-    then ViewStamp(base, richText.markdown, richText.tabSize, richText.headings, virtualCaps, richText.dropCapGapEm)
+    then
+      ViewStamp(
+        base,
+        richText.markdown,
+        richText.tabSize,
+        richText.headings,
+        virtualCaps,
+        richText.dropCapGapEm,
+        richText.highlightedSource
+      )
     else base
 
   val DefaultMaxEntries = 32

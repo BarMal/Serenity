@@ -230,7 +230,7 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
     fixture.presets.interpret(UiPresetsIntent.ApplyUiPreset("Code")).unsafeRunSync()
 
     val after = fixture.currentState
-    after.persisted.theme.name shouldBe "dark"
+    after.persisted.theme.name shouldBe "harbour-dark"
     after.pinnedSurfaces.exists(surface =>
       after.persisted.layout.workspaceTree.flatMap(_.positionForSurface(surface.id)).contains(PanelPosition.Left)
     ) shouldBe true
@@ -285,7 +285,7 @@ class StateManagerUiPresetEffectsSpec extends AnyFlatSpec with Matchers:
       .unsafeRunSync()
 
     val after = fixture.currentState
-    after.persisted.theme.name shouldBe "dark"
+    after.persisted.theme.name shouldBe "harbour-dark"
     after.pinnedSurfaces.exists(surface =>
       after.persisted.layout.workspaceTree.flatMap(_.positionForSurface(surface.id)).contains(PanelPosition.Left)
     ) shouldBe true

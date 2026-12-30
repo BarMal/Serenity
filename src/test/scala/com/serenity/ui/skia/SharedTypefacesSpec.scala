@@ -1,9 +1,9 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
 import java.util.concurrent.atomic.AtomicInteger
 
-import com.serenity.testkit.{AwtFonts, TestFontSpecs}
+import com.serenity.testkit.TestFontSpecs
+import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.renderer.{BackendCaches, CacheSlots}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -36,8 +36,14 @@ final class SharedTypefacesSpec extends AnyFlatSpec with Matchers:
     val one    = new SkiaFontCache(resolveTypeface = holder.typefaceFor)
     val two    = new SkiaFontCache(resolveTypeface = holder.typefaceFor)
 
-    List(Font.SANS_SERIF, Font.SERIF, Font.MONOSPACED, Font.DIALOG, Font.DIALOG_INPUT).foreach { family =>
-      val spec = AwtFonts.spec(new Font(family, Font.PLAIN, 14))
+    List(
+      LogicalFontFamilies.SansSerif,
+      LogicalFontFamilies.Serif,
+      LogicalFontFamilies.Monospaced,
+      LogicalFontFamilies.Dialog,
+      LogicalFontFamilies.DialogInput
+    ).foreach { family =>
+      val spec = TestFontSpecs.logical(family, 14)
       withClue(family)(
         two.faceFor(spec).font.getTypeface.getUniqueId shouldBe one.faceFor(spec).font.getTypeface.getUniqueId
       )

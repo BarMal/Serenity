@@ -2,6 +2,7 @@ package com.serenity.ui.layout
 
 import scala.annotation.unused
 
+import com.serenity.config.ListRowShape
 import com.serenity.markdown.{MarkdownDocumentPreview, MarkdownPreviewCache}
 import com.serenity.rope.Rope
 import com.serenity.state.models.*
@@ -27,6 +28,7 @@ enum OverlayRowLayout:
   case Split
   case Columns
   case PriorityColumns
+  case List(shape: ListRowShape, parts: ListRowParts)
 
 /** A segment whose text starts `insetCells` in from its cell's left edge, rather than centred, and has `cells` cells of
   * room. A painter that can measure text cuts a longer one by pixels, ending it in `ellipsis`, so it never reaches the
@@ -49,7 +51,9 @@ final case class OverlaySegment(
     italic: Boolean = false,
     // Painted against the right edge of its cell rather than centred in it: text that is not on a cell grid still ends
     // where the cells do.
-    rightAligned: Boolean = false
+    rightAligned: Boolean = false,
+    // The index in `text` of the letter that opens or chooses this menu entry, drawn underlined.
+    mnemonic: Option[Int] = None
 )
 
 /** Where a row's text holds a pre-edit: `start` to `end` in the row's text, the clauses relative to `start`, and the
@@ -77,6 +81,16 @@ final case class OverlayRow(
     segmentInsetPx: Double = 0.0,
     preedit: Option[ShownPreedit] = None
 )
+
+object OverlayRow:
+
+  def list(parts: ListRowParts, shape: ListRowShape, selected: Boolean): OverlayRow =
+    OverlayRow(
+      plainText = parts.segments.map(_.text).mkString(" - "),
+      selected = selected,
+      segments = parts.segments,
+      layout = OverlayRowLayout.List(shape, parts)
+    )
 
 final case class ResolvedSurfaceContent(
     title: Option[String] = None,
@@ -125,6 +139,9 @@ object SurfaceContentResolver:
           titleFor(mode, s"Preview: ${path.getFileName}"),
           rows = content.linesIterator.take(4).toList.map(OverlayRow(_))
         )
+      // Only the frame: the version's text is set on the editor's own pipeline, in `RendererFloatingPanels`.
+      case SurfaceContent.VersionPreview(title, _, _) =>
+        ResolvedSurfaceContent(titleFor(mode, s"Version: $title"), rows = Nil)
       case SurfaceContent.SymbolDefinition(symbol, location) =>
         ResolvedSurfaceContent(
           titleFor(mode, "symbol"),
@@ -181,14 +198,14 @@ object SurfaceContentResolver:
         ResolvedSurfaceContent()
       case SurfaceContent.Terminal(buffer, cursor) =>
         PanelContentResolver.resolveTerminal(rect, mode, buffer, cursor)
-      case SurfaceContent.Outline(symbols, activeLocation, scroll) =>
+      case SurfaceContent.Outline(symbols, activeLocation, scroll, _) =>
         PanelContentResolver.resolveOutline(rect, mode, symbols, activeLocation, scroll)
       case SurfaceContent.Comments(symbols, activeLocation, scroll) =>
         PanelContentResolver.resolveComments(rect, mode, symbols, activeLocation, scroll)
       case SurfaceContent.Diagnostics(issues, activeLocation, scroll) =>
         PanelContentResolver.resolveDiagnostics(rect, mode, issues, activeLocation, scroll)
-      case SurfaceContent.ShortcutsHelp(groups) =>
-        PanelContentResolver.resolveShortcutsHelp(rect, mode, groups)
+      case SurfaceContent.ShortcutsHelp(groups, scroll) =>
+        PanelContentResolver.resolveShortcutsHelp(rect, mode, groups, scroll)
       case SurfaceContent.TabList(entries, activeBufferId) =>
         PanelContentResolver.resolveTabList(rect, mode, entries, activeBufferId)
       case SurfaceContent.RecentFilesInMode(recentMode, paths) =>

@@ -1,6 +1,6 @@
 package com.serenity.config
 
-/** Command-runner spacing, render cadence and wheel-scroll operations on [[AppConfig]].
+/** Command-runner spacing, unhighlighted code, render cadence and wheel-scroll operations on [[AppConfig]].
   *
   * These are extension methods in their own object rather than members of [[AppConfig]], so a call site reaches them by
   * importing this object: `import com.serenity.config.AppConfigOps.*`.
@@ -8,6 +8,9 @@ package com.serenity.config
 object AppConfigOps:
 
   extension (appConfig: AppConfig)
+
+    def withUnhighlightedCode(style: UnhighlightedCode): AppConfig =
+      appConfig.withLanguageToolsConfig(appConfig.languageToolsConfig.copy(unhighlightedCode = style))
 
     def withCommandRunnerVisibleRows(rows: Option[Int]): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(commandRunnerVisibleRows = rows))
@@ -68,6 +71,14 @@ object AppConfigOps:
     def withOffscreenCursorSurfaces(choice: OffscreenCursorSurfaces): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(offscreenCursorSurfaces = choice))
 
+    def withPaneHeaderStyle(style: PaneHeaderStyle): AppConfig =
+      appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(paneHeaderStyle = style))
+
+    def withFileNamePlaces(change: FileNamePlaces => FileNamePlaces): AppConfig =
+      appConfig.withInterfaceConfig(
+        appConfig.interfaceConfig.copy(fileNamePlaces = change(appConfig.interfaceConfig.fileNamePlaces))
+      )
+
     def withNoticePlacement(placement: NoticePlacement): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(noticePlacement = placement))
 
@@ -76,6 +87,9 @@ object AppConfigOps:
 
     def withNoticeAccentBar(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(noticeAccentBar = enabled))
+
+    def withContextMenuDividers(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuDividers = enabled))
 
     def withExplorerOpenMode(mode: ExplorerOpenMode): AppConfig =
       appConfig.withInputConfig(appConfig.inputConfig.copy(explorerOpenMode = mode))

@@ -139,8 +139,8 @@ object RendererStartPage:
           val isSelected  = optionIndex.contains(page.selectedIndex)
 
           if isSelected then
-            surface.setForegroundColor(theme.highlighted.foreground)
-            surface.setBackgroundColor(theme.highlighted.background)
+            surface.setForegroundColor(theme.selection.foreground)
+            surface.setBackgroundColor(theme.selection.background)
             surface.enableStyle(theme.focusStyle)
             optionIndex.flatMap(actionBounds.get).foreach { bounds =>
               surface.pixels.fillPixelRect(
@@ -148,7 +148,7 @@ object RendererStartPage:
                 yPx = bounds.yPx,
                 widthPx = bounds.widthPx,
                 heightPx = bounds.heightPx,
-                color = theme.highlighted.background
+                color = theme.selection.background
               )
             }
             renderCenteredStartPageLine(surface, line, yPx, viewportSize, uiFont, cellMetrics, uiMetrics, measurer)

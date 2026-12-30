@@ -8,7 +8,7 @@ import scala.collection.mutable
 import cats.effect.IO
 import cats.effect.std.Dispatcher
 import cats.effect.unsafe.implicits.global
-import com.serenity.app.AppRuntime
+import com.serenity.app.ScrollCountWiring
 import com.serenity.config.AppConfig
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.rope.Balance
@@ -141,8 +141,8 @@ class ScrollCountWiringSpec extends AnyFlatSpec with Matchers with ReleasesState
       Dispatcher
         .parallel[IO]
         .use(dispatcher =>
-          AppRuntime.scrollCountNoticeResource
-            .use(notice => AppRuntime.damageOnScrollCounted(notice, _ => IO.unit, dispatcher).as(notice))
+          ScrollCountWiring.noticeResource
+            .use(notice => ScrollCountWiring.damageOnScrollCounted(notice, _ => IO.unit, dispatcher).as(notice))
         )
         .unsafeRunSync()
 
