@@ -463,8 +463,7 @@ object ConfigFileFormat:
     ),
     field(
       "ui.menu_bar_letters",
-      "When the menu bar drawn in the window underlines the letter that opens each menu with Alt: on-alt (while Alt " +
-        "is held, or the bar is shown by Alt or has a menu open) or always"
+      "When the drawn menu bar underlines its Alt letters: on-alt (Alt held, bar shown by Alt, or a menu open) or always"
     ),
     section(
       "Summon: hold a chord to show hidden chrome for as long as it is held: the modifiers with the letter of the " +
