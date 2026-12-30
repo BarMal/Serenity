@@ -58,11 +58,15 @@ object FileManagerError:
   final case class NotReadableAs(path: Path, encoding: TextEncoding)
       extends FileManagerError(s"Can't read $path as ${encoding.configKey}")
 
-/** `afterSave` hears of every successful save. It must only hand the save over (a
-  * [[com.serenity.session.VersionKeeper]] queues it): the save waits for it to return, and a failure it raises is
-  * dropped rather than failing the save.
+/** `afterSave` hears of every successful save, and `afterOpen` of every document [[openFile]] opens, with the bytes it
+  * held. Each must only hand them over (a [[com.serenity.session.VersionKeeper]] queues them): the save or open waits
+  * for it to return, and a failure it raises is dropped rather than failing the save or open.
   */
-class FileManager(storage: DocumentStorageProvider, afterSave: SavedDocument => IO[Unit] = _ => IO.unit)(using
+class FileManager(
+    storage: DocumentStorageProvider,
+    afterSave: SavedDocument => IO[Unit] = _ => IO.unit,
+    afterOpen: (Path, Array[Byte]) => IO[Unit] = (_, _) => IO.unit
+)(using
     balance: Balance
 ):
 
@@ -85,8 +89,15 @@ class FileManager(storage: DocumentStorageProvider, afterSave: SavedDocument => 
     }
 
   def loadFile(path: Path, bufferId: BufferId): IO[Buffer] =
+    loadStored(path, bufferId).map(_._1)
+
+  /** [[loadFile]], for a document the writer opens, which `afterOpen` then hears of. */
+  def openFile(path: Path, bufferId: BufferId): IO[Buffer] =
+    loadStored(path, bufferId).flatMap((buffer, bytes) => afterOpen(path, bytes).handleError(_ => ()).as(buffer))
+
+  private def loadStored(path: Path, bufferId: BufferId): IO[(Buffer, Array[Byte])] =
     openable(path) >> openStored(StorageLocation.Local(path)).flatMap(stored =>
-      decoded(path, stored.content, bufferId, stored.revision)
+      decoded(path, stored.content, bufferId, stored.revision).map(_ -> stored.content)
     )
 
   /** The buffer `bytes` open as when they are the content of `path`: the per-format decode [[loadFile]] applies to the

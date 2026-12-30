@@ -20,6 +20,11 @@ trait VersionKeeper:
   /** Queues a version of what a save wrote. Never blocks and never fails. */
   def saved(document: SavedDocument): IO[Unit]
 
+  /** Queues a look for the history `document` left behind if it was moved or renamed outside Serenity, `bytes` being
+    * what it was opened holding. Never blocks and never fails.
+    */
+  def opened(document: Path, bytes: Array[Byte]): IO[Unit]
+
   /** Keeps `bytes` as a version of `document` once every version queued before it is written, and waits for it: the
     * failure to keep it is raised.
     */
@@ -42,7 +47,8 @@ object VersionKeeper:
 
   /** Keeps nothing and lists nothing: for a state manager assembled without a session's history. */
   val disabled: VersionKeeper = new VersionKeeper:
-    def saved(document: SavedDocument): IO[Unit] = IO.unit
+    def saved(document: SavedDocument): IO[Unit]             = IO.unit
+    def opened(document: Path, bytes: Array[Byte]): IO[Unit] = IO.unit
     def keep(
       document: Path,
       bytes: Array[Byte],
@@ -56,6 +62,7 @@ object VersionKeeper:
 
   private enum Job:
     case Save(document: SavedDocument)
+    case Open(document: Path, bytes: Array[Byte])
     case Keep(run: IO[Option[Version]], done: Deferred[IO, Either[Throwable, Option[Version]]])
     case Reached(done: Deferred[IO, Unit])
 
@@ -83,6 +90,13 @@ object VersionKeeper:
         store
           .versionOnSave(document.path, document.bytes, document.digest, Some(document.words))
           .handleErrorWith(error => logger.warn(error)(s"[HISTORY] Could not keep a version of ${document.path}"))
+      case Job.Open(document, bytes) =>
+        IO(RevisionHistory.sha256(bytes))
+          .flatMap(store.adoptMoved(document, _))
+          .void
+          .handleErrorWith(error =>
+            logger.warn(error)(s"[HISTORY] Could not look for versions $document left behind when it was moved")
+          )
       case Job.Keep(keep, done) => keep.attempt.flatMap(done.complete).void
       case Job.Reached(done)    => done.complete(()).void
 
@@ -92,6 +106,8 @@ object VersionKeeper:
   private def queued(store: VersionStore, jobs: Queue[IO, Job]): VersionKeeper = new VersionKeeper:
 
     def saved(document: SavedDocument): IO[Unit] = jobs.offer(Job.Save(document))
+
+    def opened(document: Path, bytes: Array[Byte]): IO[Unit] = jobs.offer(Job.Open(document, bytes))
 
     def keep(
       document: Path,
