@@ -4,8 +4,8 @@ import com.serenity.config.AppConfig
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.testkit.{EditingStateFixtures, TestFonts, TestMeasure}
-import com.serenity.ui.layout.{Layout, ViewportSize}
+import com.serenity.testkit.{ActivePane, EditingStateFixtures, TestFonts, TestMeasure}
+import com.serenity.ui.layout.{Layout, LayoutEngine, ViewportSize}
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
@@ -142,9 +142,12 @@ class RendererCellFallbackSpec extends AnyFlatSpec with Matchers:
 
     surface.drawRunPxCalls shouldBe empty
     // "hello" is selected -- its cells should carry the highlighted background/foreground.
+    // Row 0 is the pane's header, so they are read where the text is.
+    val text = ActivePane.of(state, LayoutEngine.calculateLayout(state, viewportSize)).contentRect
+    (0 until 5).map(col => surface.getChar(text.x + col, text.y)).mkString shouldBe "hello"
     (0 until 5).foreach { col =>
-      surface.getBg(col, 0) shouldBe Theme.light.highlighted.background
-      surface.getFg(col, 0) shouldBe Theme.light.highlighted.foreground
+      surface.getBg(text.x + col, text.y) shouldBe Theme.light.highlighted.background
+      surface.getFg(text.x + col, text.y) shouldBe Theme.light.highlighted.foreground
     }
   }
 

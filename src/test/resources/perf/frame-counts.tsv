@@ -45,7 +45,7 @@ tui_typing_frame.runs	0
 tui_typing_frame.shapings	0
 tui_typing_frame.present-px	800
 tui_typing_frame.chrome-painted	2
-tui_typing_frame.tui-bytes	161
+tui_typing_frame.tui-bytes	156
 tui_wheel_scroll_frame.rows-drawn	54
 tui_wheel_scroll_frame.rows-preserved	54
 tui_wheel_scroll_frame.runs	0
