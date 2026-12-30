@@ -33,6 +33,7 @@ private[command] object CommandRegistryFileCommands:
     ReopenWithEncodingCommands.chooseEncoding,
     DiscardedTextCommands.recover,
     VersionHistoryCommands.browse,
+    VersionHistoryCommands.name,
     LineEndingCommands.chooseLineEnding,
     IndentationCommands.chooseIndentation,
     Command.typed(
