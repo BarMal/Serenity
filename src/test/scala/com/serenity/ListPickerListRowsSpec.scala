@@ -104,3 +104,29 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
     goToLine("go to line").flatMap(_.hint) shouldBe Some("Edit  ctrl+g")
     goToLine("").flatMap(_.hint) shouldBe Some("ctrl+g")
   }
+
+  "A two-line command picker" should "grow its frame to fit its eight choices" in {
+    val eight  = (1 to 8).toList.map(i => copy.copy(label = s"Copy $i", action = command(s"copy-$i")))
+    val picker = ListPicker.of("Commands", eight, "None")
+    val wrap   = ModalWrap.ofContent(58, TextMeasure.Cells)
+
+    ListPickerComposition.frameHeight(picker, wrap, ListRowShape.TwoLine) shouldBe
+      ListPickerComposition.frameHeight(picker, wrap, ListRowShape.OneLine) + 8
+  }
+
+  it should "show only the choices that fit a capped frame, keeping the highlighted one in view" in {
+    val eight       = (1 to 8).toList.map(i => copy.copy(label = s"Copy $i", action = command(s"copy-$i")))
+    val picker      = ListPicker.of("Commands", eight, "None")
+    val highlighted = picker.copy(items = picker.items.map(_.select(5, ListPickerComposition.VisibleRows)))
+    // Title and choices only: 2 border rows, the title, then room for three two-line choices.
+    val capped = LayoutRect(0, 0, 60, 2 + 1 + 6)
+    val shown = choiceBoxes(
+      ModalSurfaceComposition
+        .forModal(Modal.ListPicker(highlighted), capped, 1, listRowShape = ListRowShape.TwoLine)
+        .getOrElse(fail("expected a composition"))
+    )
+
+    shown.flatMap(_.actionId).flatMap(id => ListPickerComposition.choiceIndex(id.value)) shouldBe List(3, 4, 5)
+    shown.lastOption.map(_.selected) shouldBe Some(true)
+    shown.map(_.rect.height) shouldBe List(2.0, 2.0, 2.0)
+  }
