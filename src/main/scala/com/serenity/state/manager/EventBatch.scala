@@ -79,7 +79,10 @@ final case class EventBatch[A](
 final private[serenity] case class TypedRuns(
     step: (Event, Model, Long) => Option[Model],
     commit: (Model, Model, Model => Option[Model]) => IO[IO[Unit]],
-    maxKeys: Int
+    maxKeys: Int,
+    // When each key is stamped as typed: what undo grouping and the typing quiet window read. A batch's own time slice
+    // keeps the real clock.
+    keyClock: IO[FiniteDuration] = IO.monotonic
 )
 
 private[serenity] object TypedRuns:
@@ -133,7 +136,7 @@ object EventBatch:
       remaining match
         case Nil => committed(run).map(followUps => (applied, None, Nil, followUps))
         case input :: rest =>
-          IO.monotonic.flatMap { now =>
+          IO.monotonic.product(typedRuns.keyClock).flatMap { (now, stamp) =>
             if applied.nonEmpty && now >= deadline then
               committed(run).map(followUps => (applied, None, remaining, followUps))
             else
@@ -141,9 +144,9 @@ object EventBatch:
                 val event = steps.stages.sync(ApplyStage.Decode)(steps.decode(current.app, input))
                 if steps.isolate(event) then committed(run).map(followUps => (applied, Some(event), rest, followUps))
                 else
-                  steps.stages.sync(ApplyStage.TypedStep)(typedRuns.step(event, current, now.toNanos)) match
+                  steps.stages.sync(ApplyStage.TypedStep)(typedRuns.step(event, current, stamp.toNanos)) match
                     case Some(typed) =>
-                      val next = extended(run, current, typed, event -> now.toNanos)
+                      val next = extended(run, current, typed, event -> stamp.toNanos)
                       if next.keys.size >= typedRuns.maxKeys then
                         settle(Some(next)) >> loop(rest, applied :+ event, None, deadline)
                       else loop(rest, applied :+ event, Some(next), deadline)
