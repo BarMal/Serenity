@@ -54,7 +54,7 @@ final private[manager] class StateManagerEffectHandlers(
       def completeQuit: IO[Unit] = quitSignal.complete(()).attempt.void
   )
 
-  private val reopenEffects      = new ReopenWithEncodingEffects(currentState, commitTransition, editor, fileManager, files)
+  private val reopenEffects = new ReopenWithEncodingEffects(currentState, commitTransition, editor, fileManager, files)
   private val lineEndingEffects  = new LineEndingEffects(commitTransition, updateModelValidated)
   private val indentationEffects = new IndentationEffects(commitTransition)
   private val languageEffects    = new BufferLanguageEffects(commitTransition, lspQueue.enqueue(_))
