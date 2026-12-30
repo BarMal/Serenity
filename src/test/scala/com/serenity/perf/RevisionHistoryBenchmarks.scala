@@ -76,9 +76,8 @@ private[perf] object RevisionHistoryBenchmarks:
       BenchmarkRunner.Benchmark.fresh("history.versions_with_words.first_listing_20", warmups = 1, iterations = 5)(
         uncountedHistory()
       )(
-        verify = history =>
-          assert(history.versionsWithWords(document, countWords).unsafeRunSync().forall(_.words.isDefined))
-        ,
+        verify =
+          history => assert(history.versionsWithWords(document, countWords).unsafeRunSync().forall(_.words.isDefined)),
         run = history => history.versionsWithWords(document, countWords).unsafeRunSync()
       ),
       BenchmarkRunner.Benchmark.building(counted)(
