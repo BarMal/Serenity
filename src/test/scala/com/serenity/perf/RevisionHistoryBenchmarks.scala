@@ -43,7 +43,7 @@ private[perf] object RevisionHistoryBenchmarks:
     }
     history
 
-  /** What Browse Versions pays to count a plain-text version: decode it and read the rope's word count. */
+  /** What Version History pays to count a plain-text version: decode it and read the rope's word count. */
   private val countWords: Array[Byte] => IO[Option[Int]] =
     bytes => IO(Some(Rope(new String(bytes, StandardCharsets.UTF_8)).wordCount))
 

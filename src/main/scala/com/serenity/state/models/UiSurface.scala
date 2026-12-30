@@ -364,6 +364,11 @@ enum SurfaceContent:
   case ContextMenu(menu: com.serenity.state.models.ContextMenu)
   case CommentLens(state: CommentLensState)
   case MarkdownPreview(bufferId: BufferId, title: String)
+
+  /** A kept version of a document, shown read-only beside Version History from `firstLine` (#1208). `version` is a
+    * buffer of its own, never one of the open buffers.
+    */
+  case VersionPreview(title: String, version: Buffer, firstLine: Int)
   case ModalWorkflow(modal: Modal)
   case Terminal(buffer: String, cursor: Int)
 
@@ -433,6 +438,7 @@ final case class UiSurface(
       case SurfaceContent.Notice(notice, _) if notice.prompt.isDefined               => SurfaceFocusPolicy.Focusable
       case SurfaceContent.Notice(_, _)                                               => SurfaceFocusPolicy.Peek
       case SurfaceContent.FallbackHeader(_)                                          => SurfaceFocusPolicy.Peek
+      case SurfaceContent.VersionPreview(_, _, _)                                    => SurfaceFocusPolicy.Peek
       case SurfaceContent.CommandPalette(_) | SurfaceContent.ModalWorkflow(_) | SurfaceContent.ThemeCreator(_) =>
         SurfaceFocusPolicy.Modal
       case _ if isFloatingPeek => SurfaceFocusPolicy.Peek
