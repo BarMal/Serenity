@@ -74,6 +74,54 @@ class EditorEventReducerSelectionSpec extends AnyFlatSpec with Matchers:
     extended.primarySelection shouldBe Some(Selection(CursorPosition(0, 2), CursorPosition(0, 6).upstream))
   }
 
+  "ExtendSelectionToStartOfFile" should "anchor at the cursor and move the focus to the start of the document" in {
+    val extended = reduce(bufferOf("abc\ndef\nghi", CursorPosition(1, 2)), ExtendSelectionToStartOfFile)
+
+    extended.editing.cursorPositions shouldBe List(CursorPosition(0, 0))
+    extended.primarySelection shouldBe Some(Selection(CursorPosition(1, 2), CursorPosition(0, 0)))
+  }
+
+  it should "keep an existing selection's anchor" in {
+    val selected =
+      bufferOf("abc\ndef\nghi", CursorPosition(1, 1), Some(Selection(CursorPosition(1, 1), CursorPosition(2, 2))))
+
+    reduce(selected, ExtendSelectionToStartOfFile).primarySelection shouldBe
+      Some(Selection(CursorPosition(1, 1), CursorPosition(0, 0)))
+  }
+
+  it should "change nothing more on a repeated press" in {
+    val extended =
+      reduce(
+        bufferOf("abc\ndef\nghi", CursorPosition(1, 2)),
+        ExtendSelectionToStartOfFile,
+        ExtendSelectionToStartOfFile
+      )
+
+    extended.primarySelection shouldBe Some(Selection(CursorPosition(1, 2), CursorPosition(0, 0)))
+  }
+
+  "ExtendSelectionToEndOfFile" should "anchor at the cursor and move the focus to the end of the last line" in {
+    val extended = reduce(bufferOf("abc\ndef\nghij", CursorPosition(1, 2)), ExtendSelectionToEndOfFile)
+
+    extended.editing.cursorPositions shouldBe List(CursorPosition(2, 4))
+    extended.primarySelection shouldBe Some(Selection(CursorPosition(1, 2), CursorPosition(2, 4)))
+  }
+
+  it should "keep an existing selection's anchor" in {
+    val selected =
+      bufferOf("abc\ndef\nghij", CursorPosition(1, 1), Some(Selection(CursorPosition(1, 1), CursorPosition(0, 2))))
+
+    reduce(selected, ExtendSelectionToEndOfFile).primarySelection shouldBe
+      Some(Selection(CursorPosition(1, 1), CursorPosition(2, 4)))
+  }
+
+  it should "change nothing more on a repeated press" in {
+    val extended =
+      reduce(bufferOf("abc\ndef\nghij", CursorPosition(1, 2)), ExtendSelectionToEndOfFile, ExtendSelectionToEndOfFile)
+
+    extended.primarySelection shouldBe Some(Selection(CursorPosition(1, 2), CursorPosition(2, 4)))
+  }
+
   "ExtendSelectionWordLeft" should "anchor at the cursor and move the focus to the previous word boundary" in {
     val extended = reduce(bufferOf("foo bar baz", CursorPosition(0, 11)), ExtendSelectionWordLeft)
 
