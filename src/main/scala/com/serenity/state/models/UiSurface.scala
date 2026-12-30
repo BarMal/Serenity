@@ -203,10 +203,12 @@ object StartupPage:
     val rows = CellWrapping.wrapCells(message, math.max(1, widthCells - 2 * StatusMarginCells))
     if rows.size == 1 then List(message) else rows
 
+/** `startsGroup` marks the first item of a group; the group before it is set apart by a line, never by a row. */
 final case class ContextMenuItem(
     id: String,
     label: String,
-    command: Command
+    command: Command,
+    startsGroup: Boolean = false
 )
 
 final case class ContextMenu(

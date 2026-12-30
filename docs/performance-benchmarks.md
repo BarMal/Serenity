@@ -639,11 +639,14 @@ it.
 `render.markdown.live_preview` read 1.93x (0.593 to 1.024 ms) in one run of a commit and 1.35x (0.365 to 0.442 ms) when
 the same commit's job was re-run, with `layer_cache_on.idle_frame_2x` at 1.69x beside it. So a benchmark past the threshold is
 only *flagged* on the first three pairs. The job then re-measures just the flagged benchmarks (`PerformanceBenchmarks`
-takes benchmark names as arguments) in three fresh pairs on the same runner, `confirm-*` in the uploaded artifact, and
+takes benchmark names as arguments) in seven fresh pairs on the same runner, `confirm-*` in the uploaded artifact, and
 fails only if those pairs are past the threshold too. The confirmation is judged on its own pairs, not pooled with the first
 three: the flagged benchmark was picked for being the worst of about ninety, and pooling would count that luck twice. A
 retained-heap regression is not noisy this way and fails on the first pass. Cost: nothing when no benchmark is
-flagged, and about 5 minutes a run for six runs of a handful of benchmarks when one is. `scripts/test_compare_perf_runs.py`
+flagged, and about 10 minutes when one is (fourteen runs of a handful of benchmarks, at the 43 to 45 seconds six took).
+It was three pairs until #3271 was turned away by `laptop.input.state_manager.two_runtimes.same_text`, which never runs the
+code that pull request changes. On 16 launches of one build on one machine, three against three put that row past 1.3x in
+about 7% of draws and seven against seven in about 2%. The first pass and the threshold are unchanged. `scripts/test_compare_perf_runs.py`
 (`ConfirmBeforeFailingTests`) shows an injected 2x flagged and then confirmed, and a one-off spike flagged and then
 forgiven. By construction the confirmation can only turn failures into passes; the table below measures both passes
 (first pass, and after the confirmation on fresh pairs) rather than assuming them independent.

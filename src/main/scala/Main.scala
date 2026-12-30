@@ -37,7 +37,7 @@ import com.serenity.ui.benchmark.RenderBenchmark
 import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
-import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
+import com.serenity.ui.skia.{FontFamilyStore, RememberedFontFamilies, SkiaTextMeasurer}
 import com.serenity.ui.terminal.{
   AwtScreenInfo,
   SwingBenchmarkWindows,
@@ -431,6 +431,7 @@ object Main extends IOApp:
           val fileDialogSelection = FileDialogSelection.forThisProcess(appConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
           val painter             = TargetFramePainter(host.target)
+          val fontFamilies        = RememberedFontFamilies.in(FontFamilyStore(FontFamilyStore.defaultPath))
           val showFonts = (fonts: com.serenity.ui.fonts.FontLoader.FontConfig) =>
             displayState.update(fonts) >> IO.blocking {
               val display = displayState.snapshot
@@ -473,13 +474,8 @@ object Main extends IOApp:
                   timeout = StartupProbe.Timeout,
                   practice = StartupProbe.practice(host.typeCharacter, sys.props.toMap)
                 )
-              ) >> RendererTrialLaunch.firstFrame(
-                launchOptions,
-                host,
-                startup.backend,
-                smokeReady,
-                frameTimings = frameTimings
-              )
+              ) >> RendererTrialLaunch
+                .firstFrame(launchOptions, host, startup.backend, smokeReady, frameTimings = frameTimings)
 
             val frontendRuntime = FrontendRuntime(
               inputHandler = router =>
@@ -553,7 +549,8 @@ object Main extends IOApp:
                   configNotice = configNotice,
                   recovery = startup.plan,
                   onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
-                  onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame,
+                  onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame >>
+                    fontFamilies.rememberInBackground,
                   makeStateManager = Some((logger, scrollCounting) =>
                     com.serenity.state.manager.StateManager.apply(
                       logger,
@@ -592,7 +589,7 @@ object Main extends IOApp:
                     session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
                   quitRequests = session.quitRequests,
                   fileOrFolderOpen = fileDialog.supportsFileOrFolder,
-                  fontFamilies = SkiaFontCatalogue.catalogue
+                  fontFamilies = fontFamilies.catalogue
                 )
               )
           }

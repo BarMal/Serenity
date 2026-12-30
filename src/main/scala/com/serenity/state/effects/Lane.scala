@@ -25,6 +25,9 @@ enum LaneKey:
   /** Docked outline panels' re-parse after an edit burst: a newer edit supersedes the pending one. */
   case OutlineRefresh
 
+  /** The book beside the focused document, read from disk (#3225): a newer read supersedes one still running. */
+  case Manuscript
+
   /** The cursor readout's rest (#3225): a newer caret move restarts it. */
   case Readout
 

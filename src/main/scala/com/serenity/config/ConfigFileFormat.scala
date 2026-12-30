@@ -257,6 +257,7 @@ object ConfigFileFormat:
       "How strongly the notice strip is tinted by its level, from the theme's own colours: off, subtle or strong"
     ),
     field("notices.accent_bar", "A bar in the notice level's colour down the notice strip's left edge"),
+    field("ui.context_menu.dividers", "A thin line between the groups of the context menu; a terminal shows none"),
     field(
       "editor.wrap_column",
       "Where a line wraps inside the text area, in every mode: edge, a count of cells (80) or of the prose font's ch " +
@@ -483,6 +484,7 @@ object ConfigFileFormat:
     field("ui.command_runner.item_gap_rows", "Blank rows between two results"),
     field("ui.command_runner.cursor_gap_rows", "Rows between the cursor and a command runner opened near it"),
     field("ui.command_runner.show_key_hints", "Show each command's key binding beside it"),
+    field("ui.settings.group_previews", "Preview a selected settings group's contents beneath it, dimmed"),
     field(
       "ui.command_runner.cursor_peek.enabled",
       "Hold or double-tap a bare modifier to peek the command runner near the cursor"

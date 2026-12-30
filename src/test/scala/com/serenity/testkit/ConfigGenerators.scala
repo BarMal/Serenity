@@ -366,6 +366,7 @@ object ConfigGenerators:
       noticePlacement     <- oneOfEnum(NoticePlacement.values)
       noticeTint          <- oneOfEnum(NoticeTint.values)
       noticeAccentBar     <- Gen.oneOf(true, false)
+      menuDividers        <- Gen.oneOf(true, false)
       focusedTextBody     <- Gen.oneOf(true, false)
       toolbar             <- Gen.oneOf(true, false)
       toolbarMode         <- oneOfEnum(ToolbarDisplayMode.values)
@@ -378,9 +379,10 @@ object ConfigGenerators:
       cursorGap <- Gen.option(
         double(AppConfig.MinCommandRunnerCursorGapRows, AppConfig.MaxCommandRunnerCursorGapRows)
       )
-      keyHints     <- Gen.oneOf(true, false)
-      peekEnabled  <- Gen.oneOf(true, false)
-      peekModifier <- oneOfEnum(Modifier.values)
+      keyHints      <- Gen.oneOf(true, false)
+      groupPreviews <- Gen.oneOf(true, false)
+      peekEnabled   <- Gen.oneOf(true, false)
+      peekModifier  <- oneOfEnum(Modifier.values)
       peekTapWindow <- Gen.choose(
         AppConfig.MinCommandRunnerCursorPeekTapWindowMillis,
         AppConfig.MaxCommandRunnerCursorPeekTapWindowMillis
@@ -430,6 +432,7 @@ object ConfigGenerators:
       noticePlacement = noticePlacement,
       noticeTint = noticeTint,
       noticeAccentBar = noticeAccentBar,
+      contextMenuDividers = menuDividers,
       focusedTextBodyEnabled = focusedTextBody,
       contextualToolbarEnabled = toolbar,
       contextualToolbarDisplayMode = toolbarMode,
@@ -437,6 +440,7 @@ object ConfigGenerators:
       commandRunnerItemGapRows = itemGap,
       commandRunnerCursorGapRows = cursorGap,
       commandRunnerShowKeyHints = keyHints,
+      settingsGroupPreviews = groupPreviews,
       commandRunnerCursorPeekEnabled = peekEnabled,
       commandRunnerCursorPeekModifier = peekModifier,
       commandRunnerCursorPeekTapWindowMillis = peekTapWindow,

@@ -163,7 +163,7 @@ class CommandRunnerSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "never make a group's preview rows independently selectable or focusable" in {
-    val runner = settingsRootRunner
+    val runner = settingsRootRunner.copy(groupPreviews = true)
     val resolved = CommandRunnerSurfaceComposition.forRunner(
       runner,
       LayoutRect(0, 0, 90, 12),

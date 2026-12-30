@@ -51,6 +51,7 @@ Large files: a file above warn_above_chars opens with a warning; above tooling_o
 | `notices.placement` | `bottom` | Where notices appear: a strip across the top or the bottom of the window. A question pushes the text aside and waits for an answer; an info or warning overlays the text and leaves by itself |
 | `notices.tint` | `subtle` | How strongly the notice strip is tinted by its level, from the theme's own colours: off, subtle or strong |
 | `notices.accent_bar` | `true` | A bar in the notice level's colour down the notice strip's left edge |
+| `ui.context_menu.dividers` | `true` | A thin line between the groups of the context menu; a terminal shows none |
 | `editor.wrap_column` | `edge` | Where a line wraps inside the text area, in every mode: edge, a count of cells (80) or of the prose font's ch (66ch). With auto gutters a set column is centred. In column mode it is one column's width |
 
 Column mode: an e-reader-style layout of as many columns as fit the wrap column plus the gap between them. Only takes effect while word wrap is also on
@@ -262,6 +263,7 @@ Command runner; auto follows the interface density and the window height
 | `ui.command_runner.item_gap_rows` | `auto` | Blank rows between two results |
 | `ui.command_runner.cursor_gap_rows` | `auto` | Rows between the cursor and a command runner opened near it |
 | `ui.command_runner.show_key_hints` | `true` | Show each command's key binding beside it |
+| `ui.settings.group_previews` | `false` | Preview a selected settings group's contents beneath it, dimmed |
 | `ui.command_runner.cursor_peek.enabled` | `false` | Hold or double-tap a bare modifier to peek the command runner near the cursor |
 | `ui.command_runner.cursor_peek.modifier` | `meta` | The modifier that peeks: ctrl, alt, shift or meta |
 | `ui.command_runner.cursor_peek.tap_window_ms` | `200` | Milliseconds two taps may be apart to count as a double tap |

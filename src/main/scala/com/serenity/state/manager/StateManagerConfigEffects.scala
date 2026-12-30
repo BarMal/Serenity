@@ -253,6 +253,8 @@ final private[manager] class StateManagerConfigEffects(
     intent match
       case Chrome.SetCommandRunnerShowKeyHints(enabled) =>
         updateAppearanceConfig(_.withCommandRunnerShowKeyHints(enabled)).void
+      case Chrome.SetSettingsGroupPreviews(enabled) =>
+        updateAppearanceConfig(_.withSettingsGroupPreviews(enabled)).void
       case Chrome.SetUiElementGap(gap) => updateAppearanceConfig(_.withUiElementGap(Some(gap))).void
       case Chrome.SetUiOutlineThicknessPx(thickness) =>
         updateAppearanceConfig(_.withUiOutlineThicknessPx(thickness)).void
