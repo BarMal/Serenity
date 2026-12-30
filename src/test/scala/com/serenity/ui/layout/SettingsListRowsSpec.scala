@@ -132,3 +132,19 @@ class SettingsListRowsSpec extends AnyFlatSpec with Matchers:
     hints should not be empty
     hints.map(_.tone).distinct shouldBe List(OverlayTone.Muted)
   }
+
+  "The settings breadcrumb" should "draw its parents muted and the current group plain, none of them selected" in {
+    val header = CommandPaletteContentResolver.breadcrumbHeader(List("Settings", "Look", "Interface Layout"), None)
+
+    header.segments.map(_.text) shouldBe List("Settings >", "Look >", "Interface Layout")
+    header.segments.map(_.tone) shouldBe List(OverlayTone.Muted, OverlayTone.Muted, OverlayTone.Normal)
+    header.segments.map(_.selected).distinct shouldBe List(false)
+  }
+
+  it should "show the search term as plain text, without a selection fill" in {
+    val header = CommandPaletteContentResolver.breadcrumbHeader(List("Settings"), Some("density"))
+
+    header.segments.lastOption shouldBe Some(OverlaySegment("density"))
+    header.cursorColumn shouldBe Some(header.plainText.length)
+  }
+

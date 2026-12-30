@@ -241,3 +241,23 @@ class CommandRunnerSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     CommandRunnerSurfaceComposition.frameHeight(state, maxHeight = 20) shouldBe
       CommandRunnerSurfaceComposition.frameHeight(state, maxHeight = 20, roomOnPreferredSide = Int.MaxValue)
   }
+
+  "A header gap" should "leave half a cell under the header and half a cell above the key hints" in {
+    val resolved = CommandRunnerSurfaceComposition.forRunner(
+      settingsRootRunner,
+      LayoutRect(0, 0, 60, 30),
+      itemGapRows = 0.0,
+      itemTargetRows = 3,
+      showKeyHints = true,
+      headerGap = true
+    )
+    val header  = resolved.paintBoxes.headOption.getOrElse(fail("expected a header box"))
+    val items   = resolved.paintBoxes.filter(_.focusId.isDefined)
+    val hints   = resolved.paintBoxes.find(_.text.exists(_.contains("↑↓ move"))).getOrElse(fail("expected key hints"))
+    val lastEnd = items.lastOption.map(box => box.rect.y + box.rect.height).getOrElse(fail("expected items"))
+
+    items.headOption.map(_.rect.y - header.rect.y) shouldBe Some(1.5)
+    (hints.rect.y - lastEnd) should be >= 0.5
+    resolved.hitAt(items.head.rect.x, items.head.rect.y).flatMap(_.focusId) shouldBe items.head.focusId
+  }
+
