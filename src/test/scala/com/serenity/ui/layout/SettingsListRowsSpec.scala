@@ -1,7 +1,8 @@
 package com.serenity.ui.layout
 
 import com.serenity.command.*
-import com.serenity.config.ListRowShape
+import com.serenity.config.{AppConfig, ListRowShape}
+import com.serenity.state.models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -54,7 +55,7 @@ class SettingsListRowsSpec extends AnyFlatSpec with Matchers:
     parts shouldBe ListRowParts(
       OverlaySegment("Density"),
       Some(muted("How much room rows take")),
-      Some(OverlaySegment("Comfortable", selected = true))
+      Some(OverlaySegment("Comfortable"))
     )
   }
 
@@ -113,3 +114,17 @@ class SettingsListRowsSpec extends AnyFlatSpec with Matchers:
     CommandCategory.Settings,
     defaultValue = Some("14")
   )
+
+  "The settings surface's key hints" should "be muted, as the picker's are" in {
+    val runner = CommandRunner.empty
+      .activate(CommandRegistry.default, AppConfig.default)
+      .copy(surface = CommandRunnerSurface.Settings())
+
+    val hints = CommandRunnerSurfaceComposition
+      .forRunner(runner, LayoutRect(0, 0, 60, 20), 0.0, 1, showKeyHints = true)
+      .paintBoxes
+      .filter(_.text.exists(_.contains("↑↓ move")))
+
+    hints should not be empty
+    hints.map(_.tone).distinct shouldBe List(OverlayTone.Muted)
+  }
