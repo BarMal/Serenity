@@ -128,6 +128,11 @@ object AppEventReducer:
       case MenuBarAltTapped =>
         ReducerResult.noEffects(if state.runtime.menuBar.open.isDefined then state.withoutContextMenu else state)
 
+      case MenuBarAltHeld(held) =>
+        ReducerResult.noEffects(
+          state.copy(runtime = state.runtime.copy(menuBar = state.runtime.menuBar.withAltHeld(held)))
+        )
+
       case ChromeSummonLocked =>
         ReducerResult.noEffects(summoned(state, _.lockHeld))
 

@@ -125,6 +125,9 @@ final case class AppConfig(
   def menuBarMode: MenuBarMode =
     interfaceConfig.menuBar
 
+  def menuLetterUnderline: MenuLetterUnderline =
+    interfaceConfig.menuLetterUnderline
+
   def summon: SummonConfig =
     inputConfig.summon
 
@@ -465,6 +468,9 @@ final case class AppConfig(
 
   def withMenuBarMode(mode: MenuBarMode): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(menuBar = mode))
+
+  def withMenuLetterUnderline(underline: MenuLetterUnderline): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(menuLetterUnderline = underline))
 
   def withUiOutlineThicknessPx(thickness: Int): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(outlineThicknessPx = thickness))
