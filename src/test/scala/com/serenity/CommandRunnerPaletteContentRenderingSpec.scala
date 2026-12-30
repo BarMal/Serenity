@@ -101,14 +101,12 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       com.serenity.testkit.TestMeasure.renderCaches()
     )
 
-    val commandLine =
-      (commandContentRect.x until commandContentRect.right)
-        .map(x => surface.getChar(x, commandContentRect.y + 1))
-        .mkString
-        .trim
+    def contentLine(y: Int): String =
+      (commandContentRect.x until commandContentRect.right).map(x => surface.getChar(x, y)).mkString.trim
 
-    commandLine should include("Open")
-    commandLine should include("Open file")
+    // A two-line row: the title on its first line, the description beneath it.
+    contentLine(commandContentRect.y + 1) should include("Open")
+    contentLine(commandContentRect.y + 2) should include("Open file")
     overlay.width shouldBe 72
     // Horizontally centered on screen, not cursor-anchored (bug fix): the palette's width and content bear no
     // relationship to the cursor's column.

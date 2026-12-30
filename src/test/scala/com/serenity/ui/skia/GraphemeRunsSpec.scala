@@ -97,8 +97,10 @@ final class GraphemeRunsSpec extends AnyFlatSpec with Matchers:
   private def base: ShapingFont =
     baseFonts.headOption.map((_, font) => ShapingFont(font, ligatures = true)).getOrElse(fail("no bundled font"))
 
+  private val SurfaceWidth = 420
+
   private def pixels(stretch: SkiaShapedStretch, from: Int, until: Int): Array[Int] =
-    val surface = Surface.Companion.makeRasterN32Premul(420, 60)
+    val surface = Surface.Companion.makeRasterN32Premul(SurfaceWidth, 60)
     val paint   = new Paint()
     try
       val _ = surface.getCanvas.clear(0xffffffff)
@@ -122,28 +124,37 @@ final class GraphemeRunsSpec extends AnyFlatSpec with Matchers:
     if text.contains('\t') then routed.indices.forall(at => lightness(routed(at)) <= lightness(reference(at)))
     else java.util.Arrays.equals(routed, reference)
 
-  "Text shaped in grapheme runs" should "land and draw as TextLine has it, whatever scripts are mixed" in {
-    val failures =
-      for
-        (name, font) <- baseFonts
-        shaping   = ShapingFont(font, ligatures = true)
-        routed    = new SkiaShapedTextCache()
-        reference = new SkiaShapedTextCache()
-        text       <- samples(150) ++ Words.map(_._2)
-        boundaries <- graphemesOf(text, font).toList
-        mine = routed.stretchOf(text, shaping)
-        if mine.isInstanceOf[ClusterStretch]
-        theirs =
-          if text.contains('\t') then reference.shapeTabbedLine(text, shaping) else reference.shapeLine(text, shaping)
-        what <-
-          boundaries.find(at => mine.leftEdgeOf(at) != theirs.leftEdgeOf(at)).map(at => s"edge $at").toList ++
-            List(0, boundaries(1)).distinct
-              .filter(_ < text.length)
-              .filterNot(from => drawsAlike(text, pixels(mine, from, text.length), pixels(theirs, from, text.length)))
-              .map(from => s"pixels from $from")
-      yield s"$name / ${described(text)}: $what"
+  /** Each pixel two drawings disagree on, and by how much lighter the first is. */
+  private def pixelsApart(routed: Array[Int], reference: Array[Int]): String =
+    routed.indices
+      .filter(at => routed(at) != reference(at))
+      .map(at => s"${at % SurfaceWidth},${at / SurfaceWidth}:${lightness(routed(at)) - lightness(reference(at))}")
+      .mkString(" ")
 
-    withClue(s"${failures.size} differences, first: ${failures.take(15).mkString("; ")}\n")(failures shouldBe empty)
+  private[skia] def differences: Vector[String] =
+    for
+      (name, font) <- baseFonts
+      shaping   = ShapingFont(font, ligatures = true)
+      routed    = new SkiaShapedTextCache()
+      reference = new SkiaShapedTextCache()
+      text       <- samples(150) ++ Words.map(_._2)
+      boundaries <- graphemesOf(text, font).toList
+      mine = routed.stretchOf(text, shaping)
+      if mine.isInstanceOf[ClusterStretch]
+      theirs =
+        if text.contains('\t') then reference.shapeTabbedLine(text, shaping) else reference.shapeLine(text, shaping)
+      what <-
+        boundaries.find(at => mine.leftEdgeOf(at) != theirs.leftEdgeOf(at)).map(at => s"edge $at").toList ++
+          List(0, boundaries(1)).distinct
+            .filter(_ < text.length)
+            .map(from => (from, pixels(mine, from, text.length), pixels(theirs, from, text.length)))
+            .filterNot((_, drawn, expected) => drawsAlike(text, drawn, expected))
+            .map((from, drawn, expected) => s"pixels from $from: ${pixelsApart(drawn, expected)}")
+    yield s"$name / ${described(text)}: $what"
+
+  "Text shaped in grapheme runs" should "land and draw as TextLine has it, whatever scripts are mixed" in {
+    val found = differences
+    withClue(s"${found.size} differences, first: ${found.take(15).mkString("; ")}\n")(found shouldBe empty)
   }
 
   it should "not go through TextLine for ordinary words, in any script an installed font has" in {

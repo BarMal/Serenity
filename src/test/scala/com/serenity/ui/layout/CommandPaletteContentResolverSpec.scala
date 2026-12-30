@@ -95,9 +95,15 @@ class CommandPaletteContentResolverSpec extends AnyFlatSpec with Matchers:
     // registry passed here (see `SurfaceContentResolverCommandPaletteSpec`'s "render root search text..." comment on the same
     // behavior), so other unrelated rows can legitimately appear alongside the command match this test targets, and
     // `bindingFor` can attach a real default hotkey (e.g. "ctrl+o") looked up by intent -- so this only pins the
-    // category tag and description this resolver is responsible for, not the full row text.
-    val openRow = resolved.rows
-      .find(row => row.plainText.startsWith("[File] Open") && row.plainText.contains("Open file"))
+    // category tag and description this resolver is responsible for, not the full row text. The category leads the
+    // row's trailing part, ahead of any binding.
+    val openRow = resolved.rows.find(row =>
+      row.layout match
+        case OverlayRowLayout.List(_, parts) =>
+          parts.title.text == "Open" && parts.description.map(_.text).contains("Open file") &&
+          parts.trailing.exists(_.text.startsWith("File"))
+        case _ => false
+    )
     openRow shouldBe defined
   }
 

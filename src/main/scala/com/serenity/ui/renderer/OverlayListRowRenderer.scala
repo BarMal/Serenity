@@ -1,0 +1,108 @@
+package com.serenity.ui.renderer
+
+import com.serenity.config.ListRowShape
+import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.{CellMetrics, ListRowLayout, ListRowParts, ListRowPiece, OverlaySegment, OverlayTone}
+import com.serenity.ui.theme.Theme
+
+/** Paints a palette or settings list row from [[ListRowLayout]]'s placement. A surface that measures text places and
+  * cuts the parts by pixels, one cell's width apart; a cell grid does both in cells. A selected row's title alone is
+  * drawn in the focus style: the row's tint already marks the selection.
+  */
+private[renderer] object OverlayListRowRenderer:
+
+  def render(
+    surface: RenderSurface,
+    x: Int,
+    y: Int,
+    width: Int,
+    shape: ListRowShape,
+    parts: ListRowParts,
+    selected: Boolean,
+    theme: Theme,
+    rowForeground: RenderColor,
+    rowBackground: RenderColor,
+    font: FontSpec,
+    cellMetrics: CellMetrics,
+    advances: MeasuredTextAdvances,
+    pixelY: Option[Int],
+    textInsetPx: Double
+  ): Unit =
+    val cellWidthPx = cellMetrics.charWidth.toDouble
+    val measuring   = surface.text.measuresText && cellWidthPx > 0
+    val placement =
+      if measuring then
+        // The glyph pass is shifted in by the inset, so the trailing part keeps the same margin on the right.
+        val roomPx = math.max(0.0, width * cellWidthPx - 2 * textInsetPx)
+        ListRowLayout.place(parts, shape, roomPx, cellWidthPx, text => measured(text, advances, font))
+      else ListRowLayout.place(parts, shape, width.toDouble, 1.0, _.length.toDouble)
+    val unitPx    = if measuring then 1.0 else cellWidthPx
+    val firstLine = pixelY.getOrElse(cellMetrics.toPixelY(y))
+
+    def draw(piece: ListRowPiece, segment: OverlaySegment, bold: Boolean): Unit =
+      val offsetPx = piece.x * unitPx
+      val column   = if measuring then math.floor(offsetPx / cellWidthPx).toInt else piece.x.toInt
+      val lineY    = y + piece.line
+      // A segment fills a background as many cells wide as it has characters, which on a measuring surface runs past
+      // its glyphs; the row's own background is already down, so the fill is kept inside the row.
+      def clipped(paint: => Unit): Unit =
+        surface.panelOutlines.fold(paint)(_.withRectClip(x, lineY, width, 1)(paint))
+      // The glyph pass is shifted in by the text inset, so the clip steps back out to sit on the row itself.
+      surface.text.withLogicalPixelRow(lineY, firstLine + piece.line * cellMetrics.lineHeight) {
+        surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
+          clipped {
+            val inRow = if measuring then offsetPx - column * cellWidthPx else 0.0
+            surface.pixels.withPixelTranslation(textInsetPx + inRow, 0.0) {
+              if bold then surface.enableStyle(theme.focusStyle)
+              OverlaySegmentRowRenderer.renderSegmentText(
+                surface,
+                x + column,
+                lineY,
+                piece.text.length,
+                piece.text,
+                segment,
+                theme,
+                rowForeground,
+                rowBackground,
+                font
+              )
+              if bold then surface.disableStyle(theme.focusStyle)
+            }
+          }
+        }
+      }
+
+    if shape == ListRowShape.TwoLine then
+      surface.setForegroundColor(rowForeground)
+      surface.setBackgroundColor(rowBackground)
+      // The glyph pass is shifted in by the text inset; the blank is the row's background, so it starts at the row.
+      surface.text.withLogicalPixelRow(y + 1, firstLine + cellMetrics.lineHeight) {
+        surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
+          CharacterRenderer.renderStringPlain(surface, x, y + 1, " " * width)
+        }
+      }
+
+    val onSelection = Option.when(selected)(mutedOnSelection(theme, rowBackground))
+    def shown(segment: OverlaySegment): OverlaySegment =
+      onSelection
+        .filter(_ => segment.tone == OverlayTone.Muted && segment.foregroundColor.isEmpty)
+        .fold(segment)(color => segment.copy(foregroundColor = Some(color)))
+
+    placement.title.foreach(draw(_, shown(parts.title), bold = selected))
+    placement.description.zip(parts.description).foreach((piece, segment) => draw(piece, shown(segment), bold = false))
+    placement.trailing.zip(parts.trailing).foreach((piece, segment) => draw(piece, shown(segment), bold = false))
+
+  /** Muted text on a selected row: the theme's muted colour reads too faintly on the selection, so it is the
+    * selection's own foreground, blended toward muted only as far as it keeps 4.5:1 against `background`.
+    */
+  def mutedOnSelection(theme: Theme, background: RenderColor): RenderColor =
+    val foreground = theme.selection.foreground
+    (10 to 0 by -1).iterator
+      .map(step => foreground.blendToward(theme.muted, step / 10.0))
+      .find(Theme.contrastRatio(_, background) >= MinimumContrast)
+      .getOrElse(foreground)
+
+  private val MinimumContrast = 4.5
+
+  private def measured(text: String, advances: MeasuredTextAdvances, font: FontSpec): Double =
+    if text.isEmpty then 0.0 else advances.advanceOf(text, font).toDouble

@@ -93,19 +93,19 @@ private[layout] object FloatingSurfaceSizing:
           hasFooter = false,
           borderCells = borderCells,
           itemGapRows = state.effectiveUiElementGap,
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity)
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
         )
       case SurfaceContent.ContextMenu(menu) =>
         ContextMenuSurfaceComposition.frameHeight(
           menu,
           itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity)
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
         )
       case SurfaceContent.CommentLens(lens) =>
         CommentLensSurfaceComposition.frameHeight(lens)
       case SurfaceContent.ModalWorkflow(modal) =>
         ModalSurfaceComposition.frameHeightFor(modal, maxWidth, state)
-      case SurfaceContent.Terminal(_, _) | SurfaceContent.Outline(_, _, _) | SurfaceContent.Comments(_, _, _) |
+      case SurfaceContent.Terminal(_, _) | SurfaceContent.Outline(_, _, _, _) | SurfaceContent.Comments(_, _, _) |
           SurfaceContent.Diagnostics(_, _, _) | SurfaceContent.MarkdownPreview(_, _) =>
         math.min(8, math.max(4, maxHeight - 1))
       // A version is read like the document itself, so it takes all the height there is.

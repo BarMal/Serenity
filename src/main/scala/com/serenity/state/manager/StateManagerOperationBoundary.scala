@@ -273,9 +273,9 @@ final private[manager] class StateManagerOperationBoundary private (
         DebouncedEffects.outlineRefresh(requested.persisted.config.outlineDebounce),
         modelCommit.currentState.flatMap { snapshot =>
           snapshot.persisted.buffers.get(bufferId).traverse_ { buffer =>
-            IO.delay(PanelSymbolLookup.countedOutlineSymbols(snapshot, buffer))
-              .flatMap(symbols =>
-                postResult(EffectResult.OutlineRefreshed(bufferId, buffer.document.contentVersion, symbols))
+            IO.delay(PanelContentSync.countedOutlineRows(snapshot, buffer))
+              .flatMap((scope, rows) =>
+                postResult(EffectResult.OutlineRefreshed(bufferId, buffer.document.contentVersion, rows, scope))
               )
           }
         }

@@ -20,6 +20,7 @@ import com.serenity.state.models.{
   FindMatches,
   FindSearchRequest,
   ListPicker,
+  OutlineScope,
   ReadoutAnchor,
   SessionListPurpose,
   SpellCheckCacheEntry,
@@ -49,7 +50,12 @@ private[manager] enum EffectResult:
   case FindSearchCompleted(request: FindSearchRequest, matches: FindMatches)
 
   /** The outline of `bufferId` as of `contentVersion`, for docked outline panels. */
-  case OutlineRefreshed(bufferId: BufferId, contentVersion: Long, symbols: List[Symbol])
+  case OutlineRefreshed(
+      bufferId: BufferId,
+      contentVersion: Long,
+      symbols: List[Symbol],
+      scope: OutlineScope = OutlineScope.Document
+  )
 
   /** The book beside documents in `folder` (#3225), or `None` when that folder holds none. */
   case BookOutlineRead(folder: java.nio.file.Path, book: Option[BookOutline])
@@ -175,8 +181,8 @@ private[manager] object EffectResult:
       case FindSearchCompleted(request, matches) =>
         val found = ModalEventReducer.applyFindSearchResults(state, request, matches.results, matches.capped)
         CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
-      case OutlineRefreshed(bufferId, contentVersion, symbols) =>
-        PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols)
+      case OutlineRefreshed(bufferId, contentVersion, symbols, scope) =>
+        PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols, scope)
       case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)
       case ReadoutRested(anchor)         => CursorReadoutRest.rested(state, anchor)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>

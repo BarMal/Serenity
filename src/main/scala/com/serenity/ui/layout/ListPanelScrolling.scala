@@ -39,10 +39,10 @@ object ListPanelScrolling:
         val shown    = DirectoryTreeData.rowList(tree, selectedPath, scroll, rows)
         val scrolled = scroll.scrolledBy(lines, shown.items.size, shown.selected, rows)
         Some(SurfaceContent.DirectoryTree(tree, selectedPath, scrolled))
-      case SurfaceContent.Outline(symbols, active, scroll) if listsItems(frameRect) =>
+      case outline @ SurfaceContent.Outline(symbols, active, scroll, _) if listsItems(frameRect) =>
         val highlighted = active.orElse(cursorEntry(symbols, cursor))
         val scrolled    = scrolledBy(scroll, symbols.map(_.location), highlighted, lines, rows)
-        Some(SurfaceContent.Outline(symbols, active, scrolled))
+        Some(outline.copy(scroll = scrolled))
       case SurfaceContent.Comments(symbols, active, scroll) if listsItems(frameRect) =>
         val highlighted = active.orElse(cursorEntry(symbols, cursor))
         val scrolled    = scrolledBy(scroll, symbols.map(_.location), highlighted, lines, rows)

@@ -121,7 +121,7 @@ object PinnedPanelViewModel:
         case SurfaceContent.MarkdownPreview(bufferId, title) =>
           val content = state.flatMap(_.persisted.buffers.get(bufferId)).map(_.document.content)
           SurfaceContentResolver.resolveBufferMarkdownPreview(title, content, rect, SurfaceRenderMode.Pinned, cache)
-        case SurfaceContent.Outline(symbols, activeLocation, scroll) =>
+        case SurfaceContent.Outline(symbols, activeLocation, scroll, _) =>
           SurfaceContentResolver.resolve(
             SurfaceContent.Outline(symbols, activeSymbolLocation(symbols, activeLocation, state), scroll),
             rect,
@@ -156,7 +156,7 @@ object PinnedPanelViewModel:
     surface.content match
       case SurfaceContent.DirectoryTree(tree, selectedPath, scroll) =>
         DirectoryTreeSurfaceComposition.forTree(tree, selectedPath, scroll, rect)
-      case SurfaceContent.Outline(symbols, activeLocation, scroll) =>
+      case SurfaceContent.Outline(symbols, activeLocation, scroll, _) =>
         OutlineSurfaceComposition.forOutline(
           symbols,
           activeSymbolLocation(symbols, activeLocation, state),
