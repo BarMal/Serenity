@@ -225,17 +225,17 @@ final class RendererFrameState(initialCapacity: Int):
 
   private[renderer] val screenSnapshots = new ScreenSnapshots(cacheCapacity)
 
-  /** Each pane's [[PaneFrameRecord.rowGhosts]] as of the previous frame planned for a surface, to find the rows whose
-    * ghost changed without any buffer damage saying so.
+  /** Each pane's [[PaneFrameRecord.rowOverlays]] as of the previous frame planned for a surface, to find the rows whose
+    * ghost or readout changed without any buffer damage saying so.
     */
   private val previousRowGhosts =
-    new BoundedRefCache[SurfaceContentIdentity, Map[PaneId, Vector[Option[String]]]](cacheCapacity)
+    new BoundedRefCache[SurfaceContentIdentity, Map[PaneId, Vector[Option[RowOverlay]]]](cacheCapacity)
 
-  def previousRowGhostsFor(key: SurfaceContentIdentity): Map[PaneId, Vector[Option[String]]] =
+  def previousRowGhostsFor(key: SurfaceContentIdentity): Map[PaneId, Vector[Option[RowOverlay]]] =
     previousRowGhosts.get(key).getOrElse(Map.empty)
 
-  def rememberRowGhosts(key: SurfaceContentIdentity, ghosts: Map[PaneId, Vector[Option[String]]]): Unit =
-    previousRowGhosts.put(key, ghosts)
+  def rememberRowGhosts(key: SurfaceContentIdentity, overlays: Map[PaneId, Vector[Option[RowOverlay]]]): Unit =
+    previousRowGhosts.put(key, overlays)
 
   /** What each surface's line numbers looked like when it was last planned: a number repaints only when its look
     * changes.
