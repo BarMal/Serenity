@@ -47,7 +47,7 @@ private[renderer] object RendererPaneChrome:
       surface.setForegroundColor(look.foreground)
       fillHeader(headerRect, look.fill, state, context, contract)
 
-      val title     = titleOf(buffer)
+      val title     = titleOf(buffer, state.persisted.config.interfaceConfig.fileNamePlaces.paneHeader)
       val maxWidth  = math.max(1, titleRect.width - 2)
       val shown     = if title.length > maxWidth then title.take(maxWidth - 3) + "..." else title
       val markStyle = if surface.addressesPixels then TextStyle.bold else TextStyle.bold.combine(TextStyle.underlined)
@@ -62,10 +62,10 @@ private[renderer] object RendererPaneChrome:
         surface.disableStyle(markStyle)
         titleSpanPx.filter(_ => surface.addressesPixels).foreach(markActive(_, headerRect, theme, state, context))
 
-  private def titleOf(buffer: Option[Buffer]): String =
+  private def titleOf(buffer: Option[Buffer], named: Boolean): String =
     buffer.fold("No Buffer") { shown =>
-      val name = shown.document.filePath.fold(s"Buffer ${shown.id.value}")(_.getFileName.toString)
-      if shown.document.isDirty then s"$name - unsaved" else name
+      val name = Option.when(named)(shown.document.filePath.fold(s"Buffer ${shown.id.value}")(_.getFileName.toString))
+      (name.toList ++ Option.when(shown.document.isDirty)("unsaved")).mkString(" - ")
     }
 
   private def fillHeader(
@@ -122,8 +122,9 @@ private[renderer] object RendererPaneChrome:
           TextVerticalAlignment.Top,
           measurer
         )
-        context.surface.text
-          .drawRunPx(placed.xPx, placed.yPx, placed.widthPx, placed.lineHeightPx, placed.ascentPx, title)
+        if title.nonEmpty then
+          context.surface.text
+            .drawRunPx(placed.xPx, placed.yPx, placed.widthPx, placed.lineHeightPx, placed.ascentPx, title)
         Some((placed.xPx, placed.widthPx))
       case None =>
         val centerX = titleRect.x + math.max(0, (titleRect.width - title.length) / 2)
@@ -137,8 +138,13 @@ private[renderer] object RendererPaneChrome:
     state: AppState,
     context: RenderContext
   ): Unit =
-    val (leftPx, widthPx) = titleSpanPx
-    val thickness         = math.round(state.persisted.config.scaledUiOutlineThicknessPx).max(1)
+    // A header with nothing to say is still marked, along its whole width.
+    val (leftPx, widthPx) =
+      if titleSpanPx._2 > 0.0f then titleSpanPx
+      else
+        val metrics = context.cellMetrics
+        (metrics.toPixelX(headerRect.x).toFloat, (headerRect.width * metrics.charWidth).toFloat)
+    val thickness = math.round(state.persisted.config.scaledUiOutlineThicknessPx).max(1)
     context.surface.pixels.fillPixelRect(
       math.floor(leftPx.toDouble).toInt,
       context.cellMetrics.toPixelY(headerRect.bottom) - thickness,

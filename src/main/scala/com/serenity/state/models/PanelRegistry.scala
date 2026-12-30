@@ -40,6 +40,7 @@ object PanelId:
       case SurfaceContent.StartPage(_)              => None
       case SurfaceContent.QuickInfo(_)              => None
       case SurfaceContent.FilePreview(_, _)         => None
+      case SurfaceContent.VersionPreview(_, _, _)   => None
       case SurfaceContent.SymbolDefinition(_, _)    => None
       case SurfaceContent.StatusLine(_)             => None
       case SurfaceContent.FallbackHeader(_)         => None

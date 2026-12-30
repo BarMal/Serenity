@@ -231,3 +231,30 @@ class ContextMenuSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     ContextMenuSurfaceComposition.preferredWidth(ContextMenu("E", Focus.EditorPane(PaneId(0)), items)) shouldBe
       2 + "Word wrap".length + 2 + "Alt+Z".length + 2
   }
+
+  "A menu bar item with a letter" should "underline it in its label, beside its key" in {
+    val box = itemBoxes(
+      List(ContextMenuItem.running("save", "Save", save).copy(accelerator = Some("Ctrl+S"), mnemonic = Some(0)))
+    ).head
+    box.segments.map(segment => (segment.text, segment.mnemonic)) shouldBe List("Save" -> Some(0), "Ctrl+S" -> None)
+  }
+
+  it should "underline it with no key, as one segment in the label's tone, highlighted as the only item" in {
+    val box =
+      itemBoxes(List(ContextMenuItem.running("save", "Save", save).copy(enabled = false, mnemonic = Some(2)))).head
+    box.segments shouldBe List(OverlaySegment("Save", selected = true, tone = OverlayTone.Muted, mnemonic = Some(2)))
+  }
+
+  it should "count the check column before its label" in {
+    val boxes = itemBoxes(
+      List(
+        ContextMenuItem.running("wrap", "Word wrap", save).copy(checked = Some(true), mnemonic = Some(0)),
+        ContextMenuItem.running("save", "Save", save).copy(mnemonic = Some(1))
+      )
+    )
+    boxes.map(_.segments.map(_.mnemonic)) shouldBe List(List(Some(2)), List(Some(3)))
+  }
+
+  "A menu item with no letter" should "paint as before, with no segments of its own" in {
+    itemBoxes(List(ContextMenuItem.running("save", "Save", save))).head.segments shouldBe Nil
+  }

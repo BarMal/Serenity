@@ -33,16 +33,17 @@ object FontFamilyCatalog:
     * macOS and Windows have no fontconfig, and a bare server may have none either.
     */
   private[serenity] def machine(listed: => Option[List[Fontconfig.Listed]]): FontFamilyCatalog =
-    lazy val families = listed.getOrElse(Nil)
+    lazy val installed = listed.getOrElse(Nil)
+    lazy val families  = installed.filterNot(family => BundledFamily.ships(family.family))
     lazy val text = offered(
-      List(FontLoader.BundledProseFontFamily, LogicalFontFamilies.SansSerif, LogicalFontFamilies.Serif),
+      BundledFamily.prose ++ List(LogicalFontFamilies.SansSerif, LogicalFontFamilies.Serif),
       families.filterNot(_.fixedPitch)
     )
     new FontFamilyCatalog(
-      offered(List(FontLoader.BundledCodeFontFamily, LogicalFontFamilies.Monospaced), families.filter(_.fixedPitch)),
+      offered(BundledFamily.code :+ LogicalFontFamilies.Monospaced, families.filter(_.fixedPitch)),
       text,
       text,
-      machineListed = families.nonEmpty
+      machineListed = installed.nonEmpty
     )
 
   private def offered(named: List[String], listed: List[Fontconfig.Listed]): List[String] =

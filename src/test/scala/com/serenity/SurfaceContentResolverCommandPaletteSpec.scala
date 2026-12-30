@@ -260,7 +260,7 @@ class SurfaceContentResolverCommandPaletteSpec extends AnyFlatSpec with Matchers
     floating.rows.map(_.plainText) should contain allOf (
       "Java - Use Java mode for the current buffer. - Settings",
       "JavaScript - Use JavaScript mode for the current buffer. - Settings",
-      "Java"
+      "Java - Language Tools > Buffer Language - Global"
     )
     floating.rows.headOption.map(_.plainText) shouldBe Some("Java - Use Java mode for the current buffer. - Settings")
     floating.rows.headOption.map(_.selected) shouldBe Some(true)

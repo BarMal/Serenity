@@ -539,6 +539,9 @@ class CheckAotTrainsTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Cannot archive", result.stdout + result.stderr)
             self.assertIn("could not be trained", result.stdout + result.stderr)
+            # The usual cause, and what to do about it, so whoever trips it needn't rediscover them.
+            self.assertIn("#3321", result.stderr)
+            self.assertIn("-Dserenity.warmup.palette=false", result.stderr)
 
     def test_fails_without_a_jar(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
