@@ -49,7 +49,8 @@ object ListPickerComposition:
       case Loadable.Empty(text)  => messageRows(text, OverlayTone.Muted)
       case Loadable.Failed(text) => messageRows(text, OverlayTone.Error)
       case Loadable.Ready(choices) =>
-        val visible = choices.visible(VisibleRows).toList
+        val room    = content.height - firstChoiceRow - (if picker.hasMore then 1 else 0) - trailingRows(picker)
+        val visible = fitted(choices.visible(VisibleRows).toList, choices.selected, room, listRowShape)
         val tops    = visible.scanLeft(firstChoiceRow)((top, shown) => top + choiceHeight(shown._1, listRowShape))
         val choiceRows = visible.zip(tops).map {
           case ((choice, index), top) =>
@@ -116,6 +117,25 @@ object ListPickerComposition:
       semanticLabel = Some(field.text),
       cursorOffset = Some(field.caret)
     )
+
+  /** The rows under the choices: a refusal reason, then the key hints. */
+  private def trailingRows(picker: ListPicker): Int = picker.message.size + shownFooter(picker).size
+
+  /** The window's choices that fit `room` rows. A frame capped by the viewport has less room than the window asks for,
+    * so choices go from the bottom until the highlighted one is last, then from the top: moving down scrolls.
+    */
+  private def fitted(
+    window: List[(ListChoice, Int)],
+    selected: Option[Int],
+    room: Int,
+    shape: ListRowShape
+  ): List[(ListChoice, Int)] =
+    def height(shown: List[(ListChoice, Int)]) = shown.map((choice, _) => choiceHeight(choice, shape)).sum
+    def trim(shown: List[(ListChoice, Int)]): List[(ListChoice, Int)] =
+      if shown.size <= 1 || height(shown) <= room then shown
+      else if selected.exists(index => shown.lastOption.exists(_._2 == index)) then trim(shown.drop(1))
+      else trim(shown.dropRight(1))
+    trim(window)
 
   /** A command picker choice is a list row, two cells tall when two-line; every other choice keeps one row. */
   private def choiceHeight(choice: ListChoice, shape: ListRowShape): Int =
