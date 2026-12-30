@@ -9,7 +9,7 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
 import com.serenity.command.{Command, CommandCategory, CommandIntent, FileIntent, VersionHistoryCommands}
-import com.serenity.keystroke.events.{InsertChar, Undo}
+import com.serenity.keystroke.events.{Enter, InsertChar, Undo}
 import com.serenity.session.VersionReason
 import com.serenity.state.models.*
 import com.serenity.testkit.{SharedDictionary, TestMeasure}
@@ -116,6 +116,23 @@ class VersionHistoryStateManagerSpec extends AnyFlatSpec with Matchers with Stat
 
     run(f.editor.applyEvent(Undo))
     textOf(f.editor.getCurrentState.unsafeRunSync(), f) shouldBe "A. B. COpening line."
+  }
+
+  "Naming this version" should "keep the text under that name, which the picker then shows" in {
+    val f = fixture()
+    typedAndSaved(f, "A. ")
+    run(f.editor.applyEvent(InsertChar('B')))
+
+    run(f.editor.executeCommand(VersionHistoryCommands.name))
+    awaitState(f.editor)(_.runtime.uiSurfaces.exists(_.content match
+      case SurfaceContent.ModalWorkflow(Modal.TextPrompt(prompt)) =>
+        prompt.purpose == TextPromptPurpose.VersionName(f.bufferId)
+      case _ => false)).timeout(20.seconds).unsafeRunSync()
+    run("First draft".toList.traverse_(char => f.editor.applyEvent(InsertChar(char))) >> f.editor.applyEvent(Enter))
+
+    val named = browsed(f, 2).head
+    named.label shouldBe "First draft"
+    named.detail.exists(_.startsWith("Named")) shouldBe true
   }
 
 end VersionHistoryStateManagerSpec

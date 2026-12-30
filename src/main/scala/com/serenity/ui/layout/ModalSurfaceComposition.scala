@@ -113,6 +113,7 @@ object ModalSurfaceComposition:
       case TextPromptPurpose.GotoLine        => "goto-line"
       case TextPromptPurpose.SessionName(_)  => "session-name"
       case TextPromptPurpose.RenameSymbol(_) => "rename-symbol"
+      case TextPromptPurpose.VersionName(_)  => "version-name"
     inputPlan(prompt.label, prompt.input, focusId, frameRect, prompt.field.caret)
 
   private def findPlan(
