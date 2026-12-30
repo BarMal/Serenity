@@ -167,3 +167,19 @@ class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
     lines.map(_.split(' ').last) shouldBe Vector("icon=shown")
     refused shouldBe empty
   }
+
+  // Sway tiles a Wayland window and so never maximises it; its X server does.
+  it should "be maximised and restored on an X server, as SDL reports" taggedAs SdlNativeTest in {
+    assume(onX11, "no X server to open a window on")
+    val ((maximised, restored), refused) = controlling("x11") { (window, control) =>
+      for
+        _         <- window.clearAndSwap(0f, 0f, 0f) *> IO.sleep(300.millis)
+        _         <- window.onSdlThread(_.maximizeWindow(window.handle))
+        maximised <- eventually(Option.when(control.isMaximized)(true))
+        _         <- window.onSdlThread(_.restoreWindow(window.handle))
+        restored  <- eventually(Option.when(!control.isMaximized)(true))
+      yield (maximised, restored)
+    }
+    (maximised, restored) shouldBe (true, true)
+    refused shouldBe empty
+  }
