@@ -82,10 +82,10 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
     ),
     "goto line" -> List(
       "command:goto-line",
+      "command:toggle-outline-scope",
       "command:lsp-hover",
       "command:lsp-completion",
-      "command:apply-writing-preset",
-      "command:clear-recent-files"
+      "command:apply-writing-preset"
     ),
     "test" -> List(
       "command:project-test",
@@ -147,8 +147,8 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
       "setting:settings-look-advanced/tab-max-width",
       "command:toggle-tab-list",
       "command:change-indentation",
-      "command:toggle-explorer-panel",
-      "command:toggle-outline-panel"
+      "command:toggle-outline-scope",
+      "command:toggle-explorer-panel"
     ),
     "split" -> List(
       "command:split-pane-horizontal",

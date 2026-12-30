@@ -44,6 +44,15 @@ class MacEditingBindingsSpec extends AnyFlatSpec with Matchers:
     editor(mac, EditorKeyAction.MoveToEndOfFile) should contain(key(InputKey.ArrowDown, Modifier.Meta))
   }
 
+  they should "extend to the start and end of the document on Cmd+Shift+Up/Down" in {
+    editor(mac, EditorKeyAction.ExtendSelectionToStartOfFile) should contain(
+      key(InputKey.ArrowUp, Modifier.Meta, Modifier.Shift)
+    )
+    editor(mac, EditorKeyAction.ExtendSelectionToEndOfFile) should contain(
+      key(InputKey.ArrowDown, Modifier.Meta, Modifier.Shift)
+    )
+  }
+
   they should "keep every binding the other platforms have" in
     EditorKeyAction.defaultBindingsFor(linux).foreach { (action, triggers) =>
       editor(mac, action) should contain allElementsOf triggers
@@ -60,6 +69,21 @@ class MacEditingBindingsSpec extends AnyFlatSpec with Matchers:
       .map(_.keyType) should
       not contain InputKey.ArrowLeft
   }
+
+  "Every platform's editor defaults" should "extend to the start and end of the document on Ctrl+Shift+Home/End" in
+    List(mac, linux).foreach { os =>
+      editor(os, EditorKeyAction.ExtendSelectionToStartOfFile) should contain(
+        key(InputKey.Home, Modifier.Ctrl, Modifier.Shift)
+      )
+      editor(os, EditorKeyAction.ExtendSelectionToEndOfFile) should contain(
+        key(InputKey.End, Modifier.Ctrl, Modifier.Shift)
+      )
+    }
+
+  "The other platforms' document-end extensions" should "not use Cmd" in
+    List(EditorKeyAction.ExtendSelectionToStartOfFile, EditorKeyAction.ExtendSelectionToEndOfFile).foreach { action =>
+      editor(linux, action).filter(_.modifiers.contains(Modifier.Meta)) shouldBe empty
+    }
 
   "Directional focus" should "move to Cmd+Option+Arrow on macOS and stay on Alt+Arrow elsewhere" in {
     HotkeyConfig.defaultBindingsFor(mac).getOrElse(HotkeyAction.FocusLeft, Nil) shouldBe

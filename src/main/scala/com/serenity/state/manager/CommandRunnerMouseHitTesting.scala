@@ -20,8 +20,7 @@ import com.serenity.ui.layout.*
   * reason this needs an interface at all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class CommandRunnerMouseHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     authoritativeScene: AuthoritativeUiScene
 )
 
@@ -31,12 +30,12 @@ final private[manager] case class CommandRunnerMouseHitTestingPort(
 final private[manager] class CommandRunnerMouseHitTesting(port: CommandRunnerMouseHitTestingPort):
 
   def handleCommandRunnerMouseHover(event: MouseInputEvent, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(
+    MouseTransition.commit(port.reductions)(
       CommandRunnerMouseHitTesting.hover(event, state, port.authoritativeScene)
     )
 
   def handleCommandRunnerMouseClick(click: MouseClick, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(
+    MouseTransition.commit(port.reductions)(
       CommandRunnerMouseHitTesting.click(click, state, port.authoritativeScene)
     )
 
@@ -97,7 +96,7 @@ private[manager] object CommandRunnerMouseHitTesting:
               runner,
               node.frameRect,
               state.persisted.config.effectiveCommandRunnerItemGapRows,
-              SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity),
+              SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config),
               showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints
             )
             .hitAt(event.col.toDouble, event.row.toDouble)
@@ -134,8 +133,7 @@ private[manager] object CommandRunnerMouseHitTesting:
               hasFooter = true,
               reservedContentRows = groupPreviewRowCount(runner, items, runner.settingsSurfaceSelectedIndex),
               itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-              itemTargetRows =
-                SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
+              itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config)
             )
             .map { index =>
               if drilled.nonEmpty then RunnerSelectSubmenuItem(index)
@@ -156,8 +154,7 @@ private[manager] object CommandRunnerMouseHitTesting:
               hasFooter = items.nonEmpty || runner.statusMessage.nonEmpty,
               reservedContentRows = groupPreviewRowCount(runner, items, runner.selectedIndex),
               itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-              itemTargetRows =
-                SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
+              itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config)
             )
             .map(RunnerSelectVisibleItem(_))
     }

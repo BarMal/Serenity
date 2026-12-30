@@ -38,7 +38,7 @@ object ShortcutsHelpContent:
       case ExtendSelectionLeft | ExtendSelectionRight | ExtendSelectionUp | ExtendSelectionDown |
           ExtendSelectionWordLeft | ExtendSelectionWordRight | ExtendSelectionSubWordLeft |
           ExtendSelectionSubWordRight | ExtendSelectionToLineStart | ExtendSelectionToLineEnd | ExtendSelectionPageUp |
-          ExtendSelectionPageDown =>
+          ExtendSelectionPageDown | ExtendSelectionToStartOfFile | ExtendSelectionToEndOfFile =>
         EditorSection.Selection
       case DeleteBackward | DeleteForward | DeleteWordBackward | DeleteWordForward | DeleteToLineStart |
           DeleteToLineEnd | NewLine | Tab | ReverseTab | Escape =>

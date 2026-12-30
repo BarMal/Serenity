@@ -87,6 +87,9 @@ final case class ChromeSummonPressed(element: ChromeElement) extends GlobalAppEv
 /** The summon chord of `element` was let go. */
 final case class ChromeSummonReleased(element: ChromeElement) extends GlobalAppEvent
 
+/** Alt was pressed and released on its own: it opens the menu bar's first menu, or closes the open one. */
+case object MenuBarAltTapped extends GlobalAppEvent
+
 /** The lock key went down while a summon chord was held: every element held stays shown after release. */
 case object ChromeSummonLocked extends GlobalAppEvent
 

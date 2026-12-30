@@ -47,9 +47,16 @@ private[serenity] object MenuBarMouseHitTesting:
     val withMenus =
       if bar.open.isDefined then state
       else
-        val made = bar.titles.indices.toVector.flatMap(index => menuFor(index, state.persisted.focus))
+        val made = bar.titles.indices.toVector.flatMap(index => menuFor(index, focusBeneathMenus(state)))
         state.copy(runtime = state.runtime.copy(menuBar = bar.withMenus(made)))
     MenuBarDropdown.opened(withMenus, title)
+
+  /** What the menus act on: under an open context menu, what that menu acts on rather than the menu itself. */
+  private def focusBeneathMenus(state: AppState): Focus =
+    state.contextMenuSurface
+      .map(_.content)
+      .collect { case SurfaceContent.ContextMenu(menu) => menu.targetFocus }
+      .getOrElse(state.persisted.focus)
 
   private def barRect(state: AppState): Option[LayoutRect] =
     state.runtime.viewportSize.flatMap(LayoutEngine.calculateLayoutWithUI(state, _).menuBarRect)

@@ -86,6 +86,7 @@ state/manager/ClipboardHistoryPicker.scala	model
 state/manager/ClosedBufferRetention.scala	render
 state/manager/CommandRunnerOpening.scala	render
 state/manager/CommitTransitions.scala	render
+state/manager/ComponentSteps.scala	render
 state/manager/ConfigFileSync.scala	config
 state/manager/ConfigFileWatch.scala	base
 state/manager/CursorPeekAnchorResolution.scala	layout
@@ -101,12 +102,14 @@ state/manager/EventPipelineTransitions.scala	render
 state/manager/FileResults.scala	render
 state/manager/FileWriteLedger.scala	render
 state/manager/FocusScopes.scala	model
+state/manager/LayoutAheadExecutor.scala	base
 state/manager/LspDocumentSync.scala	render
 state/manager/ManuscriptExportEffects.scala	render
 state/manager/ManuscriptProjectSync.scala	render
 state/manager/ModeTransition.scala	render
 state/manager/ModelCommit.scala	render
 state/manager/PickerSearchEffect.scala	render
+state/manager/PipelineCommits.scala	render
 state/manager/PlacementMemo.scala	layout
 state/manager/ProjectTaskOutputBatcher.scala	base
 state/manager/ProjectTaskStart.scala	model
@@ -168,6 +171,7 @@ state/models/LargeFilePolicy.scala	config
 state/models/ListIdOps.scala	base
 state/models/NavigationGeometry.scala	base
 state/models/Notice.scala	config
+state/models/OutlineScope.scala	base
 state/models/PanelRegistry.scala	command
 state/models/PointerGesture.scala	base
 state/models/ProjectTasks.scala	base

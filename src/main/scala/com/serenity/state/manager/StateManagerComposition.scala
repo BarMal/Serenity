@@ -10,7 +10,7 @@ import com.serenity.io.FileManager
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.{LspEffect, LspNotices}
 import com.serenity.rope.Balance
-import com.serenity.session.{DiscardedCopies, SessionId, SessionManager, SessionPersistence}
+import com.serenity.session.{DiscardedCopies, SessionId, SessionManager, SessionPersistence, VersionKeeper}
 import com.serenity.state.effects.Lane
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
@@ -47,7 +47,8 @@ private[manager] class StateManagerComposition(
     val restarter: Option[RestartMode => IO[Unit]] = None,
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
-    windowFullScreen: WindowFullScreen = WindowFullScreen.none
+    windowFullScreen: WindowFullScreen = WindowFullScreen.none,
+    val versionKeeper: VersionKeeper = VersionKeeper.disabled
 )(using providedBalance: Balance):
 
   private val modelCommit = operations.modelCommit
@@ -366,7 +367,7 @@ private[manager] class StateManagerComposition(
           steps,
           modelCommit.model,
           events.applyEventOnDispatcher,
-          TypedRuns(events.typedRunStep, events.commitTypedRun(_, _, steps.stages), TypedRuns.MaxKeys),
+          TypedRuns(events.typedRunStep, events.commitTypedRun(_, _, _, steps.stages), TypedRuns.MaxKeys),
           published
         )
       )

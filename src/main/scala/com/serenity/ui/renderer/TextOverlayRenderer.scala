@@ -324,9 +324,10 @@ object TextOverlayRenderer:
         if tonedWhole then OverlayRowLayout.Plain
         else
           box.layout match
-            case SurfacePaintLayout.Plain       => OverlayRowLayout.Plain
-            case SurfacePaintLayout.Split       => OverlayRowLayout.Split
-            case SurfacePaintLayout.Inline      => OverlayRowLayout.Plain
-            case SurfacePaintLayout.Columns     => OverlayRowLayout.Columns
-            case SurfacePaintLayout.Distributed => OverlayRowLayout.Distributed
+            case SurfacePaintLayout.Plain              => OverlayRowLayout.Plain
+            case SurfacePaintLayout.Split              => OverlayRowLayout.Split
+            case SurfacePaintLayout.Inline             => OverlayRowLayout.Plain
+            case SurfacePaintLayout.Columns            => OverlayRowLayout.Columns
+            case SurfacePaintLayout.Distributed        => OverlayRowLayout.Distributed
+            case SurfacePaintLayout.List(shape, parts) => OverlayRowLayout.List(shape, parts)
     )

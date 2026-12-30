@@ -5,7 +5,7 @@ import com.serenity.config.CommentDisplayMode
 import com.serenity.document.CommentRendering
 import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{HiddenMarkerCaret, ReducerResult, Transition}
+import com.serenity.state.reducers.{HiddenMarkerCaret, Transition}
 import com.serenity.ui.layout.WrappedLineCache
 
 /** State the event pipeline exposes for applying a resolved editor click/press/drag target to buffer selection, as a
@@ -13,8 +13,7 @@ import com.serenity.ui.layout.WrappedLineCache
   * the only reason this needs an interface at all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class MouseHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     authoritativeScene: AuthoritativeUiScene,
     wrapCache: WrappedLineCache,
     // The in-app menu bar's menus, as the model has them now (undo and redo need more than the app state).
@@ -40,7 +39,7 @@ final private[manager] class MouseHitTesting(
 )(using balance: com.serenity.rope.Balance):
 
   private def commit[A](transition: Transition[A]): IO[A] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(transition)
+    MouseTransition.commit(port.reductions)(transition)
 
   def handleMouseClick(click: MouseClick, state: AppState): IO[Unit] =
     click.button match

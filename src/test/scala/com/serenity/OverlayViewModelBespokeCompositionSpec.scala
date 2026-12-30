@@ -102,7 +102,7 @@ class OverlayViewModelBespokeCompositionSpec extends AnyFlatSpec with Matchers:
       itemGapRows = 0,
       itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(
         SurfaceContent.CommandRunnerPeek(runner),
-        state.persisted.config.interfaceDensity
+        state.persisted.config
       ),
       showKeyHints = false
     )

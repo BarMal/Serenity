@@ -1,5 +1,9 @@
 package com.serenity.ui.layout
 
+import java.nio.file.Path
+
+import cats.syntax.all.*
+import com.serenity.state.models.OutlineScope
 import io.circe.*
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 
@@ -25,6 +29,7 @@ given Decoder[SymbolKind] = Decoder.decodeString.emap {
   case "Bookmark"    => Right(SymbolKind.Bookmark)
   case "Section"     => Right(SymbolKind.Section)
   case "Placeholder" => Right(SymbolKind.Placeholder)
+  case "Source"      => Right(SymbolKind.Source)
   case other         => Left(s"Unknown SymbolKind: $other")
 }
 
@@ -37,6 +42,10 @@ given Decoder[DiagnosticSeverity] = Decoder.decodeString.emap {
   case "Hint"    => Right(DiagnosticSeverity.Hint)
   case other     => Left(s"Unknown DiagnosticSeverity: $other")
 }
+
+private given Encoder[Path] = Encoder.encodeString.contramap(_.toString)
+private given Decoder[Path] =
+  Decoder.decodeString.emap(text => Either.catchNonFatal(Path.of(text)).leftMap(_.getMessage))
 
 given Encoder[Location] = deriveEncoder
 given Decoder[Location] = deriveDecoder
@@ -55,6 +64,20 @@ given Decoder[SessionPanelContent.DirectoryTree] = Decoder.instance { cursor =>
     expandedPaths <- cursor.get[List[String]]("expandedPaths")
     rootCollapsed <- cursor.getOrElse[Boolean]("rootCollapsed")(false)
   yield SessionPanelContent.DirectoryTree(rootPath, selectedPath, expandedPaths, rootCollapsed)
+}
+
+given Encoder[OutlineScope] = Encoder.encodeString.contramap(_.toString)
+
+given Decoder[OutlineScope] = Decoder.decodeString.emap(name =>
+  OutlineScope.values.find(_.toString == name).toRight(s"Unknown OutlineScope: $name")
+)
+
+/** Outlines saved before they had a scope carry none, and list the document. */
+given Decoder[SessionPanelContent.Outline] = Decoder.instance { cursor =>
+  for
+    symbols <- cursor.get[List[Symbol]]("symbols")
+    scope   <- cursor.getOrElse[OutlineScope]("scope")(OutlineScope.Document)
+  yield SessionPanelContent.Outline(symbols, scope)
 }
 
 given Encoder[SessionPanelContent] = deriveEncoder

@@ -16,7 +16,7 @@ object SpellChecker:
 
   val Source: String = "spell-check"
 
-  val UnknownWordCode: String = "unknown-word"
+  val UnknownWordCode: String = DiagnosticsEditRemap.WordJudgementCode
 
   /** Convenience entry point that discovers and loads dictionaries itself -- handy for tests and one-off checks, but it
     * performs filesystem IO synchronously and so must never be called from a pure state method or from inside
