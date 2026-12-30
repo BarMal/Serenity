@@ -8,6 +8,23 @@ import com.serenity.rope.{Balance, ChangeSet, MapMode, Rope}
   */
 object DiagnosticsEditRemap:
 
+  /** The code of a diagnostic that judges the one word it covers, as spell check's unknown-word marks do. */
+  val WordJudgementCode: String = "unknown-word"
+
+  /** Whether `diagnostic` is a verdict on the exact word under it, which an edit that changes that word ends (#3312).
+    */
+  def judgesWord(diagnostic: Diagnostic): Boolean = diagnostic.code.contains(WordJudgementCode)
+
+  /** Whether `diagnostic` ends before an edit that starts at `startLine`, `startColumn` can reach it. A verdict on a
+    * word is reached by text typed against its end, which may join the word; any other range keeps its text then.
+    */
+  private[models] def endsBeforeEdit(diagnostic: Diagnostic, startLine: Int, startColumn: Int): Boolean =
+    val end = diagnostic.range.end
+    end.line < startLine ||
+    (end.line == startLine && (end.character < startColumn || (end.character == startColumn && !judgesWord(
+      diagnostic
+    ))))
+
   /** `next` with the diagnostics of every buffer whose text differs from its text in `previous` moved with the edit. A
     * commit that leaves the buffers map alone costs nothing, and an edit pays only for the buffer it touched.
     */
@@ -44,9 +61,11 @@ object DiagnosticsEditRemap:
           )
           .copy(
             diagnostics = if moved.isEmpty then state.diagnostics - uri else state.diagnostics.updated(uri, moved),
+            // A verdict dropped because its word changed leaves marks that are no longer the last check's carried
+            // through the edits, which a windowed publish relies on, so the next publish rebuilds the document.
             spellBases = state.spellBases
               .get(uri)
-              .filter(_.shown eq found)
+              .filter(base => (base.shown eq found) && !carry.judgementsDropped)
               .fold(state.spellBases - uri)(base => state.spellBases.updated(uri, base.copy(shown = moved)))
           )
     }
@@ -74,8 +93,7 @@ object DiagnosticsEditRemap:
         val addsLines                = after.newlineCount != before.newlineCount
         def untouched(diagnostic: Diagnostic): Boolean =
           val range = diagnostic.range
-          range.start == range.end || range.end.line < startLine ||
-          (range.end.line == startLine && range.end.character <= startColumn) ||
+          range.start == range.end || endsBeforeEdit(diagnostic, startLine, startColumn) ||
           (!addsLines && range.start.line > endLine)
         val lastTouched = diagnostics.lastIndexWhere(!untouched(_))
         if lastTouched < 0 then (diagnostics, Set.empty)
@@ -95,13 +113,59 @@ object DiagnosticsEditRemap:
           (carried, lines)
       case _ => (diagnostics, Set.empty)
 
+  /** `diagnostic` as it stands after `change`, or `None` once the edit removed its text. A verdict on a word goes too
+    * when the word it judged is no longer there as it was -- its text changed, or text joined either end -- since the
+    * verdict says nothing of the new word, which the next check will judge (#3312).
+    */
   private[models] def moved(diagnostic: Diagnostic, change: ChangeSet, before: Rope, after: Rope): Option[Diagnostic] =
     val range = diagnostic.range
     if range.start == range.end then Some(diagnostic)
     else
-      val start = change.mapPos(offsetOf(before, range.start), MapMode.AnchorStart)
-      val end   = change.mapPos(offsetOf(before, range.end), MapMode.AnchorEnd)
-      Option.when(end > start)(diagnostic.copy(range = LspRange(positionOf(after, start), positionOf(after, end))))
+      val (from, until) = (offsetOf(before, range.start), offsetOf(before, range.end))
+      val start         = change.mapPos(from, MapMode.AnchorStart)
+      val end           = change.mapPos(until, MapMode.AnchorEnd)
+      Option.when(end > start && (!judgesWord(diagnostic) || sameWord(before, from, until, after, start, end)))(
+        diagnostic.copy(range = LspRange(positionOf(after, start), positionOf(after, end)))
+      )
+
+  /** Where `diagnostic`'s text stands after `change`, whether or not the diagnostic itself survives it: the cells a
+    * dropped verdict's underline was carried to, which a frame must redraw as well as the ones it was on.
+    */
+  private[models] def positionalRange(
+    diagnostic: Diagnostic,
+    change: ChangeSet,
+    before: Rope,
+    after: Rope
+  ): Option[LspRange] =
+    val range = diagnostic.range
+    val start = change.mapPos(offsetOf(before, range.start), MapMode.AnchorStart)
+    val end   = change.mapPos(offsetOf(before, range.end), MapMode.AnchorEnd)
+    Option.when(end > start)(LspRange(positionOf(after, start), positionOf(after, end)))
+
+  /** Whether `diagnostic`, a verdict on a word, goes through `change` only because its word changed: its text survives
+    * the edit, but not as the word it judged.
+    */
+  private[models] def judgementDropped(diagnostic: Diagnostic, change: ChangeSet, before: Rope, after: Rope): Boolean =
+    judgesWord(diagnostic) && diagnostic.range.start != diagnostic.range.end && {
+      val (from, until) = (offsetOf(before, diagnostic.range.start), offsetOf(before, diagnostic.range.end))
+      val start         = change.mapPos(from, MapMode.AnchorStart)
+      val end           = change.mapPos(until, MapMode.AnchorEnd)
+      end > start && !sameWord(before, from, until, after, start, end)
+    }
+
+  /** Whether `after` from `start` to `end` is the word `before` held from `from` to `until`: the same text, with no
+    * word character joined to either end.
+    */
+  private def sameWord(before: Rope, from: Int, until: Int, after: Rope, start: Int, end: Int): Boolean =
+    def wordCharAt(offset: Int): Boolean =
+      offset >= 0 && offset < after.weight && isWordChar(after.sliceString(offset, offset + 1).charAt(0))
+    end - start == until - from && after.sliceString(start, end) == before.sliceString(from, until) &&
+    !wordCharAt(start - 1) && !wordCharAt(end)
+
+  /** A character a word continues with: a letter, mark or digit, or an apostrophe joining two parts. */
+  private def isWordChar(char: Char): Boolean =
+    Character.isLetterOrDigit(char) || Character.getType(char) == Character.NON_SPACING_MARK ||
+      Character.getType(char) == Character.COMBINING_SPACING_MARK || char == '\'' || char == '’' || char == 'ʼ'
 
   private def offsetOf(text: Rope, position: LspPosition): Int =
     text.lineColumnToOffset(position.line, position.character)
