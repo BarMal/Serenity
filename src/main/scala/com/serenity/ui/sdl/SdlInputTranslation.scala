@@ -42,8 +42,8 @@ object SdlInputTranslation:
         (state, keystrokes(event))
       case SdlEvent.MouseMotion(x, y, _, _) =>
         motion(state, pixel(x), pixel(y), settings.metrics())
-      case SdlEvent.MouseButton(true, which, _, x, y) =>
-        press(state, buttonOf(which), pixel(x), pixel(y), settings.metrics())
+      case SdlEvent.MouseButton(true, which, clicks, x, y) =>
+        press(state, buttonOf(which), clicks, pixel(x), pixel(y), settings.metrics())
       case SdlEvent.MouseButton(false, which, clicks, x, y) =>
         release(state, buttonOf(which), clicks, pixel(x), pixel(y), settings)
       case SdlEvent.MouseWheel(x, y, _, _, mouseX, mouseY, _) =>
@@ -83,10 +83,10 @@ object SdlInputTranslation:
       case None =>
         (state, ready(MouseMove(metrics.toCol(x), metrics.toRow(y), Some(x), Some(y), state.shiftDown)))
 
-  private def press(state: State, button: MouseButton, x: Int, y: Int, metrics: CellMetrics) =
+  private def press(state: State, button: MouseButton, clicks: Int, x: Int, y: Int, metrics: CellMetrics) =
     (
       state.copy(heldButton = Some(button), dragged = false),
-      ready(MousePress(metrics.toCol(x), metrics.toRow(y), Some(x), Some(y), state.shiftDown, button))
+      ready(MousePress(metrics.toCol(x), metrics.toRow(y), Some(x), Some(y), state.shiftDown, button, clicks))
     )
 
   /** A release is a click only for the button pressed and only if the pointer has not dragged since, as Swing's is. */
