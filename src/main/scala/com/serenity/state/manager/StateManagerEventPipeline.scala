@@ -396,8 +396,9 @@ final private[manager] class StateManagerEventPipeline(
       }
       .flatMap(dismissed => if dismissed then modelCommit.currentState.flatMap(handle) else handle(prevState))
 
-  /** The steps a key takes from `prevState`, the event's state with its typing observed (#3240): the open shortcuts help
-    * if it scrolls that, a peek that consumes it, else the focused handler, whose unhandled key bubbles out to the editor pane (#1940).
+  /** The steps a key takes from `prevState`, the event's state with its typing observed (#3240): the open shortcuts
+    * help if it scrolls that, a peek that consumes it, else the focused handler, whose unhandled key bubbles out to the
+    * editor pane (#1940).
     */
   private def keySteps(
     key: VerticalNavigationEvent | TextEntryEvent | SurfaceEvent,
