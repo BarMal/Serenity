@@ -7,7 +7,7 @@ import com.serenity.document.DocumentNavigation
 import com.serenity.keystroke.events.*
 import com.serenity.state.components.*
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{PanelFocusHistory, ReducerResult, Transition}
+import com.serenity.state.reducers.{PanelFocusHistory, Transition}
 import com.serenity.ui.layout.*
 import com.serenity.ui.widget.ListScroll
 
@@ -16,9 +16,8 @@ import com.serenity.ui.widget.ListScroll
   * the only reason this needs an interface at all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class PinnedPanelMouseHitTestingPort(
-    currentState: IO[AppState],
-    applyComponentResult: (ComponentResult, AppState) => IO[AppState],
-    commitState: (AppState, AppState) => IO[Unit],
+    reductions: ReductionCommit,
+    runComponent: (AppState => ComponentResult) => IO[Unit],
     updateConfig: (AppConfig => AppConfig) => IO[AppConfig],
     resizePinnedPanel: (PanelTarget, Int) => IO[Unit],
     authoritativeScene: AuthoritativeUiScene
@@ -36,10 +35,7 @@ final private[manager] class PinnedPanelMouseHitTesting(port: PinnedPanelMouseHi
   import port.*
 
   private def commit(transition: Transition[Boolean]): IO[Boolean] =
-    MouseTransition.commit(currentState, applyReducerResult)(transition)
-
-  private def applyReducerResult(result: ReducerResult, fallback: AppState): IO[Unit] =
-    applyComponentResult(ComponentResult.reducerResult(result), fallback).void
+    MouseTransition.commit(reductions)(transition)
 
   def handlePinnedPanelMouseClick(click: MouseClick, state: AppState): IO[Boolean] =
     if click.button != MouseButton.Primary then IO.pure(false)
@@ -51,11 +47,9 @@ final private[manager] class PinnedPanelMouseHitTesting(port: PinnedPanelMouseHi
 
   /** Activation resolves against the committed selection, the same row a keyboard Enter would now activate. */
   private def activateSelectedDirectoryRow(click: MouseClick): IO[Unit] =
-    currentState.flatMap { selectedState =>
-      PinnedPanelMouseHitTesting.activation(click, selectedState, authoritativeScene).traverse_ { result =>
-        applyComponentResult(result, selectedState).flatMap(commitState(_, selectedState))
-      }
-    }
+    runComponent(
+      PinnedPanelMouseHitTesting.activation(click, _, authoritativeScene).getOrElse(ComponentResult.NoChange)
+    )
 
   def handlePinnedPanelMouseSelect(
     event: MouseInputEvent,
@@ -69,6 +63,9 @@ final private[manager] class PinnedPanelMouseHitTesting(port: PinnedPanelMouseHi
 
   def handlePinnedPanelWheel(wheel: MouseWheel, state: AppState): IO[Boolean] =
     commit(PinnedPanelMouseHitTesting.wheel(wheel, state, authoritativeScene))
+
+  def handleHelpWheel(wheel: MouseWheel, state: AppState): IO[Boolean] =
+    commit(PinnedPanelMouseHitTesting.helpWheel(wheel, state, authoritativeScene))
 
   def handlePinnedPanelLocationClick(click: MouseClick, state: AppState): IO[Boolean] =
     commit(PinnedPanelMouseHitTesting.locationClick(click, state, authoritativeScene))
@@ -176,6 +173,21 @@ private[manager] object PinnedPanelMouseHitTesting:
           .map(scrolled => Transition.modify(replaceContent(_, surfaceId, scrolled)).as(true))
       }
       .getOrElse(Transition.pure(false))
+
+  /** The wheel over the shortcuts help scrolls it, which leaves focus where it is. A surface floating over the help
+    * takes the wheel instead.
+    */
+  def helpWheel(event: MouseWheel, state: AppState, authoritativeScene: AuthoritativeUiScene): Transition[Boolean] =
+    val scrolled = for
+      viewportSize <- state.runtime.viewportSize
+      help <- state.visibleFloatingSurfaces
+        .filter(MouseHitTestGeometry.insideFloatingSurface(event, state, viewportSize, _, authoritativeScene))
+        .lastOption
+        .filter(_.id == SurfaceId.ShortcutsHelp)
+      frameRect <- authoritativeScene.forState(state, viewportSize).editorContract.overlayRect(help.id)
+      content   <- ListPanelScrolling.wheeled(help.content, frameRect, event.lines, state.activeCursorPosition)
+    yield Transition.modify(replaceContent(_, help.id, content)).as(true)
+    scrolled.getOrElse(Transition.pure(false))
 
   /** What the `clickCount`th click of a run does to a row, if anything. A single-click mode acts on the first click
     * only, so the second click of a double-click does not undo what the first did (a folder toggled twice). In preview

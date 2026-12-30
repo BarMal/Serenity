@@ -345,14 +345,15 @@ private[layout] object PanelContentResolver:
   def resolveShortcutsHelp(
     rect: LayoutRect,
     mode: SurfaceRenderMode,
-    groups: List[ShortcutHelpGroup]
+    groups: List[ShortcutHelpGroup],
+    scroll: ListScroll = ListScroll()
   ): ResolvedSurfaceContent =
-    val maxRows = math.max(1, rect.height - 2)
+    val shown = scroll.window(groups.map(_.rowCount).sum, None, ListPanelScrolling.itemRows(rect))
     val rows = groups
       .flatMap { group =>
         sectionHeadingRow(group.title) :: group.entries.map(entry => OverlayRow(s"${entry.label}: ${entry.keys}"))
       }
-      .take(maxRows)
+      .slice(shown.start, shown.end)
     ResolvedSurfaceContent(SurfaceContentResolver.titleFor(mode, "Keyboard Shortcuts"), rows = rows)
 
   /** The mode/tab corner widget's tab list (issue #1307). A dirty tab carries a persistent trailing marker rather than
