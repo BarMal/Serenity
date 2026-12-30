@@ -115,6 +115,43 @@ class CommandRunnerMouseSpec extends AnyFlatSpec with Matchers with StateManager
     openedGroup(after) shouldBe None
   }
 
+  it should "open the group painted under a pixel click where a fractional item gap floors its row" in {
+    val stateManager = createStateManager("CommandRunnerMouseSpec")
+
+    stateManager.applyEvent(ResizeEvent(ViewportSize(100, 30))).unsafeRunSync()
+    stateManager
+      .updateState(state =>
+        state.copy(persisted =
+          state.persisted.copy(config =
+            state.persisted.config
+              .withCommandRunnerCursorGapRows(Some(0.5))
+              .withCommandRunnerItemGapRows(Some(0.5))
+          )
+        )
+      )
+      .unsafeRunSync()
+    stateManager.applyEvent(RunCommand("open-settings")).unsafeRunSync()
+
+    val before  = stateManager.getCurrentState.unsafeRunSync()
+    val painted = paintedItemRects(before).lift(1).getOrElse(fail("Expected a second painted item"))
+    // The top fifth of the second row: painted, but before where a fractional 2.5-row step would start it.
+    val pixelY = math.round(painted.top + 0.2 * floatingMetrics(before).lineHeight).toInt
+    val pixelX = math.round(painted.left + 1.0).toInt
+
+    stateManager
+      .applyEvent(
+        MouseClick(
+          math.floor(pixelX / floatingMetrics(before).charWidth).toInt,
+          math.floor(pixelY / floatingMetrics(before).lineHeight).toInt,
+          pixelX = Some(pixelX),
+          pixelY = Some(pixelY)
+        )
+      )
+      .unsafeRunSync()
+
+    openedGroup(stateManager.getCurrentState.unsafeRunSync()) shouldBe Some(groupAt(before, 1))
+  }
+
   it should "open the settings group clicked under the pointer" in {
     val stateManager = createStateManager("CommandRunnerMouseSpec")
 
@@ -232,51 +269,64 @@ class CommandRunnerMouseSpec extends AnyFlatSpec with Matchers with StateManager
     Point(x = contentRect.x + 1, y = rowY)
 
   private def shiftedCommandRunnerItemPoint(state: AppState, displayedItemRow: Int): Point =
-    val geometry = shiftedCommandRunnerGeometry(state)
-    val rect     = geometry.itemRects.lift(displayedItemRow).getOrElse(fail(s"Expected item $displayedItemRow"))
+    val rect    = paintedItemRects(state).lift(displayedItemRow).getOrElse(fail(s"Expected item $displayedItemRow"))
+    val metrics = floatingMetrics(state)
+    val pixelY  = math.round((rect.top + rect.bottom) / 2.0).toInt
     Point(
-      x = math.floor(rect.x / floatingMetrics(state).charWidth).toInt,
-      y = math.floor(rect.y / floatingMetrics(state).lineHeight).toInt,
-      pixelX = math.round(rect.x + 1.0).toInt,
-      pixelY = math.round(rect.y + rect.height / 2.0).toInt
-    )
-
-  private def shiftedCommandRunnerItemGapPoint(state: AppState, displayedItemRow: Int): Point =
-    val geometry = shiftedCommandRunnerGeometry(state)
-    val current  = geometry.itemRects.lift(displayedItemRow).getOrElse(fail(s"Expected item $displayedItemRow"))
-    val next   = geometry.itemRects.lift(displayedItemRow + 1).getOrElse(fail(s"Expected item ${displayedItemRow + 1}"))
-    val pixelY = math.round((current.y + current.height + next.y) / 2.0).toInt
-    Point(
-      x = math.floor(current.x / floatingMetrics(state).charWidth).toInt,
-      y = math.floor(pixelY.toDouble / floatingMetrics(state).lineHeight).toInt,
-      pixelX = math.round(current.x + 1.0).toInt,
+      x = math.floor(rect.left / metrics.charWidth).toInt,
+      y = math.floor(pixelY / metrics.lineHeight).toInt,
+      pixelX = math.round(rect.left + 1.0).toInt,
       pixelY = pixelY
     )
 
-  private def shiftedCommandRunnerGeometry(state: AppState): FloatingSurfaceGeometry =
+  /** The middle of the first gap the renderer actually paints between two items at or after `displayedItemRow`. */
+  private def shiftedCommandRunnerItemGapPoint(state: AppState, displayedItemRow: Int): Point =
+    val metrics = floatingMetrics(state)
+    val (current, next) = paintedItemRects(state)
+      .drop(displayedItemRow)
+      .zip(paintedItemRects(state).drop(displayedItemRow + 1))
+      .find((current, next) => next.top - current.bottom >= 2.0)
+      .getOrElse(fail(s"Expected a painted gap after item $displayedItemRow"))
+    val pixelY = math.round((current.bottom + next.top) / 2.0).toInt
+    Point(
+      x = math.floor(current.left / metrics.charWidth).toInt,
+      y = math.floor(pixelY / metrics.lineHeight).toInt,
+      pixelX = math.round(current.left + 1.0).toInt,
+      pixelY = pixelY
+    )
+
+  final private case class PaintedRect(left: Double, top: Double, bottom: Double)
+
+  /** The item boxes as the renderer paints them, in pixels: the composition's own boxes, shifted by the floating
+    * offset the overlay is drawn at.
+    */
+  private def paintedItemRects(state: AppState): List[PaintedRect] =
     val surface  = state.commandRunnerSurface.getOrElse(fail("Expected command runner surface"))
     val viewport = state.runtime.viewportSize.getOrElse(fail("Expected viewport size"))
     val layout   = LayoutEngine.calculateLayoutWithUI(state, viewport)
-    val contract = EditorLayoutContract.from(state, viewport, layout)
-    val contentRect = contract
-      .overlayContentRect(surface.id)
-      .getOrElse(fail("Expected command runner content rect"))
-    val runner  = runnerFrom(state)
-    val metrics = floatingMetrics(state)
-    FloatingSurfaceGeometry
-      .fromCells(
-        contentRect,
-        metrics,
-        borderCells = 0,
-        itemCount = runner.visibleItems.length,
-        hasHeader = true,
-        hasFooter = runner.visibleItems.nonEmpty || runner.statusMessage.nonEmpty,
-        itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-        itemTargetRows = SurfaceFrameLayout.minimumTargetRows(state.persisted.config.interfaceDensity)
+    val node = UiSceneSnapshot
+      .from(state, viewport)
+      .nodesInPaintOrder
+      .find(_.id == SceneNodeId.Surface(surface.id))
+      .getOrElse(fail("Expected the command runner's scene node"))
+    val metrics  = floatingMetrics(state)
+    val offsetPx = FloatingSurfaceGeometry.signedRowOffsetPixels(layout.floatingOverlayOffsetRows(surface.id), metrics)
+    CommandRunnerSurfaceComposition
+      .forRunner(
+        runnerFrom(state),
+        node.frameRect,
+        state.persisted.config.effectiveCommandRunnerItemGapRows,
+        SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config),
+        showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints
       )
-      .translated(
-        0.0,
-        FloatingSurfaceGeometry.signedRowOffsetPixels(layout.floatingOverlayOffsetRows(surface.id), metrics)
+      .paintBoxes
+      .filter(_.focusId.isDefined)
+      .map(box =>
+        PaintedRect(
+          left = box.rect.x * metrics.charWidth,
+          top = math.round(box.rect.y * metrics.lineHeight) + offsetPx,
+          bottom = math.round((box.rect.y + box.rect.height) * metrics.lineHeight) + offsetPx
+        )
       )
 
   private def floatingMetrics(state: AppState): CellMetrics =
