@@ -41,7 +41,7 @@ class PinnedPanelComponent(
         val handled = surface.content match
           case SurfaceContent.DirectoryTree(tree, selectedPath, scroll) =>
             ExplorerPanelKeys.handle(movement, surface, tree, selectedPath, scroll, currentState, rows)
-          case SurfaceContent.Outline(_, _, _) | SurfaceContent.Comments(_, _, _) |
+          case SurfaceContent.Outline(_, _, _, _) | SurfaceContent.Comments(_, _, _) |
               SurfaceContent.Diagnostics(_, _, _) =>
             ListPanelKeys.handle(movement, surface, currentState, rows, wrapCache)
           case SurfaceContent.Terminal(text, cursor) =>

@@ -52,7 +52,7 @@ class FloatingSurfaceSizingSpec extends AnyFlatSpec with Matchers:
         targetFocus = Focus.EditorPane(PaneId(0)),
         items = labels.toList.map { label =>
           val command = Command.typed(label, label, CommandIntent.Edit(EditIntent.Copy), label = label)
-          ContextMenuItem(command.name, label, command)
+          ContextMenuItem.running(command.name, label, command)
         }
       )
     )
