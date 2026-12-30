@@ -4,7 +4,7 @@ import com.serenity.command.{Command, VersionHistoryCommands}
 import com.serenity.config.CornerPosition
 import com.serenity.state.models.*
 
-/** The read-only preview Browse Versions shows of the highlighted version (#1208): one panel in the top-right corner
+/** The read-only preview Version History shows of the highlighted version (#1208): one panel in the top-right corner
   * that never takes focus, so the picker keeps the keys. It lives only while the picker is open.
   */
 private[manager] object VersionPreview:

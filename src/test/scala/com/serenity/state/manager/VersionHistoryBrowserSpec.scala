@@ -19,7 +19,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.noop.NoOpLogger
 
-/** Browse Versions over a keeper whose versions and failures the spec decides: what the picker lists, what a
+/** Version History over a keeper whose versions and failures the spec decides: what the picker lists, what a
   * highlighted row shows, and that a restore goes ahead only once the text it replaces is kept.
   */
 class VersionHistoryBrowserSpec extends AnyFlatSpec with Matchers:

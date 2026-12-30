@@ -353,7 +353,7 @@ enum SurfaceContent:
   case CommentLens(state: CommentLensState)
   case MarkdownPreview(bufferId: BufferId, title: String)
 
-  /** A kept version of a document, shown read-only beside Browse Versions from `firstLine` (#1208). `version` is a
+  /** A kept version of a document, shown read-only beside Version History from `firstLine` (#1208). `version` is a
     * buffer of its own, never one of the open buffers.
     */
   case VersionPreview(title: String, version: Buffer, firstLine: Int)

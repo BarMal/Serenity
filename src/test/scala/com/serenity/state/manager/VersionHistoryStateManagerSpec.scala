@@ -17,10 +17,10 @@ import com.serenity.{StateManagerTestSupport, TestTemp}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Browse Versions end to end (#1208): saves keep versions, the picker lists them, and a restore puts one back as an
+/** Version History end to end (#1208): saves keep versions, the picker lists them, and a restore puts one back as an
   * edit that one Undo takes away, having kept the text it replaced.
   */
-class BrowseVersionsStateManagerSpec extends AnyFlatSpec with Matchers with StateManagerTestSupport:
+class VersionHistoryStateManagerSpec extends AnyFlatSpec with Matchers with StateManagerTestSupport:
 
   private val save =
     Command.typed(
@@ -33,12 +33,12 @@ class BrowseVersionsStateManagerSpec extends AnyFlatSpec with Matchers with Stat
   final private case class Fixture(editor: StateManager, file: Path, bufferId: BufferId)
 
   private def fixture(): Fixture =
-    val file = TestTemp.directory("browse-versions-docs").resolve("chapter.txt")
+    val file = TestTemp.directory("version-history-docs").resolve("chapter.txt")
     Files.writeString(file, "Opening line.")
     val editor = acquire(
       StateManager(
-        testLogger("BrowseVersionsStateManagerSpec"),
-        sessionRootOverride = Some(TestTemp.directory("browse-versions")),
+        testLogger("VersionHistoryStateManagerSpec"),
+        sessionRootOverride = Some(TestTemp.directory("version-history")),
         dictionaryCache = SharedDictionary.default,
         layoutMeasurerFor = TestMeasure.layoutMeasurerFor
       )
@@ -71,7 +71,7 @@ class BrowseVersionsStateManagerSpec extends AnyFlatSpec with Matchers with Stat
     run(f.editor.executeCommand(VersionHistoryCommands.browse))
     choices(awaitState(f.editor)(choices(_).size == count).timeout(20.seconds).unsafeRunSync())
 
-  "Browse Versions" should "list each save, newest first" in {
+  "Version History" should "list each save, newest first" in {
     val f = fixture()
     typedAndSaved(f, "A. ")
     typedAndSaved(f, "B. ")
@@ -105,4 +105,4 @@ class BrowseVersionsStateManagerSpec extends AnyFlatSpec with Matchers with Stat
     textOf(f.editor.getCurrentState.unsafeRunSync(), f) shouldBe "A. B. COpening line."
   }
 
-end BrowseVersionsStateManagerSpec
+end VersionHistoryStateManagerSpec

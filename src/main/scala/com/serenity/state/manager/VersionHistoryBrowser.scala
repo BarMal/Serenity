@@ -14,7 +14,7 @@ import com.serenity.ui.layout.WordCountLabel
 import com.serenity.ui.widget.Loadable
 import org.typelevel.log4cats.Logger
 
-/** Browse Versions (#1208): the kept versions of the document being edited, newest first, each with how much longer or
+/** Version History (#1208): the kept versions of the document being edited, newest first, each with how much longer or
   * shorter it was than the text now; one highlighted shows beside the picker, read-only, and one picked is restored.
   *
   * Reading versions waits for the ones still being written and decodes files, so it runs on the document's file lane,

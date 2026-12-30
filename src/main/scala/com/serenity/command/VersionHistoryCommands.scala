@@ -2,7 +2,7 @@ package com.serenity.command
 
 import com.serenity.state.models.BufferId
 
-/** What Browse Versions can be asked to do (#1208). The buffer is the one browsed, fixed when the picker opened, so a
+/** What Version History can be asked to do (#1208). The buffer is the one browsed, fixed when the picker opened, so a
   * choice acts on it even if focus has moved since.
   */
 enum VersionsIntent:
@@ -14,11 +14,11 @@ enum VersionsIntent:
 /** Getting back an earlier version of the document being edited. */
 object VersionHistoryCommands:
 
-  val Label: String = "Browse Versions"
+  val Label: String = "Version History"
 
   val browse: Command =
     Command.typed(
-      "browse-versions",
+      "version-history",
       "List the kept versions of this document, to look at or restore one.",
       CommandIntent.File(FileIntent.Versions(VersionsIntent.Browse)),
       CommandCategory.File,

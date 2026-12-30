@@ -106,7 +106,7 @@ private[manager] trait EffectFilePort:
   def afterKeepingUnsaved(bufferId: BufferId, reason: com.serenity.session.DiscardReason)(discard: IO[Unit]): IO[Unit]
   // "Recover Discarded Text": the picker of kept copies with no id, else that copy opened as an untitled buffer.
   def recoverDiscardedText(copyId: Option[String]): IO[Unit]
-  // #1208: Browse Versions -- the picker, the read-only preview of the highlighted version, and the restore.
+  // #1208: Version History -- the picker, the read-only preview of the highlighted version, and the restore.
   def versionHistory(intent: com.serenity.command.VersionsIntent): IO[Unit]
   // #1623: saves over a file that changed on disk since it was read, skipping the stale-save check.
   def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]
