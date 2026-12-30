@@ -78,8 +78,9 @@ private[renderer] object RowSpillPass:
       )
     }
 
-  /** What the frame clears beside its rows: every place chrome is painted when it paints any, and the part of each pane
-    * its rows do not fill, less the pixels the frame keeps.
+  /** What the frame clears beside its rows: every place chrome is painted when it paints any, the part of each pane its
+    * rows do not fill, and what lies over each pane's first rows, less the pixels the frame keeps. A margin over the
+    * text is no chrome, so nothing else names it.
     */
   def repaintedChrome(
     context: RenderContext,
@@ -90,7 +91,9 @@ private[renderer] object RowSpillPass:
   ): List[PixelRect] =
     val untouched = PreservedPixels.joinedRows(preserved)
     val painted   = if chrome.paintsAny then RendererChromePlan.regions(context, renderPlan, panes) else Nil
-    (painted ++ panes.flatMap((paneId, record) => emptyBelow(context, renderPlan, paneId, record))).flatMap(region =>
+    val beside =
+      panes.flatMap((paneId, record) => emptyBelow(context, renderPlan, paneId, record) ++ aboveFirstRows(record))
+    (painted ++ beside).flatMap(region =>
       untouched.foldLeft(List(region))((pieces, hole) => pieces.flatMap(PreservedPixels.outside(_, hole)))
     )
 
@@ -109,6 +112,15 @@ private[renderer] object RowSpillPass:
         .filter(_.bottomPx < contentBottomPx)
         .map(last => last.copy(yPx = last.bottomPx, heightPx = contentBottomPx - last.bottomPx))
     }
+
+  /** From the top of the window to the first row of each of a pane's columns. */
+  private def aboveFirstRows(record: PaneFrameRecord): List[PixelRect] =
+    record.rowRects
+      .groupMapReduce(_.xPx)(identity)((a, b) => if a.yPx <= b.yPx then a else b)
+      .values
+      .filter(_.yPx > 0)
+      .map(first => first.copy(yPx = 0, heightPx = first.yPx))
+      .toList
 
   /** The pixels whose rows' spills are worth recording: those of a surface that keeps them from frame to frame and can
     * keep a frame's painting off them, which is what lets a later frame leave a row that spills nothing unpainted.

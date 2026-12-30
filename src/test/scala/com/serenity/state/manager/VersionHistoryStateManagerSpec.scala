@@ -79,6 +79,19 @@ class VersionHistoryStateManagerSpec extends AnyFlatSpec with Matchers with Stat
     browsed(f, 2).map(_.detail) shouldBe List(Some("Saved · same length"), Some("Saved · \u22121 word"))
   }
 
+  it should "follow a document renamed outside Serenity to where it now is" in {
+    val f = fixture()
+    typedAndSaved(f, "A. ")
+    typedAndSaved(f, "B. ")
+    val renamed = f.file.resolveSibling("chapter-one.txt")
+    Files.move(f.file, renamed)
+
+    run(f.editor.fileOpener.openFile(renamed))
+    awaitOpened(f.editor, renamed).timeout(20.seconds).unsafeRunSync()
+
+    browsed(f, 2).map(_.detail) shouldBe List(Some("Saved · same length"), Some("Saved · \u22121 word"))
+  }
+
   "Restoring a version" should "put it back as one undoable edit, keeping the text it replaced" in {
     val f = fixture()
     typedAndSaved(f, "A. ")
