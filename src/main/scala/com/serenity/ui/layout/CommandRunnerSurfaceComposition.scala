@@ -266,7 +266,8 @@ object CommandRunnerSurfaceComposition:
     }
     val keyHintBoxes = keyHint.toList.flatMap(row =>
       slots.collectFirst {
-        case SurfaceContentRowSlot(SurfaceContentRowKind.KeyHint, y) => toBox(row, rowRect(bounds, y - content.y), None)
+        case SurfaceContentRowSlot(SurfaceContentRowKind.KeyHint, y) =>
+          toBox(row, rowRect(bounds, y - content.y), None).copy(tone = OverlayTone.Muted)
       }
     )
     val footerBoxes = footer.toList.flatMap(row =>

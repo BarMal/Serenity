@@ -2,7 +2,6 @@ package com.serenity.ui.layout
 
 import com.serenity.command.*
 import com.serenity.config.{AppConfig, ListRowShape}
-import com.serenity.state.models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

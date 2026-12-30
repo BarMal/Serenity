@@ -446,7 +446,7 @@ private[layout] object CommandPaletteContentResolver:
       ListRowParts(
         OverlaySegment(option.label),
         mutedPart(option.selectedHint.getOrElse("")),
-        Option.when(option.selectedOption.nonEmpty)(OverlaySegment(option.selectedOption, selected = true))
+        Option.when(option.selectedOption.nonEmpty)(OverlaySegment(option.selectedOption))
       ),
       shape,
       selected

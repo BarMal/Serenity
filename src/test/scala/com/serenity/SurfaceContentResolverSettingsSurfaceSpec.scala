@@ -61,7 +61,7 @@ class SurfaceContentResolverSettingsSurfaceSpec extends AnyFlatSpec with Matcher
     row.layout shouldBe a[OverlayRowLayout.List]
     row.plainText shouldBe s"Interface Density - $expectedHint - Comfortable"
     row.segments.map(_.text) shouldBe List("Interface Density", expectedHint, "Comfortable")
-    row.segments.filter(_.selected).map(_.text) shouldBe List("Comfortable")
+    row.segments.filter(_.selected) shouldBe empty
   }
 
   it should "render nested submenu headers as breadcrumbs" in {

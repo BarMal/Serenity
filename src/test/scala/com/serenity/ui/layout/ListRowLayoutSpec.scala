@@ -196,7 +196,7 @@ class ListRowLayoutSpec extends AnyFlatSpec with Matchers:
       width = 40.0,
       gap = CellGap,
       measure = cells,
-      titleMeasure = text => cells(text) + 2.0
+      titleMeasure = Some(text => cells(text) + 2.0)
     )
 
     placed.title shouldBe Some(ListRowPiece("Copy", x = 0.0, line = 0))
