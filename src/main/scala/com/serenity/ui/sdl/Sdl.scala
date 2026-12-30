@@ -30,6 +30,9 @@ final class Sdl private (
   private val dialogs = SdlDialogCalls(calls)
   export dialogs.{showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog}
 
+  private val chrome = SdlChromeCalls(calls)
+  export chrome.{clearWindowHitTest, setWindowBordered, setWindowHitTest, showWindowSystemMenu, windowFlags}
+
   /** SDL's last error on the calling thread; SDL keeps one per thread, so any thread may ask. */
   private[sdl] def lastError: String = errorText
 
