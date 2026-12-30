@@ -205,6 +205,7 @@ jobs:
             scripts.test_module_graph_baseline_growth \
             scripts.test_osv_gate \
             scripts.test_perf_compile_once \
+            scripts.test_perf_confirmation_launches \
             scripts.test_perf_matrix \
             scripts.test_perf_nightly \
             scripts.test_perf_nightly_gl \
@@ -637,7 +638,7 @@ jobs:
           done
 
       # A benchmark whose fastest head p50 is past 1.3x the fastest base p50 (and more than 50 us above it) is only flagged here:
-      # the same runner re-measures just those benchmarks in three fresh pairs (confirm-*), and the build fails only if
+      # the same runner re-measures just those benchmarks in seven fresh pairs (confirm-*), and the build fails only if
       # they are still past the threshold on those. A retained-heap regression fails at once. See
       # scripts/compare_perf_runs.py, and docs/performance-benchmarks.md ("Paired-ratio gate", #1731).
       - name: Check for a performance regression
@@ -665,7 +666,10 @@ jobs:
           echo "::group::Confirming $(wc -l < perf-runs/flagged.txt) flagged benchmark(s) on fresh pairs"
           cat perf-runs/flagged.txt
           mapfile -t flagged < perf-runs/flagged.txt
-          for pair in 1 2 3; do
+          confirm_base=() confirm_head=()
+          for pair in 1 2 3 4 5 6 7; do
+            confirm_base+=("perf-runs/confirm-base-$pair.csv")
+            confirm_head+=("perf-runs/confirm-head-$pair.csv")
             if [ $((pair % 2)) -eq 1 ]; then first=base; second=head; else first=head; second=base; fi
             for side in "$first" "$second"; do
               if [ "$side" = base ]; then dir="$RUNNER_TEMP/base"; else dir="."; fi
@@ -674,8 +678,8 @@ jobs:
           done
           echo "::endgroup::"
           python3 scripts/compare_perf_runs.py \
-            --base perf-runs/confirm-base-1.csv perf-runs/confirm-base-2.csv perf-runs/confirm-base-3.csv \
-            --head perf-runs/confirm-head-1.csv perf-runs/confirm-head-2.csv perf-runs/confirm-head-3.csv \
+            --base "${confirm_base[@]}" \
+            --head "${confirm_head[@]}" \
             --only perf-runs/flagged.txt
 
       - name: Archive benchmark results
@@ -816,7 +820,7 @@ jobs:
           done
 
       # A benchmark whose fastest head p50 is past 1.3x the fastest base p50 (and more than 50 us above it) is only flagged here:
-      # the same runner re-measures just those benchmarks in three fresh pairs (confirm-*), and the build fails only if
+      # the same runner re-measures just those benchmarks in seven fresh pairs (confirm-*), and the build fails only if
       # they are still past the threshold on those. A retained-heap regression fails at once. See
       # scripts/compare_perf_runs.py, and docs/performance-benchmarks.md ("Paired-ratio gate", #1731).
       - name: Check for a performance regression
@@ -844,7 +848,10 @@ jobs:
           echo "::group::Confirming $(wc -l < perf-runs/flagged.txt) flagged benchmark(s) on fresh pairs"
           cat perf-runs/flagged.txt
           mapfile -t flagged < perf-runs/flagged.txt
-          for pair in 1 2 3; do
+          confirm_base=() confirm_head=()
+          for pair in 1 2 3 4 5 6 7; do
+            confirm_base+=("perf-runs/confirm-base-$pair.csv")
+            confirm_head+=("perf-runs/confirm-head-$pair.csv")
             if [ $((pair % 2)) -eq 1 ]; then first=base; second=head; else first=head; second=base; fi
             for side in "$first" "$second"; do
               if [ "$side" = base ]; then dir="$RUNNER_TEMP/base"; else dir="."; fi
@@ -853,8 +860,8 @@ jobs:
           done
           echo "::endgroup::"
           python3 scripts/compare_perf_runs.py \
-            --base perf-runs/confirm-base-1.csv perf-runs/confirm-base-2.csv perf-runs/confirm-base-3.csv \
-            --head perf-runs/confirm-head-1.csv perf-runs/confirm-head-2.csv perf-runs/confirm-head-3.csv \
+            --base "${confirm_base[@]}" \
+            --head "${confirm_head[@]}" \
             --only perf-runs/flagged.txt
 
       - name: Archive benchmark results

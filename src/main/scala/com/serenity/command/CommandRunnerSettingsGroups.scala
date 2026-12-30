@@ -177,6 +177,7 @@ object CommandRunnerSettingsGroups:
         onFrontend.row(guiOnly, CommandRunnerSettingsAppearanceItems.windowChromeOptionItem(optionSelections)),
         onFrontend.row(guiOnly, CommandRunnerSettingsAppearanceItems.menuBarOptionItem(optionSelections)),
         Some(CommandRunnerSettingsTextDisplayItems.commandRunnerKeyHintsOptionItem(optionSelections)),
+        Some(CommandRunnerSettingsTextDisplayItems.settingsGroupPreviewsOptionItem(optionSelections)),
         Some(summonGroup)
       ).flatten
     )

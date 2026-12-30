@@ -32,7 +32,7 @@ object ThirdPartyNotices {
       "project/ArchivableLambdas.scala"
 
   private def rewrittenNotice(key: String): String =
-    if (key == QuietCatsEffect.Module) s"$RewrittenNotice; ${QuietCatsEffect.Notice}" else RewrittenNotice
+    ArchivableLambdas.ModuleNotices.get(key).fold(RewrittenNotice)(notice => s"$RewrittenNotice; $notice")
 
   def render(root: Path, runtimeModules: Seq[Module], rewritten: Set[String] = Set.empty): Either[String, String] = {
     val registry = registryRows(root.resolve("third-party").resolve("modules.tsv"))
