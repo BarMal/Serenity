@@ -1,0 +1,28 @@
+package com.serenity.state.models
+
+import java.nio.file.Path
+
+import com.serenity.ui.layout.Symbol
+
+/** The headings of every source a `manuscript.conf` includes, in its order (#3225), as last read from disk. */
+final case class BookOutline(confDir: Path, sources: Vector[BookSource]):
+
+  def contains(path: Path): Boolean = sources.exists(_.path == path)
+
+/** One source's headings, or why they could not be read. `stamp` is what the file was when read, so an unchanged one is
+  * not read again.
+  */
+final case class BookSource(
+    path: Path,
+    stamp: Option[BookSource.Stamp],
+    headings: Either[BookSource.Unread, List[Symbol]]
+)
+
+object BookSource:
+
+  final case class Stamp(size: Long, modifiedMillis: Long)
+
+  enum Unread:
+    case Unreadable, TooLarge
+
+  export Unread.{TooLarge, Unreadable}

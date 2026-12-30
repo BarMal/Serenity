@@ -36,6 +36,22 @@ object StateManagerOwner:
     val releaseFailure = releaseAll(releases).unsafeRunSync()
     IO.fromTry(outcome.flatMap(value => releaseFailure.fold(Success(value))(Failure(_)))).unsafeRunSync()
 
+  /** An owner whose resources live until [[Opened.release]], for a caller whose lifetimes do not nest in a block: a
+    * benchmark releases each call's fixture between calls.
+    */
+  final class Opened private[StateManagerOwner] () extends StateManagerOwner:
+    private val releases = Ref.unsafe[IO, List[IO[Unit]]](Nil)
+
+    def own[A](resource: Resource[IO, A]): A = allocateInto(releases)(resource).unsafeRunSync()
+
+    /** Releases everything owned so far, newest first, every one even when an earlier one fails, then fails with the
+      * first failure.
+      */
+    def release(): Unit =
+      releaseAll(releases).flatMap(_.fold(IO.unit)(IO.raiseError)).unsafeRunSync()
+
+  def opened(): Opened = new Opened()
+
   private[testkit] def allocateInto[A](releases: Ref[IO, List[IO[Unit]]])(resource: Resource[IO, A]): IO[A] =
     IO.uncancelable(_ => resource.allocated.flatMap((value, release) => releases.update(release :: _).as(value)))
 

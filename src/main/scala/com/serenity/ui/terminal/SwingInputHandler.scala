@@ -91,6 +91,7 @@ class SwingInputHandler[F[_] : Async, E <: Event](
   private val enqueuesInFlight   = new AtomicInteger(0)
   private val shutdownFlag       = new AtomicBoolean(false)
   private val pendingModifierTap = new AtomicReference[ModifierTapState](ModifierTapState.empty)
+  private val pressSeries        = new AtomicReference(PressSeries.empty)
   private val wheelRemainder     = new AtomicReference[WheelScrollState](WheelScrollState.empty)
   private val lastKeyPress       = new AtomicReference[Option[(KeyStroke, Long)]](None)
   private val summonState        = new AtomicReference[SummonChordTracker.State](SummonChordTracker.State.empty)
@@ -293,11 +294,19 @@ class SwingInputHandler[F[_] : Async, E <: Event](
       math.max(1, page)
     else wheelScrollLines
 
+  private def multiClickIntervalMillis: Long =
+    component.getToolkit.getDesktopProperty("awt.multiClickInterval") match
+      case millis: Integer => millis.longValue
+      case _               => 500L
+
   component.addMouseListener(
     new MouseAdapter:
       override def mousePressed(e: MouseEvent): Unit =
         val currentMetrics = metrics()
         val pos            = buildMouseEvent(e, currentMetrics)
+        val press          = PressSeries.Press(e.getButton, e.getX, e.getY, e.getWhen)
+        val series =
+          pressSeries.updateAndGet(PressSeries.pressed(_, press, e.getClickCount, multiClickIntervalMillis))
         enqueueMouse(
           MousePress(
             pos.col,
@@ -305,7 +314,8 @@ class SwingInputHandler[F[_] : Async, E <: Event](
             pixelX = pos.pixelX,
             pixelY = pos.pixelY,
             shiftDown = pos.shiftDown,
-            button = mouseButton(e)
+            button = mouseButton(e),
+            clickCount = series.clickCount(e.getButton, e.getClickCount)
           )
         )
 
@@ -318,7 +328,7 @@ class SwingInputHandler[F[_] : Async, E <: Event](
             pos.row,
             pixelX = pos.pixelX,
             pixelY = pos.pixelY,
-            clickCount = e.getClickCount,
+            clickCount = pressSeries.get.clickCount(e.getButton, e.getClickCount),
             shiftDown = pos.shiftDown,
             button = mouseButton(e),
             renderMetrics = Some(MouseRenderMetrics(currentMetrics, uiMetrics()))

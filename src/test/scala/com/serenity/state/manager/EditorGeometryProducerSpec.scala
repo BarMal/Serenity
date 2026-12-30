@@ -1,6 +1,6 @@
 package com.serenity.state.manager
 
-import com.serenity.config.{AppConfig, WrapColumn}
+import com.serenity.config.{AppConfig, TextAreaInsets, WrapColumn}
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
@@ -25,6 +25,7 @@ class EditorGeometryProducerSpec extends AnyFlatSpec with Matchers:
   private def stateWith(buffer: Buffer, isTuiMode: Boolean): AppState =
     val base = AppState.initial.copy(persisted =
       AppState.initial.persisted.copy(
+        config = AppConfig.default.withTextAreaInsets(TextAreaInsets()),
         buffers = Map(buffer.id -> buffer),
         bufferOrder = List(buffer.id),
         layout = AppState.initial.persisted.layout.copy(

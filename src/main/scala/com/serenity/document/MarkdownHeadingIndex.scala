@@ -221,7 +221,12 @@ object MarkdownHeadingIndex:
       .filter(_ => title.nonEmpty)
       .map { span =>
         val symbol =
-          Symbol(name = title, kind = SymbolKind.Heading, location = Location(firstLine + span.getLineIndex, 0))
+          Symbol(
+            name = title,
+            kind = SymbolKind.Heading,
+            location = Location(firstLine + span.getLineIndex, 0),
+            level = Some(heading.getLevel)
+          )
         Entry(
           symbol,
           HeadingIdentity.normalizedTitle(title),

@@ -61,6 +61,9 @@ object FrontendRuntime:
   *
   * `eventThread` runs a task on the window's event thread, and is `None` when there is none to be late. The
   * frame-timing report posts a no-op through it to measure how long that thread keeps what it is sent waiting (#2489).
+  *
+  * `framePresenting` is how a window that presents on its own thread tells which frames are on screen; `None` when a
+  * frame is on screen once its paint returns (#3225).
   */
 final case class FrontendRuntime(
     inputHandler: InputRouter[IO, Event] => IO[InputHandler[IO]],
@@ -70,7 +73,8 @@ final case class FrontendRuntime(
     offscreenFrames: Option[Resource[IO, FrontendRuntime.OffscreenFrames]] = None,
     menus: Option[FrontendRuntime.MenuHost => Resource[IO, Unit]] = None,
     applyPointerShape: PointerShape => IO[Unit] = _ => IO.unit,
-    eventThread: Option[Runnable => Unit] = None
+    eventThread: Option[Runnable => Unit] = None,
+    framePresenting: Option[FramePresenting] = None
 ):
 
   def menuResource(readModel: IO[Model], runAsync: IO[Unit] => Unit): Resource[IO, Unit] =

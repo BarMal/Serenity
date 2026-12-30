@@ -123,7 +123,7 @@ object PinnedPanelRenderer:
         val width  = math.round(box.rect.width).toInt
         val padded = text.take(width).padTo(width, ' ')
         val (foreground, background) =
-          if box.selected then (theme.highlighted.foreground, theme.highlighted.background)
+          if box.selected then (theme.selection.foreground, theme.selection.background)
           else
             (
               OverlaySegmentRowRenderer.toneForeground(box.tone, theme).getOrElse(theme.panel.foreground),

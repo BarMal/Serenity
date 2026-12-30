@@ -32,7 +32,9 @@ class SurfaceContentResolverCommandPaletteSpec extends AnyFlatSpec with Matchers
     floating.header.map(_.plainText) shouldBe Some("search: open file")
     floating.header.flatMap(_.cursorColumn) shouldBe Some("search: open file".length)
     floating.rows.exists(_.selected) shouldBe true
-    floating.rows.map(_.plainText).head should include("[Edit]")
+    floating.rows.headOption.map(_.layout) match
+      case Some(OverlayRowLayout.List(_, parts)) => parts.trailing.map(_.text) shouldBe Some("Edit  ctrl+o")
+      case other                                 => fail(s"expected a list row, got $other")
     floating.rows should have size 2
     floating.rows.head.plainText should include("Open")
     floating.rows.head.plainText should include("Open file")
@@ -251,16 +253,16 @@ class SurfaceContentResolverCommandPaletteSpec extends AnyFlatSpec with Matchers
     )
 
     floating.header.map(_.plainText) shouldBe Some("search: java")
-    // Every result here is CommandCategory.Settings, so each carries the quiet inline category tag search results
-    // get once category tabs are gone (issue #931) -- "[Settings] " prefixes every row.
+    // Every result here is CommandCategory.Settings, so each carries the quiet category tag search results get once
+    // category tabs are gone (issue #931) -- "Settings" in each row's trailing part.
     // The two fixture commands plus the Buffer Language picker's own "Java" row (#1047): an exact settings target
     // ranks right behind the exact command match, and being exact it stands in for the picker's other matches.
     floating.rows.map(_.plainText) should contain allOf (
-      "[Settings] Java - Use Java mode for the current buffer.",
-      "[Settings] JavaScript - Use JavaScript mode for the current buffer.",
-      "Java"
+      "Java - Use Java mode for the current buffer. - Settings",
+      "JavaScript - Use JavaScript mode for the current buffer. - Settings",
+      "Java - Language Tools > Buffer Language - Global"
     )
-    floating.rows.headOption.map(_.plainText) shouldBe Some("[Settings] Java - Use Java mode for the current buffer.")
+    floating.rows.headOption.map(_.plainText) shouldBe Some("Java - Use Java mode for the current buffer. - Settings")
     floating.rows.headOption.map(_.selected) shouldBe Some(true)
     floating.footer.map(_.plainText) shouldBe Some("↑↓ move • Enter run • Esc close • 1/3")
   }

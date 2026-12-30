@@ -42,6 +42,10 @@ Rows named in `--exclude-file` (default `scripts/perf-gate-excluded-rows.txt`, i
 first-pass flag almost never confirms. They are measured and printed, marked as excluded, but never fail the build, never
 reach `--write-flagged`, and are left out of the memory check; the nightly ABBA covers them.
 
+Rows named in `--allocation-gated-file` (default `scripts/perf-allocation-gated-rows.txt`, issue #3235) fail the build
+when their allocation (all threads, where the row reports it) rises past 1.5x and by more than 1 MiB; every other row's
+allocation is reported as a warning only.
+
 Exit codes: 0 no regression (or every flagged benchmark was forgiven), 1 a regression, a memory failure, or fewer than
 `--min-pairs` usable pairs for every benchmark, 2 timing regressions to confirm (only with `--write-flagged`).
 """
@@ -57,11 +61,15 @@ from pathlib import Path
 from check_perf_regression import Row, build_parser, check_memory, parse_csv
 
 DEFAULT_THRESHOLD = 1.3
+# A gated row's single run a side is noisier than the nightly ABBA's medians: the floor catches a jump like #3225's
+# 11.6 MB -> 93.3 MB without tripping on a launch-mode split of a few hundred KiB.
+ALLOCATION_GATE_MIN_DELTA_BYTES = 1024 * 1024
 DEFAULT_MIN_DELTA_MS = 0.05
 DEFAULT_MIN_PAIRS = 2
 DEFAULT_UNSTABLE_SPREAD = 2.0
 MIN_BASELINE_MS = 0.001
 DEFAULT_EXCLUDE_FILE = str(Path(__file__).resolve().parent / "perf-gate-excluded-rows.txt")
+DEFAULT_ALLOCATION_GATED_FILE = str(Path(__file__).resolve().parent / "perf-allocation-gated-rows.txt")
 EXCLUDED_MARK = "excluded from the gate (nightly ABBA)"
 
 
@@ -176,6 +184,12 @@ def main_with_args(argv: list[str]) -> int:
     parser.add_argument("--write-flagged", metavar="FILE", help="Write the timing regressions to FILE, one name a line, and exit 2 for them")
     parser.add_argument("--only", metavar="FILE", help="Judge only the benchmarks named in FILE, from runs made to confirm them")
     parser.add_argument("--exclude-file", metavar="FILE", default=DEFAULT_EXCLUDE_FILE, help="Rows to measure and print but not gate on")
+    parser.add_argument(
+        "--allocation-gated-file",
+        metavar="FILE",
+        default=DEFAULT_ALLOCATION_GATED_FILE,
+        help="Rows whose allocation fails the build past 1.5x and 1 MiB, instead of only being reported",
+    )
     args = parser.parse_args(argv)
 
     if len(args.base) != len(args.head):
@@ -228,7 +242,23 @@ def main_with_args(argv: list[str]) -> int:
     def gated_rows(runs: list[dict[str, Row]]) -> dict[str, Row]:
         return {name: row for name, row in median_rows(runs).items() if not is_excluded(name, excluded)}
 
-    memory_failures = check_memory(gated_rows(base_runs), gated_rows(head_runs), build_parser().parse_args(["-", "-"]))
+    allocation_gated = load_excluded(args.allocation_gated_file)
+
+    def split(rows: dict[str, Row]) -> tuple[dict[str, Row], dict[str, Row]]:
+        return (
+            {name: row for name, row in rows.items() if not is_excluded(name, allocation_gated)},
+            {name: row for name, row in rows.items() if is_excluded(name, allocation_gated)},
+        )
+
+    base_reported, base_gated = split(gated_rows(base_runs))
+    head_reported, head_gated = split(gated_rows(head_runs))
+    memory_failures = check_memory(base_reported, head_reported, build_parser().parse_args(["-", "-"])) + check_memory(
+        base_gated,
+        head_gated,
+        build_parser().parse_args(
+            ["-", "-", "--gate-allocation", "--min-allocation-delta-bytes", str(ALLOCATION_GATE_MIN_DELTA_BYTES)]
+        ),
+    )
     if memory_failures:
         return 1
     if regressions and args.write_flagged:

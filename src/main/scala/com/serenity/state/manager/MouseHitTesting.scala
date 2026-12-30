@@ -4,8 +4,8 @@ import cats.effect.IO
 import com.serenity.config.CommentDisplayMode
 import com.serenity.document.CommentRendering
 import com.serenity.keystroke.events.*
-import com.serenity.state.models.*
-import com.serenity.state.reducers.{HiddenMarkerCaret, ReducerResult, Transition}
+import com.serenity.state.models.{*, given}
+import com.serenity.state.reducers.{HiddenMarkerCaret, Transition}
 import com.serenity.ui.layout.WrappedLineCache
 
 /** State the event pipeline exposes for applying a resolved editor click/press/drag target to buffer selection, as a
@@ -13,10 +13,11 @@ import com.serenity.ui.layout.WrappedLineCache
   * the only reason this needs an interface at all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class MouseHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     authoritativeScene: AuthoritativeUiScene,
-    wrapCache: WrappedLineCache
+    wrapCache: WrappedLineCache,
+    // The in-app menu bar's menus, as the model has them now (undo and redo need more than the app state).
+    menuBarMenus: IO[MenuBarMouseHitTesting.MenuFor] = IO.pure((_, _) => None)
 )
 
 /** Routes primary/secondary mouse click, press, drag, and move events to the editor, the context menu, the contextual
@@ -38,7 +39,7 @@ final private[manager] class MouseHitTesting(
 )(using balance: com.serenity.rope.Balance):
 
   private def commit[A](transition: Transition[A]): IO[A] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(transition)
+    MouseTransition.commit(port.reductions)(transition)
 
   def handleMouseClick(click: MouseClick, state: AppState): IO[Unit] =
     click.button match
@@ -49,25 +50,30 @@ final private[manager] class MouseHitTesting(
       case MouseButton.Primary =>
         startupPage.handleStartupPageMouseClick(click, state).flatMap {
           case true => IO.unit
+          // The menu bar before the open menu, whose click outside would close it rather than switch to another title.
           case false =>
-            contextMenu.handleContextMenuMouseClick(click, state).flatMap {
+            port.menuBarMenus.flatMap(menus => commit(MenuBarMouseHitTesting.click(click, state, menus))).flatMap {
               case true => IO.unit
               case false =>
-                contextualToolbar.handleContextualToolbarMouseClick(click, state).flatMap {
+                contextMenu.handleContextMenuMouseClick(click, state).flatMap {
                   case true => IO.unit
                   case false =>
-                    commandRunner.handleCommandRunnerMouseClick(click, state).flatMap {
+                    contextualToolbar.handleContextualToolbarMouseClick(click, state).flatMap {
                       case true => IO.unit
                       case false =>
-                        commentLens.handleCommentLensMouseClick(click, state).flatMap {
+                        commandRunner.handleCommandRunnerMouseClick(click, state).flatMap {
                           case true => IO.unit
                           case false =>
-                            commit(TabBarMouseHitTesting.click(click, state)).flatMap {
+                            commentLens.handleCommentLensMouseClick(click, state).flatMap {
                               case true => IO.unit
                               case false =>
-                                commit(NoticeMouseHitTesting.click(click, state, port.authoritativeScene)).flatMap {
-                                  case true  => IO.unit
-                                  case false => clickBelowOverlays(click, state)
+                                commit(TabBarMouseHitTesting.click(click, state)).flatMap {
+                                  case true => IO.unit
+                                  case false =>
+                                    commit(NoticeMouseHitTesting.click(click, state, port.authoritativeScene)).flatMap {
+                                      case true  => IO.unit
+                                      case false => clickBelowOverlays(click, state)
+                                    }
                                 }
                             }
                         }
@@ -92,7 +98,12 @@ final private[manager] class MouseHitTesting(
       editorTargeting.resolveMouseTarget(click, state).flatMap {
         case None => IO.pure(false)
         case target @ Some(_) =>
-          commit(MouseHitTesting.editorClick(click, target, port.wrapCache)).as(true)
+          val press = MousePress(click.col, click.row, click.pixelX, click.pixelY)
+          commit(
+            MouseHitTesting
+              .editorPress(press, target)
+              .flatMap(_ => MouseHitTesting.editorClick(click, target, port.wrapCache))
+          ).as(true)
       }
 
   private def clickBelowOverlays(click: MouseClick, state: AppState): IO[Unit] =
@@ -209,36 +220,40 @@ final private[manager] class MouseHitTesting(
   private def hoverTarget(move: MouseMove, state: AppState): IO[PointerHitTarget] =
     def clearHover(target: PointerHitTarget, tab: Option[BufferId] = None): IO[PointerHitTarget] =
       commit(EditorMouseTargeting.hover(None)).flatMap(_ => commit(MouseHitTesting.recordHoveredTab(tab))).as(target)
-    contextMenu.handleContextMenuMouseHover(move, state).flatMap {
+    commit(MenuBarMouseHitTesting.hover(move.col, move.row, state)).flatMap {
       case true => clearHover(PointerHitTarget.Control)
       case false =>
-        contextualToolbar.handleContextualToolbarMouseHover(move, state).flatMap {
+        contextMenu.handleContextMenuMouseHover(move, state).flatMap {
           case true => clearHover(PointerHitTarget.Control)
           case false =>
-            commandRunner.handleCommandRunnerMouseHover(move, state).flatMap {
+            contextualToolbar.handleContextualToolbarMouseHover(move, state).flatMap {
               case true => clearHover(PointerHitTarget.Control)
               case false =>
-                if MouseHitTestGeometry.isInsideFloatingSurface(move, state, port.authoritativeScene) then
-                  clearHover(PointerHitTarget.Inert)
-                else
-                  TabBarMouseHitTesting
-                    .pointerTargetAt(state, move.col, move.row)
-                    .orElse(
-                      pinnedPanel.resizeHandleAt(move, state)
-                    ) match
-                    case Some(target) =>
-                      clearHover(target, TabBarMouseHitTesting.hoveredTabAt(state, move.col, move.row))
-                    case None =>
-                      pinnedPanel.handlePinnedPanelMouseHover(move, state).flatMap {
-                        case true => clearHover(PointerHitTarget.Control)
-                        case false =>
-                          editorTargeting
-                            .resolveMouseTarget(move, state)
-                            .flatMap(target =>
-                              commit(EditorMouseTargeting.hover(target))
-                                .as(target.fold(PointerHitTarget.Inert)(_ => PointerHitTarget.EditorText))
-                            )
-                      }
+                commandRunner.handleCommandRunnerMouseHover(move, state).flatMap {
+                  case true => clearHover(PointerHitTarget.Control)
+                  case false =>
+                    if MouseHitTestGeometry.isInsideFloatingSurface(move, state, port.authoritativeScene) then
+                      clearHover(PointerHitTarget.Inert)
+                    else
+                      TabBarMouseHitTesting
+                        .pointerTargetAt(state, move.col, move.row)
+                        .orElse(
+                          pinnedPanel.resizeHandleAt(move, state)
+                        ) match
+                        case Some(target) =>
+                          clearHover(target, TabBarMouseHitTesting.hoveredTabAt(state, move.col, move.row))
+                        case None =>
+                          pinnedPanel.handlePinnedPanelMouseHover(move, state).flatMap {
+                            case true => clearHover(PointerHitTarget.Control)
+                            case false =>
+                              editorTargeting
+                                .resolveMouseTarget(move, state)
+                                .flatMap(target =>
+                                  commit(EditorMouseTargeting.hover(target))
+                                    .as(target.fold(PointerHitTarget.Inert)(_ => PointerHitTarget.EditorText))
+                                )
+                          }
+                }
             }
         }
     }
@@ -287,9 +302,54 @@ private[manager] object MouseHitTesting:
   ): Transition[Unit] =
     target.fold(EditorContextMenuHitTesting.dismissIfOpen) { (paneId, buffer, clickedCursor) =>
       Transition.modify(state =>
-        typewriterCentred(applyEditorClick(state, click, paneId, buffer.id, clickedCursor), buffer.id, wrapCache)
+        val pressed = state.runtime.pointerGesture.clickedEditorTarget
+          .flatMap(_.pressedAt)
+          .exists(pointerOf(click).isClickOf)
+        val landed = landedOn(state, goesOn = pressed || click.clickCount > 1, paneId, buffer.id, clickedCursor)
+        val clicked =
+          recordLanding(
+            applyEditorClick(state, click, paneId, buffer.id, landed),
+            ClickedEditorTarget(paneId, buffer.id, landed, click.clickCount)
+          )
+        typewriterCentred(clicked, buffer.id, wrapCache)
       )
     }
+
+  /** Where in the text a press or click lands: one that `goesOn` from the last (the click of a press, or a later one of
+    * a series) lands where that did, as long as that text is still there. The text can have moved under a pointer that
+    * stayed still (#3297).
+    */
+  private def landedOn(
+    state: AppState,
+    goesOn: Boolean,
+    paneId: PaneId,
+    bufferId: BufferId,
+    underPointer: CursorPosition
+  ): CursorPosition =
+    state.runtime.pointerGesture.clickedEditorTarget
+      .filter(first => goesOn && first.paneId == paneId && first.bufferId == bufferId)
+      .map(_.cursor)
+      .filter(cursor =>
+        state.persisted.buffers
+          .get(bufferId)
+          .flatMap(_.document.content.getLine(cursor.line))
+          .exists(_.length >= cursor.column)
+      )
+      .getOrElse(underPointer)
+
+  private def recordLanding(state: AppState, landed: ClickedEditorTarget): AppState =
+    state.copy(runtime =
+      state.runtime.copy(pointerGesture = state.runtime.pointerGesture.copy(clickedEditorTarget = Some(landed)))
+    )
+
+  private def pointerOf(event: MouseInputEvent): PointerPosition =
+    PointerPosition(event.col, event.row, event.pixelX.zip(event.pixelY))
+
+  /** A press that has become a drag has no click to come. */
+  private def withoutPress(state: AppState): AppState =
+    state.runtime.pointerGesture.clickedEditorTarget
+      .filter(_.pressedAt.nonEmpty)
+      .fold(state)(target => recordLanding(state, target.copy(pressedAt = None)))
 
   /** Typewriter scrolling brings a clicked line to the pane's middle (#2570). Only the click does: a press or a drag
     * moving the view would slide the text out from under the pointer mid-selection.
@@ -299,33 +359,82 @@ private[manager] object MouseHitTesting:
       CursorViewport.placed(state, bufferId, wrapCache)
     else state
 
-  /** A press moves the cursor (a shift-press extends the selection), so a following drag selects from there. */
+  /** A press moves the cursor (a shift-press extends the selection), so a following drag selects from there. The second
+    * and third of a series select the word and the line already: no click follows if the pointer moves before the
+    * release, and a hand moves it a little (#3297).
+    */
   def editorPress(press: MousePress, target: Option[(PaneId, Buffer, CursorPosition)]): Transition[Unit] =
     target.fold(Transition.unit) { (paneId, buffer, pressedCursor) =>
       Transition.modify { state =>
         state.persisted.buffers.get(buffer.id).fold(state) { current =>
+          val landed = landedOn(state, goesOn = press.clickCount > 1, paneId, buffer.id, pressedCursor)
           val selection =
-            Option.when(press.shiftDown)(EditorMouseTargeting.rangeSelectionFromAnchor(current, pressedCursor)).flatten
-          placeCursor(state, paneId, current, selection.map(_.focus).getOrElse(pressedCursor), selection.map(_.anchor))
+            if press.shiftDown then EditorMouseTargeting.rangeSelectionFromAnchor(current, landed)
+            else unitSelectionAt(state, current, landed, press.clickCount)
+          recordLanding(
+            placeCursor(state, paneId, current, selection.map(_.focus).getOrElse(landed), selection.map(_.anchor)),
+            ClickedEditorTarget(paneId, buffer.id, landed, press.clickCount, Some(pointerOf(press)))
+          )
         }
       }
     }
 
-  /** A drag extends the selection from wherever the preceding press left the cursor to the dragged-over position. */
+  /** A drag extends the selection from wherever the preceding press left the cursor to the dragged-over position, by
+    * whole words from a double click and whole lines from a triple click.
+    */
   def editorDrag(target: Option[(PaneId, Buffer, CursorPosition)]): Transition[Unit] =
     target.fold(Transition.unit) { (paneId, buffer, draggedCursor) =>
       Transition.modify { state =>
         state.persisted.buffers.get(buffer.id).fold(state) { current =>
-          val anchor =
-            current.primarySelection
-              .map(_.anchor)
-              .orElse(Some(current.editing.cursors.head.position))
-              .getOrElse(draggedCursor)
-          val selection = Option.when(anchor != draggedCursor)(Selection(anchor, draggedCursor))
-          placeCursor(state, paneId, current, draggedCursor, selection.map(_.anchor))
+          val selection = draggedByUnits(state, paneId, current, draggedCursor).getOrElse {
+            val anchor =
+              current.primarySelection
+                .map(_.anchor)
+                .orElse(Some(current.editing.cursors.head.position))
+                .getOrElse(draggedCursor)
+            Selection(anchor, draggedCursor)
+          }
+          val anchor = Option.when(selection.anchor != selection.focus)(selection.anchor)
+          placeCursor(withoutPress(state), paneId, current, selection.focus, anchor)
         }
       }
     }
+
+  /** The word a double click at `cursor` selects, or the line a triple click does. */
+  private def unitSelectionAt(
+    state: AppState,
+    buffer: Buffer,
+    cursor: CursorPosition,
+    clickCount: Int
+  ): Option[Selection] =
+    if clickCount >= 3 then EditorMouseTargeting.lineSelectionAtCursor(buffer, cursor)
+    else if clickCount == 2 then
+      EditorMouseTargeting.wordSelectionAtCursor(
+        buffer,
+        cursor,
+        EditingContext.wordStyle(state, buffer),
+        HiddenMarkerCaret.hiddenColumnsOn(state, buffer, cursor.line)
+      )
+    else None
+
+  /** The selection of a drag that began on a double or triple click: the word or line it began on, and every one from
+    * there to the pointer. `None` for any other drag.
+    */
+  private def draggedByUnits(
+    state: AppState,
+    paneId: PaneId,
+    buffer: Buffer,
+    dragged: CursorPosition
+  ): Option[Selection] =
+    for
+      pressed <- state.runtime.pointerGesture.clickedEditorTarget
+      if pressed.paneId == paneId && pressed.bufferId == buffer.id
+      from <- unitSelectionAt(state, buffer, pressed.cursor, pressed.clickCount)
+    yield
+      val to    = unitSelectionAt(state, buffer, dragged, pressed.clickCount).getOrElse(Selection(dragged, dragged))
+      val order = summon[Ordering[CursorPosition]]
+      if order.lt(to.start, from.start) then Selection(from.end, to.start)
+      else Selection(from.start, order.max(from.end, to.end))
 
   /** Applies a resolved editor click's cursor/selection to its buffer, dismisses any open context menu, and -- in
     * floating display mode, for a plain click inside a highlighted comment range -- layers the read-only floating lens
@@ -343,14 +452,7 @@ private[manager] object MouseHitTesting:
       case Some(current) =>
         val selection =
           if click.shiftDown then EditorMouseTargeting.rangeSelectionFromAnchor(current, clickedCursor)
-          else if click.clickCount >= 3 then EditorMouseTargeting.lineSelectionAtCursor(current, clickedCursor)
-          else if click.clickCount >= 2 then
-            EditorMouseTargeting.wordSelectionAtCursor(
-              current,
-              clickedCursor,
-              HiddenMarkerCaret.hiddenColumnsOn(s, current, clickedCursor.line)
-            )
-          else None
+          else unitSelectionAt(s, current, clickedCursor, click.clickCount)
         val focusCursor = selection.map(_.focus).getOrElse(clickedCursor)
         val withCursor = EditorContextMenuHitTesting.dismissContextMenu(
           placeCursor(s, paneId, current, focusCursor, selection.map(_.anchor))
