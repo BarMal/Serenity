@@ -244,7 +244,14 @@ class MockRenderSurface(
 
   final case class StrokeRectCall(x: Int, y: Int, w: Int, h: Int, color: RenderColor, strokeWidth: Float)
   private val strokeRectCallsBuffer = scala.collection.mutable.ListBuffer.empty[StrokeRectCall]
-  final case class FillPixelRectCall(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)
+  final case class FillPixelRectCall(
+      xPx: Int,
+      yPx: Int,
+      widthPx: Int,
+      heightPx: Int,
+      color: RenderColor,
+      translationXPx: Double = 0.0
+  )
   private val fillPixelRectCallsBuffer = scala.collection.mutable.ListBuffer.empty[FillPixelRectCall]
   private val alphaCallsBuffer         = scala.collection.mutable.ListBuffer.empty[Float]
 
@@ -281,7 +288,14 @@ class MockRenderSurface(
     }
 
   override def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit =
-    fillPixelRectCallsBuffer += FillPixelRectCall(xPx, yPx, widthPx, heightPx, color)
+    fillPixelRectCallsBuffer += FillPixelRectCall(
+      xPx,
+      yPx,
+      widthPx,
+      heightPx,
+      color,
+      currentPixelTranslation.get().xPx
+    )
 
   def currentAlphaValue: Float                          = currentAlpha.get()
   def fillPixelRectCalls: List[FillPixelRectCall]       = fillPixelRectCallsBuffer.toList

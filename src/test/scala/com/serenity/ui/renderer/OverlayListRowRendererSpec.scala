@@ -130,14 +130,18 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
     endPx shouldBe (40 * metrics.charWidth - insetPx) +- 0.5
   }
 
-  "a two-line list row's second line" should "blank from the row's own edge, not shifted in by the text inset" in {
-    val surface = new MockRenderSurface(60, 6)
-    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = true), insetPx = 6.0)
+  "a two-line list row's lower lines" should "be cleared from the row's own edge, not shifted in by the text inset" in {
+    val surface = new MockRenderSurface(60, 8)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = true), insetPx = 6.0, heightRows = 3)
 
-    val blank = surface.styledPutStringCalls
-      .find(call => call.y == RowY + 1 && call.s.trim.isEmpty && call.s.length == 40)
-      .getOrElse(fail("no blanking pass on the second line"))
-    blank.translationXPx shouldBe 0.0
+    // One fill under the first line, as wide as the row and as tall as the rest of the box, on a surface of pixels.
+    val clear = surface.fillPixelRectCalls
+      .find(call => call.yPx == (RowY + 1) * metrics.lineHeight)
+      .getOrElse(fail("no clearing pass below the first line"))
+    (clear.xPx + clear.translationXPx) shouldBe 0.0
+    clear.widthPx shouldBe 40 * metrics.charWidth
+    clear.heightPx shouldBe 2 * metrics.lineHeight
+    surface.styledPutStringCalls.filter(call => call.y > RowY && call.s.trim.isEmpty) shouldBe empty
   }
 
   "a list row's clip" should "sit on the row itself, not shifted in by the text inset" in {
