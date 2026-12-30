@@ -2,11 +2,13 @@ package com.serenity.state.manager
 
 import java.nio.file.{Files, Path}
 
+import scala.util.chaining.scalaUtilChainingOps
+
 import cats.effect.{Deferred, IO, Ref}
 import cats.syntax.all.*
 import com.serenity.command.SessionCommands
 import com.serenity.io.{FileDialogUnavailable, FileManager, FileUtils, ProjectFileIndex, ProjectFileListing}
-import com.serenity.session.{SessionId, SessionManager, SessionPersistence}
+import com.serenity.session.{DiscardReason, SessionId, SessionManager, SessionPersistence}
 import com.serenity.state.core.EditorState
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.*
@@ -34,14 +36,15 @@ final private[manager] class StateManagerWorkflowCapability(
 
   private val close = new CloseWorkflowTransitions(operations.ensureCommandRunnerSurface)
 
+  /** On the dispatcher whoever calls: startup and a quit from outside reach these as well as commands do (#3240). */
   private def commit(transition: AppState => AppState): IO[Unit] =
-    modelCommit.currentState.flatMap(current => modelCommit.commitState(transition(current), current))
+    operations.dispatcher.ensureOn(modelCommit.commitTransition(transition))
 
   private val fileWorkflow = new StateManagerFileWorkflow(
     modelCommit.currentState,
     logger,
     fileManager,
-    modelCommit.commitState,
+    modelCommit,
     lanes,
     filePersistence.openFile,
     filePersistence.inspectBeforeSave,
@@ -55,10 +58,10 @@ final private[manager] class StateManagerWorkflowCapability(
   /** Opens the reload/overwrite/cancel prompt (#1623) for `bufferId` -- either because a save just discovered the
     * on-disk file changed since it was opened, or because a focus-in re-check found the same thing.
     */
-  private[manager] def openReloadConflictModal(state: AppState, bufferId: BufferId, bufferLabel: String): IO[Unit] =
-    val modalState =
-      ModalStateReducer.show(Modal.Confirm(ConfirmPrompt.reloadConflict(bufferId, bufferLabel)), state).state
-    modelCommit.commitState(modalState, state)
+  private[manager] def openReloadConflictModal(bufferId: BufferId, bufferLabel: String): IO[Unit] =
+    modelCommit.commitTransition(
+      ModalStateReducer.show(Modal.Confirm(ConfirmPrompt.reloadConflict(bufferId, bufferLabel)), _).state
+    )
 
   private[manager] def openFileWorkflowModal(
     mode: FileWorkflowMode,
@@ -75,7 +78,7 @@ final private[manager] class StateManagerWorkflowCapability(
     if restartRequestedWithoutLauncher(scope) then logger.warn("[CMD] Restarting is not available in this session")
     else
       filePersistence.settlePendingSaves(close.closeTargets(scope, state)) >>
-        modelCommit.currentState.flatMap(current => commitClose(current, close.begun(scope, current)))
+        commitClose(close.begun(scope, _))
 
   /** The quit a request from outside the editor waits on; completed by whichever close step calls the quit off. */
   private val quitWatch = Ref.unsafe[IO, Option[Deferred[IO, Unit]]](None)
@@ -84,10 +87,14 @@ final private[manager] class StateManagerWorkflowCapability(
     Deferred[IO, Unit]
       .flatMap { abandoned =>
         quitWatch.set(Some(abandoned)) >>
-          modelCommit.currentState.flatMap(beginCloseAction(CloseScope.Quit, _)) >>
+          operations.dispatcher.ensureOn(modelCommit.currentState.flatMap(beginCloseAction(CloseScope.Quit, _))) >>
           IO.race(quitSignal.get, abandoned.get).map(_.fold(_ => QuitOutcome.Completed, _ => QuitOutcome.Abandoned))
       }
       .guarantee(quitWatch.set(None))
+
+  /** The close still waiting on the action stack, as it stands now: a copy kept before discarding takes a moment. */
+  private def withPendingClose(resolve: (AppState, CloseWorkflowState) => IO[Unit]): IO[Unit] =
+    modelCommit.currentState.flatMap(current => close.pending(current).fold(IO.unit)(resolve(current, _)))
 
   private def closeAbandoned: IO[Unit] =
     quitWatch.getAndSet(None).flatMap(_.traverse_(_.complete(()).void))
@@ -98,9 +105,10 @@ final private[manager] class StateManagerWorkflowCapability(
       case _                     => false
 
   /** Commits a close step, then -- if it resolved the last buffer -- quits or shows the start page. */
-  private def commitClose(fallback: AppState, transition: CloseTransition): IO[Unit] =
-    modelCommit.commitState(transition.state, fallback) >>
-      transition.completed.fold(IO.unit)(scope => modelCommit.currentState.flatMap(finishCloseScope(scope, _)))
+  private def commitClose(step: AppState => CloseTransition): IO[Unit] =
+    modelCommit
+      .commitTransitionReturning(step(_).pipe(transition => (transition.state, transition.completed)))
+      .flatMap(_.fold(IO.unit)(scope => modelCommit.currentState.flatMap(finishCloseScope(scope, _))))
 
   /** The terminal step once every buffer a close action targets has been resolved: Quit persists and quits;
     * ReturnToStartPage snapshots the session and swaps the editor for a freshly-built start page; the rest do nothing.
@@ -153,9 +161,14 @@ final private[manager] class StateManagerWorkflowCapability(
       close.pending(state).fold(IO.unit) { workflow =>
         choice match
           case CloseWorkflowChoice.Cancel =>
-            modelCommit.commitState(close.abandoned(workflow, state), state) >> closeAbandoned
+            modelCommit.commitTransition(close.abandoned(workflow, _)) >> closeAbandoned
           case CloseWorkflowChoice.Discard =>
-            commitClose(state, close.resolved(workflow, state))
+            filePersistence.afterKeepingUnsaved(workflow.currentBufferId, DiscardReason.ClosedWithoutSaving)(
+              discard = withPendingClose((_, pending) => commitClose(close.resolved(pending, _))),
+              refused = withPendingClose((_, pending) =>
+                modelCommit.commitTransition(close.abandoned(pending, _)) >> closeAbandoned
+              )
+            )
           case CloseWorkflowChoice.Save =>
             state.persisted.buffers.get(workflow.currentBufferId) match
               case Some(buffer) if buffer.document.filePath.isDefined && !buffer.formattingLostOnSave =>
@@ -164,7 +177,7 @@ final private[manager] class StateManagerWorkflowCapability(
                 // Untitled, or a format that can't store its formatting: Save As keeps it, and cancelling asks again.
                 requestSaveAsFileDialog(state, Some(workflow.currentBufferId))
               case None =>
-                modelCommit.commitState(close.clearCloseActions(close.dismissModalSurface(state)), state)
+                modelCommit.commitTransition(current => close.clearCloseActions(close.dismissModalSurface(current)))
       }
     }
 
@@ -177,8 +190,8 @@ final private[manager] class StateManagerWorkflowCapability(
       case Right(()) =>
         modelCommit.currentState.flatMap { saved =>
           if saved.persisted.buffers.get(bufferId).exists(!_.hasUnsavedChanges) then
-            commitClose(saved, close.resolved(workflow, saved))
-          else modelCommit.commitState(close.abandoned(workflow, saved), saved) >> closeAbandoned
+            commitClose(close.resolved(workflow, _))
+          else modelCommit.commitTransition(close.abandoned(workflow, _)) >> closeAbandoned
         }
       case Left(error: com.serenity.richtext.LossyRichTextOverwriteException) =>
         // The Save-As form resumes this close once it saves (continueCloseAfterFormSaveAs); dismissing it asks again.
@@ -227,8 +240,8 @@ final private[manager] class StateManagerWorkflowCapability(
   private def continueCloseAfterFormSaveAs(surfaceId: SurfaceId, bufferId: BufferId): IO[Unit] =
     modelCommit.currentState.flatMap { saved =>
       close.pendingOn(saved, bufferId) match
-        case Some(closeWorkflow) => commitClose(saved, close.resolvedBySaveAs(closeWorkflow, saved))
-        case None => modelCommit.commitState(WorkflowSurfaces.dismissedToPriorFocus(saved, surfaceId), saved)
+        case Some(closeWorkflow) => commitClose(close.resolvedBySaveAs(closeWorkflow, _))
+        case None                => modelCommit.commitTransition(WorkflowSurfaces.dismissedToPriorFocus(_, surfaceId))
     }
 
   private[manager] def requestSaveAsFileDialog(state: AppState, bufferIdOverride: Option[BufferId]): IO[Unit] =
@@ -283,7 +296,7 @@ final private[manager] class StateManagerWorkflowCapability(
     modelCommit.currentState.flatMap(saved =>
       close
         .pendingOn(saved, bufferId)
-        .fold(IO.unit)(workflow => commitClose(saved, close.resolvedBySaveAs(workflow, saved)))
+        .fold(IO.unit)(workflow => commitClose(close.resolvedBySaveAs(workflow, _)))
     )
 
   private[manager] def activeEditorBufferId(state: AppState): Option[BufferId] =
@@ -346,45 +359,50 @@ final private[manager] class StateManagerWorkflowCapability(
     * lane. `Open` loads the picked session; `Rename` hands it to the name prompt.
     */
   private[manager] def openSessionPicker(purpose: SessionListPurpose): IO[Unit] =
-    modelCommit.currentState.flatMap { state =>
-      SessionWorkflowTransitions.withSessionPickerOpened(state, purpose).fold(IO.unit) { (opened, pickerId) =>
-        modelCommit.commitState(opened, state) >>
-          lanes.submitEffect(
-            SessionLane,
-            sessionManager
-              .listSessions()
-              .attempt
-              .flatMap(listing =>
-                lanes.dispatchEffectResult(
-                  EffectResult.SessionsListed(pickerId, purpose, listing.left.map(_.getMessage)),
-                  _ => IO.unit
-                )
+    modelCommit
+      .commitTransitionReturning(current =>
+        SessionWorkflowTransitions
+          .withSessionPickerOpened(current, purpose)
+          .fold((current, None))((opened, pickerId) => (opened, Some(pickerId)))
+      )
+      .flatMap(_.traverse_ { pickerId =>
+        lanes.submitEffect(
+          SessionLane,
+          sessionManager
+            .listSessions()
+            .attempt
+            .flatMap(listing =>
+              lanes.dispatchEffectResult(
+                EffectResult.SessionsListed(pickerId, purpose, listing.left.map(_.getMessage)),
+                _ => IO.unit
               )
-          )
-      }
-    }
+            )
+        )
+      })
 
   /** Completes the name prompt: `saveSessionAs` for a brand-new named session, `renameSession` for one already picked
     * from the list. The prompt closes at once; the write runs on the Session lane. A blank (post-trim) name is treated
     * as a cancel, matching `ModalSessionReducer`'s own guard on `ModalSubmit`.
     */
   private[manager] def submitSessionNamePromptEffect(surfaceId: SurfaceId): IO[Unit] =
-    modelCommit.currentState.flatMap { state =>
-      val dismissed = WorkflowSurfaces.dismissedToPriorFocus(state, surfaceId)
-      val write = SessionWorkflowTransitions.sessionNamePrompt(state, surfaceId) match
-        case Some((SessionNamePromptMode.SaveAs, input)) if input.trim.nonEmpty =>
-          Some(
-            sessionManager
-              .saveSessionAs(input.trim, dismissed)
-              .void
-              .handleErrorWith(error => operations.showNotice(FileFailureNotice.sessionSaveFailed(error)))
-          )
-        case Some((SessionNamePromptMode.Rename(sessionId), input)) if input.trim.nonEmpty =>
-          Some(sessionManager.renameSession(sessionId, input.trim))
-        case _ =>
-          None
-      modelCommit.commitState(dismissed, state) >> write.fold(IO.unit)(lanes.submitEffect(SessionLane, _))
-    }
+    modelCommit
+      .commitTransitionReturning { state =>
+        val dismissed = WorkflowSurfaces.dismissedToPriorFocus(state, surfaceId)
+        val write = SessionWorkflowTransitions.sessionNamePrompt(state, surfaceId) match
+          case Some((SessionNamePromptMode.SaveAs, input)) if input.trim.nonEmpty =>
+            Some(
+              sessionManager
+                .saveSessionAs(input.trim, dismissed)
+                .void
+                .handleErrorWith(error => operations.showNotice(FileFailureNotice.sessionSaveFailed(error)))
+            )
+          case Some((SessionNamePromptMode.Rename(sessionId), input)) if input.trim.nonEmpty =>
+            Some(sessionManager.renameSession(sessionId, input.trim))
+          case _ =>
+            None
+        (dismissed, write)
+      }
+      .flatMap(_.fold(IO.unit)(lanes.submitEffect(SessionLane, _)))
 
   /** Loads a saved session on the Session lane and replaces the current one with it, as `SessionIntent.RestoreSession`
     * does. Picked from a session picker, it applies only while that picker is still open and waiting on it.
@@ -424,8 +442,13 @@ final private[manager] class StateManagerWorkflowCapability(
   private[manager] def openFileFinder: IO[Unit] =
     modelCommit.currentState.flatMap { state =>
       FileFinder.explorerRoot(state).fold(FileUtils.getCurrentDirectory)(IO.pure).flatMap { root =>
-        FileFinderTransitions.withFinderOpened(state, root).fold(IO.unit) { (opened, pickerId) =>
-          modelCommit.commitState(opened, state) >>
+        modelCommit
+          .commitTransitionReturning(current =>
+            FileFinderTransitions
+              .withFinderOpened(current, root)
+              .fold((current, None))((opened, pickerId) => (opened, Some(pickerId)))
+          )
+          .flatMap(_.traverse_ { pickerId =>
             lanes.submitEffect(
               ProjectFilesLane,
               projectFiles
@@ -439,7 +462,7 @@ final private[manager] class StateManagerWorkflowCapability(
                   )
                 )
             )
-        }
+          })
       }
     }
 

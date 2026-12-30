@@ -3,7 +3,7 @@ package com.serenity.ui.layout
 import com.serenity.MockRenderSurface
 import com.serenity.richtext.{ParagraphRole, RichTextDocument, RichTextParagraph}
 import com.serenity.rope.Balance
-import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, Viewport}
+import com.serenity.state.models.{AppState, Buffer, BufferId, RichTextState, RowStacking, Viewport}
 import com.serenity.testkit.{TestFonts, TestMeasure}
 import com.serenity.ui.openings.{ChapterOpenings, EffectiveRole, OpeningContext, ParagraphRoles}
 import com.serenity.ui.renderer.DropCapRenderer
@@ -43,12 +43,11 @@ class ParagraphRoleResolverAgreementSpec extends AnyFlatSpec with Matchers:
       )
     val lines = TextLayoutSnapshot.collectVisualLines(
       buffer,
-      buffer.document.content.lineCount,
       240,
       font,
       measuredLayout = true,
       TestMeasure.cellMetrics(font),
-      Int.MaxValue,
+      PaneFill(topRow = 0, Int.MaxValue, heightPx = None, RowStacking(16, measuredLayout = true)),
       richText,
       wordWrapEnabled = true,
       TestMeasure.wrapCache()

@@ -158,6 +158,18 @@ object MenuBarMode:
   def fromConfigKey(value: String): Option[MenuBarMode] =
     MenuBarMode.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
 
+/** When the letters that open the menu bar's menus are underlined: only once Alt is in play (held, or the bar shown by
+  * it or a menu open), or whenever the bar shows.
+  */
+enum MenuLetterUnderline(val configKey: String):
+  case OnAlt  extends MenuLetterUnderline("on-alt")
+  case Always extends MenuLetterUnderline("always")
+
+object MenuLetterUnderline:
+
+  def fromConfigKey(value: String): Option[MenuLetterUnderline] =
+    MenuLetterUnderline.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
 /** Which chrome the window starts from. A layout is a base the config file is read over: `Minimal` begins with line
   * numbers, pane headers, the status bar, the tab strip and the scrollbar all off, `Conventional` with all of them on,
   * and a key the user writes still wins over either.
@@ -201,6 +213,18 @@ object DockedCornerStyle:
     DockedCornerStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
 
 /** Whether the top corners of an editor pane's header band are rounded or square (#2389). */
+/** How an editor pane's header stands out: `Quiet` has no fill of its own and marks the active pane with bold text and
+  * a line; `Filled` paints the active pane's header in the selection colour and the others' in the panel's.
+  */
+enum PaneHeaderStyle(val configKey: String):
+  case Quiet  extends PaneHeaderStyle("quiet")
+  case Filled extends PaneHeaderStyle("filled")
+
+object PaneHeaderStyle:
+
+  def fromConfigKey(value: String): Option[PaneHeaderStyle] =
+    PaneHeaderStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
 enum PaneHeaderCorners(val configKey: String):
   case Rounded extends PaneHeaderCorners("rounded")
   case Square  extends PaneHeaderCorners("square")
@@ -209,6 +233,17 @@ object PaneHeaderCorners:
 
   def fromConfigKey(value: String): Option[PaneHeaderCorners] =
     PaneHeaderCorners.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
+/** Whether palette and settings rows put their description beneath the title or beside it; auto follows density. */
+enum ListRows(val configKey: String):
+  case Auto    extends ListRows("auto")
+  case TwoLine extends ListRows("two-line")
+  case OneLine extends ListRows("one-line")
+
+object ListRows:
+
+  def fromConfigKey(value: String): Option[ListRows] =
+    ListRows.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
 
 enum FileDialogMode(val configKey: String):
   case Auto   extends FileDialogMode("auto")

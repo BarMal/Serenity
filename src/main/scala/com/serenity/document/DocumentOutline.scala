@@ -1,7 +1,7 @@
 package com.serenity.document
 
 import com.serenity.lsp.config.LanguageId
-import com.serenity.richtext.RichTextDocument
+import com.serenity.richtext.{ParagraphRole, RichTextDocument}
 import com.serenity.state.models.{Buffer, HeadingIdentity}
 import com.serenity.ui.layout.{Location, Symbol, SymbolKind}
 
@@ -40,14 +40,21 @@ object DocumentOutline:
     else HeadingIdentity.forHeadings(forBuffer(buffer))
 
   private def richTextHeadings(document: Option[RichTextDocument]): Option[List[Symbol]] =
-    document.map(_.headingParagraphs.map {
+    document.map(headingsOf)
+
+  /** The headings of a rich-text document, at their paragraph indices. */
+  def headingsOf(document: RichTextDocument): List[Symbol] =
+    document.headingParagraphs.map {
       case (line, paragraph) =>
         Symbol(
           name = paragraph.plainText.trim,
           kind = SymbolKind.Heading,
-          location = Location(line, 0)
+          location = Location(line, 0),
+          level = paragraph.role match
+            case ParagraphRole.Heading(level) => Some(level)
+            case _                            => None
         )
-    })
+    }
 
   private def markdownHeadings(buffer: Buffer): List[Symbol] =
     buffer.document.markdownHeadings.headings.toList

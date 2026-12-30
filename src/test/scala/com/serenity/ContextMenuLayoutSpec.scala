@@ -23,7 +23,7 @@ class ContextMenuLayoutSpec extends AnyFlatSpec with Matchers:
 
   private def command(label: String): ContextMenuItem =
     val c = Command.typed(label, label, CommandIntent.Edit(EditIntent.Copy), label = label)
-    ContextMenuItem(c.name, label, c)
+    ContextMenuItem.running(c.name, label, c)
 
   private def stateWithMenu(menu: ContextMenu): AppState =
     val buffer = Buffer
@@ -64,8 +64,7 @@ class ContextMenuLayoutSpec extends AnyFlatSpec with Matchers:
     ContextMenuSurfaceComposition.frameHeight(
       menu,
       itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-      itemTargetRows =
-        SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config.interfaceDensity)
+      itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config)
     )
 
   private def menuRect(state: AppState): LayoutRect =

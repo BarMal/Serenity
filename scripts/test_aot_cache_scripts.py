@@ -53,6 +53,18 @@ elif [[ "$options" =~ -XX:AOTMode=record ]]; then
   [[ "${FAKE_RECORD_FAILS:-}" == 1 ]] && exit 4
 elif [[ "$options" =~ -XX:AOTMode=create ]]; then
   [[ "$options" =~ -XX:AOTConfiguration=([^[:space:]]+) ]] && [[ -f "${BASH_REMATCH[1]}" ]] || exit 5
+  if [[ "${FAKE_DUMP_FAILS:-}" == 1 ]]; then
+    echo "[2.272s][error][aot,heap] Cannot archive the sub-graph referenced from [Ljava.util.concurrent.ConcurrentHashMap\$Node; object (0x000000070cf6cca8) size 262160, skipped."
+    exit 1
+  fi
+  if [[ "$options" =~ -Xlog:aot[+]map=info:file=([^:[:space:]]+) ]]; then
+    map="${BASH_REMATCH[1]}"
+    echo "[1.0s][info][aot,map       ] 0x00000007ff940000: @@ Object (0xfff28000) [Ljava.util.concurrent.ConcurrentHashMap\$Node; length: 2048" > "$map"
+    echo "[1.0s][info][aot,map       ] 0x00000007ff950000: @@ Object (0xfff29000) [Ljava.util.concurrent.ConcurrentHashMap\$Node; length: ${FAKE_TABLE_SLOTS:-32768}" >> "$map"
+    for ((key = 0; key < ${FAKE_TABLE_ENTRIES:-3}; key++)); do
+      echo "[1.0s][info][aot,map       ] 0x00000007ff960030: @@ Object (0xfff2c006) jdk.internal.util.WeakReferenceKey" >> "$map"
+    done
+  fi
   [[ "$options" =~ -XX:AOTCache=([^[:space:]]+) ]] || exit 6
   [[ "${FAKE_WRITES_NO_CACHE:-}" == 1 ]] || echo "aot cache" > "${BASH_REMATCH[1]}"
   exit 0
@@ -496,6 +508,104 @@ class CheckAotCacheTest(unittest.TestCase):
             _run("check-aot-cache.sh", image)
             self.assertTrue((image / "lib" / "app" / "serenity.aot").is_file())
             self.assertEqual(int(jar.stat().st_mtime), 1_000_000)
+
+
+def _fake_jdk(directory: str) -> Path:
+    """A JDK whose bin/java is the fake launcher, for scripts that build their own image around a jar."""
+    jdk = Path(directory) / "jdk"
+    (jdk / "lib" / "app").mkdir(parents=True)
+    (jdk / "bin").mkdir()
+    java = jdk / "bin" / "java"
+    java.write_text(_LAUNCHER)
+    java.chmod(0o755)
+    return jdk
+
+
+def _check_trains(directory: str, **fake: str) -> subprocess.CompletedProcess[str]:
+    jar = Path(directory) / "Serenity.jar"
+    jar.write_text("jar")
+    env = {**os.environ, "JAVA_HOME": str(_fake_jdk(directory)), **fake}
+    env.pop("GITHUB_STEP_SUMMARY", None)
+    return subprocess.run(
+        ["bash", str(_SCRIPTS / "check-aot-trains.sh"), str(jar), "30"],
+        capture_output=True, text=True, check=False, env=env,
+    )
+
+
+class AssemblyMapLogTest(unittest.TestCase):
+    def test_asks_only_the_assembly_run_for_its_map_log_when_one_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = _make_image(directory)
+            runs = Path(directory) / "runs.log"
+            map_log = Path(directory) / "map.log"
+            result = _run("train-aot-cache.sh", image, FAKE_RUN_LOG=str(runs), SERENITY_AOT_MAP_LOG=str(map_log))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            logged = [line for line in runs.read_text().splitlines() if "-Xlog:aot+map" in line]
+            self.assertEqual(len(logged), 1, runs.read_text())
+            self.assertIn("-XX:AOTMode=create", logged[0])
+            self.assertIn(f"file={map_log}", logged[0])
+
+    def test_asks_for_no_map_log_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            image = _make_image(directory)
+            runs = Path(directory) / "runs.log"
+            env = {"FAKE_RUN_LOG": str(runs)}
+            result = subprocess.run(
+                ["bash", str(_SCRIPTS / "train-aot-cache.sh"), str(image), "30"],
+                capture_output=True, text=True, check=False,
+                env={k: v for k, v in {**os.environ, **env}.items() if k != "SERENITY_AOT_MAP_LOG"},
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("-Xlog:aot+map", runs.read_text())
+
+
+class WarmUpRoundsLeftOutOfRecordingTest(unittest.TestCase):
+    def test_only_the_recorded_run_leaves_the_warm_up_rounds_out(self) -> None:
+        # Every lambda the recorded launch links costs the cache's MethodType table room it is short of (#3321). The
+        # warm-up still builds its throwaway editor there, but types nothing.
+        with tempfile.TemporaryDirectory() as directory:
+            image = _make_image(directory)
+            runs = Path(directory) / "runs.log"
+            result = _run("train-aot-cache.sh", image, FAKE_RUN_LOG=str(runs))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            lines = runs.read_text().splitlines()
+            recorded = [line for line in lines if "-XX:AOTMode=record" in line]
+            self.assertEqual(len(recorded), 1, runs.read_text())
+            self.assertIn("-Dserenity.warmup.rounds=0", recorded[0])
+            self.assertNotIn("serenity.warmup.palette", recorded[0])
+            self.assertNotIn("-Dserenity.warmup=", recorded[0])
+            for line in lines:
+                if "-XX:AOTMode=record" not in line:
+                    self.assertNotIn("serenity.warmup", line)
+
+
+class CheckAotTrainsTest(unittest.TestCase):
+    def test_reports_the_method_type_table_against_the_size_that_doubles_it(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = _check_trains(directory, FAKE_TABLE_ENTRIES="5", FAKE_TABLE_SLOTS="32768")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("5 MethodTypes", result.stdout)
+            self.assertIn("32768 slots", result.stdout)
+            self.assertIn("24576", result.stdout)
+
+    def test_fails_when_the_cache_cannot_be_assembled(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = _check_trains(directory, FAKE_DUMP_FAILS="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Cannot archive", result.stdout + result.stderr)
+            self.assertIn("could not be trained", result.stdout + result.stderr)
+            # The usual cause, and what to do about it, so whoever trips it needn't rediscover them.
+            self.assertIn("#3321", result.stderr)
+            self.assertIn("-Dserenity.warmup.palette=false", result.stderr)
+
+    def test_fails_without_a_jar(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                ["bash", str(_SCRIPTS / "check-aot-trains.sh"), str(Path(directory) / "missing.jar")],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("missing.jar", result.stderr)
 
 
 if __name__ == "__main__":

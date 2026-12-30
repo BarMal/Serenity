@@ -63,10 +63,10 @@ class StateManagerDictionarySnapshotReuseSpec extends AnyFlatSpec with Matchers 
               IncrementalSpellFixture.snapshot
           )
         )
-        _ <- operations.modelCommit.commitState(first.copy(), first)
-        _ <- operations.modelCommit.commitState(typed, first)
+        _ <- operations.commitOnDispatcher(first.copy(), first)
+        _ <- operations.commitOnDispatcher(typed, first)
         _ <- AwaitCondition.awaitValue(flaggedCount(operations))(_ == 1)
-        _ <- operations.modelCommit.commitState(typedAgain, typed)
+        _ <- operations.commitOnDispatcher(typedAgain, typed)
         _ <- AwaitCondition.awaitValue(flaggedCount(operations))(_ == 2)
         _ <- operations.shutdownEffects()
       yield loads.get
@@ -91,11 +91,11 @@ class StateManagerDictionarySnapshotReuseSpec extends AnyFlatSpec with Matchers 
               IncrementalSpellFixture.snapshot
           )
         )
-        _ <- operations.modelCommit.commitState(first.copy(), first)
-        _ <- operations.modelCommit.commitState(typed, first)
+        _ <- operations.commitOnDispatcher(first.copy(), first)
+        _ <- operations.commitOnDispatcher(typed, first)
         _ <- AwaitCondition.awaitValue(flaggedCount(operations))(_ == 1)
         _ <- operations.refreshDictionaryFingerprints()
-        _ <- operations.modelCommit.commitState(typedAgain, typed)
+        _ <- operations.commitOnDispatcher(typedAgain, typed)
         _ <- AwaitCondition.awaitValue(flaggedCount(operations))(_ == 2)
         _ <- operations.shutdownEffects()
       yield loads.get
@@ -125,9 +125,9 @@ class StateManagerDictionarySnapshotReuseSpec extends AnyFlatSpec with Matchers 
               IncrementalSpellFixture.snapshot
           )
         )
-        _ <- operations.modelCommit.commitState(first.copy(), first)
+        _ <- operations.commitOnDispatcher(first.copy(), first)
         _ <- AwaitCondition.awaitValue(flaggedCount(operations))(_ == 1)
-        _ <- operations.modelCommit.commitState(reconfigured, first)
+        _ <- operations.commitOnDispatcher(reconfigured, first)
         _ <- AwaitCondition.awaitValue(IO(loads.get))(_ == 2)
         _ <- operations.shutdownEffects()
       yield loads.get

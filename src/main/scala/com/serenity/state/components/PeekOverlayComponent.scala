@@ -12,5 +12,5 @@ class PeekOverlayComponent() extends TypedFocusedComponent[PeekInputEvent]:
     event match
       case PeekInputEvent.Dismiss =>
         ComponentResult.dismiss
-      case PeekInputEvent.Navigate(_) | PeekInputEvent.Accept | PeekInputEvent.OtherInput =>
+      case PeekInputEvent.Navigate(_) | PeekInputEvent.Accept | PeekInputEvent.OtherInput | PeekInputEvent.Letter(_) =>
         ComponentResult.composite(ComponentResult.dismiss, ComponentResult.unhandled)

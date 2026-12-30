@@ -22,3 +22,7 @@ class ThemeResourceSyncSpec extends AnyFlatSpec with Matchers:
     val loaded = loader.loadThemeFromResource("themes/light.conf").unsafeRunSync()
     loaded.copy(name = ThemeConfig.defaultLight.name) shouldBe ThemeConfig.defaultLight
   }
+
+  "themes/harbour-dark.conf" should "match ThemeConfig.harbourDark exactly" in {
+    loader.loadThemeFromResource("themes/harbour-dark.conf").unsafeRunSync() shouldBe ThemeConfig.harbourDark
+  }
