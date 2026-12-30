@@ -71,6 +71,9 @@ object AppConfigOps:
     def withPaneHeaderStyle(style: PaneHeaderStyle): AppConfig =
       appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(paneHeaderStyle = style))
 
+    def withPanelTitleStyle(style: PanelTitleStyle): AppConfig =
+      appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(panelTitleStyle = style))
+
     def withFileNamePlaces(change: FileNamePlaces => FileNamePlaces): AppConfig =
       appConfig.withInterfaceConfig(
         appConfig.interfaceConfig.copy(fileNamePlaces = change(appConfig.interfaceConfig.fileNamePlaces))
