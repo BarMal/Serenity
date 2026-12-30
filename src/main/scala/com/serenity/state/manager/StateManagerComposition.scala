@@ -203,6 +203,7 @@ private[manager] class StateManagerComposition(
     def recoverDiscardedText(copyId: Option[String]): IO[Unit] = discardedTextRecovery.recover(copyId)
     def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]  = filePersistence.forceSaveExistingBuffer(bufferId)
     def loadFile(path: Path): IO[Unit]                         = filePersistence.loadFile(path)
+    def openFileAtLine(path: Path, line: Int): IO[Unit]        = filePersistence.openFileAtLine(path, line)
     def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
       filePersistence.openFromExplorer(path, preview)
     def openFile(path: Path): IO[Unit]                               = filePersistence.openFile(path)

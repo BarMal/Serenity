@@ -4,6 +4,7 @@ import java.nio.file.{Files, Path}
 
 import cats.effect.{Deferred, IO}
 import cats.syntax.all.*
+import com.serenity.command.NavigationIntent
 import com.serenity.io.{FileDialog, FileManager, FileManagerError, FileUtils}
 import com.serenity.lsp.LspEffect
 import com.serenity.richtext.LossyRichTextOverwriteException
@@ -173,6 +174,31 @@ final private[manager] class StateManagerFilePersistence(
     submitIgnoringShutdown(
       fileLane(path),
       loadJob(path).flatMap(_.fold(IO.unit)(result => lanes.post(commitLoad(result))))
+    )
+
+  /** Opens `path`, or goes to the buffer already showing it, with the cursor at the start of `line` (#3225). */
+  def openFileAtLine(path: Path, line: Int): IO[Unit] =
+    currentState.flatMap { state =>
+      if FileResults.openBufferFor(state, path).isDefined then goToLine(path, line, None)
+      else
+        val origin = NavigationTransitions.currentNavigationPoint(state)
+        submitIgnoringShutdown(
+          fileLane(path),
+          loadJob(path).flatMap(
+            _.fold(IO.unit)(result => lanes.post(commitLoad(result) >> goToLine(path, line, origin)))
+          )
+        )
+    }
+
+  /** Goes to `line` of the buffer showing `path`; a jump that opened the file is recorded as leaving `origin`. */
+  private def goToLine(path: Path, line: Int, origin: Option[NavigationPoint]): IO[Unit] =
+    currentState.flatMap(state =>
+      FileResults.openBufferFor(state, path).traverse_ { bufferId =>
+        NavigationTransitions.navigation(NavigationIntent.GoToBufferLine(bufferId, line), state, wrapCache) match
+          case NavigationOutcome.Applied(result) =>
+            commitState(origin.fold(result.state)(NavigationTransitions.recordedFrom(_, state, result.state)), state)
+          case NavigationOutcome.Ignored(_) => IO.unit
+      }
     )
 
   /** The explorer's open: the file's tab when it is already open, else a new one, a preview or to keep. */
