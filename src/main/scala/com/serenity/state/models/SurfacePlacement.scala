@@ -29,3 +29,6 @@ enum SurfacePlacement:
     * below the bar, moved left where it would leave the window.
     */
   case UnderTitle(column: Int)
+
+  /** A submenu beside the row `row` of the menu `parent`, to its right, or to its left where the window ends first. */
+  case BesideRow(parent: SurfaceId, row: Int)

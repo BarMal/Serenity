@@ -47,7 +47,7 @@ final private[manager] class EditorContextMenuHitTesting(port: EditorContextMenu
 
 private[manager] object EditorContextMenuHitTesting:
 
-  private val ContextMenuSurfaceId = SurfaceId("context-menu")
+  private val ContextMenuSurfaceId = ContextMenuChain.RootId
 
   private val EditorContextMenuGroups: List[List[String]] =
     List(
@@ -103,27 +103,17 @@ private[manager] object EditorContextMenuHitTesting:
 
   def hover(event: MouseInputEvent, state: AppState): Transition[Boolean] =
     contextMenuSelectionAt(event, state) match
-      // A disabled item takes no highlight; the pointer over it is still the menu's.
-      case Some((_, menu, index)) if !menu.items.lift(index).exists(_.enabled) => Transition.pure(true)
-      case Some((surface, menu, index)) =>
-        Transition
-          .modify { current =>
-            current.copy(runtime =
-              current.runtime.copy(uiSurfaces =
-                current.runtime.uiSurfaces.replacedWhere(_.id == surface.id)(
-                  _.copy(content = SurfaceContent.ContextMenu(menu.withSelectedIndex(index)))
-                )
-              )
-            )
-          }
-          .as(true)
+      case Some((_, _, index, depth)) =>
+        Transition.modify(ContextMenuChain.pointedAt(_, depth, index)).as(true)
       case None =>
         Transition.pure(false)
 
   def click(click: MouseClick, state: AppState): Transition[Boolean] =
     contextMenuSelectionAt(click, state) match
-      case Some((_, menu, index)) =>
+      case Some((_, menu, index, depth)) =>
         menu.items.lift(index) match
+          case Some(item) if opensSubmenu(item) =>
+            Transition.modify(ContextMenuChain.pointedAt(_, depth, index)).as(true)
           case Some(item) if item.enabled =>
             Transition.modify(ContextMenuChoice.closedOn(menu, item)) *>
               ContextMenuChoice
@@ -148,39 +138,49 @@ private[manager] object EditorContextMenuHitTesting:
     * composition `OverlayViewModel` paints from, via `SurfaceHitRegion.hitAt`, rather than a parallel
     * `MouseHitTestGeometry.overlayItemIndex` row calculation. Mirrors `ModalMouseHitTesting.modalHitAt`.
     */
+  private def opensSubmenu(item: ContextMenuItem): Boolean =
+    item.action match
+      case ContextMenuAction.Open(_) => true
+      case _                         => false
+
+  /** The row under the pointer, in the innermost open menu that has the pointer, with that menu's depth in the chain.
+    */
   private def contextMenuSelectionAt(
     event: MouseInputEvent,
     state: AppState
-  ): Option[(UiSurface, ContextMenu, Int)] =
+  ): Option[(UiSurface, ContextMenu, Int, Int)] =
     for
-      (surface, menu, hit) <- contextMenuHitAt(event, state)
-      absoluteIndex        <- hit.focusId.value.stripPrefix("context-menu-item-").toIntOption
-    yield (surface, menu, absoluteIndex)
+      (surface, menu, hit, depth) <- contextMenuHitAt(event, state)
+      absoluteIndex               <- hit.focusId.value.stripPrefix("context-menu-item-").toIntOption
+    yield (surface, menu, absoluteIndex, depth)
 
   private def contextMenuHitAt(
     event: MouseInputEvent,
     state: AppState
-  ): Option[(UiSurface, ContextMenu, SurfaceHitRegion)] =
-    for
-      viewportSize <- state.runtime.viewportSize
-      surface      <- state.contextMenuSurface
-      menu <- surface.content match
-        case SurfaceContent.ContextMenu(menu) => Some(menu)
-        case _                                => None
-      node <- UiSceneSnapshot
-        .from(state, viewportSize)
-        .nodesInPaintOrder
-        .find(_.id == SceneNodeId.Surface(surface.id))
-      _ <- Option.when(node.frameRect.contains(event.col, event.row))(())
-      hit <- ContextMenuSurfaceComposition
-        .forMenu(
-          menu,
-          node.frameRect,
-          state.persisted.config.effectiveCommandRunnerItemGapRows,
-          SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
-        )
-        .hitAt(event.col.toDouble, event.row.toDouble)
-    yield (surface, menu, hit)
+  ): Option[(UiSurface, ContextMenu, SurfaceHitRegion, Int)] =
+    state.runtime.viewportSize.flatMap { viewportSize =>
+      val scene = UiSceneSnapshot.from(state, viewportSize)
+      ContextMenuChain
+        .of(state)
+        .zipWithIndex
+        .reverseIterator
+        .flatMap {
+          case ((surface, menu), depth) =>
+            for
+              node <- scene.nodesInPaintOrder.find(_.id == SceneNodeId.Surface(surface.id))
+              _    <- Option.when(node.frameRect.contains(event.col, event.row))(())
+              hit <- ContextMenuSurfaceComposition
+                .forMenu(
+                  menu,
+                  node.frameRect,
+                  state.persisted.config.effectiveCommandRunnerItemGapRows,
+                  SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
+                )
+                .hitAt(event.col.toDouble, event.row.toDouble)
+            yield (surface, menu, hit, depth)
+        }
+        .nextOption()
+    }
 
   /** True for a click inside the menu's content rect that lands on no painted row at all -- neither an item nor the
     * title/footer chrome rows -- so it should be swallowed rather than falling through to the editor underneath.
@@ -188,26 +188,21 @@ private[manager] object EditorContextMenuHitTesting:
     * intentionally not selectable, and a click on them is not a "gap" either.
     */
   private def isContextMenuItemGap(event: MouseInputEvent, state: AppState): Boolean =
-    (for
-      viewportSize <- state.runtime.viewportSize
-      surface      <- state.contextMenuSurface
-      menu <- surface.content match
-        case SurfaceContent.ContextMenu(menu) => Some(menu)
-        case _                                => None
-      node <- UiSceneSnapshot
-        .from(state, viewportSize)
-        .nodesInPaintOrder
-        .find(_.id == SceneNodeId.Surface(surface.id))
-      contentRect = SurfaceFrameLayout(node.frameRect).contentRect
-      composition = ContextMenuSurfaceComposition.forMenu(
-        menu,
-        node.frameRect,
-        state.persisted.config.effectiveCommandRunnerItemGapRows,
-        SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
-      )
-    yield contentRect.contains(event.col, event.row) &&
-      !composition.paintBoxes.exists(_.rect.contains(event.col.toDouble, event.row.toDouble)))
-      .getOrElse(false)
+    state.runtime.viewportSize.exists { viewportSize =>
+      val scene = UiSceneSnapshot.from(state, viewportSize)
+      ContextMenuChain.of(state).exists { (surface, menu) =>
+        scene.nodesInPaintOrder.find(_.id == SceneNodeId.Surface(surface.id)).exists { node =>
+          val composition = ContextMenuSurfaceComposition.forMenu(
+            menu,
+            node.frameRect,
+            state.persisted.config.effectiveCommandRunnerItemGapRows,
+            SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
+          )
+          SurfaceFrameLayout(node.frameRect).contentRect.contains(event.col, event.row) &&
+          !composition.paintBoxes.exists(_.rect.contains(event.col.toDouble, event.row.toDouble))
+        }
+      }
+    }
 
   private def editorContextMenu(
     targetFocus: Focus,

@@ -332,14 +332,12 @@ final case class AppState(
       case _                                   => false
     }
 
-  def contextMenuSurface: Option[UiSurface] =
-    findSurface {
-      case SurfaceContent.ContextMenu(_) => true
-      case _                             => false
-    }
+  /** The innermost context menu open: the last submenu opened, or the menu itself. */
+  def contextMenuSurface: Option[UiSurface] = ContextMenuChain.of(this).lastOption.map(_._1)
 
-  /** Closes the context menu, handing focus back to whatever held it before the menu opened. A menu bar menu is the
-    * context menu too, so the bar it opened from closes with it.
+  /** Closes the context menu and every submenu open from it, handing focus back to whatever held it before the menu
+    * opened: focus never rests on a menu that is gone. A menu bar menu is the context menu too, so the bar it opened
+    * from closes with it.
     */
   def withoutContextMenu: AppState =
     val menuBar = if runtime.menuBar.open.isDefined then runtime.menuBar.dismissed else runtime.menuBar

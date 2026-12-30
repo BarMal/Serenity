@@ -1,8 +1,20 @@
 package com.serenity.state.components
 
 import com.serenity.command.{Command, CommandIntent, EditIntent}
-import com.serenity.keystroke.events.{Enter, Escape, InsertChar, MoveDown, MoveToEnd, MoveUp, PeekInputEvent}
+import com.serenity.keystroke.events.{
+  Enter,
+  Escape,
+  InsertChar,
+  MoveDown,
+  MoveLeft,
+  MoveRight,
+  MoveToEnd,
+  MoveUp,
+  PeekInputEvent
+}
 import com.serenity.state.models.*
+import scala.util.chaining.scalaUtilChainingOps
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -132,5 +144,63 @@ class ContextMenuComponentSpec extends AnyFlatSpec with Matchers:
 
   "A menu with no letters" should "ignore a typed letter" in {
     component.processEvent(PeekInputEvent.Letter('c'), open) shouldBe ComponentResult.noChange
+  }
+
+  private val withSubmenu = withItems(
+    List(
+      ContextMenuItem.running("cut", "Cut", cut),
+      ContextMenuItem(
+        "more",
+        "More",
+        ContextMenuAction.Open(
+          List(ContextMenuItem.running("paste", "Paste", paste), ContextMenuItem.running("copy", "Copy", copy))
+        )
+      )
+    )
+  ).pipe(state => ContextMenuChain.updatedLeaf(state)(_.withSelectedIndex(1)))
+
+  private def menusOf(state: AppState): List[String] = ContextMenuChain.of(state).map(_._2.title)
+
+  "A submenu row" should "open its submenu on Right and on Enter, focused" in
+    List(MoveRight, Enter).foreach { key =>
+      val opened = applied(component.processEvent(key, withSubmenu), withSubmenu)
+      menusOf(opened) shouldBe List("Edit", "More")
+      opened.persisted.focus shouldBe Focus.Surface(ContextMenuChain.idAt(1))
+    }
+
+  it should "open its submenu when its letter is typed" in {
+    val lettered = ContextMenuChain.updatedLeaf(withSubmenu)(menu =>
+      menu.copy(items = menu.items.map(item => item.copy(mnemonic = Some(0))))
+    )
+    menusOf(applied(component.processEvent(PeekInputEvent.Letter('m'), lettered), lettered)) shouldBe
+      List("Edit", "More")
+  }
+
+  private val inSubmenu = applied(component.processEvent(MoveRight, withSubmenu), withSubmenu)
+
+  "A submenu" should "close on Left and on Escape, leaving the menu it opened from open and focused" in
+    List(MoveLeft, Escape).foreach { key =>
+      val closed = applied(component.processEvent(key, inSubmenu), inSubmenu)
+      menusOf(closed) shouldBe List("Edit")
+      closed.persisted.focus shouldBe Focus.Surface(menuId)
+    }
+
+  it should "run its chosen command and close every menu, focus going back to the menu's target" in {
+    component.processEvent(Enter, inSubmenu) match
+      case ComponentResult.Composite(List(ComponentResult.StateChange(close), ComponentResult.ExecuteCommand(run))) =>
+        run shouldBe paste
+        val closed = close(inSubmenu)
+        menusOf(closed) shouldBe Nil
+        closed.persisted.focus shouldBe editor
+      case other => fail(s"expected close-then-run, got $other")
+  }
+
+  it should "move its own highlight with the arrows, leaving the menu it opened from as it was" in {
+    val moved = applied(component.processEvent(MoveDown, inSubmenu), inSubmenu)
+    ContextMenuChain.of(moved).map(_._2.selectedIndex) shouldBe List(1, 1)
+  }
+
+  "Left in a menu with no submenu open, outside a menu bar" should "do nothing" in {
+    component.processEvent(MoveLeft, withSubmenu) shouldBe ComponentResult.NoChange
   }
 end ContextMenuComponentSpec
