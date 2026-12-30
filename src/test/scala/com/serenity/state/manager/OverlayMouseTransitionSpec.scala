@@ -219,14 +219,20 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
   }
 
   private def contextMenuNames(mode: com.serenity.config.AppMode): List[String] =
+    contextMenuItems(mode).map(_.id)
+
+  private def contextMenuItems(
+    mode: com.serenity.config.AppMode,
+    spelling: List[ContextMenuItem] = Nil
+  ): List[ContextMenuItem] =
     val base   = editorState("alpha beta")
     val state  = base.copy(persisted = base.persisted.copy(config = base.persisted.config.withAppMode(mode)))
     val buffer = state.persisted.buffers(BufferId(0))
     run(state)(
-      EditorContextMenuHitTesting.open(Some((PaneId(0), buffer, CursorPosition(0, 1))))
+      EditorContextMenuHitTesting.open(Some((PaneId(0), buffer, CursorPosition(0, 1))), spelling)
     )._1.state.contextMenuSurface
       .map(_.content) match
-      case Some(SurfaceContent.ContextMenu(menu)) => menu.items.map(_.id)
+      case Some(SurfaceContent.ContextMenu(menu)) => menu.items
       case other                                  => fail(s"Expected an open context menu, got $other")
 
   it should "leave prose formatting out of the menu in a code workspace" in {
@@ -239,6 +245,22 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
 
   it should "offer prose formatting in the menu in a prose workspace" in {
     contextMenuNames(com.serenity.config.AppMode.Prose) should contain allOf ("copy", "bold", "heading-1")
+  }
+
+  it should "start a group at the first item offered of each, but not at the top of the menu" in {
+    val prose = contextMenuItems(com.serenity.config.AppMode.Prose)
+    prose.filter(_.startsGroup).map(_.id) should contain allOf ("save", "find", "bold", "heading-1", "align-left")
+    prose.headOption.map(_.startsGroup) shouldBe Some(false)
+
+    val code = contextMenuItems(com.serenity.config.AppMode.Code)
+    code.filter(_.startsGroup).map(_.id) should contain allOf ("save", "find", "goto-line")
+  }
+
+  it should "set the editor's items apart from the spelling items above them" in {
+    val spelling = SpellingMenu.items(com.serenity.spellcheck.Misspelling(0, 0, 4, "teh"), List("the"))
+    val items    = contextMenuItems(com.serenity.config.AppMode.Prose, spelling)
+
+    items.takeWhile(_.id != "save").filter(_.startsGroup).map(_.id) shouldBe List("spell-add-to-dictionary", "copy")
   }
 
   "EditorContextMenuHitTesting.click" should "dismiss the menu, restore focus, and emit the clicked item's command" in {

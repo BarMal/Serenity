@@ -203,10 +203,12 @@ object StartupPage:
     val rows = CellWrapping.wrapCells(message, math.max(1, widthCells - 2 * StatusMarginCells))
     if rows.size == 1 then List(message) else rows
 
+/** `startsGroup` marks the first item of a group; the group before it is set apart by a line, never by a row. */
 final case class ContextMenuItem(
     id: String,
     label: String,
-    command: Command
+    command: Command,
+    startsGroup: Boolean = false
 )
 
 final case class ContextMenu(
@@ -229,7 +231,7 @@ final case class ContextMenu(
   */
 final case class ShortcutHelpEntry(label: String, keys: String)
 
-/** One named section of the shortcuts-help reference, e.g. "Global" or "Editor". */
+/** One named section of the shortcuts-help reference, e.g. "Files" or "Selecting Text". */
 final case class ShortcutHelpGroup(title: String, entries: List[ShortcutHelpEntry])
 
 /** One row of the mode/tab corner widget's tab list (issue #1307): `title` is the buffer's display name (a file's name,

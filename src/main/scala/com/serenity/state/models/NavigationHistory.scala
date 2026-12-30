@@ -12,6 +12,13 @@ final case class HoveredEditorTarget(
     cursor: CursorPosition
 )
 
+/** The text position the last click landed on. */
+final case class ClickedEditorTarget(
+    paneId: PaneId,
+    bufferId: BufferId,
+    cursor: CursorPosition
+)
+
 /** Jump-history navigation: every write moves an entry between `backStack` and `forwardStack`. */
 final case class NavigationHistory(
     backStack: List[NavigationPoint] = Nil,
