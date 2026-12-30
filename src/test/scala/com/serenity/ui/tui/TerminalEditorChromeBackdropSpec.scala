@@ -2,7 +2,8 @@ package com.serenity.ui.tui
 
 import java.io.StringWriter
 
-import com.serenity.config.{AppConfig, StatusLineColors, StatusLinePlacement}
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{AppConfig, PaneHeaderStyle, StatusLineColors, StatusLinePlacement}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, EditorPane, Focus, PaneId}
 import com.serenity.testkit.{NamedColours, TestFontSpecs, TestMeasure}
@@ -130,43 +131,47 @@ class TerminalEditorChromeBackdropSpec extends AnyFlatSpec with Matchers:
     sameRgb(screen.cellAt(viewport.width - 1, viewport.height - 1).bg, NamedColours.Blue) shouldBe true
   }
 
-  "pane headers in the TUI under a transparent theme" should
-    "paint an inactive header in the panel colour while the active one keeps its highlight" in {
-      val secondPane   = PaneId(1)
-      val secondBuffer = BufferId(2)
-      val single       = editorState(transparent)
-      val layout       = single.persisted.layout
-      val state = single.copy(persisted =
-        single.persisted.copy(
-          buffers = single.persisted.buffers + (secondBuffer -> Buffer.fromString(secondBuffer, "delta")),
-          bufferOrder = List(bufferId, secondBuffer),
-          layout = layout.copy(
-            editorPanes = layout.editorPanes + (secondPane -> EditorPane.withBuffer(secondPane, secondBuffer)),
-            // Stacked, so the inactive pane's header has a row of its own: side by side, the active header spans the
-            // workspace and covers it.
-            workspaceTree = Some(
-              WorkspaceTree(
-                WorkspaceNode.Split(
-                  WorkspaceNodeId("split"),
-                  SplitAxis.Vertical,
-                  0.5,
-                  WorkspaceNode.Leaf(WorkspaceNodeId("editor-0"), paneId),
-                  WorkspaceNode.Leaf(WorkspaceNodeId("editor-1"), secondPane)
-                )
+  /** Two panes, "Buffer 1" active above "Buffer 2". */
+  private def stackedPanes(style: PaneHeaderStyle): AppState =
+    val secondPane   = PaneId(1)
+    val secondBuffer = BufferId(2)
+    val single       = editorState(transparent, ChromeOn.config.withPaneHeaderStyle(style))
+    val layout       = single.persisted.layout
+    single.copy(persisted =
+      single.persisted.copy(
+        buffers = single.persisted.buffers + (secondBuffer -> Buffer.fromString(secondBuffer, "delta")),
+        bufferOrder = List(bufferId, secondBuffer),
+        layout = layout.copy(
+          editorPanes = layout.editorPanes + (secondPane -> EditorPane.withBuffer(secondPane, secondBuffer)),
+          // Stacked, so the inactive pane's header has a row of its own: side by side, the active header spans the
+          // workspace and covers it.
+          workspaceTree = Some(
+            WorkspaceTree(
+              WorkspaceNode.Split(
+                WorkspaceNodeId("split"),
+                SplitAxis.Vertical,
+                0.5,
+                WorkspaceNode.Leaf(WorkspaceNodeId("editor-0"), paneId),
+                WorkspaceNode.Leaf(WorkspaceNodeId("editor-1"), secondPane)
               )
             )
           )
         )
       )
-      val screen = render(state)
+    )
 
-      // Row 0 is the tab strip, which names both buffers too.
-      def headerCell(title: String): (Int, Int) =
-        screen.rows.zipWithIndex
-          .collectFirst { case (line, row) if row > 0 && line.contains(title) => (line.indexOf(title), row) }
-          .getOrElse(fail(s"no '$title' header:\n${screen.render}"))
-      val (activeCol, activeRow)     = headerCell("Buffer 1")
-      val (inactiveCol, inactiveRow) = headerCell("Buffer 2")
+  private def headerCell(screen: TerminalEmulator, title: String): (Int, Int) =
+    // Row 0 is the tab strip, which names both buffers too.
+    screen.rows.zipWithIndex
+      .collectFirst { case (line, row) if row > 0 && line.contains(title) => (line.indexOf(title), row) }
+      .getOrElse(fail(s"no '$title' header:\n${screen.render}"))
+
+  "pane headers in the TUI under a transparent theme" should
+    "paint an inactive header in the panel colour while the active one keeps its highlight" in {
+      val screen = render(stackedPanes(PaneHeaderStyle.Filled))
+
+      val (activeCol, activeRow)     = headerCell(screen, "Buffer 1")
+      val (inactiveCol, inactiveRow) = headerCell(screen, "Buffer 2")
       withClue(screen.render)(
         sameRgb(screen.cellAt(activeCol, activeRow).bg, transparent.highlighted.background) shouldBe true
       )
@@ -180,4 +185,17 @@ class TerminalEditorChromeBackdropSpec extends AnyFlatSpec with Matchers:
           )
         }
     }
+
+  it should "leave quiet headers on the page, with the active one's title bold and underlined" in {
+    val screen                     = render(stackedPanes(PaneHeaderStyle.Quiet))
+    val (activeCol, activeRow)     = headerCell(screen, "Buffer 1")
+    val (inactiveCol, inactiveRow) = headerCell(screen, "Buffer 2")
+    val (current, idle)            = (screen.cellAt(activeCol, activeRow), screen.cellAt(inactiveCol, inactiveRow))
+
+    withClue(screen.render) {
+      List(current, idle).foreach(_.bg shouldBe TerminalEmulator.TransparentBackground)
+      (current.style.isBold, current.style.isUnderlined) shouldBe (true, true)
+      (idle.style.isBold, idle.style.isUnderlined) shouldBe (false, false)
+    }
+  }
 end TerminalEditorChromeBackdropSpec
