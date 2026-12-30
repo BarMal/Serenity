@@ -192,12 +192,12 @@ final private[manager] class StateManagerFilePersistence(
 
   /** Goes to `line` of the buffer showing `path`; a jump that opened the file is recorded as leaving `origin`. */
   private def goToLine(path: Path, line: Int, origin: Option[NavigationPoint]): IO[Unit] =
-    currentState.flatMap(state =>
-      FileResults.openBufferFor(state, path).traverse_ { bufferId =>
-        NavigationTransitions.navigation(NavigationIntent.GoToBufferLine(bufferId, line), state, wrapCache) match
+    commitTransition(current =>
+      FileResults.openBufferFor(current, path).fold(current) { bufferId =>
+        NavigationTransitions.navigation(NavigationIntent.GoToBufferLine(bufferId, line), current, wrapCache) match
           case NavigationOutcome.Applied(result) =>
-            commitState(origin.fold(result.state)(NavigationTransitions.recordedFrom(_, state, result.state)), state)
-          case NavigationOutcome.Ignored(_) => IO.unit
+            origin.fold(result.state)(NavigationTransitions.recordedFrom(_, current, result.state))
+          case NavigationOutcome.Ignored(_) => current
       }
     )
 
