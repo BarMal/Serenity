@@ -260,7 +260,9 @@ object StateManager:
     // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     sessionDecodes: SessionDecodes = SessionDecodes(),
-    fullScreen: WindowFullScreen = WindowFullScreen.none
+    fullScreen: WindowFullScreen = WindowFullScreen.none,
+    // When each typed key is stamped, for undo grouping and the typing quiet window; a spec can drive it by hand.
+    keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
   )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -315,7 +317,8 @@ object StateManager:
         appearanceDetector = appearanceDetector,
         sessionDecodes = sessionDecodes,
         windowFullScreen = fullScreen,
-        versionKeeper = versionKeeper
+        versionKeeper = versionKeeper,
+        keyClock = keyClock
       )
     yield runtime
     for
@@ -430,7 +433,8 @@ object StateManager:
       runtime.appearanceDetector,
       runtime.configOnDisk,
       runtime.windowFullScreen,
-      runtime.versionKeeper
+      runtime.versionKeeper,
+      runtime.keyClock
     )
 
     export composition.*
