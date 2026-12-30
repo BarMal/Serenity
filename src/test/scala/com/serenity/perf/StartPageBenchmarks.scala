@@ -2,9 +2,8 @@ package com.serenity.perf
 
 import java.nio.file.Path
 
-import com.serenity.config.AppConfig
 import com.serenity.config.AppConfigOps.withStartPageStyle
-import com.serenity.config.StartPageStyle
+import com.serenity.config.{AppConfig, StartPageStyle}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 
