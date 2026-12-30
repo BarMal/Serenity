@@ -451,10 +451,11 @@ object ConfigFileFormat:
     field("ui.readout.rest_ms", "Milliseconds the caret rests before the readout shows"),
     field(
       "ui.layout",
-      "minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off and " +
-        "docked chrome flush against the window; conventional with all of them on and docked chrome floating. It only " +
-        "chooses what those start as: any of their own keys (editor.line_numbers, editor.pane_headers, " +
-        "status.placement, editor.tab_strip, editor.scrollbar, ui.docked_corner_style) set anywhere in this file wins"
+      "minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off, " +
+        "docked chrome flush against the window and a margin at each side of the text; conventional with all of them " +
+        "on, docked chrome floating and no margin. It only chooses what those start as: any of their own keys " +
+        "(editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, " +
+        "ui.docked_corner_style, editor.text_area.left, editor.text_area.right) set anywhere in this file wins"
     ),
     field(
       "ui.menu_bar",
