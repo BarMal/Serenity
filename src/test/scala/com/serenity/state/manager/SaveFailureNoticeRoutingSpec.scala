@@ -283,6 +283,7 @@ class SaveFailureNoticeRoutingSpec extends AnyFlatSpec with Matchers with Releas
 
   private def failingDialog(failure: Throwable): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.raiseError(failure),
       chooseSaveFile = (_, _) => IO.pure(None),
       chooseFolder = _ => IO.raiseError(failure)
@@ -291,6 +292,7 @@ class SaveFailureNoticeRoutingSpec extends AnyFlatSpec with Matchers with Releas
   "A combined dialog that cannot be shown" should "tell the user, as the file and folder dialogs do" in {
     val failure = new IllegalStateException("NSOpenPanel did not respond")
     val dialog = FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(None),
       chooseSaveFile = (_, _) => IO.pure(None),
       chooseFolder = _ => IO.pure(None),

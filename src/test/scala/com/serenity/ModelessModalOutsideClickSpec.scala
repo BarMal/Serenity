@@ -88,7 +88,7 @@ class ModelessModalOutsideClickSpec extends AnyFlatSpec with Matchers with Relea
     after.modalSurface shouldBe None
     after.persisted.focus shouldBe Focus.EditorPane(PaneId(0))
     after.persisted.buffers(bufferId).editing.cursorPositions shouldBe cursorsAfterPlainClick(point)
-    themeBecomes(sm, "dark") shouldBe "dark"
+    themeBecomes(sm, "harbour-dark") shouldBe "harbour-dark"
   }
 
   it should "dismiss an open Find, then move the cursor" in {

@@ -269,9 +269,10 @@ abstract class RunPaintBehaviour extends AnyFlatSpec with Matchers:
     all(changed.map((x, y) => redOf(rgbBits(shadowed, x, y)) - redOf(rgbBits(plain, x, y)))) should be >= 0
   }
 
+  // One letter: where a bold face's letters touch, as Windows' do, their shadows add up at the join.
   it should "paint the shadow at 40% of the foreground" in {
-    val plain    = shadowRendered(plainBold)
-    val shadowed = shadowRendered(shadowedBold)
+    val plain    = shadowRendered(plainBold, text = "M")
+    val shadowed = shadowRendered(shadowedBold, text = "M")
     val shadowOnly =
       for
         y <- 0 until height

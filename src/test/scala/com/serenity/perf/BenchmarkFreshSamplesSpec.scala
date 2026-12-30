@@ -2,6 +2,8 @@ package com.serenity.perf
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
+import cats.effect.{IO, Resource}
+import com.serenity.testkit.StateManagerOwner
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -66,4 +68,25 @@ class BenchmarkFreshSamplesSpec extends AnyFlatSpec with Matchers:
 
     verified.get shouldBe Some(1)
     used.get should not contain 1
+  }
+
+  // A fixture's state manager held by the suite's owner until the suite ends kept every call's session alive: about
+  // 18 sessions a page-down row, 2.1 GB of the full suite's 3 GB.
+  it should "release what each fixture acquired once its call is done, so one call's fixture at most is alive" in {
+    val built    = new AtomicInteger(0)
+    val released = new AtomicReference[Set[Int]](Set.empty)
+    val alive    = new AtomicReference[List[Int]](Nil)
+    def fixture(using owner: StateManagerOwner): Int =
+      owner.own(Resource.make(IO(built.incrementAndGet()))(id => IO(released.updateAndGet(_ + id)).void))
+
+    val _ = BenchmarkRunner.runBenchmark(
+      BenchmarkRunner.Benchmark.fresh("laptop.test.released", Warmups, Iterations)(fixture)(
+        verify = _ => (),
+        run = id => alive.updateAndGet(((1 to built.get).toSet -- released.get).size :: _)
+      )
+    )
+
+    alive.get should not be empty
+    alive.get.distinct shouldBe List(1)
+    released.get shouldBe (1 to built.get).toSet
   }

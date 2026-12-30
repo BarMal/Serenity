@@ -5,7 +5,10 @@ import com.serenity.keystroke.events.PeekInputEvent
 import com.serenity.keystroke.events.PeekInputEvent.*
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
 
-class PeekOverlayTranslator(appConfig: AppConfig = AppConfig.default) extends Translator[PeekInputEvent]:
+/** `lettersChoose` keeps a typed letter for a surface that chooses by it, where a peek only needs to know a key came.
+  */
+class PeekOverlayTranslator(appConfig: AppConfig = AppConfig.default, lettersChoose: Boolean = false)
+    extends Translator[PeekInputEvent]:
 
   override lazy val converters =
     List(
@@ -14,7 +17,7 @@ class PeekOverlayTranslator(appConfig: AppConfig = AppConfig.default) extends Tr
     )
 
   private val peekCharacterConverter: PartialFunction[KeyStrokeInfo, PeekInputEvent] = {
-    case KeyStrokeInfo(InputKey.Character, Some(_), modifiers)
+    case KeyStrokeInfo(InputKey.Character, Some(char), modifiers)
         if TextCharacterConverters.isPlainOrShiftOnly(modifiers) =>
-      OtherInput
+      if lettersChoose then Letter(char) else OtherInput
   }

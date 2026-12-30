@@ -26,6 +26,9 @@ private[manager] object DebouncedEffects:
       Some((delay * MaxWaitPerDebounce.toLong).max(MinimumAnalysisMaxWait))
     )
 
+  def readout(rest: FiniteDuration): DebouncedEffect =
+    DebouncedEffect(switchLatest(LaneKey.Readout), rest)
+
   def outlineRefresh(delay: FiniteDuration): DebouncedEffect =
     DebouncedEffect(switchLatest(LaneKey.OutlineRefresh), delay)
 

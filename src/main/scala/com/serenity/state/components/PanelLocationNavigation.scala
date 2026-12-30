@@ -1,5 +1,6 @@
 package com.serenity.state.components
 
+import com.serenity.command.{Command, FileFinderCommands, NavigationCommands}
 import com.serenity.document.CommentRendering
 import com.serenity.state.manager.CursorViewport
 import com.serenity.state.models.*
@@ -8,6 +9,18 @@ import com.serenity.ui.layout.{Location, WrappedLineCache}
 
 /** Opening a panel row's location in the editor -- shared by a click on the row and Enter on its highlight. */
 object PanelLocationNavigation:
+
+  /** For a row in another document than the one being edited, as a book-wide outline lists (#3225): the command that
+    * goes there, through the buffer already showing it if there is one.
+    */
+  def elsewhere(state: AppState, location: Location): Option[Command] =
+    location.path.map { path =>
+      state.persisted.buffers.values
+        .find(_.document.filePath.exists(_.toAbsolutePath.normalize == path))
+        .fold(FileFinderCommands.openFileAtLine(path, location.line))(open =>
+          NavigationCommands.goToBufferLine(open.id, location.line)
+        )
+    }
 
   /** The active editor pane's cursor moved to `location` (clamped to its document) and focused. */
   def editorAt(

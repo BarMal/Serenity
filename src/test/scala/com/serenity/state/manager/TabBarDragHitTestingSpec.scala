@@ -52,8 +52,7 @@ class TabBarDragHitTestingSpec extends AnyFlatSpec with Matchers:
   private def fixture(state: AppState) =
     val stateRef = Ref.of[IO, AppState](state).unsafeRunSync()
     val port = TabBarDragHitTestingPort(
-      currentState = stateRef.get,
-      applyReducerResult = (result, _) => stateRef.set(result.state)
+      reductions = RefReductionCommit(stateRef)
     )
     (new TabBarDragHitTesting(port), stateRef)
 

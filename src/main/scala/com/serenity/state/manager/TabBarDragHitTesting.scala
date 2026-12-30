@@ -5,7 +5,7 @@ import cats.syntax.all.*
 import com.serenity.keystroke.events.{MouseButton, MouseDrag, MousePress}
 import com.serenity.state.core.EditorState
 import com.serenity.state.models.{AppState, BufferId, SurfaceContent, TabDragSession}
-import com.serenity.state.reducers.{ReducerResult, Transition}
+import com.serenity.state.reducers.Transition
 import com.serenity.ui.layout.{LayoutEngine, TabBarLayoutSettings}
 
 /** State the event pipeline exposes for dragging a tab to reorder it, as a capability record rather than a trait --
@@ -13,8 +13,7 @@ import com.serenity.ui.layout.{LayoutEngine, TabBarLayoutSettings}
   * all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class TabBarDragHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit]
+    reductions: ReductionCommit
 )
 
 /** Drag-to-reorder for the always-visible tab strip (issue #1079). A primary press on a tab starts a [[TabDragSession]]
@@ -29,10 +28,10 @@ final private[manager] case class TabBarDragHitTestingPort(
 final private[manager] class TabBarDragHitTesting(port: TabBarDragHitTestingPort):
 
   def handleTabBarPress(press: MousePress, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(TabBarDragHitTesting.press(press, state))
+    MouseTransition.commit(port.reductions)(TabBarDragHitTesting.press(press, state))
 
   def handleTabBarDrag(drag: MouseDrag, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(TabBarDragHitTesting.drag(drag, state))
+    MouseTransition.commit(port.reductions)(TabBarDragHitTesting.drag(drag, state))
 
 private[manager] object TabBarDragHitTesting:
 

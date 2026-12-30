@@ -34,6 +34,7 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers w
     saveSelection: Option[Path] = None
   ): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(openSelection),
       chooseSaveFile = (_, _) => IO.pure(saveSelection),
       chooseFolder = _ => IO.pure(None)
@@ -100,7 +101,7 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers w
     val stateManager = createStateManager()
     val initialState = stateManager.getCurrentState.unsafeRunSync()
 
-    initialState.persisted.theme.name shouldBe "dark"
+    initialState.persisted.theme.name shouldBe "harbour-dark"
 
     executeCommandThroughRunner(stateManager, "toggle-theme", "toggle-theme")
 
@@ -109,7 +110,7 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers w
 
     executeCommandThroughRunner(stateManager, "toggle-theme", "toggle-theme")
 
-    awaitValue(stateManager.getCurrentState)(_.persisted.theme.name == "dark").unsafeRunSync()
+    awaitValue(stateManager.getCurrentState)(_.persisted.theme.name == "harbour-dark").unsafeRunSync()
   }
 
   it should "reload the current theme for the reload-theme command" in {
@@ -270,7 +271,7 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers w
 
     val updatedState = stateManager.getCurrentState.unsafeRunSync()
     updatedState.commandRunnerSurface shouldBe None
-    updatedState.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
+    updatedState.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Noto Serif"
     updatedState.persisted.config.surfaceConfig.showLineNumbers shouldBe false
     updatedState.persisted.config.statusLine.isPinned shouldBe false
     updatedState.persisted.config.surfaceConfig.showPaneHeaders shouldBe false

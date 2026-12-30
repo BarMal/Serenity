@@ -3,9 +3,8 @@ package com.serenity.testkit
 import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.renderer.FontSpec
 
-/** The fonts specs lay out and draw with, as the specs layout and the renderer take. `TestFontsSpec` holds each equal
-  * to what [[AwtFonts.spec]] reads from the AWT font of the same family, size and style, so a spec that moves here from
-  * `java.awt.Font` tests what it did (#2660).
+/** The logical families the specs lay out and draw with, as the specs layout and the renderer take. Each face is named
+  * as AWT named it, which a pin held them to while the specs moved off AWT fonts (#2660, #3211).
   */
 object TestFonts:
 

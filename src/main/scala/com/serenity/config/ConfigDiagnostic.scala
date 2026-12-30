@@ -81,6 +81,19 @@ object ConfigNotice:
         "Your file is untouched; Serenity makes a timestamped backup before it next saves."
     }
 
+  /** What the start page says once the file was upgraded on disk, if the upgrade changed how something behaves. The
+    * upgraded file no longer shows what changed, so this is the only place it is said.
+    */
+  def forUpgrade(
+    path: java.nio.file.Path,
+    backup: java.nio.file.Path,
+    notes: List[MigrationNote]
+  ): Option[String] =
+    Option.when(notes.nonEmpty)(
+      s"${path.getFileName} was upgraded: ${notes.map(_.message.stripSuffix(".")).mkString("; ")}. " +
+        s"The file as it was is kept at $backup."
+    )
+
   /** The load to run the session on, and the notice to show for it: defaults when the file could not be parsed. */
   def forOutcome(
     path: java.nio.file.Path,

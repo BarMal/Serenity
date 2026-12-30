@@ -11,7 +11,11 @@ object WindowTitle:
   private val ApplicationName = "Serenity"
 
   def from(state: AppState): String =
-    state.activeBuffer.fold(ApplicationName)(buffer => s"${name(buffer)}${dirtyMarker(buffer)} — $ApplicationName")
+    state.activeBuffer.fold(ApplicationName)(buffer =>
+      if state.persisted.config.interfaceConfig.fileNamePlaces.windowTitle then
+        s"${name(buffer)}${dirtyMarker(buffer)} — $ApplicationName"
+      else s"$ApplicationName${dirtyMarker(buffer)}"
+    )
 
   private def name(buffer: Buffer): String =
     buffer.document.filePath

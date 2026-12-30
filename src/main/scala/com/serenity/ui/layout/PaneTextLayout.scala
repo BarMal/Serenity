@@ -105,7 +105,7 @@ object PaneTextLayout:
         dropCapsEnabled = config.documentConfig.dropCapsEnabled,
         wrapCache = wrappedLines,
         tabSize = buffer.effectiveIndentation(config.indentation).tabSize,
-        headings = state.effectiveHeadingSettings,
+        headings = state.layoutHeadingSettings,
         openings = buffer.effectiveOpenings(config.openingsConfig),
         dropCapGapEm = config.documentConfig.dropCapGapEm,
         fallback = config.editorConfig.fontConfig.fallback
@@ -142,7 +142,7 @@ object PaneTextLayout:
             dropCapsEnabled = config.documentConfig.dropCapsEnabled,
             wrapCache = wrappedLines,
             tabSize = buffer.effectiveIndentation(config.indentation).tabSize,
-            headings = state.effectiveHeadingSettings,
+            headings = state.layoutHeadingSettings,
             openings = buffer.effectiveOpenings(config.openingsConfig),
             dropCapGapEm = config.documentConfig.dropCapGapEm,
             fallback = config.editorConfig.fontConfig.fallback
@@ -163,10 +163,11 @@ object PaneTextLayout:
         wrapCache = wrappedLines,
         markdownViewMode = config.inlineMarkdownViewMode,
         tabSize = buffer.effectiveIndentation(config.indentation).tabSize,
-        headings = state.effectiveHeadingSettings,
+        headings = state.layoutHeadingSettings,
         openings = buffer.effectiveOpenings(config.openingsConfig),
         dropCapGapEm = config.documentConfig.dropCapGapEm,
         fallback = config.editorConfig.fontConfig.fallback,
-        markdownLiveOnCells = config.documentConfig.markdownLiveInTerminal
+        markdownLiveOnCells = config.documentConfig.markdownLiveInTerminal,
+        paneHeightPx = Some(heightPx)
       )
       PaneTextLayout(single, Vector.empty, viewport, width, font, fontMetrics, gridMetrics, forceCellLayout)
