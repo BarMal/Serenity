@@ -244,6 +244,7 @@ class MockRenderSurface(
 
   final case class StrokeRectCall(x: Int, y: Int, w: Int, h: Int, color: RenderColor, strokeWidth: Float)
   private val strokeRectCallsBuffer = scala.collection.mutable.ListBuffer.empty[StrokeRectCall]
+
   final case class FillPixelRectCall(
       xPx: Int,
       yPx: Int,
@@ -252,6 +253,7 @@ class MockRenderSurface(
       color: RenderColor,
       translationXPx: Double = 0.0
   )
+
   private val fillPixelRectCallsBuffer = scala.collection.mutable.ListBuffer.empty[FillPixelRectCall]
   private val alphaCallsBuffer         = scala.collection.mutable.ListBuffer.empty[Float]
 

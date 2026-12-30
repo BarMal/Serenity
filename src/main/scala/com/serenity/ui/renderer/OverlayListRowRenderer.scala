@@ -88,18 +88,23 @@ private[renderer] object OverlayListRowRenderer:
     if shape == ListRowShape.TwoLine then
       surface.setForegroundColor(rowForeground)
       surface.setBackgroundColor(rowBackground)
-      // The glyph pass is shifted in by the text inset; the blank is the row's background, so it starts at the row.
-      // Every cell row below the first is blanked: the row painter clears only that first one.
-      val blank = " " * width
-      def blankLine(line: Int): Unit =
-        surface.text.withLogicalPixelRow(y + line, firstLine + line * cellMetrics.lineHeight) {
-          surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
-            CharacterRenderer.renderStringPlain(surface, x, y + line, blank)
+      // The glyph pass is shifted in by the text inset; the clear is the row's background, so it starts at the row.
+      // Every cell row below the first is cleared: the row painter clears only that first one. Pixels take one fill;
+      // a grid, whose two-line rows are 2 cells, blanks its second line with spaces.
+      surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
+        if measuring then
+          surface.pixels.fillPixelRect(
+            cellMetrics.toPixelX(x),
+            firstLine + cellMetrics.lineHeight,
+            width * cellMetrics.charWidth,
+            heightPx - cellMetrics.lineHeight,
+            rowBackground
+          )
+        else
+          surface.text.withLogicalPixelRow(y + 1, firstLine + cellMetrics.lineHeight) {
+            CharacterRenderer.renderStringPlain(surface, x, y + 1, " " * width)
           }
-        }
-      // A two-line row is 2 cells on a grid and 3 on pixels.
-      blankLine(1)
-      if heightPx >= 3 * cellMetrics.lineHeight then blankLine(2)
+      }
 
     val onSelection = Option.when(selected)(mutedOnSelection(theme, rowBackground))
     def shown(segment: OverlaySegment): OverlaySegment =
