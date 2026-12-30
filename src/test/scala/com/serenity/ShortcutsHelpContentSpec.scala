@@ -62,6 +62,16 @@ class ShortcutsHelpContentSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "list extending to the document's start and end under selecting text" in {
+    val groups    = ShortcutsHelpContent.build(AppConfig.default)
+    val selection = groups.find(_.title == "Selecting Text").getOrElse(fail("Expected a selection group"))
+
+    selection.entries.map(_.label) should contain allOf (
+      "Extend Selection To Start Of File",
+      "Extend Selection To End Of File"
+    )
+  }
+
   it should "list every bound shortcut exactly once" in {
     val config = AppConfig.default.inputConfig
     val bound = HotkeyAction.values.count(config.hotkeyConfig.bindingsFor(_).nonEmpty) +
