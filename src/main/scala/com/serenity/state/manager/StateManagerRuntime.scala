@@ -168,7 +168,8 @@ final private[manager] case class StateManagerRuntime(
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
-    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
+    keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
 )
 
 private[manager] object StateManagerRuntime:
@@ -201,7 +202,8 @@ private[manager] object StateManagerRuntime:
     sessionDecodes: SessionDecodes = SessionDecodes(),
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
     versionKeeper: VersionKeeper = VersionKeeper.disabled,
-    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
+    keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
   )(using Balance): StateManagerRuntime =
     val sessionManager = sessionRootOverride
       .map(root => SessionManager.create(root, themeManager, logger, policy, sessionDecodes))
@@ -237,5 +239,6 @@ private[manager] object StateManagerRuntime:
       appearanceDetector = appearanceDetector,
       configOnDisk = configOnDisk,
       windowFullScreen = windowFullScreen,
-      delayClock = delayClock
+      delayClock = delayClock,
+      keyClock = keyClock
     )

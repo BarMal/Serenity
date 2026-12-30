@@ -2,13 +2,15 @@ package com.serenity.ui.renderer
 
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{TextStyle, Theme}
 
 /** Paints the segment-oriented [[OverlayRowLayout]] variants -- `Distributed`, `Split`, and `Plain`'s inline-segment
   * path -- extracted from [[TextOverlayRenderer]] alongside [[OverlayColumnRowRenderer]] to keep each row-layout family
   * in one place.
   */
 object OverlaySegmentRowRenderer:
+
+  private val MnemonicStyle = TextStyle(isUnderlined = true)
 
   /** The foreground a tone paints in, or `None` for the surface's own default. */
   def toneForeground(tone: OverlayTone, theme: Theme): Option[RenderColor] =
@@ -410,10 +412,11 @@ object OverlaySegmentRowRenderer:
         segment.fontFamily.fold(font)(font.inFamily(_))
       val textFont = if segment.italic then familyFont.italicised else familyFont
       if textFont ne font then surface.text.setFont(textFont)
-      CharacterRenderer.renderStringPlain(
-        surface,
-        x + iconWidth + iconGap,
-        y,
-        segmentText.take(math.max(0, width - iconWidth - iconGap))
-      )
+      val shownText = segmentText.take(math.max(0, width - iconWidth - iconGap))
+      CharacterRenderer.renderStringPlain(surface, x + iconWidth + iconGap, y, shownText)
+      segment.mnemonic.filter(shownText.indices.contains).foreach { at =>
+        surface.enableStyle(MnemonicStyle)
+        CharacterRenderer.renderStringPlain(surface, x + iconWidth + iconGap + at, y, shownText(at).toString)
+        surface.disableStyle(MnemonicStyle)
+      }
       if textFont ne font then surface.text.setFont(font)

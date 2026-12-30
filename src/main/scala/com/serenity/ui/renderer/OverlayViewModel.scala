@@ -148,16 +148,18 @@ object OverlayViewModel:
       cornerStack = cornerStack,
       modal = modal,
       tabBar = tabBar,
-      menuBar = menuBarView(state.runtime.menuBar, layout)
+      menuBar = menuBarView(state, layout)
     )
 
-  private def menuBarView(bar: MenuBarState, layout: CalculatedLayout): Option[TextOverlayView] =
+  private def menuBarView(state: AppState, layout: CalculatedLayout): Option[TextOverlayView] =
+    val bar     = state.runtime.menuBar
+    val letters = bar.underlinedLetters(state.persisted.config)
     layout.menuBarRect.map(rect =>
       TextOverlayView(
         rect = rect,
         borderCells = 0,
         surfaceId = Some(UiSurface.MenuBarSurfaceId),
-        composition = Some(MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect))
+        composition = Some(MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect, letters))
       )
     )
 
@@ -343,7 +345,9 @@ object OverlayViewModel:
       case SurfaceContent.Diagnostics(_, _, _)   => true
       case SurfaceContent.DirectoryTree(_, _, _) => true
       case SurfaceContent.Comments(_, _, _)      => true
-      case _                                     => false
+      // Its body is set by `RendererFloatingPanels` on the editor's own pipeline, so it resolves to a frame alone.
+      case SurfaceContent.VersionPreview(_, _, _) => true
+      case _                                      => false
 
   private def collapsedContentView(content: com.serenity.state.models.SurfaceContent): ResolvedSurfaceContent =
     content match

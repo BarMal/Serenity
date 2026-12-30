@@ -55,6 +55,8 @@ final private[manager] class StateManagerOperationBoundary private (
     wrapAhead: WrapAhead
 ):
 
+  val shownState: ShownState = ShownState.unsafe()
+
   val firstSight: FirstSight = FirstSight(modelCommit.currentState)
   private val layoutAhead    = LayoutAhead(wrapAhead, firstSight.presentation, modelCommit.model, submitEffect)
   private val AutoSaveLane: Lane.Keyed = Lane.Keyed(LaneKey.AutoSave, LanePolicy.Sequential)

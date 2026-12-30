@@ -33,8 +33,16 @@ private[renderer] object OverlayListRowRenderer:
     val placement =
       if measuring then
         // The glyph pass is shifted in by the inset, so the trailing part keeps the same margin on the right.
-        val roomPx = math.max(0.0, width * cellWidthPx - 2 * textInsetPx)
-        ListRowLayout.place(parts, shape, roomPx, cellWidthPx, text => measured(text, advances, font))
+        val roomPx    = math.max(0.0, width * cellWidthPx - 2 * textInsetPx)
+        val titleFont = if selected && theme.focusStyle.isBold then font.copy(bold = true) else font
+        ListRowLayout.place(
+          parts,
+          shape,
+          roomPx,
+          cellWidthPx,
+          text => measured(text, advances, font),
+          Some(text => measured(text, advances, titleFont))
+        )
       else ListRowLayout.place(parts, shape, width.toDouble, 1.0, _.length.toDouble)
     val unitPx    = if measuring then 1.0 else cellWidthPx
     val firstLine = pixelY.getOrElse(cellMetrics.toPixelY(y))

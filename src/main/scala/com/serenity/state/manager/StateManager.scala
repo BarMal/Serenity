@@ -106,7 +106,9 @@ final case class RuntimeLifecycle(
       */
     observeCommits: ((AppState, AppState) => IO[Unit]) => IO[Unit],
     /** Tells the state manager a frame showing the model at this many commits, or a later one, is on screen (#3225). */
-    framePresented: Long => IO[Unit]
+    framePresented: Long => IO[Unit],
+    /** Registers where to read the state the frame on screen was drawn from, which clicks aim at (#3297). */
+    followScreen: IO[Option[AppState]] => IO[Unit]
 )
 
 /** Supplies effects for the language-server interpreter.
@@ -262,7 +264,9 @@ object StateManager:
     sessionDecodes: SessionDecodes = SessionDecodes(),
     fullScreen: WindowFullScreen = WindowFullScreen.none,
     // When debounced work (idle session save, analysis, search, autosave delay) falls due; a spec can drive it by hand.
-    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
+    // When each typed key is stamped, for undo grouping and the typing quiet window; a spec can drive it by hand.
+    keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
   )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -318,7 +322,8 @@ object StateManager:
         sessionDecodes = sessionDecodes,
         windowFullScreen = fullScreen,
         versionKeeper = versionKeeper,
-        delayClock = delayClock
+        delayClock = delayClock,
+        keyClock = keyClock
       )
     yield runtime
     for
@@ -434,7 +439,8 @@ object StateManager:
       runtime.appearanceDetector,
       runtime.configOnDisk,
       runtime.windowFullScreen,
-      runtime.versionKeeper
+      runtime.versionKeeper,
+      runtime.keyClock
     )
 
     export composition.*

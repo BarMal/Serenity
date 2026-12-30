@@ -16,10 +16,8 @@ import com.serenity.state.models.{AppState, SurfaceContent}
   * expand-in-place group preview (issue #1059) can no longer be mis-addressed the way a row-slot-index-based lookup
   * computed separately from the window could drift.
   *
-  * Scope note: this composition's `hitAt` covers only the cell/keyboard-coordinate hit-test path. The command runner's
-  * sub-cell fractional-pixel hover/click path (`FloatingSurfaceGeometry`, exercised by `CommandRunnerMouseSpec`'s
-  * "fractional floating pixel offset" tests) is a distinct, already-tested feature this migration does not touch --
-  * callers keep using `MouseHitTestGeometry.overlayItemIndex` for that case.
+  * `hitAt` serves pixel events too: the mouse path converts them to fractional cells, less the overlay's floating
+  * offset, so there is no second geometry to drift from what is painted.
   */
 object CommandRunnerSurfaceComposition:
 
@@ -195,19 +193,19 @@ object CommandRunnerSurfaceComposition:
           disabledReason
         )
       case option: CommandSurfaceItem.OptionItem =>
-        CommandPaletteContentResolver.optionRow(option, selected)
+        CommandPaletteContentResolver.optionRow(option, selected, runner.listRowShape)
       case toggle: CommandSurfaceItem.ToggleItem =>
-        CommandPaletteContentResolver.toggleRow(toggle, runner.effectiveChecked(toggle), selected)
+        CommandPaletteContentResolver.toggleRow(toggle, runner.effectiveChecked(toggle), selected, runner.listRowShape)
       case item: CommandSurfaceItem.InputItem =>
         val editingText = if runner.editingItemId.contains(item.id) then Some(runner.editingText) else None
-        CommandPaletteContentResolver.inputRow(item, selected, editingText)
+        CommandPaletteContentResolver.settingsInputRow(item, selected, editingText, runner.listRowShape)
       case item: CommandSurfaceItem.SettingSearchItem =>
-        CommandPaletteContentResolver.settingSearchRow(item, selected)
+        CommandPaletteContentResolver.settingSearchRow(item, selected, runner.listRowShape)
       case group: CommandSurfaceItem.GroupItem =>
         val groupLabel =
           if runner.searchTerm.nonEmpty then runner.settingsGroupBreadcrumbLabels(group.id).mkString(" > ")
           else group.label
-        CommandPaletteContentResolver.groupRow(groupLabel, group.hint, selected)
+        CommandPaletteContentResolver.groupRow(groupLabel, group.hint, selected, runner.listRowShape)
 
   private def settingsRow(runner: CommandRunner, item: CommandSurfaceItem, selected: Boolean): OverlayRow =
     item match
@@ -220,17 +218,17 @@ object CommandRunnerSurfaceComposition:
           disabledReason = disabledReason
         )
       case option: CommandSurfaceItem.OptionItem =>
-        CommandPaletteContentResolver.optionRow(option, selected)
+        CommandPaletteContentResolver.optionRow(option, selected, runner.listRowShape)
       case toggle: CommandSurfaceItem.ToggleItem =>
-        CommandPaletteContentResolver.toggleRow(toggle, runner.effectiveChecked(toggle), selected)
+        CommandPaletteContentResolver.toggleRow(toggle, runner.effectiveChecked(toggle), selected, runner.listRowShape)
       case item: CommandSurfaceItem.InputItem =>
         val editingText =
           runner.activeSettingsSurface.filter(_.current.editingItemId.contains(item.id)).map(_.current.draftText)
-        CommandPaletteContentResolver.inputRow(item, selected, editingText)
+        CommandPaletteContentResolver.settingsInputRow(item, selected, editingText, runner.listRowShape)
       case item: CommandSurfaceItem.SettingSearchItem =>
-        CommandPaletteContentResolver.settingSearchRow(item, selected)
+        CommandPaletteContentResolver.settingSearchRow(item, selected, runner.listRowShape)
       case group: CommandSurfaceItem.GroupItem =>
-        CommandPaletteContentResolver.groupRow(group.label, group.hint, selected)
+        CommandPaletteContentResolver.groupRow(group.label, group.hint, selected, runner.listRowShape)
 
   private def assemble(
     content: LayoutRect,
@@ -266,7 +264,8 @@ object CommandRunnerSurfaceComposition:
     }
     val keyHintBoxes = keyHint.toList.flatMap(row =>
       slots.collectFirst {
-        case SurfaceContentRowSlot(SurfaceContentRowKind.KeyHint, y) => toBox(row, rowRect(bounds, y - content.y), None)
+        case SurfaceContentRowSlot(SurfaceContentRowKind.KeyHint, y) =>
+          toBox(row, rowRect(bounds, y - content.y), None).copy(tone = OverlayTone.Muted)
       }
     )
     val footerBoxes = footer.toList.flatMap(row =>

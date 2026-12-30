@@ -91,6 +91,7 @@ final private[manager] class FocusHandlerRouting(wrapCache: WrappedLineCache):
       case SurfaceContent.DirectoryListing(_, _, _) => peekOverlay
       case SurfaceContent.ContextMenu(_)            => contextMenu
       case SurfaceContent.MarkdownPreview(_, _)     => peekOverlay
+      case SurfaceContent.VersionPreview(_, _, _)   => peekOverlay
       case SurfaceContent.DirectoryTree(_, _, _)    => peekOverlay
       case SurfaceContent.Terminal(_, _)            => peekOverlay
       case SurfaceContent.Outline(_, _, _, _)       => peekOverlay

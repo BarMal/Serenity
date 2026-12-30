@@ -159,3 +159,25 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
     surface.getFg(0, RowY + 1) shouldBe expected
     surface.getFg(39, RowY) shouldBe expected
   }
+
+  "a list row being edited" should "put the caret in its trailing value, measured from where that value starts" in {
+    val editing = ListRowParts(
+      title = OverlaySegment("Font size"),
+      description = Some(OverlaySegment("Points", tone = OverlayTone.Muted)),
+      trailing = Some(OverlaySegment("18"))
+    )
+    val row          = OverlayRow.list(editing, ListRowShape.OneLine, selected = true)
+    val beforeEnd    = row.copy(cursorColumn = Some(row.plainText.length - 1))
+    val widthPx      = 40 * metrics.charWidth
+    val valueStartPx = widthPx - advances.advanceOf("18", font)
+
+    def caretX(shown: OverlayRow): Int =
+      OverlayRowPainter
+        .caretOf(shown, 0, 0, 40, font, metrics, advances, measuresText = true)
+        .map(_.xPx)
+        .getOrElse(fail("no caret"))
+
+    caretX(beforeEnd) shouldBe math.round(valueStartPx + advances.advanceOf("1", font)).toInt +- 1
+    caretX(row.copy(cursorColumn = Some(row.plainText.length))) shouldBe
+      math.min(widthPx - 2, math.round(widthPx.toDouble).toInt) +- 2
+  }

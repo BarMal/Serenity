@@ -106,6 +106,31 @@ class RendererFloatingPanelsSpec extends AnyFlatSpec with Matchers:
       Set(AboveCursorStackFixtures.lensId(state), AboveCursorStackFixtures.peekId(state))
   }
 
+  it should "set a version preview's text inside its frame, from the line it starts at" in {
+    val surfaceId = SurfaceId("version-preview")
+    val version   = Buffer.fromString(BufferId(-1), "skipped line\nZanzibar opens the chapter")
+    val state = baseState().copy(runtime =
+      baseState().runtime.copy(uiSurfaces =
+        List(
+          UiSurface(
+            surfaceId,
+            SurfaceContent.VersionPreview("chapter.txt", version, firstLine = 1),
+            SurfacePresentation.Floating(None, SurfacePlacement.Corner(com.serenity.config.CornerPosition.TopRight))
+          )
+        )
+      )
+    )
+    val surface = new MockRenderSurface(100, 30, persistentContent = true)
+    val caches  = com.serenity.testkit.TestMeasure.renderCaches()
+
+    RendererEntryPoints.render(state, cursorVisible = false, surface, ViewportSize(100, 30), caches)
+
+    val drawn = surface.putStringCalls.map(_.s) ++ surface.drawRunPxCalls.map(_.s)
+    drawn.exists(_.contains("Zanzibar")) shouldBe true
+    drawn.exists(_.contains("skipped line")) shouldBe false
+    caches.frameState.previousFloatingSurfaceRectsFor(SurfaceContentIdentity(surface)).keySet should contain(surfaceId)
+  }
+
   "renderPinnedPanels" should "not clip a docked panel to a sub-rect" in {
     val surfaceId = SurfaceId("diagnostics")
     val state = DockedPanelFixtures.dock(

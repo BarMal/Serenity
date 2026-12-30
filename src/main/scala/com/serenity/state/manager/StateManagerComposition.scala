@@ -48,7 +48,8 @@ private[manager] class StateManagerComposition(
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
-    val versionKeeper: VersionKeeper = VersionKeeper.disabled
+    val versionKeeper: VersionKeeper = VersionKeeper.disabled,
+    keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
 )(using providedBalance: Balance):
 
   private val modelCommit = operations.modelCommit
@@ -149,6 +150,16 @@ private[manager] class StateManagerComposition(
       operations.dispatch(modelCommit.applyResult(result, onApplied, effects.interpretEffect)) >>
         drainPendingOperations
 
+  private val versionHistoryBrowser = new VersionHistoryBrowser(
+    modelCommit.currentState,
+    effectEditorPort,
+    modelCommit.commitTransition,
+    versionKeeper,
+    runtimeFileManager,
+    operations.showNotice,
+    runtimeLogger
+  )
+
   // private[manager], not private: #1724 deleted the `panelManager`/`paneManager` records these backed, and none of
   // their methods (pinPanel, movePinnedPanel, loadDirectoryTree, createPane, switchToPane, ... -- see
   // `StateManagerTestFacade`) have a real production caller left, so they must not become new public `StateManager`
@@ -201,10 +212,11 @@ private[manager] class StateManagerComposition(
       discard: IO[Unit]
     ): IO[Unit] =
       filePersistence.afterKeepingUnsaved(bufferId, reason)(discard)
-    def recoverDiscardedText(copyId: Option[String]): IO[Unit] = discardedTextRecovery.recover(copyId)
-    def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]  = filePersistence.forceSaveExistingBuffer(bufferId)
-    def loadFile(path: Path): IO[Unit]                         = filePersistence.loadFile(path)
-    def openFileAtLine(path: Path, line: Int): IO[Unit]        = filePersistence.openFileAtLine(path, line)
+    def recoverDiscardedText(copyId: Option[String]): IO[Unit]                = discardedTextRecovery.recover(copyId)
+    def versionHistory(intent: com.serenity.command.VersionsIntent): IO[Unit] = versionHistoryBrowser.handle(intent)
+    def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit] = filePersistence.forceSaveExistingBuffer(bufferId)
+    def loadFile(path: Path): IO[Unit]                        = filePersistence.loadFile(path)
+    def openFileAtLine(path: Path, line: Int): IO[Unit]       = filePersistence.openFileAtLine(path, line)
     def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
       filePersistence.openFromExplorer(path, preview)
     def openFile(path: Path): IO[Unit]                               = filePersistence.openFile(path)
@@ -308,7 +320,8 @@ private[manager] class StateManagerComposition(
       effects.updateConfig,
       surfaces.resizePinnedPanel,
       operations,
-      undoRecording
+      undoRecording,
+      keyClock = keyClock
     )
 
   private[manager] val viewport =
@@ -367,7 +380,12 @@ private[manager] class StateManagerComposition(
           steps,
           modelCommit.model,
           events.applyEventOnDispatcher,
-          TypedRuns(events.typedRunStep, events.commitTypedRun(_, _, _, steps.stages), TypedRuns.MaxKeys),
+          TypedRuns(
+            events.typedRunStep,
+            events.commitTypedRun(_, _, _, steps.stages),
+            TypedRuns.MaxKeys,
+            events.keyClock
+          ),
           published
         )
       )
@@ -451,7 +469,8 @@ private[manager] class StateManagerComposition(
     forceQuit = forceQuit,
     intervalSaveStream = intervalSaveStream,
     observeCommits = operations.observeCommits,
-    framePresented = operations.firstSight.presentation.presented
+    framePresented = operations.firstSight.presentation.presented,
+    followScreen = operations.shownState.follow
   )
 
   // Shutting the effects down also cancels a running project task, destroying its process.
