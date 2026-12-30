@@ -144,8 +144,8 @@ private[manager] object EditorContextMenuHitTesting:
   def dismissContextMenu(state: AppState): AppState = state.withoutContextMenu
 
   /** Resolves hover/click against the context menu's own `ResolvedSurfaceComposition` (issue #819, slice 2) -- the same
-    * composition `OverlayViewModel` paints from, via `SurfaceHitRegion.hitAt`, rather than a parallel
-    * `MouseHitTestGeometry.overlayItemIndex` row calculation. Mirrors `ModalMouseHitTesting.modalHitAt`.
+    * composition `OverlayViewModel` paints from, via `SurfaceHitRegion.hitAt`, rather than a parallel row calculation.
+    * Mirrors `ModalMouseHitTesting.modalHitAt`.
     */
   private def contextMenuSelectionAt(
     event: MouseInputEvent,
