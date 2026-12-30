@@ -2,7 +2,7 @@ package com.serenity.ui.renderer
 
 import com.serenity.config.ListRowShape
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.{CellMetrics, ListRowLayout, ListRowParts, ListRowPiece, OverlaySegment}
+import com.serenity.ui.layout.{CellMetrics, ListRowLayout, ListRowParts, ListRowPiece, OverlaySegment, OverlayTone}
 import com.serenity.ui.theme.Theme
 
 /** Paints a palette or settings list row from [[ListRowLayout]]'s placement. A surface that measures text places and
@@ -47,23 +47,27 @@ private[renderer] object OverlayListRowRenderer:
       // its glyphs; the row's own background is already down, so the fill is kept inside the row.
       def clipped(paint: => Unit): Unit =
         surface.panelOutlines.fold(paint)(_.withRectClip(x, lineY, width, 1)(paint))
+      // The glyph pass is shifted in by the text inset, so the clip steps back out to sit on the row itself.
       surface.text.withLogicalPixelRow(lineY, firstLine + piece.line * cellMetrics.lineHeight) {
-        clipped {
-          surface.pixels.withPixelTranslation(if measuring then offsetPx - column * cellWidthPx else 0.0, 0.0) {
-            if bold then surface.enableStyle(theme.focusStyle)
-            OverlaySegmentRowRenderer.renderSegmentText(
-              surface,
-              x + column,
-              lineY,
-              piece.text.length,
-              piece.text,
-              segment,
-              theme,
-              rowForeground,
-              rowBackground,
-              font
-            )
-            if bold then surface.disableStyle(theme.focusStyle)
+        surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
+          clipped {
+            val inRow = if measuring then offsetPx - column * cellWidthPx else 0.0
+            surface.pixels.withPixelTranslation(textInsetPx + inRow, 0.0) {
+              if bold then surface.enableStyle(theme.focusStyle)
+              OverlaySegmentRowRenderer.renderSegmentText(
+                surface,
+                x + column,
+                lineY,
+                piece.text.length,
+                piece.text,
+                segment,
+                theme,
+                rowForeground,
+                rowBackground,
+                font
+              )
+              if bold then surface.disableStyle(theme.focusStyle)
+            }
           }
         }
       }
@@ -78,9 +82,27 @@ private[renderer] object OverlayListRowRenderer:
         }
       }
 
-    placement.title.foreach(draw(_, parts.title, bold = selected))
-    placement.description.zip(parts.description).foreach((piece, segment) => draw(piece, segment, bold = false))
-    placement.trailing.zip(parts.trailing).foreach((piece, segment) => draw(piece, segment, bold = false))
+    val onSelection = Option.when(selected)(mutedOnSelection(theme, rowBackground))
+    def shown(segment: OverlaySegment): OverlaySegment =
+      onSelection
+        .filter(_ => segment.tone == OverlayTone.Muted && segment.foregroundColor.isEmpty)
+        .fold(segment)(color => segment.copy(foregroundColor = Some(color)))
+
+    placement.title.foreach(draw(_, shown(parts.title), bold = selected))
+    placement.description.zip(parts.description).foreach((piece, segment) => draw(piece, shown(segment), bold = false))
+    placement.trailing.zip(parts.trailing).foreach((piece, segment) => draw(piece, shown(segment), bold = false))
+
+  /** Muted text on a selected row: the theme's muted colour reads too faintly on the selection, so it is the
+    * selection's own foreground, blended toward muted only as far as it keeps 4.5:1 against `background`.
+    */
+  def mutedOnSelection(theme: Theme, background: RenderColor): RenderColor =
+    val foreground = theme.selection.foreground
+    (10 to 0 by -1).iterator
+      .map(step => foreground.blendToward(theme.muted, step / 10.0))
+      .find(Theme.contrastRatio(_, background) >= MinimumContrast)
+      .getOrElse(foreground)
+
+  private val MinimumContrast = 4.5
 
   private def measured(text: String, advances: MeasuredTextAdvances, font: FontSpec): Double =
     if text.isEmpty then 0.0 else advances.advanceOf(text, font).toDouble
