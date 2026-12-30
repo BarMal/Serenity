@@ -7,11 +7,11 @@ import com.serenity.config.{AppConfig, ConfigManagerTestSupport, PaneHeaderStyle
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
-import com.serenity.testkit.{BundledFontSpecs, TestMeasure}
+import com.serenity.testkit.{BundledFontSpecs, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
-import com.serenity.{FramePixels, SkiaFrames, TestTemp, TestWorkspaceTrees}
+import com.serenity.{FramePixels, MockRenderSurface, SkiaFrames, TestTemp, TestWorkspaceTrees}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -75,8 +75,11 @@ class PaneHeaderStyleRenderSpec extends AnyFlatSpec with Matchers:
       caches
     )
     surface.flush()
+    colours(frame, headerRect(state, pane))
+
+  private def headerRect(state: AppState, pane: PaneId): LayoutRect =
     val layout = LayoutEngine.calculateLayout(state, viewport)
-    colours(frame, LayoutEngine.calculateEditorWorkspaceLayout(state, layout).paneLayouts(pane).headerRect)
+    LayoutEngine.calculateEditorWorkspaceLayout(state, layout).paneLayouts(pane).headerRect
 
   private def colours(frame: FramePixels, rect: LayoutRect): Map[Int, Int] =
     val points = for
@@ -97,6 +100,31 @@ class PaneHeaderStyleRenderSpec extends AnyFlatSpec with Matchers:
     }
     count(current, line) should be > 0
     count(idle, line) shouldBe 0
+  }
+
+  it should "centre the active pane's title at its bold width" in {
+    val state    = stateWith(PaneHeaderStyle.Quiet)
+    val surface  = new MockRenderSurface(viewport.width, viewport.height)
+    val bodyFont = TestFontSpecs.logical("SansSerif", 14.0f)
+    RendererEntryPoints.render(
+      state,
+      cursorVisible = false,
+      surface,
+      viewport,
+      codeFont,
+      bodyFont,
+      metrics,
+      None,
+      TestMeasure.renderCaches()
+    )
+
+    val title = surface.drawRunPxCalls.find(_.s == "one.md").getOrElse(fail("expected the title to be drawn"))
+    val header = EditorLayoutContract
+      .from(state, viewport, LayoutEngine.calculateLayoutWithUI(state, viewport))
+      .paneTitleRect(active)
+      .getOrElse(fail("expected the active pane to have a title"))
+    title.activeStyle.isBold shouldBe true
+    title.xPx + title.bgWidthPx / 2 shouldBe (header.x + header.width / 2.0f) * metrics.charWidth +- 0.01f
   }
 
   "A filled header" should "take the selection colour when active and the panel's when not, with no line" in {
