@@ -136,6 +136,10 @@ object SettingsSurfaceState:
   final case class PreviewRows(rows: List[String], overflowCount: Int):
     def isEmpty: Boolean = rows.isEmpty
 
+  /** [[previewRows]] while the runner shows group previews (`ui.settings.group_previews`), else none. */
+  def shownPreviewRows(runner: CommandRunner, items: List[CommandSurfaceItem], selectedIndex: Int): PreviewRows =
+    if runner.groupPreviews then previewRows(items, selectedIndex) else PreviewRows(Nil, 0)
+
   def previewRows(items: List[CommandSurfaceItem], selectedIndex: Int): PreviewRows =
     items.lift(selectedIndex) match
       case Some(group: CommandSurfaceItem.GroupItem) =>

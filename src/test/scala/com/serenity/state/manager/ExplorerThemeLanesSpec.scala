@@ -285,7 +285,7 @@ class ExplorerThemeLanesSpec extends AnyFlatSpec with Matchers with ReleasesStat
         afterBeta  <- awaitValue(themeName(manager))(_ == "beta")
       yield (initial, afterAlpha, afterBeta)
 
-    runVirtualOwning(program) shouldBe ("dark", "dark", "beta")
+    runVirtualOwning(program) shouldBe ("harbour-dark", "harbour-dark", "beta")
   }
 
   it should "fill two explorers showing the same directory, not let one listing supersede the other" in {

@@ -29,6 +29,7 @@ class CloseWorkflowStateManagerSpec extends AnyFlatSpec with Matchers with Relea
 
   private def testFileDialog(saveSelection: Option[java.nio.file.Path]): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(None),
       chooseSaveFile = (_, _) => IO.pure(saveSelection),
       chooseFolder = _ => IO.pure(None)

@@ -207,3 +207,8 @@ class SdlFileDialogsSpec extends AnyFlatSpec with Matchers:
     SdlFileDialogs.saveLocation(None, Some("todo.md")) shouldBe Some("todo.md")
     SdlFileDialogs.saveLocation(None, None) shouldBe None
   }
+
+  "SDL's file dialogs" should "say they are SDL's, which ui.file_dialog does not choose, and how SDL finds a picker" in {
+    SdlFileDialogs.Description shouldBe
+      "SDL's dialog: the desktop portal's picker, or zenity's where there is no portal (ui.file_dialog does not apply)"
+  }
