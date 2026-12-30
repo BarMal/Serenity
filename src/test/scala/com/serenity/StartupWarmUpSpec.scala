@@ -110,6 +110,20 @@ class StartupWarmUpSpec extends AnyFlatSpec with Matchers with ReleasesStateMana
     drawn.full.foreach((state, _) => state.persisted.theme shouldBe Theme.dark)
   }
 
+  it should "open the command palette, search it and close it again, so the first real opening is not the slow one" in {
+    val program = for
+      drawn   <- Ref.of[IO, Drawn](Drawn(Vector.empty, 0))
+      noInput <- Deferred[IO, Unit]
+      _       <- StartupWarmUp.run(AppConfig.default, Theme.dark, viewport, recordingFrames(drawn), noInput, smallPlan)
+      result  <- drawn.get
+    yield result.full.map((state, _) => state.commandPickerSurface.map(_.content))
+
+    val palettes = HangBound.unsafeRunTimed(program, warmUpBound).getOrElse(fail("the warm-up did not finish"))
+
+    withClue("different pictures of the open palette: ")(palettes.flatten.distinct.size should be > 1)
+    palettes.last shouldBe None
+  }
+
   it should "apply typed keys through the input loop's batches, many keys to one drawn frame" in {
     val burstKeys = StartupWarmUp.script(smallPlan).head.size
     val program = for

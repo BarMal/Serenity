@@ -338,15 +338,19 @@ final case class AppState(
       case _                             => false
     }
 
-  /** Closes the context menu, handing focus back to whatever held it before the menu opened. */
+  /** Closes the context menu, handing focus back to whatever held it before the menu opened. A menu bar menu is the
+    * context menu too, so the bar it opened from closes with it.
+    */
   def withoutContextMenu: AppState =
+    val menuBar = if runtime.menuBar.open.isDefined then runtime.menuBar.dismissed else runtime.menuBar
     copy(runtime =
-      runtime.copy(uiSurfaces =
-        runtime.uiSurfaces.filterNot(surface =>
+      runtime.copy(
+        uiSurfaces = runtime.uiSurfaces.filterNot(surface =>
           surface.content match
             case SurfaceContent.ContextMenu(_) => true
             case _                             => false
-        )
+        ),
+        menuBar = menuBar
       )
     ).popFocus
 
@@ -421,8 +425,9 @@ final case class AppState(
             copy(runtime = runtime.copy(uiSurfaces = runtime.uiSurfaces.filterNot(_.id == surface.id))).popFocus
           case None => this
 
+  /** The peek shown last -- with one above the cursor's line and one below, the one a pin docks. */
   def peekSurface: Option[UiSurface] =
-    runtime.uiSurfaces.find(_.isFloatingPeek)
+    runtime.uiSurfaces.findLast(_.isFloatingPeek)
 
   private def findSurface(matches: SurfaceContent => Boolean): Option[UiSurface] =
     runtime.uiSurfaces.find(surface => matches(surface.content))

@@ -46,7 +46,7 @@ class ImportReformatOfferOpenSpec extends AnyFlatSpec with Matchers with Release
       stateRef.get,
       new StateManagerFilePersistence(
         stateRef.get,
-        (next, fallback) => operations.dispatcher.ensureOn(operations.modelCommit.commitState(next, fallback)),
+        transition => operations.dispatcher.ensureOn(operations.modelCommit.commitTransition(transition)),
         new FileManager(),
         new NoSessionSaves,
         NoOpLogger.impl[IO],

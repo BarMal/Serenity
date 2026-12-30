@@ -157,7 +157,7 @@ class SurfaceContentResolverSettingsSurfaceSpec extends AnyFlatSpec with Matcher
 
   it should "expand the selected preset group's own children inline as the capped group preview" in {
     val runner = CommandRunner.empty
-      .activate(CommandRegistry.default, AppConfig.conventional)
+      .activate(CommandRegistry.default, AppConfig.conventional.withSettingsGroupPreviews(true))
       .copy(
         surface = CommandRunnerSurface
           .Settings(drilled = Some(SettingsSurfaceState(SettingsPage.Group("settings-ui-presets", 1))))
@@ -252,7 +252,7 @@ class SurfaceContentResolverSettingsSurfaceSpec extends AnyFlatSpec with Matcher
     val registry          = CommandRegistry.default
     given CommandRegistry = registry
     val runner = CommandRunner.empty
-      .activate(registry, AppConfig.conventional)
+      .activate(registry, AppConfig.conventional.withSettingsGroupPreviews(true))
       .copy(surface =
         CommandRunnerSurface
           .Settings(drilled = Some(SettingsSurfaceState(SettingsPage.Group("settings-ui-presets", 2))))

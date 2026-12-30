@@ -203,13 +203,32 @@ object StartupPage:
     val rows = CellWrapping.wrapCells(message, math.max(1, widthCells - 2 * StatusMarginCells))
     if rows.size == 1 then List(message) else rows
 
-/** `startsGroup` marks the first item of a group; the group before it is set apart by a line, never by a row. */
+/** What choosing a menu item does: run a command, bring an open document forward, or nothing, for a row that only says
+  * something.
+  */
+enum ContextMenuAction:
+  case Run(command: Command)
+  case SwitchTo(bufferId: BufferId)
+  case Inert
+
+/** `startsGroup` marks the first item of a group; the group before it is set apart by a line, never by a row.
+  * `accelerator` is the key that does the same, as a person reads it; a disabled item cannot be highlighted or chosen;
+  * `checked` is set on an item that is on or off.
+  */
 final case class ContextMenuItem(
     id: String,
     label: String,
-    command: Command,
-    startsGroup: Boolean = false
+    action: ContextMenuAction,
+    startsGroup: Boolean = false,
+    accelerator: Option[String] = None,
+    enabled: Boolean = true,
+    checked: Option[Boolean] = None
 )
+
+object ContextMenuItem:
+
+  def running(id: String, label: String, command: Command, startsGroup: Boolean = false): ContextMenuItem =
+    ContextMenuItem(id, label, ContextMenuAction.Run(command), startsGroup)
 
 final case class ContextMenu(
     title: String,
@@ -231,7 +250,7 @@ final case class ContextMenu(
   */
 final case class ShortcutHelpEntry(label: String, keys: String)
 
-/** One named section of the shortcuts-help reference, e.g. "Global" or "Editor". */
+/** One named section of the shortcuts-help reference, e.g. "Files" or "Selecting Text". */
 final case class ShortcutHelpGroup(title: String, entries: List[ShortcutHelpEntry])
 
 /** One row of the mode/tab corner widget's tab list (issue #1307): `title` is the buffer's display name (a file's name,
@@ -424,6 +443,8 @@ object UiSurface:
     * panel in general) keys off, the same role [[StatusLineSurfaceId]] plays for the status row.
     */
   val TabBarSurfaceId: SurfaceId = SurfaceId("tab-bar")
+
+  val MenuBarSurfaceId: SurfaceId = SurfaceId("menu-bar")
 
   def fromPanelContent(id: SurfaceId, content: PanelContent): UiSurface =
     UiSurface(

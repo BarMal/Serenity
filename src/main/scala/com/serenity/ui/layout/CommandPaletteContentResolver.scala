@@ -49,7 +49,9 @@ private[layout] object CommandPaletteContentResolver:
         val allItems = runner.visibleItems
         // Same capped, expand-in-place group preview as resolveSettingsSurface, for a settings group still sitting
         // in this mixed list (browsing the Settings tab before drilling into any group) -- issue #1059.
-        val groupPreviewFull = groupPreviewRows(SettingsSurfaceState.previewRows(allItems, runner.selectedIndex))
+        val groupPreviewFull = groupPreviewRows(
+          SettingsSurfaceState.shownPreviewRows(runner, allItems, runner.selectedIndex)
+        )
         // The persistent key-hint row (issue #931, Stage 3) only ever shows when there is a list to navigate --
         // mirrors the existing dynamic footer's own `allItems.nonEmpty` gate.
         val hasKeyHint  = showKeyHints && allItems.nonEmpty
@@ -191,7 +193,7 @@ private[layout] object CommandPaletteContentResolver:
     // Capped, expand-in-place group preview (issue #1059): when the selected row is itself a group, up to four of
     // its children render as indented, de-emphasized rows immediately under it, in this same list -- replacing the
     // second floating surface `CommandPaletteSubmenu` used to show for a hovered-but-not-yet-entered group.
-    val groupPreviewFull = groupPreviewRows(SettingsSurfaceState.previewRows(items, selectedIndex))
+    val groupPreviewFull = groupPreviewRows(SettingsSurfaceState.shownPreviewRows(runner, items, selectedIndex))
     val frameLayout      = SurfaceFrameLayout.forContent(rect, SurfaceContent.CommandPalette(runner))
     // The preview's actual row count is capped to whatever `itemWindow` itself will allow it to claim from the
     // shared sibling budget (issue #1548) -- without this, the rows built below (windowItems + groupPreview) would
