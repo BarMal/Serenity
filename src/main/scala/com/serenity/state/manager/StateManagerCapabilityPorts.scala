@@ -62,9 +62,8 @@ private[manager] object PersistenceLanes:
   val Config: Lane.Keyed  = Lane.Keyed(LaneKey.Config, LanePolicy.Sequential)
   val Presets: Lane.Keyed = Lane.Keyed(LaneKey.Presets, LanePolicy.Sequential)
 
-private[manager] trait EffectEditorPort extends EffectLanePort:
+private[manager] trait EffectEditorPort extends EffectLanePort with TransitionCommit:
   def enqueueEvent(event: Event): IO[Unit]
-  def commitState(newState: AppState, fallbackState: AppState): IO[Unit]
   def updateModelValidated(transition: Model => Option[Model]): IO[Unit]
   def scheduleDocumentAnalysis(): IO[Unit]
   def scheduleFindSearch(request: FindSearchRequest): IO[Unit]
@@ -91,6 +90,7 @@ private[manager] trait EffectFilePort:
   def submitSave(bufferId: BufferId, onFailure: Throwable => IO[Unit]): IO[Unit]
   def saveBufferAs(bufferId: BufferId, path: Path): IO[Unit]
   def loadFile(path: Path): IO[Unit]
+  def openFileAtLine(path: Path, line: Int): IO[Unit]
   def openFromExplorer(path: Path, preview: Boolean): IO[Unit]
 
   /** Opens `path` and returns once its buffer is in the state: for lane jobs, not the dispatcher. */
@@ -131,7 +131,7 @@ private[manager] trait EffectModalWorkflowPort:
   def resolveClose(choice: CloseWorkflowChoice): IO[Unit]
   // #1623: opens the reload/overwrite/cancel prompt for a buffer whose save was rejected as stale, or whose focus-in
   // re-check found the on-disk file changed underneath it.
-  def openReloadConflictModal(state: AppState, bufferId: BufferId, bufferLabel: String): IO[Unit]
+  def openReloadConflictModal(bufferId: BufferId, bufferLabel: String): IO[Unit]
   def createFileWorkflowDirectoriesEffect(surfaceId: SurfaceId): IO[Unit]
   def restoreSessionIntoCurrentViewport(restoredState: AppState, currentState: AppState): AppState
   def createStartupSession(): IO[Unit]

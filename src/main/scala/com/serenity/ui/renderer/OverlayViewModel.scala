@@ -94,10 +94,11 @@ final case class OverlayViews(
     belowCursorStack: List[TextOverlayView] = Nil,
     cornerStack: List[TextOverlayView] = Nil,
     modal: List[TextOverlayView] = Nil,
-    tabBar: Option[TextOverlayView] = None
+    tabBar: Option[TextOverlayView] = None,
+    menuBar: Option[TextOverlayView] = None
 ):
   def all: List[TextOverlayView] =
-    modal ++ aboveCursorStack ++ belowCursorStack ++ belowCursor ++ cornerStack ++ tabBar
+    modal ++ aboveCursorStack ++ belowCursorStack ++ belowCursor ++ cornerStack ++ tabBar ++ menuBar
 
 object OverlayViewModel:
   private val InactiveFloatingPanelAlphaMultiplier = 0.68f
@@ -146,7 +147,18 @@ object OverlayViewModel:
       belowCursorStack = belowCursorStack,
       cornerStack = cornerStack,
       modal = modal,
-      tabBar = tabBar
+      tabBar = tabBar,
+      menuBar = menuBarView(state.runtime.menuBar, layout)
+    )
+
+  private def menuBarView(bar: MenuBarState, layout: CalculatedLayout): Option[TextOverlayView] =
+    layout.menuBarRect.map(rect =>
+      TextOverlayView(
+        rect = rect,
+        borderCells = 0,
+        surfaceId = Some(UiSurface.MenuBarSurfaceId),
+        composition = Some(MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect))
+      )
     )
 
   private def overlayRect(
@@ -181,8 +193,7 @@ object OverlayViewModel:
                   footer = resolved.footer,
                   keyHintRow = resolved.keyHintRow,
                   itemGapRows = itemGapRowsFor(content, state),
-                  itemTargetRows =
-                    SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+                  itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
                   verticalOffsetRows = verticalOffsetRows,
                   surfaceId = Some(surface.id),
                   noticeLevel = noticeLevelOf(content),
@@ -210,7 +221,7 @@ object OverlayViewModel:
           footer = resolved.footer,
           keyHintRow = resolved.keyHintRow,
           itemGapRows = itemGapRowsFor(content, state),
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
           verticalOffsetRows = 0.0,
           surfaceId = Some(dialog.id),
           composition = compositionFor(content, rect, state)
@@ -280,7 +291,7 @@ object OverlayViewModel:
           // `EditorLayoutContract` (`floatingGeometry`) calls that dispatcher independently and genuinely still needs
           // the real, item-count accurate rows/header/footer it produces -- see its own doc comment.
           case SurfaceContent.ContextMenu(_) | SurfaceContent.CommandPalette(_) | SurfaceContent.CommandRunnerPeek(_) |
-              SurfaceContent.ContextualToolbar(_) | SurfaceContent.CommentLens(_) | SurfaceContent.Outline(_, _, _) |
+              SurfaceContent.ContextualToolbar(_) | SurfaceContent.CommentLens(_) | SurfaceContent.Outline(_, _, _, _) |
               SurfaceContent.Diagnostics(_, _, _) | SurfaceContent.DirectoryTree(_, _, _) |
               SurfaceContent.Comments(_, _, _) =>
             ResolvedSurfaceContent()
@@ -290,7 +301,7 @@ object OverlayViewModel:
               rect,
               SurfaceRenderMode.Floating,
               itemGapRowsFor(content, state),
-              SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+              SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
               showKeyHintsFor(content, state),
               noticeDisplayFor(state, focused)
             )
@@ -328,7 +339,7 @@ object OverlayViewModel:
       case SurfaceContent.TabBar(_, _)           => true
       case SurfaceContent.ContextualToolbar(_)   => true
       case SurfaceContent.CommentLens(_)         => true
-      case SurfaceContent.Outline(_, _, _)       => true
+      case SurfaceContent.Outline(_, _, _, _)    => true
       case SurfaceContent.Diagnostics(_, _, _)   => true
       case SurfaceContent.DirectoryTree(_, _, _) => true
       case SurfaceContent.Comments(_, _, _)      => true
@@ -370,7 +381,7 @@ object OverlayViewModel:
             menu,
             rect,
             state.persisted.config.effectiveCommandRunnerItemGapRows,
-            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity)
+            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
           )
         )
       case SurfaceContent.CommandPalette(runner) =>
@@ -379,7 +390,7 @@ object OverlayViewModel:
             runner,
             rect,
             itemGapRowsFor(content, state),
-            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
             showKeyHintsFor(content, state)
           )
         )
@@ -391,7 +402,7 @@ object OverlayViewModel:
             runner,
             rect,
             itemGapRowsFor(content, state),
-            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
             showKeyHintsFor(content, state)
           )
         )
@@ -420,7 +431,7 @@ object OverlayViewModel:
         Some(CommentLensSurfaceComposition.forLens(lens, rect))
       case SurfaceContent.DirectoryTree(tree, selectedPath, scroll) =>
         Some(DirectoryTreeSurfaceComposition.forTree(tree, selectedPath, scroll, rect))
-      case SurfaceContent.Outline(symbols, activeLocation, scroll) =>
+      case SurfaceContent.Outline(symbols, activeLocation, scroll, _) =>
         Some(
           OutlineSurfaceComposition.forOutline(
             symbols,

@@ -333,6 +333,22 @@ object OverlayStackLayout:
         id -> LayoutRect(0, 0, viewport.width, 1)
     }
 
+  /** Each menu opened under a menu bar title, as wide as it asks to be and no taller than the window below the bar. */
+  private[layout] def calculateUnderTitleOverlays(
+    state: AppState,
+    viewport: ViewportSize,
+    frame: ChromeFrame
+  ): List[(SurfaceId, LayoutRect)] =
+    val top = frame.menuBarRect.fold(0)(_.bottom)
+    state.floatingSurfaces.collect {
+      case UiSurface(id, content, SurfacePresentation.Floating(_, SurfacePlacement.UnderTitle(column)), _) =>
+        val window = LayoutRect(0, top, viewport.width, math.max(1, viewport.height - top))
+        val width  = math.max(1, FloatingSurfaceSizing.width(content, state, window))
+        val height = math.max(1, FloatingSurfaceSizing.height(content, width, window.height, state))
+        val x      = math.max(0, math.min(column, viewport.width - width))
+        id -> LayoutRect(x, top, width, math.min(height, window.height))
+    }
+
   /** Lays out every panel assigned to one screen corner as a vertical list (issue #1310, mode 3), stacking from the
     * corner outward -- the first slot sits closest to the corner itself. Unlike `stackBelowCursorSurfaces`, which
     * shrinks each surface to fit, panels here either fit at their preferred height or collapse: once a slot's

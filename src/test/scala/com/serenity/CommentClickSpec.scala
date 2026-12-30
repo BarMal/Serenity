@@ -1,7 +1,7 @@
 package com.serenity
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.config.{AppConfig, CommentDisplayMode}
+import com.serenity.config.{AppConfig, CommentDisplayMode, TextAreaInsets}
 import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManager
@@ -17,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 class CommentClickSpec extends AnyFlatSpec with Matchers with StateManagerTestSupport:
 
   private def makeStateManager(): StateManager =
-    createStateManager("CommentClickSpec", initialConfig = AppConfig.default)
+    createStateManager("CommentClickSpec", initialConfig = AppConfig.default.withTextAreaInsets(TextAreaInsets()))
 
   private val comment = DocumentComment(CursorPosition(0, 0), CursorPosition(0, 5), "A note about hello")
 

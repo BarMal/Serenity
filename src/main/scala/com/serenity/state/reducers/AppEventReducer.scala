@@ -124,6 +124,10 @@ object AppEventReducer:
       case ChromeSummonReleased(element) =>
         ReducerResult.noEffects(summoned(state, _.released(element)))
 
+      // Opening a menu needs the menus made from the model, which only the event pipeline has (MenuBarAltTap).
+      case MenuBarAltTapped =>
+        ReducerResult.noEffects(if state.runtime.menuBar.open.isDefined then state.withoutContextMenu else state)
+
       case ChromeSummonLocked =>
         ReducerResult.noEffects(summoned(state, _.lockHeld))
 

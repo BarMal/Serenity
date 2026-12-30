@@ -68,6 +68,9 @@ object AppConfigOps:
     def withOffscreenCursorSurfaces(choice: OffscreenCursorSurfaces): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(offscreenCursorSurfaces = choice))
 
+    def withPaneHeaderStyle(style: PaneHeaderStyle): AppConfig =
+      appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(paneHeaderStyle = style))
+
     def withNoticePlacement(placement: NoticePlacement): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(noticePlacement = placement))
 
@@ -76,6 +79,9 @@ object AppConfigOps:
 
     def withNoticeAccentBar(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(noticeAccentBar = enabled))
+
+    def withContextMenuDividers(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuDividers = enabled))
 
     def withExplorerOpenMode(mode: ExplorerOpenMode): AppConfig =
       appConfig.withInputConfig(appConfig.inputConfig.copy(explorerOpenMode = mode))

@@ -2,7 +2,13 @@ package com.serenity.state.manager
 
 import cats.effect.IO
 import cats.syntax.all.*
-import com.serenity.command.{CommandRegistry, CommandRunnerSurface, CommandSurfaceItem, SettingsSurfaceState}
+import com.serenity.command.{
+  CommandRegistry,
+  CommandRunner,
+  CommandRunnerSurface,
+  CommandSurfaceItem,
+  SettingsSurfaceState
+}
 import com.serenity.config.AppConfigOps.*
 import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
@@ -14,8 +20,7 @@ import com.serenity.ui.layout.*
   * reason this needs an interface at all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class CommandRunnerMouseHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     authoritativeScene: AuthoritativeUiScene
 )
 
@@ -25,12 +30,12 @@ final private[manager] case class CommandRunnerMouseHitTestingPort(
 final private[manager] class CommandRunnerMouseHitTesting(port: CommandRunnerMouseHitTestingPort):
 
   def handleCommandRunnerMouseHover(event: MouseInputEvent, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(
+    MouseTransition.commit(port.reductions)(
       CommandRunnerMouseHitTesting.hover(event, state, port.authoritativeScene)
     )
 
   def handleCommandRunnerMouseClick(click: MouseClick, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(
+    MouseTransition.commit(port.reductions)(
       CommandRunnerMouseHitTesting.click(click, state, port.authoritativeScene)
     )
 
@@ -91,7 +96,7 @@ private[manager] object CommandRunnerMouseHitTesting:
               runner,
               node.frameRect,
               state.persisted.config.effectiveCommandRunnerItemGapRows,
-              SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity),
+              SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config),
               showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints
             )
             .hitAt(event.col.toDouble, event.row.toDouble)
@@ -126,10 +131,9 @@ private[manager] object CommandRunnerMouseHitTesting:
               runner.settingsSurfaceSelectedIndex,
               hasHeader = true,
               hasFooter = true,
-              reservedContentRows = groupPreviewRowCount(items, runner.settingsSurfaceSelectedIndex),
+              reservedContentRows = groupPreviewRowCount(runner, items, runner.settingsSurfaceSelectedIndex),
               itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-              itemTargetRows =
-                SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
+              itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config)
             )
             .map { index =>
               if drilled.nonEmpty then RunnerSelectSubmenuItem(index)
@@ -148,10 +152,9 @@ private[manager] object CommandRunnerMouseHitTesting:
               runner.selectedIndex,
               hasHeader = true,
               hasFooter = items.nonEmpty || runner.statusMessage.nonEmpty,
-              reservedContentRows = groupPreviewRowCount(items, runner.selectedIndex),
+              reservedContentRows = groupPreviewRowCount(runner, items, runner.selectedIndex),
               itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-              itemTargetRows =
-                SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
+              itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config)
             )
             .map(RunnerSelectVisibleItem(_))
     }
@@ -161,6 +164,6 @@ private[manager] object CommandRunnerMouseHitTesting:
     * Only the pixel-mode fallback above still needs this -- `CommandRunnerSurfaceComposition` computes its own window
     * and reservation internally, from the same inputs it paints with.
     */
-  private def groupPreviewRowCount(items: List[CommandSurfaceItem], selectedIndex: Int): Int =
-    val preview = SettingsSurfaceState.previewRows(items, selectedIndex)
+  private def groupPreviewRowCount(runner: CommandRunner, items: List[CommandSurfaceItem], selectedIndex: Int): Int =
+    val preview = SettingsSurfaceState.shownPreviewRows(runner, items, selectedIndex)
     preview.rows.size + (if preview.overflowCount > 0 then 1 else 0)

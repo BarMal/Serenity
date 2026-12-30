@@ -155,6 +155,7 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
         "window-chrome",
         "menu-bar",
         "command-runner-key-hints",
+        "settings-group-previews",
         "settings-summon"
       )
     )

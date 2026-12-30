@@ -70,7 +70,7 @@ object PerformanceBenchmarks:
       CacheOwnershipBenchmarks.benchmarks ++ RichDocumentOpenBenchmarks.benchmarks ++ ScalingBenchmarks.benchmarks() ++
       IndexWalkBenchmarks.benchmarks() ++ SkiaFrameBenchmarks.benchmarks ++ LayoutSnapshotBenchmarks.warmSnapshots() ++
       TuiFrameBenchmarks.benchmarks ++ VisibleAnnotationsBenchmarks.benchmarks() ++ WiredTypingBenchmarks.benchmarks ++
-      NovelBenchmarks.benchmarks ++ RevisionHistoryBenchmarks.benchmarks()
+      NovelBenchmarks.benchmarks ++ RevisionHistoryBenchmarks.benchmarks() ++ ReadoutFrames.benchmarks
     val unknown = BenchmarkIterationCounts.JitSettled -- all.map(_.name)
     require(unknown.isEmpty, s"JitSettled names no benchmark: ${unknown.mkString(", ")}")
     val unlisted = AllThreadsRows.unknownIn(all.map(_.name))
@@ -89,6 +89,7 @@ object PerformanceBenchmarks:
       DamageBenchmarks.benchmarks() ++
       TuiBenchmarks.benchmarks() ++
       CommandRunnerBenchmarks.benchmarks() ++
+      CommandPaletteRenderBenchmarks.benchmarks() ++
       ModalWrapBenchmarks.benchmarks() ++
       EditorConfigBenchmarks.benchmarks() ++
       EqualsBenchmarks.benchmarks() ++
@@ -97,6 +98,7 @@ object PerformanceBenchmarks:
       BoundaryCacheBenchmarks.benchmarks() ++
       RowCountBenchmarks.benchmarks() ++
       TabStripBenchmarks.benchmarks() ++
+      MenuBarBenchmarks.benchmarks() ++
       CellGridBenchmarks.floatingChromeBenchmarks() ++
       LaptopFrameBenchmarks.floatingTypingBenchmarks() ++
       lspAndProjectBenchmarks(projectRoot) ++

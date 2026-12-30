@@ -54,12 +54,12 @@ final private[manager] class StateManagerEffectHandlers(
       def completeQuit: IO[Unit] = quitSignal.complete(()).attempt.void
   )
 
-  private val reopenEffects      = new ReopenWithEncodingEffects(currentState, commitState, editor, fileManager, files)
-  private val lineEndingEffects  = new LineEndingEffects(currentState, commitState, updateModelValidated)
-  private val indentationEffects = new IndentationEffects(currentState, commitState)
-  private val languageEffects    = new BufferLanguageEffects(currentState, commitState, lspQueue.enqueue(_))
+  private val reopenEffects = new ReopenWithEncodingEffects(currentState, commitTransition, editor, fileManager, files)
+  private val lineEndingEffects  = new LineEndingEffects(commitTransition, updateModelValidated)
+  private val indentationEffects = new IndentationEffects(commitTransition)
+  private val languageEffects    = new BufferLanguageEffects(commitTransition, lspQueue.enqueue(_))
   private val manuscriptExport =
-    new ManuscriptExportEffects(logger, fileDialog, editor, currentState, commitState, showNotice = showNotice)
+    new ManuscriptExportEffects(logger, fileDialog, editor, commitTransition, showNotice = showNotice)
 
   private val appearanceFollower = new SystemAppearanceFollower(
     appearanceDetector,
@@ -113,9 +113,8 @@ final private[manager] class StateManagerEffectHandlers(
 
   private val navigationEffects =
     new StateManagerNavigationEffects(
-      currentState,
       logger,
-      commitState,
+      editor,
       interpretEffect,
       wrapCache = runtime.renderCaches.wrappedLines
     )
@@ -177,7 +176,7 @@ final private[manager] class StateManagerEffectHandlers(
     themeManager,
     themeNamesRef,
     fileDialog,
-    commitState,
+    commitTransition,
     editor,
     interpretEffect,
     configEffects.updateConfig,
@@ -232,9 +231,9 @@ final private[manager] class StateManagerEffectHandlers(
       case SurfaceEffect.OpenThemePicker =>
         currentState.flatMap(surfacePopupEffects.openThemePickerEffect)
       case SurfaceEffect.OpenThemeCreator =>
-        currentState.flatMap(surfacePopupEffects.openThemeCreatorEffect)
+        surfacePopupEffects.openThemeCreatorEffect
       case SurfaceEffect.OpenFileSearch =>
-        currentState.flatMap(surfacePopupEffects.openFileSearchEffect)
+        surfacePopupEffects.openFileSearchEffect
 
   private def interpretFileEffect(effect: FileEffect): IO[Unit] =
     effect match
@@ -356,12 +355,12 @@ final private[manager] class StateManagerEffectHandlers(
         requestOpenFolderDialog
       case FileIntent.OpenFileOrFolder =>
         requestOpenFileOrFolderDialog
-      case FileIntent.OpenRecentFile(path) =>
-        loadFile(path)
+      case FileIntent.OpenRecentFile(path)       => loadFile(path)
+      case FileIntent.OpenFileAtLine(path, line) => openFileAtLine(path, line)
       case FileIntent.OpenRecentFolder(folder) =>
         openFolderAsProjectRoot(folder)
       case FileIntent.ClearRecentFiles =>
-        currentState.flatMap(current => commitState(FileResults.withoutRecentFiles(current), current))
+        commitTransition(FileResults.withoutRecentFiles)
       case FileIntent.OpenFileSearch =>
         interpretSurfaceEffect(SurfaceEffect.OpenFileSearch)
       case FileIntent.GoToFile =>
@@ -374,12 +373,7 @@ final private[manager] class StateManagerEffectHandlers(
         beginCloseAction(CloseScope.Current, state)
       case FileIntent.NewFile =>
         val registry = CommandRegistry.withToggleUI
-        currentState.flatMap(current =>
-          commitState(
-            AppEventReducer.reduce(com.serenity.keystroke.events.NewTab, current, registry)(using balance).state,
-            current
-          )
-        )
+        commitTransition(AppEventReducer.reduce(com.serenity.keystroke.events.NewTab, _, registry)(using balance).state)
       case FileIntent.ShowLicenceAndNotices | FileIntent.ShowAbout => com.serenity.io.AboutDocument.open(loadFile)
       case FileIntent.OpenReleasesPage            => ReleasesPageEffect.open(openExternalUrl, showNotice)
       case FileIntent.ShowPrivacyStatement        => com.serenity.io.PrivacyStatement.open(loadFile)
@@ -389,7 +383,7 @@ final private[manager] class StateManagerEffectHandlers(
       case FileIntent.OverwriteOnDisk(bufferId) =>
         forceSaveExistingBuffer(bufferId)
       case FileIntent.SaveWithoutFormatting(bufferId) =>
-        currentState.flatMap(current => commitState(RichTextReducer.withoutFormatting(bufferId, current), current)) >>
+        commitTransition(RichTextReducer.withoutFormatting(bufferId, _)) >>
           saveBufferEffect(bufferId)
       case FileIntent.ChooseReopenEncoding         => reopenEffects.chooseEncoding
       case FileIntent.RecoverDiscardedText(copyId) => recoverDiscardedText(copyId)
@@ -406,7 +400,7 @@ final private[manager] class StateManagerEffectHandlers(
         saveSession()
       case SessionIntent.RestoreSession =>
         loadSession().flatMap {
-          case Some(restored) => commitState(restoreSessionIntoCurrentViewport(restored, state), state)
+          case Some(restored) => commitTransition(restoreSessionIntoCurrentViewport(restored, _))
           case None           => logger.debug("[SESSION] Restore requested without a saved session")
         }
       case SessionIntent.ClearSession =>
@@ -464,7 +458,7 @@ final private[manager] class StateManagerEffectHandlers(
       state.persisted.buffers.get(bufferId) match
         case Some(buffer) if buffer.formattingLostOnSave =>
           val prompt = ConfirmPrompt.formattingWouldBeLost(bufferId, bufferLabelFor(buffer))
-          commitState(ModalStateReducer.show(Modal.Confirm(prompt), state).state, state)
+          commitTransition(ModalStateReducer.show(Modal.Confirm(prompt), _).state)
         case Some(buffer) if buffer.document.filePath.isDefined =>
           submitSave(bufferId, saveFailed(bufferId))
         case Some(_) =>
@@ -484,9 +478,7 @@ final private[manager] class StateManagerEffectHandlers(
         // consistent with StateManagerWorkflowCapability's own ExternalConflict handler, which does the same
         // (code review finding on PR #1664: the two copies previously sourced the label from different points
         // in time, which could show different labels for the same conflict if the buffer changed in between).
-        currentState.flatMap(current =>
-          workflow.openReloadConflictModal(current, bufferId, bufferLabelFor(current, bufferId))
-        )
+        currentState.flatMap(current => workflow.openReloadConflictModal(bufferId, bufferLabelFor(current, bufferId)))
       case other =>
         logger.error(other)(s"[FILE] Failed to save buffer $bufferId") >>
           currentState.flatMap(current => showNotice(FileFailureNotice.forBuffer(current, bufferId, other)))

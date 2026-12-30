@@ -62,6 +62,7 @@ object CommandRunnerOptionSelections:
       "contextual-toolbar"         -> enabledIndex(surfaceConfig.contextualToolbarEnabled),
       "contextual-toolbar-display" -> contextualToolbarDisplayModeIndex(surfaceConfig.contextualToolbarDisplayMode),
       "command-runner-key-hints"   -> enabledIndex(surfaceConfig.commandRunnerShowKeyHints),
+      "settings-group-previews"    -> enabledIndex(surfaceConfig.settingsGroupPreviews),
       "code-font"                  -> codeFontIndex(editorConfig.fontConfig.codeFontFamily, fontFamilies),
       "text-font"                  -> textFontIndex(editorConfig.fontConfig.textFontFamily, fontFamilies),
       "ui-font"                    -> uiFontIndex(editorConfig.fontConfig.uiFontFamily, fontFamilies),

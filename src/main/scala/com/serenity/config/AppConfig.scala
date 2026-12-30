@@ -119,6 +119,9 @@ final case class AppConfig(
   def paneHeaderCorners: PaneHeaderCorners =
     interfaceConfig.paneHeaderCorners
 
+  def listRows: ListRows =
+    interfaceConfig.listRows
+
   def menuBarMode: MenuBarMode =
     interfaceConfig.menuBar
 
@@ -266,6 +269,9 @@ final case class AppConfig(
   /** Show or hide the command runner's persistent key-hint footer row (issue #931, Stage 3). */
   def withCommandRunnerShowKeyHints(enabled: Boolean): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(commandRunnerShowKeyHints = enabled))
+
+  def withSettingsGroupPreviews(enabled: Boolean): AppConfig =
+    withSurfaceConfig(surfaceConfig.copy(settingsGroupPreviews = enabled))
 
   /** Enable or disable the experimental cursor-peek prototype (off by default). */
   def withCommandRunnerCursorPeekEnabled(enabled: Boolean): AppConfig =
@@ -471,6 +477,9 @@ final case class AppConfig(
 
   def withPaneHeaderCorners(corners: PaneHeaderCorners): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(paneHeaderCorners = corners))
+
+  def withListRows(rows: ListRows): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(listRows = rows))
 
   def withReadoutEnabled(enabled: Boolean): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(readout = interfaceConfig.readout.copy(enabled = enabled)))

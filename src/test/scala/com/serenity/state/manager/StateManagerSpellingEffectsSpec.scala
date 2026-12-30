@@ -22,12 +22,13 @@ class StateManagerSpellingEffectsSpec extends AnyFlatSpec with Matchers:
     val searched: Ref[IO, List[String]]   = Ref.of[IO, List[String]](Nil).unsafeRunSync()
 
     private val editor = new EffectEditorPort:
-      def enqueueEvent(event: Event): IO[Unit]                                                  = IO.unit
-      def commitState(newState: AppState, fallbackState: AppState): IO[Unit]                    = state.set(newState)
-      def updateModelValidated(transition: Model => Option[Model]): IO[Unit]                    = IO.unit
-      def scheduleDocumentAnalysis(): IO[Unit]                                                  = IO.unit
-      def scheduleFindSearch(request: FindSearchRequest): IO[Unit]                              = IO.unit
-      def submitEffect(lane: Lane.Keyed, job: IO[Unit]): IO[Unit]                               = job
+      def enqueueEvent(event: Event): IO[Unit]                                       = IO.unit
+      def commitTransition(transition: AppState => AppState): IO[Unit]               = state.update(transition)
+      def commitTransitionReturning[A](transition: AppState => (AppState, A)): IO[A] = state.modify(transition)
+      def updateModelValidated(transition: Model => Option[Model]): IO[Unit]         = IO.unit
+      def scheduleDocumentAnalysis(): IO[Unit]                                       = IO.unit
+      def scheduleFindSearch(request: FindSearchRequest): IO[Unit]                   = IO.unit
+      def submitEffect(lane: Lane.Keyed, job: IO[Unit]): IO[Unit]                    = job
       def dispatchEffectResult(result: EffectResult, onApplied: AppState => IO[Unit]): IO[Unit] = IO.unit
       override def spellingSuggestions: String => IO[List[String]] =
         word => searched.update(_ :+ word).as(SpellSuggester.suggest(word, dictionary))

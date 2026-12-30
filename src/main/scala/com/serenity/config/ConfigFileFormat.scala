@@ -257,6 +257,7 @@ object ConfigFileFormat:
       "How strongly the notice strip is tinted by its level, from the theme's own colours: off, subtle or strong"
     ),
     field("notices.accent_bar", "A bar in the notice level's colour down the notice strip's left edge"),
+    field("ui.context_menu.dividers", "A thin line between the groups of the context menu; a terminal shows none"),
     field(
       "editor.wrap_column",
       "Where a line wraps inside the text area, in every mode: edge, a count of cells (80) or of the prose font's ch " +
@@ -446,14 +447,17 @@ object ConfigFileFormat:
         "corner rounds; flush keeps them against the window and rounds only the corners facing the workspace"
     ),
     field("ui.pane_header_corners", "Whether the editor pane header's top corners are rounded or square"),
+    field("ui.pane_header_style", "quiet marks the active pane's header with bold and a line; filled colours it in"),
+    field("ui.list_rows", "Palette and settings rows: two-line, one-line, or auto (one-line at Compact)"),
     field("ui.readout.enabled", "Show a quiet line after the cursor's line saying where the resting caret is"),
     field("ui.readout.rest_ms", "Milliseconds the caret rests before the readout shows"),
     field(
       "ui.layout",
-      "minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off and " +
-        "docked chrome flush against the window; conventional with all of them on and docked chrome floating. It only " +
-        "chooses what those start as: any of their own keys (editor.line_numbers, editor.pane_headers, " +
-        "status.placement, editor.tab_strip, editor.scrollbar, ui.docked_corner_style) set anywhere in this file wins"
+      "minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off, " +
+        "docked chrome flush against the window and a margin at each side of the text; conventional with all of them " +
+        "on, docked chrome floating and no margin. It only chooses what those start as: any of their own keys " +
+        "(editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, " +
+        "ui.docked_corner_style, editor.text_area.left, editor.text_area.right) set anywhere in this file wins"
     ),
     field(
       "ui.menu_bar",
@@ -483,6 +487,7 @@ object ConfigFileFormat:
     field("ui.command_runner.item_gap_rows", "Blank rows between two results"),
     field("ui.command_runner.cursor_gap_rows", "Rows between the cursor and a command runner opened near it"),
     field("ui.command_runner.show_key_hints", "Show each command's key binding beside it"),
+    field("ui.settings.group_previews", "Preview a selected settings group's contents beneath it, dimmed"),
     field(
       "ui.command_runner.cursor_peek.enabled",
       "Hold or double-tap a bare modifier to peek the command runner near the cursor"

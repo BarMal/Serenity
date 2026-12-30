@@ -18,13 +18,13 @@ import com.serenity.state.models.{
 import com.serenity.ui.fonts.FontLoader.TextScaleMode
 import com.serenity.ui.layout.PanelPosition
 
-enum CommandCategory:
-  case All
-  case File
-  case View
-  case Edit
-  case Project
-  case Settings
+enum CommandCategory(val label: String):
+  case All      extends CommandCategory("All")
+  case File     extends CommandCategory("File")
+  case View     extends CommandCategory("View")
+  case Edit     extends CommandCategory("Edit")
+  case Project  extends CommandCategory("Project")
+  case Settings extends CommandCategory("Settings")
 
 enum LifecycleIntent:
   case QuitApp
@@ -152,6 +152,9 @@ enum ViewIntent:
   /** Pins the notes pane to the note it shows, or lets it follow the cursor's chapter again. */
   case ToggleNotesPin
   case ToggleTermHighlights
+
+  /** Switches the docked outline between the document and the whole book it belongs to (#3225). */
+  case ToggleOutlineScope
 
   /** Moves focus to the nearest editor pane or docked panel in `direction`. */
   case FocusInDirection(direction: Direction)
@@ -331,6 +334,7 @@ enum TextDisplayIntent:
   */
 enum InterfaceChromeIntent:
   case SetCommandRunnerShowKeyHints(enabled: Boolean)
+  case SetSettingsGroupPreviews(enabled: Boolean)
   case SetUiElementGap(gap: Double)
   case SetUiOutlineThicknessPx(thickness: Int)
   case SetUiCornerRadiusPx(radius: Int)

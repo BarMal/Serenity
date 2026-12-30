@@ -15,7 +15,7 @@ import com.serenity.state.models.*
   * handles an event.
   */
 object EditorEventReducer:
-  import EditorCursorSupport.{countLines, endTarget, homeTarget, CursorEventContext}
+  import EditorCursorSupport.{countLines, endTarget, findLineEnd, homeTarget, CursorEventContext}
 
   // Re-exported so the effect boundary (`EditorGeometryProducer.forEvent`) can see the geometry-window
   // classification without reaching into `EditorCursorSupport`, which is `private[reducers]` (#1676).
@@ -180,11 +180,16 @@ object EditorEventReducer:
     if OpaqueBlockGuard.refuses(event, buffer, result.state) then ReducerResult.noEffects(currentState)
     else result
 
+  private def endOfDocument(content: Rope): CursorPosition =
+    val lastLine = math.max(0, countLines(content) - 1)
+    CursorPosition(lastLine, findLineEnd(content, lastLine))
+
   private def isExtendSelectionEvent(event: TextEntryEvent): Boolean =
     event match
       case ExtendSelectionLeft | ExtendSelectionRight | ExtendSelectionWordLeft | ExtendSelectionWordRight |
           ExtendSelectionSubWordLeft | ExtendSelectionSubWordRight | ExtendSelectionToLineStart |
-          ExtendSelectionToLineEnd | ExtendSelectionPageUp | ExtendSelectionPageDown =>
+          ExtendSelectionToLineEnd | ExtendSelectionPageUp | ExtendSelectionPageDown | ExtendSelectionToStartOfFile |
+          ExtendSelectionToEndOfFile =>
         true
       case _ => false
 
@@ -242,6 +247,12 @@ object EditorEventReducer:
         case ExtendSelectionPageDown =>
           reduceSelectionExtension(buffer, head, currentState)((target, from) =>
             horizontalTarget(pageTarget(target, currentState, geometry, direction = 1)(from))
+          )
+        case ExtendSelectionToStartOfFile =>
+          reduceSelectionExtension(buffer, head, currentState)((_, _) => horizontalTarget(CursorPosition(0, 0)))
+        case ExtendSelectionToEndOfFile =>
+          reduceSelectionExtension(buffer, head, currentState)((target, _) =>
+            horizontalTarget(endOfDocument(target.document.content))
           )
         case _ => ReducerResult.noEffects(currentState)
     else

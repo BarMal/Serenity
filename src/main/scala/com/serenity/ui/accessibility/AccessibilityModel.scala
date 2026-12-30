@@ -24,7 +24,10 @@ final case class AccessibleNode(
     value: Option[AccessibleValue],
     selected: Boolean,
     focused: Boolean,
-    bounds: LayoutRect
+    bounds: LayoutRect,
+    // A control that cannot be used now, and one that is on or off: a menu's disabled and checked items.
+    enabled: Boolean = true,
+    checked: Option[Boolean] = None
 )
 
 /** A polite, deduplicated update intended for an assistive technology bridge. */
@@ -186,7 +189,7 @@ object AccessibilitySnapshot:
     state: AppState
   ): List[AccessibleNode] =
     val frame      = SurfaceFrameLayout.forContent(frameRect, content)
-    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity)
+    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
     val itemWindow = frame.itemWindow(
       itemCount = items.size,
       selectedIndex = runner.selectedIndex,
@@ -238,7 +241,7 @@ object AccessibilitySnapshot:
   ): List[AccessibleNode] =
     val frame = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextMenu(menu))
     val targetRows =
-      SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config.interfaceDensity)
+      SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config)
     val window = frame.itemWindow(
       menu.items.size,
       menu.selectedIndex,
@@ -265,7 +268,9 @@ object AccessibilitySnapshot:
           None,
           selected,
           state.persisted.focus == Focus.Surface(surfaceId) && selected,
-          bound
+          bound,
+          enabled = item.enabled,
+          checked = item.checked
         )
     }
 
@@ -329,7 +334,7 @@ object AccessibilitySnapshot:
     val frame = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextualToolbar(toolbarState))
     val targetRows = SurfaceFrameLayout.itemTargetRowsFor(
       SurfaceContent.ContextualToolbar(toolbarState),
-      state.persisted.config.interfaceDensity
+      state.persisted.config
     )
     val items      = ContextualToolbar.itemsFor(state)
     val normalized = toolbarState.normalized(items)
@@ -481,10 +486,10 @@ object AccessibilitySnapshot:
       case SurfaceContent.ContextMenu(menu)                       => menu.title
       case SurfaceContent.CommentLens(_)                          => "Comment"
       case SurfaceContent.Terminal(_, _)                          => "Terminal"
-      case SurfaceContent.Outline(_, _, _)                        => "Outline"
+      case SurfaceContent.Outline(_, _, _, _)                     => "Outline"
       case SurfaceContent.Comments(_, _, _)                       => "Comments"
       case SurfaceContent.Diagnostics(_, _, _)                    => "Diagnostics"
-      case SurfaceContent.ShortcutsHelp(_)                        => "Keyboard shortcuts"
+      case SurfaceContent.ShortcutsHelp(_, _)                     => "Keyboard shortcuts"
       case SurfaceContent.TabList(_, _)                           => "Open tabs"
       case SurfaceContent.TabBar(_, _)                            => "Tab bar"
       case SurfaceContent.RecentFilesInMode(mode, _)              => s"Recent in ${mode.toString} mode"

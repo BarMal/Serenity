@@ -70,11 +70,17 @@ object SessionState:
     * Schema version 7 marks a session saved since the prose and UI default became the bundled Noto Sans (#2788): an
     * older one spells the old default, `SansSerif`, out and is restored with it moved to the new one, while a newer
     * one's `SansSerif` is a choice.
+    *
+    * Schema version 8 marks a session saved since the minimal layout keeps a margin beside the text: an older one's
+    * zero margins are the old default and are restored as the new one, while a newer one's are a choice.
     */
-  val CurrentSchemaVersion: SchemaVersion = SchemaVersion(7)
+  val CurrentSchemaVersion: SchemaVersion = SchemaVersion(8)
 
   /** The first schema version whose `SansSerif` prose or UI family is a choice rather than the old default. */
   val BundledProseFontSchema: SchemaVersion = SchemaVersion(7)
+
+  /** The first schema version whose zero text margin is a choice rather than the old default. */
+  val TextMarginSchema: SchemaVersion = SchemaVersion(8)
 
   def fromAppState(appState: AppState, persistUnsaved: Boolean = true): SessionState =
     assemble(appState, orderedBuffers(appState).map(SessionBuffer.fromBuffer(_, persistUnsaved)))

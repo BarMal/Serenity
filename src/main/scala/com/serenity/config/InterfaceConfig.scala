@@ -90,7 +90,9 @@ final case class InterfaceConfig(
     // The field's own default is the conventional layout, like the chrome settings it stands for; what a fresh install
     // gets is `AppConfig.default`, built by `LayoutPreset`.
     layout: UiLayout = UiLayout.Conventional,
-    readout: ReadoutConfig = ReadoutConfig()
+    readout: ReadoutConfig = ReadoutConfig(),
+    paneHeaderStyle: PaneHeaderStyle = PaneHeaderStyle.Quiet,
+    listRows: ListRows = ListRows.Auto
 ):
 
   def normalized: InterfaceConfig =

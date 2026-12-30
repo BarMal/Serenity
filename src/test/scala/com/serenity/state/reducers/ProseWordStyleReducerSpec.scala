@@ -94,6 +94,34 @@ class ProseWordStyleReducerSpec extends AnyFlatSpec with Matchers:
     extended.primarySelection shouldBe Some(Selection(CursorPosition(0, 3), CursorPosition(0, 9)))
   }
 
+  /** The selection a word extension leaves, wherever the word move goes somewhere: anchored where it started, its focus
+    * where the move would go.
+    */
+  private def extendsLikeMove(text: String, at: CursorPosition, extend: TextEntryEvent, move: TextEntryEvent) =
+    val state  = stateWith(buffer(text))
+    val target = caretAfter(state, at, move)
+    if target != at then reduced(state, at, extend).primarySelection shouldBe Some(Selection(at, target))
+
+  it should "extend a selection left by the same prose words as it moves" in {
+    extendsLikeMove("He said, “Hello.” Then", CursorPosition(0, 22), ExtendSelectionWordLeft, MoveWordLeft)
+    extendsLikeMove("He said, “Hello.” Then", CursorPosition(0, 17), ExtendSelectionWordLeft, MoveWordLeft)
+  }
+
+  it should "extend a selection across a paragraph's end in both directions, pausing there as the moves do" in {
+    val text = "first para.\n\nSecond para"
+    extendsLikeMove(text, CursorPosition(0, 6), ExtendSelectionWordRight, MoveWordRight)
+    extendsLikeMove(text, CursorPosition(0, 11), ExtendSelectionWordRight, MoveWordRight)
+    extendsLikeMove(text, CursorPosition(2, 0), ExtendSelectionWordLeft, MoveWordLeft)
+  }
+
+  it should "extend a selection through quotes and dashes in both directions" in
+    List("wait—what now", "wait — what now", "She said “yes” twice").foreach { text =>
+      (0 to text.length).foreach { column =>
+        extendsLikeMove(text, CursorPosition(0, column), ExtendSelectionWordRight, MoveWordRight)
+        extendsLikeMove(text, CursorPosition(0, column), ExtendSelectionWordLeft, MoveWordLeft)
+      }
+    }
+
   behavior of "Ctrl+Alt+Right in prose"
 
   it should "take code's smaller word steps, into the parts of a compound" in {

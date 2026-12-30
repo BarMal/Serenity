@@ -270,7 +270,7 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers w
 
     val updatedState = stateManager.getCurrentState.unsafeRunSync()
     updatedState.commandRunnerSurface shouldBe None
-    updatedState.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
+    updatedState.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Noto Serif"
     updatedState.persisted.config.surfaceConfig.showLineNumbers shouldBe false
     updatedState.persisted.config.statusLine.isPinned shouldBe false
     updatedState.persisted.config.surfaceConfig.showPaneHeaders shouldBe false

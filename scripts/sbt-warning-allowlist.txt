@@ -1,0 +1,5 @@
+# Lines scripts/check_sbt_warnings.py does not count: warnings from the machine a build runs on, not from the build.
+# One regular expression per line, searched for in the warning's first line.
+
+# sbt's heap notice, printed when a slow or busy runner spends a while in GC.
+In the last \d+ seconds, .* were spent in GC\.
