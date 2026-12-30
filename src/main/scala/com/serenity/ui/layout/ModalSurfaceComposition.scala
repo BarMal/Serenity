@@ -1,5 +1,6 @@
 package com.serenity.ui.layout
 
+import com.serenity.config.ListRowShape
 import com.serenity.config.{HotkeyTrigger, ModalKeyAction}
 import com.serenity.state.models.*
 
@@ -19,7 +20,8 @@ object ModalSurfaceComposition:
     frameRect: LayoutRect,
     targetRows: Int,
     modalBindings: Map[ModalKeyAction, List[HotkeyTrigger]] = ModalKeyAction.defaultBindings,
-    measure: TextMeasure = TextMeasure.Cells
+    measure: TextMeasure = TextMeasure.Cells,
+    listRowShape: ListRowShape = ListRowShape.OneLine
   ): Option[ResolvedSurfaceComposition] =
     modal match
       case Modal.Confirm(prompt)           => Some(ConfirmComposition.forPrompt(prompt, frameRect, targetRows, measure))
@@ -27,7 +29,7 @@ object ModalSurfaceComposition:
       case find: Modal.Find                => Some(findPlan(find, frameRect, modalBindings, measure))
       case Modal.FileWorkflow(workflow)    => Some(filePlan(workflow, frameRect, modalBindings, measure))
       case Modal.ReplaceWorkflow(workflow) => Some(replacePlan(workflow, frameRect, targetRows, measure))
-      case Modal.ListPicker(picker)        => Some(ListPickerComposition.forPicker(picker, frameRect, measure))
+      case Modal.ListPicker(picker) => Some(ListPickerComposition.forPicker(picker, frameRect, measure, listRowShape))
       case Modal.PanelArrangement(arrangement) =>
         Some(PanelArrangementComposition.forArrangement(arrangement, frameRect, modalBindings, measure))
 
@@ -40,7 +42,8 @@ object ModalSurfaceComposition:
       frameRect,
       SurfaceFrameLayout.minimumTargetRows(state.persisted.config.interfaceDensity),
       state.persisted.config.inputConfig.focusedKeymapConfig.modal.bindings,
-      TextMeasure.Cells
+      TextMeasure.Cells,
+      listRowShapeIn(state)
     )
 
   /** [[frameHeight]] for a frame `width` cells wide, as the app's own state sizes it. */
@@ -50,8 +53,12 @@ object ModalSurfaceComposition:
       SurfaceFrameLayout.minimumTargetRows(state.persisted.config.interfaceDensity),
       width,
       state.persisted.config.inputConfig.focusedKeymapConfig.modal.bindings,
-      TextMeasure.Cells
+      TextMeasure.Cells,
+      listRowShapeIn(state)
     )
+
+  private def listRowShapeIn(state: AppState): ListRowShape =
+    ListRowShape.forSetting(state.persisted.config.listRows, state.persisted.config.interfaceDensity)
 
   /** The minimum frame height needed to show a modal workflow at the requested density, in a frame `width` cells wide:
     * prose that wraps there takes the rows it wraps to.
@@ -61,7 +68,8 @@ object ModalSurfaceComposition:
     targetRows: Int,
     width: Int,
     modalBindings: Map[ModalKeyAction, List[HotkeyTrigger]] = ModalKeyAction.defaultBindings,
-    measure: TextMeasure = TextMeasure.Cells
+    measure: TextMeasure = TextMeasure.Cells,
+    listRowShape: ListRowShape = ListRowShape.OneLine
   ): Int =
     val actionRows = math.max(1, targetRows)
     val wrap       = ModalWrap.ofFrame(width, measure)
@@ -69,7 +77,7 @@ object ModalSurfaceComposition:
       case Modal.TextPrompt(_) => 3
       case find: Modal.Find =>
         (if find.results.isEmpty then 5 else 6) + (findErrorLines(find, wrap).size - 1).max(0)
-      case Modal.ListPicker(picker) => ListPickerComposition.frameHeight(picker, wrap)
+      case Modal.ListPicker(picker) => ListPickerComposition.frameHeight(picker, wrap, listRowShape)
       case Modal.PanelArrangement(arrangement) =>
         PanelArrangementComposition.frameHeight(arrangement, modalBindings, wrap)
       case Modal.ReplaceWorkflow(workflow) =>

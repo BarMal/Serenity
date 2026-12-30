@@ -360,15 +360,8 @@ private[layout] object CommandPaletteContentResolver:
 
   // issue #931: the tab-row renderer this fed (`categoryTabs`) is retired along with the category-switcher UI
   // itself. `categoryLabel` survives -- it now only labels a search result's quiet inline category tag
-  // (`commandRow`'s `prefix`), not a clickable/switchable tab.
-  private[layout] def categoryLabel(category: CommandCategory): String =
-    category match
-      case CommandCategory.All      => "All"
-      case CommandCategory.File     => "File"
-      case CommandCategory.View     => "View"
-      case CommandCategory.Edit     => "Edit"
-      case CommandCategory.Project  => "Project"
-      case CommandCategory.Settings => "Settings"
+  // (the trailing part of `commandRow`), not a clickable/switchable tab.
+  private[layout] def categoryLabel(category: CommandCategory): String = category.label
 
   /** While searching, a command row names its category, since results from every category are mixed together. */
   private[layout] def searchCategory(runner: CommandRunner, command: Command): Option[CommandCategory] =

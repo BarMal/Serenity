@@ -21,6 +21,7 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
     ListChoice("Copy", Some("Copy the selection."), command("copy"), hint = Some("ctrl+c"), columns = true)
   private val paste =
     ListChoice("Paste", Some("Paste the clipboard."), command("paste"), hint = Some("ctrl+v"), columns = true)
+
   private val refused =
     ListChoice(
       "Cut",
@@ -29,6 +30,7 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
       disabledReason = Some("Needs a selection."),
       columns = true
     )
+
   private val hintedOnly = ListChoice("Save", Some("Save the current file."), command("save"), hint = Some("ctrl+s"))
 
   private def plan(choices: List[ListChoice], shape: ListRowShape): ResolvedSurfaceComposition =

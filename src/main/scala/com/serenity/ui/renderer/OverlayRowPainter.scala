@@ -116,7 +116,8 @@ private[renderer] object OverlayRowPainter:
         font,
         cellMetrics,
         advances,
-        pixelY
+        pixelY,
+        textInsetPx
       )
     }
 
@@ -133,7 +134,8 @@ private[renderer] object OverlayRowPainter:
     font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
-    pixelY: Option[Int]
+    pixelY: Option[Int],
+    textInsetPx: Double
   ): Unit =
     val rowLeftXPx  = cellMetrics.toPixelX(x)
     val rowRightXPx = cellMetrics.toPixelX(x + width)
@@ -240,7 +242,8 @@ private[renderer] object OverlayRowPainter:
             font,
             cellMetrics,
             advances,
-            pixelY
+            pixelY,
+            textInsetPx
           )
     }
 

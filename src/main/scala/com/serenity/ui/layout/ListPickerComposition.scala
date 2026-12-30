@@ -1,5 +1,6 @@
 package com.serenity.ui.layout
 
+import com.serenity.config.ListRowShape
 import com.serenity.state.models.{ListChoice, ListPicker}
 import com.serenity.ui.widget.{Loadable, TextField}
 
@@ -23,7 +24,8 @@ object ListPickerComposition:
   def forPicker(
     picker: ListPicker,
     frameRect: LayoutRect,
-    measure: TextMeasure = TextMeasure.Cells
+    measure: TextMeasure = TextMeasure.Cells,
+    listRowShape: ListRowShape = ListRowShape.OneLine
   ): ResolvedSurfaceComposition =
     val content = SurfaceFrameLayout(frameRect).contentRect
     val bounds  = ModalSurfaceComposition.logicalRect(content.x, content.y, content.width, content.height)
@@ -47,14 +49,20 @@ object ListPickerComposition:
       case Loadable.Empty(text)  => messageRows(text, OverlayTone.Muted)
       case Loadable.Failed(text) => messageRows(text, OverlayTone.Error)
       case Loadable.Ready(choices) =>
-        val choiceRows = choices.visible(VisibleRows).toList.zipWithIndex.map {
-          case ((choice, index), row) =>
+        val visible = choices.visible(VisibleRows).toList
+        val tops    = visible.scanLeft(firstChoiceRow)((top, shown) => top + choiceHeight(shown._1, listRowShape))
+        val choiceRows = visible.zip(tops).map {
+          case ((choice, index), top) =>
+            val rect      = ModalSurfaceComposition.rowRect(bounds, top, choiceHeight(choice, listRowShape))
+            val listParts = Option.when(choice.columns)(partsOf(choice))
             ModalSurfaceComposition.textBox(
               rowText(choice),
-              ModalSurfaceComposition.rowRect(bounds, row + firstChoiceRow),
+              rect,
               selected = choices.selected.contains(index),
-              segments = columnSegments(choice),
-              layout = if isColumned(choice) then SurfacePaintLayout.Columns else SurfacePaintLayout.Plain,
+              segments = listParts.fold(columnSegments(choice))(_.segments),
+              layout = listParts.fold(
+                if isColumned(choice) then SurfacePaintLayout.Columns else SurfacePaintLayout.Plain
+              )(SurfacePaintLayout.List(listRowShape, _)),
               focusId = Some(SurfaceFocusId(choiceActionId(index).value)),
               actionId = Some(choiceActionId(index))
             )
@@ -62,33 +70,37 @@ object ListPickerComposition:
         val moreRow = Option.when(picker.hasMore)(
           ModalSurfaceComposition.textBox(
             s"${choices.items.size} loaded, more available",
-            ModalSurfaceComposition.rowRect(bounds, firstChoiceRow + choiceRows.size),
+            ModalSurfaceComposition.rowRect(bounds, tops.lastOption.getOrElse(firstChoiceRow)),
             tone = OverlayTone.Muted
           )
         )
         choiceRows ++ moreRow
+    val afterRows =
+      rows.map(box => math.ceil(box.rect.y - bounds.y + box.rect.height).toInt).maxOption.getOrElse(firstChoiceRow)
     val messageRow = picker.message.map(text =>
       ModalSurfaceComposition.textBox(
         text,
-        ModalSurfaceComposition.rowRect(bounds, firstChoiceRow + rows.size),
+        ModalSurfaceComposition.rowRect(bounds, afterRows),
         tone = OverlayTone.Muted
       )
     )
     val footerRow = shownFooter(picker).map(text =>
       ModalSurfaceComposition.textBox(
         text,
-        ModalSurfaceComposition.rowRect(bounds, firstChoiceRow + rows.size + messageRow.size),
+        ModalSurfaceComposition.rowRect(bounds, afterRows + messageRow.size),
         tone = OverlayTone.Muted
       )
     )
     ModalSurfaceComposition.plan(bounds, header :: queryRow ++ rows ++ messageRow ++ footerRow)
 
-  def frameHeight(picker: ListPicker, wrap: ModalWrap): Int =
+  def frameHeight(picker: ListPicker, wrap: ModalWrap, listRowShape: ListRowShape = ListRowShape.OneLine): Int =
     val rows = picker.items match
-      case Loadable.Ready(choices) => choices.items.size.min(VisibleRows) + (if picker.hasMore then 1 else 0)
-      case Loadable.Loading(_)     => 1
-      case Loadable.Empty(text)    => wrap.lines(text).size
-      case Loadable.Failed(text)   => wrap.lines(text).size
+      case Loadable.Ready(choices) =>
+        choices.visible(VisibleRows).toList.map((choice, _) => choiceHeight(choice, listRowShape)).sum +
+          (if picker.hasMore then 1 else 0)
+      case Loadable.Loading(_)   => 1
+      case Loadable.Empty(text)  => wrap.lines(text).size
+      case Loadable.Failed(text) => wrap.lines(text).size
     SurfaceFrameLayout.DefaultBorderCells * 2 + 1 + picker.query.size + rows + picker.message.size +
       shownFooter(picker).size
 
@@ -103,6 +115,18 @@ object ListPickerComposition:
       text = Some(field.text),
       semanticLabel = Some(field.text),
       cursorOffset = Some(field.caret)
+    )
+
+  /** A command picker choice is a list row, two cells tall when two-line; every other choice keeps one row. */
+  private def choiceHeight(choice: ListChoice, shape: ListRowShape): Int =
+    if choice.columns && shape == ListRowShape.TwoLine then 2 else 1
+
+  private def partsOf(choice: ListChoice): ListRowParts =
+    val titleTone = if choice.disabledReason.isDefined then OverlayTone.Muted else OverlayTone.Normal
+    ListRowParts(
+      title = OverlaySegment(choice.label, tone = titleTone),
+      description = shownDetail(choice).filter(_.nonEmpty).map(OverlaySegment(_, tone = OverlayTone.Muted)),
+      trailing = choice.hint.filter(_ => choice.disabledReason.isEmpty).map(OverlaySegment(_, tone = OverlayTone.Muted))
     )
 
   private def rowText(choice: ListChoice): String =

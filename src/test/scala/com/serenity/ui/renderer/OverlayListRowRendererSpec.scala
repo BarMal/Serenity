@@ -22,7 +22,7 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
     trailing = Some(OverlaySegment("Ctrl+C", tone = OverlayTone.Muted))
   )
 
-  private def paint(surface: MockRenderSurface, row: OverlayRow, width: Int = 40): Unit =
+  private def paint(surface: MockRenderSurface, row: OverlayRow, width: Int = 40, insetPx: Double = 0.0): Unit =
     OverlayRowPainter.renderRow(
       surface,
       x = 0,
@@ -36,7 +36,7 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
       font = font,
       cellMetrics = metrics,
       advances = advances,
-      textInsetPx = 0.0,
+      textInsetPx = insetPx,
       pixelHeight = Some(2 * metrics.lineHeight)
     )
 
@@ -101,4 +101,25 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
     paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = false))
 
     surface.styledPutStringCalls.filter(_.s.trim.nonEmpty).map(_.style).distinct shouldBe List(TextStyle.normal)
+  }
+
+  "each part of a list row" should "be clipped to the row's line, so its background cannot spill past the row" in {
+    val surface = new MockRenderSurface(60, 6)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = false))
+
+    surface.rectClipCalls.toSet shouldBe Set(
+      surface.RectClipCall(0, RowY, 40, 1),
+      surface.RectClipCall(0, RowY + 1, 40, 1)
+    )
+  }
+
+  "a measured list row's trailing part" should "end the text inset short of the row's right edge" in {
+    val surface = new MockRenderSurface(60, 6)
+    val insetPx = 6.0
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = false), insetPx = insetPx)
+
+    val trailing = surface.styledPutStringCalls.find(_.s == "Ctrl+C").getOrElse(fail("no trailing part"))
+    val endPx    = trailing.x * metrics.charWidth + trailing.translationXPx + advances.advanceOf("Ctrl+C", font)
+
+    endPx shouldBe (40 * metrics.charWidth - insetPx) +- 0.5
   }

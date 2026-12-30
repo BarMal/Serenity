@@ -25,13 +25,16 @@ private[renderer] object OverlayListRowRenderer:
     font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
-    pixelY: Option[Int]
+    pixelY: Option[Int],
+    textInsetPx: Double
   ): Unit =
     val cellWidthPx = cellMetrics.charWidth.toDouble
     val measuring   = surface.text.measuresText && cellWidthPx > 0
     val placement =
       if measuring then
-        ListRowLayout.place(parts, shape, width * cellWidthPx, cellWidthPx, text => measured(text, advances, font))
+        // The glyph pass is shifted in by the inset, so the trailing part keeps the same margin on the right.
+        val roomPx = math.max(0.0, width * cellWidthPx - 2 * textInsetPx)
+        ListRowLayout.place(parts, shape, roomPx, cellWidthPx, text => measured(text, advances, font))
       else ListRowLayout.place(parts, shape, width.toDouble, 1.0, _.length.toDouble)
     val unitPx    = if measuring then 1.0 else cellWidthPx
     val firstLine = pixelY.getOrElse(cellMetrics.toPixelY(y))
@@ -40,22 +43,28 @@ private[renderer] object OverlayListRowRenderer:
       val offsetPx = piece.x * unitPx
       val column   = if measuring then math.floor(offsetPx / cellWidthPx).toInt else piece.x.toInt
       val lineY    = y + piece.line
+      // A segment fills a background as many cells wide as it has characters, which on a measuring surface runs past
+      // its glyphs; the row's own background is already down, so the fill is kept inside the row.
+      def clipped(paint: => Unit): Unit =
+        surface.panelOutlines.fold(paint)(_.withRectClip(x, lineY, width, 1)(paint))
       surface.text.withLogicalPixelRow(lineY, firstLine + piece.line * cellMetrics.lineHeight) {
-        surface.pixels.withPixelTranslation(if measuring then offsetPx - column * cellWidthPx else 0.0, 0.0) {
-          if bold then surface.enableStyle(theme.focusStyle)
-          OverlaySegmentRowRenderer.renderSegmentText(
-            surface,
-            x + column,
-            lineY,
-            piece.text.length,
-            piece.text,
-            segment,
-            theme,
-            rowForeground,
-            rowBackground,
-            font
-          )
-          if bold then surface.disableStyle(theme.focusStyle)
+        clipped {
+          surface.pixels.withPixelTranslation(if measuring then offsetPx - column * cellWidthPx else 0.0, 0.0) {
+            if bold then surface.enableStyle(theme.focusStyle)
+            OverlaySegmentRowRenderer.renderSegmentText(
+              surface,
+              x + column,
+              lineY,
+              piece.text.length,
+              piece.text,
+              segment,
+              theme,
+              rowForeground,
+              rowBackground,
+              font
+            )
+            if bold then surface.disableStyle(theme.focusStyle)
+          }
         }
       }
 
