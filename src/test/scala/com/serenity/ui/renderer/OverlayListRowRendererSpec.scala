@@ -164,7 +164,7 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
     val editing = ListRowParts(
       title = OverlaySegment("Font size"),
       description = Some(OverlaySegment("Points", tone = OverlayTone.Muted)),
-      trailing = Some(OverlaySegment("18", selected = true))
+      trailing = Some(OverlaySegment("18"))
     )
     val row          = OverlayRow.list(editing, ListRowShape.OneLine, selected = true)
     val beforeEnd    = row.copy(cursorColumn = Some(row.plainText.length - 1))

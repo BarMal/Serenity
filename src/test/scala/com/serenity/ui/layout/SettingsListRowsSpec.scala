@@ -68,12 +68,12 @@ class SettingsListRowsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "show the text being edited as its value, with the caret at the end of that text" in {
+  it should "show the text being edited as its value, plain and not selection-filled, with the caret at its end" in {
     val row   = CommandPaletteContentResolver.settingsInputRow(fontSize, selected = true, Some("18"), Shape)
     val parts = partsOf(row)
 
     parts.trailing.map(_.text) shouldBe Some("18")
-    parts.trailing.map(_.selected) shouldBe Some(true)
+    parts.trailing.map(_.selected) shouldBe Some(false)
     row.cursorColumn shouldBe Some(row.plainText.length)
   }
 
@@ -81,6 +81,7 @@ class SettingsListRowsSpec extends AnyFlatSpec with Matchers:
     val parts = partsOf(CommandPaletteContentResolver.settingsInputRow(fontSize, selected = true, Some("999"), Shape))
 
     parts.trailing.map(_.tone) shouldBe Some(OverlayTone.Error)
+    parts.trailing.map(_.selected) shouldBe Some(false)
   }
 
   "The contextual toolbar's input row" should "keep its columns" in {
