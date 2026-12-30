@@ -470,6 +470,10 @@ final private[manager] class StateManagerEventPipeline(
         reduced
       case _: CursorPeekModifierPressed | _: CursorPeekModifierReleased | CursorPeekOtherKeyPressed =>
         applyReducerResult(EventPipelineTransitions.withCursorPeekAnchorResolved(result), prevState)
+      case MenuBarAltTapped =>
+        modelCommit.model.flatMap: model =>
+          val tapped = MenuBarAltTap.tapped(prevState, MenuBarCatalog.forThisOs.menusOf(model))
+          applyReducerResult(ReducerResult.noEffects(tapped), prevState)
 
   /** Commits the toggle with project presence `Unchecked` and no presets listed, then starts the reads that fill them
     * in on their lanes (#1911): none of that disk work holds up the key that opened the palette. The project is probed
