@@ -26,7 +26,9 @@ final case class UiColors(
     muted: String,
     placeholder: String,
     info: Option[UiTokenConfig] = None,
-    accent: Option[String] = None
+    accent: Option[String] = None,
+    activePane: Option[String] = None,
+    textSelection: Option[UiTokenConfig] = None
 ) derives ConfigReader
 
 final case class UiTokenConfig(

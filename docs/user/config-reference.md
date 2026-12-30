@@ -231,6 +231,7 @@ Look
 | `ui.corner_radius` | `12` | Corner radius in pixels (0 to 32; 0 is square; a value outside the range is clamped and reported) |
 | `ui.docked_corner_style` | `flush` | Style of docked panels, the status bar and the tab strip: floating insets them by the element gap so every corner rounds; flush keeps them against the window and rounds only the corners facing the workspace |
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
+| `ui.pane_header_style` | `quiet` | quiet marks the active pane's header with bold and a line; filled colours it in |
 | `ui.list_rows` | `auto` | Palette and settings rows: two-line, one-line, or auto (one-line at Compact) |
 | `ui.readout.enabled` | `false` | Show a quiet line after the cursor's line saying where the resting caret is |
 | `ui.readout.rest_ms` | `600` | Milliseconds the caret rests before the readout shows |

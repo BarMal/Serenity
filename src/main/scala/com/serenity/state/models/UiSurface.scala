@@ -203,13 +203,32 @@ object StartupPage:
     val rows = CellWrapping.wrapCells(message, math.max(1, widthCells - 2 * StatusMarginCells))
     if rows.size == 1 then List(message) else rows
 
-/** `startsGroup` marks the first item of a group; the group before it is set apart by a line, never by a row. */
+/** What choosing a menu item does: run a command, bring an open document forward, or nothing, for a row that only says
+  * something.
+  */
+enum ContextMenuAction:
+  case Run(command: Command)
+  case SwitchTo(bufferId: BufferId)
+  case Inert
+
+/** `startsGroup` marks the first item of a group; the group before it is set apart by a line, never by a row.
+  * `accelerator` is the key that does the same, as a person reads it; a disabled item cannot be highlighted or chosen;
+  * `checked` is set on an item that is on or off.
+  */
 final case class ContextMenuItem(
     id: String,
     label: String,
-    command: Command,
-    startsGroup: Boolean = false
+    action: ContextMenuAction,
+    startsGroup: Boolean = false,
+    accelerator: Option[String] = None,
+    enabled: Boolean = true,
+    checked: Option[Boolean] = None
 )
+
+object ContextMenuItem:
+
+  def running(id: String, label: String, command: Command, startsGroup: Boolean = false): ContextMenuItem =
+    ContextMenuItem(id, label, ContextMenuAction.Run(command), startsGroup)
 
 final case class ContextMenu(
     title: String,
@@ -232,7 +251,9 @@ final case class ContextMenu(
 final case class ShortcutHelpEntry(label: String, keys: String)
 
 /** One named section of the shortcuts-help reference, e.g. "Files" or "Selecting Text". */
-final case class ShortcutHelpGroup(title: String, entries: List[ShortcutHelpEntry])
+final case class ShortcutHelpGroup(title: String, entries: List[ShortcutHelpEntry]):
+  /** Its heading and its entries, a row each. */
+  def rowCount: Int = entries.size + 1
 
 /** One row of the mode/tab corner widget's tab list (issue #1307): `title` is the buffer's display name (a file's name,
   * or `Buffer <id>` for one not yet saved to disk) -- never the full path, matching `RendererPaneChrome.renderHeader`'s
@@ -340,7 +361,7 @@ enum SurfaceContent:
   /** The toggleable keyboard-shortcuts reference (issue #1247) -- a snapshot of `ShortcutsHelpContent.build`, taken
     * when `AppEventReducer.toggleShortcutsHelp` opens the surface, not re-derived on every render.
     */
-  case ShortcutsHelp(groups: List[ShortcutHelpGroup])
+  case ShortcutsHelp(groups: List[ShortcutHelpGroup], scroll: ListScroll = ListScroll())
 
   /** The mode/tab corner widget's tab-list summon (issue #1307) -- a snapshot of `TabListContent.build`, taken when
     * `AppEventReducer.toggleTabList` opens the surface, not re-derived on every render (same trade-off as
@@ -424,6 +445,8 @@ object UiSurface:
     * panel in general) keys off, the same role [[StatusLineSurfaceId]] plays for the status row.
     */
   val TabBarSurfaceId: SurfaceId = SurfaceId("tab-bar")
+
+  val MenuBarSurfaceId: SurfaceId = SurfaceId("menu-bar")
 
   def fromPanelContent(id: SurfaceId, content: PanelContent): UiSurface =
     UiSurface(

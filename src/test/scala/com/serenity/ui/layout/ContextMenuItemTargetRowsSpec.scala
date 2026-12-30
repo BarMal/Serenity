@@ -14,7 +14,7 @@ class ContextMenuItemTargetRowsSpec extends AnyFlatSpec with Matchers:
 
   private def command(label: String): ContextMenuItem =
     val c = Command.typed(label, label, CommandIntent.Edit(EditIntent.Copy), label = label)
-    ContextMenuItem(c.name, label, c)
+    ContextMenuItem.running(c.name, label, c)
 
   private val menu = ContextMenu(
     title = "editor",

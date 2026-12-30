@@ -113,7 +113,7 @@ object FloatingSurfaceLayout:
         // horizontal position, and cursor-anchoring left it pinned near whichever column the caret happened to be in
         // -- often far from center, sometimes hard against an edge. Vertical placement (above/below the cursor,
         // `overlayY` below) is unaffected.
-        case SurfaceContent.CommandPalette(_) | SurfaceContent.ShortcutsHelp(_) |
+        case SurfaceContent.CommandPalette(_) | SurfaceContent.ShortcutsHelp(_, _) |
             SurfaceContent.ModalWorkflow(Modal.FileWorkflow(_)) =>
           contentRect.x + math.max(0, (contentRect.width - preferredWidth) / 2)
         case _ =>
@@ -320,7 +320,7 @@ object FloatingSurfaceLayout:
         case SurfacePlacement.AboveCursor =>
           if fitsAbove then preferredAboveY else if fitsBelow then preferredBelowY else clamped
         case SurfacePlacement.Corner(_) | SurfacePlacement.Strip | SurfacePlacement.TopEdge |
-            SurfacePlacement.Pinned(_, _) =>
+            SurfacePlacement.Pinned(_, _) | SurfacePlacement.UnderTitle(_) =>
           // Never actually reached: `resolveFrozenCursorPeekStack` is only ever called with the cursor-peek
           // prototype's own AboveCursor/BelowCursor placement (`surfaceConfig.commandRunnerCursorPeekPlacement`).
           // Kept exhaustive, with the same fallback as BelowCursor, rather than partial.

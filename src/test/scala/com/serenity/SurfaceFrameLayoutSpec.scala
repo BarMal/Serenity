@@ -35,7 +35,7 @@ class SurfaceFrameLayoutSpec extends AnyFlatSpec with Matchers:
       com.serenity.command.CommandCategory.File
     )
     val menu = SurfaceContent.ContextMenu(
-      ContextMenu("editor", Focus.EditorPane(PaneId(0)), List(ContextMenuItem("new-file", "New file", command)))
+      ContextMenu("editor", Focus.EditorPane(PaneId(0)), List(ContextMenuItem.running("new-file", "New file", command)))
     )
     val toolbar = SurfaceContent.ContextualToolbar(ContextualToolbarState())
 

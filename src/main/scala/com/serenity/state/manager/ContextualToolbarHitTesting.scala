@@ -4,7 +4,7 @@ import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{AppEffect, ReducerResult, Transition}
+import com.serenity.state.reducers.{AppEffect, Transition}
 import com.serenity.ui.layout.*
 
 /** State the event pipeline exposes for hovering and clicking the contextual toolbar, as a capability record rather
@@ -12,8 +12,7 @@ import com.serenity.ui.layout.*
   * an interface at all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class ContextualToolbarHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     authoritativeScene: AuthoritativeUiScene
 )
 
@@ -26,7 +25,7 @@ final private[manager] class ContextualToolbarHitTesting(port: ContextualToolbar
     IO.pure(ContextualToolbarHitTesting.claimsHover(event, state, port.authoritativeScene))
 
   def handleContextualToolbarMouseClick(click: MouseClick, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(
+    MouseTransition.commit(port.reductions)(
       ContextualToolbarHitTesting.click(click, state, port.authoritativeScene)
     )
 

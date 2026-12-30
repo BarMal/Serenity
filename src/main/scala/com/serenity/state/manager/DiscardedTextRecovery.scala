@@ -22,8 +22,7 @@ import org.typelevel.log4cats.Logger
   * it somewhere. Shaped to become the discarded-copies half of the revision history's "get it back" view (#1208).
   */
 final private[manager] class DiscardedTextRecovery(
-    currentState: IO[AppState],
-    commitState: (AppState, AppState) => IO[Unit],
+    commitTransition: (AppState => AppState) => IO[Unit],
     copies: DiscardedCopies,
     fileManager: FileManager,
     showNotice: Notice => IO[Unit],
@@ -36,7 +35,7 @@ final private[manager] class DiscardedTextRecovery(
 
   private def openPicker: IO[Unit] =
     (copies.list.attempt, IO.realTimeInstant, zone).flatMapN { (listed, now, zoneId) =>
-      currentState.flatMap(state => commitState(DiscardedTextRecovery.withPicker(state, listed, now, zoneId), state))
+      commitTransition(DiscardedTextRecovery.withPicker(_, listed, now, zoneId))
     }
 
   private def open(copyId: String): IO[Unit] =
@@ -48,7 +47,7 @@ final private[manager] class DiscardedTextRecovery(
           .attempt
           .flatMap {
             case Right(loaded) =>
-              currentState.flatMap(state => commitState(DiscardedTextRecovery.withOpened(state, copy, loaded), state))
+              commitTransition(DiscardedTextRecovery.withOpened(_, copy, loaded))
             case Left(error) =>
               logger.error(error)(s"[DISCARDED] Could not open the copy ${copy.contentFile}") >>
                 showNotice(FileFailureNotice.openFailed(copies.pathOf(copy), error))

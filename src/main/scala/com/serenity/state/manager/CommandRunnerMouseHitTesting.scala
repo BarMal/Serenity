@@ -20,8 +20,7 @@ import com.serenity.ui.layout.*
   * reason this needs an interface at all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class CommandRunnerMouseHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     authoritativeScene: AuthoritativeUiScene
 )
 
@@ -31,12 +30,12 @@ final private[manager] case class CommandRunnerMouseHitTestingPort(
 final private[manager] class CommandRunnerMouseHitTesting(port: CommandRunnerMouseHitTestingPort):
 
   def handleCommandRunnerMouseHover(event: MouseInputEvent, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(
+    MouseTransition.commit(port.reductions)(
       CommandRunnerMouseHitTesting.hover(event, state, port.authoritativeScene)
     )
 
   def handleCommandRunnerMouseClick(click: MouseClick, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(
+    MouseTransition.commit(port.reductions)(
       CommandRunnerMouseHitTesting.click(click, state, port.authoritativeScene)
     )
 

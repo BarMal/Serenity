@@ -94,10 +94,11 @@ final case class OverlayViews(
     belowCursorStack: List[TextOverlayView] = Nil,
     cornerStack: List[TextOverlayView] = Nil,
     modal: List[TextOverlayView] = Nil,
-    tabBar: Option[TextOverlayView] = None
+    tabBar: Option[TextOverlayView] = None,
+    menuBar: Option[TextOverlayView] = None
 ):
   def all: List[TextOverlayView] =
-    modal ++ aboveCursorStack ++ belowCursorStack ++ belowCursor ++ cornerStack ++ tabBar
+    modal ++ aboveCursorStack ++ belowCursorStack ++ belowCursor ++ cornerStack ++ tabBar ++ menuBar
 
 object OverlayViewModel:
   private val InactiveFloatingPanelAlphaMultiplier = 0.68f
@@ -146,7 +147,18 @@ object OverlayViewModel:
       belowCursorStack = belowCursorStack,
       cornerStack = cornerStack,
       modal = modal,
-      tabBar = tabBar
+      tabBar = tabBar,
+      menuBar = menuBarView(state.runtime.menuBar, layout)
+    )
+
+  private def menuBarView(bar: MenuBarState, layout: CalculatedLayout): Option[TextOverlayView] =
+    layout.menuBarRect.map(rect =>
+      TextOverlayView(
+        rect = rect,
+        borderCells = 0,
+        surfaceId = Some(UiSurface.MenuBarSurfaceId),
+        composition = Some(MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect))
+      )
     )
 
   private def overlayRect(
