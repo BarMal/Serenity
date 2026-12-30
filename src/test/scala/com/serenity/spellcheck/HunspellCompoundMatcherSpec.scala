@@ -122,7 +122,7 @@ class HunspellCompoundMatcherSpec extends AnyFlatSpec with Matchers:
 
   // The perf regression #1445 fixes: with the index built once and reused, checking many words against the same
   // large dictionary costs roughly `wordCount` index builds' worth of work total (one, up front), not `wordCount`
-  // full rebuilds -- exactly the shape `SpellChecker.isAccepted` exercises it in, once per unrecognized word in a
+  // full rebuilds -- exactly the shape `SpellChecker.accepts` exercises it in, once per unrecognized word in a
   // document. `matches`'s signature (it takes a `CompoundCandidateIndex`, never the raw `compoundWordFlags` map) makes
   // a per-call rebuild structurally impossible for any caller going through this entry point.
   it should "check many words against one large dictionary in time proportional to the word count, not word count times dictionary size" in {
