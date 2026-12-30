@@ -462,7 +462,8 @@ private[manager] class StateManagerComposition(
     forceQuit = forceQuit,
     intervalSaveStream = intervalSaveStream,
     observeCommits = operations.observeCommits,
-    framePresented = operations.firstSight.presentation.presented
+    framePresented = operations.firstSight.presentation.presented,
+    followScreen = operations.shownState.follow
   )
 
   // Shutting the effects down also cancels a running project task, destroying its process.

@@ -106,7 +106,9 @@ final case class RuntimeLifecycle(
       */
     observeCommits: ((AppState, AppState) => IO[Unit]) => IO[Unit],
     /** Tells the state manager a frame showing the model at this many commits, or a later one, is on screen (#3225). */
-    framePresented: Long => IO[Unit]
+    framePresented: Long => IO[Unit],
+    /** Registers where to read the state the frame on screen was drawn from, which clicks aim at (#3297). */
+    followScreen: IO[Option[AppState]] => IO[Unit]
 )
 
 /** Supplies effects for the language-server interpreter.
