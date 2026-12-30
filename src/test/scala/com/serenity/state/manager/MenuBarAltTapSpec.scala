@@ -2,8 +2,8 @@ package com.serenity.state.manager
 
 import com.serenity.command.CommandRegistry
 import com.serenity.config.{HotkeyAction, HotkeyTrigger}
-import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.keystroke.events.{MenuBarAltHeld, MenuBarAltTapped}
+import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.rope.Balance
 import com.serenity.state.components.MenuBarDropdown
 import com.serenity.state.models.*
