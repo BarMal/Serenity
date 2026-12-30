@@ -11,7 +11,15 @@ import com.serenity.io.FileDialog
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.{LspEffect, LspNotices}
 import com.serenity.rope.Balance
-import com.serenity.session.{SessionDecodes, SessionManager, SessionSaveTrigger, SessionSummary, UnreadableSession}
+import com.serenity.session.{
+  RevisionHistory,
+  SessionDecodes,
+  SessionManager,
+  SessionSaveTrigger,
+  SessionSummary,
+  UnreadableSession,
+  VersionKeeper
+}
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
@@ -262,9 +270,9 @@ object StateManager:
         measurerFor = layoutMeasurerFor,
         sharedBackendCaches = sharedBackendCaches
       )
-    val prepared = for
-      resolvedSessionRootOverride <- resolveSessionRootOverride(sessionRootOverride)
-      themeNames                  <- themeManager.listAvailableThemes.handleErrorWith(_ => IO.pure(Nil))
+    val logger = LoggerFactory[IO].getLogger(using LoggerName("com.serenity.state.manager.StateManager"))
+    def prepared(resolvedSessionRootOverride: Option[Path], versionKeeper: VersionKeeper) = for
+      themeNames <- themeManager.listAvailableThemes.handleErrorWith(_ => IO.pure(Nil))
       initialState = AppState.initial(initialConfig)
       modelRef <- Ref.of[IO, Model](
         Model(
@@ -286,7 +294,7 @@ object StateManager:
         modelRef = modelRef,
         themeNamesRef = themeNamesRef,
         quitSignal = quitSignal,
-        logger = LoggerFactory[IO].getLogger(using LoggerName("com.serenity.state.manager.StateManager")),
+        logger = logger,
         policy = policy,
         sessionRootOverride = resolvedSessionRootOverride,
         themeManager = themeManager,
@@ -306,17 +314,23 @@ object StateManager:
         dictionaryCache = dictionaryCache,
         appearanceDetector = appearanceDetector,
         sessionDecodes = sessionDecodes,
-        windowFullScreen = fullScreen
+        windowFullScreen = fullScreen,
+        versionKeeper = versionKeeper
       )
     yield runtime
-    Resource
-      .eval(prepared)
-      .flatMap(runtime =>
-        fromRuntime(
-          runtime,
-          WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
-        )
+    for
+      resolvedSessionRootOverride <- Resource.eval(resolveSessionRootOverride(sessionRootOverride))
+      sessionRoot = resolvedSessionRootOverride.getOrElse(SessionManager.defaultSessionRoot())
+      versionKeeper <- VersionKeeper.resource(
+        RevisionHistory.create(sessionRoot.resolve(RevisionHistory.DirectoryName), logger),
+        logger
       )
+      runtime <- Resource.eval(prepared(resolvedSessionRootOverride, versionKeeper))
+      manager <- fromRuntime(
+        runtime,
+        WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
+      )
+    yield manager
 
   /** Assembles a state manager over an already-built runtime -- the seam specs use to substitute infrastructure such as
     * a gated `FileManager`.
@@ -415,7 +429,8 @@ object StateManager:
       runtime.restarter,
       runtime.appearanceDetector,
       runtime.configOnDisk,
-      runtime.windowFullScreen
+      runtime.windowFullScreen,
+      runtime.versionKeeper
     )
 
     export composition.*

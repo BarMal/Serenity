@@ -261,6 +261,7 @@ object ConfigGenerators:
       readout     <- Gen.oneOf(true, false)
       rest        <- Gen.choose(0L, 5000L)
       headerStyle <- Gen.oneOf(PaneHeaderStyle.values.toSeq)
+      listRows    <- oneOfEnum(ListRows.values)
       inHeader    <- Gen.oneOf(true, false)
       onTab       <- Gen.oneOf(true, false)
       inTitle     <- Gen.oneOf(true, false)
@@ -276,6 +277,7 @@ object ConfigGenerators:
       layout,
       ReadoutConfig(readout, rest),
       headerStyle,
+      listRows,
       FileNamePlaces(inHeader, onTab, inTitle)
     )
 

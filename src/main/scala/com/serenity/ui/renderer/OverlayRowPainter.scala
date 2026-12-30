@@ -95,7 +95,7 @@ private[renderer] object OverlayRowPainter:
           color = rowBackground
         )
       }
-    if rowView.row.selected then surface.enableStyle(theme.focusStyle)
+    if wholeRowInFocusStyle(rowView.row) then surface.enableStyle(theme.focusStyle)
     CharacterRenderer.renderStringPlain(surface, x, y, " " * width)
 
     // Only the glyphs move. The row's background fill and its blanking pass above stay full-bleed, so a selected row
@@ -116,7 +116,8 @@ private[renderer] object OverlayRowPainter:
         font,
         cellMetrics,
         advances,
-        pixelY
+        pixelY,
+        textInsetPx
       )
     }
 
@@ -133,7 +134,8 @@ private[renderer] object OverlayRowPainter:
     font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
-    pixelY: Option[Int]
+    pixelY: Option[Int],
+    textInsetPx: Double
   ): Unit =
     val rowLeftXPx  = cellMetrics.toPixelX(x)
     val rowRightXPx = cellMetrics.toPixelX(x + width)
@@ -225,6 +227,24 @@ private[renderer] object OverlayRowPainter:
             rowBackground,
             font
           )
+        case OverlayRowLayout.List(shape, parts) =>
+          OverlayListRowRenderer.render(
+            surface,
+            x,
+            y,
+            width,
+            shape,
+            parts,
+            glyphs.selected,
+            theme,
+            rowForeground,
+            rowBackground,
+            font,
+            cellMetrics,
+            advances,
+            pixelY,
+            textInsetPx
+          )
     }
 
     if surface.text.measuresText then
@@ -268,7 +288,13 @@ private[renderer] object OverlayRowPainter:
             CharacterRenderer.renderChar(surface, placement.x + placement.cellColumn, y, ' ')
         }
 
-    if rowView.row.selected then surface.disableStyle(theme.focusStyle)
+    if wholeRowInFocusStyle(rowView.row) then surface.disableStyle(theme.focusStyle)
+
+  /** A selected list row puts only its title in the focus style (see [[OverlayListRowRenderer]]). */
+  private def wholeRowInFocusStyle(row: OverlayRow): Boolean =
+    row.selected && (row.layout match
+      case OverlayRowLayout.List(_, _) => false
+      case _                           => true)
 
   final private case class OverlayRowView(row: OverlayRow, useMeasuredCursor: Boolean)
 
@@ -290,7 +316,7 @@ private[renderer] object OverlayRowPainter:
         splitCursorPlacement(row, x, width, cursorColumn)
       case OverlayRowLayout.Columns | OverlayRowLayout.PriorityColumns =>
         columnCursorPlacement(row, x, width, cursorColumn)
-      case OverlayRowLayout.Distributed =>
+      case OverlayRowLayout.Distributed | OverlayRowLayout.List(_, _) =>
         None
 
   /** Each segment starts on the cell its text has in the row's, wherever the measured text before it ends, so the caret
@@ -454,7 +480,8 @@ private[renderer] object OverlayRowPainter:
               math.max(0, math.min(cursorColumn - width + 1, row.plainText.length - width))
             case _ =>
               0
-        case OverlayRowLayout.Columns | OverlayRowLayout.PriorityColumns | OverlayRowLayout.Distributed =>
+        case OverlayRowLayout.Columns | OverlayRowLayout.PriorityColumns | OverlayRowLayout.Distributed |
+            OverlayRowLayout.List(_, _) =>
           0
 
     if scrollOffset == 0 then OverlayRowView(row, useMeasuredCursor)

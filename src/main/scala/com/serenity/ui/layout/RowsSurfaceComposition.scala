@@ -134,7 +134,8 @@ object RowsSurfaceComposition:
       // No distinct paint-side layout exists yet for the priority-columns variant -- none of the content kinds this
       // generic adapter serves ever produce it (it's `ContextualToolbarContentResolver`-only, and that content is
       // always painted via its own bespoke `ContextualToolbarSurfaceComposition` instead of this adapter).
-      case OverlayRowLayout.PriorityColumns => SurfacePaintLayout.Columns
+      case OverlayRowLayout.PriorityColumns    => SurfacePaintLayout.Columns
+      case OverlayRowLayout.List(shape, parts) => SurfacePaintLayout.List(shape, parts)
 
   /** Recovers the `SurfaceContentRowSlot`s a composition's paint boxes were placed at -- the inverse of the
     * header/item/key-hint/footer tagging `forResolved` (and `RowCompositionSupport.planWithRowHits`) applies, for
