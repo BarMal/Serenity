@@ -1,5 +1,6 @@
 sizeof(SDL_Event) 128
 sizeof(SDL_Rect) 16
+sizeof(SDL_Point) 8
 sizeof(SDL_Surface) 48
 sizeof(SDL_DisplayMode) 40
 sizeof(SDL_MessageBoxButtonData) 16
@@ -52,6 +53,8 @@ SDL_Rect.x 0
 SDL_Rect.y 4
 SDL_Rect.w 8
 SDL_Rect.h 12
+SDL_Point.x 0
+SDL_Point.y 4
 SDL_Surface.flags 0
 SDL_Surface.format 4
 SDL_Surface.w 8

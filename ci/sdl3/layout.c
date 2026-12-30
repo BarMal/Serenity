@@ -14,6 +14,7 @@
 int main(void) {
   SIZE(SDL_Event);
   SIZE(SDL_Rect);
+  SIZE(SDL_Point);
   SIZE(SDL_Surface);
   SIZE(SDL_DisplayMode);
   SIZE(SDL_MessageBoxButtonData);
@@ -76,6 +77,8 @@ int main(void) {
   OFFSET(SDL_Rect, y);
   OFFSET(SDL_Rect, w);
   OFFSET(SDL_Rect, h);
+  OFFSET(SDL_Point, x);
+  OFFSET(SDL_Point, y);
 
   OFFSET(SDL_Surface, flags);
   OFFSET(SDL_Surface, format);

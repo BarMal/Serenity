@@ -9,6 +9,7 @@ object SdlLayouts:
   val entries: Map[String, Long] = Map(
     "sizeof(SDL_Event)"                       -> 128L,
     "sizeof(SDL_Rect)"                        -> 16L,
+    "sizeof(SDL_Point)"                       -> 8L,
     "sizeof(SDL_Surface)"                     -> 48L,
     "sizeof(SDL_DisplayMode)"                 -> 40L,
     "sizeof(SDL_MessageBoxButtonData)"        -> 16L,
@@ -61,6 +62,8 @@ object SdlLayouts:
     "SDL_Rect.y"                              -> 4L,
     "SDL_Rect.w"                              -> 8L,
     "SDL_Rect.h"                              -> 12L,
+    "SDL_Point.x"                             -> 0L,
+    "SDL_Point.y"                             -> 4L,
     "SDL_Surface.flags"                       -> 0L,
     "SDL_Surface.format"                      -> 4L,
     "SDL_Surface.w"                           -> 8L,
@@ -222,6 +225,7 @@ object SdlLayouts:
 
   val EventSize: Long   = at("sizeof(SDL_Event)")
   val RectSize: Long    = at("sizeof(SDL_Rect)")
+  val PointSize: Long   = at("sizeof(SDL_Point)")
   val SurfaceSize: Long = at("sizeof(SDL_Surface)")
 
   val MessageBoxButtonSize: Long   = at("sizeof(SDL_MessageBoxButtonData)")
