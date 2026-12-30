@@ -1,6 +1,7 @@
 package com.serenity.perf
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.config.SpellCheckConfig
 import com.serenity.diagnostics.FrameCounter
 import com.serenity.rope.Balance
 import com.serenity.testkit.ReleasesStateManagers
@@ -44,6 +45,9 @@ class TypingPaintProfileSpec extends AnyFlatSpec with Matchers with ReleasesStat
   private def variant(label: String): TypingPaintProfile.Variant =
     TypingPaintProfile.variants.find(_.label == label).getOrElse(fail(s"no $label variant"))
 
+  private def unchecked(variant: TypingPaintProfile.Variant): TypingPaintProfile.Variant =
+    variant.copy(config = variant.config.withSpellCheck(SpellCheckConfig(enabled = false)))
+
   private def draws(label: String): Double = typingDraws(variant(label))._1
 
   "The profile's variants" should "start from the full chrome and have distinct labels" in {
@@ -56,9 +60,11 @@ class TypingPaintProfileSpec extends AnyFlatSpec with Matchers with ReleasesStat
       withClue(s"${variant.label}: ")(typingDraws(variant)._2 should be > 0L)
     }
 
+  // Without the squiggles, which are not chrome: how many a frame draws follows from where the machine's font wraps the
+  // rows, and on Windows it outweighed the chrome.
   it should "paint fewer things per typing frame with no chrome than with all of it" in {
-    val full    = typingDraws(TypingPaintProfile.variants.head)._1
-    val minimal = draws("minimal")
+    val full    = draws("no_spellcheck")
+    val minimal = typingDraws(unchecked(variant("minimal")))._1
     minimal should be > 0.0
     minimal should be < full
   }

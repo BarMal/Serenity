@@ -88,7 +88,7 @@ class EditRunSettlingSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
         pipeline.typedRunStep(event, model, nowNanos).map { step =>
           folded.add(event); step
         },
-      (start, step) => IO(commits.add(())) >> pipeline.commitTypedRun(start, step),
+      (start, step, restep) => IO(commits.add(())) >> pipeline.commitTypedRun(start, step, restep),
       TypedRuns.MaxKeys
     )
     pipeline

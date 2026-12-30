@@ -61,9 +61,8 @@ final class LineDiagnostics private (
             Some(diagnostic.copy(range = LspRange(shiftedPastEdit(range.start), shiftedPastEdit(range.end))))
           else DiagnosticsEditRemap.moved(diagnostic, change, before, after)
         def untouched(diagnostic: Diagnostic): Boolean =
-          val range = diagnostic.range
-          range.start == range.end || range.end.line < startLine ||
-          (range.end.line == startLine && range.end.character <= startColumn)
+          diagnostic.range.start == diagnostic.range.end ||
+            DiagnosticsEditRemap.endsBeforeEdit(diagnostic, startLine, startColumn)
         val reachLine = startLine - maxSpan
         val first     = blockAtOrBefore(reachLine).max(0)
         val last      = blockAtOrBefore(endLine)
@@ -95,7 +94,7 @@ final class LineDiagnostics private (
           // and where they are.
           val retouched = window.iterator
             .filterNot(diagnostic => untouched(diagnostic) || pastEdit(diagnostic.range.start))
-            .flatMap(was => Iterator.single(was.range) ++ carriedThrough(was).map(_.range).iterator)
+            .flatMap(was => redrawnRanges(was, carriedThrough(was), change, before, after))
             .toVector
           val untouchedBefore = cuts.flatMap((block, from, _) => block.slice(0, from))
           val below = cuts.flatMap((block, _, until) => block.slice(until, block.count).map(_.shiftedBy(lineShift)))
@@ -119,6 +118,19 @@ final class LineDiagnostics private (
             shiftedFrom
           )
       case _ => LineDiagnostics.Carry(this, Set.empty, 0)
+
+  /** The cells a frame redraws for `was`, a diagnostic an edit reshaped, cut or removed: where it was, and where it is
+    * now -- or, for one that went, where its text went, so its old underline does not linger there (#3312).
+    */
+  private def redrawnRanges(
+    was: Diagnostic,
+    now: Option[Diagnostic],
+    change: ChangeSet,
+    before: Rope,
+    after: Rope
+  ): Iterator[LspRange] =
+    Iterator.single(was.range) ++
+      now.map(_.range).orElse(DiagnosticsEditRemap.positionalRange(was, change, before, after)).iterator
 
   /** These diagnostics with the ones starting on lines `first` to `last` replaced by `replacement`, all of which start
     * on those lines. Only the blocks holding those lines are cut; `examined` counts the diagnostics that were there.

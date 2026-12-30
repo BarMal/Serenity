@@ -14,9 +14,17 @@ import cats.effect.IO
   * `copy(chooseOpenFile = ...)`.
   */
 final case class FileDialog(
+    /** Which dialog this is and why, as the startup log names it. */
+    description: String,
     chooseOpenFile: Option[Path] => IO[Option[Path]],
     chooseSaveFile: (Option[Path], Option[String]) => IO[Option[Path]],
     chooseFolder: Option[Path] => IO[Option[Path]],
     chooseFileOrFolder: Option[Path] => IO[Option[Path]] = _ => IO.pure(None),
     supportsFileOrFolder: Boolean = false
 )
+
+object FileDialog:
+
+  /** `dialog` is the one the window chose; a window with none leaves it to the in-app forms. */
+  def logLine(dialog: Option[FileDialog]): String =
+    s"[FILE_DIALOG] ${dialog.fold("in-app forms")(_.description)}"

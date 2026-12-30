@@ -31,12 +31,13 @@ object RendererChapterGhosts:
         ghosts     <- renderPlan.annotations.get(bufferId).map(_.ghostsByLine).filter(_.nonEmpty)
         if renderPlan.columnSnapshotsFor(paneId).isEmpty
       do
-        val recording = spills.map(painted => painted.include(paneId, _, _))
+        val recording  = spills.map(painted => painted.include(paneId, _, _))
+        val readoutRow = RendererCursorReadout.placement(state, context, paneId, paneLayout.contentRect, snapshot)
         renderPane(
           buffer,
           paneLayout.contentRect,
           snapshot,
-          ghosts,
+          readoutRow.fold(ghosts)(placed => ghosts.removed(snapshot.visualLines(placed.row).bufferLine)),
           dirtyRowsByPane.get(paneId),
           state,
           context,

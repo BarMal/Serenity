@@ -8,6 +8,9 @@ object PeekInputEvent:
   case object Dismiss                             extends PeekInputEvent
   case object OtherInput                          extends PeekInputEvent
 
+  /** A letter typed on a surface that chooses by letter, as a menu bar's menu does. */
+  final case class Letter(char: Char) extends PeekInputEvent
+
   given SurfaceInput[PeekInputEvent] with
 
     def fromIntent(intent: FocusIntent): Option[PeekInputEvent] =

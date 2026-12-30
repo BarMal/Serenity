@@ -6,7 +6,7 @@ import cats.effect.{IO, Resource}
 import com.serenity.app.TrialHost
 import com.serenity.config.MenuBarMode
 import com.serenity.diagnostics.FrameTimings
-import com.serenity.frontend.FrontendRuntime
+import com.serenity.frontend.{FramePresenting, FrontendRuntime}
 import com.serenity.input.{ImeDiagnostics, InputHandler, InputRouter, SystemClipboard}
 import com.serenity.io.{FileDialog, FileDialogSelection}
 import com.serenity.keystroke.events.Event
@@ -71,6 +71,11 @@ trait WindowHost:
 
   /** The window system's own clipboard, or `None` for one without: the application then picks the OS's. */
   def clipboard: Option[SystemClipboard[IO]] = None
+
+  /** How this window tells which published frames it has presented, or `None` when a frame is on screen once it is
+    * painted (#3225).
+    */
+  def framePresenting: Option[FramePresenting] = None
 
   /** Runs a task on the thread the window system delivers its events on. */
   def eventThread(task: Runnable): Unit

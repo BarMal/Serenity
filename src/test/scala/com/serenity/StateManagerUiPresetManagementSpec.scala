@@ -317,6 +317,6 @@ class StateManagerUiPresetManagementSpec extends AnyFlatSpec with Matchers with 
     val state = sm.getCurrentState.unsafeRunSync()
 
     store.find("Writing").unsafeRunSync() shouldBe None
-    state.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
+    state.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Noto Serif"
     state.pinnedSurfaces shouldBe Nil
   }

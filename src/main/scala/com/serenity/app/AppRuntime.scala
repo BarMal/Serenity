@@ -141,19 +141,6 @@ object AppRuntime:
       val damage = DamageProducer.forTransition(before, after)
       IO.whenA(damage != Damage.Nothing)(emitDamage(damage))
 
-  /** Owned by the run that listens, and acquired after what the listener uses, so it is closed before that is released.
-    */
-  private[serenity] def scrollCountNoticeResource: Resource[IO, ScrollCountNotice] =
-    Resource.make(IO(new ScrollCountNotice))(notice => IO(notice.close()))
-
-  /** A pane whose rows a background count has finished measuring has a bar to draw: tell the render loop. */
-  private[serenity] def damageOnScrollCounted(
-    notice: ScrollCountNotice,
-    emitDamage: Damage => IO[Unit],
-    dispatcher: Dispatcher[IO]
-  ): IO[Unit] =
-    IO(notice.listen(paneId => dispatcher.unsafeRunAndForget(emitDamage(Damage.Scrollbar(paneId)))))
-
   final private[serenity] case class RuntimeFailure(
       loopName: String,
       phase: String,
@@ -196,7 +183,7 @@ object AppRuntime:
     val owned = (
       ShutdownTrace.traced("callback dispatcher")(Dispatcher.parallel[IO]),
       ShutdownTrace.traced("timer supervisor")(Supervisor[IO](await = false)),
-      scrollCountNoticeResource
+      ScrollCountWiring.noticeResource
     ).tupled.flatMap { (resizeCallbackDispatcher, timerSupervisor, scrollCountNotice) =>
       val counting = ScrollCounting.forFrontend(frontend.capabilities, scrollCountExecutor, scrollCountNotice)
       val manager = makeStateManager.getOrElse((logger, counting) =>
@@ -247,7 +234,7 @@ object AppRuntime:
         // The resize/idle-recovery paths don't have a before/after AppState to diff, so they report the coarsest
         // damage rather than none -- inputEventPhase is the one caller that reports real per-event damage.
         requestFastRender = emitDamage(Damage.Everything)
-        _                   <- damageOnScrollCounted(scrollCountNotice, emitDamage, resizeCallbackDispatcher)
+        _ <- ScrollCountWiring.damageOnScrollCounted(scrollCountNotice, emitDamage, resizeCallbackDispatcher)
         typingQuietTimer    <- TypingQuietTimer.create(timerSupervisor, TypingQuietTimer.expireIn(stateManager))
         frameTimingEnabled  <- SignallingRef.of[IO, Boolean](surfaceConfig.frameTimingEnabled)
         latencyTraceEnabled <- SignallingRef.of[IO, Boolean](surfaceConfig.latencyTraceEnabled)
@@ -266,6 +253,12 @@ object AppRuntime:
         _             <- IO(registerResizeCallback(resizeCallbackBridge(requestFastRender, resizeCallbackDispatcher)))
         closeCallback <- closeRequest(stateManager.runtimeLifecycle.requestQuit, resizeCallbackDispatcher)
         _             <- IO(registerCloseCallback(closeCallback))
+        renderFull <- PresentedFrames.reportingRender(
+          runtime,
+          stateManager.runtimeLifecycle,
+          stateManager.getModel,
+          resizeCallbackDispatcher
+        )
         cursorVisible <- Ref.of[IO, Boolean](true)
         windowFocused <- SignallingRef.of[IO, Boolean](true)
         startedAt     <- IO.monotonic
@@ -312,7 +305,7 @@ object AppRuntime:
         inputLoop = runInputLoop(stateManager, inputHandler.inputBatches.through(inputFunnel))
         _ <-
           ShutdownTrace.traced("input loop")(Resource.make(inputLoop.start)(_.cancel)).use { inputFiber =>
-            runtime.renderFull(initialState, true, None, Damage.Everything, stateManager.renderCaches) >>
+            renderFull(initialState, true, None, Damage.Everything, stateManager.renderCaches) >>
               onFirstFrame >>
               logger.info("Initial render completed, starting main loop") >>
               startupWarmUp(
@@ -348,7 +341,7 @@ object AppRuntime:
                     pendingPaintDamage,
                     currentStateForDiagnostics,
                     checkResizeAndHandle,
-                    runtime.renderFull,
+                    renderFull,
                     stateManager.renderCaches,
                     lastFrameStart = lastFastFrameStart,
                     lastDrawnState = lastDrawnState,
@@ -535,6 +528,11 @@ object AppRuntime:
               viewport,
               frames,
               firstInput,
+              plan = StartupWarmUp.Plan.default.copy(
+                rounds = StartupWarmUp
+                  .roundsFrom(sys.props.get(StartupWarmUp.RoundsProperty), StartupWarmUp.Plan.default.rounds),
+                palette = StartupWarmUp.paletteWanted(sys.props.get(StartupWarmUp.PaletteProperty))
+              ),
               dictionaryCache = dictionaryCache.getOrElse(DictionaryCache())
             )
             .timed

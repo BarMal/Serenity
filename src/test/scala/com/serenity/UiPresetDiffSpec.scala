@@ -177,7 +177,8 @@ class UiPresetDiffSpec extends AnyFlatSpec with Matchers:
       "editor.line_numbers",
       "ui.density",
       "editor.syntax_highlighting",
-      "spellcheck.enabled"
+      "spellcheck.enabled",
+      "ui.readout.enabled"
     )
   }
 

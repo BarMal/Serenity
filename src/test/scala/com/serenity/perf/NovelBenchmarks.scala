@@ -1,8 +1,9 @@
 package com.serenity.perf
 
-import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.unsafe.IORuntime
+import cats.effect.{Deferred, IO, Resource}
 import com.serenity.document.DocumentOutline
 import com.serenity.keystroke.events.{Event, ModalInsertChar, ModalSubmit, OpenGotoLine, PageDown, PageUp, RunCommand}
 import com.serenity.lsp.config.LanguageId
@@ -33,7 +34,9 @@ private[perf] object NovelBenchmarks:
 
   def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     val openings = Openings()
-    openFirstFrame(openings) :: openSquigglesSettled(openings) :: LaptopFrameBenchmarks.typingBenchmark(
+    openFirstFrame(openings) :: openSquigglesVisible(openings) :: openSquigglesSettled(
+      openings
+    ) :: LaptopFrameBenchmarks.typingBenchmark(
       "novel.typing.mid_chapter",
       session(NovelManuscript.midChapterLine(TypingChapter))
     ) :: EreaderTypingBenchmarks.typingBenchmark(
@@ -58,7 +61,9 @@ private[perf] object NovelBenchmarks:
       IORuntime
   ):
 
-    /** The manuscript opened into the pane and its first frame drawn: what the writer sees first. */
+    /** The manuscript opened into the pane and its first frame drawn and presented, as the app reports it: what the
+      * writer sees first.
+      */
     def firstFrame(): (AppState, BufferId, FramePixels) =
       val (opened, id) = (for
         id    <- stateManager.createBuffer(NovelManuscript.markdown, None)
@@ -66,9 +71,20 @@ private[perf] object NovelBenchmarks:
         state <- stateManager.getCurrentState
         paneId = state.persisted.layout.activeEditorPaneId.getOrElse(PaneId(0))
         _      <- stateManager.setBufferForPane(paneId, id)
-        opened <- stateManager.getCurrentState
+        opened <- stateManager.getModel
       yield opened -> id).unsafeRunSync()
-      (opened, id, frames.render(opened, Damage.Everything))
+      val pixels = frames.render(opened.app, Damage.Everything)
+      stateManager.runtimeLifecycle.framePresented(opened.commits).unsafeRunSync()
+      (opened.app, id, pixels)
+
+    /** The first frame, and then the first state to mark any of the manuscript's misspellings. */
+    def firstMarks(): (BufferId, AppState) =
+      val marked = Deferred.unsafe[IO, AppState]
+      stateManager.runtimeLifecycle
+        .observeCommits((_, now) => IO.whenA(spellMarked(now))(marked.complete(now).void))
+        .unsafeRunSync()
+      val (_, id, _) = firstFrame()
+      id -> marked.get.unsafeRunSync()
 
     /** Every analysis the opening started, the spell pass among them, run to the end. */
     def settle(): Unit = stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
@@ -78,17 +94,15 @@ private[perf] object NovelBenchmarks:
       settle()
       stateManager.getCurrentState.unsafeRunSync()
 
-  /** Fresh openings, each built only once the last one's analyses have settled, so no timed opening shares the machine
-    * with an earlier one's spell pass.
+  /** Fresh openings, each owned by the call it is built for. An opening settles its analyses as its owner releases it,
+    * before its state manager goes, so no timed opening shares the machine with an earlier one's spell pass.
     */
-  final private class Openings(using IORuntime, StateManagerOwner):
-    private val unsettled = AtomicReference(Option.empty[Opening])
+  final private class Openings(using IORuntime):
 
-    def next(): Opening =
-      unsettled.getAndSet(None).foreach(_.settle())
+    def next()(using owner: StateManagerOwner): Opening =
       val (stateManager, _) = LaptopFrameBenchmarks.stateManagerHolding("")
       val fresh = Opening(stateManager, LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches))
-      unsettled.set(Some(fresh))
+      owner.own(Resource.make(IO.unit)(_ => IO.blocking(fresh.settle())))
       fresh
 
   private def assertShowsChapterOne(state: AppState, id: BufferId, pixels: FramePixels): Unit =
@@ -112,6 +126,28 @@ private[perf] object NovelBenchmarks:
         assertShowsChapterOne(state, id, pixels)
       ,
       run = _.firstFrame()
+    )
+
+  private def spellMarked(state: AppState): Boolean =
+    state.runtime.languageService.diagnosticsState.diagnostics.values.exists(_.nonEmpty)
+
+  /** Opening through to the first squiggles: the first frame and then the check of the lines it shows, which is
+    * published ahead of the rest of the manuscript.
+    */
+  private def openSquigglesVisible(openings: Openings)(using IORuntime): BenchmarkRunner.Benchmark =
+    BenchmarkRunner.Benchmark.fresh("novel.open.squiggles_visible", 2, 8)(openings.next())(
+      verify = fresh =>
+        val (id, marked) = fresh.firstMarks()
+        val buffer       = marked.persisted.buffers.get(id)
+        val uri          = buffer.map(SpellChecker.diagnosticsUri)
+        val held         = marked.runtime.languageService.diagnosticsState
+        val lines        = uri.flatMap(held.diagnostics.get).fold(List.empty[Int])(_.all.map(_.range.start.line))
+        val screen       = buffer.fold(0)(_.viewport.visibleLines)
+        assert(lines.nonEmpty, "nothing on the first screens was marked")
+        assert(uri.exists(!held.spellCheckCache.contains(_)), "the first marks waited for the whole manuscript")
+        assert(lines.forall(_ <= 3 * screen), s"marks beyond the screens checked first: ${lines.maxOption}")
+      ,
+      run = _.firstMarks()
     )
 
   /** Opening through to the squiggles: the first frame and then the spell pass the writer waits on for them. */
@@ -210,7 +246,7 @@ private[perf] object NovelBenchmarks:
     )
 
   private def firstPageDownCold()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
-    def wrappedAhead(): FirstPageDownBenchmarks.Session =
+    def wrappedAhead()(using StateManagerOwner): FirstPageDownBenchmarks.Session =
       val ahead                    = ObservedWrapAhead()
       val (stateManager, bufferId) = session(NovelManuscript.midChapterLine(TypingChapter), ahead.into)
       ahead.awaitLatest.unsafeRunSync()

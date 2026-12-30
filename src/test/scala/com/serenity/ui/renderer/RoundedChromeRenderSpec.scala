@@ -1,6 +1,7 @@
 package com.serenity.ui.renderer
 
-import com.serenity.config.{AppConfig, DockedCornerStyle, PaneHeaderCorners}
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{AppConfig, DockedCornerStyle, PaneHeaderCorners, PaneHeaderStyle}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{CompositionPreview, CompositionRevisions}
@@ -42,6 +43,7 @@ abstract class RoundedChromeRenderBehaviour extends AnyFlatSpec with Matchers:
       .withUiCornerRadiusPx(radius)
       .withDockedCornerStyle(style)
       .withPaneHeaderCorners(header)
+      .withPaneHeaderStyle(PaneHeaderStyle.Filled)
       .withFontConfig(base.editorConfig.fontConfig.copy(uiFontSize = 12.0f * scale))
 
   private def stateWith(config: AppConfig): AppState =

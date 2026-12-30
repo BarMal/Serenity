@@ -249,16 +249,39 @@ object ConfigGenerators:
 
   val genInterfaceConfig: Gen[InterfaceConfig] =
     for
-      density    <- oneOfEnum(InterfaceDensity.values)
-      gap        <- Gen.option(double(AppConfig.MinUiElementGap, AppConfig.MaxUiElementGap))
-      thickness  <- Gen.choose(AppConfig.MinUiOutlineThicknessPx, AppConfig.MaxUiOutlineThicknessPx)
-      radius     <- Gen.choose(AppConfig.MinUiCornerRadiusPx, AppConfig.MaxUiCornerRadiusPx)
-      docked     <- oneOfEnum(DockedCornerStyle.values)
-      header     <- oneOfEnum(PaneHeaderCorners.values)
-      menuBar    <- oneOfEnum(MenuBarMode.values)
-      fileDialog <- oneOfEnum(FileDialogMode.values)
-      layout     <- oneOfEnum(UiLayout.values)
-    yield InterfaceConfig(density, gap, thickness, radius, docked, header, menuBar, fileDialog, layout)
+      density     <- oneOfEnum(InterfaceDensity.values)
+      gap         <- Gen.option(double(AppConfig.MinUiElementGap, AppConfig.MaxUiElementGap))
+      thickness   <- Gen.choose(AppConfig.MinUiOutlineThicknessPx, AppConfig.MaxUiOutlineThicknessPx)
+      radius      <- Gen.choose(AppConfig.MinUiCornerRadiusPx, AppConfig.MaxUiCornerRadiusPx)
+      docked      <- oneOfEnum(DockedCornerStyle.values)
+      header      <- oneOfEnum(PaneHeaderCorners.values)
+      menuBar     <- oneOfEnum(MenuBarMode.values)
+      letters     <- oneOfEnum(MenuLetterUnderline.values)
+      fileDialog  <- oneOfEnum(FileDialogMode.values)
+      layout      <- oneOfEnum(UiLayout.values)
+      readout     <- Gen.oneOf(true, false)
+      rest        <- Gen.choose(0L, 5000L)
+      headerStyle <- Gen.oneOf(PaneHeaderStyle.values.toSeq)
+      listRows    <- oneOfEnum(ListRows.values)
+      inHeader    <- Gen.oneOf(true, false)
+      onTab       <- Gen.oneOf(true, false)
+      inTitle     <- Gen.oneOf(true, false)
+    yield InterfaceConfig(
+      density,
+      gap,
+      thickness,
+      radius,
+      docked,
+      header,
+      menuBar,
+      letters,
+      fileDialog,
+      layout,
+      ReadoutConfig(readout, rest),
+      headerStyle,
+      listRows,
+      FileNamePlaces(inHeader, onTab, inTitle)
+    )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =
     val themeName = Gen.oneOf("light", "dark", "paper", "ink", "high-contrast", "solar")
@@ -353,6 +376,7 @@ object ConfigGenerators:
       noticePlacement     <- oneOfEnum(NoticePlacement.values)
       noticeTint          <- oneOfEnum(NoticeTint.values)
       noticeAccentBar     <- Gen.oneOf(true, false)
+      menuDividers        <- Gen.oneOf(true, false)
       focusedTextBody     <- Gen.oneOf(true, false)
       toolbar             <- Gen.oneOf(true, false)
       toolbarMode         <- oneOfEnum(ToolbarDisplayMode.values)
@@ -365,9 +389,10 @@ object ConfigGenerators:
       cursorGap <- Gen.option(
         double(AppConfig.MinCommandRunnerCursorGapRows, AppConfig.MaxCommandRunnerCursorGapRows)
       )
-      keyHints     <- Gen.oneOf(true, false)
-      peekEnabled  <- Gen.oneOf(true, false)
-      peekModifier <- oneOfEnum(Modifier.values)
+      keyHints      <- Gen.oneOf(true, false)
+      groupPreviews <- Gen.oneOf(true, false)
+      peekEnabled   <- Gen.oneOf(true, false)
+      peekModifier  <- oneOfEnum(Modifier.values)
       peekTapWindow <- Gen.choose(
         AppConfig.MinCommandRunnerCursorPeekTapWindowMillis,
         AppConfig.MaxCommandRunnerCursorPeekTapWindowMillis
@@ -417,6 +442,7 @@ object ConfigGenerators:
       noticePlacement = noticePlacement,
       noticeTint = noticeTint,
       noticeAccentBar = noticeAccentBar,
+      contextMenuDividers = menuDividers,
       focusedTextBodyEnabled = focusedTextBody,
       contextualToolbarEnabled = toolbar,
       contextualToolbarDisplayMode = toolbarMode,
@@ -424,6 +450,7 @@ object ConfigGenerators:
       commandRunnerItemGapRows = itemGap,
       commandRunnerCursorGapRows = cursorGap,
       commandRunnerShowKeyHints = keyHints,
+      settingsGroupPreviews = groupPreviews,
       commandRunnerCursorPeekEnabled = peekEnabled,
       commandRunnerCursorPeekModifier = peekModifier,
       commandRunnerCursorPeekTapWindowMillis = peekTapWindow,
@@ -465,6 +492,7 @@ object ConfigGenerators:
       smartPunctuation <- Gen.oneOf(true, false)
       spell            <- genSpellCheckConfig
       largeFile        <- genLargeFilePolicy
+      unhighlighted    <- Gen.oneOf(UnhighlightedCode.values.toList)
       appMode          <- genAppModeConfig
       status           <- genStatusLineConfig
       exportTypography <- genExportTypographyConfig
@@ -485,7 +513,8 @@ object ConfigGenerators:
         syntaxHighlightingEnabled = syntax,
         spellCheck = spell,
         smartPunctuationEnabled = smartPunctuation,
-        largeFile = largeFile
+        largeFile = largeFile,
+        unhighlightedCode = unhighlighted
       ),
       appModeConfig = appMode,
       statusLine = status,
