@@ -188,3 +188,17 @@ class ListRowLayoutSpec extends AnyFlatSpec with Matchers:
     placed.description shouldBe Some(ListRowPiece("list links", x = titleWidth + CellPx, line = 0))
     placed.trailing shouldBe Some(ListRowPiece("F8", x = 30 * CellPx - proportional("F8"), line = 0))
   }
+
+  it should "start the description after the title as it is drawn, measured by titleMeasure" in {
+    val placed = ListRowLayout.place(
+      parts("Copy", Some("Copy the selection"), None),
+      ListRowShape.OneLine,
+      width = 40.0,
+      gap = CellGap,
+      measure = cells,
+      titleMeasure = Some(text => cells(text) + 2.0)
+    )
+
+    placed.title shouldBe Some(ListRowPiece("Copy", x = 0.0, line = 0))
+    placed.description.map(_.x) shouldBe Some(6.0 + CellGap)
+  }
