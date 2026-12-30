@@ -129,8 +129,11 @@ given Decoder[RenderDamageGranularity] =
 given Encoder[InterfaceDensity] = configKeyEncoder(_.configKey)
 given Decoder[InterfaceDensity] = configKeyDecoder("InterfaceDensity", InterfaceDensity.values, _.configKey)
 
-given Encoder[MenuBarMode]       = configKeyEncoder(_.configKey)
-given Decoder[MenuBarMode]       = configKeyDecoder("MenuBarMode", MenuBarMode.values, _.configKey)
+given Encoder[MenuBarMode]         = configKeyEncoder(_.configKey)
+given Decoder[MenuBarMode]         = configKeyDecoder("MenuBarMode", MenuBarMode.values, _.configKey)
+given Encoder[MenuLetterUnderline] = configKeyEncoder(_.configKey)
+given Decoder[MenuLetterUnderline] =
+  configKeyDecoder("MenuLetterUnderline", MenuLetterUnderline.values, _.configKey)
 given Encoder[UiLayout]          = configKeyEncoder(_.configKey)
 given Decoder[UiLayout]          = configKeyDecoder("UiLayout", UiLayout.values, _.configKey)
 given Encoder[TabStripMode]      = configKeyEncoder(_.configKey)
@@ -161,6 +164,8 @@ given Encoder[DocumentConfig]  = deriveEncoder
 given Decoder[DocumentConfig]  = deriveDecoder
 given Encoder[ReadoutConfig]   = deriveEncoder
 given Decoder[ReadoutConfig]   = deriveDecoder
+given Encoder[FileNamePlaces]  = deriveEncoder
+given Decoder[FileNamePlaces]  = deriveDecoder
 given Encoder[InterfaceConfig] = deriveEncoder
 given Decoder[InterfaceConfig] = deriveDecoder
 

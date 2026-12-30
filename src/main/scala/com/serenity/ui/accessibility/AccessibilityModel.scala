@@ -476,6 +476,7 @@ object AccessibilitySnapshot:
       case SurfaceContent.ModalWorkflow(modal)                    => modal.toString
       case SurfaceContent.StatusLine(_)                           => "Document status"
       case SurfaceContent.MarkdownPreview(_, title)               => s"Preview: $title"
+      case SurfaceContent.VersionPreview(title, _, _)             => s"Version: $title"
       case SurfaceContent.QuickInfo(_)                            => "Quick information"
       case SurfaceContent.FilePreview(path, _)                    => s"Preview: ${path.getFileName}"
       case SurfaceContent.SymbolDefinition(symbol, _)             => s"Symbol: $symbol"

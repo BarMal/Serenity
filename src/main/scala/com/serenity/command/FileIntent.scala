@@ -49,3 +49,5 @@ enum FileIntent:
   case SetIndentation(bufferId: BufferId, settings: Option[IndentationSettings])
   // The copies kept behind choices that threw text away: `None` lists them, an id opens that one untitled.
   case RecoverDiscardedText(copyId: Option[String])
+  // #1208: the kept versions of the document being edited -- see VersionHistoryCommands.
+  case Versions(intent: VersionsIntent)

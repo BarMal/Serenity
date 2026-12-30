@@ -1,6 +1,6 @@
 package com.serenity.ui.skia
 
-import com.serenity.ui.fonts.{FontFamilyCatalog, FontLoader, LogicalFontFamilies}
+import com.serenity.ui.fonts.{BundledFamily, FontFamilyCatalog, LogicalFontFamilies}
 import com.serenity.ui.skia.FontFamilyRecord.Offered
 
 /** The font families the GUI offers: the ones Skia's font manager holds, which are the ones the GUI draws with. AWT
@@ -16,14 +16,12 @@ object SkiaFontCatalogue:
     offering(SkiaInstalledFonts.recorded(FontFamilyRecord.empty).offered)
 
   private[skia] def offering(families: => List[Offered]): FontFamilyCatalog =
-    lazy val installed = families
+    lazy val installed = families.filterNot(family => BundledFamily.ships(family.name))
     lazy val text =
-      (FontLoader.BundledProseFontFamily :: LogicalFontFamilies.SansSerif :: installed
-        .filterNot(_.fixedPitch)
-        .map(_.name))
+      (BundledFamily.prose ++ (LogicalFontFamilies.SansSerif :: installed.filterNot(_.fixedPitch).map(_.name)))
         .distinctBy(_.toLowerCase)
     FontFamilyCatalog.lazily(
-      monospace = FontLoader.BundledCodeFontFamily :: installed.filter(_.fixedPitch).map(_.name),
+      monospace = (BundledFamily.code ++ installed.filter(_.fixedPitch).map(_.name)).distinctBy(_.toLowerCase),
       text = text,
       ui = text
     )

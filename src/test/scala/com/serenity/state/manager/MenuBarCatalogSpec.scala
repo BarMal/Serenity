@@ -38,3 +38,10 @@ class MenuBarCatalogSpec extends AnyFlatSpec with Matchers:
   it should "have no menu for a title it does not offer" in {
     catalog.dropdown(app, title = 9, focus = Focus.EditorPane(PaneId(0)), canUndo = true, canRedo = true) shouldBe None
   }
+
+  it should "leave the letters to the menu as it opens, so the other menus cost nothing for them" in {
+    val menu = catalog
+      .dropdown(app, title = 1, focus = Focus.EditorPane(PaneId(0)), canUndo = true, canRedo = true)
+      .getOrElse(fail("expected the Edit menu"))
+    menu.items.flatMap(_.mnemonic) shouldBe Nil
+  }

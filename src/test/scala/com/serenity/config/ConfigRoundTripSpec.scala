@@ -149,6 +149,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withPaneHeaderCorners(PaneHeaderCorners.Square)
     .withPaneHeaderStyle(PaneHeaderStyle.Filled)
     .withListRows(ListRows.OneLine)
+    .withFileNamePlaces(_ => FileNamePlaces(paneHeader = false, tab = false, windowTitle = false))
     .withReadoutEnabled(true)
     .withReadoutRestMillis(900L)
     .withFileDialogMode(FileDialogMode.Swing)
@@ -162,6 +163,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withMinimumPaneWidth(24)
     .withWindowChromeMode(WindowChromeMode.Native)
     .withMenuBarMode(MenuBarMode.Visible)
+    .withMenuLetterUnderline(MenuLetterUnderline.Always)
     .withSummon(
       SummonConfig(
         modifiers = Set(Modifier.Ctrl, Modifier.Alt),

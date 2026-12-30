@@ -91,7 +91,7 @@ object ContextMenuSurfaceComposition:
           selected = absoluteIndex == menu.selectedIndex,
           rowRect(bounds, y - content.y)
         ).copy(dividerAbove = item.startsGroup && index > 0)
-        withKey(box, item)
+        withKey(box, item, letterAt(menu, item))
     }
 
     val footerBoxes = slots.collect {
@@ -117,19 +117,22 @@ object ContextMenuSurfaceComposition:
       focusOrder = hits.map(_.focusId)
     )
 
-  /** A key goes on the right of its row, muted; a disabled item is muted whole. */
-  private def withKey(box: SurfacePaintBox, item: ContextMenuItem): SurfacePaintBox =
+  /** Where the item's letter falls in the label as shown, after any check column. */
+  private def letterAt(menu: ContextMenu, item: ContextMenuItem): Option[Int] =
+    item.mnemonic.map(_ + shownLabel(menu, item).length - item.label.length)
+
+  /** A key goes on the right of its row, muted; a disabled item is muted whole; a letter is underlined in the label. */
+  private def withKey(box: SurfacePaintBox, item: ContextMenuItem, letter: Option[Int]): SurfacePaintBox =
     val labelTone = if item.enabled then OverlayTone.Normal else OverlayTone.Muted
+    val label     = OverlaySegment(box.text.getOrElse(""), selected = box.selected, tone = labelTone, mnemonic = letter)
     item.accelerator match
       case Some(key) =>
         box.copy(
-          segments = List(
-            OverlaySegment(box.text.getOrElse(""), selected = box.selected, tone = labelTone),
-            OverlaySegment(key, selected = box.selected, tone = OverlayTone.Muted)
-          ),
+          segments = List(label, OverlaySegment(key, selected = box.selected, tone = OverlayTone.Muted)),
           layout = SurfacePaintLayout.Split
         )
-      case None => box.copy(tone = labelTone)
+      case None if letter.isDefined => box.copy(segments = List(label))
+      case None                     => box.copy(tone = labelTone)
 
   private def textBox(text: String, rect: LogicalPixelRect): SurfacePaintBox =
     SurfacePaintBox(SurfacePaintKind.Text, rect, text = Some(text), semanticLabel = Some(text))

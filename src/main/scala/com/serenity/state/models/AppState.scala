@@ -183,7 +183,7 @@ final case class AppState(
 
   def tabBarSurface: Option[UiSurface] =
     Option.when(showsTabStrip) {
-      val tabList = TabListContent.build(this)
+      val tabList = TabListContent.forStrip(this)
       UiSurface(
         id = UiSurface.TabBarSurfaceId,
         content = SurfaceContent.TabBar(tabList.entries, tabList.activeBufferId),

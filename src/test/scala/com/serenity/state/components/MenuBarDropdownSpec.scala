@@ -55,3 +55,22 @@ class MenuBarDropdownSpec extends AnyFlatSpec with Matchers:
       case ComponentResult.StateChange(update) => update(openedOn(0)).runtime.menuBar.open shouldBe Some(1)
       case other                               => fail(s"expected a switch, got $other")
   }
+
+  "A menu bar's menu as it opens" should "give each of its items its own letter, chosen without Alt" in {
+    val items = List("Undo", "Redo", "Cut", "Copy", "Paste").map(label =>
+      ContextMenuItem(label.toLowerCase, label, ContextMenuAction.Inert)
+    )
+    val base = AppState.initial
+    val withBar = base.copy(runtime =
+      base.runtime.copy(
+        viewportSize = Some(ViewportSize(80, 24)),
+        menuBar = MenuBarState(MenuBarState.Presence.Always, titles = titles)
+          .withMenus(titles.toVector.map(name => ContextMenu(name, editor, items)))
+      )
+    )
+    val opened  = MenuBarDropdown.opened(withBar, 1)
+    val shown   = opened.contextMenuSurface.map(_.content).collect { case SurfaceContent.ContextMenu(menu) => menu }
+    val letters = shown.toList.flatMap(_.items).map(item => item.mnemonic.map(at => item.label(at)))
+    letters shouldBe List(Some('U'), Some('R'), Some('C'), Some('o'), Some('P'))
+    opened.runtime.menuBar.menus.flatMap(_.items).flatMap(_.mnemonic) shouldBe Vector.empty
+  }
