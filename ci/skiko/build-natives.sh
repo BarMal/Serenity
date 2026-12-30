@@ -162,7 +162,8 @@ build_skiko() {
     target="${titled_os}${titled_machine}"
     echo "::group::Build the Skiko runtime jars for $os-$machine"
     # Core, ganesh and platform in one build from one Skia: ganesh and platform link against the core library's C++
-    # symbols, so they must come from the same build. Windows' separate ANGLE runtime is not built, as at 0.153.0.
+    # symbols, so they must come from the same build. On Windows this publishes an ANGLE runtime too, which collect leaves
+    # out.
     (cd "$skiko" && ./gradlew --no-daemon --stacktrace \
       -Pskia.dir="$skia_dir" \
       -Pskiko.awt.enabled=true \
@@ -198,6 +199,9 @@ collect() {
   echo "Maven build repositories found: ${repos:-none}"
   [ "$(printf '%s\n' "$repos" | grep -c .)" -eq 1 ] || { echo "expected exactly one build/repo under $skiko" >&2; exit 1; }
   cp -R "$repos/." "$out/"
+  # Skiko publishes ANGLE's Windows libraries beside its own platform runtime. They are a ready-made download, not built
+  # here, and Serenity does not use them.
+  find "$out" -type d -name 'skiko-platform-awt-runtime-angle-*' -prune -exec rm -rf {} +
   find "$out" -type f | sort
 }
 
