@@ -113,7 +113,8 @@ final private[manager] class StateManagerEventPipeline(
   private val editorMouseTargeting = new EditorMouseTargeting(
     EditorMouseTargetingPort(
       mouseTargetCacheRef = state.mouseTargetCacheRef,
-      authoritativeScene = state.authoritativeScene
+      authoritativeScene = state.authoritativeScene,
+      shownFor = operations.shownState.forWindowOf
     )
   )
 
