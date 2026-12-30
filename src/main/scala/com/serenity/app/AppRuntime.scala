@@ -307,20 +307,17 @@ object AppRuntime:
             renderFull(initialState, true, None, Damage.Everything, stateManager.renderCaches) >>
               onFirstFrame >>
               logger.info("Initial render completed, starting main loop") >>
-              startupWarmUp(
+              (startupWarmUp(
                 runtime,
                 initialState,
                 initialViewportSize,
                 firstInput,
                 Option.when(makeStateManager.isEmpty)(dictionaryCache)
-              )
-                .flatMap(_ =>
-                  runtime.menuResource(
-                    stateManager.getModel,
-                    dispatchIfRunning(resizeCallbackDispatcher)(_),
-                    stateManager.applyEvent
-                  )
-                )
+              ) *> runtime.menuResource(
+                stateManager.getModel,
+                dispatchIfRunning(resizeCallbackDispatcher)(_),
+                stateManager.applyEvent
+              ))
                 .surround {
                   val idlePhase = AppRuntimeRenderLoops.idleRenderPhase(
                     loadModel = stateManager.getModel,
