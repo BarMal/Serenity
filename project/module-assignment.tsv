@@ -99,6 +99,7 @@ state/manager/EventPipelineTransitions.scala	render
 state/manager/FileResults.scala	render
 state/manager/FileWriteLedger.scala	render
 state/manager/FocusScopes.scala	model
+state/manager/LayoutAheadExecutor.scala	base
 state/manager/LspDocumentSync.scala	render
 state/manager/ManuscriptExportEffects.scala	render
 state/manager/ModeTransition.scala	render
