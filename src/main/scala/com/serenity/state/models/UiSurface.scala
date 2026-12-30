@@ -229,7 +229,7 @@ final case class ContextMenu(
   */
 final case class ShortcutHelpEntry(label: String, keys: String)
 
-/** One named section of the shortcuts-help reference, e.g. "Global" or "Editor". */
+/** One named section of the shortcuts-help reference, e.g. "Files" or "Selecting Text". */
 final case class ShortcutHelpGroup(title: String, entries: List[ShortcutHelpEntry])
 
 /** One row of the mode/tab corner widget's tab list (issue #1307): `title` is the buffer's display name (a file's name,
