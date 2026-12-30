@@ -24,6 +24,9 @@ private[spellcheck] object CheckableScripts:
       .filter(Uncovered.contains)
       .toSet
 
+  /** Whether all of `word` is checked as it is: it has no letter of an uncovered script. */
+  def wholly(word: ProseWord): Boolean = word.text.forall(_ < FirstUncovered)
+
   /** The parts of `word` to check: the word itself unless it has letters in an uncovered script, else the runs between
     * them, with the joining hyphens and apostrophes the cut leaves at their ends dropped.
     */
