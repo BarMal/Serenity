@@ -224,6 +224,7 @@ object LayoutEngine:
       cornerOverlayStack = OverlayStackLayout.calculateCornerOverlays(state, textRect) ++
         PinnedSurfaceLayout.calculate(state, textRect) ++
         OverlayStackLayout.calculateTopEdgeOverlays(state, viewportSize) ++
+        OverlayStackLayout.calculateUnderTitleOverlays(state, viewportSize, frame) ++
         NoticeStripLayout.placed(state, viewportSize, frame).toList,
       collapsedFloatingSurfaceIds = aboveLayout.collapsedSurfaceIds ++ belowLayout.collapsedSurfaceIds,
       floatingOverlayOffsetRows = floatingOffsets
