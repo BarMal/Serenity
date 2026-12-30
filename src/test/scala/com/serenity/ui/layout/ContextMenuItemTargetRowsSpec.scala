@@ -81,6 +81,12 @@ class ContextMenuItemTargetRowsSpec extends AnyFlatSpec with Matchers:
       InterfaceDensity.Comfortable,
       ListRows.Auto,
       cellGrid = false
+    ) shouldBe 3
+    SurfaceFrameLayout.itemTargetRowsFor(
+      palette,
+      InterfaceDensity.Comfortable,
+      ListRows.Auto,
+      cellGrid = true
     ) shouldBe 2
   }
 
