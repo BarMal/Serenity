@@ -222,7 +222,9 @@ final case class ContextMenuItem(
     startsGroup: Boolean = false,
     accelerator: Option[String] = None,
     enabled: Boolean = true,
-    checked: Option[Boolean] = None
+    checked: Option[Boolean] = None,
+    // The index in `label` of the letter that chooses the item while its menu is open: menu bar menus only.
+    mnemonic: Option[Int] = None
 )
 
 object ContextMenuItem:

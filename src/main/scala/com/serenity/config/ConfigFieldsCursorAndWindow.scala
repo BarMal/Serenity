@@ -79,6 +79,10 @@ private[config] object ConfigFieldsCursorAndWindow:
     field("ui.menu_bar")(
       enumerated(MenuBarMode.fromConfigKey, _.configKey, text => MenuBarMode.values.find(_.toString == text))
     )(_.menuBarMode, (config, value) => config.withMenuBarMode(value)),
+    field("ui.menu_bar.underline_letters")(enumerated(MenuLetterUnderline.fromConfigKey, _.configKey))(
+      _.menuLetterUnderline,
+      (config, value) => config.withMenuLetterUnderline(value)
+    ),
     panelEscapeTarget(AppMode.Code),
     panelEscapeTarget(AppMode.Prose),
 

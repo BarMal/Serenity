@@ -158,6 +158,18 @@ object MenuBarMode:
   def fromConfigKey(value: String): Option[MenuBarMode] =
     MenuBarMode.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
 
+/** When the letters that open the menu bar's menus are underlined: only once Alt is in play (held, or the bar shown by
+  * it or a menu open), or whenever the bar shows.
+  */
+enum MenuLetterUnderline(val configKey: String):
+  case OnAlt  extends MenuLetterUnderline("on-alt")
+  case Always extends MenuLetterUnderline("always")
+
+object MenuLetterUnderline:
+
+  def fromConfigKey(value: String): Option[MenuLetterUnderline] =
+    MenuLetterUnderline.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
 /** Which chrome the window starts from. A layout is a base the config file is read over: `Minimal` begins with line
   * numbers, pane headers, the status bar, the tab strip and the scrollbar all off, `Conventional` with all of them on,
   * and a key the user writes still wins over either.

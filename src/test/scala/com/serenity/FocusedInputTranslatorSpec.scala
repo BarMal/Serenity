@@ -309,6 +309,28 @@ class FocusedInputTranslatorSpec extends AnyFlatSpec with Matchers:
     translator.translate(KeyStrokeInfo(InputKey.Enter, None, Set.empty)) shouldBe PeekInputEvent.Accept
   }
 
+  it should "keep a typed letter for a focused context menu, which chooses by letter, and not for a peek" in {
+    def focusedOn(content: SurfaceContent): AppState =
+      editorState.copy(
+        persisted = editorState.persisted.copy(focus = Focus.Surface(SurfaceId("context-menu"))),
+        runtime = editorState.runtime.copy(
+          uiSurfaces = List(
+            UiSurface(
+              SurfaceId("context-menu"),
+              content,
+              SurfacePresentation.Floating(None, SurfacePlacement.BelowCursor)
+            )
+          )
+        )
+      )
+    val letter = KeyStrokeInfo(InputKey.Character, Some('s'), Set.empty)
+    FocusedInputTranslator
+      .forState(focusedOn(SurfaceContent.ContextMenu(ContextMenu("Edit", Focus.EditorPane(paneId), Nil))))
+      .translate(letter) shouldBe PeekInputEvent.Letter('s')
+    FocusedInputTranslator.forState(focusedOn(SurfaceContent.QuickInfo("map"))).translate(letter) shouldBe
+      PeekInputEvent.OtherInput
+  }
+
   it should "treat comment lens focus as form editing input" in {
     val commentState = editorState.copy(
       persisted = editorState.persisted.copy(

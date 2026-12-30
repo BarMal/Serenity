@@ -5,6 +5,7 @@ import com.serenity.command.menu.{
   MenuBarItem,
   MenuBarItems,
   MenuDispatch,
+  MenuMnemonics,
   MenuModel,
   MenuSpec,
   ResolvedMenu
@@ -30,12 +31,18 @@ final private[serenity] case class MenuBarCatalog(spec: MenuSpec, registry: Comm
     resolved(app).lift(title).map { menu =>
       val keys  = MenuAccelerators.of(app.persisted.config.inputConfig.hotkeyConfig)
       val items = MenuBarItems.of(menu, app, registry, canUndo, canRedo, keys, osName).zipWithIndex.map(contextItem)
-      val shown = ContextMenu(menu.title.text, focus, items)
+      val shown = ContextMenu(menu.title.text, focus, lettered(items))
       shown.copy(selectedIndex = ContextMenuChoice.nearestEnabled(shown, 0, 1))
     }
 
   private def resolved(app: AppState): List[ResolvedMenu] =
     MenuModel.resolve(spec, registry, app.editingContext.mode, app.editingContext.shell)
+
+  // Pressed with its menu open and no Alt, so the keymap leaves every letter free, as in the Swing menu bar.
+  private def lettered(items: List[ContextMenuItem]): List[ContextMenuItem] =
+    items
+      .zip(MenuMnemonics.assign(items.map(_.label), avoid = Set.empty))
+      .map((item, letter) => item.copy(mnemonic = letter.map(_.index)))
 
   private def contextItem(item: MenuBarItem, index: Int): ContextMenuItem =
     val (id, action) = item.action match

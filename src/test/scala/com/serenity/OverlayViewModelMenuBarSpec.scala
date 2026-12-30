@@ -1,5 +1,6 @@
 package com.serenity
 
+import com.serenity.config.MenuLetterUnderline
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
@@ -38,4 +39,28 @@ class OverlayViewModelMenuBarSpec extends AnyFlatSpec with Matchers:
   they should "have no menu bar while it is hidden" in {
     overlaysOf(withBar(MenuBarState(MenuBarState.Presence.OnAlt, titles = titles))).menuBar shouldBe None
     overlaysOf(ChromeOn.initial).menuBar shouldBe None
+  }
+
+  private def underlinedOf(state: AppState): List[Option[Int]] =
+    overlaysOf(state).menuBar.toList
+      .flatMap(_.composition.toList.flatMap(_.paintBoxes))
+      .map(
+        _.segments.headOption.flatMap(_.mnemonic)
+      )
+
+  "The menu bar's letters" should "not be underlined on a bar at rest, by default" in {
+    underlinedOf(withBar(MenuBarState(MenuBarState.Presence.Always, titles = titles))) shouldBe List(None, None, None)
+  }
+
+  they should "be underlined while a menu is open, past each title's leading space" in {
+    val open = MenuBarState(MenuBarState.Presence.Always, titles = titles).opened(0)
+    underlinedOf(withBar(open)) shouldBe List(Some(1), Some(1), Some(1))
+  }
+
+  they should "be underlined on a bar at rest when ui.menu_bar.underline_letters is always" in {
+    val state = withBar(MenuBarState(MenuBarState.Presence.Always, titles = titles))
+    val always = state.copy(persisted =
+      state.persisted.copy(config = state.persisted.config.withMenuLetterUnderline(MenuLetterUnderline.Always))
+    )
+    underlinedOf(always) shouldBe List(Some(1), Some(1), Some(1))
   }

@@ -1,7 +1,9 @@
 package com.serenity.state.manager
 
 import com.serenity.command.CommandRegistry
-import com.serenity.keystroke.events.MenuBarAltTapped
+import com.serenity.config.{HotkeyAction, HotkeyTrigger}
+import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
+import com.serenity.keystroke.events.{MenuBarAltHeld, MenuBarAltTapped}
 import com.serenity.rope.Balance
 import com.serenity.state.components.MenuBarDropdown
 import com.serenity.state.models.*
@@ -98,4 +100,53 @@ class MenuBarAltTapSpec extends AnyFlatSpec with Matchers:
       .menuBar
       .open shouldBe None
     AppEventReducer.reduce(MenuBarAltTapped, hidden, CommandRegistry.withToggleUI).state shouldBe hidden
+  }
+
+  "Alt held down and let go" should "be kept on the bar, for its underlined letters" in {
+    val shown = withBar(MenuBarState.Presence.Always)
+    val held  = AppEventReducer.reduce(MenuBarAltHeld(true), shown, CommandRegistry.withToggleUI).state
+    held.runtime.menuBar.altHeld shouldBe true
+    AppEventReducer
+      .reduce(MenuBarAltHeld(false), held, CommandRegistry.withToggleUI)
+      .state
+      .runtime
+      .menuBar
+      .altHeld shouldBe
+      false
+  }
+
+  private def altLetter(char: Char, modifiers: Set[Modifier] = Set(Modifier.Alt)) =
+    KeyStrokeInfo(InputKey.Character, Some(char), modifiers)
+
+  private def lettered(state: AppState, char: Char, modifiers: Set[Modifier] = Set(Modifier.Alt)): Option[AppState] =
+    MenuBarAltTap.lettered(state, altLetter(char, modifiers), menuFor)
+
+  "Alt and a title's letter" should "open that title's menu, showing a bar kept for Alt, with the keyboard in it" in {
+    val after = lettered(withBar(MenuBarState.Presence.OnAlt), 'e').getOrElse(fail("expected the Edit menu"))
+    after.runtime.menuBar.open shouldBe Some(1)
+    openMenu(after).map(_.title) shouldBe Some("Edit")
+    after.persisted.focus shouldBe Focus.Surface(MenuBarDropdown.Id)
+  }
+
+  it should "switch to that title's menu while another is open" in {
+    val onFile = tapped(withBar(MenuBarState.Presence.Always))
+    lettered(onFile, 'V').map(_.runtime.menuBar.open) shouldBe Some(Some(2))
+  }
+
+  it should "use the letters the live keymap leaves free" in {
+    val base   = withBar(MenuBarState.Presence.OnAlt)
+    val altE   = HotkeyTrigger(InputKey.Character, Some('e'), Set(Modifier.Alt))
+    val keymap = base.persisted.config.inputConfig.hotkeyConfig.withBinding(HotkeyAction.Save, altE)
+    val bound  = base.copy(persisted = base.persisted.copy(config = base.persisted.config.withHotkeyConfig(keymap)))
+    lettered(bound, 'e') shouldBe None
+    lettered(bound, 'd').map(_.runtime.menuBar.open) shouldBe Some(Some(1))
+  }
+
+  "A letter that is not Alt alone and a title's" should "be left alone" in {
+    val hidden = withBar(MenuBarState.Presence.OnAlt)
+    lettered(hidden, 'z') shouldBe None
+    lettered(hidden, 'e', Set(Modifier.Alt, Modifier.Ctrl)) shouldBe None
+    lettered(hidden, 'e', Set(Modifier.Alt, Modifier.Shift)) shouldBe None
+    lettered(hidden, 'e', Set.empty) shouldBe None
+    lettered(withBar(MenuBarState.Presence.Absent), 'e') shouldBe None
   }

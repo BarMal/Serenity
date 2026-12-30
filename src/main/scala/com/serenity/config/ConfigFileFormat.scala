@@ -461,6 +461,11 @@ object ConfigFileFormat:
       "Menu bar in the desktop window: hidden (every command stays in the command runner), alt (shown while Alt is " +
         "tapped on its own) or visible (always shown). Applies after restart"
     ),
+    field(
+      "ui.menu_bar.underline_letters",
+      "When the menu bar drawn in the window underlines the letter that opens each menu with Alt: on-alt (while Alt " +
+        "is held, or the bar is shown by Alt or has a menu open) or always"
+    ),
     section(
       "Summon: hold a chord to show hidden chrome for as long as it is held: the modifiers with the letter of the " +
         "element. Press the lock key while holding it to keep the element shown; press the chord again to hide it. " +

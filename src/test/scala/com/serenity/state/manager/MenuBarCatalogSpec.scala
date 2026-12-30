@@ -38,3 +38,13 @@ class MenuBarCatalogSpec extends AnyFlatSpec with Matchers:
   it should "have no menu for a title it does not offer" in {
     catalog.dropdown(app, title = 9, focus = Focus.EditorPane(PaneId(0)), canUndo = true, canRedo = true) shouldBe None
   }
+
+  it should "give every item of a menu its own letter, chosen without Alt so the keymap does not limit it" in {
+    val menu = catalog
+      .dropdown(app, title = 1, focus = Focus.EditorPane(PaneId(0)), canUndo = true, canRedo = true)
+      .getOrElse(fail("expected the Edit menu"))
+    val letters = menu.items.flatMap(item => item.mnemonic.map(at => item.label(at).toLower))
+    letters should not be empty
+    letters.distinct shouldBe letters
+    menu.items.find(_.id == "undo").flatMap(_.mnemonic) shouldBe Some(0)
+  }
