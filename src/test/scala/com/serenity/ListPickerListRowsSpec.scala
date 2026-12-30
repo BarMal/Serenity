@@ -33,9 +33,19 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
 
   private val hintedOnly = ListChoice("Save", Some("Save the current file."), command("save"), hint = Some("ctrl+s"))
 
-  private def plan(choices: List[ListChoice], shape: ListRowShape): ResolvedSurfaceComposition =
+  private def plan(
+    choices: List[ListChoice],
+    shape: ListRowShape,
+    cellGrid: Boolean = false
+  ): ResolvedSurfaceComposition =
     ModalSurfaceComposition
-      .forModal(Modal.ListPicker(ListPicker.of("Commands", choices, "None")), frame, 1, listRowShape = shape)
+      .forModal(
+        Modal.ListPicker(ListPicker.of("Commands", choices, "None")),
+        frame,
+        1,
+        listRowShape = shape,
+        cellGrid = cellGrid
+      )
       .getOrElse(fail("expected a composition"))
 
   private def choiceBoxes(composition: ResolvedSurfaceComposition): List[SurfacePaintBox] =
@@ -55,11 +65,18 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
     box.rect.height shouldBe 1.0
   }
 
-  it should "paint as a two-line list row two cells tall, the next choice starting beneath both lines" in {
+  it should "paint as a two-line list row three cells tall, the next choice starting beneath it" in {
     val boxes = choiceBoxes(plan(List(copy, paste), ListRowShape.TwoLine))
 
     boxes.map(_.layout).collect { case SurfacePaintLayout.List(shape, _) => shape } shouldBe
       List(ListRowShape.TwoLine, ListRowShape.TwoLine)
+    boxes.map(_.rect.height) shouldBe List(3.0, 3.0)
+    boxes.map(_.rect.y).sliding(2).collect { case List(first, second) => second - first }.toList shouldBe List(3.0)
+  }
+
+  it should "keep a two-line row two cells tall on a cell grid" in {
+    val boxes = choiceBoxes(plan(List(copy, paste), ListRowShape.TwoLine, cellGrid = true))
+
     boxes.map(_.rect.height) shouldBe List(2.0, 2.0)
     boxes.map(_.rect.y).sliding(2).collect { case List(first, second) => second - first }.toList shouldBe List(2.0)
   }
@@ -111,15 +128,17 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
     val wrap   = ModalWrap.ofContent(58, TextMeasure.Cells)
 
     ListPickerComposition.frameHeight(picker, wrap, ListRowShape.TwoLine) shouldBe
-      ListPickerComposition.frameHeight(picker, wrap, ListRowShape.OneLine) + 8
+      ListPickerComposition.frameHeight(picker, wrap, ListRowShape.OneLine) + 16
+    ListPickerComposition.frameHeight(picker, wrap, ListRowShape.TwoLine, cellGrid = true) shouldBe
+      ListPickerComposition.frameHeight(picker, wrap, ListRowShape.OneLine, cellGrid = true) + 8
   }
 
   it should "show only the choices that fit a capped frame, keeping the highlighted one in view" in {
     val eight       = (1 to 8).toList.map(i => copy.copy(label = s"Copy $i", action = command(s"copy-$i")))
     val picker      = ListPicker.of("Commands", eight, "None")
     val highlighted = picker.copy(items = picker.items.map(_.select(5, ListPickerComposition.VisibleRows)))
-    // Title and choices only: 2 border rows, the title, then room for three two-line choices.
-    val capped = LayoutRect(0, 0, 60, 2 + 1 + 6)
+    // Title and choices only: 2 border rows, the title, then room for three two-line choices of 3 cells.
+    val capped = LayoutRect(0, 0, 60, 2 + 1 + 9)
     val shown = choiceBoxes(
       ModalSurfaceComposition
         .forModal(Modal.ListPicker(highlighted), capped, 1, listRowShape = ListRowShape.TwoLine)
@@ -128,5 +147,5 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
 
     shown.flatMap(_.actionId).flatMap(id => ListPickerComposition.choiceIndex(id.value)) shouldBe List(3, 4, 5)
     shown.lastOption.map(_.selected) shouldBe Some(true)
-    shown.map(_.rect.height) shouldBe List(2.0, 2.0, 2.0)
+    shown.map(_.rect.height) shouldBe List(3.0, 3.0, 3.0)
   }
