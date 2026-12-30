@@ -162,6 +162,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withMinimumPaneWidth(24)
     .withWindowChromeMode(WindowChromeMode.Native)
     .withMenuBarMode(MenuBarMode.Visible)
+    .withMenuLetterUnderline(MenuLetterUnderline.Always)
     .withSummon(
       SummonConfig(
         modifiers = Set(Modifier.Ctrl, Modifier.Alt),

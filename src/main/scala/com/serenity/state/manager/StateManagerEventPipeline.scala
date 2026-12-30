@@ -328,6 +328,13 @@ final private[manager] class StateManagerEventPipeline(
       case Redo                     => undoRecording.applyRedo(prevState)
       case resize: ResizeEvent      => resizeEvents.apply(resize)
       case appEvent: GlobalAppEvent => dispatchGlobalAppEvent(appEvent, prevState)
+      case unhandled: UnhandledEvent[?] if unhandled.info.modifiers == Set(com.serenity.keystroke.Modifier.Alt) =>
+        modelCommit.model.flatMap: model =>
+          val menus = MenuBarCatalog.forThisOs.menusOf(model)
+          reductions.commitReduced: state =>
+            MenuBarAltTap
+              .lettered(state, unhandled.info, menus)
+              .fold(SystemEventReducer.reduce(unhandled, state))(ReducerResult.noEffects)
       case systemEvent: SystemEvent =>
         reductions.commitReduced(SystemEventReducer.reduce(systemEvent, _))
       case themeEvent: ThemeEvent =>
@@ -498,7 +505,7 @@ final private[manager] class StateManagerEventPipeline(
           _: CloseTabById | MoveTabLeft | MoveTabRight | _: FocusInDirection | ToggleChapterGhosts | OpenChapterNote |
           OpenKeywordNote | ToggleNotesPin | _: RunCommand | SettingsPreviewAbandoned | _: ActivateBuffer |
           _: OpenRecentPath | _: OpenRecentFolder | _: ChromeSummonPressed | _: ChromeSummonReleased |
-          ChromeSummonLocked | _: ChromeSummonToggled =>
+          ChromeSummonLocked | _: ChromeSummonToggled | _: MenuBarAltHeld =>
         reduced
       case _: CursorPeekModifierPressed | _: CursorPeekModifierReleased | CursorPeekOtherKeyPressed =>
         reductions.commitReduced(state => EventPipelineTransitions.withCursorPeekAnchorResolved(result(state)))

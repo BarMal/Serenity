@@ -45,3 +45,19 @@ class MenuBarSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
   it should "name each title for accessibility" in {
     MenuBarSurfaceComposition.forTitles(titles, None, row).hitRegions.map(_.semanticLabel).head shouldBe "File menu"
   }
+
+  "A title with a letter for Alt" should "paint as one segment with that letter underlined past its leading space" in {
+    val lettered = MenuBarSurfaceComposition
+      .forTitles(titles, Some(1), row, letters = List(Some(0), Some(1), None))
+      .paintBoxes
+    lettered.take(3).map(_.segments) shouldBe List(
+      List(OverlaySegment(" File ", mnemonic = Some(1))),
+      List(OverlaySegment(" Edit ", selected = true, mnemonic = Some(2))),
+      Nil
+    )
+    lettered.map(_.text) shouldBe boxes().map(_.text)
+  }
+
+  "Titles with no letters shown" should "paint as plain text, as before" in {
+    boxes().map(_.segments).distinct shouldBe List(Nil)
+  }

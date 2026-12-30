@@ -34,12 +34,13 @@ private[manager] object DerivedSurfaceDamage:
       case _ => Damage.Nothing
 
   /** The menu bar showing or going reshapes the chrome below it, so the whole frame is damaged; a bar shown on both
-    * sides whose open menu or titles changed is damaged within its own row. The open menu's dropdown is a surface of
-    * its own and reports its own damage.
+    * sides whose open menu, titles or underlined letters changed is damaged within its own row. The open menu's
+    * dropdown is a surface of its own and reports its own damage.
     */
   private def menuBar(before: AppState, after: AppState): Damage =
     val (was, now) = (before.runtime.menuBar, after.runtime.menuBar)
     if was.shown != now.shown then Damage.Everything
-    else if now.shown && (was.titles != now.titles || was.open != now.open) then
-      Damage.Surface(UiSurface.MenuBarSurfaceId)
+    else if now.shown && (was.titles != now.titles || was.open != now.open ||
+          was.underlinedLetters(before.persisted.config) != now.underlinedLetters(after.persisted.config))
+    then Damage.Surface(UiSurface.MenuBarSurfaceId)
     else Damage.Nothing

@@ -86,6 +86,7 @@ final case class InterfaceConfig(
     dockedCornerStyle: DockedCornerStyle = DockedCornerStyle.Floating,
     paneHeaderCorners: PaneHeaderCorners = PaneHeaderCorners.Rounded,
     menuBar: MenuBarMode = MenuBarMode.Hidden,
+    menuLetterUnderline: MenuLetterUnderline = MenuLetterUnderline.OnAlt,
     fileDialog: FileDialogMode = FileDialogMode.Auto,
     // The field's own default is the conventional layout, like the chrome settings it stands for; what a fresh install
     // gets is `AppConfig.default`, built by `LayoutPreset`.

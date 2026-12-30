@@ -256,6 +256,7 @@ object ConfigGenerators:
       docked      <- oneOfEnum(DockedCornerStyle.values)
       header      <- oneOfEnum(PaneHeaderCorners.values)
       menuBar     <- oneOfEnum(MenuBarMode.values)
+      letters     <- oneOfEnum(MenuLetterUnderline.values)
       fileDialog  <- oneOfEnum(FileDialogMode.values)
       layout      <- oneOfEnum(UiLayout.values)
       readout     <- Gen.oneOf(true, false)
@@ -270,6 +271,7 @@ object ConfigGenerators:
       docked,
       header,
       menuBar,
+      letters,
       fileDialog,
       layout,
       ReadoutConfig(readout, rest),

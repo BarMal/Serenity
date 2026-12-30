@@ -88,6 +88,30 @@ class ConfigManagerWindowInterfaceConfigSpec extends AnyFlatSpec with Matchers w
     }
   }
 
+  it should "default the menu bar's underlined letters to on-alt, and load and write each choice" in {
+    AppConfig.conventional.menuLetterUnderline shouldBe MenuLetterUnderline.OnAlt
+
+    List("on-alt" -> MenuLetterUnderline.OnAlt, "always" -> MenuLetterUnderline.Always).foreach { (text, expected) =>
+      val configFile = TestTemp.file("serenity-menu-letters-config", ".conf")
+      Files.writeString(configFile, s"ui.menu_bar_letters = $text\n")
+
+      val config = ConfigManagerTestSupport.loadConfig(Some(configFile.toString))
+
+      config.menuLetterUnderline shouldBe expected
+      ConfigManager.configToString(config) should include(s"ui.menu_bar_letters = $text")
+    }
+  }
+
+  it should "report an unknown underlined-letters choice as an invalid entry and keep the default" in {
+    val configFile = TestTemp.file("serenity-menu-letters-invalid-config", ".conf")
+    Files.writeString(configFile, "ui.menu_bar_letters = never\n")
+
+    val result = ConfigManagerTestSupport.loadConfigResult(Some(configFile.toString))
+
+    result.report.invalidEntries.map(_.key) should contain("ui.menu_bar_letters")
+    result.config.menuLetterUnderline shouldBe MenuLetterUnderline.OnAlt
+  }
+
   it should "report an unknown file dialog mode as an invalid entry and keep the default" in {
     val configFile = TestTemp.file("serenity-file-dialog-invalid-config", ".conf")
     Files.writeString(configFile, "ui.file_dialog = gtk\n")

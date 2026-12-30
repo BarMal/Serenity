@@ -51,7 +51,9 @@ final case class OverlaySegment(
     italic: Boolean = false,
     // Painted against the right edge of its cell rather than centred in it: text that is not on a cell grid still ends
     // where the cells do.
-    rightAligned: Boolean = false
+    rightAligned: Boolean = false,
+    // The index in `text` of the letter that opens or chooses this menu entry, drawn underlined.
+    mnemonic: Option[Int] = None
 )
 
 /** Where a row's text holds a pre-edit: `start` to `end` in the row's text, the clauses relative to `start`, and the
