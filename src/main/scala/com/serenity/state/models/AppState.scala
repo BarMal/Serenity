@@ -338,15 +338,19 @@ final case class AppState(
       case _                             => false
     }
 
-  /** Closes the context menu, handing focus back to whatever held it before the menu opened. */
+  /** Closes the context menu, handing focus back to whatever held it before the menu opened. A menu bar menu is the
+    * context menu too, so the bar it opened from closes with it.
+    */
   def withoutContextMenu: AppState =
+    val menuBar = if runtime.menuBar.open.isDefined then runtime.menuBar.dismissed else runtime.menuBar
     copy(runtime =
-      runtime.copy(uiSurfaces =
-        runtime.uiSurfaces.filterNot(surface =>
+      runtime.copy(
+        uiSurfaces = runtime.uiSurfaces.filterNot(surface =>
           surface.content match
             case SurfaceContent.ContextMenu(_) => true
             case _                             => false
-        )
+        ),
+        menuBar = menuBar
       )
     ).popFocus
 

@@ -21,7 +21,7 @@ class ContextMenuSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     ContextMenu(
       title = "editor",
       targetFocus = Focus.EditorPane(PaneId(0)),
-      items = items.map(c => ContextMenuItem(c.name, c.label, c)),
+      items = items.map(c => ContextMenuItem.running(c.name, c.label, c)),
       selectedIndex = selectedIndex
     )
 

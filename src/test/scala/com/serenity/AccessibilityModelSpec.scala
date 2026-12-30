@@ -93,9 +93,9 @@ class AccessibilityModelSpec extends AnyFlatSpec with Matchers:
       "Editor",
       Focus.EditorPane(PaneId(0)),
       List(
-        ContextMenuItem("save", "Save", command),
-        ContextMenuItem("save-as", "Save As", command),
-        ContextMenuItem("close", "Close", command)
+        ContextMenuItem.running("save", "Save", command),
+        ContextMenuItem.running("save-as", "Save As", command),
+        ContextMenuItem.running("close", "Close", command)
       ),
       selectedIndex = 1
     )
