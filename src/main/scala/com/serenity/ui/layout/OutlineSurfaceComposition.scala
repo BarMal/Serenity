@@ -54,7 +54,9 @@ object OutlineSurfaceComposition extends RowCompositionSupport:
           focusId = Some(SurfaceFocusId(s"outline-symbol-$index")),
           actionId = Some(SurfaceActionId(s"outline-symbol-$index")),
           semanticLabel = Some(view.row.plainText),
-          selected = view.row.selected
+          selected = view.row.selected,
+          segments = view.row.segments,
+          layout = paintLayout(view.row.layout)
         )
       case None =>
         SurfacePaintBox(
@@ -63,3 +65,8 @@ object OutlineSurfaceComposition extends RowCompositionSupport:
           text = Some(view.row.plainText),
           selected = view.row.selected
         )
+
+  private def paintLayout(layout: OverlayRowLayout): SurfacePaintLayout =
+    layout match
+      case OverlayRowLayout.Split => SurfacePaintLayout.Split
+      case _                      => SurfacePaintLayout.Plain

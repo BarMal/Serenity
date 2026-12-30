@@ -56,6 +56,19 @@ final class PaneHeights private (val linePx: VisualRowCounts, bands: PaneRowBand
       val (topLine, row)   = topAt(line, offsetPx, roundUp = true)
       ScrollLimit(topLine, row)
 
+  /** `(line, row)`, or the last screen's top when it lies past that. The last screen is measured only for a top near
+    * enough to the document's end to be past it: elsewhere the lines the pane is about to show already answer.
+    */
+  def clampedToLastScreen(line: Int, row: Int, paneHeightPx: Int): (Int, Int) =
+    if overfillsPane(line, row, paneHeightPx) then (line, row) else lastScreen(paneHeightPx).clamp(line, row)
+
+  /** Whether the text from `(line, row)` runs past a pane's bottom before the document's last line begins. */
+  private def overfillsPane(line: Int, row: Int, paneHeightPx: Int): Boolean =
+    line >= 0 && line < lineCount - 1 && textTops(line)
+      .lift(row)
+      .flatMap(textTopPx => linePx.rowBelow(line, textTopPx + math.max(1, paneHeightPx)))
+      .exists((lineAtBottom, _) => lineAtBottom < lineCount - 1)
+
   /** The scrollbar's measure of this document: pixels from the first row's text to the last row's text box. */
   val placement: ScrollPlacement = new ScrollPlacement:
     def offsetOf(line: Int, row: Int): Int                          = textTopWithin(line, row)
@@ -96,7 +109,8 @@ object PaneHeights:
     val uniform =
       richText.document.isEmpty && !richText.markdown.isActive && richText.virtualDropCaps.isEmpty
     def measure(line: Int): Int =
-      if uniform && wrapCache.isPlainAscii(content.getLine(line).getOrElse("")) then
+      val text = content.getLine(line).getOrElse("")
+      if uniform && !richText.mayRestyleSource(text) && wrapCache.isPlainAscii(text) then
         rows.rowsIn(line) * bands.lineHeightPx
       else math.max(1, bands.rowsIn(line).iterator.map(bands.stacking.bandPx).sum)
     val key = BandHeightKey(

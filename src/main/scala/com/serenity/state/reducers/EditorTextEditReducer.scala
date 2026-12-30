@@ -5,7 +5,7 @@ import com.serenity.keystroke.events.*
 import com.serenity.rope.*
 import com.serenity.state.models.*
 import com.serenity.state.undo.{EditGrouping, EditKind}
-import com.serenity.text.SmartPunctuation
+import com.serenity.text.{SmartPunctuation, WordStyle}
 
 /** Character/newline/tab insertion, indent/unindent and the four deletions -- the family that mutates document content
   * directly at the cursor(s). Split out of `EditorEventReducer.reduceCursorsEditEvent` when that file grew past its
@@ -73,14 +73,16 @@ private[reducers] object EditorTextEditReducer:
       case DeleteForward => deleteGrapheme(EditKind.DeletingForward)(graphemeForwardDeletion(_, head))
 
       case DeleteWordBackward =>
+        val words = EditingContext.wordStyle(currentState, buffer)
         if hasSelection then applyEditedBuffer(standalone)(deleteSelectedRanges)
-        else if isMulti then applyEditedBuffer(standalone)(applyMultiCursorWordDeletion(_, backward = true))
-        else reduceDeletion(buffer, currentState, paneId, None, wordBackwardDeletion(_, head))
+        else if isMulti then applyEditedBuffer(standalone)(applyMultiCursorWordDeletion(_, words, backward = true))
+        else reduceDeletion(buffer, currentState, paneId, None, wordBackwardDeletion(_, head, words))
 
       case DeleteWordForward =>
+        val words = EditingContext.wordStyle(currentState, buffer)
         if hasSelection then applyEditedBuffer(standalone)(deleteSelectedRanges)
-        else if isMulti then applyEditedBuffer(standalone)(applyMultiCursorWordDeletion(_, backward = false))
-        else reduceDeletion(buffer, currentState, paneId, None, wordForwardDeletion(_, head))
+        else if isMulti then applyEditedBuffer(standalone)(applyMultiCursorWordDeletion(_, words, backward = false))
+        else reduceDeletion(buffer, currentState, paneId, None, wordForwardDeletion(_, head, words))
 
       case DeleteToLineStart => reduceRangeDeletion(ctx, lineStartDeletionRange)
       case DeleteToLineEnd   => reduceRangeDeletion(ctx, lineEndDeletionRange)
@@ -190,14 +192,24 @@ private[reducers] object EditorTextEditReducer:
         (updated, MultiCursorEdit(0, start, end, ""))
     }
 
-  private def wordBackwardDeletion(buffer: Buffer, cursor: CursorPosition): Option[(Buffer, MultiCursorEdit)] =
-    val offset = buffer.document.content.lineColumnToOffset(cursor.line, cursor.column)
-    val start  = buffer.document.content.previousWordBoundary(offset)
+  private def wordBackwardDeletion(
+    buffer: Buffer,
+    cursor: CursorPosition,
+    words: WordStyle
+  ): Option[(Buffer, MultiCursorEdit)] =
+    val content = buffer.document.content
+    val offset  = content.lineColumnToOffset(cursor.line, cursor.column)
+    val start   = words.deleteBackwardFrom(RopeCharacterSource.of(content), offset)
     Option.when(start < offset)(deleteOffsetRange(buffer, start, offset, start))
 
-  private def wordForwardDeletion(buffer: Buffer, cursor: CursorPosition): Option[(Buffer, MultiCursorEdit)] =
-    val offset = buffer.document.content.lineColumnToOffset(cursor.line, cursor.column)
-    val end    = buffer.document.content.nextWordBoundary(offset)
+  private def wordForwardDeletion(
+    buffer: Buffer,
+    cursor: CursorPosition,
+    words: WordStyle
+  ): Option[(Buffer, MultiCursorEdit)] =
+    val content = buffer.document.content
+    val offset  = content.lineColumnToOffset(cursor.line, cursor.column)
+    val end     = words.deleteForwardTo(RopeCharacterSource.of(content), offset)
     Option.when(offset < end)(deleteOffsetRange(buffer, offset, end, offset))
 
   private def deleteOffsetRange(
@@ -427,13 +439,15 @@ private[reducers] object EditorTextEditReducer:
 
   private def applyMultiCursorWordDeletion(
     buffer: Buffer,
+    words: WordStyle,
     backward: Boolean
   ): (Buffer, List[MultiCursorEdit]) =
     applyMultiCursorRangeDeletion(
       buffer,
       (content, offset) =>
-        if backward then Some(content.previousWordBoundary(offset)).filter(_ < offset).map(_ -> offset)
-        else Some(content.nextWordBoundary(offset)).filter(offset < _).map(offset -> _)
+        val source = RopeCharacterSource.of(content)
+        if backward then Some(words.deleteBackwardFrom(source, offset)).filter(_ < offset).map(_ -> offset)
+        else Some(words.deleteForwardTo(source, offset)).filter(offset < _).map(offset -> _)
     )
 
   private def applyMultiCursorRangeDeletion(

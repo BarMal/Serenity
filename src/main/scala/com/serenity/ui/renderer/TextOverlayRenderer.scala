@@ -75,8 +75,10 @@ object TextOverlayRenderer:
     val rect = overlay.rect
 
     val isStatusLine = overlay.surfaceId.contains(UiSurface.StatusLineSurfaceId)
-    val isTabStrip   = overlay.surfaceId.contains(UiSurface.TabBarSurfaceId)
-    val isQuietLine  = isStatusLine || isTabStrip
+    // The menu bar is chrome of the same quiet kind as the tab strip, and shares its corners.
+    val isTabStrip =
+      overlay.surfaceId.contains(UiSurface.TabBarSurfaceId) || overlay.surfaceId.contains(UiSurface.MenuBarSurfaceId)
+    val isQuietLine = isStatusLine || isTabStrip
     val element =
       if isStatusLine then ChromeElement.StatusBar
       else if isTabStrip then ChromeElement.TabStrip
@@ -141,6 +143,8 @@ object TextOverlayRenderer:
           highlightRadiusPx = if isTabStrip then config.scaledUiCornerRadiusPx else 0
         )
       )
+      if config.surfaceConfig.contextMenuDividers then
+        overlay.composition.foreach(drawDividers(surface, _, theme, cellMetrics))
     }
     // The status row and the tab strip are both quiet single lines, not floating panels: no border.
     if !isQuietLine then drawBorder(surface, overlay, theme, config, corners)
@@ -169,6 +173,24 @@ object TextOverlayRenderer:
     else
       surface.setBackgroundColor(hue)
       for y <- rect.y until rect.bottom do surface.putString(rect.x, y, " ")
+
+  /** The lines between a menu's groups. A cell grid has nothing thinner than a row to draw one with, so it has none. */
+  private def drawDividers(
+    surface: RenderSurface,
+    composition: ResolvedSurfaceComposition,
+    theme: Theme,
+    cellMetrics: CellMetrics
+  ): Unit =
+    if surface.addressesPixels then
+      composition.paintBoxes.filter(_.dividerAbove).foreach { box =>
+        surface.pixels.fillPixelRect(
+          math.round(box.rect.x * cellMetrics.charWidth).toInt,
+          math.round(box.rect.y * cellMetrics.lineHeight).toInt,
+          math.round(box.rect.width * cellMetrics.charWidth).toInt,
+          1,
+          theme.border
+        )
+      }
 
   private def drawBorder(
     surface: RenderSurface,
@@ -302,9 +324,10 @@ object TextOverlayRenderer:
         if tonedWhole then OverlayRowLayout.Plain
         else
           box.layout match
-            case SurfacePaintLayout.Plain       => OverlayRowLayout.Plain
-            case SurfacePaintLayout.Split       => OverlayRowLayout.Split
-            case SurfacePaintLayout.Inline      => OverlayRowLayout.Plain
-            case SurfacePaintLayout.Columns     => OverlayRowLayout.Columns
-            case SurfacePaintLayout.Distributed => OverlayRowLayout.Distributed
+            case SurfacePaintLayout.Plain              => OverlayRowLayout.Plain
+            case SurfacePaintLayout.Split              => OverlayRowLayout.Split
+            case SurfacePaintLayout.Inline             => OverlayRowLayout.Plain
+            case SurfacePaintLayout.Columns            => OverlayRowLayout.Columns
+            case SurfacePaintLayout.Distributed        => OverlayRowLayout.Distributed
+            case SurfacePaintLayout.List(shape, parts) => OverlayRowLayout.List(shape, parts)
     )

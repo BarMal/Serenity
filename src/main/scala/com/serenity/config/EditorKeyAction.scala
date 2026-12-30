@@ -23,6 +23,8 @@ enum EditorKeyAction extends KeymapEventAction[EditorEvent]:
   case ExtendSelectionToLineEnd
   case ExtendSelectionPageUp
   case ExtendSelectionPageDown
+  case ExtendSelectionToStartOfFile
+  case ExtendSelectionToEndOfFile
   case MoveToStart
   case MoveToEnd
   case MoveToStartOfFile
@@ -73,6 +75,10 @@ enum EditorKeyAction extends KeymapEventAction[EditorEvent]:
         com.serenity.keystroke.events.ExtendSelectionPageUp
       case ExtendSelectionPageDown =>
         com.serenity.keystroke.events.ExtendSelectionPageDown
+      case ExtendSelectionToStartOfFile =>
+        com.serenity.keystroke.events.ExtendSelectionToStartOfFile
+      case ExtendSelectionToEndOfFile =>
+        com.serenity.keystroke.events.ExtendSelectionToEndOfFile
       case MoveToStart        => com.serenity.keystroke.events.MoveToStart
       case MoveToEnd          => com.serenity.keystroke.events.MoveToEnd
       case MoveToStartOfFile  => com.serenity.keystroke.events.MoveToStartOfFile
@@ -94,7 +100,37 @@ enum EditorKeyAction extends KeymapEventAction[EditorEvent]:
 
 object EditorKeyAction:
 
-  val defaultBindings: Map[EditorKeyAction, List[HotkeyTrigger]] = Map(
+  /** The editor's defaults on `osName`. macOS adds its own on top: system-wide there, Option moves by word and Cmd by
+    * line and document, with Shift extending the selection. Its directional focus moves off Option+Arrow to match
+    * (`GlobalDefaultBindings.directionalFocus`).
+    */
+  def defaultBindingsFor(osName: String): Map[EditorKeyAction, List[HotkeyTrigger]] =
+    if HotkeyConfig.isMac(osName) then
+      everyPlatform.map((action, triggers) => action -> (triggers ++ macOnly.getOrElse(action, Nil)))
+    else everyPlatform
+
+  private def arrow(key: com.serenity.keystroke.InputKey, modifiers: com.serenity.keystroke.Modifier*): HotkeyTrigger =
+    HotkeyTrigger(key, None, modifiers.toSet)
+
+  private val macOnly: Map[EditorKeyAction, List[HotkeyTrigger]] =
+    import com.serenity.keystroke.InputKey.{ArrowDown, ArrowLeft, ArrowRight, ArrowUp}
+    import com.serenity.keystroke.Modifier.{Alt, Meta, Shift}
+    Map(
+      EditorKeyAction.MoveWordLeft                 -> List(arrow(ArrowLeft, Alt)),
+      EditorKeyAction.MoveWordRight                -> List(arrow(ArrowRight, Alt)),
+      EditorKeyAction.ExtendSelectionWordLeft      -> List(arrow(ArrowLeft, Alt, Shift)),
+      EditorKeyAction.ExtendSelectionWordRight     -> List(arrow(ArrowRight, Alt, Shift)),
+      EditorKeyAction.MoveToStart                  -> List(arrow(ArrowLeft, Meta)),
+      EditorKeyAction.MoveToEnd                    -> List(arrow(ArrowRight, Meta)),
+      EditorKeyAction.ExtendSelectionToLineStart   -> List(arrow(ArrowLeft, Meta, Shift)),
+      EditorKeyAction.ExtendSelectionToLineEnd     -> List(arrow(ArrowRight, Meta, Shift)),
+      EditorKeyAction.MoveToStartOfFile            -> List(arrow(ArrowUp, Meta)),
+      EditorKeyAction.MoveToEndOfFile              -> List(arrow(ArrowDown, Meta)),
+      EditorKeyAction.ExtendSelectionToStartOfFile -> List(arrow(ArrowUp, Meta, Shift)),
+      EditorKeyAction.ExtendSelectionToEndOfFile   -> List(arrow(ArrowDown, Meta, Shift))
+    )
+
+  private val everyPlatform: Map[EditorKeyAction, List[HotkeyTrigger]] = Map(
     EditorKeyAction.MoveLeft  -> List(HotkeyTrigger(com.serenity.keystroke.InputKey.ArrowLeft, None, Set.empty)),
     EditorKeyAction.MoveRight -> List(HotkeyTrigger(com.serenity.keystroke.InputKey.ArrowRight, None, Set.empty)),
     EditorKeyAction.MoveUp    -> List(HotkeyTrigger(com.serenity.keystroke.InputKey.ArrowUp, None, Set.empty)),
@@ -213,6 +249,20 @@ object EditorKeyAction:
     EditorKeyAction.MoveToEndOfFile -> List(
       HotkeyTrigger(com.serenity.keystroke.InputKey.End, None, Set(com.serenity.keystroke.Modifier.Ctrl))
     ),
+    EditorKeyAction.ExtendSelectionToStartOfFile -> List(
+      HotkeyTrigger(
+        com.serenity.keystroke.InputKey.Home,
+        None,
+        Set(com.serenity.keystroke.Modifier.Ctrl, com.serenity.keystroke.Modifier.Shift)
+      )
+    ),
+    EditorKeyAction.ExtendSelectionToEndOfFile -> List(
+      HotkeyTrigger(
+        com.serenity.keystroke.InputKey.End,
+        None,
+        Set(com.serenity.keystroke.Modifier.Ctrl, com.serenity.keystroke.Modifier.Shift)
+      )
+    ),
     EditorKeyAction.PageUp   -> List(HotkeyTrigger(com.serenity.keystroke.InputKey.PageUp, None, Set.empty)),
     EditorKeyAction.PageDown -> List(HotkeyTrigger(com.serenity.keystroke.InputKey.PageDown, None, Set.empty)),
     EditorKeyAction.ExtendSelectionPageUp -> List(
@@ -259,6 +309,9 @@ object EditorKeyAction:
       HotkeyTrigger(com.serenity.keystroke.InputKey.F3, None, Set(com.serenity.keystroke.Modifier.Shift))
     )
   )
+
+  // Declared after the maps it reads: a val initialised before them would read them as null.
+  val defaultBindings: Map[EditorKeyAction, List[HotkeyTrigger]] = defaultBindingsFor(HotkeyOverrides.runningOs)
 
   given KeymapActionCodec[EditorKeyAction] with
     def values: List[EditorKeyAction]                              = EditorKeyAction.values.toList

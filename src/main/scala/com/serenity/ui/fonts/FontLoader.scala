@@ -11,6 +11,9 @@ object FontLoader:
 
   /** The prose and UI face the application ships (#2788), drawn from the bundle even where the machine has its own. */
   val BundledProseFontFamily = "Noto Sans"
+
+  /** The serif the application ships, which the Writing preset sets prose in. */
+  val BundledSerifFontFamily = "Noto Serif"
   val ToolbarIconFontFamily  = "Material Icons Round"
 
   enum TextScaleMode(val configKey: String):

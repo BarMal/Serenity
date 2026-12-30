@@ -14,14 +14,18 @@ import com.serenity.ui.layout.WrappedLineCache
   * PageDown into unseen text (#2489); laid out ahead into the wrap cache the move reads, the move finds it all wrapped.
   * Nothing is shown from it: the geometry is dropped and only the cache keeps what it wrapped.
   *
-  * It runs on [[ScrollCountExecutor]]'s threads, which already measure rows off the input path, and like them takes the
-  * wrap cache's and row index's monitors only to read and store an entry, never while it wraps. A newer commit (an
-  * edit, a resize, a font change) replaces a pending run; one already running finishes for its own state, under its own
-  * keys.
+  * It runs on [[LayoutAheadExecutor]]'s threads, and like the counting threads takes the wrap cache's and row index's
+  * monitors only to read and store an entry, never while it wraps. A newer commit (an edit, a resize, a font change)
+  * replaces a pending run; one already running finishes for its own state, under its own keys.
   */
 trait WrapAhead:
   /** `state` was just committed. */
   def after(state: AppState): Unit
+
+  /** Work to start once a frame showing `state`, just handed to [[after]], is on screen: it would take cores from that
+    * frame if it started sooner. It runs on the thread that reports the frame, so it only hands off.
+    */
+  def onceShown(state: AppState): Option[() => Unit] = None
 
 object WrapAhead:
 
@@ -29,9 +33,19 @@ object WrapAhead:
 
   /** Both `first` and `second`, in that order, for every commit. */
   def both(first: WrapAhead, second: WrapAhead): WrapAhead =
-    state =>
-      first.after(state)
-      second.after(state)
+    new WrapAhead:
+      def after(state: AppState): Unit =
+        first.after(state)
+        second.after(state)
+
+      override def onceShown(state: AppState): Option[() => Unit] =
+        List(first, second)
+          .flatMap(_.onceShown(state))
+          .reduceOption((one, other) =>
+            () =>
+              one()
+              other()
+          )
 
   /** How long the input stays quiet before the window is laid out: a burst of typing gives it no gap, typing at a
     * steady pace or paging does.
@@ -42,7 +56,7 @@ object WrapAhead:
   def prefetching(
     prepare: AppState => Unit,
     timer: QuietTimer = QuietTimer.shared,
-    executor: Executor = ScrollCountExecutor.shared,
+    executor: Executor = LayoutAheadExecutor.shared,
     quiet: FiniteDuration = QuietPeriod,
     failures: PrepareFailures = PrepareFailures.logging()
   ): WrapAhead =

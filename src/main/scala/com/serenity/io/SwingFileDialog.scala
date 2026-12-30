@@ -20,6 +20,7 @@ object SwingFileDialog:
 
   def apply(parent: Component, selection: FileDialogSelection.Decision): FileDialog =
     FileDialog(
+      description = selection.description,
       chooseOpenFile = initialDirectory =>
         choose(parent, selection, AwtFileDialog.LOAD, initialDirectory, None, _.showOpenDialog(parent)),
       chooseSaveFile = (initialDirectory, suggestedFileName) =>

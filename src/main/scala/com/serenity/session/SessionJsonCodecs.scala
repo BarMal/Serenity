@@ -1,6 +1,6 @@
 package com.serenity.session
 
-import com.serenity.config.{AppConfig, BundledProseFontMigration}
+import com.serenity.config.{AppConfig, BundledProseFontMigration, TextMarginMigration}
 import com.serenity.richtext.*
 import com.serenity.ui.layout.given
 import com.serenity.ui.layout.{SessionDockedPanel, SessionWorkspaceNode}
@@ -192,10 +192,13 @@ given Decoder[SessionState] = Decoder.instance { cursor =>
     focus       <- cursor.get[Option[SessionFocus]]("focus")
     bufferOrder <- cursor.get[List[Int]]("bufferOrder")
     stored      <- cursor.get[AppConfig]("config")
-    config =
+    withFont =
       if schemaVersion.value < SessionState.BundledProseFontSchema.value then
         BundledProseFontMigration.toBundledDefault(stored)
       else stored
+    config =
+      if schemaVersion.value < SessionState.TextMarginSchema.value then TextMarginMigration.toLayoutMargin(withFont)
+      else withFont
     themeName         <- cursor.get[String]("themeName")
     recentFiles       <- cursor.getOrElse[List[String]]("recentFiles")(Nil)
     recentFilesByMode <- cursor.getOrElse[Map[String, List[String]]]("recentFilesByMode")(Map.empty)

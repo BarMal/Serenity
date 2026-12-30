@@ -223,7 +223,7 @@ class SessionManager(
             case true =>
               decodes
                 .decoded(path)
-                .map(sessionState => Some(sessionState.themeName))
+                .map(sessionState => Some(sessionState.restoredThemeName))
                 .handleErrorWith(error =>
                   logger.warn(error)(s"[SESSION] Failed to read current session theme from $path").as(None)
                 )
@@ -245,10 +245,10 @@ class SessionManager(
     readSessionFile(sessionFileName) { sessionState =>
       for
         theme <- themeManager
-          .initializeWithTheme(sessionState.themeName)
+          .initializeWithTheme(sessionState.restoredThemeName)
           .handleErrorWith(_ =>
             logger.warn(s"[SESSION] Theme '${sessionState.themeName}' not found, using default") >>
-              themeManager.initializeWithTheme("dark")
+              themeManager.initializeWithTheme()
           )
         restored <- SessionState.toAppStateIO(sessionState, theme, restoreFiles)
         _        <- logger.info(s"[SESSION] Session loaded successfully with ${sessionState.buffers.size} buffers")

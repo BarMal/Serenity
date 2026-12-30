@@ -10,8 +10,8 @@ class WritingPresetSpec extends AnyFlatSpec with Matchers:
 
   private val writing = BuiltInUiPresets.builtIn("Writing").map(_.config.surfaceConfig).getOrElse(fail("no Writing"))
 
-  "The Writing preset" should "wrap at 66 characters of the prose font" in {
-    writing.wrapColumn shouldBe WrapColumn.Ch(66)
+  "The Writing preset" should "wrap at 63 characters of the prose font" in {
+    writing.wrapColumn shouldBe WrapColumn.Ch(63)
   }
 
   it should "leave 4% of the height above and below, and two cells at each side" in {

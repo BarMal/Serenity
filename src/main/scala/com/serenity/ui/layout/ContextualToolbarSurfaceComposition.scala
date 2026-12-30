@@ -60,7 +60,7 @@ object ContextualToolbarSurfaceComposition:
     val items          = ContextualToolbar.itemsFor(state)
     val normalized     = toolbarState.normalized(items)
     val itemGapRows    = state.effectiveUiElementGap
-    val itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(toolbarContent, state.persisted.config.interfaceDensity)
+    val itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(toolbarContent, state.persisted.config)
 
     val resolvedRows =
       ContextualToolbarContentResolver.resolve(toolbarState, state, frameRect, SurfaceRenderMode.Floating).rows
@@ -197,11 +197,12 @@ object ContextualToolbarSurfaceComposition:
       cursorOffset = row.cursorColumn,
       segments = row.segments,
       layout = row.layout match
-        case OverlayRowLayout.Distributed     => SurfacePaintLayout.Distributed
-        case OverlayRowLayout.Plain           => SurfacePaintLayout.Plain
-        case OverlayRowLayout.Split           => SurfacePaintLayout.Split
-        case OverlayRowLayout.Columns         => SurfacePaintLayout.Columns
-        case OverlayRowLayout.PriorityColumns => SurfacePaintLayout.Plain
+        case OverlayRowLayout.Distributed        => SurfacePaintLayout.Distributed
+        case OverlayRowLayout.Plain              => SurfacePaintLayout.Plain
+        case OverlayRowLayout.Split              => SurfacePaintLayout.Split
+        case OverlayRowLayout.Columns            => SurfacePaintLayout.Columns
+        case OverlayRowLayout.PriorityColumns    => SurfacePaintLayout.Plain
+        case OverlayRowLayout.List(shape, parts) => SurfacePaintLayout.List(shape, parts)
     )
 
   private def plan(

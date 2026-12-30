@@ -1,5 +1,6 @@
 package com.serenity.ui.skia
 
+import com.serenity.ui.fonts.BundledFamily
 import org.jetbrains.skia.{Data, FontMgr, Typeface}
 
 /** One font file the application bundles, with the family and style of the face it holds. */
@@ -37,17 +38,17 @@ private[skia] object BundledFaces:
     BundledFont("/fonts/MonaspaceNeon-Regular.otf", "Monaspace Neon", bold = false, italic = false),
     BundledFont("/fonts/MonaspaceNeon-Bold.otf", "Monaspace Neon", bold = true, italic = false),
     BundledFont("/fonts/MaterialIconsRound-Regular.otf", "Material Icons Round", bold = false, italic = false),
-    BundledFont("/fonts/CourierPrime-Regular.ttf", "Courier Prime", bold = false, italic = false),
-    BundledFont("/fonts/CourierPrime-Bold.ttf", "Courier Prime", bold = true, italic = false),
-    BundledFont("/fonts/CourierPrime-Italic.ttf", "Courier Prime", bold = false, italic = true),
-    BundledFont("/fonts/CourierPrime-BoldItalic.ttf", "Courier Prime", bold = true, italic = true),
     BundledFont("/fonts/NotoEmoji-Regular.ttf", "Noto Emoji", bold = false, italic = false),
-    BundledFont("/fonts/NotoEmoji-Bold.ttf", "Noto Emoji", bold = true, italic = false),
-    BundledFont("/fonts/NotoSans-Regular.ttf", "Noto Sans", bold = false, italic = false),
-    BundledFont("/fonts/NotoSans-Bold.ttf", "Noto Sans", bold = true, italic = false),
-    BundledFont("/fonts/NotoSans-Italic.ttf", "Noto Sans", bold = false, italic = true),
-    BundledFont("/fonts/NotoSans-BoldItalic.ttf", "Noto Sans", bold = true, italic = true)
-  )
+    BundledFont("/fonts/NotoEmoji-Bold.ttf", "Noto Emoji", bold = true, italic = false)
+  ) ++ BundledFamily.all.flatMap(facesOf)
+
+  private def facesOf(family: BundledFamily): List[BundledFont] =
+    List(
+      ("Regular", false, false),
+      ("Bold", true, false),
+      ("Italic", false, true),
+      ("BoldItalic", true, true)
+    ).map((face, bold, italic) => BundledFont(s"/fonts/${family.filePrefix}-$face.ttf", family.name, bold, italic))
 
   lazy val default: BundledFaces = BundledFaces(Fonts, readResource)
 
