@@ -94,7 +94,7 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
 
   "StateManagerSurfacePopupEffects" should "toggle from the initial dark theme to light" in {
     val fixture = harness()
-    AppState.initial.persisted.theme.name shouldBe "dark"
+    AppState.initial.persisted.theme.name shouldBe "harbour-dark"
 
     fixture.popups.interpretThemeIntent(ThemeIntent.ToggleTheme, AppState.initial).unsafeRunSync()
 
@@ -108,7 +108,7 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
 
     fixture.popups.interpretThemeIntent(ThemeIntent.ToggleTheme, lightState).unsafeRunSync()
 
-    fixture.stateRef.get.unsafeRunSync().persisted.theme.name shouldBe "dark"
+    fixture.stateRef.get.unsafeRunSync().persisted.theme.name shouldBe "harbour-dark"
   }
 
   it should "reload the buffer's current theme by name" in {

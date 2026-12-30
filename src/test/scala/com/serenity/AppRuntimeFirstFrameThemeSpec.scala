@@ -92,13 +92,13 @@ class AppRuntimeFirstFrameThemeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be drawn in the saved theme when the OS does not say" in {
-    firstFrame(followSystem = true, IO.pure(OsAppearance.Unknown))._1 shouldBe "dark"
+    firstFrame(followSystem = true, IO.pure(OsAppearance.Unknown))._1 shouldBe "harbour-dark"
   }
 
   it should "still be drawn, in the saved theme, when the detector never answers" in {
-    firstFrame(followSystem = true, IO.never)._1 shouldBe "dark"
+    firstFrame(followSystem = true, IO.never)._1 shouldBe "harbour-dark"
   }
 
   "The first frame with follow_system off" should "be drawn in the saved theme without asking the OS" in {
-    firstFrame(followSystem = false, IO.pure(OsAppearance.Light)) shouldBe (("dark", 0))
+    firstFrame(followSystem = false, IO.pure(OsAppearance.Light)) shouldBe (("harbour-dark", 0))
   }

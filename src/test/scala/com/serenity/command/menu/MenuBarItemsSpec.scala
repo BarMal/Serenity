@@ -58,8 +58,20 @@ class MenuBarItemsSpec extends AnyFlatSpec with Matchers:
     items.flatMap(_.checked) should contain(true)
   }
 
-  it should "leave out what nests in a submenu, which a later change opens" in {
+  it should "give a submenu one row, titled after it, opening its own items" in {
     val nested = MenuEntry.Submenu(MenuTitle.Session, List(MenuEntry.Item(CommandId("undo"))))
-    val recent = MenuEntry.Dynamic(DynamicSource.RecentFiles)
-    itemsOf(spec(MenuEntry.Item(CommandId("redo")), nested, recent)).map(_.label) shouldBe List(command("redo").label)
+    itemsOf(spec(MenuEntry.Item(CommandId("redo")), nested)).map(item => (item.label, item.action)) shouldBe List(
+      command("redo").label -> MenuBarItem.Action.Run(command("redo")),
+      "Session"             -> MenuBarItem.Action.Open(List(itemsOf(spec(MenuEntry.Item(CommandId("undo")))).head))
+    )
+  }
+
+  it should "give a section the shell nests under a title, such as Open Recent, a submenu row" in {
+    val recent = itemsOf(spec(MenuEntry.Dynamic(DynamicSource.RecentFiles)))
+    recent.map(_.label) shouldBe List(DynamicMenu.OpenRecentTitle)
+    recent.head.action match
+      case MenuBarItem.Action.Open(items) =>
+        items.map(_.action) shouldBe List(MenuBarItem.Action.Nothing)
+        items.map(_.enabled) shouldBe List(false)
+      case other => fail(s"expected a submenu row, got $other")
   }

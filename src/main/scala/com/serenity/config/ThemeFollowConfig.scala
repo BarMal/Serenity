@@ -1,5 +1,6 @@
 package com.serenity.config
 
+import com.serenity.ui.theme.DefaultThemeName
 import com.serenity.ui.theme.appearance.OsAppearance
 
 /** The operating-system appearances `theme.light`, `theme.dark` and `theme.high_contrast` can each be given a theme
@@ -14,7 +15,7 @@ enum AppearanceSlot:
 final case class ThemeFollowConfig(
     followSystem: Boolean = false,
     lightTheme: String = "light",
-    darkTheme: String = "dark",
+    darkTheme: String = DefaultThemeName.Current,
     highContrastTheme: String = "high-contrast"
 ):
 

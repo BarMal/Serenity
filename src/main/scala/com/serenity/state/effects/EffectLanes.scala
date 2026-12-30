@@ -48,13 +48,14 @@ object EffectLanes:
     */
   def resource(
     onFailure: (Lane.Scheduled, Throwable) => IO[Unit],
-    beforeEachJob: IO[Unit] = IO.unit
+    beforeEachJob: IO[Unit] = IO.unit,
+    delayClock: DelayClock = DelayClock.real
   ): Resource[IO, EffectLanes] =
     for
       supervisor <- Supervisor[IO](await = false)
       table      <- Resource.make(IO.ref(LaneTable.empty))(table => table.modify(_.release).flatMap(signalOnly))
       lanes      <- Resource.eval(IO.deferred[EffectLanes])
-      delayed    <- Resource.make(DelayedSubmissions.create(handOver(lanes)))(_.discard)
+      delayed    <- Resource.make(DelayedSubmissions.create(handOver(lanes), delayClock))(_.discard)
       _          <- Resource.eval(supervisor.supervise(delayed.run))
       supervised = SupervisedLanes(supervisor, table, delayed, onFailure, beforeEachJob)
       _ <- Resource.eval(lanes.complete(supervised))

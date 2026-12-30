@@ -492,6 +492,7 @@ object ConfigGenerators:
       smartPunctuation <- Gen.oneOf(true, false)
       spell            <- genSpellCheckConfig
       largeFile        <- genLargeFilePolicy
+      unhighlighted    <- Gen.oneOf(UnhighlightedCode.values.toList)
       appMode          <- genAppModeConfig
       status           <- genStatusLineConfig
       exportTypography <- genExportTypographyConfig
@@ -512,7 +513,8 @@ object ConfigGenerators:
         syntaxHighlightingEnabled = syntax,
         spellCheck = spell,
         smartPunctuationEnabled = smartPunctuation,
-        largeFile = largeFile
+        largeFile = largeFile,
+        unhighlightedCode = unhighlighted
       ),
       appModeConfig = appMode,
       statusLine = status,

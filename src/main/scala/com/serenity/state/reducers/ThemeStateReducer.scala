@@ -5,14 +5,15 @@ import com.serenity.ui.theme.Theme
 
 object ThemeStateReducer:
 
+  /** The theme settings name for the other brightness, so a toggle and its return are the user's two choices. A theme
+    * is judged by its page, not its name.
+    */
   def toggleTarget(state: AppState): String =
-    state.persisted.theme.name match
-      case "light"                                    => "dark"
-      case "dark"                                     => "light"
-      case "default-light"                            => "default-dark"
-      case "default-dark"                             => "default-light"
-      case name if name.toLowerCase.contains("light") => "default-dark"
-      case _                                          => "default-light"
+    val follow = state.persisted.config.themeFollowConfig
+    if isDark(state.persisted.theme) then follow.lightTheme else follow.darkTheme
+
+  private def isDark(theme: Theme): Boolean =
+    Theme.luminance(theme.background) < Theme.EqualContrastLuminanceThreshold
 
   def applyTheme(theme: Theme, state: AppState): ReducerResult =
     ReducerResult.noEffects(state.copy(persisted = state.persisted.copy(theme = theme)))
