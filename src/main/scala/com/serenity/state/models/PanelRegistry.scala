@@ -52,7 +52,7 @@ object PanelId:
       case SurfaceContent.CommentLens(_)            => None
       case SurfaceContent.ModalWorkflow(_)          => None
       case SurfaceContent.Terminal(_, _)            => Some(ProjectOutput)
-      case SurfaceContent.ShortcutsHelp(_)          => None
+      case SurfaceContent.ShortcutsHelp(_, _)       => None
       case SurfaceContent.TabList(_, _)             => None
       case SurfaceContent.RecentFilesInMode(_, _)   => None
       case SurfaceContent.TabBar(_, _)              => None

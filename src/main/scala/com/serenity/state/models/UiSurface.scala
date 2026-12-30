@@ -251,7 +251,9 @@ final case class ContextMenu(
 final case class ShortcutHelpEntry(label: String, keys: String)
 
 /** One named section of the shortcuts-help reference, e.g. "Files" or "Selecting Text". */
-final case class ShortcutHelpGroup(title: String, entries: List[ShortcutHelpEntry])
+final case class ShortcutHelpGroup(title: String, entries: List[ShortcutHelpEntry]):
+  /** Its heading and its entries, a row each. */
+  def rowCount: Int = entries.size + 1
 
 /** One row of the mode/tab corner widget's tab list (issue #1307): `title` is the buffer's display name (a file's name,
   * or `Buffer <id>` for one not yet saved to disk) -- never the full path, matching `RendererPaneChrome.renderHeader`'s
@@ -366,7 +368,7 @@ enum SurfaceContent:
   /** The toggleable keyboard-shortcuts reference (issue #1247) -- a snapshot of `ShortcutsHelpContent.build`, taken
     * when `AppEventReducer.toggleShortcutsHelp` opens the surface, not re-derived on every render.
     */
-  case ShortcutsHelp(groups: List[ShortcutHelpGroup])
+  case ShortcutsHelp(groups: List[ShortcutHelpGroup], scroll: ListScroll = ListScroll())
 
   /** The mode/tab corner widget's tab-list summon (issue #1307) -- a snapshot of `TabListContent.build`, taken when
     * `AppEventReducer.toggleTabList` opens the surface, not re-derived on every render (same trade-off as

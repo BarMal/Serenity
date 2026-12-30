@@ -489,7 +489,7 @@ object AccessibilitySnapshot:
       case SurfaceContent.Outline(_, _, _, _)                     => "Outline"
       case SurfaceContent.Comments(_, _, _)                       => "Comments"
       case SurfaceContent.Diagnostics(_, _, _)                    => "Diagnostics"
-      case SurfaceContent.ShortcutsHelp(_)                        => "Keyboard shortcuts"
+      case SurfaceContent.ShortcutsHelp(_, _)                     => "Keyboard shortcuts"
       case SurfaceContent.TabList(_, _)                           => "Open tabs"
       case SurfaceContent.TabBar(_, _)                            => "Tab bar"
       case SurfaceContent.RecentFilesInMode(mode, _)              => s"Recent in ${mode.toString} mode"

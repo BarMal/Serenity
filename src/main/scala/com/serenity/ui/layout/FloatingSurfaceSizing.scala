@@ -27,7 +27,7 @@ private[layout] object FloatingSurfaceSizing:
           state,
           contentRect.width - (borderCells * 2)
         ) + (borderCells * 2)
-      case SurfaceContent.CommandPalette(_) | SurfaceContent.ShortcutsHelp(_) |
+      case SurfaceContent.CommandPalette(_) | SurfaceContent.ShortcutsHelp(_, _) |
           SurfaceContent.ModalWorkflow(Modal.FileWorkflow(_)) =>
         capWidth(contentRect.width)
       // The command picker is the palette (#2577), so it keeps the palette's width.
@@ -106,10 +106,10 @@ private[layout] object FloatingSurfaceSizing:
       case SurfaceContent.Terminal(_, _) | SurfaceContent.Outline(_, _, _, _) | SurfaceContent.Comments(_, _, _) |
           SurfaceContent.Diagnostics(_, _, _) | SurfaceContent.MarkdownPreview(_, _) =>
         math.min(8, math.max(4, maxHeight - 1))
-      case SurfaceContent.ShortcutsHelp(groups) =>
+      case SurfaceContent.ShortcutsHelp(groups, _) =>
         // Wants enough rows for every group heading plus its entries, but never more than the viewport allows --
         // `resolveShortcutsHelp` clips to whatever height it is actually given.
-        math.min(maxHeight - 1, math.max(4, groups.map(g => g.entries.size + 1).sum + 2))
+        math.min(maxHeight - 1, math.max(4, groups.map(_.rowCount).sum + 2))
       case SurfaceContent.TabList(entries, _) =>
         // Scales with the number of open tabs rather than the fixed `commandSurfaceMaxHeight` cap the command
         // palette itself is still capped by (issue #1045) -- a many-tab session should see all of its tabs, not
