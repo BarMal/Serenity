@@ -269,13 +269,20 @@ class HotkeyConfigSpec extends AnyFlatSpec with Matchers:
     HotkeyAction.FocusDown
   )
 
-  it should "bind directional focus to Alt+Arrow on every platform, without a conflict" in
-    List("Linux", "Windows 11", "Mac OS X").foreach { os =>
+  it should "bind directional focus to Alt+Arrow on Linux and Windows, without a conflict" in
+    List("Linux", "Windows 11").foreach { os =>
       val bindings = HotkeyConfig.defaultBindingsFor(os)
       directionalFocusActions.map(action => bindings(action).map(_.render)) shouldBe
         List(List("alt+left"), List("alt+right"), List("alt+up"), List("alt+down"))
       HotkeyConfig.validate(bindings) shouldBe Right(())
     }
+
+  it should "bind directional focus to Cmd+Option+Arrow on macOS, where Option+Arrow moves by word" in {
+    val bindings = HotkeyConfig.defaultBindingsFor("Mac OS X")
+    directionalFocusActions.map(action => bindings(action).map(_.render)) shouldBe
+      List(List("alt+meta+left"), List("alt+meta+right"), List("alt+meta+up"), List("alt+meta+down"))
+    HotkeyConfig.validate(bindings) shouldBe Right(())
+  }
 
   it should "round-trip a rebound directional focus key" in {
     val configFile = TestTemp.file("serenity-focus-left", ".conf")
