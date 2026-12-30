@@ -90,7 +90,7 @@ class PinnedPanelLayoutSpec extends AnyFlatSpec with Matchers:
 
     val layout = LayoutEngine.calculateLayout(state, expandViewport)
 
-    layout.expandedPanelRect shouldBe Some(ActivePane.textRect(state, layout))
+    layout.expandedPanelRect shouldBe Some(layout.editorPanelRect)
     ActivePane.textRect(state, layout) shouldBe ActivePane.textRect(
       baseState,
       LayoutEngine.calculateLayout(baseState, expandViewport)

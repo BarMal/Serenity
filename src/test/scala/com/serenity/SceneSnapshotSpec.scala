@@ -74,6 +74,23 @@ class SceneSnapshotSpec extends AnyFlatSpec with Matchers:
     state.persisted.layout.workspaceTree shouldBe Some(tree)
   }
 
+  it should "give a maximised docked surface the whole workspace, line numbers' space included" in {
+    val panelId = SurfaceId("outline")
+    val docked =
+      DockedPanelFixtures.dock(ChromeOn.initial, panelId, SurfaceContent.Outline(Nil), PanelPosition.Left, 20)
+    val layout = docked.persisted.layout
+    val state = docked.copy(persisted =
+      docked.persisted.copy(layout =
+        layout.copy(maximizedWorkspaceNodeId = layout.workspaceTree.flatMap(_.nodeIdForSurface(panelId)))
+      )
+    )
+
+    val scene = UiSceneSnapshot.from(state, viewport)
+
+    scene.workspace.find(_.id == SceneNodeId.Surface(panelId)).map(_.frameRect) shouldBe
+      Some(scene.calculatedLayout.editorPanelRect)
+  }
+
   it should "own the editor contract and visible text snapshots consumed by clients" in {
     val state  = AppState.initial
     val scene  = UiSceneSnapshot.from(state, viewport)
