@@ -71,8 +71,11 @@ private[renderer] object OverlayListRowRenderer:
     if shape == ListRowShape.TwoLine then
       surface.setForegroundColor(rowForeground)
       surface.setBackgroundColor(rowBackground)
+      // The glyph pass is shifted in by the text inset; the blank is the row's background, so it starts at the row.
       surface.text.withLogicalPixelRow(y + 1, firstLine + cellMetrics.lineHeight) {
-        CharacterRenderer.renderStringPlain(surface, x, y + 1, " " * width)
+        surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
+          CharacterRenderer.renderStringPlain(surface, x, y + 1, " " * width)
+        }
       }
 
     placement.title.foreach(draw(_, parts.title, bold = selected))
