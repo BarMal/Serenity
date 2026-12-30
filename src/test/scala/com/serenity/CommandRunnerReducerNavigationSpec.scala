@@ -179,7 +179,7 @@ class CommandRunnerReducerNavigationSpec extends AnyFlatSpec with Matchers:
     val registry          = CommandRegistry.default
     given CommandRegistry = registry
     val runner = CommandRunner.empty
-      .activate(registry, AppConfig.conventional)
+      .activate(registry, AppConfig.conventional.withSettingsGroupPreviews(true))
       .openSettings
     val surface = UiSurface(
       SurfaceId("command-runner"),

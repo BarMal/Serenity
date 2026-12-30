@@ -48,14 +48,11 @@ object IndentationChoice:
     )
 
 final private[manager] class IndentationEffects(
-    currentState: IO[AppState],
-    commitState: (AppState, AppState) => IO[Unit]
+    commitTransition: (AppState => AppState) => IO[Unit]
 ):
 
   def chooseIndentation: IO[Unit] =
-    currentState.flatMap(current => IndentationChoice.withPickerOpened(current).fold(IO.unit)(commitState(_, current)))
+    commitTransition(current => IndentationChoice.withPickerOpened(current).getOrElse(current))
 
   def setIndentation(bufferId: BufferId, settings: Option[IndentationSettings]): IO[Unit] =
-    currentState.flatMap(current =>
-      commitState(IndentationChoice.withIndentation(current, bufferId, settings), current)
-    )
+    commitTransition(IndentationChoice.withIndentation(_, bufferId, settings))

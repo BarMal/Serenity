@@ -335,6 +335,9 @@ private[layout] object PanelContentResolver:
   private def emptyStateRow(message: String): OverlayRow =
     OverlayRow(message, segments = List(OverlaySegment(message, tone = OverlayTone.Muted)))
 
+  private def sectionHeadingRow(title: String): OverlayRow =
+    OverlayRow(title, segments = List(OverlaySegment(title, tone = OverlayTone.Muted)))
+
   /** The toggleable keyboard-shortcuts reference (issue #1247). Deliberately not layout-kind-branched like
     * `resolveOutline`/`resolveDiagnostics` above -- there is no "current" entry to highlight or compact down to a
     * one-line summary, so every render mode gets the same group-then-entries listing, clipped to what `rect` fits.
@@ -347,7 +350,7 @@ private[layout] object PanelContentResolver:
     val maxRows = math.max(1, rect.height - 2)
     val rows = groups
       .flatMap { group =>
-        OverlayRow(group.title) :: group.entries.map(entry => OverlayRow(s"${entry.label}: ${entry.keys}"))
+        sectionHeadingRow(group.title) :: group.entries.map(entry => OverlayRow(s"${entry.label}: ${entry.keys}"))
       }
       .take(maxRows)
     ResolvedSurfaceContent(SurfaceContentResolver.titleFor(mode, "Keyboard Shortcuts"), rows = rows)

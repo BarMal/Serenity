@@ -381,9 +381,10 @@ object ConfigGenerators:
       cursorGap <- Gen.option(
         double(AppConfig.MinCommandRunnerCursorGapRows, AppConfig.MaxCommandRunnerCursorGapRows)
       )
-      keyHints     <- Gen.oneOf(true, false)
-      peekEnabled  <- Gen.oneOf(true, false)
-      peekModifier <- oneOfEnum(Modifier.values)
+      keyHints      <- Gen.oneOf(true, false)
+      groupPreviews <- Gen.oneOf(true, false)
+      peekEnabled   <- Gen.oneOf(true, false)
+      peekModifier  <- oneOfEnum(Modifier.values)
       peekTapWindow <- Gen.choose(
         AppConfig.MinCommandRunnerCursorPeekTapWindowMillis,
         AppConfig.MaxCommandRunnerCursorPeekTapWindowMillis
@@ -441,6 +442,7 @@ object ConfigGenerators:
       commandRunnerItemGapRows = itemGap,
       commandRunnerCursorGapRows = cursorGap,
       commandRunnerShowKeyHints = keyHints,
+      settingsGroupPreviews = groupPreviews,
       commandRunnerCursorPeekEnabled = peekEnabled,
       commandRunnerCursorPeekModifier = peekModifier,
       commandRunnerCursorPeekTapWindowMillis = peekTapWindow,

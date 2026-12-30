@@ -74,7 +74,7 @@ private[manager] class StateManagerComposition(
   private val filePersistence =
     new StateManagerFilePersistence(
       modelCommit.currentState,
-      modelCommit.commitState,
+      modelCommit.commitTransition,
       runtimeFileManager,
       runtimeSessionPersistence,
       runtimeLogger,
@@ -86,8 +86,7 @@ private[manager] class StateManagerComposition(
     )
 
   private val discardedTextRecovery = new DiscardedTextRecovery(
-    modelCommit.currentState,
-    modelCommit.commitState,
+    modelCommit.commitTransition,
     discardedCopies,
     runtimeFileManager,
     operations.showNotice,
@@ -131,10 +130,11 @@ private[manager] class StateManagerComposition(
     override val windowFullScreen          = runtimeWindowFullScreen
 
   private val effectEditorPort: EffectEditorPort = new EffectEditorPort:
-    def enqueueEvent(event: Event): IO[Unit]                   = operations.enqueueEvent(event)
-    override def ensureOnDispatcher(write: IO[Unit]): IO[Unit] = operations.dispatcher.ensureOn(write)
-    def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
-      modelCommit.commitState(newState, fallbackState)
+    def enqueueEvent(event: Event): IO[Unit]                         = operations.enqueueEvent(event)
+    override def ensureOnDispatcher(write: IO[Unit]): IO[Unit]       = operations.dispatcher.ensureOn(write)
+    def commitTransition(transition: AppState => AppState): IO[Unit] = modelCommit.commitTransition(transition)
+    def commitTransitionReturning[A](transition: AppState => (AppState, A)): IO[A] =
+      modelCommit.commitTransitionReturning(transition)
     def updateModelValidated(transition: Model => Option[Model]): IO[Unit] =
       modelCommit.updateValidated(transition)
     def scheduleDocumentAnalysis(): IO[Unit]                     = operations.scheduleDocumentAnalysis()
@@ -203,6 +203,7 @@ private[manager] class StateManagerComposition(
     def recoverDiscardedText(copyId: Option[String]): IO[Unit] = discardedTextRecovery.recover(copyId)
     def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]  = filePersistence.forceSaveExistingBuffer(bufferId)
     def loadFile(path: Path): IO[Unit]                         = filePersistence.loadFile(path)
+    def openFileAtLine(path: Path, line: Int): IO[Unit]        = filePersistence.openFileAtLine(path, line)
     def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
       filePersistence.openFromExplorer(path, preview)
     def openFile(path: Path): IO[Unit]                               = filePersistence.openFile(path)
@@ -248,8 +249,8 @@ private[manager] class StateManagerComposition(
       workflow.submitReplaceWorkflowEffect(surfaceId)
     def resolveClose(choice: CloseWorkflowChoice): IO[Unit] =
       workflow.resolveClose(choice)
-    def openReloadConflictModal(state: AppState, bufferId: BufferId, bufferLabel: String): IO[Unit] =
-      workflow.openReloadConflictModal(state, bufferId, bufferLabel)
+    def openReloadConflictModal(bufferId: BufferId, bufferLabel: String): IO[Unit] =
+      workflow.openReloadConflictModal(bufferId, bufferLabel)
     def createFileWorkflowDirectoriesEffect(surfaceId: SurfaceId): IO[Unit] =
       workflow.createFileWorkflowDirectoriesEffect(surfaceId)
     def restoreSessionIntoCurrentViewport(restoredState: AppState, currentState: AppState): AppState =

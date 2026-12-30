@@ -205,6 +205,7 @@ object RendererFramePlanner:
         keptOff {
           RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome, spills.map(_._2))
           RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow, spills.map(_._2))
+          RendererCursorReadout.render(state, context, editorRenderPlan, dirtyByRow)
         }
         spills.foreach { (owner, painted) =>
           framePlan.foreach(plan => RowSpillPass.repair(state, context, editorRenderPlan, plan, keptOff, painted))
@@ -313,26 +314,29 @@ object RendererFramePlanner:
         val effectiveDamage =
           if inputsOrPanesChanged || geometryChanged then Damage.Everything else bufferDamageSinceLastDraw
 
-        // A ghost is derived from a note's text and from which chapters are empty, neither of which a buffer's own
-        // damage reports. Rows whose ghost changed are found by comparing frames below; the screen's repaint region
-        // has no such comparison, so it is withheld from panes showing ghosts.
-        val ghostPaneIds =
-          panes.filter((_, record) => RendererChapterGhosts.paneShowsGhosts(state, record.bufferId)).keySet
+        // A ghost is derived from a note's text and from which chapters are empty, and the readout from where the caret
+        // rests, none of which a buffer's own damage reports. Rows whose overlay changed are found by comparing frames
+        // below; the screen's repaint region has no such comparison, so it is withheld from panes showing either.
+        val previousGhosts = context.caches.frameState.previousRowGhostsFor(persistenceKey)
+        val ghostPaneIds = panes.filter { (paneId, record) =>
+          RendererChapterGhosts.paneShowsGhosts(state, record.bufferId) || RowOverlays.hasReadout(record.rowOverlays) ||
+          previousGhosts.get(paneId).exists(RowOverlays.hasReadout)
+        }.keySet
         val movable =
           RendererScrollReuse.rowsMayMove(state, context, renderPlan, persistenceKey, effectiveDamage, geometryChanged)
-        val previousGhosts = context.caches.frameState.previousRowGhostsFor(persistenceKey)
-        val widened        = !PreservedPixels.clipsKeptPixels(context.surface)
+        val widened = !PreservedPixels.clipsKeptPixels(context.surface)
         val redraws = panes.map { (paneId, record) =>
           val moving = movable && renderPlan.columnSnapshotsFor(paneId).isEmpty
-          val ghostRows = DropCapLayout.closedOverGlyphs(
+          // Found once the rows that move are known: an overlay moved with its row's pixels is already where it shows.
+          def overlayRows(previousRowOf: Int => Int) = DropCapLayout.closedOverGlyphs(
             DirtyLineDiff.dilate(
-              RendererChapterGhosts.changedRows(previousGhosts.getOrElse(paneId, Vector.empty), record.rowGhosts),
+              RowOverlays
+                .changedRows(previousGhosts.getOrElse(paneId, Vector.empty), record.rowOverlays, previousRowOf),
               record.rowRects.length
             ),
             record.snapshot
           )
-          val dirty =
-            damageDirtyRows(effectiveDamage, record, persistenceKey, context.caches, !moving, widened) ++ ghostRows
+          val dirty = damageDirtyRows(effectiveDamage, record, persistenceKey, context.caches, !moving, widened)
           paneId -> RendererScrollReuse.planPane(
             state,
             context,
@@ -341,10 +345,11 @@ object RendererFramePlanner:
             record,
             persistenceKey,
             dirty,
-            moving
+            moving,
+            overlayRows
           )
         }
-        context.caches.frameState.rememberRowGhosts(persistenceKey, panes.view.mapValues(_.rowGhosts).toMap)
+        context.caches.frameState.rememberRowGhosts(persistenceKey, panes.view.mapValues(_.rowOverlays).toMap)
         val dirtyRowsByPane = redraws.map((paneId, redraw) => paneId -> redraw.dirtyRows)
 
         val chrome = RendererChromePlan.plan(

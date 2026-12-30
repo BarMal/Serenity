@@ -270,6 +270,9 @@ final case class AppConfig(
   def withCommandRunnerShowKeyHints(enabled: Boolean): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(commandRunnerShowKeyHints = enabled))
 
+  def withSettingsGroupPreviews(enabled: Boolean): AppConfig =
+    withSurfaceConfig(surfaceConfig.copy(settingsGroupPreviews = enabled))
+
   /** Enable or disable the experimental cursor-peek prototype (off by default). */
   def withCommandRunnerCursorPeekEnabled(enabled: Boolean): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(commandRunnerCursorPeekEnabled = enabled))

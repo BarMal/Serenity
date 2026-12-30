@@ -489,6 +489,7 @@ object ConfigFileFormat:
     field("ui.command_runner.item_gap_rows", "Blank rows between two results"),
     field("ui.command_runner.cursor_gap_rows", "Rows between the cursor and a command runner opened near it"),
     field("ui.command_runner.show_key_hints", "Show each command's key binding beside it"),
+    field("ui.settings.group_previews", "Preview a selected settings group's contents beneath it, dimmed"),
     field(
       "ui.command_runner.cursor_peek.enabled",
       "Hold or double-tap a bare modifier to peek the command runner near the cursor"
