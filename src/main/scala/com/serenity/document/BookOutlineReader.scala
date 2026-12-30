@@ -28,7 +28,7 @@ object BookOutlineReader:
       previous.filter(_.confDir == project.dir).fold(Map.empty[Path, BookSource])(_.sources.map(s => s.path -> s).toMap)
     project.sources.toVector
       .traverse(path => sourceAt(path, kept.get(path), maxBytes))
-      .map(BookOutline(project.dir, _))
+      .map(BookOutline(project.dir, _, project.goal))
 
   private def sourceAt(path: Path, before: Option[BookSource], maxBytes: Long)(using Balance): IO[BookSource] =
     stampOf(path).flatMap {
@@ -38,24 +38,29 @@ object BookOutlineReader:
           case Some(unchanged)               => IO.pure(unchanged)
           case None if stamp.size > maxBytes => IO.pure(BookSource(path, Some(stamp), Left(BookSource.TooLarge)))
           case None =>
-            headingsOf(path).attempt.map(read =>
-              BookSource(path, Some(stamp), read.leftMap(_ => BookSource.Unreadable))
-            )
+            contentsOf(path).attempt.map {
+              case Right((headings, words)) => BookSource(path, Some(stamp), Right(headings), Some(words))
+              case Left(_)                  => BookSource(path, Some(stamp), Left(BookSource.Unreadable))
+            }
     }
 
   private def stampOf(path: Path): IO[Option[BookSource.Stamp]] =
     IO.blocking(BookSource.Stamp(Files.size(path), Files.getLastModifiedTime(path).toMillis)).attempt.map(_.toOption)
 
-  private def headingsOf(path: Path)(using Balance): IO[List[Symbol]] =
+  /** A source's headings, and its whole word count: headings and any text before the first heading are the writer's
+    * words too, so the book's count takes every one, unlike a section's.
+    */
+  private def contentsOf(path: Path)(using Balance): IO[(List[Symbol], Int)] =
     FileType.fromPath(path) match
-      case FileType.WordOpenXmlDocument => DocxDocumentCodec.read(path).map(richHeadings)
-      case FileType.OpenDocumentText    => OdtDocumentCodec.read(path).map(richHeadings)
-      case FileType.RichText            => RtfDocumentCodec.read(path).map(richHeadings)
+      case FileType.WordOpenXmlDocument => DocxDocumentCodec.read(path).map(richContents)
+      case FileType.OpenDocumentText    => OdtDocumentCodec.read(path).map(richContents)
+      case FileType.RichText            => RtfDocumentCodec.read(path).map(richContents)
       case _ =>
         IO.blocking(Files.readString(path, StandardCharsets.UTF_8)).map { text =>
           val content = Rope(text)
-          SectionWordCounts.attach(content, MarkdownHeadingIndex.build(content).headings.toList)
+          (SectionWordCounts.attach(content, MarkdownHeadingIndex.build(content).headings.toList), content.wordCount)
         }
 
-  private def richHeadings(document: RichTextDocument)(using Balance): List[Symbol] =
-    SectionWordCounts.attach(Rope(document.plainText), DocumentOutline.headingsOf(document))
+  private def richContents(document: RichTextDocument)(using Balance): (List[Symbol], Int) =
+    val content = Rope(document.plainText)
+    (SectionWordCounts.attach(content, DocumentOutline.headingsOf(document)), content.wordCount)
