@@ -1,6 +1,6 @@
 package com.serenity.perf
 
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, DockedCornerStyle}
 import com.serenity.keystroke.events.{
   DeleteBackward,
   ExtendSelectionDown,
@@ -177,5 +177,55 @@ class OverhangingRowsFramesSpec extends AnyFlatSpec with Matchers with ColdFrame
         session.apply(MoveDown, "the selection dropped")
         session.apply(ScrollDown(1), "a row down")
         withClue(s"ink $name, scale $scale: ")(session.mismatches shouldBe Nil)
+      }
+    }
+
+  private val underMargin = baseConfig.withDockedCornerStyle(DockedCornerStyle.Floating)
+
+  "A pane with a margin over its text" should "have its first row below the top of the window" in {
+    val session = Session(RichTextDocument.fromPlainText(solid(Up)), 1.0, inBars(underMargin))
+    session.markModified()
+    session.apply(InsertChar('a'), "a letter")
+    val kept = session.planOfLastFrame.toList.flatMap(_.preserved).filter(rect => rect.widthPx > 0 && rect.heightPx > 0)
+    kept.map(_.yPx).minOption.getOrElse(0) should be > 0
+  }
+
+  it should "keep what its first row hangs there while other rows are redrawn or every row moves" in
+    eachCase(solid, underMargin) { session =>
+      session.markModified()
+      session.placeCursor(8, 3)
+      session.apply(InsertChar('\n'), "a line broken")
+      session.apply(DeleteBackward, "and joined")
+      session.apply(ScrollDown(1), "a row down")
+      session.apply(ScrollDown(3), "three rows down")
+      session.apply(ScrollUp(2), "two rows up")
+      session.apply(PageDown, "a page down")
+    }
+
+  it should "gain and lose that ink with the bar that hangs it" in
+    eachCase(alternating, underMargin) { session =>
+      session.markModified()
+      session.placeCursor(0, 1)
+      session.apply(InsertChar(Up), "a bar in the first row")
+      session.placeCursor(4, 1)
+      session.apply(InsertChar('a'), "a letter further down")
+      session.placeCursor(0, 2)
+      session.apply(DeleteBackward, "the bar taken away")
+      session.apply(InsertChar('a'), "a letter in its place")
+    }
+
+  it should "do so in panes side by side and stacked" in
+    List(false, true).foreach { stacked =>
+      eachCase(solid, underMargin) { session =>
+        session.markModified()
+        session.split(solid(Both), stacked, "a second pane")
+        session.apply(InsertChar(Up), "a bar in its first row")
+        session.apply(DeleteBackward, "and taken away")
+        session.placeCursor(3, 1)
+        session.apply(InsertChar('a'), "a letter in one pane")
+        session.apply(ScrollDown(1), "a pane scrolled")
+        session.focusPane(0, "back to the first")
+        session.apply(InsertChar('a'), "a letter there")
+        session.apply(DeleteBackward, "and taken away")
       }
     }

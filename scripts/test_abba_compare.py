@@ -83,6 +83,52 @@ class AllocationThresholdTest(unittest.TestCase):
         self.assertEqual(abba.compare(_runs("x", [1.0] * 4), _runs("x", [1.0] * 4)), [])
 
 
+def _batched(name: str, batches_and_allocs: list[tuple[int, int]]) -> list[dict]:
+    return [{name: abba.Row(name, 1.0, 1.0, alloc, alloc, None, None, None, batch)} for batch, alloc in batches_and_allocs]
+
+
+class AllocationAtEqualBatchTest(unittest.TestCase):
+    """A row whose frames alternate, a light one and a heavy one, reads its allocation per call over however many calls
+    the runner's calibration put in a batch, and that changes from launch to launch: one call at a time reads the light
+    or the heavy frame, two read their average. Its allocation is compared only between runs of one batch size, so a
+    launch's calibration cannot block it (#3328: about 249 kB a frame one at a time and 305 kB two at a time, on both
+    builds)."""
+
+    def test_a_mix_of_batch_sizes_does_not_block_when_each_size_reads_the_same(self):
+        a = _batched("x", [(1, 249_000), (2, 305_000), (1, 249_000), (2, 305_000)])
+        b = _batched("x", [(2, 305_000), (2, 305_000), (1, 249_000), (2, 305_000)])
+        self.assertEqual(abba.compare(a, b), [])
+
+    def test_more_allocation_at_one_batch_size_still_blocks(self):
+        a = _batched("x", [(1, 100_000), (2, 150_000), (1, 100_000), (2, 150_000)])
+        b = _batched("x", [(1, 120_000), (2, 180_000), (1, 120_000), (2, 180_000)])
+        self.assertEqual([f.metric for f in abba.compare(a, b)], ["allocation_p50_bytes"])
+
+    def test_a_row_with_no_batch_size_in_common_is_not_judged_on_allocation_and_is_named(self):
+        a = _batched("x", [(1, 100_000)] * 4)
+        b = _batched("x", [(2, 200_000)] * 4)
+        self.assertEqual(abba.compare(a, b), [])
+        self.assertEqual(abba.rows_without_a_shared_batch(a, b), ["x"])
+
+    def test_rows_without_a_batch_are_compared_as_before(self):
+        self.assertEqual(
+            [f.metric for f in abba.compare(_runs("x", [1.0] * 4, alloc=100_000), _runs("x", [1.0] * 4, alloc=109_000))],
+            ["allocation_p50_bytes"],
+        )
+        self.assertEqual(abba.rows_without_a_shared_batch(_runs("x", [1.0] * 4, alloc=1), _runs("x", [1.0] * 4, alloc=1)), [])
+
+    def test_the_csv_batch_column_is_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "run.csv"
+            path.write_text(
+                "Serenity performance benchmarks\n"
+                "name,iterations,warmup_invocations,batch,min_ms,p50_ms,p95_ms,max_ms,allocation_p50_bytes,"
+                "allocation_p95_bytes,retained_bytes,allocation_all_threads_p50_bytes,allocation_all_threads_p95_bytes\n"
+                "x,128,10,2,0.1,0.2,0.3,0.4,305000,310000,,,\n"
+            )
+            self.assertEqual(abba._load_runs([str(path)])[0]["x"].batch, 2)
+
+
 def _all_threads_runs(name: str, own: int, all_threads: int | None) -> list[dict]:
     return [{name: abba.Row(name, 1.0, 1.0, own, own, None, all_threads, all_threads)} for _ in range(4)]
 
