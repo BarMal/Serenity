@@ -60,7 +60,7 @@ object ScenePrefetch:
     layOut: AppState => Option[Page],
     warm: (Page, () => Boolean) => Unit,
     timer: QuietTimer = QuietTimer.shared,
-    executor: Executor = ScrollCountExecutor.shared
+    executor: Executor = LayoutAheadExecutor.shared
   ): WrapAhead =
     val latest   = new AtomicReference[Option[AppState]](None)
     val laidOut  = new AtomicReference[Option[(AppState, Option[Page])]](None)
@@ -103,7 +103,7 @@ object ScenePrefetch:
   private[manager] def scheduled(
     prepare: AppState => Unit,
     timer: QuietTimer = QuietTimer.shared,
-    executor: Executor = ScrollCountExecutor.shared,
+    executor: Executor = LayoutAheadExecutor.shared,
     quiet: FiniteDuration = WrapAhead.QuietPeriod,
     failures: WrapAhead.PrepareFailures = WrapAhead.PrepareFailures.logging()
   ): WrapAhead =
