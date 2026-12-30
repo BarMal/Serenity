@@ -60,3 +60,12 @@ class SharedSidesSpec extends AnyFlatSpec with Matchers:
 
     SharedSides.of(left, layouts) shouldBe SharedSides.Unshared
   }
+
+  "A pane under another" should "abut it only where their contents meet" in {
+    val above = left -> layout(6, 2, 104, 30)
+
+    SharedSides.abutsPaneAbove(belowLeft, Map(above, belowLeft -> layout(6, 32, 104, 30))) shouldBe true
+    SharedSides.abutsPaneAbove(belowLeft, Map(above, belowLeft -> layout(6, 33, 104, 29))) shouldBe false
+    SharedSides.abutsPaneAbove(belowRight, Map(above, belowRight -> layout(110, 32, 104, 30))) shouldBe false
+    SharedSides.abutsPaneAbove(left, Map(above, belowLeft -> layout(6, 32, 104, 30))) shouldBe false
+  }

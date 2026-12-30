@@ -1,7 +1,7 @@
 package com.serenity.session
 
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream}
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, Path, StandardCopyOption}
 import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
@@ -163,6 +163,47 @@ final class RevisionHistory private (
         _ <- IO.whenA(counted != existing)(writeIndex(folder, document, counted))
       yield counted
     )
+
+  /** Gives `document`, opened with no history of its own, the history it left behind when it was moved or renamed
+    * outside Serenity: the one history whose newest version holds `digest` and whose document is no longer where it was
+    * kept. A copy (the original still there), a match among several, or a file edited since adopts nothing.
+    */
+  def adoptMoved(document: Path, digest: String): IO[Boolean] =
+    exclusively(
+      for
+        target   <- folderOf(document)
+        hasOwn   <- IO.blocking(Files.exists(target.resolve(RevisionHistory.IndexFileName)))
+        adoptees <- if hasOwn then IO.pure(Nil) else movedAway(target, digest)
+        adopted <- adoptees match
+          case List((folder, record)) => adopt(folder, record, target, document).as(true)
+          case _                      => IO.pure(false)
+      yield adopted
+    )
+
+  private def movedAway(target: Path, digest: String): IO[List[(Path, DocumentVersions)]] =
+    documentFolders
+      .map(_.filterNot(_ == target))
+      .flatMap(
+        _.flatTraverse(folder =>
+          IO.blocking(Files.exists(folder.resolve(RevisionHistory.IndexFileName))).flatMap {
+            case false => IO.pure(Nil)
+            case true =>
+              readRecord(folder).flatMap(record =>
+                if record.path.isEmpty || !record.versions.headOption.exists(_.digest == digest) then IO.pure(Nil)
+                else
+                  IO.blocking(Files.notExists(Path.of(record.path)))
+                    .map(gone => Option.when(gone)(folder -> record).toList)
+              )
+          }
+        )
+      )
+
+  private def adopt(folder: Path, record: DocumentVersions, target: Path, document: Path): IO[Unit] =
+    IO.blocking {
+      if Files.isDirectory(target) then Files.delete(target)
+      Files.move(folder, target, StandardCopyOption.ATOMIC_MOVE)
+    } >> writeIndex(target, document, record.versions) >>
+      logger.info(s"[HISTORY] $document keeps the versions kept for ${record.path}")
 
   private def readContent(folder: Path, version: Version): IO[Array[Byte]] =
     IO.blocking(RevisionHistory.gunzip(Files.readAllBytes(folder.resolve(version.contentFile))))
