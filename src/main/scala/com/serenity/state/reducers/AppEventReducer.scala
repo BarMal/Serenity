@@ -128,6 +128,12 @@ object AppEventReducer:
       case MenuBarAltTapped =>
         ReducerResult.noEffects(if state.runtime.menuBar.open.isDefined then state.withoutContextMenu else state)
 
+      case MenuBarDrawnInApp =>
+        val presence = MenuBarState.Presence.of(state.persisted.config.menuBarMode, drawnInApp = true)
+        ReducerResult.noEffects(
+          state.copy(runtime = state.runtime.copy(menuBar = state.runtime.menuBar.copy(presence = presence)))
+        )
+
       case MenuBarAltHeld(held) =>
         ReducerResult.noEffects(
           state.copy(runtime = state.runtime.copy(menuBar = state.runtime.menuBar.withAltHeld(held)))

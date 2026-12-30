@@ -39,7 +39,10 @@ object FrontendRuntime:
   /** What a frontend's menus need of the running application: the model to read when one opens, and a way to run an
     * effect from a UI callback that is not itself inside the runtime.
     */
-  final case class MenuHost(readModel: IO[Model], runAsync: IO[Unit] => Unit)
+  /** What a window's menu bar works through: the model to read, a way to run work off its own thread, and the app's
+    * events, for a window that tells the application something about its menus.
+    */
+  final case class MenuHost(readModel: IO[Model], runAsync: IO[Unit] => Unit, applyEvent: Event => IO[Unit])
 
 /** The rendering/input bundle a concrete launch builds once its real Swing or terminal resource is acquired
   * (`Main.runGui`/`TuiRuntime.run`), and `AppRuntime.run` takes to get its rendering and input behaviour from -- issue
@@ -77,5 +80,9 @@ final case class FrontendRuntime(
     framePresenting: Option[FramePresenting] = None
 ):
 
-  def menuResource(readModel: IO[Model], runAsync: IO[Unit] => Unit): Resource[IO, Unit] =
-    menus.fold(Resource.unit[IO])(_(FrontendRuntime.MenuHost(readModel, runAsync)))
+  def menuResource(
+    readModel: IO[Model],
+    runAsync: IO[Unit] => Unit,
+    applyEvent: Event => IO[Unit]
+  ): Resource[IO, Unit] =
+    menus.fold(Resource.unit[IO])(_(FrontendRuntime.MenuHost(readModel, runAsync, applyEvent)))

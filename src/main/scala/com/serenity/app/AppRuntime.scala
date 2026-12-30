@@ -316,7 +316,11 @@ object AppRuntime:
                 Option.when(makeStateManager.isEmpty)(dictionaryCache)
               )
                 .flatMap(_ =>
-                  runtime.menuResource(stateManager.getModel, dispatchIfRunning(resizeCallbackDispatcher)(_))
+                  runtime.menuResource(
+                    stateManager.getModel,
+                    dispatchIfRunning(resizeCallbackDispatcher)(_),
+                    stateManager.applyEvent
+                  )
                 )
                 .surround {
                   val idlePhase = AppRuntimeRenderLoops.idleRenderPhase(

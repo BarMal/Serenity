@@ -9,7 +9,9 @@ import com.serenity.keystroke.events.{
   CursorPeekModifierPressed,
   CursorPeekModifierReleased,
   CursorPeekOtherKeyPressed,
-  Event
+  Event,
+  MenuBarAltHeld,
+  MenuBarAltTapped
 }
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.ui.layout.CellMetrics
@@ -31,13 +33,14 @@ class SdlKeyGesturesSpec extends AnyFlatSpec with Matchers:
 
   private def run(
     summon: SummonConfig = SummonConfig(),
-    cursorPeek: Boolean = false
+    cursorPeek: Boolean = false,
+    menuBar: Boolean = false
   )(events: (Long, SdlEvent)*): List[PendingInput] =
     val settings = SdlInputTranslation.Settings(
       () => cells,
       () => cells,
       wheelScrollLines = 3,
-      SdlKeyGestures.Settings(() => summon, () => cursorPeek)
+      SdlKeyGestures.Settings(() => summon, () => cursorPeek, () => menuBar)
     )
     events
       .foldLeft((SdlInputTranslation.State.initial, List.empty[PendingInput])) {
@@ -158,4 +161,58 @@ class SdlKeyGesturesSpec extends AnyFlatSpec with Matchers:
       CursorPeekModifierReleased(Modifier.Ctrl, 40L),
       CursorPeekOtherKeyPressed
     ) :+ escape
+  }
+
+  private def menuSignals(produced: List[PendingInput]): List[Event] =
+    produced.collect { case PendingInput.Ready(event @ (_: MenuBarAltHeld | MenuBarAltTapped)) => event }
+
+  private val ctrlMod = code("SDL_KMOD_LCTRL")
+  private val f       = 'f'.toInt
+  private val click   = SdlEvent.MouseButton(down = true, button = 1, clicks = 1, x = 10f, y = 10f)
+
+  "Alt tapped on its own, with a menu bar drawn" should "say Alt was held, let go and tapped" in {
+    menuSignals(run(menuBar = true)(0L -> down(altKey, alt), 80L -> up(altKey))) shouldBe
+      List(MenuBarAltHeld(true), MenuBarAltHeld(false), MenuBarAltTapped)
+  }
+
+  it should "say Alt was held once while it repeats" in {
+    menuSignals(
+      run(menuBar = true)(
+        0L   -> down(altKey, alt),
+        300L -> down(altKey, alt, repeat = true),
+        330L -> down(altKey, alt, repeat = true),
+        400L -> up(altKey)
+      )
+    ) shouldBe List(MenuBarAltHeld(true), MenuBarAltHeld(false), MenuBarAltTapped)
+  }
+
+  "Alt used with another key" should "keep it held for the letters but be no tap" in {
+    menuSignals(
+      run(menuBar = true)(0L -> down(altKey, alt), 20L -> down(f, alt), 40L -> up(f, alt), 60L -> up(altKey))
+    ) shouldBe List(MenuBarAltHeld(true), MenuBarAltHeld(false))
+  }
+
+  "Alt pressed with Ctrl already down, as AltGr is on Windows," should "be neither held alone nor a tap" in {
+    menuSignals(
+      run(menuBar = true)(
+        0L  -> down(ctrl, ctrlMod),
+        20L -> down(altKey, ctrlMod | alt),
+        40L -> up(altKey, ctrlMod),
+        60L -> up(ctrl)
+      )
+    ) shouldBe Nil
+  }
+
+  "A click while Alt is down" should "make its release no tap" in {
+    menuSignals(run(menuBar = true)(0L -> down(altKey, alt), 20L -> click, 60L -> up(altKey))) shouldBe
+      List(MenuBarAltHeld(true), MenuBarAltHeld(false))
+  }
+
+  "The window losing the keyboard while Alt is held" should "let Alt go, with no tap when it comes back up" in {
+    menuSignals(run(menuBar = true)(0L -> down(altKey, alt), 20L -> focusLost, 60L -> up(altKey))) shouldBe
+      List(MenuBarAltHeld(true), MenuBarAltHeld(false))
+  }
+
+  "Alt with no menu bar drawn" should "say nothing to a menu bar" in {
+    menuSignals(run()(0L -> down(altKey, alt), 80L -> up(altKey))) shouldBe Nil
   }

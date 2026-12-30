@@ -90,6 +90,9 @@ final case class ChromeSummonReleased(element: ChromeElement) extends GlobalAppE
 /** Alt was pressed and released on its own: it opens the menu bar's first menu, or closes the open one. */
 case object MenuBarAltTapped extends GlobalAppEvent
 
+/** The window leaves its menu bar to the application, which draws one as `ui.menu_bar` says. */
+case object MenuBarDrawnInApp extends GlobalAppEvent
+
 /** Alt went down on its own (`held`) or came up, for the menu bar's underlined letters. */
 final case class MenuBarAltHeld(held: Boolean) extends GlobalAppEvent
 

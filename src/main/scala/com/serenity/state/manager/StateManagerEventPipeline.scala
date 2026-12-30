@@ -508,7 +508,7 @@ final private[manager] class StateManagerEventPipeline(
           _: CloseTabById | MoveTabLeft | MoveTabRight | _: FocusInDirection | ToggleChapterGhosts | OpenChapterNote |
           OpenKeywordNote | ToggleNotesPin | _: RunCommand | SettingsPreviewAbandoned | _: ActivateBuffer |
           _: OpenRecentPath | _: OpenRecentFolder | _: ChromeSummonPressed | _: ChromeSummonReleased |
-          ChromeSummonLocked | _: ChromeSummonToggled | _: MenuBarAltHeld =>
+          ChromeSummonLocked | _: ChromeSummonToggled | _: MenuBarAltHeld | MenuBarDrawnInApp =>
         reduced
       case _: CursorPeekModifierPressed | _: CursorPeekModifierReleased | CursorPeekOtherKeyPressed =>
         reductions.commitReduced(state => EventPipelineTransitions.withCursorPeekAnchorResolved(result(state)))
