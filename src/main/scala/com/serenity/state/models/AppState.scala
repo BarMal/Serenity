@@ -89,6 +89,11 @@ final case class AppState(
     if runtime.capabilities.isCellGrid then persisted.config.terminalHeadingSettings
     else persisted.config.headingSettings
 
+  /** [[effectiveHeadingSettings]] as a layout of this state's documents needs them. */
+  def layoutHeadingSettings: HeadingSettings =
+    if runtime.capabilities.isCellGrid then persisted.config.terminalLayoutHeadingSettings
+    else persisted.config.layoutHeadingSettings
+
   /** [[LineNumberLayout.marginLeft]], resolved the same way as [[effectiveUiElementGap]]. */
   def effectiveLineNumberMarginLeft: Int =
     persisted.config.surfaceConfig.lineNumberLayout.marginLeft.getOrElse(

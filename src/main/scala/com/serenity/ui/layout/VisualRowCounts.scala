@@ -151,7 +151,10 @@ object VisualRowCounts:
     // A row the layout painted is the truth the certificate answers to: a line it calls one row that was painted as
     // more means it is wrong for this font, so it goes and every line it counted is counted again.
     val contradicted =
-      painted.exists((line, rows) => rows != 1 && certified.exists(callsOneRow(_, line)))
+      painted.exists((line, rows) =>
+        rows != 1 && !richText.mayRestyleSource(lineText(line)) &&
+          certified.exists(callsOneRow(_, line))
+      )
     if contradicted then
       val _ = certificates.revoke(certificateKey)
     lazy val nominalAdvances: Option[NominalAdvances] = if contradicted then None else certified
@@ -159,7 +162,8 @@ object VisualRowCounts:
       known(line).getOrElse(wrap(line))
     def wrap(line: Int): Int =
       val text = lineText(line)
-      if nominalAdvances.exists(_.fitsOneRow(text, math.max(1, panelWidthPx))) then 1
+      if !richText.mayRestyleSource(text) && nominalAdvances.exists(_.fitsOneRow(text, math.max(1, panelWidthPx))) then
+        1
       else
         TextLayoutSnapshot
           .boundedVisualLinesForText(

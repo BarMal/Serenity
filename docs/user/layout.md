@@ -23,6 +23,15 @@ With no file to open, both layouts start on the start page. Return to Start Page
 
 The menu bar (`ui.menu_bar`) and the title bar (`window.chrome`) are not part of the layout; see menu-bar.md.
 
+## Full screen
+
+Toggle Full Screen fills the screen with the window and hides its title bar; run it again to return the window to
+where it was, maximized again if it was before. The key is `F11` on Linux and Windows and `Ctrl+Cmd+F` on macOS. The
+display mode never changes, and the terminal has no window to fill, so the command is offered only in the window.
+
+A preset saved while the window is in full screen puts the window into full screen when you apply it; any other
+preset, the built-in ones included, leaves the window as it is.
+
 ## A layout is a starting point
 
 The layout only chooses what those five settings start as. Any of them you write in `config.conf` wins, whichever

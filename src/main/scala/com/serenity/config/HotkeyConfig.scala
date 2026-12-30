@@ -379,9 +379,9 @@ object HotkeyConfig:
 
   /** Keys for registry commands that have no [[HotkeyAction]]; see [[CommandDefaultBindings]]. */
   def defaultCommandBindingsFor(osName: String): Map[String, List[HotkeyTrigger]] =
-    CommandDefaultBindings.forPrimaryModifier(primaryModifierFor(osName))
+    CommandDefaultBindings.forPlatform(primaryModifierFor(osName), isMac(osName))
 
-  private def isMac(osName: String): Boolean = osName.toLowerCase(java.util.Locale.ROOT).contains("mac")
+  private[config] def isMac(osName: String): Boolean = osName.toLowerCase(java.util.Locale.ROOT).contains("mac")
 
   private def primaryModifierFor(osName: String): Modifier = if isMac(osName) then Modifier.Meta else Modifier.Ctrl
 
@@ -467,7 +467,7 @@ object HotkeyConfig:
       // every terminal and by AWT regardless of platform, so it needs none of `forTerminalUse`'s Mac-Cmd rewriting
       // (issue #1213) and no per-OS branching here.
       HotkeyAction.ToggleShortcutsHelp -> List(HotkeyTrigger(InputKey.F1, None, Set.empty))
-    ) ++ GlobalDefaultBindings.directionalFocus ++ GlobalDefaultBindings.goToFile(primaryModifier) ++
+    ) ++ GlobalDefaultBindings.directionalFocus(isMac(osName)) ++ GlobalDefaultBindings.goToFile(primaryModifier) ++
       GlobalDefaultBindings.chapterNotesAndHelpKeys(primaryModifier)
 
   def validate(bindings: Map[HotkeyAction, List[HotkeyTrigger]]): Either[String, Unit] =

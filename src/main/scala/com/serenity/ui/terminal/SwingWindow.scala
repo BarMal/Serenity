@@ -39,7 +39,8 @@ class SwingWindow(
     windowTitle: String = SwingWindow.WindowTitle
 ) extends RenderTarget
     with WindowTitling
-    with CloseRequestRouting:
+    with CloseRequestRouting
+    with SwingFullScreen:
 
   private val usesCustomChrome =
     SwingWindow.shouldUseCustomChrome(
@@ -78,7 +79,7 @@ class SwingWindow(
   private val pendingRepaintRef        = new AtomicReference[Option[SwingWindow.CanvasRepaint]](None)
   private val baseImagePool            = new SwingWindow.ReusableImagePool
   private val layerPresenterRef        = new AtomicReference[Option[LayerPresenter]](None)
-  private val framePresentedRef        = new AtomicReference[Option[() => Unit]](None)
+  private[terminal] val presented      = new FramePresentedListeners
   private val baseImagesPublished      = new AtomicInteger(0)
   private val baseImagesShown          = new AtomicInteger(0)
   private val savedBoundsRef           = new AtomicReference[Option[Rectangle]](None)
@@ -101,7 +102,6 @@ class SwingWindow(
 
   def setOnResize(cb: () => Unit): Unit = onResizeCallbackRef.set(Some(cb))
 
-  /** Register a callback fired with `true` when the window gains keyboard focus and `false` when it loses it. */
   def setOnFocusChange(cb: Boolean => Unit): Unit = onFocusCallbackRef.set(Some(cb))
 
   private val paintProbe = new PaintProbe()
@@ -131,7 +131,7 @@ class SwingWindow(
         g2.dispose()
         paint.finished()
         baseImagesShown.set(shownAtPaint)
-        framePresentedRef.get().foreach(_.apply())
+        presented.fire(shownFrames)
 
   private val accessibilityBridge      = new SwingAccessibilityBridge(canvas, () => imeCarets.latestGeometry)
   private val accessibilityPublishGate = new AccessibilityPublishGate
@@ -227,11 +227,11 @@ class SwingWindow(
     presenter.onDrawStarted(() => stamps.drawStarted())
     if presenter.tellsWhenDrawsEnd then
       presenter.onDrawEnded(hopNanos => stamps.drawFinished(Some(hopNanos)))
-      presenter.onRendered(() => framePresentedRef.get().foreach(_.apply()))
+      presenter.onRendered(() => presented.fire(shownFrames))
     else
       presenter.onRendered { () =>
         stamps.drawFinished()
-        framePresentedRef.get().foreach(_.apply())
+        presented.fire(shownFrames)
       }
 
   private[serenity] def layerPresenter: Option[LayerPresenter] = layerPresenterRef.get()
@@ -246,7 +246,7 @@ class SwingWindow(
   /** `callback` is called on the event thread each time the canvas paints, or the GPU layer draws a frame. The render
     * benchmark times a frame to the last of these.
     */
-  private[serenity] def setOnFramePresented(callback: () => Unit): Unit = framePresentedRef.set(Some(callback))
+  private[serenity] def setOnFramePresented(callback: () => Unit): Unit = presented.setBenchmark(callback)
 
   def acquireBaseImage(width: Int, height: Int, opaque: Boolean): FrameImage =
     baseImagePool.acquire(width, height, opaque)
@@ -287,6 +287,7 @@ class SwingWindow(
   titleSpacerRef.set(Some(chromeTitleBar.titleSpacer))
   chromeTitleRef.set(Some(chromeTitleBar.title))
   titleBarRef.set(Some(chromeTitleBar.panel))
+  protected def fullScreenParts = (frame, Option.when(usesCustomChrome)(chromeTitleBar.panel))
 
   private val chromeNorth = new JPanel(new BorderLayout)
 
@@ -391,7 +392,6 @@ class SwingWindow(
       frame.repaint()
     else frame.pack()
 
-  /** Raises the window for a later launch that handed its files over to this one (#2023). */
   def bringToFront(): Unit =
     SwingUtilities.invokeLater { () =>
       if (frame.getExtendedState & Frame.ICONIFIED) != 0 then

@@ -62,9 +62,17 @@ jobs:
           FETCH_RETRY_SLEEP: '0'
         run: ci/sbt/retry-on-fetch-failure.sh sbt -v app/scalafmtWarmup "app/scalafix --version"
 
+      # Its log is kept for the warning gate below: this step loads the build, resolves dependencies and compiles. An
+      # explicit `shell: bash` runs with pipefail, so the step still fails when sbt does.
       - name: Apply scalafmt and scalafix
         if: ${{ !cancelled() }}
-        run: ci/sbt/retry-on-fetch-failure.sh sbt -v scalafmtAll "Compile / scalafix" "Test / scalafix"
+        shell: bash
+        run: ci/sbt/retry-on-fetch-failure.sh sbt -v scalafmtAll "Compile / scalafix" "Test / scalafix" | tee sbt-style.log
+
+      # Scalac fails on its warnings and sbt's linter on its findings; this fails on any other [warn] sbt printed.
+      - name: Check the build printed no warnings
+        if: ${{ !cancelled() }}
+        run: python3 -m scripts.check_sbt_warnings sbt-style.log
 
       - name: Check style tasks did not change files
         if: ${{ !cancelled() }}
@@ -173,6 +181,7 @@ jobs:
             scripts.test_carry_checksums \
             scripts.test_check_no_dng \
             scripts.test_check_perf_regression \
+            scripts.test_check_sbt_warnings \
             scripts.test_ci_apt_workflow \
             scripts.test_ci_jobs_workflow \
             scripts.test_ci_log_is_quiet \

@@ -79,6 +79,8 @@ final case class Runtime(
     sectionWords: SectionWordMemo = SectionWordMemo(),
     // Never persisted: the headings of the book beside the focused document (#3225), as last read from disk.
     bookOutline: Option[BookOutline] = None,
+    // Never persisted: what the cursor readout says where the caret last rested (#3225).
+    cursorReadout: Option[CursorReadout] = None,
     // Never persisted: the last chrome layouts, which one keystroke's scene, hit-testing and accessibility paths share.
     chromeLayouts: ChromeLayoutMemo = ChromeLayoutMemo(),
     // Never persisted: the wraps measured while locating a caret, which are a function of the state alone.

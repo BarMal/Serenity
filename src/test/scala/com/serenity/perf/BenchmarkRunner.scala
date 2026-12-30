@@ -8,8 +8,9 @@ import java.util.concurrent.atomic.AtomicReference
   */
 object BenchmarkRunner:
 
-  /** Every frame benchmark is tracked by prefix, so a new `laptop.*`, `render.*`, `command_runner.*` or `skia.*`
-    * benchmark is covered without being listed. The set below adds the individually chosen ones from other families.
+  /** Every frame benchmark is tracked by prefix, so a new `laptop.*`, `render.*`, `command_runner.*`, `skia.*` or
+    * `novel.*` benchmark is covered without being listed. The set below adds the individually chosen ones from other
+    * families.
     */
   private val AllocationTrackedPrefixes =
     List(
@@ -24,7 +25,10 @@ object BenchmarkRunner:
       "tui.frame.",
       "tui.input.",
       "skia.",
-      "skia_gl."
+      "skia_gl.",
+      "novel.",
+      "readout.",
+      "readout_off."
     )
 
   private[perf] def tracksAllocation(name: String): Boolean =

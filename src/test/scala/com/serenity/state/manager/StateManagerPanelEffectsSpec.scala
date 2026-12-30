@@ -70,7 +70,8 @@ class StateManagerPanelEffectsSpec extends AnyFlatSpec with Matchers:
         () => calls.update(_ :+ "collapse"),
         target => calls.update(_ :+ s"switch:$target"),
         (target, size) => calls.update(_ :+ s"resize:$target:$size"),
-        _ => IO.unit
+        _ => IO.unit,
+        request => calls.update(_ :+ s"full-screen:$request")
       )
     )
 
@@ -307,6 +308,15 @@ class StateManagerPanelEffectsSpec extends AnyFlatSpec with Matchers:
 
     fixture.calls.get.unsafeRunSync() shouldBe Nil
     fixture.peeks.get.unsafeRunSync() shouldBe List(PeekContent.QuickInfo("Focus a panel to maximise it."))
+  }
+
+  it should "hand full screen to the window, which alone knows whether it is in full screen now" in {
+    val fixture = harness()
+
+    fixture.panels.interpret(ViewIntent.ToggleFullScreen, AppState.initial).unsafeRunSync()
+
+    fixture.calls.get.unsafeRunSync() shouldBe List("full-screen:Toggle")
+    fixture.committedStates.get.unsafeRunSync() shouldBe Nil
   }
 
   it should "leave the panels of the mode being left to the mode transition in the commit" in {

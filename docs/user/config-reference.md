@@ -51,6 +51,7 @@ Large files: a file above warn_above_chars opens with a warning; above tooling_o
 | `notices.placement` | `bottom` | Where notices appear: a strip across the top or the bottom of the window. A question pushes the text aside and waits for an answer; an info or warning overlays the text and leaves by itself |
 | `notices.tint` | `subtle` | How strongly the notice strip is tinted by its level, from the theme's own colours: off, subtle or strong |
 | `notices.accent_bar` | `true` | A bar in the notice level's colour down the notice strip's left edge |
+| `ui.context_menu.dividers` | `true` | A thin line between the groups of the context menu; a terminal shows none |
 | `editor.wrap_column` | `edge` | Where a line wraps inside the text area, in every mode: edge, a count of cells (80) or of the prose font's ch (66ch). With auto gutters a set column is centred. In column mode it is one column's width |
 
 Column mode: an e-reader-style layout of as many columns as fit the wrap column plus the gap between them. Only takes effect while word wrap is also on
@@ -230,6 +231,8 @@ Look
 | `ui.corner_radius` | `12` | Corner radius in pixels (0 to 32; 0 is square; a value outside the range is clamped and reported) |
 | `ui.docked_corner_style` | `flush` | Style of docked panels, the status bar and the tab strip: floating insets them by the element gap so every corner rounds; flush keeps them against the window and rounds only the corners facing the workspace |
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
+| `ui.readout.enabled` | `false` | Show a quiet line after the cursor's line saying where the resting caret is |
+| `ui.readout.rest_ms` | `600` | Milliseconds the caret rests before the readout shows |
 | `ui.layout` | `minimal` | minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off and docked chrome flush against the window; conventional with all of them on and docked chrome floating. It only chooses what those start as: any of their own keys (editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, ui.docked_corner_style) set anywhere in this file wins |
 | `ui.menu_bar` | `hidden` | Menu bar in the desktop window: hidden (every command stays in the command runner), alt (shown while Alt is tapped on its own) or visible (always shown). Applies after restart |
 

@@ -88,6 +88,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withNoticePlacement(NoticePlacement.Top)
     .withNoticeTint(NoticeTint.Strong)
     .withNoticeAccentBar(false)
+    .withContextMenuDividers(false)
     .withColumnMode(true)
     .withWrapColumn(WrapColumn.Cells(60))
     .withColumnGap(4)
@@ -145,6 +146,8 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withUiCornerRadiusPx(20)
     .withDockedCornerStyle(DockedCornerStyle.Floating)
     .withPaneHeaderCorners(PaneHeaderCorners.Square)
+    .withReadoutEnabled(true)
+    .withReadoutRestMillis(900L)
     .withFileDialogMode(FileDialogMode.Swing)
     .withThemeFollowConfig(
       ThemeFollowConfig(followSystem = true, lightTheme = "paper", darkTheme = "ink", highContrastTheme = "contrast")

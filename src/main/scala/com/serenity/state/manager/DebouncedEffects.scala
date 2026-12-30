@@ -26,14 +26,17 @@ private[manager] object DebouncedEffects:
       Some((delay * MaxWaitPerDebounce.toLong).max(MinimumAnalysisMaxWait))
     )
 
+  def readout(rest: FiniteDuration): DebouncedEffect =
+    DebouncedEffect(switchLatest(LaneKey.Readout), rest)
+
   def outlineRefresh(delay: FiniteDuration): DebouncedEffect =
     DebouncedEffect(switchLatest(LaneKey.OutlineRefresh), delay)
 
   val DocumentAnalysis: DebouncedEffect = documentAnalysis(150.millis)
   val FindSearch: DebouncedEffect       = DebouncedEffect(switchLatest(LaneKey.Search), 50.millis)
 
-  def editIdleSessionSave(idle: FiniteDuration): DebouncedEffect =
-    DebouncedEffect(switchLatest(LaneKey.EditIdleSessionSave), idle)
+  def editIdleSessionSave(idle: FiniteDuration, maxWait: Option[FiniteDuration]): DebouncedEffect =
+    DebouncedEffect(switchLatest(LaneKey.EditIdleSessionSave), idle, maxWait)
 
   def autoSave(bufferId: BufferId, delay: FiniteDuration): DebouncedEffect =
     DebouncedEffect(switchLatest(LaneKey.AutoSaveDelay(bufferId)), delay)

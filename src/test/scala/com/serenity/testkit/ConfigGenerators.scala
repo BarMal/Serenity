@@ -258,7 +258,20 @@ object ConfigGenerators:
       menuBar    <- oneOfEnum(MenuBarMode.values)
       fileDialog <- oneOfEnum(FileDialogMode.values)
       layout     <- oneOfEnum(UiLayout.values)
-    yield InterfaceConfig(density, gap, thickness, radius, docked, header, menuBar, fileDialog, layout)
+      readout    <- Gen.oneOf(true, false)
+      rest       <- Gen.choose(0L, 5000L)
+    yield InterfaceConfig(
+      density,
+      gap,
+      thickness,
+      radius,
+      docked,
+      header,
+      menuBar,
+      fileDialog,
+      layout,
+      ReadoutConfig(readout, rest)
+    )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =
     val themeName = Gen.oneOf("light", "dark", "paper", "ink", "high-contrast", "solar")
@@ -353,6 +366,7 @@ object ConfigGenerators:
       noticePlacement     <- oneOfEnum(NoticePlacement.values)
       noticeTint          <- oneOfEnum(NoticeTint.values)
       noticeAccentBar     <- Gen.oneOf(true, false)
+      menuDividers        <- Gen.oneOf(true, false)
       focusedTextBody     <- Gen.oneOf(true, false)
       toolbar             <- Gen.oneOf(true, false)
       toolbarMode         <- oneOfEnum(ToolbarDisplayMode.values)
@@ -417,6 +431,7 @@ object ConfigGenerators:
       noticePlacement = noticePlacement,
       noticeTint = noticeTint,
       noticeAccentBar = noticeAccentBar,
+      contextMenuDividers = menuDividers,
       focusedTextBodyEnabled = focusedTextBody,
       contextualToolbarEnabled = toolbar,
       contextualToolbarDisplayMode = toolbarMode,

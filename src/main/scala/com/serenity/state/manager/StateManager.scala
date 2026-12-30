@@ -96,7 +96,9 @@ final case class RuntimeLifecycle(
     /** Registers the one observer of committed state changes -- input, effect results and background work alike --
       * given the states before and after each commit. Render-loop animation ticks are not reported.
       */
-    observeCommits: ((AppState, AppState) => IO[Unit]) => IO[Unit]
+    observeCommits: ((AppState, AppState) => IO[Unit]) => IO[Unit],
+    /** Tells the state manager a frame showing the model at this many commits, or a later one, is on screen (#3225). */
+    framePresented: Long => IO[Unit]
 )
 
 /** Supplies effects for the language-server interpreter.
@@ -249,7 +251,8 @@ object StateManager:
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
     // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
-    sessionDecodes: SessionDecodes = SessionDecodes()
+    sessionDecodes: SessionDecodes = SessionDecodes(),
+    fullScreen: WindowFullScreen = WindowFullScreen.none
   )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -302,7 +305,8 @@ object StateManager:
         restarter = restarter,
         dictionaryCache = dictionaryCache,
         appearanceDetector = appearanceDetector,
-        sessionDecodes = sessionDecodes
+        sessionDecodes = sessionDecodes,
+        windowFullScreen = fullScreen
       )
     yield runtime
     Resource
@@ -327,7 +331,11 @@ object StateManager:
         listDirectory = StateManagerOperationBoundary.explorerListing(runtime.fileManager.listDirectory),
         wrapCache = runtime.renderCaches.wrappedLines,
         editIdleSessionSave = runtime.policy.saveOnEditIdle.map(idle =>
-          EditIdleSessionSave(idle, runtime.sessionPersistence.maybeSaveSession(_, SessionSaveTrigger.EditIdle))
+          EditIdleSessionSave(
+            idle,
+            runtime.policy.saveOnEditIdleMaxWait,
+            runtime.sessionPersistence.maybeSaveSession(_, SessionSaveTrigger.EditIdle)
+          )
         ),
         announceClosedDocuments = LspDocumentSync.announceClosed(runtime.lspQueue),
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
@@ -401,11 +409,13 @@ object StateManager:
       runtime.fileManager,
       runtime.sessionManager,
       runtime.sessionPersistence,
+      runtime.discardedCopies,
       runtime.renderCaches,
       operations,
       runtime.restarter,
       runtime.appearanceDetector,
-      runtime.configOnDisk
+      runtime.configOnDisk,
+      runtime.windowFullScreen
     )
 
     export composition.*
