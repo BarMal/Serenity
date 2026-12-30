@@ -3,6 +3,7 @@ package com.serenity.ui.theme.config
 import java.nio.file.{Files, Path}
 
 import cats.effect.IO
+import cats.syntax.all.*
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.theme.*
 
@@ -21,6 +22,8 @@ object ConfigurableThemeManager:
       info              <- convertUiToken(config.ui.info.getOrElse(ThemeFieldSchema.infoDefault))
       border            <- ColorParser.parseColor(ThemeFieldSchema.uiBorderField.select(config.ui))
       panelBorder       <- parseOptionalColor(config.ui.panelBorder, border)
+      ownAccent         <- config.ui.accent.traverse(ColorParser.parseColor)
+      ownTextSelection  <- config.ui.textSelection.traverse(convertUiToken)
       margin            <- parseOptionalColor(config.ui.margin, background)
       muted             <- ColorParser.parseColor(ThemeFieldSchema.uiMutedField.select(config.ui))
       placeholder       <- ColorParser.parseColor(ThemeFieldSchema.uiPlaceholderField.select(config.ui))
@@ -37,6 +40,8 @@ object ConfigurableThemeManager:
       error = error,
       warning = warning,
       info = info,
+      ownAccent = ownAccent,
+      ownTextSelection = ownTextSelection,
       border = border,
       panelBorder = panelBorder,
       margin = margin,

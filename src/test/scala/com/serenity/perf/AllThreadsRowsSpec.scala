@@ -53,7 +53,23 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
       "laptop.input.state_manager.wired.typing_burst",
       "laptop.input.state_manager.wired.typing_cadence"
     )
-    inSuite should have size 21
+    inSuite should have size 29
+  }
+
+  it should "flag the novel rows that drive a state manager" in {
+    val novel = PerformanceBenchmarks.names
+      .filter(_.startsWith("novel."))
+      .filter(name => AllThreadsRows(List(declared(name))).head.allThreads)
+    novel should contain theSameElementsAs List(
+      "novel.open.first_frame",
+      "novel.open.squiggles_visible",
+      "novel.open.squiggles_settled",
+      "novel.typing.mid_chapter",
+      "novel.page_down",
+      "novel.jump.far_chapter",
+      "novel.jump.next_heading",
+      "novel.first_page_down_cold"
+    )
   }
 
   "a benchmark declared without the flag" should "measure only its own thread" in {

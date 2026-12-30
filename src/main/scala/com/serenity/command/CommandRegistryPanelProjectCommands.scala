@@ -38,6 +38,12 @@ private[command] object CommandRegistryPanelProjectCommands:
       CommandIntent.View(ViewIntent.ToggleMaximisePanel),
       CommandCategory.View,
       label = "Maximise/Restore Panel"
+    ) :+ Command.typed(
+      "toggle-full-screen",
+      "Fill the screen with the window, without its title bar, or return it to where it was.",
+      CommandIntent.View(ViewIntent.ToggleFullScreen),
+      CommandCategory.View,
+      label = "Toggle Full Screen"
     ) :++ Direction.values.map { direction =>
       Command.typed(
         s"focus-${direction.toString.toLowerCase}",

@@ -95,11 +95,12 @@ final private[manager] class StateManagerFileCapability(
   private def openFile(filePath: Path): IO[Unit] =
     fileFacade.openFile(filePath)
 
+  /** On the dispatcher, as a save a key or command asks for is (#3240): it commits its result where it runs. */
   private def saveBuffer(bufferId: BufferId): IO[Unit] =
-    fileFacade.saveBuffer(bufferId)
+    dispatch(fileFacade.saveBuffer(bufferId))
 
   private def saveBufferAs(bufferId: BufferId, filePath: Path): IO[Unit] =
-    fileFacade.saveBufferAs(bufferId, filePath)
+    dispatch(fileFacade.saveBufferAs(bufferId, filePath))
 
   val fileOpener: FileOpener =
     FileOpener(openFile = openFile, openFolder = folder => dispatch(effects.openFolderAsProjectRoot(folder)))

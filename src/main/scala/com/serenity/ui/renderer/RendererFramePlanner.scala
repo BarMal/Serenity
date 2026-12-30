@@ -16,7 +16,8 @@ final case class FramePlan(
     rowInk: Map[PaneId, PaneRowInk] = Map.empty,
     repaintedChrome: List[PixelRect] = Nil,
     inkModes: Map[PaneId, RowInkMode] = Map.empty,
-    columnRails: FrameColumnRails = FrameColumnRails.empty
+    columnRails: FrameColumnRails = FrameColumnRails.empty,
+    counterBands: FrameCounterBands = FrameCounterBands.empty
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan
@@ -191,17 +192,20 @@ object RendererFramePlanner:
     PanelPainting.forgetStale(state, panels, context.surface, context.caches)
     val chrome     = framePlan.map(_.chrome).getOrElse(ChromeRepaint.Whole)
     val rails      = framePlan.fold(FrameColumnRails.of(context, editorRenderPlan))(_.columnRails)
+    val counters   = framePlan.fold(FrameCounterBands.of(state, context, editorRenderPlan))(_.counterBands)
     val keptOff    = PreservedPixels.of(context, framePlan)
     val dirtyByRow = keptOff.rowsToPaint(framePlan.map(_.dirtyRowsByPane).getOrElse(Map.empty))
     val paintByLayer: Map[LayerId, () => Unit] = Map(
       ChromeLayerId -> { () =>
-        if chrome.paintsAny then keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome, rails))
+        if chrome.paintsAny then
+          keptOff(RendererChromePlan.paint(state, context, editorRenderPlan, chrome, rails, counters))
       },
       EditorContentLayerId -> { () =>
         val spills = RowSpillPass.owner(context, framePlan).map(_ -> PaintedRowSpills())
         keptOff {
           RendererPaneContent.renderEditorPanes(state, context, editorRenderPlan, dirtyByRow, chrome, spills.map(_._2))
           RendererChapterGhosts.render(state, context, editorRenderPlan, dirtyByRow, spills.map(_._2))
+          RendererCursorReadout.render(state, context, editorRenderPlan, dirtyByRow)
         }
         spills.foreach { (owner, painted) =>
           framePlan.foreach(plan => RowSpillPass.repair(state, context, editorRenderPlan, plan, keptOff, painted))
@@ -290,9 +294,10 @@ object RendererFramePlanner:
 
     val plan = context.surface.persistentContentKey
       .map { persistenceKey =>
-        val panes   = RendererPaneSetup.paneRecordsFor(state, context, renderPlan)
-        val rails   = FrameColumnRails.of(context, renderPlan)
-        val paneIds = panes.keySet
+        val panes    = RendererPaneSetup.paneRecordsFor(state, context, renderPlan)
+        val rails    = FrameColumnRails.of(context, renderPlan)
+        val counters = FrameCounterBands.of(state, context, renderPlan)
+        val paneIds  = panes.keySet
         val allPanesReusable =
           renderPlan.paneLayouts.keySet.forall(panes.contains) &&
             state.persisted.layout.orderedPaneIds.forall(panes.contains)
@@ -309,26 +314,29 @@ object RendererFramePlanner:
         val effectiveDamage =
           if inputsOrPanesChanged || geometryChanged then Damage.Everything else bufferDamageSinceLastDraw
 
-        // A ghost is derived from a note's text and from which chapters are empty, neither of which a buffer's own
-        // damage reports. Rows whose ghost changed are found by comparing frames below; the screen's repaint region
-        // has no such comparison, so it is withheld from panes showing ghosts.
-        val ghostPaneIds =
-          panes.filter((_, record) => RendererChapterGhosts.paneShowsGhosts(state, record.bufferId)).keySet
+        // A ghost is derived from a note's text and from which chapters are empty, and the readout from where the caret
+        // rests, none of which a buffer's own damage reports. Rows whose overlay changed are found by comparing frames
+        // below; the screen's repaint region has no such comparison, so it is withheld from panes showing either.
+        val previousGhosts = context.caches.frameState.previousRowGhostsFor(persistenceKey)
+        val ghostPaneIds = panes.filter { (paneId, record) =>
+          RendererChapterGhosts.paneShowsGhosts(state, record.bufferId) || RowOverlays.hasReadout(record.rowOverlays) ||
+          previousGhosts.get(paneId).exists(RowOverlays.hasReadout)
+        }.keySet
         val movable =
           RendererScrollReuse.rowsMayMove(state, context, renderPlan, persistenceKey, effectiveDamage, geometryChanged)
-        val previousGhosts = context.caches.frameState.previousRowGhostsFor(persistenceKey)
-        val widened        = !PreservedPixels.clipsKeptPixels(context.surface)
+        val widened = !PreservedPixels.clipsKeptPixels(context.surface)
         val redraws = panes.map { (paneId, record) =>
           val moving = movable && renderPlan.columnSnapshotsFor(paneId).isEmpty
-          val ghostRows = DropCapLayout.closedOverGlyphs(
+          // Found once the rows that move are known: an overlay moved with its row's pixels is already where it shows.
+          def overlayRows(previousRowOf: Int => Int) = DropCapLayout.closedOverGlyphs(
             DirtyLineDiff.dilate(
-              RendererChapterGhosts.changedRows(previousGhosts.getOrElse(paneId, Vector.empty), record.rowGhosts),
+              RowOverlays
+                .changedRows(previousGhosts.getOrElse(paneId, Vector.empty), record.rowOverlays, previousRowOf),
               record.rowRects.length
             ),
             record.snapshot
           )
-          val dirty =
-            damageDirtyRows(effectiveDamage, record, persistenceKey, context.caches, !moving, widened) ++ ghostRows
+          val dirty = damageDirtyRows(effectiveDamage, record, persistenceKey, context.caches, !moving, widened)
           paneId -> RendererScrollReuse.planPane(
             state,
             context,
@@ -337,10 +345,11 @@ object RendererFramePlanner:
             record,
             persistenceKey,
             dirty,
-            moving
+            moving,
+            overlayRows
           )
         }
-        context.caches.frameState.rememberRowGhosts(persistenceKey, panes.view.mapValues(_.rowGhosts).toMap)
+        context.caches.frameState.rememberRowGhosts(persistenceKey, panes.view.mapValues(_.rowOverlays).toMap)
         val dirtyRowsByPane = redraws.map((paneId, redraw) => paneId -> redraw.dirtyRows)
 
         val chrome = RendererChromePlan.plan(
@@ -352,7 +361,8 @@ object RendererFramePlanner:
           effectiveDamage,
           dirtyRowsByPane,
           geometryChanged,
-          redraws.collect { case (paneId, redraw) if redraw.blits.nonEmpty => paneId }.toSet
+          redraws.collect { case (paneId, redraw) if redraw.blits.nonEmpty => paneId }.toSet,
+          counters
         )
         val keptRows = panes.toList.flatMap {
           case (paneId, record) =>
@@ -360,7 +370,8 @@ object RendererFramePlanner:
             val bleed = RendererChromePlan.withBleed(context)
             record.rowRects.indices.collect { case row if !dirty.contains(row) => bleed(record.rowRects(row)) }
         }
-        val preserved = keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome, rails)
+        val preserved =
+          keptRows ++ RendererChromePlan.preservedRects(state, context, renderPlan, panes, chrome, rails, counters)
         RowSpillPass.carryAlongMovedRows(context, persistenceKey, panes, dirtyRowsByPane)
         val inkModes = RowSpillPass.inkModesOf(context, persistenceKey, panes, dirtyRowsByPane)
         // Only a kept row whose ink reaches past its band is painted beside repainted chrome; a pane painted whole
@@ -368,7 +379,8 @@ object RendererFramePlanner:
         val repaintedChrome =
           if !inkModes.values.exists(_ == RowInkMode.Reaching) then Nil
           else RowSpillPass.repaintedChrome(context, renderPlan, panes, chrome, preserved)
-        val keptBands = keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome)
+        val keptBands =
+          keptRows ++ RendererChromePlan.guardedGutterBands(state, context, renderPlan, panes, chrome, counters)
 
         val rowInk = RowSpillPass.inkOf(
           context,
@@ -436,7 +448,8 @@ object RendererFramePlanner:
           rowInk = rowInk,
           repaintedChrome = repaintedChrome,
           inkModes = inkModes,
-          columnRails = rails
+          columnRails = rails,
+          counterBands = counters
         )
       }
 

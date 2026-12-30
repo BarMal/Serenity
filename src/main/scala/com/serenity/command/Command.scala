@@ -140,6 +140,9 @@ enum ViewIntent:
   /** Maximises the focused panel into the workspace, or restores the maximised one. */
   case ToggleMaximisePanel
 
+  /** Puts the window into borderless full screen, or takes it out (#1999). */
+  case ToggleFullScreen
+
   /** Shows the note for the chapter the cursor is in beside the manuscript, creating it the first time. */
   case OpenChapterNote, OpenKeywordNote
 
@@ -331,6 +334,7 @@ enum TextDisplayIntent:
   */
 enum InterfaceChromeIntent:
   case SetCommandRunnerShowKeyHints(enabled: Boolean)
+  case SetSettingsGroupPreviews(enabled: Boolean)
   case SetUiElementGap(gap: Double)
   case SetUiOutlineThicknessPx(thickness: Int)
   case SetUiCornerRadiusPx(radius: Int)

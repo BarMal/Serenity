@@ -66,7 +66,7 @@ object CommandRunnerSurfaceComposition:
     val frameLayout      = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.CommandPalette(runner))
     val content          = frameLayout.contentRect
     val allItems         = runner.visibleItems
-    val preview          = SettingsSurfaceState.previewRows(allItems, runner.selectedIndex)
+    val preview          = SettingsSurfaceState.shownPreviewRows(runner, allItems, runner.selectedIndex)
     val groupPreviewFull = CommandPaletteContentResolver.groupPreviewRows(preview)
     val hasKeyHint       = showKeyHints && allItems.nonEmpty
     val hasFooter        = allItems.nonEmpty || runner.statusMessage.nonEmpty
@@ -131,7 +131,7 @@ object CommandRunnerSurfaceComposition:
     val content          = frameLayout.contentRect
     val items            = runner.settingsSurfaceItems
     val selectedIndex    = runner.settingsSurfaceSelectedIndex
-    val preview          = SettingsSurfaceState.previewRows(items, selectedIndex)
+    val preview          = SettingsSurfaceState.shownPreviewRows(runner, items, selectedIndex)
     val groupPreviewFull = CommandPaletteContentResolver.groupPreviewRows(preview)
     // Capped to the same claim `itemWindow` itself enforces -- see `forPalette`'s identical note (issue #1548).
     val groupPreview = groupPreviewFull.take(frameLayout.cappedReservedContentRows(items.size, groupPreviewFull.size))

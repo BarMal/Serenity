@@ -95,7 +95,7 @@ class StateManagerFileWorkflowSpec extends AnyFlatSpec with Matchers:
         stateRef.get,
         NoOpLogger.impl[IO],
         new FileManager(),
-        (newState, _) => stateRef.set(newState),
+        RefTransitionCommit(stateRef),
         new InlineLanes(stateRef),
         path => loaded.update(_ :+ path),
         (_, check) => check,

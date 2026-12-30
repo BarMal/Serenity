@@ -113,6 +113,7 @@ object CommandScope:
       case ViewIntent.PlacePanel(_, None, _)     => core
       case ViewIntent.SetPanelPin(id, Some(_))   => panelScope(id)
       case ViewIntent.SetPanelPin(_, None)       => core
+      case ViewIntent.ToggleFullScreen           => CommandScope(CommandFamily.Core, FrontendSupport.GuiOnly)
       case ViewIntent.NextTab | ViewIntent.PreviousTab | ViewIntent.SplitPaneHorizontal | ViewIntent.SplitPaneVertical |
           ViewIntent.ClosePane | ViewIntent.ToggleMaximisePanel | ViewIntent.OpenChapterNote |
           ViewIntent.OpenKeywordNote | ViewIntent.ToggleChapterGhosts | ViewIntent.ToggleNotesPin |

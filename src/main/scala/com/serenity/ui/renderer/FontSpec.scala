@@ -10,6 +10,9 @@ package com.serenity.ui.renderer
   *
   * Nothing here names AWT: a spec is built from a configuration or derived from another spec ([[FontDerivation]]), and
   * Skia reads only its family, weight, slant and size.
+  *
+  * A `measured` font is always laid out by its own letters. A surface's cells are the code font's, so evenly spaced
+  * text in any other font has no grid to stand on.
   */
 final case class FontSpec(
     family: String,
@@ -18,7 +21,8 @@ final case class FontSpec(
     bold: Boolean,
     italic: Boolean,
     ligatures: Boolean,
-    strikethrough: Boolean
+    strikethrough: Boolean,
+    measured: Boolean = false
 ):
 
   def isBold: Boolean = bold

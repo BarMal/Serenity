@@ -54,9 +54,10 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers with Releases
     private val modelCommit         = operations.modelCommit
 
     val editor: EffectEditorPort = new EffectEditorPort:
-      def enqueueEvent(event: Event): IO[Unit] = operations.enqueueEvent(event)
-      def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
-        modelCommit.commitState(newState, fallbackState)
+      def enqueueEvent(event: Event): IO[Unit]                         = operations.enqueueEvent(event)
+      def commitTransition(transition: AppState => AppState): IO[Unit] = modelCommit.commitTransition(transition)
+      def commitTransitionReturning[A](transition: AppState => (AppState, A)): IO[A] =
+        modelCommit.commitTransitionReturning(transition)
       def updateModelValidated(transition: Model => Option[Model]): IO[Unit] =
         modelCommit.updateValidated(transition)
       def scheduleDocumentAnalysis(): IO[Unit]                     = IO.unit
@@ -159,7 +160,7 @@ class PersistenceEffectLanesSpec extends AnyFlatSpec with Matchers with Releases
         rig.stateRef.get,
         quietLogger,
         store,
-        PresetScreen(IO.pure(None)),
+        PresetScreen(IO.pure(None), IO.pure(false), _ => IO.unit),
         AppThemeManager.create,
         _ => IO.unit,
         new RecordingSessionPersistence(triggers, root),

@@ -359,7 +359,7 @@ object OverlaySegmentRowRenderer:
     surface.panelOutlines.filter(_ => highlightRadiusPx > 0) match
       case Some(outlines) =>
         val pill = segment.backgroundColor
-          .getOrElse(theme.highlighted.background)
+          .getOrElse(theme.selection.background)
           .withAlpha(defaultBackground.alpha)
         surface.pixels.withPixelTranslation(-glyphInsetPx, 0.0) {
           outlines.withRoundRectClip(x, y, width, 1, RoundedCorners.All, highlightRadiusPx) {
@@ -386,14 +386,14 @@ object OverlaySegmentRowRenderer:
         segment.backgroundColor
           .map(_.withAlpha(defaultBackground.alpha))
           .getOrElse(
-            if segment.selected then theme.highlighted.background.withAlpha(defaultBackground.alpha)
+            if segment.selected then theme.selection.background.withAlpha(defaultBackground.alpha)
             else toneBackground(segment.tone, theme).fold(defaultBackground)(_.withAlpha(defaultBackground.alpha))
           )
       val segmentForeground =
         segment.foregroundColor
           .map(_.withAlpha(defaultForeground.alpha))
           .getOrElse(
-            if segment.selected then theme.highlighted.foreground.withAlpha(defaultForeground.alpha)
+            if segment.selected then theme.selection.foreground.withAlpha(defaultForeground.alpha)
             else toneForeground(segment.tone, theme).fold(defaultForeground)(_.withAlpha(defaultForeground.alpha))
           )
       surface.setForegroundColor(segmentForeground)

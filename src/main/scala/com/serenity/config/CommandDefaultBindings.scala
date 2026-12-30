@@ -3,16 +3,15 @@ package com.serenity.config
 import com.serenity.keystroke.{InputKey, Modifier}
 
 /** The keys shipped for registry commands that have no [[HotkeyAction]]: the prose formatting toggles (issue #1858),
-  * the comment toggles (issue #1997) and the occurrence commands (issue #1994). A terminal sends Ctrl+I as Tab, and
-  * `TerminalInputDecoder` keeps it Tab, so italic's key reaches only the GUI and terminals that report modified keys
-  * distinctly -- the Tab key itself is never taken.
+  * the comment toggles (issue #1997), the occurrence commands (issue #1994) and full screen (#1999). A terminal sends
+  * Ctrl+I as Tab, and `TerminalInputDecoder` keeps it Tab, so italic's key reaches only the GUI and terminals that
+  * report modified keys distinctly -- the Tab key itself is never taken.
   */
 private[config] object CommandDefaultBindings:
 
-  def forPrimaryModifier(primaryModifier: Modifier): Map[String, List[HotkeyTrigger]] =
-    formatting(primaryModifier) ++ comments(primaryModifier) ++ occurrences(primaryModifier) + goToHeading(
-      primaryModifier
-    )
+  def forPlatform(primaryModifier: Modifier, mac: Boolean): Map[String, List[HotkeyTrigger]] =
+    formatting(primaryModifier) ++ comments(primaryModifier) ++ occurrences(primaryModifier) +
+      goToHeading(primaryModifier) + fullScreen(mac)
 
   private def formatting(primaryModifier: Modifier): Map[String, List[HotkeyTrigger]] =
     Map("bold" -> 'b', "italic" -> 'i', "underline" -> 'u').view
@@ -44,3 +43,10 @@ private[config] object CommandDefaultBindings:
   // VS Code's "Go to Symbol in Editor" (#3225).
   private def goToHeading(primaryModifier: Modifier): (String, List[HotkeyTrigger]) =
     "go-to-heading" -> List(HotkeyTrigger(InputKey.Character, Some('o'), Set(primaryModifier, Modifier.Shift)))
+
+  // Each platform's own key (#1999): F11 on Linux and Windows, Ctrl+Cmd+F on macOS.
+  private def fullScreen(mac: Boolean): (String, List[HotkeyTrigger]) =
+    "toggle-full-screen" -> List(
+      if mac then HotkeyTrigger(InputKey.Character, Some('f'), Set(Modifier.Ctrl, Modifier.Meta))
+      else HotkeyTrigger(InputKey.F11, None, Set.empty)
+    )

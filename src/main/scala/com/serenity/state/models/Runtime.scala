@@ -79,6 +79,8 @@ final case class Runtime(
     sectionWords: SectionWordMemo = SectionWordMemo(),
     // Never persisted: the headings of the book beside the focused document (#3225), as last read from disk.
     bookOutline: Option[BookOutline] = None,
+    // Never persisted: what the cursor readout says where the caret last rested (#3225).
+    cursorReadout: Option[CursorReadout] = None,
     // Never persisted: the last chrome layouts, which one keystroke's scene, hit-testing and accessibility paths share.
     chromeLayouts: ChromeLayoutMemo = ChromeLayoutMemo(),
     // Never persisted: the wraps measured while locating a caret, which are a function of the state alone.
@@ -95,6 +97,8 @@ final case class Runtime(
     // The chrome summoned over the config. Only what is locked is written to the session (`SessionState.lockedChrome`);
     // the config file is never touched by it.
     summons: ChromeSummons = ChromeSummons.empty,
+    // Never persisted: the menu bar the application draws for a window without its own, and which of its menus is open.
+    menuBar: MenuBarState = MenuBarState.Off,
     // Never persisted: the input method's uncommitted text (#2008). The buffer holds none of it until the commit.
     composition: Option[Composition] = None,
     // The input method started a composition where the editor takes no text, and was told to end it: its composing

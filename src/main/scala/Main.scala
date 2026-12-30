@@ -29,6 +29,7 @@ import com.serenity.input.{FileDropHandler, ImeDiagnostics, WindowClipboards}
 import com.serenity.io.FileDialogSelection
 import com.serenity.rope.Balance
 import com.serenity.session.{SessionDecodes, SessionManager}
+import com.serenity.state.manager.WindowFullScreen
 import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
@@ -36,7 +37,7 @@ import com.serenity.ui.benchmark.RenderBenchmark
 import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
-import com.serenity.ui.skia.{SkiaFontCatalogue, SkiaTextMeasurer}
+import com.serenity.ui.skia.{FontFamilyStore, RememberedFontFamilies, SkiaTextMeasurer}
 import com.serenity.ui.terminal.{
   AwtScreenInfo,
   SwingBenchmarkWindows,
@@ -386,9 +387,7 @@ object Main extends IOApp:
         onQuitPersisted = watchdog.armHalt()
       )
 
-  /** The GUI launch path: unchanged from before #1112 beyond being extracted into its own method. Constructs a
-    * [[SwingWindowHost]] and closes `AppRuntime.run`'s capabilities over it; never touches [[TerminalShell]].
-    */
+  /** The GUI launch path: constructs a [[SwingWindowHost]] and closes `AppRuntime.run`'s capabilities over it. */
   private def runGui(
     appConfig: AppConfig,
     launchOptions: LaunchOptions,
@@ -432,6 +431,7 @@ object Main extends IOApp:
           val fileDialogSelection = FileDialogSelection.forThisProcess(appConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
           val painter             = TargetFramePainter(host.target)
+          val fontFamilies        = RememberedFontFamilies.in(FontFamilyStore(FontFamilyStore.defaultPath))
           val showFonts = (fonts: com.serenity.ui.fonts.FontLoader.FontConfig) =>
             displayState.update(fonts) >> IO.blocking {
               val display = displayState.snapshot
@@ -474,13 +474,8 @@ object Main extends IOApp:
                   timeout = StartupProbe.Timeout,
                   practice = StartupProbe.practice(host.typeCharacter, sys.props.toMap)
                 )
-              ) >> RendererTrialLaunch.firstFrame(
-                launchOptions,
-                host,
-                startup.backend,
-                smokeReady,
-                frameTimings = frameTimings
-              )
+              ) >> RendererTrialLaunch
+                .firstFrame(launchOptions, host, startup.backend, smokeReady, frameTimings = frameTimings)
 
             val frontendRuntime = FrontendRuntime(
               inputHandler = router =>
@@ -554,7 +549,8 @@ object Main extends IOApp:
                   configNotice = configNotice,
                   recovery = startup.plan,
                   onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
-                  onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame,
+                  onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame >>
+                    fontFamilies.rememberInBackground,
                   makeStateManager = Some((logger, scrollCounting) =>
                     com.serenity.state.manager.StateManager.apply(
                       logger,
@@ -576,7 +572,8 @@ object Main extends IOApp:
                       scrollCounting = scrollCounting,
                       layoutMeasurerFor = SkiaTextMeasurer.forLayout,
                       sharedBackendCaches = sharedSlots,
-                      sessionDecodes = sessionDecodes
+                      sessionDecodes = sessionDecodes,
+                      fullScreen = WindowFullScreen.of(host.control.requestFullScreen, host.control.isFullScreen)
                     )
                   ),
                   awaitExternalQuit =
@@ -592,7 +589,7 @@ object Main extends IOApp:
                     session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
                   quitRequests = session.quitRequests,
                   fileOrFolderOpen = fileDialog.supportsFileOrFolder,
-                  fontFamilies = SkiaFontCatalogue.catalogue
+                  fontFamilies = fontFamilies.catalogue
                 )
               )
           }

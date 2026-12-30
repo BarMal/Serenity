@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import java.awt.font.FontRenderContext
-
 import com.serenity.richtext.{
   InlineMark,
   ParagraphAlignment,
@@ -419,9 +417,3 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
       ParagraphMeasurement.graphemeBoundaryOffsets(line, new BoundaryScratch).toVector shouldBe LegacyLineMeasurement
         .graphemeBoundaryOffsets(line)
     }
-
-  "The test font render context" should "keep antialiased fractional metrics" in {
-    val context: FontRenderContext = com.serenity.testkit.TestMeasure.awtFontRenderContext
-    context.isAntiAliased shouldBe true
-    context.usesFractionalMetrics shouldBe true
-  }

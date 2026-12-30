@@ -16,7 +16,9 @@ final private[manager] case class MouseHitTestingPort(
     currentState: IO[AppState],
     applyReducerResult: (ReducerResult, AppState) => IO[Unit],
     authoritativeScene: AuthoritativeUiScene,
-    wrapCache: WrappedLineCache
+    wrapCache: WrappedLineCache,
+    // The in-app menu bar's menus, as the model has them now (undo and redo need more than the app state).
+    menuBarMenus: IO[MenuBarMouseHitTesting.MenuFor] = IO.pure((_, _) => None)
 )
 
 /** Routes primary/secondary mouse click, press, drag, and move events to the editor, the context menu, the contextual
@@ -49,25 +51,30 @@ final private[manager] class MouseHitTesting(
       case MouseButton.Primary =>
         startupPage.handleStartupPageMouseClick(click, state).flatMap {
           case true => IO.unit
+          // The menu bar before the open menu, whose click outside would close it rather than switch to another title.
           case false =>
-            contextMenu.handleContextMenuMouseClick(click, state).flatMap {
+            port.menuBarMenus.flatMap(menus => commit(MenuBarMouseHitTesting.click(click, state, menus))).flatMap {
               case true => IO.unit
               case false =>
-                contextualToolbar.handleContextualToolbarMouseClick(click, state).flatMap {
+                contextMenu.handleContextMenuMouseClick(click, state).flatMap {
                   case true => IO.unit
                   case false =>
-                    commandRunner.handleCommandRunnerMouseClick(click, state).flatMap {
+                    contextualToolbar.handleContextualToolbarMouseClick(click, state).flatMap {
                       case true => IO.unit
                       case false =>
-                        commentLens.handleCommentLensMouseClick(click, state).flatMap {
+                        commandRunner.handleCommandRunnerMouseClick(click, state).flatMap {
                           case true => IO.unit
                           case false =>
-                            commit(TabBarMouseHitTesting.click(click, state)).flatMap {
+                            commentLens.handleCommentLensMouseClick(click, state).flatMap {
                               case true => IO.unit
                               case false =>
-                                commit(NoticeMouseHitTesting.click(click, state, port.authoritativeScene)).flatMap {
-                                  case true  => IO.unit
-                                  case false => clickBelowOverlays(click, state)
+                                commit(TabBarMouseHitTesting.click(click, state)).flatMap {
+                                  case true => IO.unit
+                                  case false =>
+                                    commit(NoticeMouseHitTesting.click(click, state, port.authoritativeScene)).flatMap {
+                                      case true  => IO.unit
+                                      case false => clickBelowOverlays(click, state)
+                                    }
                                 }
                             }
                         }
@@ -209,36 +216,40 @@ final private[manager] class MouseHitTesting(
   private def hoverTarget(move: MouseMove, state: AppState): IO[PointerHitTarget] =
     def clearHover(target: PointerHitTarget, tab: Option[BufferId] = None): IO[PointerHitTarget] =
       commit(EditorMouseTargeting.hover(None)).flatMap(_ => commit(MouseHitTesting.recordHoveredTab(tab))).as(target)
-    contextMenu.handleContextMenuMouseHover(move, state).flatMap {
+    commit(MenuBarMouseHitTesting.hover(move.col, move.row, state)).flatMap {
       case true => clearHover(PointerHitTarget.Control)
       case false =>
-        contextualToolbar.handleContextualToolbarMouseHover(move, state).flatMap {
+        contextMenu.handleContextMenuMouseHover(move, state).flatMap {
           case true => clearHover(PointerHitTarget.Control)
           case false =>
-            commandRunner.handleCommandRunnerMouseHover(move, state).flatMap {
+            contextualToolbar.handleContextualToolbarMouseHover(move, state).flatMap {
               case true => clearHover(PointerHitTarget.Control)
               case false =>
-                if MouseHitTestGeometry.isInsideFloatingSurface(move, state, port.authoritativeScene) then
-                  clearHover(PointerHitTarget.Inert)
-                else
-                  TabBarMouseHitTesting
-                    .pointerTargetAt(state, move.col, move.row)
-                    .orElse(
-                      pinnedPanel.resizeHandleAt(move, state)
-                    ) match
-                    case Some(target) =>
-                      clearHover(target, TabBarMouseHitTesting.hoveredTabAt(state, move.col, move.row))
-                    case None =>
-                      pinnedPanel.handlePinnedPanelMouseHover(move, state).flatMap {
-                        case true => clearHover(PointerHitTarget.Control)
-                        case false =>
-                          editorTargeting
-                            .resolveMouseTarget(move, state)
-                            .flatMap(target =>
-                              commit(EditorMouseTargeting.hover(target))
-                                .as(target.fold(PointerHitTarget.Inert)(_ => PointerHitTarget.EditorText))
-                            )
-                      }
+                commandRunner.handleCommandRunnerMouseHover(move, state).flatMap {
+                  case true => clearHover(PointerHitTarget.Control)
+                  case false =>
+                    if MouseHitTestGeometry.isInsideFloatingSurface(move, state, port.authoritativeScene) then
+                      clearHover(PointerHitTarget.Inert)
+                    else
+                      TabBarMouseHitTesting
+                        .pointerTargetAt(state, move.col, move.row)
+                        .orElse(
+                          pinnedPanel.resizeHandleAt(move, state)
+                        ) match
+                        case Some(target) =>
+                          clearHover(target, TabBarMouseHitTesting.hoveredTabAt(state, move.col, move.row))
+                        case None =>
+                          pinnedPanel.handlePinnedPanelMouseHover(move, state).flatMap {
+                            case true => clearHover(PointerHitTarget.Control)
+                            case false =>
+                              editorTargeting
+                                .resolveMouseTarget(move, state)
+                                .flatMap(target =>
+                                  commit(EditorMouseTargeting.hover(target))
+                                    .as(target.fold(PointerHitTarget.Inert)(_ => PointerHitTarget.EditorText))
+                                )
+                          }
+                }
             }
         }
     }
@@ -287,9 +298,39 @@ private[manager] object MouseHitTesting:
   ): Transition[Unit] =
     target.fold(EditorContextMenuHitTesting.dismissIfOpen) { (paneId, buffer, clickedCursor) =>
       Transition.modify(state =>
-        typewriterCentred(applyEditorClick(state, click, paneId, buffer.id, clickedCursor), buffer.id, wrapCache)
+        val landed  = landedOn(state, click.clickCount, paneId, buffer.id, clickedCursor)
+        val clicked = recordClick(applyEditorClick(state, click, paneId, buffer.id, landed), paneId, buffer.id, landed)
+        typewriterCentred(clicked, buffer.id, wrapCache)
       )
     }
+
+  /** Where in the text the `clickCount`th click of a series lands: where its first one did, as long as that text is
+    * still there. The first click can move the text under a pointer that stays still (#3297).
+    */
+  private def landedOn(
+    state: AppState,
+    clickCount: Int,
+    paneId: PaneId,
+    bufferId: BufferId,
+    underPointer: CursorPosition
+  ): CursorPosition =
+    state.runtime.pointerGesture.clickedEditorTarget
+      .filter(first => clickCount > 1 && first.paneId == paneId && first.bufferId == bufferId)
+      .map(_.cursor)
+      .filter(cursor =>
+        state.persisted.buffers
+          .get(bufferId)
+          .flatMap(_.document.content.getLine(cursor.line))
+          .exists(_.length >= cursor.column)
+      )
+      .getOrElse(underPointer)
+
+  private def recordClick(state: AppState, paneId: PaneId, bufferId: BufferId, landed: CursorPosition): AppState =
+    state.copy(runtime =
+      state.runtime.copy(pointerGesture =
+        state.runtime.pointerGesture.copy(clickedEditorTarget = Some(ClickedEditorTarget(paneId, bufferId, landed)))
+      )
+    )
 
   /** Typewriter scrolling brings a clicked line to the pane's middle (#2570). Only the click does: a press or a drag
     * moving the view would slide the text out from under the pointer mid-selection.
@@ -304,9 +345,10 @@ private[manager] object MouseHitTesting:
     target.fold(Transition.unit) { (paneId, buffer, pressedCursor) =>
       Transition.modify { state =>
         state.persisted.buffers.get(buffer.id).fold(state) { current =>
+          val landed = landedOn(state, press.clickCount, paneId, buffer.id, pressedCursor)
           val selection =
-            Option.when(press.shiftDown)(EditorMouseTargeting.rangeSelectionFromAnchor(current, pressedCursor)).flatten
-          placeCursor(state, paneId, current, selection.map(_.focus).getOrElse(pressedCursor), selection.map(_.anchor))
+            Option.when(press.shiftDown)(EditorMouseTargeting.rangeSelectionFromAnchor(current, landed)).flatten
+          placeCursor(state, paneId, current, selection.map(_.focus).getOrElse(landed), selection.map(_.anchor))
         }
       }
     }
@@ -348,6 +390,7 @@ private[manager] object MouseHitTesting:
             EditorMouseTargeting.wordSelectionAtCursor(
               current,
               clickedCursor,
+              EditingContext.wordStyle(s, current),
               HiddenMarkerCaret.hiddenColumnsOn(s, current, clickedCursor.line)
             )
           else None

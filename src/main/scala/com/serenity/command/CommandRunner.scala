@@ -40,6 +40,8 @@ final case class CommandRunner(
     // The status line's actual current segment order, refreshed alongside `optionSelections` in `activate`/
     // `updateInputItems` -- threaded into `settingsGroups` so its reorder commands reflect it (issue #1298).
     statusSegments: List[StatusSegment] = Nil,
+    // `ui.settings.group_previews`, refreshed with `optionSelections` in `activate`/`updateInputItems`.
+    groupPreviews: Boolean = false,
     context: CommandRunnerContext = CommandRunnerContext.empty,
     // issue #1048: MRU (most-recently-used) tracking for palette commands -- keyed by `Command.name`, valued by an
     // incrementing "recency generation" (higher = used more recently), bumped by `recordCommandUsage` whenever a

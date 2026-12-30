@@ -38,7 +38,8 @@ final case class EditorLayoutContract(
     floatingOverlayHeaderRects: Map[SurfaceId, LayoutRect],
     floatingOverlayRowSlots: Map[SurfaceId, List[SurfaceContentRowSlot]],
     // Rows a question on the notice strip takes at the bottom edge; the status line sits above them, not on the edge.
-    noticeBottomRows: Int = 0
+    noticeBottomRows: Int = 0,
+    menuBarRect: Option[LayoutRect] = None
 ):
 
   def paneLayout(paneId: PaneId): Option[EditorPaneLayout] =
@@ -405,6 +406,7 @@ object EditorLayoutContract:
       viewportRect = viewportRect,
       contentAreaRect = contentAreaRect,
       tabBarRect = calculatedLayout.tabBarRect,
+      menuBarRect = calculatedLayout.menuBarRect,
       workspace = workspace,
       activePaneId = state.persisted.layout.activeEditorPaneId,
       minimumFloatingOverlayGapRows = minimumFloatingOverlayGapRows,
