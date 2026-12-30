@@ -1,5 +1,6 @@
 package com.serenity.state.reducers
 
+import com.serenity.config.ThemeFollowConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.ui.theme.Theme
@@ -15,16 +16,23 @@ class ThemeStateReducerSpec extends AnyFlatSpec with Matchers:
 
   private def valid(result: ReducerResult): Boolean = AppStateValidation.validated(result.state).isRight
 
-  "ThemeStateReducer.toggleTarget" should "pair each built-in theme with its opposite" in {
+  "ThemeStateReducer.toggleTarget" should "go between the light and dark themes the settings name" in {
+    ThemeStateReducer.toggleTarget(withTheme(Theme.default)) shouldBe "light"
     ThemeStateReducer.toggleTarget(withTheme(Theme.dark)) shouldBe "light"
-    ThemeStateReducer.toggleTarget(withTheme(Theme.light)) shouldBe "dark"
-    ThemeStateReducer.toggleTarget(withTheme(Theme.dark.copy(name = "default-dark"))) shouldBe "default-light"
-    ThemeStateReducer.toggleTarget(withTheme(Theme.dark.copy(name = "default-light"))) shouldBe "default-dark"
+    ThemeStateReducer.toggleTarget(withTheme(Theme.light)) shouldBe "harbour-dark"
+
+    val chosen = ThemeFollowConfig(lightTheme = "paper-light", darkTheme = "dark")
+    def withChosen(theme: Theme): AppState =
+      val state = withTheme(theme)
+      state.copy(persisted = state.persisted.copy(config = state.persisted.config.withThemeFollowConfig(chosen)))
+
+    ThemeStateReducer.toggleTarget(withChosen(Theme.dark)) shouldBe "paper-light"
+    ThemeStateReducer.toggleTarget(withChosen(Theme.light)) shouldBe "dark"
   }
 
-  it should "fall back to the default of the opposite brightness for a custom theme" in {
-    ThemeStateReducer.toggleTarget(withTheme(Theme.dark.copy(name = "Solarized-Light"))) shouldBe "default-dark"
-    ThemeStateReducer.toggleTarget(withTheme(Theme.dark.copy(name = "dracula"))) shouldBe "default-light"
+  it should "judge a custom theme by its page rather than its name" in {
+    ThemeStateReducer.toggleTarget(withTheme(Theme.light.copy(name = "midnight-dark"))) shouldBe "harbour-dark"
+    ThemeStateReducer.toggleTarget(withTheme(Theme.dark.copy(name = "Solarized-Light"))) shouldBe "light"
   }
 
   "ThemeStateReducer.applyTheme" should "switch the theme instantly" in {

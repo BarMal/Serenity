@@ -26,6 +26,7 @@ class FileDialogUnavailableSpec extends AnyFlatSpec with Matchers with Eventuall
 
   private def failingWith(error: Throwable): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.raiseError(error),
       chooseSaveFile = (_, _) => IO.raiseError(error),
       chooseFolder = _ => IO.raiseError(error)

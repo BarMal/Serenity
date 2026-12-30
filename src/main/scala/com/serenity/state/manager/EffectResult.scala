@@ -10,15 +10,18 @@ import com.serenity.lsp.client.DocumentUri
 import com.serenity.project.{ProjectPresence, ProjectTaskResult}
 import com.serenity.rope.Rope
 import com.serenity.session.SessionMetadata
-import com.serenity.spellcheck.SpellChecker
+import com.serenity.spellcheck.{SpellChecker, SpellPreview}
 import com.serenity.state.models.{
   AppState,
+  BookOutline,
   Buffer,
   BufferId,
   FileWorkflowState,
   FindMatches,
   FindSearchRequest,
   ListPicker,
+  OutlineScope,
+  ReadoutAnchor,
   SessionListPurpose,
   SpellCheckCacheEntry,
   SpellCheckFingerprint,
@@ -47,7 +50,18 @@ private[manager] enum EffectResult:
   case FindSearchCompleted(request: FindSearchRequest, matches: FindMatches)
 
   /** The outline of `bufferId` as of `contentVersion`, for docked outline panels. */
-  case OutlineRefreshed(bufferId: BufferId, contentVersion: Long, symbols: List[Symbol])
+  case OutlineRefreshed(
+      bufferId: BufferId,
+      contentVersion: Long,
+      symbols: List[Symbol],
+      scope: OutlineScope = OutlineScope.Document
+  )
+
+  /** The book beside documents in `folder` (#3225), or `None` when that folder holds none. */
+  case BookOutlineRead(folder: java.nio.file.Path, book: Option[BookOutline])
+
+  /** The caret came to rest at `anchor` (#3225): the readout is read there if the caret is still there. */
+  case ReadoutRested(anchor: ReadoutAnchor)
 
   case DocumentAnalysisCompleted(
       analyzed: Map[DocumentUri, SpellCheckCacheEntry],
@@ -55,10 +69,16 @@ private[manager] enum EffectResult:
       dictionaryFingerprints: List[SpellCheckDictionaryFingerprint]
   )
 
+  /** The lines on screen of documents just opened, checked ahead of the rest of them (#3225). */
+  case SpellPreviewed(previews: List[SpellPreview])
+
   // File I/O (#1671, #1672): posted by StateManagerFilePersistence's file-lane jobs; see FileResults.
   case FileSaved(save: FileSave, saved: Buffer)
   case FileSaveFailed(save: FileSave, error: Throwable)
   case FileReloaded(bufferId: BufferId, path: Path, contentAtRequest: Rope, disk: Buffer)
+
+  /** A kept version of the buffer's file, read back, to put into the buffer as one undoable edit (#1208). */
+  case VersionRestored(bufferId: BufferId, version: Buffer)
 
   /** A reopen as `encoding` found the file's bytes don't fit it (#1627). */
   case FileReopenFailed(bufferId: BufferId, encoding: TextEncoding)
@@ -161,10 +181,13 @@ private[manager] object EffectResult:
       case FindSearchCompleted(request, matches) =>
         val found = ModalEventReducer.applyFindSearchResults(state, request, matches.results, matches.capped)
         CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
-      case OutlineRefreshed(bufferId, contentVersion, symbols) =>
-        PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols)
+      case OutlineRefreshed(bufferId, contentVersion, symbols, scope) =>
+        PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols, scope)
+      case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)
+      case ReadoutRested(anchor)         => CursorReadoutRest.rested(state, anchor)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
+      case SpellPreviewed(previews) => SpellPreview.published(state, previews)
 
       case FileSaved(save, saved) => FileResults.saved(state, save, saved)
       case FileReloaded(bufferId, path, contentAtRequest, disk) =>
@@ -225,6 +248,7 @@ private[manager] object EffectResult:
         reduce(state, projectTask, wrapCache).state
       case expired: CommandRunnerBindingExpired => reduce(state, expired, wrapCache).state
       case renamed: RenameFilesOpened           => reduce(state, renamed, wrapCache).state
+      case restored: VersionRestored            => reduce(state, restored, wrapCache).state
 
   /** [[applyIfCurrent]] together with the effects its transition emits; only the cases matched here emit any. */
   def reduce(
@@ -236,6 +260,7 @@ private[manager] object EffectResult:
       case PickerSearched(pickerId, query, searched) =>
         PickerSearchTransitions.applied(state, pickerId, query, searched)
       case RenameFilesOpened(pending)           => RenameEditReducer.afterOpening(pending, state)
+      case VersionRestored(bufferId, version)   => VersionRestore.restored(state, bufferId, version)
       case ProjectTaskOutput(taskId, chunk)     => ProjectTaskTransitions.outputArrived(state, taskId, chunk)
       case ProjectTaskFinished(taskId, outcome) => ProjectTaskTransitions.finished(state, taskId, outcome)
       case CommandRunnerBindingExpired(recordedAtMillis) =>

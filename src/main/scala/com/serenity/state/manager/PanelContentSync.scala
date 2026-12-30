@@ -59,31 +59,76 @@ private[manager] object PanelContentSync:
       (loading -- previouslyLoading.getOrElse(surfaceId, Set.empty)).toList.sorted.map(surfaceId -> _)
     }
 
-  /** The active buffer, when a docked outline shows it and it changed without switching. */
+  /** The active buffer, when a docked outline shows it and it changed, was switched to, or the outline was just docked:
+    * the commit showed its headings, and only the re-parse counts their sections.
+    */
   def outlineRefreshDue(state: AppState, previous: AppState): Option[BufferId] =
     val source = state.activeBuffer
     source
-      .filter(_ => hasDockedOutline(state) && !sourceSwitched(source, previous.activeBuffer))
-      .filter(current => previous.activeBuffer.exists(prior => documentChanged(current, prior)))
+      .filter(_ => hasDockedOutline(state))
+      .filter(current =>
+        !hasDockedOutline(previous) || sourceSwitched(source, previous.activeBuffer) ||
+          previous.activeBuffer.exists(prior => documentChanged(current, prior)) ||
+          outlineScope(state) != outlineScope(previous) ||
+          (outlineScope(state).contains(OutlineScope.Book) &&
+            !(state.runtime.bookOutline eq previous.runtime.bookOutline))
+      )
       .map(_.id)
 
+  /** The docked outline's rows for `buffer`, counted, in the scope it shows -- what the debounced re-parse posts. */
+  def countedOutlineRows(state: AppState, buffer: Buffer): (OutlineScope, List[Symbol]) =
+    val scope = outlineScope(state).getOrElse(OutlineScope.Document)
+    scope -> OutlineRows.scoped(state, buffer, PanelSymbolLookup.countedOutlineSymbols(state, buffer), scope)
+
+  /** Toggle Outline Scope (#3225): the docked outline lists the book instead of the document, or the reverse. */
+  def withOutlineScopeToggled(state: AppState): AppState =
+    val updated = state.runtime.uiSurfaces.map {
+      case surface @ UiSurface(_, outline: SurfaceContent.Outline, SurfacePresentation.Docked, _) =>
+        surface.copy(content = outlineContent(state, state.activeBuffer, outline.scope.toggled))
+      case surface => surface
+    }
+    state.copy(runtime = state.runtime.copy(uiSurfaces = updated))
+
+  private def outlineScope(state: AppState): Option[OutlineScope] =
+    state.runtime.uiSurfaces.collectFirst {
+      case UiSurface(_, outline: SurfaceContent.Outline, SurfacePresentation.Docked, _) => outline.scope
+    }
+
   /** Applies a debounced re-parse, unless the buffer is no longer active or has been edited since it was parsed. */
-  def withRefreshedOutline(state: AppState, bufferId: BufferId, contentVersion: Long, symbols: List[Symbol]): AppState =
+  def withRefreshedOutline(
+    state: AppState,
+    bufferId: BufferId,
+    contentVersion: Long,
+    symbols: List[Symbol],
+    scope: OutlineScope = OutlineScope.Document
+  ): AppState =
     val current =
       state.activeBuffer.exists(buffer => buffer.id == bufferId && buffer.document.contentVersion == contentVersion)
     if !current then state
     else
       val updated = state.runtime.uiSurfaces.map {
-        case surface @ UiSurface(_, outline @ SurfaceContent.Outline(existing, _, _), SurfacePresentation.Docked, _)
-            if existing != symbols =>
-          surface.copy(content = withHighlightKept(outline, SurfaceContent.Outline(symbols)))
+        case surface @ UiSurface(_, outline: SurfaceContent.Outline, SurfacePresentation.Docked, _)
+            if outline.scope == scope && outline.symbols != symbols =>
+          surface.copy(content = withHighlightKept(outline, SurfaceContent.Outline(symbols, scope = scope)))
         case surface => surface
       }
       if updated.corresponds(state.runtime.uiSurfaces)(_ eq _) then state
       else state.copy(runtime = state.runtime.copy(uiSurfaces = updated))
 
+  /** The outline as a commit can afford it: headings without section counts, which the re-parse [[outlineRefreshDue]]
+    * asks for adds in the background.
+    */
   def outlineContent(source: Option[Buffer]): SurfaceContent.Outline =
     SurfaceContent.Outline(source.map(PanelSymbolLookup.outlineSymbolsForBuffer).getOrElse(Nil))
+
+  /** [[outlineContent]] in `scope`: the book's rows around the document's own when it lists the book. */
+  def outlineContent(state: AppState, source: Option[Buffer], scope: OutlineScope): SurfaceContent.Outline =
+    SurfaceContent.Outline(
+      source
+        .map(buffer => OutlineRows.scoped(state, buffer, PanelSymbolLookup.outlineSymbolsForBuffer(buffer), scope))
+        .getOrElse(Nil),
+      scope = scope
+    )
 
   def commentsContent(source: Option[Buffer]): SurfaceContent.Comments =
     SurfaceContent.Comments(source.map(PanelSymbolLookup.commentSymbolsForBuffer).getOrElse(Nil))
@@ -103,8 +148,8 @@ private[manager] object PanelContentSync:
     previousSource: Option[Buffer]
   ): Option[SurfaceContent] =
     content match
-      case SurfaceContent.Outline(_, _, _) if sourceSwitched(source, previousSource) =>
-        Some(outlineContent(source))
+      case outline: SurfaceContent.Outline if sourceSwitched(source, previousSource) =>
+        Some(outlineContent(state, source, outline.scope))
       case SurfaceContent.Comments(_, _, _) if commentsChanged(source, previousSource) =>
         Some(commentsContent(source))
       case SurfaceContent.Diagnostics(_, _, _)
@@ -131,8 +176,8 @@ private[manager] object PanelContentSync:
     */
   def withHighlightKept(previous: SurfaceContent, next: SurfaceContent): SurfaceContent =
     (previous, next) match
-      case (SurfaceContent.Outline(_, at, scroll), SurfaceContent.Outline(symbols, _, _)) =>
-        SurfaceContent.Outline(symbols, at.filter(location => symbols.exists(_.location == location)), scroll)
+      case (SurfaceContent.Outline(_, at, scroll, _), outline @ SurfaceContent.Outline(symbols, _, _, _)) =>
+        outline.copy(activeLocation = at.filter(location => symbols.exists(_.location == location)), scroll = scroll)
       case (SurfaceContent.Comments(_, at, scroll), SurfaceContent.Comments(symbols, _, _)) =>
         SurfaceContent.Comments(symbols, at.filter(location => symbols.exists(_.location == location)), scroll)
       case (SurfaceContent.Diagnostics(_, at, scroll), SurfaceContent.Diagnostics(issues, _, _)) =>
@@ -152,8 +197,8 @@ private[manager] object PanelContentSync:
 
   private def hasDockedOutline(state: AppState): Boolean =
     state.runtime.uiSurfaces.exists {
-      case UiSurface(_, SurfaceContent.Outline(_, _, _), SurfacePresentation.Docked, _) => true
-      case _                                                                            => false
+      case UiSurface(_, SurfaceContent.Outline(_, _, _, _), SurfacePresentation.Docked, _) => true
+      case _                                                                               => false
     }
 
   private def documentChanged(current: Buffer, prior: Buffer): Boolean =

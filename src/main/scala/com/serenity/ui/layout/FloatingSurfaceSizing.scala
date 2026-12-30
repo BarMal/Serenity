@@ -27,9 +27,11 @@ private[layout] object FloatingSurfaceSizing:
           state,
           contentRect.width - (borderCells * 2)
         ) + (borderCells * 2)
-      case SurfaceContent.CommandPalette(_) | SurfaceContent.ShortcutsHelp(_) |
+      case SurfaceContent.CommandPalette(_) | SurfaceContent.ShortcutsHelp(_, _) |
           SurfaceContent.ModalWorkflow(Modal.FileWorkflow(_)) =>
         capWidth(contentRect.width)
+      // Half the window, beside the picker that opened it below the cursor.
+      case SurfaceContent.VersionPreview(_, _, _) => math.min(contentRect.width, math.max(24, contentRect.width / 2))
       // The command picker is the palette (#2577), so it keeps the palette's width.
       case SurfaceContent.ModalWorkflow(Modal.ListPicker(picker)) if picker.isCommandPicker =>
         capWidth(contentRect.width)
@@ -91,25 +93,27 @@ private[layout] object FloatingSurfaceSizing:
           hasFooter = false,
           borderCells = borderCells,
           itemGapRows = state.effectiveUiElementGap,
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity)
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
         )
       case SurfaceContent.ContextMenu(menu) =>
         ContextMenuSurfaceComposition.frameHeight(
           menu,
           itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity)
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
         )
       case SurfaceContent.CommentLens(lens) =>
         CommentLensSurfaceComposition.frameHeight(lens)
       case SurfaceContent.ModalWorkflow(modal) =>
         ModalSurfaceComposition.frameHeightFor(modal, maxWidth, state)
-      case SurfaceContent.Terminal(_, _) | SurfaceContent.Outline(_, _, _) | SurfaceContent.Comments(_, _, _) |
+      case SurfaceContent.Terminal(_, _) | SurfaceContent.Outline(_, _, _, _) | SurfaceContent.Comments(_, _, _) |
           SurfaceContent.Diagnostics(_, _, _) | SurfaceContent.MarkdownPreview(_, _) =>
         math.min(8, math.max(4, maxHeight - 1))
-      case SurfaceContent.ShortcutsHelp(groups) =>
+      // A version is read like the document itself, so it takes all the height there is.
+      case SurfaceContent.VersionPreview(_, _, _)  => math.max(4, maxHeight - 1)
+      case SurfaceContent.ShortcutsHelp(groups, _) =>
         // Wants enough rows for every group heading plus its entries, but never more than the viewport allows --
         // `resolveShortcutsHelp` clips to whatever height it is actually given.
-        math.min(maxHeight - 1, math.max(4, groups.map(g => g.entries.size + 1).sum + 2))
+        math.min(maxHeight - 1, math.max(4, groups.map(_.rowCount).sum + 2))
       case SurfaceContent.TabList(entries, _) =>
         // Scales with the number of open tabs rather than the fixed `commandSurfaceMaxHeight` cap the command
         // palette itself is still capped by (issue #1045) -- a many-tab session should see all of its tabs, not

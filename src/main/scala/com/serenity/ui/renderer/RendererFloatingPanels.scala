@@ -3,6 +3,7 @@ package com.serenity.ui.renderer
 import com.serenity.config.MarkdownViewMode
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
+import com.serenity.ui.theme.{Theme, ThemeColor}
 
 /** Paints every surface that floats above or is pinned within the editor workspace: cursor-anchored overlays
   * (completion popups, hovers, ...), the modal backdrop + modal surface, and pinned/expanded panels (outline, markdown
@@ -46,10 +47,17 @@ object RendererFloatingPanels:
           layerContext.caches.measuredAdvances,
           windowOf(state, layerContext)
         )
+      def paintWithContent(layerContext: RenderContext): Unit =
+        paint(layerContext)
+        overlay.surfaceId.flatMap(state.surfaceById).map(_.content).foreach {
+          case SurfaceContent.VersionPreview(_, version, firstLine) =>
+            renderVersionPreview(version, firstLine, overlay.resolvedContentRect, state, layerContext)
+          case _ => ()
+        }
       overlay.surfaceId.flatMap(panels.sites.get) match
         case Some(site) =>
-          PanelPainting.paint(context, site, panels.kept.contains(site.id))(paint)
-        case None => paint(context)
+          PanelPainting.paint(context, site, panels.kept.contains(site.id))(paintWithContent)
+        case None => paintWithContent(context)
 
     panels.floating.foreach(paintOverlay)
 
@@ -178,7 +186,7 @@ object RendererFloatingPanels:
     PinnedPanelRenderer.render(
       context.surface,
       shell,
-      state.persisted.theme,
+      documentGround(state.persisted.theme),
       state.persisted.config,
       context.cellMetrics,
       windowOf(state, context),
@@ -205,6 +213,28 @@ object RendererFloatingPanels:
       )
       RendererPaneContent.renderReadOnlyText(previewBuffer, textRect, previewState, context, previewSnapshot)
     }
+
+  /** A kept version of a document (#1208), set as the document is -- the editor's own layout and glyph runs, in read
+    * mode with no caret or selection -- from `firstLine`, inside the preview's frame.
+    */
+  private def renderVersionPreview(
+    version: Buffer,
+    firstLine: Int,
+    textRect: LayoutRect,
+    state: AppState,
+    context: RenderContext
+  ): Unit =
+    val previewState = readingState(state)
+    val placed = version.clearSelections.copy(viewport =
+      version.viewport.copy(topLine = firstLine, topVisualLine = 0, leftColumn = 0)
+    )
+    val snapshot = RendererPaneSetup.snapshotForBuffer(placed, textRect, previewState, context)
+    RendererPaneContent.renderReadOnlyText(placed, textRect, previewState, context, snapshot)
+
+  /** The preview shows a document, so its frame is filled as one: rows on the panel's colour would each read as a box.
+    */
+  private def documentGround(theme: Theme): Theme =
+    theme.copy(panel = ThemeColor(theme.foreground, theme.background))
 
   /** Moves the preview from the start of the editor's top line to the same fraction of that line, so it scrolls with
     * the editor row by row instead of jumping a wrapped paragraph at a time.

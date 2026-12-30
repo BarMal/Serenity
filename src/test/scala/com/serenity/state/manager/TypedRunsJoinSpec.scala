@@ -80,7 +80,7 @@ class TypedRunsJoinSpec extends AnyFlatSpec with Matchers with ReleasesStateMana
         events.typedRunStep(event, model, nowNanos).map { typed =>
           accepted.add(typed); typed
         },
-      (start, typed) => IO(commits.add(())) >> events.commitTypedRun(start, typed),
+      (start, typed, restep) => IO(commits.add(())) >> events.commitTypedRun(start, typed, restep),
       TypedRuns.MaxKeys
     )
     events

@@ -89,6 +89,11 @@ final case class AppState(
     if runtime.capabilities.isCellGrid then persisted.config.terminalHeadingSettings
     else persisted.config.headingSettings
 
+  /** [[effectiveHeadingSettings]] as a layout of this state's documents needs them. */
+  def layoutHeadingSettings: HeadingSettings =
+    if runtime.capabilities.isCellGrid then persisted.config.terminalLayoutHeadingSettings
+    else persisted.config.layoutHeadingSettings
+
   /** [[LineNumberLayout.marginLeft]], resolved the same way as [[effectiveUiElementGap]]. */
   def effectiveLineNumberMarginLeft: Int =
     persisted.config.surfaceConfig.lineNumberLayout.marginLeft.getOrElse(
@@ -178,7 +183,7 @@ final case class AppState(
 
   def tabBarSurface: Option[UiSurface] =
     Option.when(showsTabStrip) {
-      val tabList = TabListContent.build(this)
+      val tabList = TabListContent.forStrip(this)
       UiSurface(
         id = UiSurface.TabBarSurfaceId,
         content = SurfaceContent.TabBar(tabList.entries, tabList.activeBufferId),
@@ -327,21 +332,23 @@ final case class AppState(
       case _                                   => false
     }
 
-  def contextMenuSurface: Option[UiSurface] =
-    findSurface {
-      case SurfaceContent.ContextMenu(_) => true
-      case _                             => false
-    }
+  /** The innermost context menu open: the last submenu opened, or the menu itself. */
+  def contextMenuSurface: Option[UiSurface] = ContextMenuChain.of(this).lastOption.map(_._1)
 
-  /** Closes the context menu, handing focus back to whatever held it before the menu opened. */
+  /** Closes the context menu and every submenu open from it, handing focus back to whatever held it before the menu
+    * opened: focus never rests on a menu that is gone. A menu bar menu is the context menu too, so the bar it opened
+    * from closes with it.
+    */
   def withoutContextMenu: AppState =
+    val menuBar = if runtime.menuBar.open.isDefined then runtime.menuBar.dismissed else runtime.menuBar
     copy(runtime =
-      runtime.copy(uiSurfaces =
-        runtime.uiSurfaces.filterNot(surface =>
+      runtime.copy(
+        uiSurfaces = runtime.uiSurfaces.filterNot(surface =>
           surface.content match
             case SurfaceContent.ContextMenu(_) => true
             case _                             => false
-        )
+        ),
+        menuBar = menuBar
       )
     ).popFocus
 
@@ -359,8 +366,8 @@ final case class AppState(
 
   def shortcutsHelpSurface: Option[UiSurface] =
     findSurface {
-      case SurfaceContent.ShortcutsHelp(_) => true
-      case _                               => false
+      case SurfaceContent.ShortcutsHelp(_, _) => true
+      case _                                  => false
     }
 
   def tabListSurface: Option[UiSurface] =
@@ -416,8 +423,9 @@ final case class AppState(
             copy(runtime = runtime.copy(uiSurfaces = runtime.uiSurfaces.filterNot(_.id == surface.id))).popFocus
           case None => this
 
+  /** The peek shown last -- with one above the cursor's line and one below, the one a pin docks. */
   def peekSurface: Option[UiSurface] =
-    runtime.uiSurfaces.find(_.isFloatingPeek)
+    runtime.uiSurfaces.findLast(_.isFloatingPeek)
 
   private def findSurface(matches: SurfaceContent => Boolean): Option[UiSurface] =
     runtime.uiSurfaces.find(surface => matches(surface.content))

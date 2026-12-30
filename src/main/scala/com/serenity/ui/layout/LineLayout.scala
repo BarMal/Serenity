@@ -8,7 +8,8 @@ import com.serenity.ui.layout.TextCaretMeasurement.{
   LineFontResolver,
   markdownResolver,
   resolverForLine,
-  singleFontResolver
+  singleFontResolver,
+  sourceResolver
 }
 import com.serenity.ui.renderer.FontSpec
 
@@ -216,15 +217,17 @@ private[layout] object LineLayout:
       val markdownRuns = Option.when(richText.markdown.isActive)(richText.markdown.runsOn(lineIndex, lineText))
       val styled =
         markdownRuns.fold(
-          resolverForLine(
-            font,
-            richText.document,
-            lineIndex,
-            lineLength,
-            richText.proseScale,
-            richText.headings,
-            richText.roles
-          )
+          if richText.highlightedSource then sourceResolver(font, lineLength, richText.sourceFaces(lineText))
+          else
+            resolverForLine(
+              font,
+              richText.document,
+              lineIndex,
+              lineLength,
+              richText.proseScale,
+              richText.headings,
+              richText.roles
+            )
         )(markdownAwareResolver(font, richText, lineIndex, lineLength, lineText, measured, _))
       val paragraphRole = richText.layoutRole(lineIndex)
       LineLayoutInputs(

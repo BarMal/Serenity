@@ -69,7 +69,8 @@ class PanelContentSyncSpec extends AnyFlatSpec with Matchers:
   private def panelContent(state: AppState): SurfaceContent =
     state.surfaceById(panelId).map(_.content).getOrElse(fail("panel gone"))
 
-  private def heading(name: String, line: Int): Symbol = Symbol(name, SymbolKind.Heading, Location(line, 0))
+  private def heading(name: String, line: Int, words: Option[Int] = None): Symbol =
+    Symbol(name, SymbolKind.Heading, Location(line, 0), level = Some(1), words = words)
 
   "A docked outline" should "ask for a debounced re-parse after an edit, rather than re-parsing on the keystroke" in {
     val (withDoc, bufferId) = shownInActivePane(AppState.initial, "# One\n", "a.md")
@@ -85,10 +86,10 @@ class PanelContentSyncSpec extends AnyFlatSpec with Matchers:
     val before              = docked(withDoc, SurfaceContent.Outline(List(heading("One", 0))))
     val after               = edited(before, bufferId, "# One\n\n# Two\n")
     val version             = after.persisted.buffers(bufferId).document.contentVersion
-    val symbols             = PanelSymbolLookup.outlineSymbolsForBuffer(after.persisted.buffers(bufferId))
+    val symbols             = PanelSymbolLookup.countedOutlineSymbols(after, after.persisted.buffers(bufferId))
 
     panelContent(PanelContentSync.withRefreshedOutline(after, bufferId, version, symbols)) shouldBe
-      SurfaceContent.Outline(List(heading("One", 0), heading("Two", 2)), None)
+      SurfaceContent.Outline(List(heading("One", 0, words = Some(0)), heading("Two", 2, words = Some(0))), None)
   }
 
   it should "drop a re-parse overtaken by a later edit" in {
@@ -138,6 +139,21 @@ class PanelContentSyncSpec extends AnyFlatSpec with Matchers:
 
     panelContent(PanelContentSync.synced(switched, before)) shouldBe
       SurfaceContent.Outline(List(heading("Second", 0)), None)
+  }
+
+  it should "ask for a counted re-parse once it follows a switch, as counting waits for the background" in {
+    val (first, _)           = shownInActivePane(AppState.initial, "# First\n", "a.md")
+    val before               = docked(first, SurfaceContent.Outline(List(heading("First", 0))))
+    val (switched, secondId) = shownInActivePane(before, "# Second\n", "b.md")
+
+    PanelContentSync.outlineRefreshDue(switched, before) shouldBe Some(secondId)
+  }
+
+  it should "ask for a counted re-parse when it is first docked" in {
+    val (withDoc, bufferId) = shownInActivePane(AppState.initial, "# One\n", "a.md")
+    val shown               = docked(withDoc, SurfaceContent.Outline(List(heading("One", 0))))
+
+    PanelContentSync.outlineRefreshDue(shown, withDoc) shouldBe Some(bufferId)
   }
 
   it should "be left alone when nothing it derives from changed" in {

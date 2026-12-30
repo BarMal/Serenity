@@ -4,7 +4,7 @@ import com.serenity.MockRenderSurface
 import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{OverlayRow, OverlaySegment, OverlayTone}
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{TextStyle, Theme}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -125,6 +125,47 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     )
 
     s.setFontCalls shouldBe Nil
+  }
+
+  it should "draw a segment's mnemonic letter again underlined, in its own cell" in {
+    val s = surface()
+
+    OverlaySegmentRowRenderer.renderSegmentText(
+      s,
+      x = 2,
+      y = 0,
+      width = 6,
+      " Edit ",
+      OverlaySegment(" Edit ", mnemonic = Some(1)),
+      theme,
+      fg,
+      bg,
+      font
+    )
+
+    val underline = TextStyle(isUnderlined = true)
+    s.styleCalls shouldBe List(s.StyleCall("enable", underline), s.StyleCall("disable", underline))
+    s.putStringCalls.last shouldBe s.PutStringCall(3, 0, "E")
+    s.getRow(0).take(8) shouldBe "   Edit "
+  }
+
+  it should "underline nothing when the mnemonic is past what fits" in {
+    val s = surface()
+
+    OverlaySegmentRowRenderer.renderSegmentText(
+      s,
+      x = 0,
+      y = 0,
+      width = 2,
+      "Ed",
+      OverlaySegment("Edit", mnemonic = Some(3)),
+      theme,
+      fg,
+      bg,
+      font
+    )
+
+    s.styleCalls shouldBe Nil
   }
 
   "renderCompactDistributedRow" should "honor leadingPadding and each segment's own allocatedWidth" in {

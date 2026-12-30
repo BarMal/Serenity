@@ -4,15 +4,14 @@ import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{ReducerResult, Transition}
+import com.serenity.state.reducers.Transition
 
 /** State the event pipeline exposes for clicking inside the floating comment lens's body, as a capability record rather
   * than a trait -- nothing here breaks a construction-order cycle (#1389), so mockability is the only reason this needs
   * an interface at all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class CommentLensMouseHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     authoritativeScene: AuthoritativeUiScene
 )
 
@@ -31,7 +30,7 @@ final private[manager] case class CommentLensMouseHitTestingPort(
 final private[manager] class CommentLensMouseHitTesting(port: CommentLensMouseHitTestingPort):
 
   def handleCommentLensMouseClick(click: MouseClick, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(
+    MouseTransition.commit(port.reductions)(
       CommentLensMouseHitTesting.click(click, state, port.authoritativeScene)
     )
 

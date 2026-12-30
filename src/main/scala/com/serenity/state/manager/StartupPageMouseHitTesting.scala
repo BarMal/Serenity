@@ -4,15 +4,14 @@ import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{AppEffect, ReducerResult, Transition}
+import com.serenity.state.reducers.{AppEffect, Transition}
 
 /** State the event pipeline exposes for routing a primary click on the startup page's launch actions, as a capability
   * record rather than a trait -- nothing here breaks a construction-order cycle (#1389), so mockability is the only
   * reason this needs an interface at all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class StartupPageMouseHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit]
+    reductions: ReductionCommit
 )
 
 /** Hit-tests a primary click against the startup page's launch actions and, on a hit, executes the selected action's
@@ -21,7 +20,7 @@ final private[manager] case class StartupPageMouseHitTestingPort(
 final private[manager] class StartupPageMouseHitTesting(port: StartupPageMouseHitTestingPort):
 
   def handleStartupPageMouseClick(click: MouseClick, state: AppState): IO[Boolean] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(StartupPageMouseHitTesting.click(click, state))
+    MouseTransition.commit(port.reductions)(StartupPageMouseHitTesting.click(click, state))
 
 private[manager] object StartupPageMouseHitTesting:
 
