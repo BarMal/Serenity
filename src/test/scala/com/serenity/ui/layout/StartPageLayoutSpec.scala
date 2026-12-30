@@ -35,8 +35,8 @@ class StartPageLayoutSpec extends AnyFlatSpec with Matchers:
   private def shownActions(layout: StartPageLayout): List[Int] =
     layout.bands.collect { case StartPageBand(StartPageLine.Action(index, _), _, _) => index }
 
-  "The start page" should "be laid out in sections by default" in {
-    AppConfig.default.interfaceConfig.startPage shouldBe StartPageStyle.Sections
+  "The start page" should "be laid out in justified sections by default" in {
+    AppConfig.default.interfaceConfig.startPage shouldBe StartPageStyle.Justified
   }
 
   it should "put its actions, recent files and recent folders under headings of their own" in {

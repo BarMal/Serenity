@@ -50,7 +50,7 @@ final private[renderer] class RendererStartSections(
               band.heightPx,
               theme.selection.background
             )
-          entry(action, band, column, centre, selected)
+          entry(action, band, column, style, selected)
     }
 
   final private case class RowSpan(x: Double, width: Double)
@@ -61,25 +61,29 @@ final private[renderer] class RendererStartSections(
     val x       = if centred then span.x + (span.width - measure(shown)) / 2 else span.x
     draw(shown, x, measure(shown), band, colour, theme.background)
 
+  /** A row's name, what stands beside it and what stands at its right edge. */
+  private def partsOf(action: StartupAction, style: StartPageStyle): ListRowParts =
+    val folder = action.recent.map(_.folder).filter(_.nonEmpty).map(OverlaySegment(_))
+    val key    = action.shortcut.map(key => OverlaySegment(if measurer.isDefined then KeyCapRoom else s"[$key]"))
+    val name   = OverlaySegment(action.recent.fold(action.label)(_.name))
+    if style == StartPageStyle.Justified then ListRowParts(name, trailing = key.orElse(folder))
+    else ListRowParts(name, folder, key)
+
   private def entry(
     action: StartupAction,
     band: StartPageBand,
     span: RowSpan,
-    centred: Boolean,
+    style: StartPageStyle,
     selected: Boolean
   ): Unit =
-    val parts = ListRowParts(
-      OverlaySegment(action.recent.fold(action.label)(_.name)),
-      action.recent.map(_.folder).filter(_.nonEmpty).map(OverlaySegment(_)),
-      action.shortcut.map(key => OverlaySegment(if measurer.isDefined then KeyCapRoom else s"[$key]"))
-    )
+    val parts = partsOf(action, style)
     val measure      = widthOf(uiFont)
     val measureTitle = widthOf(if selected then boldFont else uiFont)
     val natural =
       measureTitle(parts.title.text) + (parts.description.toList ++ parts.trailing)
         .map(part => cellUnits + measure(part.text))
         .sum
-    val row = if centred && natural < span.width then RowSpan(span.x + (span.width - natural) / 2, natural) else span
+    val row = if style == StartPageStyle.Centred && natural < span.width then RowSpan(span.x + (span.width - natural) / 2, natural) else span
     val placed =
       ListRowLayout.place(parts, ListRowShape.OneLine, row.width, cellUnits, measure, Some(measureTitle))
     val (text, quiet, ground) =
@@ -91,6 +95,8 @@ final private[renderer] class RendererStartSections(
       if selected then surface.disableStyle(theme.focusStyle)
     }
     placed.description.foreach(piece => draw(piece.text, row.x + piece.x, measure(piece.text), band, quiet, ground))
+    if action.shortcut.isEmpty then
+      placed.trailing.foreach(piece => draw(piece.text, row.x + piece.x, measure(piece.text), band, quiet, ground))
     placed.trailing.zip(action.shortcut).foreach { (piece, key) =>
       val (x, width) = (row.x + piece.x, measure(piece.text))
       if measurer.isEmpty then draw(piece.text, x, width, band, quiet, ground)

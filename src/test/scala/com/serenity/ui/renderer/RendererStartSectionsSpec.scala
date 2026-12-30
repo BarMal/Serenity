@@ -51,11 +51,30 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
     surface.drawRunPxCalls.find(_.s == text).getOrElse(fail(s"'$text' was not drawn"))
 
   "The start page's sections" should "start every heading and name at one left edge" in {
-    val surface = drawn(StartPageStyle.Sections)
+    val surface = drawn(StartPageStyle.Left)
 
     List("Start", "New document", "Recent files", "chapter-12.md", "a.md", "Recent folders", "tidewatch")
       .map(run(surface, _).xPx)
       .distinct should have size 1
+  }
+
+  it should "put folders and keys at one right edge, and names at one left edge, when justified" in {
+    val surface  = drawn(StartPageStyle.Justified)
+    val keyEdges = surface.fillPixelRectCalls.filter(call => call.color == theme.border && call.heightPx == 1)
+    val folderEdges = List("~/writing", "~/notes", "~/code").map { text =>
+      val folder = run(surface, text)
+      folder.xPx + folder.bgWidthPx
+    }
+
+    List("Start", "New document", "chapter-12.md", "a.md", "tidewatch").map(run(surface, _).xPx).distinct should have size 1
+    folderEdges.foreach(_ shouldBe folderEdges.headOption.getOrElse(0f) +- 0.5f)
+    keyEdges.map(edge => (edge.xPx + edge.widthPx).toFloat).foreach(_ shouldBe folderEdges.headOption.getOrElse(0f) +- 1f)
+  }
+
+  it should "cut a justified folder before its name when the window is narrow" in {
+    val rows = inTerminal(StartPageStyle.Justified, width = 26)
+
+    rows.exists(row => row.contains("chapter-12.md ") && row.trim.endsWith("…")) shouldBe true
   }
 
   it should "centre every row about the same line when that is chosen" in {
@@ -70,14 +89,14 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "mute headings and folders, and not names" in {
-    val surface = drawn(StartPageStyle.Sections)
+    val surface = drawn(StartPageStyle.Left)
 
     List("Recent files", "~/writing", "~/code").foreach(run(surface, _).foreground shouldBe theme.muted)
     List("chapter-12.md", "tidewatch").foreach(run(surface, _).foreground shouldBe theme.foreground)
   }
 
   it should "mark the selected row in the selection's colours, in bold" in {
-    val selected = run(drawn(StartPageStyle.Sections, page.withSelectedIndex(3)), "chapter-12.md")
+    val selected = run(drawn(StartPageStyle.Left, page.withSelectedIndex(3)), "chapter-12.md")
 
     selected.foreground shouldBe theme.selection.foreground
     selected.background shouldBe theme.selection.background
@@ -85,7 +104,7 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give every key a cap of one width, in one column" in {
-    val surface = drawn(StartPageStyle.Sections, page.withSelectedIndex(4))
+    val surface = drawn(StartPageStyle.Left, page.withSelectedIndex(4))
     val edges   = surface.fillPixelRectCalls.filter(call => call.color == theme.border && call.heightPx == 1)
 
     edges should have size 6
@@ -94,7 +113,7 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "show names, folders and keys on a cell grid" in {
-    val rows = inTerminal(StartPageStyle.Sections)
+    val rows = inTerminal(StartPageStyle.Left)
 
     rows.exists(row => row.contains("New document") && row.contains("[1]")) shouldBe true
     rows.exists(row => row.contains("chapter-12.md ~/writing")) shouldBe true
@@ -102,7 +121,7 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "cut the folder before the name when the window is narrow" in {
-    val rows = inTerminal(StartPageStyle.Sections, width = 26)
+    val rows = inTerminal(StartPageStyle.Left, width = 26)
 
     rows.exists(row => row.contains("chapter-12.md ") && row.contains("…")) shouldBe true
   }
