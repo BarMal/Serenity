@@ -1,8 +1,8 @@
 package com.serenity.ui.presets
 
 import com.serenity.config.*
-import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.fonts.FontLoader
+import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.*
 
 /** The five concrete built-in `UiPreset` definitions and their name-based lookup. */

@@ -310,7 +310,7 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers with Relea
       bottom = Gutter.Percent(0.04)
     )
     config.statusLine.segments should contain(StatusSegment.WordGoal)
-    config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
+    config.editorConfig.fontConfig.textFontFamily shouldBe "Noto Serif"
   }
 
   it should "apply the built-in documentation preset to the active empty buffer" in {
