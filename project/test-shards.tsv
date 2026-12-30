@@ -662,7 +662,6 @@ com.serenity.state.manager.ViewportPlacementSpec	1	0.004
 com.serenity.state.models.ChromeSummonsSpec	1	0.004
 com.serenity.state.models.DocumentIndentationSpec	1	0.004
 com.serenity.ui.fonts.RoleFontResolutionSpec	1	0.004
-com.serenity.ui.fonts.RoleFontSpecParitySpec	1	0.5
 com.serenity.ui.renderer.RendererSquiggleSpec	1	0.004
 com.serenity.CommentLensSurfaceCompositionSpec	1	0.003
 com.serenity.ModalEventReducerFileOpenSpec	1	0.003
@@ -713,7 +712,7 @@ com.serenity.ui.layout.TextRowMetricsSpec	1	0.002
 com.serenity.ui.openings.SceneBreaksSpec	1	0.002
 com.serenity.ui.renderer.RendererChromePlanSpec	1	0.002
 com.serenity.ui.skia.PictureSlotSpec	1	0.002
-com.serenity.ui.terminal.AltTapSpec	1	0.002
+com.serenity.ui.terminal.AltTapKeysSpec	1	0.002
 com.serenity.ui.theme.InteractionStatesSpec	1	0.002
 com.serenity.ui.theme.TextStyleFontSpec	1	0.002
 com.serenity.ColorFormatSpec	1	0.001

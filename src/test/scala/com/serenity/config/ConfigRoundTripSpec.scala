@@ -72,6 +72,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     */
   private val mutated: AppConfig = AppConfig.default
     .withSyntaxHighlighting(true)
+    .withUnhighlightedCode(UnhighlightedCode.Muted)
     .withSmartPunctuation(true)
     .withLargeFilePolicy(LargeFilePolicy(warnAboveChars = 1234, toolingOffAboveChars = 5678, optimizations = false))
     .withIndentation(IndentationSettings(tabSize = 2, insertSpaces = false))
@@ -88,6 +89,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withNoticePlacement(NoticePlacement.Top)
     .withNoticeTint(NoticeTint.Strong)
     .withNoticeAccentBar(false)
+    .withContextMenuDividers(false)
     .withColumnMode(true)
     .withWrapColumn(WrapColumn.Cells(60))
     .withColumnGap(4)
@@ -99,6 +101,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withCommandRunnerItemGapRows(Some(1.5))
     .withCommandRunnerCursorGapRows(Some(2.0))
     .withCommandRunnerShowKeyHints(false)
+    .withSettingsGroupPreviews(true)
     .withCommandRunnerCursorPeekEnabled(true)
     .withCommandRunnerCursorPeekModifier(Modifier.Ctrl)
     .withCommandRunnerCursorPeekTapWindowMillis(300L)
@@ -145,6 +148,11 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withUiCornerRadiusPx(20)
     .withDockedCornerStyle(DockedCornerStyle.Floating)
     .withPaneHeaderCorners(PaneHeaderCorners.Square)
+    .withPaneHeaderStyle(PaneHeaderStyle.Filled)
+    .withListRows(ListRows.OneLine)
+    .withFileNamePlaces(_ => FileNamePlaces(paneHeader = false, tab = false, windowTitle = false))
+    .withReadoutEnabled(true)
+    .withReadoutRestMillis(900L)
     .withFileDialogMode(FileDialogMode.Swing)
     .withThemeFollowConfig(
       ThemeFollowConfig(followSystem = true, lightTheme = "paper", darkTheme = "ink", highContrastTheme = "contrast")
@@ -156,6 +164,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withMinimumPaneWidth(24)
     .withWindowChromeMode(WindowChromeMode.Native)
     .withMenuBarMode(MenuBarMode.Visible)
+    .withMenuLetterUnderline(MenuLetterUnderline.Always)
     .withSummon(
       SummonConfig(
         modifiers = Set(Modifier.Ctrl, Modifier.Alt),

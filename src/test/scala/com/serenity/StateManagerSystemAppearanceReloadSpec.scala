@@ -64,7 +64,7 @@ class StateManagerSystemAppearanceReloadSpec extends AnyFlatSpec with Matchers w
       val system  = os(OsAppearance.Dark)
       val manager = editorOn(path, system)
       manager.followSystemAppearance.unsafeRunSync()
-      themeName(manager).unsafeRunSync() shouldBe "dark"
+      themeName(manager).unsafeRunSync() shouldBe "harbour-dark"
 
       editFile(path, followingDark.withThemeFollowConfig(ThemeFollowConfig(followSystem = true, darkTheme = "light")))
       reloadFromWatcher(manager)
@@ -97,7 +97,7 @@ class StateManagerSystemAppearanceReloadSpec extends AnyFlatSpec with Matchers w
     system.set(OsAppearance.Light).unsafeRunSync()
     manager.followSystemAppearance.unsafeRunSync()
 
-    themeName(manager).unsafeRunSync() shouldBe "dark"
+    themeName(manager).unsafeRunSync() shouldBe "harbour-dark"
     system.detections.unsafeRunSync() shouldBe readsBefore
   }
 

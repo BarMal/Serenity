@@ -193,6 +193,27 @@ class SessionStateConfigSpec extends AnyFlatSpec with Matchers:
     withoutMode.as[SessionState].toOption.map(_.config.fileDialogMode) shouldBe Some(FileDialogMode.Auto)
   }
 
+  it should "round-trip when the menu bar underlines its letters, and restore an older session with the default" in {
+    val original = SessionState.fromAppState(
+      AppState.initial.copy(persisted =
+        AppState.initial.persisted.copy(config = AppConfig.default.withMenuLetterUnderline(MenuLetterUnderline.Always))
+      )
+    )
+    original.asJson.as[SessionState].toOption.map(_.config.menuLetterUnderline) shouldBe
+      Some(MenuLetterUnderline.Always)
+
+    val older = SessionState
+      .fromAppState(AppState.initial)
+      .asJson
+      .hcursor
+      .downField("config")
+      .downField("ui.menu_bar_letters")
+      .delete
+      .top
+      .getOrElse(fail("the saved session has no ui.menu_bar_letters entry to remove"))
+    older.as[SessionState].toOption.map(_.config.menuLetterUnderline) shouldBe Some(MenuLetterUnderline.OnAlt)
+  }
+
   it should "round trip decimal floating-surface spacing" in {
     val state = AppState.initial.copy(
       persisted = AppState.initial.persisted.copy(

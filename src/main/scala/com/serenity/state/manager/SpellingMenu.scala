@@ -11,22 +11,23 @@ private[manager] object SpellingMenu:
 
   def items(found: Misspelling, suggestions: List[String]): List[ContextMenuItem] =
     val replacements = suggestions.take(MaxSuggestions).zipWithIndex.map { (suggestion, index) =>
-      ContextMenuItem(
+      ContextMenuItem.running(
         s"spell-replace-$index",
         suggestion,
         SpellingCommands.replace(found.line, found.start, found.end, found.word, suggestion)
       )
     }
     replacements ++ List(
-      ContextMenuItem(
+      ContextMenuItem.running(
         "spell-add-to-dictionary",
         s"Add “${found.word}” to Dictionary",
-        SpellingCommands.addToDictionary(found.word)
+        SpellingCommands.addToDictionary(found.word),
+        startsGroup = replacements.nonEmpty
       ),
-      ContextMenuItem(
+      ContextMenuItem.running(
         "spell-ignore-once",
         "Ignore Once",
         SpellingCommands.ignoreOnce(found.line, found.start, found.end, found.word)
       ),
-      ContextMenuItem("spell-ignore-everywhere", "Ignore All", SpellingCommands.ignoreEverywhere(found.word))
+      ContextMenuItem.running("spell-ignore-everywhere", "Ignore All", SpellingCommands.ignoreEverywhere(found.word))
     )

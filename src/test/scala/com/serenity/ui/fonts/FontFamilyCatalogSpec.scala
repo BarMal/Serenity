@@ -22,7 +22,7 @@ class FontFamilyCatalogSpec extends AnyFlatSpec with Matchers:
       listing(Fontconfig.Listed("Hack", fixedPitch = true), Fontconfig.Listed("Inter", fixedPitch = false))
 
     catalogue.monospace shouldBe List(FontLoader.BundledCodeFontFamily, "Monospaced", "Hack")
-    catalogue.text shouldBe List(FontLoader.BundledProseFontFamily, "SansSerif", "Serif", "Inter")
+    catalogue.text shouldBe List("Noto Sans", "Noto Serif", "Courier Prime", "SansSerif", "Serif", "Inter")
     catalogue.ui shouldBe catalogue.text
   }
 
@@ -30,9 +30,16 @@ class FontFamilyCatalogSpec extends AnyFlatSpec with Matchers:
     listing(Fontconfig.Listed("noto sans", fixedPitch = false)).text shouldBe named.text
   }
 
+  it should "keep a bundled family in its own list, whatever its installed copy's pitch" in {
+    val catalogue = listing(Fontconfig.Listed("Courier Prime", fixedPitch = true))
+
+    catalogue.monospace shouldBe named.monospace
+    catalogue.text shouldBe named.text
+  }
+
   it should "offer only the families the application names where the machine's cannot be listed" in {
     named.monospace shouldBe List(FontLoader.BundledCodeFontFamily, "Monospaced")
-    named.text shouldBe List(FontLoader.BundledProseFontFamily, "SansSerif", "Serif")
+    named.text shouldBe List("Noto Sans", "Noto Serif", "Courier Prime", "SansSerif", "Serif")
     listing().text shouldBe named.text
   }
 

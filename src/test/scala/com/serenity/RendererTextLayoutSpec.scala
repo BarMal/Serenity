@@ -143,8 +143,8 @@ class RendererTextLayoutSpec extends AnyFlatSpec with Matchers:
     val buffer =
       val base = Buffer.fromString(bufferId, "content")
       base.copy(document = base.document.copy(filePath = Some(Path.of(title))))
-    val state = ChromeOn.initial.copy(
-      persisted = ChromeOn.initial.persisted.copy(
+    val state = ChromeOn.initialWithFilledHeaders.copy(
+      persisted = ChromeOn.initialWithFilledHeaders.persisted.copy(
         buffers = Map(bufferId -> buffer),
         bufferOrder = List(bufferId),
         layout = singlePaneLayout(paneId, bufferId),

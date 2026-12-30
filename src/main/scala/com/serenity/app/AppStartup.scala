@@ -3,6 +3,7 @@ package com.serenity.app
 import java.nio.file.{Files, Path}
 
 import cats.effect.IO
+import cats.syntax.all.*
 import com.serenity.config.{AppConfig, LaunchBehaviour}
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.session.UnreadableSession
@@ -10,8 +11,8 @@ import com.serenity.state.manager.*
 import com.serenity.state.models.*
 import com.serenity.state.reducers.ModalStateReducer
 import com.serenity.ui.layout.ViewportSize
-import com.serenity.ui.theme.Theme
 import com.serenity.ui.theme.config.AppThemeManager
+import com.serenity.ui.theme.{DefaultThemeName, Theme}
 
 object AppStartup:
 
@@ -98,7 +99,7 @@ object AppStartup:
   def startupTheme(
     sessionStartupInfo: SessionStartupInfo,
     themeManager: AppThemeManager,
-    fallbackThemeName: String = "dark"
+    fallbackThemeName: String = DefaultThemeName.Current
   ): IO[Theme] =
     for
       savedThemeName <- sessionStartupInfo.currentSessionThemeName
@@ -146,11 +147,13 @@ object AppStartup:
     configNotice: Option[String]
   ): IO[AppState] =
     for
-      unreadable <- sessionStartupInfo.setAsideUnreadableSession
+      unreadable  <- sessionStartupInfo.setAsideUnreadableSession
+      themeNotice <- defaultThemeNotice(sessionStartupInfo, appConfig)
+      upgradeNotice = Option(List(configNotice, themeNotice).flatten.mkString(" ")).filter(_.nonEmpty)
       launch <-
         if openPath.isDefined || unreadable.isDefined then IO.pure(LaunchPlan.ShowStartPage(None))
         else launchPlan(appConfig.launchBehaviour, sessionStartupInfo.lastSession)
-      startPageNotice = Option((configNotice.toList ++ unreadable.map(_.summary) ++ launch.notice).mkString(" "))
+      startPageNotice = Option((upgradeNotice.toList ++ unreadable.map(_.summary) ++ launch.notice).mkString(" "))
         .filter(_.nonEmpty)
       _ <- openPath.fold(
         startPageState(
@@ -163,10 +166,24 @@ object AppStartup:
         ).flatMap(startState => stateManager.updateStateValidated(_ => startState)) >>
           IO.whenA(launch == LaunchPlan.RestoreLastSession)(sessionStartupInfo.openLastSession)
       )(openStraightInto(stateManager, _, theme, initialViewportSize, appConfig, capabilities))
-      unseenNotice = configNotice.filter(_ => openPath.isDefined)
+      unseenNotice = upgradeNotice.filter(_ => openPath.isDefined)
       _     <- stateManager.updateStateValidated(withStartupPrompts(_, unreadable, unseenNotice))
       state <- stateManager.getCurrentState
     yield state
+
+  /** Said until the session is next saved, which names its theme as a choice. Following the system decides the theme
+    * instead, so there is nothing to say then.
+    */
+  private def defaultThemeNotice(sessionStartupInfo: SessionStartupInfo, appConfig: AppConfig): IO[Option[String]] =
+    if appConfig.themeFollowConfig.followSystem then IO.none
+    else
+      sessionStartupInfo.startPageSummary.map(
+        _.filter(_.movesToDefaultTheme)
+          .as(
+            "The default theme is now Harbour. To go back, pick dark under Theme in the settings, and set " +
+              "theme.dark = dark for Toggle Theme to return to it."
+          )
+      )
 
   /** What a launch without a file opens to. The start page is always put up first, so the window is never empty; the
     * last session replaces it only when it loads and has documents open, and otherwise the start page says why.

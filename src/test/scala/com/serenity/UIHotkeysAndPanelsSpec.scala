@@ -123,7 +123,7 @@ class UIHotkeysAndPanelsSpec extends AnyFlatSpec with Matchers with ReleasesStat
     val pinned = state.pinnedSurfaces
     pinned should have size 2
     pinned.map(_.content).map {
-      case SurfaceContent.Outline(_, _, _)     => "outline"
+      case SurfaceContent.Outline(_, _, _, _)  => "outline"
       case SurfaceContent.Diagnostics(_, _, _) => "diagnostics"
       case other                               => fail(s"Unexpected pinned content: $other")
     } shouldBe List("outline", "diagnostics")
@@ -165,8 +165,8 @@ class UIHotkeysAndPanelsSpec extends AnyFlatSpec with Matchers with ReleasesStat
     val after = stateManager.getCurrentState.unsafeRunSync()
     after.pinnedSurfaces should have size 1
     after.pinnedSurfaces.map(_.content).foreach {
-      case SurfaceContent.Outline(_, _, _) => ()
-      case other                           => fail(s"Unexpected pinned content: $other")
+      case SurfaceContent.Outline(_, _, _, _) => ()
+      case other                              => fail(s"Unexpected pinned content: $other")
     }
 
   it should "do nothing when unpinning a surface ID that isn't a pinned panel" in new UIFixture:
