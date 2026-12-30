@@ -1,6 +1,5 @@
 package com.serenity.ui.skia
 
-import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.util.Random
@@ -219,7 +218,6 @@ final class GraphemeRunsSpec extends AnyFlatSpec with Matchers:
     val found =
       for
         (name, font, text, stretch) <- routedTexts
-        if !(onWindows && VariesOnWindows.contains(described(text)))
         reference = referenceFor(text, font)
         boundaries <- graphemesOf(text, font).toVector
         from       <- List(0, boundaries(1)).distinct.filter(_ < text.length)
@@ -227,31 +225,13 @@ final class GraphemeRunsSpec extends AnyFlatSpec with Matchers:
         if !drawsAlike(text, drawn, expected)
       yield s"$name / ${described(text)}: pixels from $from: ${pixelsApart(drawn, expected)}"
 
-    withClue(s"${found.size} differences, first: ${found.take(15).mkString("; ")}\n") {
-      found shouldBe (if onWindows then knownOnWindows else Vector.empty)
-    }
+    withClue(s"${found.size} differences, first: ${found.take(15).mkString("; ")}\n")(found shouldBe empty)
   }
 
   private def referenceFor(text: String, font: Font): SkiaShapedStretch =
     val shaping = ShapingFont(font, ligatures = true)
     val cache   = new SkiaShapedTextCache()
     if text.contains('\t') then cache.shapeTabbedLine(text, shaping) else cache.shapeLine(text, shaping)
-
-  private val onWindows: Boolean = System.getProperty("os.name", "").toLowerCase.contains("windows")
-
-  /** Text Windows does not draw the same way every time: CI run 52703960859 had a pixel of it apart, where runs
-    * 52706285571 and 52708366983, of the same commit, had none.
-    */
-  private val VariesOnWindows = Set("U+1FEE U+0391 U+1F6F U+1F32 U+03B4 U+1FAA")
-
-  /** On Windows a few pixels differ, the same ones each time, though every glyph is the same and in the same place. */
-  private def knownOnWindows: Vector[String] =
-    val resource = "/text-measure/grapheme-pixels-windows.tsv"
-    val stream   = Option(getClass.getResourceAsStream(resource)).getOrElse(fail(s"no $resource on the classpath"))
-    val text =
-      try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
-      finally stream.close()
-    text.linesIterator.filterNot(line => line.isEmpty || line.startsWith("#")).toVector
 
   it should "not go through TextLine for ordinary words, in any script an installed font has" in {
     val shaping = base
