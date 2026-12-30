@@ -77,3 +77,26 @@ class StaleSpellMarkSpec extends AnyFlatSpec with Matchers:
     val shown   = SpellChecker.applyIfCurrent(fixed, running, started, snapshot.fingerprints)
     marked(shown, seen(shown)).filter(correct) shouldBe empty
   }
+
+  // A rebuilt document leaves a frame no carried move to follow, so it looks every mark up again (the
+  // edit-and-publish render benchmark's precondition).
+  "A key typed inside a marked word, then its check" should "carry the document's marks as one move" in {
+    def publishedCheck(state: AppState): AppState =
+      SpellChecker.applyIfCurrent(
+        state,
+        SpellChecker.analyzedEntries(state, snapshot),
+        SpellChecker.analysisFingerprints(state, snapshot.fingerprints),
+        snapshot.fingerprints
+      )
+    // A second misspelling keeps the document's marks from emptying when the first one's verdict is dropped.
+    val checked = publishedCheck(stateWith(Rope("teh cat sta")))
+    val uri     = SpellChecker.diagnosticsUri(checked.persisted.buffers(bufferId))
+    val shown   = publishedCheck(typed(checked, ChangeSet.single(11, 1, 1, "x"), caret = 2))
+    val state   = shown.runtime.languageService.diagnosticsState
+    val move = for
+      was  <- checked.runtime.languageService.diagnosticsState.diagnostics.get(uri)
+      now  <- state.diagnostics.get(uri)
+      move <- state.moveBetween(uri, was, now)
+    yield move
+    move.map(_.shiftedFrom) shouldBe Some(None)
+  }

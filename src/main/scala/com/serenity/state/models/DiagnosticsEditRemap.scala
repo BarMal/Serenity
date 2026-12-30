@@ -61,11 +61,9 @@ object DiagnosticsEditRemap:
           )
           .copy(
             diagnostics = if moved.isEmpty then state.diagnostics - uri else state.diagnostics.updated(uri, moved),
-            // A verdict dropped because its word changed leaves marks that are no longer the last check's carried
-            // through the edits, which a windowed publish relies on, so the next publish rebuilds the document.
             spellBases = state.spellBases
               .get(uri)
-              .filter(base => (base.shown eq found) && !carry.judgementsDropped)
+              .filter(base => base.shown eq found)
               .fold(state.spellBases - uri)(base => state.spellBases.updated(uri, base.copy(shown = moved)))
           )
     }
@@ -141,17 +139,6 @@ object DiagnosticsEditRemap:
     val start = change.mapPos(offsetOf(before, range.start), MapMode.AnchorStart)
     val end   = change.mapPos(offsetOf(before, range.end), MapMode.AnchorEnd)
     Option.when(end > start)(LspRange(positionOf(after, start), positionOf(after, end)))
-
-  /** Whether `diagnostic`, a verdict on a word, goes through `change` only because its word changed: its text survives
-    * the edit, but not as the word it judged.
-    */
-  private[models] def judgementDropped(diagnostic: Diagnostic, change: ChangeSet, before: Rope, after: Rope): Boolean =
-    judgesWord(diagnostic) && diagnostic.range.start != diagnostic.range.end && {
-      val (from, until) = (offsetOf(before, diagnostic.range.start), offsetOf(before, diagnostic.range.end))
-      val start         = change.mapPos(from, MapMode.AnchorStart)
-      val end           = change.mapPos(until, MapMode.AnchorEnd)
-      end > start && !sameWord(before, from, until, after, start, end)
-    }
 
   /** Whether `after` from `start` to `end` is the word `before` held from `from` to `until`: the same text, with no
     * word character joined to either end.

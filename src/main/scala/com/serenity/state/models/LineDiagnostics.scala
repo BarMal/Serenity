@@ -115,8 +115,7 @@ final class LineDiagnostics private (
             moved,
             window.length,
             retouched,
-            shiftedFrom,
-            window.exists(touched => !untouched(touched) && verdictDropped(touched, pastEdit, change, before, after))
+            shiftedFrom
           )
       case _ => LineDiagnostics.Carry(this, Set.empty, 0)
 
@@ -132,18 +131,6 @@ final class LineDiagnostics private (
   ): Iterator[LspRange] =
     Iterator.single(was.range) ++
       now.map(_.range).orElse(DiagnosticsEditRemap.positionalRange(was, change, before, after)).iterator
-
-  /** Whether `touched`, a diagnostic an edit reached that does not lie wholly past it, was a verdict on a word the edit
-    * changed (#3312).
-    */
-  private def verdictDropped(
-    touched: Diagnostic,
-    pastEdit: LspPosition => Boolean,
-    change: ChangeSet,
-    before: Rope,
-    after: Rope
-  ): Boolean =
-    !pastEdit(touched.range.start) && DiagnosticsEditRemap.judgementDropped(touched, change, before, after)
 
   /** These diagnostics with the ones starting on lines `first` to `last` replaced by `replacement`, all of which start
     * on those lines. Only the blocks holding those lines are cut; `examined` counts the diagnostics that were there.
@@ -191,8 +178,7 @@ object LineDiagnostics:
       remapped: Int,
       examined: Int = 0,
       retouched: Vector[LspRange] = Vector.empty,
-      shiftedFrom: Option[Int] = None,
-      judgementsDropped: Boolean = false
+      shiftedFrom: Option[Int] = None
   )
 
   private val DefaultBlockLines = 64
