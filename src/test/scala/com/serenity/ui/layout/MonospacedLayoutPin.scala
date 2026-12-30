@@ -17,11 +17,12 @@ private[layout] object MonospacedLayoutPin:
 
   given Balance = Balance.default
 
-  /** Windows has a pin of its own: its font engine rounds Monaspace's advance, so carets drift from the others' by up
-    * to 0.016 px along the widest row, with every row, column and height the same.
+  /** Windows and macOS share a pin of their own: Linux' font engine rounds Monaspace's advance differently, so carets
+    * there drift from theirs by up to 0.016 px along the widest row, with every row, column and height the same.
     */
   val Resource: String =
-    if System.getProperty("os.name", "").toLowerCase.contains("windows") then "/text-measure/monospaced-pin-windows.tsv"
+    val os = System.getProperty("os.name", "").toLowerCase
+    if os.contains("windows") || os.contains("mac") then "/text-measure/monospaced-pin-windows-macos.tsv"
     else "/text-measure/monospaced-pin.tsv"
 
   val Labels: Vector[String] = Vector("courier_prime", "courier_prime_bold", "monaspace_neon")
