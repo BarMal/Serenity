@@ -163,7 +163,8 @@ private[renderer] object OverlayRowPainter:
               theme,
               rowForeground,
               rowBackground,
-              font
+              font,
+              Some(InlineMeasure(advances, cellMetrics.charWidth))
             )
           else if rowView.useMeasuredCursor && shouldUseMeasuredCursor(surface) then
             renderMeasuredPlainRow(

@@ -1,5 +1,7 @@
 package com.serenity.ui.renderer
 
+import scala.annotation.tailrec
+
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.{TextStyle, Theme}
@@ -276,6 +278,24 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
+    font: FontSpec,
+    measured: Option[InlineMeasure] = None
+  ): Unit =
+    measured.filter(measure => surface.text.measuresText && measure.cellWidthPx > 0) match
+      case Some(measure) =>
+        renderMeasuredInlineSegments(surface, x, y, width, row, theme, defaultForeground, defaultBackground, font, measure)
+      case None =>
+        renderCellInlineSegments(surface, x, y, width, row, theme, defaultForeground, defaultBackground, font)
+
+  private def renderCellInlineSegments(
+    surface: RenderSurface,
+    x: Int,
+    y: Int,
+    width: Int,
+    row: OverlayRow,
+    theme: Theme,
+    defaultForeground: RenderColor,
+    defaultBackground: RenderColor,
     font: FontSpec
   ): Unit =
     val rightEdge = x + width
@@ -297,6 +317,56 @@ object OverlaySegmentRowRenderer:
       val nextX = cursorX + text.length
       if nextX < rightEdge then nextX + 1 else nextX
     }
+
+  /** Each segment one measured space after the measured end of the one before, the spacing the row's own text and its
+    * measured caret have, cut by pixels at the row's right edge. A segment's background still fills whole cells, so it
+    * is clipped to the row.
+    */
+  private def renderMeasuredInlineSegments(
+    surface: RenderSurface,
+    x: Int,
+    y: Int,
+    width: Int,
+    row: OverlayRow,
+    theme: Theme,
+    defaultForeground: RenderColor,
+    defaultBackground: RenderColor,
+    font: FontSpec,
+    measure: InlineMeasure
+  ): Unit =
+    val cellPx  = measure.cellWidthPx.toDouble
+    val rightPx = width * cellPx
+    val spacePx = measure.advances.advanceOf(" ", font).toDouble
+    def clipped(paint: => Unit): Unit = surface.panelOutlines.fold(paint)(_.withRectClip(x, y, width, 1)(paint))
+    val _ = row.segments.foldLeft(0.0) { (offsetPx, segment) =>
+      val text = fittingPrefix(segment.text, rightPx - offsetPx, font, measure.advances)
+      if text.nonEmpty then
+        val column = math.floor(offsetPx / cellPx).toInt
+        clipped {
+          surface.pixels.withPixelTranslation(offsetPx - column * cellPx, 0.0) {
+            renderSegmentText(
+              surface,
+              x + column,
+              y,
+              text.length,
+              text,
+              segment,
+              theme,
+              defaultForeground,
+              defaultBackground,
+              font
+            )
+          }
+        }
+      offsetPx + measure.advances.advanceOf(text, font) + spacePx
+    }
+
+  /** The longest start of `text` whose measured width fits `roomPx`. */
+  private def fittingPrefix(text: String, roomPx: Double, font: FontSpec, advances: MeasuredTextAdvances): String =
+    @tailrec def shorten(length: Int): Int =
+      if length <= 0 || advances.advanceOf(text.substring(0, length), font) <= roomPx then math.max(0, length)
+      else shorten(length - 1)
+    if roomPx <= 0 then "" else text.substring(0, shorten(text.length))
 
   def renderSegmentCell(
     surface: RenderSurface,
@@ -420,3 +490,6 @@ object OverlaySegmentRowRenderer:
         surface.disableStyle(MnemonicStyle)
       }
       if textFont ne font then surface.text.setFont(font)
+
+/** How a surface that measures text spends a row's pixels: the font's own advances, and the cell width a column is. */
+final case class InlineMeasure(advances: MeasuredTextAdvances, cellWidthPx: Int)
