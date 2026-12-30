@@ -45,8 +45,9 @@ private[renderer] object RendererRepaintRegion:
     val toPixels  = RendererChromePlan.pixelRectOf(context.cellMetrics)
     val headers   = Damage.paneChromeIds(damage).toList.flatMap(contract.paneHeaderRect)
     val tabBar    = contract.tabBarRect.filter(_ => Damage.touchesTabBar(damage))
+    val menuBar   = contract.menuBarRect.filter(_ => Damage.touchesMenuBar(damage))
     PixelRect.coalesced(
-      rowRects ++ scrollbarTracks ++ (headers ++ tabBar.toList).map(toPixels) ++
+      rowRects ++ scrollbarTracks ++ (headers ++ tabBar.toList ++ menuBar.toList).map(toPixels) ++
         statusRow.toList.map(toPixels).map(RendererChromePlan.withDescenderBleed(context)),
       PixelRect.RepaintRectLimit
     )

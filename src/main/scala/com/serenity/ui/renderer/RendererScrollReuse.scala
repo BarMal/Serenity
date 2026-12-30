@@ -94,7 +94,8 @@ private[renderer] object RendererScrollReuse:
     record: PaneFrameRecord,
     persistenceKey: SurfaceContentIdentity,
     damageDirty: Set[Int],
-    movable: Boolean
+    movable: Boolean,
+    overlayRows: (Int => Int) => Set[Int]
   ): PaneRedraw =
     val previous = context.caches.frameState.previousSnapshotsFor(persistenceKey).get(paneId)
     val changed  = DirtyLineDiff.dirtyRows(previous, record.snapshot)
@@ -105,8 +106,9 @@ private[renderer] object RendererScrollReuse:
         bands = bandsFor(state, context, renderPlan, paneId, contentRect, snapshot, record.snapshot)
         run <- RowMoves.reusableRuns(snapshot, record.snapshot, bands, damageDirty)
       yield run -> bands
-    val reused = moved.flatMap((run, _) => run.rows).toSet
-    PaneRedraw(damageDirty ++ (changed -- reused), blitsFor(moved))
+    val reused  = moved.flatMap((run, _) => run.rows).toSet
+    val movedTo = moved.flatMap((run, _) => run.rows.map(row => row -> (run.fromRow + row - run.firstRow))).toMap
+    PaneRedraw(damageDirty ++ (changed -- reused) ++ overlayRows(row => movedTo.getOrElse(row, row)), blitsFor(moved))
 
   /** Bands of the pane's own rows, and of the active pane's line-number columns: both must move together. */
   private def bandsFor(

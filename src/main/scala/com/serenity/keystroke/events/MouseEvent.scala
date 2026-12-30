@@ -33,7 +33,9 @@ final case class MousePress(
     pixelX: Option[Int] = None,
     pixelY: Option[Int] = None,
     shiftDown: Boolean = false,
-    button: MouseButton = MouseButton.Primary
+    button: MouseButton = MouseButton.Primary,
+    // Which press of a double or triple click this is.
+    clickCount: Int = 1
 ) extends MouseInputEvent
 
 /** A middle click carrying the Linux primary selection's text, read before the click is applied (#3143): the caret goes

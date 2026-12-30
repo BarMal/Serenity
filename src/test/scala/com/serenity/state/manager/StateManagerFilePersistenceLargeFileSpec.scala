@@ -61,13 +61,14 @@ class StateManagerFilePersistenceLargeFileSpec extends AnyFlatSpec with Matchers
       notices,
       new StateManagerFilePersistence(
         stateRef.get,
-        operations.modelCommit.commitState,
+        operations.modelCommit.commitTransition,
         new FileManager(),
         new NoSessionSaves,
         NoOpLogger.impl[IO],
         queue,
         operations.fileLanes,
-        notice => notices.update(_ :+ notice)
+        notice => notices.update(_ :+ notice),
+        TestDiscardedCopies.fresh()
       )
     )
 

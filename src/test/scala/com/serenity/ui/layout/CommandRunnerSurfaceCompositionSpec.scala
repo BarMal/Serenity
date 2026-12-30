@@ -12,10 +12,8 @@ import org.scalatest.matchers.should.Matchers
   * intentionally still sourced from `CommandPaletteContentResolver`'s existing, separately-tested row builders -- this
   * composition owns row *position* and *hit-testing*, not row text.
   *
-  * Scope note: this composition only replaces the cell/keyboard-coordinate hit-test path
-  * (`MouseHitTestGeometry.overlayDisplayedRowIndexAt`'s row-slot lookup). The sub-cell fractional-pixel hover/click
-  * path (`FloatingSurfaceGeometry`, exercised by `CommandRunnerMouseSpec`'s "fractional floating pixel offset" tests)
-  * is a distinct, already-tested feature this migration does not touch.
+  * Pixel hover/click resolves through the same `hitAt`, in fractional cells (`CommandRunnerMouseSpec`'s "fractional"
+  * tests).
   */
 class CommandRunnerSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
 
@@ -163,7 +161,7 @@ class CommandRunnerSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "never make a group's preview rows independently selectable or focusable" in {
-    val runner = settingsRootRunner
+    val runner = settingsRootRunner.copy(groupPreviews = true)
     val resolved = CommandRunnerSurfaceComposition.forRunner(
       runner,
       LayoutRect(0, 0, 90, 12),

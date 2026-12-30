@@ -3,6 +3,8 @@ package com.serenity.ui.terminal
 import java.awt.event.KeyEvent
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
+import com.serenity.input.AltTap
+
 /** Shows the menu bar for a tap of Alt and hides it again when the menu it opened is finished with, so the window has
   * no bar the rest of the time. Everything here runs on the event-dispatch thread.
   */
@@ -12,7 +14,7 @@ final class AltMenuBarController(presenter: AltMenuBarController.Presenter):
   private val opening = new AtomicBoolean(false)
 
   def onKey(event: KeyEvent): Unit =
-    AltTap.inputOf(event).foreach(feed)
+    AltTapKeys.inputOf(event).foreach(feed)
 
   def onPointerPressed(): Unit = feed(AltTap.Input.OtherDown)
 

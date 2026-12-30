@@ -114,6 +114,10 @@ private[sdl] object SdlDialogCallback:
 /** SDL's own file dialogs as a [[FileDialog]]: the desktop portal or zenity on Linux, the system's panel elsewhere. */
 object SdlFileDialogs:
 
+  // SDL tries the portal and then zenity unless SDL_HINT_FILE_DIALOG_DRIVER names one, and does not say which it used.
+  val Description: String =
+    "SDL's dialog: the desktop portal's picker, or zenity's where there is no portal (ui.file_dialog does not apply)"
+
   private type Show = (Sdl, MemorySegment, MemorySegment, SdlWindow, Option[String]) => Unit
 
   def apply(window: SdlGlWindow): FileDialog =
@@ -127,6 +131,7 @@ object SdlFileDialogs:
         .flatMap(_.choice)
 
     FileDialog(
+      description = Description,
       chooseOpenFile = folder => choose(_.showOpenFileDialog(_, _, _, _), folder.map(_.toString)),
       chooseSaveFile = (folder, name) => choose(_.showSaveFileDialog(_, _, _, _), saveLocation(folder, name)),
       chooseFolder = folder => choose(_.showOpenFolderDialog(_, _, _, _), folder.map(_.toString))
