@@ -6,7 +6,7 @@ a comment above each setting saying the same as this page. A setting you leave o
 
 | Key | Default | Description |
 |---|---|---|
-| `config.version` | `5` | The format version of this file; Serenity writes it and upgrades older files |
+| `config.version` | `6` | The format version of this file; Serenity writes it and upgrades older files |
 
 Workspace
 
@@ -94,8 +94,8 @@ Text area insets, as percentages of the central workspace
 
 | Key | Default | Description |
 |---|---|---|
-| `editor.text_area.left` | `0.0` | Inset from the workspace's left edge |
-| `editor.text_area.right` | `0.0` | Inset from the workspace's right edge |
+| `editor.text_area.left` | `2cells` | Inset from the workspace's left edge |
+| `editor.text_area.right` | `2cells` | Inset from the workspace's right edge |
 | `editor.text_area.top` | `0.0` | Inset from the workspace's top edge |
 | `editor.text_area.bottom` | `0.0` | Inset from the workspace's bottom edge |
 
@@ -233,10 +233,14 @@ Look
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
 | `ui.pane_header_style` | `quiet` | quiet marks the active pane's header with bold and a line; filled colours it in |
 | `ui.list_rows` | `auto` | Palette and settings rows: two-line, one-line, or auto (one-line at Compact) |
+| `ui.file_name.pane_header` | `true` | Show the file's name in its pane header; off, the header says only unsaved |
+| `ui.file_name.tab` | `true` | Show the file's name on its tab; off, tabs are numbered |
+| `ui.file_name.window_title` | `true` | Show the file's name in the window title. The status line shows it when status.segments has title |
 | `ui.readout.enabled` | `false` | Show a quiet line after the cursor's line saying where the resting caret is |
 | `ui.readout.rest_ms` | `600` | Milliseconds the caret rests before the readout shows |
-| `ui.layout` | `minimal` | minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off and docked chrome flush against the window; conventional with all of them on and docked chrome floating. It only chooses what those start as: any of their own keys (editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, ui.docked_corner_style) set anywhere in this file wins |
+| `ui.layout` | `minimal` | minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off, docked chrome flush against the window and a margin at each side of the text; conventional with all of them on, docked chrome floating and no margin. It only chooses what those start as: any of their own keys (editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, ui.docked_corner_style, editor.text_area.left, editor.text_area.right) set anywhere in this file wins |
 | `ui.menu_bar` | `hidden` | Menu bar in the desktop window: hidden (every command stays in the command runner), alt (shown while Alt is tapped on its own) or visible (always shown). Applies after restart |
+| `ui.menu_bar_letters` | `on-alt` | Underline menu letters: on-alt (Alt held, bar shown by Alt, menu open) or always |
 
 Summon: hold a chord to show hidden chrome for as long as it is held: the modifiers with the letter of the element. Press the lock key while holding it to keep the element shown; press the chord again to hide it. The terminal cannot see a key released, so there the chord shows and locks, and pressing it again hides
 

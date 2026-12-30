@@ -222,7 +222,9 @@ final case class ContextMenuItem(
     startsGroup: Boolean = false,
     accelerator: Option[String] = None,
     enabled: Boolean = true,
-    checked: Option[Boolean] = None
+    checked: Option[Boolean] = None,
+    // The index in `label` of the letter that chooses the item while its menu is open: menu bar menus only.
+    mnemonic: Option[Int] = None
 )
 
 object ContextMenuItem:
@@ -258,8 +260,18 @@ final case class ShortcutHelpGroup(title: String, entries: List[ShortcutHelpEntr
 /** One row of the mode/tab corner widget's tab list (issue #1307): `title` is the buffer's display name (a file's name,
   * or `Buffer <id>` for one not yet saved to disk) -- never the full path, matching `RendererPaneChrome.renderHeader`'s
   * existing per-pane header title.
+  *
+  * `label` is what the tab strip shows in place of the title when tabs carry no file names; `title` stays the name for
+  * menus and assistive technology.
   */
-final case class TabListEntry(bufferId: BufferId, title: String, isDirty: Boolean, isPreview: Boolean = false)
+final case class TabListEntry(
+    bufferId: BufferId,
+    title: String,
+    isDirty: Boolean,
+    isPreview: Boolean = false,
+    label: Option[String] = None
+):
+  def shown: String = label.getOrElse(title)
 
 enum SurfacePresentation:
   case Floating(anchor: Option[CursorPosition], placement: SurfacePlacement)

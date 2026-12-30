@@ -277,7 +277,7 @@ private[manager] object PinnedPanelMouseHitTesting:
   /** Leaves `state` untouched (by reference) when the surface already shows `content`, so hovering along a row that is
     * already highlighted does not commit anything.
     */
-  private def replaceContent(state: AppState, surfaceId: SurfaceId, content: SurfaceContent): AppState =
+  private[manager] def replaceContent(state: AppState, surfaceId: SurfaceId, content: SurfaceContent): AppState =
     if state.surfaceById(surfaceId).forall(_.content == content) then state
     else
       state.copy(runtime =

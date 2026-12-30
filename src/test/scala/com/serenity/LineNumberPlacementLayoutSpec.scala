@@ -1,6 +1,6 @@
 package com.serenity
 
-import com.serenity.config.{LineNumberLayout, LineNumberSide}
+import com.serenity.config.{LineNumberLayout, LineNumberSide, TextAreaInsets}
 import com.serenity.state.models.*
 import com.serenity.testkit.ActivePane
 import com.serenity.ui.layout.*
@@ -34,6 +34,7 @@ class LineNumberPlacementLayoutSpec extends AnyFlatSpec with Matchers:
           .withLineNumbers(true)
           .withoutStatusLine
           .withLineNumberLayout(layout)
+          .withTextAreaInsets(TextAreaInsets())
       )
     )
 

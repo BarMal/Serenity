@@ -148,16 +148,18 @@ object OverlayViewModel:
       cornerStack = cornerStack,
       modal = modal,
       tabBar = tabBar,
-      menuBar = menuBarView(state.runtime.menuBar, layout)
+      menuBar = menuBarView(state, layout)
     )
 
-  private def menuBarView(bar: MenuBarState, layout: CalculatedLayout): Option[TextOverlayView] =
+  private def menuBarView(state: AppState, layout: CalculatedLayout): Option[TextOverlayView] =
+    val bar     = state.runtime.menuBar
+    val letters = bar.underlinedLetters(state.persisted.config)
     layout.menuBarRect.map(rect =>
       TextOverlayView(
         rect = rect,
         borderCells = 0,
         surfaceId = Some(UiSurface.MenuBarSurfaceId),
-        composition = Some(MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect))
+        composition = Some(MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect, letters))
       )
     )
 

@@ -23,7 +23,8 @@ final case class ListRowPlacement(
 
 /** Places a list row's parts in a row `width` wide. Units are whatever `measure` returns: cells on a cell grid, pixels
   * on a surface that measures text (with `gap` one cell's width). When room runs out the description gives way first,
-  * then the trailing part, and the title last.
+  * then the trailing part, and the title last. `titleMeasure` measures the title in the face it is drawn in, which is
+  * bold on a selected row.
   */
 object ListRowLayout:
 
@@ -34,10 +35,12 @@ object ListRowLayout:
     shape: ListRowShape,
     width: Double,
     gap: Double,
-    measure: String => Double
+    measure: String => Double,
+    titleMeasure: Option[String => Double] = None
   ): ListRowPlacement =
-    val title      = piece(parts.title.text, width, measure, x = _ => 0.0, line = 0)
-    val titleRight = title.fold(0.0)(placed => measure(placed.text))
+    val measureTitle = titleMeasure.getOrElse(measure)
+    val title        = piece(parts.title.text, width, measureTitle, x = _ => 0.0, line = 0)
+    val titleRight   = title.fold(0.0)(placed => measureTitle(placed.text))
     val trailing =
       parts.trailing.flatMap(segment =>
         piece(segment.text, width - titleRight - gap, measure, x = text => width - measure(text), line = 0)

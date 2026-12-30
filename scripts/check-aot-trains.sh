@@ -37,7 +37,14 @@ chmod +x "$image/bin/Serenity"
 
 map_log="$work_dir/aot-map.log"
 if ! SERENITY_AOT_MAP_LOG="$map_log" "$(dirname "${BASH_SOURCE[0]}")/train-aot-cache.sh" "$image" "$limit"; then
-  echo "The AOT cache could not be trained from $jar: see the training output above." >&2
+  cat >&2 <<MESSAGE
+The AOT cache could not be trained from $jar: see the training output above.
+If it says "Cannot archive the sub-graph referenced from [Ljava.util.concurrent.ConcurrentHashMap\$Node; ... size 262160",
+this change made start-up or training reach too many lambdas: the MethodType intern table outgrew what the JDK can
+archive, and the margin was only 100 to 200 lambdas (#3321). The quick fix is to keep the new work out of the recorded
+training launch, as -Dserenity.warmup.palette=false does for the palette (scripts/train-aot-cache.sh, StartupWarmUp);
+cutting lambdas start-up reaches is the lasting one (#3321).
+MESSAGE
   exit 1
 fi
 
