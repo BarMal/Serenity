@@ -53,6 +53,7 @@ class Row:
     retained_bytes: int | None = None
     allocation_all_threads_p50_bytes: int | None = None
     allocation_all_threads_p95_bytes: int | None = None
+    batch: int | None = None
 
 
 def _optional_bytes(fields: list[str], index: int) -> int | None:
@@ -89,6 +90,7 @@ def parse_csv(path: str) -> dict[str, Row]:
                 _optional_bytes(fields, 10),
                 _optional_bytes(fields, 11),
                 _optional_bytes(fields, 12),
+                _optional_bytes(fields, 3),
             )
     return rows
 

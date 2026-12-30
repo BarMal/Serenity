@@ -230,7 +230,7 @@ private[manager] object StateManagerRuntime:
       runProjectTask =
         if projectTasksEnabled then (command, onOutput) => ProjectTaskRunner.runStreaming(command)(onOutput)
         else (_, _) => IO.raiseError(new IllegalStateException(ProjectTasksDisabledMessage)),
-      fileManager = new FileManager(LocalDocumentStorageProvider(), versionKeeper.saved),
+      fileManager = new FileManager(LocalDocumentStorageProvider(), versionKeeper.saved, versionKeeper.opened),
       sessionManager = sessionManager,
       sessionPersistence = new SessionPersistence(sessionManager, policy),
       discardedCopies = DiscardedCopies.create(sessionRoot.resolve(DiscardedCopies.DirectoryName), logger),
