@@ -58,7 +58,7 @@ private[spellcheck] object HunspellFreeCompoundMatcher:
     * `CHECKCOMPOUNDREP` respectively, and are unused (so safe to omit) when `checkRules` declares none of those.
     * `originalWord` -- same length as `word`, differing only in letter case -- backs `CHECKCOMPOUNDCASE`: dictionary
     * lookups always match against `word` (normalized, lower-case), but the case check itself must see the word as the
-    * user actually typed it, so callers that normalize `word` before calling (as `SpellChecker.isAccepted` does) should
+    * user actually typed it, so callers that normalize `word` before calling (as `SpellChecker.accepts` does) should
     * pass the pre-normalization text here; an empty string (the default -- a real dictionary word is never empty) or
     * any length mismatch falls back to `word` itself, so every caller that does not case-fold is unaffected.
     */
@@ -112,7 +112,7 @@ private[spellcheck] object HunspellFreeCompoundMatcher:
         (!isFirst && !isLast && compoundFlags.middle.exists(flags.contains))
 
     // CHECKCOMPOUNDCASE reads the surface span [pos, endPos) of `originalWord` -- the word as typed, before
-    // `SpellChecker.isAccepted` case-folded it for dictionary lookup -- rather than `text` (which, for a
+    // `SpellChecker.accepts` case-folded it for dictionary lookup -- rather than `text` (which, for a
     // CHECKCOMPOUNDPATTERN/SIMPLIFIEDTRIPLE reconstruction, is the reconstructed dictionary spelling, not what the
     // user actually typed at this position).
     def segmentAt(
