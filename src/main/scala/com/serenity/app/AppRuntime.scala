@@ -512,11 +512,7 @@ object AppRuntime:
           .map(_ => ())
       )
     )
-    val wanted =
-      config.surfaceConfig.startupWarmUpEnabled && StartupWarmUp.warmUpWanted(
-        sys.props.get(StartupWarmUp.WarmUpProperty)
-      )
-    val warmUp = runtime.offscreenFrames.filter(_ => wanted) match
+    val warmUp = runtime.offscreenFrames.filter(_ => config.surfaceConfig.startupWarmUpEnabled) match
       case None => Resource.unit[IO]
       case Some(frames) =>
         ShutdownTrace.traced("startup warm-up")(
@@ -527,8 +523,11 @@ object AppRuntime:
               viewport,
               frames,
               firstInput,
-              plan = StartupWarmUp.Plan.default
-                .copy(palette = StartupWarmUp.paletteWanted(sys.props.get(StartupWarmUp.PaletteProperty))),
+              plan = StartupWarmUp.Plan.default.copy(
+                rounds = StartupWarmUp
+                  .roundsFrom(sys.props.get(StartupWarmUp.RoundsProperty), StartupWarmUp.Plan.default.rounds),
+                palette = StartupWarmUp.paletteWanted(sys.props.get(StartupWarmUp.PaletteProperty))
+              ),
               dictionaryCache = dictionaryCache.getOrElse(DictionaryCache())
             )
             .timed

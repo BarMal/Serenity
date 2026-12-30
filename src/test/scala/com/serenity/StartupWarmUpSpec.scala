@@ -190,13 +190,18 @@ class StartupWarmUpSpec extends AnyFlatSpec with Matchers with ReleasesStateMana
     StartupWarmUp.paletteWanted(Some(" FALSE ")) shouldBe false
   }
 
-  // The start-up cache's training run leaves the warm-up out (#3321): its lambdas cost the cache's MethodType table
-  // room it is short of, and every real launch still runs it.
-  "StartupWarmUp.warmUpWanted" should "leave the warm-up out only when its property says false" in {
-    StartupWarmUp.warmUpWanted(None) shouldBe true
-    StartupWarmUp.warmUpWanted(Some("true")) shouldBe true
-    StartupWarmUp.warmUpWanted(Some("false")) shouldBe false
-    StartupWarmUp.warmUpWanted(Some(" FALSE ")) shouldBe false
+  // The start-up cache's training run leaves the warm-up's rounds out (#3321): their lambdas cost the cache's MethodType
+  // table room it is short of, and every real launch still runs them all.
+  "StartupWarmUp.roundsFrom" should "take a count of rounds from its property, or keep the plan's" in {
+    StartupWarmUp.roundsFrom(None, 12) shouldBe 12
+    StartupWarmUp.roundsFrom(Some("0"), 12) shouldBe 0
+    StartupWarmUp.roundsFrom(Some(" 3 "), 12) shouldBe 3
+    StartupWarmUp.roundsFrom(Some("-1"), 12) shouldBe 12
+    StartupWarmUp.roundsFrom(Some("many"), 12) shouldBe 12
+  }
+
+  it should "type nothing with no rounds" in {
+    StartupWarmUp.script(StartupWarmUp.Plan(rounds = 0, paragraphs = 1)) shouldBe empty
   }
 
   "StartupWarmUp.preloadSpellDictionary" should "parse the dictionary into the cache when spell check is on" in {

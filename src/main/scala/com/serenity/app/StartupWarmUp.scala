@@ -40,22 +40,21 @@ object StartupWarmUp:
   object Plan:
     val default: Plan = Plan(rounds = 12, paragraphs = 60)
 
-  /** `-Dserenity.warmup=false` leaves the warm-up out of this launch whatever the config says. The start-up cache's
-    * recorded training launch sets it (scripts/train-aot-cache.sh): every lambda that launch links costs the cache's
-    * MethodType table room it is short of, and the warm-up's were about 1,100 of its entries (#3321).
+  /** `-Dserenity.warmup.rounds=N` runs N rounds instead of the plan's. The start-up cache's recorded training launch
+    * runs none (scripts/train-aot-cache.sh): every lambda that launch links costs the cache's MethodType table room it
+    * is short of, and the rounds' were about 760 of its entries (#3321). The throwaway editor is still built there.
     */
-  val WarmUpProperty: String = "serenity.warmup"
+  val RoundsProperty: String = "serenity.warmup.rounds"
 
-  def warmUpWanted(property: Option[String]): Boolean = !saysFalse(property)
+  def roundsFrom(property: Option[String], planned: Int): Int =
+    property.flatMap(_.trim.toIntOption).filter(_ >= 0).getOrElse(planned)
 
   /** `-Dserenity.warmup.palette=false` leaves the command palette out of the warm-up: what the palette's search reaches
     * pushed the start-up cache past what the JDK can archive (#3271).
     */
   val PaletteProperty: String = "serenity.warmup.palette"
 
-  def paletteWanted(property: Option[String]): Boolean = !saysFalse(property)
-
-  private def saysFalse(property: Option[String]): Boolean = property.exists(_.trim.equalsIgnoreCase("false"))
+  def paletteWanted(property: Option[String]): Boolean = !property.exists(_.trim.equalsIgnoreCase("false"))
 
   enum Outcome:
     case Completed(steps: Int)
