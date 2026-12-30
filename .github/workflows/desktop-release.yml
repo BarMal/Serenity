@@ -133,13 +133,11 @@ jobs:
             --java-options '-XX:CICompilerCount=2'
           )
           # JDK 24+ warns on every native library load (Skiko, JNA, JLine) and a later JDK will block it unless native
-          # access is granted, so the launcher grants it. The other warning is sun.misc.Unsafe: Scala's lazy vals
-          # (scala.runtime.LazyVals, still so in Scala 3.10) call Unsafe.objectFieldOffset, which JDK 24+ reports on the
-          # first call. "allow" keeps the output as quiet as on JDK 21 until Scala drops that call. The smoke test in
-          # scripts/smoke-test-app-image.sh fails when either warning comes back.
+          # access is granted, so the launcher grants it. Nothing in the jar uses sun.misc.Unsafe's memory access any
+          # more (its LazyVals$ asks com.serenity.runtime.LazyValHandles, #3301), so the launcher leaves the JDK's
+          # default there. The smoke test in scripts/smoke-test-app-image.sh fails when either warning comes back.
           APP_ARGS+=(
             --java-options '--enable-native-access=ALL-UNNAMED'
-            --java-options '--sun-misc-unsafe-memory-access=allow'
           )
           # Class-data sharing (see DEVELOPMENT.md). The runtime always gets its base archive from jlink, and jlink needs
           # the java launcher left in the image to generate one; a macOS runtime has neither. Every OS ships a JDK 25 AOT

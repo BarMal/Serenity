@@ -71,10 +71,10 @@ class StateManagerDictionaryFingerprintCacheSpec extends AnyFlatSpec with Matche
           )
         )
         // Warms the cache -- this first commit is expected to pay for exactly one discovery.
-        _                <- operations.modelCommit.commitState(state.copy(), state)
+        _                <- operations.commitOnDispatcher(state.copy(), state)
         callsAfterWarmup <- calls.get
         // 100 further validated commits against the same (unchanged) spell-check config.
-        _               <- (1 to 100).toList.traverse_(_ => operations.modelCommit.commitState(state.copy(), state))
+        _               <- (1 to 100).toList.traverse_(_ => operations.commitOnDispatcher(state.copy(), state))
         callsAfterEdits <- calls.get
         _               <- operations.shutdownEffects()
       yield
@@ -103,9 +103,9 @@ class StateManagerDictionaryFingerprintCacheSpec extends AnyFlatSpec with Matche
           discoverDictionaryFingerprints = countingDiscovery(calls, IO.pure(fixedFingerprint(1L)))
         )
       )
-      _                <- operations.modelCommit.commitState(initialState.copy(), initialState)
+      _                <- operations.commitOnDispatcher(initialState.copy(), initialState)
       callsAfterFirst  <- calls.get
-      _                <- operations.modelCommit.commitState(reconfiguredState, initialState)
+      _                <- operations.commitOnDispatcher(reconfiguredState, initialState)
       callsAfterConfig <- calls.get
       _                <- operations.shutdownEffects()
     yield
@@ -132,23 +132,23 @@ class StateManagerDictionaryFingerprintCacheSpec extends AnyFlatSpec with Matche
           )
         )
         // Warms the cache and starts the first analysis pass for the buffer's initial content.
-        _                 <- operations.modelCommit.commitState(state.copy(), state)
+        _                 <- operations.commitOnDispatcher(state.copy(), state)
         startsAfterWarmup <- analysisStarts.get
         callsAfterWarmup  <- calls.get
         // A repeated commit against the same content and the same on-disk dictionary triggers nothing further.
-        _                 <- operations.modelCommit.commitState(state.copy(), state)
+        _                 <- operations.commitOnDispatcher(state.copy(), state)
         startsAfterRepeat <- analysisStarts.get
         callsAfterRepeat  <- calls.get
         // The dictionary file changes on disk -- nothing in the (unchanged) spell-check config reflects that.
         _ <- currentFingerprint.set(fixedFingerprint(2L))
         // Without an explicit refresh, the stale cached fingerprint is still served and nothing re-triggers.
-        _                 <- operations.modelCommit.commitState(state.copy(), state)
+        _                 <- operations.commitOnDispatcher(state.copy(), state)
         startsBeforeFocus <- analysisStarts.get
         // Window focus-gain busts the cache (#1691's chosen invalidation signal) with exactly one fresh discovery.
         _               <- operations.refreshDictionaryFingerprints()
         callsAfterFocus <- calls.get
         // The next commit now sees a different dictionary fingerprint for the same buffer content, and re-analyzes.
-        _                <- operations.modelCommit.commitState(state.copy(), state)
+        _                <- operations.commitOnDispatcher(state.copy(), state)
         startsAfterFocus <- analysisStarts.get
         _                <- operations.shutdownEffects()
       yield

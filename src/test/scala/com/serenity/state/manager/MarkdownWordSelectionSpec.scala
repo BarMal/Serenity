@@ -67,20 +67,20 @@ class MarkdownWordSelectionSpec extends AnyFlatSpec with Matchers:
       Some(Selection(CursorPosition(0, 7), CursorPosition(0, 11)))
   }
 
-  it should "reach across hidden markers to visible punctuation that follows the word" in {
-    selectedIn("see **bold**, now", MarkdownViewMode.Read, "bold") shouldBe Some("bold**,")
+  it should "stop at the word, leaving out the punctuation after its hidden markers" in {
+    selectedIn("see **bold**, now", MarkdownViewMode.Read, "bold") shouldBe Some("bold")
   }
 
   it should "select an unmarked word as before" in {
     selectedIn("some **bold** text", MarkdownViewMode.Read, "text") shouldBe Some("text")
   }
 
-  "A double click in source mode" should "keep the trailing markers in the word" in {
-    selectedIn("some **bold** text", MarkdownViewMode.Source, "bold") shouldBe Some("bold**")
+  "A double click in source mode" should "select the word without the markers around it" in {
+    selectedIn("some **bold** text", MarkdownViewMode.Source, "bold") shouldBe Some("bold")
   }
 
-  "A double click in live preview" should "keep the trailing markers on the line the caret is on" in {
-    selectedIn("some **bold** text", MarkdownViewMode.LivePreview, "bold") shouldBe Some("bold**")
+  "A double click in live preview" should "select the word without the markers on the line the caret is on" in {
+    selectedIn("some **bold** text", MarkdownViewMode.LivePreview, "bold") shouldBe Some("bold")
   }
 
   it should "select only the word on a line whose markers are hidden" in {

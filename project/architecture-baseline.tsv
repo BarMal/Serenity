@@ -16,4 +16,7 @@ test/scala/com/serenity/LineWrappingSpec.scala	file length	748
 test/scala/com/serenity/RendererTextLayoutSpec.scala	file length	722
 test/scala/com/serenity/ReplaceWorkflowStateManagerSpec.scala	file length	698
 test/scala/com/serenity/SpellCheckerDictionaryIoSpec.scala	file length	646
+# paydown: LazyValHandles stands in for sun.misc.Unsafe inside scala.runtime.LazyVals$, a JVM-wide singleton that calls it statically from class initialisers, so its field registry cannot belong to an instance; it goes, with project/LazyValsWithoutUnsafe.scala, once the libraries move to a Scala whose lazy vals do not use Unsafe (#3225)
+main/scala/com/serenity/runtime/LazyValHandles.scala	mutable declaration `LazyValHandles.handles` holds AtomicReference: a top-level object may not own mutable state -- scope it to an owning instance instead (#1677)	1
+main/scala/com/serenity/runtime/LazyValHandles.scala	mutable declaration `LazyValHandles.ids` holds ConcurrentHashMap: a top-level object may not own mutable state -- scope it to an owning instance instead (#1677)	1
 main/scala/com/serenity/text/TextCounts.scala	mutable declaration `TextCounts.threadLocalSegmentations` holds ThreadLocal: a top-level object may not own mutable state -- scope it to an owning instance instead (#1677)	1

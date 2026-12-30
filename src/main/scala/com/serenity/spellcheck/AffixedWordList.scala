@@ -2,10 +2,13 @@ package com.serenity.spellcheck
 
 import java.util.regex.Pattern
 
+import scala.annotation.tailrec
 import scala.util.control.NonFatal
 
 /** One PFX/SFX rule prepared for reverse application: `condition` is compiled once at load, and `None` stands for
-  * hunspell's always-true `.` condition.
+  * hunspell's always-true `.` condition. `plain` is the same condition read without the expression, where it is in
+  * hunspell's plain grammar (#3225); the expression stays for the rest, and for text with surrogate pairs, where it
+  * reads code points rather than characters.
   */
 final private[spellcheck] case class PreparedAffix(
     flag: String,
@@ -13,10 +16,27 @@ final private[spellcheck] case class PreparedAffix(
     append: String,
     condition: Option[Pattern],
     combineable: Boolean,
-    continuationFlags: Set[String]
+    continuationFlags: Set[String],
+    plain: Option[AffixCondition] = None
 ):
 
-  def conditionHolds(word: String): Boolean = condition.forall(_.matcher(word).matches)
+  private val readPlainly = condition.isEmpty || (plain.isDefined && !AffixedWordList.hasSurrogate(strip))
+
+  def conditionHolds(word: String): Boolean =
+    if readPlainly && !AffixedWordList.hasSurrogate(word) then plain.forall(_.holdsFor(word))
+    else condition.forall(_.matcher(word).matches)
+
+  /** [[conditionHolds]] of the base this affix leaves of `word` cut at `cut` -- for a suffix, `word` up to `cut` then
+    * the strip text; for a prefix, the strip text then `word` from `cut` -- read in place when it can be.
+    */
+  def conditionHoldsCut(word: String, cut: Int, wordHasSurrogate: Boolean, suffix: Boolean): Boolean =
+    condition match
+      case None => true
+      case Some(pattern) =>
+        plain match
+          case Some(test) if readPlainly && !wordHasSurrogate =>
+            if suffix then test.holdsWithin(word, 0, cut, strip) else test.holdsWithin(word, cut, word.length, strip)
+          case _ => pattern.matcher(AffixedWordList.baseOf(this, word, cut, suffix)).matches
 
 /** A Hunspell `.dic` word list kept as stems and recognised by stripping affixes at lookup time (#1939), rather than
   * expanded into every surface form at load. Memory then grows with the number of stems instead of the number of forms
@@ -36,8 +56,8 @@ final private[spellcheck] class AffixedWordList(
     noSuggestFlag: Option[String]
 ):
 
-  private val longestSuffix = suffixesByAppend.keysIterator.map(_.length).maxOption.getOrElse(0)
-  private val longestPrefix = prefixesByAppend.keysIterator.map(_.length).maxOption.getOrElse(0)
+  private val suffixTrie = AffixTrie(suffixesByAppend, fromEnd = true)
+  private val prefixTrie = AffixTrie(prefixesByAppend, fromEnd = false)
 
   def contains(word: String): Boolean =
     word.nonEmpty &&
@@ -88,7 +108,23 @@ final private[spellcheck] class AffixedWordList(
     * correction should be searched among, to be re-suffixed once corrected.
     */
   def suffixSplits(word: String): List[(PreparedAffix, String)] =
-    suffixStrips(word).filter((affix, _) => standalone(affix)).toList
+    suffixCuts(word, suffixTrie, 0, Nil).reverse.collect {
+      case (affix, cut) if standalone(affix) => affix -> AffixedWordList.baseOf(affix, word, cut, suffix = true)
+    }
+
+  /** Every suffix `word` could end with and where it starts, shortest first, newest at the head of `found`. */
+  @tailrec
+  private def suffixCuts(
+    word: String,
+    node: AffixTrie,
+    depth: Int,
+    found: List[(PreparedAffix, Int)]
+  ): List[(PreparedAffix, Int)] =
+    if node.isEmpty then found
+    else
+      val cut  = word.length - depth
+      val here = node.affixes.filter(affix => cut + affix.strip.length > 0).map(_ -> cut).reverse ::: found
+      if depth == word.length then here else suffixCuts(word, node.child(word.charAt(cut - 1)), depth + 1, here)
 
   /** `stem` with `affix` applied if `stem` can take it, which is what `contains` would accept. */
   def withSuffix(stem: String, affix: PreparedAffix): Option[String] =
@@ -96,14 +132,18 @@ final private[spellcheck] class AffixedWordList(
       stem.dropRight(affix.strip.length) + affix.append
     }
 
-  private def entries(stem: String): List[Set[String]] =
-    stems.getOrElse(stem, Nil).filterNot(flags => onlyInCompoundFlag.exists(flags.contains))
+  private def inCompoundsOnly(flags: Set[String]): Boolean = onlyInCompoundFlag.exists(flags.contains)
 
   private def isBareStem(word: String): Boolean =
-    entries(word).exists(flags => !needAffixFlag.exists(flags.contains))
+    stems.getOrElse(word, Nil).exists(flags => !inCompoundsOnly(flags) && !needAffixFlag.exists(flags.contains))
 
-  private def stemCarries(stem: String, flags: String*): Boolean =
-    entries(stem).exists(entryFlags => flags.forall(entryFlags.contains))
+  private def stemCarries(stem: String, flag: String): Boolean =
+    stems.getOrElse(stem, Nil).exists(flags => !inCompoundsOnly(flags) && flags.contains(flag))
+
+  private def stemCarriesBoth(stem: String, first: String, second: String): Boolean =
+    stems
+      .getOrElse(stem, Nil)
+      .exists(flags => !inCompoundsOnly(flags) && flags.contains(first) && flags.contains(second))
 
   private def isCircumfix(affix: PreparedAffix): Boolean = circumfixFlag.exists(affix.continuationFlags.contains)
 
@@ -112,65 +152,119 @@ final private[spellcheck] class AffixedWordList(
 
   private def standalone(affix: PreparedAffix): Boolean = !isCircumfix(affix) && !isOnlyInCompound(affix)
 
-  /** Each suffix `word` could end with, paired with the base it leaves once the suffix's strip text is restored. */
-  private def suffixStrips(word: String): Iterator[(PreparedAffix, String)] =
-    (0 to math.min(longestSuffix, word.length)).iterator.flatMap { length =>
-      suffixesByAppend.getOrElse(word.substring(word.length - length), Nil).iterator.collect {
-        case affix if word.length - length + affix.strip.length > 0 =>
-          affix -> (word.substring(0, word.length - length) + affix.strip)
-      }
-    }
+  /** Whether `test` holds of some suffix `word` could end with, given where in `word` it starts. Suffixes are tried
+    * shortest first; a base must keep at least one character.
+    */
+  private def existsSuffix(word: String)(test: (PreparedAffix, Int) => Boolean): Boolean =
+    @tailrec
+    def walk(node: AffixTrie, depth: Int): Boolean =
+      !node.isEmpty && (
+        anyAffix(node.affixes, word.length - depth, word.length - depth, test) ||
+          (depth < word.length && walk(node.child(word.charAt(word.length - 1 - depth)), depth + 1))
+      )
+    walk(suffixTrie, 0)
 
-  private def prefixStrips(word: String): Iterator[(PreparedAffix, String)] =
-    (0 to math.min(longestPrefix, word.length)).iterator.flatMap { length =>
-      prefixesByAppend.getOrElse(word.substring(0, length), Nil).iterator.collect {
-        case affix if word.length - length + affix.strip.length > 0 =>
-          affix -> (affix.strip + word.substring(length))
-      }
-    }
+  /** [[existsSuffix]] for the prefixes `word` could start with, given where in `word` each ends. */
+  private def existsPrefix(word: String)(test: (PreparedAffix, Int) => Boolean): Boolean =
+    @tailrec
+    def walk(node: AffixTrie, depth: Int): Boolean =
+      !node.isEmpty && (
+        anyAffix(node.affixes, depth, word.length - depth, test) ||
+          (depth < word.length && walk(node.child(word.charAt(depth)), depth + 1))
+      )
+    walk(prefixTrie, 0)
+
+  /** Whether `test` holds of an affix of `affixes` cut at `cut` whose base, `kept` characters of the word and its strip
+    * text, is not empty.
+    */
+  @tailrec
+  private def anyAffix(
+    affixes: List[PreparedAffix],
+    cut: Int,
+    kept: Int,
+    test: (PreparedAffix, Int) => Boolean
+  ): Boolean =
+    affixes match
+      case affix :: rest => (kept + affix.strip.length > 0 && test(affix, cut)) || anyAffix(rest, cut, kept, test)
+      case Nil           => false
 
   private def viaSuffix(word: String): Boolean =
-    suffixStrips(word).exists {
-      case (outer, base) if outer.conditionHolds(base) && !isOnlyInCompound(outer) =>
+    val surrogate = AffixedWordList.hasSurrogate(word)
+    existsSuffix(word) { (outer, cut) =>
+      !isOnlyInCompound(outer) && outer.conditionHoldsCut(word, cut, surrogate, suffix = true) && {
+        val base = AffixedWordList.baseOf(outer, word, cut, suffix = true)
         (standalone(outer) && stemCarries(base, outer.flag)) || viaInnerSuffix(base, outer)
-      case _ => false
+      }
     }
 
   /** Hunspell's twofold suffixes: `base` is itself a suffixed form whose suffix grants `outer`'s flag. */
   private def viaInnerSuffix(base: String, outer: PreparedAffix): Boolean =
-    standalone(outer) &&
-      suffixStrips(base).exists { (inner, stem) =>
-        inner.continuationFlags.contains(outer.flag) && standalone(inner) && inner.conditionHolds(stem) &&
-        stemCarries(stem, inner.flag)
+    standalone(outer) && {
+      val surrogate = AffixedWordList.hasSurrogate(base)
+      existsSuffix(base) { (inner, cut) =>
+        inner.continuationFlags.contains(outer.flag) && standalone(inner) &&
+        inner.conditionHoldsCut(base, cut, surrogate, suffix = true) &&
+        stemCarries(AffixedWordList.baseOf(inner, base, cut, suffix = true), inner.flag)
       }
+    }
 
   private def viaPrefix(word: String): Boolean =
-    prefixStrips(word).exists { (prefix, base) =>
-      standalone(prefix) && prefix.conditionHolds(base) && stemCarries(base, prefix.flag)
+    val surrogate = AffixedWordList.hasSurrogate(word)
+    existsPrefix(word) { (prefix, cut) =>
+      standalone(prefix) && prefix.conditionHoldsCut(word, cut, surrogate, suffix = false) &&
+      stemCarries(AffixedWordList.baseOf(prefix, word, cut, suffix = false), prefix.flag)
     }
 
   private def viaPrefixThenSuffix(word: String): Boolean =
-    prefixStrips(word).exists { (prefix, suffixed) =>
-      prefix.combineable && !isOnlyInCompound(prefix) && prefix.conditionHolds(suffixed) &&
-      suffixStrips(suffixed).exists { (suffix, stem) =>
-        suffix.combineable && !isOnlyInCompound(suffix) && isCircumfix(prefix) == isCircumfix(suffix) &&
-        suffix.conditionHolds(stem) && stemCarries(stem, prefix.flag, suffix.flag)
+    val surrogate = AffixedWordList.hasSurrogate(word)
+    existsPrefix(word) { (prefix, prefixCut) =>
+      prefix.combineable && !isOnlyInCompound(prefix) &&
+      prefix.conditionHoldsCut(word, prefixCut, surrogate, suffix = false) && {
+        val suffixed  = AffixedWordList.baseOf(prefix, word, prefixCut, suffix = false)
+        val surrogate = AffixedWordList.hasSurrogate(suffixed)
+        existsSuffix(suffixed) { (suffix, cut) =>
+          suffix.combineable && !isOnlyInCompound(suffix) && isCircumfix(prefix) == isCircumfix(suffix) &&
+          suffix.conditionHoldsCut(suffixed, cut, surrogate, suffix = true) &&
+          stemCarriesBoth(AffixedWordList.baseOf(suffix, suffixed, cut, suffix = true), prefix.flag, suffix.flag)
+        }
       }
     }
 
   /** CIRCUMFIX pairs where only one half is on the stem and the other is granted by that half's continuation class. */
   private def viaCircumfixChain(word: String): Boolean =
-    circumfixFlag.isDefined &&
-      prefixStrips(word).exists { (prefix, suffixed) =>
-        isCircumfix(prefix) && !isOnlyInCompound(prefix) && prefix.conditionHolds(suffixed) &&
-        suffixStrips(suffixed).exists { (suffix, stem) =>
-          isCircumfix(suffix) && !isOnlyInCompound(suffix) && suffix.conditionHolds(stem) &&
-          ((suffix.continuationFlags.contains(prefix.flag) && stemCarries(stem, suffix.flag)) ||
-            (prefix.continuationFlags.contains(suffix.flag) && stemCarries(stem, prefix.flag)))
+    circumfixFlag.isDefined && {
+      val surrogate = AffixedWordList.hasSurrogate(word)
+      existsPrefix(word) { (prefix, prefixCut) =>
+        isCircumfix(prefix) && !isOnlyInCompound(prefix) &&
+        prefix.conditionHoldsCut(word, prefixCut, surrogate, suffix = false) && {
+          val suffixed  = AffixedWordList.baseOf(prefix, word, prefixCut, suffix = false)
+          val surrogate = AffixedWordList.hasSurrogate(suffixed)
+          existsSuffix(suffixed) { (suffix, cut) =>
+            isCircumfix(suffix) && !isOnlyInCompound(suffix) &&
+            suffix.conditionHoldsCut(suffixed, cut, surrogate, suffix = true) && {
+              val stem = AffixedWordList.baseOf(suffix, suffixed, cut, suffix = true)
+              (suffix.continuationFlags.contains(prefix.flag) && stemCarries(stem, suffix.flag)) ||
+              (prefix.continuationFlags.contains(suffix.flag) && stemCarries(stem, prefix.flag))
+            }
+          }
         }
       }
+    }
 
 private[spellcheck] object AffixedWordList:
+
+  def hasSurrogate(text: String): Boolean =
+    @tailrec
+    def from(at: Int): Boolean = at < text.length && (Character.isSurrogate(text.charAt(at)) || from(at + 1))
+    from(0)
+
+  /** The base `affix` leaves of `word` cut at `cut`: for a suffix, `word` up to `cut` then the strip text; for a
+    * prefix, the strip text then `word` from `cut`.
+    */
+  def baseOf(affix: PreparedAffix, word: String, cut: Int, suffix: Boolean): String =
+    if suffix then if affix.strip.isEmpty then word.substring(0, cut) else word.substring(0, cut).concat(affix.strip)
+    else if affix.strip.isEmpty then word.substring(cut)
+    else affix.strip.concat(word.substring(cut))
 
   val empty: AffixedWordList = build(Iterator.empty, HunspellAffixRules.empty)
 
@@ -220,7 +314,8 @@ private[spellcheck] object AffixedWordList:
           DictionaryWord.normalize(rule.append),
           compileCondition(rule.condition, suffix),
           rule.combineable,
-          rule.continuationFlags
+          rule.continuationFlags,
+          Option.when(rule.condition != ".")(AffixCondition.parse(rule.condition, suffix)).flatten
         )
       }
     }

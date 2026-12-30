@@ -23,7 +23,7 @@ object PanelId:
   def of(content: PanelContent): PanelId =
     content match
       case PanelContent.DirectoryTree(_, _, _) => Explorer
-      case PanelContent.Outline(_, _)          => Outline
+      case PanelContent.Outline(_, _, _)       => Outline
       case PanelContent.Comments(_, _)         => Comments
       case PanelContent.Diagnostics(_, _)      => Diagnostics
       case PanelContent.MarkdownPreview(_, _)  => MarkdownPreview
@@ -33,13 +33,14 @@ object PanelId:
   def forContent(content: SurfaceContent): Option[PanelId] =
     content match
       case SurfaceContent.DirectoryTree(_, _, _)    => Some(Explorer)
-      case SurfaceContent.Outline(_, _, _)          => Some(Outline)
+      case SurfaceContent.Outline(_, _, _, _)       => Some(Outline)
       case SurfaceContent.Comments(_, _, _)         => Some(Comments)
       case SurfaceContent.Diagnostics(_, _, _)      => Some(Diagnostics)
       case SurfaceContent.MarkdownPreview(_, _)     => Some(MarkdownPreview)
       case SurfaceContent.StartPage(_)              => None
       case SurfaceContent.QuickInfo(_)              => None
       case SurfaceContent.FilePreview(_, _)         => None
+      case SurfaceContent.VersionPreview(_, _, _)   => None
       case SurfaceContent.SymbolDefinition(_, _)    => None
       case SurfaceContent.StatusLine(_)             => None
       case SurfaceContent.FallbackHeader(_)         => None
@@ -52,7 +53,7 @@ object PanelId:
       case SurfaceContent.CommentLens(_)            => None
       case SurfaceContent.ModalWorkflow(_)          => None
       case SurfaceContent.Terminal(_, _)            => Some(ProjectOutput)
-      case SurfaceContent.ShortcutsHelp(_)          => None
+      case SurfaceContent.ShortcutsHelp(_, _)       => None
       case SurfaceContent.TabList(_, _)             => None
       case SurfaceContent.RecentFilesInMode(_, _)   => None
       case SurfaceContent.TabBar(_, _)              => None

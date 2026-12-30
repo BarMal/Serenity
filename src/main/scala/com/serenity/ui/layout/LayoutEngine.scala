@@ -69,7 +69,8 @@ final case class CalculatedLayout(
     collapsedFloatingSurfaceIds: Set[SurfaceId] = Set.empty,
     floatingOverlayOffsetRows: Map[SurfaceId, Double] = Map.empty,
     gutterRect: Option[LayoutRect] = None,
-    tabBarRect: Option[LayoutRect] = None
+    tabBarRect: Option[LayoutRect] = None,
+    menuBarRect: Option[LayoutRect] = None
 )
 
 object LayoutEngine:
@@ -82,6 +83,9 @@ object LayoutEngine:
     * `TabBarSurfaceComposition`'s single-row `Distributed` composition.
     */
   private[layout] val TabBarHeight = 1
+
+  /** The in-app menu bar's height: one row of titles. */
+  private[layout] val MenuBarHeight = 1
 
   // Public API for panel placement/resize, floating-surface stacking, and pane splitting lives in these
   // sibling objects (600-line architecture ratchet split); exported here so existing `LayoutEngine.foo`
@@ -189,7 +193,8 @@ object LayoutEngine:
       pinnedPanelRects = pinnedPanelRects,
       pinnedSurfaceRects = pinnedPanelLayout.surfaceRects,
       gutterRect = gutterRect,
-      tabBarRect = tabBarRect
+      tabBarRect = tabBarRect,
+      menuBarRect = frame.menuBarRect
     )
 
     val panes    = laidOutPanes(state, baseLayout)
@@ -210,16 +215,24 @@ object LayoutEngine:
       panes
     )
 
+    val placedBeforeSubmenus = OverlayStackLayout.calculateCornerOverlays(state, textRect) ++
+      PinnedSurfaceLayout.calculate(state, textRect) ++
+      OverlayStackLayout.calculateTopEdgeOverlays(state, viewportSize) ++
+      OverlayStackLayout.calculateUnderTitleOverlays(state, viewportSize, frame) ++
+      NoticeStripLayout.placed(state, viewportSize, frame).toList
+    val submenus = OverlayStackLayout.calculateBesideRowOverlays(
+      state,
+      viewportSize,
+      placedBeforeSubmenus ++ aboveCursorOverlayStack ++ belowLayout.stack
+    )
+
     baseLayout.copy(
-      expandedPanelRect = state.expandedPanelSurface.map(_ => textRect),
+      expandedPanelRect = state.expandedPanelSurface.map(_ => editorPanelRect),
       aboveCursorOverlayRect = aboveCursorOverlayStack.headOption.map(_._2),
       belowCursorOverlayRect = belowLayout.stack.headOption.map(_._2),
       aboveCursorOverlayStack = aboveCursorOverlayStack,
       belowCursorOverlayStack = belowLayout.stack,
-      cornerOverlayStack = OverlayStackLayout.calculateCornerOverlays(state, textRect) ++
-        PinnedSurfaceLayout.calculate(state, textRect) ++
-        OverlayStackLayout.calculateTopEdgeOverlays(state, viewportSize) ++
-        NoticeStripLayout.placed(state, viewportSize, frame).toList,
+      cornerOverlayStack = placedBeforeSubmenus ++ submenus,
       collapsedFloatingSurfaceIds = aboveLayout.collapsedSurfaceIds ++ belowLayout.collapsedSurfaceIds,
       floatingOverlayOffsetRows = floatingOffsets
     )

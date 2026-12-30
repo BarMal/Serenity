@@ -9,7 +9,7 @@ import com.serenity.command.CommandId
 import com.serenity.command.menu.MenuDispatch
 import com.serenity.config.{MenuBarMode, PreferredWindowSize, WindowChromeMode}
 import com.serenity.diagnostics.FrameTimings
-import com.serenity.frontend.FrontendRuntime
+import com.serenity.frontend.{FramePresenting, FrontendRuntime}
 import com.serenity.input.{InputHandler, InputRouter}
 import com.serenity.io.{FileDialog, FileDialogSelection, SwingFileDialog}
 import com.serenity.keystroke.events.Event
@@ -64,6 +64,10 @@ final class SwingWindowHost private (val window: SwingWindow, menuInput: Deferre
 
   def fileDialog(selection: FileDialogSelection.Decision): Option[FileDialog] =
     Some(SwingFileDialog(window.canvas, selection))
+
+  override def framePresenting: Option[FramePresenting] = Some(new FramePresenting:
+    def published: Int                        = window.publishedFrames
+    def onPresented(shown: Int => Unit): Unit = window.presented.setRuntime(shown))
 
   def eventThread(task: Runnable): Unit = SwingUtilities.invokeLater(task)
 

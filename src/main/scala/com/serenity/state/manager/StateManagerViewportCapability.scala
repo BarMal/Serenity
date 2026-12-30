@@ -11,7 +11,7 @@ final private[manager] class StateManagerViewportCapability(
 ):
 
   private def commit(reduce: AppState => ReducerResult): IO[Unit] =
-    modelCommit.currentState.flatMap(state => modelCommit.commitState(reduce(state).state, state))
+    modelCommit.commitTransition(reduce(_).state)
 
   def handleViewportResize(newSize: ViewportSize): IO[Unit] =
     logger.debug(s"Handling viewport resize to ${newSize.width}x${newSize.height}") >>

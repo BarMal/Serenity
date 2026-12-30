@@ -62,10 +62,10 @@ class StateManagerMissingDictionaryNoticeSpec extends AnyFlatSpec with Matchers 
     val program = for
       modelRef   <- ModelViews.modelOf(first)
       operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
-      _          <- operations.modelCommit.commitState(first.copy(), first)
+      _          <- operations.commitOnDispatcher(first.copy(), first)
       shown      <- eventually(ModelViews.appRef(modelRef).get.map(noticeText))
       // `second` carries no notice of its own, so one showing after its analysis would be a second announcement.
-      _     <- operations.modelCommit.commitState(second, first)
+      _     <- operations.commitOnDispatcher(second, first)
       _     <- operations.awaitEffects
       later <- ModelViews.appRef(modelRef).get.map(noticeText)
       _     <- operations.shutdownEffects()
@@ -84,7 +84,7 @@ class StateManagerMissingDictionaryNoticeSpec extends AnyFlatSpec with Matchers 
     val program = for
       modelRef   <- ModelViews.modelOf(state)
       operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
-      _          <- operations.modelCommit.commitState(state.copy(), state)
+      _          <- operations.commitOnDispatcher(state.copy(), state)
       _          <- operations.awaitEffects
       notice     <- ModelViews.appRef(modelRef).get.map(noticeText)
       _          <- operations.shutdownEffects()
@@ -103,7 +103,7 @@ class StateManagerMissingDictionaryNoticeSpec extends AnyFlatSpec with Matchers 
     val program = for
       modelRef   <- ModelViews.modelOf(state)
       operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
-      _          <- operations.modelCommit.commitState(state.copy(), state)
+      _          <- operations.commitOnDispatcher(state.copy(), state)
       _          <- operations.awaitEffects
       notice     <- ModelViews.appRef(modelRef).get.map(noticeText)
       _          <- operations.shutdownEffects()
@@ -124,10 +124,10 @@ class StateManagerMissingDictionaryNoticeSpec extends AnyFlatSpec with Matchers 
     val program = for
       modelRef   <- ModelViews.modelOf(withPeek)
       operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
-      _          <- operations.modelCommit.commitState(withPeek.copy(), withPeek)
+      _          <- operations.commitOnDispatcher(withPeek.copy(), withPeek)
       _          <- operations.awaitEffects
       during     <- ModelViews.appRef(modelRef).get.map(noticeText)
-      _          <- operations.modelCommit.commitState(later, withPeek)
+      _          <- operations.commitOnDispatcher(later, withPeek)
       after      <- eventually(ModelViews.appRef(modelRef).get.map(noticeText))
       _          <- operations.shutdownEffects()
     yield (during, after)
