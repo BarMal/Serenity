@@ -21,7 +21,8 @@ private[manager] object SpellingMenu:
       ContextMenuItem(
         "spell-add-to-dictionary",
         s"Add “${found.word}” to Dictionary",
-        SpellingCommands.addToDictionary(found.word)
+        SpellingCommands.addToDictionary(found.word),
+        startsGroup = replacements.nonEmpty
       ),
       ContextMenuItem(
         "spell-ignore-once",

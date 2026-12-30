@@ -29,3 +29,11 @@ object FileFinderCommands:
       CommandIntent.File(FileIntent.OpenRecentFile(path)),
       CommandCategory.File
     )
+
+  def openFileAtLine(path: Path, line: Int): Command =
+    Command.typed(
+      "open-file-at-line",
+      s"Open $path at line ${line + 1}.",
+      CommandIntent.File(FileIntent.OpenFileAtLine(path, line)),
+      CommandCategory.File
+    )
