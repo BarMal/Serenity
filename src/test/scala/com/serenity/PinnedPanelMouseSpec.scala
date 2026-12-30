@@ -21,7 +21,10 @@ class PinnedPanelMouseSpec extends AnyFlatSpec with Matchers with StateManagerTe
   private val compactSquareViewport = ViewportSize(40, 12)
 
   private def makeStateManager(): StateManager =
-    createStateManager("PinnedPanelMouseSpec", initialConfig = AppConfig.default.withDockedCornerStyle(DockedCornerStyle.Flush))
+    createStateManager(
+      "PinnedPanelMouseSpec",
+      initialConfig = AppConfig.default.withDockedCornerStyle(DockedCornerStyle.Flush)
+    )
 
   /** A click selects a folder row and a double-click opens it: the explorer's behaviour before `explorer.open_mode`. */
   private def inDoubleClickMode(sm: StateManager): Unit =

@@ -18,7 +18,10 @@ class MouseGestureOriginSpec extends AnyFlatSpec with Matchers with StateManager
   private val explorerId = SurfaceId("explorer")
 
   private def makeStateManager(): StateManager =
-    createStateManager("MouseGestureOriginSpec", initialConfig = AppConfig.default.withDockedCornerStyle(DockedCornerStyle.Flush))
+    createStateManager(
+      "MouseGestureOriginSpec",
+      initialConfig = AppConfig.default.withDockedCornerStyle(DockedCornerStyle.Flush)
+    )
 
   private def managerWithLeftExplorer(): StateManager =
     val root = Paths.get("/repo")
