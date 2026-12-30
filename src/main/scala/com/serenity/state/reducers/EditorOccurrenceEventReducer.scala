@@ -4,8 +4,9 @@ import scala.annotation.tailrec
 
 import cats.data.NonEmptyList
 import com.serenity.keystroke.events.{SelectAllOccurrences, SelectNextOccurrence, SkipOccurrence, TextEntryEvent}
-import com.serenity.rope.Rope
+import com.serenity.rope.{Rope, RopeCharacterSource}
 import com.serenity.state.models.*
+import com.serenity.text.{ProseWordMotion, WordStyle}
 
 /** The commands that grow a selection into several: select the next occurrence of the selected text (or of the word
   * under a bare caret), skip it, or select every one (#1994, #1951). Each new match becomes the first cursor, so the
@@ -22,15 +23,16 @@ private[reducers] object EditorOccurrenceEventReducer:
   val CursorLimit: Int = 10000
 
   def reduce(event: TextEntryEvent, ctx: CursorEventContext): ReducerResult =
+    val words = EditingContext.wordStyle(ctx.currentState, ctx.buffer)
     val updated = event match
-      case SelectNextOccurrence => selectNext(ctx.buffer)
+      case SelectNextOccurrence => selectNext(ctx.buffer, words)
       case SkipOccurrence       => skip(ctx.buffer)
-      case SelectAllOccurrences => selectAll(ctx.buffer)
+      case SelectAllOccurrences => selectAll(ctx.buffer, words)
       case _                    => None
     ReducerResult.noEffects(updated.fold(ctx.currentState)(Focused.replaceBuffer(ctx.currentState, _)))
 
-  private def selectNext(buffer: Buffer): Option[Buffer] =
-    if buffer.allSelections.isEmpty then expandCarets(buffer)
+  private def selectNext(buffer: Buffer, words: WordStyle): Option[Buffer] =
+    if buffer.allSelections.isEmpty then expandCarets(buffer, words)
     else if buffer.editing.cursors.size >= CursorLimit then None
     else
       for
@@ -46,11 +48,13 @@ private[reducers] object EditorOccurrenceEventReducer:
       found <- nextUnselected(buffer, search, reference)
     yield withCursors(buffer, Cursor(found), buffer.editing.cursors.tail, search)
 
-  private def selectAll(buffer: Buffer): Option[Buffer] =
+  private def selectAll(buffer: Buffer, words: WordStyle): Option[Buffer] =
     val content = buffer.document.content
     val reference = referenceSelection(buffer)
       .map(selection => selection -> searchFor(buffer, selection))
-      .orElse(wordAt(content, buffer.editing.cursors.head.position).map(word => word -> wholeWordSearch(content, word)))
+      .orElse(
+        wordAt(content, buffer.editing.cursors.head.position, words).map(word => word -> wholeWordSearch(content, word))
+      )
     for
       (selection, search) <- reference
       scan                <- scanFor(content, search)
@@ -65,9 +69,9 @@ private[reducers] object EditorOccurrenceEventReducer:
       withCursors(buffer, Cursor(selection), others, search)
 
   /** Every bare caret takes the word it is in or beside; carets in no word stay bare. */
-  private def expandCarets(buffer: Buffer): Option[Buffer] =
+  private def expandCarets(buffer: Buffer, words: WordStyle): Option[Buffer] =
     val content  = buffer.document.content
-    val expanded = buffer.editing.cursors.map(cursor => cursor -> wordAt(content, cursor.position))
+    val expanded = buffer.editing.cursors.map(cursor => cursor -> wordAt(content, cursor.position, words))
     expanded.toList.collectFirst { case (_, Some(word)) => word }.map { firstWord =>
       val cursors = expanded.map((cursor, word) => word.fold(cursor)(Cursor(_)))
       val rest    = cursors.tail.filterNot(_ == cursors.head).distinct
@@ -121,8 +125,18 @@ private[reducers] object EditorOccurrenceEventReducer:
     val (start, end) = offsetsOf(content, selection)
     content.sliceString(start, end)
 
-  /** The run of letters, digits and underscores `position` is inside or touching. */
-  private def wordAt(content: Rope, position: CursorPosition): Option[Selection] =
+  /** In prose, the bare word `position` is in or just after; in code, the run of letters, digits and underscores it is
+    * inside or touching.
+    */
+  private def wordAt(content: Rope, position: CursorPosition, words: WordStyle): Option[Selection] =
+    if words == WordStyle.Prose then proseWordAt(content, position) else codeWordAt(content, position)
+
+  private def proseWordAt(content: Rope, position: CursorPosition): Option[Selection] =
+    ProseWordMotion
+      .bareWordAt(RopeCharacterSource.of(content), content.lineColumnToOffset(position.line, position.column))
+      .map((start, end) => Selection(content.offsetToCursorPosition(start), content.offsetToCursorPosition(end)))
+
+  private def codeWordAt(content: Rope, position: CursorPosition): Option[Selection] =
     content.getLine(position.line).flatMap { line =>
       val column = math.min(position.column, line.length)
 

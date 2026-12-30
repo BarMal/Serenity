@@ -58,7 +58,13 @@ object FileManagerError:
   final case class NotReadableAs(path: Path, encoding: TextEncoding)
       extends FileManagerError(s"Can't read $path as ${encoding.configKey}")
 
-class FileManager(storage: DocumentStorageProvider)(using balance: Balance):
+/** `afterSave` hears of every successful save. It must only hand the save over (a
+  * [[com.serenity.session.VersionKeeper]] queues it): the save waits for it to return, and a failure it raises is
+  * dropped rather than failing the save.
+  */
+class FileManager(storage: DocumentStorageProvider, afterSave: SavedDocument => IO[Unit] = _ => IO.unit)(using
+    balance: Balance
+):
 
   def this()(using balance: Balance) = this(LocalDocumentStorageProvider())
 
@@ -79,36 +85,46 @@ class FileManager(storage: DocumentStorageProvider)(using balance: Balance):
     }
 
   def loadFile(path: Path, bufferId: BufferId): IO[Buffer] =
-    val location = StorageLocation.Local(path)
+    openable(path) >> openStored(StorageLocation.Local(path)).flatMap(stored =>
+      decoded(path, stored.content, bufferId, stored.revision)
+    )
+
+  /** The buffer `bytes` open as when they are the content of `path`: the per-format decode [[loadFile]] applies to the
+    * file, so a kept version reads back exactly as the file it was saved from would.
+    */
+  def bufferFromBytes(
+    path: Path,
+    bytes: Array[Byte],
+    bufferId: BufferId,
+    revision: Option[DocumentRevision]
+  ): IO[Buffer] =
+    openable(path) >> decoded(path, bytes, bufferId, revision)
+
+  private def openable(path: Path): IO[Unit] =
+    FileUtils.detectFileType(path) match
+      case FileType.RichText | FileType.OpenDocumentText | FileType.WordOpenXmlDocument => IO.unit
+      case _ => ensureSupported(path, _.canOpen, FileManagerError.UnsupportedForOpen.apply)
+
+  private def decoded(
+    path: Path,
+    bytes: Array[Byte],
+    bufferId: BufferId,
+    revision: Option[DocumentRevision]
+  ): IO[Buffer] =
     FileUtils.detectFileType(path) match
       case FileType.RichText =>
-        openStored(location).flatMap { stored =>
-          IO.fromEither(RtfDocumentCodec.readBytesWithFidelity(stored.content))
-            .map(imported =>
-              bufferFromRichText(bufferId, path, imported.document, Some(imported.fidelity), stored.revision)
-            )
-        }
+        IO.fromEither(RtfDocumentCodec.readBytesWithFidelity(bytes))
+          .map(imported => bufferFromRichText(bufferId, path, imported.document, Some(imported.fidelity), revision))
       case FileType.OpenDocumentText =>
-        openStored(location).flatMap { stored =>
-          IO.fromEither(OdtDocumentCodec.readBytesWithFidelity(stored.content))
-            .map(imported =>
-              bufferFromRichText(bufferId, path, imported.document, Some(imported.fidelity), stored.revision)
-            )
-        }
+        IO.fromEither(OdtDocumentCodec.readBytesWithFidelity(bytes))
+          .map(imported => bufferFromRichText(bufferId, path, imported.document, Some(imported.fidelity), revision))
       case FileType.WordOpenXmlDocument =>
-        openStored(location).flatMap { stored =>
-          IO.fromEither(DocxDocumentCodec.readBytesWithFidelity(stored.content))
-            .map(imported =>
-              bufferFromRichText(bufferId, path, imported.document, Some(imported.fidelity), stored.revision)
-            )
-        }
+        IO.fromEither(DocxDocumentCodec.readBytesWithFidelity(bytes))
+          .map(imported => bufferFromRichText(bufferId, path, imported.document, Some(imported.fidelity), revision))
       case _ =>
-        ensureSupported(path, _.canOpen, FileManagerError.UnsupportedForOpen.apply) >>
-          openStored(location).flatMap { stored =>
-            IO.fromOption(TextFileCodec.decodeRope(stored.content))(FileManagerError.BinaryContent(path))
-              .map(decoded => bufferFromContent(bufferId, path, decoded, stored.revision))
-              .flatMap(withEditorConfigIndentation)
-          }
+        IO.fromOption(TextFileCodec.decodeRope(bytes))(FileManagerError.BinaryContent(path))
+          .map(decoded => bufferFromContent(bufferId, path, decoded, revision))
+          .flatMap(withEditorConfigIndentation)
 
   def saveBuffer(buffer: Buffer, path: Path): IO[Buffer] =
     savedToPath(buffer, path).flatMap(saved =>
@@ -117,53 +133,69 @@ class FileManager(storage: DocumentStorageProvider)(using balance: Balance):
 
   private def savedToPath(buffer: Buffer, path: Path): IO[Buffer] =
     val expectedRevision = expectedRevisionFor(buffer, path)
-    preventLossyOverwrite(buffer, path) >> (FileUtils.detectFileType(path) match
+    preventLossyOverwrite(buffer, path) >> saveEncoding(buffer, path).flatMap(encoding =>
+      saveStored(path, encoding.bytes, expectedRevision).flatMap { stored =>
+        val saved = encoding.saved(stored.revision)
+        val heard = SavedDocument(
+          path,
+          encoding.bytes,
+          stored.revision.fold("")(_.value),
+          saved.document.content.wordCount
+        )
+        afterSave(heard).handleError(_ => ()).as(saved)
+      }
+    )
+
+  /** The bytes saving `buffer` to `path` writes, without writing them: what a version of its unsaved text keeps. */
+  def bytesFor(buffer: Buffer, path: Path): IO[Array[Byte]] =
+    saveEncoding(buffer, path).map(_.bytes)
+
+  /** What a save to `path` writes, and the buffer it leaves once the storage has returned the file's new revision. */
+  final private case class SaveEncoding(bytes: Array[Byte], saved: Option[DocumentRevision] => Buffer)
+
+  private def saveEncoding(buffer: Buffer, path: Path): IO[SaveEncoding] =
+    FileUtils.detectFileType(path) match
       case FileType.Markdown =>
-        for
-          _ <- ensureSupported(path, _.canSave, FileManagerError.UnsupportedForSave.apply)
-          written = markdownContentForSave(buffer)
-          encoded = encodedForSave(buffer, written)
-          stored <- saveStored(path, encoded.bytes, expectedRevision)
-        yield savedAs(encoded, savedBuffer(buffer, path, None, stored.revision, settledToWritten(buffer, written)))
+        ensureSupported(path, _.canSave, FileManagerError.UnsupportedForSave.apply).map { _ =>
+          val written = markdownContentForSave(buffer)
+          val encoded = encodedForSave(buffer, written)
+          SaveEncoding(
+            encoded.bytes,
+            revision => savedAs(encoded, savedBuffer(buffer, path, None, revision, settledToWritten(buffer, written)))
+          )
+        }
       case FileType.RichText =>
         val document           = richTextDocumentForSave(buffer)
         val (settled, content) = settledFor(document, None)
-        saveStored(path, RtfDocumentCodec.writeBytes(document), expectedRevision)
-          .map(stored => savedBuffer(buffer, path, Some(settled), stored.revision, content))
+        IO.pure(
+          SaveEncoding(
+            RtfDocumentCodec.writeBytes(document),
+            revision => savedBuffer(buffer, path, Some(settled), revision, content)
+          )
+        )
       case FileType.OpenDocumentText =>
-        val document           = richTextDocumentForSave(buffer)
-        val bytes              = OdtDocumentCodec.writeBytes(document)
-        val (settled, content) = settledFor(document, Some(PackageFormat.Odt))
-        saveStored(path, bytes, expectedRevision)
-          .map(stored =>
-            savedBuffer(
-              buffer,
-              path,
-              Some(rebasedOnSaved(settled, bytes, PackageFormat.Odt)),
-              stored.revision,
-              content
-            )
-          )
+        IO.pure(packageEncoding(buffer, path, PackageFormat.Odt, OdtDocumentCodec.writeBytes))
       case FileType.WordOpenXmlDocument =>
-        val document           = richTextDocumentForSave(buffer)
-        val bytes              = DocxDocumentCodec.writeBytes(document)
-        val (settled, content) = settledFor(document, Some(PackageFormat.Docx))
-        saveStored(path, bytes, expectedRevision)
-          .map(stored =>
-            savedBuffer(
-              buffer,
-              path,
-              Some(rebasedOnSaved(settled, bytes, PackageFormat.Docx)),
-              stored.revision,
-              content
-            )
-          )
+        IO.pure(packageEncoding(buffer, path, PackageFormat.Docx, DocxDocumentCodec.writeBytes))
       case _ =>
-        for
-          _ <- ensureSupported(path, _.canSave, FileManagerError.UnsupportedForSave.apply)
-          (encoded, settled) = plainTextEncodedForSave(buffer)
-          stored <- saveStored(path, encoded.bytes, expectedRevision)
-        yield savedAs(encoded, savedBuffer(buffer, path, None, stored.revision, settled)))
+        ensureSupported(path, _.canSave, FileManagerError.UnsupportedForSave.apply).map { _ =>
+          val (encoded, settled) = plainTextEncodedForSave(buffer)
+          SaveEncoding(encoded.bytes, revision => savedAs(encoded, savedBuffer(buffer, path, None, revision, settled)))
+        }
+
+  private def packageEncoding(
+    buffer: Buffer,
+    path: Path,
+    format: PackageFormat,
+    write: RichTextDocument => Array[Byte]
+  ): SaveEncoding =
+    val document           = richTextDocumentForSave(buffer)
+    val bytes              = write(document)
+    val (settled, content) = settledFor(document, Some(format))
+    SaveEncoding(
+      bytes,
+      revision => savedBuffer(buffer, path, Some(rebasedOnSaved(settled, bytes, format)), revision, content)
+    )
 
   /** The document in the DOCX or ODT at `path` as it is now, when that file is still at `expected`, the revision a
     * document restored from a session was last read or written at. Only then do the body blocks a restored document

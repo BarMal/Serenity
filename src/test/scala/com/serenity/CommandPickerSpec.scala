@@ -95,7 +95,8 @@ class CommandPickerSpec extends AnyFlatSpec with Matchers:
     List("Linux" -> "ctrl+s", "Mac OS X" -> "meta+s").foreach { (osName, expected) =>
       val save = choices(typed(openedOn(osName), "save")).headOption.getOrElse(fail(s"no choices on $osName"))
 
-      save.hint.map(_.toLowerCase) shouldBe Some(expected)
+      // Searched, so the key follows the command's category.
+      save.hint.map(_.toLowerCase) shouldBe Some(s"file  $expected")
     }
 
   it should "show why it can't run, and refuse it" in {

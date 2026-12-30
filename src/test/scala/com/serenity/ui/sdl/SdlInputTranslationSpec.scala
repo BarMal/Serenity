@@ -78,6 +78,11 @@ class SdlInputTranslationSpec extends AnyFlatSpec with Matchers:
       ready(PendingInput.Ready(MousePress(10, 2, Some(83), Some(35))))
   }
 
+  it should "report which press of a double click it is" in {
+    run(button(down = true, which = 1, clicks = 2)) shouldBe
+      ready(PendingInput.Ready(MousePress(10, 2, Some(83), Some(35), clickCount = 2)))
+  }
+
   it should "report motion with a button held as a drag by that button" in {
     run(button(down = true, which = 3), move(90f, 40f)).last shouldBe
       PendingInput.Ready(MouseDrag(11, 2, Some(90), Some(40), button = MouseButton.Secondary))

@@ -56,6 +56,13 @@ private[command] object CommandRegistryNavigationCommands:
       label = "Go to Line"
     ),
     Command.typed(
+      "go-to-heading",
+      "Jump to a heading of this document by typing part of its title.",
+      CommandIntent.Navigation(NavigationIntent.OpenHeadingPicker),
+      CommandCategory.Edit,
+      label = "Go to Heading"
+    ),
+    Command.typed(
       "toggle-bookmark",
       "Add or remove a bookmark at the current cursor.",
       CommandIntent.Navigation(NavigationIntent.ToggleBookmark),
