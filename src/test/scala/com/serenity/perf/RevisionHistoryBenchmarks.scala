@@ -47,6 +47,18 @@ private[perf] object RevisionHistoryBenchmarks:
   private val countWords: Array[Byte] => IO[Option[Int]] =
     bytes => IO(Some(Rope(new String(bytes, StandardCharsets.UTF_8)).wordCount))
 
+  private val ScannedDocuments = 200
+
+  /** A history of [[ScannedDocuments]] other documents, none of which the opened novel matches. */
+  private def manyDocumentsHistory(): RevisionHistory =
+    val history = historyIn("revision-history-bench-adopt")
+    val folder  = TestTemp.directory("revision-history-bench-adopt-docs")
+    (1 to ScannedDocuments).foreach { index =>
+      val bytes = s"Chapter $index".getBytes(StandardCharsets.UTF_8)
+      history.versionOnSave(folder.resolve(s"chapter-$index.md"), bytes, digestOf(bytes)).unsafeRunSync()
+    }
+    history
+
   def benchmarks(): List[BenchmarkRunner.Benchmark] =
     val drafts = AtomicInteger(0)
     def changedSave(): Save =
@@ -58,6 +70,8 @@ private[perf] object RevisionHistoryBenchmarks:
       val save    = Save(history, bytes, digestOf(bytes))
       history.versionOnSave(document, bytes, save.digest).unsafeRunSync()
       save
+    lazy val opened: (RevisionHistory, Array[Byte]) =
+      (manyDocumentsHistory(), novel.getBytes(StandardCharsets.UTF_8))
     lazy val counted: RevisionHistory =
       val history = uncountedHistory()
       history.versionsWithWords(document, countWords).unsafeRunSync()
@@ -87,6 +101,18 @@ private[perf] object RevisionHistoryBenchmarks:
           iterations = 20,
           verify = () => assert(counted.versionsWithWords(document, countWords).unsafeRunSync().size == ListedVersions),
           run = () => counted.versionsWithWords(document, countWords).unsafeRunSync(),
+          settleJit = true
+        )
+      ),
+      // What the keeper's worker pays, off the open, when a novel with no history of its own is opened: its digest, then
+      // a scan of every other document's newest version for one it was moved from.
+      BenchmarkRunner.Benchmark.building(opened)(
+        BenchmarkRunner.Benchmark(
+          "history.adopt.scan_200_documents",
+          warmups = 3,
+          iterations = 20,
+          verify = () => assert(!opened._1.adoptMoved(document, digestOf(opened._2)).unsafeRunSync()),
+          run = () => opened._1.adoptMoved(document, digestOf(opened._2)).unsafeRunSync(),
           settleJit = true
         )
       ),
