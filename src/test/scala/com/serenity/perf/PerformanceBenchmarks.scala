@@ -89,6 +89,7 @@ object PerformanceBenchmarks:
       DamageBenchmarks.benchmarks() ++
       TuiBenchmarks.benchmarks() ++
       CommandRunnerBenchmarks.benchmarks() ++
+      CommandPaletteRenderBenchmarks.benchmarks() ++
       ModalWrapBenchmarks.benchmarks() ++
       EditorConfigBenchmarks.benchmarks() ++
       EqualsBenchmarks.benchmarks() ++

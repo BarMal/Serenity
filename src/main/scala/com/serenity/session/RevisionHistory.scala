@@ -38,7 +38,10 @@ final case class Version(
     reason: VersionReason,
     name: Option[String],
     digest: String,
-    compressedBytes: Long
+    compressedBytes: Long,
+    // Counted from the saved text when the version is kept; versions kept before counts were recorded have none until
+    // a listing counts them.
+    words: Option[Int] = None
 ):
   def contentFile: String = s"$digest.${RevisionHistory.ContentExtension}"
 
@@ -68,7 +71,7 @@ final class RevisionHistory private (
     logger: Logger[IO],
     clock: IO[Long],
     retention: RevisionHistory.Retention
-):
+) extends VersionStore:
 
   // Saves of different documents can overlap, and the size cap reads every folder.
   private val mutex: Ref[IO, Option[Mutex[IO]]] = Ref.unsafe(None)
@@ -92,9 +95,9 @@ final class RevisionHistory private (
   /** A version for a save that wrote `bytes`, whose SHA-256 is `digest`; none when the newest version already holds
     * them. The first of a run first prunes the whole store, which is what keeps it within its cap.
     */
-  def versionOnSave(document: Path, bytes: Array[Byte], digest: String): IO[Unit] =
+  def versionOnSave(document: Path, bytes: Array[Byte], digest: String, words: Option[Int]): IO[Unit] =
     prunedThisRun.getAndSet(true).flatMap(IO.unlessA(_)(prune)) >>
-      keep(document, bytes, digest, VersionReason.Saved, None).void
+      keep(document, bytes, digest, VersionReason.Saved, None, words).void
 
   /** Keeps `bytes` as a version of `document`. A save or a draft identical to the newest version adds nothing; a named
     * version or one taken before a restore is recorded whatever it holds.
@@ -104,7 +107,8 @@ final class RevisionHistory private (
     bytes: Array[Byte],
     digest: String,
     reason: VersionReason,
-    name: Option[String]
+    name: Option[String],
+    words: Option[Int]
   ): IO[Option[Version]] =
     exclusively(
       for
@@ -122,7 +126,7 @@ final class RevisionHistory private (
             for
               _          <- IO.blocking(Files.createDirectories(folder))
               compressed <- IO.blocking(RevisionHistory.gzip(bytes))
-              version = Version(now, reason, name, safeDigest, compressed.length.toLong)
+              version = Version(now, reason, name, safeDigest, compressed.length.toLong, words)
               _ <- ContentAddressedFiles.ensure(folder.resolve(version.contentFile), IO.pure(compressed))
               thinned = retention.thinned(version :: existing, now)
               _ <- writeIndex(folder, document, thinned)
@@ -136,9 +140,32 @@ final class RevisionHistory private (
     exclusively(folderOf(document).flatMap(readIndex))
 
   def read(document: Path, version: Version): IO[Array[Byte]] =
-    folderOf(document).flatMap(folder =>
-      IO.blocking(RevisionHistory.gunzip(Files.readAllBytes(folder.resolve(version.contentFile))))
+    folderOf(document).flatMap(readContent(_, version))
+
+  /** [[versions]], with a word count for each, counting with `count` the versions kept before counts were recorded and
+    * writing those counts back, so each is counted once. A version `count` cannot read stays without one.
+    */
+  def versionsWithWords(document: Path, count: Array[Byte] => IO[Option[Int]]): IO[List[Version]] =
+    exclusively(
+      for
+        folder   <- folderOf(document)
+        existing <- readIndex(folder)
+        counted <- existing.traverse(version =>
+          if version.words.isDefined then IO.pure(version)
+          else
+            readContent(folder, version)
+              .flatMap(count)
+              .handleErrorWith(error =>
+                logger.warn(error)(s"[HISTORY] Could not count the words of a version of $document").as(None)
+              )
+              .map(words => version.copy(words = words))
+        )
+        _ <- IO.whenA(counted != existing)(writeIndex(folder, document, counted))
+      yield counted
     )
+
+  private def readContent(folder: Path, version: Version): IO[Array[Byte]] =
+    IO.blocking(RevisionHistory.gunzip(Files.readAllBytes(folder.resolve(version.contentFile))))
 
   /** Thins every document by age, then lets the oldest versions go, across documents, until the store is within its
     * cap. A named version and each document's newest are never let go.

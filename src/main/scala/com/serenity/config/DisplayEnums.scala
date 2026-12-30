@@ -234,6 +234,17 @@ object PaneHeaderCorners:
   def fromConfigKey(value: String): Option[PaneHeaderCorners] =
     PaneHeaderCorners.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
 
+/** Whether palette and settings rows put their description beneath the title or beside it; auto follows density. */
+enum ListRows(val configKey: String):
+  case Auto    extends ListRows("auto")
+  case TwoLine extends ListRows("two-line")
+  case OneLine extends ListRows("one-line")
+
+object ListRows:
+
+  def fromConfigKey(value: String): Option[ListRows] =
+    ListRows.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
 enum FileDialogMode(val configKey: String):
   case Auto   extends FileDialogMode("auto")
   case Native extends FileDialogMode("native")

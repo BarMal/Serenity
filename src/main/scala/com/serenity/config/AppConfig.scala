@@ -119,6 +119,9 @@ final case class AppConfig(
   def paneHeaderCorners: PaneHeaderCorners =
     interfaceConfig.paneHeaderCorners
 
+  def listRows: ListRows =
+    interfaceConfig.listRows
+
   def menuBarMode: MenuBarMode =
     interfaceConfig.menuBar
 
@@ -480,6 +483,9 @@ final case class AppConfig(
 
   def withPaneHeaderCorners(corners: PaneHeaderCorners): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(paneHeaderCorners = corners))
+
+  def withListRows(rows: ListRows): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(listRows = rows))
 
   def withReadoutEnabled(enabled: Boolean): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(readout = interfaceConfig.readout.copy(enabled = enabled)))

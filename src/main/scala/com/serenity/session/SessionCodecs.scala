@@ -147,6 +147,8 @@ given Decoder[PaneHeaderStyle]   = configKeyDecoder("PaneHeaderStyle", PaneHeade
 
 given Encoder[PaneHeaderCorners] = configKeyEncoder(_.configKey)
 given Decoder[PaneHeaderCorners] = configKeyDecoder("PaneHeaderCorners", PaneHeaderCorners.values, _.configKey)
+given Encoder[ListRows]          = configKeyEncoder(_.configKey)
+given Decoder[ListRows]          = configKeyDecoder("ListRows", ListRows.values, _.configKey)
 
 given Encoder[PreferredWindowSize] = deriveEncoder
 given Decoder[PreferredWindowSize] = deriveDecoder

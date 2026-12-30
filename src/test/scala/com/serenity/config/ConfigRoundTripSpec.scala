@@ -148,6 +148,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withDockedCornerStyle(DockedCornerStyle.Floating)
     .withPaneHeaderCorners(PaneHeaderCorners.Square)
     .withPaneHeaderStyle(PaneHeaderStyle.Filled)
+    .withListRows(ListRows.OneLine)
     .withReadoutEnabled(true)
     .withReadoutRestMillis(900L)
     .withFileDialogMode(FileDialogMode.Swing)
