@@ -7,8 +7,9 @@ A benchmark blocks when B is worse than A by all of:
 * time: the p50 ranges over each side's four runs do not overlap (B's fastest run is slower than A's slowest), B's median
   p50 is at least 5% slower, and at least 0.03 ms slower;
 * allocation: B's median `allocation_p50_bytes` (`allocation_all_threads_p50_bytes` for a row that reports it on both
-  sides) is at least 5% and at least 8 KiB above A's. With `--allocation-a`/`--allocation-b` that comparison reads the
-  CSVs of a second pass run without escape analysis, and the time and footprint comparisons read the first pass;
+  sides) is at least 5% and at least 8 KiB above A's, over the runs of one batch size. With `--allocation-a`/
+  `--allocation-b` that comparison reads the CSVs of a second pass run without escape analysis, and the time and
+  footprint comparisons read the first pass;
 * footprint: B's median `retained_bytes` is more than 10% above A's.
 
 Usage:
@@ -74,6 +75,36 @@ def rows_missing_all_threads(a: list[dict[str, Row]], b: list[dict[str, Row]]) -
     return [name for name in names if _has_all_threads(a, name) != _has_all_threads(b, name)]
 
 
+def _shared_batch(name: str, a: list[dict[str, Row]], b: list[dict[str, Row]]) -> int | None:
+    """The batch size whose runs a row's allocation is compared over: of those both sides ran, the one most runs used
+    (the smaller on a tie). Allocation is a per-call average over a batch, so a row whose calls differ, such as one that
+    alternates a light frame and a heavy one, reads differently at each size (#3328)."""
+    a_sizes = [run[name].batch for run in a if name in run and run[name].batch is not None]
+    b_sizes = [run[name].batch for run in b if name in run and run[name].batch is not None]
+    shared = set(a_sizes) & set(b_sizes)
+    if not shared:
+        return None
+    return min(shared, key=lambda size: (-(a_sizes.count(size) + b_sizes.count(size)), size))
+
+
+def _batched(runs: list[dict[str, Row]], name: str, batch: int | None) -> list[dict[str, Row]]:
+    return runs if batch is None else [run for run in runs if name in run and run[name].batch == batch]
+
+
+def _batches_known(runs: list[dict[str, Row]], name: str) -> bool:
+    return any(name in run and run[name].batch is not None for run in runs)
+
+
+def rows_without_a_shared_batch(a: list[dict[str, Row]], b: list[dict[str, Row]]) -> list[str]:
+    """Rows whose two sides ran no batch size in common, so their allocation cannot be compared like for like."""
+    names = sorted({name for run in a for name in run} & {name for run in b for name in run})
+    return [
+        name
+        for name in names
+        if _batches_known(a, name) and _batches_known(b, name) and _shared_batch(name, a, b) is None
+    ]
+
+
 def allocation_finding(name: str, a: list[dict[str, Row]], b: list[dict[str, Row]]) -> Finding | None:
     """A row that reports every thread's allocation is judged on that column; its caller's share would miss the work
     done on other threads. When only one side has the column the row is not judged on allocation at all, since the
@@ -84,6 +115,11 @@ def allocation_finding(name: str, a: list[dict[str, Row]], b: list[dict[str, Row
         metric = "allocation_all_threads_p50_bytes"
     else:
         metric = "allocation_p50_bytes"
+    if _batches_known(a, name) and _batches_known(b, name):
+        batch = _shared_batch(name, a, b)
+        if batch is None:
+            return None
+        a, b = _batched(a, name, batch), _batched(b, name, batch)
     a_bytes, b_bytes = _values(a, name, metric), _values(b, name, metric)
     if not a_bytes or not b_bytes:
         return None
@@ -178,6 +214,9 @@ def main_with_args(argv: list[str]) -> int:
     skipped = rows_missing_all_threads(alloc_a_runs or a_runs, alloc_b_runs or b_runs)
     if skipped:
         print(f"::notice::{len(skipped)} row(s) not judged on allocation, one side lacks the all-threads column: {', '.join(skipped)}")
+    unbatched = rows_without_a_shared_batch(alloc_a_runs or a_runs, alloc_b_runs or b_runs)
+    if unbatched:
+        print(f"::notice::{len(unbatched)} row(s) not judged on allocation, the two sides ran no batch size in common: {', '.join(unbatched)}")
     for finding in findings:
         print(f"::{level}::{finding.name} {finding.metric}: {finding.detail}")
     print(f"{len(shared)} benchmarks compared, {len(findings)} blocking.")

@@ -50,6 +50,7 @@ class VersionKeeperSpec extends AnyFlatSpec with Matchers:
 
     def versionsWithWords(document: Path, count: Array[Byte] => IO[Option[Int]]): IO[List[Version]] = IO.pure(Nil)
     def read(document: Path, version: Version): IO[Array[Byte]] = IO.pure(Array.emptyByteArray)
+    def adoptMoved(document: Path, digest: String): IO[Boolean] = onSave.as(false)
 
   "Handing a save to the keeper" should "return at once while the version is still being written" in {
     val handedOver = (for
@@ -125,6 +126,35 @@ class VersionKeeperSpec extends AnyFlatSpec with Matchers:
     outcome.isLeft shouldBe true
   }
 
+  "Opening a document" should "return at once while looking for a history it left behind" in {
+    val handedOver = (for
+      gate <- Deferred[IO, Unit]
+      done <- VersionKeeper
+        .resource(StubStore(gate.get), logger, drainFor = 100.millis)
+        .use(keeper => keeper.opened(document(), utf8("text")).as(true))
+    yield done).timeout(5.seconds).unsafeRunSync()
+
+    handedOver shouldBe true
+  }
+
+  "Opening a document moved outside Serenity" should "list the versions it left behind" in {
+    val before = document()
+    val after  = before.resolveSibling("chapter-renamed.txt")
+    val listed = VersionKeeper
+      .resource(history(), logger)
+      .use(keeper =>
+        keeper.saved(savedAs(before, "first")) >> keeper.saved(savedAs(before, "first second")) >>
+          keeper.versions(before, _ => IO.none) >>
+          IO.blocking(Files.move(before, after)) >>
+          keeper.opened(after, utf8("first second")) >>
+          keeper.versions(after, _ => IO.none).flatMap(_.traverse(version => keeper.read(after, version)))
+      )
+      .timeout(10.seconds)
+      .unsafeRunSync()
+
+    listed.map(text) shouldBe List("first second", "first")
+  }
+
   "Releasing the keeper" should "first write the saves still queued" in {
     val doc   = document()
     val store = history()
@@ -144,6 +174,7 @@ class VersionKeeperSpec extends AnyFlatSpec with Matchers:
         def versionsWithWords(document: Path, count: Array[Byte] => IO[Option[Int]]): IO[List[Version]] =
           store.versionsWithWords(document, count)
         def read(document: Path, version: Version): IO[Array[Byte]] = store.read(document, version)
+        def adoptMoved(document: Path, digest: String): IO[Boolean] = store.adoptMoved(document, digest)
       _     <- VersionKeeper.resource(counting, logger).use(keeper => keeper.saved(savedAs(doc, "last words")))
       count <- kept.get
     yield count).timeout(10.seconds).unsafeRunSync()
