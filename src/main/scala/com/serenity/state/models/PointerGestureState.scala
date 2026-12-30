@@ -18,6 +18,8 @@ import com.serenity.ui.layout.ScreenPosition
   * `pointerShape` is the cursor shape the last mouse move resolved; a drag leaves it alone, so a gesture keeps the
   * shape it began with. `shapeUnderModal` says whether that shape was resolved against a blocking modal's own hit
   * targets (see `PointerShape.shown`). `activeGesture` is what the last primary press began, `None` before any press.
+  * `clickedEditorTarget` is where in the text the last press or click landed, which the click of that press, and a
+  * double or triple click, go on from.
   */
 final case class PointerGestureState(
     hoveredEditorTarget: Option[HoveredEditorTarget] = None,
@@ -29,5 +31,6 @@ final case class PointerGestureState(
     scrollbarGrab: Option[ScrollbarGrab] = None,
     pointerShape: PointerShape = PointerShape.Default,
     shapeUnderModal: Boolean = false,
-    activeGesture: Option[PointerGesture] = None
+    activeGesture: Option[PointerGesture] = None,
+    clickedEditorTarget: Option[ClickedEditorTarget] = None
 )

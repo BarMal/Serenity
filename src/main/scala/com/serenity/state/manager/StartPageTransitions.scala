@@ -39,7 +39,7 @@ private[manager] object StartPageTransitions:
   private def startPageStateFrom(committed: AppState, page: StartupPage): AppState =
     val startPageSurfaceId = SurfaceId("surface-0")
     val base               = AppState.empty(committed.persisted.config)
-    base.copy(
+    val withPage = base.copy(
       persisted = base.persisted.copy(
         focus = Focus.Surface(startPageSurfaceId),
         theme = committed.persisted.theme
@@ -57,3 +57,18 @@ private[manager] object StartPageTransitions:
         capabilities = committed.runtime.capabilities
       )
     )
+    carriedNotices(committed).foldLeft(withPage)(withNotice)
+
+  /** A notice still showing may be about what was just closed (#3239), such as the copy Close Anyway kept, so it stays.
+    * A question does not: whatever asked it belonged to the workspace that closed.
+    */
+  private def carriedNotices(committed: AppState): List[UiSurface] =
+    committed.runtime.uiSurfaces.filter {
+      case UiSurface(_, SurfaceContent.Notice(notice, _), _, _) => notice.prompt.isEmpty
+      case _                                                    => false
+    }
+
+  /** `surface` under an id from `state`'s own supply, which starts afresh with the start page. */
+  private def withNotice(state: AppState, surface: UiSurface): AppState =
+    val (allocated, id) = state.allocateSurfaceId
+    allocated.copy(runtime = allocated.runtime.copy(uiSurfaces = allocated.runtime.uiSurfaces :+ surface.copy(id = id)))

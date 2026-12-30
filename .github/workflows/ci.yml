@@ -62,9 +62,17 @@ jobs:
           FETCH_RETRY_SLEEP: '0'
         run: ci/sbt/retry-on-fetch-failure.sh sbt -v app/scalafmtWarmup "app/scalafix --version"
 
+      # Its log is kept for the warning gate below: this step loads the build, resolves dependencies and compiles. An
+      # explicit `shell: bash` runs with pipefail, so the step still fails when sbt does.
       - name: Apply scalafmt and scalafix
         if: ${{ !cancelled() }}
-        run: ci/sbt/retry-on-fetch-failure.sh sbt -v scalafmtAll "Compile / scalafix" "Test / scalafix"
+        shell: bash
+        run: ci/sbt/retry-on-fetch-failure.sh sbt -v scalafmtAll "Compile / scalafix" "Test / scalafix" | tee sbt-style.log
+
+      # Scalac fails on its warnings and sbt's linter on its findings; this fails on any other [warn] sbt printed.
+      - name: Check the build printed no warnings
+        if: ${{ !cancelled() }}
+        run: python3 -m scripts.check_sbt_warnings sbt-style.log
 
       - name: Check style tasks did not change files
         if: ${{ !cancelled() }}
@@ -173,6 +181,7 @@ jobs:
             scripts.test_carry_checksums \
             scripts.test_check_no_dng \
             scripts.test_check_perf_regression \
+            scripts.test_check_sbt_warnings \
             scripts.test_ci_apt_workflow \
             scripts.test_ci_jobs_workflow \
             scripts.test_ci_log_is_quiet \
@@ -196,6 +205,7 @@ jobs:
             scripts.test_module_graph_baseline_growth \
             scripts.test_osv_gate \
             scripts.test_perf_compile_once \
+            scripts.test_perf_confirmation_launches \
             scripts.test_perf_matrix \
             scripts.test_perf_nightly \
             scripts.test_perf_nightly_gl \
@@ -231,6 +241,39 @@ jobs:
             scripts.test_workflow_sbt_project_scope \
             scripts.test_workflow_timeouts \
             -v
+
+  # Packages train their start-up (AOT) cache only in Desktop Package Check, which pull requests from claude/ branches
+  # skip and most others never trigger, so a change that broke training was first seen by the nightly (#3271). This
+  # trains it from the assembled jar on every pull request and reports how close it is to the size the JDK refuses.
+  aot-cache:
+    name: AOT cache trains
+    runs-on: ubuntu-latest
+    # Guess: assembly took about 4 min and training 2 locally; this bounds a hang, not a normal run.
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
+
+      - name: Set up sbt launcher
+        uses: sbt/setup-sbt@v1
+
+      - name: Install Xvfb
+        run: ci/apt/ensure-xvfb.sh
+
+      - name: Assemble the jar
+        run: ci/sbt/retry-on-fetch-failure.sh sbt -v assembly
+
+      - name: Train the AOT cache from the jar
+        run: xvfb-run -a -s "-screen 0 1280x800x24" scripts/check-aot-trains.sh target/scala-*/Serenity.jar 120
 
   test:
     # `sbt test` runs as two shards (#2464 item 5), picked by the table Cross-OS uses (project/test-shards.tsv, through
@@ -629,7 +672,7 @@ jobs:
           done
 
       # A benchmark whose fastest head p50 is past 1.3x the fastest base p50 (and more than 50 us above it) is only flagged here:
-      # the same runner re-measures just those benchmarks in three fresh pairs (confirm-*), and the build fails only if
+      # the same runner re-measures just those benchmarks in seven fresh pairs (confirm-*), and the build fails only if
       # they are still past the threshold on those. A retained-heap regression fails at once. See
       # scripts/compare_perf_runs.py, and docs/performance-benchmarks.md ("Paired-ratio gate", #1731).
       - name: Check for a performance regression
@@ -657,7 +700,10 @@ jobs:
           echo "::group::Confirming $(wc -l < perf-runs/flagged.txt) flagged benchmark(s) on fresh pairs"
           cat perf-runs/flagged.txt
           mapfile -t flagged < perf-runs/flagged.txt
-          for pair in 1 2 3; do
+          confirm_base=() confirm_head=()
+          for pair in 1 2 3 4 5 6 7; do
+            confirm_base+=("perf-runs/confirm-base-$pair.csv")
+            confirm_head+=("perf-runs/confirm-head-$pair.csv")
             if [ $((pair % 2)) -eq 1 ]; then first=base; second=head; else first=head; second=base; fi
             for side in "$first" "$second"; do
               if [ "$side" = base ]; then dir="$RUNNER_TEMP/base"; else dir="."; fi
@@ -666,8 +712,8 @@ jobs:
           done
           echo "::endgroup::"
           python3 scripts/compare_perf_runs.py \
-            --base perf-runs/confirm-base-1.csv perf-runs/confirm-base-2.csv perf-runs/confirm-base-3.csv \
-            --head perf-runs/confirm-head-1.csv perf-runs/confirm-head-2.csv perf-runs/confirm-head-3.csv \
+            --base "${confirm_base[@]}" \
+            --head "${confirm_head[@]}" \
             --only perf-runs/flagged.txt
 
       - name: Archive benchmark results
@@ -808,7 +854,7 @@ jobs:
           done
 
       # A benchmark whose fastest head p50 is past 1.3x the fastest base p50 (and more than 50 us above it) is only flagged here:
-      # the same runner re-measures just those benchmarks in three fresh pairs (confirm-*), and the build fails only if
+      # the same runner re-measures just those benchmarks in seven fresh pairs (confirm-*), and the build fails only if
       # they are still past the threshold on those. A retained-heap regression fails at once. See
       # scripts/compare_perf_runs.py, and docs/performance-benchmarks.md ("Paired-ratio gate", #1731).
       - name: Check for a performance regression
@@ -836,7 +882,10 @@ jobs:
           echo "::group::Confirming $(wc -l < perf-runs/flagged.txt) flagged benchmark(s) on fresh pairs"
           cat perf-runs/flagged.txt
           mapfile -t flagged < perf-runs/flagged.txt
-          for pair in 1 2 3; do
+          confirm_base=() confirm_head=()
+          for pair in 1 2 3 4 5 6 7; do
+            confirm_base+=("perf-runs/confirm-base-$pair.csv")
+            confirm_head+=("perf-runs/confirm-head-$pair.csv")
             if [ $((pair % 2)) -eq 1 ]; then first=base; second=head; else first=head; second=base; fi
             for side in "$first" "$second"; do
               if [ "$side" = base ]; then dir="$RUNNER_TEMP/base"; else dir="."; fi
@@ -845,8 +894,8 @@ jobs:
           done
           echo "::endgroup::"
           python3 scripts/compare_perf_runs.py \
-            --base perf-runs/confirm-base-1.csv perf-runs/confirm-base-2.csv perf-runs/confirm-base-3.csv \
-            --head perf-runs/confirm-head-1.csv perf-runs/confirm-head-2.csv perf-runs/confirm-head-3.csv \
+            --base "${confirm_base[@]}" \
+            --head "${confirm_head[@]}" \
             --only perf-runs/flagged.txt
 
       - name: Archive benchmark results
@@ -875,7 +924,7 @@ jobs:
   # A pull request's runs raise workflow_run as usual, and merge-train.yml takes a green one as its cue (#2860).
   wake-train:
     name: Wake the merge train
-    needs: [checks, scripts, test, test-gate, sdl-native, perf-compile, perf, perf-2x]
+    needs: [checks, scripts, aot-cache, test, test-gate, sdl-native, perf-compile, perf, perf-2x]
     if: always() && startsWith(github.ref, 'refs/heads/train/')
     runs-on: ubuntu-latest
     timeout-minutes: 5

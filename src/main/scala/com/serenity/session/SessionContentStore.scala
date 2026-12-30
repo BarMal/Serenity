@@ -2,14 +2,9 @@ package com.serenity.session
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
-import java.security.MessageDigest
-import java.util.HexFormat
-
-import scala.jdk.CollectionConverters.*
 
 import cats.effect.{IO, Ref}
 import cats.syntax.all.*
-import com.serenity.io.AtomicFileWriter
 import org.typelevel.log4cats.Logger
 
 /** Keeps each buffer's unsaved text in its own content-addressed file beside the session file, so a save rewrites only
@@ -87,15 +82,7 @@ final private[session] class SessionContentStore(directoryFor: String => Option[
       )
 
   private def removeExcept(sessionFileName: String, kept: Set[String]): IO[Unit] =
-    withDirectory(sessionFileName)(directory =>
-      IO.blocking {
-        if Files.isDirectory(directory) then
-          val listing = Files.list(directory)
-          try listing.iterator().asScala.filterNot(path => kept.contains(path.getFileName.toString)).toList
-          finally listing.close()
-        else Nil
-      }.flatMap(_.traverse_(deleteQuietly))
-    )
+    withDirectory(sessionFileName)(ContentAddressedFiles.removeExcept(_, kept.contains, logger))
 
   // A remembered digest still names the right file only while the rope it was taken from is the one being saved, so
   // the content version is checked beside identity: neither alone is trusted to survive every edit path.
@@ -119,12 +106,12 @@ final private[session] class SessionContentStore(directoryFor: String => Option[
 
   private def ensureFile(sessionFileName: String, ref: String, bytes: IO[Array[Byte]]): IO[Unit] =
     withDirectory(sessionFileName)(directory =>
-      val file = directory.resolve(fileName(ref))
-      IO.blocking(Files.exists(file))
-        .ifM(
-          IO.unit,
-          prunedTo.update(_ - sessionFileName) >> bytes.flatMap(AtomicFileWriter.writeBytes(file, _))
+      ContentAddressedFiles
+        .ensure(
+          directory.resolve(fileName(ref)),
+          prunedTo.update(_ - sessionFileName) >> bytes
         )
+        .void
     )
 
   private def read(sessionFileName: String, ref: String): IO[String] =
@@ -140,11 +127,6 @@ final private[session] class SessionContentStore(directoryFor: String => Option[
 
   private def fileName(ref: String): String = SessionContentStore.contentFileName(ref)
 
-  private def deleteQuietly(path: Path): IO[Unit] =
-    IO.blocking(Files.deleteIfExists(path))
-      .void
-      .handleErrorWith(error => logger.warn(error)(s"[SESSION] Failed to delete content file $path"))
-
 private[session] object SessionContentStore:
 
   /** The name of the directory holding a session file's content files, beside that file. */
@@ -157,5 +139,4 @@ private[session] object SessionContentStore:
     def describes(unsaved: UnsavedText): Boolean =
       source.version == unsaved.version && (source.content eq unsaved.content)
 
-  def digest(bytes: Array[Byte]): String =
-    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+  def digest(bytes: Array[Byte]): String = ContentAddressedFiles.digest(bytes)

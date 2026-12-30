@@ -298,14 +298,14 @@ class ConfigToleranceSpec extends AnyFlatSpec with Matchers with OptionValues wi
   }
 
   "a config from a newer version" should "be reported, backed up before a save, and keep its unknown keys" in {
-    val original = s"$baselineText\nconfig.version = 7\nfuture.key = 1\n"
+    val original = s"$baselineText\nconfig.version = 8\nfuture.key = 1\n"
     val file     = tempFile(original.replace(currentVersionLine, ""))
     val result   = load(file)
 
-    result.report.version.value shouldBe 7
+    result.report.version.value shouldBe 8
     result.report.newerThanSupported shouldBe true
     result.report.diagnostics.exists {
-      case ConfigDiagnostic.NewerFileVersion(found, _) => found.value == 7
+      case ConfigDiagnostic.NewerFileVersion(found, _) => found.value == 8
       case _                                           => false
     } shouldBe true
     ConfigNotice.forLoad(file, result.report).value should include("newer")

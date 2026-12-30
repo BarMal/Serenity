@@ -3,7 +3,9 @@ package com.serenity.ui.layout
 import com.serenity.config.{DockedCornerStyle, InterfaceDensityMetrics}
 import com.serenity.state.models.AppState
 
-/** Where the window's chrome sits inside the viewport: the tab strip, the docked panels' area and the status bar.
+/** Where the window's chrome sits inside the viewport: the in-app menu bar, the tab strip, the docked panels' area and
+  * the status bar. The menu bar is the window's own top row, across its whole width, above a notice that pushes the
+  * rest of the chrome down and outside the floating margin.
   *
   * With docked corner style `floating` on a pixel surface the element gap is also left round the whole chrome -- at the
   * window's left, right and top, between the tab strip and the panels, above the status bar and below it -- so every
@@ -16,13 +18,20 @@ final case class ChromeFrame(
     gutterHeight: Int,
     viewport: ViewportSize,
     noticeTopRows: Int = 0,
-    noticeBottomRows: Int = 0
+    noticeBottomRows: Int = 0,
+    menuBarHeight: Int = 0
 ):
 
   private val tabGap    = if tabBarHeight > 0 then inset else 0
   private val gutterGap = if gutterHeight > 0 then inset else 0
-  private val top       = noticeTopRows + inset + tabBarHeight + tabGap
-  private val bottom    = noticeBottomRows + gutterHeight + gutterGap + inset
+  private val top       = menuBarHeight + noticeTopRows + inset + tabBarHeight + tabGap
+
+  /** The row a notice that pushes the chrome down starts on: the first below the menu bar. */
+  val noticeTop: Int = menuBarHeight
+
+  val menuBarRect: Option[LayoutRect] =
+    Option.when(menuBarHeight > 0)(LayoutRect(0, 0, viewport.width, menuBarHeight))
+  private val bottom = noticeBottomRows + gutterHeight + gutterGap + inset
 
   val panelBounds: LayoutRect =
     LayoutRect(
@@ -33,7 +42,9 @@ final case class ChromeFrame(
     )
 
   val tabBarRect: Option[LayoutRect] =
-    Option.when(tabBarHeight > 0)(LayoutRect(inset, noticeTopRows + inset, panelBounds.width, tabBarHeight))
+    Option.when(tabBarHeight > 0)(
+      LayoutRect(inset, menuBarHeight + noticeTopRows + inset, panelBounds.width, tabBarHeight)
+    )
 
   val gutterRect: Option[LayoutRect] =
     Option.when(gutterHeight > 0)(
@@ -44,12 +55,13 @@ final case class ChromeFrame(
   val panelViewport: ViewportSize =
     ViewportSize(
       panelBounds.width,
-      viewport.height - (2 * inset + tabGap + gutterGap + noticeTopRows + noticeBottomRows)
+      viewport.height - (2 * inset + tabGap + gutterGap + menuBarHeight + noticeTopRows + noticeBottomRows)
     )
 
-  /** The rows above `panelBounds` that a panel's top edge has no part in: the margin and the gap below the tab strip.
+  /** The rows above `panelBounds` that a panel's top edge has no part in: the menu bar, a pushing notice, the margin
+    * and the gap below the tab strip.
     */
-  val topMargin: Int = noticeTopRows + inset + tabGap
+  val topMargin: Int = menuBarHeight + noticeTopRows + inset + tabGap
 
 object ChromeFrame:
 
@@ -61,7 +73,8 @@ object ChromeFrame:
     val tabBarHeight = if LayoutEngine.showsTabBar(state) then LayoutEngine.TabBarHeight else 0
     val margin       = inset(state)
     val pushed       = NoticeStripLayout.pushedRows(state, viewport, margin)
-    ChromeFrame(margin, tabBarHeight, gutterHeight, viewport, pushed.top, pushed.bottom)
+    val menuBar      = if state.runtime.menuBar.shown then LayoutEngine.MenuBarHeight else 0
+    ChromeFrame(margin, tabBarHeight, gutterHeight, viewport, pushed.top, pushed.bottom, menuBar)
 
   /** The window extent a docked panel's size is converted to and from a split ratio against, so a size asked for lands
     * as that many cells: the viewport less what the floating chrome's inset takes, or the viewport itself when the

@@ -11,7 +11,15 @@ import com.serenity.io.FileDialog
 import com.serenity.keystroke.events.Event
 import com.serenity.lsp.{LspEffect, LspNotices}
 import com.serenity.rope.Balance
-import com.serenity.session.{SessionDecodes, SessionManager, SessionSaveTrigger, SessionSummary, UnreadableSession}
+import com.serenity.session.{
+  RevisionHistory,
+  SessionDecodes,
+  SessionManager,
+  SessionSaveTrigger,
+  SessionSummary,
+  UnreadableSession,
+  VersionKeeper
+}
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.models.*
 import com.serenity.state.undo.UndoState
@@ -96,7 +104,11 @@ final case class RuntimeLifecycle(
     /** Registers the one observer of committed state changes -- input, effect results and background work alike --
       * given the states before and after each commit. Render-loop animation ticks are not reported.
       */
-    observeCommits: ((AppState, AppState) => IO[Unit]) => IO[Unit]
+    observeCommits: ((AppState, AppState) => IO[Unit]) => IO[Unit],
+    /** Tells the state manager a frame showing the model at this many commits, or a later one, is on screen (#3225). */
+    framePresented: Long => IO[Unit],
+    /** Registers where to read the state the frame on screen was drawn from, which clicks aim at (#3297). */
+    followScreen: IO[Option[AppState]] => IO[Unit]
 )
 
 /** Supplies effects for the language-server interpreter.
@@ -250,7 +262,11 @@ object StateManager:
     // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     sessionDecodes: SessionDecodes = SessionDecodes(),
-    fullScreen: WindowFullScreen = WindowFullScreen.none
+    fullScreen: WindowFullScreen = WindowFullScreen.none,
+    // When debounced work (idle session save, analysis, search, autosave delay) falls due; a spec can drive it by hand.
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
+    // When each typed key is stamped, for undo grouping and the typing quiet window; a spec can drive it by hand.
+    keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
   )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -260,9 +276,9 @@ object StateManager:
         measurerFor = layoutMeasurerFor,
         sharedBackendCaches = sharedBackendCaches
       )
-    val prepared = for
-      resolvedSessionRootOverride <- resolveSessionRootOverride(sessionRootOverride)
-      themeNames                  <- themeManager.listAvailableThemes.handleErrorWith(_ => IO.pure(Nil))
+    val logger = LoggerFactory[IO].getLogger(using LoggerName("com.serenity.state.manager.StateManager"))
+    def prepared(resolvedSessionRootOverride: Option[Path], versionKeeper: VersionKeeper) = for
+      themeNames <- themeManager.listAvailableThemes.handleErrorWith(_ => IO.pure(Nil))
       initialState = AppState.initial(initialConfig)
       modelRef <- Ref.of[IO, Model](
         Model(
@@ -284,7 +300,7 @@ object StateManager:
         modelRef = modelRef,
         themeNamesRef = themeNamesRef,
         quitSignal = quitSignal,
-        logger = LoggerFactory[IO].getLogger(using LoggerName("com.serenity.state.manager.StateManager")),
+        logger = logger,
         policy = policy,
         sessionRootOverride = resolvedSessionRootOverride,
         themeManager = themeManager,
@@ -304,17 +320,25 @@ object StateManager:
         dictionaryCache = dictionaryCache,
         appearanceDetector = appearanceDetector,
         sessionDecodes = sessionDecodes,
-        windowFullScreen = fullScreen
+        windowFullScreen = fullScreen,
+        versionKeeper = versionKeeper,
+        delayClock = delayClock,
+        keyClock = keyClock
       )
     yield runtime
-    Resource
-      .eval(prepared)
-      .flatMap(runtime =>
-        fromRuntime(
-          runtime,
-          WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
-        )
+    for
+      resolvedSessionRootOverride <- Resource.eval(resolveSessionRootOverride(sessionRootOverride))
+      sessionRoot = resolvedSessionRootOverride.getOrElse(SessionManager.defaultSessionRoot())
+      versionKeeper <- VersionKeeper.resource(
+        RevisionHistory.create(sessionRoot.resolve(RevisionHistory.DirectoryName), logger),
+        logger
       )
+      runtime <- Resource.eval(prepared(resolvedSessionRootOverride, versionKeeper))
+      manager <- fromRuntime(
+        runtime,
+        WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
+      )
+    yield manager
 
   /** Assembles a state manager over an already-built runtime -- the seam specs use to substitute infrastructure such as
     * a gated `FileManager`.
@@ -339,7 +363,8 @@ object StateManager:
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
         announceModeChange = ModeTransition.announceLsp(runtime.lspQueue),
         dictionaryCache = runtime.dictionaryCache,
-        wrapAhead = wrapAhead
+        wrapAhead = wrapAhead,
+        delayClock = runtime.delayClock
       )
       .evalMap { operations =>
         val manager = new StateManagerImpl(runtime, operations)
@@ -407,12 +432,15 @@ object StateManager:
       runtime.fileManager,
       runtime.sessionManager,
       runtime.sessionPersistence,
+      runtime.discardedCopies,
       runtime.renderCaches,
       operations,
       runtime.restarter,
       runtime.appearanceDetector,
       runtime.configOnDisk,
-      runtime.windowFullScreen
+      runtime.windowFullScreen,
+      runtime.versionKeeper,
+      runtime.keyClock
     )
 
     export composition.*
