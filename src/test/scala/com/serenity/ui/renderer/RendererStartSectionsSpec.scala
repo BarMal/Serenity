@@ -66,9 +66,13 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
       folder.xPx + folder.bgWidthPx
     }
 
-    List("Start", "New document", "chapter-12.md", "a.md", "tidewatch").map(run(surface, _).xPx).distinct should have size 1
+    List("Start", "New document", "chapter-12.md", "a.md", "tidewatch")
+      .map(run(surface, _).xPx)
+      .distinct should have size 1
     folderEdges.foreach(_ shouldBe folderEdges.headOption.getOrElse(0f) +- 0.5f)
-    keyEdges.map(edge => (edge.xPx + edge.widthPx).toFloat).foreach(_ shouldBe folderEdges.headOption.getOrElse(0f) +- 1f)
+    keyEdges
+      .map(edge => (edge.xPx + edge.widthPx).toFloat)
+      .foreach(_ shouldBe folderEdges.headOption.getOrElse(0f) +- 1f)
   }
 
   it should "centre the title over justified rows" in {

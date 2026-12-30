@@ -77,14 +77,17 @@ final private[renderer] class RendererStartSections(
     style: StartPageStyle,
     selected: Boolean
   ): Unit =
-    val parts = partsOf(action, style)
+    val parts        = partsOf(action, style)
     val measure      = widthOf(uiFont)
     val measureTitle = widthOf(if selected then boldFont else uiFont)
     val natural =
       measureTitle(parts.title.text) + (parts.description.toList ++ parts.trailing)
         .map(part => cellUnits + measure(part.text))
         .sum
-    val row = if style == StartPageStyle.Centred && natural < span.width then RowSpan(span.x + (span.width - natural) / 2, natural) else span
+    val row =
+      if style == StartPageStyle.Centred && natural < span.width then
+        RowSpan(span.x + (span.width - natural) / 2, natural)
+      else span
     val placed =
       ListRowLayout.place(parts, ListRowShape.OneLine, row.width, cellUnits, measure, Some(measureTitle))
     val (text, quiet, ground) =
