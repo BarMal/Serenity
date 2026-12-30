@@ -504,9 +504,10 @@ class AssemblyMapLogTest(unittest.TestCase):
             self.assertNotIn("-Xlog:aot+map", runs.read_text())
 
 
-class PaletteLeftOutOfRecordingTest(unittest.TestCase):
-    def test_only_the_recorded_run_leaves_the_palette_out_of_the_warm_up(self) -> None:
-        # What the palette's search reaches pushed the cache past what the JDK can archive (#3271).
+class WarmUpRoundsLeftOutOfRecordingTest(unittest.TestCase):
+    def test_only_the_recorded_run_leaves_the_warm_up_rounds_out(self) -> None:
+        # Every lambda the recorded launch links costs the cache's MethodType table room it is short of (#3321). The
+        # warm-up still builds its throwaway editor there, but types nothing.
         with tempfile.TemporaryDirectory() as directory:
             image = _make_image(directory)
             runs = Path(directory) / "runs.log"
@@ -515,10 +516,12 @@ class PaletteLeftOutOfRecordingTest(unittest.TestCase):
             lines = runs.read_text().splitlines()
             recorded = [line for line in lines if "-XX:AOTMode=record" in line]
             self.assertEqual(len(recorded), 1, runs.read_text())
-            self.assertIn("-Dserenity.warmup.palette=false", recorded[0])
+            self.assertIn("-Dserenity.warmup.rounds=0", recorded[0])
+            self.assertNotIn("serenity.warmup.palette", recorded[0])
+            self.assertNotIn("-Dserenity.warmup=", recorded[0])
             for line in lines:
                 if "-XX:AOTMode=record" not in line:
-                    self.assertNotIn("serenity.warmup.palette", line)
+                    self.assertNotIn("serenity.warmup", line)
 
 
 class CheckAotTrainsTest(unittest.TestCase):

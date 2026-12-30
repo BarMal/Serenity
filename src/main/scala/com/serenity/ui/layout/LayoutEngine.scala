@@ -215,17 +215,24 @@ object LayoutEngine:
       panes
     )
 
+    val placedBeforeSubmenus = OverlayStackLayout.calculateCornerOverlays(state, textRect) ++
+      PinnedSurfaceLayout.calculate(state, textRect) ++
+      OverlayStackLayout.calculateTopEdgeOverlays(state, viewportSize) ++
+      OverlayStackLayout.calculateUnderTitleOverlays(state, viewportSize, frame) ++
+      NoticeStripLayout.placed(state, viewportSize, frame).toList
+    val submenus = OverlayStackLayout.calculateBesideRowOverlays(
+      state,
+      viewportSize,
+      placedBeforeSubmenus ++ aboveCursorOverlayStack ++ belowLayout.stack
+    )
+
     baseLayout.copy(
       expandedPanelRect = state.expandedPanelSurface.map(_ => editorPanelRect),
       aboveCursorOverlayRect = aboveCursorOverlayStack.headOption.map(_._2),
       belowCursorOverlayRect = belowLayout.stack.headOption.map(_._2),
       aboveCursorOverlayStack = aboveCursorOverlayStack,
       belowCursorOverlayStack = belowLayout.stack,
-      cornerOverlayStack = OverlayStackLayout.calculateCornerOverlays(state, textRect) ++
-        PinnedSurfaceLayout.calculate(state, textRect) ++
-        OverlayStackLayout.calculateTopEdgeOverlays(state, viewportSize) ++
-        OverlayStackLayout.calculateUnderTitleOverlays(state, viewportSize, frame) ++
-        NoticeStripLayout.placed(state, viewportSize, frame).toList,
+      cornerOverlayStack = placedBeforeSubmenus ++ submenus,
       collapsedFloatingSurfaceIds = aboveLayout.collapsedSurfaceIds ++ belowLayout.collapsedSurfaceIds,
       floatingOverlayOffsetRows = floatingOffsets
     )

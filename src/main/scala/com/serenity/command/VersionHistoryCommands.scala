@@ -10,6 +10,8 @@ enum VersionsIntent:
   case Preview(bufferId: BufferId, versionId: String)
   case Restore(bufferId: BufferId, versionId: String)
   case ClosePreview
+  case Name
+  case KeepNamed(bufferId: BufferId, name: String)
 
 /** Getting back an earlier version of the document being edited. */
 object VersionHistoryCommands:
@@ -23,6 +25,26 @@ object VersionHistoryCommands:
       CommandIntent.File(FileIntent.Versions(VersionsIntent.Browse)),
       CommandCategory.File,
       label = Label
+    )
+
+  val nameLabel: String = "Name This Version"
+
+  val name: Command =
+    Command.typed(
+      "name-version",
+      "Keep the text you are looking at as a version with a name of its own.",
+      CommandIntent.File(FileIntent.Versions(VersionsIntent.Name)),
+      CommandCategory.File,
+      label = nameLabel
+    )
+
+  /** Keeps buffer `bufferId`'s text, as it is now, as a version called `name`. */
+  def keepNamed(bufferId: BufferId, name: String): Command =
+    Command.typed(
+      s"keep-named-version-${bufferId.value}",
+      s"Keep this version as $name.",
+      CommandIntent.File(FileIntent.Versions(VersionsIntent.KeepNamed(bufferId, name))),
+      CommandCategory.File
     )
 
   /** Puts the version `versionId` into buffer `bufferId`, as one undoable edit. */

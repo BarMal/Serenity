@@ -33,8 +33,10 @@ class VersionHistoryBrowserSpec extends AnyFlatSpec with Matchers:
 
   /** Versions held in memory; `keep` records what it was given, or fails when `keepFails`. */
   final private class StubKeeper(held: List[(Version, Array[Byte])], keepFails: Boolean) extends VersionKeeper:
-    val kept: Ref[IO, List[(VersionReason, String)]] = Ref.unsafe(Nil)
-    def saved(document: SavedDocument): IO[Unit]     = IO.unit
+    val kept: Ref[IO, List[(VersionReason, String)]]         = Ref.unsafe(Nil)
+    val names: Ref[IO, List[Option[String]]]                 = Ref.unsafe(Nil)
+    def saved(document: SavedDocument): IO[Unit]             = IO.unit
+    def opened(document: Path, bytes: Array[Byte]): IO[Unit] = IO.unit
 
     def keep(
       document: Path,
@@ -44,7 +46,7 @@ class VersionHistoryBrowserSpec extends AnyFlatSpec with Matchers:
       words: Option[Int]
     ): IO[Option[Version]] =
       if keepFails then IO.raiseError(new IllegalStateException("history is full"))
-      else kept.update(_ :+ (reason -> new String(bytes, StandardCharsets.UTF_8))).as(None)
+      else kept.update(_ :+ (reason -> new String(bytes, StandardCharsets.UTF_8))) >> names.update(_ :+ name).as(None)
 
     def versions(document: Path, count: Array[Byte] => IO[Option[Int]]): IO[List[Version]] = IO.pure(held.map(_._1))
     def read(document: Path, version: Version): IO[Array[Byte]] =
@@ -189,6 +191,58 @@ class VersionHistoryBrowserSpec extends AnyFlatSpec with Matchers:
 
     f.dispatched.get.unsafeRunSync() shouldBe empty
     f.notices.get.unsafeRunSync() shouldBe List(VersionHistoryBrowser.gone.message)
+  }
+
+  private def prompts(state: AppState): List[TextPrompt] =
+    state.runtime.uiSurfaces.map(_.content).collect {
+      case SurfaceContent.ModalWorkflow(Modal.TextPrompt(prompt)) =>
+        prompt
+    }
+
+  "Naming this version" should "ask for a name for the focused document" in {
+    val f = fixture("one two three")
+
+    f.run(VersionsIntent.Name)
+
+    prompts(f.now).map(_.purpose) shouldBe List(TextPromptPurpose.VersionName(f.bufferId))
+  }
+
+  it should "say when the document has never been saved" in {
+    val f = fixture("draft", saved = false)
+
+    f.run(VersionsIntent.Name)
+
+    prompts(f.now) shouldBe empty
+    f.notices.get.unsafeRunSync() shouldBe List(VersionHistoryBrowser.notSaved.message)
+  }
+
+  "Keeping a named version" should "keep the text being looked at, unsaved edits and all, under that name" in {
+    val f = fixture("one two three")
+    f.state
+      .update(state =>
+        state.copy(persisted =
+          state.persisted.copy(buffers =
+            state.persisted.buffers.updatedWith(f.bufferId)(
+              _.map(_.withEditedContent(Rope("one two three, unsaved"), List(CursorPosition(0, 0))))
+            )
+          )
+        )
+      )
+      .unsafeRunSync()
+
+    f.run(VersionsIntent.KeepNamed(f.bufferId, "First draft"))
+
+    f.keeper.kept.get.unsafeRunSync() shouldBe List(VersionReason.Named -> "one two three, unsaved")
+    f.keeper.names.get.unsafeRunSync() shouldBe List(Some("First draft"))
+    f.notices.get.unsafeRunSync() shouldBe List(VersionHistoryBrowser.keptAs("First draft").message)
+  }
+
+  it should "say so when it cannot be kept" in {
+    val f = fixture("one two three", keepFails = true)
+
+    f.run(VersionsIntent.KeepNamed(f.bufferId, "First draft"))
+
+    f.notices.get.unsafeRunSync() shouldBe List(VersionHistoryBrowser.notNamed.message)
   }
 
 end VersionHistoryBrowserSpec

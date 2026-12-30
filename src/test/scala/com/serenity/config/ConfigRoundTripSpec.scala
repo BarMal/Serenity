@@ -72,6 +72,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     */
   private val mutated: AppConfig = AppConfig.default
     .withSyntaxHighlighting(true)
+    .withUnhighlightedCode(UnhighlightedCode.Muted)
     .withSmartPunctuation(true)
     .withLargeFilePolicy(LargeFilePolicy(warnAboveChars = 1234, toolingOffAboveChars = 5678, optimizations = false))
     .withIndentation(IndentationSettings(tabSize = 2, insertSpaces = false))

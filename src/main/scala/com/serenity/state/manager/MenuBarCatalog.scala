@@ -47,6 +47,8 @@ final private[serenity] case class MenuBarCatalog(spec: MenuSpec, registry: Comm
       case MenuBarItem.Action.Choose(MenuDispatch.Choice.RecentFolder(path)) =>
         s"recent-folder-$index" -> ContextMenuAction.Run(FileFinderCommands.openFolder(path))
       case MenuBarItem.Action.Nothing => s"note-$index" -> ContextMenuAction.Inert
+      case MenuBarItem.Action.Open(items) =>
+        s"submenu-$index" -> ContextMenuAction.Open(items.zipWithIndex.map(contextItem))
     ContextMenuItem(id, item.label, action, item.startsGroup, item.accelerator, item.enabled, item.checked)
 
 private[serenity] object MenuBarCatalog:

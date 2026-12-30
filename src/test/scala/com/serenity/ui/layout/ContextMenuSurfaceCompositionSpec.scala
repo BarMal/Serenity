@@ -258,3 +258,16 @@ class ContextMenuSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
   "A menu item with no letter" should "paint as before, with no segments of its own" in {
     itemBoxes(List(ContextMenuItem.running("save", "Save", save))).head.segments shouldBe Nil
   }
+
+  "A submenu row" should "show an arrow on the right where a key would go, muted" in {
+    val box = itemBoxes(List(ContextMenuItem("session", "Session", ContextMenuAction.Open(Nil)))).head
+    box.layout shouldBe SurfacePaintLayout.Split
+    box.segments.map(segment => (segment.text, segment.tone)) shouldBe
+      List("Session" -> OverlayTone.Normal, ContextMenuSurfaceComposition.SubmenuArrow -> OverlayTone.Muted)
+  }
+
+  it should "count its arrow in the menu's width" in {
+    val items = List(ContextMenuItem("session", "Session", ContextMenuAction.Open(Nil)))
+    ContextMenuSurfaceComposition.preferredWidth(ContextMenu("E", Focus.EditorPane(PaneId(0)), items)) shouldBe
+      "Session".length + 2 + 1 + 2
+  }

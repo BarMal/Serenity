@@ -40,9 +40,17 @@ object StartupWarmUp:
   object Plan:
     val default: Plan = Plan(rounds = 12, paragraphs = 60)
 
-  /** `-Dserenity.warmup.palette=false` leaves the command palette out of the warm-up. The start-up cache's training run
-    * sets it (scripts/train-aot-cache.sh): what the palette's search reaches pushed the cache past what the JDK can
-    * archive (#3271).
+  /** `-Dserenity.warmup.rounds=N` runs N rounds instead of the plan's. The start-up cache's recorded training launch
+    * runs none (scripts/train-aot-cache.sh): every lambda that launch links costs the cache's MethodType table room it
+    * is short of, and the rounds' were about 760 of its entries (#3321). The throwaway editor is still built there.
+    */
+  val RoundsProperty: String = "serenity.warmup.rounds"
+
+  def roundsFrom(property: Option[String], planned: Int): Int =
+    property.flatMap(_.trim.toIntOption).filter(_ >= 0).getOrElse(planned)
+
+  /** `-Dserenity.warmup.palette=false` leaves the command palette out of the warm-up: what the palette's search reaches
+    * pushed the start-up cache past what the JDK can archive (#3271).
     */
   val PaletteProperty: String = "serenity.warmup.palette"
 
