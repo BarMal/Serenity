@@ -12,7 +12,8 @@ import com.serenity.config.{FileDialogMode, MenuBarMode, PreferredWindowSize}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.input.{InputHandler, InputRouter}
 import com.serenity.io.FileDialogSelection
-import com.serenity.keystroke.events.{Escape, Event, InsertChar, PageDown}
+import com.serenity.frontend.FrontendRuntime
+import com.serenity.keystroke.events.{Escape, Event, InsertChar, MenuBarDrawnInApp, PageDown}
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.state.models.{CursorPosition, Damage}
 import com.serenity.testkit.{RecordingLogger, SdlNativeTest, TestMeasure}
@@ -139,16 +140,16 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
     events shouldBe List(InsertChar('a'), PageDown)
   }
 
-  it should "have no menu bar, so the application shows its own, and offer SDL's file dialogs" taggedAs SdlNativeTest in {
-    val ((menus, dialog), _) = withWindow() { window =>
-      IO(
-        (
-          MenuBarMode.values.toList.flatMap(window.host.menus),
-          window.host.fileDialog(FileDialogSelection.decide(FileDialogMode.Native, "Linux", true))
-        )
-      )
+  it should "have no menu bar of its own, so the application draws one, and offer SDL's file dialogs" taggedAs SdlNativeTest in {
+    val ((sent, dialog), _) = withWindow() { window =>
+      for
+        events <- IO.ref(List.empty[Event])
+        host = FrontendRuntime.MenuHost(IO.never, _ => (), event => events.update(_ :+ event))
+        _   <- MenuBarMode.values.toList.flatMap(window.host.menus).traverse_(open => open(host).use_)
+        all <- events.get
+      yield (all, window.host.fileDialog(FileDialogSelection.decide(FileDialogMode.Native, "Linux", true)))
     }
-    menus shouldBe empty
+    sent shouldBe List.fill(MenuBarMode.values.length)(MenuBarDrawnInApp)
     dialog should not be empty
   }
 
