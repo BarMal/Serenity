@@ -232,6 +232,9 @@ Look
 | `ui.docked_corner_style` | `flush` | Style of docked panels, the status bar and the tab strip: floating insets them by the element gap so every corner rounds; flush keeps them against the window and rounds only the corners facing the workspace |
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
 | `ui.pane_header_style` | `quiet` | quiet marks the active pane's header with bold and a line; filled colours it in |
+| `ui.file_name.pane_header` | `true` | Show the file's name in its pane header; off, the header says only unsaved |
+| `ui.file_name.tab` | `true` | Show the file's name on its tab; off, tabs are numbered |
+| `ui.file_name.window_title` | `true` | Show the file's name in the window title. The status line shows it when status.segments has title |
 | `ui.readout.enabled` | `false` | Show a quiet line after the cursor's line saying where the resting caret is |
 | `ui.readout.rest_ms` | `600` | Milliseconds the caret rests before the readout shows |
 | `ui.layout` | `minimal` | minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off and docked chrome flush against the window; conventional with all of them on and docked chrome floating. It only chooses what those start as: any of their own keys (editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, ui.docked_corner_style) set anywhere in this file wins |

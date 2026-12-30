@@ -261,6 +261,9 @@ object ConfigGenerators:
       readout     <- Gen.oneOf(true, false)
       rest        <- Gen.choose(0L, 5000L)
       headerStyle <- Gen.oneOf(PaneHeaderStyle.values.toSeq)
+      inHeader    <- Gen.oneOf(true, false)
+      onTab       <- Gen.oneOf(true, false)
+      inTitle     <- Gen.oneOf(true, false)
     yield InterfaceConfig(
       density,
       gap,
@@ -272,7 +275,8 @@ object ConfigGenerators:
       fileDialog,
       layout,
       ReadoutConfig(readout, rest),
-      headerStyle
+      headerStyle,
+      FileNamePlaces(inHeader, onTab, inTitle)
     )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =

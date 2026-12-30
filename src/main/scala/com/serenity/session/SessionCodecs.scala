@@ -159,6 +159,8 @@ given Encoder[DocumentConfig]  = deriveEncoder
 given Decoder[DocumentConfig]  = deriveDecoder
 given Encoder[ReadoutConfig]   = deriveEncoder
 given Decoder[ReadoutConfig]   = deriveDecoder
+given Encoder[FileNamePlaces]  = deriveEncoder
+given Decoder[FileNamePlaces]  = deriveDecoder
 given Encoder[InterfaceConfig] = deriveEncoder
 given Decoder[InterfaceConfig] = deriveDecoder
 
