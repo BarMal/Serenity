@@ -7,7 +7,7 @@ import com.serenity.config.AppConfigOps.*
 import com.serenity.keystroke.events.*
 import com.serenity.state.components.ContextMenuChoice
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{AppEffect, ReducerResult, Transition}
+import com.serenity.state.reducers.{AppEffect, Transition}
 import com.serenity.ui.layout.*
 
 /** State the event pipeline exposes for opening, hovering, and selecting from the editor's right-click context menu.
@@ -17,8 +17,7 @@ import com.serenity.ui.layout.*
   * fakes trivially without one (#1017).
   */
 final private[manager] case class EditorContextMenuHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     resolveMouseTarget: (MouseInputEvent, AppState) => IO[Option[(PaneId, Buffer, CursorPosition)]],
     spellingItems: (AppState, Buffer, CursorPosition) => IO[List[ContextMenuItem]] = (_, _, _) => IO.pure(Nil)
 )
@@ -30,7 +29,7 @@ final private[manager] class EditorContextMenuHitTesting(port: EditorContextMenu
   import port.*
 
   private def commit[A](transition: Transition[A]): IO[A] =
-    MouseTransition.commit(currentState, applyReducerResult)(transition)
+    MouseTransition.commit(reductions)(transition)
 
   def openEditorContextMenu(click: MouseClick, state: AppState): IO[Unit] =
     resolveMouseTarget(click, state).flatMap { target =>
@@ -174,7 +173,7 @@ private[manager] object EditorContextMenuHitTesting:
                   menu,
                   node.frameRect,
                   state.persisted.config.effectiveCommandRunnerItemGapRows,
-                  SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
+                  SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config)
                 )
                 .hitAt(event.col.toDouble, event.row.toDouble)
             yield (surface, menu, hit, depth)
@@ -196,7 +195,7 @@ private[manager] object EditorContextMenuHitTesting:
             menu,
             node.frameRect,
             state.persisted.config.effectiveCommandRunnerItemGapRows,
-            SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
+            SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config)
           )
           SurfaceFrameLayout(node.frameRect).contentRect.contains(event.col, event.row) &&
           !composition.paintBoxes.exists(_.rect.contains(event.col.toDouble, event.row.toDouble))

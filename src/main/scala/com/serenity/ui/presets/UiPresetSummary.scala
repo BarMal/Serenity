@@ -50,7 +50,7 @@ private[presets] object UiPresetSummary:
     content match
       case SessionPanelContent.DirectoryTree(_, _, _, _) => "files"
       case SessionPanelContent.Terminal(_, _)            => "terminal"
-      case SessionPanelContent.Outline(_)                => "outline"
+      case SessionPanelContent.Outline(_, _)             => "outline"
       case SessionPanelContent.Comments(_)               => "comments"
       case SessionPanelContent.Diagnostics(_)            => "diagnostics"
       case SessionPanelContent.MarkdownPreview(_, _)     => "markdown preview"

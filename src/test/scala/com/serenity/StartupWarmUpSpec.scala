@@ -110,6 +110,20 @@ class StartupWarmUpSpec extends AnyFlatSpec with Matchers with ReleasesStateMana
     drawn.full.foreach((state, _) => state.persisted.theme shouldBe Theme.dark)
   }
 
+  it should "open the command palette, search it and close it again, so the first real opening is not the slow one" in {
+    val program = for
+      drawn   <- Ref.of[IO, Drawn](Drawn(Vector.empty, 0))
+      noInput <- Deferred[IO, Unit]
+      _       <- StartupWarmUp.run(AppConfig.default, Theme.dark, viewport, recordingFrames(drawn), noInput, smallPlan)
+      result  <- drawn.get
+    yield result.full.map((state, _) => state.commandPickerSurface.map(_.content))
+
+    val palettes = HangBound.unsafeRunTimed(program, warmUpBound).getOrElse(fail("the warm-up did not finish"))
+
+    withClue("different pictures of the open palette: ")(palettes.flatten.distinct.size should be > 1)
+    palettes.last shouldBe None
+  }
+
   it should "apply typed keys through the input loop's batches, many keys to one drawn frame" in {
     val burstKeys = StartupWarmUp.script(smallPlan).head.size
     val program = for
@@ -148,6 +162,32 @@ class StartupWarmUpSpec extends AnyFlatSpec with Matchers with ReleasesStateMana
       MoveDown,
       PageUp
     )
+  }
+
+  it should "open and close the command palette in each round unless the plan leaves it out" in {
+    def toggles(plan: StartupWarmUp.Plan): Int =
+      StartupWarmUp.script(plan).flatten.count(_ == PendingInput.Ready(ToggleCommandRunner))
+    val withPalette    = StartupWarmUp.Plan(rounds = 2, paragraphs = 1)
+    val withoutPalette = withPalette.copy(palette = false)
+
+    toggles(withPalette) shouldBe 4
+    toggles(withoutPalette) shouldBe 0
+    StartupWarmUp.script(withoutPalette).flatten.collect {
+      case PendingInput.Ready(event) => event
+    } should contain allOf (
+      DeleteBackward,
+      MoveDown,
+      PageUp
+    )
+  }
+
+  // The start-up cache's training run leaves the palette out (#3271): what the palette's search reaches pushed the
+  // cache past what the JDK can archive, and the warm-up still opens it at every real launch.
+  "StartupWarmUp.paletteWanted" should "leave the palette out only when its property says false" in {
+    StartupWarmUp.paletteWanted(None) shouldBe true
+    StartupWarmUp.paletteWanted(Some("true")) shouldBe true
+    StartupWarmUp.paletteWanted(Some("false")) shouldBe false
+    StartupWarmUp.paletteWanted(Some(" FALSE ")) shouldBe false
   }
 
   "StartupWarmUp.preloadSpellDictionary" should "parse the dictionary into the cache when spell check is on" in {

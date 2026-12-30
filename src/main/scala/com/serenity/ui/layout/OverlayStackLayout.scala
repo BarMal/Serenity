@@ -400,7 +400,7 @@ object OverlayStackLayout:
         menu,
         rect,
         state.persisted.config.effectiveCommandRunnerItemGapRows,
-        SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity)
+        SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
       )
       .paintBoxes
       .find(_.focusId.contains(ContextMenuSurfaceComposition.itemFocusId(row)))

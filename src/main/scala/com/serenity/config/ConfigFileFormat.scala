@@ -447,6 +447,8 @@ object ConfigFileFormat:
         "corner rounds; flush keeps them against the window and rounds only the corners facing the workspace"
     ),
     field("ui.pane_header_corners", "Whether the editor pane header's top corners are rounded or square"),
+    field("ui.pane_header_style", "quiet marks the active pane's header with bold and a line; filled colours it in"),
+    field("ui.list_rows", "Palette and settings rows: two-line, one-line, or auto (one-line at Compact)"),
     field("ui.readout.enabled", "Show a quiet line after the cursor's line saying where the resting caret is"),
     field("ui.readout.rest_ms", "Milliseconds the caret rests before the readout shows"),
     field(
@@ -461,11 +463,7 @@ object ConfigFileFormat:
       "Menu bar in the desktop window: hidden (every command stays in the command runner), alt (shown while Alt is " +
         "tapped on its own) or visible (always shown). Applies after restart"
     ),
-    field(
-      "ui.menu_bar_letters",
-      "When the menu bar drawn in the window underlines the letter that opens each menu with Alt: on-alt (while Alt " +
-        "is held, or the bar is shown by Alt or has a menu open) or always"
-    ),
+    field("ui.menu_bar_letters", "Underline menu letters: on-alt (Alt held, bar shown by Alt, menu open) or always"),
     section(
       "Summon: hold a chord to show hidden chrome for as long as it is held: the modifiers with the letter of the " +
         "element. Press the lock key while holding it to keep the element shown; press the chord again to hide it. " +
@@ -489,6 +487,7 @@ object ConfigFileFormat:
     field("ui.command_runner.item_gap_rows", "Blank rows between two results"),
     field("ui.command_runner.cursor_gap_rows", "Rows between the cursor and a command runner opened near it"),
     field("ui.command_runner.show_key_hints", "Show each command's key binding beside it"),
+    field("ui.settings.group_previews", "Preview a selected settings group's contents beneath it, dimmed"),
     field(
       "ui.command_runner.cursor_peek.enabled",
       "Hold or double-tap a bare modifier to peek the command runner near the cursor"

@@ -11,7 +11,17 @@ import com.serenity.state.components.*
 import com.serenity.state.effects.Lane
 import com.serenity.state.models.*
 import com.serenity.state.reducers.*
+import com.serenity.ui.layout.WrappedLineCache
 import com.serenity.ui.presets.UiPresetStore
+
+/** Routes resize transitions without depending on command, workflow, or runtime services. */
+final private[manager] class ResizeEventHandler(
+    reductions: ReductionCommit,
+    wrapCache: WrappedLineCache = WrappedLineCache.Uncached
+):
+
+  def apply(event: ResizeEvent): cats.effect.IO[Unit] =
+    reductions.commitReduced(EventPipelineTransitions.resized(event, _, wrapCache))
 
 private[manager] object StateManagerEventPipeline:
 
@@ -82,11 +92,9 @@ final private[manager] class StateManagerEventPipeline(
 
   private val commandRunnerLoads = new CommandRunnerOpeningLoads(uiPresetStore, detectProjectPresence, lanePort, logger)
 
-  private val resizePort = new ResizeEventPort:
-    def applyReducerResult(result: ReducerResult, fallbackState: AppState): cats.effect.IO[Unit] =
-      StateManagerEventPipeline.this.applyReducerResult(result, fallbackState)
+  private val reductions = new PipelineCommits(modelCommit, interpretEffect, interpretCommand)(using balance)
 
-  private val resizeEvents = new ResizeEventHandler(resizePort, wrappedLines)
+  private val resizeEvents = new ResizeEventHandler(reductions, wrappedLines)
 
   private val lspDocumentSync = new LspDocumentSync(
     LspDocumentSyncPort(
@@ -104,17 +112,16 @@ final private[manager] class StateManagerEventPipeline(
   )
 
   private val modalMouseHitTesting = new ModalMouseHitTesting(
-    ModalMouseHitTestingPort(currentState = modelCommit.currentState, applyReducerResult = applyReducerResult)
+    ModalMouseHitTestingPort(reductions = reductions)
   )
 
   private val startupPageMouseHitTesting = new StartupPageMouseHitTesting(
-    StartupPageMouseHitTestingPort(currentState = modelCommit.currentState, applyReducerResult = applyReducerResult)
+    StartupPageMouseHitTestingPort(reductions = reductions)
   )
 
   private val editorContextMenuHitTesting = new EditorContextMenuHitTesting(
     EditorContextMenuHitTestingPort(
-      currentState = modelCommit.currentState,
-      applyReducerResult = applyReducerResult,
+      reductions = reductions,
       resolveMouseTarget = editorMouseTargeting.resolveMouseTarget,
       spellingItems = (state, buffer, at) =>
         SpellChecker
@@ -126,25 +133,22 @@ final private[manager] class StateManagerEventPipeline(
 
   private val contextualToolbarHitTesting = new ContextualToolbarHitTesting(
     ContextualToolbarHitTestingPort(
-      currentState = modelCommit.currentState,
-      applyReducerResult = applyReducerResult,
+      reductions = reductions,
       authoritativeScene = state.authoritativeScene
     )
   )
 
   private val commandRunnerMouseHitTesting = new CommandRunnerMouseHitTesting(
     CommandRunnerMouseHitTestingPort(
-      currentState = modelCommit.currentState,
-      applyReducerResult = applyReducerResult,
+      reductions = reductions,
       authoritativeScene = state.authoritativeScene
     )
   )
 
   private val pinnedPanelMouseHitTesting = new PinnedPanelMouseHitTesting(
     PinnedPanelMouseHitTestingPort(
-      currentState = modelCommit.currentState,
-      applyComponentResult = applyComponentResult,
-      commitState = modelCommit.commitState,
+      reductions = reductions,
+      runComponent = runComponent,
       updateConfig = updateConfig,
       resizePinnedPanel = resizePinnedPanel,
       authoritativeScene = state.authoritativeScene
@@ -153,28 +157,25 @@ final private[manager] class StateManagerEventPipeline(
 
   private val commentLensMouseHitTesting = new CommentLensMouseHitTesting(
     CommentLensMouseHitTestingPort(
-      currentState = modelCommit.currentState,
-      applyReducerResult = applyReducerResult,
+      reductions = reductions,
       authoritativeScene = state.authoritativeScene
     )
   )
 
   private val tabBarDragHitTesting = new TabBarDragHitTesting(
-    TabBarDragHitTestingPort(currentState = modelCommit.currentState, applyReducerResult = applyReducerResult)
+    TabBarDragHitTestingPort(reductions = reductions)
   )
 
   private val scrollbarHitTesting = new ScrollbarHitTesting(
     ScrollbarHitTestingPort(
-      currentState = modelCommit.currentState,
-      applyReducerResult = applyReducerResult,
+      reductions = reductions,
       authoritativeScene = state.authoritativeScene
     )
   )
 
   private val mouseHitTesting = new MouseHitTesting(
     MouseHitTestingPort(
-      currentState = modelCommit.currentState,
-      applyReducerResult = applyReducerResult,
+      reductions = reductions,
       authoritativeScene = state.authoritativeScene,
       wrapCache = wrappedLines,
       menuBarMenus = modelCommit.model.map(MenuBarCatalog.forThisOs.menusOf)
@@ -206,7 +207,7 @@ final private[manager] class StateManagerEventPipeline(
     Trace.timed(eventLabel) {
       cats.effect.IO.monotonic.product(modelCommit.model).flatMap { (now, model) =>
         typedRunStep(event, model, now.toNanos) match
-          case Some(typed) => commitTypedRun(model, typed).flatten
+          case Some(typed) => commitTypedRun(model, typed, typedRunStep(event, _, now.toNanos)).flatten
           case None        => dispatchGeneral(event, eventLabel, now.toNanos, model.app)
       }
     }
@@ -216,14 +217,16 @@ final private[manager] class StateManagerEventPipeline(
   ): cats.effect.IO[Unit] =
     // Not written back on its own: every handler builds on `prevState`, so the normalised focus and any typing
     // activity land in the event's own commit (and `prepareCommit` normalises every commit anyway).
-    val prevState = EventPipelineTransitions.typingObserved(event, nowNanos)(
-      EventPipelineTransitions.commandRunnerFocusNormalized(rawState)
-    )
+    def prepared(state: AppState): AppState =
+      EventPipelineTransitions.typingObserved(event, nowNanos)(
+        EventPipelineTransitions.commandRunnerFocusNormalized(state)
+      )
+    val prevState = prepared(rawState)
     val handleEvent: cats.effect.IO[Unit] =
       if FallbackHeaderReducer.isShown(prevState) && takenByFallbackHeader(event) then
-        dismissOrConsumeFallbackHeader(event, prevState)
+        dismissOrConsumeFallbackHeader(event)
       else if prevState.hasBlockingModal && !allowedWhileBlockingModal(event) then cats.effect.IO.unit
-      else Trace.timed(s"$eventLabel.dispatch")(dispatchEvent(event, prevState))
+      else Trace.timed(s"$eventLabel.dispatch")(dispatchEvent(event, prevState, prepared))
     handleEvent >>
       Trace.timed(s"$eventLabel.enqueueChangedLspDocuments")(
         lspDocumentSync.enqueueChangedLspDocuments(prevState)
@@ -278,20 +281,26 @@ final private[manager] class StateManagerEventPipeline(
   private[manager] def commitTypedRun(
     start: Model,
     typed: Model,
+    restep: Model => Option[Model],
     stages: ApplyStages = ApplyStages.none
   ): cats.effect.IO[cats.effect.IO[Unit]] =
-    val centred = stages.sync(ApplyStage.Placement)(
-      typed.copy(app =
+    def centred(from: Model, run: Model): Model =
+      run.copy(app =
         ViewportResolution.resolve(
-          ViewportResolution.markFollow(start.app, typed.app, ViewportResolution.focusedEditorBuffer(start.app)),
+          ViewportResolution.markFollow(from.app, run.app, ViewportResolution.focusedEditorBuffer(from.app)),
           wrappedLines,
           Some(operations.placements)
         )
       )
-    )
+    val prepared = stages.sync(ApplyStage.Placement)(centred(start, typed))
     // Each key was prepared over the one before it as it was stepped, so the commit is prepared over the last of them.
+    // If a write landed since the run started (#3240), its keys are stepped again from the model it left; should they
+    // no longer step there, what they produced is committed, so typed text is never dropped.
     modelCommit
-      .commitPreparedDeferringFollowUps(typed.app, start.app)(_ => centred)
+      .commitPreparedTransition { current =>
+        if current eq start then (prepared, typed.app)
+        else restep(current).fold((prepared, typed.app))(rerun => (centred(current, rerun), rerun.app))
+      }
       .map(_ >> lspDocumentSync.enqueueChangedLspDocuments(start.app))
 
   /** Escape and a mouse event on the header's row are the header's, ahead of the modal gate and any peek. */
@@ -302,10 +311,10 @@ final private[manager] class StateManagerEventPipeline(
       case press: MousePress => press.row == 0
       case _                 => false
 
-  private def dismissOrConsumeFallbackHeader(event: Event, prevState: AppState): cats.effect.IO[Unit] =
+  private def dismissOrConsumeFallbackHeader(event: Event): cats.effect.IO[Unit] =
     event match
       case press: MousePress => mouseHitTesting.pressTakenElsewhere(press)
-      case _                 => modelCommit.commitState(FallbackHeaderReducer.dismissed(prevState), prevState)
+      case _                 => modelCommit.commitTransition(FallbackHeaderReducer.dismissed)
 
   private def allowedWhileBlockingModal(event: Event): Boolean =
     event match
@@ -313,27 +322,27 @@ final private[manager] class StateManagerEventPipeline(
       case _: InsertText | _: ImeCommit | ImeCancelled => true
       case _                                           => ModalInputEvent.fromEvent(event).nonEmpty
 
-  private def dispatchEvent(event: Event, prevState: AppState): cats.effect.IO[Unit] =
+  private def dispatchEvent(event: Event, prevState: AppState, prepared: AppState => AppState): cats.effect.IO[Unit] =
     event match
       case Undo                     => undoRecording.applyUndo(prevState)
       case Redo                     => undoRecording.applyRedo(prevState)
-      case resize: ResizeEvent      => resizeEvents.apply(resize, prevState)
+      case resize: ResizeEvent      => resizeEvents.apply(resize)
       case appEvent: GlobalAppEvent => dispatchGlobalAppEvent(appEvent, prevState)
       case unhandled: UnhandledEvent[?] if unhandled.info.modifiers == Set(com.serenity.keystroke.Modifier.Alt) =>
         modelCommit.model.flatMap: model =>
-          val opened = MenuBarAltTap.lettered(prevState, unhandled.info, MenuBarCatalog.forThisOs.menusOf(model))
-          applyReducerResult(
-            opened.fold(SystemEventReducer.reduce(unhandled, prevState))(ReducerResult.noEffects),
-            prevState
-          )
+          val menus = MenuBarCatalog.forThisOs.menusOf(model)
+          reductions.commitReduced: state =>
+            MenuBarAltTap
+              .lettered(state, unhandled.info, menus)
+              .fold(SystemEventReducer.reduce(unhandled, state))(ReducerResult.noEffects)
       case systemEvent: SystemEvent =>
-        applyReducerResult(SystemEventReducer.reduce(systemEvent, prevState), prevState)
+        reductions.commitReduced(SystemEventReducer.reduce(systemEvent, _))
       case themeEvent: ThemeEvent =>
-        applyReducerResult(ThemeEventReducer.reduce(themeEvent, prevState), prevState)
+        reductions.commitReduced(ThemeEventReducer.reduce(themeEvent, _))
       case fileEvent: FileEvent =>
-        applyReducerResult(FileEventReducer.reduce(fileEvent, prevState), prevState)
+        reductions.commitReduced(FileEventReducer.reduce(fileEvent, _))
       case wheel: MouseWheel =>
-        dispatchWheel(wheel, prevState)
+        dispatchWheel(wheel, prevState, prepared)
       case press: MousePress if prevState.hasBlockingModal =>
         modalMouseHitTesting.handleModalMouseInput(press, prevState) >> mouseHitTesting.pressTakenElsewhere(press)
       case mouse: MouseInputEvent if prevState.hasBlockingModal =>
@@ -345,7 +354,7 @@ final private[manager] class StateManagerEventPipeline(
       case paste: PrimaryPaste =>
         mouseHitTesting.placeForPrimaryPaste(paste, prevState).flatMap { placed =>
           cats.effect.IO.whenA(placed)(
-            modelCommit.currentState.flatMap(dispatchEvent(PastePrimarySelection(paste.text), _))
+            modelCommit.currentState.flatMap(dispatchEvent(PastePrimarySelection(paste.text), _, identity))
           )
         }
       case click: MouseClick =>
@@ -357,26 +366,26 @@ final private[manager] class StateManagerEventPipeline(
       case move: MouseMove =>
         mouseHitTesting.handleMouseMove(move, prevState)
       case key: (VerticalNavigationEvent | TextEntryEvent | SurfaceEvent) =>
-        FocusScopes.peekKeyOutcome(key, prevState) match
-          case FocusScopes.PeekKeyOutcome.Consumed(closed)     => modelCommit.commitState(closed, prevState)
-          case FocusScopes.PeekKeyOutcome.PassedOn(afterPeeks) => dispatchToFocusedHandler(key, afterPeeks, prevState)
+        logCommandRunnerKey(key, prevState) >> reductions.runSteps(current => keySteps(key, prepared(current)))
 
-  /** The wheel over a docked list panel scrolls it; anywhere else -- or under a blocking modal, or over a floating
-    * surface -- it is the plain scroll the focused component has always had, gated exactly as before.
+  /** The wheel over a docked list panel or the shortcuts help scrolls it; anywhere else -- or under a blocking modal,
+    * or over any other floating surface -- it is the plain scroll the focused component has always had, gated exactly
+    * as before.
     */
-  private def dispatchWheel(wheel: MouseWheel, prevState: AppState): cats.effect.IO[Unit] =
+  private def dispatchWheel(
+    wheel: MouseWheel,
+    prevState: AppState,
+    prepared: AppState => AppState
+  ): cats.effect.IO[Unit] =
     val overPanel =
-      if prevState.hasBlockingModal || MouseHitTestGeometry.isInsideFloatingSurface(
-            wheel,
-            prevState,
-            authoritativeScene
-          )
-      then cats.effect.IO.pure(false)
+      if prevState.hasBlockingModal then cats.effect.IO.pure(false)
+      else if MouseHitTestGeometry.isInsideFloatingSurface(wheel, prevState, authoritativeScene) then
+        pinnedPanelMouseHitTesting.handleHelpWheel(wheel, prevState)
       else pinnedPanelMouseHitTesting.handlePinnedPanelWheel(wheel, prevState)
     overPanel.flatMap { scrolledPanel =>
       if scrolledPanel || (prevState.hasBlockingModal && !allowedWhileBlockingModal(wheel.scroll)) then
         cats.effect.IO.unit
-      else dispatchEvent(wheel.scroll, prevState)
+      else dispatchEvent(wheel.scroll, prevState, prepared)
     }
 
   private def afterOutsideModalDismissed(event: MouseInputEvent, prevState: AppState)(
@@ -386,40 +395,62 @@ final private[manager] class StateManagerEventPipeline(
       prevState.runtime.viewportSize.forall(
         MouseHitTestGeometry.insideFloatingSurface(event, prevState, _, surface, authoritativeScene)
       )
-    ModalMouseHitTesting.dismissedByOutsideInput(event, prevState, inside) match
-      case Some(dismissed) => applyReducerResult(dismissed, prevState) >> modelCommit.currentState.flatMap(handle)
-      case None            => handle(prevState)
+    reductions
+      .commitReduction { current =>
+        ModalMouseHitTesting
+          .dismissedByOutsideInput(event, current, inside)
+          .fold((ReducerResult(current, Nil), false))((_, true))
+      }
+      .flatMap(dismissed => if dismissed then modelCommit.currentState.flatMap(handle) else handle(prevState))
 
-  /** `base` is `prevState` with whatever the key already did to the peeks; the commit is checked against `prevState`. A
-    * surface's unhandled key bubbles out to the editor pane (#1940).
+  /** The steps a key takes from `prevState`, the event's state with its typing observed (#3240): a peek that consumes
+    * it, else the focused handler, whose unhandled key bubbles out to the editor pane (#1940).
     */
-  private def dispatchToFocusedHandler(event: Event, base: AppState, prevState: AppState): cats.effect.IO[Unit] =
-    base.persisted.focus match
-      case Focus.EditorPane(paneId) => dispatchToEditorPane(event, paneId, base, prevState)
+  private def keySteps(
+    key: VerticalNavigationEvent | TextEntryEvent | SurfaceEvent,
+    prevState: AppState
+  ): List[ComponentStep] =
+    FocusScopes.peekKeyOutcome(key, prevState) match
+      case FocusScopes.PeekKeyOutcome.Consumed(closed)     => List(ComponentStep.Pure(_ => closed))
+      case FocusScopes.PeekKeyOutcome.PassedOn(afterPeeks) => focusedSteps(key, afterPeeks)
+
+  private def focusedSteps(event: Event, base: AppState): List[ComponentStep] =
+    ComponentStep.Pure(_ => base) :: (base.persisted.focus match
+      case Focus.EditorPane(paneId) => editorSteps(event, paneId, base)
       case focus if FocusScopes.composing(event).isDefined && keepsTyping(focus, "a", base) =>
-        modelCommit.commitState(
-          FocusScopes.composing(event).fold(base)(FocusScopes.withFieldComposing(_, base)),
-          prevState
-        )
+        List(ComponentStep.Pure(_ => FocusScopes.composing(event).fold(base)(FocusScopes.withFieldComposing(_, base))))
       case focus if FocusScopes.wholeText(event).exists(keepsTyping(focus, _, base)) =>
-        modelCommit.commitState(FocusScopes.withCompositionEnded(event, base), prevState) >>
-          FocusScopes.wholeText(event).toList.flatten.traverse_(char => applyEventOnDispatcher(InsertChar(char)))
+        List(
+          ComponentStep.Pure(_ => FocusScopes.withCompositionEnded(event, base)),
+          ComponentStep.After(
+            FocusScopes.wholeText(event).toList.flatten.traverse_(char => applyEventOnDispatcher(InsertChar(char)))
+          )
+        )
       case focus =>
-        val logCommandRunnerEvent =
-          focusedCommandRunner(base) match
-            case Some(runner) =>
-              logger.debug(s"[COMMAND-RUNNER] ${StateManager.describeCommandRunnerEvent(event, runner)}")
-            case None =>
-              cats.effect.IO.unit
-
         val result = getLocalHandlerForFocus(focus, base).processEvent(event, base)
+        reductions.componentSteps(result) :+ ComponentStep.Then { handled =>
+          FocusScopes.bubbleTarget(focus, result, base).zip(FocusScopes.asEditorEvent(event)) match
+            case Some((paneId, editorEvent)) => editorSteps(editorEvent, paneId, handled)
+            case None                        => List(ComponentStep.Pure(FocusScopes.withCompositionEnded(event, _)))
+        })
 
-        logCommandRunnerEvent >>
-          applyComponentResult(result, base).flatMap { handled =>
-            FocusScopes.bubbleTarget(focus, result, base).zip(FocusScopes.asEditorEvent(event)) match
-              case Some((paneId, editorEvent)) => dispatchToEditorPane(editorEvent, paneId, handled, prevState)
-              case None => modelCommit.commitState(FocusScopes.withCompositionEnded(event, handled), prevState)
-          }
+  /** Logs a key a focused command runner takes, as the steps above will route it. */
+  private def logCommandRunnerKey(event: Event, prevState: AppState): cats.effect.IO[Unit] =
+    event match
+      case key: (VerticalNavigationEvent | TextEntryEvent | SurfaceEvent) =>
+        FocusScopes.peekKeyOutcome(key, prevState) match
+          case FocusScopes.PeekKeyOutcome.PassedOn(base) =>
+            base.persisted.focus match
+              case Focus.EditorPane(_) => cats.effect.IO.unit
+              case focus if FocusScopes.composing(event).isDefined && keepsTyping(focus, "a", base) =>
+                cats.effect.IO.unit
+              case focus if FocusScopes.wholeText(event).exists(keepsTyping(focus, _, base)) => cats.effect.IO.unit
+              case _ =>
+                focusedCommandRunner(base).traverse_(runner =>
+                  logger.debug(s"[COMMAND-RUNNER] ${StateManager.describeCommandRunnerEvent(event, runner)}")
+                )
+          case _ => cats.effect.IO.unit
+      case _ => cats.effect.IO.unit
 
   /** Whether typing `text` would stay with the focused surface. Its fields read typed characters only, so whole text is
     * replayed to it as those; text it would pass on to the editor stays whole, and so one edit.
@@ -430,12 +461,7 @@ final private[manager] class StateManagerEventPipeline(
       FocusScopes.bubbleTarget(focus, typed, state).isEmpty
     }
 
-  private def dispatchToEditorPane(
-    event: Event,
-    paneId: PaneId,
-    base: AppState,
-    prevState: AppState
-  ): cats.effect.IO[Unit] =
+  private def editorSteps(event: Event, paneId: PaneId, base: AppState): List[ComponentStep] =
     val verticalGeometry = event match
       case vertical: VerticalNavigationEvent =>
         EditorGeometryProducer.forPane(base, paneId, wrapCache = wrappedLines).map(vertical -> _)
@@ -446,28 +472,30 @@ final private[manager] class StateManagerEventPipeline(
         // #1042 carved vertical nav out to dispatch here directly rather than through EditorPaneComponent, which is the
         // only place that otherwise applies this pass -- without it, MoveUp/MoveDown/ExtendSelectionUp/
         // ExtendSelectionDown move the cursor but never scroll the viewport to follow it.
-        modelCommit.commitState(
-          CursorViewport.ensureVisibleCursors(
-            base,
-            reducedState,
-            wrapCache = wrappedLines,
-            keyedIn = base.persisted.layout.editorPanes.get(paneId).flatMap(_.bufferId)
-          ),
-          prevState
+        List(
+          ComponentStep.Pure(_ =>
+            CursorViewport.ensureVisibleCursors(
+              base,
+              reducedState,
+              wrapCache = wrappedLines,
+              keyedIn = base.persisted.layout.editorPanes.get(paneId).flatMap(_.bufferId)
+            )
+          )
         )
       case None =>
-        val result = new EditorPaneComponent(paneId, wrapCache = wrappedLines)(using balance).processEvent(event, base)
-        applyComponentResult(result, base).flatMap(newState => modelCommit.commitState(newState, prevState))
+        reductions.componentSteps(
+          new EditorPaneComponent(paneId, wrapCache = wrappedLines)(using balance).processEvent(event, base)
+        )
 
   /** Routed by type alone: `CloseTab` and `Quit` previously had to precede the `GlobalAppEvent` branch. */
   private def dispatchGlobalAppEvent(event: GlobalAppEvent, prevState: AppState): cats.effect.IO[Unit] =
-    val registry = CommandRegistry.withToggleUI
-    def result   = AppEventReducer.reduce(event, prevState, registry)(using balance)
-    def reduced  = applyReducerResult(result, prevState)
+    val registry                = CommandRegistry.withToggleUI
+    def result(state: AppState) = AppEventReducer.reduce(event, state, registry)(using balance)
+    def reduced                 = reductions.commitReduced(result)
     event match
       case CloseTab            => beginCloseAction(CloseScope.Current, prevState)
       case Quit                => beginCloseAction(CloseScope.Quit, prevState)
-      case ToggleCommandRunner => openCommandRunner(event, prevState, registry)
+      case ToggleCommandRunner => openCommandRunner(event, registry)
       case ToggleContextualToolbar | ToggleShortcutsHelp | ToggleTabList | ToggleRecentFilesInMode | NewTab | NextTab |
           PreviousTab | FileSearch | GoToFile | TogglePanel(_) | SplitPaneHorizontal | SplitPaneVertical | ClosePane |
           _: CloseTabById | MoveTabLeft | MoveTabRight | _: FocusInDirection | ToggleChapterGhosts | OpenChapterNote |
@@ -476,23 +504,22 @@ final private[manager] class StateManagerEventPipeline(
           ChromeSummonLocked | _: ChromeSummonToggled | _: MenuBarAltHeld =>
         reduced
       case _: CursorPeekModifierPressed | _: CursorPeekModifierReleased | CursorPeekOtherKeyPressed =>
-        applyReducerResult(EventPipelineTransitions.withCursorPeekAnchorResolved(result), prevState)
+        reductions.commitReduced(state => EventPipelineTransitions.withCursorPeekAnchorResolved(result(state)))
       case MenuBarAltTapped =>
         modelCommit.model.flatMap: model =>
-          val tapped = MenuBarAltTap.tapped(prevState, MenuBarCatalog.forThisOs.menusOf(model))
-          applyReducerResult(ReducerResult.noEffects(tapped), prevState)
+          val menus = MenuBarCatalog.forThisOs.menusOf(model)
+          reductions.commitReduced(state => ReducerResult.noEffects(MenuBarAltTap.tapped(state, menus)))
 
   /** Commits the toggle with project presence `Unchecked` and no presets listed, then starts the reads that fill them
     * in on their lanes (#1911): none of that disk work holds up the key that opened the palette. The project is probed
-    * from the state before the toggle, since the palette takes focus from the buffer whose file locates it.
+    * from the state before the toggle (the commit boundary's `before`), since the palette takes focus from the buffer
+    * whose file locates it.
     */
-  private def openCommandRunner(
-    event: GlobalAppEvent,
-    prevState: AppState,
-    registry: CommandRegistry
-  ): cats.effect.IO[Unit] =
-    val unchecked = prevState.copy(runtime = prevState.runtime.copy(projectPresence = ProjectPresence.Unchecked))
-    applyReducerResult(AppEventReducer.reduce(event, unchecked, registry)(using balance), prevState)
+  private def openCommandRunner(event: GlobalAppEvent, registry: CommandRegistry): cats.effect.IO[Unit] =
+    reductions.commitReduced { current =>
+      val unchecked = current.copy(runtime = current.runtime.copy(projectPresence = ProjectPresence.Unchecked))
+      AppEventReducer.reduce(event, unchecked, registry)(using balance)
+    }
 
   /** The reads a just-opened command picker or settings view fills in (#1911): installed on the commit boundary, so it
     * runs however the surface was opened -- Ctrl+P, or the Open Settings command.
@@ -527,53 +554,12 @@ final private[manager] class StateManagerEventPipeline(
               case SurfacePresentation.Floating(_, _) =>
                 focusHandlers.forSurfaceContent(surface.content)
 
-  private[manager] def applyReducerResult(result: ReducerResult, fallbackState: AppState): cats.effect.IO[Unit] =
-    commitReducerResult(result, fallbackState, identity)
+  /** A reducer committed on the state current at the write; for callers outside the event pipeline. */
+  private[manager] def commitReduced(reduce: AppState => ReducerResult): cats.effect.IO[Unit] =
+    reductions.commitReduced(reduce)
 
-  /** Commits the result's state together with its model-only effects (animations, undo bookkeeping) and `alongside` in
-    * one model write, then interprets its remaining effects in order.
-    */
-  private def commitReducerResult(
-    result: ReducerResult,
-    fallbackState: AppState,
-    alongside: Model => Model
-  ): cats.effect.IO[Unit] =
-    for
-      _ <- modelCommit.commitValidated(fallbackState)(model =>
-        alongside(EventPipelineTransitions.committed(model, result))
-      )
-      _ <- result.effects.filterNot(ModelCommit.isModelEffect).traverse_(interpretEffect)
-    yield ()
-
-  private[manager] def applyComponentResult(result: ComponentResult, state: AppState): cats.effect.IO[AppState] =
-    result match
-      case ComponentResult.NoChange            => cats.effect.IO.pure(state)
-      case ComponentResult.Unhandled           => cats.effect.IO.pure(state)
-      case ComponentResult.StateChange(update) => cats.effect.IO.pure(update(state))
-      case ComponentResult.ReducerUpdate(result) =>
-        modelCommit.currentState.flatMap(committed => applyReducerResult(result, committed)) >> modelCommit.currentState
-      case ComponentResult.FocusTransfer(newFocus) =>
-        cats.effect.IO.pure(state.copy(persisted = state.persisted.copy(focus = newFocus)))
-      case ComponentResult.Dismiss =>
-        cats.effect.IO.pure(EventPipelineTransitions.dismissedToPriorFocus(dismissCurrentFocus(state)))
-      case ComponentResult.ExecuteCommand(command) =>
-        // The command reads the committed state, so the one built so far commits (validated) first.
-        for
-          committed    <- modelCommit.currentState
-          _            <- modelCommit.commitState(state, committed)
-          current      <- modelCommit.currentState
-          _            <- interpretCommand(command, current)
-          updatedState <- modelCommit.currentState
-        yield updatedState
-      case ComponentResult.Composite(results) =>
-        results.foldLeftM(state)((s, r) => applyComponentResult(r, s))
-
-  private def dismissCurrentFocus(state: AppState): AppState =
-    state.persisted.focus match
-      case Focus.Surface(surfaceId) =>
-        state.copy(runtime = state.runtime.copy(uiSurfaces = state.runtime.uiSurfaces.filterNot(_.id == surfaceId)))
-      case _ =>
-        state
+  private[manager] def runComponent(process: AppState => ComponentResult): cats.effect.IO[Unit] =
+    reductions.runComponent(process)
 
   private def focusedCommandRunner(state: AppState): Option[CommandRunner] =
     state.activeSurface.flatMap {

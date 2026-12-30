@@ -35,10 +35,18 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
   */
 object StartupWarmUp:
 
-  final case class Plan(rounds: Int, paragraphs: Int)
+  final case class Plan(rounds: Int, paragraphs: Int, palette: Boolean = true)
 
   object Plan:
     val default: Plan = Plan(rounds = 12, paragraphs = 60)
+
+  /** `-Dserenity.warmup.palette=false` leaves the command palette out of the warm-up. The start-up cache's training run
+    * sets it (scripts/train-aot-cache.sh): what the palette's search reaches pushed the cache past what the JDK can
+    * archive (#3271).
+    */
+  val PaletteProperty: String = "serenity.warmup.palette"
+
+  def paletteWanted(property: Option[String]): Boolean = !property.exists(_.trim.equalsIgnoreCase("false"))
 
   enum Outcome:
     case Completed(steps: Int)
@@ -64,20 +72,27 @@ object StartupWarmUp:
     PageUp
   )
 
+  private val PaletteSearch = "save"
+
   /** Each round is the shapes input takes in the app, one input batch each: a burst of typed keys, keys arriving one at
-    * a time, some taken back, then the moves a writer makes most. The letters never repeat from one round to the next,
-    * so wrapping and measuring see text they have not cached.
+    * a time, some taken back, the command palette opened, searched and closed, then the moves a writer makes most. The
+    * letters never repeat from one round to the next, so wrapping and measuring see text they have not cached.
     */
   def script(plan: Plan): List[List[PendingInput]] =
     val random = new scala.util.Random(LetterSeed)
-    def keystroke(): PendingInput =
-      val character = if random.nextInt(6) == 0 then ' ' else ('a' + random.nextInt(26)).toChar
+    def typed(character: Char): PendingInput =
       PendingInput.Keystroke(KeyStrokeInfo(InputKey.Character, Some(character), Set.empty))
+    def keystroke(): PendingInput =
+      typed(if random.nextInt(6) == 0 then ' ' else ('a' + random.nextInt(26)).toChar)
     def round: List[List[PendingInput]] =
       val burst    = List.fill(BurstKeys)(keystroke())
       val singles  = List.fill(SingleKeys)(List(keystroke()))
       val takeBack = List.fill(TakenBack)(PendingInput.Ready(DeleteBackward))
-      burst :: singles ::: takeBack :: movements.map(event => List(PendingInput.Ready(event)))
+      val toggle   = List(PendingInput.Ready(ToggleCommandRunner))
+      val palette =
+        if plan.palette then toggle :: PaletteSearch.toList.map(letter => List(typed(letter))) ::: List(toggle)
+        else Nil
+      burst :: singles ::: takeBack :: palette ::: movements.map(event => List(PendingInput.Ready(event)))
     List.fill(plan.rounds)(()).flatMap(_ => round)
 
   def pendingInputInterruptsWarmUp(input: PendingInput): Boolean =

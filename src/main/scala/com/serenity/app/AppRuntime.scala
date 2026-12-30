@@ -523,6 +523,8 @@ object AppRuntime:
               viewport,
               frames,
               firstInput,
+              plan = StartupWarmUp.Plan.default
+                .copy(palette = StartupWarmUp.paletteWanted(sys.props.get(StartupWarmUp.PaletteProperty))),
               dictionaryCache = dictionaryCache.getOrElse(DictionaryCache())
             )
             .timed

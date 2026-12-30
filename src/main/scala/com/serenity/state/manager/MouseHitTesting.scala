@@ -5,7 +5,7 @@ import com.serenity.config.CommentDisplayMode
 import com.serenity.document.CommentRendering
 import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{HiddenMarkerCaret, ReducerResult, Transition}
+import com.serenity.state.reducers.{HiddenMarkerCaret, Transition}
 import com.serenity.ui.layout.WrappedLineCache
 
 /** State the event pipeline exposes for applying a resolved editor click/press/drag target to buffer selection, as a
@@ -13,8 +13,7 @@ import com.serenity.ui.layout.WrappedLineCache
   * the only reason this needs an interface at all, and a record fakes trivially without one (#1017).
   */
 final private[manager] case class MouseHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     authoritativeScene: AuthoritativeUiScene,
     wrapCache: WrappedLineCache,
     // The in-app menu bar's menus, as the model has them now (undo and redo need more than the app state).
@@ -40,7 +39,7 @@ final private[manager] class MouseHitTesting(
 )(using balance: com.serenity.rope.Balance):
 
   private def commit[A](transition: Transition[A]): IO[A] =
-    MouseTransition.commit(port.currentState, port.applyReducerResult)(transition)
+    MouseTransition.commit(port.reductions)(transition)
 
   def handleMouseClick(click: MouseClick, state: AppState): IO[Unit] =
     click.button match
@@ -298,9 +297,39 @@ private[manager] object MouseHitTesting:
   ): Transition[Unit] =
     target.fold(EditorContextMenuHitTesting.dismissIfOpen) { (paneId, buffer, clickedCursor) =>
       Transition.modify(state =>
-        typewriterCentred(applyEditorClick(state, click, paneId, buffer.id, clickedCursor), buffer.id, wrapCache)
+        val landed  = landedOn(state, click.clickCount, paneId, buffer.id, clickedCursor)
+        val clicked = recordClick(applyEditorClick(state, click, paneId, buffer.id, landed), paneId, buffer.id, landed)
+        typewriterCentred(clicked, buffer.id, wrapCache)
       )
     }
+
+  /** Where in the text the `clickCount`th click of a series lands: where its first one did, as long as that text is
+    * still there. The first click can move the text under a pointer that stays still (#3297).
+    */
+  private def landedOn(
+    state: AppState,
+    clickCount: Int,
+    paneId: PaneId,
+    bufferId: BufferId,
+    underPointer: CursorPosition
+  ): CursorPosition =
+    state.runtime.pointerGesture.clickedEditorTarget
+      .filter(first => clickCount > 1 && first.paneId == paneId && first.bufferId == bufferId)
+      .map(_.cursor)
+      .filter(cursor =>
+        state.persisted.buffers
+          .get(bufferId)
+          .flatMap(_.document.content.getLine(cursor.line))
+          .exists(_.length >= cursor.column)
+      )
+      .getOrElse(underPointer)
+
+  private def recordClick(state: AppState, paneId: PaneId, bufferId: BufferId, landed: CursorPosition): AppState =
+    state.copy(runtime =
+      state.runtime.copy(pointerGesture =
+        state.runtime.pointerGesture.copy(clickedEditorTarget = Some(ClickedEditorTarget(paneId, bufferId, landed)))
+      )
+    )
 
   /** Typewriter scrolling brings a clicked line to the pane's middle (#2570). Only the click does: a press or a drag
     * moving the view would slide the text out from under the pointer mid-selection.
@@ -315,9 +344,10 @@ private[manager] object MouseHitTesting:
     target.fold(Transition.unit) { (paneId, buffer, pressedCursor) =>
       Transition.modify { state =>
         state.persisted.buffers.get(buffer.id).fold(state) { current =>
+          val landed = landedOn(state, press.clickCount, paneId, buffer.id, pressedCursor)
           val selection =
-            Option.when(press.shiftDown)(EditorMouseTargeting.rangeSelectionFromAnchor(current, pressedCursor)).flatten
-          placeCursor(state, paneId, current, selection.map(_.focus).getOrElse(pressedCursor), selection.map(_.anchor))
+            Option.when(press.shiftDown)(EditorMouseTargeting.rangeSelectionFromAnchor(current, landed)).flatten
+          placeCursor(state, paneId, current, selection.map(_.focus).getOrElse(landed), selection.map(_.anchor))
         }
       }
     }

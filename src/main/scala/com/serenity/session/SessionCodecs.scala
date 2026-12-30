@@ -142,8 +142,13 @@ given Encoder[FileDialogMode]    = configKeyEncoder(_.configKey)
 given Decoder[FileDialogMode]    = configKeyDecoder("FileDialogMode", FileDialogMode.values, _.configKey)
 given Encoder[DockedCornerStyle] = configKeyEncoder(_.configKey)
 given Decoder[DockedCornerStyle] = configKeyDecoder("DockedCornerStyle", DockedCornerStyle.values, _.configKey)
+given Encoder[PaneHeaderStyle]   = configKeyEncoder(_.configKey)
+given Decoder[PaneHeaderStyle]   = configKeyDecoder("PaneHeaderStyle", PaneHeaderStyle.values, _.configKey)
+
 given Encoder[PaneHeaderCorners] = configKeyEncoder(_.configKey)
 given Decoder[PaneHeaderCorners] = configKeyDecoder("PaneHeaderCorners", PaneHeaderCorners.values, _.configKey)
+given Encoder[ListRows]          = configKeyEncoder(_.configKey)
+given Decoder[ListRows]          = configKeyDecoder("ListRows", ListRows.values, _.configKey)
 
 given Encoder[PreferredWindowSize] = deriveEncoder
 given Decoder[PreferredWindowSize] = deriveDecoder

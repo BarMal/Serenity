@@ -366,8 +366,8 @@ final case class AppState(
 
   def shortcutsHelpSurface: Option[UiSurface] =
     findSurface {
-      case SurfaceContent.ShortcutsHelp(_) => true
-      case _                               => false
+      case SurfaceContent.ShortcutsHelp(_, _) => true
+      case _                                  => false
     }
 
   def tabListSurface: Option[UiSurface] =
@@ -423,8 +423,9 @@ final case class AppState(
             copy(runtime = runtime.copy(uiSurfaces = runtime.uiSurfaces.filterNot(_.id == surface.id))).popFocus
           case None => this
 
+  /** The peek shown last -- with one above the cursor's line and one below, the one a pin docks. */
   def peekSurface: Option[UiSurface] =
-    runtime.uiSurfaces.find(_.isFloatingPeek)
+    runtime.uiSurfaces.findLast(_.isFloatingPeek)
 
   private def findSurface(matches: SurfaceContent => Boolean): Option[UiSurface] =
     runtime.uiSurfaces.find(surface => matches(surface.content))

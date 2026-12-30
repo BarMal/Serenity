@@ -249,18 +249,20 @@ object ConfigGenerators:
 
   val genInterfaceConfig: Gen[InterfaceConfig] =
     for
-      density    <- oneOfEnum(InterfaceDensity.values)
-      gap        <- Gen.option(double(AppConfig.MinUiElementGap, AppConfig.MaxUiElementGap))
-      thickness  <- Gen.choose(AppConfig.MinUiOutlineThicknessPx, AppConfig.MaxUiOutlineThicknessPx)
-      radius     <- Gen.choose(AppConfig.MinUiCornerRadiusPx, AppConfig.MaxUiCornerRadiusPx)
-      docked     <- oneOfEnum(DockedCornerStyle.values)
-      header     <- oneOfEnum(PaneHeaderCorners.values)
-      menuBar    <- oneOfEnum(MenuBarMode.values)
-      letters    <- oneOfEnum(MenuLetterUnderline.values)
-      fileDialog <- oneOfEnum(FileDialogMode.values)
-      layout     <- oneOfEnum(UiLayout.values)
-      readout    <- Gen.oneOf(true, false)
-      rest       <- Gen.choose(0L, 5000L)
+      density     <- oneOfEnum(InterfaceDensity.values)
+      gap         <- Gen.option(double(AppConfig.MinUiElementGap, AppConfig.MaxUiElementGap))
+      thickness   <- Gen.choose(AppConfig.MinUiOutlineThicknessPx, AppConfig.MaxUiOutlineThicknessPx)
+      radius      <- Gen.choose(AppConfig.MinUiCornerRadiusPx, AppConfig.MaxUiCornerRadiusPx)
+      docked      <- oneOfEnum(DockedCornerStyle.values)
+      header      <- oneOfEnum(PaneHeaderCorners.values)
+      menuBar     <- oneOfEnum(MenuBarMode.values)
+      letters     <- oneOfEnum(MenuLetterUnderline.values)
+      fileDialog  <- oneOfEnum(FileDialogMode.values)
+      layout      <- oneOfEnum(UiLayout.values)
+      readout     <- Gen.oneOf(true, false)
+      rest        <- Gen.choose(0L, 5000L)
+      headerStyle <- Gen.oneOf(PaneHeaderStyle.values.toSeq)
+      listRows    <- oneOfEnum(ListRows.values)
     yield InterfaceConfig(
       density,
       gap,
@@ -272,7 +274,9 @@ object ConfigGenerators:
       letters,
       fileDialog,
       layout,
-      ReadoutConfig(readout, rest)
+      ReadoutConfig(readout, rest),
+      headerStyle,
+      listRows
     )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =
@@ -381,9 +385,10 @@ object ConfigGenerators:
       cursorGap <- Gen.option(
         double(AppConfig.MinCommandRunnerCursorGapRows, AppConfig.MaxCommandRunnerCursorGapRows)
       )
-      keyHints     <- Gen.oneOf(true, false)
-      peekEnabled  <- Gen.oneOf(true, false)
-      peekModifier <- oneOfEnum(Modifier.values)
+      keyHints      <- Gen.oneOf(true, false)
+      groupPreviews <- Gen.oneOf(true, false)
+      peekEnabled   <- Gen.oneOf(true, false)
+      peekModifier  <- oneOfEnum(Modifier.values)
       peekTapWindow <- Gen.choose(
         AppConfig.MinCommandRunnerCursorPeekTapWindowMillis,
         AppConfig.MaxCommandRunnerCursorPeekTapWindowMillis
@@ -441,6 +446,7 @@ object ConfigGenerators:
       commandRunnerItemGapRows = itemGap,
       commandRunnerCursorGapRows = cursorGap,
       commandRunnerShowKeyHints = keyHints,
+      settingsGroupPreviews = groupPreviews,
       commandRunnerCursorPeekEnabled = peekEnabled,
       commandRunnerCursorPeekModifier = peekModifier,
       commandRunnerCursorPeekTapWindowMillis = peekTapWindow,

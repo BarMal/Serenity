@@ -374,7 +374,7 @@ class RichTextFormatCommandSpec extends AnyFlatSpec with Matchers with StateMana
     val outlineSymbols = stateManager.getCurrentState.unsafeRunSync().pinnedSurfaces.collectFirst {
       case com.serenity.state.models.UiSurface(
             _,
-            com.serenity.state.models.SurfaceContent.Outline(symbols, _, _),
+            com.serenity.state.models.SurfaceContent.Outline(symbols, _, _, _),
             _,
             _
           ) =>

@@ -6,7 +6,7 @@ import com.serenity.command.{CommentsIntent, NavigationIntent, PlaceholderIntent
 import com.serenity.document.{CommentRendering, DocumentNavigation}
 import com.serenity.rope.*
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{ModalStateReducer, ReducerResult}
+import com.serenity.state.reducers.{AppEffect, ModalStateReducer, ReducerResult}
 import com.serenity.ui.layout.{Symbol, WrappedLineCache}
 
 private[manager] enum NavigationOutcome:
@@ -66,13 +66,14 @@ private[manager] object NavigationTransitions:
         NavigationOutcome.Applied(ModalStateReducer.show(Modal.TextPrompt(TextPrompt.gotoLine()), state))
       case NavigationIntent.OpenHeadingPicker =>
         HeadingPicker.withPickerOpened(state).fold(ignored("[CMD] Go to Heading with no focused document"))(applied)
-      case NavigationIntent.ToggleBookmark         => toggleBookmark(state)
-      case NavigationIntent.NextBookmark           => navigateBookmark(state, DocumentNavigation.nextSymbol)
-      case NavigationIntent.PreviousBookmark       => navigateBookmark(state, DocumentNavigation.previousSymbol)
-      case NavigationIntent.NextDocumentSymbol     => navigateDocumentSymbol(state, DocumentNavigation.nextSymbol)
-      case NavigationIntent.PreviousDocumentSymbol => navigateDocumentSymbol(state, DocumentNavigation.previousSymbol)
-      case NavigationIntent.NavigateBack           => navigateHistoryBack(state)
-      case NavigationIntent.NavigateForward        => navigateHistoryForward(state)
+      case NavigationIntent.ToggleBookmark     => toggleBookmark(state)
+      case NavigationIntent.NextBookmark       => navigateBookmark(state, DocumentNavigation.nextSymbol)
+      case NavigationIntent.PreviousBookmark   => navigateBookmark(state, DocumentNavigation.previousSymbol)
+      case NavigationIntent.NextDocumentSymbol => navigateDocumentSymbol(state, BookSymbolNavigation.Direction.Next)
+      case NavigationIntent.PreviousDocumentSymbol =>
+        navigateDocumentSymbol(state, BookSymbolNavigation.Direction.Previous)
+      case NavigationIntent.NavigateBack                   => navigateHistoryBack(state)
+      case NavigationIntent.NavigateForward                => navigateHistoryForward(state)
       case NavigationIntent.GoToBufferLine(bufferId, line) => goToBufferLine(state, bufferId, line)
 
   private def applied(state: AppState): NavigationOutcome =
@@ -101,10 +102,25 @@ private[manager] object NavigationTransitions:
       case SurfaceContent.CommentLens(_) => true
       case _                             => false
 
-  private def navigateDocumentSymbol(state: AppState, chooseSymbol: SymbolChooser)(using
+  /** In a book, a document with no symbol left that way hands on to the next source (see [[BookSymbolNavigation]]). */
+  private def navigateDocumentSymbol(state: AppState, direction: BookSymbolNavigation.Direction)(using
     WrappedLineCache
   ): NavigationOutcome =
-    navigateSymbols(state, PanelSymbolLookup.outlineSymbolsForBuffer, chooseSymbol, "Document symbol")
+    val choosers: (SymbolChooser, SymbolChooser) = direction match
+      case BookSymbolNavigation.Direction.Next =>
+        (DocumentNavigation.nextSymbolAfter, DocumentNavigation.nextSymbol)
+      case BookSymbolNavigation.Direction.Previous =>
+        (DocumentNavigation.previousSymbolBefore, DocumentNavigation.previousSymbol)
+    val (within, chooseSymbol) = choosers
+    val leaving = activeEditorBuffer(state).collect {
+      case (_, buffer) if within(PanelSymbolLookup.outlineSymbolsForBuffer(buffer), primaryCursor(buffer)).isEmpty =>
+        BookSymbolNavigation.crossing(state, buffer, direction)
+    }
+    leaving match
+      case Some(BookSymbolNavigation.Crossing.To(command)) =>
+        NavigationOutcome.Applied(ReducerResult(state, List(AppEffect.ExecuteCommandUnrecorded(command))))
+      case Some(BookSymbolNavigation.Crossing.AtEnd) => ignored("[CMD] Document symbol navigation is at the book's end")
+      case _ => navigateSymbols(state, PanelSymbolLookup.outlineSymbolsForBuffer, chooseSymbol, "Document symbol")
 
   private def navigateBookmark(state: AppState, chooseSymbol: SymbolChooser)(using
     WrappedLineCache
@@ -233,7 +249,13 @@ private[manager] object NavigationTransitions:
   ): AppState =
     state.copy(runtime = state.runtime.copy(navigation = NavigationHistory(backStack, forwardStack)))
 
-  private def currentNavigationPoint(state: AppState): Option[NavigationPoint] =
+  /** `moved` with its last jump recorded as leaving `origin`, so Navigate Back returns there rather than to wherever
+    * `before` had the cursor -- for a jump that first opened a file, and so had moved the cursor already.
+    */
+  def recordedFrom(origin: NavigationPoint, before: AppState, moved: AppState): AppState =
+    withHistory(moved, pushNavigationPoint(origin, before.runtime.navigation.backStack), forwardStack = Nil)
+
+  def currentNavigationPoint(state: AppState): Option[NavigationPoint] =
     activeEditorBuffer(state).flatMap {
       case (paneId, buffer) =>
         buffer.editing.cursorPositions.headOption.map(cursor => NavigationPoint(paneId, buffer.id, cursor))

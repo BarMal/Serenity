@@ -13,12 +13,14 @@ import com.serenity.session.SessionMetadata
 import com.serenity.spellcheck.{SpellChecker, SpellPreview}
 import com.serenity.state.models.{
   AppState,
+  BookOutline,
   Buffer,
   BufferId,
   FileWorkflowState,
   FindMatches,
   FindSearchRequest,
   ListPicker,
+  OutlineScope,
   ReadoutAnchor,
   SessionListPurpose,
   SpellCheckCacheEntry,
@@ -48,7 +50,15 @@ private[manager] enum EffectResult:
   case FindSearchCompleted(request: FindSearchRequest, matches: FindMatches)
 
   /** The outline of `bufferId` as of `contentVersion`, for docked outline panels. */
-  case OutlineRefreshed(bufferId: BufferId, contentVersion: Long, symbols: List[Symbol])
+  case OutlineRefreshed(
+      bufferId: BufferId,
+      contentVersion: Long,
+      symbols: List[Symbol],
+      scope: OutlineScope = OutlineScope.Document
+  )
+
+  /** The book beside documents in `folder` (#3225), or `None` when that folder holds none. */
+  case BookOutlineRead(folder: java.nio.file.Path, book: Option[BookOutline])
 
   /** The caret came to rest at `anchor` (#3225): the readout is read there if the caret is still there. */
   case ReadoutRested(anchor: ReadoutAnchor)
@@ -168,9 +178,10 @@ private[manager] object EffectResult:
       case FindSearchCompleted(request, matches) =>
         val found = ModalEventReducer.applyFindSearchResults(state, request, matches.results, matches.capped)
         CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
-      case OutlineRefreshed(bufferId, contentVersion, symbols) =>
-        PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols)
-      case ReadoutRested(anchor) => CursorReadoutRest.rested(state, anchor)
+      case OutlineRefreshed(bufferId, contentVersion, symbols, scope) =>
+        PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols, scope)
+      case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)
+      case ReadoutRested(anchor)         => CursorReadoutRest.rested(state, anchor)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
       case SpellPreviewed(previews) => SpellPreview.published(state, previews)

@@ -164,9 +164,7 @@ final class UiScenarioDriver private (
           val content = contract.overlayContentRect(surfaceId).getOrElse(LayoutRect(0, y, 0, 1))
           val itemTargetRows = state
             .surfaceById(surfaceId)
-            .map(surface =>
-              SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
-            )
+            .map(surface => SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config))
             .getOrElse(1)
           LayoutRect(content.x, y, content.width, itemTargetRows)
       }

@@ -66,7 +66,7 @@ object CommandRunnerSurfaceComposition:
     val frameLayout      = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.CommandPalette(runner))
     val content          = frameLayout.contentRect
     val allItems         = runner.visibleItems
-    val preview          = SettingsSurfaceState.previewRows(allItems, runner.selectedIndex)
+    val preview          = SettingsSurfaceState.shownPreviewRows(runner, allItems, runner.selectedIndex)
     val groupPreviewFull = CommandPaletteContentResolver.groupPreviewRows(preview)
     val hasKeyHint       = showKeyHints && allItems.nonEmpty
     val hasFooter        = allItems.nonEmpty || runner.statusMessage.nonEmpty
@@ -131,7 +131,7 @@ object CommandRunnerSurfaceComposition:
     val content          = frameLayout.contentRect
     val items            = runner.settingsSurfaceItems
     val selectedIndex    = runner.settingsSurfaceSelectedIndex
-    val preview          = SettingsSurfaceState.previewRows(items, selectedIndex)
+    val preview          = SettingsSurfaceState.shownPreviewRows(runner, items, selectedIndex)
     val groupPreviewFull = CommandPaletteContentResolver.groupPreviewRows(preview)
     // Capped to the same claim `itemWindow` itself enforces -- see `forPalette`'s identical note (issue #1548).
     val groupPreview = groupPreviewFull.take(frameLayout.cappedReservedContentRows(items.size, groupPreviewFull.size))
@@ -186,10 +186,14 @@ object CommandRunnerSurfaceComposition:
   private def paletteRow(runner: CommandRunner, item: CommandSurfaceItem, selected: Boolean): OverlayRow =
     item match
       case CommandSurfaceItem.CommandItem(command, disabledReason) =>
-        val prefix =
-          if runner.searchTerm.isEmpty then ""
-          else s"[${CommandPaletteContentResolver.categoryLabel(command.category)}] "
-        CommandPaletteContentResolver.commandRow(command, selected, prefix, runner.bindingFor(command), disabledReason)
+        CommandPaletteContentResolver.commandRow(
+          command,
+          selected,
+          runner.listRowShape,
+          CommandPaletteContentResolver.searchCategory(runner, command),
+          runner.bindingFor(command),
+          disabledReason
+        )
       case option: CommandSurfaceItem.OptionItem =>
         CommandPaletteContentResolver.optionRow(option, selected)
       case toggle: CommandSurfaceItem.ToggleItem =>
@@ -211,6 +215,7 @@ object CommandRunnerSurfaceComposition:
         CommandPaletteContentResolver.commandRow(
           command,
           selected,
+          runner.listRowShape,
           binding = runner.bindingFor(command),
           disabledReason = disabledReason
         )
@@ -257,7 +262,7 @@ object CommandRunnerSurfaceComposition:
     val itemBoxes = slots.collect {
       case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), y) if entries.isDefinedAt(index) =>
         val (row, absoluteIndex) = entries(index)
-        toBox(row, rowRect(bounds, y - content.y), absoluteIndex.map(focusId))
+        toBox(row, itemRect(bounds, y - content.y, row, itemTargetRows), absoluteIndex.map(focusId))
     }
     val keyHintBoxes = keyHint.toList.flatMap(row =>
       slots.collectFirst {
@@ -284,11 +289,12 @@ object CommandRunnerSurfaceComposition:
       cursorOffset = row.cursorColumn,
       segments = row.segments,
       layout = row.layout match
-        case OverlayRowLayout.Plain           => SurfacePaintLayout.Plain
-        case OverlayRowLayout.Split           => SurfacePaintLayout.Split
-        case OverlayRowLayout.Columns         => SurfacePaintLayout.Columns
-        case OverlayRowLayout.Distributed     => SurfacePaintLayout.Distributed
-        case OverlayRowLayout.PriorityColumns => SurfacePaintLayout.Plain
+        case OverlayRowLayout.Plain              => SurfacePaintLayout.Plain
+        case OverlayRowLayout.Split              => SurfacePaintLayout.Split
+        case OverlayRowLayout.Columns            => SurfacePaintLayout.Columns
+        case OverlayRowLayout.Distributed        => SurfacePaintLayout.Distributed
+        case OverlayRowLayout.PriorityColumns    => SurfacePaintLayout.Plain
+        case OverlayRowLayout.List(shape, parts) => SurfacePaintLayout.List(shape, parts)
     )
 
   private def plan(bounds: LogicalPixelRect, boxes: List[SurfacePaintBox]): ResolvedSurfaceComposition =
@@ -306,6 +312,21 @@ object CommandRunnerSurfaceComposition:
       hitRegions = hits,
       focusOrder = hits.map(_.focusId)
     )
+
+  /** A list row's paint box spans every cell of its slot, so its selection tint covers the whole row; other rows keep
+    * the one-cell box their single line of text needs.
+    */
+  private def itemRect(bounds: LogicalPixelRect, row: Int, content: OverlayRow, itemTargetRows: Int): LogicalPixelRect =
+    content.layout match
+      case OverlayRowLayout.List(_, _) =>
+        val height = math.max(1, itemTargetRows).toDouble
+        LogicalPixelRect(
+          bounds.x,
+          bounds.y + row,
+          bounds.width,
+          math.min(height, math.max(0.0, bounds.bottom - bounds.y - row))
+        )
+      case _ => rowRect(bounds, row)
 
   private def rowRect(bounds: LogicalPixelRect, row: Int): LogicalPixelRect =
     LogicalPixelRect(

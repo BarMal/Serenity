@@ -231,11 +231,13 @@ Look
 | `ui.corner_radius` | `12` | Corner radius in pixels (0 to 32; 0 is square; a value outside the range is clamped and reported) |
 | `ui.docked_corner_style` | `flush` | Style of docked panels, the status bar and the tab strip: floating insets them by the element gap so every corner rounds; flush keeps them against the window and rounds only the corners facing the workspace |
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
+| `ui.pane_header_style` | `quiet` | quiet marks the active pane's header with bold and a line; filled colours it in |
+| `ui.list_rows` | `auto` | Palette and settings rows: two-line, one-line, or auto (one-line at Compact) |
 | `ui.readout.enabled` | `false` | Show a quiet line after the cursor's line saying where the resting caret is |
 | `ui.readout.rest_ms` | `600` | Milliseconds the caret rests before the readout shows |
 | `ui.layout` | `minimal` | minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off and docked chrome flush against the window; conventional with all of them on and docked chrome floating. It only chooses what those start as: any of their own keys (editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, ui.docked_corner_style) set anywhere in this file wins |
 | `ui.menu_bar` | `hidden` | Menu bar in the desktop window: hidden (every command stays in the command runner), alt (shown while Alt is tapped on its own) or visible (always shown). Applies after restart |
-| `ui.menu_bar_letters` | `on-alt` | When the menu bar drawn in the window underlines the letter that opens each menu with Alt: on-alt (while Alt is held, or the bar is shown by Alt or has a menu open) or always |
+| `ui.menu_bar_letters` | `on-alt` | Underline menu letters: on-alt (Alt held, bar shown by Alt, menu open) or always |
 
 Summon: hold a chord to show hidden chrome for as long as it is held: the modifiers with the letter of the element. Press the lock key while holding it to keep the element shown; press the chord again to hide it. The terminal cannot see a key released, so there the chord shows and locks, and pressing it again hides
 
@@ -264,6 +266,7 @@ Command runner; auto follows the interface density and the window height
 | `ui.command_runner.item_gap_rows` | `auto` | Blank rows between two results |
 | `ui.command_runner.cursor_gap_rows` | `auto` | Rows between the cursor and a command runner opened near it |
 | `ui.command_runner.show_key_hints` | `true` | Show each command's key binding beside it |
+| `ui.settings.group_previews` | `false` | Preview a selected settings group's contents beneath it, dimmed |
 | `ui.command_runner.cursor_peek.enabled` | `false` | Hold or double-tap a bare modifier to peek the command runner near the cursor |
 | `ui.command_runner.cursor_peek.modifier` | `meta` | The modifier that peeks: ctrl, alt, shift or meta |
 | `ui.command_runner.cursor_peek.tap_window_ms` | `200` | Milliseconds two taps may be apart to count as a double tap |

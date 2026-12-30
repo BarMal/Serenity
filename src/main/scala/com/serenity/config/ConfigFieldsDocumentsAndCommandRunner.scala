@@ -160,6 +160,12 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       (config, value) => config.withCommandRunnerShowKeyHints(value)
     ),
     field(
+      "ui.settings.group_previews",
+      "settings.group_previews",
+      "settings.group.previews",
+      "settings_group_previews"
+    )(boolean)(_.surfaceConfig.settingsGroupPreviews, (config, value) => config.withSettingsGroupPreviews(value)),
+    field(
       "ui.command_runner.cursor_peek.enabled",
       "command_runner.cursor_peek.enabled",
       "command.runner.cursor.peek.enabled",
