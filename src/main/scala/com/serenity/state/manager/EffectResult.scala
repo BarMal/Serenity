@@ -71,6 +71,9 @@ private[manager] enum EffectResult:
   case FileSaveFailed(save: FileSave, error: Throwable)
   case FileReloaded(bufferId: BufferId, path: Path, contentAtRequest: Rope, disk: Buffer)
 
+  /** A kept version of the buffer's file, read back, to put into the buffer as one undoable edit (#1208). */
+  case VersionRestored(bufferId: BufferId, version: Buffer)
+
   /** A reopen as `encoding` found the file's bytes don't fit it (#1627). */
   case FileReopenFailed(bufferId: BufferId, encoding: TextEncoding)
   case FileLoaded(path: Path, loaded: Buffer, intent: OpenIntent = OpenIntent.Tab)
@@ -239,6 +242,7 @@ private[manager] object EffectResult:
         reduce(state, projectTask, wrapCache).state
       case expired: CommandRunnerBindingExpired => reduce(state, expired, wrapCache).state
       case renamed: RenameFilesOpened           => reduce(state, renamed, wrapCache).state
+      case restored: VersionRestored            => reduce(state, restored, wrapCache).state
 
   /** [[applyIfCurrent]] together with the effects its transition emits; only the cases matched here emit any. */
   def reduce(
@@ -250,6 +254,7 @@ private[manager] object EffectResult:
       case PickerSearched(pickerId, query, searched) =>
         PickerSearchTransitions.applied(state, pickerId, query, searched)
       case RenameFilesOpened(pending)           => RenameEditReducer.afterOpening(pending, state)
+      case VersionRestored(bufferId, version)   => VersionRestore.restored(state, bufferId, version)
       case ProjectTaskOutput(taskId, chunk)     => ProjectTaskTransitions.outputArrived(state, taskId, chunk)
       case ProjectTaskFinished(taskId, outcome) => ProjectTaskTransitions.finished(state, taskId, outcome)
       case CommandRunnerBindingExpired(recordedAtMillis) =>

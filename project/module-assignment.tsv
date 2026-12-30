@@ -147,6 +147,7 @@ state/manager/StateManagerUiPresetEffects.scala	render
 state/manager/StateManagerViewportCapability.scala	render
 state/manager/StateManagerWorkflowCapability.scala	render
 state/manager/SystemAppearanceFollower.scala	model
+state/manager/VersionHistoryBrowser.scala	render
 state/manager/ViewportResolution.scala	layout
 state/manager/VisibleBufferLines.scala	model
 state/manager/WriteCoalescer.scala	base

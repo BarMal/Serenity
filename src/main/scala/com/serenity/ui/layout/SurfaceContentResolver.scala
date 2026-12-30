@@ -125,6 +125,9 @@ object SurfaceContentResolver:
           titleFor(mode, s"Preview: ${path.getFileName}"),
           rows = content.linesIterator.take(4).toList.map(OverlayRow(_))
         )
+      // Only the frame: the version's text is set on the editor's own pipeline, in `RendererFloatingPanels`.
+      case SurfaceContent.VersionPreview(title, _, _) =>
+        ResolvedSurfaceContent(titleFor(mode, s"Version: $title"), rows = Nil)
       case SurfaceContent.SymbolDefinition(symbol, location) =>
         ResolvedSurfaceContent(
           titleFor(mode, "symbol"),

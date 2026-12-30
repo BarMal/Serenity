@@ -344,7 +344,9 @@ object OverlayViewModel:
       case SurfaceContent.Diagnostics(_, _, _)   => true
       case SurfaceContent.DirectoryTree(_, _, _) => true
       case SurfaceContent.Comments(_, _, _)      => true
-      case _                                     => false
+      // Its body is set by `RendererFloatingPanels` on the editor's own pipeline, so it resolves to a frame alone.
+      case SurfaceContent.VersionPreview(_, _, _) => true
+      case _                                      => false
 
   private def collapsedContentView(content: com.serenity.state.models.SurfaceContent): ResolvedSurfaceContent =
     content match

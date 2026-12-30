@@ -387,6 +387,7 @@ final private[manager] class StateManagerEffectHandlers(
           saveBufferEffect(bufferId)
       case FileIntent.ChooseReopenEncoding         => reopenEffects.chooseEncoding
       case FileIntent.RecoverDiscardedText(copyId) => recoverDiscardedText(copyId)
+      case FileIntent.Versions(intent)             => versionHistory(intent)
       case FileIntent.ReopenWithEncoding(bufferId, encoding, discardEdits) =>
         reopenEffects.reopen(bufferId, encoding, discardEdits)
       case FileIntent.ChooseLineEnding                   => lineEndingEffects.chooseLineEnding
