@@ -133,3 +133,29 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
       .getOrElse(fail("no blanking pass on the second line"))
     blank.translationXPx shouldBe 0.0
   }
+
+  "a list row's clip" should "sit on the row itself, not shifted in by the text inset" in {
+    val surface = new MockRenderSurface(60, 6)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = true), insetPx = 6.0)
+
+    surface.rectClipTranslationsXPx should not be empty
+    surface.rectClipTranslationsXPx.distinct shouldBe List(0.0)
+  }
+
+  "a selected list row's muted text" should "keep at least 4.5:1 against the selection in every bundled theme" in
+    List(Theme.dark, Theme.light).foreach { shown =>
+      val background = shown.selection.background
+      val muted      = OverlayListRowRenderer.mutedOnSelection(shown, background)
+
+      Theme.contrastRatio(muted, background) should be >= 4.5
+      Theme.contrastRatio(shown.muted, background) should be < Theme.contrastRatio(muted, background)
+    }
+
+  it should "paint the description and trailing part in that colour" in {
+    val surface = new MockRenderSurface(40, 6, measuresText = false)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = true))
+
+    val expected = OverlayListRowRenderer.mutedOnSelection(theme, theme.selection.background)
+    surface.getFg(0, RowY + 1) shouldBe expected
+    surface.getFg(39, RowY) shouldBe expected
+  }

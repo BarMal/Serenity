@@ -242,7 +242,13 @@ class MockRenderSurface(
 
   override def withRectClip(x: Int, y: Int, width: Int, height: Int)(render: => Unit): Unit =
     rectClipCallsBuffer += RectClipCall(x, y, width, height)
+    rectClipTranslationsBuffer += currentPixelTranslation.get().xPx
     render
+
+  private val rectClipTranslationsBuffer = scala.collection.mutable.ListBuffer.empty[Double]
+
+  /** The pixel translation in force as each clip was set: a clip is placed in translated coordinates. */
+  def rectClipTranslationsXPx: List[Double] = rectClipTranslationsBuffer.toList
 
   def rectClipCalls: List[RectClipCall] = rectClipCallsBuffer.toList
 
