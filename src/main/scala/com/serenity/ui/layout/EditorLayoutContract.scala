@@ -468,7 +468,7 @@ object EditorLayoutContract:
         SurfaceContentResolver.resolve(resolvedComments, frameRect, SurfaceRenderMode.Pinned)
       case content =>
         SurfaceContentResolver.resolve(content, frameRect, SurfaceRenderMode.Pinned)
-    surfaceGeometry(surface.content, frameRect, resolved, itemGapRows = 0.0, itemTargetRows = 1)
+    surfaceGeometry(surface.content, frameRect, resolved, itemGapRows = 0.0, itemTargetRows = 1, headerGap = false)
 
   private def floatingGeometry(
     surface: UiSurface,
@@ -505,9 +505,15 @@ object EditorLayoutContract:
         frameRect,
         resolved,
         itemGapRowsFor(surface.content, state),
-        itemTargetRowsFor(surface.content, state)
+        itemTargetRowsFor(surface.content, state),
+        headerGapFor(surface.content, state)
       )
     )
+
+  private def headerGapFor(content: SurfaceContent, state: AppState): Boolean =
+    content match
+      case SurfaceContent.CommandPalette(_) => SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
+      case _                                => false
 
   private def showKeyHintsFor(content: SurfaceContent, state: AppState): Boolean =
     content match
@@ -519,7 +525,8 @@ object EditorLayoutContract:
     frameRect: LayoutRect,
     resolved: ResolvedSurfaceContent,
     itemGapRows: Double,
-    itemTargetRows: Int
+    itemTargetRows: Int,
+    headerGap: Boolean
   ): SurfaceGeometry =
     val contentRect = SurfaceFrameLayout.forContent(frameRect, content).contentRect
     SurfaceGeometry(
@@ -532,7 +539,8 @@ object EditorLayoutContract:
         resolved.footer.nonEmpty,
         itemGapRows,
         itemTargetRows,
-        resolved.keyHintRow.nonEmpty
+        resolved.keyHintRow.nonEmpty,
+        headerGap
       ),
       headerRect = Option.when(resolved.header.nonEmpty && contentRect.height > 0)(
         LayoutRect(contentRect.x, contentRect.y, contentRect.width, 1)
