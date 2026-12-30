@@ -266,6 +266,7 @@ object ConfigGenerators:
       inHeader    <- Gen.oneOf(true, false)
       onTab       <- Gen.oneOf(true, false)
       inTitle     <- Gen.oneOf(true, false)
+      titleStyle  <- oneOfEnum(PanelTitleStyle.values)
       startPage   <- oneOfEnum(StartPageStyle.values)
     yield InterfaceConfig(
       density,
@@ -282,6 +283,7 @@ object ConfigGenerators:
       headerStyle,
       listRows,
       FileNamePlaces(inHeader, onTab, inTitle),
+      titleStyle,
       startPage
     )
 

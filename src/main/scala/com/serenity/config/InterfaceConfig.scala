@@ -95,6 +95,7 @@ final case class InterfaceConfig(
     paneHeaderStyle: PaneHeaderStyle = PaneHeaderStyle.Quiet,
     listRows: ListRows = ListRows.Auto,
     fileNamePlaces: FileNamePlaces = FileNamePlaces(),
+    panelTitleStyle: PanelTitleStyle = PanelTitleStyle.Bold,
     startPage: StartPageStyle = StartPageStyle.Default
 ):
 

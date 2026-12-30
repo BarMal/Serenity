@@ -388,6 +388,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
         "corner rounds; flush keeps them against the window and rounds only the corners facing the workspace"
     ),
     field("ui.pane_header_corners", "Whether the editor pane header's top corners are rounded or square"),
+    field("ui.panel_title_style", "Weight of a docked panel's title: bold or plain"),
     field(
       "ui.start_page",
       "Start page, in groups under headings: justified puts names at the left and folders and keys at the right, left " +

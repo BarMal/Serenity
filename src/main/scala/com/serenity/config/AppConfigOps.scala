@@ -74,6 +74,9 @@ object AppConfigOps:
     def withPaneHeaderStyle(style: PaneHeaderStyle): AppConfig =
       appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(paneHeaderStyle = style))
 
+    def withPanelTitleStyle(style: PanelTitleStyle): AppConfig =
+      appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(panelTitleStyle = style))
+
     def withStartPageStyle(style: StartPageStyle): AppConfig =
       appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(startPage = style))
 
