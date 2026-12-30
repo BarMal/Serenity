@@ -446,7 +446,7 @@ final class SkiaRenderSurface(
 
   override def withRectClip(x: Int, y: Int, width: Int, height: Int)(render: => Unit): Unit =
     val area = metrics.pixelRect(x, y, width, height)
-    withPixelClip(area.xPx, area.yPx, area.widthPx, area.heightPx)(render)
+    withPixelClip(area.xPx, pixelYForRow(y), area.widthPx, area.heightPx)(render)
 
   override def withPixelClip(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int)(render: => Unit): Unit =
     val saved = canvas.save()
