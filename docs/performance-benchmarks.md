@@ -122,6 +122,7 @@ The CSV ends with a `retained_bytes` column (header: `...,allocation_p50_bytes,a
 | --- | --- | --- |
 | `retained_bytes` | current > 1.25x baseline AND delta > 1 MiB | fails the build |
 | `allocation_p50_bytes` (`allocation_all_threads_p50_bytes` for a row that reports it) | current > 1.5x baseline AND delta > 64 KiB | `::warning::` only; `--gate-allocation` makes it fail |
+| the same, for a row in `scripts/perf-allocation-gated-rows.txt` (#3235) | current > 1.5x baseline AND delta > 1 MiB | fails the build (`compare_perf_runs.py`'s paired gate) |
 
 Thresholds are `--retained-threshold`, `--min-retained-delta-bytes`, `--allocation-threshold` and `--min-allocation-delta-bytes`. A baseline without the columns is skipped with a `::notice::` instead of failing. `combine_perf_runs.py` carries the columns through and keeps the largest retained value for a baseline (`--pick slowest`) and the smallest for a head.
 

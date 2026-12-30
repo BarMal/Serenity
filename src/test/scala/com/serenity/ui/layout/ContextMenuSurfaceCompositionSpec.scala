@@ -161,3 +161,29 @@ class ContextMenuSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     ContextMenuSurfaceComposition.frameHeight(populated) shouldBe
       ContextMenuSurfaceComposition.frameHeight(populated, itemGapRows = 0.0, itemTargetRows = 1)
   }
+
+  "A menu in groups" should "mark the row above which each later group begins, and change nothing else" in {
+    val flat    = menu(List(save, cut, copyIt))
+    val grouped = flat.copy(items = flat.items.map(item => item.copy(startsGroup = item.id == "cut")))
+    val rect    = LayoutRect(0, 0, 28, 8)
+
+    val plain    = ContextMenuSurfaceComposition.forMenu(flat, rect)
+    val resolved = ContextMenuSurfaceComposition.forMenu(grouped, rect)
+
+    resolved.paintBoxes.filter(_.dividerAbove).map(_.text) shouldBe List(Some("Cut"))
+    resolved.hitRegions shouldBe plain.hitRegions
+    resolved.paintBoxes.map(_.copy(dividerAbove = false)) shouldBe plain.paintBoxes
+    ContextMenuSurfaceComposition.frameHeight(grouped) shouldBe ContextMenuSurfaceComposition.frameHeight(flat)
+  }
+
+  it should "leave out the divider of a group that begins at the first row shown" in {
+    val many    = menu(List.fill(12)(save), selectedIndex = 11)
+    val grouped = many.copy(items = many.items.map(_.copy(startsGroup = true)))
+    val shown = ContextMenuSurfaceComposition
+      .forMenu(grouped, LayoutRect(0, 0, 28, 8))
+      .paintBoxes
+      .filter(_.kind == SurfacePaintKind.ActionItem)
+
+    shown.size should be > 1
+    shown.map(_.dividerAbove) shouldBe false :: List.fill(shown.size - 1)(true)
+  }

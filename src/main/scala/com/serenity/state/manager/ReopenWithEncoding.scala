@@ -3,6 +3,7 @@ package com.serenity.state.manager
 import cats.effect.IO
 import com.serenity.command.ReopenWithEncodingCommands
 import com.serenity.io.FileManager
+import com.serenity.session.DiscardReason
 import com.serenity.state.models.*
 import com.serenity.state.reducers.ModalStateReducer
 import com.serenity.text.TextEncoding
@@ -56,7 +57,8 @@ final private[manager] class ReopenWithEncodingEffects(
     currentState: IO[AppState],
     commitState: (AppState, AppState) => IO[Unit],
     lanes: EffectLanePort,
-    fileManager: FileManager
+    fileManager: FileManager,
+    files: EffectFilePort
 ):
 
   def chooseEncoding: IO[Unit] =
@@ -71,15 +73,17 @@ final private[manager] class ReopenWithEncodingEffects(
             .get(bufferId)
             .flatMap(buffer => buffer.document.filePath.map(buffer -> _))
             .fold(IO.unit) { (buffer, path) =>
-              lanes.submitEffect(
-                StateManagerFilePersistence.fileLane(path),
-                fileManager.reloadBufferAs(buffer, encoding).attempt.flatMap { read =>
-                  val result = read.fold(
-                    _ => EffectResult.FileReopenFailed(bufferId, encoding),
-                    disk => EffectResult.FileReloaded(bufferId, path, buffer.document.content, disk)
-                  )
-                  lanes.dispatchEffectResult(result, _ => IO.unit)
-                }
+              files.afterKeepingUnsaved(bufferId, DiscardReason.ReopenedWithEncoding)(
+                lanes.submitEffect(
+                  StateManagerFilePersistence.fileLane(path),
+                  fileManager.reloadBufferAs(buffer, encoding).attempt.flatMap { read =>
+                    val result = read.fold(
+                      _ => EffectResult.FileReopenFailed(bufferId, encoding),
+                      disk => EffectResult.FileReloaded(bufferId, path, buffer.document.content, disk)
+                    )
+                    lanes.dispatchEffectResult(result, _ => IO.unit)
+                  }
+                )
               )
             }
     }

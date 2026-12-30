@@ -44,6 +44,9 @@ private[manager] trait EffectRuntimePort:
 
 /** How an effect family hands disk work to `EffectLanes` and brings its result back (#1697). */
 private[manager] trait EffectLanePort:
+  /** Runs `write` on the dispatcher, in place if already there (#3240). A harness with no dispatcher runs it as is. */
+  def ensureOnDispatcher(write: IO[Unit]): IO[Unit] = write
+
   /** Returns once `job` is queued on `lane`; the job itself runs off the dispatcher. */
   def submitEffect(lane: Lane.Keyed, job: IO[Unit]): IO[Unit]
 
@@ -88,6 +91,7 @@ private[manager] trait EffectFilePort:
   def submitSave(bufferId: BufferId, onFailure: Throwable => IO[Unit]): IO[Unit]
   def saveBufferAs(bufferId: BufferId, path: Path): IO[Unit]
   def loadFile(path: Path): IO[Unit]
+  def openFileAtLine(path: Path, line: Int): IO[Unit]
   def openFromExplorer(path: Path, preview: Boolean): IO[Unit]
 
   /** Opens `path` and returns once its buffer is in the state: for lane jobs, not the dispatcher. */
@@ -99,6 +103,10 @@ private[manager] trait EffectFilePort:
   // #1623: re-reads the buffer's file from disk in place (same BufferId, cursor/viewport/undo state untouched),
   // replacing only its document/rich-text content and capturing a fresh revision.
   def reloadBuffer(bufferId: BufferId): IO[Unit]
+  // Runs a discard once the buffer's unsaved text is kept among the discarded copies; refuses it when it can't be.
+  def afterKeepingUnsaved(bufferId: BufferId, reason: com.serenity.session.DiscardReason)(discard: IO[Unit]): IO[Unit]
+  // "Recover Discarded Text": the picker of kept copies with no id, else that copy opened as an untitled buffer.
+  def recoverDiscardedText(copyId: Option[String]): IO[Unit]
   // #1623: saves over a file that changed on disk since it was read, skipping the stale-save check.
   def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]
 

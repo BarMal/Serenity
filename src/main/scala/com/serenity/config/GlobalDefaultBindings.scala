@@ -7,15 +7,17 @@ import com.serenity.keystroke.{InputKey, Modifier}
   */
 private[config] object GlobalDefaultBindings:
 
-  // Plain Alt rather than the primary modifier, so it is the same on every platform with no terminal rewrite. Nothing
-  // else binds Alt+Arrow, and the editor's word moves stay on Ctrl+Arrow.
-  def directionalFocus: Map[HotkeyAction, List[HotkeyTrigger]] =
+  // Plain Alt rather than the primary modifier, so it needs no terminal rewrite, and the editor's word moves stay on
+  // Ctrl+Arrow. Except on macOS, where Option+Arrow is the system's own word move and the editor takes it
+  // (`EditorKeyAction.defaultBindingsFor`), so focus moves to Cmd+Option+Arrow.
+  def directionalFocus(mac: Boolean): Map[HotkeyAction, List[HotkeyTrigger]] =
+    val modifiers: Set[Modifier] = if mac then Set(Modifier.Meta, Modifier.Alt) else Set(Modifier.Alt)
     Map(
       HotkeyAction.FocusLeft  -> InputKey.ArrowLeft,
       HotkeyAction.FocusRight -> InputKey.ArrowRight,
       HotkeyAction.FocusUp    -> InputKey.ArrowUp,
       HotkeyAction.FocusDown  -> InputKey.ArrowDown
-    ).view.mapValues(key => List(HotkeyTrigger(key, None, Set(Modifier.Alt)))).toMap
+    ).view.mapValues(key => List(HotkeyTrigger(key, None, modifiers))).toMap
 
   // Plain F2, like F1's help: delivered identically by every terminal and by AWT, so it needs no per-platform
   // modifier. A terminal launch that fell back from Skia points the user here.

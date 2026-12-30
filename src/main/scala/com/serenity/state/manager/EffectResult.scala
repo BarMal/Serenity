@@ -10,15 +10,17 @@ import com.serenity.lsp.client.DocumentUri
 import com.serenity.project.{ProjectPresence, ProjectTaskResult}
 import com.serenity.rope.Rope
 import com.serenity.session.SessionMetadata
-import com.serenity.spellcheck.SpellChecker
+import com.serenity.spellcheck.{SpellChecker, SpellPreview}
 import com.serenity.state.models.{
   AppState,
+  BookOutline,
   Buffer,
   BufferId,
   FileWorkflowState,
   FindMatches,
   FindSearchRequest,
   ListPicker,
+  ReadoutAnchor,
   SessionListPurpose,
   SpellCheckCacheEntry,
   SpellCheckFingerprint,
@@ -49,11 +51,20 @@ private[manager] enum EffectResult:
   /** The outline of `bufferId` as of `contentVersion`, for docked outline panels. */
   case OutlineRefreshed(bufferId: BufferId, contentVersion: Long, symbols: List[Symbol])
 
+  /** The book beside documents in `folder` (#3225), or `None` when that folder holds none. */
+  case BookOutlineRead(folder: java.nio.file.Path, book: Option[BookOutline])
+
+  /** The caret came to rest at `anchor` (#3225): the readout is read there if the caret is still there. */
+  case ReadoutRested(anchor: ReadoutAnchor)
+
   case DocumentAnalysisCompleted(
       analyzed: Map[DocumentUri, SpellCheckCacheEntry],
       expected: Map[DocumentUri, SpellCheckFingerprint],
       dictionaryFingerprints: List[SpellCheckDictionaryFingerprint]
   )
+
+  /** The lines on screen of documents just opened, checked ahead of the rest of them (#3225). */
+  case SpellPreviewed(previews: List[SpellPreview])
 
   // File I/O (#1671, #1672): posted by StateManagerFilePersistence's file-lane jobs; see FileResults.
   case FileSaved(save: FileSave, saved: Buffer)
@@ -163,8 +174,11 @@ private[manager] object EffectResult:
         CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
       case OutlineRefreshed(bufferId, contentVersion, symbols) =>
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols)
+      case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)
+      case ReadoutRested(anchor)         => CursorReadoutRest.rested(state, anchor)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
+      case SpellPreviewed(previews) => SpellPreview.published(state, previews)
 
       case FileSaved(save, saved) => FileResults.saved(state, save, saved)
       case FileReloaded(bufferId, path, contentAtRequest, disk) =>

@@ -320,12 +320,12 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers with Releases
           beforeDocumentAnalysisStart = starts.update(_ + 1)
         )
       )
-      _                        <- operations.modelCommit.commitState(initialState.copy(), initialState)
-      _                        <- operations.modelCommit.commitState(movedCursorState, initialState)
+      _                        <- operations.commitOnDispatcher(initialState.copy(), initialState)
+      _                        <- operations.commitOnDispatcher(movedCursorState, initialState)
       afterCursorMove          <- starts.get
-      _                        <- operations.modelCommit.commitState(editedState, movedCursorState)
+      _                        <- operations.commitOnDispatcher(editedState, movedCursorState)
       afterEdit                <- starts.get
-      _                        <- operations.modelCommit.commitState(configuredState, editedState)
+      _                        <- operations.commitOnDispatcher(configuredState, editedState)
       afterConfigurationChange <- starts.get
       _                        <- operations.shutdownEffects()
     yield
@@ -353,9 +353,11 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers with Releases
         operations,
         _ => ModelViews.appRef(modelRef).get.flatMap(state => observed.update(_ :+ state.runtime.nextBufferId.value))
       )
-      _ <- pipeline.applyReducerResult(
-        ReducerResult.withEffect(committedState, AppEffect.CompleteQuit),
-        initialState
+      _ <- operations.dispatch(
+        pipeline.applyReducerResult(
+          ReducerResult.withEffect(committedState, AppEffect.CompleteQuit),
+          initialState
+        )
       )
       observedStates <- observed.get
       state          <- ModelViews.appRef(modelRef).get
@@ -381,9 +383,11 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers with Releases
         operations,
         _ => operations.enqueueEvent(ToggleCommandRunner) >> operations.enqueueEvent(ModalInsertChar('x'))
       )
-      _ <- pipeline.applyReducerResult(
-        ReducerResult.withEffect(initialState, AppEffect.CompleteQuit),
-        initialState
+      _ <- operations.dispatch(
+        pipeline.applyReducerResult(
+          ReducerResult.withEffect(initialState, AppEffect.CompleteQuit),
+          initialState
+        )
       )
       state <- ModelViews.appRef(modelRef).get
     yield com.serenity.CommandPaletteProbe.queryText(state) shouldBe Some("x")

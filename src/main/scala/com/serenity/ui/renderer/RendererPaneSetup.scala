@@ -45,8 +45,9 @@ final case class PaneFrameRecord(
     rowRects: Vector[PixelRect],
     overflowingRows: Set[Int],
     snapshot: TextLayoutSnapshot,
-    // The chapter ghost each row paints (see `RendererChapterGhosts.rowGhosts`); empty when the pane has none.
-    rowGhosts: Vector[Option[String]] = Vector.empty
+    // What each row paints over the document after its text -- a chapter ghost or the cursor readout (see
+    // `RowOverlays`); empty when the pane paints neither.
+    rowOverlays: Vector[Option[RowOverlay]] = Vector.empty
 )
 
 final case class BufferRenderAnnotations(
@@ -332,7 +333,7 @@ object RendererPaneSetup:
           dropCapsEnabled = state.persisted.config.documentConfig.dropCapsEnabled,
           wrapCache = context.caches.wrappedLines,
           tabSize = renderBuffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
-          headings = state.effectiveHeadingSettings,
+          headings = state.layoutHeadingSettings,
           openings = renderBuffer.effectiveOpenings(state.persisted.config.openingsConfig),
           dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
           fallback = state.persisted.config.editorConfig.fontConfig.fallback
@@ -354,7 +355,7 @@ object RendererPaneSetup:
           wrapCache = context.caches.wrappedLines,
           markdownViewMode = state.persisted.config.inlineMarkdownViewMode,
           tabSize = renderBuffer.effectiveIndentation(state.persisted.config.indentation).tabSize,
-          headings = state.effectiveHeadingSettings,
+          headings = state.layoutHeadingSettings,
           openings = renderBuffer.effectiveOpenings(state.persisted.config.openingsConfig),
           dropCapGapEm = state.persisted.config.documentConfig.dropCapGapEm,
           fallback = state.persisted.config.editorConfig.fontConfig.fallback,
@@ -408,10 +409,13 @@ object RendererPaneSetup:
         yield paneId -> ColumnPaneRows
           .flatSnapshot(columns)
           .fold(
-            paneFrameRecord(bufferId, paneLayout.contentRect, context, snapshot).copy(rowGhosts =
-              RendererChapterGhosts.rowGhosts(
-                snapshot,
-                renderPlan.annotations.get(bufferId).map(_.ghostsByLine).getOrElse(Map.empty)
+            paneFrameRecord(bufferId, paneLayout.contentRect, context, snapshot).copy(rowOverlays =
+              RowOverlays.of(
+                RendererChapterGhosts.rowGhosts(
+                  snapshot,
+                  renderPlan.annotations.get(bufferId).map(_.ghostsByLine).getOrElse(Map.empty)
+                ),
+                RendererCursorReadout.placement(state, context, paneId, paneLayout.contentRect, snapshot)
               )
             )
           )(

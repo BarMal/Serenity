@@ -48,41 +48,18 @@ private[manager] object EditorContextMenuHitTesting:
 
   private val ContextMenuSurfaceId = SurfaceId("context-menu")
 
-  private val EditorContextMenuCommands =
+  private val EditorContextMenuGroups: List[List[String]] =
     List(
-      "copy",
-      "cut",
-      "paste",
-      "select-all",
-      "save",
-      "save-as",
-      "find",
-      "replace",
-      "bold",
-      "italic",
-      "underline",
-      "heading-1",
-      "heading-2",
-      "heading-3",
-      "paragraph-body",
-      "align-left",
-      "align-center",
-      "align-right",
-      "align-justify",
-      "goto-line",
-      "toggle-bookmark",
-      "next-bookmark",
-      "previous-bookmark",
-      "add-document-comment",
-      "delete-document-comment",
-      "next-document-comment",
-      "previous-document-comment",
-      "navigate-back",
-      "navigate-forward",
-      "next-document-symbol",
-      "previous-document-symbol",
-      "markdown-preview",
-      "toggle-outline-panel"
+      List("copy", "cut", "paste", "select-all"),
+      List("save", "save-as"),
+      List("find", "replace"),
+      List("bold", "italic", "underline"),
+      List("heading-1", "heading-2", "heading-3", "paragraph-body"),
+      List("align-left", "align-center", "align-right", "align-justify"),
+      List("goto-line", "toggle-bookmark", "next-bookmark", "previous-bookmark"),
+      List("add-document-comment", "delete-document-comment", "next-document-comment", "previous-document-comment"),
+      List("navigate-back", "navigate-forward", "next-document-symbol", "previous-document-symbol"),
+      List("markdown-preview", "toggle-outline-panel")
     )
 
   /** Opens the menu below a resolved editor target; a secondary click on no editor target only dismisses a menu that is
@@ -234,14 +211,19 @@ private[manager] object EditorContextMenuHitTesting:
     spelling: List[ContextMenuItem]
   ): Option[ContextMenu] =
     val registry = CommandRegistry.withToggleUI
-    val items = EditorContextMenuCommands.flatMap { name =>
+    val groups = EditorContextMenuGroups.map(_.flatMap { name =>
       registry
         .findCommand(name)
         .filter(_.scope.admits(editing))
         .map(command => ContextMenuItem(command.name, command.label, command))
-    }
-    val offered = spelling ++ items
+    })
+    val offered = (spelling :: groups).filter(_.nonEmpty) match
+      case first :: later => first ++ later.flatMap(startingGroup)
+      case Nil            => Nil
     Option.when(offered.nonEmpty)(ContextMenu("editor", targetFocus, offered))
+
+  private def startingGroup(items: List[ContextMenuItem]): List[ContextMenuItem] =
+    items.zipWithIndex.map((item, index) => if index == 0 then item.copy(startsGroup = true) else item)
 
   private def isContextMenuSurface(surface: UiSurface): Boolean =
     surface.content match
