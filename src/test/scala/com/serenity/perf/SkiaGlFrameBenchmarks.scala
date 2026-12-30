@@ -203,7 +203,11 @@ private[perf] object SkiaGlFrameBenchmarks:
               window.renderer.product(window.onSdlThread { owner =>
                 SkiaGlContext.open(owner) match
                   case Right(context) =>
-                    try BenchmarkRunner.runMatching(args.toList, benchmarks(context))
+                    try
+                      BenchmarkRunner.runMatching(
+                        args.toList,
+                        benchmarks(context) ++ SkiaGlMoveBenchmarks.benchmarks(context, owner)
+                      )
                     finally context.close()
                   case Left(error) => sys.error(s"no Skia GL context: ${error.describe}")
               })
