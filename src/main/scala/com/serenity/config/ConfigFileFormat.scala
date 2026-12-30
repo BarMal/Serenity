@@ -510,8 +510,8 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
         "picking a theme by hand turns following off"
     ),
     field("theme.follow_system", "Follow the operating system's light, dark or high-contrast setting"),
-    field("theme.light", "Theme used while the operating system is in light mode"),
-    field("theme.dark", "Theme used while the operating system is in dark mode"),
+    field("theme.light", "Theme used while the operating system is in light mode, and by Toggle Theme from a dark one"),
+    field("theme.dark", "Theme used while the operating system is in dark mode, and by Toggle Theme from a light one"),
     field("theme.high_contrast", "Theme used while the operating system is in high-contrast mode"),
     blank,
     group(

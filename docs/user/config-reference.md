@@ -6,7 +6,7 @@ a comment above each setting saying the same as this page. A setting you leave o
 
 | Key | Default | Description |
 |---|---|---|
-| `config.version` | `6` | The format version of this file; Serenity writes it and upgrades older files |
+| `config.version` | `7` | The format version of this file; Serenity writes it and upgrades older files |
 
 Workspace
 
@@ -297,8 +297,8 @@ Theme: when following the operating system, the theme is checked again at startu
 | Key | Default | Description |
 |---|---|---|
 | `theme.follow_system` | `false` | Follow the operating system's light, dark or high-contrast setting |
-| `theme.light` | `light` | Theme used while the operating system is in light mode |
-| `theme.dark` | `dark` | Theme used while the operating system is in dark mode |
+| `theme.light` | `light` | Theme used while the operating system is in light mode, and by Toggle Theme from a dark one |
+| `theme.dark` | `harbour-dark` | Theme used while the operating system is in dark mode, and by Toggle Theme from a light one |
 | `theme.high_contrast` | `high-contrast` | Theme used while the operating system is in high-contrast mode |
 
 | Key | Default | Description |

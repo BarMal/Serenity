@@ -12,7 +12,7 @@ import com.typesafe.config.{Config, ConfigValueFactory}
 opaque type ConfigVersion = Int
 
 object ConfigVersion:
-  val Current: ConfigVersion = ConfigVersion(6)
+  val Current: ConfigVersion = ConfigVersion(7)
 
   def apply(value: Int): ConfigVersion = value
 
@@ -177,7 +177,8 @@ object ConfigMigrations:
       withoutJava2DRenderer,
       toBundledProseFont,
       withoutTextScaleOff,
-      withLayoutTextMargin
+      withLayoutTextMargin,
+      toCurrentTheme
     )
 
   val steps: List[Step] = stepsFor(HotkeyOverrides.runningOs)
@@ -203,6 +204,9 @@ object ConfigMigrations:
   /** Version 5 to 6: the minimal layout keeps a margin beside the text (see [[TextMarginMigration]]). */
   def withLayoutTextMargin: Step =
     Step(ConfigVersion(5), TextMarginMigration.withoutOldDefault, TextMarginMigration.notes)
+
+  /** Version 6 to 7: the old default dark theme moves to the current one (see [[DefaultThemeMigration]]). */
+  def toCurrentTheme: Step = Step(ConfigVersion(6), DefaultThemeMigration.toCurrentDefault)
 
   def versionOf(source: Config): ConfigVersion =
     ConfigVersionStatus.declared(source).getOrElse(ConfigVersionStatus.legacy)
