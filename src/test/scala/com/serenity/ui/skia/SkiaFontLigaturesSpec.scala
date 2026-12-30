@@ -58,6 +58,8 @@ class SkiaFontLigaturesSpec extends AnyFlatSpec with Matchers:
 
   it should "find fi ligated in a font whose spec asks for ligatures, or the count above proves nothing" in {
     val measurer = new SkiaTextMeasurer(TestBundledTypefaces.cacheWithInter())
-    measurer.advances("fi", 0, 2, 0, LineFonts(ligating.copy(ligatures = true), Vector.empty)).isMeasurable(0, 2) shouldBe
+    measurer
+      .advances("fi", 0, 2, 0, LineFonts(ligating.copy(ligatures = true), Vector.empty))
+      .isMeasurable(0, 2) shouldBe
       false
   }
