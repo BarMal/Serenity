@@ -486,7 +486,7 @@ object AccessibilitySnapshot:
       case SurfaceContent.ContextMenu(menu)                       => menu.title
       case SurfaceContent.CommentLens(_)                          => "Comment"
       case SurfaceContent.Terminal(_, _)                          => "Terminal"
-      case SurfaceContent.Outline(_, _, _)                        => "Outline"
+      case SurfaceContent.Outline(_, _, _, _)                     => "Outline"
       case SurfaceContent.Comments(_, _, _)                       => "Comments"
       case SurfaceContent.Diagnostics(_, _, _)                    => "Diagnostics"
       case SurfaceContent.ShortcutsHelp(_, _)                     => "Keyboard shortcuts"

@@ -138,15 +138,23 @@ private[layout] object PanelContentResolver:
       )
     )
 
+  /** A book outline's source row (#3225): its name and words, muted, and never addressable. */
+  private def sourceRow(symbol: Symbol): OutlineRowView =
+    val name   = OverlaySegment(symbol.name, tone = OverlayTone.Muted)
+    val words  = symbol.words.map(count => OverlaySegment(WordCountLabel.formatted(count), tone = OverlayTone.Muted))
+    val layout = if words.isDefined then OverlayRowLayout.Split else OverlayRowLayout.Plain
+    OutlineRowView(OverlayRow(symbol.name, segments = name :: words.toList, layout = layout), None)
+
   private[layout] def outlineRowViews(
     rect: LayoutRect,
     symbols: List[Symbol],
     activeLocation: Option[Location],
     scroll: ListScroll = ListScroll()
   ): List[OutlineRowView] =
+    val headed = symbols.filterNot(_.kind == SymbolKind.Source)
     SurfaceLayoutKind.classify(rect) match
       case SurfaceLayoutKind.Horizontal =>
-        val visibleSymbols = symbols.take(4)
+        val visibleSymbols = headed.take(4)
         val activeVisible  = visibleSymbols.exists(symbol => activeLocation.contains(symbol.location))
         List(
           visibleSymbols
@@ -160,6 +168,7 @@ private[layout] object PanelContentResolver:
       case SurfaceLayoutKind.Vertical =>
         val shallowest = OutlineIndent.shallowestLevel(symbols)
         windowed(symbols, ListPanelScrolling.itemRows(rect), activeLocation, scroll)(_.location).map {
+          case (symbol, _) if symbol.kind == SymbolKind.Source => sourceRow(symbol)
           case (symbol, index) =>
             val active = activeLocation.contains(symbol.location)
             val prefix = if active then "> " else ""
@@ -171,6 +180,7 @@ private[layout] object PanelContentResolver:
       case SurfaceLayoutKind.Square =>
         val shallowest = OutlineIndent.shallowestLevel(symbols)
         windowed(symbols, ListPanelScrolling.itemRows(rect), activeLocation, scroll)(_.location).map {
+          case (symbol, _) if symbol.kind == SymbolKind.Source => sourceRow(symbol)
           case (symbol, index) =>
             val active = activeLocation.contains(symbol.location)
             val prefix = if active then "> " else ""
@@ -178,15 +188,15 @@ private[layout] object PanelContentResolver:
             OutlineRowView(withWordCount(row, symbol), Some(index))
         }
       case SurfaceLayoutKind.Compact =>
-        val current = activeLocation.flatMap(location => symbols.find(_.location == location)).map(_.name)
+        val current = activeLocation.flatMap(location => headed.find(_.location == location)).map(_.name)
         current match
           case Some(name) =>
             List(
-              OutlineRowView(OverlayRow(s"${symbols.length} symbols", selected = true), None),
+              OutlineRowView(OverlayRow(s"${headed.length} symbols", selected = true), None),
               OutlineRowView(OverlayRow(name), None)
             )
           case None =>
-            List(OutlineRowView(OverlayRow(s"${symbols.length} symbols"), None))
+            List(OutlineRowView(OverlayRow(s"${headed.length} symbols"), None))
 
   def resolveOutline(
     rect: LayoutRect,

@@ -193,7 +193,7 @@ object SurfaceContentResolver:
         ResolvedSurfaceContent()
       case SurfaceContent.Terminal(buffer, cursor) =>
         PanelContentResolver.resolveTerminal(rect, mode, buffer, cursor)
-      case SurfaceContent.Outline(symbols, activeLocation, scroll) =>
+      case SurfaceContent.Outline(symbols, activeLocation, scroll, _) =>
         PanelContentResolver.resolveOutline(rect, mode, symbols, activeLocation, scroll)
       case SurfaceContent.Comments(symbols, activeLocation, scroll) =>
         PanelContentResolver.resolveComments(rect, mode, symbols, activeLocation, scroll)

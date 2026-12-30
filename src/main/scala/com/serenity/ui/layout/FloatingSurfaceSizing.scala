@@ -103,7 +103,7 @@ private[layout] object FloatingSurfaceSizing:
         CommentLensSurfaceComposition.frameHeight(lens)
       case SurfaceContent.ModalWorkflow(modal) =>
         ModalSurfaceComposition.frameHeightFor(modal, maxWidth, state)
-      case SurfaceContent.Terminal(_, _) | SurfaceContent.Outline(_, _, _) | SurfaceContent.Comments(_, _, _) |
+      case SurfaceContent.Terminal(_, _) | SurfaceContent.Outline(_, _, _, _) | SurfaceContent.Comments(_, _, _) |
           SurfaceContent.Diagnostics(_, _, _) | SurfaceContent.MarkdownPreview(_, _) =>
         math.min(8, math.max(4, maxHeight - 1))
       case SurfaceContent.ShortcutsHelp(groups, _) =>

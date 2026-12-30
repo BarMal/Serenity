@@ -7,7 +7,7 @@ import com.serenity.document.DocumentNavigation
 import com.serenity.keystroke.events.*
 import com.serenity.state.components.*
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{PanelFocusHistory, Transition}
+import com.serenity.state.reducers.{AppEffect, PanelFocusHistory, Transition}
 import com.serenity.ui.layout.*
 import com.serenity.ui.widget.ListScroll
 
@@ -137,7 +137,10 @@ private[manager] object PinnedPanelMouseHitTesting:
     pinnedDirectoryMouseHitAt(event, state, authoritativeScene)
       .map(hit => selectPinnedDirectoryRow(_, hit, focusPanel = false))
       .orElse(pinnedOutlineMouseHitAt(event, state, authoritativeScene).map { hit =>
-        replaceContent(_, hit.surface.id, SurfaceContent.Outline(hit.items, Some(hit.location), hit.scroll))
+        val scope = hit.surface.content match
+          case outline: SurfaceContent.Outline => outline.scope
+          case _                               => OutlineScope.Document
+        replaceContent(_, hit.surface.id, SurfaceContent.Outline(hit.items, Some(hit.location), hit.scroll, scope))
       })
       .orElse(pinnedCommentsMouseHitAt(event, state, authoritativeScene).map { hit =>
         replaceContent(_, hit.surface.id, SurfaceContent.Comments(hit.items, Some(hit.location), hit.scroll))
@@ -233,9 +236,12 @@ private[manager] object PinnedPanelMouseHitTesting:
         case None =>
           pinnedLocationMouseHitAt(click, state, authoritativeScene) match
             case Some(location) =>
-              Transition
-                .modify(PanelLocationNavigation.editorAt(_, location, wrapCache = authoritativeScene.wrappedLines))
-                .as(true)
+              PanelLocationNavigation.elsewhere(state, location) match
+                case Some(command) => Transition.emit(AppEffect.ExecuteCommandUnrecorded(command)).as(true)
+                case None =>
+                  Transition
+                    .modify(PanelLocationNavigation.editorAt(_, location, wrapCache = authoritativeScene.wrappedLines))
+                    .as(true)
             case None => Transition.pure(false)
 
   /** The resize handle under `event`, resolved from the same regions a drag resizes from and in the same precedence
@@ -328,7 +334,7 @@ private[manager] object PinnedPanelMouseHitTesting:
     workspaceSurfaces(state, authoritativeScene)
       .flatMap { (surface, frameRect) =>
         surface.content match
-          case SurfaceContent.Outline(symbols, active, scroll) =>
+          case SurfaceContent.Outline(symbols, active, scroll, _) =>
             val highlighted = active.orElse(cursorEntry(symbols, state))
             for
               hitRegion <- OutlineSurfaceComposition
