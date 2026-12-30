@@ -21,8 +21,8 @@ import com.serenity.config.SpellCheckDictionaryFingerprint
   * `compoundCandidateIndex` (issue #1445) is `compoundWordFlags` bucketed by first character for `matches`'s candidate
   * lookups -- built once here by `DictionaryLoader.loadSnapshot`, mirroring `compoundFlagTrie` below, so
   * `HunspellCompoundMatcher.matches` never rebuilds it per check (it previously did, on every call, which
-  * `SpellChecker.isAccepted` makes once per unrecognized word in a document). Empty on every dictionary that declares
-  * no COMPOUNDRULE.
+  * `SpellChecker.accepts` makes once per unrecognized word in a document). Empty on every dictionary that declares no
+  * COMPOUNDRULE.
   *
   * `compoundFlag`/`compoundBeginFlag`/`compoundMiddleFlag`/`compoundEndFlag`/`compoundWordMax`/`compoundFlagTrie`
   * (issue #1198) back Hunspell's free-form COMPOUNDFLAG compounding: the (first-declared, across merged dictionaries)
