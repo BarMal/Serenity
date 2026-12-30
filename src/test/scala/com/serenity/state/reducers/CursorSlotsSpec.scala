@@ -1,9 +1,9 @@
 package com.serenity.state.reducers
 
 import com.serenity.AboveCursorStackFixtures.*
+import com.serenity.keystroke.events.LspEvent
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.ui.layout.PeekContent
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
