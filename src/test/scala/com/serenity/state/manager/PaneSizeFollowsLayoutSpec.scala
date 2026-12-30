@@ -176,6 +176,23 @@ class PaneSizeFollowsLayoutSpec extends AnyFlatSpec with Matchers with ReleasesS
     changing(editor)(_.send(InsertChar('\n'), InsertChar('\n')))
   }
 
+  "A commit that changes no pane's size" should "not lay the window out again" in {
+    val before = Editor().state
+    val popup = UiSurface(
+      SurfaceId("popup"),
+      SurfaceContent.QuickInfo("a popup"),
+      SurfacePresentation.Floating(None, SurfacePlacement.BelowCursor)
+    )
+    val refocused = before.copy(
+      persisted = before.persisted.copy(focus = Focus.Surface(popup.id)),
+      runtime = before.runtime.copy(uiSurfaces = before.runtime.uiSurfaces :+ popup)
+    )
+    val computed = refocused.runtime.chromeLayouts.computationCount
+
+    (PaneSizeSettled.settled(before, refocused, TestMeasure.wrapCache()) eq refocused) shouldBe true
+    refocused.runtime.chromeLayouts.computationCount shouldBe computed
+  }
+
   "A caret on the last line" should "stay in the pane when a panel is docked under it" in {
     val editor = Editor()
     editor.send(MoveToEndOfFile)

@@ -42,12 +42,6 @@ object ChromeLayoutMemo:
 
   val DefaultCapacity = 2
 
-  /** Whether both states read the same into the layout of a `viewportSize` window, as the memo tells them apart. */
-  def sameInputs(a: AppState, b: AppState, viewportSize: ViewportSize): Boolean =
-    Key
-      .of(a, viewportSize, LayoutEngine.DefaultSpacerPercentage)
-      .matches(Key.of(b, viewportSize, LayoutEngine.DefaultSpacerPercentage))
-
   final private case class Entry(key: Key, layout: CalculatedLayout)
 
   /** `references` are compared by identity; `values` by equality. */
