@@ -1,8 +1,9 @@
 package com.serenity.ui.renderer
 
 import com.serenity.MockRenderSurface
+import com.serenity.config.ListRowShape
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
-import com.serenity.ui.layout.{ListRowParts, ListRowShape, OverlayRow, OverlayRowLayout, OverlaySegment, OverlayTone}
+import com.serenity.ui.layout.{ListRowParts, OverlayRow, OverlayRowLayout, OverlaySegment, OverlayTone}
 import com.serenity.ui.theme.{TextStyle, Theme}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -83,23 +84,21 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
   }
 
   "a selected list row" should "make its title bold and nothing else" in {
-    val surface = new MockRenderSurface(40, 6)
+    val surface = new MockRenderSurface(40, 6, measuresText = false)
     paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = true))
 
-    val advance = TestMeasure.glyphAdvancePx(font)
-    val inked   = surface.drawRunPxCalls.filter(_.s.trim.nonEmpty)
-    val (title, rest) =
-      inked.partition(call => call.yPx / metrics.lineHeight == RowY && call.xPx < 4 * advance)
+    val inked         = surface.styledPutStringCalls.filter(_.s.trim.nonEmpty)
+    val (title, rest) = inked.partition(call => call.y == RowY && call.x < 4)
 
     title.map(_.s).mkString shouldBe "Copy"
-    title.map(_.activeStyle).distinct shouldBe List(TextStyle.bold)
+    title.map(_.style).distinct shouldBe List(TextStyle.bold)
     rest.map(_.s).mkString should (include("Ctrl+C") and include("Copy the selection"))
-    rest.map(_.activeStyle).distinct shouldBe List(TextStyle.normal)
+    rest.map(_.style).distinct shouldBe List(TextStyle.normal)
   }
 
   "an unselected list row" should "paint no bold text" in {
-    val surface = new MockRenderSurface(40, 6)
+    val surface = new MockRenderSurface(40, 6, measuresText = false)
     paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = false))
 
-    surface.drawRunPxCalls.map(_.activeStyle).distinct shouldBe List(TextStyle.normal)
+    surface.styledPutStringCalls.filter(_.s.trim.nonEmpty).map(_.style).distinct shouldBe List(TextStyle.normal)
   }

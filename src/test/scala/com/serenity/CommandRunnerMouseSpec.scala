@@ -206,7 +206,7 @@ class CommandRunnerMouseSpec extends AnyFlatSpec with Matchers with StateManager
         runnerFrom(state),
         frame,
         config.effectiveCommandRunnerItemGapRows,
-        SurfaceFrameLayout.itemTargetRowsFor(surface.content, config.interfaceDensity),
+        SurfaceFrameLayout.itemTargetRowsFor(surface.content, config),
         showKeyHints = config.surfaceConfig.commandRunnerShowKeyHints
       )
       .hitRegions

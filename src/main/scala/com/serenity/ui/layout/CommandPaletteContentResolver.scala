@@ -1,13 +1,16 @@
 package com.serenity.ui.layout
 
 import com.serenity.command.{
+  Command,
   CommandCategory,
+  CommandRunner,
   CommandSurfaceItem,
   FontIntent,
   SettingsIntent,
   SettingsPage,
   SettingsSurfaceState
 }
+import com.serenity.config.ListRowShape
 import com.serenity.state.models.*
 
 /** Resolves `SurfaceContent.CommandPalette` -- both the flat search/run palette and the settings surface it also hosts
@@ -79,10 +82,14 @@ private[layout] object CommandPaletteContentResolver:
             val selected = index == adjustedSelectedIndex
             val row = item match
               case CommandSurfaceItem.CommandItem(command, disabledReason) =>
-                val prefix =
-                  if runner.searchTerm.isEmpty then ""
-                  else s"[${categoryLabel(command.category)}] "
-                commandRow(command, selected, prefix, runner.bindingFor(command), disabledReason)
+                commandRow(
+                  command,
+                  selected,
+                  runner.listRowShape,
+                  searchCategory(runner, command),
+                  runner.bindingFor(command),
+                  disabledReason
+                )
               case option: CommandSurfaceItem.OptionItem =>
                 optionRow(option, selected)
               case toggle: CommandSurfaceItem.ToggleItem =>
@@ -163,7 +170,8 @@ private[layout] object CommandPaletteContentResolver:
       case (item, index) =>
         val selected = index == adjustedSelectedIndex
         item match
-          case CommandSurfaceItem.CommandItem(command, _) => commandRow(command, selected, binding = None)
+          case CommandSurfaceItem.CommandItem(command, _) =>
+            commandRow(command, selected, runner.listRowShape, binding = None)
           case toggle: CommandSurfaceItem.ToggleItem => toggleRow(toggle, runner.effectiveChecked(toggle), selected)
           case option: CommandSurfaceItem.OptionItem => optionRow(option, selected)
           case item: CommandSurfaceItem.InputItem    => inputRow(item, selected, None)
@@ -215,7 +223,13 @@ private[layout] object CommandPaletteContentResolver:
         val selected = index == adjustedSelectedIndex
         val row = item match
           case CommandSurfaceItem.CommandItem(command, disabledReason) =>
-            commandRow(command, selected, binding = runner.bindingFor(command), disabledReason = disabledReason)
+            commandRow(
+              command,
+              selected,
+              runner.listRowShape,
+              binding = runner.bindingFor(command),
+              disabledReason = disabledReason
+            )
           case option: CommandSurfaceItem.OptionItem =>
             optionRow(option, selected)
           case toggle: CommandSurfaceItem.ToggleItem =>
@@ -356,23 +370,29 @@ private[layout] object CommandPaletteContentResolver:
       case CommandCategory.Project  => "Project"
       case CommandCategory.Settings => "Settings"
 
+  /** While searching, a command row names its category, since results from every category are mixed together. */
+  private[layout] def searchCategory(runner: CommandRunner, command: Command): Option[CommandCategory] =
+    Option.when(runner.searchTerm.nonEmpty)(command.category)
+
   private[layout] def commandRow(
-    command: com.serenity.command.Command,
+    command: Command,
     selected: Boolean,
-    prefix: String = "",
+    shape: ListRowShape,
+    category: Option[CommandCategory] = None,
     binding: Option[String],
     disabledReason: Option[String] = None
   ): OverlayRow =
-    val label       = s"$prefix${command.label}"
     val description = disabledReason.getOrElse(command.description)
-    val labelTone   = if disabledReason.isDefined then OverlayTone.Muted else OverlayTone.Normal
-    OverlayRow(
-      plainText = (List(label) ++ binding.toList :+ description).mkString(" - "),
-      selected = selected,
-      segments = OverlaySegment(label, tone = labelTone, fontFamily = fontFamilyForCommand(command)) ::
-        OverlaySegment(description, tone = OverlayTone.Muted) ::
-        binding.map(value => OverlaySegment(value, tone = labelTone)).toList,
-      layout = OverlayRowLayout.Columns
+    val titleTone   = if disabledReason.isDefined then OverlayTone.Muted else OverlayTone.Normal
+    val trailing    = (category.map(categoryLabel).toList ++ binding.toList).mkString("  ")
+    OverlayRow.list(
+      ListRowParts(
+        title = OverlaySegment(command.label, tone = titleTone, fontFamily = fontFamilyForCommand(command)),
+        description = Option.when(description.nonEmpty)(OverlaySegment(description, tone = OverlayTone.Muted)),
+        trailing = Option.when(trailing.nonEmpty)(OverlaySegment(trailing, tone = OverlayTone.Muted))
+      ),
+      shape,
+      selected
     )
 
   private def fontFamilyForCommand(command: com.serenity.command.Command): Option[String] =

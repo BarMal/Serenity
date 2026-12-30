@@ -163,7 +163,7 @@ private[manager] object ContextualToolbarHitTesting:
               itemGapRows = state.effectiveUiElementGap,
               itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(
                 SurfaceContent.ContextualToolbar(toolbarState),
-                state.persisted.config.interfaceDensity
+                state.persisted.config
               )
             )
             .translated(0.0, FloatingSurfaceGeometry.signedRowOffsetPixels(floatingOffsetRows, metrics))

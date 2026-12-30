@@ -1,0 +1,74 @@
+package com.serenity.ui.renderer
+
+import com.serenity.config.ListRowShape
+import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.{CellMetrics, ListRowLayout, ListRowParts, ListRowPiece, OverlaySegment}
+import com.serenity.ui.theme.Theme
+
+/** Paints a palette or settings list row from [[ListRowLayout]]'s placement. A surface that measures text places and
+  * cuts the parts by pixels, one cell's width apart; a cell grid does both in cells. A selected row's title alone is
+  * drawn in the focus style: the row's tint already marks the selection.
+  */
+private[renderer] object OverlayListRowRenderer:
+
+  def render(
+    surface: RenderSurface,
+    x: Int,
+    y: Int,
+    width: Int,
+    shape: ListRowShape,
+    parts: ListRowParts,
+    selected: Boolean,
+    theme: Theme,
+    rowForeground: RenderColor,
+    rowBackground: RenderColor,
+    font: FontSpec,
+    cellMetrics: CellMetrics,
+    advances: MeasuredTextAdvances,
+    pixelY: Option[Int]
+  ): Unit =
+    val cellWidthPx = cellMetrics.charWidth.toDouble
+    val measuring   = surface.text.measuresText && cellWidthPx > 0
+    val placement =
+      if measuring then
+        ListRowLayout.place(parts, shape, width * cellWidthPx, cellWidthPx, text => measured(text, advances, font))
+      else ListRowLayout.place(parts, shape, width.toDouble, 1.0, _.length.toDouble)
+    val unitPx    = if measuring then 1.0 else cellWidthPx
+    val firstLine = pixelY.getOrElse(cellMetrics.toPixelY(y))
+
+    def draw(piece: ListRowPiece, segment: OverlaySegment, bold: Boolean): Unit =
+      val offsetPx = piece.x * unitPx
+      val column   = if measuring then math.floor(offsetPx / cellWidthPx).toInt else piece.x.toInt
+      val lineY    = y + piece.line
+      surface.text.withLogicalPixelRow(lineY, firstLine + piece.line * cellMetrics.lineHeight) {
+        surface.pixels.withPixelTranslation(if measuring then offsetPx - column * cellWidthPx else 0.0, 0.0) {
+          if bold then surface.enableStyle(theme.focusStyle)
+          OverlaySegmentRowRenderer.renderSegmentText(
+            surface,
+            x + column,
+            lineY,
+            piece.text.length,
+            piece.text,
+            segment,
+            theme,
+            rowForeground,
+            rowBackground,
+            font
+          )
+          if bold then surface.disableStyle(theme.focusStyle)
+        }
+      }
+
+    if shape == ListRowShape.TwoLine then
+      surface.setForegroundColor(rowForeground)
+      surface.setBackgroundColor(rowBackground)
+      surface.text.withLogicalPixelRow(y + 1, firstLine + cellMetrics.lineHeight) {
+        CharacterRenderer.renderStringPlain(surface, x, y + 1, " " * width)
+      }
+
+    placement.title.foreach(draw(_, parts.title, bold = selected))
+    placement.description.zip(parts.description).foreach((piece, segment) => draw(piece, segment, bold = false))
+    placement.trailing.zip(parts.trailing).foreach((piece, segment) => draw(piece, segment, bold = false))
+
+  private def measured(text: String, advances: MeasuredTextAdvances, font: FontSpec): Double =
+    if text.isEmpty then 0.0 else advances.advanceOf(text, font).toDouble

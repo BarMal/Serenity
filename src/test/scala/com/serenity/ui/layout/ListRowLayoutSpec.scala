@@ -1,5 +1,6 @@
 package com.serenity.ui.layout
 
+import com.serenity.config.ListRowShape
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

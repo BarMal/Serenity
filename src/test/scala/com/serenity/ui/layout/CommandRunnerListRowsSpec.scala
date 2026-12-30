@@ -1,7 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.command.*
-import com.serenity.config.{AppConfig, InterfaceDensity, ListRows}
+import com.serenity.config.{AppConfig, InterfaceDensity, ListRowShape, ListRows}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -14,13 +14,20 @@ class CommandRunnerListRowsSpec extends AnyFlatSpec with Matchers:
     CommandRunner.empty
       .activate(CommandRegistry(List(copy)), config)
       .copy(
-        surface = CommandRunnerSurface.Palette(CommandPaletteState(searchTerm = searchTerm, filteredCommands = List(copy))),
+        surface =
+          CommandRunnerSurface.Palette(CommandPaletteState(searchTerm = searchTerm, filteredCommands = List(copy))),
         commandBindings = bindings
       )
 
   private def itemBoxes(runner: CommandRunner, itemTargetRows: Int) =
     CommandRunnerSurfaceComposition
-      .forRunner(runner, LayoutRect(0, 0, 60, 16), itemGapRows = 0.0, itemTargetRows = itemTargetRows, showKeyHints = false)
+      .forRunner(
+        runner,
+        LayoutRect(0, 0, 60, 16),
+        itemGapRows = 0.0,
+        itemTargetRows = itemTargetRows,
+        showKeyHints = false
+      )
       .paintBoxes
       .filter(_.focusId.isDefined)
 

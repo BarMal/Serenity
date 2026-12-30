@@ -205,7 +205,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
         frame,
         state.persisted.config.effectiveCommandRunnerItemGapRows,
         SurfaceFrameLayout
-          .itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config.interfaceDensity)
+          .itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config)
       )
       .hitRegions
       .find(_.focusId.value == s"context-menu-item-$index")
@@ -336,7 +336,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
         runnerFrom(state),
         surfaceFrame(state, surface.id),
         state.persisted.config.effectiveCommandRunnerItemGapRows,
-        SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity),
+        SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config),
         showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints
       )
       .hitRegions

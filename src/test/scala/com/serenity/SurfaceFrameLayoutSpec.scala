@@ -1,7 +1,7 @@
 package com.serenity
 
 import com.serenity.command.{CommandRunner, FileIntent}
-import com.serenity.config.InterfaceDensity
+import com.serenity.config.{InterfaceDensity, ListRows}
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -40,12 +40,12 @@ class SurfaceFrameLayoutSpec extends AnyFlatSpec with Matchers:
     val toolbar = SurfaceContent.ContextualToolbar(ContextualToolbarState())
 
     List(menu, toolbar).foreach { content =>
-      SurfaceFrameLayout.itemTargetRowsFor(content, InterfaceDensity.Compact) shouldBe 1
-      SurfaceFrameLayout.itemTargetRowsFor(content, InterfaceDensity.Spacious) shouldBe 2
+      SurfaceFrameLayout.itemTargetRowsFor(content, InterfaceDensity.Compact, ListRows.Auto) shouldBe 1
+      SurfaceFrameLayout.itemTargetRowsFor(content, InterfaceDensity.Spacious, ListRows.Auto) shouldBe 2
     }
-    SurfaceFrameLayout.itemTargetRowsFor(toolbar, InterfaceDensity.Comfortable) shouldBe 2
+    SurfaceFrameLayout.itemTargetRowsFor(toolbar, InterfaceDensity.Comfortable, ListRows.Auto) shouldBe 2
     // #2389 (owner decision): a context menu item is its own one-row target at Comfortable.
-    SurfaceFrameLayout.itemTargetRowsFor(menu, InterfaceDensity.Comfortable) shouldBe 1
+    SurfaceFrameLayout.itemTargetRowsFor(menu, InterfaceDensity.Comfortable, ListRows.Auto) shouldBe 1
   }
 
   it should "calculate visible item rows after header, footer, and reserved detail rows" in {

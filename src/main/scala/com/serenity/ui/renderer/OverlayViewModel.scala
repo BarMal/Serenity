@@ -181,8 +181,7 @@ object OverlayViewModel:
                   footer = resolved.footer,
                   keyHintRow = resolved.keyHintRow,
                   itemGapRows = itemGapRowsFor(content, state),
-                  itemTargetRows =
-                    SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+                  itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
                   verticalOffsetRows = verticalOffsetRows,
                   surfaceId = Some(surface.id),
                   noticeLevel = noticeLevelOf(content),
@@ -210,7 +209,7 @@ object OverlayViewModel:
           footer = resolved.footer,
           keyHintRow = resolved.keyHintRow,
           itemGapRows = itemGapRowsFor(content, state),
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
           verticalOffsetRows = 0.0,
           surfaceId = Some(dialog.id),
           composition = compositionFor(content, rect, state)
@@ -290,7 +289,7 @@ object OverlayViewModel:
               rect,
               SurfaceRenderMode.Floating,
               itemGapRowsFor(content, state),
-              SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+              SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
               showKeyHintsFor(content, state),
               noticeDisplayFor(state, focused)
             )
@@ -370,7 +369,7 @@ object OverlayViewModel:
             menu,
             rect,
             state.persisted.config.effectiveCommandRunnerItemGapRows,
-            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity)
+            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
           )
         )
       case SurfaceContent.CommandPalette(runner) =>
@@ -379,7 +378,7 @@ object OverlayViewModel:
             runner,
             rect,
             itemGapRowsFor(content, state),
-            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
             showKeyHintsFor(content, state)
           )
         )
@@ -391,7 +390,7 @@ object OverlayViewModel:
             runner,
             rect,
             itemGapRowsFor(content, state),
-            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity),
+            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
             showKeyHintsFor(content, state)
           )
         )

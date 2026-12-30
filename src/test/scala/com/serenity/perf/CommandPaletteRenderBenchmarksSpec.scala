@@ -12,6 +12,5 @@ class CommandPaletteRenderBenchmarksSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  they should "each paint visible rows" in {
+  they should "each paint visible rows" in
     CommandPaletteRenderBenchmarks.benchmarks().foreach(_.verify())
-  }

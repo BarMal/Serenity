@@ -1,7 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.command.CommandRunner
-import com.serenity.config.{InterfaceDensity, ListRows}
+import com.serenity.config.{InterfaceDensity, ListRowShape, ListRows}
 import com.serenity.state.models.SurfaceContent
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,22 +21,22 @@ class ListRowHeightsSpec extends AnyFlatSpec with Matchers:
     ListRowShape.forSetting(ListRows.Auto, InterfaceDensity.Spacious) shouldBe ListRowShape.TwoLine
   }
 
-  it should "keep an explicit shape at every density" in {
+  it should "keep an explicit shape at every density" in
     InterfaceDensity.values.foreach { density =>
       ListRowShape.forSetting(ListRows.TwoLine, density) shouldBe ListRowShape.TwoLine
       ListRowShape.forSetting(ListRows.OneLine, density) shouldBe ListRowShape.OneLine
     }
+
+  "SurfaceFrameLayout.listRowTargetRows" should "keep one-line rows at today's 1 / 2 / 2 cells" in {
+    SurfaceFrameLayout.listRowTargetRows(ListRowShape.OneLine, InterfaceDensity.Compact) shouldBe 1
+    SurfaceFrameLayout.listRowTargetRows(ListRowShape.OneLine, InterfaceDensity.Comfortable) shouldBe 2
+    SurfaceFrameLayout.listRowTargetRows(ListRowShape.OneLine, InterfaceDensity.Spacious) shouldBe 2
   }
 
-  "ListRowShape.targetRows" should "keep one-line rows at today's 1 / 2 / 2 cells" in {
-    ListRowShape.targetRows(ListRowShape.OneLine, InterfaceDensity.Compact) shouldBe 1
-    ListRowShape.targetRows(ListRowShape.OneLine, InterfaceDensity.Comfortable) shouldBe 2
-    ListRowShape.targetRows(ListRowShape.OneLine, InterfaceDensity.Spacious) shouldBe 2
-  }
-
-  it should "make two-line rows 2 cells at every density" in {
-    InterfaceDensity.values.foreach(density => ListRowShape.targetRows(ListRowShape.TwoLine, density) shouldBe 2)
-  }
+  it should "make two-line rows 2 cells at every density" in
+    InterfaceDensity.values.foreach(density =>
+      SurfaceFrameLayout.listRowTargetRows(ListRowShape.TwoLine, density) shouldBe 2
+    )
 
   "SurfaceFrameLayout.itemTargetRowsFor" should "size command runner items by their list row shape" in {
     val palette = SurfaceContent.CommandPalette(CommandRunner.empty)
@@ -47,10 +47,9 @@ class ListRowHeightsSpec extends AnyFlatSpec with Matchers:
     SurfaceFrameLayout.itemTargetRowsFor(palette, InterfaceDensity.Spacious, ListRows.OneLine) shouldBe 2
   }
 
-  it should "leave surfaces that are not lists unaffected by the setting" in {
+  it should "leave surfaces that are not lists unaffected by the setting" in
     InterfaceDensity.values.foreach { density =>
       ListRows.values.foreach { rows =>
         SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.QuickInfo("hint"), density, rows) shouldBe 1
       }
     }
-  }
