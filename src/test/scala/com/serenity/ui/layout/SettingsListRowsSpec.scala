@@ -35,7 +35,11 @@ class SettingsListRowsSpec extends AnyFlatSpec with Matchers:
     )
     val parts = partsOf(CommandPaletteContentResolver.toggleRow(toggle, checked = true, selected = false, Shape))
 
-    parts shouldBe ListRowParts(OverlaySegment("Line wrap"), Some(muted("Soft-wrap long lines")), Some(OverlaySegment("On")))
+    parts shouldBe ListRowParts(
+      OverlaySegment("Line wrap"),
+      Some(muted("Soft-wrap long lines")),
+      Some(OverlaySegment("On"))
+    )
     partsOf(CommandPaletteContentResolver.toggleRow(toggle, checked = false, selected = false, Shape)).trailing shouldBe
       Some(OverlaySegment("Off"))
   }

@@ -466,7 +466,7 @@ private[layout] object CommandPaletteContentResolver:
       ListRowParts(
         OverlaySegment(item.label),
         mutedPart(item.hint.getOrElse("")),
-        mutedPart(if checked then "On" else "Off")
+        Some(OverlaySegment(if checked then "On" else "Off"))
       ),
       shape,
       selected
@@ -513,11 +513,8 @@ private[layout] object CommandPaletteContentResolver:
     editingText: Option[String],
     shape: ListRowShape
   ): OverlayRow =
-    val value = editingText.getOrElse(item.currentValue)
-    val valueTone =
-      if editingText.exists(item.isOutOfBounds) then OverlayTone.Error
-      else if editingText.isDefined then OverlayTone.Normal
-      else OverlayTone.Muted
+    val value       = editingText.getOrElse(item.currentValue)
+    val valueTone   = if editingText.exists(item.isOutOfBounds) then OverlayTone.Error else OverlayTone.Normal
     val explanation = (item.hint :: item.defaultValue.map(value => s"(default: $value)").toList).mkString(" ")
     val row = OverlayRow.list(
       ListRowParts(
