@@ -364,8 +364,8 @@ final case class AppState(
 
   def shortcutsHelpSurface: Option[UiSurface] =
     findSurface {
-      case SurfaceContent.ShortcutsHelp(_) => true
-      case _                               => false
+      case SurfaceContent.ShortcutsHelp(_, _) => true
+      case _                                  => false
     }
 
   def tabListSurface: Option[UiSurface] =

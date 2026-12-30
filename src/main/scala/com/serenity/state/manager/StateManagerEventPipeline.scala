@@ -367,17 +367,15 @@ final private[manager] class StateManagerEventPipeline(
           case FocusScopes.PeekKeyOutcome.Consumed(closed)     => modelCommit.commitState(closed, prevState)
           case FocusScopes.PeekKeyOutcome.PassedOn(afterPeeks) => dispatchToFocusedHandler(key, afterPeeks, prevState)
 
-  /** The wheel over a docked list panel scrolls it; anywhere else -- or under a blocking modal, or over a floating
-    * surface -- it is the plain scroll the focused component has always had, gated exactly as before.
+  /** The wheel over a docked list panel or the shortcuts help scrolls it; anywhere else -- or under a blocking modal,
+    * or over any other floating surface -- it is the plain scroll the focused component has always had, gated exactly
+    * as before.
     */
   private def dispatchWheel(wheel: MouseWheel, prevState: AppState): cats.effect.IO[Unit] =
     val overPanel =
-      if prevState.hasBlockingModal || MouseHitTestGeometry.isInsideFloatingSurface(
-            wheel,
-            prevState,
-            authoritativeScene
-          )
-      then cats.effect.IO.pure(false)
+      if prevState.hasBlockingModal then cats.effect.IO.pure(false)
+      else if MouseHitTestGeometry.isInsideFloatingSurface(wheel, prevState, authoritativeScene) then
+        pinnedPanelMouseHitTesting.handleHelpWheel(wheel, prevState)
       else pinnedPanelMouseHitTesting.handlePinnedPanelWheel(wheel, prevState)
     overPanel.flatMap { scrolledPanel =>
       if scrolledPanel || (prevState.hasBlockingModal && !allowedWhileBlockingModal(wheel.scroll)) then
