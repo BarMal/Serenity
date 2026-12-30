@@ -1,7 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.ListRowShape
-import com.serenity.config.{HotkeyTrigger, ModalKeyAction}
+import com.serenity.config.{HotkeyTrigger, ListRowShape, ModalKeyAction}
 import com.serenity.state.models.*
 
 /** Declarative composition plans for blocking workflow surfaces. Every [[ConfirmPrompt]] is composed in
