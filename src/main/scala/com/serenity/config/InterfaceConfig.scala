@@ -91,6 +91,7 @@ final case class InterfaceConfig(
     // gets is `AppConfig.default`, built by `LayoutPreset`.
     layout: UiLayout = UiLayout.Conventional,
     readout: ReadoutConfig = ReadoutConfig(),
+    paneHeaderStyle: PaneHeaderStyle = PaneHeaderStyle.Quiet,
     listRows: ListRows = ListRows.Auto
 ):
 

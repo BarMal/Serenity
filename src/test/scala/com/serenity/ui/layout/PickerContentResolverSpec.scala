@@ -68,7 +68,7 @@ class PickerContentResolverSpec extends AnyFlatSpec with Matchers:
     val menu = ContextMenu(
       title = "editor",
       targetFocus = Focus.EditorPane(PaneId(0)),
-      items = List(ContextMenuItem(save.name, save.label, save))
+      items = List(ContextMenuItem.running(save.name, save.label, save))
     )
 
     val resolved = PickerContentResolver.resolveContextMenu(

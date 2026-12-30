@@ -21,7 +21,7 @@ class ContextMenuComponentSpec extends AnyFlatSpec with Matchers:
     val menu = ContextMenu(
       "Edit",
       editor,
-      List(cut, copy, paste).map(command => ContextMenuItem(command.name, command.name, command))
+      List(cut, copy, paste).map(command => ContextMenuItem.running(command.name, command.name, command))
     )
     val surface = UiSurface(
       menuId,
@@ -68,5 +68,43 @@ class ContextMenuComponentSpec extends AnyFlatSpec with Matchers:
 
   it should "stay open when an unrelated key is typed" in {
     component.processEvent(InsertChar('x'), open) shouldBe ComponentResult.NoChange
+  }
+
+  private def withItems(items: List[ContextMenuItem]): AppState =
+    val menu = ContextMenu("Edit", editor, items)
+    val surface = UiSurface(
+      menuId,
+      SurfaceContent.ContextMenu(menu),
+      SurfacePresentation.Floating(None, SurfacePlacement.BelowCursor)
+    )
+    AppState.initial
+      .copy(runtime = AppState.initial.runtime.copy(uiSurfaces = List(surface)))
+      .pushFocus(Focus.Surface(menuId))
+
+  private val withDisabledMiddle = withItems(
+    List(
+      ContextMenuItem.running("cut", "Cut", cut),
+      ContextMenuItem.running("copy", "Copy", copy).copy(enabled = false),
+      ContextMenuItem.running("paste", "Paste", paste)
+    )
+  )
+
+  it should "move its highlight past an item that is disabled, either way" in {
+    val down = applied(component.processEvent(MoveDown, withDisabledMiddle), withDisabledMiddle)
+    highlighted(down) shouldBe Some(2)
+    highlighted(applied(component.processEvent(MoveUp, down), down)) shouldBe Some(0)
+  }
+
+  it should "not choose a disabled item on Enter" in {
+    val onDisabled = withItems(List(ContextMenuItem.running("copy", "Copy", copy).copy(enabled = false)))
+    component.processEvent(Enter, onDisabled) shouldBe ComponentResult.noChange
+  }
+
+  it should "bring a chosen document forward, running nothing, and close itself" in {
+    val document = BufferId(7)
+    val choosing = withItems(List(ContextMenuItem("doc", "notes.md", ContextMenuAction.SwitchTo(document))))
+    val chosen   = applied(component.processEvent(Enter, choosing), choosing)
+    chosen.contextMenuSurface shouldBe None
+    chosen.persisted.focus shouldBe editor
   }
 end ContextMenuComponentSpec

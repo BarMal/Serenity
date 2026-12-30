@@ -6,6 +6,7 @@ import com.serenity.config.AppConfigOps.*
 import com.serenity.document.CommentRendering
 import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
+import com.serenity.state.components.ContextMenuChoice
 import com.serenity.state.models.*
 import com.serenity.state.reducers.*
 import com.serenity.ui.layout.*
@@ -272,7 +273,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
     claimed shouldBe true
     result.state.contextMenuSurface shouldBe None
     result.state.persisted.focus shouldBe Focus.EditorPane(PaneId(0))
-    result.effects shouldBe List(AppEffect.ExecuteCommand(menu.items.head.command))
+    result.effects shouldBe ContextMenuChoice.command(menu.items.head).map(AppEffect.ExecuteCommand(_)).toList
   }
 
   it should "dismiss an open menu on a click outside it, emitting nothing" in {

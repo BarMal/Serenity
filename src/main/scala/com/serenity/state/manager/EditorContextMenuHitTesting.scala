@@ -5,8 +5,9 @@ import cats.syntax.all.*
 import com.serenity.command.{CommandRegistry, scope}
 import com.serenity.config.AppConfigOps.*
 import com.serenity.keystroke.events.*
+import com.serenity.state.components.ContextMenuChoice
 import com.serenity.state.models.*
-import com.serenity.state.reducers.{AppEffect, ReducerResult, Transition}
+import com.serenity.state.reducers.{AppEffect, Transition}
 import com.serenity.ui.layout.*
 
 /** State the event pipeline exposes for opening, hovering, and selecting from the editor's right-click context menu.
@@ -16,8 +17,7 @@ import com.serenity.ui.layout.*
   * fakes trivially without one (#1017).
   */
 final private[manager] case class EditorContextMenuHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     resolveMouseTarget: (MouseInputEvent, AppState) => IO[Option[(PaneId, Buffer, CursorPosition)]],
     spellingItems: (AppState, Buffer, CursorPosition) => IO[List[ContextMenuItem]] = (_, _, _) => IO.pure(Nil)
 )
@@ -29,7 +29,7 @@ final private[manager] class EditorContextMenuHitTesting(port: EditorContextMenu
   import port.*
 
   private def commit[A](transition: Transition[A]): IO[A] =
-    MouseTransition.commit(currentState, applyReducerResult)(transition)
+    MouseTransition.commit(reductions)(transition)
 
   def openEditorContextMenu(click: MouseClick, state: AppState): IO[Unit] =
     resolveMouseTarget(click, state).flatMap { target =>
@@ -102,6 +102,8 @@ private[manager] object EditorContextMenuHitTesting:
 
   def hover(event: MouseInputEvent, state: AppState): Transition[Boolean] =
     contextMenuSelectionAt(event, state) match
+      // A disabled item takes no highlight; the pointer over it is still the menu's.
+      case Some((_, menu, index)) if !menu.items.lift(index).exists(_.enabled) => Transition.pure(true)
       case Some((surface, menu, index)) =>
         Transition
           .modify { current =>
@@ -121,13 +123,14 @@ private[manager] object EditorContextMenuHitTesting:
     contextMenuSelectionAt(click, state) match
       case Some((_, menu, index)) =>
         menu.items.lift(index) match
-          case Some(item) =>
-            Transition.modify { current =>
-              val dismissed = dismissContextMenu(current)
-              dismissed.copy(persisted = dismissed.persisted.copy(focus = menu.targetFocus))
-            } *> Transition.emit(AppEffect.ExecuteCommand(item.command)).as(true)
-          case None =>
-            Transition.pure(false)
+          case Some(item) if item.enabled =>
+            Transition.modify(ContextMenuChoice.closedOn(menu, item)) *>
+              ContextMenuChoice
+                .command(item)
+                .traverse_(command => Transition.emit(AppEffect.ExecuteCommand(command)))
+                .as(true)
+          case Some(_) => Transition.pure(true)
+          case None    => Transition.pure(false)
       case None if isContextMenuItemGap(click, state) =>
         Transition.pure(true)
       case None if state.contextMenuSurface.isDefined =>
@@ -215,7 +218,7 @@ private[manager] object EditorContextMenuHitTesting:
       registry
         .findCommand(name)
         .filter(_.scope.admits(editing))
-        .map(command => ContextMenuItem(command.name, command.label, command))
+        .map(command => ContextMenuItem.running(command.name, command.label, command))
     })
     val offered = (spelling :: groups).filter(_.nonEmpty) match
       case first :: later => first ++ later.flatMap(startingGroup)

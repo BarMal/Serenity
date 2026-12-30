@@ -75,8 +75,10 @@ object TextOverlayRenderer:
     val rect = overlay.rect
 
     val isStatusLine = overlay.surfaceId.contains(UiSurface.StatusLineSurfaceId)
-    val isTabStrip   = overlay.surfaceId.contains(UiSurface.TabBarSurfaceId)
-    val isQuietLine  = isStatusLine || isTabStrip
+    // The menu bar is chrome of the same quiet kind as the tab strip, and shares its corners.
+    val isTabStrip =
+      overlay.surfaceId.contains(UiSurface.TabBarSurfaceId) || overlay.surfaceId.contains(UiSurface.MenuBarSurfaceId)
+    val isQuietLine = isStatusLine || isTabStrip
     val element =
       if isStatusLine then ChromeElement.StatusBar
       else if isTabStrip then ChromeElement.TabStrip

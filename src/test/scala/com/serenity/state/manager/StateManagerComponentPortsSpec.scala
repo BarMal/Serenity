@@ -22,11 +22,12 @@ class StateManagerComponentPortsSpec extends AnyFlatSpec with Matchers:
     val program = for
       observed <- Ref.of[IO, List[AppState]](Nil)
       handler = new ResizeEventHandler(
-        new ResizeEventPort:
-          def applyReducerResult(result: ReducerResult, fallbackState: AppState): IO[Unit] =
-            observed.update(_ :+ result.state)
+        new ReductionCommit:
+          def commitReduction[A](reduce: AppState => (ReducerResult, A)): IO[A] =
+            val (result, value) = reduce(focusedWithoutActivePane)
+            observed.update(_ :+ result.state).as(value)
       )
-      _     <- handler.apply(ResizeEvent(ViewportSize(90, 30)), focusedWithoutActivePane)
+      _     <- handler.apply(ResizeEvent(ViewportSize(90, 30)))
       calls <- observed.get
     yield calls
 
@@ -39,12 +40,12 @@ class StateManagerComponentPortsSpec extends AnyFlatSpec with Matchers:
 
   it should "propagate a failure to apply the transition" in {
     val handler = new ResizeEventHandler(
-      new ResizeEventPort:
-        def applyReducerResult(result: ReducerResult, fallbackState: AppState): IO[Unit] =
+      new ReductionCommit:
+        def commitReduction[A](reduce: AppState => (ReducerResult, A)): IO[A] =
           IO.raiseError(new IllegalStateException("state failure"))
     )
 
-    handler.apply(ResizeEvent(ViewportSize(90, 30)), AppState.initial).attempt.unsafeRunSync() match
+    handler.apply(ResizeEvent(ViewportSize(90, 30))).attempt.unsafeRunSync() match
       case Left(error) => error.getMessage shouldBe "state failure"
       case other       => fail(s"Unexpected resize result: $other")
   }

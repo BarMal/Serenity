@@ -78,7 +78,8 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       Command.typed("open", "Open file", CommandIntent.File(FileIntent.OpenFile)),
       Command.typed("close", "Close current file", CommandIntent.File(FileIntent.CloseCurrentFile))
     )
-    val state           = stateWithRunner(Theme.light, "op", commands)
+    val opened          = stateWithRunner(Theme.light, "op", commands)
+    val state           = opened.copy(persisted = opened.persisted.copy(config = ChromeOn.filledHeaders))
     val surface         = new MockRenderSurface(100, 30)
     val layout          = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
     val overlay         = layout.belowCursorOverlayRect.getOrElse(fail("Expected below-cursor overlay rect"))

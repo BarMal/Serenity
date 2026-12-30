@@ -20,7 +20,7 @@ final private[manager] class ModelCommit(
     operations: StateManagerOperationBoundary,
     wrapCache: WrappedLineCache,
     guard: CommitGuard
-):
+) extends TransitionCommit:
 
   def model: IO[Model] = modelRef.get
 
@@ -31,6 +31,14 @@ final private[manager] class ModelCommit(
     */
   def updateValidated(transition: Model => Option[Model]): IO[Unit] =
     commit(current => transition(current).map(next => (next, current.app)))
+
+  /** [[updateValidated]] for a transition that also yields a value, handed back whether or not the model changed. */
+  def updateValidatedReturning[A](transition: Model => (Option[Model], A)): IO[A] =
+    modelRef.flatModify { current =>
+      val (next, value)     = transition(current)
+      val (model, followUp) = outcome(current, next.map((_, current.app)), None)
+      (model, followUp.as(value))
+    }
 
   /** [[updateValidated]] for a transition that can leave a viewport waiting for its caret (an undo or redo restoring a
     * snapshot taken mid typed run). The measuring placement runs here, outside `Ref.modify`, which may retry what it is
@@ -52,23 +60,41 @@ final private[manager] class ModelCommit(
   def commitValidated(fallbackState: AppState)(transition: Model => Model): IO[Unit] =
     guard.check >> commit(current => Some((transition(current), fallbackState)))
 
-  /** [[commitValidated]] for a model whose app state was already prepared for commit over `preparedOver`, as each key
-    * of a typed run is when it is stepped, that hands back the commit's follow-up work (see
-    * `StateManagerOperationBoundary.afterCommit`) instead of running it, for a caller that runs it once what it has
-    * committed is on its way to the screen. The commit is validated and settled as any other, but the fix-ups that
-    * compare against the state before it read `preparedOver`, so a change they already made (diagnostics carried over
-    * an edit) is not made a second time.
+  /** Commits the model `transition` returns for the model current at the write, whose app state was already prepared
+    * for commit over the `AppState` it hands back alongside -- as each key of a typed run is when it is stepped -- and
+    * hands back the commit's follow-up work (see `StateManagerOperationBoundary.afterCommit`) instead of running it,
+    * for a caller that runs it once what it has committed is on its way to the screen. The fix-ups that compare against
+    * the state before the commit read that prepared-over state, so a change they already made (diagnostics carried over
+    * an edit) is not made a second time. A rejected result leaves the state as it was.
     */
-  def commitPreparedDeferringFollowUps(preparedOver: AppState, fallbackState: AppState)(
-    transition: Model => Model
-  ): IO[IO[Unit]] =
-    guard.check >> modelRef
-      .modify(current => outcome(current, Some((transition(current), fallbackState)), Some(preparedOver)))
-      .map(_.void)
+  def commitPreparedTransition(transition: Model => (Model, AppState)): IO[IO[Unit]] =
+    modelRef
+      .flatModify { current =>
+        val (next, preparedOver) = transition(current)
+        val (model, followUps)   = outcome(current, Some((next, current.app)), Some(preparedOver))
+        (model, IO.pure(followUps.void))
+      }
 
-  /** Commits `newState` as the app state, or restores `fallbackState` if it is rejected. */
+  /** Commits `newState` as the app state, or restores `fallbackState` if it is rejected. Both were built before the
+    * write, so anything committed since is overwritten: only for a state that came out of an IO step, which cannot run
+    * inside the write. Prefer [[commitTransition]].
+    */
   def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
     commitValidated(fallbackState)(_.copy(app = newState))
+
+  /** Commits `transition` applied to the app state current at the write, so nothing committed since a caller last read
+    * the state is lost; a rejected result leaves the state as it was. `transition` may be retried, so it must be pure.
+    */
+  def commitTransition(transition: AppState => AppState): IO[Unit] =
+    commit(current => Some((current.copy(app = transition(current.app)), current.app)))
+
+  /** [[commitTransition]] for a transition that also yields a value, such as the id of a pane it inserts. */
+  def commitTransitionReturning[A](transition: AppState => (AppState, A)): IO[A] =
+    modelRef.flatModify { current =>
+      val (next, value)     = transition(current.app)
+      val (model, followUp) = outcome(current, Some((current.copy(app = next), current.app)), None)
+      (model, followUp.as(value))
+    }
 
   /** Applies `result` if it is still current, then runs `onApplied` with the committed state and hands
     * `interpretEffect` every effect its transition emitted, in order, except the model-only ones (buffer animations,

@@ -24,7 +24,10 @@ final case class AccessibleNode(
     value: Option[AccessibleValue],
     selected: Boolean,
     focused: Boolean,
-    bounds: LayoutRect
+    bounds: LayoutRect,
+    // A control that cannot be used now, and one that is on or off: a menu's disabled and checked items.
+    enabled: Boolean = true,
+    checked: Option[Boolean] = None
 )
 
 /** A polite, deduplicated update intended for an assistive technology bridge. */
@@ -265,7 +268,9 @@ object AccessibilitySnapshot:
           None,
           selected,
           state.persisted.focus == Focus.Surface(surfaceId) && selected,
-          bound
+          bound,
+          enabled = item.enabled,
+          checked = item.checked
         )
     }
 
@@ -484,7 +489,7 @@ object AccessibilitySnapshot:
       case SurfaceContent.Outline(_, _, _)                        => "Outline"
       case SurfaceContent.Comments(_, _, _)                       => "Comments"
       case SurfaceContent.Diagnostics(_, _, _)                    => "Diagnostics"
-      case SurfaceContent.ShortcutsHelp(_)                        => "Keyboard shortcuts"
+      case SurfaceContent.ShortcutsHelp(_, _)                     => "Keyboard shortcuts"
       case SurfaceContent.TabList(_, _)                           => "Open tabs"
       case SurfaceContent.TabBar(_, _)                            => "Tab bar"
       case SurfaceContent.RecentFilesInMode(mode, _)              => s"Recent in ${mode.toString} mode"
