@@ -18,9 +18,10 @@ private[renderer] object RendererPaneChrome:
 
   private def lookOf(theme: Theme, style: PaneHeaderStyle, isActive: Boolean): Look =
     (style, isActive) match
-      case (PaneHeaderStyle.Quiet, true)   => Look(theme.foreground, theme.background, marked = true)
-      case (PaneHeaderStyle.Quiet, false)  => Look(theme.muted, theme.background, marked = false)
-      case (PaneHeaderStyle.Filled, true)  => Look(theme.selection.foreground, theme.selection.background, marked = false)
+      case (PaneHeaderStyle.Quiet, true)  => Look(theme.foreground, theme.background, marked = true)
+      case (PaneHeaderStyle.Quiet, false) => Look(theme.muted, theme.background, marked = false)
+      case (PaneHeaderStyle.Filled, true) =>
+        Look(theme.selection.foreground, theme.selection.background, marked = false)
       case (PaneHeaderStyle.Filled, false) => Look(theme.panel.foreground, theme.panel.background, marked = false)
 
   def renderHeader(
@@ -51,7 +52,12 @@ private[renderer] object RendererPaneChrome:
       val shown     = if title.length > maxWidth then title.take(maxWidth - 3) + "..." else title
       val markStyle = if surface.addressesPixels then TextStyle.bold else TextStyle.bold.combine(TextStyle.underlined)
       if look.marked then surface.enableStyle(markStyle)
-      val titleSpanPx = drawTitle(shown, titleRect, if look.marked then FontDerivation.styled(context.uiFont, markStyle) else context.uiFont, context)
+      val titleSpanPx = drawTitle(
+        shown,
+        titleRect,
+        if look.marked then FontDerivation.styled(context.uiFont, markStyle) else context.uiFont,
+        context
+      )
       if look.marked then
         surface.disableStyle(markStyle)
         titleSpanPx.filter(_ => surface.addressesPixels).foreach(markActive(_, headerRect, theme, state, context))

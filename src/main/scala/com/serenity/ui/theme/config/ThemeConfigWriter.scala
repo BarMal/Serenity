@@ -84,9 +84,9 @@ object ThemeConfigWriter:
       .flatMap(field => field.select(config.syntax).map(own => s"\n    ${field.hoconKey} ${renderSyntax(own, 4)}"))
       .mkString
 
-    val ownColourLines = List("accent" -> config.ui.accent, "active-pane" -> config.ui.activePane)
-      .collect { case (key, Some(colour)) => s"\n    $key = \"$colour\"" }
-      .mkString
+    val ownColourLines = List("accent" -> config.ui.accent, "active-pane" -> config.ui.activePane).collect {
+      case (key, Some(colour)) => s"\n    $key = \"$colour\""
+    }.mkString
 
     s"""theme {
        |  name = "${escape(config.name)}"
