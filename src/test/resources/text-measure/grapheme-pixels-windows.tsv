@@ -1,0 +1,61 @@
+# Where Windows draws text shaped in grapheme runs otherwise than TextLine does, as base font / text: pixels from a
+# character: x,y:difference in lightness. Held by GraphemeRunsSpec; from CI runs 52703960859, 52706285571 and 52708366983.
+Material Icons Round / U+1F90 U+1F93 U+1F60 U+0373 U+1F44 U+1F0F U+1FEC: pixels from 0: 54,29:-27
+Material Icons Round / U+1F90 U+1F93 U+1F60 U+0373 U+1F44 U+1F0F U+1FEC: pixels from 1: 47,29:-27
+Material Icons Round / U+1304 U+12F4 U+12F4 U+1378 U+1300 U+134F U+1281: pixels from 0: 71,30:27 70,32:27 70,33:27 70,34:27
+Material Icons Round / U+1304 U+12F4 U+12F4 U+1378 U+1300 U+134F U+1281: pixels from 1: 61,30:27 60,32:27 60,33:27 60,34:27
+Material Icons Round / U+130A U+1211 U+12E1 U+1348 U+1314: pixels from 0: 53,30:27
+Material Icons Round / U+130A U+1211 U+12E1 U+1348 U+1314: pixels from 1: 46,30:27
+Material Icons Round / U+128B U+1201 U+1286 U+1241: pixels from 0: 19,33:27 18,35:58
+Material Icons Round / U+121C U+12FB U+1378 U+137B U+127F U+1152 U+1278: pixels from 0: 31,34:27
+Material Icons Round / U+121C U+12FB U+1378 U+137B U+127F U+1152 U+1278: pixels from 1: 18,34:27
+Material Icons Round / U+1F18 U+03CC U+1FEC U+1FB9 U+03AE: pixels from 0: 39,31:-29
+Material Icons Round / U+1F18 U+03CC U+1FEC U+1FB9 U+03AE: pixels from 1: 32,31:-29
+Material Icons Round / U+12A7 U+1279 U+1291 U+12C8 U+12D8 U+1326 U+1203: pixels from 0: 66,31:27
+Material Icons Round / U+12A7 U+1279 U+1291 U+12C8 U+12D8 U+1326 U+1203: pixels from 1: 58,31:27
+Courier Prime / U+1F90 U+1F93 U+1F60 U+0373 U+1F44 U+1F0F U+1FEC: pixels from 0: 54,29:-27
+Courier Prime / U+1F90 U+1F93 U+1F60 U+0373 U+1F44 U+1F0F U+1FEC: pixels from 1: 47,29:-27
+Courier Prime / U+1304 U+12F4 U+12F4 U+1378 U+1300 U+134F U+1281: pixels from 0: 71,30:27 70,32:27 70,33:27 70,34:27
+Courier Prime / U+1304 U+12F4 U+12F4 U+1378 U+1300 U+134F U+1281: pixels from 1: 61,30:27 60,32:27 60,33:27 60,34:27
+Courier Prime / U+130A U+1211 U+12E1 U+1348 U+1314: pixels from 0: 53,30:27
+Courier Prime / U+130A U+1211 U+12E1 U+1348 U+1314: pixels from 1: 46,30:27
+Courier Prime / U+128B U+1201 U+1286 U+1241: pixels from 0: 19,33:27 18,35:58
+Courier Prime / U+121C U+12FB U+1378 U+137B U+127F U+1152 U+1278: pixels from 0: 31,34:27
+Courier Prime / U+121C U+12FB U+1378 U+137B U+127F U+1152 U+1278: pixels from 1: 18,34:27
+Courier Prime / U+1F18 U+03CC U+1FEC U+1FB9 U+03AE: pixels from 0: 39,31:-29
+Courier Prime / U+1F18 U+03CC U+1FEC U+1FB9 U+03AE: pixels from 1: 32,31:-29
+Courier Prime / U+12A7 U+1279 U+1291 U+12C8 U+12D8 U+1326 U+1203: pixels from 0: 66,31:27
+Courier Prime / U+12A7 U+1279 U+1291 U+12C8 U+12D8 U+1326 U+1203: pixels from 1: 58,31:27
+Noto Emoji / U+1F90 U+1F93 U+1F60 U+0373 U+1F44 U+1F0F U+1FEC: pixels from 0: 54,29:-27
+Noto Emoji / U+1F90 U+1F93 U+1F60 U+0373 U+1F44 U+1F0F U+1FEC: pixels from 1: 47,29:-27
+Noto Emoji / U+1304 U+12F4 U+12F4 U+1378 U+1300 U+134F U+1281: pixels from 0: 71,30:27 70,32:27 70,33:27 70,34:27
+Noto Emoji / U+1304 U+12F4 U+12F4 U+1378 U+1300 U+134F U+1281: pixels from 1: 61,30:27 60,32:27 60,33:27 60,34:27
+Noto Emoji / U+130A U+1211 U+12E1 U+1348 U+1314: pixels from 0: 53,30:27
+Noto Emoji / U+130A U+1211 U+12E1 U+1348 U+1314: pixels from 1: 46,30:27
+Noto Emoji / U+1784 U+014E U+1F628 U+1782 U+00C4 U+024A: pixels from 0: 61,31:-29
+Noto Emoji / U+1784 U+014E U+1F628 U+1782 U+00C4 U+024A: pixels from 1: 51,31:-29
+Noto Emoji / U+128B U+1201 U+1286 U+1241: pixels from 0: 19,33:27 18,35:58
+Noto Emoji / U+121C U+12FB U+1378 U+137B U+127F U+1152 U+1278: pixels from 0: 31,34:27
+Noto Emoji / U+121C U+12FB U+1378 U+137B U+127F U+1152 U+1278: pixels from 1: 18,34:27
+Noto Emoji / U+1F18 U+03CC U+1FEC U+1FB9 U+03AE: pixels from 0: 39,31:-29
+Noto Emoji / U+1F18 U+03CC U+1FEC U+1FB9 U+03AE: pixels from 1: 32,31:-29
+Noto Emoji / U+12A7 U+1279 U+1291 U+12C8 U+12D8 U+1326 U+1203: pixels from 0: 66,31:27
+Noto Emoji / U+12A7 U+1279 U+1291 U+12C8 U+12D8 U+1326 U+1203: pixels from 1: 58,31:27
+Noto Sans / U+1304 U+12F4 U+12F4 U+1378 U+1300 U+134F U+1281: pixels from 0: 71,30:27 70,32:27 70,33:27 70,34:27
+Noto Sans / U+1304 U+12F4 U+12F4 U+1378 U+1300 U+134F U+1281: pixels from 1: 61,30:27 60,32:27 60,33:27 60,34:27
+Noto Sans / U+130A U+1211 U+12E1 U+1348 U+1314: pixels from 0: 53,30:27
+Noto Sans / U+130A U+1211 U+12E1 U+1348 U+1314: pixels from 1: 46,30:27
+Noto Sans / U+128B U+1201 U+1286 U+1241: pixels from 0: 19,33:27 18,35:58
+Noto Sans / U+121C U+12FB U+1378 U+137B U+127F U+1152 U+1278: pixels from 0: 31,34:27
+Noto Sans / U+121C U+12FB U+1378 U+137B U+127F U+1152 U+1278: pixels from 1: 18,34:27
+Noto Sans / U+12A7 U+1279 U+1291 U+12C8 U+12D8 U+1326 U+1203: pixels from 0: 66,31:27
+Noto Sans / U+12A7 U+1279 U+1291 U+12C8 U+12D8 U+1326 U+1203: pixels from 1: 58,31:27
+Segoe UI / U+1304 U+12F4 U+12F4 U+1378 U+1300 U+134F U+1281: pixels from 0: 71,30:27 70,32:27 70,33:27 70,34:27
+Segoe UI / U+1304 U+12F4 U+12F4 U+1378 U+1300 U+134F U+1281: pixels from 1: 61,30:27 60,32:27 60,33:27 60,34:27
+Segoe UI / U+130A U+1211 U+12E1 U+1348 U+1314: pixels from 0: 53,30:27
+Segoe UI / U+130A U+1211 U+12E1 U+1348 U+1314: pixels from 1: 46,30:27
+Segoe UI / U+128B U+1201 U+1286 U+1241: pixels from 0: 19,33:27 18,35:58
+Segoe UI / U+121C U+12FB U+1378 U+137B U+127F U+1152 U+1278: pixels from 0: 31,34:27
+Segoe UI / U+121C U+12FB U+1378 U+137B U+127F U+1152 U+1278: pixels from 1: 18,34:27
+Segoe UI / U+12A7 U+1279 U+1291 U+12C8 U+12D8 U+1326 U+1203: pixels from 0: 66,31:27
+Segoe UI / U+12A7 U+1279 U+1291 U+12C8 U+12D8 U+1326 U+1203: pixels from 1: 58,31:27

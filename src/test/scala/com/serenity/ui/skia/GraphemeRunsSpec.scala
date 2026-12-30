@@ -1,9 +1,13 @@
 package com.serenity.ui.skia
 
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicReference
+
 import scala.util.Random
 
 import com.serenity.SkiaPixels
-import org.jetbrains.skia.{Font, FontMgr, Paint, Surface}
+import org.jetbrains.skia.shaper.{RunHandler, RunInfo, Shaper}
+import org.jetbrains.skia.{Font, FontMgr, Paint, Point, Surface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -131,31 +135,123 @@ final class GraphemeRunsSpec extends AnyFlatSpec with Matchers:
       .map(at => s"${at % SurfaceWidth},${at / SurfaceWidth}:${lightness(routed(at)) - lightness(reference(at))}")
       .mkString(" ")
 
-  private[skia] def differences: Vector[String] =
+  /** One glyph as it is drawn: whose it is, which, and where. A blank one, as an invisible character such as a soft
+    * hyphen has, is only where it is: whose blank it is depends on the font of the text beside it, and draws nothing.
+    */
+  final private case class Placed(ink: Option[(String, Int)], x: Float, y: Float)
+
+  private def placed(font: Font, glyph: Short, x: Float, y: Float): Placed =
+    val paint = new Paint()
+    val blank =
+      try font.getBounds(Array(glyph), paint).forall(_.isEmpty)
+      finally paint.close()
+    Placed(Option.unless(blank)(nameOf(font) -> (glyph & 0xffff)), x, y)
+
+  private def nameOf(font: Font): String =
+    val face = font.getTypeface
+    s"${face.getFamilyName}${if face.isBold then " bold" else ""}${if face.isItalic then " italic" else ""}"
+
+  private def placedBy(stretch: ClusterStretch): Vector[Placed] =
+    val drawn = stretch.glyphs
+    drawn.glyphs.indices.toVector.map { at =>
+      val font = stretch.fontRuns
+        .find((end, _) => drawn.clusters(at) < end)
+        .map((_, font) => font)
+        .getOrElse(fail(s"no font for glyph $at"))
+      placed(font, drawn.glyphs(at), drawn.xs(at), drawn.yOf(at))
+    }
+
+  /** What Skia's shaper places with the font, script and bidi runs `TextLine` is made with; the line itself hands out
+    * its glyphs and positions but not their fonts.
+    */
+  private def placedBySkia(text: String, font: Font): Vector[Placed] =
+    val line = AtomicReference(Vector.empty[Placed])
+    val penX = AtomicReference(0f)
+    val handler = new RunHandler:
+      def beginLine(): Unit               = ()
+      def runInfo(info: RunInfo): Unit    = ()
+      def commitRunInfo(): Unit           = ()
+      def commitLine(): Unit              = ()
+      def runOffset(info: RunInfo): Point = Point(penX.get, 0f)
+      def commitRun(info: RunInfo, glyphs: Array[Short], positions: Array[Point], clusters: Array[Int]): Unit =
+        val run = glyphs.zip(positions).map((glyph, at) => placed(info.getFont, glyph, at.getX, at.getY))
+        line.updateAndGet(_ ++ run): Unit
+        penX.updateAndGet(_ + info.getAdvanceX): Unit
+    val shaper = Shaper.Companion.make()
+    try shaper.shape(text, font, ShapingFont(font, ligatures = true).options, Float.MaxValue, handler): Unit
+    finally shaper.close()
+    line.get
+
+  private def routedTexts: Vector[(String, Font, String, ClusterStretch)] =
     for
       (name, font) <- baseFonts
-      shaping   = ShapingFont(font, ligatures = true)
-      routed    = new SkiaShapedTextCache()
-      reference = new SkiaShapedTextCache()
-      text       <- samples(150) ++ Words.map(_._2)
-      boundaries <- graphemesOf(text, font).toList
-      mine = routed.stretchOf(text, shaping)
-      if mine.isInstanceOf[ClusterStretch]
-      theirs =
-        if text.contains('\t') then reference.shapeTabbedLine(text, shaping) else reference.shapeLine(text, shaping)
-      what <-
-        boundaries.find(at => mine.leftEdgeOf(at) != theirs.leftEdgeOf(at)).map(at => s"edge $at").toList ++
-          List(0, boundaries(1)).distinct
-            .filter(_ < text.length)
-            .map(from => (from, pixels(mine, from, text.length), pixels(theirs, from, text.length)))
-            .filterNot((_, drawn, expected) => drawsAlike(text, drawn, expected))
-            .map((from, drawn, expected) => s"pixels from $from: ${pixelsApart(drawn, expected)}")
-    yield s"$name / ${described(text)}: $what"
+      routed = new SkiaShapedTextCache()
+      text <- samples(150) ++ Words.map(_._2)
+      stretch <- Vector(routed.stretchOf(text, ShapingFont(font, ligatures = true))).collect {
+        case c: ClusterStretch => c
+      }
+    yield (name, font, text, stretch)
 
-  "Text shaped in grapheme runs" should "land and draw as TextLine has it, whatever scripts are mixed" in {
-    val found = differences
-    withClue(s"${found.size} differences, first: ${found.take(15).mkString("; ")}\n")(found shouldBe empty)
+  "Text shaped in grapheme runs" should "place the glyphs Skia places, from the same fonts" in {
+    // Skia sends a tab to a fallback font, which the runs do not (#3123), so text with one is held to its edges below.
+    val compared = routedTexts.filterNot((_, _, text, _) => text.contains('\t'))
+    val apart = compared.flatMap { (name, font, text, stretch) =>
+      val (mine, skia) = (placedBy(stretch), placedBySkia(text, font))
+      Option.when(mine != skia)(s"$name / ${described(text)}: $mine, but Skia has $skia")
+    }
+
+    compared should not be empty
+    withClue(s"${apart.size} of ${compared.size} apart, first: ${apart.take(5).mkString("; ")}\n")(apart shouldBe empty)
   }
+
+  it should "end each character where TextLine does" in {
+    val apart =
+      for
+        (name, font, text, stretch) <- routedTexts
+        reference = referenceFor(text, font)
+        at <- graphemesOf(text, font).flatMap(_.find(at => stretch.leftEdgeOf(at) != reference.leftEdgeOf(at)))
+      yield s"$name / ${described(text)}: edge $at"
+
+    withClue(s"${apart.size} apart, first: ${apart.take(15).mkString("; ")}\n")(apart shouldBe empty)
+  }
+
+  it should "draw the pixels TextLine draws, whatever scripts are mixed" in {
+    val found =
+      for
+        (name, font, text, stretch) <- routedTexts
+        if !(onWindows && VariesOnWindows.contains(described(text)))
+        reference = referenceFor(text, font)
+        boundaries <- graphemesOf(text, font).toVector
+        from       <- List(0, boundaries(1)).distinct.filter(_ < text.length)
+        (drawn, expected) = (pixels(stretch, from, text.length), pixels(reference, from, text.length))
+        if !drawsAlike(text, drawn, expected)
+      yield s"$name / ${described(text)}: pixels from $from: ${pixelsApart(drawn, expected)}"
+
+    withClue(s"${found.size} differences, first: ${found.take(15).mkString("; ")}\n") {
+      found shouldBe (if onWindows then knownOnWindows else Vector.empty)
+    }
+  }
+
+  private def referenceFor(text: String, font: Font): SkiaShapedStretch =
+    val shaping = ShapingFont(font, ligatures = true)
+    val cache   = new SkiaShapedTextCache()
+    if text.contains('\t') then cache.shapeTabbedLine(text, shaping) else cache.shapeLine(text, shaping)
+
+  private val onWindows: Boolean = System.getProperty("os.name", "").toLowerCase.contains("windows")
+
+  /** Text Windows does not draw the same way every time: CI run 52703960859 had a pixel of it apart, where runs
+    * 52706285571 and 52708366983, of the same commit, had none.
+    */
+  private val VariesOnWindows = Set("U+1FEE U+0391 U+1F6F U+1F32 U+03B4 U+1FAA")
+
+  /** On Windows a few pixels differ, the same ones each time, though every glyph is the same and in the same place. */
+  private def knownOnWindows: Vector[String] =
+    val resource = "/text-measure/grapheme-pixels-windows.tsv"
+    val stream   = Option(getClass.getResourceAsStream(resource)).getOrElse(fail(s"no $resource on the classpath"))
+    val text =
+      try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
+      finally stream.close()
+    text.linesIterator.filterNot(line => line.isEmpty || line.startsWith("#")).toVector
 
   it should "not go through TextLine for ordinary words, in any script an installed font has" in {
     val shaping = base
