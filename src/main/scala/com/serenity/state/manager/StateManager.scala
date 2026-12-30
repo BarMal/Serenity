@@ -260,7 +260,9 @@ object StateManager:
     // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     sessionDecodes: SessionDecodes = SessionDecodes(),
-    fullScreen: WindowFullScreen = WindowFullScreen.none
+    fullScreen: WindowFullScreen = WindowFullScreen.none,
+    // When debounced work (idle session save, analysis, search, autosave delay) falls due; a spec can drive it by hand.
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real
   )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -315,7 +317,8 @@ object StateManager:
         appearanceDetector = appearanceDetector,
         sessionDecodes = sessionDecodes,
         windowFullScreen = fullScreen,
-        versionKeeper = versionKeeper
+        versionKeeper = versionKeeper,
+        delayClock = delayClock
       )
     yield runtime
     for
@@ -355,7 +358,8 @@ object StateManager:
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
         announceModeChange = ModeTransition.announceLsp(runtime.lspQueue),
         dictionaryCache = runtime.dictionaryCache,
-        wrapAhead = wrapAhead
+        wrapAhead = wrapAhead,
+        delayClock = runtime.delayClock
       )
       .evalMap { operations =>
         val manager = new StateManagerImpl(runtime, operations)

@@ -167,7 +167,8 @@ final private[manager] case class StateManagerRuntime(
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
-    windowFullScreen: WindowFullScreen = WindowFullScreen.none
+    windowFullScreen: WindowFullScreen = WindowFullScreen.none,
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real
 )
 
 private[manager] object StateManagerRuntime:
@@ -199,7 +200,8 @@ private[manager] object StateManagerRuntime:
     configOnDisk: Option[AppConfig] = None,
     sessionDecodes: SessionDecodes = SessionDecodes(),
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
-    versionKeeper: VersionKeeper = VersionKeeper.disabled
+    versionKeeper: VersionKeeper = VersionKeeper.disabled,
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real
   )(using Balance): StateManagerRuntime =
     val sessionManager = sessionRootOverride
       .map(root => SessionManager.create(root, themeManager, logger, policy, sessionDecodes))
@@ -234,5 +236,6 @@ private[manager] object StateManagerRuntime:
       dictionaryCache = dictionaryCache,
       appearanceDetector = appearanceDetector,
       configOnDisk = configOnDisk,
-      windowFullScreen = windowFullScreen
+      windowFullScreen = windowFullScreen,
+      delayClock = delayClock
     )
