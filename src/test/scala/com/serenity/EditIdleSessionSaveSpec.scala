@@ -12,7 +12,7 @@ import com.serenity.keystroke.events.{Enter, InsertChar}
 import com.serenity.session.SessionManager
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.AppState
-import com.serenity.testkit.{AwaitCondition, SharedDictionary, TestMeasure}
+import com.serenity.testkit.{AwaitCondition, ManualDelayClock, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.theme.Theme
 import com.serenity.ui.theme.config.AppThemeManager
@@ -27,7 +27,13 @@ class EditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateManage
   private val EditIdle       = 1500.millis
   private val editIdlePolicy = SessionManager.SessionPolicy(saveOnEditIdle = Some(EditIdle))
 
-  private def startEditor(sessionRoot: Path, policy: SessionManager.SessionPolicy): IO[StateManager] =
+  // The idle window is waited out on `clock`, which moves only when a scenario advances it: a stalled runner can
+  // neither end a pause early nor make typing look paused.
+  private def startEditor(
+    sessionRoot: Path,
+    policy: SessionManager.SessionPolicy,
+    clock: ManualDelayClock
+  ): IO[StateManager] =
     for
       editor <- acquire(
         StateManager(
@@ -35,7 +41,8 @@ class EditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateManage
           policy,
           sessionRootOverride = Some(sessionRoot),
           dictionaryCache = SharedDictionary.default,
-          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
+          delayClock = clock
         )
       )
       _ <- AppStartup.initializeState(
@@ -77,8 +84,10 @@ class EditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateManage
   it should "save unsaved text into the session with no file save, so a restart restores it" in {
     val (stillUnsaved, restored) = (for
       sessionRoot  <- tempSessionRoot
-      editor       <- startEditor(sessionRoot, editIdlePolicy)
+      clock        <- ManualDelayClock.create
+      editor       <- startEditor(sessionRoot, editIdlePolicy, clock)
       _            <- "draft".toList.traverse_(char => editor.applyEvent(InsertChar(char)))
+      _            <- clock.advance(EditIdle)
       _            <- AwaitCondition.awaitValue(savedTexts(sessionRoot))(_.contains("draft"))
       stillUnsaved <- editor.getCurrentState.map(_.persisted.buffers.values.exists(_.hasUnsavedChanges))
       restored     <- restartedTexts(sessionRoot)
@@ -91,9 +100,11 @@ class EditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateManage
   it should "not save while typing continues inside the idle window" in {
     val whileTyping = (for
       sessionRoot <- tempSessionRoot
-      editor      <- startEditor(sessionRoot, editIdlePolicy)
-      _           <- "steady".toList.traverse_(char => editor.applyEvent(InsertChar(char)) >> IO.sleep(EditIdle / 5))
+      clock       <- ManualDelayClock.create
+      editor      <- startEditor(sessionRoot, editIdlePolicy, clock)
+      _ <- "steady".toList.traverse_(char => editor.applyEvent(InsertChar(char)) >> clock.advance(EditIdle / 5))
       typingTexts <- savedTexts(sessionRoot)
+      _           <- clock.advance(EditIdle)
       _           <- AwaitCondition.awaitValue(savedTexts(sessionRoot))(_.contains("steady"))
     yield typingTexts).timeout(30.seconds).unsafeRunSync()
 
@@ -104,14 +115,33 @@ class EditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateManage
     val boundedPolicy = editIdlePolicy.copy(saveOnEditIdleMaxWait = Some(EditIdle * 2))
     val (savedWhileTyping, typedLast) = (for
       sessionRoot <- tempSessionRoot
-      editor      <- startEditor(sessionRoot, boundedPolicy)
-      _     <- "unbroken typing".toList.traverse_(char => editor.applyEvent(InsertChar(char)) >> IO.sleep(EditIdle / 5))
-      saved <- savedTexts(sessionRoot)
+      clock       <- ManualDelayClock.create
+      editor      <- startEditor(sessionRoot, boundedPolicy, clock)
+      _ <- "unbroken typing".toList.traverse_(char =>
+        editor.applyEvent(InsertChar(char)) >> clock.advance(EditIdle / 5)
+      )
+      // The bound fell due part-way through the typing; on this clock nothing else can fall due, so what is awaited
+      // here is only that save's write finishing, which the typing no longer paces.
+      saved <- AwaitCondition.awaitValue(savedTexts(sessionRoot))(_.exists(_.nonEmpty))
       typed <- editor.getCurrentState.map(state => bufferTexts(Some(state)))
     yield (saved, typed)).timeout(30.seconds).unsafeRunSync()
 
     typedLast should contain("unbroken typing")
     savedWhileTyping.exists(text => text.nonEmpty && "unbroken typing".startsWith(text)) shouldBe true
+  }
+
+  it should "not save across a stall in delivering the keys, which is no pause in the typing" in {
+    val saved = (for
+      sessionRoot <- tempSessionRoot
+      clock       <- ManualDelayClock.create
+      editor      <- startEditor(sessionRoot, editIdlePolicy, clock)
+      _           <- "st".toList.traverse_(char => editor.applyEvent(InsertChar(char)))
+      _           <- IO.sleep(EditIdle * 2)
+      _           <- "all".toList.traverse_(char => editor.applyEvent(InsertChar(char)))
+      texts       <- savedTexts(sessionRoot)
+    yield texts).timeout(30.seconds).unsafeRunSync()
+
+    saved.filter(text => text.nonEmpty && "stall".startsWith(text)) shouldBe empty
   }
 
   it should "bound the interactive policy's wait at five seconds" in {
@@ -121,8 +151,10 @@ class EditIdleSessionSaveSpec extends AnyFlatSpec with Matchers with StateManage
   it should "leave unsaved edits out of the session when the policy sets no idle window" in {
     val saved = (for
       sessionRoot <- tempSessionRoot
-      editor      <- startEditor(sessionRoot, SessionManager.SessionPolicy())
+      clock       <- ManualDelayClock.create
+      editor      <- startEditor(sessionRoot, SessionManager.SessionPolicy(), clock)
       _           <- "draft".toList.traverse_(char => editor.applyEvent(InsertChar(char)))
+      _           <- clock.advance(EditIdle * 2)
       _           <- IO.sleep(EditIdle * 2)
       texts       <- savedTexts(sessionRoot)
     yield texts).timeout(30.seconds).unsafeRunSync()

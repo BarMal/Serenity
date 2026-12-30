@@ -211,6 +211,9 @@ enum ContextMenuAction:
   case SwitchTo(bufferId: BufferId)
   case Inert
 
+  /** A submenu: its items open in a menu of their own beside the row. */
+  case Open(items: List[ContextMenuItem])
+
 /** `startsGroup` marks the first item of a group; the group before it is set apart by a line, never by a row.
   * `accelerator` is the key that does the same, as a person reads it; a disabled item cannot be highlighted or chosen;
   * `checked` is set on an item that is on or off.

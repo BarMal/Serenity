@@ -27,7 +27,9 @@ final case class AccessibleNode(
     bounds: LayoutRect,
     // A control that cannot be used now, and one that is on or off: a menu's disabled and checked items.
     enabled: Boolean = true,
-    checked: Option[Boolean] = None
+    checked: Option[Boolean] = None,
+    // A control that opens a menu of its own, a submenu row, and whether that menu is open now.
+    expanded: Option[Boolean] = None
 )
 
 /** A polite, deduplicated update intended for an assistive technology bridge. */
@@ -270,9 +272,26 @@ object AccessibilitySnapshot:
           state.persisted.focus == Focus.Surface(surfaceId) && selected,
           bound,
           enabled = item.enabled,
-          checked = item.checked
+          checked = item.checked,
+          expanded = item.action match
+            case ContextMenuAction.Open(_) => Some(openedRows(surfaceId, state).contains(window.offset + index))
+            case _                         => None
         )
     }
+
+  /** The rows of the menu `surfaceId` whose submenu is open now. */
+  private def openedRows(surfaceId: SurfaceId, state: AppState): Set[Int] =
+    val chain = ContextMenuChain.of(state).map(_._1)
+    chain
+      .zip(chain.drop(1))
+      .collect {
+        case (parent, child) if parent.id == surfaceId =>
+          child.presentation match
+            case SurfacePresentation.Floating(_, SurfacePlacement.BesideRow(row)) => Some(row)
+            case _                                                                => None
+      }
+      .flatten
+      .toSet
 
   private def modalControls(
     surfaceId: SurfaceId,
