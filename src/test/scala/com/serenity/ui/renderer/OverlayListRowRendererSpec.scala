@@ -1,0 +1,105 @@
+package com.serenity.ui.renderer
+
+import com.serenity.MockRenderSurface
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.ui.layout.{ListRowParts, ListRowShape, OverlayRow, OverlayRowLayout, OverlaySegment, OverlayTone}
+import com.serenity.ui.theme.{TextStyle, Theme}
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
+
+  private val theme    = Theme.dark
+  private val font     = TestFontSpecs.logical("Monospaced", 12f)
+  private val metrics  = TestMeasure.cellMetrics(font)
+  private val advances = TestMeasure.renderCaches().measuredAdvances
+  private val RowY     = 2
+
+  private val parts = ListRowParts(
+    title = OverlaySegment("Copy"),
+    description = Some(OverlaySegment("Copy the selection", tone = OverlayTone.Muted)),
+    trailing = Some(OverlaySegment("Ctrl+C", tone = OverlayTone.Muted))
+  )
+
+  private def paint(surface: MockRenderSurface, row: OverlayRow, width: Int = 40): Unit =
+    OverlayRowPainter.renderRow(
+      surface,
+      x = 0,
+      y = RowY,
+      width = width,
+      row = row,
+      theme = theme,
+      cursorVisible = false,
+      defaultForeground = None,
+      defaultBackground = None,
+      font = font,
+      cellMetrics = metrics,
+      advances = advances,
+      textInsetPx = 0.0,
+      pixelHeight = Some(2 * metrics.lineHeight)
+    )
+
+  private def lineText(surface: MockRenderSurface, y: Int, width: Int = 40): String =
+    (0 until width).map(surface.getChar(_, y)).mkString
+
+  "OverlayRow.list" should "carry its parts in a List layout and its parts' text as its segments" in {
+    val row = OverlayRow.list(parts, ListRowShape.TwoLine, selected = false)
+
+    row.layout shouldBe OverlayRowLayout.List(ListRowShape.TwoLine, parts)
+    row.segments.map(_.text) shouldBe List("Copy", "Copy the selection", "Ctrl+C")
+    row.plainText shouldBe "Copy - Copy the selection - Ctrl+C"
+  }
+
+  "a two-line list row" should "paint the title and right-aligned trailing part on its first line" in {
+    val surface = new MockRenderSurface(40, 6, measuresText = false)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = false))
+
+    val first = lineText(surface, RowY)
+    first should startWith("Copy ")
+    first should endWith(" Ctrl+C")
+  }
+
+  it should "paint the description on its second line, from the title's left edge" in {
+    val surface = new MockRenderSurface(40, 6, measuresText = false)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = false))
+
+    lineText(surface, RowY + 1).trim shouldBe "Copy the selection"
+    lineText(surface, RowY + 1) should startWith("Copy the selection")
+  }
+
+  it should "cut a description wider than the row with an ellipsis" in {
+    val surface = new MockRenderSurface(12, 6, measuresText = false)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = false), width = 12)
+
+    lineText(surface, RowY + 1, width = 12) shouldBe "Copy the se…"
+  }
+
+  "a one-line list row" should "paint title, description and trailing part on one line" in {
+    val surface = new MockRenderSurface(40, 6, measuresText = false)
+    paint(surface, OverlayRow.list(parts, ListRowShape.OneLine, selected = false))
+
+    lineText(surface, RowY) shouldBe "Copy Copy the selection" + " " * 11 + "Ctrl+C"
+    lineText(surface, RowY + 1).trim shouldBe ""
+  }
+
+  "a selected list row" should "make its title bold and nothing else" in {
+    val surface = new MockRenderSurface(40, 6)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = true))
+
+    val advance = TestMeasure.glyphAdvancePx(font)
+    val inked   = surface.drawRunPxCalls.filter(_.s.trim.nonEmpty)
+    val (title, rest) =
+      inked.partition(call => call.yPx / metrics.lineHeight == RowY && call.xPx < 4 * advance)
+
+    title.map(_.s).mkString shouldBe "Copy"
+    title.map(_.activeStyle).distinct shouldBe List(TextStyle.bold)
+    rest.map(_.s).mkString should (include("Ctrl+C") and include("Copy the selection"))
+    rest.map(_.activeStyle).distinct shouldBe List(TextStyle.normal)
+  }
+
+  "an unselected list row" should "paint no bold text" in {
+    val surface = new MockRenderSurface(40, 6)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = false))
+
+    surface.drawRunPxCalls.map(_.activeStyle).distinct shouldBe List(TextStyle.normal)
+  }
