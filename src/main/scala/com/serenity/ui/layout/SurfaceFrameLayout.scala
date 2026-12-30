@@ -123,11 +123,13 @@ final case class SurfaceFrameLayout(
     reservedContentRows: Int = 0,
     itemGapRows: Double = 0.0,
     itemTargetRows: Int = 1,
-    hasKeyHint: Boolean = false
+    hasKeyHint: Boolean = false,
+    headerGap: Boolean = false
   ): Int =
     val availableRows = math.max(
       0,
-      maxContentRows - SurfaceFrameLayout.contentChromeRows(hasHeader, hasFooter, reservedContentRows, hasKeyHint)
+      maxContentRows -
+        SurfaceFrameLayout.contentChromeRows(hasHeader, hasFooter, reservedContentRows, hasKeyHint, headerGap)
     )
     FloatingSurfaceGeometry.visibleItemCount(
       availableRows.toDouble,
@@ -161,7 +163,8 @@ final case class SurfaceFrameLayout(
     reservedContentRows: Int = 0,
     itemGapRows: Double = 0.0,
     itemTargetRows: Int = 1,
-    hasKeyHint: Boolean = false
+    hasKeyHint: Boolean = false,
+    headerGap: Boolean = false
   ): SurfaceItemWindow =
     // `reservedContentRows` (the selected item's own expand-in-place preview, e.g. a settings group's capped child
     // list) shares the same row budget sibling items compete for -- at high density/preview-row counts that budget
@@ -172,7 +175,10 @@ final case class SurfaceFrameLayout(
     val maxRows =
       if itemCount <= 0 then 0
       else
-        math.max(1, visibleItemRows(hasHeader, hasFooter, cappedReservedRows, itemGapRows, itemTargetRows, hasKeyHint))
+        math.max(
+          1,
+          visibleItemRows(hasHeader, hasFooter, cappedReservedRows, itemGapRows, itemTargetRows, hasKeyHint, headerGap)
+        )
     val offset =
       if itemCount <= maxRows then 0
       else
@@ -216,7 +222,8 @@ final case class SurfaceFrameLayout(
     hasFooter: Boolean,
     itemGapRows: Double = 0.0,
     itemTargetRows: Int = 1,
-    hasKeyHint: Boolean = false
+    hasKeyHint: Boolean = false,
+    headerGap: Boolean = false
   ): List[SurfaceContentRowSlot] =
     SurfaceFrameLayout.contentRowSlotsFor(
       contentRect,
@@ -225,7 +232,8 @@ final case class SurfaceFrameLayout(
       hasFooter,
       itemGapRows,
       itemTargetRows,
-      hasKeyHint
+      hasKeyHint,
+      headerGap
     )
 
 final case class SurfaceItemWindow(offset: Int, rowCount: Int):
@@ -257,11 +265,12 @@ object SurfaceFrameLayout:
     hasFooter: Boolean,
     itemGapRows: Double = 0.0,
     itemTargetRows: Int = 1,
-    hasKeyHint: Boolean = false
+    hasKeyHint: Boolean = false,
+    headerGap: Boolean = false
   ): List[SurfaceContentRowSlot] =
     if content.height <= 0 then Nil
     else
-      val headerRows  = if hasHeader then 1 else 0
+      val headerRows  = headerRowsOf(hasHeader, headerGap)
       val footerRows  = if hasFooter then 1 else 0
       val keyHintRows = if hasKeyHint then 1 else 0
       val itemRows    = math.max(0, content.height - headerRows - footerRows - keyHintRows)
@@ -308,9 +317,10 @@ object SurfaceFrameLayout:
     hasHeader: Boolean,
     hasFooter: Boolean,
     reservedContentRows: Int = 0,
-    hasKeyHint: Boolean = false
+    hasKeyHint: Boolean = false,
+    headerGap: Boolean = false
   ): Int =
-    (if hasHeader then 1 else 0) +
+    headerRowsOf(hasHeader, headerGap) +
       (if hasFooter then 1 else 0) +
       (if hasKeyHint then 1 else 0) +
       math.max(0, reservedContentRows)
@@ -320,9 +330,22 @@ object SurfaceFrameLayout:
     hasFooter: Boolean,
     reservedContentRows: Int = 0,
     borderCells: Int = DefaultBorderCells,
-    hasKeyHint: Boolean = false
+    hasKeyHint: Boolean = false,
+    headerGap: Boolean = false
   ): Int =
-    (math.max(0, borderCells) * 2) + contentChromeRows(hasHeader, hasFooter, reservedContentRows, hasKeyHint)
+    (math.max(0, borderCells) * 2) + contentChromeRows(hasHeader, hasFooter, reservedContentRows, hasKeyHint, headerGap)
+
+  /** On a surface that draws in pixels the rows start half a cell below a header, and end half a cell above whatever
+    * follows them: a whole row of the budget, shared out by drawing the item boxes half a row early. A cell grid has no
+    * half cells to give.
+    */
+  def headerGapFor(cellGrid: Boolean): Boolean = !cellGrid
+
+  /** How far a gapped surface draws its item boxes above their row slots, so the reserved row splits evenly. */
+  val HeaderGapLiftRows: Double = 0.5
+
+  private def headerRowsOf(hasHeader: Boolean, headerGap: Boolean): Int =
+    if hasHeader then if headerGap then 2 else 1 else 0
 
   def frameHeightForItemRows(
     itemRows: Int,
@@ -332,7 +355,8 @@ object SurfaceFrameLayout:
     borderCells: Int = DefaultBorderCells,
     itemGapRows: Double = 0.0,
     itemTargetRows: Int = 1,
-    hasKeyHint: Boolean = false
+    hasKeyHint: Boolean = false,
+    headerGap: Boolean = false
   ): Int =
     val rows = math.max(0, itemRows)
     val gaps = math.ceil(math.max(0.0, rows - 1) * math.max(0.0, itemGapRows)).toInt
@@ -341,7 +365,8 @@ object SurfaceFrameLayout:
       hasFooter,
       reservedContentRows,
       borderCells,
-      hasKeyHint
+      hasKeyHint,
+      headerGap
     )
 
   /** Minimum physical height for pointer-operable surface controls at the selected density. A context menu item is its

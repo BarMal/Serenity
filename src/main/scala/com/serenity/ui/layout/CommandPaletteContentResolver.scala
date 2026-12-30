@@ -347,10 +347,11 @@ private[layout] object CommandPaletteContentResolver:
       val suffix =
         if index < lastIndex then " >"
         else searchTerm.filter(_.nonEmpty).fold("")(_ => " search:")
-      OverlaySegment(s"$label$suffix", selected = index < lastIndex)
+      // Parents are muted and the current group plain; the selection colour is kept for the selected row alone.
+      OverlaySegment(s"$label$suffix", tone = if index < lastIndex then OverlayTone.Muted else OverlayTone.Normal)
     }
     val segments = searchTerm.filter(_.nonEmpty) match
-      case Some(term) => breadcrumbSegments :+ OverlaySegment(term, selected = true)
+      case Some(term) => breadcrumbSegments :+ OverlaySegment(term)
       case None       => breadcrumbSegments
     val plainText = segments.map(_.text).mkString(" ")
     OverlayRow(

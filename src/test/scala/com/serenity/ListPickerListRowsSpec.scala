@@ -137,8 +137,8 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
     val eight       = (1 to 8).toList.map(i => copy.copy(label = s"Copy $i", action = command(s"copy-$i")))
     val picker      = ListPicker.of("Commands", eight, "None")
     val highlighted = picker.copy(items = picker.items.map(_.select(5, ListPickerComposition.VisibleRows)))
-    // Title and choices only: 2 border rows, the title, then room for three two-line choices of 3 cells.
-    val capped = LayoutRect(0, 0, 60, 2 + 1 + 9)
+    // Title and choices only: 2 border rows, the title, the gap row, then room for three two-line choices of 3 cells.
+    val capped = LayoutRect(0, 0, 60, 2 + 1 + 1 + 9)
     val shown = choiceBoxes(
       ModalSurfaceComposition
         .forModal(Modal.ListPicker(highlighted), capped, 1, listRowShape = ListRowShape.TwoLine)
@@ -164,4 +164,3 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
     ListPickerComposition.frameHeight(picker, wrap, ListRowShape.OneLine, cellGrid = false) shouldBe
       ListPickerComposition.frameHeight(picker, wrap, ListRowShape.OneLine, cellGrid = true) + 1
   }
-

@@ -147,4 +147,3 @@ class SettingsListRowsSpec extends AnyFlatSpec with Matchers:
     header.segments.lastOption shouldBe Some(OverlaySegment("density"))
     header.cursorColumn shouldBe Some(header.plainText.length)
   }
-

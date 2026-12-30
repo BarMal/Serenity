@@ -258,6 +258,5 @@ class CommandRunnerSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
 
     items.headOption.map(_.rect.y - header.rect.y) shouldBe Some(1.5)
     (hints.rect.y - lastEnd) should be >= 0.5
-    resolved.hitAt(items.head.rect.x, items.head.rect.y).flatMap(_.focusId) shouldBe items.head.focusId
+    resolved.hitAt(items.head.rect.x, items.head.rect.y).map(_.focusId) shouldBe items.head.focusId
   }
-

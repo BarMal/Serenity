@@ -251,7 +251,8 @@ object FloatingSurfaceLayout:
       hasFooter = true,
       borderCells = SurfaceFrameLayout.CommandSurfaceBorderCells,
       itemGapRows = config.effectiveCommandRunnerItemGapRows,
-      itemTargetRows = SurfaceFrameLayout.minimumTargetRows(config.interfaceDensity)
+      itemTargetRows = SurfaceFrameLayout.minimumTargetRows(config.interfaceDensity),
+      headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
     )
 
   private def surfaceAnchor(surface: UiSurface): Option[CursorPosition] =

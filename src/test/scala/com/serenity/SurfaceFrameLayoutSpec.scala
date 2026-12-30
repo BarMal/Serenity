@@ -358,4 +358,3 @@ class SurfaceFrameLayoutSpec extends AnyFlatSpec with Matchers:
     SurfaceFrameLayout.contentChromeRows(hasHeader = true, hasFooter = false, headerGap = true) shouldBe 2
     SurfaceFrameLayout.contentChromeRows(hasHeader = false, hasFooter = false, headerGap = true) shouldBe 0
   }
-
