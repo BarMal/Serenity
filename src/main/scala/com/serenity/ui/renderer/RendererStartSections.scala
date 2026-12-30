@@ -36,7 +36,8 @@ final private[renderer] class RendererStartSections(
     val centre = style == StartPageStyle.Centred
     layout.bands.foreach { band =>
       band.line match
-        case StartPageLine.Title(text)   => line(text, theme.foreground, band, column, centre)
+        case StartPageLine.Title(text) =>
+          line(text, theme.foreground, band, column, centred = style != StartPageStyle.Left)
         case StartPageLine.Heading(text) => line(text, theme.muted, band, column, centre)
         case StartPageLine.Status(text)  => line(text, theme.muted, band, column, centre)
         case StartPageLine.Hint(text)    => line(text, theme.muted, band, window, centred = true)

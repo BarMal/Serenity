@@ -71,6 +71,17 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
     keyEdges.map(edge => (edge.xPx + edge.widthPx).toFloat).foreach(_ shouldBe folderEdges.headOption.getOrElse(0f) +- 1f)
   }
 
+  it should "centre the title over justified rows" in {
+    val surface   = drawn(StartPageStyle.Justified)
+    val title     = run(surface, page.title)
+    val name      = run(surface, "chapter-12.md")
+    val folder    = run(surface, "~/writing")
+    val columnMid = (name.xPx + folder.xPx + folder.bgWidthPx) / 2
+
+    title.xPx + title.bgWidthPx / 2 shouldBe columnMid +- 1f
+    run(surface, "Start").xPx shouldBe name.xPx
+  }
+
   it should "cut a justified folder before its name when the window is narrow" in {
     val rows = inTerminal(StartPageStyle.Justified, width = 26)
 
