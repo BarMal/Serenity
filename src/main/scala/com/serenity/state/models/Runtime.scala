@@ -3,7 +3,7 @@ package com.serenity.state.models
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.markdown.MarkdownBlockIndexMemo
 import com.serenity.project.ProjectPresence
-import com.serenity.text.RangeStatisticsMemo
+import com.serenity.text.{RangeStatisticsMemo, SectionWordMemo}
 import com.serenity.ui.layout.{AnchorWrapCache, ChromeLayoutMemo, ProseGlyphWidths, ViewportSize}
 
 /** State that is never persisted -- reset to defaults (or recomputed) on every session restore. */
@@ -75,6 +75,10 @@ final case class Runtime(
     markdownBlockIndexes: MarkdownBlockIndexMemo = MarkdownBlockIndexMemo(),
     // Never persisted: the last word/character count of a selection, so the status line need not recount it every frame.
     rangeStatistics: RangeStatisticsMemo = RangeStatisticsMemo(),
+    // Never persisted: each outline section's word count, so an outline refresh counts only the sections an edit changed.
+    sectionWords: SectionWordMemo = SectionWordMemo(),
+    // Never persisted: the headings of the book beside the focused document (#3225), as last read from disk.
+    bookOutline: Option[BookOutline] = None,
     // Never persisted: what the cursor readout says where the caret last rested (#3225).
     cursorReadout: Option[CursorReadout] = None,
     // Never persisted: the last chrome layouts, which one keystroke's scene, hit-testing and accessibility paths share.

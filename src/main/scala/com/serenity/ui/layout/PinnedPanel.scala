@@ -224,12 +224,15 @@ final case class DirEntry(
     isHidden: Boolean = false
 )
 
-/** `level` is a heading's depth (1 for the top), where its source says; none for every other kind. */
+/** `level` is a heading's depth (1 for the top), where its source says, and `words` its section's word count; both are
+  * none for every other kind.
+  */
 final case class Symbol(
     name: String,
     kind: SymbolKind,
     location: Location,
-    level: Option[Int] = None
+    level: Option[Int] = None,
+    words: Option[Int] = None
 )
 
 enum SymbolKind:

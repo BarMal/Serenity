@@ -233,7 +233,13 @@ private[manager] object NavigationTransitions:
   ): AppState =
     state.copy(runtime = state.runtime.copy(navigation = NavigationHistory(backStack, forwardStack)))
 
-  private def currentNavigationPoint(state: AppState): Option[NavigationPoint] =
+  /** `moved` with its last jump recorded as leaving `origin`, so Navigate Back returns there rather than to wherever
+    * `before` had the cursor -- for a jump that first opened a file, and so had moved the cursor already.
+    */
+  def recordedFrom(origin: NavigationPoint, before: AppState, moved: AppState): AppState =
+    withHistory(moved, pushNavigationPoint(origin, before.runtime.navigation.backStack), forwardStack = Nil)
+
+  def currentNavigationPoint(state: AppState): Option[NavigationPoint] =
     activeEditorBuffer(state).flatMap {
       case (paneId, buffer) =>
         buffer.editing.cursorPositions.headOption.map(cursor => NavigationPoint(paneId, buffer.id, cursor))

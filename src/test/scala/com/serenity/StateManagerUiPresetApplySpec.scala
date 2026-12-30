@@ -463,6 +463,8 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers with Relea
       )
     ).unsafeRunSync()
 
+    // Section counts arrive with the outline re-parse the preset schedules; wait for it.
+    sm.runtimeLifecycle.awaitEffects.unsafeRunSync()
     val state = sm.getCurrentState.unsafeRunSync()
     val outlineSymbols = state.pinnedSurfaces.collectFirst {
       case surface @ UiSurface(_, SurfaceContent.Outline(symbols, _, _), _, _)
@@ -476,7 +478,7 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers with Relea
 
     outlineSymbols shouldBe Some(
       List(
-        Symbol("Finding", SymbolKind.Heading, Location(0, 0), level = Some(1)),
+        Symbol("Finding", SymbolKind.Heading, Location(0, 0), level = Some(1), words = Some(2)),
         Symbol("Bookmark 3:1", SymbolKind.Bookmark, Location(2, 0))
       )
     )

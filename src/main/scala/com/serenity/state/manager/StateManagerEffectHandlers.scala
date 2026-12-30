@@ -64,7 +64,7 @@ final private[manager] class StateManagerEffectHandlers(
   private val appearanceFollower = new SystemAppearanceFollower(
     appearanceDetector,
     currentState,
-    themeName => interpretEffect(AppEffect.Theme(ThemeEffect.SwitchTheme(themeName))),
+    themeName => ensureOnDispatcher(interpretEffect(AppEffect.Theme(ThemeEffect.SwitchTheme(themeName)))),
     themeName => surfacePopupEffects.switchThemeNow(themeName),
     logger
   )
@@ -356,8 +356,8 @@ final private[manager] class StateManagerEffectHandlers(
         requestOpenFolderDialog
       case FileIntent.OpenFileOrFolder =>
         requestOpenFileOrFolderDialog
-      case FileIntent.OpenRecentFile(path) =>
-        loadFile(path)
+      case FileIntent.OpenRecentFile(path)       => loadFile(path)
+      case FileIntent.OpenFileAtLine(path, line) => openFileAtLine(path, line)
       case FileIntent.OpenRecentFolder(folder) =>
         openFolderAsProjectRoot(folder)
       case FileIntent.ClearRecentFiles =>

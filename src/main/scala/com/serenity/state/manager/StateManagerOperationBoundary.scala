@@ -38,7 +38,7 @@ final private[manager] class StateManagerOperationBoundary private (
     submittedEffects: Ref[IO, Long],
     beforeDocumentAnalysisStart: IO[Unit],
     beforeEffectsShutdown: IO[Unit],
-    dispatcher: StateManagerDispatcher,
+    private[manager] val dispatcher: StateManagerDispatcher,
     fileWriteLedger: FileWriteLedger,
     discoverDictionaryFingerprints: SpellCheckConfig => IO[List[SpellCheckDictionaryFingerprint]],
     dictionaryCache: DictionaryCache,
@@ -55,14 +55,15 @@ final private[manager] class StateManagerOperationBoundary private (
     wrapAhead: WrapAhead
 ):
 
-  val firstSight: FirstSight           = FirstSight(modelCommit.currentState)
+  val firstSight: FirstSight = FirstSight(modelCommit.currentState)
+  private val layoutAhead    = LayoutAhead(wrapAhead, firstSight.presentation, modelCommit.model, submitEffect)
   private val AutoSaveLane: Lane.Keyed = Lane.Keyed(LaneKey.AutoSave, LanePolicy.Sequential)
 
   // The input path's last measured placement, so a typed key can skip measuring the pane again (CursorPlacementShortcut).
   val placements: PlacementMemo = PlacementMemo()
 
   // Built here, over the dispatcher's own model ref, because every commit it makes runs this boundary's follow-up work.
-  val modelCommit: ModelCommit = new ModelCommit(modelRef, this, wrapCache)
+  val modelCommit: ModelCommit = new ModelCommit(modelRef, this, wrapCache, CommitGuard.over(dispatcher, logger))
 
   def enqueueEvent(event: com.serenity.keystroke.events.Event): IO[Unit] =
     pendingOperations.update(_ :+ StateManagerOperation.Event(event))
@@ -77,15 +78,14 @@ final private[manager] class StateManagerOperationBoundary private (
 
   def ensureCommandRunnerSurface(state: AppState): AppState = CommandRunnerSurfaceEnsuring.ensured(state)
 
-  private def currentModalId(state: AppState): Option[SurfaceId] =
-    state.topModal.map(_.id).orElse(state.modalSurface.map(_.id))
-
   /** The follow-up work of every `ModelCommit` app-state commit. */
   private[manager] def afterCommit(fallbackState: AppState, committedState: AppState): IO[Unit] =
-    logModalTransition(fallbackState, committedState) >> reapplyAbandonedPreview(fallbackState, committedState) >>
+    CommitTransitions.logModalTransition(logger, fallbackState, committedState) >>
+      CommitTransitions.reapplyAbandonedPreview(enqueueEvent, fallbackState, committedState) >>
       scheduleDocumentAnalysis() >>
       ModalEventReducer.findRefreshDue(fallbackState, committedState).traverse_(scheduleFindSearch) >>
       PanelContentSync.outlineRefreshDue(committedState, fallbackState).traverse_(scheduleOutlineRefresh) >>
+      ManuscriptProjectSync.scheduleRead(committedState, fallbackState, submit, postResult) >>
       CursorReadoutRest.scheduleRest(committedState, fallbackState, submitAfter, postResult) >>
       PanelContentSync.explorerListingsDue(committedState, fallbackState).traverse_(listExplorerDirectory) >>
       scheduleSessionSaveIfDue(fallbackState, committedState) >>
@@ -94,18 +94,8 @@ final private[manager] class StateManagerOperationBoundary private (
         .openedBy(fallbackState, committedState)
         .traverse_(surfaceId => runnerOpened.get.flatMap(_(surfaceId, fallbackState))) >>
       announceClosedDocuments(fallbackState, committedState) >> forgetClosedBuffers(fallbackState, committedState) >>
-      IO(wrapAhead.after(committedState)) >>
+      layoutAhead.after(committedState) >>
       commitsUnobserved.get.ifM(IO.unit, commitObserver.get.flatMap(_(fallbackState, committedState)))
-
-  /** A preview that `prepareCommit` put back because the runner went away leaves the font loader on the previewed
-    * fonts; the event makes the reducers ask for them to be reloaded.
-    */
-  private def reapplyAbandonedPreview(before: AppState, after: AppState): IO[Unit] =
-    enqueueEvent(com.serenity.keystroke.events.SettingsPreviewAbandoned)
-      .whenA(
-        before.runtime.pendingSetting.isDefined && after.runtime.pendingSetting.isEmpty &&
-          before.persisted.config != after.persisted.config
-      )
 
   /** The IO half of a mode change (see [[ModeTransition]]): tells the language servers, and stops the project task
     * whose record the commit released. The commit's own state change was settled inside it.
@@ -134,15 +124,6 @@ final private[manager] class StateManagerOperationBoundary private (
 
   private[manager] def logRejectedCommit(errors: List[String]): IO[Unit] =
     logger.error(s"State validation failed: ${errors.mkString(", ")}")
-
-  private def logModalTransition(before: AppState, after: AppState): IO[Unit] =
-    (currentModalId(before), currentModalId(after)) match
-      case (beforeId, afterId) if beforeId != afterId =>
-        logger.debug(
-          s"[STATE MODAL] before=${beforeId.getOrElse("none")} " +
-            s"after=${afterId.getOrElse("none")} focus=${after.persisted.focus}"
-        )
-      case _ => IO.unit
 
   /** #1691: `discoverDictionaryFingerprints` is a real filesystem stat per candidate dictionary path, so this only
     * calls it when there is anything to check (`SpellChecker.requiresAnalysis`) and reuses
@@ -292,7 +273,7 @@ final private[manager] class StateManagerOperationBoundary private (
         DebouncedEffects.outlineRefresh(requested.persisted.config.outlineDebounce),
         modelCommit.currentState.flatMap { snapshot =>
           snapshot.persisted.buffers.get(bufferId).traverse_ { buffer =>
-            IO.delay(PanelSymbolLookup.outlineSymbolsForBuffer(buffer))
+            IO.delay(PanelSymbolLookup.countedOutlineSymbols(snapshot, buffer))
               .flatMap(symbols =>
                 postResult(EffectResult.OutlineRefreshed(bufferId, buffer.document.contentVersion, symbols))
               )
@@ -518,8 +499,9 @@ private[manager] object StateManagerOperationBoundary:
         effectsShutdownRequested <- Deferred[IO, Unit]
         effectsShutDown          <- Deferred[IO, Unit]
         submittedEffects         <- Ref.of[IO, Long](0L)
+        dispatcher               <- StateManagerDispatcher.create(logger)
         (effectLanes, releaseEffectLanes) <- EffectLanes
-          .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"))
+          .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"), dispatcher.leave)
           .allocated
         _ <- (effectsShutdownRequested.get >>
           ShutdownTrace.step("effects shutdown")(
@@ -527,7 +509,6 @@ private[manager] object StateManagerOperationBoundary:
           )(using logger))
           .guarantee(effectsShutDown.complete(()).void)
           .start
-        dispatcher        <- StateManagerDispatcher.create(logger)
         fileWriteLedger   <- FileWriteLedger.create
         commitObserver    <- Ref.of[IO, (AppState, AppState) => IO[Unit]]((_, _) => IO.unit)
         commitsUnobserved <- Ref.of[IO, Boolean](false)

@@ -131,7 +131,8 @@ private[manager] class StateManagerComposition(
     override val windowFullScreen          = runtimeWindowFullScreen
 
   private val effectEditorPort: EffectEditorPort = new EffectEditorPort:
-    def enqueueEvent(event: Event): IO[Unit] = operations.enqueueEvent(event)
+    def enqueueEvent(event: Event): IO[Unit]                   = operations.enqueueEvent(event)
+    override def ensureOnDispatcher(write: IO[Unit]): IO[Unit] = operations.dispatcher.ensureOn(write)
     def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
       modelCommit.commitState(newState, fallbackState)
     def updateModelValidated(transition: Model => Option[Model]): IO[Unit] =
@@ -202,6 +203,7 @@ private[manager] class StateManagerComposition(
     def recoverDiscardedText(copyId: Option[String]): IO[Unit] = discardedTextRecovery.recover(copyId)
     def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]  = filePersistence.forceSaveExistingBuffer(bufferId)
     def loadFile(path: Path): IO[Unit]                         = filePersistence.loadFile(path)
+    def openFileAtLine(path: Path, line: Int): IO[Unit]        = filePersistence.openFileAtLine(path, line)
     def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
       filePersistence.openFromExplorer(path, preview)
     def openFile(path: Path): IO[Unit]                               = filePersistence.openFile(path)

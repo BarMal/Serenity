@@ -44,6 +44,9 @@ private[manager] trait EffectRuntimePort:
 
 /** How an effect family hands disk work to `EffectLanes` and brings its result back (#1697). */
 private[manager] trait EffectLanePort:
+  /** Runs `write` on the dispatcher, in place if already there (#3240). A harness with no dispatcher runs it as is. */
+  def ensureOnDispatcher(write: IO[Unit]): IO[Unit] = write
+
   /** Returns once `job` is queued on `lane`; the job itself runs off the dispatcher. */
   def submitEffect(lane: Lane.Keyed, job: IO[Unit]): IO[Unit]
 
@@ -88,6 +91,7 @@ private[manager] trait EffectFilePort:
   def submitSave(bufferId: BufferId, onFailure: Throwable => IO[Unit]): IO[Unit]
   def saveBufferAs(bufferId: BufferId, path: Path): IO[Unit]
   def loadFile(path: Path): IO[Unit]
+  def openFileAtLine(path: Path, line: Int): IO[Unit]
   def openFromExplorer(path: Path, preview: Boolean): IO[Unit]
 
   /** Opens `path` and returns once its buffer is in the state: for lane jobs, not the dispatcher. */
