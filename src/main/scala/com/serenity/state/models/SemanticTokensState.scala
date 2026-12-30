@@ -31,7 +31,7 @@ enum SemanticTokensAvailability:
   case Pending
 
   /** Confirmed: no server is connected for this document's language, or the connected server never declared the
-    * `semanticTokensProvider` capability. Renders the muted "unavailable" style.
+    * `semanticTokensProvider` capability. Renders plain, or in the muted "unavailable" style where the reader chose it.
     */
   case Unavailable
 

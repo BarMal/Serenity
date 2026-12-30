@@ -53,7 +53,7 @@ class DocumentOutlineSpec extends AnyFlatSpec with Matchers:
   object NonCollectingRope:
     def apply(delegate: Rope): NonCollectingRope = new NonCollectingRope(delegate)
 
-  "DocumentOutline" should "extract Markdown headings as document navigation symbols" in {
+  "DocumentOutline" should "extract Markdown headings, with their levels, as document navigation symbols" in {
     val baseBuffer = Buffer
       .fromString(
         BufferId(1),
@@ -68,9 +68,9 @@ class DocumentOutlineSpec extends AnyFlatSpec with Matchers:
     val buffer = baseBuffer.copy(document = baseBuffer.document.copy(language = Some(LanguageId.Markdown)))
 
     DocumentOutline.forBuffer(buffer) shouldBe List(
-      Symbol("Chapter One", SymbolKind.Heading, Location(0, 0)),
-      Symbol("Scene Two", SymbolKind.Heading, Location(4, 0)),
-      Symbol("Beat Three", SymbolKind.Heading, Location(6, 0))
+      Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1)),
+      Symbol("Scene Two", SymbolKind.Heading, Location(4, 0), level = Some(2)),
+      Symbol("Beat Three", SymbolKind.Heading, Location(6, 0), level = Some(3))
     )
   }
 
@@ -90,8 +90,8 @@ class DocumentOutlineSpec extends AnyFlatSpec with Matchers:
     val buffer = baseBuffer.copy(document = baseBuffer.document.copy(language = Some(LanguageId.Markdown)))
 
     DocumentOutline.forBuffer(buffer) shouldBe List(
-      Symbol("Chapter One", SymbolKind.Heading, Location(0, 0)),
-      Symbol("Scene Two", SymbolKind.Heading, Location(7, 0))
+      Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1)),
+      Symbol("Scene Two", SymbolKind.Heading, Location(7, 0), level = Some(2))
     )
   }
 
@@ -128,7 +128,7 @@ class DocumentOutlineSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "extract rich text heading paragraphs as document navigation symbols" in {
+  it should "extract rich text heading paragraphs, with their levels, as document navigation symbols" in {
     val richDocument = RichTextDocument(
       List(
         RichTextParagraph.plain("Chapter One", role = ParagraphRole.Heading(1)),
@@ -141,8 +141,8 @@ class DocumentOutlineSpec extends AnyFlatSpec with Matchers:
     val buffer = baseBuffer.copy(richText = baseBuffer.richText.copy(richTextDocument = Some(richDocument)))
 
     DocumentOutline.forBuffer(buffer) shouldBe List(
-      Symbol("Chapter One", SymbolKind.Heading, Location(0, 0)),
-      Symbol("Scene Two", SymbolKind.Heading, Location(2, 0))
+      Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1)),
+      Symbol("Scene Two", SymbolKind.Heading, Location(2, 0), level = Some(2))
     )
   }
 
@@ -158,8 +158,8 @@ class DocumentOutlineSpec extends AnyFlatSpec with Matchers:
     val buffer     = baseBuffer.copy(document = baseBuffer.document.copy(language = Some(LanguageId.Markdown)))
 
     DocumentOutline.forBuffer(buffer) shouldBe List(
-      Symbol("One", SymbolKind.Heading, Location(0, 0)),
-      Symbol("Two", SymbolKind.Heading, Location(2, 0))
+      Symbol("One", SymbolKind.Heading, Location(0, 0), level = Some(1)),
+      Symbol("Two", SymbolKind.Heading, Location(2, 0), level = Some(2))
     )
   }
 
@@ -185,7 +185,7 @@ class DocumentOutlineSpec extends AnyFlatSpec with Matchers:
     val buffer     = baseBuffer.copy(richText = baseBuffer.richText.copy(richTextDocument = Some(richDocument)))
 
     DocumentOutline.forBuffer(buffer) shouldBe List(
-      Symbol("Chapter One", SymbolKind.Heading, Location(0, 0))
+      Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1))
     )
   }
 end DocumentOutlineSpec

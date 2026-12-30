@@ -18,8 +18,7 @@ final private[manager] class ManuscriptExportEffects(
     logger: Logger[IO],
     fileDialog: Option[FileDialog],
     lanes: EffectLanePort,
-    currentState: IO[AppState],
-    commitState: (AppState, AppState) => IO[Unit],
+    commitTransition: (AppState => AppState) => IO[Unit],
     writeDocx: (ExportOrigin, Path) => IO[Unit] = ManuscriptExport.writeDocx,
     writeEpub: (ExportOrigin, Path) => IO[Unit] = ManuscriptExport.writeEpub,
     writePdf: (ExportOrigin, Path) => IO[Unit] = ManuscriptExport.writePdf,
@@ -31,9 +30,7 @@ final private[manager] class ManuscriptExportEffects(
   def run(request: ManuscriptExportRequest, state: AppState): IO[Unit] =
     request match
       case ManuscriptExportRequest.ChooseFormat =>
-        currentState.flatMap(current =>
-          ManuscriptExportPicker.withPickerOpened(current).fold(IO.unit)(commitState(_, current))
-        )
+        commitTransition(current => ManuscriptExportPicker.withPickerOpened(current).getOrElse(current))
       case ManuscriptExportRequest.As(format) => exportFocused(state, format)
 
   def exportFocused(state: AppState, format: ManuscriptFileFormat = ManuscriptFileFormat.Docx): IO[Unit] =

@@ -48,7 +48,7 @@ class StateManagerDictionaryCacheSpec extends AnyFlatSpec with Matchers with Rel
       operations <- acquire(
         StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO], dictionaryCache = cache)
       )
-      _      <- operations.modelCommit.commitState(prose.copy(), prose)
+      _      <- operations.commitOnDispatcher(prose.copy(), prose)
       loaded <- loadedWithin(cache)
       _      <- operations.shutdownEffects()
     yield loaded

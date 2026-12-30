@@ -108,5 +108,6 @@ class TabCycleOutsideEditorFocusSpec extends AnyFlatSpec with Matchers with Rele
     after.modalSurface shouldBe None
     shownIn(after, PaneId(0)) shouldBe Some(order(3))
     after.persisted.focus shouldBe Focus.EditorPane(PaneId(0))
-    awaitValue(sm.getCurrentState.map(_.persisted.theme.name))(_ == "dark").unsafeRunSync() shouldBe "dark"
+    awaitValue(sm.getCurrentState.map(_.persisted.theme.name))(_ == "harbour-dark")
+      .unsafeRunSync() shouldBe "harbour-dark"
   }

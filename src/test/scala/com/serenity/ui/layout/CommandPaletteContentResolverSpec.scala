@@ -1,7 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.command.*
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, ListRowShape}
 import com.serenity.project.ProjectPresence
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -95,9 +95,15 @@ class CommandPaletteContentResolverSpec extends AnyFlatSpec with Matchers:
     // registry passed here (see `SurfaceContentResolverCommandPaletteSpec`'s "render root search text..." comment on the same
     // behavior), so other unrelated rows can legitimately appear alongside the command match this test targets, and
     // `bindingFor` can attach a real default hotkey (e.g. "ctrl+o") looked up by intent -- so this only pins the
-    // category tag and description this resolver is responsible for, not the full row text.
-    val openRow = resolved.rows
-      .find(row => row.plainText.startsWith("[File] Open") && row.plainText.contains("Open file"))
+    // category tag and description this resolver is responsible for, not the full row text. The category leads the
+    // row's trailing part, ahead of any binding.
+    val openRow = resolved.rows.find(row =>
+      row.layout match
+        case OverlayRowLayout.List(_, parts) =>
+          parts.title.text == "Open" && parts.description.map(_.text).contains("Open file") &&
+          parts.trailing.exists(_.text.startsWith("File"))
+        case _ => false
+    )
     openRow shouldBe defined
   }
 
@@ -140,7 +146,12 @@ class CommandPaletteContentResolverSpec extends AnyFlatSpec with Matchers:
     withoutHints.footer shouldBe defined
   }
 
-  "toggleRow" should "render a checked glyph and the label when checked" in {
+  private def trailingOf(row: OverlayRow): Option[String] =
+    row.layout match
+      case OverlayRowLayout.List(_, parts) => parts.trailing.map(_.text)
+      case other                           => fail(s"expected a list row, got $other")
+
+  "toggleRow" should "show the label as its title and On as its state when checked" in {
     val item = CommandSurfaceItem.ToggleItem(
       id = "test-toggle",
       label = "Enable widget",
@@ -148,13 +159,13 @@ class CommandPaletteContentResolverSpec extends AnyFlatSpec with Matchers:
       category = CommandCategory.Settings
     )
 
-    val row = CommandPaletteContentResolver.toggleRow(item, checked = true, selected = false)
+    val row = CommandPaletteContentResolver.toggleRow(item, checked = true, selected = false, ListRowShape.TwoLine)
 
-    row.plainText shouldBe "[x] Enable widget"
-    row.segments.map(_.text) shouldBe List("[x]", "Enable widget")
+    row.segments.headOption.map(_.text) shouldBe Some("Enable widget")
+    trailingOf(row) shouldBe Some("On")
   }
 
-  it should "render an unchecked glyph when unchecked" in {
+  it should "show Off as its state when unchecked" in {
     val item = CommandSurfaceItem.ToggleItem(
       id = "test-toggle",
       label = "Enable widget",
@@ -162,10 +173,10 @@ class CommandPaletteContentResolverSpec extends AnyFlatSpec with Matchers:
       category = CommandCategory.Settings
     )
 
-    val row = CommandPaletteContentResolver.toggleRow(item, checked = false, selected = false)
+    val row = CommandPaletteContentResolver.toggleRow(item, checked = false, selected = false, ListRowShape.TwoLine)
 
-    row.plainText shouldBe "[ ] Enable widget"
-    row.segments.map(_.text) shouldBe List("[ ]", "Enable widget")
+    row.segments.headOption.map(_.text) shouldBe Some("Enable widget")
+    trailingOf(row) shouldBe Some("Off")
   }
 
   it should "read the checked state passed in, not the item's own baked-in checked field" in {
@@ -178,12 +189,12 @@ class CommandPaletteContentResolverSpec extends AnyFlatSpec with Matchers:
 
     // `checked` is supplied by the caller (the runner's `effectiveChecked`, after any in-place flip) rather than
     // read off `item.checked` directly -- the same relationship `inputRow` has with its `editingText` parameter.
-    val row = CommandPaletteContentResolver.toggleRow(item, checked = false, selected = false)
+    val row = CommandPaletteContentResolver.toggleRow(item, checked = false, selected = false, ListRowShape.TwoLine)
 
-    row.plainText shouldBe "[ ] Enable widget"
+    trailingOf(row) shouldBe Some("Off")
   }
 
-  it should "append a muted hint segment when the item has one" in {
+  it should "put the item's hint beneath the label, muted" in {
     val item = CommandSurfaceItem.ToggleItem(
       id = "test-toggle",
       label = "Enable widget",
@@ -192,10 +203,12 @@ class CommandPaletteContentResolverSpec extends AnyFlatSpec with Matchers:
       hint = Some("Restart required")
     )
 
-    val row = CommandPaletteContentResolver.toggleRow(item, checked = false, selected = false)
+    val row = CommandPaletteContentResolver.toggleRow(item, checked = false, selected = false, ListRowShape.TwoLine)
 
-    row.segments.last.text shouldBe "Restart required"
-    row.segments.last.tone shouldBe OverlayTone.Muted
+    row.layout match
+      case OverlayRowLayout.List(_, parts) =>
+        parts.description shouldBe Some(OverlaySegment("Restart required", tone = OverlayTone.Muted))
+      case other => fail(s"expected a list row, got $other")
   }
 
   it should "mark the row selected when selected is true" in {
@@ -206,7 +219,7 @@ class CommandPaletteContentResolverSpec extends AnyFlatSpec with Matchers:
       category = CommandCategory.Settings
     )
 
-    val row = CommandPaletteContentResolver.toggleRow(item, checked = false, selected = true)
+    val row = CommandPaletteContentResolver.toggleRow(item, checked = false, selected = true, ListRowShape.TwoLine)
 
     row.selected shouldBe true
   }
