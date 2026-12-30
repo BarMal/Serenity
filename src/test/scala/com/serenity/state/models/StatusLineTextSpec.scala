@@ -97,3 +97,37 @@ class StatusLineTextSpec extends AnyFlatSpec with Matchers:
   it should "read the line the cursor is on" in {
     positionAt("one\n\u4f60\u597d", 1, 1) shouldBe Some("Line 2, Col 3")
   }
+
+  private def codeWithNoServer(language: LanguageId, highlighting: Boolean, tasks: List[LspProgressTask]): AppState =
+    val plain   = Buffer.fromString(bufferId, "object A")
+    val buffer  = plain.copy(document = plain.document.copy(language = Some(language)))
+    val initial = AppState.initial
+    val config  = initial.persisted.config.withSyntaxHighlighting(highlighting)
+    val opened  = initial.copy(persisted = initial.persisted.copy(buffers = Map(bufferId -> buffer), config = config))
+    val uri     = opened.runtime.bufferIndexMemos.uriFor(buffer)
+    val services = LanguageServiceState(
+      semanticTokensState = SemanticTokensState(unavailableUris = Set(uri)),
+      progress = Map(language -> tasks)
+    )
+    opened.copy(runtime = opened.runtime.copy(languageService = services))
+
+  private def languageOf(state: AppState): Option[String] =
+    StatusLineText.render(state, List(StatusSegment.Language))
+
+  it should "say when highlighting is on but no server colours the language" in {
+    languageOf(codeWithNoServer(LanguageId.Scala, highlighting = true, Nil)) shouldBe Some("Scala (no highlighting)")
+  }
+
+  it should "show the server's work rather than the missing highlighting while it reports any" in {
+    val indexing = LspProgressTask("index", "Indexing", None, Some(40))
+    languageOf(codeWithNoServer(LanguageId.Scala, highlighting = true, List(indexing))) shouldBe
+      Some("Scala (Indexing 40%)")
+  }
+
+  it should "name the language alone when highlighting is off" in {
+    languageOf(codeWithNoServer(LanguageId.Scala, highlighting = false, Nil)) shouldBe Some("Scala")
+  }
+
+  it should "name Markdown alone, which the editor colours itself" in {
+    languageOf(codeWithNoServer(LanguageId.Markdown, highlighting = true, Nil)) shouldBe Some("Markdown")
+  }

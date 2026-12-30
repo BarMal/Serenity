@@ -128,7 +128,7 @@ class UiPresetSpec extends AnyFlatSpec with Matchers:
     val compact = UiPreset.builtIn("Compact").getOrElse(fail("missing Compact preset"))
     val review  = UiPreset.builtIn("Review").getOrElse(fail("missing Review preset"))
 
-    writing.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
+    writing.config.editorConfig.fontConfig.textFontFamily shouldBe "Noto Serif"
     writing.config.editorConfig.fontConfig.textFontSize should be > AppConfig.default.editorConfig.fontConfig.textFontSize
     writing.config.surfaceConfig.showLineNumbers shouldBe false
     writing.config.statusLine.isPinned shouldBe false
@@ -186,7 +186,7 @@ class UiPresetSpec extends AnyFlatSpec with Matchers:
 
     UiPreset.Preview.fromPreset(writing) shouldBe UiPreset.Preview(
       "Writing",
-      "rich text default; spacious density; Serif 18pt prose; 1 editor pane",
+      "rich text default; spacious density; Noto Serif 18pt prose; 1 editor pane",
       Some(writing.config)
     )
   }

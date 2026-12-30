@@ -1,7 +1,8 @@
 package com.serenity
 
 import cats.effect.{IO, Resource}
-import com.serenity.config.{AppConfig, DockedCornerStyle}
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{AppConfig, DockedCornerStyle, PaneHeaderStyle}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.AppState
@@ -19,7 +20,12 @@ object ChromeOn:
 
   val config: AppConfig = AppConfig.conventional.withDockedCornerStyle(DockedCornerStyle.Flush)
 
+  /** The same, with pane headers in the filled look, for specs that pin its colours or its title's plain weight. */
+  val filledHeaders: AppConfig = config.withPaneHeaderStyle(PaneHeaderStyle.Filled)
+
   def initial(using Balance): AppState = AppState.initial(config)
+
+  def initialWithFilledHeaders(using Balance): AppState = AppState.initial(filledHeaders)
 
   def stateManager(logger: Logger[IO])(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     StateManager.apply(

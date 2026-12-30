@@ -27,13 +27,19 @@ class StateManagerNavigationEffectsSpec extends AnyFlatSpec with Matchers:
 
   private def harness(initialState: AppState): Harness =
     val stateRef = Ref.of[IO, AppState](initialState).unsafeRunSync()
-    val validateAndUpdateState: (AppState, AppState) => IO[Unit] =
-      (newState, fallbackState) => stateRef.set(AppStateValidation.validated(newState).getOrElse(fallbackState))
+    val validatedTransitions = new TransitionCommit:
+      def commitTransition(transition: AppState => AppState): IO[Unit] =
+        commitTransitionReturning(state => (transition(state), ()))
+      def commitTransitionReturning[A](transition: AppState => (AppState, A)): IO[A] =
+        stateRef.modify { state =>
+          val (next, value) = transition(state)
+          (AppStateValidation.validated(next).getOrElse(state), value)
+        }
     val interpretEffect: AppEffect => IO[Unit] =
       other => IO.raiseError(new IllegalStateException(s"unexpected effect $other"))
     new Harness(
       stateRef,
-      new StateManagerNavigationEffects(stateRef.get, NoOpLogger.impl[IO], validateAndUpdateState, interpretEffect)
+      new StateManagerNavigationEffects(NoOpLogger.impl[IO], validatedTransitions, interpretEffect)
     )
 
   /** A state with a single editor pane/buffer -- the buffer built from `content`, with the given cursor and annotations

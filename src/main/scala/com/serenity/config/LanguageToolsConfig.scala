@@ -216,12 +216,23 @@ object SpellCheckLanguage:
       canonicalCode.toUpperCase(Locale.ROOT)
     ).filter(_.nonEmpty).distinct.map(_ + ".dic")
 
+/** How code is drawn while highlighting is on but its language has no server to colour it. */
+enum UnhighlightedCode(val configKey: String):
+  case Plain extends UnhighlightedCode("plain")
+  case Muted extends UnhighlightedCode("muted")
+
+object UnhighlightedCode:
+
+  def fromConfigKey(value: String): Option[UnhighlightedCode] =
+    UnhighlightedCode.values.find(_.configKey == value.trim.toLowerCase(Locale.ROOT))
+
 final case class LanguageToolsConfig(
     syntaxHighlightingEnabled: Boolean = false,
     lspUserConfig: LspUserConfig = LspUserConfig.empty,
     spellCheck: SpellCheckConfig = SpellCheckConfig(),
     smartPunctuationEnabled: Boolean = false,
-    largeFile: LargeFilePolicy = LargeFilePolicy.Default
+    largeFile: LargeFilePolicy = LargeFilePolicy.Default,
+    unhighlightedCode: UnhighlightedCode = UnhighlightedCode.Plain
 ):
 
   def normalized: LanguageToolsConfig =

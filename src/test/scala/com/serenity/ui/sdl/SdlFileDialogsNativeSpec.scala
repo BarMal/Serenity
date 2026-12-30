@@ -31,6 +31,7 @@ class SdlFileDialogsNativeSpec extends AnyFlatSpec with Matchers:
       .evalMap(opened => IO.fromEither(opened.leftMap(error => new AssertionError(error.describe))))
       .use(window =>
         val dialogs = SdlFileDialogs(window)
+        dialogs.description shouldBe SdlFileDialogs.Description
         List(dialogs.chooseOpenFile(None), dialogs.chooseSaveFile(None, Some("a.txt")), dialogs.chooseFolder(None))
           .traverse(_.attempt)
       )

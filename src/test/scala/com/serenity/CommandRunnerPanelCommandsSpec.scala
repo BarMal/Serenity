@@ -151,18 +151,20 @@ class CommandRunnerPanelCommandsSpec extends AnyFlatSpec with Matchers with Rele
       .unsafeRunSync()
 
     executeCommandThroughRunner(stateManager, "toggle-outline-panel", "toggle-outline-panel")
+    // Section counts arrive with the outline re-parse docking schedules; wait for it.
+    stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
 
     val updatedState = stateManager.getCurrentState.unsafeRunSync()
     val outlineSymbols = updatedState.pinnedSurfaces.collectFirst {
-      case surface @ UiSurface(_, SurfaceContent.Outline(symbols, activeLocation, _), _, _)
+      case surface @ UiSurface(_, SurfaceContent.Outline(symbols, activeLocation, _, _), _, _)
           if isPinnedAt(updatedState, surface, PanelPosition.Right) =>
         symbols -> activeLocation
     }
 
     outlineSymbols shouldBe Some(
       List(
-        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0)),
-        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0))
+        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1), words = Some(1)),
+        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0), level = Some(2), words = Some(0))
       ) -> None // no stored selection: the renderer follows the cursor, so the highlight never freezes at pin time
     )
   }
@@ -197,19 +199,21 @@ class CommandRunnerPanelCommandsSpec extends AnyFlatSpec with Matchers with Rele
       .unsafeRunSync()
 
     executeCommandThroughRunner(stateManager, "toggle-outline-panel", "toggle-outline-panel")
+    // Section counts arrive with the outline re-parse docking schedules; wait for it.
+    stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
 
     val currentState = stateManager.getCurrentState.unsafeRunSync()
     val outlineSymbols = currentState.pinnedSurfaces.collectFirst {
-      case surface @ UiSurface(_, SurfaceContent.Outline(symbols, _, _), _, _)
+      case surface @ UiSurface(_, SurfaceContent.Outline(symbols, _, _, _), _, _)
           if isPinnedAt(currentState, surface, PanelPosition.Right) =>
         symbols
     }
 
     outlineSymbols shouldBe Some(
       List(
-        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0)),
+        Symbol("Chapter One", SymbolKind.Heading, Location(0, 0), level = Some(1), words = Some(1)),
         Symbol("Bookmark 3:5", SymbolKind.Bookmark, Location(2, 4)),
-        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0))
+        Symbol("Scene Two", SymbolKind.Heading, Location(4, 0), level = Some(2), words = Some(0))
       )
     )
   }
@@ -306,7 +310,7 @@ class CommandRunnerPanelCommandsSpec extends AnyFlatSpec with Matchers with Rele
     val updatedState = stateManager.getCurrentState.unsafeRunSync()
     val tree         = updatedState.persisted.layout.workspaceTree
     updatedState.pinnedSurfaces.collect {
-      case surface @ UiSurface(_, SurfaceContent.Outline(_, _, _), _, _) =>
+      case surface @ UiSurface(_, SurfaceContent.Outline(_, _, _, _), _, _) =>
         tree.flatMap(_.positionForSurface(surface.id))
     }.flatten shouldBe List(PanelPosition.Left)
     updatedState.pinnedSurfaces.collect {
@@ -443,7 +447,7 @@ class CommandRunnerPanelCommandsSpec extends AnyFlatSpec with Matchers with Rele
 
     val highlighted = sm.getCurrentState.unsafeRunSync()
     highlighted.surfaceById(PanelId.Outline.surfaceId).map(_.content).collect {
-      case SurfaceContent.Outline(_, location, _) => location
+      case SurfaceContent.Outline(_, location, _, _) => location
     } shouldBe Some(Some(Location(8, 0)))
 
     sm.applyEvent(PanelInputEvent.Activate).unsafeRunSync()

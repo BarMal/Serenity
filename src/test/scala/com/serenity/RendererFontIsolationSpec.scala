@@ -1,7 +1,7 @@
 package com.serenity
 
 import com.serenity.command.{CommandRegistry, CommandRunner}
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, TextAreaInsets}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
@@ -36,6 +36,7 @@ class RendererFontIsolationSpec extends AnyFlatSpec with Matchers:
     val runner = CommandRunner.empty.activate(CommandRegistry.default, AppConfig.default)
     val base = AppState.initial.copy(
       persisted = AppState.initial.persisted.copy(
+        config = AppConfig.default.withTextAreaInsets(TextAreaInsets()),
         buffers = Map(bufferId -> buffer),
         bufferOrder = List(bufferId),
         layout = Layout(
