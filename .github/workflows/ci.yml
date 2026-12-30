@@ -241,6 +241,39 @@ jobs:
             scripts.test_workflow_timeouts \
             -v
 
+  # Packages train their start-up (AOT) cache only in Desktop Package Check, which pull requests from claude/ branches
+  # skip and most others never trigger, so a change that broke training was first seen by the nightly (#3271). This
+  # trains it from the assembled jar on every pull request and reports how close it is to the size the JDK refuses.
+  aot-cache:
+    name: AOT cache trains
+    runs-on: ubuntu-latest
+    # Guess: assembly took about 4 min and training 2 locally; this bounds a hang, not a normal run.
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Restore the sbt cache
+        uses: ./.github/actions/sbt-cache
+
+      - name: Set up sbt launcher
+        uses: sbt/setup-sbt@v1
+
+      - name: Install Xvfb
+        run: ci/apt/ensure-xvfb.sh
+
+      - name: Assemble the jar
+        run: ci/sbt/retry-on-fetch-failure.sh sbt -v assembly
+
+      - name: Train the AOT cache from the jar
+        run: xvfb-run -a -s "-screen 0 1280x800x24" scripts/check-aot-trains.sh target/scala-*/Serenity.jar 120
+
   test:
     # `sbt test` runs as two shards (#2464 item 5), picked by the table Cross-OS uses (project/test-shards.tsv, through
     # SERENITY_TEST_SHARD). One runner spent about 5.5 minutes compiling and 15 testing (train run 51034949322); the

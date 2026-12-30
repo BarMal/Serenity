@@ -120,14 +120,18 @@ if ! compgen -G "$home/.serenity/sessions/*.json" >/dev/null; then
 fi
 # A launch that practises typing draws the start page before it opens its document, so the cache knows both
 # (StartupProbe.startsOnStartPage). --gui is what the app does anyway; it is there so that parsing a flag is recorded.
-training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording -Dserenity.probe.practice=$practice_keys" \
+# The warm-up leaves the command palette out of this launch only: what the palette's search reaches pushed the cache past
+# what the JDK can archive (#3271, scripts/check-aot-trains.sh), and every real launch still warms it up.
+training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording -Dserenity.probe.practice=$practice_keys -Dserenity.warmup.palette=false" \
   --startup-probe --gui "$document"
 if ! grep -q "^SERENITY_PROBE_PRACTISED $practice_keys" "$work_dir/record.log"; then
   cat "$work_dir/record.log" >&2
   echo "The recorded launch never typed its $practice_keys keys, so the cache would not know typing." >&2
   exit 1
 fi
-training_run create "-XX:AOTMode=create -XX:AOTConfiguration=$recording -XX:AOTCache=$cache" --smoke-test "$document"
+# SERENITY_AOT_MAP_LOG names a file for the assembly run's map of what it archived, which scripts/check-aot-trains.sh reads.
+map_log="${SERENITY_AOT_MAP_LOG:+ -Xlog:aot+map=info:file=$SERENITY_AOT_MAP_LOG::filecount=0}"
+training_run create "-XX:AOTMode=create -XX:AOTConfiguration=$recording -XX:AOTCache=$cache$map_log" --smoke-test "$document"
 
 if [[ ! -s "$cache" ]]; then
   cat "$work_dir"/*.log >&2
