@@ -123,3 +123,13 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
 
     endPx shouldBe (40 * metrics.charWidth - insetPx) +- 0.5
   }
+
+  "a two-line list row's second line" should "blank from the row's own edge, not shifted in by the text inset" in {
+    val surface = new MockRenderSurface(60, 6)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = true), insetPx = 6.0)
+
+    val blank = surface.styledPutStringCalls
+      .find(call => call.y == RowY + 1 && call.s.trim.isEmpty && call.s.length == 40)
+      .getOrElse(fail("no blanking pass on the second line"))
+    blank.translationXPx shouldBe 0.0
+  }
