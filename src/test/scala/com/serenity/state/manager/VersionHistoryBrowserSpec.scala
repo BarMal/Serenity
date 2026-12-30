@@ -33,9 +33,9 @@ class VersionHistoryBrowserSpec extends AnyFlatSpec with Matchers:
 
   /** Versions held in memory; `keep` records what it was given, or fails when `keepFails`. */
   final private class StubKeeper(held: List[(Version, Array[Byte])], keepFails: Boolean) extends VersionKeeper:
-    val kept: Ref[IO, List[(VersionReason, String)]] = Ref.unsafe(Nil)
-    val names: Ref[IO, List[Option[String]]]         = Ref.unsafe(Nil)
-    def saved(document: SavedDocument): IO[Unit]     = IO.unit
+    val kept: Ref[IO, List[(VersionReason, String)]]         = Ref.unsafe(Nil)
+    val names: Ref[IO, List[Option[String]]]                 = Ref.unsafe(Nil)
+    def saved(document: SavedDocument): IO[Unit]             = IO.unit
     def opened(document: Path, bytes: Array[Byte]): IO[Unit] = IO.unit
 
     def keep(
