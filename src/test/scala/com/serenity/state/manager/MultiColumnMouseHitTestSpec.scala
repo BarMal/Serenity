@@ -57,7 +57,7 @@ class MultiColumnMouseHitTestSpec extends AnyFlatSpec with Matchers:
 
   private def targeting(state: AppState): EditorMouseTargeting =
     val cacheRef = Ref.unsafe[IO, Option[MouseTargetCache]](None)
-    new EditorMouseTargeting(EditorMouseTargetingPort(cacheRef, authoritativeScene))
+    new EditorMouseTargeting(EditorMouseTargetingPort(cacheRef, authoritativeScene, _ => IO.none))
 
   private def sceneOf(state: AppState) =
     authoritativeScene.forState(state, viewportSize)

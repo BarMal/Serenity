@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.InterfaceDensity
+import com.serenity.config.{AppConfig, InterfaceDensity, ListRowShape, ListRows}
 import com.serenity.state.models.SurfaceContent
 
 /** A device-independent rectangle used at the floating-surface boundary. */
@@ -347,16 +347,25 @@ object SurfaceFrameLayout:
   /** Minimum physical height for pointer-operable surface controls at the selected density. A context menu item is its
     * own one-row target below Spacious (#2389), so its pitch equals its hit region and no dead row sits between items.
     */
-  def itemTargetRowsFor(content: SurfaceContent, density: InterfaceDensity): Int =
+  def itemTargetRowsFor(content: SurfaceContent, config: AppConfig): Int =
+    itemTargetRowsFor(content, config.interfaceDensity, config.listRows)
+
+  def itemTargetRowsFor(content: SurfaceContent, density: InterfaceDensity, listRows: ListRows): Int =
     content match
       case SurfaceContent.ContextMenu(_) =>
         density match
           case InterfaceDensity.Compact | InterfaceDensity.Comfortable => 1
           case InterfaceDensity.Spacious                               => minimumTargetRows(density)
-      case SurfaceContent.CommandPalette(_) | SurfaceContent.CommandRunnerPeek(_) |
-          SurfaceContent.ContextualToolbar(_) =>
-        minimumTargetRows(density)
-      case _ => 1
+      case SurfaceContent.CommandPalette(_) | SurfaceContent.CommandRunnerPeek(_) =>
+        listRowTargetRows(ListRowShape.forSetting(listRows, density), density)
+      case SurfaceContent.ContextualToolbar(_) => minimumTargetRows(density)
+      case _                                   => 1
+
+  /** Two-line rows need both lines at every density; one-line rows keep the density's own target height. */
+  def listRowTargetRows(shape: ListRowShape, density: InterfaceDensity): Int =
+    shape match
+      case ListRowShape.TwoLine => 2
+      case ListRowShape.OneLine => minimumTargetRows(density)
 
   def minimumTargetRows(density: InterfaceDensity): Int =
     density match

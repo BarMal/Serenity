@@ -267,6 +267,7 @@ class PanelContentResolverSpec extends AnyFlatSpec with Matchers:
 
     floating.rows.map(_.plainText) shouldBe List("Global", "Save: ctrl+s")
     narrow.rows.map(_.plainText) shouldBe List("Global", "Save: ctrl+s")
+    floating.rows.map(_.segments.map(_.tone)) shouldBe List(List(OverlayTone.Muted), Nil)
   }
 
   // ── resolveTabList ──────────────────────────────────────────────────────────

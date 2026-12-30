@@ -107,11 +107,11 @@ class ConfigVersioningSpec extends AnyFlatSpec with Matchers with OptionValues:
   }
 
   "a newer config" should "load, be reported, keep its version and unknown keys on save, and be backed up first" in {
-    val original = baselineText.replace(currentVersionLine, "config.version = 7\n") + "future.key = 1\n"
+    val original = baselineText.replace(currentVersionLine, "config.version = 8\n") + "future.key = 1\n"
     val file     = tempFile(original)
     val result   = ConfigManager.parseConfigResult(file)
 
-    result.report.versionStatus shouldBe ConfigVersionStatus.Newer(ConfigVersion(7))
+    result.report.versionStatus shouldBe ConfigVersionStatus.Newer(ConfigVersion(8))
     val notice = ConfigNotice.forLoad(file, result.report).value
     notice should include("newer Serenity")
     notice should include("kept but ignored")
@@ -124,7 +124,7 @@ class ConfigVersioningSpec extends AnyFlatSpec with Matchers with OptionValues:
       Right(())
 
     val written = ConfigFactory.parseFile(file.toFile)
-    written.getInt("config.version") shouldBe 7
+    written.getInt("config.version") shouldBe 8
     written.getInt("future.key") shouldBe 1
     backups(file).map(Files.readString) shouldBe List(original)
   }

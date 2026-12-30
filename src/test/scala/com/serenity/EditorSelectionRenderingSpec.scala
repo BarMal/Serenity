@@ -85,7 +85,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.ChromeOn.config.withLineNumbers(false)
+            config = com.serenity.ChromeOn.filledHeaders.withLineNumbers(false)
           )
       )
     val viewport = ViewportSize(80, 24)
@@ -145,7 +145,7 @@ class EditorSelectionRenderingSpec extends AnyFlatSpec with Matchers:
               workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
             ),
             theme = Theme.light,
-            config = com.serenity.ChromeOn.config.withLineNumbers(true)
+            config = com.serenity.ChromeOn.filledHeaders.withLineNumbers(true)
           )
       )
     val viewport = ViewportSize(80, 24)

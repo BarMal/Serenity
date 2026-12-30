@@ -6,6 +6,7 @@ import com.serenity.ui.fonts.FontLoader
 /** Language tools and typography: syntax highlighting, spell check, fonts. */
 private[config] object ConfigFieldsLanguageAndTypography:
 
+  import AppConfigOps.withUnhighlightedCode
   import ConfigFieldSyntax.*
   import FieldCodec.*
 
@@ -16,6 +17,10 @@ private[config] object ConfigFieldsLanguageAndTypography:
     )(
       _.languageToolsConfig.syntaxHighlightingEnabled,
       (config, value) => config.withSyntaxHighlighting(value)
+    ),
+    field("editor.unhighlighted_code")(enumerated(UnhighlightedCode.fromConfigKey, _.configKey))(
+      _.languageToolsConfig.unhighlightedCode,
+      (config, value) => config.withUnhighlightedCode(value)
     ),
     field("editor.smart_punctuation", "smart_punctuation")(boolean)(
       _.languageToolsConfig.smartPunctuationEnabled,

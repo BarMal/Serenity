@@ -55,7 +55,8 @@ final private[renderer] case class FramePanels(
 
   /** Floating overlays in paint order. */
   def floating: List[TextOverlayView] =
-    overlays.tabBar.toList ++ overlays.aboveCursorStack ++ belowCursorOverlays ++ overlays.cornerStack
+    overlays.menuBar.toList ++ overlays.tabBar.toList ++ overlays.aboveCursorStack ++ belowCursorOverlays ++
+      overlays.cornerStack
 
   def belowCursorOverlays: List[TextOverlayView] =
     if overlays.belowCursorStack.nonEmpty then overlays.belowCursorStack else overlays.belowCursor.toList
@@ -65,7 +66,8 @@ final private[renderer] case class FramePanels(
   /** Every panel on screen this frame, for dropping the records of those that have gone. */
   def activeIds(state: AppState): Set[SurfaceId] =
     RendererFloatingPanels.pinnedAndExpandedSurfaces(state).map(_.id).toSet ++
-      (overlays.aboveCursorStack ++ overlays.belowCursorStack ++ overlays.cornerStack ++ overlays.tabBar.toList)
+      (overlays.aboveCursorStack ++ overlays.belowCursorStack ++ overlays.cornerStack ++ overlays.tabBar.toList ++
+        overlays.menuBar.toList)
         .flatMap(_.surfaceId)
 
 private[renderer] object FramePanels:

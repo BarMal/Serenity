@@ -9,9 +9,8 @@ import com.serenity.ui.layout.WrappedLineCache
 
 /** Commits the pure [[NavigationTransitions]] result for a navigation or comment command. */
 final private[manager] class StateManagerNavigationEffects(
-    currentState: IO[AppState],
     logger: org.typelevel.log4cats.Logger[IO],
-    commitState: (AppState, AppState) => IO[Unit],
+    transitions: TransitionCommit,
     interpretEffect: AppEffect => IO[Unit],
     wrapCache: WrappedLineCache = WrappedLineCache.Uncached
 ):
@@ -26,10 +25,13 @@ final private[manager] class StateManagerNavigationEffects(
     commit(NavigationTransitions.navigation(intent, _, wrapCache = wrapCache))
 
   private def commit(transition: AppState => NavigationOutcome): IO[Unit] =
-    currentState.flatMap { current =>
-      transition(current) match
-        case NavigationOutcome.Applied(result) =>
-          commitState(result.state, current) >> result.effects.traverse_(interpretEffect)
-        case NavigationOutcome.Ignored(debugLog) =>
-          debugLog.traverse_(logger.debug(_))
-    }
+    transitions
+      .commitTransitionReturning { current =>
+        transition(current) match
+          case NavigationOutcome.Applied(result)   => (result.state, Right(result.effects))
+          case NavigationOutcome.Ignored(debugLog) => (current, Left(debugLog))
+      }
+      .flatMap {
+        case Right(effects) => effects.traverse_(interpretEffect)
+        case Left(debugLog) => debugLog.traverse_(logger.debug(_))
+      }

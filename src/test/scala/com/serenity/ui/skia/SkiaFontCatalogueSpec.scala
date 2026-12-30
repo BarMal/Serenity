@@ -15,8 +15,8 @@ final class SkiaFontCatalogueSpec extends AnyFlatSpec with Matchers:
     catalogue.monospace.headOption shouldBe Some(FontLoader.BundledCodeFontFamily)
   }
 
-  it should "offer the bundled prose family first, then the logical sans-serif family, among the text families" in {
-    catalogue.text.take(2) shouldBe List(FontLoader.BundledProseFontFamily, LogicalFontFamilies.SansSerif)
+  it should "offer the bundled prose families first, then the logical sans-serif family, among the text families" in {
+    catalogue.text.take(4) shouldBe List("Noto Sans", "Noto Serif", "Courier Prime", LogicalFontFamilies.SansSerif)
   }
 
   it should "offer the UI the same families as the prose" in {

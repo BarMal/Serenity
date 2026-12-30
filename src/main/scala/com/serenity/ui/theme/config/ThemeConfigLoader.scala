@@ -1,9 +1,11 @@
 package com.serenity.ui.theme.config
 
 import java.nio.file.{Files, Path, Paths}
+import java.util.zip.ZipFile
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
+import scala.util.control.NonFatal
 
 import cats.effect.IO
 import pureconfig.*
@@ -18,6 +20,23 @@ object ThemeConfigLoader:
     */
   def bundledThemesFallback: List[String] =
     com.serenity.ui.theme.DefaultThemes.allInternal.keys.toList.sorted
+
+  /** The themes in `folder` of what the application was loaded from: its jar when packaged, a folder of classes when
+    * not.
+    */
+  private[config] def themeNamesIn(application: Path, folder: String): List[String] =
+    val files =
+      if Files.isDirectory(application) then entriesOf(application.resolve(folder)).map(_.getFileName.toString)
+      else jarEntriesUnder(application, s"$folder/")
+    files.filter(_.endsWith(".conf")).map(_.stripSuffix(".conf")).sorted
+
+  private def jarEntriesUnder(jar: Path, prefix: String): List[String] =
+    Using.resource(new ZipFile(jar.toFile))(
+      _.stream().iterator().asScala.map(_.getName).filter(_.startsWith(prefix)).map(_.stripPrefix(prefix)).toList
+    )
+
+  private def entriesOf(folder: Path): List[Path] =
+    Using.resource(Files.list(folder))(_.iterator().asScala.toList)
 
 class ThemeConfigLoader:
 
@@ -51,7 +70,10 @@ class ThemeConfigLoader:
     IO.blocking {
       if !Files.exists(themesDir) || !Files.isDirectory(themesDir) then List.empty
       else
-        entriesOf(themesDir).filter(path => path.toString.endsWith(".conf") || path.toString.endsWith(".hocon")).sorted
+        ThemeConfigLoader
+          .entriesOf(themesDir)
+          .filter(path => path.toString.endsWith(".conf") || path.toString.endsWith(".hocon"))
+          .sorted
     }
 
   /** Get default themes directory in resources */
@@ -73,28 +95,11 @@ class ThemeConfigLoader:
   /** List bundled theme files from resources */
   def listBundledThemes: IO[List[String]] =
     IO.blocking {
-      // Try to read resource directory - this is a simple implementation
-      // In production, you might want to use a more robust resource scanning approach
-      val resourceUrl = getClass.getClassLoader.getResource(getDefaultThemesResourcePath)
-      if resourceUrl != null then
-        try
-          val resourcePath = Paths.get(resourceUrl.toURI)
-          if Files.exists(resourcePath) && Files.isDirectory(resourcePath) then
-            entriesOf(resourcePath)
-              .map(_.getFileName.toString)
-              .filter(_.endsWith(".conf"))
-              .map(_.stripSuffix(".conf"))
-              .sorted
-          else List.empty
-        catch
-          case _: Exception =>
-            // Can't read from resources (e.g., in JAR) -- fall back to the actual internal theme keys.
-            ThemeConfigLoader.bundledThemesFallback
-      else List.empty
+      try
+        val application = Paths.get(getClass.getProtectionDomain.getCodeSource.getLocation.toURI)
+        ThemeConfigLoader.themeNamesIn(application, getDefaultThemesResourcePath)
+      catch case NonFatal(_) => ThemeConfigLoader.bundledThemesFallback
     }
-
-  private def entriesOf(folder: Path): List[Path] =
-    Using.resource(Files.list(folder))(_.iterator().asScala.toList)
 
   private def loadThemeConfig(
     configSource: ConfigSource,

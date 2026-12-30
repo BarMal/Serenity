@@ -1,12 +1,12 @@
 package com.serenity
 
-import java.awt.{Font, Rectangle}
+import java.awt.Rectangle
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.unused
 
 import com.serenity.state.manager.RenderCaches
-import com.serenity.testkit.{ArgbPixels, AwtFonts, TestMeasure}
+import com.serenity.testkit.{ArgbPixels, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{FontSpec, RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.ui.skia.{PaintLog, SkiaRenderSurface, SkiaTextCaches, SkiaThumbInk}
@@ -74,50 +74,11 @@ trait FrameBackend:
     onKeptOff: List[PixelRect] => Unit = _ => ()
   ): RenderSurface
 
-  /** The surface over an AWT font, for the specs that still build one (#2660): only one alternative of an overload may
-    * have defaults, so the screen comes in a second alternative.
-    */
-  final def surfaceOver(
-    frame: FramePixels,
-    metrics: CellMetrics,
-    font: Font,
-    logicalWidthPx: Int,
-    logicalHeightPx: Int,
-    scale: Double,
-    persists: Boolean,
-    caches: RenderCaches
-  ): RenderSurface =
-    surfaceOver(frame, metrics, AwtFonts.spec(font), logicalWidthPx, logicalHeightPx, scale, persists, caches)
-
-  final def surfaceOver(
-    frame: FramePixels,
-    metrics: CellMetrics,
-    font: Font,
-    logicalWidthPx: Int,
-    logicalHeightPx: Int,
-    scale: Double,
-    persists: Boolean,
-    caches: RenderCaches,
-    screen: Option[ScreenIdentity]
-  ): RenderSurface =
-    surfaceOver(frame, metrics, AwtFonts.spec(font), logicalWidthPx, logicalHeightPx, scale, persists, caches, screen)
-
 /** The renderer the pixel specs paint with: a frame and a surface painting into it, read back as an image. */
 object ReferenceFrames:
 
   final case class Painted(frame: FramePixels, surface: RenderSurface):
     def pixels: ArgbPixels = frame.pixels
-
-  /** The frame over an AWT font, for the specs that still build one (#2660). */
-  def over(
-    widthPx: Int,
-    heightPx: Int,
-    metrics: CellMetrics,
-    font: Font,
-    logicalWidthPx: Int,
-    logicalHeightPx: Int
-  ): Painted =
-    over(widthPx, heightPx, metrics, AwtFonts.spec(font), logicalWidthPx, logicalHeightPx)
 
   def over(
     widthPx: Int,

@@ -8,7 +8,7 @@ import com.serenity.command.{CommandId, CommandRegistry, CommandUsageHistory}
 import com.serenity.config.*
 import com.serenity.io.FileManager
 import com.serenity.state.models.*
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{DefaultThemeName, Theme}
 
 /** The persisted session file's own schema version -- distinct from [[com.serenity.config.ConfigVersion]], which
   * versions the separate config file format.
@@ -41,7 +41,14 @@ final case class SessionState(
     // Keyed by `ChromeElement.configKey`. Added without a schema bump: an older build ignores it, losing only the lock.
     lockedChrome: List[String] = Nil,
     schemaVersion: SchemaVersion = SessionState.CurrentSchemaVersion
-)
+):
+
+  /** Whether this names the old default theme and was saved while it was the default. */
+  def movesToDefaultTheme: Boolean =
+    schemaVersion.value < SessionState.DefaultThemeSchema.value && themeName == DefaultThemeName.Previous
+
+  /** The theme to restore this in. */
+  def restoredThemeName: String = if movesToDefaultTheme then DefaultThemeName.Current else themeName
 
 /** A [[SessionState]] whose buffers' unsaved text is left out, keyed by buffer id, for the content store to take. */
 final private[session] case class SessionSnapshot(state: SessionState, unsavedText: Map[Int, UnsavedText])
@@ -70,11 +77,23 @@ object SessionState:
     * Schema version 7 marks a session saved since the prose and UI default became the bundled Noto Sans (#2788): an
     * older one spells the old default, `SansSerif`, out and is restored with it moved to the new one, while a newer
     * one's `SansSerif` is a choice.
+    *
+    * Schema version 8 marks a session saved since the minimal layout keeps a margin beside the text: an older one's
+    * zero margins are the old default and are restored as the new one, while a newer one's are a choice.
+    *
+    * Schema version 9 marks a session saved since the default theme became Harbour: every session names its theme,
+    * chosen or not, so an older one naming the old default is restored in the new one, while a newer one's is a choice.
     */
-  val CurrentSchemaVersion: SchemaVersion = SchemaVersion(7)
+  val CurrentSchemaVersion: SchemaVersion = SchemaVersion(9)
 
   /** The first schema version whose `SansSerif` prose or UI family is a choice rather than the old default. */
   val BundledProseFontSchema: SchemaVersion = SchemaVersion(7)
+
+  /** The first schema version whose zero text margin is a choice rather than the old default. */
+  val TextMarginSchema: SchemaVersion = SchemaVersion(8)
+
+  /** The first schema version whose `dark` theme is a choice rather than the old default. */
+  val DefaultThemeSchema: SchemaVersion = SchemaVersion(9)
 
   def fromAppState(appState: AppState, persistUnsaved: Boolean = true): SessionState =
     assemble(appState, orderedBuffers(appState).map(SessionBuffer.fromBuffer(_, persistUnsaved)))
