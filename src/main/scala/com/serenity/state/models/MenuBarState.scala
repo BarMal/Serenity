@@ -2,11 +2,12 @@ package com.serenity.state.models
 
 import com.serenity.config.MenuBarMode
 
-/** The menu bar the application draws itself, for a window that has none of its own (#2380). `open` is the title whose
-  * menu is open; the highlighted item is the dropdown's own.
+/** The menu bar the application draws itself, for a window that has none of its own (#2380). `titles` are its menus'
+  * names in order and `open` the index of the one whose menu is open; the highlighted item is the dropdown's own.
   */
 final case class MenuBarState(
     presence: MenuBarState.Presence = MenuBarState.Presence.Absent,
+    titles: List[String] = Nil,
     isRevealed: Boolean = false,
     open: Option[Int] = None
 ):

@@ -425,6 +425,8 @@ object UiSurface:
     */
   val TabBarSurfaceId: SurfaceId = SurfaceId("tab-bar")
 
+  val MenuBarSurfaceId: SurfaceId = SurfaceId("menu-bar")
+
   def fromPanelContent(id: SurfaceId, content: PanelContent): UiSurface =
     UiSurface(
       id = id,
