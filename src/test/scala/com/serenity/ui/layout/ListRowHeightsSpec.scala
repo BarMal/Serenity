@@ -48,10 +48,30 @@ class ListRowHeightsSpec extends AnyFlatSpec with Matchers:
     val palette = SurfaceContent.CommandPalette(CommandRunner.empty)
 
     SurfaceFrameLayout.itemTargetRowsFor(palette, InterfaceDensity.Compact, ListRows.Auto, cellGrid = false) shouldBe 1
-    SurfaceFrameLayout.itemTargetRowsFor(palette, InterfaceDensity.Compact, ListRows.TwoLine, cellGrid = false) shouldBe 3
-    SurfaceFrameLayout.itemTargetRowsFor(palette, InterfaceDensity.Comfortable, ListRows.Auto, cellGrid = false) shouldBe 3
-    SurfaceFrameLayout.itemTargetRowsFor(palette, InterfaceDensity.Spacious, ListRows.OneLine, cellGrid = false) shouldBe 2
-    SurfaceFrameLayout.itemTargetRowsFor(palette, InterfaceDensity.Comfortable, ListRows.Auto, cellGrid = true) shouldBe 2
+    SurfaceFrameLayout.itemTargetRowsFor(
+      palette,
+      InterfaceDensity.Compact,
+      ListRows.TwoLine,
+      cellGrid = false
+    ) shouldBe 3
+    SurfaceFrameLayout.itemTargetRowsFor(
+      palette,
+      InterfaceDensity.Comfortable,
+      ListRows.Auto,
+      cellGrid = false
+    ) shouldBe 3
+    SurfaceFrameLayout.itemTargetRowsFor(
+      palette,
+      InterfaceDensity.Spacious,
+      ListRows.OneLine,
+      cellGrid = false
+    ) shouldBe 2
+    SurfaceFrameLayout.itemTargetRowsFor(
+      palette,
+      InterfaceDensity.Comfortable,
+      ListRows.Auto,
+      cellGrid = true
+    ) shouldBe 2
   }
 
   it should "leave surfaces that are not lists unaffected by the setting" in

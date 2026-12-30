@@ -117,7 +117,8 @@ class CommandPaletteHeightSpec extends AnyFlatSpec with Matchers:
     def frameHeight(viewport: ViewportSize): Int =
       LayoutEngine.calculateLayout(state, viewport).belowCursorOverlayRect.map(_.height).getOrElse(0)
 
-    itemSlots(ViewportSize(120, 60)) should be >= 10
+    // At least 20 rows of items: ten 2-row items before two-line rows took 3 cells, so fewer, taller items now.
+    itemSlots(ViewportSize(120, 60)) * SurfaceFrameLayout.itemTargetRowsFor(commandSurface.content, state) should be >= 20
     itemSlots(ViewportSize(120, 60)) should be > itemSlots(ViewportSize(120, 30))
     // Never more than the configured share of the space below the caret, and never fewer than the density's minimum.
     frameHeight(ViewportSize(120, 60)) should be <= 36

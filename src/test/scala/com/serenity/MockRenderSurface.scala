@@ -54,6 +54,7 @@ class MockRenderSurface(
   private val currentPixelTranslation     = AtomicReference(PixelTranslationCall(0.0, 0.0))
   final case class PutStringCall(x: Int, y: Int, s: String)
   final case class PutStringPixelYCall(x: Int, y: Int, pixelY: Int, text: String)
+
   final case class StyledPutStringCall(
       x: Int,
       y: Int,
@@ -62,6 +63,7 @@ class MockRenderSurface(
       translationXPx: Double,
       translationYPx: Double = 0.0
   )
+
   private val styledPutStringCallsBuffer = scala.collection.mutable.ListBuffer.empty[StyledPutStringCall]
 
   private val chars                      = Array.fill(height, width)(' ')

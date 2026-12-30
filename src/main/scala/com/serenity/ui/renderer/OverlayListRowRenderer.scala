@@ -26,7 +26,8 @@ private[renderer] object OverlayListRowRenderer:
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     pixelY: Option[Int],
-    textInsetPx: Double
+    textInsetPx: Double,
+    pixelHeight: Option[Int] = None
   ): Unit =
     val cellWidthPx = cellMetrics.charWidth.toDouble
     val measuring   = surface.text.measuresText && cellWidthPx > 0
@@ -46,6 +47,10 @@ private[renderer] object OverlayListRowRenderer:
       else ListRowLayout.place(parts, shape, width.toDouble, 1.0, _.length.toDouble)
     val unitPx    = if measuring then 1.0 else cellWidthPx
     val firstLine = pixelY.getOrElse(cellMetrics.toPixelY(y))
+    val heightPx  = pixelHeight.getOrElse(2 * cellMetrics.lineHeight)
+    val (titleLineOffsetPx, descriptionLineOffsetPx) =
+      if measuring then ListRowLayout.lineOffsetsPx(shape, heightPx.toDouble, cellMetrics.lineHeight.toDouble)
+      else (0.0, 0.0)
 
     def draw(piece: ListRowPiece, segment: OverlaySegment, bold: Boolean): Unit =
       val offsetPx = piece.x * unitPx
@@ -56,8 +61,9 @@ private[renderer] object OverlayListRowRenderer:
       def clipped(paint: => Unit): Unit =
         surface.panelOutlines.fold(paint)(_.withRectClip(x, lineY, width, 1)(paint))
       // The glyph pass is shifted in by the text inset, so the clip steps back out to sit on the row itself.
+      val lineOffsetPx = if piece.line == 0 then titleLineOffsetPx else descriptionLineOffsetPx
       surface.text.withLogicalPixelRow(lineY, firstLine + piece.line * cellMetrics.lineHeight) {
-        surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
+        surface.pixels.withPixelTranslation(-textInsetPx, lineOffsetPx) {
           clipped {
             val inRow = if measuring then offsetPx - column * cellWidthPx else 0.0
             surface.pixels.withPixelTranslation(textInsetPx + inRow, 0.0) {
@@ -84,9 +90,13 @@ private[renderer] object OverlayListRowRenderer:
       surface.setForegroundColor(rowForeground)
       surface.setBackgroundColor(rowBackground)
       // The glyph pass is shifted in by the text inset; the blank is the row's background, so it starts at the row.
-      surface.text.withLogicalPixelRow(y + 1, firstLine + cellMetrics.lineHeight) {
-        surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
-          CharacterRenderer.renderStringPlain(surface, x, y + 1, " " * width)
+      // Every cell row below the first is blanked: the row painter clears only that first one.
+      val rows = math.max(2, heightPx / math.max(1, cellMetrics.lineHeight))
+      (1 until rows).foreach { line =>
+        surface.text.withLogicalPixelRow(y + line, firstLine + line * cellMetrics.lineHeight) {
+          surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
+            CharacterRenderer.renderStringPlain(surface, x, y + line, " " * width)
+          }
         }
       }
 

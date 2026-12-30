@@ -204,7 +204,7 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
       description = Some(OverlaySegment("Points", tone = OverlayTone.Muted)),
       trailing = Some(OverlaySegment("18"))
     )
-    val row = OverlayRow.list(editing, ListRowShape.TwoLine, selected = true)
+    val row   = OverlayRow.list(editing, ListRowShape.TwoLine, selected = true)
     val shown = row.copy(cursorColumn = Some(row.plainText.length))
     def caretY(heightPx: Option[Int]) =
       OverlayRowPainter

@@ -189,7 +189,7 @@ object AccessibilitySnapshot:
     state: AppState
   ): List[AccessibleNode] =
     val frame      = SurfaceFrameLayout.forContent(frameRect, content)
-    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
+    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state)
     val itemWindow = frame.itemWindow(
       itemCount = items.size,
       selectedIndex = runner.selectedIndex,
@@ -241,7 +241,7 @@ object AccessibilitySnapshot:
   ): List[AccessibleNode] =
     val frame = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextMenu(menu))
     val targetRows =
-      SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config)
+      SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state)
     val window = frame.itemWindow(
       menu.items.size,
       menu.selectedIndex,
@@ -331,11 +331,8 @@ object AccessibilitySnapshot:
     frameRect: LayoutRect,
     state: AppState
   ): List[AccessibleNode] =
-    val frame = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextualToolbar(toolbarState))
-    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(
-      SurfaceContent.ContextualToolbar(toolbarState),
-      state.persisted.config
-    )
+    val frame      = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextualToolbar(toolbarState))
+    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextualToolbar(toolbarState), state)
     val items      = ContextualToolbar.itemsFor(state)
     val normalized = toolbarState.normalized(items)
     val rows       = ContextualToolbarLayout.rowGroups(items, frame.contentRect.width.max(1), normalized.displayMode)
