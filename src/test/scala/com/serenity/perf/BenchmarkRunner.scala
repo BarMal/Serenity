@@ -26,7 +26,9 @@ object BenchmarkRunner:
       "tui.input.",
       "skia.",
       "skia_gl.",
-      "novel."
+      "novel.",
+      "readout.",
+      "readout_off."
     )
 
   private[perf] def tracksAllocation(name: String): Boolean =

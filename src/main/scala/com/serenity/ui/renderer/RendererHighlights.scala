@@ -35,8 +35,8 @@ object RendererHighlights:
             rect,
             screenY,
             lineTopPx,
-            theme.highlighted.foreground,
-            theme.highlighted.background,
+            theme.selection.foreground,
+            theme.selection.background,
             context,
             snapshot,
             selectionStart,
@@ -252,8 +252,8 @@ object RendererHighlights:
 
   /** A misspelling (#1809) is a squiggle under the word in the theme's error colour, not a recoloured background: prose
     * stays readable and the mark reads as an error rather than as the warning or search highlight the shared diagnostic
-    * background used to resemble. A cell surface has no sub-cell pixels, so there the word is underlined in the error
-    * colour instead.
+    * background used to resemble. Code laid out on the cell grid is marked the same way. A terminal has no sub-cell
+    * pixels, so there the word is underlined in the error colour instead.
     *
     * The squiggle stops at `clipBottomPx`, the pane's bottom edge, as the row's text does: below it the pixels belong
     * to no row's band, so a frame that keeps the row would clear them and one that draws it again would not.
@@ -273,7 +273,7 @@ object RendererHighlights:
     fallback: Option[CellFallback]
   ): Unit =
     val colour = theme.error.foreground
-    if RendererPaneSetup.usesMeasuredDrawing(snapshot, context) then
+    if surface.text.measuresText then
       val lineOriginPx = context.cellMetrics.toPixelX(rect.x).toFloat
       val startXPx     = lineOriginPx + visualLine.xForColumn(rangeStart).getOrElse(visualLine.widthPx)
       val endXPx       = lineOriginPx + visualLine.xForColumn(rangeEnd).getOrElse(visualLine.widthPx)

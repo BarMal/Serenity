@@ -151,6 +151,7 @@ private[manager] trait StateManagerEffectHandlersHarness:
         callsVar.update(_ :+ s"recoverDiscardedText:$copyId")
       def forceSaveExistingBuffer(id: BufferId): IO[Unit] = callsVar.update(_ :+ s"forceSaveExistingBuffer:$id")
       def loadFile(path: Path): IO[Unit]                  = filePersistence.loadFile(path)
+      def openFileAtLine(path: Path, line: Int): IO[Unit] = filePersistence.openFileAtLine(path, line)
       def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
         filePersistence.openFromExplorer(path, preview)
       def openFile(path: Path): IO[Unit]               = filePersistence.openFile(path)

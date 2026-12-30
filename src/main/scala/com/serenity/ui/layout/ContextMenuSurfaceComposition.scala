@@ -76,7 +76,7 @@ object ContextMenuSurfaceComposition:
           SurfaceFocusId(s"context-menu-item-$absoluteIndex"),
           selected = absoluteIndex == menu.selectedIndex,
           rowRect(bounds, y - content.y)
-        )
+        ).copy(dividerAbove = item.startsGroup && index > 0)
     }
 
     val footerBoxes = slots.collect {

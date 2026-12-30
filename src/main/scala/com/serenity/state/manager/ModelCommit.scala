@@ -11,12 +11,15 @@ import com.serenity.ui.layout.WrappedLineCache
   * writes. Every app-state write is validated by `StateManagerOperationBoundary.prepareCommit`, and a write that leaves
   * the app state the very instance already committed runs neither validation nor follow-up work (#1845).
   *
-  * Transitions run inside `Ref.modify`, which may retry them, so they must be pure.
+  * Transitions run inside `Ref.modify`, which may retry them, so they must be pure. A write that replaces the app state
+  * with one its caller built earlier (`commitState`, `commitValidated`) must run on the dispatcher, where nothing else
+  * can land between that read and this write; `guard` checks it (#3240).
   */
 final private[manager] class ModelCommit(
     modelRef: Ref[IO, Model],
     operations: StateManagerOperationBoundary,
-    wrapCache: WrappedLineCache
+    wrapCache: WrappedLineCache,
+    guard: CommitGuard
 ):
 
   def model: IO[Model] = modelRef.get
@@ -47,7 +50,7 @@ final private[manager] class ModelCommit(
     * of the model as they were.
     */
   def commitValidated(fallbackState: AppState)(transition: Model => Model): IO[Unit] =
-    commit(current => Some((transition(current), fallbackState)))
+    guard.check >> commit(current => Some((transition(current), fallbackState)))
 
   /** [[commitValidated]] for a model whose app state was already prepared for commit over `preparedOver`, as each key
     * of a typed run is when it is stepped, that hands back the commit's follow-up work (see
@@ -59,7 +62,7 @@ final private[manager] class ModelCommit(
   def commitPreparedDeferringFollowUps(preparedOver: AppState, fallbackState: AppState)(
     transition: Model => Model
   ): IO[IO[Unit]] =
-    modelRef
+    guard.check >> modelRef
       .modify(current => outcome(current, Some((transition(current), fallbackState)), Some(preparedOver)))
       .map(_.void)
 
@@ -143,7 +146,13 @@ private[manager] object ModelCommit:
     val retained = ClosedBufferRetention.forgetting(previous, next)
     ModeTransition.settled(
       previous,
-      retained.copy(app = OffscreenCursorSurfacesPolicy.settled(previous, retained.app, wrapCache))
+      retained.copy(app =
+        OffscreenCursorSurfacesPolicy.settled(
+          previous,
+          PaneSizeSettled.settled(previous, retained.app, wrapCache),
+          wrapCache
+        )
+      )
     )
 
   /** Folds the reducer effects that only change the model itself -- undo bookkeeping -- into `model`, so they commit in
