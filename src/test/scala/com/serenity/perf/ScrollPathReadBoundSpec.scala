@@ -6,8 +6,8 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.ScrollDown
 import com.serenity.rope.{Balance, Leaf}
-import com.serenity.state.manager.DamageProducer
 import com.serenity.state.manager.StateManagerTestFacade.updateState
+import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.*
 import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,15 +20,23 @@ class ScrollPathReadBoundSpec extends AnyFlatSpec with Matchers with ReleasesSta
 
   given Balance = Balance.default
 
-  final private class CountingRope(text: String, val lineReads: AtomicInteger) extends Leaf(text):
+  final private class CountingRope(
+      text: String,
+      val lineReads: AtomicInteger,
+      furthest: AtomicInteger = AtomicInteger(0)
+  ) extends Leaf(text):
+
+    private def read(line: Int): Unit =
+      val _ = lineReads.incrementAndGet()
+      val _ = furthest.accumulateAndGet(line, math.max)
 
     override def getLine(lineIndex: Int): Option[String] =
-      lineReads.incrementAndGet()
+      read(lineIndex)
       super.getLine(lineIndex)
 
     override def linesIteratorFrom(lineIndex: Int): Iterator[(Int, String)] =
       super.linesIteratorFrom(lineIndex).map { line =>
-        lineReads.incrementAndGet()
+        read(line._1)
         line
       }
 
@@ -36,19 +44,24 @@ class ScrollPathReadBoundSpec extends AnyFlatSpec with Matchers with ReleasesSta
   private val margin    = 100
   private val text      = (1 to lineTotal).map(line => s"line number $line of the long document").mkString("\n")
 
-  private def readsPerStep(config: AppConfig): List[(String, Int)] =
+  /** A session with its caret halfway down the document, whose line reads are counted from here on. */
+  private def countedSession(config: AppConfig, reads: AtomicInteger, furthest: AtomicInteger): StateManager =
     val (stateManager, bufferId) =
       LaptopFrameBenchmarks.stateManagerHolding(text, config, cursorLine = lineTotal / 2, cursorColumn = 4)
-    val reads = AtomicInteger(0)
     stateManager
       .updateState(state =>
         state.copy(persisted = state.persisted.copy(buffers = state.persisted.buffers.map {
           case (`bufferId`, buffer) =>
-            bufferId -> buffer.copy(document = buffer.document.copy(content = CountingRope(text, reads)))
+            bufferId -> buffer.copy(document = buffer.document.copy(content = CountingRope(text, reads, furthest)))
           case other => other
         }))
       )
       .unsafeRunSync()
+    stateManager
+
+  private def readsPerStep(config: AppConfig): List[(String, Int)] =
+    val reads             = AtomicInteger(0)
+    val stateManager      = countedSession(config, reads, AtomicInteger(0))
     val caches            = TestMeasure.renderCaches()
     val image             = LaptopFrameBenchmarks.frameImage()
     def current: AppState = stateManager.getCurrentState.unsafeRunSync()
@@ -80,3 +93,12 @@ class ScrollPathReadBoundSpec extends AnyFlatSpec with Matchers with ReleasesSta
     readsPerStep(AppConfig.conventional.withWordWrap(false)).foreach { (step, count) =>
       withClue(s"$step read $count lines: ")(count should be <= margin)
     }
+
+  "The first wheel step of a session" should "read no line far below the pane" in {
+    val furthest     = AtomicInteger(0)
+    val stateManager = countedSession(AppConfig.conventional, AtomicInteger(0), furthest)
+    furthest.set(0)
+    stateManager.applyEvent(ScrollDown(1)).unsafeRunSync()
+    furthest.get() should be > 0
+    furthest.get() should be <= lineTotal / 2 + 2 * margin
+  }

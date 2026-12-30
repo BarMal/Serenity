@@ -1,8 +1,8 @@
 package com.serenity.ui.presets
 
 import com.serenity.config.*
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
-import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
 import com.serenity.ui.layout.*
 
 /** The five concrete built-in `UiPreset` definitions and their name-based lookup. */
@@ -22,6 +22,7 @@ private[presets] object BuiltInUiPresets:
       name = "Writing",
       config = AppConfig.conventional
         .withAppMode(AppMode.Prose)
+        .withReadoutEnabled(false)
         .withLineNumbers(false)
         .withStatusLine(
           StatusLineConfig(
@@ -36,7 +37,7 @@ private[presets] object BuiltInUiPresets:
         .withSpellCheck(AppConfig.conventional.languageToolsConfig.spellCheck.copy(enabled = true))
         .withTypewriterScrolling(true)
         .withFocusedTextBody(true)
-        .withWrapColumn(WrapColumn.Ch(66))
+        .withWrapColumn(WrapColumn.Ch(63))
         .withTextAreaInsets(
           TextAreaInsets(
             left = Gutter.Cells(2),
@@ -47,7 +48,7 @@ private[presets] object BuiltInUiPresets:
         )
         .withFontConfig(
           AppConfig.conventional.editorConfig.fontConfig.copy(
-            textFontFamily = LogicalFontFamilies.Serif,
+            textFontFamily = FontLoader.BundledSerifFontFamily,
             textFontSize = 18.0f,
             uiFontSize = 13.0f
           )
@@ -60,6 +61,7 @@ private[presets] object BuiltInUiPresets:
       name = "Documentation",
       config = AppConfig.conventional
         .withAppMode(AppMode.Prose)
+        .withReadoutEnabled(false)
         .withLineNumbers(true)
         .withoutStatusLine
         .withPaneHeaders(false)
@@ -80,6 +82,7 @@ private[presets] object BuiltInUiPresets:
       name = "Code",
       config = AppConfig.conventional
         .withAppMode(AppMode.Code)
+        .withReadoutEnabled(true)
         .withLineNumbers(true)
         .withInterfaceDensity(InterfaceDensity.Compact)
         .withSyntaxHighlighting(true)
@@ -101,6 +104,7 @@ private[presets] object BuiltInUiPresets:
       name = "Compact",
       config = AppConfig.conventional
         .withAppMode(AppMode.Code)
+        .withReadoutEnabled(false)
         .withLineNumbers(true)
         .withPaneHeaders(true)
         .withWordWrap(false)
@@ -116,6 +120,7 @@ private[presets] object BuiltInUiPresets:
       name = "Review",
       config = AppConfig.conventional
         .withAppMode(AppMode.Code)
+        .withReadoutEnabled(true)
         .withLineNumbers(true)
         .withInterfaceDensity(InterfaceDensity.Comfortable)
         .withStatusLineSegments(List(StatusSegment.Position, StatusSegment.Title, StatusSegment.Mode)),

@@ -1,7 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.command.{Command, CommandIntent, EditIntent}
-import com.serenity.config.{InterfaceDensity, InterfaceDensityMetrics}
+import com.serenity.config.{InterfaceDensity, InterfaceDensityMetrics, ListRows}
 import com.serenity.state.models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +14,7 @@ class ContextMenuItemTargetRowsSpec extends AnyFlatSpec with Matchers:
 
   private def command(label: String): ContextMenuItem =
     val c = Command.typed(label, label, CommandIntent.Edit(EditIntent.Copy), label = label)
-    ContextMenuItem(c.name, label, c)
+    ContextMenuItem.running(c.name, label, c)
 
   private val menu = ContextMenu(
     title = "editor",
@@ -26,15 +26,16 @@ class ContextMenuItemTargetRowsSpec extends AnyFlatSpec with Matchers:
   private val menuContent = SurfaceContent.ContextMenu(menu)
 
   private def pitch(density: InterfaceDensity): Double =
-    SurfaceFrameLayout.itemTargetRowsFor(menuContent, density) + InterfaceDensityMetrics.forDensity(density).itemGapRows
+    SurfaceFrameLayout
+      .itemTargetRowsFor(menuContent, density, ListRows.Auto) + InterfaceDensityMetrics.forDensity(density).itemGapRows
 
   "SurfaceFrameLayout.itemTargetRowsFor" should "give a context menu item one row at Compact and at Comfortable" in {
-    SurfaceFrameLayout.itemTargetRowsFor(menuContent, InterfaceDensity.Compact) shouldBe 1
-    SurfaceFrameLayout.itemTargetRowsFor(menuContent, InterfaceDensity.Comfortable) shouldBe 1
+    SurfaceFrameLayout.itemTargetRowsFor(menuContent, InterfaceDensity.Compact, ListRows.Auto) shouldBe 1
+    SurfaceFrameLayout.itemTargetRowsFor(menuContent, InterfaceDensity.Comfortable, ListRows.Auto) shouldBe 1
   }
 
   it should "leave a context menu's Spacious pitch as it is: two rows and a one-row gap" in {
-    SurfaceFrameLayout.itemTargetRowsFor(menuContent, InterfaceDensity.Spacious) shouldBe 2
+    SurfaceFrameLayout.itemTargetRowsFor(menuContent, InterfaceDensity.Spacious, ListRows.Auto) shouldBe 2
     pitch(InterfaceDensity.Spacious) shouldBe 3.0
   }
 
@@ -46,10 +47,11 @@ class ContextMenuItemTargetRowsSpec extends AnyFlatSpec with Matchers:
     val palette = SurfaceContent.CommandPalette(com.serenity.command.CommandRunner.empty)
     List(InterfaceDensity.Compact, InterfaceDensity.Comfortable, InterfaceDensity.Spacious).foreach { density =>
       withClue(density.toString) {
-        SurfaceFrameLayout.itemTargetRowsFor(palette, density) shouldBe SurfaceFrameLayout.minimumTargetRows(density)
+        SurfaceFrameLayout.itemTargetRowsFor(palette, density, ListRows.Auto) shouldBe SurfaceFrameLayout
+          .minimumTargetRows(density)
       }
     }
-    SurfaceFrameLayout.itemTargetRowsFor(palette, InterfaceDensity.Comfortable) shouldBe 2
+    SurfaceFrameLayout.itemTargetRowsFor(palette, InterfaceDensity.Comfortable, ListRows.Auto) shouldBe 2
   }
 
   "ContextMenuSurfaceComposition at the Comfortable pitch" should "stack the items on adjacent rows, every row hittable" in {
@@ -57,7 +59,7 @@ class ContextMenuItemTargetRowsSpec extends AnyFlatSpec with Matchers:
       menu,
       LayoutRect(0, 0, 28, 10),
       itemGapRows = InterfaceDensityMetrics.forDensity(InterfaceDensity.Comfortable).itemGapRows,
-      itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(menuContent, InterfaceDensity.Comfortable)
+      itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(menuContent, InterfaceDensity.Comfortable, ListRows.Auto)
     )
     val items = resolved.paintBoxes.filter(_.kind == SurfacePaintKind.ActionItem)
 

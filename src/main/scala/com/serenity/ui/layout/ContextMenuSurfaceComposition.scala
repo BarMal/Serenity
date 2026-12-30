@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.state.models.ContextMenu
+import com.serenity.state.models.{ContextMenu, ContextMenuAction, ContextMenuItem}
 
 /** Declarative composition plan for the editor's right-click context menu (issue #819, slice 2). Mirrors
   * `ModalSurfaceComposition`'s pattern: one resolved plan produces both the paint boxes and the hit regions, from the
@@ -11,6 +11,18 @@ import com.serenity.state.models.ContextMenu
 object ContextMenuSurfaceComposition:
 
   private val RowPaddingCells = 1
+
+  // The check mark's column, kept on every row of a menu with an item that is on or off, so the labels line up.
+  private val CheckMark   = "✓ "
+  val SubmenuArrow        = "▸"
+  private val CheckColumn = "  "
+  private val KeyGapCells = 2
+
+  private def hasCheckColumn(menu: ContextMenu): Boolean = menu.items.exists(_.checked.isDefined)
+
+  private def shownLabel(menu: ContextMenu, item: ContextMenuItem): String =
+    if !hasCheckColumn(menu) then item.label
+    else (if item.checked.contains(true) then CheckMark else CheckColumn) + item.label
 
   /** The context menu's frame height: header, one row per item at `itemTargetRows`/`itemGapRows`, and a selection-count
     * footer whenever it has items -- the same `SurfaceFrameLayout.frameHeightForItemRows` call
@@ -31,8 +43,13 @@ object ContextMenuSurfaceComposition:
     */
   def preferredWidth(menu: ContextMenu): Int =
     val footer = Option.when(menu.items.nonEmpty)(s"${menu.items.length}/${menu.items.length}")
-    val rows   = (menu.title :: menu.items.map(_.label)) ++ footer
-    rows.map(CharWidth.ofText).maxOption.getOrElse(0) + (2 * RowPaddingCells)
+    val items = menu.items.map(item =>
+      CharWidth.ofText(shownLabel(menu, item)) + keyOf(item).fold(0)(key => KeyGapCells + CharWidth.ofText(key))
+    )
+    val rows = (menu.title :: footer.toList).map(CharWidth.ofText) ++ items
+    rows.maxOption.getOrElse(0) + (2 * RowPaddingCells)
+
+  def itemFocusId(index: Int): SurfaceFocusId = SurfaceFocusId(s"context-menu-item-$index")
 
   def forMenu(
     menu: ContextMenu,
@@ -70,13 +87,14 @@ object ContextMenuSurfaceComposition:
       case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), y) if visibleItems.isDefinedAt(index) =>
         val absoluteIndex = index + itemWindow.offset
         val item          = visibleItems(index)
-        actionBox(
-          item.label,
+        val box = actionBox(
+          shownLabel(menu, item),
           SurfaceActionId(s"context-menu-item-$absoluteIndex"),
-          SurfaceFocusId(s"context-menu-item-$absoluteIndex"),
+          itemFocusId(absoluteIndex),
           selected = absoluteIndex == menu.selectedIndex,
           rowRect(bounds, y - content.y)
-        )
+        ).copy(dividerAbove = item.startsGroup && index > 0)
+        withKey(box, item, letterAt(menu, item))
     }
 
     val footerBoxes = slots.collect {
@@ -101,6 +119,29 @@ object ContextMenuSurfaceComposition:
       hitRegions = hits,
       focusOrder = hits.map(_.focusId)
     )
+
+  /** What goes on the right of the row: the key that does the same, or the arrow of a row that opens a submenu. */
+  private def keyOf(item: ContextMenuItem): Option[String] =
+    item.action match
+      case ContextMenuAction.Open(_) => Some(SubmenuArrow)
+      case _                         => item.accelerator
+
+  /** Where the item's letter falls in the label as shown, after any check column. */
+  private def letterAt(menu: ContextMenu, item: ContextMenuItem): Option[Int] =
+    item.mnemonic.map(_ + shownLabel(menu, item).length - item.label.length)
+
+  /** A key goes on the right of its row, muted; a disabled item is muted whole; a letter is underlined in the label. */
+  private def withKey(box: SurfacePaintBox, item: ContextMenuItem, letter: Option[Int]): SurfacePaintBox =
+    val labelTone = if item.enabled then OverlayTone.Normal else OverlayTone.Muted
+    val label     = OverlaySegment(box.text.getOrElse(""), selected = box.selected, tone = labelTone, mnemonic = letter)
+    keyOf(item) match
+      case Some(key) =>
+        box.copy(
+          segments = List(label, OverlaySegment(key, selected = box.selected, tone = OverlayTone.Muted)),
+          layout = SurfacePaintLayout.Split
+        )
+      case None if letter.isDefined => box.copy(segments = List(label))
+      case None                     => box.copy(tone = labelTone)
 
   private def textBox(text: String, rect: LogicalPixelRect): SurfacePaintBox =
     SurfacePaintBox(SurfacePaintKind.Text, rect, text = Some(text), semanticLabel = Some(text))
