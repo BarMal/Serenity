@@ -33,14 +33,15 @@ object SpellPreview:
     previews.foldLeft(state)(withPreview)
 
   private def previewsOf(buffer: Buffer, dictionary: DictionaryContext): List[SpellPreview] =
-    val content = buffer.document.content
-    val uri     = SpellChecker.diagnosticsUri(buffer)
+    val content  = buffer.document.content
+    val uri      = SpellChecker.diagnosticsUri(buffer)
+    val accepted = SpellChecker.remembering(SpellChecker.accepts(_, dictionary))
     windows(buffer).map { (first, last) =>
       val lines = content.linesIteratorFrom(first).take(last - first + 1)
       val found = lines.foldLeft((regionOpening(content, first), List.empty[Diagnostic])) {
         case ((region, acc), (index, text)) =>
           val (next, words) = ProseTokenizer.step(region, text, index)
-          (next, SpellChecker.lineDiagnostics(ProseLine(index, text, words), dictionary).reverse ::: acc)
+          (next, SpellChecker.lineDiagnostics(ProseLine(index, text, words), dictionary, accepted).reverse ::: acc)
       }
       SpellPreview(uri, content, first, last, found._2.reverse)
     }
