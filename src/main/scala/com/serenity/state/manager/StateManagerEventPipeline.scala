@@ -361,8 +361,9 @@ final private[manager] class StateManagerEventPipeline(
       case key: (VerticalNavigationEvent | TextEntryEvent | SurfaceEvent) =>
         logCommandRunnerKey(key, prevState) >> reductions.runSteps(current => keySteps(key, prepared(current)))
 
-  /** The wheel over a docked list panel scrolls it; anywhere else -- or under a blocking modal, or over a floating
-    * surface -- it is the plain scroll the focused component has always had, gated exactly as before.
+  /** The wheel over a docked list panel or the shortcuts help scrolls it; anywhere else -- or under a blocking modal,
+    * or over any other floating surface -- it is the plain scroll the focused component has always had, gated exactly
+    * as before.
     */
   private def dispatchWheel(
     wheel: MouseWheel,
@@ -370,12 +371,9 @@ final private[manager] class StateManagerEventPipeline(
     prepared: AppState => AppState
   ): cats.effect.IO[Unit] =
     val overPanel =
-      if prevState.hasBlockingModal || MouseHitTestGeometry.isInsideFloatingSurface(
-            wheel,
-            prevState,
-            authoritativeScene
-          )
-      then cats.effect.IO.pure(false)
+      if prevState.hasBlockingModal then cats.effect.IO.pure(false)
+      else if MouseHitTestGeometry.isInsideFloatingSurface(wheel, prevState, authoritativeScene) then
+        pinnedPanelMouseHitTesting.handleHelpWheel(wheel, prevState)
       else pinnedPanelMouseHitTesting.handlePinnedPanelWheel(wheel, prevState)
     overPanel.flatMap { scrolledPanel =>
       if scrolledPanel || (prevState.hasBlockingModal && !allowedWhileBlockingModal(wheel.scroll)) then

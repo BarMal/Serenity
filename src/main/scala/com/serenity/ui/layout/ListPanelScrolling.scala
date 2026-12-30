@@ -51,6 +51,8 @@ object ListPanelScrolling:
         Some(
           SurfaceContent.Diagnostics(issues, active, scrolledBy(scroll, issues.map(_.location), active, lines, rows))
         )
+      case SurfaceContent.ShortcutsHelp(groups, scroll) =>
+        Some(SurfaceContent.ShortcutsHelp(groups, scroll.scrolledBy(lines, groups.map(_.rowCount).sum, None, rows)))
       case _ => None
 
   /** `scroll` pinned to the rows shown with `highlighted` highlighted, so a click or hover that moves the highlight to

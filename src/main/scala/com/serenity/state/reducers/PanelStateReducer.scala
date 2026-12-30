@@ -281,7 +281,7 @@ object PanelStateReducer:
           SurfaceContent.ThemeCreator(_) | SurfaceContent.ContextualToolbar(_) | SurfaceContent.ContextMenu(_) |
           SurfaceContent.CommentLens(_) | SurfaceContent.ModalWorkflow(_) | SurfaceContent.QuickInfo(_) |
           SurfaceContent.FilePreview(_, _) | SurfaceContent.SymbolDefinition(_, _) | SurfaceContent.StatusLine(_) |
-          SurfaceContent.ShortcutsHelp(_) | SurfaceContent.TabList(_, _) | SurfaceContent.RecentFilesInMode(_, _) |
+          SurfaceContent.ShortcutsHelp(_, _) | SurfaceContent.TabList(_, _) | SurfaceContent.RecentFilesInMode(_, _) |
           SurfaceContent.TabBar(_, _) | SurfaceContent.Notice(_, _) | SurfaceContent.FallbackHeader(_) =>
         None
 
