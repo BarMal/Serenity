@@ -24,8 +24,7 @@ class SpellingMenuSpec extends AnyFlatSpec with Matchers:
     val ref = Ref.of[IO, AppState](state).unsafeRunSync()
     val menus = new EditorContextMenuHitTesting(
       EditorContextMenuHitTestingPort(
-        currentState = ref.get,
-        applyReducerResult = (result, _) => ref.set(result.state),
+        reductions = RefReductionCommit(ref),
         resolveMouseTarget = (_, current) => IO.pure(current.activeBuffer.map(buffer => (paneId, buffer, at))),
         spellingItems = (current, buffer, position) =>
           IO.pure(

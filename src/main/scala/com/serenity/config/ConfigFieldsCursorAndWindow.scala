@@ -3,6 +3,7 @@ package com.serenity.config
 /** Cursor, interface density and window chrome. */
 private[config] object ConfigFieldsCursorAndWindow:
 
+  import AppConfigOps.*
   import ConfigFieldSyntax.*
   import FieldCodec.*
 
@@ -60,6 +61,10 @@ private[config] object ConfigFieldsCursorAndWindow:
     field("ui.pane_header_corners")(enumerated(PaneHeaderCorners.fromConfigKey, _.configKey))(
       _.paneHeaderCorners,
       (config, value) => config.withPaneHeaderCorners(value)
+    ),
+    field("ui.pane_header_style")(enumerated(PaneHeaderStyle.fromConfigKey, _.configKey))(
+      _.interfaceConfig.paneHeaderStyle,
+      (config, value) => config.withPaneHeaderStyle(value)
     ),
     field("ui.readout.enabled")(boolean)(
       _.interfaceConfig.readout.enabled,

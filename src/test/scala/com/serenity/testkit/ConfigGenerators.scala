@@ -249,18 +249,19 @@ object ConfigGenerators:
 
   val genInterfaceConfig: Gen[InterfaceConfig] =
     for
-      density    <- oneOfEnum(InterfaceDensity.values)
-      gap        <- Gen.option(double(AppConfig.MinUiElementGap, AppConfig.MaxUiElementGap))
-      thickness  <- Gen.choose(AppConfig.MinUiOutlineThicknessPx, AppConfig.MaxUiOutlineThicknessPx)
-      radius     <- Gen.choose(AppConfig.MinUiCornerRadiusPx, AppConfig.MaxUiCornerRadiusPx)
-      docked     <- oneOfEnum(DockedCornerStyle.values)
-      header     <- oneOfEnum(PaneHeaderCorners.values)
-      menuBar    <- oneOfEnum(MenuBarMode.values)
-      letters    <- oneOfEnum(MenuLetterUnderline.values)
-      fileDialog <- oneOfEnum(FileDialogMode.values)
-      layout     <- oneOfEnum(UiLayout.values)
-      readout    <- Gen.oneOf(true, false)
-      rest       <- Gen.choose(0L, 5000L)
+      density     <- oneOfEnum(InterfaceDensity.values)
+      gap         <- Gen.option(double(AppConfig.MinUiElementGap, AppConfig.MaxUiElementGap))
+      thickness   <- Gen.choose(AppConfig.MinUiOutlineThicknessPx, AppConfig.MaxUiOutlineThicknessPx)
+      radius      <- Gen.choose(AppConfig.MinUiCornerRadiusPx, AppConfig.MaxUiCornerRadiusPx)
+      docked      <- oneOfEnum(DockedCornerStyle.values)
+      header      <- oneOfEnum(PaneHeaderCorners.values)
+      menuBar     <- oneOfEnum(MenuBarMode.values)
+      letters     <- oneOfEnum(MenuLetterUnderline.values)
+      fileDialog  <- oneOfEnum(FileDialogMode.values)
+      layout      <- oneOfEnum(UiLayout.values)
+      readout     <- Gen.oneOf(true, false)
+      rest        <- Gen.choose(0L, 5000L)
+      headerStyle <- Gen.oneOf(PaneHeaderStyle.values.toSeq)
     yield InterfaceConfig(
       density,
       gap,
@@ -272,7 +273,8 @@ object ConfigGenerators:
       letters,
       fileDialog,
       layout,
-      ReadoutConfig(readout, rest)
+      ReadoutConfig(readout, rest),
+      headerStyle
     )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =

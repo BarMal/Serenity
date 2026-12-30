@@ -189,8 +189,8 @@ object SurfaceContentResolver:
         PanelContentResolver.resolveComments(rect, mode, symbols, activeLocation, scroll)
       case SurfaceContent.Diagnostics(issues, activeLocation, scroll) =>
         PanelContentResolver.resolveDiagnostics(rect, mode, issues, activeLocation, scroll)
-      case SurfaceContent.ShortcutsHelp(groups) =>
-        PanelContentResolver.resolveShortcutsHelp(rect, mode, groups)
+      case SurfaceContent.ShortcutsHelp(groups, scroll) =>
+        PanelContentResolver.resolveShortcutsHelp(rect, mode, groups, scroll)
       case SurfaceContent.TabList(entries, activeBufferId) =>
         PanelContentResolver.resolveTabList(rect, mode, entries, activeBufferId)
       case SurfaceContent.RecentFilesInMode(recentMode, paths) =>

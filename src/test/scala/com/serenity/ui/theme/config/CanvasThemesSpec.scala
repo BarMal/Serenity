@@ -39,6 +39,11 @@ class CanvasThemesSpec extends AnyFlatSpec with Matchers:
       Theme.contrastRatio(theme.cursor, theme.textSelection.background) should be >= 3.0
     }
 
+    it should "mark the active pane with a line at 3:1 on the page" in {
+      val theme = bundled(name)
+      Theme.contrastRatio(theme.activePane, theme.background) should be >= 3.0
+    }
+
     it should "show selected text more strongly than a selected row" in {
       val theme = bundled(name)
       Theme.contrastRatio(theme.textSelection.background, theme.background) should be >

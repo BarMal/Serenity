@@ -18,12 +18,5 @@ private[manager] object MouseTransition:
     * emitted nothing -- a miss, or a hover over what is already hovered -- skips the commit, and with it the validation
     * and document-analysis scheduling every commit runs.
     */
-  def commit[A](
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit]
-  )(transition: Transition[A]): IO[A] =
-    currentState.flatMap { current =>
-      val (result, value) = run(current)(transition)
-      val unchanged       = (result.state eq current) && result.effects.isEmpty
-      (if unchanged then IO.unit else applyReducerResult(result, current)).as(value)
-    }
+  def commit[A](reductions: ReductionCommit)(transition: Transition[A]): IO[A] =
+    reductions.commitReduction(run(_)(transition))
