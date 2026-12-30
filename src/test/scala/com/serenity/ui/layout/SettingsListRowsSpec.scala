@@ -54,7 +54,7 @@ class SettingsListRowsSpec extends AnyFlatSpec with Matchers:
     parts shouldBe ListRowParts(
       OverlaySegment("Density"),
       Some(muted("How much room rows take")),
-      Some(muted("Comfortable"))
+      Some(OverlaySegment("Comfortable", selected = true))
     )
   }
 

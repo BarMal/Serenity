@@ -1,13 +1,20 @@
 package com.serenity.ui.renderer
 
-import com.serenity.ui.layout.{OverlayRow, OverlayRowLayout, OverlaySegment}
+import com.serenity.config.ListRowShape
+import com.serenity.ui.layout.{CellMetrics, ListRowLayout, ListRowParts, OverlayRow, OverlayRowLayout, OverlaySegment}
 
 /** Where a row's caret goes, for each [[OverlayRowLayout]]: the cell its measured run starts on and the text before the
   * caret in that run. Split out of [[OverlayRowPainter]], which draws the caret there.
   */
 private[renderer] object OverlayRowCaret:
 
-  final case class CursorPlacement(x: Int, textBeforeCursor: String, useMeasured: Boolean = false):
+  /** `offsetPx` places a measured run that does not start on a cell: a list row's right-aligned value. */
+  final case class CursorPlacement(
+      x: Int,
+      textBeforeCursor: String,
+      useMeasured: Boolean = false,
+      offsetPx: Double = 0.0
+  ):
     def cellColumn: Int =
       textBeforeCursor.length
 
@@ -96,3 +103,54 @@ private[renderer] object OverlayRowCaret:
         inValue(value, List(default), x + labelWidth + hintWidth + 2, valueWidth, alignRight = false)
       case _ =>
         Some(CursorPlacement(x, row.plainText.take(cursorColumn.max(0).min(row.plainText.length))))
+
+  /** [[placement]] for every layout, a list row's included: its caret is in the value it is editing, wherever the row's
+    * layout put that value, so it needs the measure the row was laid out with.
+    */
+  def placementFor(
+    row: OverlayRow,
+    x: Int,
+    width: Int,
+    cursorColumn: Int,
+    useMeasuredCursor: Boolean,
+    font: FontSpec,
+    cellMetrics: CellMetrics,
+    advances: MeasuredTextAdvances,
+    measuresText: Boolean,
+    textInsetPx: Double
+  ): Option[CursorPlacement] =
+    row.layout match
+      case OverlayRowLayout.List(shape, parts) =>
+        listPlacement(row, shape, parts, x, width, cursorColumn, font, cellMetrics, advances, measuresText, textInsetPx)
+      case _ => placement(row, x, width, cursorColumn, useMeasuredCursor)
+
+  private def listPlacement(
+    row: OverlayRow,
+    shape: ListRowShape,
+    parts: ListRowParts,
+    x: Int,
+    width: Int,
+    cursorColumn: Int,
+    font: FontSpec,
+    cellMetrics: CellMetrics,
+    advances: MeasuredTextAdvances,
+    measuresText: Boolean,
+    textInsetPx: Double
+  ): Option[CursorPlacement] =
+    parts.trailing.filter(_.selected).flatMap { value =>
+      val valueStart  = row.plainText.length - value.text.length
+      val before      = value.text.take((cursorColumn - valueStart).max(0).min(value.text.length))
+      val cellWidthPx = cellMetrics.charWidth.toDouble
+      if measuresText && cellWidthPx > 0 then
+        def measured(text: String) = if text.isEmpty then 0.0 else advances.advanceOf(text, font).toDouble
+        val roomPx                 = math.max(0.0, width * cellWidthPx - 2 * textInsetPx)
+        ListRowLayout
+          .place(parts, shape, roomPx, cellWidthPx, measured)
+          .trailing
+          .map(piece => CursorPlacement(x, before, useMeasured = true, offsetPx = piece.x))
+      else
+        ListRowLayout
+          .place(parts, shape, width.toDouble, 1.0, _.length.toDouble)
+          .trailing
+          .map(piece => CursorPlacement(x + piece.x.toInt, before))
+    }

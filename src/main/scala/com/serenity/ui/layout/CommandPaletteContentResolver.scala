@@ -91,19 +91,19 @@ private[layout] object CommandPaletteContentResolver:
                   disabledReason
                 )
               case option: CommandSurfaceItem.OptionItem =>
-                optionRow(option, selected)
+                optionRow(option, selected, runner.listRowShape)
               case toggle: CommandSurfaceItem.ToggleItem =>
-                toggleRow(toggle, runner.effectiveChecked(toggle), selected)
+                toggleRow(toggle, runner.effectiveChecked(toggle), selected, runner.listRowShape)
               case item: CommandSurfaceItem.InputItem =>
                 val editingText = if runner.editingItemId.contains(item.id) then Some(runner.editingText) else None
-                inputRow(item, selected, editingText)
+                settingsInputRow(item, selected, editingText, runner.listRowShape)
               case item: CommandSurfaceItem.SettingSearchItem =>
-                settingSearchRow(item, selected)
+                settingSearchRow(item, selected, runner.listRowShape)
               case group: CommandSurfaceItem.GroupItem =>
                 val groupLabel =
                   if runner.searchTerm.nonEmpty then runner.settingsGroupBreadcrumbLabels(group.id).mkString(" > ")
                   else group.label
-                groupRow(groupLabel, group.hint, selected)
+                groupRow(groupLabel, group.hint, selected, runner.listRowShape)
             if selected then row :: groupPreview else List(row)
         }
         // issue #1049: a query that matches nothing used to fall through to a silent empty list (no rows, no
@@ -172,11 +172,12 @@ private[layout] object CommandPaletteContentResolver:
         item match
           case CommandSurfaceItem.CommandItem(command, _) =>
             commandRow(command, selected, runner.listRowShape, binding = None)
-          case toggle: CommandSurfaceItem.ToggleItem => toggleRow(toggle, runner.effectiveChecked(toggle), selected)
-          case option: CommandSurfaceItem.OptionItem => optionRow(option, selected)
-          case item: CommandSurfaceItem.InputItem    => inputRow(item, selected, None)
-          case item: CommandSurfaceItem.SettingSearchItem => settingSearchRow(item, selected)
-          case group: CommandSurfaceItem.GroupItem        => groupRow(group.label, group.hint, selected)
+          case toggle: CommandSurfaceItem.ToggleItem =>
+            toggleRow(toggle, runner.effectiveChecked(toggle), selected, runner.listRowShape)
+          case option: CommandSurfaceItem.OptionItem      => optionRow(option, selected, runner.listRowShape)
+          case item: CommandSurfaceItem.InputItem         => settingsInputRow(item, selected, None, runner.listRowShape)
+          case item: CommandSurfaceItem.SettingSearchItem => settingSearchRow(item, selected, runner.listRowShape)
+          case group: CommandSurfaceItem.GroupItem => groupRow(group.label, group.hint, selected, runner.listRowShape)
     }
     val footer = runner.statusMessage
       .map(OverlayRow(_))
@@ -231,15 +232,15 @@ private[layout] object CommandPaletteContentResolver:
               disabledReason = disabledReason
             )
           case option: CommandSurfaceItem.OptionItem =>
-            optionRow(option, selected)
+            optionRow(option, selected, runner.listRowShape)
           case toggle: CommandSurfaceItem.ToggleItem =>
-            toggleRow(toggle, runner.effectiveChecked(toggle), selected)
+            toggleRow(toggle, runner.effectiveChecked(toggle), selected, runner.listRowShape)
           case item: CommandSurfaceItem.InputItem =>
             val editingText =
               runner.activeSettingsSurface
                 .filter(_.current.editingItemId.contains(item.id))
                 .map(_.current.draftText)
-            inputRow(item, selected, editingText)
+            settingsInputRow(item, selected, editingText, runner.listRowShape)
           case item: CommandSurfaceItem.SettingSearchItem =>
             OverlayRow(
               plainText = item.label,
@@ -253,7 +254,7 @@ private[layout] object CommandPaletteContentResolver:
               layout = OverlayRowLayout.Columns
             )
           case group: CommandSurfaceItem.GroupItem =>
-            groupRow(group.label, group.hint, selected)
+            groupRow(group.label, group.hint, selected, runner.listRowShape)
         if selected then row :: groupPreview else List(row)
     }
     val searchTerm     = runner.activeSettingsSurface.fold(runner.searchTerm)(_.current.searchTerm)
@@ -403,56 +404,72 @@ private[layout] object CommandPaletteContentResolver:
       case com.serenity.command.CommandIntent.Scoped(_, inner) => unscoped(inner)
       case other                                               => other
 
-  private[layout] def settingSearchRow(item: CommandSurfaceItem.SettingSearchItem, selected: Boolean): OverlayRow =
-    OverlayRow(
-      plainText = item.label,
-      selected = selected,
-      segments = List(
-        OverlaySegment(item.label),
-        OverlaySegment(item.effectiveValue.getOrElse(""), tone = OverlayTone.Normal),
-        OverlaySegment(item.sourceScope, tone = OverlayTone.Normal),
-        OverlaySegment(item.breadcrumb, tone = OverlayTone.Normal)
-      ).filterNot(_.text.isEmpty),
-      layout = OverlayRowLayout.Columns
+  private[layout] def settingSearchRow(
+    item: CommandSurfaceItem.SettingSearchItem,
+    selected: Boolean,
+    shape: ListRowShape
+  ): OverlayRow =
+    val trailing = (item.effectiveValue.toList :+ item.sourceScope).filter(_.nonEmpty).mkString("  ")
+    OverlayRow.list(
+      ListRowParts(
+        title = OverlaySegment(item.label),
+        description = mutedPart(item.breadcrumb.stripPrefix(SettingsRootCrumb)),
+        trailing = mutedPart(trailing)
+      ),
+      shape,
+      selected
     )
+
+  /** A search result's path starts at the Settings root, which every result shares, so its rows leave it out. */
+  private val SettingsRootCrumb = "Settings > "
+
+  private def mutedPart(text: String): Option[OverlaySegment] =
+    Option.when(text.nonEmpty)(OverlaySegment(text, tone = OverlayTone.Muted))
 
   /** Renders a `GroupItem` row -- shared by the palette (whose label is a breadcrumb once a search is active) and the
     * settings surface (whose label is always the plain group name).
     */
-  private[layout] def groupRow(label: String, hint: Option[String], selected: Boolean): OverlayRow =
-    OverlayRow(
-      plainText = label,
-      selected = selected,
-      segments = List(OverlaySegment(label), OverlaySegment(hint.getOrElse(""))).filterNot(_.text.isEmpty),
-      layout = OverlayRowLayout.Columns
-    )
+  private[layout] def groupRow(
+    label: String,
+    hint: Option[String],
+    selected: Boolean,
+    shape: ListRowShape
+  ): OverlayRow =
+    OverlayRow.list(ListRowParts(OverlaySegment(label), mutedPart(hint.getOrElse(""))), shape, selected)
 
-  private[layout] def optionRow(option: CommandSurfaceItem.OptionItem, selected: Boolean): OverlayRow =
-    val selectedHint = option.selectedHint.getOrElse("")
-
-    OverlayRow(
-      plainText = s"${option.label}: $selectedHint ${option.selectedOption}".trim,
-      selected = selected,
-      segments = List(
+  private[layout] def optionRow(
+    option: CommandSurfaceItem.OptionItem,
+    selected: Boolean,
+    shape: ListRowShape
+  ): OverlayRow =
+    OverlayRow.list(
+      ListRowParts(
         OverlaySegment(option.label),
-        OverlaySegment(selectedHint, tone = OverlayTone.Normal),
-        OverlaySegment(option.selectedOption, selected = true)
+        mutedPart(option.selectedHint.getOrElse("")),
+        Option.when(option.selectedOption.nonEmpty)(OverlaySegment(option.selectedOption, selected = true))
       ),
-      layout = OverlayRowLayout.Columns
+      shape,
+      selected
     )
 
   /** Renders a `ToggleItem` (independent checkbox row) -- `checked` is passed in rather than read off `item.checked`
     * directly, mirroring how `inputRow` takes `editingText` separately from the item: the effective, possibly
     * in-place-flipped state (`CommandRunner.effectiveChecked`) lives on the runner, not baked into the item.
     */
-  private[layout] def toggleRow(item: CommandSurfaceItem.ToggleItem, checked: Boolean, selected: Boolean): OverlayRow =
-    val glyph = if checked then "[x]" else "[ ]"
-    OverlayRow(
-      plainText = s"$glyph ${item.label}".trim,
-      selected = selected,
-      segments = List(OverlaySegment(glyph), OverlaySegment(item.label)) ++
-        item.hint.toList.map(hint => OverlaySegment(hint, tone = OverlayTone.Muted)),
-      layout = OverlayRowLayout.Columns
+  private[layout] def toggleRow(
+    item: CommandSurfaceItem.ToggleItem,
+    checked: Boolean,
+    selected: Boolean,
+    shape: ListRowShape
+  ): OverlayRow =
+    OverlayRow.list(
+      ListRowParts(
+        OverlaySegment(item.label),
+        mutedPart(item.hint.getOrElse("")),
+        mutedPart(if checked then "On" else "Off")
+      ),
+      shape,
+      selected
     )
 
   /** Renders an `InputItem` (label, hint, and current/edited value) as a single overlay row. Shared with
@@ -486,3 +503,29 @@ private[layout] object CommandPaletteContentResolver:
       ) ++ defaultSegments,
       layout = OverlayRowLayout.Columns
     )
+
+  /** A settings input as a list row: the explanation and default beneath the name, the value trailing, and while it is
+    * edited, the text being typed as the value with the caret in it. The toolbar keeps [[inputRow]]'s columns.
+    */
+  private[layout] def settingsInputRow(
+    item: CommandSurfaceItem.InputItem,
+    selected: Boolean,
+    editingText: Option[String],
+    shape: ListRowShape
+  ): OverlayRow =
+    val value = editingText.getOrElse(item.currentValue)
+    val valueTone =
+      if editingText.exists(item.isOutOfBounds) then OverlayTone.Error
+      else if editingText.isDefined then OverlayTone.Normal
+      else OverlayTone.Muted
+    val explanation = (item.hint :: item.defaultValue.map(value => s"(default: $value)").toList).mkString(" ")
+    val row = OverlayRow.list(
+      ListRowParts(
+        OverlaySegment(item.label),
+        mutedPart(explanation.trim),
+        Some(OverlaySegment(value, tone = valueTone, selected = editingText.isDefined))
+      ),
+      shape,
+      selected
+    )
+    row.copy(cursorColumn = editingText.map(_ => row.plainText.length))

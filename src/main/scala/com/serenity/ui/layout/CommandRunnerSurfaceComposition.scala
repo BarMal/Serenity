@@ -195,19 +195,19 @@ object CommandRunnerSurfaceComposition:
           disabledReason
         )
       case option: CommandSurfaceItem.OptionItem =>
-        CommandPaletteContentResolver.optionRow(option, selected)
+        CommandPaletteContentResolver.optionRow(option, selected, runner.listRowShape)
       case toggle: CommandSurfaceItem.ToggleItem =>
-        CommandPaletteContentResolver.toggleRow(toggle, runner.effectiveChecked(toggle), selected)
+        CommandPaletteContentResolver.toggleRow(toggle, runner.effectiveChecked(toggle), selected, runner.listRowShape)
       case item: CommandSurfaceItem.InputItem =>
         val editingText = if runner.editingItemId.contains(item.id) then Some(runner.editingText) else None
-        CommandPaletteContentResolver.inputRow(item, selected, editingText)
+        CommandPaletteContentResolver.settingsInputRow(item, selected, editingText, runner.listRowShape)
       case item: CommandSurfaceItem.SettingSearchItem =>
-        CommandPaletteContentResolver.settingSearchRow(item, selected)
+        CommandPaletteContentResolver.settingSearchRow(item, selected, runner.listRowShape)
       case group: CommandSurfaceItem.GroupItem =>
         val groupLabel =
           if runner.searchTerm.nonEmpty then runner.settingsGroupBreadcrumbLabels(group.id).mkString(" > ")
           else group.label
-        CommandPaletteContentResolver.groupRow(groupLabel, group.hint, selected)
+        CommandPaletteContentResolver.groupRow(groupLabel, group.hint, selected, runner.listRowShape)
 
   private def settingsRow(runner: CommandRunner, item: CommandSurfaceItem, selected: Boolean): OverlayRow =
     item match
@@ -220,17 +220,17 @@ object CommandRunnerSurfaceComposition:
           disabledReason = disabledReason
         )
       case option: CommandSurfaceItem.OptionItem =>
-        CommandPaletteContentResolver.optionRow(option, selected)
+        CommandPaletteContentResolver.optionRow(option, selected, runner.listRowShape)
       case toggle: CommandSurfaceItem.ToggleItem =>
-        CommandPaletteContentResolver.toggleRow(toggle, runner.effectiveChecked(toggle), selected)
+        CommandPaletteContentResolver.toggleRow(toggle, runner.effectiveChecked(toggle), selected, runner.listRowShape)
       case item: CommandSurfaceItem.InputItem =>
         val editingText =
           runner.activeSettingsSurface.filter(_.current.editingItemId.contains(item.id)).map(_.current.draftText)
-        CommandPaletteContentResolver.inputRow(item, selected, editingText)
+        CommandPaletteContentResolver.settingsInputRow(item, selected, editingText, runner.listRowShape)
       case item: CommandSurfaceItem.SettingSearchItem =>
-        CommandPaletteContentResolver.settingSearchRow(item, selected)
+        CommandPaletteContentResolver.settingSearchRow(item, selected, runner.listRowShape)
       case group: CommandSurfaceItem.GroupItem =>
-        CommandPaletteContentResolver.groupRow(group.label, group.hint, selected)
+        CommandPaletteContentResolver.groupRow(group.label, group.hint, selected, runner.listRowShape)
 
   private def assemble(
     content: LayoutRect,

@@ -166,9 +166,9 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
       description = Some(OverlaySegment("Points", tone = OverlayTone.Muted)),
       trailing = Some(OverlaySegment("18", selected = true))
     )
-    val row     = OverlayRow.list(editing, ListRowShape.OneLine, selected = true)
-    val beforeEnd = row.copy(cursorColumn = Some(row.plainText.length - 1))
-    val widthPx = 40 * metrics.charWidth
+    val row          = OverlayRow.list(editing, ListRowShape.OneLine, selected = true)
+    val beforeEnd    = row.copy(cursorColumn = Some(row.plainText.length - 1))
+    val widthPx      = 40 * metrics.charWidth
     val valueStartPx = widthPx - advances.advanceOf("18", font)
 
     def caretX(shown: OverlayRow): Int =

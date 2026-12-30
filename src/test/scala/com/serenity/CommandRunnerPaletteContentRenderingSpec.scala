@@ -307,13 +307,11 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       com.serenity.testkit.TestMeasure.renderCaches()
     )
 
-    val resultLine =
-      (contentRect.x until contentRect.right)
-        .map(x => surface.getChar(x, contentRect.y + 1))
-        .mkString
+    def contentLine(y: Int): String =
+      (contentRect.x until contentRect.right).map(x => surface.getChar(x, y)).mkString
 
-    resultLine should include("Default Document")
-    resultLine should include("Settings")
+    contentLine(contentRect.y + 1) should include("Default Document")
+    contentLine(contentRect.y + 2) should include("Editor > Document Defaults")
   }
 
   // issue #1059: a settings group drilled into from either entry point now renders on the one command-runner

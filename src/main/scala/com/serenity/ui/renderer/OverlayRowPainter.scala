@@ -268,7 +268,18 @@ private[renderer] object OverlayRowPainter:
     if cursorVisible then
       rowView.row.cursorColumn
         .flatMap(cursorColumn =>
-          OverlayRowCaret.placement(rowView.row, x, width, cursorColumn, rowView.useMeasuredCursor)
+          OverlayRowCaret.placementFor(
+            rowView.row,
+            x,
+            width,
+            cursorColumn,
+            rowView.useMeasuredCursor,
+            font,
+            cellMetrics,
+            advances,
+            surface.text.measuresText,
+            textInsetPx
+          )
         )
         .foreach { placement =>
           if placement.useMeasured && shouldUseMeasuredCursor(surface) then
@@ -282,7 +293,8 @@ private[renderer] object OverlayRowPainter:
               cellMetrics,
               advances,
               rowLeftXPx,
-              rowRightXPx
+              rowRightXPx,
+              placement.offsetPx
             )
           else if placement.cellColumn >= 0 && placement.cellColumn < width then
             surface.setForegroundColor(theme.background)
@@ -449,9 +461,10 @@ private[renderer] object OverlayRowPainter:
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     minXPx: Int,
-    maxRightXPx: Int
+    maxRightXPx: Int,
+    offsetPx: Double
   ): Unit =
-    val caret = measuredCaret(x, yPx, textBeforeCursor, font, cellMetrics, advances, minXPx, maxRightXPx)
+    val caret = measuredCaret(x, yPx, textBeforeCursor, font, cellMetrics, advances, minXPx, maxRightXPx, offsetPx)
     surface.pixels.fillPixelRect(caret.xPx, caret.yPx, caret.widthPx, caret.heightPx, theme.cursor)
 
   private def measuredCaret(
@@ -462,12 +475,13 @@ private[renderer] object OverlayRowPainter:
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     minXPx: Int,
-    maxRightXPx: Int
+    maxRightXPx: Int,
+    offsetPx: Double
   ): PixelRect =
-    val advancePx    = advances.advanceOf(textBeforeCursor, font)
+    val advancePx    = offsetPx + advances.advanceOf(textBeforeCursor, font)
     val rawWidthPx   = math.max(2, math.round(cellMetrics.charWidth * 0.12f))
     val caretWidthPx = math.min(rawWidthPx, math.max(1, maxRightXPx - minXPx))
-    val unclampedXPx = cellMetrics.toPixelX(x) + math.round(advancePx)
+    val unclampedXPx = cellMetrics.toPixelX(x) + math.round(advancePx).toInt
     val xPx          = math.max(minXPx, math.min(unclampedXPx, maxRightXPx - caretWidthPx))
     PixelRect(xPx, yPx, caretWidthPx, cellMetrics.lineHeight)
 
@@ -486,8 +500,19 @@ private[renderer] object OverlayRowPainter:
   ): Option[PixelRect] =
     val shown = scrolledRowView(row, width)
     for
-      column    <- shown.row.cursorColumn
-      placement <- OverlayRowCaret.placement(shown.row, x, width, column, shown.useMeasuredCursor)
+      column <- shown.row.cursorColumn
+      placement <- OverlayRowCaret.placementFor(
+        shown.row,
+        x,
+        width,
+        column,
+        shown.useMeasuredCursor,
+        font,
+        cellMetrics,
+        advances,
+        measuresText,
+        textInsetPx = 0.0
+      )
     yield
       if measuresText then
         measuredCaret(
@@ -498,7 +523,8 @@ private[renderer] object OverlayRowPainter:
           cellMetrics,
           advances,
           cellMetrics.toPixelX(x),
-          cellMetrics.toPixelX(x + width)
+          cellMetrics.toPixelX(x + width),
+          placement.offsetPx
         )
       else
         val column = placement.x + CellWrapping.cellsOf(placement.textBeforeCursor)

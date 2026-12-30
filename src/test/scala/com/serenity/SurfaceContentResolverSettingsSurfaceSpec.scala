@@ -30,9 +30,8 @@ class SurfaceContentResolverSettingsSurfaceSpec extends AnyFlatSpec with Matcher
     row.segments.headOption.map(_.text) shouldBe Some("Default Document")
     row.segments.map(_.text) shouldBe List(
       "Default Document",
-      "Plain Text",
-      "Global",
-      "Settings > Editor > Document Defaults"
+      "Editor > Document Defaults",
+      "Plain Text  Global"
     )
   }
 
@@ -59,8 +58,8 @@ class SurfaceContentResolverSettingsSurfaceSpec extends AnyFlatSpec with Matcher
     // see CommandRunnerSettingsAppearanceItems.interfaceDensityOptionItem's own note.
     val expectedHint =
       "Compact, comfortable, or spacious -- also controls how many command runner and palette items are visible at once"
-    row.layout shouldBe OverlayRowLayout.Columns
-    row.plainText shouldBe s"Interface Density: $expectedHint Comfortable"
+    row.layout shouldBe a[OverlayRowLayout.List]
+    row.plainText shouldBe s"Interface Density - $expectedHint - Comfortable"
     row.segments.map(_.text) shouldBe List("Interface Density", expectedHint, "Comfortable")
     row.segments.filter(_.selected).map(_.text) shouldBe List("Comfortable")
   }
@@ -117,7 +116,7 @@ class SurfaceContentResolverSettingsSurfaceSpec extends AnyFlatSpec with Matcher
     )
 
     resolved.rows should not be empty
-    resolved.rows.find(_.selected).map(_.plainText) shouldBe Some("Typography")
+    resolved.rows.find(_.selected).flatMap(_.segments.headOption).map(_.text) shouldBe Some("Typography")
   }
 
   // issue #1682: the preset's cursor, fonts, document defaults and spelling are rows of the one flat Edit page; the
