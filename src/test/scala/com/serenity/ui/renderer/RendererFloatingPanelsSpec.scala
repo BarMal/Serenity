@@ -1,5 +1,6 @@
 package com.serenity.ui.renderer
 
+import com.serenity.config.DockedCornerStyle
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
@@ -116,7 +117,7 @@ class RendererFloatingPanelsSpec extends AnyFlatSpec with Matchers:
       22
     )
     // Square corners: a rounded panel is clipped to its shape, which the mock surface records as a rect clip.
-    val squared = state.copy(persisted = state.persisted.copy(config = state.persisted.config.withUiCornerRadiusPx(0)))
+    val squared = state.copy(persisted = state.persisted.copy(config = state.persisted.config.withUiCornerRadiusPx(0).withDockedCornerStyle(DockedCornerStyle.Flush)))
     val surface = new MockRenderSurface(100, 30)
 
     RendererEntryPoints.render(

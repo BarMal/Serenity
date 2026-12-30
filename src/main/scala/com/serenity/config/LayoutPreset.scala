@@ -85,14 +85,6 @@ object LayoutPreset:
       minimal = false,
       conventional = true
     ),
-    Element[DockedCornerStyle](
-      "ui.docked_corner_style",
-      Set.empty,
-      _.interfaceConfig.dockedCornerStyle,
-      (config, value) => config.withDockedCornerStyle(value),
-      minimal = DockedCornerStyle.Flush,
-      conventional = DockedCornerStyle.Floating
-    ),
     // Minimal has no line numbers to stand between the text and the window's edge.
     Element[Gutter](
       "editor.text_area.left",
