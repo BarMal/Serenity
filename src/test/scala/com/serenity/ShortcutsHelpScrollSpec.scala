@@ -1,7 +1,7 @@
 package com.serenity
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.keystroke.events.{MouseWheel, ResizeEvent, ToggleShortcutsHelp}
+import com.serenity.keystroke.events.*
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
 import com.serenity.state.models.*
@@ -92,4 +92,67 @@ class ShortcutsHelpScrollSpec extends AnyFlatSpec with Matchers with StateManage
     rowsOf(stateOf(manager)) shouldBe rowsOf(before)
     stateOf(manager).persisted.buffers(bufferId).viewport.topLine should be >
       before.persisted.buffers(bufferId).viewport.topLine
+  }
+
+  private def after(manager: StateManager, events: Event*): AppState =
+    events.foreach(event => manager.applyEvent(event).unsafeRunSync())
+    stateOf(manager)
+
+  private def caretOf(state: AppState): List[CursorPosition] =
+    state.persisted.buffers(bufferId).editing.cursorPositions
+
+  "The scroll keys" should "scroll the open help and leave the caret where it is" in {
+    val manager                             = withHelpOpen()
+    val before                              = stateOf(manager)
+    val page                                = rowsOf(before).size
+    val rows                                = allRows(before)
+    def shownFrom(first: Int): List[String] = rows.slice(first, first + page)
+
+    rowsOf(after(manager, MoveDown)) shouldBe shownFrom(1)
+    rowsOf(after(manager, MoveDown, MoveUp)) shouldBe shownFrom(1)
+    rowsOf(after(manager, PageDown)) shouldBe shownFrom((1 + page).min(rows.size - page))
+    rowsOf(after(manager, MoveToEnd)) shouldBe rows.takeRight(page)
+    rowsOf(after(manager, MoveToStart)) shouldBe shownFrom(0)
+    rowsOf(after(manager, MoveToEnd, PageUp)) shouldBe shownFrom((rows.size - 2 * page).max(0))
+
+    caretOf(stateOf(manager)) shouldBe caretOf(before)
+    stateOf(manager).persisted.focus shouldBe before.persisted.focus
+  }
+
+  it should "still be the help's after typing, and the document's once the help is closed" in {
+    val manager = withHelpOpen()
+    val top     = rowsOf(stateOf(manager))
+
+    val typed = after(manager, InsertChar('x'))
+    typed.persisted.buffers(bufferId).document.content.toString should startWith("xline 0")
+    rowsOf(typed) shouldBe top
+
+    val scrolled = after(manager, MoveDown)
+    rowsOf(scrolled) should not be top
+    caretOf(scrolled) shouldBe caretOf(typed)
+
+    val closed = after(manager, ToggleShortcutsHelp, MoveDown)
+    caretOf(closed).map(_.line) shouldBe List(1)
+  }
+
+  "Every other key" should "go to the document while the help is open" in {
+    val manager = withHelpOpen()
+    val top     = rowsOf(stateOf(manager))
+
+    val moved = after(manager, MoveRight, ExtendSelectionDown)
+
+    rowsOf(moved) shouldBe top
+    caretOf(moved).map(_.line) shouldBe List(1)
+  }
+
+  "A palette opened over the help" should "keep its own arrows" in {
+    val manager = withHelpOpen()
+    val opened  = after(manager, ToggleCommandRunner)
+    opened.persisted.focus should not be Focus.EditorPane(paneId)
+
+    val moved = after(manager, MoveDown)
+
+    moved.surfaceById(SurfaceId.ShortcutsHelp).map(_.content) shouldBe
+      opened.surfaceById(SurfaceId.ShortcutsHelp).map(_.content)
+    moved.surfaceById(SurfaceId.ShortcutsHelp) should not be empty
   }
