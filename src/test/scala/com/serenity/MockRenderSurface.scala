@@ -54,7 +54,14 @@ class MockRenderSurface(
   private val currentPixelTranslation     = AtomicReference(PixelTranslationCall(0.0, 0.0))
   final case class PutStringCall(x: Int, y: Int, s: String)
   final case class PutStringPixelYCall(x: Int, y: Int, pixelY: Int, text: String)
-  final case class StyledPutStringCall(x: Int, y: Int, s: String, style: TextStyle, translationXPx: Double)
+  final case class StyledPutStringCall(
+      x: Int,
+      y: Int,
+      s: String,
+      style: TextStyle,
+      translationXPx: Double,
+      translationYPx: Double = 0.0
+  )
   private val styledPutStringCallsBuffer = scala.collection.mutable.ListBuffer.empty[StyledPutStringCall]
 
   private val chars                      = Array.fill(height, width)(' ')
@@ -106,7 +113,14 @@ class MockRenderSurface(
 
   def putString(x: Int, y: Int, s: String): Unit =
     putStringCallsBuffer += PutStringCall(x, y, s)
-    styledPutStringCallsBuffer += StyledPutStringCall(x, y, s, currentStyle.get(), currentPixelTranslation.get().xPx)
+    styledPutStringCallsBuffer += StyledPutStringCall(
+      x,
+      y,
+      s,
+      currentStyle.get(),
+      currentPixelTranslation.get().xPx,
+      currentPixelTranslation.get().yPx
+    )
     putStringPixelYCallsBuffer += PutStringPixelYCall(x, y, pixelYForRow(y), s)
     s.zipWithIndex.foreach { (c, i) =>
       val px = x + i

@@ -22,7 +22,13 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
     trailing = Some(OverlaySegment("Ctrl+C", tone = OverlayTone.Muted))
   )
 
-  private def paint(surface: MockRenderSurface, row: OverlayRow, width: Int = 40, insetPx: Double = 0.0): Unit =
+  private def paint(
+    surface: MockRenderSurface,
+    row: OverlayRow,
+    width: Int = 40,
+    insetPx: Double = 0.0,
+    heightRows: Int = 2
+  ): Unit =
     OverlayRowPainter.renderRow(
       surface,
       x = 0,
@@ -37,7 +43,7 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
       cellMetrics = metrics,
       advances = advances,
       textInsetPx = insetPx,
-      pixelHeight = Some(2 * metrics.lineHeight)
+      pixelHeight = Some(heightRows * metrics.lineHeight)
     )
 
   private def lineText(surface: MockRenderSurface, y: Int, width: Int = 40): String =
@@ -180,4 +186,37 @@ class OverlayListRowRendererSpec extends AnyFlatSpec with Matchers:
     caretX(beforeEnd) shouldBe math.round(valueStartPx + advances.advanceOf("1", font)).toInt +- 1
     caretX(row.copy(cursorColumn = Some(row.plainText.length))) shouldBe
       math.min(widthPx - 2, math.round(widthPx.toDouble).toInt) +- 2
+  }
+
+  "a two-line list row three cells tall" should "draw its two lines as one centred block with a 2 px gap" in {
+    val surface = new MockRenderSurface(40, 8)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = false), heightRows = 3)
+
+    val padPx = (metrics.lineHeight - 2) / 2.0
+    surface.styledPutStringCalls.find(_.s == "Copy").map(_.translationYPx) shouldBe Some(padPx)
+    surface.styledPutStringCalls.find(_.s == "Ctrl+C").map(_.translationYPx) shouldBe Some(padPx)
+    surface.styledPutStringCalls.find(_.s == "Copy the selection").map(_.translationYPx) shouldBe Some(padPx + 2.0)
+  }
+
+  it should "put an edited value's caret on the title line, where the block puts it" in {
+    val editing = ListRowParts(
+      title = OverlaySegment("Font size"),
+      description = Some(OverlaySegment("Points", tone = OverlayTone.Muted)),
+      trailing = Some(OverlaySegment("18"))
+    )
+    val row = OverlayRow.list(editing, ListRowShape.TwoLine, selected = true)
+    val shown = row.copy(cursorColumn = Some(row.plainText.length))
+    def caretY(heightPx: Option[Int]) =
+      OverlayRowPainter
+        .caretOf(shown, 0, 0, 40, font, metrics, advances, measuresText = true, heightPx = heightPx)
+        .map(_.yPx)
+
+    caretY(Some(3 * metrics.lineHeight)) shouldBe caretY(None).map(_ + math.round((metrics.lineHeight - 2) / 2.0).toInt)
+  }
+
+  "a two-line list row two cells tall" should "keep its lines a cell apart, unshifted" in {
+    val surface = new MockRenderSurface(40, 8)
+    paint(surface, OverlayRow.list(parts, ListRowShape.TwoLine, selected = false))
+
+    surface.styledPutStringCalls.filter(_.s.trim.nonEmpty).map(_.translationYPx).distinct shouldBe List(0.0)
   }

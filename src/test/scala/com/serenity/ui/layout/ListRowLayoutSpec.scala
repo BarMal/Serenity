@@ -202,3 +202,13 @@ class ListRowLayoutSpec extends AnyFlatSpec with Matchers:
     placed.title shouldBe Some(ListRowPiece("Copy", x = 0.0, line = 0))
     placed.description.map(_.x) shouldBe Some(6.0 + CellGap)
   }
+
+  "lineOffsetsPx" should "centre a two-line block, with a 2 px gap between its lines, in a box with room for it" in {
+    ListRowLayout.lineOffsetsPx(ListRowShape.TwoLine, heightPx = 48.0, lineHeightPx = 16.0) shouldBe (7.0, 9.0)
+    ListRowLayout.lineOffsetsPx(ListRowShape.TwoLine, heightPx = 72.0, lineHeightPx = 24.0) shouldBe (11.0, 13.0)
+  }
+
+  it should "leave the lines a cell apart in a box with no room for the gap" in {
+    ListRowLayout.lineOffsetsPx(ListRowShape.TwoLine, heightPx = 32.0, lineHeightPx = 16.0) shouldBe (0.0, 0.0)
+    ListRowLayout.lineOffsetsPx(ListRowShape.OneLine, heightPx = 48.0, lineHeightPx = 16.0) shouldBe (0.0, 0.0)
+  }
