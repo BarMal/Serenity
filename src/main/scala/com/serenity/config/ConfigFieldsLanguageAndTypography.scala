@@ -17,6 +17,10 @@ private[config] object ConfigFieldsLanguageAndTypography:
       _.languageToolsConfig.syntaxHighlightingEnabled,
       (config, value) => config.withSyntaxHighlighting(value)
     ),
+    field("editor.unhighlighted_code")(enumerated(UnhighlightedCode.fromConfigKey, _.configKey))(
+      _.unhighlightedCode,
+      (config, value) => config.withUnhighlightedCode(value)
+    ),
     field("editor.smart_punctuation", "smart_punctuation")(boolean)(
       _.languageToolsConfig.smartPunctuationEnabled,
       (config, value) => config.withSmartPunctuation(value)

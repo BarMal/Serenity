@@ -204,6 +204,7 @@ object ConfigFileFormat:
     blank,
     section("Editor: what the text area shows"),
     field("editor.syntax_highlighting", "Colour code by its syntax"),
+    field("editor.unhighlighted_code", "Code no language server colours: plain, or muted (grey italic)"),
     field(
       "editor.smart_punctuation",
       "In prose, turn straight quotes, double hyphens and three periods into curly quotes, dashes and an ellipsis as " +

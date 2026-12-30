@@ -310,13 +310,11 @@ object RendererPaneContent:
                 screenX < rect.right
             then
               val lineTheme = state.persisted.theme
-              // `Pending` renders as `Some(Nil)`, not `None` -- a request still in flight (or one not yet sent) must
-              // not flash the muted "unavailable" style a confirmed `Unavailable` gets; it renders exactly like a
-              // connected document whose visible lines just don't have tokens yet.
-              val lineSemanticTokens = annotations.semanticTokensAvailability match
-                case SemanticTokensAvailability.Available(tokens) => Some(tokens.onLine(visualLine.bufferLine))
-                case SemanticTokensAvailability.Pending           => Some(Nil)
-                case SemanticTokensAvailability.Unavailable       => None
+              val lineSemanticTokens = MissingHighlighting.lineTokens(
+                annotations.semanticTokensAvailability,
+                visualLine.bufferLine,
+                state.persisted.config.unhighlightedCode
+              )
               val styledSegments = RendererLineSegments.forLine(
                 visualLine,
                 lineTheme,

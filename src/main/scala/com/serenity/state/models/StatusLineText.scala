@@ -1,5 +1,6 @@
 package com.serenity.state.models
 
+import cats.syntax.all.*
 import com.serenity.config.{AppMode, StatusSegment}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.text.TextStatistics
@@ -28,7 +29,7 @@ object StatusLineText:
       case StatusSegment.Title =>
         buffer.document.filePath.flatMap(path => Option(path.getFileName).map(_.toString)).getOrElse("Unsaved")
       case StatusSegment.Language =>
-        buffer.document.language.fold("Plain Text")(language => withServerWork(state, language))
+        buffer.document.language.fold("Plain Text")(language => languageStatus(state, buffer, language))
       case StatusSegment.Mode =>
         state.editingContext.mode match
           case AppMode.Code  => "Code"
@@ -56,8 +57,13 @@ object StatusLineText:
     val label = document.lineEnding.label
     if document.mixedLineEndings.isDefined then s"$label (file was mixed)" else label
 
-  /** The language name followed by what its server is doing right now, such as `Scala (Indexing workspace 40%)`. */
-  private def withServerWork(state: AppState, language: LanguageId): String =
-    state.runtime.languageService.progress.get(language).flatMap(_.headOption) match
-      case Some(task) => s"${language.displayName} (${task.display})"
-      case None       => language.displayName
+  /** The language name followed by what its server is doing right now, such as `Scala (Indexing workspace 40%)`, or by
+    * a note that nothing colours it.
+    */
+  private def languageStatus(state: AppState, buffer: Buffer, language: LanguageId): String =
+    state.runtime.languageService.progress
+      .get(language)
+      .flatMap(_.headOption)
+      .map(_.display)
+      .orElse(MissingHighlighting.language(state, buffer).as(MissingHighlighting.StatusNote))
+      .fold(language.displayName)(note => s"${language.displayName} ($note)")

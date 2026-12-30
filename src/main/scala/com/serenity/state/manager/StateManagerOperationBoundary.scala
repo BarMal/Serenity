@@ -90,6 +90,7 @@ final private[manager] class StateManagerOperationBoundary private (
       PanelContentSync.explorerListingsDue(committedState, fallbackState).traverse_(listExplorerDirectory) >>
       scheduleSessionSaveIfDue(fallbackState, committedState) >>
       scheduleAutoSaveIfDue(fallbackState, committedState) >>
+      MissingHighlighting.notice(committedState).traverse_(announceOnce) >>
       CommandRunnerOpening
         .openedBy(fallbackState, committedState)
         .traverse_(surfaceId => runnerOpened.get.flatMap(_(surfaceId, fallbackState))) >>
@@ -394,6 +395,11 @@ final private[manager] class StateManagerOperationBoundary private (
     * and a mark on every document's first line would stay until a dictionary was installed. A peek already showing (the
     * result of something the writer just did) is not replaced; the notice waits for the next analysis.
     */
+  private def announceOnce(notice: Notice): IO[Unit] =
+    announcedNotices
+      .modify(seen => (seen + notice.message, !seen.contains(notice.message)))
+      .ifM(showNotice(notice), IO.unit)
+
   private def announceMissingDictionary(notice: Option[String]): IO[Unit] =
     notice.traverse_ { text =>
       announcedNotices.get.flatMap(seen => IO.unlessA(seen.contains(text))(dispatcher.post(announceIfFree(text))))
