@@ -23,3 +23,13 @@ private[renderer] object SharedSides:
         .toList
       SharedSides(left = beside.exists(_.right == mine.x), right = beside.exists(_.x == mine.right))
     }
+
+  /** Whether another pane's content ends where this one's starts, with no header or margin between them. */
+  def abutsPaneAbove(paneId: PaneId, layouts: Map[PaneId, EditorPaneLayout]): Boolean =
+    layouts.get(paneId).exists { own =>
+      val mine = own.contentRect
+      layouts.exists { (id, layout) =>
+        val other = layout.contentRect
+        id != paneId && other.bottom == mine.y && other.x < mine.right && mine.x < other.right
+      }
+    }
