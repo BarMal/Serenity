@@ -4,15 +4,16 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.unsafe.IORuntime
 import cats.effect.{Deferred, IO, Resource}
+import com.serenity.config.AppConfig
 import com.serenity.document.DocumentOutline
 import com.serenity.keystroke.events.{Event, ModalInsertChar, ModalSubmit, OpenGotoLine, PageDown, PageUp, RunCommand}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.{Balance, ChangeSet, Rope}
-import com.serenity.spellcheck.SpellChecker
+import com.serenity.spellcheck.{DictionaryLoader, SpellChecker}
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.manager.{StateManager, WrapAhead}
 import com.serenity.state.models.{AppState, Buffer, BufferId, Damage, PaneId}
-import com.serenity.testkit.StateManagerOwner
+import com.serenity.testkit.{StateManagerOwner, VariedVocabulary}
 import com.serenity.text.TextStatistics
 import com.serenity.ui.layout.WrappedLineCache
 import com.serenity.{FramePixels, setBufferForPane}
@@ -36,7 +37,7 @@ private[perf] object NovelBenchmarks:
     val openings = Openings()
     openFirstFrame(openings) :: openSquigglesVisible(openings) :: openSquigglesSettled(
       openings
-    ) :: LaptopFrameBenchmarks.typingBenchmark(
+    ) :: openSquigglesSettledVaried(openings) :: LaptopFrameBenchmarks.typingBenchmark(
       "novel.typing.mid_chapter",
       session(NovelManuscript.midChapterLine(TypingChapter))
     ) :: EreaderTypingBenchmarks.typingBenchmark(
@@ -64,9 +65,9 @@ private[perf] object NovelBenchmarks:
     /** The manuscript opened into the pane and its first frame drawn and presented, as the app reports it: what the
       * writer sees first.
       */
-    def firstFrame(): (AppState, BufferId, FramePixels) =
+    def firstFrame(text: String = NovelManuscript.markdown): (AppState, BufferId, FramePixels) =
       val (opened, id) = (for
-        id    <- stateManager.createBuffer(NovelManuscript.markdown, None)
+        id    <- stateManager.createBuffer(text, None)
         _     <- stateManager.updateState(BenchmarkFixtures.inLanguage(id, Some(LanguageId.Markdown)))
         state <- stateManager.getCurrentState
         paneId = state.persisted.layout.activeEditorPaneId.getOrElse(PaneId(0))
@@ -167,6 +168,38 @@ private[perf] object NovelBenchmarks:
       ,
       run = fresh =>
         val _ = fresh.firstFrame()
+        fresh.settled()
+    )
+
+  /** A novel-length manuscript whose vocabulary is as varied as a real one's: the novel's repeats a few hundred words,
+    * which flatters a spell pass that leans on repetition (#3225 item 6).
+    */
+  private lazy val variedManuscript: String =
+    val config = AppConfig.default
+    val snapshot =
+      DictionaryLoader.loadSnapshot(config.languageToolsConfig.spellCheck, WarmDictionary.cacheFor(config))
+    VariedVocabulary.prose(snapshot.context, paragraphs = 1_400, seed = 7L)
+
+  /** [[openSquigglesSettled]] for [[variedManuscript]]. */
+  private def openSquigglesSettledVaried(openings: Openings)(using IORuntime): BenchmarkRunner.Benchmark =
+    BenchmarkRunner.Benchmark.fresh("novel.open.squiggles_settled.varied_vocabulary", 2, 8) {
+      val _ = variedManuscript
+      openings.next()
+    }(
+      verify = fresh =>
+        val (_, id, pixels) = fresh.firstFrame(variedManuscript)
+        assert(LaptopFrameBenchmarks.hasPixels(pixels), "the first frame drew nothing")
+        val settled = fresh.settled()
+        val marks = settled.persisted.buffers
+          .get(id)
+          .flatMap(buffer =>
+            settled.runtime.languageService.diagnosticsState.diagnostics.get(SpellChecker.diagnosticsUri(buffer))
+          )
+          .fold(0)(_.length)
+        assert(marks > 0, "the spell pass marked none of the varied manuscript's misspellings")
+      ,
+      run = fresh =>
+        val _ = fresh.firstFrame(variedManuscript)
         fresh.settled()
     )
 
