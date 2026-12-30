@@ -122,6 +122,42 @@ class AccessibilityModelSpec extends AnyFlatSpec with Matchers:
     controls.map(_.bounds.height).distinct shouldBe List(1)
     controls.map(_.bounds.y).sliding(2).collect { case Seq(a, b) => b - a }.toList.distinct shouldBe List(1)
     controls.find(_.name == "Save As").exists(_.focused) shouldBe true
+    controls.map(_.enabled).distinct shouldBe List(true)
+    controls.map(_.checked).distinct shouldBe List(None)
+  }
+
+  it should "say which menu items are disabled and which are on or off" in {
+    val surfaceId = SurfaceId("menu")
+    val command = com.serenity.command.Command.typed(
+      "wrap",
+      "Wrap",
+      com.serenity.command.CommandIntent.File(FileIntent.SaveCurrentFile),
+      com.serenity.command.CommandCategory.File
+    )
+    val menu = ContextMenu(
+      "View",
+      Focus.EditorPane(PaneId(0)),
+      List(
+        ContextMenuItem.running("wrap", "Word wrap", command).copy(checked = Some(true)),
+        ContextMenuItem.running("undo", "Undo", command).copy(enabled = false)
+      )
+    )
+    val initialState = AppState.initial(ChromeOn.config)
+    val state = initialState.copy(runtime =
+      initialState.runtime.copy(uiSurfaces =
+        List(
+          UiSurface(
+            surfaceId,
+            SurfaceContent.ContextMenu(menu),
+            SurfacePresentation.Floating(None, SurfacePlacement.BelowCursor)
+          )
+        )
+      )
+    )
+    val controls =
+      AccessibilitySnapshot.from(state, ViewportSize(40, 10)).nodes.filter(_.id.startsWith("surface:menu/item:"))
+    controls.map(node => (node.name, node.enabled, node.checked)) shouldBe
+      List(("Word wrap", true, Some(true)), ("Undo", false, None))
   }
 
   it should "expose find and replace workflow fields and actions" in {
