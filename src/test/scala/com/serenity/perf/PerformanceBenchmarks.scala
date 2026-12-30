@@ -97,6 +97,7 @@ object PerformanceBenchmarks:
       BoundaryCacheBenchmarks.benchmarks() ++
       RowCountBenchmarks.benchmarks() ++
       TabStripBenchmarks.benchmarks() ++
+      MenuBarBenchmarks.benchmarks() ++
       CellGridBenchmarks.floatingChromeBenchmarks() ++
       LaptopFrameBenchmarks.floatingTypingBenchmarks() ++
       lspAndProjectBenchmarks(projectRoot) ++

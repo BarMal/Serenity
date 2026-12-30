@@ -17,7 +17,7 @@ import com.serenity.state.models.{AppState, ContextMenu, ContextMenuAction, Cont
 /** The in-app menu bar's menus (#2380): `spec` resolved against what the editing context offers, each menu opened as a
   * context menu whose rows come from [[MenuBarItems]].
   */
-final private[manager] case class MenuBarCatalog(spec: MenuSpec, registry: CommandRegistry, osName: String):
+final private[serenity] case class MenuBarCatalog(spec: MenuSpec, registry: CommandRegistry, osName: String):
 
   def titles(app: AppState): List[String] = resolved(app).map(_.title.text)
 
@@ -49,7 +49,7 @@ final private[manager] case class MenuBarCatalog(spec: MenuSpec, registry: Comma
       case MenuBarItem.Action.Nothing => s"note-$index" -> ContextMenuAction.Inert
     ContextMenuItem(id, item.label, action, item.startsGroup, item.accelerator, item.enabled, item.checked)
 
-private[manager] object MenuBarCatalog:
+private[serenity] object MenuBarCatalog:
 
   lazy val forThisOs: MenuBarCatalog =
     val osName = HotkeyOverrides.runningOs

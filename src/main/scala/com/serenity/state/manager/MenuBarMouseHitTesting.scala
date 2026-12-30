@@ -14,7 +14,7 @@ import com.serenity.ui.layout.{LayoutEngine, LayoutRect, MenuBarSurfaceCompositi
   * `menuFor` makes a title's menu, handing focus back to the focus given when it closes; every title's menu is made as
   * the first opens.
   */
-private[manager] object MenuBarMouseHitTesting:
+private[serenity] object MenuBarMouseHitTesting:
 
   type MenuFor = (Int, Focus) => Option[ContextMenu]
 
