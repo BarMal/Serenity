@@ -86,6 +86,7 @@ state/manager/ClipboardHistoryPicker.scala	model
 state/manager/ClosedBufferRetention.scala	render
 state/manager/CommandRunnerOpening.scala	render
 state/manager/CommitTransitions.scala	render
+state/manager/ComponentSteps.scala	render
 state/manager/ConfigFileSync.scala	config
 state/manager/ConfigFileWatch.scala	base
 state/manager/CursorPeekAnchorResolution.scala	layout
@@ -107,6 +108,7 @@ state/manager/ManuscriptProjectSync.scala	render
 state/manager/ModeTransition.scala	render
 state/manager/ModelCommit.scala	render
 state/manager/PickerSearchEffect.scala	render
+state/manager/PipelineCommits.scala	render
 state/manager/PlacementMemo.scala	layout
 state/manager/ProjectTaskOutputBatcher.scala	base
 state/manager/ProjectTaskStart.scala	model

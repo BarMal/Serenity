@@ -354,10 +354,7 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers with Releases
         _ => ModelViews.appRef(modelRef).get.flatMap(state => observed.update(_ :+ state.runtime.nextBufferId.value))
       )
       _ <- operations.dispatch(
-        pipeline.applyReducerResult(
-          ReducerResult.withEffect(committedState, AppEffect.CompleteQuit),
-          initialState
-        )
+        pipeline.commitReduced(_ => ReducerResult.withEffect(committedState, AppEffect.CompleteQuit))
       )
       observedStates <- observed.get
       state          <- ModelViews.appRef(modelRef).get
@@ -384,10 +381,7 @@ class StateManagerCapabilitySpec extends AnyFlatSpec with Matchers with Releases
         _ => operations.enqueueEvent(ToggleCommandRunner) >> operations.enqueueEvent(ModalInsertChar('x'))
       )
       _ <- operations.dispatch(
-        pipeline.applyReducerResult(
-          ReducerResult.withEffect(initialState, AppEffect.CompleteQuit),
-          initialState
-        )
+        pipeline.commitReduced(_ => ReducerResult.withEffect(initialState, AppEffect.CompleteQuit))
       )
       state <- ModelViews.appRef(modelRef).get
     yield com.serenity.CommandPaletteProbe.queryText(state) shouldBe Some("x")
