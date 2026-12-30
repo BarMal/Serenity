@@ -292,7 +292,7 @@ object OverlayViewModel:
           // `EditorLayoutContract` (`floatingGeometry`) calls that dispatcher independently and genuinely still needs
           // the real, item-count accurate rows/header/footer it produces -- see its own doc comment.
           case SurfaceContent.ContextMenu(_) | SurfaceContent.CommandPalette(_) | SurfaceContent.CommandRunnerPeek(_) |
-              SurfaceContent.ContextualToolbar(_) | SurfaceContent.CommentLens(_) | SurfaceContent.Outline(_, _, _) |
+              SurfaceContent.ContextualToolbar(_) | SurfaceContent.CommentLens(_) | SurfaceContent.Outline(_, _, _, _) |
               SurfaceContent.Diagnostics(_, _, _) | SurfaceContent.DirectoryTree(_, _, _) |
               SurfaceContent.Comments(_, _, _) =>
             ResolvedSurfaceContent()
@@ -340,7 +340,7 @@ object OverlayViewModel:
       case SurfaceContent.TabBar(_, _)           => true
       case SurfaceContent.ContextualToolbar(_)   => true
       case SurfaceContent.CommentLens(_)         => true
-      case SurfaceContent.Outline(_, _, _)       => true
+      case SurfaceContent.Outline(_, _, _, _)    => true
       case SurfaceContent.Diagnostics(_, _, _)   => true
       case SurfaceContent.DirectoryTree(_, _, _) => true
       case SurfaceContent.Comments(_, _, _)      => true
@@ -432,7 +432,7 @@ object OverlayViewModel:
         Some(CommentLensSurfaceComposition.forLens(lens, rect))
       case SurfaceContent.DirectoryTree(tree, selectedPath, scroll) =>
         Some(DirectoryTreeSurfaceComposition.forTree(tree, selectedPath, scroll, rect))
-      case SurfaceContent.Outline(symbols, activeLocation, scroll) =>
+      case SurfaceContent.Outline(symbols, activeLocation, scroll, _) =>
         Some(
           OutlineSurfaceComposition.forOutline(
             symbols,

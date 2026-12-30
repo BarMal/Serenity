@@ -20,8 +20,14 @@ object DocumentNavigation:
   def previousSymbolBefore(symbols: List[Symbol], cursor: CursorPosition): Option[Symbol] =
     sortedSymbols(symbols).reverse.find(symbol => isBefore(symbol, cursor))
 
+  /** The symbol the cursor is in. Only the document's own symbols count: a book-wide list's other sources and source
+    * rows (#3225) are elsewhere.
+    */
   def currentSymbol(symbols: List[Symbol], cursor: CursorPosition): Option[Symbol] =
-    sortedSymbols(symbols).reverse.find(symbol => isAtOrBefore(symbol, cursor))
+    sortedSymbols(symbols.filter(isOwn)).reverse.find(symbol => isAtOrBefore(symbol, cursor))
+
+  private def isOwn(symbol: Symbol): Boolean =
+    symbol.location.path.isEmpty && symbol.kind != SymbolKind.Source
 
   def bookmarkSymbols(bookmarks: List[CursorPosition]): List[Symbol] =
     sortedPositions(bookmarks).map { cursor =>
