@@ -72,6 +72,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     */
   private val mutated: AppConfig = AppConfig.default
     .withSyntaxHighlighting(true)
+    .withUnhighlightedCode(UnhighlightedCode.Muted)
     .withSmartPunctuation(true)
     .withLargeFilePolicy(LargeFilePolicy(warnAboveChars = 1234, toolingOffAboveChars = 5678, optimizations = false))
     .withIndentation(IndentationSettings(tabSize = 2, insertSpaces = false))
@@ -148,6 +149,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withDockedCornerStyle(DockedCornerStyle.Floating)
     .withPaneHeaderCorners(PaneHeaderCorners.Square)
     .withPaneHeaderStyle(PaneHeaderStyle.Filled)
+    .withPanelTitleStyle(PanelTitleStyle.Plain)
     .withListRows(ListRows.OneLine)
     .withFileNamePlaces(_ => FileNamePlaces(paneHeader = false, tab = false, windowTitle = false))
     .withReadoutEnabled(true)

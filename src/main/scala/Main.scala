@@ -533,7 +533,8 @@ object Main extends IOApp:
                 )
               ),
               applyPointerShape = shape => IO(host.control.updatePointerShape(shape)),
-              eventThread = Some(host.eventThread)
+              eventThread = Some(host.eventThread),
+              framePresenting = host.framePresenting
             )
 
             installFileDrop >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> WindowClipboards

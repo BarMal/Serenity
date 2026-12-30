@@ -18,14 +18,16 @@ object MenuBarItem:
 
   enum Action:
     case Run(command: Command)
+    // A submenu: these rows open beside this one.
+    case Open(items: List[MenuBarItem])
     case Choose(choice: MenuDispatch.Choice)
     // A row that says something and does nothing, such as "(No recent files)".
     case Nothing
 
 /** Turns a resolved menu into the rows its dropdown shows. A separator starts a group at the row after it.
   *
-  * What nests in a submenu (a `Submenu`, or a dynamic section with a submenu title such as Open Recent) is left out
-  * here: the dropdown opens no submenus yet.
+  * What nests in a submenu (a `Submenu`, or a dynamic section with a submenu title such as Open Recent) becomes one row
+  * that opens those rows beside it.
   */
 object MenuBarItems:
 
@@ -47,23 +49,27 @@ object MenuBarItems:
         enabled = state.enabled,
         checked = state.checked
       )
-    val rows: List[Option[MenuBarItem]] = menu.entries.flatMap {
+    def section(source: DynamicSource): List[Option[MenuBarItem]] =
+      DynamicMenu.expand(source, app, registry).items.map {
+        case DynamicMenu.Item.Run(command) => Some(run(command))
+        case DynamicMenu.Item.Separator    => None
+        case DynamicMenu.Item.Placeholder(text) =>
+          Some(MenuBarItem(text, MenuBarItem.Action.Nothing, enabled = false))
+        case choose: DynamicMenu.Item.Choose =>
+          Some(MenuBarItem(choose.label, MenuBarItem.Action.Choose(choose.choice), checked = Some(choose.checked)))
+      }
+    def rowsOf(entries: List[ResolvedEntry]): List[Option[MenuBarItem]] = entries.flatMap {
       case ResolvedEntry.Item(command) => List(Some(run(command)))
       case ResolvedEntry.Separator     => List(None)
       case ResolvedEntry.Dynamic(source) =>
-        val section = DynamicMenu.expand(source, app, registry)
-        if section.submenuTitle.isDefined then Nil
-        else
-          section.items.map {
-            case DynamicMenu.Item.Run(command) => Some(run(command))
-            case DynamicMenu.Item.Separator    => None
-            case DynamicMenu.Item.Placeholder(text) =>
-              Some(MenuBarItem(text, MenuBarItem.Action.Nothing, enabled = false))
-            case choose: DynamicMenu.Item.Choose =>
-              Some(MenuBarItem(choose.label, MenuBarItem.Action.Choose(choose.choice), checked = Some(choose.checked)))
-          }
-      case ResolvedEntry.Submenu(_, _) | ResolvedEntry.Platform(_) => Nil
+        DynamicMenu.expand(source, app, registry).submenuTitle match
+          case Some(title) => List(Some(MenuBarItem(title, MenuBarItem.Action.Open(grouped(section(source))))))
+          case None        => section(source)
+      case ResolvedEntry.Submenu(title, entries) =>
+        List(Some(MenuBarItem(title.text, MenuBarItem.Action.Open(grouped(rowsOf(entries))))))
+      case ResolvedEntry.Platform(_) => Nil
     }
+    val rows = rowsOf(menu.entries)
     grouped(rows)
 
   // A separator marks the next row; separators at the ends, or doubled by a section left out, mark nothing.

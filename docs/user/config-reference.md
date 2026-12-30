@@ -6,7 +6,7 @@ a comment above each setting saying the same as this page. A setting you leave o
 
 | Key | Default | Description |
 |---|---|---|
-| `config.version` | `6` | The format version of this file; Serenity writes it and upgrades older files |
+| `config.version` | `7` | The format version of this file; Serenity writes it and upgrades older files |
 
 Workspace
 
@@ -30,6 +30,7 @@ Editor: what the text area shows
 | Key | Default | Description |
 |---|---|---|
 | `editor.syntax_highlighting` | `false` | Colour code by its syntax |
+| `editor.unhighlighted_code` | `plain` | Code no language server colours: plain, or muted (grey italic) |
 | `editor.smart_punctuation` | `false` | In prose, turn straight quotes, double hyphens and three periods into curly quotes, dashes and an ellipsis as you type |
 
 Large files: a file above warn_above_chars opens with a warning; above tooling_off_above_chars (while optimizations is on) it also goes without language servers and spell check
@@ -231,6 +232,7 @@ Look
 | `ui.corner_radius` | `12` | Corner radius in pixels (0 to 32; 0 is square; a value outside the range is clamped and reported) |
 | `ui.docked_corner_style` | `flush` | Style of docked panels, the status bar and the tab strip: floating insets them by the element gap so every corner rounds; flush keeps them against the window and rounds only the corners facing the workspace |
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
+| `ui.panel_title_style` | `bold` | Weight of a docked panel's title: bold or plain |
 | `ui.pane_header_style` | `quiet` | quiet marks the active pane's header with bold and a line; filled colours it in |
 | `ui.list_rows` | `auto` | Palette and settings rows: two-line, one-line, or auto (one-line at Compact) |
 | `ui.file_name.pane_header` | `true` | Show the file's name in its pane header; off, the header says only unsaved |
@@ -297,8 +299,8 @@ Theme: when following the operating system, the theme is checked again at startu
 | Key | Default | Description |
 |---|---|---|
 | `theme.follow_system` | `false` | Follow the operating system's light, dark or high-contrast setting |
-| `theme.light` | `light` | Theme used while the operating system is in light mode |
-| `theme.dark` | `dark` | Theme used while the operating system is in dark mode |
+| `theme.light` | `light` | Theme used while the operating system is in light mode, and by Toggle Theme from a dark one |
+| `theme.dark` | `harbour-dark` | Theme used while the operating system is in dark mode, and by Toggle Theme from a light one |
 | `theme.high_contrast` | `high-contrast` | Theme used while the operating system is in high-contrast mode |
 
 | Key | Default | Description |

@@ -13,7 +13,9 @@ import com.serenity.ui.layout.*
   */
 final private[manager] case class EditorMouseTargetingPort(
     mouseTargetCacheRef: Ref[IO, Option[MouseTargetCache]],
-    authoritativeScene: AuthoritativeUiScene
+    authoritativeScene: AuthoritativeUiScene,
+    /** The state on screen, which the pointer aims at, for the state given. `None` where that is the state itself. */
+    shownFor: AppState => IO[Option[AppState]]
 )
 
 /** Resolves a mouse event's screen position to an editor pane/buffer/cursor via the shared [[MouseTargetCache]]. Every
@@ -25,10 +27,20 @@ final private[manager] case class EditorMouseTargetingPort(
   */
 final private[manager] class EditorMouseTargeting(port: EditorMouseTargetingPort):
 
+  /** The target in `state` of an event aimed at what is on screen (#3297). */
   def resolveMouseTarget(
     click: MouseInputEvent,
     state: AppState
   ): IO[Option[(PaneId, Buffer, CursorPosition)]] =
+    port.shownFor(state).flatMap {
+      case Some(shown) if shown ne state =>
+        targetIn(click, shown).flatMap(aimed =>
+          aimed.flatMap(EditorMouseTargeting.carriedInto(state, _)).fold(targetIn(click, state))(IO.some)
+        )
+      case _ => targetIn(click, state)
+    }
+
+  private def targetIn(click: MouseInputEvent, state: AppState): IO[Option[(PaneId, Buffer, CursorPosition)]] =
     state.runtime.viewportSize match
       case None => IO.pure(None)
       case Some(viewportSize) =>
@@ -57,6 +69,21 @@ private[manager] object EditorMouseTargeting:
 
   /** The cache holds a text snapshot for every pane that shows a buffer, so this is an invariant breach, not a miss. */
   final case class MissingTextSnapshot(paneId: PaneId)
+
+  /** The same place in `state`, held inside the text as it is there, if the pane still shows that buffer. */
+  def carriedInto(
+    state: AppState,
+    target: (PaneId, Buffer, CursorPosition)
+  ): Option[(PaneId, Buffer, CursorPosition)] =
+    val (paneId, shown, cursor) = target
+    for
+      pane    <- state.persisted.layout.editorPanes.get(paneId)
+      current <- pane.bufferId.filter(_ == shown.id).flatMap(state.persisted.buffers.get)
+    yield
+      val content = current.document.content
+      val line    = cursor.line.min(math.max(0, content.lineCount - 1))
+      val column  = cursor.column.min(content.getLine(line).getOrElse("").length)
+      (paneId, current, cursor.copy(line = line, column = column))
 
   def targetAt(
     event: MouseInputEvent,

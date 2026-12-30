@@ -58,6 +58,7 @@ class AccessibilityCaretSpec extends AnyFlatSpec with Matchers:
               _,
               _,
               _,
+              _,
               _
             ) =>
           text

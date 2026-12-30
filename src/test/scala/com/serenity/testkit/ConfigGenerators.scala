@@ -266,6 +266,7 @@ object ConfigGenerators:
       inHeader    <- Gen.oneOf(true, false)
       onTab       <- Gen.oneOf(true, false)
       inTitle     <- Gen.oneOf(true, false)
+      titleStyle  <- oneOfEnum(PanelTitleStyle.values)
     yield InterfaceConfig(
       density,
       gap,
@@ -280,7 +281,8 @@ object ConfigGenerators:
       ReadoutConfig(readout, rest),
       headerStyle,
       listRows,
-      FileNamePlaces(inHeader, onTab, inTitle)
+      FileNamePlaces(inHeader, onTab, inTitle),
+      titleStyle
     )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =
@@ -492,6 +494,7 @@ object ConfigGenerators:
       smartPunctuation <- Gen.oneOf(true, false)
       spell            <- genSpellCheckConfig
       largeFile        <- genLargeFilePolicy
+      unhighlighted    <- Gen.oneOf(UnhighlightedCode.values.toList)
       appMode          <- genAppModeConfig
       status           <- genStatusLineConfig
       exportTypography <- genExportTypographyConfig
@@ -512,7 +515,8 @@ object ConfigGenerators:
         syntaxHighlightingEnabled = syntax,
         spellCheck = spell,
         smartPunctuationEnabled = smartPunctuation,
-        largeFile = largeFile
+        largeFile = largeFile,
+        unhighlightedCode = unhighlighted
       ),
       appModeConfig = appMode,
       statusLine = status,

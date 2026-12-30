@@ -184,6 +184,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     blank,
     section("Editor: what the text area shows"),
     field("editor.syntax_highlighting", "Colour code by its syntax"),
+    field("editor.unhighlighted_code", "Code no language server colours: plain, or muted (grey italic)"),
     field(
       "editor.smart_punctuation",
       "In prose, turn straight quotes, double hyphens and three periods into curly quotes, dashes and an ellipsis as " +
@@ -387,6 +388,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
         "corner rounds; flush keeps them against the window and rounds only the corners facing the workspace"
     ),
     field("ui.pane_header_corners", "Whether the editor pane header's top corners are rounded or square"),
+    field("ui.panel_title_style", "Weight of a docked panel's title: bold or plain"),
     field("ui.pane_header_style", "quiet marks the active pane's header with bold and a line; filled colours it in"),
     field("ui.list_rows", "Palette and settings rows: two-line, one-line, or auto (one-line at Compact)"),
     field("ui.file_name.pane_header", "Show the file's name in its pane header; off, the header says only unsaved"),
@@ -510,8 +512,8 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
         "picking a theme by hand turns following off"
     ),
     field("theme.follow_system", "Follow the operating system's light, dark or high-contrast setting"),
-    field("theme.light", "Theme used while the operating system is in light mode"),
-    field("theme.dark", "Theme used while the operating system is in dark mode"),
+    field("theme.light", "Theme used while the operating system is in light mode, and by Toggle Theme from a dark one"),
+    field("theme.dark", "Theme used while the operating system is in dark mode, and by Toggle Theme from a light one"),
     field("theme.high_contrast", "Theme used while the operating system is in high-contrast mode"),
     blank,
     group(

@@ -42,6 +42,7 @@ final private[manager] class StateManagerOperationBoundary private (
     fileWriteLedger: FileWriteLedger,
     discoverDictionaryFingerprints: SpellCheckConfig => IO[List[SpellCheckDictionaryFingerprint]],
     dictionaryCache: DictionaryCache,
+    beforeDocumentAnalysisJob: IO[Unit],
     listDirectory: Path => IO[List[DirEntry]],
     commitObserver: Ref[IO, (AppState, AppState) => IO[Unit]],
     wrapCache: WrappedLineCache,
@@ -54,6 +55,8 @@ final private[manager] class StateManagerOperationBoundary private (
     runnerOpened: Ref[IO, (SurfaceId, AppState) => IO[Unit]],
     wrapAhead: WrapAhead
 ):
+
+  val shownState: ShownState = ShownState.unsafe()
 
   val firstSight: FirstSight = FirstSight(modelCommit.currentState)
   private val layoutAhead    = LayoutAhead(wrapAhead, firstSight.presentation, modelCommit.model, submitEffect)
@@ -90,6 +93,7 @@ final private[manager] class StateManagerOperationBoundary private (
       PanelContentSync.explorerListingsDue(committedState, fallbackState).traverse_(listExplorerDirectory) >>
       scheduleSessionSaveIfDue(fallbackState, committedState) >>
       scheduleAutoSaveIfDue(fallbackState, committedState) >>
+      MissingHighlighting.notice(committedState).traverse_(announceOnce) >>
       CommandRunnerOpening
         .openedBy(fallbackState, committedState)
         .traverse_(surfaceId => runnerOpened.get.flatMap(_(surfaceId, fallbackState))) >>
@@ -151,7 +155,7 @@ final private[manager] class StateManagerOperationBoundary private (
                     beforeDocumentAnalysisStart >>
                       submitAfter(
                         FirstSight.analysisEffect(state),
-                        firstSight.thenRun(model, documentAnalysisJob)
+                        firstSight.thenRun(model, beforeDocumentAnalysisJob >> documentAnalysisJob)
                       )
                   )
           }
@@ -394,6 +398,11 @@ final private[manager] class StateManagerOperationBoundary private (
     * and a mark on every document's first line would stay until a dictionary was installed. A peek already showing (the
     * result of something the writer just did) is not replaced; the notice waits for the next analysis.
     */
+  private def announceOnce(notice: Notice): IO[Unit] =
+    announcedNotices
+      .modify(seen => (seen + notice.message, !seen.contains(notice.message)))
+      .ifM(showNotice(notice), IO.unit)
+
   private def announceMissingDictionary(notice: Option[String]): IO[Unit] =
     notice.traverse_ { text =>
       announcedNotices.get.flatMap(seen => IO.unlessA(seen.contains(text))(dispatcher.post(announceIfFree(text))))
@@ -486,7 +495,10 @@ private[manager] object StateManagerOperationBoundary:
     // Owned by this boundary unless the caller shares one on purpose (#1677: never a JVM-wide default): a harness that
     // builds many managers in one process hands them the same cache so the dictionary is parsed once between them.
     dictionaryCache: DictionaryCache = DictionaryCache(),
-    loadDictionary: (SpellCheckConfig, DictionaryCache) => DictionarySnapshot = DictionaryLoader.loadSnapshot(_, _)
+    // Runs on the analysis lane ahead of each document analysis, so a spec can make one slow to start.
+    beforeDocumentAnalysisJob: IO[Unit] = IO.unit,
+    loadDictionary: (SpellCheckConfig, DictionaryCache) => DictionarySnapshot = DictionaryLoader.loadSnapshot(_, _),
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real
   ): Resource[IO, StateManagerOperationBoundary] =
     Resource.make(
       for
@@ -501,7 +513,11 @@ private[manager] object StateManagerOperationBoundary:
         submittedEffects         <- Ref.of[IO, Long](0L)
         dispatcher               <- StateManagerDispatcher.create(logger)
         (effectLanes, releaseEffectLanes) <- EffectLanes
-          .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"), dispatcher.leave)
+          .resource(
+            (lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"),
+            dispatcher.leave,
+            delayClock
+          )
           .allocated
         _ <- (effectsShutdownRequested.get >>
           ShutdownTrace.step("effects shutdown")(
@@ -532,6 +548,7 @@ private[manager] object StateManagerOperationBoundary:
         fileWriteLedger,
         discoverDictionaryFingerprints,
         dictionaryCache,
+        beforeDocumentAnalysisJob,
         listDirectory,
         commitObserver,
         wrapCache,

@@ -38,7 +38,9 @@ final private[manager] class VersionHistoryBrowser(
       case VersionsIntent.Preview(bufferId, versionId) => preview(bufferId, versionId)
       case VersionsIntent.Restore(bufferId, versionId) =>
         commitTransition(VersionPreview.closed) >> restore(bufferId, versionId)
-      case VersionsIntent.ClosePreview => commitTransition(VersionPreview.closed)
+      case VersionsIntent.ClosePreview              => commitTransition(VersionPreview.closed)
+      case VersionsIntent.Name                      => askForName
+      case VersionsIntent.KeepNamed(bufferId, name) => keepNamed(bufferId, name)
 
   private def browse: IO[Unit] =
     currentState.flatMap(state =>
@@ -51,6 +53,36 @@ final private[manager] class VersionHistoryBrowser(
                 commitTransition(VersionHistoryBrowser.withPicker(_, bufferId, listed, now, zoneId))
               )
             }
+          )
+    )
+
+  private def askForName: IO[Unit] =
+    currentState.flatMap(state =>
+      Focused.bufferOf(state).filter(_.document.filePath.isDefined) match
+        case None => showNotice(VersionHistoryBrowser.notSaved)
+        case Some(buffer) =>
+          commitTransition(ModalStateReducer.show(Modal.TextPrompt(TextPrompt.versionName(buffer.id)), _).state)
+    )
+
+  /** The buffer's text as it is now, unsaved edits and all, kept as a version called `name`. */
+  private def keepNamed(bufferId: BufferId, name: String): IO[Unit] =
+    currentState.flatMap(state =>
+      state.persisted.buffers.get(bufferId).flatMap(buffer => buffer.document.filePath.map(buffer -> _)) match
+        case None => IO.unit
+        case Some((buffer, path)) =>
+          onLane(path)(
+            fileManager
+              .bytesFor(buffer, path)
+              .flatMap(bytes =>
+                keeper.keep(path, bytes, VersionReason.Named, Some(name), Some(buffer.document.content.wordCount))
+              )
+              .attempt
+              .flatMap {
+                case Right(_) => showNotice(VersionHistoryBrowser.keptAs(name))
+                case Left(error) =>
+                  logger.warn(error)(s"[HISTORY] Could not keep a named version of $path") >>
+                    showNotice(VersionHistoryBrowser.notNamed)
+              }
           )
     )
 
@@ -139,6 +171,10 @@ private[manager] object VersionHistoryBrowser:
       "Not restored: the current text could not be kept first",
       hint = Some(FileFailureNotice.Dismiss)
     )
+
+  private[manager] def keptAs(name: String): Notice = notice(s"Kept this version as \u201c$name\u201d")
+  private[manager] val notNamed: Notice =
+    Notice(NoticeLevel.Error, "This version could not be kept", hint = Some(FileFailureNotice.Dismiss))
 
   def idOf(version: Version): String = s"${version.keptAtEpochMillis}-${version.digest}"
 

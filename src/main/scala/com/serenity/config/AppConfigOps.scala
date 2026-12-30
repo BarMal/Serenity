@@ -1,6 +1,6 @@
 package com.serenity.config
 
-/** Command-runner spacing, render cadence and wheel-scroll operations on [[AppConfig]].
+/** Command-runner spacing, unhighlighted code, render cadence and wheel-scroll operations on [[AppConfig]].
   *
   * These are extension methods in their own object rather than members of [[AppConfig]], so a call site reaches them by
   * importing this object: `import com.serenity.config.AppConfigOps.*`.
@@ -8,6 +8,9 @@ package com.serenity.config
 object AppConfigOps:
 
   extension (appConfig: AppConfig)
+
+    def withUnhighlightedCode(style: UnhighlightedCode): AppConfig =
+      appConfig.withLanguageToolsConfig(appConfig.languageToolsConfig.copy(unhighlightedCode = style))
 
     def withCommandRunnerVisibleRows(rows: Option[Int]): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(commandRunnerVisibleRows = rows))
@@ -70,6 +73,9 @@ object AppConfigOps:
 
     def withPaneHeaderStyle(style: PaneHeaderStyle): AppConfig =
       appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(paneHeaderStyle = style))
+
+    def withPanelTitleStyle(style: PanelTitleStyle): AppConfig =
+      appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(panelTitleStyle = style))
 
     def withFileNamePlaces(change: FileNamePlaces => FileNamePlaces): AppConfig =
       appConfig.withInterfaceConfig(

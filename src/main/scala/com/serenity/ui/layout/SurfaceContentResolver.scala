@@ -144,7 +144,7 @@ object SurfaceContentResolver:
         ResolvedSurfaceContent(titleFor(mode, s"Version: $title"), rows = Nil)
       case SurfaceContent.SymbolDefinition(symbol, location) =>
         ResolvedSurfaceContent(
-          titleFor(mode, "symbol"),
+          titleFor(mode, "Symbol"),
           rows = List(
             OverlayRow(s"Symbol: $symbol"),
             OverlayRow(s"Line ${location.line + 1}, Col ${location.column + 1}")
@@ -224,7 +224,7 @@ object SurfaceContentResolver:
         PickerContentResolver.resolveContextMenu(menu, rect, mode, itemGapRows)
       case SurfaceContent.CommentLens(lens) =>
         ResolvedSurfaceContent(
-          title = titleFor(mode, "comment"),
+          title = titleFor(mode, "Comment"),
           header = Some(OverlayRow(lens.headline)),
           rows = commentLensRows(lens)
         )

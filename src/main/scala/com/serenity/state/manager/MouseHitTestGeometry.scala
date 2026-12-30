@@ -74,51 +74,6 @@ private[manager] object MouseHitTestGeometry:
         case _                            => rect.contains(event.col, event.row)
     }
 
-  def overlayItemIndex(
-    event: MouseInputEvent,
-    state: AppState,
-    floatingOffsetRows: Double,
-    contentRect: LayoutRect,
-    rowSlots: List[SurfaceContentRowSlot],
-    itemCount: Int,
-    selectedIndex: Int,
-    hasHeader: Boolean,
-    hasFooter: Boolean,
-    reservedContentRows: Int = 0,
-    itemGapRows: Double = 0.0,
-    itemTargetRows: Int = 1
-  ): Option[Int] =
-    val itemWindow = SurfaceFrameLayout(contentRect, borderCells = 0).itemWindow(
-      itemCount,
-      selectedIndex,
-      hasHeader,
-      hasFooter,
-      reservedContentRows,
-      itemGapRows,
-      itemTargetRows
-    )
-    val pixelSelection = for
-      pixelX <- event.pixelX
-      pixelY <- event.pixelY
-      metrics = floatingCellMetrics(state)
-      geometry = FloatingSurfaceGeometry
-        .fromCells(
-          contentRect,
-          metrics,
-          borderCells = 0,
-          itemCount = itemCount,
-          hasHeader = hasHeader,
-          hasFooter = hasFooter,
-          itemGapRows = itemGapRows,
-          itemTargetRows = itemTargetRows
-        )
-        .translated(0.0, FloatingSurfaceGeometry.signedRowOffsetPixels(floatingOffsetRows, metrics))
-      displayedIndex <- geometry.itemIndexAt(pixelX, pixelY)
-      absoluteIndex  <- itemWindow.absoluteIndexAt(displayedIndex)
-    yield absoluteIndex
-    if event.pixelX.isDefined && event.pixelY.isDefined then pixelSelection
-    else overlayDisplayedRowIndexAt(event, contentRect, rowSlots, itemTargetRows).flatMap(itemWindow.absoluteIndexAt)
-
   def overlayDisplayedRowIndexAt(
     event: MouseInputEvent,
     contentRect: LayoutRect,

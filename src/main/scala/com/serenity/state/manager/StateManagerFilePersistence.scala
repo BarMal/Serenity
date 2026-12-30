@@ -353,7 +353,7 @@ final private[manager] class StateManagerFilePersistence(
         }
       case true =>
         fileManager
-          .loadFile(path, PlaceholderBufferId)
+          .openFile(path, PlaceholderBufferId)
           .attempt
           .map(loaded => Some(loaded.fold(EffectResult.FileLoadFailed(path, _), EffectResult.FileLoaded(path, _))))
     }

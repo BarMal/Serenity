@@ -48,7 +48,8 @@ private[manager] class StateManagerComposition(
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
-    val versionKeeper: VersionKeeper = VersionKeeper.disabled
+    val versionKeeper: VersionKeeper = VersionKeeper.disabled,
+    keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
 )(using providedBalance: Balance):
 
   private val modelCommit = operations.modelCommit
@@ -319,7 +320,8 @@ private[manager] class StateManagerComposition(
       effects.updateConfig,
       surfaces.resizePinnedPanel,
       operations,
-      undoRecording
+      undoRecording,
+      keyClock = keyClock
     )
 
   private[manager] val viewport =
@@ -378,7 +380,12 @@ private[manager] class StateManagerComposition(
           steps,
           modelCommit.model,
           events.applyEventOnDispatcher,
-          TypedRuns(events.typedRunStep, events.commitTypedRun(_, _, _, steps.stages), TypedRuns.MaxKeys),
+          TypedRuns(
+            events.typedRunStep,
+            events.commitTypedRun(_, _, _, steps.stages),
+            TypedRuns.MaxKeys,
+            events.keyClock
+          ),
           published
         )
       )
@@ -462,7 +469,8 @@ private[manager] class StateManagerComposition(
     forceQuit = forceQuit,
     intervalSaveStream = intervalSaveStream,
     observeCommits = operations.observeCommits,
-    framePresented = operations.firstSight.presentation.presented
+    framePresented = operations.firstSight.presentation.presented,
+    followScreen = operations.shownState.follow
   )
 
   // Shutting the effects down also cancels a running project task, destroying its process.
