@@ -227,7 +227,7 @@ object LayoutEngine:
     )
 
     baseLayout.copy(
-      expandedPanelRect = state.expandedPanelSurface.map(_ => textRect),
+      expandedPanelRect = state.expandedPanelSurface.map(_ => editorPanelRect),
       aboveCursorOverlayRect = aboveCursorOverlayStack.headOption.map(_._2),
       belowCursorOverlayRect = belowLayout.stack.headOption.map(_._2),
       aboveCursorOverlayStack = aboveCursorOverlayStack,

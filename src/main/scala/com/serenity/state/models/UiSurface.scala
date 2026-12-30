@@ -263,8 +263,18 @@ final case class ShortcutHelpGroup(title: String, entries: List[ShortcutHelpEntr
 /** One row of the mode/tab corner widget's tab list (issue #1307): `title` is the buffer's display name (a file's name,
   * or `Buffer <id>` for one not yet saved to disk) -- never the full path, matching `RendererPaneChrome.renderHeader`'s
   * existing per-pane header title.
+  *
+  * `label` is what the tab strip shows in place of the title when tabs carry no file names; `title` stays the name for
+  * menus and assistive technology.
   */
-final case class TabListEntry(bufferId: BufferId, title: String, isDirty: Boolean, isPreview: Boolean = false)
+final case class TabListEntry(
+    bufferId: BufferId,
+    title: String,
+    isDirty: Boolean,
+    isPreview: Boolean = false,
+    label: Option[String] = None
+):
+  def shown: String = label.getOrElse(title)
 
 enum SurfacePresentation:
   case Floating(anchor: Option[CursorPosition], placement: SurfacePlacement)
@@ -357,6 +367,11 @@ enum SurfaceContent:
   case ContextMenu(menu: com.serenity.state.models.ContextMenu)
   case CommentLens(state: CommentLensState)
   case MarkdownPreview(bufferId: BufferId, title: String)
+
+  /** A kept version of a document, shown read-only beside Version History from `firstLine` (#1208). `version` is a
+    * buffer of its own, never one of the open buffers.
+    */
+  case VersionPreview(title: String, version: Buffer, firstLine: Int)
   case ModalWorkflow(modal: Modal)
   case Terminal(buffer: String, cursor: Int)
 
@@ -426,6 +441,7 @@ final case class UiSurface(
       case SurfaceContent.Notice(notice, _) if notice.prompt.isDefined               => SurfaceFocusPolicy.Focusable
       case SurfaceContent.Notice(_, _)                                               => SurfaceFocusPolicy.Peek
       case SurfaceContent.FallbackHeader(_)                                          => SurfaceFocusPolicy.Peek
+      case SurfaceContent.VersionPreview(_, _, _)                                    => SurfaceFocusPolicy.Peek
       case SurfaceContent.CommandPalette(_) | SurfaceContent.ModalWorkflow(_) | SurfaceContent.ThemeCreator(_) =>
         SurfaceFocusPolicy.Modal
       case _ if isFloatingPeek => SurfaceFocusPolicy.Peek

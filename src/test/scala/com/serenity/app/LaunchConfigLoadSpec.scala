@@ -117,6 +117,19 @@ class LaunchConfigLoadSpec extends AnyFlatSpec with Matchers:
     result.config shouldBe migrated.config
   }
 
+  it should "say on the start page what the upgrade changed, since the upgraded file no longer shows it" in {
+    val backup = Path.of("/configs/config.conf.bak-20261228T150000000Z")
+    val upgrade: ConfigLoadResult => IO[Either[ConfigError, Option[ConfigManager.Upgraded]]] =
+      _ => IO.pure(Right(Some(ConfigManager.Upgraded(backup, ConfigMigrationReport.empty))))
+
+    val (_, _, notice) = reportedWith(Right(migrated), upgrade)
+    val quiet          = migrated.copy(report = migrated.report.copy(migrationNotes = Nil))
+
+    notice.exists(_.contains("java2d is no longer a renderer; using auto")) shouldBe true
+    notice.exists(_.contains(backup.toString)) shouldBe true
+    reportedWith(Right(quiet), upgrade)._3 shouldBe None
+  }
+
   it should "warn as before, and why the file was left, when it cannot be upgraded on disk" in {
     val refused             = ConfigError("upgrade", Path.of("/configs/config.conf"), "could not back it up first")
     val (logged, result, _) = reportedWith(Right(migrated), _ => IO.pure(Left(refused)))
