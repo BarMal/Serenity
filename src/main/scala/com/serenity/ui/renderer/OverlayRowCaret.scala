@@ -137,15 +137,17 @@ private[renderer] object OverlayRowCaret:
     measuresText: Boolean,
     textInsetPx: Double
   ): Option[CursorPlacement] =
-    parts.trailing.filter(_.selected).flatMap { value =>
+    // A row only carries a caret while its value is being edited, and the value is always the trailing part.
+    parts.trailing.flatMap { value =>
       val valueStart  = row.plainText.length - value.text.length
       val before      = value.text.take((cursorColumn - valueStart).max(0).min(value.text.length))
       val cellWidthPx = cellMetrics.charWidth.toDouble
       if measuresText && cellWidthPx > 0 then
-        def measured(text: String) = if text.isEmpty then 0.0 else advances.advanceOf(text, font).toDouble
-        val roomPx                 = math.max(0.0, width * cellWidthPx - 2 * textInsetPx)
+        val titleFont                            = if row.selected then font.copy(bold = true) else font
+        def measured(text: String, in: FontSpec) = if text.isEmpty then 0.0 else advances.advanceOf(text, in).toDouble
+        val roomPx                               = math.max(0.0, width * cellWidthPx - 2 * textInsetPx)
         ListRowLayout
-          .place(parts, shape, roomPx, cellWidthPx, measured)
+          .place(parts, shape, roomPx, cellWidthPx, measured(_, font), Some(measured(_, titleFont)))
           .trailing
           .map(piece => CursorPlacement(x, before, useMeasured = true, offsetPx = piece.x))
       else

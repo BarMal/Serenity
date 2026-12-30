@@ -523,7 +523,7 @@ private[layout] object CommandPaletteContentResolver:
       ListRowParts(
         OverlaySegment(item.label),
         mutedPart(explanation.trim),
-        Some(OverlaySegment(value, tone = valueTone, selected = editingText.isDefined))
+        Some(OverlaySegment(value, tone = valueTone))
       ),
       shape,
       selected
