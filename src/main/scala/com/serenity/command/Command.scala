@@ -18,13 +18,13 @@ import com.serenity.state.models.{
 import com.serenity.ui.fonts.FontLoader.TextScaleMode
 import com.serenity.ui.layout.PanelPosition
 
-enum CommandCategory:
-  case All
-  case File
-  case View
-  case Edit
-  case Project
-  case Settings
+enum CommandCategory(val label: String):
+  case All      extends CommandCategory("All")
+  case File     extends CommandCategory("File")
+  case View     extends CommandCategory("View")
+  case Edit     extends CommandCategory("Edit")
+  case Project  extends CommandCategory("Project")
+  case Settings extends CommandCategory("Settings")
 
 enum LifecycleIntent:
   case QuitApp

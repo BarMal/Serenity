@@ -559,4 +559,4 @@ object EditorLayoutContract:
       case _ => 0.0
 
   private def itemTargetRowsFor(content: SurfaceContent, state: AppState): Int =
-    SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity)
+    SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)

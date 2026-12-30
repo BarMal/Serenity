@@ -33,7 +33,7 @@ object CommandPicker:
             command.label,
             Some(command.description),
             command,
-            hint = runner.bindingFor(command),
+            hint = Option(searchedKey(runner, term, command)).filter(_.nonEmpty),
             disabledReason = disabledReason,
             columns = true
           )
@@ -54,6 +54,11 @@ object CommandPicker:
         Some(settingChoice(path.mkString(" > "), group.hint.getOrElse("Settings"), None, group.id, None, term))
       case _: CommandSurfaceItem.OptionItem | _: CommandSurfaceItem.ToggleItem | _: CommandSurfaceItem.InputItem =>
         None
+
+  /** While searching, a command names its category ahead of its key, since results from every category are mixed. */
+  private def searchedKey(runner: CommandRunner, term: String, command: Command): String =
+    (Option.when(term.nonEmpty)(command.category.label).toList ++ runner.bindingFor(command))
+      .mkString("  ")
 
   /** Picking a settings hit opens the settings view drilled to it, as the palette's Enter on that hit does. Its command
     * is not in the registry, so picking it is not recorded as a recent command -- also as today.

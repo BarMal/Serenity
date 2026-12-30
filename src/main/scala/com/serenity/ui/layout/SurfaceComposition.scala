@@ -1,5 +1,6 @@
 package com.serenity.ui.layout
 
+import com.serenity.config.ListRowShape
 import com.serenity.ui.renderer.FontSpec
 
 /** Stable keyboard-focus identity for an interactive surface primitive. */
@@ -54,6 +55,7 @@ enum SurfacePaintLayout:
   // with an inter-segment `│` glyph drawn where `trailingSeparator` is set -- owned by the gap between segments, not
   // by either one. Mirrors `OverlayRowLayout.Distributed` (issue #819 prep).
   case Distributed
+  case List(shape: ListRowShape, parts: ListRowParts)
 
 /** One clipped paint box. Interactive boxes carry the same identity and rectangle as their hit region. */
 final case class SurfacePaintBox(
