@@ -39,14 +39,14 @@ private[manager] object StartupPageMouseHitTesting:
             pixelX       <- click.pixelX
             pixelY       <- click.pixelY
             metrics      <- click.renderMetrics
-            actionIndex  <- StartPageLayout.actionAt(
+            actionIndex <- StartPageLayout.actionAt(
               page,
               state.persisted.config.interfaceConfig.startPage,
               viewportSize,
               metrics.code,
               metrics.ui
             )(pixelX, pixelY)
-            action       <- page.launchActions.lift(actionIndex)
+            action <- page.launchActions.lift(actionIndex)
           yield action
         case _ =>
           None

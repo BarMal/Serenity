@@ -18,6 +18,8 @@ final private[renderer] class RendererStartSections(
     measurer: Option[TextMeasurer]
 ):
 
+  // Every key cap is as wide as this, whatever its key, so caps in a column line up.
+  private val KeyCapRoom   = "  0  "
   private val lineHeightPx = math.max(cellMetrics.lineHeight, uiMetrics.lineHeight)
   private val boldFont     = if theme.focusStyle.isBold then uiFont.copy(bold = true) else uiFont
   private val unitPx       = if measurer.isDefined then 1 else cellMetrics.charWidth
@@ -69,12 +71,14 @@ final private[renderer] class RendererStartSections(
     val parts = ListRowParts(
       OverlaySegment(action.recent.fold(action.label)(_.name)),
       action.recent.map(_.folder).filter(_.nonEmpty).map(OverlaySegment(_)),
-      action.shortcut.map(key => OverlaySegment(if measurer.isDefined then s"  $key  " else s"[$key]"))
+      action.shortcut.map(key => OverlaySegment(if measurer.isDefined then KeyCapRoom else s"[$key]"))
     )
     val measure      = widthOf(uiFont)
     val measureTitle = widthOf(if selected then boldFont else uiFont)
     val natural =
-      measureTitle(parts.title.text) + (parts.description.toList ++ parts.trailing).map(part => cellUnits + measure(part.text)).sum
+      measureTitle(parts.title.text) + (parts.description.toList ++ parts.trailing)
+        .map(part => cellUnits + measure(part.text))
+        .sum
     val row = if centred && natural < span.width then RowSpan(span.x + (span.width - natural) / 2, natural) else span
     val placed =
       ListRowLayout.place(parts, ListRowShape.OneLine, row.width, cellUnits, measure, Some(measureTitle))
@@ -86,11 +90,15 @@ final private[renderer] class RendererStartSections(
       draw(piece.text, row.x + piece.x, measureTitle(piece.text), band, text, ground)
       if selected then surface.disableStyle(theme.focusStyle)
     }
-    (placed.description.toList ++ placed.trailing).foreach(piece =>
-      draw(piece.text, row.x + piece.x, measure(piece.text), band, quiet, ground)
-    )
-    if measurer.isDefined then
-      placed.trailing.foreach(piece => keyCap(row.x + piece.x, measure(piece.text), band, if selected then quiet else theme.border))
+    placed.description.foreach(piece => draw(piece.text, row.x + piece.x, measure(piece.text), band, quiet, ground))
+    placed.trailing.zip(action.shortcut).foreach { (piece, key) =>
+      val (x, width) = (row.x + piece.x, measure(piece.text))
+      if measurer.isEmpty then draw(piece.text, x, width, band, quiet, ground)
+      else if piece.text == KeyCapRoom then
+        val keyWidth = measure(key.toString)
+        draw(key.toString, x + (width - keyWidth) / 2, keyWidth, band, quiet, ground)
+        keyCap(x, width, band, if selected then quiet else theme.border)
+    }
 
   /** A one-pixel outline round a key's text; a surface that cannot measure text brackets the key instead. */
   private def keyCap(x: Double, width: Double, band: StartPageBand, colour: RenderColor): Unit =

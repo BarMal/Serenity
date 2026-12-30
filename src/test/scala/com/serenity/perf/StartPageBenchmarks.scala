@@ -37,7 +37,11 @@ private[perf] object StartPageBenchmarks:
       home = Some(home)
     )
     val initial = AppState.initial(AppConfig.default.withStartPageStyle(style))
-    val surface = UiSurface(SurfaceId("start-page"), SurfaceContent.StartPage(page), SurfacePresentation.Floating(None, SurfacePlacement.BelowCursor))
+    val surface = UiSurface(
+      SurfaceId("start-page"),
+      SurfaceContent.StartPage(page),
+      SurfacePresentation.Floating(None, SurfacePlacement.BelowCursor)
+    )
     initial.copy(runtime =
       initial.runtime.copy(uiSurfaces = List(surface), viewportSize = Some(LaptopFrameBenchmarks.viewport))
     )

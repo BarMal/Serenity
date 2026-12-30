@@ -100,6 +100,9 @@ class StartPageLayoutSpec extends AnyFlatSpec with Matchers:
   it should "land on the old page's rows when that page is chosen" in {
     val page   = pageOf()
     val bounds = page.actionBounds(window, pixels, pixels)(1)
-    StartPageLayout.actionAt(page, StartPageStyle.Plain, window, pixels, pixels)(bounds.xPx + 1, bounds.yPx + 1) shouldBe
+    StartPageLayout.actionAt(page, StartPageStyle.Plain, window, pixels, pixels)(
+      bounds.xPx + 1,
+      bounds.yPx + 1
+    ) shouldBe
       Some(1)
   }

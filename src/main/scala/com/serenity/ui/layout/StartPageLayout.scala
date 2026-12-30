@@ -125,6 +125,8 @@ object StartPageLayout:
       page.resume.map(hint => s"[Tab] ${hint.line}").toList ++
       Option
         .when(page.workflows.nonEmpty)(
-          page.workflows.map(action => action.shortcut.fold(action.label)(key => s"[$key] ${action.label}")).mkString("   ")
+          page.workflows
+            .map(action => action.shortcut.fold(action.label)(key => s"[$key] ${action.label}"))
+            .mkString("   ")
         )
         .toList

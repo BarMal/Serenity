@@ -84,6 +84,15 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
     selected.activeStyle shouldBe TextStyle.bold
   }
 
+  it should "give every key a cap of one width, in one column" in {
+    val surface = drawn(StartPageStyle.Sections, page.withSelectedIndex(4))
+    val edges   = surface.fillPixelRectCalls.filter(call => call.color == theme.border && call.heightPx == 1)
+
+    edges should have size 6
+    edges.map(edge => (edge.xPx, edge.widthPx)).distinct should have size 1
+    List("1", "2", "3").foreach(key => run(surface, key).foreground shouldBe theme.muted)
+  }
+
   it should "show names, folders and keys on a cell grid" in {
     val rows = inTerminal(StartPageStyle.Sections)
 
@@ -99,5 +108,6 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
   }
 
   "The list" should "be the page as it was, with whole paths" in {
-    drawn(StartPageStyle.Plain).drawRunPxCalls.exists(_.s.contains("/home/reader/writing/chapter-12.md  Recent")) shouldBe true
+    drawn(StartPageStyle.Plain).drawRunPxCalls
+      .exists(_.s.contains("/home/reader/writing/chapter-12.md  Recent")) shouldBe true
   }
