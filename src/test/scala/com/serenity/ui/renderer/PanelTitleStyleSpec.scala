@@ -1,9 +1,8 @@
 package com.serenity.ui.renderer
 
 import com.serenity.MockRenderSurface
-import com.serenity.config.AppConfig
 import com.serenity.config.AppConfigOps.withPanelTitleStyle
-import com.serenity.config.PanelTitleStyle
+import com.serenity.config.{AppConfig, PanelTitleStyle}
 import com.serenity.state.models.{PanelId, PanelRegistry, SurfaceContent}
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
