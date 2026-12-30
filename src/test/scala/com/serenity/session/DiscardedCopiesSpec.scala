@@ -60,7 +60,7 @@ class DiscardedCopiesSpec extends AnyFlatSpec with Matchers:
 
     text shouldBe "It was."
     listed.map(copy => (copy.label, copy.originalPath, copy.reason, copy.keptAtEpochMillis)) shouldBe List(
-      ("chapter-1.md", Some("/w/chapter-1.md"), DiscardReason.ClosedWithoutSaving, 10 * Day)
+      ("chapter-1.md", Some(Path.of("/w/chapter-1.md").toString), DiscardReason.ClosedWithoutSaving, 10 * Day)
     )
   }
 

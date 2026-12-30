@@ -2,7 +2,7 @@ package com.serenity.ui.skia
 
 import java.util.concurrent.atomic.AtomicBoolean
 
-import com.serenity.testkit.TestFonts
+import com.serenity.testkit.BundledFontSpecs
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -13,21 +13,22 @@ import org.scalatest.matchers.should.Matchers
   */
 class SkiaFontLigaturesSpec extends AnyFlatSpec with Matchers:
 
-  // A plain AWT font asks for no ligatures; Serif has an "fi" ligature for shaping to use when they are on.
-  private val serif = TestFonts.serif(14f)
+  // Asks for no ligatures, and has an "fi" ligature for shaping to use when they are on. A logical family such as Serif
+  // has one only where the machine's font does, which Windows' Times New Roman does not.
+  private val ligating = BundledFontSpecs.notoSans(14f)
 
   private def glyphPerChar(stretch: SkiaShapedStretch, text: String): Boolean =
     text.indices.forall(stretch.leftEdgeOf(_).isDefined)
 
-  "the fixture" should "ligate fi in Serif when ligatures are on, or these specs prove nothing" in {
-    val face = TestBundledTypefaces.cacheWithInter().faceFor(serif.copy(ligatures = true))
+  "the fixture" should "ligate fi when ligatures are on, or these specs prove nothing" in {
+    val face = TestBundledTypefaces.cacheWithInter().faceFor(ligating.copy(ligatures = true))
     glyphPerChar(new SkiaShapedTextCache().stretchOf("fi", face.shaping), "fi") shouldBe false
   }
 
   "a face built with ligatures off" should "still be shaped without them after the cache evicts it" in {
     val cache = TestBundledTypefaces.cacheWithInter(maxFaces = 1)
-    val face  = cache.faceFor(serif)
-    val _     = cache.faceFor(serif.copy(sizePt = 15.0f))
+    val face  = cache.faceFor(ligating)
+    val _     = cache.faceFor(ligating.copy(sizePt = 15.0f))
 
     face.shaping.ligatures shouldBe false
     face.shaping.key.ligatures shouldBe false
@@ -37,11 +38,11 @@ class SkiaFontLigaturesSpec extends AnyFlatSpec with Matchers:
   "measuring while other threads churn the faces" should "never shape a ligatures-off font with ligatures" in {
     val cache    = TestBundledTypefaces.cacheWithInter(maxFaces = 2)
     val measurer = new SkiaTextMeasurer(cache)
-    val fonts    = LineFonts(serif, Vector.empty)
+    val fonts    = LineFonts(ligating, Vector.empty)
     val stop     = new AtomicBoolean(false)
     val churn = new Thread(() =>
       Iterator.from(0).takeWhile(_ => !stop.get).foreach { n =>
-        val _ = cache.faceFor(serif.copy(sizePt = 6.0f + (n % 40) * 0.5f))
+        val _ = cache.faceFor(ligating.copy(sizePt = 6.0f + (n % 40) * 0.5f))
       }
     )
     churn.setDaemon(true)
@@ -57,6 +58,6 @@ class SkiaFontLigaturesSpec extends AnyFlatSpec with Matchers:
 
   it should "find fi ligated in a font whose spec asks for ligatures, or the count above proves nothing" in {
     val measurer = new SkiaTextMeasurer(TestBundledTypefaces.cacheWithInter())
-    measurer.advances("fi", 0, 2, 0, LineFonts(serif.copy(ligatures = true), Vector.empty)).isMeasurable(0, 2) shouldBe
+    measurer.advances("fi", 0, 2, 0, LineFonts(ligating.copy(ligatures = true), Vector.empty)).isMeasurable(0, 2) shouldBe
       false
   }
