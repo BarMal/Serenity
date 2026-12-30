@@ -330,11 +330,11 @@ final private[manager] class StateManagerEventPipeline(
       case appEvent: GlobalAppEvent => dispatchGlobalAppEvent(appEvent, prevState)
       case unhandled: UnhandledEvent[?] if unhandled.info.modifiers == Set(com.serenity.keystroke.Modifier.Alt) =>
         modelCommit.model.flatMap: model =>
-          val opened = MenuBarAltTap.lettered(prevState, unhandled.info, MenuBarCatalog.forThisOs.menusOf(model))
-          applyReducerResult(
-            opened.fold(SystemEventReducer.reduce(unhandled, prevState))(ReducerResult.noEffects),
-            prevState
-          )
+          val menus = MenuBarCatalog.forThisOs.menusOf(model)
+          reductions.commitReduced: state =>
+            MenuBarAltTap
+              .lettered(state, unhandled.info, menus)
+              .fold(SystemEventReducer.reduce(unhandled, state))(ReducerResult.noEffects)
       case systemEvent: SystemEvent =>
         reductions.commitReduced(SystemEventReducer.reduce(systemEvent, _))
       case themeEvent: ThemeEvent =>
