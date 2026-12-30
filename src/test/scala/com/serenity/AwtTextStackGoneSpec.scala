@@ -10,11 +10,13 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** What #2660 item 2, step D3, removes from main: the AWT text stack that Skia's measurer and caches replaced. Each
-  * test is one change of that step and names what must no longer be there.
+  * test is one change of that step and names what must no longer be there. The last also holds the tests to it (#2660
+  * step 3).
   */
 final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
 
-  private val Main = Paths.get("src", "main", "scala")
+  private val Main  = Paths.get("src", "main", "scala")
+  private val Tests = Paths.get("src", "test", "scala")
 
   private def mainFiles: List[Path] =
     Using.resource(Files.walk(Main))(stream =>
@@ -111,5 +113,29 @@ final class AwtTextStackGoneSpec extends AnyFlatSpec with Matchers:
       // The Swing window chrome's title label: it goes with the Swing host when SDL3 replaces it (#2660 item 4).
       "com/serenity/ui/terminal/ChromeControls.scala",
       "com/serenity/ui/terminal/SwingWindowChromeSupport.scala"
+    )
+  }
+
+  "The tests" should "name no AWT font, text attribute or font render context outside the Swing host" in {
+    val awtText = """import java\.awt\.Font\b|import java\.awt\.\{[^}]*\bFont\b|java\.awt\.Font\b|java\.awt\.font\b""".r
+    val wildcardImport = """import java\.awt\.(\*|\{[^}]*\*[^}]*\})""".r
+    val namesFont      = """\bFont\b""".r
+    def holdsAwtText(source: String): Boolean =
+      awtText.findFirstIn(source).isDefined ||
+        (wildcardImport.findFirstIn(source).isDefined && namesFont.findFirstIn(source).isDefined)
+    val testFiles =
+      Using.resource(Files.walk(Tests))(_.iterator().asScala.filter(_.toString.endsWith(".scala")).toList.sorted)
+    testFiles
+      .filterNot(_.getFileName.toString == "AwtTextStackGoneSpec.scala")
+      .filter(path => holdsAwtText(Files.readString(path)))
+      .map(path => SourcePaths.relative(Tests, path)) shouldBe List(
+      // Each is the Swing host's own: its input method events and the Graphics2D its chrome draws through. They go with
+      // the Swing host once SDL3 is the default host.
+      "com/serenity/SwingInputHandlerImeDiagnosticsSpec.scala",
+      "com/serenity/SwingInputHandlerImeQueueSpec.scala",
+      "com/serenity/ui/terminal/AwtImeDiagnosticsSpec.scala",
+      "com/serenity/ui/terminal/ImeEventTranslationSpec.scala",
+      "com/serenity/ui/terminal/SkiaChromeTitleSpec.scala",
+      "com/serenity/ui/terminal/TextCallRecordingGraphics.scala"
     )
   }

@@ -31,7 +31,7 @@ class SurfaceContentIdentitySpec extends AnyFlatSpec with Matchers:
     val state    = RendererFrameState(capacity)
     val surface  = Surface.Companion.makeRasterN32Premul(4, 4)
     val key      = SurfaceContentIdentity(surface)
-    val ghosts   = Map(PaneId(0) -> Vector(Some("ghost")))
+    val ghosts   = Map(PaneId(0) -> Vector(Some(RowOverlay.Ghost("ghost"))))
     state.rememberRowGhosts(key, ghosts)
     surface.close()
     state.previousRowGhostsFor(key) shouldBe ghosts

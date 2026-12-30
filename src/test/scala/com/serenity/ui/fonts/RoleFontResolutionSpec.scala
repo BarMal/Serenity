@@ -1,8 +1,6 @@
 package com.serenity.ui.fonts
 
-import java.awt.Font
-
-import com.serenity.testkit.{AwtFonts, TestFontSpecs}
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.theme.TextStyle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -15,34 +13,34 @@ class RoleFontResolutionSpec extends AnyFlatSpec with Matchers:
     case other        => other
   }
 
-  "AwtFonts.previewTextFont" should "build the prose font in the resolved family" in {
-    val config = FontLoader.FontConfig(textFontFamily = Font.SANS_SERIF)
-    AwtFonts.previewTextFont(config, toPhysical).getName shouldBe "Physical Sans"
+  "FontLoader.previewTextSpec" should "build the prose font in the resolved family" in {
+    val config = FontLoader.FontConfig(textFontFamily = LogicalFontFamilies.SansSerif)
+    FontLoader.previewTextSpec(config, toPhysical).family shouldBe "Physical Sans"
   }
 
-  "AwtFonts.previewUiFont" should "build the UI font in the resolved family" in {
-    val config = FontLoader.FontConfig(uiFontFamily = Font.SANS_SERIF)
-    AwtFonts.previewUiFont(config, toPhysical).getName shouldBe "Physical Sans"
+  "FontLoader.previewUiSpec" should "build the UI font in the resolved family" in {
+    val config = FontLoader.FontConfig(uiFontFamily = LogicalFontFamilies.SansSerif)
+    FontLoader.previewUiSpec(config, toPhysical).family shouldBe "Physical Sans"
   }
 
-  "AwtFonts.previewCodeFont" should "resolve a configured logical code family but leave the bundled one alone" in {
-    AwtFonts
-      .previewCodeFont(FontLoader.FontConfig(codeFontFamily = Font.MONOSPACED), toPhysical)
-      .getName shouldBe "Physical Mono"
-    val bundled = AwtFonts.previewCodeFont(FontLoader.FontConfig(), _ => "never asked")
-    bundled.getName should not be "never asked"
+  "FontLoader.previewCodeSpec" should "resolve a configured logical code family but leave the bundled one alone" in {
+    FontLoader
+      .previewCodeSpec(FontLoader.FontConfig(codeFontFamily = LogicalFontFamilies.Monospaced), toPhysical)
+      .family shouldBe "Physical Mono"
+    val bundled = FontLoader.previewCodeSpec(FontLoader.FontConfig(), _ => "never asked")
+    bundled.family should not be "never asked"
   }
 
   it should "leave a family the user named alone" in {
-    AwtFonts
-      .previewTextFont(FontLoader.FontConfig(textFontFamily = "Georgia"), toPhysical)
-      .getName shouldBe "Georgia"
+    FontLoader
+      .previewTextSpec(FontLoader.FontConfig(textFontFamily = "Georgia"), toPhysical)
+      .family shouldBe "Georgia"
   }
 
   "TextStyle.styledFont" should "resolve the family a style overrides the base font with" in {
     val base  = TestFontSpecs.logical("Dialog", 12f)
-    val style = TextStyle.normal.copy(fontFamily = Some(Font.MONOSPACED))
-    FontDerivation.styled(base, style, _ => Font.SERIF).family shouldBe Font.SERIF
+    val style = TextStyle.normal.copy(fontFamily = Some(LogicalFontFamilies.Monospaced))
+    FontDerivation.styled(base, style, _ => LogicalFontFamilies.Serif).family shouldBe LogicalFontFamilies.Serif
   }
 
   it should "keep the base font when a style names no family" in {
@@ -51,5 +49,5 @@ class RoleFontResolutionSpec extends AnyFlatSpec with Matchers:
   }
 
   "FontFallback" should "keep the composite Dialog font as its last resort, unresolved" in {
-    FontFallback(Vector("Georgia"), None).slotFamilies.last shouldBe Font.DIALOG
+    FontFallback(Vector("Georgia"), None).slotFamilies.last shouldBe LogicalFontFamilies.Dialog
   }

@@ -91,9 +91,10 @@ final private[manager] class FocusHandlerRouting(wrapCache: WrappedLineCache):
       case SurfaceContent.DirectoryListing(_, _, _) => peekOverlay
       case SurfaceContent.ContextMenu(_)            => contextMenu
       case SurfaceContent.MarkdownPreview(_, _)     => peekOverlay
+      case SurfaceContent.VersionPreview(_, _, _)   => peekOverlay
       case SurfaceContent.DirectoryTree(_, _, _)    => peekOverlay
       case SurfaceContent.Terminal(_, _)            => peekOverlay
-      case SurfaceContent.Outline(_, _, _)          => peekOverlay
+      case SurfaceContent.Outline(_, _, _, _)       => peekOverlay
       case SurfaceContent.Comments(_, _, _)         => peekOverlay
       case SurfaceContent.Diagnostics(_, _, _)      => peekOverlay
       // Cursor-peek prototype: never focused in practice (look-but-don't-touch), but routed as a read-only peek
@@ -101,7 +102,7 @@ final private[manager] class FocusHandlerRouting(wrapCache: WrappedLineCache):
       case SurfaceContent.CommandRunnerPeek(_) => peekOverlay
       // Shortcuts-help reference (issue #1247): `AppEventReducer.toggleShortcutsHelp` never pushes focus to it
       // either, for the same "look but don't touch" reason -- routed here only so this table stays exhaustive.
-      case SurfaceContent.ShortcutsHelp(_) => peekOverlay
+      case SurfaceContent.ShortcutsHelp(_, _) => peekOverlay
       // Mode/tab corner widget's tab list and recent-in-mode list (issue #1307): same "look but don't touch"
       // toggle-only pattern as ShortcutsHelp above.
       case SurfaceContent.TabList(_, _)           => peekOverlay

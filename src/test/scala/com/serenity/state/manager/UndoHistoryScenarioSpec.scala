@@ -1,9 +1,9 @@
 package com.serenity.state.manager
 
-import scala.concurrent.duration.DurationInt
+import scala.concurrent.duration.{DurationInt, FiniteDuration}
 
-import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import cats.effect.{IO, Ref}
 import com.serenity.command.{Command, CommandCategory, CommandIntent, CommentsIntent, ViewIntent}
 import com.serenity.keystroke.events.{
   CloseTabById,
@@ -37,12 +37,19 @@ class UndoHistoryScenarioSpec extends AnyFlatSpec with Matchers with ReleasesSta
   private trait TwoBuffers:
     def maxUndoDepth: Int = SessionManager.SessionPolicy().maxUndoDepth
 
+    // The clock keys are stamped with: a millisecond per key, so a stalled runner never reads as a pause; a scenario
+    // that wants one says so with `pause`.
+    private val keyTime: Ref[IO, FiniteDuration] = Ref.unsafe(0.nanos)
+
+    def pause(over: FiniteDuration): Unit = keyTime.update(_ + over).unsafeRunSync()
+
     val stateManager: StateManager =
       acquire(
         StateManager(
           NoOpLogger[IO],
           policy = SessionManager.SessionPolicy(maxUndoDepth = maxUndoDepth),
-          layoutMeasurerFor = TestMeasure.layoutMeasurerFor
+          layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
+          keyClock = keyTime.updateAndGet(_ + 1.millis)
         )
       ).unsafeRunSync()
 
@@ -180,11 +187,19 @@ class UndoHistoryScenarioSpec extends AnyFlatSpec with Matchers with ReleasesSta
 
   it should "start a new step after a pause of over a second" in new TwoBuffers:
     in(paneA)(typed("a")*)
-    IO.sleep(1100.millis).unsafeRunSync()
+    pause(1100.millis)
     in(paneA)(typed("b")*)
 
     in(paneA)(Undo)
     text(bufferA) shouldBe Some("alphaa")
+
+  it should "keep one step across a stall in delivering the keys, which is no pause in the typing" in new TwoBuffers:
+    in(paneA)(typed("a")*)
+    IO.sleep(1100.millis).unsafeRunSync()
+    in(paneA)(typed("b")*)
+
+    in(paneA)(Undo)
+    text(bufferA) shouldBe Some("alpha")
 
   it should "undo a run of backspaces as one step, apart from the typing before it" in new TwoBuffers:
     in(paneA)(typed("abc")*)

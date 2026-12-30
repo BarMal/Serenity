@@ -26,7 +26,7 @@ final private[manager] class StateManagerFileWorkflow(
     currentState: IO[AppState],
     logger: Logger[IO],
     fileManager: FileManager,
-    commitState: (AppState, AppState) => IO[Unit],
+    transitions: TransitionCommit,
     lanes: EffectLanePort,
     openFile: Path => IO[Unit],
     missingDirectoriesBeforeSave: (Path, IO[List[String]]) => IO[List[String]],
@@ -37,7 +37,7 @@ final private[manager] class StateManagerFileWorkflow(
   import FileWorkflowTransitions.{fileDialog, withFileDialog, withStatus}
 
   private def commit(transition: AppState => AppState): IO[Unit] =
-    currentState.flatMap(current => commitState(transition(current), current))
+    transitions.commitTransition(transition)
 
   private[manager] def openFileWorkflowModal(
     mode: FileWorkflowMode,
@@ -86,17 +86,21 @@ final private[manager] class StateManagerFileWorkflow(
         bufferHasRichFormatting = bufferHasRichFormatting,
         saveReports = saveReports
       )
-      currentState.flatMap { current =>
-        val shown = ModalStateReducer.show(Modal.FileWorkflow(workflow), current).state
-        logger.debug(
-          s"[FILE-WORKFLOW OPENED] mode=$mode filename=${workflow.filename} path=${workflow.path} " +
-            s"surfaceId=${shown.topModal.map(_.id).getOrElse("none")} focus=${shown.persisted.focus}"
-        ) >> commitState(shown, current) >>
-          // Populate the open dialog's directory listing immediately so it never appears as an empty, hung modal (#1289).
-          IO.whenA(mode != FileWorkflowMode.SaveAs)(
-            currentState.flatMap(_.topModal.fold(IO.unit)(dialog => refreshFileWorkflowEffect(dialog.id)))
-          )
-      }
+      transitions
+        .commitTransitionReturning { current =>
+          val shown = ModalStateReducer.show(Modal.FileWorkflow(workflow), current).state
+          (shown, shown)
+        }
+        .flatMap { shown =>
+          logger.debug(
+            s"[FILE-WORKFLOW OPENED] mode=$mode filename=${workflow.filename} path=${workflow.path} " +
+              s"surfaceId=${shown.topModal.map(_.id).getOrElse("none")} focus=${shown.persisted.focus}"
+          ) >>
+            // Populate the open dialog's directory listing immediately so it never appears as an empty, hung modal (#1289).
+            IO.whenA(mode != FileWorkflowMode.SaveAs)(
+              currentState.flatMap(_.topModal.fold(IO.unit)(dialog => refreshFileWorkflowEffect(dialog.id)))
+            )
+        }
     }
 
   private[manager] def refreshFileWorkflowEffect(surfaceId: SurfaceId): IO[Unit] =

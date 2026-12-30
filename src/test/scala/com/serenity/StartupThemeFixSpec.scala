@@ -14,7 +14,7 @@ class StartupThemeFixSpec extends AnyFlatSpec with Matchers:
     // Should not crash and should return a valid theme
     val theme = themeManager.initializeWithTheme().unsafeRunSync()
 
-    theme.name shouldBe "dark"
+    theme.name shouldBe "harbour-dark"
     theme should not be null
     theme.syntaxColors should not be empty
   }

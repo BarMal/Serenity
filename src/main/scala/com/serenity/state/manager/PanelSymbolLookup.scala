@@ -1,6 +1,6 @@
 package com.serenity.state.manager
 
-import com.serenity.document.{DocumentNavigation, DocumentOutline}
+import com.serenity.document.{DocumentNavigation, DocumentOutline, SectionWordCounts}
 import com.serenity.state.models.*
 import com.serenity.ui.layout.Symbol
 
@@ -11,6 +11,10 @@ private[manager] object PanelSymbolLookup:
 
   def outlineSymbols(state: AppState): List[Symbol] =
     state.activeBuffer.map(outlineSymbolsForBuffer).getOrElse(Nil)
+
+  /** What the outline shows of `buffer`: [[outlineSymbolsForBuffer]] with each heading's section word count. */
+  def countedOutlineSymbols(state: AppState, buffer: Buffer): List[Symbol] =
+    SectionWordCounts.attach(buffer.document.content, outlineSymbolsForBuffer(buffer), state.runtime.sectionWords)
 
   def outlineSymbolsForBuffer(buffer: Buffer): List[Symbol] =
     (
