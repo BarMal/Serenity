@@ -1,5 +1,5 @@
-# Monospaced layout on Windows, pinned by MonospacedLayoutPinSpec from three CI runs that agreed (52703960859, 52706285571,
-# 52708366983). DirectWrite rounds Monaspace's advance to 8.68 px where the other pin has 8.679962.
+# Monospaced layout on Windows and macOS, pinned by MonospacedLayoutPinSpec from CI runs that agreed (Windows: 52703960859,
+# 52706285571, 52708366983; macOS: 52710256074). Both round Monaspace's advance to 8.68 px; the other pin has 8.679962.
 courier_prime@240.snapshot	16,11,1,26
 courier_prime@240.row0	0,0,24,16,11
 courier_prime@240.row0.carets	0.0,8.394531,16.789062,25.183594,33.578125,41.972656,50.367188,58.76172,67.15625,75.55078,83.94531,92.33984,100.734375,109.12891,117.52344,125.91797,134.3125,142.70703,151.10156,159.4961,167.89062,176.28516,184.67969,193.07422,201.46875
