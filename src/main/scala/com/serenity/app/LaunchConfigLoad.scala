@@ -49,10 +49,14 @@ object LaunchConfigLoad:
     for
       attempt <- outcome.toOption.filter(_.report.migratedFrom.nonEmpty).traverse(upgrade)
       upgraded = attempt.flatMap(_.toOption.flatten)
-      (loaded, notice) = ConfigNotice.forOutcome(
+      (loaded, loadNotice) = ConfigNotice.forOutcome(
         path,
         upgraded.fold(outcome)(done => outcome.map(_.copy(report = done.report)))
       )
+      upgradeNotice = upgraded
+        .zip(outcome.toOption)
+        .flatMap((done, read) => ConfigNotice.forUpgrade(path, done.backup, read.report.migrationNotes))
+      notice = Option(List(upgradeNotice, loadNotice).flatten.mkString(" ")).filter(_.nonEmpty)
       _ <- outcome.left.toOption.traverse_(error =>
         logger.error(error.cause.getOrElse(new RuntimeException(error.message)))(s"[CONFIG] ${error.message}")
       )
