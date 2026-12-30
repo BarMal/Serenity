@@ -51,7 +51,7 @@ class ContextMenuChainSpec extends AnyFlatSpec with Matchers:
     child.id shouldBe ContextMenuChain.idAt(1)
     child.presentation shouldBe SurfacePresentation.Floating(
       None,
-      SurfacePlacement.BesideRow(ContextMenuChain.RootId, 1)
+      SurfacePlacement.BesideRow(1)
     )
     childOpen.persisted.focus shouldBe Focus.Surface(ContextMenuChain.idAt(1))
   }

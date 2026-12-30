@@ -359,15 +359,15 @@ object OverlayStackLayout:
     viewport: ViewportSize,
     placed: List[(SurfaceId, LayoutRect)]
   ): List[(SurfaceId, LayoutRect)] =
-    ContextMenuChain
-      .of(state)
+    val chain = ContextMenuChain.of(state)
+    chain
+      .zip(chain.drop(1))
       .foldLeft((placed.toMap, List.empty[(SurfaceId, LayoutRect)])) {
-        case ((known, beside), (surface, menu)) =>
+        case ((known, beside), ((parent, parentMenu), (surface, menu))) =>
           surface.presentation match
-            case SurfacePresentation.Floating(_, SurfacePlacement.BesideRow(parentId, row)) =>
+            case SurfacePresentation.Floating(_, SurfacePlacement.BesideRow(row)) =>
               val rect = for
-                parentRect <- known.get(parentId)
-                parentMenu <- ContextMenuChain.of(state).collectFirst { case (s, m) if s.id == parentId => m }
+                parentRect <- known.get(parent.id)
                 rowTop     <- itemTop(parentMenu, parentRect, row, state)
               yield besideRow(surface.content, menu, parentRect, rowTop, viewport, state)
               rect.fold((known, beside))(r => (known + (surface.id -> r), beside :+ (surface.id -> r)))

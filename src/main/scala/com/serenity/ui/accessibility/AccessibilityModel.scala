@@ -281,12 +281,16 @@ object AccessibilitySnapshot:
 
   /** The rows of the menu `surfaceId` whose submenu is open now. */
   private def openedRows(surfaceId: SurfaceId, state: AppState): Set[Int] =
-    ContextMenuChain
-      .of(state)
-      .map(_._1.presentation)
+    val chain = ContextMenuChain.of(state).map(_._1)
+    chain
+      .zip(chain.drop(1))
       .collect {
-        case SurfacePresentation.Floating(_, SurfacePlacement.BesideRow(parent, row)) if parent == surfaceId => row
+        case (parent, child) if parent.id == surfaceId =>
+          child.presentation match
+            case SurfacePresentation.Floating(_, SurfacePlacement.BesideRow(row)) => Some(row)
+            case _                                                                => None
       }
+      .flatten
       .toSet
 
   private def modalControls(

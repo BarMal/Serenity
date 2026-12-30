@@ -29,8 +29,8 @@ object ContextMenuChain:
   def openedFromLeaf(state: AppState): Option[AppState] =
     val chain = of(state)
     for
-      (parent, menu) <- chain.lastOption
-      item           <- menu.selectedItem.filter(_.enabled)
+      (_, menu) <- chain.lastOption
+      item      <- menu.selectedItem.filter(_.enabled)
       items <- item.action match
         case ContextMenuAction.Open(items) => Some(items)
         case _                             => None
@@ -40,7 +40,7 @@ object ContextMenuChain:
       val surface = UiSurface(
         idAt(chain.size),
         SurfaceContent.ContextMenu(shown),
-        SurfacePresentation.Floating(None, SurfacePlacement.BesideRow(parent.id, menu.selectedIndex))
+        SurfacePresentation.Floating(None, SurfacePlacement.BesideRow(menu.selectedIndex))
       )
       state
         .copy(runtime = state.runtime.copy(uiSurfaces = state.runtime.uiSurfaces :+ surface))
@@ -63,7 +63,7 @@ object ContextMenuChain:
     */
   def pointedAt(state: AppState, depth: Int, index: Int): AppState =
     val openedFromRow = of(state).lift(depth + 1).map(_._1.presentation).collect {
-      case SurfacePresentation.Floating(_, SurfacePlacement.BesideRow(_, row)) => row
+      case SurfacePresentation.Floating(_, SurfacePlacement.BesideRow(row)) => row
     }
     if openedFromRow.contains(index) then state
     else
