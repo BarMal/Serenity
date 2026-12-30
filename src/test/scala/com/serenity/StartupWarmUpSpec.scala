@@ -190,6 +190,15 @@ class StartupWarmUpSpec extends AnyFlatSpec with Matchers with ReleasesStateMana
     StartupWarmUp.paletteWanted(Some(" FALSE ")) shouldBe false
   }
 
+  // The start-up cache's training run leaves the warm-up out (#3321): its lambdas cost the cache's MethodType table
+  // room it is short of, and every real launch still runs it.
+  "StartupWarmUp.warmUpWanted" should "leave the warm-up out only when its property says false" in {
+    StartupWarmUp.warmUpWanted(None) shouldBe true
+    StartupWarmUp.warmUpWanted(Some("true")) shouldBe true
+    StartupWarmUp.warmUpWanted(Some("false")) shouldBe false
+    StartupWarmUp.warmUpWanted(Some(" FALSE ")) shouldBe false
+  }
+
   "StartupWarmUp.preloadSpellDictionary" should "parse the dictionary into the cache when spell check is on" in {
     val cache = DictionaryCache()
 

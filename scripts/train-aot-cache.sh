@@ -120,9 +120,10 @@ if ! compgen -G "$home/.serenity/sessions/*.json" >/dev/null; then
 fi
 # A launch that practises typing draws the start page before it opens its document, so the cache knows both
 # (StartupProbe.startsOnStartPage). --gui is what the app does anyway; it is there so that parsing a flag is recorded.
-# The warm-up leaves the command palette out of this launch only: what the palette's search reaches pushed the cache past
-# what the JDK can archive (#3271, scripts/check-aot-trains.sh), and every real launch still warms it up.
-training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording -Dserenity.probe.practice=$practice_keys -Dserenity.warmup.palette=false" \
+# This launch alone skips the start-up warm-up: every lambda it links costs the cache's MethodType table room it is short
+# of, and the warm-up's were about 1,100 of its entries (#3321, scripts/check-aot-trains.sh). The
+# practice keys still record typing, and every real launch still warms up.
+training_run record "-XX:AOTMode=record -XX:AOTConfiguration=$recording -Dserenity.probe.practice=$practice_keys -Dserenity.warmup=false" \
   --startup-probe --gui "$document"
 if ! grep -q "^SERENITY_PROBE_PRACTISED $practice_keys" "$work_dir/record.log"; then
   cat "$work_dir/record.log" >&2

@@ -512,7 +512,11 @@ object AppRuntime:
           .map(_ => ())
       )
     )
-    val warmUp = runtime.offscreenFrames.filter(_ => config.surfaceConfig.startupWarmUpEnabled) match
+    val wanted =
+      config.surfaceConfig.startupWarmUpEnabled && StartupWarmUp.warmUpWanted(
+        sys.props.get(StartupWarmUp.WarmUpProperty)
+      )
+    val warmUp = runtime.offscreenFrames.filter(_ => wanted) match
       case None => Resource.unit[IO]
       case Some(frames) =>
         ShutdownTrace.traced("startup warm-up")(
