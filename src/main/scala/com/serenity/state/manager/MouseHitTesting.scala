@@ -216,7 +216,7 @@ final private[manager] class MouseHitTesting(
   private def hoverTarget(move: MouseMove, state: AppState): IO[PointerHitTarget] =
     def clearHover(target: PointerHitTarget, tab: Option[BufferId] = None): IO[PointerHitTarget] =
       commit(EditorMouseTargeting.hover(None)).flatMap(_ => commit(MouseHitTesting.recordHoveredTab(tab))).as(target)
-    port.menuBarMenus.flatMap(menus => commit(MenuBarMouseHitTesting.hover(move.col, move.row, state, menus))).flatMap {
+    commit(MenuBarMouseHitTesting.hover(move.col, move.row, state)).flatMap {
       case true => clearHover(PointerHitTarget.Control)
       case false =>
         contextMenu.handleContextMenuMouseHover(move, state).flatMap {

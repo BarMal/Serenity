@@ -28,14 +28,20 @@ class MenuBarMouseHitTestingSpec extends AnyFlatSpec with Matchers:
 
   private def clicked(state: AppState, col: Int, row: Int = 0): (Boolean, MenuBarState) =
     val (claimed, after) = clickedState(state, col, row)
-    (claimed, after.runtime.menuBar)
+    (claimed, after.runtime.menuBar.withMenus(Vector.empty))
 
   private def hovered(state: AppState, col: Int, row: Int = 0): MenuBarState =
-    MouseTransition.run(state)(MenuBarMouseHitTesting.hover(col, row, state, menuFor))._1.state.runtime.menuBar
+    MouseTransition
+      .run(state)(MenuBarMouseHitTesting.hover(col, row, state))
+      ._1
+      .state
+      .runtime
+      .menuBar
+      .withMenus(Vector.empty)
 
   private def openedOn(title: Int): AppState =
     val base = withBar(shown)
-    MenuBarMouseHitTesting.opened(base, title, com.serenity.ui.layout.LayoutRect(0, 0, 80, 1), menuFor)
+    MenuBarMouseHitTesting.opened(base, title, menuFor)
 
   "A click on a menu bar title" should "open that title's menu" in {
     clicked(withBar(shown), col = 7) shouldBe (true, shown.opened(1))
@@ -78,12 +84,12 @@ class MenuBarMouseHitTestingSpec extends AnyFlatSpec with Matchers:
     val (_, after) = clickedState(withBar(shown), col = 7)
     val surface    = after.contextMenuSurface.getOrElse(fail("expected the Edit menu open"))
     surface.presentation shouldBe SurfacePresentation.Floating(None, SurfacePlacement.UnderTitle(6))
-    after.persisted.focus shouldBe Focus.Surface(MenuBarMouseHitTesting.DropdownId)
+    after.persisted.focus shouldBe Focus.Surface(com.serenity.state.components.MenuBarDropdown.Id)
     after.withoutContextMenu.persisted.focus shouldBe withBar(shown).persisted.focus
   }
 
   "Switching to another title's menu" should "keep one menu open, still handing focus back to where it was" in {
     val (_, switched) = clickedState(openedOn(0), col = 13)
-    switched.runtime.uiSurfaces.count(_.id == MenuBarMouseHitTesting.DropdownId) shouldBe 1
+    switched.runtime.uiSurfaces.count(_.id == com.serenity.state.components.MenuBarDropdown.Id) shouldBe 1
     switched.withoutContextMenu.persisted.focus shouldBe withBar(shown).persisted.focus
   }

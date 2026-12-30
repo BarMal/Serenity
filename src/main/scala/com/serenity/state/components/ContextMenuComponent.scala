@@ -5,13 +5,19 @@ import com.serenity.state.models.{AppState, ContextMenu, SurfaceContent, replace
 import com.serenity.ui.widget.{EndBehaviour, ListOutcome, SelectableList, WidgetInput}
 
 /** Keyboard handling for a context menu: the arrows, Page Up/Down and Home/End move the highlight past disabled items,
-  * Enter chooses the highlighted item and Escape closes the menu. Any other key is ignored rather than closing it.
+  * Enter chooses the highlighted item and Escape closes the menu. In a menu bar's menu, Left and Right open the menu
+  * beside it. Any other key is ignored rather than closing it.
   */
 class ContextMenuComponent extends TypedFocusedComponent[Event]:
 
   protected def decodeEvent(event: Event): Option[Event] = Some(event)
 
   protected def processTypedEvent(event: Event, currentState: AppState): ComponentResult =
+    MenuBarDropdown
+      .switched(event, currentState)
+      .fold(listEvent(event, currentState))(switched => ComponentResult.updateState(_ => switched))
+
+  private def listEvent(event: Event, currentState: AppState): ComponentResult =
     (for
       input   <- WidgetInput.fromEvent(event)
       surface <- currentState.contextMenuSurface
