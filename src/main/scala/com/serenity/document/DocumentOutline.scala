@@ -40,7 +40,11 @@ object DocumentOutline:
     else HeadingIdentity.forHeadings(forBuffer(buffer))
 
   private def richTextHeadings(document: Option[RichTextDocument]): Option[List[Symbol]] =
-    document.map(_.headingParagraphs.map {
+    document.map(headingsOf)
+
+  /** The headings of a rich-text document, at their paragraph indices. */
+  def headingsOf(document: RichTextDocument): List[Symbol] =
+    document.headingParagraphs.map {
       case (line, paragraph) =>
         Symbol(
           name = paragraph.plainText.trim,
@@ -50,7 +54,7 @@ object DocumentOutline:
             case ParagraphRole.Heading(level) => Some(level)
             case _                            => None
         )
-    })
+    }
 
   private def markdownHeadings(buffer: Buffer): List[Symbol] =
     buffer.document.markdownHeadings.headings.toList
