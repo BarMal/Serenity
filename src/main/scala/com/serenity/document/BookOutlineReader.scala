@@ -58,9 +58,8 @@ object BookOutlineReader:
       case _ =>
         IO.blocking(Files.readString(path, StandardCharsets.UTF_8)).map { text =>
           val content = Rope(text)
-          (SectionWordCounts.attach(content, MarkdownHeadingIndex.build(content).headings.toList), content.wordCount)
+          SectionWordCounts.attachWithTotal(content, MarkdownHeadingIndex.build(content).headings.toList)
         }
 
   private def richContents(document: RichTextDocument)(using Balance): (List[Symbol], Int) =
-    val content = Rope(document.plainText)
-    (SectionWordCounts.attach(content, DocumentOutline.headingsOf(document)), content.wordCount)
+    SectionWordCounts.attachWithTotal(Rope(document.plainText), DocumentOutline.headingsOf(document))
