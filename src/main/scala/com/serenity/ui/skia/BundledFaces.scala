@@ -3,8 +3,24 @@ package com.serenity.ui.skia
 import com.serenity.ui.fonts.BundledFamily
 import org.jetbrains.skia.{Data, FontMgr, Typeface}
 
-/** One font file the application bundles, with the family and style of the face it holds. */
-final private[skia] case class BundledFont(resource: String, family: String, bold: Boolean, italic: Boolean)
+/** One font file the application bundles, with the family and style of the face it holds. `family` is what the
+  * application calls it; `nameInFile` what the file does.
+  */
+final private[skia] case class BundledFont(
+    resource: String,
+    family: String,
+    bold: Boolean,
+    italic: Boolean,
+    nameInFile: String
+):
+
+  /** Either name finds it: a reader picks `family`, and code holding a face asks by what that face calls itself. */
+  def answersTo(name: String): Boolean = family.equalsIgnoreCase(name) || nameInFile.equalsIgnoreCase(name)
+
+private[skia] object BundledFont:
+
+  def apply(resource: String, family: String, bold: Boolean, italic: Boolean): BundledFont =
+    BundledFont(resource, family, bold, italic, nameInFile = family)
 
 /** The bundled faces, each file read the first time a face of it is wanted. Which face answers a request is decided
   * from the table, so a request reads only the file it is answered from -- or, for a file that cannot be read, the next
@@ -21,7 +37,7 @@ final private[skia] class BundledFaces(fonts: List[BundledFont], load: String =>
 
   /** The family's face in the exact style, else its first face. */
   def faceOf(family: String, bold: Boolean, italic: Boolean): Option[Typeface] =
-    val sameFamily = entries.filter(_.font.family.equalsIgnoreCase(family))
+    val sameFamily = entries.filter(_.font.answersTo(family))
     sameFamily.iterator
       .filter(entry => entry.font.bold == bold && entry.font.italic == italic)
       .flatMap(_.face)
@@ -29,7 +45,7 @@ final private[skia] class BundledFaces(fonts: List[BundledFont], load: String =>
       .orElse(sameFamily.iterator.flatMap(_.face).nextOption())
 
   def carries(family: String): Boolean =
-    entries.iterator.filter(_.font.family.equalsIgnoreCase(family)).exists(_.face.isDefined)
+    entries.iterator.filter(_.font.answersTo(family)).exists(_.face.isDefined)
 
 private[skia] object BundledFaces:
 
@@ -48,7 +64,15 @@ private[skia] object BundledFaces:
       ("Bold", true, false),
       ("Italic", false, true),
       ("BoldItalic", true, true)
-    ).map((face, bold, italic) => BundledFont(s"/fonts/${family.filePrefix}-$face.ttf", family.name, bold, italic))
+    ).map((face, bold, italic) =>
+      BundledFont(
+        s"/fonts/${family.filePrefix}-$face.ttf",
+        family.name,
+        bold,
+        italic,
+        family.nameInFile.getOrElse(family.name)
+      )
+    )
 
   lazy val default: BundledFaces = BundledFaces(Fonts, readResource)
 
