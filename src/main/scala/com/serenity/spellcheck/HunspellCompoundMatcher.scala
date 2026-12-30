@@ -10,7 +10,7 @@ final private[spellcheck] case class CompoundToken(flag: String, quantifier: Com
   * `DictionaryLoader.loadSnapshot` and stored alongside `DictionaryContext.compoundWordFlags` for the same lifetime --
   * mirroring how `CompoundTrie` is built once for the free-form COMPOUNDFLAG path -- rather than rebuilt on every
   * `HunspellCompoundMatcher.matches` call (issue #1445; the per-call rebuild issue #1415 had already flagged as a cost
-  * worth watching, since `SpellChecker.isAccepted` invokes `matches` for every unrecognized word in a document).
+  * worth watching, since `SpellChecker.accepts` invokes `matches` for every unrecognized word in a document).
   */
 final case class CompoundCandidateIndex(buckets: Map[Char, Vector[(String, Set[String])]])
 
