@@ -43,6 +43,7 @@ object RendererPaneContent:
               pane,
               paneLayout,
               SharedSides.of(paneId, renderPlan.paneLayouts),
+              SharedSides.abutsPaneAbove(paneId, renderPlan.paneLayouts),
               state,
               context,
               renderPlan.snapshots.get(paneId),
@@ -112,6 +113,7 @@ object RendererPaneContent:
     pane: EditorPane,
     paneLayout: EditorPaneLayout,
     shared: SharedSides,
+    paneAbove: Boolean,
     state: AppState,
     context: RenderContext,
     preparedSnapshot: Option[TextLayoutSnapshot],
@@ -134,7 +136,7 @@ object RendererPaneContent:
 
     val contentRect = paneLayout.contentRect
 
-    withinColumns(contentRect, shared, context) {
+    withinColumns(contentRect, shared, paneAbove, context) {
       val bufferSnapshot =
         preparedSnapshot.orElse(buffer.map(RendererPaneSetup.snapshotForBuffer(_, contentRect, state, context)))
       // Multi-column e-reader layout (issue #1338, Phase 2 / slice 1): a column-mode pane paints each column's own
