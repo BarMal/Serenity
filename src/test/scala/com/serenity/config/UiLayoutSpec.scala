@@ -52,7 +52,7 @@ class UiLayoutSpec extends AnyFlatSpec with Matchers:
     AppConfig.conventional.menuBarMode shouldBe MenuBarMode.Alt
   }
 
-  it should "differ from the minimal layout in the layout key and the six chrome settings only" in {
+  it should "differ from the minimal layout in the layout key and the eight chrome settings only" in {
     val asMinimal = AppConfig.conventional
       .withUiLayout(UiLayout.Minimal)
       .withLineNumbers(false)
@@ -61,6 +61,8 @@ class UiLayoutSpec extends AnyFlatSpec with Matchers:
       .withTabStrip(TabStripMode.Off)
       .withScrollbar(false)
       .withDockedCornerStyle(DockedCornerStyle.Flush)
+      .withTextAreaLeft(Gutter.Cells(2))
+      .withTextAreaRight(Gutter.Cells(2))
 
     asMinimal shouldBe AppConfig.default
   }

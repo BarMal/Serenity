@@ -1,7 +1,6 @@
 package com.serenity.state.reducers
 
 import com.serenity.keystroke.events.*
-import com.serenity.rope.*
 import com.serenity.state.models.*
 
 /** Caret movement, paging, select-all -- the family that repositions cursors/selection without touching document
@@ -27,6 +26,8 @@ private[reducers] object EditorNavigationEventReducer:
   def reduce(event: TextEntryEvent, ctx: CursorEventContext): ReducerResult =
     import ctx.*
 
+    val words = EditingContext.wordStyle(currentState, buffer)
+
     def applyBuffer(f: Buffer => Buffer): ReducerResult =
       ReducerResult.noEffects(Focused.replaceBuffer(currentState, f(buffer)))
 
@@ -43,16 +44,12 @@ private[reducers] object EditorNavigationEventReducer:
       navigateWithAffinity(cursor => HiddenMarkerCaret.settle(currentState, buffer, cursor, moveFn(cursor)).downstream)
 
     event match
-      case MoveLeft  => navigate(cursor => moveCursorLeft(cursor, buffer.document.content))
-      case MoveRight => navigate(cursor => moveCursorRight(cursor, buffer.document.content))
-      case MoveWordLeft =>
-        navigate(cursor => wordBoundaryFrom(buffer, cursor, (rope, offset) => rope.previousWordBoundary(offset)))
-      case MoveWordRight =>
-        navigate(cursor => wordBoundaryFrom(buffer, cursor, (rope, offset) => rope.nextWordBoundary(offset)))
-      case MoveSubWordLeft =>
-        navigate(cursor => wordBoundaryFrom(buffer, cursor, (rope, offset) => rope.previousSubWordBoundary(offset)))
-      case MoveSubWordRight =>
-        navigate(cursor => wordBoundaryFrom(buffer, cursor, (rope, offset) => rope.nextSubWordBoundary(offset)))
+      case MoveLeft          => navigate(cursor => moveCursorLeft(cursor, buffer.document.content))
+      case MoveRight         => navigate(cursor => moveCursorRight(cursor, buffer.document.content))
+      case MoveWordLeft      => navigate(wordLeftTarget(words)(buffer, _).cursor)
+      case MoveWordRight     => navigate(wordRightTarget(words)(buffer, _).cursor)
+      case MoveSubWordLeft   => navigate(subWordLeftTarget(words)(buffer, _).cursor)
+      case MoveSubWordRight  => navigate(subWordRightTarget(words)(buffer, _).cursor)
       case MoveToStart       => navigate(cursor => homeTarget(currentState, geometry, cursor))
       case MoveToEnd         => navigateWithAffinity(cursor => endTarget(currentState, geometry, buffer, cursor))
       case MoveToStartOfFile => navigate(_ => OriginCursor)

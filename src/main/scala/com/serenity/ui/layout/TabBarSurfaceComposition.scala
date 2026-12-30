@@ -200,7 +200,7 @@ object TabBarSurfaceComposition:
       fitted.zipWithIndex.map((width, index) => if cut(index) then width + 1 else width)
 
   private def labelFor(entry: TabListEntry): String =
-    if entry.isDirty then s"${entry.title}$DirtyGlyph" else entry.title
+    if entry.isDirty then s"${entry.shown}$DirtyGlyph" else entry.shown
 
   /** Columns reserved for the trailing "+N" overflow marker (issue #1081), painted as one extra, non-interactive
     * `OverlaySegment` appended after the visible tabs -- large enough for a two- or three-digit hidden count.

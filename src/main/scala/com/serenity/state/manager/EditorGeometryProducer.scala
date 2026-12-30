@@ -179,7 +179,7 @@ object EditorGeometryProducer:
     val markdownViewMode    = state.persisted.config.inlineMarkdownViewMode
     val tabSize             = buffer.effectiveIndentation(state.persisted.config.indentation).tabSize
     val fontFallback        = state.persisted.config.editorConfig.fontConfig.fallback
-    val headings            = state.effectiveHeadingSettings
+    val headings            = state.layoutHeadingSettings
     val openings            = buffer.effectiveOpenings(state.persisted.config.openingsConfig)
     val visualRows =
       VisualRowCounts.forBuffer(

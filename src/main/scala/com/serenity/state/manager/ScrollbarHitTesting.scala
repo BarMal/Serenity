@@ -4,7 +4,7 @@ import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.keystroke.events.{MouseButton, MouseClick, MouseDrag, MouseInputEvent, MousePress}
 import com.serenity.state.models.{AppState, PaneId, ScrollbarGrab}
-import com.serenity.state.reducers.{ReducerResult, Transition}
+import com.serenity.state.reducers.Transition
 import com.serenity.ui.layout.{
   CellMetrics,
   PaneScroll,
@@ -19,8 +19,7 @@ import com.serenity.ui.layout.{
   * [[TabBarDragHitTestingPort]].
   */
 final private[manager] case class ScrollbarHitTestingPort(
-    currentState: IO[AppState],
-    applyReducerResult: (ReducerResult, AppState) => IO[Unit],
+    reductions: ReductionCommit,
     authoritativeScene: AuthoritativeUiScene
 )
 
@@ -46,9 +45,7 @@ final private[manager] class ScrollbarHitTesting(port: ScrollbarHitTestingPort):
     state.runtime.viewportSize.map(port.authoritativeScene.forState(state, _))
 
   private def commit(state: AppState)(transition: UiSceneSnapshot => Transition[Boolean]): IO[Boolean] =
-    scene(state).fold(IO.pure(false))(found =>
-      MouseTransition.commit(port.currentState, port.applyReducerResult)(transition(found))
-    )
+    scene(state).fold(IO.pure(false))(found => MouseTransition.commit(port.reductions)(transition(found)))
 
 private[manager] object ScrollbarHitTesting:
 

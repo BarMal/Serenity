@@ -92,6 +92,23 @@ object LayoutPreset:
       (config, value) => config.withDockedCornerStyle(value),
       minimal = DockedCornerStyle.Flush,
       conventional = DockedCornerStyle.Floating
+    ),
+    // Minimal has no line numbers to stand between the text and the window's edge.
+    Element[Gutter](
+      "editor.text_area.left",
+      Set.empty,
+      _.surfaceConfig.textAreaInsets.left,
+      (config, value) => config.withTextAreaLeft(value),
+      minimal = Gutter.Cells(2),
+      conventional = Gutter.Zero
+    ),
+    Element[Gutter](
+      "editor.text_area.right",
+      Set.empty,
+      _.surfaceConfig.textAreaInsets.right,
+      (config, value) => config.withTextAreaRight(value),
+      minimal = Gutter.Cells(2),
+      conventional = Gutter.Zero
     )
   )
 

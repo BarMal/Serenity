@@ -3,6 +3,7 @@ package com.serenity.config
 /** Cursor, interface density and window chrome. */
 private[config] object ConfigFieldsCursorAndWindow:
 
+  import AppConfigOps.*
   import ConfigFieldSyntax.*
   import FieldCodec.*
 
@@ -61,6 +62,34 @@ private[config] object ConfigFieldsCursorAndWindow:
       _.paneHeaderCorners,
       (config, value) => config.withPaneHeaderCorners(value)
     ),
+    field("ui.pane_header_style")(enumerated(PaneHeaderStyle.fromConfigKey, _.configKey))(
+      _.interfaceConfig.paneHeaderStyle,
+      (config, value) => config.withPaneHeaderStyle(value)
+    ),
+    field("ui.list_rows")(enumerated(ListRows.fromConfigKey, _.configKey))(
+      _.listRows,
+      (config, value) => config.withListRows(value)
+    ),
+    field("ui.file_name.pane_header")(boolean)(
+      _.interfaceConfig.fileNamePlaces.paneHeader,
+      (config, value) => config.withFileNamePlaces(_.copy(paneHeader = value))
+    ),
+    field("ui.file_name.tab")(boolean)(
+      _.interfaceConfig.fileNamePlaces.tab,
+      (config, value) => config.withFileNamePlaces(_.copy(tab = value))
+    ),
+    field("ui.file_name.window_title")(boolean)(
+      _.interfaceConfig.fileNamePlaces.windowTitle,
+      (config, value) => config.withFileNamePlaces(_.copy(windowTitle = value))
+    ),
+    field("ui.readout.enabled")(boolean)(
+      _.interfaceConfig.readout.enabled,
+      (config, value) => config.withReadoutEnabled(value)
+    ),
+    field("ui.readout.rest_ms")(long.filtered(_ >= 0L))(
+      _.interfaceConfig.readout.restMillis,
+      (config, value) => config.withReadoutRestMillis(value)
+    ),
     field("ui.file_dialog")(enumerated(FileDialogMode.fromConfigKey, _.configKey))(
       _.fileDialogMode,
       (config, value) => config.withFileDialogMode(value)
@@ -71,6 +100,10 @@ private[config] object ConfigFieldsCursorAndWindow:
     field("ui.menu_bar")(
       enumerated(MenuBarMode.fromConfigKey, _.configKey, text => MenuBarMode.values.find(_.toString == text))
     )(_.menuBarMode, (config, value) => config.withMenuBarMode(value)),
+    field("ui.menu_bar_letters")(enumerated(MenuLetterUnderline.fromConfigKey, _.configKey))(
+      _.menuLetterUnderline,
+      (config, value) => config.withMenuLetterUnderline(value)
+    ),
     panelEscapeTarget(AppMode.Code),
     panelEscapeTarget(AppMode.Prose),
 

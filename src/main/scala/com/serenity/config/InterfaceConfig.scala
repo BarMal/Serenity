@@ -86,10 +86,15 @@ final case class InterfaceConfig(
     dockedCornerStyle: DockedCornerStyle = DockedCornerStyle.Floating,
     paneHeaderCorners: PaneHeaderCorners = PaneHeaderCorners.Rounded,
     menuBar: MenuBarMode = MenuBarMode.Alt,
+    menuLetterUnderline: MenuLetterUnderline = MenuLetterUnderline.OnAlt,
     fileDialog: FileDialogMode = FileDialogMode.Auto,
     // The field's own default is the conventional layout, like the chrome settings it stands for; what a fresh install
     // gets is `AppConfig.default`, built by `LayoutPreset`.
-    layout: UiLayout = UiLayout.Conventional
+    layout: UiLayout = UiLayout.Conventional,
+    readout: ReadoutConfig = ReadoutConfig(),
+    paneHeaderStyle: PaneHeaderStyle = PaneHeaderStyle.Quiet,
+    listRows: ListRows = ListRows.Auto,
+    fileNamePlaces: FileNamePlaces = FileNamePlaces()
 ):
 
   def normalized: InterfaceConfig =

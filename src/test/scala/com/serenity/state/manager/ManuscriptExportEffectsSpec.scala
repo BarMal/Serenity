@@ -24,6 +24,7 @@ class ManuscriptExportEffectsSpec extends AnyFlatSpec with Matchers:
 
   private def dialog(choice: Option[Path], asked: Ref[IO, List[(Option[Path], Option[String])]]): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(None),
       chooseSaveFile = (directory, name) => asked.update(_ :+ (directory -> name)).as(choice),
       chooseFolder = _ => IO.pure(None)
@@ -53,8 +54,7 @@ class ManuscriptExportEffectsSpec extends AnyFlatSpec with Matchers:
         NoOpLogger[IO],
         Some(dialog(Some(target), asked)),
         immediateLanes,
-        IO.pure(AppState.initial),
-        (_, _) => IO.unit,
+        _ => IO.unit,
         (origin, path) => written.update(_ :+ (origin -> path))
       )
       _         <- effects.exportFocused(stateWith(markdownBuffer(draft, "# One\n\nText.")))
@@ -79,8 +79,7 @@ class ManuscriptExportEffectsSpec extends AnyFlatSpec with Matchers:
         NoOpLogger[IO],
         Some(dialog(Some(target), asked)),
         immediateLanes,
-        IO.pure(AppState.initial),
-        (_, _) => IO.unit,
+        _ => IO.unit,
         (_, _) => docx.update(_ + 1),
         (_, path) => epub.update(_ :+ path)
       )
@@ -104,8 +103,7 @@ class ManuscriptExportEffectsSpec extends AnyFlatSpec with Matchers:
         NoOpLogger[IO],
         Some(dialog(Some(target), asked)),
         immediateLanes,
-        IO.pure(AppState.initial),
-        (_, _) => IO.unit,
+        _ => IO.unit,
         (_, _) => other.update(_ + 1),
         (_, _) => other.update(_ + 1),
         (_, path) => pdf.update(_ :+ path)
@@ -127,16 +125,14 @@ class ManuscriptExportEffectsSpec extends AnyFlatSpec with Matchers:
         NoOpLogger[IO],
         Some(dialog(None, asked)),
         immediateLanes,
-        IO.pure(AppState.initial),
-        (_, _) => IO.unit,
+        _ => IO.unit,
         (_, _) => written.update(_ + 1)
       )
       failing = ManuscriptExportEffects(
         NoOpLogger[IO],
         Some(dialog(Some(Path.of("out.docx")), asked)),
         immediateLanes,
-        IO.pure(AppState.initial),
-        (_, _) => IO.unit,
+        _ => IO.unit,
         (_, _) => IO.raiseError(RuntimeException("disk full"))
       )
       _      <- cancelled.exportFocused(AppState.initial)

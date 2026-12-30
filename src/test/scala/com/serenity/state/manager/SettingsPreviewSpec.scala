@@ -48,8 +48,9 @@ class SettingsPreviewSpec extends AnyFlatSpec with Matchers:
     private val root     = TestTemp.directory("settings-preview-spec")
 
     private val editor = new EffectEditorPort:
-      def enqueueEvent(event: Event): IO[Unit]                               = IO.unit
-      def commitState(newState: AppState, fallbackState: AppState): IO[Unit] = stateRef.set(newState)
+      def enqueueEvent(event: Event): IO[Unit]                                       = IO.unit
+      def commitTransition(transition: AppState => AppState): IO[Unit]               = stateRef.update(transition)
+      def commitTransitionReturning[A](transition: AppState => (AppState, A)): IO[A] = stateRef.modify(transition)
       def updateModelValidated(transition: Model => Option[Model]): IO[Unit] =
         modelRef.get.flatMap(model => transition(model).fold(IO.unit)(modelRef.set))
       def scheduleDocumentAnalysis(): IO[Unit]                     = IO.unit
