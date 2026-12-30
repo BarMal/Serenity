@@ -1,5 +1,6 @@
 package com.serenity.state.reducers
 
+import com.serenity.command.VersionHistoryCommands
 import com.serenity.keystroke.events.*
 import com.serenity.lsp.LspEffect
 import com.serenity.state.models.*
@@ -49,6 +50,11 @@ private[reducers] object ModalTextPromptReducer:
         val rename =
           LspEffect.RenameRequested(site.uri, site.languageId, site.line, site.character, site.anchor, prompt.input)
         ReducerResult(dismissToPane(state), List(AppEffect.LspQueue(LspQueueEffect.Enqueue(rename))))
+      case TextPromptPurpose.VersionName(bufferId) if prompt.input.trim.nonEmpty =>
+        ReducerResult(
+          dismissToPane(state),
+          List(AppEffect.ExecuteCommand(VersionHistoryCommands.keepNamed(bufferId, prompt.input.trim)))
+        )
       case _ => ReducerResult.noEffects(dismissToPane(state))
 
   private def jumpToLine(state: AppState, targetLine: Int): AppState =

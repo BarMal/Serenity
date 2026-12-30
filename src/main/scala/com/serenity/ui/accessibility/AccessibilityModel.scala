@@ -24,7 +24,12 @@ final case class AccessibleNode(
     value: Option[AccessibleValue],
     selected: Boolean,
     focused: Boolean,
-    bounds: LayoutRect
+    bounds: LayoutRect,
+    // A control that cannot be used now, and one that is on or off: a menu's disabled and checked items.
+    enabled: Boolean = true,
+    checked: Option[Boolean] = None,
+    // A control that opens a menu of its own, a submenu row, and whether that menu is open now.
+    expanded: Option[Boolean] = None
 )
 
 /** A polite, deduplicated update intended for an assistive technology bridge. */
@@ -186,7 +191,7 @@ object AccessibilitySnapshot:
     state: AppState
   ): List[AccessibleNode] =
     val frame      = SurfaceFrameLayout.forContent(frameRect, content)
-    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config.interfaceDensity)
+    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
     val itemWindow = frame.itemWindow(
       itemCount = items.size,
       selectedIndex = runner.selectedIndex,
@@ -238,7 +243,7 @@ object AccessibilitySnapshot:
   ): List[AccessibleNode] =
     val frame = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextMenu(menu))
     val targetRows =
-      SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config.interfaceDensity)
+      SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config)
     val window = frame.itemWindow(
       menu.items.size,
       menu.selectedIndex,
@@ -265,9 +270,28 @@ object AccessibilitySnapshot:
           None,
           selected,
           state.persisted.focus == Focus.Surface(surfaceId) && selected,
-          bound
+          bound,
+          enabled = item.enabled,
+          checked = item.checked,
+          expanded = item.action match
+            case ContextMenuAction.Open(_) => Some(openedRows(surfaceId, state).contains(window.offset + index))
+            case _                         => None
         )
     }
+
+  /** The rows of the menu `surfaceId` whose submenu is open now. */
+  private def openedRows(surfaceId: SurfaceId, state: AppState): Set[Int] =
+    val chain = ContextMenuChain.of(state).map(_._1)
+    chain
+      .zip(chain.drop(1))
+      .collect {
+        case (parent, child) if parent.id == surfaceId =>
+          child.presentation match
+            case SurfacePresentation.Floating(_, SurfacePlacement.BesideRow(row)) => Some(row)
+            case _                                                                => None
+      }
+      .flatten
+      .toSet
 
   private def modalControls(
     surfaceId: SurfaceId,
@@ -329,7 +353,7 @@ object AccessibilitySnapshot:
     val frame = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextualToolbar(toolbarState))
     val targetRows = SurfaceFrameLayout.itemTargetRowsFor(
       SurfaceContent.ContextualToolbar(toolbarState),
-      state.persisted.config.interfaceDensity
+      state.persisted.config
     )
     val items      = ContextualToolbar.itemsFor(state)
     val normalized = toolbarState.normalized(items)
@@ -471,6 +495,7 @@ object AccessibilitySnapshot:
       case SurfaceContent.ModalWorkflow(modal)                    => modal.toString
       case SurfaceContent.StatusLine(_)                           => "Document status"
       case SurfaceContent.MarkdownPreview(_, title)               => s"Preview: $title"
+      case SurfaceContent.VersionPreview(title, _, _)             => s"Version: $title"
       case SurfaceContent.QuickInfo(_)                            => "Quick information"
       case SurfaceContent.FilePreview(path, _)                    => s"Preview: ${path.getFileName}"
       case SurfaceContent.SymbolDefinition(symbol, _)             => s"Symbol: $symbol"
@@ -481,10 +506,10 @@ object AccessibilitySnapshot:
       case SurfaceContent.ContextMenu(menu)                       => menu.title
       case SurfaceContent.CommentLens(_)                          => "Comment"
       case SurfaceContent.Terminal(_, _)                          => "Terminal"
-      case SurfaceContent.Outline(_, _, _)                        => "Outline"
+      case SurfaceContent.Outline(_, _, _, _)                     => "Outline"
       case SurfaceContent.Comments(_, _, _)                       => "Comments"
       case SurfaceContent.Diagnostics(_, _, _)                    => "Diagnostics"
-      case SurfaceContent.ShortcutsHelp(_)                        => "Keyboard shortcuts"
+      case SurfaceContent.ShortcutsHelp(_, _)                     => "Keyboard shortcuts"
       case SurfaceContent.TabList(_, _)                           => "Open tabs"
       case SurfaceContent.TabBar(_, _)                            => "Tab bar"
       case SurfaceContent.RecentFilesInMode(mode, _)              => s"Recent in ${mode.toString} mode"

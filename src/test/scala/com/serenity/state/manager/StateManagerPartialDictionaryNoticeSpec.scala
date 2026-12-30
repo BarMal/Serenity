@@ -57,9 +57,9 @@ class StateManagerPartialDictionaryNoticeSpec extends AnyFlatSpec with Matchers 
     val program = for
       modelRef   <- ModelViews.modelOf(first)
       operations <- acquire(StateManagerOperationBoundary.create(modelRef, NoOpLogger.impl[IO]))
-      _          <- operations.modelCommit.commitState(first.copy(), first)
+      _          <- operations.commitOnDispatcher(first.copy(), first)
       shown      <- eventually(ModelViews.appRef(modelRef).get.map(noticeText))
-      _          <- operations.modelCommit.commitState(second, first)
+      _          <- operations.commitOnDispatcher(second, first)
       _          <- operations.awaitEffects
       later      <- ModelViews.appRef(modelRef).get.map(noticeText)
       _          <- operations.shutdownEffects()

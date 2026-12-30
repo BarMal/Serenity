@@ -40,6 +40,14 @@ final case class AppConfig(
   lazy val terminalHeadingSettings: HeadingSettings =
     headingsConfig.settings(editorConfig.fontConfig.logicalTextFontSize, terminal = true)
 
+  /** The settings layout is given: which also depends on whether Markdown source is highlighted. */
+  private[serenity] lazy val layoutHeadingSettings: HeadingSettings = laidOut(headingSettings)
+
+  private[serenity] lazy val terminalLayoutHeadingSettings: HeadingSettings = laidOut(terminalHeadingSettings)
+
+  private def laidOut(headings: HeadingSettings): HeadingSettings =
+    if languageToolsConfig.syntaxHighlightingEnabled then headings.copy(highlightsSource = true) else headings
+
   def withHeadingsConfig(config: HeadingsConfig): AppConfig =
     copy(headingsConfig = config)
 
@@ -111,8 +119,14 @@ final case class AppConfig(
   def paneHeaderCorners: PaneHeaderCorners =
     interfaceConfig.paneHeaderCorners
 
+  def listRows: ListRows =
+    interfaceConfig.listRows
+
   def menuBarMode: MenuBarMode =
     interfaceConfig.menuBar
+
+  def menuLetterUnderline: MenuLetterUnderline =
+    interfaceConfig.menuLetterUnderline
 
   def summon: SummonConfig =
     inputConfig.summon
@@ -258,6 +272,9 @@ final case class AppConfig(
   /** Show or hide the command runner's persistent key-hint footer row (issue #931, Stage 3). */
   def withCommandRunnerShowKeyHints(enabled: Boolean): AppConfig =
     withSurfaceConfig(surfaceConfig.copy(commandRunnerShowKeyHints = enabled))
+
+  def withSettingsGroupPreviews(enabled: Boolean): AppConfig =
+    withSurfaceConfig(surfaceConfig.copy(settingsGroupPreviews = enabled))
 
   /** Enable or disable the experimental cursor-peek prototype (off by default). */
   def withCommandRunnerCursorPeekEnabled(enabled: Boolean): AppConfig =
@@ -452,6 +469,9 @@ final case class AppConfig(
   def withMenuBarMode(mode: MenuBarMode): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(menuBar = mode))
 
+  def withMenuLetterUnderline(underline: MenuLetterUnderline): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(menuLetterUnderline = underline))
+
   def withUiOutlineThicknessPx(thickness: Int): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(outlineThicknessPx = thickness))
 
@@ -463,6 +483,15 @@ final case class AppConfig(
 
   def withPaneHeaderCorners(corners: PaneHeaderCorners): AppConfig =
     withInterfaceConfig(interfaceConfig.copy(paneHeaderCorners = corners))
+
+  def withListRows(rows: ListRows): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(listRows = rows))
+
+  def withReadoutEnabled(enabled: Boolean): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(readout = interfaceConfig.readout.copy(enabled = enabled)))
+
+  def withReadoutRestMillis(millis: Long): AppConfig =
+    withInterfaceConfig(interfaceConfig.copy(readout = interfaceConfig.readout.copy(restMillis = millis)))
 
   def withThemeFollowConfig(config: ThemeFollowConfig): AppConfig =
     copy(themeFollowConfig = config)

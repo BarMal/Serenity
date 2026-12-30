@@ -54,7 +54,7 @@ class MainStartupSpec extends AnyFlatSpec with Matchers with ReleasesStateManage
     val finalState = result.unsafeRunSync()
 
     finalState.runtime.viewportSize.shouldBe(Some(initialViewportSize))
-    finalState.persisted.theme.name.shouldBe("dark")
+    finalState.persisted.theme.name.shouldBe("harbour-dark")
     finalState.persisted.buffers.shouldBe(Map.empty)
     finalState.persisted.layout.editorPanes.shouldBe(Map.empty)
     finalState.startPageSurface.shouldBe(defined)

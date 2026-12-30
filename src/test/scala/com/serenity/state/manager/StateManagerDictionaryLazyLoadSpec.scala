@@ -58,7 +58,7 @@ class StateManagerDictionaryLazyLoadSpec extends AnyFlatSpec with Matchers with 
             loadDictionary = counting(loads)
           )
         )
-        _ <- operations.modelCommit.commitState(nothingToCheck.copy(), nothingToCheck)
+        _ <- operations.commitOnDispatcher(nothingToCheck.copy(), nothingToCheck)
         _ <- operations.awaitEffects
         _ <- operations.shutdownEffects()
       yield loads.get
@@ -78,9 +78,9 @@ class StateManagerDictionaryLazyLoadSpec extends AnyFlatSpec with Matchers with 
             loadDictionary = counting(loads)
           )
         )
-        _       <- operations.modelCommit.commitState(nothingToCheck.copy(), nothingToCheck)
+        _       <- operations.commitOnDispatcher(nothingToCheck.copy(), nothingToCheck)
         _       <- operations.awaitEffects
-        _       <- operations.modelCommit.commitState(prose, nothingToCheck)
+        _       <- operations.commitOnDispatcher(prose, nothingToCheck)
         flagged <- AwaitCondition.awaitValue(flaggedCount(operations))(_ == 1)
         _       <- operations.shutdownEffects()
       yield (loads.get, flagged)

@@ -78,8 +78,11 @@ final case class EventBatch[A](
   */
 final private[serenity] case class TypedRuns(
     step: (Event, Model, Long) => Option[Model],
-    commit: (Model, Model) => IO[IO[Unit]],
-    maxKeys: Int
+    commit: (Model, Model, Model => Option[Model]) => IO[IO[Unit]],
+    maxKeys: Int,
+    // When each key is stamped as typed: what undo grouping and the typing quiet window read. A batch's own time slice
+    // keeps the real clock.
+    keyClock: IO[FiniteDuration] = IO.monotonic
 )
 
 private[serenity] object TypedRuns:
@@ -89,11 +92,12 @@ private[serenity] object TypedRuns:
     */
   val MaxKeys = 96
 
-  val none: TypedRuns = TypedRuns((_, _, _) => None, (_, _) => IO.pure(IO.unit), 1)
+  val none: TypedRuns = TypedRuns((_, _, _) => None, (_, _, _) => IO.pure(IO.unit), 1)
 
 object EventBatch:
 
-  final private case class TypedRun(start: Model, typed: Model, keys: Int)
+  /** A run's keys, each with the time it was stepped at, so the run can be stepped again from another model. */
+  final private case class TypedRun(start: Model, typed: Model, keys: Vector[(Event, Long)])
 
   /** Applies `inputs` as one batch. The follow-ups of a typed run are run as soon as anything after it in the batch is
     * applied, so that sees them done; those of the run that ends the batch are run after `published`, so what it
@@ -109,11 +113,20 @@ object EventBatch:
   ): IO[EventBatch[A]] =
     def committed(run: Option[TypedRun]): IO[IO[Unit]] =
       run.fold(IO.pure(IO.unit))(pending =>
-        steps.stages.io(ApplyStage.TypedCommit)(typedRuns.commit(pending.start, pending.typed))
+        steps.stages.io(ApplyStage.TypedCommit)(
+          typedRuns.commit(
+            pending.start,
+            pending.typed,
+            from =>
+              pending.keys.foldLeft(Option(from))((model, key) => model.flatMap(typedRuns.step(key._1, _, key._2)))
+          )
+        )
       )
     def settle(run: Option[TypedRun]): IO[Unit] = committed(run).flatten
-    def extended(run: Option[TypedRun], current: Model, typed: Model): TypedRun =
-      run.fold(TypedRun(current, typed, 1))(pending => pending.copy(typed = typed, keys = pending.keys + 1))
+    def extended(run: Option[TypedRun], current: Model, typed: Model, key: (Event, Long)): TypedRun =
+      run.fold(TypedRun(current, typed, Vector(key)))(pending =>
+        pending.copy(typed = typed, keys = pending.keys :+ key)
+      )
     def loop(
       remaining: List[A],
       applied: Vector[Event],
@@ -123,7 +136,7 @@ object EventBatch:
       remaining match
         case Nil => committed(run).map(followUps => (applied, None, Nil, followUps))
         case input :: rest =>
-          IO.monotonic.flatMap { now =>
+          IO.monotonic.product(typedRuns.keyClock).flatMap { (now, stamp) =>
             if applied.nonEmpty && now >= deadline then
               committed(run).map(followUps => (applied, None, remaining, followUps))
             else
@@ -131,10 +144,10 @@ object EventBatch:
                 val event = steps.stages.sync(ApplyStage.Decode)(steps.decode(current.app, input))
                 if steps.isolate(event) then committed(run).map(followUps => (applied, Some(event), rest, followUps))
                 else
-                  steps.stages.sync(ApplyStage.TypedStep)(typedRuns.step(event, current, now.toNanos)) match
+                  steps.stages.sync(ApplyStage.TypedStep)(typedRuns.step(event, current, stamp.toNanos)) match
                     case Some(typed) =>
-                      val next = extended(run, current, typed)
-                      if next.keys >= typedRuns.maxKeys then
+                      val next = extended(run, current, typed, event -> stamp.toNanos)
+                      if next.keys.size >= typedRuns.maxKeys then
                         settle(Some(next)) >> loop(rest, applied :+ event, None, deadline)
                       else loop(rest, applied :+ event, Some(next), deadline)
                     case None =>

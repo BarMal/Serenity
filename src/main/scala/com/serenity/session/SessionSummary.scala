@@ -11,7 +11,9 @@ final case class SessionSummary(
     recentFiles: List[Path],
     recentFolders: List[Path],
     resumeIdentifier: String,
-    unsavedCount: Int
+    unsavedCount: Int,
+    // The session names the old default theme, so it opens in the new one.
+    movesToDefaultTheme: Boolean = false
 )
 
 object SessionSummary:
@@ -33,7 +35,8 @@ object SessionSummary:
       recentFiles = state.recentFiles.map(Path.of(_)),
       recentFolders = state.recentFolders.map(Path.of(_)),
       resumeIdentifier = StartupPageContent.resumeIdentifier(activeFile, order.flatMap(filePath).headOption),
-      unsavedCount = state.buffers.count(hasUnsavedChanges(_, loads))
+      unsavedCount = state.buffers.count(hasUnsavedChanges(_, loads)),
+      movesToDefaultTheme = state.movesToDefaultTheme
     )
 
   // Mirrors SessionBuffer.toBufferIO, then Buffer.hasUnsavedChanges: a document whose session kept no text of its own

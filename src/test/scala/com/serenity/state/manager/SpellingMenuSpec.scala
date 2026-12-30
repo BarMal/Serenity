@@ -6,6 +6,7 @@ import com.serenity.SpellingStateFixture.*
 import com.serenity.command.{CommandIntent, SpellingIntent}
 import com.serenity.keystroke.events.MouseClick
 import com.serenity.spellcheck.{SpellChecker, SpellSuggester}
+import com.serenity.state.components.ContextMenuChoice
 import com.serenity.state.models.*
 import com.serenity.state.reducers.SpellingReplacementReducer
 import org.scalatest.flatspec.AnyFlatSpec
@@ -23,8 +24,7 @@ class SpellingMenuSpec extends AnyFlatSpec with Matchers:
     val ref = Ref.of[IO, AppState](state).unsafeRunSync()
     val menus = new EditorContextMenuHitTesting(
       EditorContextMenuHitTestingPort(
-        currentState = ref.get,
-        applyReducerResult = (result, _) => ref.set(result.state),
+        reductions = RefReductionCommit(ref),
         resolveMouseTarget = (_, current) => IO.pure(current.activeBuffer.map(buffer => (paneId, buffer, at))),
         spellingItems = (current, buffer, position) =>
           IO.pure(
@@ -57,7 +57,7 @@ class SpellingMenuSpec extends AnyFlatSpec with Matchers:
   it should "carry the clicked word, not the cursor's, in each action" in {
     val state   = editor("a wrold here and wrld", CursorPosition(0, 0))
     val opened  = rightClick(state, CursorPosition(0, 18))
-    val intents = menuOf(opened).items.map(_.command.intent)
+    val intents = menuOf(opened).items.flatMap(ContextMenuChoice.command).map(_.intent)
 
     intents.headOption shouldBe Some(CommandIntent.Spelling(SpellingIntent.Replace(0, 17, 21, "wrld", "world")))
     intents should contain(CommandIntent.Spelling(SpellingIntent.AddToDictionary("wrld")))
@@ -67,7 +67,7 @@ class SpellingMenuSpec extends AnyFlatSpec with Matchers:
 
   "Choosing a suggestion from the menu" should "replace the word it was offered for" in {
     val opened = rightClick(editor("a wrold here"), CursorPosition(0, 4))
-    val choice = menuOf(opened).items.headOption.map(_.command.intent)
+    val choice = menuOf(opened).items.headOption.flatMap(ContextMenuChoice.command).map(_.intent)
 
     val replaced = choice match
       case Some(CommandIntent.Spelling(SpellingIntent.Replace(line, start, end, misspelled, replacement))) =>

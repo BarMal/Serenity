@@ -18,7 +18,7 @@ import com.serenity.richtext.LossyRichTextOverwriteException
   */
 object FileFailureNotice:
 
-  private val Dismiss = "esc dismiss"
+  val Dismiss: String = "esc dismiss"
 
   def fileSaveFailed(bufferId: BufferId, target: Path, error: Throwable, config: AppConfig): Notice =
     saveFailed(bufferId, fileName(target), error, config)

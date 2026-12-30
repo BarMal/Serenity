@@ -1,8 +1,6 @@
 package com.serenity.ui.skia
 
-import java.awt.Font
-
-import com.serenity.testkit.AwtFonts
+import com.serenity.testkit.TestFontSpecs
 import com.serenity.ui.fonts.LogicalFontFamilies
 import com.serenity.ui.renderer.FontSpec
 import org.jetbrains.skia.{Font as SkFont, FontMgr, FontStyleSet, Typeface}
@@ -47,8 +45,7 @@ class SkiaTypefaceChoiceSpec extends AnyFlatSpec with Matchers:
         !italic || (0 until set.count()).exists(index => Option(set.getTypeface(index)).exists(_.isItalic)),
         s"$family lists no italic face, so it is drawn upright and skewed, where fontconfig would substitute one"
       )
-      val spec =
-        AwtFonts.spec(new Font(family, (if bold then Font.BOLD else 0) | (if italic then Font.ITALIC else 0), 14))
+      val spec   = FontSpec(family, family, 14f, bold, italic, ligatures = false, strikethrough = false)
       val chosen = SkiaTypefaces.fontFor(spec).getTypeface
       val oracle = skiaMatch(set, if bold then 700 else 400, if italic then Italic else 0)
       withClue(s"chosen ${describe(chosen)}, Skia matches ${describe(oracle)}: ")(
@@ -57,13 +54,19 @@ class SkiaTypefaceChoiceSpec extends AnyFlatSpec with Matchers:
     }
 
   for
-    logical       <- List(Font.SANS_SERIF, Font.DIALOG, Font.SERIF, Font.MONOSPACED, Font.DIALOG_INPUT);
+    logical <- List(
+      LogicalFontFamilies.SansSerif,
+      LogicalFontFamilies.Dialog,
+      LogicalFontFamilies.Serif,
+      LogicalFontFamilies.Monospaced,
+      LogicalFontFamilies.DialogInput
+    );
     (label, bold) <- List(("plain", false), ("bold", true))
   do
     s"A $label $logical font" should "be drawn in the family layout resolves the logical name to" in {
       val resolved = LogicalFontFamilies.system.resolve(logical)
       assume(resolved != logical, s"this machine's fontconfig names no installed family for $logical")
-      val spec   = AwtFonts.spec(new Font(logical, if bold then Font.BOLD else Font.PLAIN, 14))
+      val spec   = TestFontSpecs.logical(logical, 14, bold)
       val chosen = SkiaTypefaces.fontFor(spec).getTypeface.getFamilyName
       chosen shouldBe resolved
     }

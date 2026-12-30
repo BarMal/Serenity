@@ -6,6 +6,7 @@ import com.serenity.config.AppConfigOps.*
 import com.serenity.document.CommentRendering
 import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
+import com.serenity.state.components.ContextMenuChoice
 import com.serenity.state.models.*
 import com.serenity.state.reducers.*
 import com.serenity.ui.layout.*
@@ -205,7 +206,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
         frame,
         state.persisted.config.effectiveCommandRunnerItemGapRows,
         SurfaceFrameLayout
-          .itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config.interfaceDensity)
+          .itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config)
       )
       .hitRegions
       .find(_.focusId.value == s"context-menu-item-$index")
@@ -219,14 +220,20 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
   }
 
   private def contextMenuNames(mode: com.serenity.config.AppMode): List[String] =
+    contextMenuItems(mode).map(_.id)
+
+  private def contextMenuItems(
+    mode: com.serenity.config.AppMode,
+    spelling: List[ContextMenuItem] = Nil
+  ): List[ContextMenuItem] =
     val base   = editorState("alpha beta")
     val state  = base.copy(persisted = base.persisted.copy(config = base.persisted.config.withAppMode(mode)))
     val buffer = state.persisted.buffers(BufferId(0))
     run(state)(
-      EditorContextMenuHitTesting.open(Some((PaneId(0), buffer, CursorPosition(0, 1))))
+      EditorContextMenuHitTesting.open(Some((PaneId(0), buffer, CursorPosition(0, 1))), spelling)
     )._1.state.contextMenuSurface
       .map(_.content) match
-      case Some(SurfaceContent.ContextMenu(menu)) => menu.items.map(_.id)
+      case Some(SurfaceContent.ContextMenu(menu)) => menu.items
       case other                                  => fail(s"Expected an open context menu, got $other")
 
   it should "leave prose formatting out of the menu in a code workspace" in {
@@ -241,6 +248,22 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
     contextMenuNames(com.serenity.config.AppMode.Prose) should contain allOf ("copy", "bold", "heading-1")
   }
 
+  it should "start a group at the first item offered of each, but not at the top of the menu" in {
+    val prose = contextMenuItems(com.serenity.config.AppMode.Prose)
+    prose.filter(_.startsGroup).map(_.id) should contain allOf ("save", "find", "bold", "heading-1", "align-left")
+    prose.headOption.map(_.startsGroup) shouldBe Some(false)
+
+    val code = contextMenuItems(com.serenity.config.AppMode.Code)
+    code.filter(_.startsGroup).map(_.id) should contain allOf ("save", "find", "goto-line")
+  }
+
+  it should "set the editor's items apart from the spelling items above them" in {
+    val spelling = SpellingMenu.items(com.serenity.spellcheck.Misspelling(0, 0, 4, "teh"), List("the"))
+    val items    = contextMenuItems(com.serenity.config.AppMode.Prose, spelling)
+
+    items.takeWhile(_.id != "save").filter(_.startsGroup).map(_.id) shouldBe List("spell-add-to-dictionary", "copy")
+  }
+
   "EditorContextMenuHitTesting.click" should "dismiss the menu, restore focus, and emit the clicked item's command" in {
     val (opened, menu, frame) = withOpenContextMenu
     val item                  = contextMenuItem(opened, menu, frame, 0)
@@ -250,7 +273,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
     claimed shouldBe true
     result.state.contextMenuSurface shouldBe None
     result.state.persisted.focus shouldBe Focus.EditorPane(PaneId(0))
-    result.effects shouldBe List(AppEffect.ExecuteCommand(menu.items.head.command))
+    result.effects shouldBe ContextMenuChoice.command(menu.items.head).map(AppEffect.ExecuteCommand(_)).toList
   }
 
   it should "dismiss an open menu on a click outside it, emitting nothing" in {
@@ -336,7 +359,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
         runnerFrom(state),
         surfaceFrame(state, surface.id),
         state.persisted.config.effectiveCommandRunnerItemGapRows,
-        SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity),
+        SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config),
         showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints
       )
       .hitRegions

@@ -14,6 +14,8 @@ class ProseColumnSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
+  private val edgeToEdge = AppConfig.default.withTextAreaInsets(TextAreaInsets())
+
   private def terminalState(config: AppConfig): AppState =
     val initial = AppState.initial(config.withLineNumbers(false))
     initial.copy(runtime = initial.runtime.copy(capabilities = FrontendCapabilities.tui()))
@@ -36,7 +38,7 @@ class ProseColumnSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give a window narrower than the measure its whole width" in {
-    val state = terminalState(AppConfig.default.withAppMode(AppMode.Prose).withWrapColumn(WrapColumn.Ch(60)))
+    val state = terminalState(edgeToEdge.withAppMode(AppMode.Prose).withWrapColumn(WrapColumn.Ch(60)))
 
     textColumnWidth(state, 50) shouldBe 50
   }
@@ -73,7 +75,7 @@ class ProseColumnSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave the text area to its edge when it is the edge" in {
-    textColumnWidth(terminalState(AppConfig.default.withWrapColumn(WrapColumn.Edge)), 100) shouldBe 100
+    textColumnWidth(terminalState(edgeToEdge.withWrapColumn(WrapColumn.Edge)), 100) shouldBe 100
   }
 
   it should "centre in each split pane, from that pane's own width, with auto gutters" in {
@@ -104,7 +106,7 @@ class ProseColumnSpec extends AnyFlatSpec with Matchers:
 
   it should "be one column's width in column mode, not a cap on the text area" in {
     val state = terminalState(
-      AppConfig.default.withWordWrap(true).withColumnMode(true).withWrapColumn(WrapColumn.Cells(40))
+      edgeToEdge.withWordWrap(true).withColumnMode(true).withWrapColumn(WrapColumn.Cells(40))
     )
 
     ProseColumn.widthCells(state) shouldBe None
