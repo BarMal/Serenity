@@ -125,13 +125,17 @@ class StartPageSaveLanesSpec extends AnyFlatSpec with Matchers with ReleasesStat
       .flatMap(n => if n >= count then IO.unit else IO.sleep(10.millis) >> savesStarted(started, count))
       .timeout(5.seconds)
 
-  // A warning sweeps itself away after a few seconds, which `awaitEffects` would wait out: watch for it instead.
-  private def noticeShown(stateManager: StateManager): IO[Unit] =
+  // A warning sweeps itself away after a few seconds, which `awaitEffects` would wait out: watch for it instead. Watch
+  // for this one: Close Anyway's "Kept a copy" notice is already showing by then.
+  private def noticeShown(stateManager: StateManager, message: String): IO[Unit] =
     stateManager.getCurrentState
       .flatMap(state =>
-        if noticeMessages(state).nonEmpty then IO.unit else IO.sleep(10.millis) >> noticeShown(stateManager)
+        if noticeMessages(state).contains(message) then IO.unit
+        else IO.sleep(10.millis) >> noticeShown(stateManager, message)
       )
       .timeout(5.seconds)
+
+  private val stayedNotice = "Stayed in the editor because it changed while the session was saving."
 
   private def noticeMessages(state: AppState): List[String] =
     state.runtime.uiSurfaces.collect { case UiSurface(_, SurfaceContent.Notice(notice, _), _, _) => notice.message }
@@ -208,12 +212,12 @@ class StartPageSaveLanesSpec extends AnyFlatSpec with Matchers with ReleasesStat
         _                     <- savesStarted(saves, 2)
         _                     <- markBufferDirty(stateManager, "draft, then more, and more")
         _                     <- second.complete(Right(()))
-        _                     <- noticeShown(stateManager)
+        _                     <- noticeShown(stateManager, stayedNotice)
         kept                  <- stateManager.getCurrentState
       yield kept
 
     val kept = program.unsafeRunSync()
 
     kept.startPageSurface shouldBe None
-    noticeMessages(kept) should contain("Stayed in the editor because it changed while the session was saving.")
+    noticeMessages(kept) should contain(stayedNotice)
   }

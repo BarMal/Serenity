@@ -3,6 +3,7 @@ package com.serenity.state.models
 import com.serenity.config.AppMode
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.lsp.config.LanguageId
+import com.serenity.text.WordStyle
 
 /** What kind of text the active buffer holds, as far as the interface needs to distinguish. */
 enum BufferKind:
@@ -71,3 +72,15 @@ object EditingContext:
       case Some(language)                                     => BufferKind.Code(language)
       case None if buffer.richText.richTextDocument.isDefined => BufferKind.RichText
       case None                                               => BufferKind.PlainText
+
+  /** Prose words for a document that is prose; an untitled plain-text buffer, which could become either, follows the
+    * workspace's mode (#3225).
+    */
+  def wordStyle(buffer: Buffer, mode: AppMode): WordStyle =
+    bufferKind(buffer) match
+      case BufferKind.Code(_) => WordStyle.Code
+      case BufferKind.PlainText if buffer.document.filePath.isEmpty =>
+        if mode == AppMode.Prose then WordStyle.Prose else WordStyle.Code
+      case _ => WordStyle.Prose
+
+  def wordStyle(state: AppState, buffer: Buffer): WordStyle = wordStyle(buffer, state.persisted.config.appMode)

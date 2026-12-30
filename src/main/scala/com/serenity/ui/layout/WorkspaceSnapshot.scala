@@ -5,6 +5,7 @@ import java.nio.file.Path
 import com.serenity.state.models.{
   AppState,
   BufferId,
+  OutlineScope,
   PanelId,
   SurfaceContent,
   SurfaceId,
@@ -23,7 +24,7 @@ enum SessionPanelContent:
   )
 
   case Terminal(buffer: String, cursor: Int)
-  case Outline(symbols: List[Symbol])
+  case Outline(symbols: List[Symbol], scope: OutlineScope = OutlineScope.Document)
   case Comments(symbols: List[Symbol])
   case Diagnostics(issues: List[Diagnostic])
   case MarkdownPreview(bufferId: Int, title: String)
@@ -42,8 +43,8 @@ enum SessionPanelContent:
         )
       case Terminal(buffer, cursor) =>
         SurfaceContent.Terminal(buffer, cursor)
-      case Outline(symbols) =>
-        SurfaceContent.Outline(symbols)
+      case Outline(symbols, scope) =>
+        SurfaceContent.Outline(symbols, scope = scope)
       case Comments(symbols) =>
         SurfaceContent.Comments(symbols)
       case Diagnostics(issues) =>
@@ -114,8 +115,8 @@ object SessionPinnedPanel:
         )
       case PanelContent.Terminal(buffer, cursor) =>
         SessionPanelContent.Terminal(buffer, cursor)
-      case PanelContent.Outline(symbols, _) =>
-        SessionPanelContent.Outline(symbols)
+      case PanelContent.Outline(symbols, _, scope) =>
+        SessionPanelContent.Outline(symbols, scope)
       case PanelContent.Comments(symbols, _) =>
         SessionPanelContent.Comments(symbols)
       case PanelContent.Diagnostics(issues, _) =>
@@ -248,7 +249,7 @@ object SessionDockedPanel:
     content match
       case SessionPanelContent.DirectoryTree(_, _, _, _) => PanelId.Explorer
       case SessionPanelContent.Terminal(_, _)            => PanelId.ProjectOutput
-      case SessionPanelContent.Outline(_)                => PanelId.Outline
+      case SessionPanelContent.Outline(_, _)             => PanelId.Outline
       case SessionPanelContent.Comments(_)               => PanelId.Comments
       case SessionPanelContent.Diagnostics(_)            => PanelId.Diagnostics
       case SessionPanelContent.MarkdownPreview(_, _)     => PanelId.MarkdownPreview

@@ -36,7 +36,7 @@ object ScrollCountExecutor:
     * checks for its replacement between lines, so none outlives its use for long. Counts start in the order they are
     * handed in, and idle threads end.
     */
-  def pool(threads: Int): Executor =
+  def pool(threads: Int, name: String = "serenity-scroll-count"): Executor =
     val named = new AtomicInteger(0)
     val width = threads.max(1)
     val workers = new ThreadPoolExecutor(
@@ -46,7 +46,7 @@ object ScrollCountExecutor:
       TimeUnit.SECONDS,
       new LinkedBlockingQueue[Runnable](),
       runnable =>
-        val thread = new Thread(runnable, s"serenity-scroll-count-${named.incrementAndGet()}")
+        val thread = new Thread(runnable, s"$name-${named.incrementAndGet()}")
         thread.setDaemon(true)
         thread
     )

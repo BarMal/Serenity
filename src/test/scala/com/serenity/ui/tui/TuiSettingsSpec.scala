@@ -96,9 +96,9 @@ class TuiSettingsSpec extends TuiSpec:
     yield ()
   }
 
-  /** The Window Chrome hint is longer than the settings surface's hint column, which is a fixed share of the panel
-    * width and does not grow with the terminal -- at 240 columns just as at 200. The annotation therefore has to lead
-    * the hint to be legible at all: elision takes the description's tail instead.
+  /** The Window Chrome hint is longer than the two-line row's description line, which spans the panel width and does
+    * not grow with the terminal -- at 240 columns just as at 200. The annotation therefore has to lead the hint to be
+    * legible at all: elision takes the description's tail instead.
     */
   "the window chrome option" should "be reachable with Show All Settings, showing its value and its annotation" in
     runTui(
@@ -111,8 +111,8 @@ class TuiSettingsSpec extends TuiSpec:
         _ <- verify("option row") { screen =>
           val row = screen.rowOf("Window Chrome").getOrElse(fail("expected the Window Chrome option"))
           screen.rowText(row) should include("Auto")
-          screen.rowText(row) should include("Inert in TUI mode")
-          screen.rowText(row) should include("...")
+          screen.rowText(row + 1) should include("Inert in TUI mode")
+          screen.rowText(row + 1) should include("…")
         }
       yield ()
     }

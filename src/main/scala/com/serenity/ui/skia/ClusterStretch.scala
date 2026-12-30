@@ -9,10 +9,10 @@ import org.jetbrains.skia.{Canvas, Font, Paint, Point, TextBlob, TextBlobBuilder
   */
 final private class ClusterStretch(
     blob: Option[TextBlob],
-    glyphs: ShapedGlyphs,
+    private[skia] val glyphs: ShapedGlyphs,
     edges: Array[Float],
     ascent: Float,
-    fontRuns: Vector[(Int, Font)]
+    private[skia] val fontRuns: Vector[(Int, Font)]
 ) extends SkiaShapedStretch:
 
   def leftEdgeOf(charIndex: Int): Option[Float] =
