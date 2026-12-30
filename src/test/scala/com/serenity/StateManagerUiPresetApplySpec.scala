@@ -176,7 +176,7 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers with Relea
 
     val state = sm.getCurrentState.unsafeRunSync()
 
-    state.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Serif"
+    state.persisted.config.editorConfig.fontConfig.textFontFamily shouldBe "Noto Serif"
     state.persisted.config.surfaceConfig.showLineNumbers shouldBe false
     state.persisted.config.statusLine.isPinned shouldBe false
     state.persisted.layout.editorPanes should have size 1
@@ -302,7 +302,7 @@ class StateManagerUiPresetApplySpec extends AnyFlatSpec with Matchers with Relea
     config.languageToolsConfig.spellCheck.enabled shouldBe true
     config.surfaceConfig.typewriterScrollingEnabled shouldBe true
     config.surfaceConfig.focusedTextBodyEnabled shouldBe true
-    config.surfaceConfig.wrapColumn shouldBe WrapColumn.Ch(66)
+    config.surfaceConfig.wrapColumn shouldBe WrapColumn.Ch(63)
     config.surfaceConfig.textAreaInsets shouldBe TextAreaInsets(
       left = Gutter.Cells(2),
       right = Gutter.Cells(2),
