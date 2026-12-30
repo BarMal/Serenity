@@ -177,7 +177,8 @@ final private[manager] class StateManagerEventPipeline(
     MouseHitTestingPort(
       reductions = reductions,
       authoritativeScene = state.authoritativeScene,
-      wrapCache = wrappedLines
+      wrapCache = wrappedLines,
+      menuBarMenus = modelCommit.model.map(MenuBarCatalog.forThisOs.menusOf)
     ),
     editorMouseTargeting,
     editorContextMenuHitTesting,

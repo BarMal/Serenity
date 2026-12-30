@@ -2,7 +2,13 @@ package com.serenity.state.manager
 
 import cats.effect.IO
 import cats.syntax.all.*
-import com.serenity.command.{CommandRegistry, CommandRunnerSurface, CommandSurfaceItem, SettingsSurfaceState}
+import com.serenity.command.{
+  CommandRegistry,
+  CommandRunner,
+  CommandRunnerSurface,
+  CommandSurfaceItem,
+  SettingsSurfaceState
+}
 import com.serenity.config.AppConfigOps.*
 import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
@@ -125,7 +131,7 @@ private[manager] object CommandRunnerMouseHitTesting:
               runner.settingsSurfaceSelectedIndex,
               hasHeader = true,
               hasFooter = true,
-              reservedContentRows = groupPreviewRowCount(items, runner.settingsSurfaceSelectedIndex),
+              reservedContentRows = groupPreviewRowCount(runner, items, runner.settingsSurfaceSelectedIndex),
               itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
               itemTargetRows =
                 SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
@@ -147,7 +153,7 @@ private[manager] object CommandRunnerMouseHitTesting:
               runner.selectedIndex,
               hasHeader = true,
               hasFooter = items.nonEmpty || runner.statusMessage.nonEmpty,
-              reservedContentRows = groupPreviewRowCount(items, runner.selectedIndex),
+              reservedContentRows = groupPreviewRowCount(runner, items, runner.selectedIndex),
               itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
               itemTargetRows =
                 SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config.interfaceDensity)
@@ -160,6 +166,6 @@ private[manager] object CommandRunnerMouseHitTesting:
     * Only the pixel-mode fallback above still needs this -- `CommandRunnerSurfaceComposition` computes its own window
     * and reservation internally, from the same inputs it paints with.
     */
-  private def groupPreviewRowCount(items: List[CommandSurfaceItem], selectedIndex: Int): Int =
-    val preview = SettingsSurfaceState.previewRows(items, selectedIndex)
+  private def groupPreviewRowCount(runner: CommandRunner, items: List[CommandSurfaceItem], selectedIndex: Int): Int =
+    val preview = SettingsSurfaceState.shownPreviewRows(runner, items, selectedIndex)
     preview.rows.size + (if preview.overflowCount > 0 then 1 else 0)

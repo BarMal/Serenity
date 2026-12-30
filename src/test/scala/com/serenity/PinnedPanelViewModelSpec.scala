@@ -185,8 +185,8 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
           title = "editor",
           targetFocus = Focus.EditorPane(PaneId(0)),
           items = List(
-            ContextMenuItem(save.name, save.label, save),
-            ContextMenuItem(find.name, find.label, find)
+            ContextMenuItem.running(save.name, save.label, save),
+            ContextMenuItem.running(find.name, find.label, find)
           ),
           selectedIndex = 1
         )
