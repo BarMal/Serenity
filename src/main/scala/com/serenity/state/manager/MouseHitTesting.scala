@@ -16,7 +16,9 @@ final private[manager] case class MouseHitTestingPort(
     currentState: IO[AppState],
     applyReducerResult: (ReducerResult, AppState) => IO[Unit],
     authoritativeScene: AuthoritativeUiScene,
-    wrapCache: WrappedLineCache
+    wrapCache: WrappedLineCache,
+    // The in-app menu bar's menus, as the model has them now (undo and redo need more than the app state).
+    menuBarMenus: IO[MenuBarMouseHitTesting.MenuFor] = IO.pure((_, _) => None)
 )
 
 /** Routes primary/secondary mouse click, press, drag, and move events to the editor, the context menu, the contextual
@@ -51,7 +53,7 @@ final private[manager] class MouseHitTesting(
           case true => IO.unit
           // The menu bar before the open menu, whose click outside would close it rather than switch to another title.
           case false =>
-            commit(MenuBarMouseHitTesting.click(click, state)).flatMap {
+            port.menuBarMenus.flatMap(menus => commit(MenuBarMouseHitTesting.click(click, state, menus))).flatMap {
               case true => IO.unit
               case false =>
                 contextMenu.handleContextMenuMouseClick(click, state).flatMap {
@@ -214,7 +216,7 @@ final private[manager] class MouseHitTesting(
   private def hoverTarget(move: MouseMove, state: AppState): IO[PointerHitTarget] =
     def clearHover(target: PointerHitTarget, tab: Option[BufferId] = None): IO[PointerHitTarget] =
       commit(EditorMouseTargeting.hover(None)).flatMap(_ => commit(MouseHitTesting.recordHoveredTab(tab))).as(target)
-    commit(MenuBarMouseHitTesting.hover(move.col, move.row, state)).flatMap {
+    port.menuBarMenus.flatMap(menus => commit(MenuBarMouseHitTesting.hover(move.col, move.row, state, menus))).flatMap {
       case true => clearHover(PointerHitTarget.Control)
       case false =>
         contextMenu.handleContextMenuMouseHover(move, state).flatMap {

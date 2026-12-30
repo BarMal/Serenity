@@ -19,31 +19,42 @@ class MenuBarMouseHitTestingSpec extends AnyFlatSpec with Matchers:
 
   private val shown = MenuBarState(MenuBarState.Presence.Always, titles = titles)
 
+  private val menuFor: MenuBarMouseHitTesting.MenuFor = (title, focus) => Some(ContextMenu(titles(title), focus, Nil))
+
+  private def clickedState(state: AppState, col: Int, row: Int = 0): (Boolean, AppState) =
+    val (result, claimed) =
+      MouseTransition.run(state)(MenuBarMouseHitTesting.click(MouseClick(col, row), state, menuFor))
+    (claimed, result.state)
+
   private def clicked(state: AppState, col: Int, row: Int = 0): (Boolean, MenuBarState) =
-    val (result, claimed) = MouseTransition.run(state)(MenuBarMouseHitTesting.click(MouseClick(col, row), state))
-    (claimed, result.state.runtime.menuBar)
+    val (claimed, after) = clickedState(state, col, row)
+    (claimed, after.runtime.menuBar)
 
   private def hovered(state: AppState, col: Int, row: Int = 0): MenuBarState =
-    MouseTransition.run(state)(MenuBarMouseHitTesting.hover(col, row, state))._1.state.runtime.menuBar
+    MouseTransition.run(state)(MenuBarMouseHitTesting.hover(col, row, state, menuFor))._1.state.runtime.menuBar
+
+  private def openedOn(title: Int): AppState =
+    val base = withBar(shown)
+    MenuBarMouseHitTesting.opened(base, title, com.serenity.ui.layout.LayoutRect(0, 0, 80, 1), menuFor)
 
   "A click on a menu bar title" should "open that title's menu" in {
     clicked(withBar(shown), col = 7) shouldBe (true, shown.opened(1))
   }
 
   it should "close the menu when it is that title's own" in {
-    clicked(withBar(shown.opened(1)), col = 7) shouldBe (true, shown)
+    clicked(openedOn(1), col = 7) shouldBe (true, shown)
   }
 
   it should "switch to the clicked title's menu while another is open" in {
-    clicked(withBar(shown.opened(0)), col = 13) shouldBe (true, shown.opened(2))
+    clicked(openedOn(0), col = 13) shouldBe (true, shown.opened(2))
   }
 
   "A click on the menu bar past its titles" should "be claimed, and close an open menu" in {
-    clicked(withBar(shown.opened(0)), col = 50) shouldBe (true, shown)
+    clicked(openedOn(0), col = 50) shouldBe (true, shown)
   }
 
   "A click below the menu bar" should "be left to whatever is beneath, with the bar as it was" in {
-    clicked(withBar(shown.opened(0)), col = 7, row = 5) shouldBe (false, shown.opened(0))
+    clicked(openedOn(0), col = 7, row = 5) shouldBe (false, shown.opened(0))
   }
 
   "A click while the menu bar is hidden" should "not be claimed" in {
@@ -52,7 +63,7 @@ class MenuBarMouseHitTestingSpec extends AnyFlatSpec with Matchers:
   }
 
   "Hovering a menu bar title" should "switch to its menu while another is open" in {
-    hovered(withBar(shown.opened(0)), col = 13) shouldBe shown.opened(2)
+    hovered(openedOn(0), col = 13) shouldBe shown.opened(2)
   }
 
   it should "open nothing while no menu is open" in {
@@ -60,5 +71,19 @@ class MenuBarMouseHitTestingSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave the open menu as it is off the titles" in {
-    hovered(withBar(shown.opened(0)), col = 50) shouldBe shown.opened(0)
+    hovered(openedOn(0), col = 50) shouldBe shown.opened(0)
+  }
+
+  "Opening a menu bar title's menu" should "put its menu under the title, focused, handing focus back on close" in {
+    val (_, after) = clickedState(withBar(shown), col = 7)
+    val surface    = after.contextMenuSurface.getOrElse(fail("expected the Edit menu open"))
+    surface.presentation shouldBe SurfacePresentation.Floating(None, SurfacePlacement.UnderTitle(6))
+    after.persisted.focus shouldBe Focus.Surface(MenuBarMouseHitTesting.DropdownId)
+    after.withoutContextMenu.persisted.focus shouldBe withBar(shown).persisted.focus
+  }
+
+  "Switching to another title's menu" should "keep one menu open, still handing focus back to where it was" in {
+    val (_, switched) = clickedState(openedOn(0), col = 13)
+    switched.runtime.uiSurfaces.count(_.id == MenuBarMouseHitTesting.DropdownId) shouldBe 1
+    switched.withoutContextMenu.persisted.focus shouldBe withBar(shown).persisted.focus
   }
