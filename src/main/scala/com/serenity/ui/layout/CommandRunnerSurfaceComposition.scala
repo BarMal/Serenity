@@ -16,10 +16,8 @@ import com.serenity.state.models.{AppState, SurfaceContent}
   * expand-in-place group preview (issue #1059) can no longer be mis-addressed the way a row-slot-index-based lookup
   * computed separately from the window could drift.
   *
-  * Scope note: this composition's `hitAt` covers only the cell/keyboard-coordinate hit-test path. The command runner's
-  * sub-cell fractional-pixel hover/click path (`FloatingSurfaceGeometry`, exercised by `CommandRunnerMouseSpec`'s
-  * "fractional floating pixel offset" tests) is a distinct, already-tested feature this migration does not touch --
-  * callers keep using `MouseHitTestGeometry.overlayItemIndex` for that case.
+  * `hitAt` serves pixel events too: the mouse path converts them to fractional cells, less the overlay's floating
+  * offset, so there is no second geometry to drift from what is painted.
   */
 object CommandRunnerSurfaceComposition:
 

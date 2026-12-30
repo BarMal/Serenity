@@ -297,8 +297,8 @@ class CommandRunnerMouseSpec extends AnyFlatSpec with Matchers with StateManager
 
   final private case class PaintedRect(left: Double, top: Double, bottom: Double)
 
-  /** The item boxes as the renderer paints them, in pixels: the composition's own boxes, shifted by the floating
-    * offset the overlay is drawn at.
+  /** The item boxes as the renderer paints them, in pixels: the composition's own boxes, shifted by the floating offset
+    * the overlay is drawn at.
     */
   private def paintedItemRects(state: AppState): List[PaintedRect] =
     val surface  = state.commandRunnerSurface.getOrElse(fail("Expected command runner surface"))
