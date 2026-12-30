@@ -550,5 +550,5 @@ private[renderer] object OverlayRowPainter:
     row.layout match
       case OverlayRowLayout.List(shape, _) if measuresText =>
         val height = heightPx.getOrElse(2 * cellMetrics.lineHeight).toDouble
-        math.round(ListRowLayout.lineOffsetsPx(shape, height, cellMetrics.lineHeight.toDouble)._1).toInt
+        math.round(ListRowLayout.lineOffsetPx(shape, height, cellMetrics.lineHeight.toDouble, line = 0)).toInt
       case _ => 0
