@@ -1,9 +1,9 @@
 package com.serenity.perf
 
-import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.atomic.AtomicInteger
 
 import cats.effect.unsafe.IORuntime
-import cats.effect.{Deferred, IO}
+import cats.effect.{Deferred, IO, Resource}
 import com.serenity.document.DocumentOutline
 import com.serenity.keystroke.events.{Event, ModalInsertChar, ModalSubmit, OpenGotoLine, PageDown, PageUp, RunCommand}
 import com.serenity.lsp.config.LanguageId
@@ -94,17 +94,15 @@ private[perf] object NovelBenchmarks:
       settle()
       stateManager.getCurrentState.unsafeRunSync()
 
-  /** Fresh openings, each built only once the last one's analyses have settled, so no timed opening shares the machine
-    * with an earlier one's spell pass.
+  /** Fresh openings, each owned by the call it is built for. An opening settles its analyses as its owner releases it,
+    * before its state manager goes, so no timed opening shares the machine with an earlier one's spell pass.
     */
-  final private class Openings(using IORuntime, StateManagerOwner):
-    private val unsettled = AtomicReference(Option.empty[Opening])
+  final private class Openings(using IORuntime):
 
-    def next(): Opening =
-      unsettled.getAndSet(None).foreach(_.settle())
+    def next()(using owner: StateManagerOwner): Opening =
       val (stateManager, _) = LaptopFrameBenchmarks.stateManagerHolding("")
       val fresh = Opening(stateManager, LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches))
-      unsettled.set(Some(fresh))
+      owner.own(Resource.make(IO.unit)(_ => IO.blocking(fresh.settle())))
       fresh
 
   private def assertShowsChapterOne(state: AppState, id: BufferId, pixels: FramePixels): Unit =
@@ -248,7 +246,7 @@ private[perf] object NovelBenchmarks:
     )
 
   private def firstPageDownCold()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
-    def wrappedAhead(): FirstPageDownBenchmarks.Session =
+    def wrappedAhead()(using StateManagerOwner): FirstPageDownBenchmarks.Session =
       val ahead                    = ObservedWrapAhead()
       val (stateManager, bufferId) = session(NovelManuscript.midChapterLine(TypingChapter), ahead.into)
       ahead.awaitLatest.unsafeRunSync()

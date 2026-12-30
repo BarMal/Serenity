@@ -149,6 +149,16 @@ private[manager] class StateManagerComposition(
       operations.dispatch(modelCommit.applyResult(result, onApplied, effects.interpretEffect)) >>
         drainPendingOperations
 
+  private val versionHistoryBrowser = new VersionHistoryBrowser(
+    modelCommit.currentState,
+    effectEditorPort,
+    modelCommit.commitTransition,
+    versionKeeper,
+    runtimeFileManager,
+    operations.showNotice,
+    runtimeLogger
+  )
+
   // private[manager], not private: #1724 deleted the `panelManager`/`paneManager` records these backed, and none of
   // their methods (pinPanel, movePinnedPanel, loadDirectoryTree, createPane, switchToPane, ... -- see
   // `StateManagerTestFacade`) have a real production caller left, so they must not become new public `StateManager`
@@ -201,10 +211,11 @@ private[manager] class StateManagerComposition(
       discard: IO[Unit]
     ): IO[Unit] =
       filePersistence.afterKeepingUnsaved(bufferId, reason)(discard)
-    def recoverDiscardedText(copyId: Option[String]): IO[Unit] = discardedTextRecovery.recover(copyId)
-    def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit]  = filePersistence.forceSaveExistingBuffer(bufferId)
-    def loadFile(path: Path): IO[Unit]                         = filePersistence.loadFile(path)
-    def openFileAtLine(path: Path, line: Int): IO[Unit]        = filePersistence.openFileAtLine(path, line)
+    def recoverDiscardedText(copyId: Option[String]): IO[Unit]                = discardedTextRecovery.recover(copyId)
+    def versionHistory(intent: com.serenity.command.VersionsIntent): IO[Unit] = versionHistoryBrowser.handle(intent)
+    def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit] = filePersistence.forceSaveExistingBuffer(bufferId)
+    def loadFile(path: Path): IO[Unit]                        = filePersistence.loadFile(path)
+    def openFileAtLine(path: Path, line: Int): IO[Unit]       = filePersistence.openFileAtLine(path, line)
     def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
       filePersistence.openFromExplorer(path, preview)
     def openFile(path: Path): IO[Unit]                               = filePersistence.openFile(path)

@@ -1,7 +1,7 @@
 package com.serenity.state.components
 
 import com.serenity.command.{Command, CommandIntent, EditIntent}
-import com.serenity.keystroke.events.{Enter, Escape, InsertChar, MoveDown, MoveToEnd, MoveUp}
+import com.serenity.keystroke.events.{Enter, Escape, InsertChar, MoveDown, MoveToEnd, MoveUp, PeekInputEvent}
 import com.serenity.state.models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -106,5 +106,31 @@ class ContextMenuComponentSpec extends AnyFlatSpec with Matchers:
     val chosen   = applied(component.processEvent(Enter, choosing), choosing)
     chosen.contextMenuSurface shouldBe None
     chosen.persisted.focus shouldBe editor
+  }
+
+  private val lettered = withItems(
+    List(
+      ContextMenuItem.running("cut", "Cut", cut).copy(mnemonic = Some(0)),
+      ContextMenuItem.running("copy", "Copy", copy).copy(mnemonic = Some(1), enabled = false),
+      ContextMenuItem.running("paste", "Paste", paste).copy(mnemonic = Some(0))
+    )
+  )
+
+  "A menu bar's menu" should "run the item whose letter is typed, either case, closing itself" in
+    List('p', 'P').foreach { letter =>
+      component.processEvent(PeekInputEvent.Letter(letter), lettered) match
+        case ComponentResult.Composite(List(ComponentResult.StateChange(close), ComponentResult.ExecuteCommand(run))) =>
+          run shouldBe paste
+          close(lettered).contextMenuSurface shouldBe None
+        case other => fail(s"expected close-then-run, got $other")
+    }
+
+  it should "ignore the letter of a disabled item, and a letter no item has" in {
+    component.processEvent(PeekInputEvent.Letter('o'), lettered) shouldBe ComponentResult.noChange
+    component.processEvent(PeekInputEvent.Letter('z'), lettered) shouldBe ComponentResult.noChange
+  }
+
+  "A menu with no letters" should "ignore a typed letter" in {
+    component.processEvent(PeekInputEvent.Letter('c'), open) shouldBe ComponentResult.noChange
   }
 end ContextMenuComponentSpec

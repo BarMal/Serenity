@@ -15,6 +15,12 @@ object TabListContent:
     }
     SurfaceContent.TabList(entries, state.focusedBufferId)
 
+  /** The tab strip's entries: numbered in place of their names when tabs carry none. */
+  def forStrip(state: AppState): SurfaceContent.TabList =
+    val list = build(state)
+    if state.persisted.config.interfaceConfig.fileNamePlaces.tab then list
+    else list.copy(entries = list.entries.zipWithIndex.map((entry, index) => entry.copy(label = Some(s"${index + 1}"))))
+
   private def isPreview(state: AppState, buffer: Buffer): Boolean =
     state.runtime.previewTab.exists(tab =>
       tab.bufferId == buffer.id && tab.contentVersion == buffer.document.contentVersion

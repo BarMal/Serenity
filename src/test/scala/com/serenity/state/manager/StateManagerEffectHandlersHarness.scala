@@ -162,6 +162,8 @@ private[manager] trait StateManagerEffectHandlersHarness:
         filePersistence.afterKeepingUnsaved(id, reason)(discard)
       def recoverDiscardedText(copyId: Option[String]): IO[Unit] =
         callsVar.update(_ :+ s"recoverDiscardedText:$copyId")
+      def versionHistory(intent: com.serenity.command.VersionsIntent): IO[Unit] =
+        callsVar.update(_ :+ s"versionHistory:$intent")
       def forceSaveExistingBuffer(id: BufferId): IO[Unit] = callsVar.update(_ :+ s"forceSaveExistingBuffer:$id")
       def loadFile(path: Path): IO[Unit]                  = filePersistence.loadFile(path)
       def openFileAtLine(path: Path, line: Int): IO[Unit] = filePersistence.openFileAtLine(path, line)

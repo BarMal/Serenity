@@ -3,6 +3,8 @@ package com.serenity.perf
 import java.lang.management.ManagementFactory
 import java.util.concurrent.atomic.AtomicReference
 
+import com.serenity.testkit.StateManagerOwner
+
 /** Measurement machinery, separated from the benchmark definitions so that how a number is produced can be reviewed
   * apart from what is being measured.
   */
@@ -98,11 +100,15 @@ object BenchmarkRunner:
       prepare: () => Unit = () => (),
       strict: Option[() => Body] = None,
       allThreads: Boolean = false,
-      freshFixture: Option[() => Unit] = None
+      freshFixture: Option[() => Unit] = None,
+      releaseFixture: Option[() => Unit] = None
   ):
 
     /** Builds the next call's own fixture, for a benchmark made by [[Benchmark.fresh]]; nothing for any other. */
     def prepareCall(): Unit = freshFixture.foreach(_())
+
+    /** Releases what the last call's fixture acquired, once nothing measures that call any more. */
+    def finishCall(): Unit = releaseFixture.foreach(_())
 
     /** Also reports what every thread allocated while the benchmark ran, for one whose work runs off the benchmark's
       * own thread, where `allocation_p50_bytes` sees only the caller.
@@ -164,11 +170,13 @@ object BenchmarkRunner:
       * of them, as each costs a whole fixture.
       */
     def fresh[A](name: String, warmups: Int, iterations: Int)(
-      fixture: => A
+      fixture: StateManagerOwner ?=> A
     )(verify: A => Unit, run: A => Any): Benchmark =
-      val next = new AtomicReference[Option[A]](None)
+      val next  = new AtomicReference[Option[A]](None)
+      val owner = new AtomicReference[Option[StateManagerOwner.Opened]](None)
       def take(): A =
         next.getAndSet(None).getOrElse(sys.error(s"$name was called without a fixture of its own"))
+      def release(): Unit = owner.getAndSet(None).foreach(_.release())
       Benchmark(
         name,
         warmups,
@@ -176,7 +184,13 @@ object BenchmarkRunner:
         () => verify(take()),
         () => run(take()),
         fixedSampleCount = true,
-        freshFixture = Some(() => next.set(Some(fixture)))
+        freshFixture = Some { () =>
+          release()
+          val opened = StateManagerOwner.opened()
+          owner.set(Some(opened))
+          next.set(Some(fixture(using opened)))
+        },
+        releaseFixture = Some(() => release())
       )
 
   final private[perf] case class BenchmarkResult(
@@ -267,7 +281,9 @@ object BenchmarkRunner:
     if done >= MaxWarmupInvocations || (done >= benchmark.warmups && System.nanoTime() >= deadline) then (done, acc)
     else
       benchmark.prepareCall()
-      warmUp(benchmark, deadline, done + 1, acc + System.identityHashCode(benchmark.run()))
+      val observed = System.identityHashCode(benchmark.run())
+      benchmark.finishCall()
+      warmUp(benchmark, deadline, done + 1, acc + observed)
 
   @annotation.tailrec
   private def settle(run: () => Any, deadline: Long, recent: Vector[Double], acc: Long): Long =
@@ -314,6 +330,7 @@ object BenchmarkRunner:
         val started = System.nanoTime()
         val seen    = repeat(batch, benchmark.run)
         val elapsed = System.nanoTime() - started
+        benchmark.finishCall()
         loop(collected :+ elapsed.toDouble / 1_000_000.0 / batch, elapsedNanos + elapsed, observed + seen)
 
     val (samples, observed) = loop(Vector.empty, 0L, 0L)
@@ -374,6 +391,7 @@ object BenchmarkRunner:
     val benchmark = built.copy(run = slowed(built.run))
     benchmark.prepareCall()
     benchmark.verify()
+    benchmark.finishCall()
     val (warmupInvocations, warmupAcc) = warmUp(benchmark, System.nanoTime() + WarmupBudgetNanos, 0, 0L)
     sink.addAndGet(warmupAcc)
     sink.addAndGet(warmup.extend(benchmark.name, benchmark.run, warmupInvocations, benchmark.fixedSampleCount))
@@ -396,6 +414,7 @@ object BenchmarkRunner:
               val acrossAll =
                 if benchmark.allThreads then Some(allocatedAcrossThreads(allBefore, allThreadsAllocation(bean)))
                 else None
+              benchmark.finishCall()
               sink.addAndGet(observed)
               ((allocated / batch).max(0L), acrossAll.map(_ / batch))
             }
