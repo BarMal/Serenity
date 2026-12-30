@@ -15,7 +15,6 @@ import com.serenity.testkit.{SharedDictionary, TestMeasure}
 import com.serenity.{StateManagerTestSupport, TestTemp}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import org.typelevel.log4cats.noop.NoOpLogger
 
 /** Each save that changes a file keeps a version of it (#1208), and keeping one can never cost the save. */
 class VersionOnSaveStateManagerSpec extends AnyFlatSpec with Matchers with StateManagerTestSupport:
@@ -52,11 +51,12 @@ class VersionOnSaveStateManagerSpec extends AnyFlatSpec with Matchers with State
       .timeout(20.seconds)
       .unsafeRunSync()
 
+  // Versions are written after the save returns; listing through the keeper waits until those queued before it are.
   private def versions(f: Fixture): List[String] =
-    val history = RevisionHistory.create(f.root.resolve(RevisionHistory.DirectoryName), NoOpLogger.impl[IO])
-    history
-      .versions(f.file)
-      .flatMap(_.traverse(history.read(f.file, _)))
+    val keeper = f.editor.composition.versionKeeper
+    keeper
+      .versions(f.file, _ => IO.none)
+      .flatMap(_.traverse(keeper.read(f.file, _)))
       .map(_.map(new String(_, StandardCharsets.UTF_8)))
       .unsafeRunSync()
 
