@@ -125,6 +125,7 @@ state/manager/StateManagerDispatcher.scala	base
 state/manager/StateManagerEditorCapability.scala	render
 state/manager/StateManagerEffectHandlers.scala	render
 state/manager/StateManagerEventPipeline.scala	render
+state/manager/ResizeEventHandler.scala	render
 state/manager/StateManagerExternalChangeEffects.scala	model
 state/manager/StateManagerFileCapability.scala	render
 state/manager/StateManagerFilePersistence.scala	render

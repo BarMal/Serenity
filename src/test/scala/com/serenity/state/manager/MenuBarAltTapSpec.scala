@@ -1,9 +1,9 @@
 package com.serenity.state.manager
 
-import com.serenity.rope.Balance
-import com.serenity.state.components.MenuBarDropdown
 import com.serenity.command.CommandRegistry
 import com.serenity.keystroke.events.MenuBarAltTapped
+import com.serenity.rope.Balance
+import com.serenity.state.components.MenuBarDropdown
 import com.serenity.state.models.*
 import com.serenity.state.reducers.AppEventReducer
 import com.serenity.ui.layout.ViewportSize
