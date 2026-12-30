@@ -49,8 +49,11 @@ private[renderer] object PaneContentClip:
     * show it, and on a shared side it lands on the neighbour's pixels, which that frame paints over. So the content
     * paints no further than what is kept, on a surface that can clip between cells; one that cannot has no such margin.
     * The chrome around the content, which the insets can make wider, is not bounded.
+    *
+    * Nor is ink over the first row, unless a pane abuts it there (`paneAbove`): the last row of that pane, and the room
+    * under it, are kept without regard to what a pane below puts on them.
     */
-  def withinColumns(contentRect: LayoutRect, shared: SharedSides, context: RenderContext)(
+  def withinColumns(contentRect: LayoutRect, shared: SharedSides, paneAbove: Boolean, context: RenderContext)(
     paint: => Unit
   ): Unit =
     val surface = context.surface
@@ -59,7 +62,8 @@ private[renderer] object PaneContentClip:
         val metrics = context.cellMetrics
         val leftPx  = metrics.toPixelX(contentRect.x) - (if shared.left then 0 else RendererChromePlan.BleedPx)
         val rightPx = metrics.toPixelX(contentRect.right) + (if shared.right then 0 else RendererChromePlan.BleedPx)
-        clipping.withPixelClip(leftPx, 0, rightPx - leftPx, UnboundedPx)(paint)
+        val topPx   = if paneAbove then metrics.toPixelY(contentRect.y) else 0
+        clipping.withPixelClip(leftPx, topPx, rightPx - leftPx, UnboundedPx)(paint)
       case Some(clipping) if shared.left || shared.right =>
         val left  = if shared.left then contentRect.x else 0
         val right = if shared.right then contentRect.right else surface.viewportWidth
