@@ -157,11 +157,6 @@ final case class AppConfig(
     withLanguageToolsConfig(languageToolsConfig.copy(syntaxHighlightingEnabled = enabled))
 
   /** Create a new config with as-you-type smart punctuation (curly quotes, em dashes, ellipses) toggled */
-  def unhighlightedCode: UnhighlightedCode = languageToolsConfig.unhighlightedCode
-
-  def withUnhighlightedCode(style: UnhighlightedCode): AppConfig =
-    withLanguageToolsConfig(languageToolsConfig.copy(unhighlightedCode = style))
-
   def withSmartPunctuation(enabled: Boolean): AppConfig =
     withLanguageToolsConfig(languageToolsConfig.copy(smartPunctuationEnabled = enabled))
 

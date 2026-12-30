@@ -313,7 +313,7 @@ object RendererPaneContent:
               val lineSemanticTokens = MissingHighlighting.lineTokens(
                 annotations.semanticTokensAvailability,
                 visualLine.bufferLine,
-                state.persisted.config.unhighlightedCode
+                state.persisted.config.languageToolsConfig.unhighlightedCode
               )
               val styledSegments = RendererLineSegments.forLine(
                 visualLine,

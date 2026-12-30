@@ -10,7 +10,7 @@ class UnhighlightedCodeSpec extends AnyFlatSpec with Matchers:
   private val keyword = SemanticToken(0, 0, 3, "keyword", Set.empty)
 
   "Code no server colours" should "be drawn plain by default, as code still waiting for its colours is" in {
-    val style = AppConfig.default.unhighlightedCode
+    val style = AppConfig.default.languageToolsConfig.unhighlightedCode
 
     MissingHighlighting.lineTokens(SemanticTokensAvailability.Unavailable, 0, style) shouldBe Some(Nil)
     MissingHighlighting.lineTokens(SemanticTokensAvailability.Pending, 0, style) shouldBe Some(Nil)

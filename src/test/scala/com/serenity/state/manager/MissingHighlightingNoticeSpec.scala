@@ -3,6 +3,7 @@ package com.serenity.state.manager
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
+import com.serenity.config.AppConfigOps.withUnhighlightedCode
 import com.serenity.config.{AppConfig, StatusLinePlacement, StatusSegment, UnhighlightedCode}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance

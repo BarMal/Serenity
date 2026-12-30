@@ -39,7 +39,8 @@ object MissingHighlighting:
   /** What to say about the open document while neither the status line nor muted code says it. */
   def notice(state: AppState): Option[Notice] =
     val config = state.persisted.config
-    if config.unhighlightedCode == UnhighlightedCode.Muted || statusLineNamesLanguage(state) then None
+    if config.languageToolsConfig.unhighlightedCode == UnhighlightedCode.Muted || statusLineNamesLanguage(state) then
+      None
     else
       state.activeBuffer
         .flatMap(language(state, _))
