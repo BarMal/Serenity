@@ -1,5 +1,7 @@
 package com.serenity.state.components
 
+import scala.util.chaining.scalaUtilChainingOps
+
 import com.serenity.command.{Command, CommandIntent, EditIntent}
 import com.serenity.keystroke.events.{
   Enter,
@@ -13,8 +15,6 @@ import com.serenity.keystroke.events.{
   PeekInputEvent
 }
 import com.serenity.state.models.*
-import scala.util.chaining.scalaUtilChainingOps
-
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
