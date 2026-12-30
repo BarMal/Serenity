@@ -10,9 +10,9 @@ import cats.syntax.all.*
 import com.serenity.PersistedFrameFixture
 import com.serenity.config.{FileDialogMode, MenuBarMode, PreferredWindowSize}
 import com.serenity.diagnostics.FrameTimings
+import com.serenity.frontend.FrontendRuntime
 import com.serenity.input.{InputHandler, InputRouter}
 import com.serenity.io.FileDialogSelection
-import com.serenity.frontend.FrontendRuntime
 import com.serenity.keystroke.events.{Escape, Event, InsertChar, MenuBarDrawnInApp, PageDown}
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.state.models.{CursorPosition, Damage}
